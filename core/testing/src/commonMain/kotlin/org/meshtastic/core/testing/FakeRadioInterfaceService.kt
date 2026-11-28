@@ -26,7 +26,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.job
 import kotlinx.coroutines.withContext
@@ -52,14 +51,14 @@ class FakeRadioInterfaceService(val serviceScope: CoroutineScope = MainScope()) 
 
     override val supportedDeviceTypes: List<DeviceType> = emptyList()
 
-    private val _currentDeviceAddressFlow = MutableStateFlow<String?>(null)
-    override val currentDeviceAddressFlow: StateFlow<String?> = _currentDeviceAddressFlow
+    override val currentDeviceAddressFlow: StateFlow<String?>
+        field: MutableStateFlow<String?> = MutableStateFlow(null)
 
-    private val _sessionGeneration = MutableStateFlow(0L)
-    override val sessionGeneration: StateFlow<Long> = _sessionGeneration
+    override val sessionGeneration: StateFlow<Long>
+        field: MutableStateFlow<Long> = MutableStateFlow(0L)
 
-    private val _activeSession = MutableStateFlow<RadioSessionContext?>(null)
-    override val activeSession: StateFlow<RadioSessionContext?> = _activeSession
+    override val activeSession: StateFlow<RadioSessionContext?>
+        field: MutableStateFlow<RadioSessionContext?> = MutableStateFlow(null)
 
     private class OpenFakeSession(val context: RadioSessionContext, val scope: CoroutineScope)
 
@@ -73,11 +72,11 @@ class FakeRadioInterfaceService(val serviceScope: CoroutineScope = MainScope()) 
 
     override fun sessionScope(session: RadioSessionContext): CoroutineScope? = openFor(session)?.scope
 
-    private val _meshActivity = MutableSharedFlow<MeshActivity>()
-    override val meshActivity: Flow<MeshActivity> = _meshActivity.asFlow()
+    override val meshActivity: Flow<MeshActivity>
+        field: MutableSharedFlow<MeshActivity> = MutableSharedFlow()
 
-    private val _connectionError = MutableSharedFlow<String>()
-    override val connectionError: Flow<String> = _connectionError.asFlow()
+    override val connectionError: Flow<String>
+        field: MutableSharedFlow<String> = MutableSharedFlow()
 
     var connectCalled = false
 
@@ -88,7 +87,7 @@ class FakeRadioInterfaceService(val serviceScope: CoroutineScope = MainScope()) 
 
     override fun connect() {
         connectCalled = true
-        if (_activeSession.value == null) admitSelectedSession()
+        if (activeSession.value == null) admitSelectedSession()
     }
 
     override suspend fun disconnect() {
@@ -96,25 +95,25 @@ class FakeRadioInterfaceService(val serviceScope: CoroutineScope = MainScope()) 
         revokeActiveSession()
     }
 
-    override fun getDeviceAddress(): String? = _currentDeviceAddressFlow.value
+    override fun getDeviceAddress(): String? = currentDeviceAddressFlow.value
 
     override fun setDeviceAddress(deviceAddr: String?): Boolean {
-        _currentDeviceAddressFlow.value = deviceAddr
+        currentDeviceAddressFlow.value = deviceAddr
         return true
     }
 
     private fun admitSelectedSession() {
-        val address = _currentDeviceAddressFlow.value ?: return
+        val address = currentDeviceAddressFlow.value ?: return
         check(open == null) { "Cannot admit a fake transport while the previous session is still draining" }
-        val generation = _sessionGeneration.value + 1
-        _sessionGeneration.value = generation
+        val generation = sessionGeneration.value + 1
+        sessionGeneration.value = generation
         val context = RadioSessionContext(generation, address)
         open =
             OpenFakeSession(
                 context,
                 CoroutineScope(serviceScope.coroutineContext + SupervisorJob(serviceScope.coroutineContext.job)),
             )
-        _activeSession.value = context
+        activeSession.value = context
     }
 
     private suspend fun revokeActiveSession() {
@@ -123,7 +122,7 @@ class FakeRadioInterfaceService(val serviceScope: CoroutineScope = MainScope()) 
             current.scope.coroutineContext.job.cancelAndJoin()
             if (open === current) {
                 open = null
-                _activeSession.value = null
+                activeSession.value = null
             }
         }
     }

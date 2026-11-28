@@ -35,7 +35,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
@@ -169,15 +168,15 @@ internal constructor(
         private val AUTOCONNECT_FALLBACK_DELAY = 1.seconds
     }
 
-    private val _deviceFlow = MutableStateFlow<BleDevice?>(null)
-    override val deviceFlow: StateFlow<BleDevice?> = _deviceFlow.asStateFlow()
+    override val deviceFlow: StateFlow<BleDevice?>
+        field: MutableStateFlow<BleDevice?> = MutableStateFlow(null)
 
     override val device: BleDevice?
-        get() = _deviceFlow.value
+        get() = deviceFlow.value
 
-    private val _connectionState =
-        MutableStateFlow<BleConnectionState>(BleConnectionState.Disconnected(DisconnectReason.Unknown))
-    override val connectionState: StateFlow<BleConnectionState> = _connectionState.asStateFlow()
+    override val connectionState: StateFlow<BleConnectionState>
+        field: MutableStateFlow<BleConnectionState> =
+        MutableStateFlow(BleConnectionState.Disconnected(DisconnectReason.Unknown))
 
     @Suppress("CyclomaticComplexMethod", "LongMethod", "ThrowsCount")
     override suspend fun connect(device: BleDevice) {
@@ -204,7 +203,7 @@ internal constructor(
         // peripheral construction and field assignment would strand `p` (Kable allocates
         // a per-peripheral scope + Bluetooth-state observer eagerly), so the cleanup,
         // assignment, and ActiveBleConnection update must complete as a single unit.
-        // _deviceFlow.emit() is intentionally outside this block — making it
+        // deviceFlow.emit() is intentionally outside this block — making it
         // non-cancellable could hang teardown on a slow collector.
         withContext(NonCancellable) {
             cleanUpPeripheral()
@@ -213,7 +212,7 @@ internal constructor(
             if (tracksActiveConnection) ActiveBleConnection.active = ActiveConnection(p, device.address)
         }
 
-        _deviceFlow.emit(device)
+        deviceFlow.emit(device)
 
         stateJob?.cancel()
         var hasStartedConnecting = false
@@ -228,7 +227,7 @@ internal constructor(
 
                     meshtasticDevice.updateState(mappedState)
 
-                    _connectionState.emit(mappedState)
+                    connectionState.emit(mappedState)
                 }
                 .launchIn(scope)
 
@@ -256,7 +255,7 @@ internal constructor(
                         Logger.w {
                             "[${device.address.anonymize()}] autoConnect also failed; deferring to outer reconnect loop"
                         }
-                        _connectionState.emit(BleConnectionState.Disconnected(DisconnectReason.ConnectionFailed))
+                        connectionState.emit(BleConnectionState.Disconnected(DisconnectReason.ConnectionFailed))
                         throw e
                     }
                     Logger.d { "[${device.address.anonymize()}] Direct connect failed, falling back to autoConnect" }
@@ -269,7 +268,7 @@ internal constructor(
         // would have kept iterating; the bounded loop defers to the outer reconnect policy.
         // Guard against false-positive Connected by verifying state here.
         if (p.state.value !is State.Connected) {
-            _connectionState.emit(BleConnectionState.Disconnected(DisconnectReason.ConnectionFailed))
+            connectionState.emit(BleConnectionState.Disconnected(DisconnectReason.ConnectionFailed))
             throw NotConnectedException(
                 "Failed to establish connection after bounded attempts (state=${p.state.value})",
             )
@@ -297,8 +296,8 @@ internal constructor(
     override suspend fun disconnect() = withContext(NonCancellable) {
         // Emit Disconnected before cancelling stateJob so downstream collectors see the
         // state transition. If we cancel stateJob first, the peripheral's state flow
-        // emission of Disconnected is never forwarded to _connectionState.
-        _connectionState.emit(BleConnectionState.Disconnected(DisconnectReason.LocalDisconnect))
+        // emission of Disconnected is never forwarded to connectionState.
+        connectionState.emit(BleConnectionState.Disconnected(DisconnectReason.LocalDisconnect))
 
         stateJob?.cancel()
         stateJob = null
@@ -317,7 +316,7 @@ internal constructor(
             ActiveBleConnection.active = null
         }
 
-        _deviceFlow.emit(null)
+        deviceFlow.emit(null)
     }
 
     // The caller's own cancellation is rethrown by ensureActive(); only a dead connection scope becomes

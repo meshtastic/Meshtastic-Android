@@ -34,8 +34,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -116,8 +114,8 @@ class SharedRadioInterfaceService(
     override val supportedDeviceTypes: List<DeviceType>
         get() = links.supportedDeviceTypes
 
-    private val _currentDeviceAddressFlow = MutableStateFlow<String?>(radioPrefs.devAddr.value)
-    override val currentDeviceAddressFlow: StateFlow<String?> = _currentDeviceAddressFlow.asStateFlow()
+    override val currentDeviceAddressFlow: StateFlow<String?>
+        field: MutableStateFlow<String?> = MutableStateFlow(radioPrefs.devAddr.value)
 
     private val selectionLock = SynchronizedObject()
 
@@ -125,11 +123,11 @@ class SharedRadioInterfaceService(
     private var selectionPublished = false
 
     private val sessionGenerationCounter = atomic(0L)
-    private val _sessionGeneration = MutableStateFlow(0L)
-    override val sessionGeneration: StateFlow<Long> = _sessionGeneration.asStateFlow()
+    override val sessionGeneration: StateFlow<Long>
+        field: MutableStateFlow<Long> = MutableStateFlow(0L)
 
-    private val _activeSession = MutableStateFlow<RadioSessionContext?>(null)
-    override val activeSession: StateFlow<RadioSessionContext?> = _activeSession.asStateFlow()
+    override val activeSession: StateFlow<RadioSessionContext?>
+        field: MutableStateFlow<RadioSessionContext?> = MutableStateFlow(null)
 
     /**
      * The session that owns lifecycle completion. [revokeSession] cancels its scope first (admission closes), joins the
@@ -156,12 +154,12 @@ class SharedRadioInterfaceService(
 
     private val linkMutex = Mutex()
 
-    private val _meshActivity =
-        MutableSharedFlow<MeshActivity>(extraBufferCapacity = 64, onBufferOverflow = BufferOverflow.DROP_OLDEST)
-    override val meshActivity: Flow<MeshActivity> = _meshActivity.asFlow()
+    override val meshActivity: Flow<MeshActivity>
+        field: MutableSharedFlow<MeshActivity> =
+        MutableSharedFlow(extraBufferCapacity = 64, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
-    private val _connectionError = MutableSharedFlow<String>(extraBufferCapacity = 64)
-    override val connectionError: Flow<String> = _connectionError.asFlow()
+    override val connectionError: Flow<String>
+        field: MutableSharedFlow<String> = MutableSharedFlow(extraBufferCapacity = 64)
 
     // Text lookup suspends, so one consumer keeps the errors in the order their states arrived.
     private val connectionErrorReasons = Channel<TransportDisconnectReason>(Channel.UNLIMITED)
@@ -184,12 +182,12 @@ class SharedRadioInterfaceService(
         // carry an older selection than the one already published.
         radioPrefs.devAddr
             .onEach { addr ->
-                synchronized(selectionLock) { if (!selectionPublished) _currentDeviceAddressFlow.value = addr }
+                synchronized(selectionLock) { if (!selectionPublished) currentDeviceAddressFlow.value = addr }
             }
             .catch { Logger.e(it) { "radioPrefs.devAddr address-sync flow crashed" } }
             .launchIn(processLifecycle.coroutineScope)
         processLifecycle.coroutineScope.launch(dispatchers.default) {
-            for (reason in connectionErrorReasons) _connectionError.emit(connectionErrorText(reason))
+            for (reason in connectionErrorReasons) connectionError.emit(connectionErrorText(reason))
         }
     }
 
@@ -198,7 +196,7 @@ class SharedRadioInterfaceService(
         combine(
             activeLink.flatMapLatest { it?.link?.connection ?: idleState },
             installedGeneration,
-            _activeSession,
+            activeSession,
         ) { sdk, installed, session ->
             // The SDK's Connected is the app's only once the app holds this session's snapshot.
             if (sdk is ConnectionState.Connected && (session == null || installed != session.generation)) {
@@ -231,8 +229,8 @@ class SharedRadioInterfaceService(
         // Derived from the link's scope, so the session's work is a child of the link and ends with it.
         val scope = active.scope + (dispatchers.default + SupervisorJob(active.scope.coroutineContext.job))
         activeRadioSession = OpenSession(session, scope)
-        _activeSession.value = session.context
-        _sessionGeneration.value = session.generation
+        activeSession.value = session.context
+        sessionGeneration.value = session.generation
         Logger.i { "Admitted session ${session.generation} for ${active.address.anonymize}" }
         return session.context
     }
@@ -259,7 +257,7 @@ class SharedRadioInterfaceService(
             }
             if (activeRadioSession === open) {
                 activeRadioSession = null
-                _activeSession.value = null
+                activeSession.value = null
             }
         }
     }
@@ -436,7 +434,7 @@ class SharedRadioInterfaceService(
     override fun toInterfaceAddress(interfaceId: InterfaceId, rest: String): String =
         links.toInterfaceAddress(interfaceId, rest)
 
-    override fun getDeviceAddress(): String? = _currentDeviceAddressFlow.value
+    override fun getDeviceAddress(): String? = currentDeviceAddressFlow.value
 
     private fun getBondedDeviceAddress(): String? = getDeviceAddress()?.takeIf(links::isAddressValid)
 
@@ -457,7 +455,7 @@ class SharedRadioInterfaceService(
         radioPrefs.setDevAddr(sanitized)
         synchronized(selectionLock) {
             selectionPublished = true
-            _currentDeviceAddressFlow.value = sanitized
+            currentDeviceAddressFlow.value = sanitized
         }
 
         processLifecycle.coroutineScope.launch {
@@ -501,24 +499,24 @@ class SharedRadioInterfaceService(
         val (handle, linkScope) =
             withAdmittedClient(session) { it.link.client.sendPaced(packet) to it.scope } ?: return null
         linkScope.launch {
-            if (handle.awaitDispatch() && isSessionActive(session)) _meshActivity.tryEmit(MeshActivity.Send)
+            if (handle.awaitDispatch() && isSessionActive(session)) meshActivity.tryEmit(MeshActivity.Send)
         }
         return handle
     }
 
     override fun tryLockdown(session: RadioSessionContext, auth: LockdownAuth): Boolean {
         val sent = withAdmittedClient(session) { it.link.client.tryLockdown(auth) } == true
-        if (sent) _meshActivity.tryEmit(MeshActivity.Send)
+        if (sent) meshActivity.tryEmit(MeshActivity.Send)
         return sent
     }
 
     override suspend fun deliverMqttProxy(message: MqttClientProxyMessage): Boolean {
         val sent = withAdmittedClient(null) { it.link.client.mqttProxy.deliver(message) } == true
-        if (sent) _meshActivity.tryEmit(MeshActivity.Send)
+        if (sent) meshActivity.tryEmit(MeshActivity.Send)
         return sent
     }
 
     override fun reportReceiveActivity() {
-        _meshActivity.tryEmit(MeshActivity.Receive)
+        meshActivity.tryEmit(MeshActivity.Receive)
     }
 }

@@ -19,7 +19,6 @@ package org.meshtastic.core.testing
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.meshtastic.core.model.DataPacket
@@ -58,8 +57,8 @@ class FakeRadioController :
     }
 
     /** Canonical app-level connection state, mirroring [ServiceRepository][connectionState] semantics. */
-    private val _connectionState = MutableStateFlow<ConnectionState>(ConnectionState.Disconnected)
-    override val connectionState: StateFlow<ConnectionState> = _connectionState.asStateFlow()
+    override val connectionState: StateFlow<ConnectionState>
+        field: MutableStateFlow<ConnectionState> = MutableStateFlow(ConnectionState.Disconnected)
 
     private val _clientNotification = mutableStateFlow<ClientNotification?>(null)
     override val clientNotification: StateFlow<ClientNotification?> = _clientNotification
@@ -208,7 +207,7 @@ class FakeRadioController :
 
     init {
         registerResetAction {
-            _connectionState.value = ConnectionState.Disconnected
+            connectionState.value = ConnectionState.Disconnected
             sentPackets.clear()
             favoritedNodes.clear()
             sentSharedContacts.clear()
@@ -593,7 +592,7 @@ class FakeRadioController :
     // --- Helper methods for testing ---
 
     fun setConnectionState(state: ConnectionState) {
-        _connectionState.value = state
+        connectionState.value = state
     }
 
     fun setSessionGeneration(generation: Long) {

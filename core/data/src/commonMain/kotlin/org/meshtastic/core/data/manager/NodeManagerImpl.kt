@@ -170,21 +170,21 @@ class NodeManagerImpl(
         myDeviceId.value = id
     }
 
-    private val _connectionIdentity = MutableStateFlow<ConnectionIdentity?>(null)
-    override val connectionIdentity: StateFlow<ConnectionIdentity?> = _connectionIdentity
+    override val connectionIdentity: StateFlow<ConnectionIdentity?>
+        field: MutableStateFlow<ConnectionIdentity?> = MutableStateFlow(null)
 
     override fun clearConnectionIdentity() {
-        _connectionIdentity.value = null
+        connectionIdentity.value = null
     }
 
     override fun clearStaleConnectionIdentity(activeSessionGeneration: Long) {
-        _connectionIdentity.updateStateFlow { identity ->
+        connectionIdentity.updateStateFlow { identity ->
             identity?.takeIf { it.sessionGeneration == activeSessionGeneration }
         }
     }
 
     override fun publishConnectionIdentity(sessionGeneration: Long, address: String, nodeNum: Int, deviceId: String?) {
-        _connectionIdentity.value = ConnectionIdentity(sessionGeneration, address, nodeNum, deviceId)
+        connectionIdentity.value = ConnectionIdentity(sessionGeneration, address, nodeNum, deviceId)
     }
 
     override val firmwareEdition = MutableStateFlow<FirmwareEdition?>(null)
@@ -287,7 +287,7 @@ class NodeManagerImpl(
     }
 
     override fun loadCachedNodeDB() {
-        // NOTE: this method intentionally does NOT touch _connectionIdentity. The connection-session identity is only
+        // NOTE: this method intentionally does NOT touch connectionIdentity. The connection-session identity is only
         // populated by a fresh MyNodeInfo handshake; restoring it from cache would re-introduce a stale-identity
         // association across transport switches.
         scope.handledLaunch {
@@ -364,7 +364,7 @@ class NodeManagerImpl(
         myDeviceId.value = null
         firmwareEdition.value = null
         reportsHeardOnCurrentLora.value = false
-        _connectionIdentity.value = null
+        connectionIdentity.value = null
     }
 
     override fun getMyNodeInfo(): MyNodeInfo? {

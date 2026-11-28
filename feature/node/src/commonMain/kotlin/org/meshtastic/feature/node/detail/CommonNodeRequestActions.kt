@@ -19,7 +19,6 @@ package org.meshtastic.feature.node.detail
 import co.touchlab.kermit.Logger
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
@@ -62,14 +61,14 @@ constructor(
     private val resolveUiText: suspend (UiText) -> String = { it.resolve() },
 ) : NodeRequestActions {
 
-    private val _lastTracerouteTime = MutableStateFlow<Long?>(null)
-    override val lastTracerouteTime: StateFlow<Long?> = _lastTracerouteTime.asStateFlow()
+    override val lastTracerouteTime: StateFlow<Long?>
+        field: MutableStateFlow<Long?> = MutableStateFlow(null)
 
-    private val _lastRequestNeighborTimes = MutableStateFlow<Map<Int, Long>>(emptyMap())
-    override val lastRequestNeighborTimes: StateFlow<Map<Int, Long>> = _lastRequestNeighborTimes.asStateFlow()
+    override val lastRequestNeighborTimes: StateFlow<Map<Int, Long>>
+        field: MutableStateFlow<Map<Int, Long>> = MutableStateFlow(emptyMap())
 
-    private val _tracerouteNaks = MutableStateFlow<Map<Int, Int>>(emptyMap())
-    override val tracerouteNaks: StateFlow<Map<Int, Int>> = _tracerouteNaks.asStateFlow()
+    override val tracerouteNaks: StateFlow<Map<Int, Int>>
+        field: MutableStateFlow<Map<Int, Int>> = MutableStateFlow(emptyMap())
 
     private suspend fun showFeedback(text: UiText) {
         snackbarManager.showSnackbar(message = resolveUiText(text))
@@ -112,7 +111,7 @@ constructor(
     override suspend fun requestNeighborInfo(destNum: Int, longName: String) = runRequest {
         Logger.i { "Requesting NeighborInfo for '$destNum'" }
         watch(radioController.requestNeighborInfo(destNum), Res.string.neighbor_info, longName)
-        _lastRequestNeighborTimes.update { it + (destNum to nowMillis) }
+        lastRequestNeighborTimes.update { it + (destNum to nowMillis) }
         showFeedback(UiText.Resource(Res.string.requesting_neighbor_info_from, longName))
     }
 
@@ -147,23 +146,23 @@ constructor(
         val claimed = nowMillis
         var previous: Long?
         do {
-            previous = _lastTracerouteTime.value
+            previous = lastTracerouteTime.value
             if (previous != null && claimed - previous < COOL_DOWN_TIME_MS) {
                 Logger.d { "Traceroute for '$destNum' skipped, cooldown running" }
                 return@runRequest
             }
-        } while (!_lastTracerouteTime.compareAndSet(previous, claimed))
+        } while (!lastTracerouteTime.compareAndSet(previous, claimed))
         Logger.i { "Requesting traceroute for '$destNum'" }
         var sent = false
         try {
             val pending = radioController.requestTraceroute(destNum)
             sent = true
             watch(pending, Res.string.traceroute, longName) { error ->
-                pending.requestId?.let { id -> _tracerouteNaks.update { it + (id to error) } }
+                pending.requestId?.let { id -> tracerouteNaks.update { it + (id to error) } }
             }
         } finally {
             // A failed or canceled send must not start the cooldown; only undo our own claim.
-            if (!sent) _lastTracerouteTime.compareAndSet(claimed, previous)
+            if (!sent) lastTracerouteTime.compareAndSet(claimed, previous)
         }
         analytics.trackAction("traceroute_request")
         showFeedback(UiText.Resource(Res.string.requesting_from, Res.string.traceroute, longName))

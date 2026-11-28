@@ -19,7 +19,6 @@ package org.meshtastic.core.common.state
 import kotlinx.atomicfu.atomic
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import org.koin.core.annotation.Single
 
@@ -84,27 +83,27 @@ class OperationLease internal constructor(internal val id: Long, val operation: 
 @Single
 class RadioOperationLock {
     private val nextLeaseId = atomic(0L)
-    private val _holders = MutableStateFlow<Map<Long, RadioOperation>>(emptyMap())
 
     /** Every live lease, keyed by lease id. Emits on every acquire and release. */
-    val holders: StateFlow<Map<Long, RadioOperation>> = _holders.asStateFlow()
+    val holders: StateFlow<Map<Long, RadioOperation>>
+        field: MutableStateFlow<Map<Long, RadioOperation>> = MutableStateFlow(emptyMap())
 
     /** The distinct operations currently in flight. */
     val activeOperations: Set<RadioOperation>
-        get() = _holders.value.values.toSet()
+        get() = holders.value.values.toSet()
 
     /** True while any operation is in flight. */
     val isActive: Boolean
-        get() = _holders.value.isNotEmpty()
+        get() = holders.value.isNotEmpty()
 
     /** True while an operation that needs the transport off the device is in flight. */
     val suppressesTransport: Boolean
-        get() = _holders.value.values.any(RadioOperation::suppressesTransport)
+        get() = holders.value.values.any(RadioOperation::suppressesTransport)
 
     /** Takes [operation] and returns the lease that holds it. Each call is a distinct holder. */
     fun acquire(operation: RadioOperation): OperationLease {
         val lease = OperationLease(nextLeaseId.incrementAndGet(), operation)
-        _holders.update { it + (lease.id to operation) }
+        holders.update { it + (lease.id to operation) }
         return lease
     }
 
@@ -115,7 +114,7 @@ class RadioOperationLock {
      */
     fun release(lease: OperationLease?) {
         val id = lease?.id ?: return
-        _holders.update { it - id }
+        holders.update { it - id }
     }
 
     /** Runs [block] with [operation] held, releasing that exact lease even on failure or cancellation. */
