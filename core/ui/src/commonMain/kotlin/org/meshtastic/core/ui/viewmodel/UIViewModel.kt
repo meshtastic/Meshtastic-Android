@@ -204,7 +204,7 @@ class UIViewModel(
 
     val scrollToTopEventFlow: Flow<ScrollToTopEvent>
         field: MutableSharedFlow<ScrollToTopEvent> =
-            MutableSharedFlow(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+        MutableSharedFlow(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
     fun emitScrollToTopEvent(event: ScrollToTopEvent) {
         scrollToTopEventFlow.tryEmit(event)

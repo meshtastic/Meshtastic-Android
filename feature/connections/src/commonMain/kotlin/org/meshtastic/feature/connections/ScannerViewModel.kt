@@ -206,6 +206,7 @@ open class ScannerViewModel(
         field: MutableStateFlow<Boolean> = MutableStateFlow(false)
 
     // ── BLE scanning ──────────────────────────────────────────────────────────────────────────
+
     /** Whether a BLE scan is currently active. */
     val isBleScanning: StateFlow<Boolean>
         field: MutableStateFlow<Boolean> = MutableStateFlow(false)
@@ -229,6 +230,7 @@ open class ScannerViewModel(
     private val scanGeneration = MutableStateFlow(0)
 
     // ── Network scanning (NSD gating) ─────────────────────────────────────────────────────────
+
     /**
      * Set when the platform refused a Bluetooth operation for lack of a permission the app believes it holds — the only
      * permission failure the Connections screen cannot infer from [PermissionStatus] alone.
@@ -455,8 +457,8 @@ open class ScannerViewModel(
      * Starts BLE scanning. Enforces mutual exclusion (cancels any active network scan first). No-op if already scanning
      * or if [bleScanner] is null.
      *
-     * The `finally` that clears [isBleScanning] is guarded by a generation counter so a stale cancellation from a
-     * prior scan cannot reset the flag on this new scan's state.
+     * The `finally` that clears [isBleScanning] is guarded by a generation counter so a stale cancellation from a prior
+     * scan cannot reset the flag on this new scan's state.
      */
     fun startBleScan() {
         if (isBleScanning.value || bleScanner == null || !bluetoothSupported || scanStartFailureCooldownActive.value) {

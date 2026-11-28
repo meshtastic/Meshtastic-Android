@@ -725,9 +725,8 @@ class DiscoveryScanEngine(
     }
 
     /** Caller must hold [mutex]. Terminal states are intentionally excluded even though Cancelling is active. */
-    private fun canAdvanceScanLocked(): Boolean = isActive &&
-        scanState.value !is DiscoveryScanState.Cancelling &&
-        scanState.value !is DiscoveryScanState.Analysis
+    private fun canAdvanceScanLocked(): Boolean =
+        isActive && scanState.value !is DiscoveryScanState.Cancelling && scanState.value !is DiscoveryScanState.Analysis
 
     private suspend fun transitionScanState(state: DiscoveryScanState): Boolean = mutex.withLock {
         if (!canAdvanceScanLocked()) return@withLock false

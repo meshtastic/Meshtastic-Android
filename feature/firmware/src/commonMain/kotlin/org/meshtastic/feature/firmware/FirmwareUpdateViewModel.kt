@@ -427,8 +427,7 @@ class FirmwareUpdateViewModel(
                 .onFailure { e ->
                     Logger.e(e) { "Error checking for updates" }
                     val unknownError = UiText.Resource(Res.string.firmware_update_unknown_error)
-                    state.value =
-                        FirmwareUpdateState.Error(e.message?.let { UiText.DynamicString(it) } ?: unknownError)
+                    state.value = FirmwareUpdateState.Error(e.message?.let { UiText.DynamicString(it) } ?: unknownError)
                 }
         }
     }
