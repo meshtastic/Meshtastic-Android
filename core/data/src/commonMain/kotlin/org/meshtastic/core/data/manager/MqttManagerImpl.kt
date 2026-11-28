@@ -22,7 +22,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.launchIn
@@ -73,12 +72,11 @@ class MqttManagerImpl(
     private val scope: ServiceScope,
 ) : MqttManager {
     private var mqttMessageFlow: Job? = null
-    private val _proxyActive = MutableStateFlow(false)
-
-    override val proxyActive: StateFlow<Boolean> = _proxyActive.asStateFlow()
+    override val proxyActive: StateFlow<Boolean>
+        field: MutableStateFlow<Boolean> = MutableStateFlow(false)
 
     override val mqttConnectionState: StateFlow<MqttConnectionState> =
-        combine(_proxyActive, mqttRepository.connectionState, mqttRepository.subscriptionRefusal) {
+        combine(proxyActive, mqttRepository.connectionState, mqttRepository.subscriptionRefusal) {
                 active,
                 libState,
                 refusal,
@@ -100,7 +98,7 @@ class MqttManagerImpl(
     override fun startProxy(enabled: Boolean, proxyToClientEnabled: Boolean) {
         if (mqttMessageFlow?.isActive == true) return
         if (enabled && proxyToClientEnabled) {
-            _proxyActive.value = true
+            proxyActive.value = true
             mqttMessageFlow =
                 mqttRepository.proxyMessageFlow
                     .onEach { message ->
@@ -109,7 +107,7 @@ class MqttManagerImpl(
                         }
                     }
                     .catch { throwable ->
-                        _proxyActive.value = false
+                        proxyActive.value = false
                         // safeCatchingAll swallows the Skiko ExceptionInInitializerError that
                         // compose-resources raises on headless JVM tests; production resolves the
                         // localized string and the error is still surfaced either way.
@@ -134,7 +132,7 @@ class MqttManagerImpl(
             mqttMessageFlow?.cancel()
             mqttMessageFlow = null
         }
-        _proxyActive.value = false
+        proxyActive.value = false
     }
 
     override fun handleMqttProxyMessage(message: MqttClientProxyMessage) {
