@@ -21,8 +21,8 @@ import kotlinx.coroutines.CoroutineStart
 import org.koin.core.annotation.Single
 import org.meshtastic.core.common.di.ServiceScope
 import org.meshtastic.core.common.util.handledLaunch
-import org.meshtastic.core.repository.RadioRequestRejectedException
 import org.meshtastic.core.repository.RadioInterfaceService
+import org.meshtastic.core.repository.RadioRequestRejectedException
 import org.meshtastic.sdk.AdminApi
 import org.meshtastic.sdk.AdminResult
 import org.meshtastic.sdk.MeshtasticException

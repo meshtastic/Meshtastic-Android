@@ -29,7 +29,8 @@ interface HistoryManager {
      * @param transport The transport method being used (for logging).
      * @param session The session that owns this request.
      * @throws LocalNodeUnavailableException when no device is selected or the local node number is unknown.
-     * @throws RadioRequestRejectedException when [session] is no longer active or the radio session refuses the request.
+     * @throws RadioRequestRejectedException when [session] is no longer active or the radio session refuses the
+     *   request.
      */
     suspend fun requestHistoryReplay(
         trigger: String,

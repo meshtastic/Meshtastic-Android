@@ -26,8 +26,8 @@ import org.koin.core.component.inject
 import org.meshtastic.core.model.TelemetryType
 import org.meshtastic.core.repository.LocalNodeUnavailableException
 import org.meshtastic.core.repository.NodeManager
-import org.meshtastic.core.repository.RadioRequestRejectedException
 import org.meshtastic.core.repository.QueryController
+import org.meshtastic.core.repository.RadioRequestRejectedException
 
 internal suspend fun runTelemetryRequestBestEffort(type: TelemetryType, request: suspend () -> Unit) {
     try {

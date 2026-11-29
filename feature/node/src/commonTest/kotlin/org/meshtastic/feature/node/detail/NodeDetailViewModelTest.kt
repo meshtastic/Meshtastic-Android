@@ -44,8 +44,8 @@ import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.SessionStatus
 import org.meshtastic.core.navigation.SettingsRoute
 import org.meshtastic.core.repository.LocalNodeUnavailableException
-import org.meshtastic.core.repository.RadioRequestRejectedException
 import org.meshtastic.core.repository.PacketRepository
+import org.meshtastic.core.repository.RadioRequestRejectedException
 import org.meshtastic.feature.node.component.NodeMenuAction
 import org.meshtastic.feature.node.domain.usecase.GetNodeDetailsUseCase
 import org.meshtastic.proto.Routing

@@ -27,8 +27,8 @@ import org.meshtastic.core.model.TelemetryType
 import org.meshtastic.core.repository.AdminEditScope
 import org.meshtastic.core.repository.EditSettingsTransactionException
 import org.meshtastic.core.repository.NodeRequest
-import org.meshtastic.core.repository.RadioRequestRejectedException
 import org.meshtastic.core.repository.RadioController
+import org.meshtastic.core.repository.RadioRequestRejectedException
 import org.meshtastic.core.repository.RadioSessionContext
 import org.meshtastic.proto.Channel
 import org.meshtastic.proto.ClientNotification

@@ -35,9 +35,9 @@ import org.meshtastic.core.common.di.asServiceScope
 import org.meshtastic.core.model.getStringResFrom
 import org.meshtastic.core.repository.LocalNodeUnavailableException
 import org.meshtastic.core.repository.NodeRequest
-import org.meshtastic.core.repository.RadioRequestRejectedException
 import org.meshtastic.core.repository.PlatformAnalytics
 import org.meshtastic.core.repository.RadioController
+import org.meshtastic.core.repository.RadioRequestRejectedException
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.UiText
 import org.meshtastic.core.resources.request_failed_from

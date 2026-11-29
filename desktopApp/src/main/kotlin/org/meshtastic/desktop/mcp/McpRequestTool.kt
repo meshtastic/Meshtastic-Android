@@ -45,8 +45,8 @@ import org.meshtastic.core.repository.LocalNodeUnavailableException
 import org.meshtastic.core.repository.MeshLogRepository
 import org.meshtastic.core.repository.NodeRepository
 import org.meshtastic.core.repository.NodeRequest
-import org.meshtastic.core.repository.RadioRequestRejectedException
 import org.meshtastic.core.repository.RadioController
+import org.meshtastic.core.repository.RadioRequestRejectedException
 import org.meshtastic.core.repository.ServiceRepository
 import org.meshtastic.proto.NeighborInfo
 import org.meshtastic.proto.PortNum
