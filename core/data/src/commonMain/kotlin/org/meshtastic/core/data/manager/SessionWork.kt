@@ -43,7 +43,7 @@ import kotlin.time.Duration.Companion.minutes
  */
 internal val SESSION_HANDLER_TIMEOUT = 2.minutes
 
-/** Wall-clock timer for admitted work, so a suspended real-IO write is not cancelled by virtual time; tests point it at their scheduler. */
+/** Wall-clock timer for admitted work, so virtual time never cancels a real-IO write; tests point it at their scheduler. */
 internal var sessionWorkWatchdogDispatcher: CoroutineDispatcher = Dispatchers.Default
 
 /** Runs [block], cancelling it after [SESSION_HANDLER_TIMEOUT] and logging [label] instead of failing the pipeline. */
