@@ -168,8 +168,7 @@ internal constructor(
         private val AUTOCONNECT_FALLBACK_DELAY = 1.seconds
     }
 
-    override val deviceFlow: StateFlow<BleDevice?>
-        field: MutableStateFlow<BleDevice?> = MutableStateFlow(null)
+    private val deviceFlow = MutableStateFlow<BleDevice?>(null)
 
     override val device: BleDevice?
         get() = deviceFlow.value
@@ -379,8 +378,6 @@ internal constructor(
         peripheral?.negotiatedMaxWriteLength(writeLengthAtConnect)
 
     override fun requestHighConnectionPriority(): Boolean = peripheral?.requestHighConnectionPriority() == true
-
-    override fun requestBalancedConnectionPriority(): Boolean = peripheral?.requestBalancedConnectionPriority() == true
 
     override fun invalidateServiceCache(): Boolean = peripheral?.refreshGattCache() == true
 

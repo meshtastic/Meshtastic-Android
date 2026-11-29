@@ -100,8 +100,6 @@ class FakeBleConnection :
     override val device: BleDevice?
         get() = _device.value
 
-    override val deviceFlow: StateFlow<BleDevice?> = _device.asStateFlow()
-
     private val _connectionState = mutableStateFlow<BleConnectionState>(BleConnectionState.Disconnected())
     override val connectionState: StateFlow<BleConnectionState> = _connectionState.asStateFlow()
 

@@ -630,9 +630,6 @@ class SecureDfuTransportTest {
         override val device: BleDevice?
             get() = delegate.device
 
-        override val deviceFlow: StateFlow<BleDevice?>
-            get() = delegate.deviceFlow
-
         override val connectionState: StateFlow<BleConnectionState>
             get() = delegate.connectionState
 
