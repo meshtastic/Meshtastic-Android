@@ -724,9 +724,6 @@ class LegacyDfuTransportTest {
         override val device: BleDevice?
             get() = delegate.device
 
-        override val deviceFlow: StateFlow<BleDevice?>
-            get() = delegate.deviceFlow
-
         override val connectionState: StateFlow<BleConnectionState> =
             if (suppressDisconnectEmissions) {
                 DisconnectEmissionsSuppressedStateFlow(delegate.connectionState)

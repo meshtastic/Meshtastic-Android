@@ -57,7 +57,7 @@ kotlin {
             implementation(libs.jetbrains.lifecycle.runtime)
         }
 
-        // A browser cannot open raw TCP sockets (TcpTransport, mqtt-client-transport-tcp).
+        // A browser cannot open raw TCP sockets (mqtt-client-transport-tcp).
         getByName("nonWebMain").dependencies {
             api(libs.meshtastic.mqtt.client.transport.tcp)
         }

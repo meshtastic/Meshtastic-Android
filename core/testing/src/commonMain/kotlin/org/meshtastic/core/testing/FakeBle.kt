@@ -73,18 +73,10 @@ class FakeBleScanner :
     BleScanner {
     private val foundDevices = mutableSharedFlow<BleDevice>(replay = 10)
 
-    var lastScanServiceUuid: Uuid? = null
-        private set
-
-    var lastScanAddress: String? = null
-        private set
-
     /** Set false to stand in for a platform whose device identifier is not a MAC. */
     override var addressIsHardware: Boolean = true
 
     override fun scan(timeout: Duration, serviceUuid: Uuid?, address: String?): Flow<BleDevice> {
-        lastScanServiceUuid = serviceUuid
-        lastScanAddress = address
         return flow { emitAll(foundDevices) }
     }
 
@@ -99,8 +91,6 @@ class FakeBleConnection :
     private val _device = mutableStateFlow<BleDevice?>(null)
     override val device: BleDevice?
         get() = _device.value
-
-    override val deviceFlow: StateFlow<BleDevice?> = _device.asStateFlow()
 
     private val _connectionState = mutableStateFlow<BleConnectionState>(BleConnectionState.Disconnected())
     override val connectionState: StateFlow<BleConnectionState> = _connectionState.asStateFlow()
@@ -431,10 +421,6 @@ class FakeBluetoothRepository :
 
     fun setBluetoothEnabled(enabled: Boolean) {
         _state.value = _state.value.copy(enabled = enabled)
-    }
-
-    fun setHasPermissions(hasPermissions: Boolean) {
-        _state.value = _state.value.copy(hasPermissions = hasPermissions)
     }
 
     /** Replaces the devices the OS reports as already paired, in the order the platform returns them. */

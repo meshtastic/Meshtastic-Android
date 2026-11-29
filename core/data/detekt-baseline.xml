@@ -13,7 +13,6 @@
     <ID>AbstractClassCanBeInterface:AiFunctionResult.kt:SendMessageResult$SendMessageResult</ID>
     <ID>AbstractClassCanBeInterface:FuzzyNameResolver.kt:ChannelNameResult$ChannelNameResult</ID>
     <ID>AbstractClassCanBeInterface:FuzzyNameResolver.kt:NodeNameResult$NodeNameResult</ID>
-    <ID>AbstractClassCanBeInterface:MeshConfigFlowManagerImpl.kt:MeshConfigFlowManagerImpl.HandshakeState$HandshakeState</ID>
     <ID>AbstractClassCanBeInterface:RateLimiter.kt:RateLimitResult$RateLimitResult</ID>
     <ID>LongParameterList:AiFunctionProviderImpl.kt:AiFunctionProviderImpl</ID>
     <ID>NoNameShadowing:HistoryManagerImpl.kt:HistoryManagerImpl$wb</ID>

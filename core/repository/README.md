@@ -129,7 +129,7 @@ interface ServiceRepository :
     val clientNotification: StateFlow<ClientNotification?>
     val errorMessage: StateFlow<String?>
     val meshPacketFlow: Flow<MeshPacket>
-    // …plus lockdown state, lockdown token info and sessionAuthorized, with their setters
+    // …plus lockdown state and lockdown token info, with their setters
 }
 ```
 
@@ -171,7 +171,7 @@ core:repository
   ├── api → org.meshtastic:protobufs     (Maven, exported to consumers)
   ├── core:common
   ├── core:database
-  └── kotlinx.coroutines, atomicfu, kermit, androidx.paging.common
+  └── kotlinx.coroutines, kermit, androidx.paging.common
 ```
 
 ## Dependency Graph

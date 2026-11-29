@@ -528,9 +528,8 @@ fun ConnectionsScreen(
             selectedDevice != InterfaceId.MOCK.id.toString() && selectedDevice != InterfaceId.REPLAY.id.toString()
         val isManaged = localConfig.security?.is_managed == true
 
-        // Gate on LockdownState rather than sessionAuthorized. Pre-2.8 firmware and newer builds that
-        // do not include runtime lockdown support never enter that authentication flow, while an
-        // explicit DISABLED state also leaves sessionAuthorized false. None, Disabled, and Unlocked do
+        // Gate on LockdownState: pre-2.8 firmware and builds without runtime lockdown support never
+        // enter the authentication flow. None, Disabled, and Unlocked do
         // not withhold config writes on lockdown grounds; AwaitingResponse stays non-actionable until
         // firmware reports the result. Managed mode is a separate client policy: match the existing
         // settings behavior and suppress warnings only when SecurityConfig explicitly marks the device

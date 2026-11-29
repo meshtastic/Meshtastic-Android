@@ -63,12 +63,10 @@ class LockdownCoordinatorImpl(
     private var pendingMaxSessionSeconds: Int = 0
 
     override fun onConnect() = synchronized(lock) {
-        serviceRepository.setSessionAuthorized(false)
         resetTransientState()
     }
 
     override fun onDisconnect() = synchronized(lock) {
-        serviceRepository.setSessionAuthorized(false)
         serviceRepository.setLockdownTokenInfo(null)
         serviceRepository.setLockdownState(LockdownState.None)
         resetTransientState()
@@ -103,14 +101,12 @@ class LockdownCoordinatorImpl(
             }
         }
         resetTransientState()
-        serviceRepository.setSessionAuthorized(false)
         serviceRepository.setLockdownTokenInfo(null)
         serviceRepository.setLockdownState(LockdownState.Disabled)
     }
 
     private fun handleLockNowAcknowledged() {
         Logger.i { "Lockdown: Lock Now acknowledged — resetting session authorization" }
-        serviceRepository.setSessionAuthorized(false)
         resetTransientState()
         connectionManager.value.clearRadioConfig()
         serviceRepository.setLockdownState(LockdownState.LockNowAcknowledged)
@@ -185,7 +181,6 @@ class LockdownCoordinatorImpl(
             ),
         )
         serviceRepository.setLockdownState(LockdownState.Unlocked)
-        serviceRepository.setSessionAuthorized(true)
     }
 
     @Suppress("TooGenericExceptionCaught")

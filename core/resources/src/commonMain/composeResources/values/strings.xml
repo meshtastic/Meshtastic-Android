@@ -381,12 +381,8 @@
     <string name="connection_failure_pairing_required">The radio needs pairing. When the system asks for a PIN, enter the one on the radio's screen, or its fixed PIN if one is set.</string>
     <string name="connection_failure_unknown">Connection failed.</string>
     <string name="connection_phase_connecting">Connecting to the radio</string>
-    <string name="connection_phase_discovering_services">Checking the radio</string>
-    <string name="connection_phase_finding_device">Looking for the radio</string>
     <string name="connection_phase_handshake_config">Loading radio config</string>
     <string name="connection_phase_handshake_nodes">Loading node list</string>
-    <string name="connection_phase_pairing">Pairing</string>
-    <string name="connection_phase_subscribing">Setting up the connection</string>
     <plurals name="connection_retry_in">
         <item quantity="one">Retrying in %1$d second (attempt %2$d)</item>
         <item quantity="other">Retrying in %1$d seconds (attempt %2$d)</item>

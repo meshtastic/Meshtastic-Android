@@ -1,6 +1,6 @@
 # `:desktopApp` — Meshtastic Desktop
 
-The Compose Desktop host for the shared KMP module graph. It runs the same `core:*` modules and the same `feature:*` screens and Navigation 3 graphs as the Android app, and adds only what a JVM desktop needs: the window and tray, TCP, serial/USB and BLE transports, native notifications, and packaging.
+The Compose Desktop host for the shared KMP module graph. It runs the same `core:*` modules and the same `feature:*` screens and Navigation 3 graphs as the Android app, and adds only what a JVM desktop needs: the window and tray, native notifications, and packaging. Its TCP, serial/USB and BLE radio links come from `core:data` (`DesktopRadioLinks`).
 
 ## Quick Start
 

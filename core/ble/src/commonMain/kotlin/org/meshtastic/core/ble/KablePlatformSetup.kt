@@ -47,12 +47,6 @@ internal expect fun Peripheral.negotiatedMaxWriteLength(atConnect: Int?): Int?
 internal expect fun Peripheral.requestHighConnectionPriority(): Boolean
 
 /**
- * Requests balanced BLE connection priority (default ~30–50 ms interval) to reduce battery draw after latency-sensitive
- * operations complete. On platforms without an equivalent API (JVM/iOS) this is a no-op.
- */
-internal expect fun Peripheral.requestBalancedConnectionPriority(): Boolean
-
-/**
  * Clears the platform's cached GATT service table for the connected [Peripheral].
  *
  * On Android this is Kable's `AndroidPeripheral.refreshGattCache`, which invokes the hidden `BluetoothGatt.refresh()`.

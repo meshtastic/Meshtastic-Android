@@ -138,17 +138,7 @@ class FakeRadioInterfaceService(val serviceScope: CoroutineScope = MainScope()) 
     override fun sendPaced(session: RadioSessionContext, packet: MeshPacket): PacedMessageHandle? =
         clientForSession(session)?.sendPaced(packet)
 
-    /** Lockdown commands [tryLockdown] accepted, in order. */
-    val lockdownCommands = mutableListOf<LockdownAuth>()
-
-    /** Set to false to simulate the link refusing a lockdown command. */
-    var acceptLockdown: Boolean = true
-
-    override fun tryLockdown(session: RadioSessionContext, auth: LockdownAuth): Boolean {
-        if (!isSessionActive(session) || !acceptLockdown) return false
-        lockdownCommands += auth
-        return true
-    }
+    override fun tryLockdown(session: RadioSessionContext, auth: LockdownAuth): Boolean = isSessionActive(session)
 
     /** How many received frames were reported through [reportReceiveActivity]. */
     var receiveActivityReports = 0

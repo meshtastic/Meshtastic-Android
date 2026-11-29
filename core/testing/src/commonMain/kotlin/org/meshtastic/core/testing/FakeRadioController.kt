@@ -161,9 +161,6 @@ class FakeRadioController :
     /** When true, [setLocalConfig] throws — simulates the radio link dropping mid config write. */
     var throwOnSetLocalConfig: Boolean = false
 
-    /** Number of upcoming local-config writes to reject through the production queue-admission failure contract. */
-    var rejectLocalConfigWritesRemaining: Int = 0
-
     /** Number of upcoming local-channel writes to reject through the production queue-admission failure contract. */
     var rejectLocalChannelWritesRemaining: Int = 0
 
@@ -233,7 +230,6 @@ class FakeRadioController :
             throwOnSend = false
             onSendMessage = {}
             throwOnSetLocalConfig = false
-            rejectLocalConfigWritesRemaining = 0
             rejectLocalChannelWritesRemaining = 0
             requestNeighborInfoFailure = null
             setFavoriteFailure = null
@@ -306,10 +302,6 @@ class FakeRadioController :
 
     override suspend fun setLocalConfig(config: Config) {
         if (throwOnSetLocalConfig) error("Fake local config write failure")
-        if (rejectLocalConfigWritesRemaining > 0) {
-            rejectLocalConfigWritesRemaining--
-            throw PacketQueueRejectedException("Local config")
-        }
         configWrites.add(ConfigWrite(destination = null, config = config))
         settingsOperations.add(SettingsOperation.SetConfig(config))
     }
@@ -375,13 +367,10 @@ class FakeRadioController :
     /** What every admin write answers. */
     var writeResult: AdminResult<Unit> = AdminResult.Success(Unit)
 
-    /** Answers for reads, keyed by request kind (`getOwner`, `getConfig`, ...); a read without one times out. */
-    val readResults = mutableMapOf<String, AdminResult<*>>()
-
-    @Suppress("UNCHECKED_CAST")
+    /** Every read times out. */
     private fun <T> read(kind: String, destNum: Int, payload: Any?): AdminResult<T> {
         recordAdminRequest(kind, destNum, payload, packetId = null)
-        return (readResults[kind] ?: AdminResult.Timeout) as AdminResult<T>
+        return AdminResult.Timeout
     }
 
     private suspend fun recordConfigWrite(destNum: Int, config: Config, invokeStandaloneHook: Boolean) {
