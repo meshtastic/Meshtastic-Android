@@ -60,8 +60,8 @@ class FakeRadioController :
     override val connectionState: StateFlow<ConnectionState>
         field: MutableStateFlow<ConnectionState> = MutableStateFlow(ConnectionState.Disconnected)
 
-    private val _clientNotification = mutableStateFlow<ClientNotification?>(null)
-    override val clientNotification: StateFlow<ClientNotification?> = _clientNotification
+    override val clientNotification: StateFlow<ClientNotification?>
+        field: MutableStateFlow<ClientNotification?> = mutableStateFlow(null)
 
     val sentPackets = mutableListOf<DataPacket>()
     val favoritedNodes = mutableListOf<Int>()
@@ -191,8 +191,8 @@ class FakeRadioController :
     var gattCacheInvalidationRequested = false
         private set
 
-    private val _sessionGeneration = mutableStateFlow(0L)
-    override val sessionGeneration: StateFlow<Long> = _sessionGeneration
+    override val sessionGeneration: StateFlow<Long>
+        field: MutableStateFlow<Long> = mutableStateFlow(0L)
 
     private val deviceSwitchMutex = Mutex()
 
@@ -249,7 +249,7 @@ class FakeRadioController :
             gattCacheInvalidationRequested = false
             beforeRestoreLocalConfiguration = {}
             selectedDeviceAddress = null
-            _sessionGeneration.value = 0L
+            sessionGeneration.value = 0L
         }
     }
 
@@ -260,7 +260,7 @@ class FakeRadioController :
     }
 
     override fun clearClientNotification() {
-        _clientNotification.value = null
+        clientNotification.value = null
     }
 
     override suspend fun setFavorite(nodeNum: Int, favorite: Boolean) {
@@ -596,10 +596,10 @@ class FakeRadioController :
     }
 
     fun setSessionGeneration(generation: Long) {
-        _sessionGeneration.value = generation
+        sessionGeneration.value = generation
     }
 
     fun setClientNotification(notification: ClientNotification?) {
-        _clientNotification.value = notification
+        clientNotification.value = notification
     }
 }
