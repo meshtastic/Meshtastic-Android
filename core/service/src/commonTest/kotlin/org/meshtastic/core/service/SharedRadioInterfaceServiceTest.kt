@@ -42,6 +42,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.yield
 import org.meshtastic.core.common.state.RadioOperation
 import org.meshtastic.core.common.state.RadioOperationLock
 import org.meshtastic.core.di.CoroutineDispatchers
@@ -289,6 +290,7 @@ class SharedRadioInterfaceServiceTest {
 
         assertTrue(service.tryLockdown(session, LockdownAuth.Builder().build()))
         runCurrent()
+        yield() // the unconfined collector resumes only once this test body suspends
 
         assertEquals(listOf<MeshActivity>(MeshActivity.Send), seen)
     }
@@ -308,6 +310,7 @@ class SharedRadioInterfaceServiceTest {
 
         assertNotNull(service.sendPaced(session, text))
         runCurrent()
+        yield()
 
         assertEquals(emptyList(), seen)
     }
