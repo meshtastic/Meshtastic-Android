@@ -32,12 +32,21 @@ import org.meshtastic.sdk.RadioClient
 import org.meshtastic.sdk.TransportIdentity
 import org.meshtastic.sdk.testing.FakeRadioTransport
 
-/** A link whose client state each test sets, with a client that is never connected. */
-internal class FakeLink(val address: String) : RadioLink {
+/** A link whose client state each test sets; its client is never connected unless [clientScope] runs a handshake. */
+internal class FakeLink(val address: String, clientScope: CoroutineScope? = null) : RadioLink {
     override val client: RadioClient =
         RadioClient.Builder()
-            .transport(FakeRadioTransport(TransportIdentity("fake:$address")))
+            .transport(
+                FakeRadioTransport(
+                    TransportIdentity("fake:$address"),
+                    autoHandshake = clientScope != null,
+                    autoQueueStatus = clientScope != null,
+                    nodeNum = 1,
+                ),
+            )
             .storage(InMemoryStorageProvider())
+            .autoSyncTimeOnConnect(false)
+            .apply { clientScope?.let { coroutineContext(it.coroutineContext) } }
             .build()
 
     override val connection = MutableStateFlow<ConnectionState>(ConnectionState.Disconnected)
@@ -97,8 +106,11 @@ internal class FakeLinks : RadioLinks {
     /** Addresses that pass [isAddressValid] but whose link cannot be built. */
     val unopenable = mutableSetOf<String>()
 
+    /** When set, opened links carry a client that completes the handshake on this scope. */
+    var handshakeScope: CoroutineScope? = null
+
     override fun open(address: String, scope: CoroutineScope): RadioLink {
         check(address !in unopenable) { "No link can be built for this address" }
-        return FakeLink(address).also(opened::add)
+        return FakeLink(address, handshakeScope).also(opened::add)
     }
 }

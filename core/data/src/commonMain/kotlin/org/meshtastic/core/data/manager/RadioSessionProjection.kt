@@ -168,6 +168,7 @@ class RadioSessionProjection(
      * rows.
      */
     fun onOutboundPacket(packet: MeshPacket, session: RadioSessionContext) {
+        if (radioInterfaceService.isSessionActive(session)) radioInterfaceService.reportSendActivity()
         val decoded = packet.decoded ?: return
         val loggedPacket = packet.redacted()
         insertMeshLog(

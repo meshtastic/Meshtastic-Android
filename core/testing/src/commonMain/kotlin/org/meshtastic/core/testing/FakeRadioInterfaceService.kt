@@ -144,6 +144,14 @@ class FakeRadioInterfaceService(val serviceScope: CoroutineScope = MainScope()) 
         receiveActivityReports++
     }
 
+    /** How many outbound packets were reported through [reportSendActivity]. */
+    var sendActivityReports = 0
+        private set
+
+    override fun reportSendActivity() {
+        sendActivityReports++
+    }
+
     /** Broker messages handed to [deliverMqttProxy], in order. */
     val deliveredMqttProxyMessages = mutableListOf<MqttClientProxyMessage>()
 

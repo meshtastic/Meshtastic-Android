@@ -495,14 +495,8 @@ class SharedRadioInterfaceService(
         return safeCatching { send(link) }.onFailure { Logger.w(it) { "Active session handoff failed" } }.getOrNull()
     }
 
-    override fun sendPaced(session: RadioSessionContext, packet: MeshPacket): PacedMessageHandle? {
-        val (handle, linkScope) =
-            withAdmittedClient(session) { it.link.client.sendPaced(packet) to it.scope } ?: return null
-        linkScope.launch {
-            if (handle.awaitDispatch() && isSessionActive(session)) meshActivity.tryEmit(MeshActivity.Send)
-        }
-        return handle
-    }
+    override fun sendPaced(session: RadioSessionContext, packet: MeshPacket): PacedMessageHandle? =
+        withAdmittedClient(session) { it.link.client.sendPaced(packet) }
 
     override fun tryLockdown(session: RadioSessionContext, auth: LockdownAuth): Boolean {
         val sent = withAdmittedClient(session) { it.link.client.tryLockdown(auth) } == true
@@ -518,5 +512,9 @@ class SharedRadioInterfaceService(
 
     override fun reportReceiveActivity() {
         meshActivity.tryEmit(MeshActivity.Receive)
+    }
+
+    override fun reportSendActivity() {
+        meshActivity.tryEmit(MeshActivity.Send)
     }
 }
