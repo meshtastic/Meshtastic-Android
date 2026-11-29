@@ -250,6 +250,7 @@
     <string name="connected_sleeping">Mit Funkgerät verbunden, aber es ist im Schlafmodus</string>
     <string name="connecting">Wird verbunden</string>
     <!-- CONNECTION -->
+    <string name="connection_failed">Verbindung fehlgeschlagen</string>
     <string name="connection_status">Aktuelle Verbindungen:</string>
     <string name="connections">Verbindung</string>
     <string name="contrast">Kontrast</string>

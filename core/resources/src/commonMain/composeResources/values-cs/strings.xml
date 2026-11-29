@@ -295,6 +295,7 @@
     <string name="connected_sleeping">Připojené k uspanému vysílači</string>
     <string name="connecting">Připojování</string>
     <!-- CONNECTION -->
+    <string name="connection_failed">Připojení se nezdařilo</string>
     <string name="connection_status">Aktuální připojení:</string>
     <string name="connections">Připojení</string>
     <string name="contact_muted_snackbar">Ztlumeno %1$s</string>

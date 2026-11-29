@@ -273,6 +273,7 @@
     <string name="connected_sleeping">Ühendatud raadioga, aga see on unerežiimis</string>
     <string name="connecting">Ühendan</string>
     <!-- CONNECTION -->
+    <string name="connection_failed">Ühendus ebaõnnestus</string>
     <string name="connection_status">Praegused ühendused:</string>
     <string name="connections">Ühendus</string>
     <string name="contact_draft_prefix">Mustand: %1$s</string>

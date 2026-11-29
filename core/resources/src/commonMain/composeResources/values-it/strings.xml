@@ -253,6 +253,7 @@
     <string name="connected_sleeping">Connesso alla radio, ma sta dormendo</string>
     <string name="connecting">Connessione in corso</string>
     <!-- CONNECTION -->
+    <string name="connection_failed">Connessione non riuscita</string>
     <string name="connection_status">Connessioni attive:</string>
     <string name="connections">Connessione</string>
     <string name="contrast">Contrasto</string>
