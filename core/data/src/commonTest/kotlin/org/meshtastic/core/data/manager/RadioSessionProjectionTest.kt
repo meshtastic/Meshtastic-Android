@@ -561,6 +561,19 @@ class RadioSessionProjectionTest {
         assertFalse(row.raw_message.contains(secret.hex()))
     }
 
+    @Test
+    fun `an outbound packet pulses send only while its session is admitted`() = runTest {
+        val harness = Harness(backgroundScope)
+        val packet = MeshPacket.Builder().also { it.id = 7 }.build()
+
+        harness.projection.onOutboundPacket(packet, harness.session)
+        assertEquals(1, harness.radio.sendActivityReports, "an admitted session pulses even without a decoded payload")
+
+        harness.radio.disconnect()
+        harness.projection.onOutboundPacket(packet, harness.session)
+        assertEquals(1, harness.radio.sendActivityReports, "a session whose admission closed must not pulse")
+    }
+
     private fun lora(preset: Config.LoRaConfig.ModemPreset) = Config.Builder()
         .also { c ->
             c.lora =
