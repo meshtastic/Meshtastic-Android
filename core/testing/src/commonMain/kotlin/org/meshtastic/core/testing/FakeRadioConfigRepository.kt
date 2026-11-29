@@ -165,16 +165,6 @@ class FakeRadioConfigRepository :
         deviceProfileBacking.value = profile
     }
 
-    /** Directly sets the config emitted by [deviceUIConfigFlow]. */
-    fun setDeviceUIConfig(config: DeviceUIConfig?) {
-        deviceUIConfigBacking.value = config
-    }
-
-    /** Directly sets the map emitted by [loraRegionPresetMapFlow]. */
-    fun setLoraRegionPresetMap(map: LoRaRegionPresetMap?) {
-        loraRegionPresetMapBacking.value = map
-    }
-
     /** Directly sets the [ChannelSet] (bypasses [updateChannelSettings]/[replaceAllSettings]). */
     fun setChannelSet(channelSet: ChannelSet) {
         channelSetBacking.value = channelSet
