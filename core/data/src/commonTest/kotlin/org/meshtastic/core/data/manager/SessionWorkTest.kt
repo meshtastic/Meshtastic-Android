@@ -16,10 +16,13 @@
  */
 package org.meshtastic.core.data.manager
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.meshtastic.core.repository.RadioSessionContext
@@ -31,6 +34,7 @@ import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SessionWorkTest {
@@ -179,5 +183,41 @@ class SessionWorkTest {
         outer.join()
 
         assertTrue(nestedDone)
+    }
+
+    @Test
+    fun `stuck admitted work is cancelled at the ceiling and teardown completes`() = runTest {
+        val service = FakeRadioInterfaceService(backgroundScope)
+        service.setDeviceAddress("ble:active")
+        service.connect()
+        val session = assertNotNull(service.activeSession.value)
+        val never = CompletableDeferred<Unit>()
+        var cancelled = false
+        service.launchSessionWork(
+            backgroundScope,
+            session,
+            watchdogDispatcher = StandardTestDispatcher(testScheduler),
+        ) {
+            try {
+                never.await()
+            } catch (e: CancellationException) {
+                cancelled = true
+                throw e
+            }
+        }
+        val disconnect = launch { service.disconnect() }
+        runCurrent()
+
+        testScheduler.advanceTimeBy(SESSION_HANDLER_TIMEOUT - 1.milliseconds)
+        runCurrent()
+        assertFalse(cancelled, "work must run until the ceiling")
+        assertFalse(disconnect.isCompleted)
+
+        testScheduler.advanceTimeBy(1.milliseconds)
+        runCurrent()
+        disconnect.join()
+
+        assertTrue(cancelled, "the ceiling must cancel the stuck work")
+        assertNull(service.activeSession.value)
     }
 }

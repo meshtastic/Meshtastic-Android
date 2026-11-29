@@ -17,14 +17,19 @@
 package org.meshtastic.core.data.manager
 
 import co.touchlab.kermit.Logger
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import org.meshtastic.core.common.util.handledLaunch
@@ -53,12 +58,14 @@ internal suspend fun withHandlerTimeout(label: String, block: suspend () -> Unit
 
 /**
  * Runs [block] to completion as a child of [session]'s scope, so teardown joins it; [onRejected] runs instead when the
- * session is closed or closes before [block] starts.
+ * session is closed or closes before [block] starts. Admitted work is cancelled after [SESSION_HANDLER_TIMEOUT] so one
+ * stuck block cannot hang teardown's join; [watchdogDispatcher] keeps that timer off the caller's (virtual) clock.
  */
 internal fun RadioInterfaceService.launchSessionWork(
     scope: CoroutineScope,
     session: RadioSessionContext?,
     onRejected: () -> Unit = {},
+    watchdogDispatcher: CoroutineDispatcher = Dispatchers.Unconfined,
     block: suspend () -> Unit,
 ): Job {
     val admitted = session?.let { sessionScope(it) }
@@ -76,7 +83,22 @@ internal fun RadioInterfaceService.launchSessionWork(
                     onRejected()
                     return@handledLaunch
                 }
-                withContext(NonCancellable) { block() }
+                withContext(NonCancellable) {
+                    coroutineScope {
+                        val work = launch(start = CoroutineStart.UNDISPATCHED) { block() }
+                        val watchdog =
+                            launch(watchdogDispatcher) {
+                                delay(SESSION_HANDLER_TIMEOUT)
+                                Logger.e {
+                                    "Session work exceeded ${SESSION_HANDLER_TIMEOUT.inWholeMilliseconds}ms and was " +
+                                        "cancelled so teardown can finish"
+                                }
+                                work.cancel()
+                            }
+                        work.join()
+                        watchdog.cancel()
+                    }
+                }
             }
     }
 }
