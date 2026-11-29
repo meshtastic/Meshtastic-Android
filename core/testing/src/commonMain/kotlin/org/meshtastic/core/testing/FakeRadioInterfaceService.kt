@@ -78,20 +78,16 @@ class FakeRadioInterfaceService(val serviceScope: CoroutineScope = MainScope()) 
     override val connectionError: Flow<String>
         field: MutableSharedFlow<String> = MutableSharedFlow()
 
-    var connectCalled = false
-
     override val mockTransportEnabled: MutableStateFlow<Boolean> = MutableStateFlow(true)
 
     /** No capture asset in tests; flip per-test when exercising replay-gated behaviour. */
     override var isReplayTransportAvailable: Boolean = false
 
     override fun connect() {
-        connectCalled = true
         if (activeSession.value == null) admitSelectedSession()
     }
 
     override suspend fun disconnect() {
-        connectCalled = false
         revokeActiveSession()
     }
 

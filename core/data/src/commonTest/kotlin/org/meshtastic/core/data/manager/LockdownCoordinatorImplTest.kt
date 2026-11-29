@@ -341,7 +341,7 @@ class LockdownCoordinatorImplTest {
     }
 
     @Test
-    fun `UNLOCKED with savePassphrase throwing still authorizes session`() {
+    fun `UNLOCKED with savePassphrase throwing still reports unlocked`() {
         radioService.setDeviceAddress(testDeviceAddress)
         passphraseStore.saveThrows = RuntimeException("disk full")
         coordinator.submitPassphrase("mypass", boots = 10, hours = 0)

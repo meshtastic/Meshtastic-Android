@@ -168,10 +168,9 @@ internal constructor(
         private val AUTOCONNECT_FALLBACK_DELAY = 1.seconds
     }
 
-    private val deviceFlow = MutableStateFlow<BleDevice?>(null)
-
-    override val device: BleDevice?
-        get() = deviceFlow.value
+    @Volatile
+    override var device: BleDevice? = null
+        private set
 
     override val connectionState: StateFlow<BleConnectionState>
         field: MutableStateFlow<BleConnectionState> =
@@ -202,8 +201,6 @@ internal constructor(
         // peripheral construction and field assignment would strand `p` (Kable allocates
         // a per-peripheral scope + Bluetooth-state observer eagerly), so the cleanup,
         // assignment, and ActiveBleConnection update must complete as a single unit.
-        // deviceFlow.emit() is intentionally outside this block — making it
-        // non-cancellable could hang teardown on a slow collector.
         withContext(NonCancellable) {
             cleanUpPeripheral()
             peripheral = p
@@ -211,7 +208,7 @@ internal constructor(
             if (tracksActiveConnection) ActiveBleConnection.active = ActiveConnection(p, device.address)
         }
 
-        deviceFlow.emit(device)
+        this.device = device
 
         stateJob?.cancel()
         var hasStartedConnecting = false
@@ -315,7 +312,7 @@ internal constructor(
             ActiveBleConnection.active = null
         }
 
-        deviceFlow.emit(null)
+        device = null
     }
 
     // The caller's own cancellation is rethrown by ensureActive(); only a dead connection scope becomes

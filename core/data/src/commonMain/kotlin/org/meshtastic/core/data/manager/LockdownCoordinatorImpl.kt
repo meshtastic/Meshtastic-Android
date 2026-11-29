@@ -106,7 +106,7 @@ class LockdownCoordinatorImpl(
     }
 
     private fun handleLockNowAcknowledged() {
-        Logger.i { "Lockdown: Lock Now acknowledged — resetting session authorization" }
+        Logger.i { "Lockdown: Lock Now acknowledged" }
         resetTransientState()
         connectionManager.value.clearRadioConfig()
         serviceRepository.setLockdownState(LockdownState.LockNowAcknowledged)
