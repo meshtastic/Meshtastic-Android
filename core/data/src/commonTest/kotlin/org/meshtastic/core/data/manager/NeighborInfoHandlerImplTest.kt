@@ -16,8 +16,17 @@
  */
 package org.meshtastic.core.data.manager
 
+import dev.mokkery.MockMode
+import dev.mokkery.answering.returns
+import dev.mokkery.every
+import dev.mokkery.matcher.any
+import dev.mokkery.matcher.capture.capture
+import dev.mokkery.mock
+import kotlinx.coroutines.flow.MutableStateFlow
 import okio.ByteString.Companion.toByteString
 import org.meshtastic.core.model.Node
+import org.meshtastic.core.repository.NodeRepository
+import org.meshtastic.core.repository.ServiceRepository
 import org.meshtastic.core.testing.FakeNodeRepository
 import org.meshtastic.core.testing.FakeServiceRepository
 import org.meshtastic.proto.Data
@@ -86,7 +95,15 @@ class NeighborInfoHandlerImplTest {
 
     @Test
     fun `handleNeighborInfo names a neighbor by its local display name`() {
-        nodeRepository.setNodes(listOf(Node(num = 100, displayName = "Nickname", user = user("Alice", "AL"))))
+        // Kept on mocks: asserts call count (exactly one setNeighborInfoResponse), which the fake's StateFlow cannot.
+        val mockServiceRepository = mock<ServiceRepository>(MockMode.autofill)
+        val mockNodeRepository = mock<NodeRepository>(MockMode.autofill)
+        every { mockNodeRepository.nodeDBbyNum } returns
+            MutableStateFlow(mapOf(100 to Node(num = 100, displayName = "Nickname")))
+        every { mockNodeRepository.getUser(any<Int>()) } returns user("Alice", "AL")
+        val responses = mutableListOf<String?>()
+        every { mockServiceRepository.setNeighborInfoResponse(capture(responses)) } returns Unit
+        val mockedHandler = NeighborInfoHandlerImpl(mockServiceRepository, mockNodeRepository)
         val ni =
             NeighborInfo.Builder()
                 .also { wb ->
@@ -95,11 +112,10 @@ class NeighborInfoHandlerImplTest {
                 }
                 .build()
 
-        handler.handleNeighborInfo(createPacketWithNeighborInfo(from = myNodeNum, ni = ni))
+        mockedHandler.handleNeighborInfo(createPacketWithNeighborInfo(from = myNodeNum, ni = ni))
 
-        val response = serviceRepository.neighborInfoResponse.value.orEmpty()
-        assertTrue(response.contains("Nickname (AL)"))
-        assertFalse(response.contains("Alice (AL)"))
+        assertTrue(responses.single().orEmpty().contains("Nickname (AL)"))
+        assertFalse(responses.single().orEmpty().contains("Alice (AL)"))
     }
 
     @Test
