@@ -18,7 +18,7 @@ package org.meshtastic.feature.node.component
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import org.meshtastic.core.repository.MirrorFrame
+import org.meshtastic.sdk.DisplayImage
 import org.meshtastic.feature.node.model.GlbBounds
 
 @Composable
@@ -29,7 +29,7 @@ internal actual fun DeviceModelScene(
     modifier: Modifier,
     visible: Boolean,
     screen: GlbBounds?,
-    screenFrame: MirrorFrame?,
+    screenFrame: DisplayImage?,
 ) {
     if (visible) SceneViewerModelScene(glb, bounds, onError, modifier)
 }

@@ -62,9 +62,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
-import org.meshtastic.core.repository.MirrorFormat
-import org.meshtastic.core.repository.MirrorFrame
-import org.meshtastic.core.repository.MirrorPalette
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.mirror_active
 import org.meshtastic.core.resources.mirror_back
@@ -86,7 +83,10 @@ import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.core.ui.input.RemoteKey
 import org.meshtastic.core.ui.input.RemoteKeyHandler
 import org.meshtastic.core.ui.input.RemoteKeyboardSink
+import org.meshtastic.proto.DisplayFrame
 import org.meshtastic.proto.DisplayInfo
+import org.meshtastic.proto.DisplayPalette
+import org.meshtastic.sdk.DisplayImage
 
 // M3 comfortable target for remote-control keys (48dp minimum + breathing room).
 private val DPAD_KEY_SIZE = 56.dp
@@ -106,7 +106,7 @@ private val SIDE_BY_SIDE_MIN_WIDTH = 760.dp
 private fun MirrorHeaderRow(
     mirroring: Boolean,
     active: Boolean,
-    frame: MirrorFrame?,
+    frame: DisplayImage?,
     onToggle: (Boolean) -> Unit,
     onRefresh: () -> Unit,
 ) {
@@ -187,7 +187,7 @@ fun DisplayMirrorContent(modifier: Modifier = Modifier, viewModel: DisplayMirror
                     palette,
                     enabled = active,
                     // MUI (the only RGB565 source) feeds taps to its own virtual pointer, touch panel or not
-                    hasTouch = displayInfo?.has_touch == true || currentFrame.format == MirrorFormat.RGB565,
+                    hasTouch = displayInfo?.has_touch == true || currentFrame.format == DisplayFrame.Format.RGB565,
                     onEvent = viewModel::sendKey,
                     onTouch = viewModel::sendTouch,
                     onChar = viewModel::sendChar,
@@ -200,8 +200,8 @@ fun DisplayMirrorContent(modifier: Modifier = Modifier, viewModel: DisplayMirror
 @Suppress("LongParameterList")
 @Composable
 private fun MirrorWithControls(
-    frame: MirrorFrame,
-    palette: MirrorPalette?,
+    frame: DisplayImage,
+    palette: DisplayPalette?,
     enabled: Boolean,
     hasTouch: Boolean,
     onEvent: (Int) -> Unit,
@@ -249,8 +249,8 @@ private fun MirrorWithControls(
 @Composable
 @Suppress("LongParameterList")
 private fun MirrorSurface(
-    frame: MirrorFrame,
-    palette: MirrorPalette?,
+    frame: DisplayImage,
+    palette: DisplayPalette?,
     enabled: Boolean,
     hasTouch: Boolean,
     onEvent: (Int) -> Unit,
