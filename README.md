@@ -123,14 +123,14 @@ Most modules have their own README with details on their responsibilities, API s
 | Module | Description |
 |---|---|
 | [androidApp](androidApp/README.md) | Android application host — activity, manifest, flavors, root Koin graph |
-| [desktopApp](desktopApp/README.md) | Compose Desktop host — window, transports, packaging |
+| [desktopApp](desktopApp/README.md) | Compose Desktop host — window, tray, notifications, packaging |
 | [webApp](webApp/README.md) | Kotlin/Wasm browser host, opt-in with `-Pmeshtastic.web=true`: building, running and hosting it |
 | [core/domain](core/domain/README.md) | Business-logic use cases (radio config, sessions, exports) |
-| [core/repository](core/repository/README.md) | Data & infrastructure contracts (RadioTransport, NodeRepository, ServiceRepository) |
+| [core/repository](core/repository/README.md) | Data & infrastructure contracts (RadioLinks, NodeRepository, ServiceRepository) |
 | [core/takserver](core/takserver/README.md) | Meshtastic ↔ TAK (ATAK/iTAK) bridge — CoT server & conversion |
-| [core/ble](core/ble/README.md) | Multiplatform BLE transport (Kable) |
-| [core/network](core/network/README.md) | Internet comms: firmware metadata, map tiles, radio transports |
-| [core/data](core/data/README.md) | Repository layer — orchestrates DB, network, and service data |
+| [core/ble](core/ble/README.md) | Multiplatform BLE scanning, bonding and connections (Kable) |
+| [core/network](core/network/README.md) | Internet comms: firmware metadata, device resources, MQTT, network discovery |
+| [core/data](core/data/README.md) | Repository layer — orchestrates DB, network, and service data; radio links to the SDK transports and the demo and replay radios |
 | [core/database](core/database/README.md) | Room KMP local persistence |
 | [core/datastore](core/datastore/README.md) | DataStore preferences |
 | [core/service](core/service/README.md) | Meshtastic Android service abstractions |

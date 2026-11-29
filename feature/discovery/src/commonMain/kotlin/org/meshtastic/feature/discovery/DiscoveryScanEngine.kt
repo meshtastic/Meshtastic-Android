@@ -29,7 +29,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -40,7 +39,6 @@ import org.meshtastic.core.common.di.ApplicationCoroutineScope
 import org.meshtastic.core.common.state.OperationLease
 import org.meshtastic.core.common.state.RadioOperation
 import org.meshtastic.core.common.state.RadioOperationLock
-import org.meshtastic.core.common.util.latLongToMeter
 import org.meshtastic.core.common.util.nowMillis
 import org.meshtastic.core.database.dao.DiscoveryDao
 import org.meshtastic.core.database.entity.DiscoveredNodeEntity
@@ -49,9 +47,7 @@ import org.meshtastic.core.database.entity.DiscoverySessionEntity
 import org.meshtastic.core.database.entity.DiscoverySessionStatus
 import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.model.ChannelOption
-import org.meshtastic.core.model.ConnectionState
 import org.meshtastic.core.model.DataPacket
-import org.meshtastic.core.model.numChannels
 import org.meshtastic.core.model.util.anonymize
 import org.meshtastic.core.model.util.decodeOrNull
 import org.meshtastic.core.model.util.snrOrNull
@@ -71,6 +67,10 @@ import org.meshtastic.proto.NeighborInfo
 import org.meshtastic.proto.PortNum
 import org.meshtastic.proto.Position
 import org.meshtastic.proto.Telemetry
+import org.meshtastic.sdk.ConnectionState
+import org.meshtastic.sdk.LoRaFrequency
+import org.meshtastic.sdk.PositionUtils
+import kotlin.time.Duration.Companion.seconds
 import org.meshtastic.core.model.Channel as ChannelModel
 
 /**
@@ -98,17 +98,17 @@ class DiscoveryScanEngine(
 
     // region Public state
 
-    private val _scanState = MutableStateFlow<DiscoveryScanState>(DiscoveryScanState.Idle)
-    val scanState: StateFlow<DiscoveryScanState> = _scanState.asStateFlow()
+    val scanState: StateFlow<DiscoveryScanState>
+        field: MutableStateFlow<DiscoveryScanState> = MutableStateFlow(DiscoveryScanState.Idle)
 
-    private val _currentSession = MutableStateFlow<DiscoverySessionEntity?>(null)
-    val currentSession: StateFlow<DiscoverySessionEntity?> = _currentSession.asStateFlow()
+    val currentSession: StateFlow<DiscoverySessionEntity?>
+        field: MutableStateFlow<DiscoverySessionEntity?> = MutableStateFlow(null)
 
     override val isActive: Boolean
         get() =
-            _scanState.value !is DiscoveryScanState.Idle &&
-                _scanState.value !is DiscoveryScanState.Complete &&
-                _scanState.value !is DiscoveryScanState.Failed
+            scanState.value !is DiscoveryScanState.Idle &&
+                scanState.value !is DiscoveryScanState.Complete &&
+                scanState.value !is DiscoveryScanState.Failed
 
     // endregion
 
@@ -122,9 +122,9 @@ class DiscoveryScanEngine(
             discoveryDao = discoveryDao,
             homeRestorer = homeRestorer,
             applicationScope = applicationScope,
-            onSessionUpdated = { updated -> _currentSession.value = updated },
+            onSessionUpdated = { updated -> currentSession.value = updated },
             onTerminalCompleted = { outcome ->
-                _scanState.value = DiscoveryScanState.Complete(outcome)
+                scanState.value = DiscoveryScanState.Complete(outcome)
                 // Terminal cleanup has restored the home preset by now, so the radio is back where the user left it.
                 // Releasing any earlier — when the scan scope is cancelled — would drop the protection during the
                 // restore itself. Safe to run twice: the coordinator may republish a corrected outcome.
@@ -248,13 +248,13 @@ class DiscoveryScanEngine(
             if (isActive) {
                 Logger.w { "DiscoveryScanEngine: scan already active, ignoring startScan" }
             } else if (!isScanPreparationCurrent(deviceAddress, sessionGeneration)) {
-                _scanState.value = DiscoveryScanState.Failed("Selected radio changed while preparing the scan")
+                scanState.value = DiscoveryScanState.Failed("Selected radio changed while preparing the scan")
             } else if (homeRestorer.hasUnsatisfiedRestoreFor(meshPrefs.deviceAddress.value)) {
                 // Interrupted-session recovery registers its restore under this mutex. Re-check here so a restore that
                 // won the race after the first wait cannot retune the radio underneath this scan.
-                _scanState.value = DiscoveryScanState.Failed("Home configuration restoration is incomplete")
+                scanState.value = DiscoveryScanState.Failed("Home configuration restoration is incomplete")
             } else {
-                _scanState.value = DiscoveryScanState.Preparing
+                scanState.value = DiscoveryScanState.Preparing
                 // A public-preset target on a custom primary swaps it to the default public channel, so that scan
                 // needs the same restore as a beacon-channel one.
                 val requiresPrimaryRestore =
@@ -301,18 +301,18 @@ class DiscoveryScanEngine(
     }
 
     private suspend fun readInitialConfigSnapshot(): Pair<Config.LoRaConfig?, ChannelSettings?>? =
-        withTimeoutOrNull(CONFIG_SNAPSHOT_TIMEOUT_MS) {
+        withTimeoutOrNull(CONFIG_SNAPSHOT_TIMEOUT) {
             radioConfigRepository.localConfigFlow.first().lora to
                 radioConfigRepository.channelSetFlow.first().settings.firstOrNull()
         }
 
     private suspend fun refuseScan(reason: String) {
-        mutex.withLock { if (!isActive) _scanState.value = DiscoveryScanState.Failed(reason) }
+        mutex.withLock { if (!isActive) scanState.value = DiscoveryScanState.Failed(reason) }
     }
 
     private fun refuseUnrestorableScanLocked(reason: String) {
         Logger.w { "DiscoveryScanEngine: refusing unrestorable scan: $reason" }
-        _scanState.value = DiscoveryScanState.Failed(reason)
+        scanState.value = DiscoveryScanState.Failed(reason)
     }
 
     private suspend fun prepareScanLocked(
@@ -355,14 +355,14 @@ class DiscoveryScanEngine(
             sessionDeviceAddress = null
             originalLoRaConfig = null
             originalPrimaryChannel = null
-            _scanState.value = DiscoveryScanState.Failed("Selected radio changed while preparing the scan")
+            scanState.value = DiscoveryScanState.Failed("Selected radio changed while preparing the scan")
             return
         }
         sessionId = insertedSessionId
         sessionDeviceAddress = deviceAddress
-        _currentSession.value = session.copy(id = sessionId)
+        currentSession.value = session.copy(id = sessionId)
         collectorRegistry.collector = this
-        _scanState.value = DiscoveryScanState.Shifting(targets.first().label)
+        scanState.value = DiscoveryScanState.Shifting(targets.first().label)
         currentPresetName = targets.first().label
         totalDwellSeconds = dwellDurationSeconds
         currentDwellPersisted = false
@@ -392,13 +392,13 @@ class DiscoveryScanEngine(
         val request = mutex.withLock {
             if (!isActive) {
                 null
-            } else if (_scanState.value is DiscoveryScanState.Analysis) {
+            } else if (scanState.value is DiscoveryScanState.Analysis) {
                 Logger.i { "DiscoveryScanEngine: ignoring stop after terminal analysis has started" }
                 null
             } else {
-                if (_scanState.value !is DiscoveryScanState.Cancelling) {
+                if (scanState.value !is DiscoveryScanState.Cancelling) {
                     Logger.i { "DiscoveryScanEngine: stopping scan" }
-                    _scanState.value = DiscoveryScanState.Cancelling
+                    scanState.value = DiscoveryScanState.Cancelling
                 }
                 // Freeze the scan generation before snapshotting its restore plan.
                 // No later target shift may race this terminal request.
@@ -427,8 +427,8 @@ class DiscoveryScanEngine(
                 Logger.w { "DiscoveryScanEngine: ignoring reset while scan cleanup is still active" }
                 return
             }
-            _currentSession.value = null
-            _scanState.value = DiscoveryScanState.Idle
+            currentSession.value = null
+            scanState.value = DiscoveryScanState.Idle
             releaseScanLease()
         } finally {
             mutex.unlock()
@@ -440,7 +440,7 @@ class DiscoveryScanEngine(
     // region DiscoveryPacketCollector
 
     override suspend fun onPacketReceived(meshPacket: MeshPacket, dataPacket: DataPacket) {
-        if (_scanState.value !is DiscoveryScanState.Dwell) return
+        if (scanState.value !is DiscoveryScanState.Dwell) return
         val fromNum = meshPacket.from.toLong()
         val portNum = meshPacket.decoded?.portnum ?: return
 
@@ -502,7 +502,7 @@ class DiscoveryScanEngine(
                     collectedNodes.clear()
                     deviceMetricsLog.clear()
                     lastLocalStats = null
-                    _scanState.value = DiscoveryScanState.Shifting(target.label)
+                    scanState.value = DiscoveryScanState.Shifting(target.label)
                     true
                 }
             }
@@ -543,7 +543,7 @@ class DiscoveryScanEngine(
         // Elect normal completion under the same mutex used by stopScan so a late stop cannot replace its outcome.
         val request = mutex.withLock {
             collectorRegistry.collector = null
-            _scanState.value = DiscoveryScanState.Analysis
+            scanState.value = DiscoveryScanState.Analysis
             terminalRequestLocked(
                 pendingStatus = DiscoverySessionStatus.RESTORE_PENDING_COMPLETE,
                 outcome = DiscoveryScanState.CompletionOutcome.Success,
@@ -559,10 +559,10 @@ class DiscoveryScanEngine(
     /** Common cleanup path when a scan step fails mid-loop. */
     private suspend fun pauseAndAbort(persistPartialDwell: Boolean = false) {
         val request = mutex.withLock {
-            if (_scanState.value is DiscoveryScanState.Cancelling) {
+            if (scanState.value is DiscoveryScanState.Cancelling) {
                 null
             } else {
-                _scanState.value = DiscoveryScanState.Analysis
+                scanState.value = DiscoveryScanState.Analysis
                 terminalRequestLocked(
                     pendingStatus = DiscoverySessionStatus.RESTORE_PENDING_FAILED,
                     outcome = DiscoveryScanState.CompletionOutcome.Failed,
@@ -622,7 +622,8 @@ class DiscoveryScanEngine(
             // Bound the pinned slot against the config we are about to apply, not the one we are leaving: a nonzero
             // channel_num is taken verbatim, so an unaddressable slot would tune the scan to a frequency that does
             // not exist. Zero puts us back on deriving it from the offered name.
-            val frequencySlot = target.frequencySlot?.takeIf { it in 1..targetLora.numChannels } ?: 0
+            val frequencySlot =
+                target.frequencySlot?.takeIf { it in 1..LoRaFrequency.plan(targetLora, "").numChannels } ?: 0
             radioController.setLocalConfig(
                 Config.Builder()
                     .also { wb ->
@@ -675,7 +676,7 @@ class DiscoveryScanEngine(
 
     private suspend fun waitForConnection(): Boolean {
         val result =
-            withTimeoutOrNull(RECONNECT_TIMEOUT_MS) {
+            withTimeoutOrNull(RECONNECT_TIMEOUT) {
                 serviceRepository.connectionState.first { it is ConnectionState.Connected }
             }
         return result != null
@@ -687,10 +688,11 @@ class DiscoveryScanEngine(
      */
     private suspend fun requestNeighborInfoAtDwellBoundary() {
         val myNodeNum = nodeRepository.myNodeInfo.value?.myNodeNum ?: return
-        val packetId = radioController.generatePacketId()
         try {
-            radioController.requestNeighborInfo(packetId, myNodeNum)
-            Logger.d { "DiscoveryScanEngine: requested NeighborInfo from local node $myNodeNum (packetId=$packetId)" }
+            val request = radioController.requestNeighborInfo(myNodeNum)
+            Logger.d {
+                "DiscoveryScanEngine: requested NeighborInfo from local node $myNodeNum (packetId=${request.requestId})"
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
@@ -714,7 +716,7 @@ class DiscoveryScanEngine(
                     )
                 canContinue = transitionScanState(dwellState)
                 if (canContinue) {
-                    delay(TICK_INTERVAL_MS)
+                    delay(TICK_INTERVAL)
                     remaining--
                 }
             }
@@ -723,13 +725,12 @@ class DiscoveryScanEngine(
     }
 
     /** Caller must hold [mutex]. Terminal states are intentionally excluded even though Cancelling is active. */
-    private fun canAdvanceScanLocked(): Boolean = isActive &&
-        _scanState.value !is DiscoveryScanState.Cancelling &&
-        _scanState.value !is DiscoveryScanState.Analysis
+    private fun canAdvanceScanLocked(): Boolean =
+        isActive && scanState.value !is DiscoveryScanState.Cancelling && scanState.value !is DiscoveryScanState.Analysis
 
     private suspend fun transitionScanState(state: DiscoveryScanState): Boolean = mutex.withLock {
         if (!canAdvanceScanLocked()) return@withLock false
-        _scanState.value = state
+        scanState.value = state
         true
     }
 
@@ -906,7 +907,7 @@ class DiscoveryScanEngine(
         val lon = longitude
         val distance =
             if (lat != null && lon != null && hasValidCoordinates(lat, lon) && hasValidCoordinates(userLat, userLon)) {
-                latLongToMeter(userLat, userLon, lat, lon)
+                PositionUtils.distance(userLat, userLon, lat, lon)
             } else {
                 null
             }
@@ -969,7 +970,7 @@ class DiscoveryScanEngine(
         awaitRestore: Boolean,
         generateAi: Boolean,
     ): DiscoveryTerminalRequest {
-        val session = _currentSession.value
+        val session = currentSession.value
         val finalStatus = finalStatusForPendingStatus(pendingStatus)
         val config = session?.homeLoraConfig ?: originalLoRaConfig
         val primaryChannel = session?.homePrimaryChannel ?: originalPrimaryChannel
@@ -1031,7 +1032,7 @@ class DiscoveryScanEngine(
     // endregion
 
     companion object {
-        private const val CONFIG_SNAPSHOT_TIMEOUT_MS = 5_000L
+        private val CONFIG_SNAPSHOT_TIMEOUT = 5.seconds
 
         /**
          * The default public channel is the empty name with the one-byte default key. Only the empty name moves with
@@ -1051,8 +1052,8 @@ class DiscoveryScanEngine(
             }
             .build()
 
-        private const val RECONNECT_TIMEOUT_MS = 60_000L
-        private const val TICK_INTERVAL_MS = 1_000L
+        private val RECONNECT_TIMEOUT = 60.seconds
+        private val TICK_INTERVAL = 1.seconds
         private const val POSITION_DIVISOR = 1e7
         private const val MIN_DEVICE_METRICS_PACKETS = 2
         private const val PERCENT_MULTIPLIER = 100.0

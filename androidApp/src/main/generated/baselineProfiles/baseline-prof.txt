@@ -39773,7 +39773,6 @@ Lorg/meshtastic/core/domain/usecase/settings/InstallProfileUseCase;
 Lorg/meshtastic/core/domain/usecase/settings/IsOtaCapableUseCase;
 Lorg/meshtastic/core/domain/usecase/settings/IsOtaCapableUseCaseImpl;
 Lorg/meshtastic/core/domain/usecase/settings/ProcessRadioResponseUseCase;
-Lorg/meshtastic/core/domain/usecase/settings/RadioConfigUseCase;
 Lorg/meshtastic/core/domain/usecase/settings/SetMeshLogSettingsUseCase;
 Lorg/meshtastic/core/model/Channel;
 HSPLorg/meshtastic/core/model/Channel;-><clinit>()V
@@ -41026,7 +41025,7 @@ HSPLorg/meshtastic/core/repository/NodeRestartTracker$Companion;-><init>()V
 HSPLorg/meshtastic/core/repository/NodeRestartTracker$Companion;-><init>(Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 Lorg/meshtastic/core/repository/NotificationPrefs;
 Lorg/meshtastic/core/repository/PacketHandler;
-Lorg/meshtastic/core/repository/PacketQueueRejectedException;
+Lorg/meshtastic/core/repository/RadioRequestRejectedException;
 Lorg/meshtastic/core/repository/PacketRepository;
 Lorg/meshtastic/core/repository/PhoneLocationProvider;
 Lorg/meshtastic/core/repository/PlatformAnalytics;

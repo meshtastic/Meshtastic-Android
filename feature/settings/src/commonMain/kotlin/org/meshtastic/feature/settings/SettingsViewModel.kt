@@ -19,7 +19,6 @@ package org.meshtastic.feature.settings
 import androidx.lifecycle.ViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -35,7 +34,6 @@ import org.meshtastic.core.domain.usecase.settings.ExportDataUseCase
 import org.meshtastic.core.domain.usecase.settings.ExportNodeDatabaseUseCase
 import org.meshtastic.core.domain.usecase.settings.IsOtaCapableUseCase
 import org.meshtastic.core.domain.usecase.settings.SetMeshLogSettingsUseCase
-import org.meshtastic.core.model.ConnectionState
 import org.meshtastic.core.model.MyNodeInfo
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.NodeListDensity
@@ -49,6 +47,7 @@ import org.meshtastic.core.repository.UiPrefs
 import org.meshtastic.core.ui.viewmodel.safeLaunch
 import org.meshtastic.core.ui.viewmodel.stateInWhileSubscribed
 import org.meshtastic.proto.LocalConfig
+import org.meshtastic.sdk.ConnectionState
 
 @KoinViewModel
 @Suppress("LongParameterList", "TooManyFunctions")
@@ -140,20 +139,20 @@ class SettingsViewModel(
     fun setNewWaypointsEnabled(enabled: Boolean) = notificationPrefs.setNewWaypointsEnabled(enabled)
 
     // MeshLog retention period (bounded by MeshLogPrefsImpl constants)
-    private val _meshLogRetentionDays = MutableStateFlow(meshLogPrefs.retentionDays.value)
-    val meshLogRetentionDays: StateFlow<Int> = _meshLogRetentionDays.asStateFlow()
+    val meshLogRetentionDays: StateFlow<Int>
+        field: MutableStateFlow<Int> = MutableStateFlow(meshLogPrefs.retentionDays.value)
 
-    private val _meshLogLoggingEnabled = MutableStateFlow(meshLogPrefs.loggingEnabled.value)
-    val meshLogLoggingEnabled: StateFlow<Boolean> = _meshLogLoggingEnabled.asStateFlow()
+    val meshLogLoggingEnabled: StateFlow<Boolean>
+        field: MutableStateFlow<Boolean> = MutableStateFlow(meshLogPrefs.loggingEnabled.value)
 
     fun setMeshLogRetentionDays(days: Int) {
         setMeshLogSettingsUseCase.setRetentionDays(days)
-        _meshLogRetentionDays.value = days.coerceIn(MeshLogPrefs.MIN_RETENTION_DAYS, MeshLogPrefs.MAX_RETENTION_DAYS)
+        meshLogRetentionDays.value = days.coerceIn(MeshLogPrefs.MIN_RETENTION_DAYS, MeshLogPrefs.MAX_RETENTION_DAYS)
     }
 
     fun setMeshLogLoggingEnabled(enabled: Boolean) {
         setMeshLogSettingsUseCase.setLoggingEnabled(enabled)
-        _meshLogLoggingEnabled.value = enabled
+        meshLogLoggingEnabled.value = enabled
     }
 
     fun setProvideLocation(value: Boolean) {

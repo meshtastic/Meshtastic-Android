@@ -25,10 +25,8 @@ import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asFlow
-import kotlinx.coroutines.flow.asSharedFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
@@ -41,7 +39,6 @@ import kotlinx.coroutines.flow.onEach
 import org.jetbrains.compose.resources.StringResource
 import org.koin.core.annotation.KoinViewModel
 import org.meshtastic.core.common.util.CommonUri
-import org.meshtastic.core.model.ConnectionState
 import org.meshtastic.core.model.EventFirmwareEdition
 import org.meshtastic.core.model.MeshActivity
 import org.meshtastic.core.model.MyNodeInfo
@@ -80,6 +77,7 @@ import org.meshtastic.core.ui.util.SnackbarManager
 import org.meshtastic.proto.ChannelSet
 import org.meshtastic.proto.ClientNotification
 import org.meshtastic.proto.SharedContact
+import org.meshtastic.sdk.ConnectionState
 
 /**
  * Shared base for the application-level ViewModel.
@@ -111,31 +109,19 @@ class UIViewModel(
     /** True while the connected node is expected to be mid-restart (reboot-applying config save or reboot command). */
     val nodeRestartExpected: StateFlow<Boolean> = nodeRestartTracker.restartExpected
 
-    /**
-     * True while the handshake-stall watchdog is force-reconnecting the transport, so the UI can present the transient
-     * Disconnected window as an in-progress recovery rather than a user-visible disconnect. Same signal contract as
-     * [ConnectionsViewModel.connectionStatus]'s RECONNECTING case.
-     */
-    val watchdogReconnectInFlight: StateFlow<Boolean> =
-        combine(serviceRepository.connectionState, serviceRepository.connectionProgress) { state, progress ->
-            state is ConnectionState.Disconnected && progress == ServiceRepository.RECONNECTING_PROGRESS_TEXT
-        }
-            .distinctUntilChanged()
-            .stateInWhileSubscribed(initialValue = false)
-
-    private val _navigationDeepLink = MutableSharedFlow<List<NavKey>>(replay = 1)
-    val navigationDeepLink = _navigationDeepLink.asSharedFlow()
+    val navigationDeepLink: SharedFlow<List<NavKey>>
+        field: MutableSharedFlow<List<NavKey>> = MutableSharedFlow(replay = 1)
 
     /**
      * Clears the buffered deep link once its collector has applied it to the backstack.
      *
-     * [_navigationDeepLink] replays its last value so a deep link emitted before the collector subscribes (e.g. on cold
+     * [navigationDeepLink] replays its last value so a deep link emitted before the collector subscribes (e.g. on cold
      * start) isn't lost. But this ViewModel is Activity-scoped and survives configuration changes, while the collecting
      * `LaunchedEffect` does not — without this, a device rotation after a deep link re-subscribes and replays the same
      * value, duplicate-appending it onto [MultiBackstack]'s current tab.
      */
     fun onDeepLinkHandled() {
-        _navigationDeepLink.resetReplayCache()
+        navigationDeepLink.resetReplayCache()
     }
 
     /**
@@ -151,7 +137,7 @@ class UIViewModel(
         // Try navigation routing first
         val navKeys = DeepLinkRouter.route(uri)
         if (navKeys != null) {
-            _navigationDeepLink.tryEmit(navKeys)
+            navigationDeepLink.tryEmit(navKeys)
             return
         }
 
@@ -216,12 +202,12 @@ class UIViewModel(
 
     val currentDeviceAddressFlow: StateFlow<String?> = radioInterfaceService.currentDeviceAddressFlow
 
-    private val _scrollToTopEventFlow =
-        MutableSharedFlow<ScrollToTopEvent>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
-    val scrollToTopEventFlow: Flow<ScrollToTopEvent> = _scrollToTopEventFlow.asFlow()
+    val scrollToTopEventFlow: Flow<ScrollToTopEvent>
+        field: MutableSharedFlow<ScrollToTopEvent> =
+        MutableSharedFlow(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
     fun emitScrollToTopEvent(event: ScrollToTopEvent) {
-        _scrollToTopEventFlow.tryEmit(event)
+        scrollToTopEventFlow.tryEmit(event)
     }
 
     fun tracerouteMapAvailability(forwardRoute: List<Int>, returnRoute: List<Int>): TracerouteMapAvailability =
@@ -323,12 +309,11 @@ class UIViewModel(
         Logger.d { "UIViewModel created" }
     }
 
-    private val _sharedContactRequested: MutableStateFlow<SharedContact?> = MutableStateFlow(null)
     val sharedContactRequested: StateFlow<SharedContact?>
-        get() = _sharedContactRequested.asStateFlow()
+        field: MutableStateFlow<SharedContact?> = MutableStateFlow(null)
 
     fun setSharedContactRequested(contact: SharedContact?) {
-        _sharedContactRequested.value = contact
+        sharedContactRequested.value = contact
         if (contact != null) notifyImportPendingIfNotConnected(Res.string.import_pending_contact_connect)
     }
 
@@ -343,19 +328,18 @@ class UIViewModel(
 
     /** Clears the pending shared contact request. */
     fun clearSharedContactRequested() {
-        _sharedContactRequested.value = null
+        sharedContactRequested.value = null
     }
 
     /** Canonical app-level connection state, sourced from [ServiceRepository.connectionState]. */
     val connectionState
         get() = serviceRepository.connectionState
 
-    private val _requestChannelSet = MutableStateFlow<ChannelSet?>(null)
     val requestChannelSet: StateFlow<ChannelSet?>
-        get() = _requestChannelSet
+        field: MutableStateFlow<ChannelSet?> = MutableStateFlow(null)
 
     fun setRequestChannelSet(channelSet: ChannelSet?) {
-        _requestChannelSet.value = channelSet
+        requestChannelSet.value = channelSet
         if (channelSet != null) notifyImportPendingIfNotConnected(Res.string.import_pending_channels_connect)
     }
 
@@ -363,7 +347,7 @@ class UIViewModel(
 
     /** Clears the pending channel set import request. */
     fun clearRequestChannelUrl() {
-        _requestChannelSet.value = null
+        requestChannelSet.value = null
     }
 
     override fun onCleared() {

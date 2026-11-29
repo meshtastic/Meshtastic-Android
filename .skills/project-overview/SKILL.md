@@ -27,8 +27,8 @@ Module directory, namespacing conventions, environment setup, and troubleshootin
 | `core:datastore` | Multiplatform DataStore for preferences. |
 | `core:repository` | High-level domain interfaces (e.g., `NodeRepository`, `LocationRepository`). |
 | `core:domain` | Pure KMP business logic and UseCases. |
-| `core:data` | Core manager implementations and data orchestration. |
-| `core:network` | KMP networking layer using Ktor, MQTT abstractions, and shared transport (`StreamFrameCodec`, `TcpTransport`, `WebSocketRadioTransport`, `SerialTransport`, `BleRadioTransport`). |
+| `core:data` | Core manager implementations and data orchestration. Includes `BaseRadioLinks` and the platform `*RadioLinks`, which open the SDK's BLE, TCP, serial and WebSocket transports, and the demo radios (`MockRadioTransport`, `ReplayRadioTransport`) under `radio/sim`. |
+| `core:network` | KMP networking layer: Ktor HTTP clients, MQTT. |
 | `core:di` | Common DI qualifiers and dispatchers. |
 | `core:navigation` | Shared navigation keys/routes for Navigation 3 using `@Serializable sealed interface` hierarchies. `DeepLinkRouter` for typed backstack synthesis, and `MeshtasticNavSavedStateConfig` with `subclassesOfSealed()` for automatic polymorphic backstack persistence. |
 | `core:ui` | Shared Compose UI components (`MeshtasticAppShell`, `MeshtasticNavDisplay`, `MeshtasticNavigationSuite`, `AlertHost`, `SharedDialogs`, `PlaceholderScreen`, `MainAppBar`, dialogs, preferences) and platform abstractions. |
@@ -50,7 +50,7 @@ Module directory, namespacing conventions, environment setup, and troubleshootin
 | `feature/wifi-provision` | KMP WiFi provisioning via BLE (Nymea protocol). Uses `core:ble` Kable abstractions. |
 | `feature/firmware` | Fully KMP firmware update system: Unified OTA (BLE + WiFi), native Nordic Secure DFU protocol (pure KMP), USB/UF2 updates, and `FirmwareRetriever` with manifest-based resolution. Desktop is a first-class target. |
 | `webApp/` | Compose Multiplatform web (Kotlin/Wasm) application, opt-in with `-Pmeshtastic.web=true -Dorg.gradle.isolated-projects=false`. Web Bluetooth, Web Serial and WebSocket transports, OPFS database, PWA service worker (`webApp/README.md`). |
-| `desktopApp/` | Compose Desktop application. Thin host shell relying on feature modules for shared UI. Full Koin DI graph, TCP, Serial/USB, and BLE transports. Versioning via `config.properties` + `GitVersionValueSource`. A debug build serves a loopback MCP server on the radio layer when `MESHTASTIC_MCP_PORT` is set (`desktop/mcp/DesktopMcpServer.kt`). |
+| `desktopApp/` | Compose Desktop application. Thin host shell relying on feature modules for shared UI. Full Koin DI graph; its TCP, Serial/USB and BLE links come from `core:data`'s `DesktopRadioLinks`. Versioning via `config.properties` + `GitVersionValueSource`. A debug build serves a loopback MCP server on the radio layer when `MESHTASTIC_MCP_PORT` is set (`desktop/mcp/DesktopMcpServer.kt`). |
 
 ## Namespacing
 - **Standard:** Use the `org.meshtastic.*` namespace for all code.

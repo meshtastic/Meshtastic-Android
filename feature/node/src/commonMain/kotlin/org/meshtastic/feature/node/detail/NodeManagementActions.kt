@@ -30,9 +30,9 @@ import org.meshtastic.core.model.effectiveLongName
 import org.meshtastic.core.model.normalizeDisplayName
 import org.meshtastic.core.repository.LocalNodeUnavailableException
 import org.meshtastic.core.repository.NodeRepository
-import org.meshtastic.core.repository.PacketQueueRejectedException
 import org.meshtastic.core.repository.PlatformAnalytics
 import org.meshtastic.core.repository.RadioController
+import org.meshtastic.core.repository.RadioRequestRejectedException
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.UiText
 import org.meshtastic.core.resources.favorite
@@ -86,8 +86,7 @@ constructor(
 
     open suspend fun removeNode(nodeNum: Int) {
         Logger.i { "Removing node '$nodeNum'" }
-        val packetId = radioController.generatePacketId()
-        radioController.removeByNodenum(packetId, nodeNum)
+        radioController.removeByNodenum(nodeNum)
         nodeRepository.deleteNode(nodeNum)
     }
 
@@ -162,10 +161,10 @@ constructor(
                     true
                 } catch (e: CancellationException) {
                     throw e
-                } catch (e: PacketQueueRejectedException) {
+                } catch (e: RadioRequestRejectedException) {
                     showNodeRequestFailure(
                         e,
-                        "Node management operation '$operation' rejected by outbound packet queue",
+                        "Node management operation '$operation' rejected by the radio session",
                         snackbarManager,
                         resolveUiText,
                     )

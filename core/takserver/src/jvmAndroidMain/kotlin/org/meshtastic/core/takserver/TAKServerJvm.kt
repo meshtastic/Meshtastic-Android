@@ -25,7 +25,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -86,11 +85,11 @@ internal class TAKServerJvm(
      */
     private val pendingSockets = mutableSetOf<Socket>()
 
-    private val _connectionCount = MutableStateFlow(0)
-    override val connectionCount: StateFlow<Int> = _connectionCount.asStateFlow()
+    override val connectionCount: StateFlow<Int>
+        field: MutableStateFlow<Int> = MutableStateFlow(0)
 
-    private val _rejectedConnectionCount = MutableStateFlow(0)
-    override val rejectedConnectionCount: StateFlow<Int> = _rejectedConnectionCount.asStateFlow()
+    override val rejectedConnectionCount: StateFlow<Int>
+        field: MutableStateFlow<Int> = MutableStateFlow(0)
 
     /** The port the listener is bound to, or null when not running. Lets tests bind port 0 and discover the result. */
     internal val boundPort: Int?
@@ -122,7 +121,7 @@ internal class TAKServerJvm(
                 }
             serverSocket = boundSocket
             running = true
-            _rejectedConnectionCount.value = 0
+            rejectedConnectionCount.value = 0
             Logger.i { "TAK Server listening on 127.0.0.1:${boundSocket.localPort} (TLS, mTLS enforced)" }
 
             acceptJob = scope.launch(dispatchers.io) { acceptLoop() }
@@ -168,7 +167,7 @@ internal class TAKServerJvm(
                 if (running) {
                     Logger.w(e) { "TAK server accept loop iteration failed: ${e.message}" }
                 }
-                delay(TAK_ACCEPT_LOOP_DELAY_MS)
+                delay(TAK_ACCEPT_LOOP_DELAY)
             }
         }
     }
@@ -208,9 +207,9 @@ internal class TAKServerJvm(
             if (!accepted) return@launch
             connectionsLock.withLock {
                 connections[connectionId] = connection
-                _connectionCount.value = connections.size
+                connectionCount.value = connections.size
                 // An issued client getting in means the current package is in use, so the re-import notice is stale.
-                _rejectedConnectionCount.value = 0
+                rejectedConnectionCount.value = 0
                 Logger.i { "TAK client accepted: id=$connectionId, connection count now ${connections.size}" }
             }
             connection.start()
@@ -238,7 +237,7 @@ internal class TAKServerJvm(
             }
         if (!accepted) {
             Logger.w { "TAK server rejected $endpoint: client certificate is not the one issued by this install" }
-            if (running) _rejectedConnectionCount.update { it + 1 }
+            if (running) rejectedConnectionCount.update { it + 1 }
             try {
                 clientSocket.close()
             } catch (_: Exception) {}
@@ -295,7 +294,7 @@ internal class TAKServerJvm(
                 serverScope?.launch(dispatchers.io) {
                     connectionsLock.withLock {
                         connections.remove(connectionId)
-                        _connectionCount.value = connections.size
+                        connectionCount.value = connections.size
                         Logger.i { "TAK connection count now ${connections.size}" }
                     }
                 }
@@ -306,7 +305,7 @@ internal class TAKServerJvm(
                 serverScope?.launch(dispatchers.io) {
                     connectionsLock.withLock {
                         connections.remove(connectionId)
-                        _connectionCount.value = connections.size
+                        connectionCount.value = connections.size
                         Logger.i { "TAK connection count now ${connections.size}" }
                     }
                 }
@@ -333,7 +332,7 @@ internal class TAKServerJvm(
             connectionsLock.withLock {
                 val snapshot = connections.values.toList()
                 connections.clear()
-                _connectionCount.value = 0
+                connectionCount.value = 0
                 val stillHandshaking = pendingSockets.toList()
                 pendingSockets.clear()
                 snapshot to stillHandshaking

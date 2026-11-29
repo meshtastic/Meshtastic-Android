@@ -25,7 +25,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -51,10 +50,8 @@ import org.meshtastic.core.common.util.safeCatchingAll
 import org.meshtastic.core.datastore.model.PendingFirmwareRecovery
 import org.meshtastic.core.datastore.model.RecentAddress
 import org.meshtastic.core.di.CoroutineDispatchers
-import org.meshtastic.core.model.ConnectionState
 import org.meshtastic.core.model.DeviceType
 import org.meshtastic.core.model.InterfaceId
-import org.meshtastic.core.model.TransportStatus
 import org.meshtastic.core.model.util.anonymize
 import org.meshtastic.core.network.repository.NetworkRepository
 import org.meshtastic.core.repository.RadioController
@@ -75,6 +72,7 @@ import org.meshtastic.feature.connections.domain.usecase.UsbScanner
 import org.meshtastic.feature.connections.model.DeviceListEntry
 import org.meshtastic.feature.connections.model.DiscoveredDevices
 import org.meshtastic.feature.connections.model.GetDiscoveredDevicesUseCase
+import org.meshtastic.sdk.ConnectionState
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeMark
@@ -199,36 +197,19 @@ open class ScannerViewModel(
      */
     val showMockTransport: StateFlow<Boolean> = radioInterfaceService.mockTransportEnabled
 
-    private val _showReplayTransport = MutableStateFlow(false)
-
     /**
      * Whether the replay demo entry should be offered alongside [showMockTransport]. The capture asset is a locally
      * generated artifact that no clean-checkout build carries, and without it replay silently degrades to the plain
      * mock — so the entry stays hidden rather than advertising behaviour it cannot deliver.
      */
-    val showReplayTransport: StateFlow<Boolean> = _showReplayTransport.asStateFlow()
-
-    // ── Connection-progress chatter (surfaced as the bottom status pill) ──────────────────────
-    private val _connectionProgressText = MutableStateFlow<String?>(null)
-
-    /**
-     * Transient, fine-grained status text emitted during connect/bonding (e.g. "Bonding…", "Requesting config…").
-     * Nullable because `serviceRepository.connectionProgress` does not emit during steady-state.
-     *
-     * Persistent "Not connected / Connecting / Connected" copy is derived separately in
-     * `ConnectionsViewModel.connectionStatus` so the UI can choose `progress ?: status`.
-     */
-    val connectionProgressText: StateFlow<String?> = _connectionProgressText.asStateFlow()
-
-    /** What the selected device's transport is doing and why it last failed; shown on the connecting card. */
-    val transportStatus: StateFlow<TransportStatus?>
-        get() = radioInterfaceService.transportStatus
+    val showReplayTransport: StateFlow<Boolean>
+        field: MutableStateFlow<Boolean> = MutableStateFlow(false)
 
     // ── BLE scanning ──────────────────────────────────────────────────────────────────────────
-    private val _isBleScanning = MutableStateFlow(false)
 
     /** Whether a BLE scan is currently active. */
-    val isBleScanning: StateFlow<Boolean> = _isBleScanning.asStateFlow()
+    val isBleScanning: StateFlow<Boolean>
+        field: MutableStateFlow<Boolean> = MutableStateFlow(false)
 
     /** User preference that controls whether BLE scanning auto-starts when the Connections screen opens. */
     val bleAutoScan: StateFlow<Boolean> = uiPrefs.bleAutoScan
@@ -242,14 +223,13 @@ open class ScannerViewModel(
     private val scanStartFailureCooldownActive = MutableStateFlow(false)
     private var scanStartFailureCooldownGeneration = 0
 
-    // Generation counter that owns the `_isBleScanning` flag's cleanup. The scan coroutine's `finally` block may run
+    // Generation counter that owns the `isBleScanning` flag's cleanup. The scan coroutine's `finally` block may run
     // asynchronously on the IO dispatcher after a stop+restart has already kicked off a new scan; without this guard
     // the old job's finally would reset the flag on the new scan's state. Bumped on each start and each stop so that
     // only the current generation's finally may clear the flag.
     private val scanGeneration = MutableStateFlow(0)
 
     // ── Network scanning (NSD gating) ─────────────────────────────────────────────────────────
-    private val _blePermissionRefusal = MutableStateFlow(false)
 
     /**
      * Set when the platform refused a Bluetooth operation for lack of a permission the app believes it holds — the only
@@ -259,32 +239,32 @@ open class ScannerViewModel(
      * actionable card on that screen, so those paths deliberately raise no message at all: a modal that repeats what
      * the screen behind it already says, and offers no way to act on it, is an interruption rather than an aid.
      */
-    val blePermissionRefusal: StateFlow<Boolean> = _blePermissionRefusal.asStateFlow()
+    val blePermissionRefusal: StateFlow<Boolean>
+        field: MutableStateFlow<Boolean> = MutableStateFlow(false)
 
     /** Records a platform-level permission refusal. Called from the transport-specific bond/connect paths. */
     protected fun reportBlePermissionRefusal() {
-        _blePermissionRefusal.value = true
+        blePermissionRefusal.value = true
     }
 
     /** Clears the refusal once the user has been given, and acted on, a recovery affordance. */
     fun clearBlePermissionRefusal() {
-        _blePermissionRefusal.value = false
+        blePermissionRefusal.value = false
     }
 
-    private val _isNetworkScanning = MutableStateFlow(false)
-
     /** Whether an NSD network scan is currently active. */
-    val isNetworkScanning: StateFlow<Boolean> = _isNetworkScanning.asStateFlow()
+    val isNetworkScanning: StateFlow<Boolean>
+        field: MutableStateFlow<Boolean> = MutableStateFlow(false)
 
     /** User preference that controls whether NSD network scanning auto-starts when the Connections screen opens. */
     val networkAutoScan: StateFlow<Boolean> = uiPrefs.networkAutoScan
 
     /**
-     * Resolved NSD services flow, gated by [_isNetworkScanning]. When scanning is inactive, emits `emptyList()` so
+     * Resolved NSD services flow, gated by [isNetworkScanning]. When scanning is inactive, emits `emptyList()` so
      * `NsdManager.discoverServices()` is never triggered. Android 15+ shows a system consent dialog the first time
      * `resolvedList` is subscribed, so the gate ensures NSD only runs when the user explicitly requests it.
      */
-    private val gatedResolvedList = _isNetworkScanning.flatMapLatest { scanning ->
+    private val gatedResolvedList = isNetworkScanning.flatMapLatest { scanning ->
         if (scanning) networkRepository.resolvedList else flowOf(emptyList())
     }
 
@@ -298,8 +278,7 @@ open class ScannerViewModel(
     init {
         // Sampled once, unlike [showMockTransport]: whether the replay capture ships is fixed when the build is
         // assembled, so there is nothing for it to react to.
-        _showReplayTransport.value = radioInterfaceService.isReplayTransportAvailable
-        serviceRepository.connectionProgress.onEach { _connectionProgressText.value = it }.launchIn(viewModelScope)
+        showReplayTransport.value = radioInterfaceService.isReplayTransportAvailable
         serviceRepository.connectionState
             .onEach { state ->
                 if (state is ConnectionState.Connected) {
@@ -309,7 +288,10 @@ open class ScannerViewModel(
             }
             .launchIn(viewModelScope)
         serviceRepository.connectionState
-            .map { it is ConnectionState.Disconnected }
+            // A radio stuck in its bootloader never connects, so the client keeps retrying or gives up.
+            .map {
+                it is ConnectionState.Disconnected || it is ConnectionState.Reconnecting || it is ConnectionState.Failed
+            }
             .distinctUntilChanged()
             .onEach { disconnected -> if (disconnected) lookForStrandedBootloader() }
             .launchIn(viewModelScope)
@@ -475,21 +457,21 @@ open class ScannerViewModel(
      * Starts BLE scanning. Enforces mutual exclusion (cancels any active network scan first). No-op if already scanning
      * or if [bleScanner] is null.
      *
-     * The `finally` that clears [_isBleScanning] is guarded by a generation counter so a stale cancellation from a
-     * prior scan cannot reset the flag on this new scan's state.
+     * The `finally` that clears [isBleScanning] is guarded by a generation counter so a stale cancellation from a prior
+     * scan cannot reset the flag on this new scan's state.
      */
     fun startBleScan() {
-        if (_isBleScanning.value || bleScanner == null || !bluetoothSupported || scanStartFailureCooldownActive.value) {
+        if (isBleScanning.value || bleScanner == null || !bluetoothSupported || scanStartFailureCooldownActive.value) {
             return
         }
         // Cancel the other scan first so only one flag is ever true. Both stop methods are idempotent.
         stopNetworkScan()
 
-        _isBleScanning.value = true
+        isBleScanning.value = true
         // A scan that starts is evidence the last refusal is behind us. Cleared optimistically rather than on connect:
         // the failure handler below re-sets it if the platform refuses again, and leaving it set would park an error
         // card above a device list that is visibly working.
-        _blePermissionRefusal.value = false
+        blePermissionRefusal.value = false
         val generation = scanGeneration.value + 1
         scanGeneration.value = generation
 
@@ -520,7 +502,7 @@ open class ScannerViewModel(
                     handleBleScanStartFailure(ex, generation)
                 } finally {
                     if (scanGeneration.value == generation) {
-                        _isBleScanning.value = false
+                        isBleScanning.value = false
                         scanJob = null
                     }
                 }
@@ -559,14 +541,14 @@ open class ScannerViewModel(
     /**
      * Cancels the active BLE scan and resets the scanning flag. Idempotent.
      *
-     * Bumps [scanGeneration] so any in-flight `finally` from the cancelled job cannot reset `_isBleScanning` after a
+     * Bumps [scanGeneration] so any in-flight `finally` from the cancelled job cannot reset `isBleScanning` after a
      * subsequent [startBleScan] has flipped it back to `true`.
      */
     fun stopBleScan() {
         scanJob?.cancel()
         scanJob = null
         scanGeneration.value = scanGeneration.value + 1
-        _isBleScanning.value = false
+        isBleScanning.value = false
     }
 
     /**
@@ -575,14 +557,14 @@ open class ScannerViewModel(
      * invariant.
      */
     fun toggleBleScan() {
-        if (_isBleScanning.value) {
+        if (isBleScanning.value) {
             stopBleScan()
             uiPrefs.setBleAutoScan(false)
         } else {
             startBleScan()
             // Only persist enable-intent (and clear the opposite pref) if start actually worked — e.g. not
             // blocked by a null bleScanner.
-            if (_isBleScanning.value) {
+            if (isBleScanning.value) {
                 uiPrefs.setBleAutoScan(true)
                 uiPrefs.setNetworkAutoScan(false)
             }
@@ -594,7 +576,7 @@ open class ScannerViewModel(
 
         scanGeneration.value = generation + 1
         scanJob = null
-        _isBleScanning.value = false
+        isBleScanning.value = false
         uiPrefs.setBleAutoScan(false)
         val retryCooldown = effectiveBleScanRetryCooldown(exception.reason, exception.retryAfter)
         if (retryCooldown > Duration.ZERO) startBleScanRetryCooldown(retryCooldown)
@@ -607,7 +589,7 @@ open class ScannerViewModel(
         // The platform can refuse a scan the app believes it is permitted to run — a partial grant, or an OEM quirk —
         // and the Connections screen's permission card, driven by the app's own view of the grant, would not appear.
         if (exception.reason == BleScanStartFailureReason.MissingScanPermission) {
-            _blePermissionRefusal.value = true
+            blePermissionRefusal.value = true
         }
 
         val errorMessage = scanFailureMessageOrNull(exception.reason, retryCooldownSeconds) ?: return
@@ -668,10 +650,10 @@ open class ScannerViewModel(
      * cancels any active BLE scan first.
      */
     fun startNetworkScan() {
-        if (_isNetworkScanning.value || !networkSupported || !networkScanSupported) return
+        if (isNetworkScanning.value || !networkSupported || !networkScanSupported) return
         // Cancel the other scan first so only one flag is ever true. Both stop methods are idempotent.
         stopBleScan()
-        _isNetworkScanning.value = true
+        isNetworkScanning.value = true
     }
 
     /** Starts NSD scanning for screen-entry auto-scan only when the Network pane is active. */
@@ -684,7 +666,7 @@ open class ScannerViewModel(
 
     /** Cancels the active network scan and resets the scanning flag. Idempotent. */
     fun stopNetworkScan() {
-        _isNetworkScanning.value = false
+        isNetworkScanning.value = false
     }
 
     /** Stops both BLE and network scans. Idempotent — safe to call when neither scan is active. */
@@ -700,13 +682,13 @@ open class ScannerViewModel(
      * opposite [bleAutoScan] preference to keep persisted state consistent with the runtime mutual-exclusion invariant.
      */
     fun toggleNetworkScan() {
-        if (_isNetworkScanning.value) {
+        if (isNetworkScanning.value) {
             stopNetworkScan()
             uiPrefs.setNetworkAutoScan(false)
         } else {
             startNetworkScan()
             // Only persist enable-intent (and clear the opposite pref) if start actually worked.
-            if (_isNetworkScanning.value) {
+            if (isNetworkScanning.value) {
                 uiPrefs.setNetworkAutoScan(true)
                 uiPrefs.setBleAutoScan(false)
             }
@@ -857,6 +839,11 @@ open class ScannerViewModel(
     /** Platform hook for requesting USB permission before connecting; default is a no-op. */
     protected open fun requestPermission(entry: DeviceListEntry.Usb) = Unit
 
+    /** Connects the selected device again after its client stopped trying. */
+    fun connect() {
+        radioInterfaceService.connect()
+    }
+
     /** Clears the persisted device name and tells the radio controller to disconnect. */
     fun disconnect() {
         radioPrefs.setDevName(null)
@@ -910,7 +897,7 @@ open class ScannerViewModel(
      */
     private fun strandedScanMayStart(): Boolean {
         val coolingDown = lastStrandedScan?.let { it.elapsedNow() < STRANDED_BOOTLOADER_SCAN_COOLDOWN } == true
-        return !_isBleScanning.value && !scanStartFailureCooldownActive.value && !coolingDown
+        return !isBleScanning.value && !scanStartFailureCooldownActive.value && !coolingDown
     }
 
     /**

@@ -26,24 +26,20 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import okio.ByteString.Companion.encodeUtf8
-import okio.ByteString.Companion.toByteString
 import org.koin.core.annotation.InjectedParam
 import org.koin.core.annotation.KoinViewModel
 import org.meshtastic.core.common.di.ApplicationCoroutineScope
 import org.meshtastic.core.common.util.nowMillis
 import org.meshtastic.core.common.util.safeCatching
 import org.meshtastic.core.di.CoroutineDispatchers
-import org.meshtastic.core.model.DataPacket
-import org.meshtastic.core.model.NodeAddress
 import org.meshtastic.core.model.effectiveLongName
-import org.meshtastic.core.repository.CommandSender
+import org.meshtastic.core.repository.MessagingController
 import org.meshtastic.core.repository.NodeRepository
 import org.meshtastic.core.repository.RemoteShellHandler
 import org.meshtastic.core.resources.Res
@@ -57,18 +53,18 @@ import org.meshtastic.core.resources.remote_shell_session_closed
 import org.meshtastic.core.resources.remote_shell_session_closed_reason
 import org.meshtastic.core.ui.input.RemoteKey
 import org.meshtastic.core.ui.viewmodel.safeLaunch
-import org.meshtastic.proto.PortNum
 import org.meshtastic.proto.RemoteShell
+import kotlin.time.Duration.Companion.milliseconds
 
 private const val MAX_OUTPUT_LINES = 1_000
 private const val DEFAULT_COLS = 80
 private const val DEFAULT_ROWS = 24
 
 /** Keystroke debounce in character mode, matching the python client's `INPUT_BATCH_WINDOW_SEC`. */
-private const val FLUSH_WINDOW_MS = 500L
+private val FLUSH_WINDOW = 500.milliseconds
 
 /** How often [RemoteShellLink.tick] runs: OPEN retries, a shut window, the heartbeat, prediction expiry. */
-private const val TICK_MS = 250L
+private val TICK = 250.milliseconds
 
 private const val MAX_HISTORY = 50
 private const val DEL = "\u007f"
@@ -106,7 +102,7 @@ class RemoteShellViewModel(
     @InjectedParam val destNum: Int,
     private val dispatchers: CoroutineDispatchers,
     private val nodeRepository: NodeRepository,
-    private val commandSender: CommandSender,
+    private val messagingController: MessagingController,
     private val remoteShellHandler: RemoteShellHandler,
     private val applicationScope: ApplicationCoroutineScope,
 ) : ViewModel() {
@@ -125,33 +121,34 @@ class RemoteShellViewModel(
         LINE,
     }
 
-    private val _sessionState = MutableStateFlow(SessionState.IDLE)
-    val sessionState: StateFlow<SessionState> = _sessionState.asStateFlow()
+    val sessionState: StateFlow<SessionState>
+        field: MutableStateFlow<SessionState> = MutableStateFlow(SessionState.IDLE)
 
     private val screenState = MutableStateFlow(TerminalScreenState())
     internal val screen: StateFlow<TerminalScreenState> = screenState.asStateFlow()
 
-    private val _health = MutableStateFlow(LinkHealth())
-    val health: StateFlow<LinkHealth> = _health.asStateFlow()
+    val health: StateFlow<LinkHealth>
+        field: MutableStateFlow<LinkHealth> = MutableStateFlow(LinkHealth())
 
-    private val _modifiers = MutableStateFlow(Modifiers())
-    val modifiers: StateFlow<Modifiers> = _modifiers.asStateFlow()
+    val modifiers: StateFlow<Modifiers>
+        field: MutableStateFlow<Modifiers> = MutableStateFlow(Modifiers())
 
-    private val _inputMode = MutableStateFlow(InputMode.CHARACTER)
-    val inputMode: StateFlow<InputMode> = _inputMode.asStateFlow()
+    val inputMode: StateFlow<InputMode>
+        field: MutableStateFlow<InputMode> = MutableStateFlow(InputMode.CHARACTER)
 
-    private val _composer = MutableStateFlow("")
-    val composer: StateFlow<String> = _composer.asStateFlow()
+    val composer: StateFlow<String>
+        field: MutableStateFlow<String> = MutableStateFlow("")
 
-    private val _history = MutableStateFlow<List<String>>(emptyList())
-    val history: StateFlow<List<String>> = _history.asStateFlow()
+    val history: StateFlow<List<String>>
+        field: MutableStateFlow<List<String>> = MutableStateFlow(emptyList())
     private var historyCursor = -1
 
-    private val _fontSizeSp = MutableStateFlow(FONT_SIZE_DEFAULT_SP)
-    val fontSizeSp: StateFlow<Int> = _fontSizeSp.asStateFlow()
+    val fontSizeSp: StateFlow<Int>
+        field: MutableStateFlow<Int> = MutableStateFlow(FONT_SIZE_DEFAULT_SP)
 
-    private val _bell = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
-    val bell: SharedFlow<Unit> = _bell.asSharedFlow()
+    val bell: SharedFlow<Unit>
+        field: MutableSharedFlow<Unit> =
+        MutableSharedFlow(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
     val nodeLongName: String
         get() = nodeRepository.nodeDBbyNum.value[destNum]?.effectiveLongName ?: destNum.toString()
@@ -180,10 +177,15 @@ class RemoteShellViewModel(
     // region --- Session control ---
 
     fun openSession() {
-        if (_sessionState.value !in OPENABLE_STATES) return
-        _sessionState.value = SessionState.OPENING
+        if (sessionState.value !in OPENABLE_STATES) return
+        sessionState.value = SessionState.OPENING
         safeLaunch(context = dispatchers.io, tag = "remoteShellOpen") {
-            val fresh = RemoteShellLink(sessionId = commandSender.generatePacketId())
+            val sessionId = messagingController.newRemoteShellSessionId()
+            if (sessionId == null) {
+                sessionState.value = SessionState.ERROR
+                return@safeLaunch
+            }
+            val fresh = RemoteShellLink(sessionId = sessionId)
             linkMutex.withLock { link = fresh }
             withLink { it.open(cols, rows, nowMillis) }
             startTicking()
@@ -191,8 +193,8 @@ class RemoteShellViewModel(
     }
 
     fun closeSession() {
-        if (_sessionState.value != SessionState.OPEN) return
-        _sessionState.value = SessionState.CLOSING
+        if (sessionState.value != SessionState.OPEN) return
+        sessionState.value = SessionState.CLOSING
         safeLaunch(context = dispatchers.io, tag = "remoteShellClose") { withLink { it.close() } }
     }
 
@@ -209,7 +211,7 @@ class RemoteShellViewModel(
         tickJob =
             safeLaunch(context = dispatchers.io, tag = "remoteShellTick") {
                 while (true) {
-                    delay(TICK_MS)
+                    delay(TICK)
                     val closed = withLink { link ->
                         val now = nowMillis
                         echo.tick(now, link.health.roundTripMs)
@@ -226,9 +228,9 @@ class RemoteShellViewModel(
 
     /** A typed character. With a sticky modifier armed it is sent at once as the modified byte(s). */
     fun typeKey(char: Char) {
-        val mods = _modifiers.value
+        val mods = modifiers.value
         if (!mods.isEmpty) {
-            _modifiers.value = mods.consumed()
+            modifiers.value = mods.consumed()
             sendNow(char.withModifiers(mods))
             return
         }
@@ -264,16 +266,16 @@ class RemoteShellViewModel(
 
     /** An extra-keys or hardware key. Pending typing goes first so the bytes reach the PTY in the order pressed. */
     fun sendKey(key: RemoteKey) {
-        val mods = _modifiers.value
-        _modifiers.value = mods.consumed()
+        val mods = modifiers.value
+        modifiers.value = mods.consumed()
         val sequence = key.sequence(screenState.value.applicationCursorKeys)
         sendNow(if (mods.alt != ModifierState.OFF) "\u001b$sequence" else sequence)
     }
 
     /** A hardware Ctrl/Alt chord. Any armed sticky modifier applies on top, as it would to a typed key. */
     fun typeChord(char: Char, ctrl: Boolean, alt: Boolean) {
-        val sticky = _modifiers.value
-        _modifiers.value = sticky.consumed()
+        val sticky = modifiers.value
+        modifiers.value = sticky.consumed()
         val chord =
             Modifiers(
                 ctrl = if (ctrl || sticky.ctrl != ModifierState.OFF) ModifierState.ONCE else ModifierState.OFF,
@@ -282,15 +284,15 @@ class RemoteShellViewModel(
         sendNow(char.withModifiers(chord))
     }
 
-    fun toggleCtrl() = _modifiers.update { it.copy(ctrl = it.ctrl.next()) }
+    fun toggleCtrl() = modifiers.update { it.copy(ctrl = it.ctrl.next()) }
 
-    fun toggleAlt() = _modifiers.update { it.copy(alt = it.alt.next()) }
+    fun toggleAlt() = modifiers.update { it.copy(alt = it.alt.next()) }
 
     /** Clipboard text: typed in character mode, appended to the composer in line mode. */
     fun paste(text: String) {
         if (text.isEmpty()) return
-        if (_inputMode.value == InputMode.LINE) {
-            _composer.update { it + text }
+        if (inputMode.value == InputMode.LINE) {
+            composer.update { it + text }
         } else {
             sendNow(text.replace("\r\n", "\r").replace('\n', '\r'))
         }
@@ -299,7 +301,7 @@ class RemoteShellViewModel(
     private fun scheduleFlush() {
         flushJob?.cancel()
         flushJob = viewModelScope.launch {
-            delay(FLUSH_WINDOW_MS)
+            delay(FLUSH_WINDOW)
             flushBuffer()
         }
     }
@@ -323,7 +325,7 @@ class RemoteShellViewModel(
     }
 
     private fun send(text: String) {
-        if (_sessionState.value != SessionState.OPEN) return
+        if (sessionState.value != SessionState.OPEN) return
         safeLaunch(context = dispatchers.io, tag = "remoteShellInput") {
             withLink { link ->
                 val now = nowMillis
@@ -339,11 +341,11 @@ class RemoteShellViewModel(
 
     fun setInputMode(mode: InputMode) {
         if (mode == InputMode.LINE) flushBuffer()
-        _inputMode.value = mode
+        inputMode.value = mode
     }
 
     fun setComposer(text: String) {
-        _composer.value = text
+        composer.value = text
         historyCursor = -1
     }
 
@@ -351,27 +353,27 @@ class RemoteShellViewModel(
 
     /** Sends the composed line in one frame; an empty line still sends Enter, which a prompt may be waiting for. */
     fun submitComposer() {
-        val line = _composer.value
-        _composer.value = ""
+        val line = composer.value
+        composer.value = ""
         historyCursor = -1
         // An answer to a password prompt is not a command, and history would keep it on screen as a chip.
         if (line.isNotBlank() && !screenState.value.secretPrompt) {
-            _history.update { (listOf(line) + it.filterNot { old -> old == line }).take(MAX_HISTORY) }
+            history.update { (listOf(line) + it.filterNot { old -> old == line }).take(MAX_HISTORY) }
         }
         sendNow(line + "\r")
     }
 
     /** Steps the composer through local history: [older] true walks back, false walks forward to an empty line. */
     fun recallHistory(older: Boolean) {
-        val entries = _history.value
+        val entries = history.value
         if (entries.isEmpty()) return
         historyCursor = (if (older) historyCursor + 1 else historyCursor - 1).coerceIn(-1, entries.lastIndex)
-        _composer.value = if (historyCursor < 0) "" else entries[historyCursor]
+        composer.value = if (historyCursor < 0) "" else entries[historyCursor]
     }
 
     // endregion
 
-    fun adjustFontSize(deltaSp: Int) = _fontSizeSp.update {
+    fun adjustFontSize(deltaSp: Int) = fontSizeSp.update {
         (it + deltaSp).coerceIn(FONT_SIZE_MIN_SP, FONT_SIZE_MAX_SP)
     }
 
@@ -387,7 +389,7 @@ class RemoteShellViewModel(
                 val current = link ?: return true
                 val step = block(current)
                 step.events.forEach { applyEvent(it) }
-                _health.value = current.health
+                health.value = current.health
                 publishScreen()
                 step to current.isClosed
             }
@@ -399,14 +401,14 @@ class RemoteShellViewModel(
     private suspend fun applyEvent(event: ShellEvent) {
         when (event) {
             ShellEvent.Opened -> {
-                _sessionState.value = SessionState.OPEN
+                sessionState.value = SessionState.OPEN
                 Logger.i { "RemoteShell opened with $destNum" }
             }
 
             is ShellEvent.Output -> {
                 val result = output.append(event.bytes)
                 echo.onOutput(result.echo, nowMillis)
-                if (result.bell) _bell.tryEmit(Unit)
+                if (result.bell) bell.tryEmit(Unit)
                 if (result.enteredFullScreen) output.notice(getStringSuspend(Res.string.remote_shell_full_screen))
             }
 
@@ -417,9 +419,9 @@ class RemoteShellViewModel(
                 output.notice(getStringSuspend(Res.string.remote_shell_input_dropped, event.bytes))
 
             is ShellEvent.Closed -> {
-                val wasOpening = _sessionState.value == SessionState.OPENING
+                val wasOpening = sessionState.value == SessionState.OPENING
                 output.notice(closedNotice(event.reason, wasOpening))
-                _sessionState.value = if (wasOpening) SessionState.ERROR else SessionState.CLOSED
+                sessionState.value = if (wasOpening) SessionState.ERROR else SessionState.CLOSED
             }
         }
     }
@@ -451,19 +453,9 @@ class RemoteShellViewModel(
     private fun publishPending() = screenState.update { it.copy(unsent = inputBuffer.toString()) }
 
     private fun transmit(frame: RemoteShell) {
-        val myNum = nodeRepository.myNodeInfo.value?.myNodeNum ?: 0
-        val packet =
-            DataPacket(
-                to = NodeAddress.numToDefaultId(destNum),
-                from = NodeAddress.numToDefaultId(myNum),
-                bytes = RemoteShell.ADAPTER.encode(frame).toByteString(),
-                dataType = PortNum.REMOTE_SHELL_APP.value,
-                channel = NodeAddress.PKC_CHANNEL_INDEX,
-                wantAck = false,
-            )
         // Not viewModelScope: the CLOSE sent from onCleared would otherwise never leave.
         applicationScope.launch(dispatchers.io) {
-            safeCatching { commandSender.sendData(packet) }
+            safeCatching { messagingController.sendRemoteShell(destNum, frame) }
                 .onFailure { Logger.w(it) { "RemoteShell send failed op=${frame.op} seq=${frame.seq}" } }
         }
     }

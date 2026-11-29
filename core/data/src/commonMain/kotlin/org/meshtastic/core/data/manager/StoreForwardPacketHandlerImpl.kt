@@ -24,7 +24,6 @@ import org.meshtastic.core.common.di.ServiceScope
 import org.meshtastic.core.model.DataPacket
 import org.meshtastic.core.model.MessageStatus
 import org.meshtastic.core.model.NodeAddress
-import org.meshtastic.core.model.util.SfppHasher
 import org.meshtastic.core.repository.HistoryManager
 import org.meshtastic.core.repository.MeshDataHandler
 import org.meshtastic.core.repository.NodeManager
@@ -36,6 +35,7 @@ import org.meshtastic.proto.MeshPacket
 import org.meshtastic.proto.PortNum
 import org.meshtastic.proto.StoreAndForward
 import org.meshtastic.proto.StoreForwardPlusPlus
+import org.meshtastic.sdk.SfppHash
 import kotlin.time.Duration.Companion.milliseconds
 
 /** Implementation of [StoreForwardPacketHandler] that handles both legacy S&F and SF++ packets. */
@@ -106,8 +106,8 @@ class StoreForwardPacketHandlerImpl(
                 sfpp.message_hash.size != 0 -> sfpp.message_hash.toByteArray()
 
                 !isFragment && sfpp.message.size != 0 -> {
-                    SfppHasher.computeMessageHash(
-                        encryptedPayload = sfpp.message.toByteArray(),
+                    SfppHash.compute(
+                        payload = sfpp.message.toByteArray(),
                         to =
                         if (sfpp.encapsulated_to == 0) {
                             NodeAddress.NODENUM_BROADCAST
@@ -129,7 +129,7 @@ class StoreForwardPacketHandlerImpl(
         radioInterfaceService.launchSessionWork(
             scope = scope,
             session = session,
-            onRejected = { Logger.d { "Dropped SF++ work from a retired transport session" } },
+            onRejected = { Logger.d { "Dropped SF++ work from a retired radio session" } },
         ) {
             packetRepository.value.updateSFPPStatus(
                 packetId = sfpp.encapsulated_id,
@@ -147,7 +147,7 @@ class StoreForwardPacketHandlerImpl(
         radioInterfaceService.launchSessionWork(
             scope = scope,
             session = session,
-            onRejected = { Logger.d { "Dropped SF++ work from a retired transport session" } },
+            onRejected = { Logger.d { "Dropped SF++ work from a retired radio session" } },
         ) {
             sfpp.message_hash.let {
                 packetRepository.value.updateSFPPStatusByHash(

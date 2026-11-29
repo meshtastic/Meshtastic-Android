@@ -19,14 +19,12 @@ package org.meshtastic.feature.discovery
 import androidx.lifecycle.ViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import org.koin.core.annotation.KoinViewModel
 import org.meshtastic.core.database.entity.DiscoverySessionEntity
 import org.meshtastic.core.model.ChannelOption
-import org.meshtastic.core.model.ConnectionState
 import org.meshtastic.core.model.MeshBeaconOffer
 import org.meshtastic.core.model.util.TimeConstants
 import org.meshtastic.core.model.util.isAlreadyJoined
@@ -42,6 +40,7 @@ import org.meshtastic.feature.discovery.scan.HardwareCapabilityResult
 import org.meshtastic.proto.ChannelSettings
 import org.meshtastic.proto.Config.LoRaConfig
 import org.meshtastic.proto.Config.LoRaConfig.RegionCode
+import org.meshtastic.sdk.ConnectionState
 
 @KoinViewModel
 class DiscoveryViewModel(
@@ -90,8 +89,8 @@ class DiscoveryViewModel(
         combine(meshBeaconRepository.offers, currentLora, currentChannels, ::filterAlreadyJoinedBeaconChannels)
             .stateInWhileSubscribed(initialValue = emptyList())
 
-    private val _selectedBeaconChannels = MutableStateFlow<Set<String>>(emptySet())
-    val selectedBeaconChannels: StateFlow<Set<String>> = _selectedBeaconChannels.asStateFlow()
+    val selectedBeaconChannels: StateFlow<Set<String>>
+        field: MutableStateFlow<Set<String>> = MutableStateFlow(emptySet())
 
     val homePreset: StateFlow<ChannelOption> =
         radioConfigRepository.localConfigFlow
@@ -99,8 +98,8 @@ class DiscoveryViewModel(
             .stateInWhileSubscribed(initialValue = ChannelOption.DEFAULT)
 
     /** True when the radio is configured for LORA_24 region but hardware doesn't support 2.4 GHz. */
-    private val _is24GhzBlocked = MutableStateFlow(false)
-    val is24GhzBlocked: StateFlow<Boolean> = _is24GhzBlocked.asStateFlow()
+    val is24GhzBlocked: StateFlow<Boolean>
+        field: MutableStateFlow<Boolean> = MutableStateFlow(false)
 
     /** True when the radio is on the LORA_24 region. */
     val isLora24Region: StateFlow<Boolean> =
@@ -108,11 +107,11 @@ class DiscoveryViewModel(
             .map { it.lora?.region == RegionCode.LORA_24 }
             .stateInWhileSubscribed(initialValue = false)
 
-    private val _selectedPresets = MutableStateFlow<Set<ChannelOption>>(restoreSelectedPresets())
-    val selectedPresets: StateFlow<Set<ChannelOption>> = _selectedPresets.asStateFlow()
+    val selectedPresets: StateFlow<Set<ChannelOption>>
+        field: MutableStateFlow<Set<ChannelOption>> = MutableStateFlow(restoreSelectedPresets())
 
-    private val _dwellDurationMinutes = MutableStateFlow(discoveryPrefs.dwellMinutes.value)
-    val dwellDurationMinutes: StateFlow<Int> = _dwellDurationMinutes.asStateFlow()
+    val dwellDurationMinutes: StateFlow<Int>
+        field: MutableStateFlow<Int> = MutableStateFlow(discoveryPrefs.dwellMinutes.value)
 
     val isConnected: StateFlow<Boolean> =
         serviceRepository.connectionState
@@ -132,7 +131,7 @@ class DiscoveryViewModel(
         safeLaunch(tag = "markInterruptedSessions") { discoveryRepository.markInterruptedSessions() }
         safeLaunch(tag = "check24GhzCapability") {
             val result = check24GhzCapability()
-            _is24GhzBlocked.value =
+            is24GhzBlocked.value =
                 result is HardwareCapabilityResult.Unsupported || result is HardwareCapabilityResult.Unknown
         }
         // Pre-select each beacon-advertised preset once (union-only) as beacons arrive — never clearing user choices.
@@ -151,14 +150,14 @@ class DiscoveryViewModel(
                 val fresh = channels.map { it.id }.toSet() - autoSelectedBeaconChannels
                 if (fresh.isNotEmpty()) {
                     autoSelectedBeaconChannels += fresh
-                    _selectedBeaconChannels.update { it + fresh }
+                    selectedBeaconChannels.update { it + fresh }
                 }
             }
         }
     }
 
     fun toggleBeaconChannel(id: String) {
-        _selectedBeaconChannels.update { if (id in it) it - id else it + id }
+        selectedBeaconChannels.update { if (id in it) it - id else it + id }
     }
 
     fun togglePreset(preset: ChannelOption) = updateSelectedPresets { current ->
@@ -170,7 +169,7 @@ class DiscoveryViewModel(
      * diverge. Shared by [togglePreset], [discoverOffer], and the beacon-preset pre-select.
      */
     private fun updateSelectedPresets(transform: (Set<ChannelOption>) -> Set<ChannelOption>) {
-        _selectedPresets.update { current ->
+        selectedPresets.update { current ->
             val updated = transform(current)
             discoveryPrefs.setSelectedPresets(updated.map { it.name }.toSet())
             updated
@@ -193,7 +192,7 @@ class DiscoveryViewModel(
     }
 
     fun setDwellDuration(minutes: Int) {
-        _dwellDurationMinutes.value = minutes
+        dwellDurationMinutes.value = minutes
         discoveryPrefs.setDwellMinutes(minutes)
     }
 

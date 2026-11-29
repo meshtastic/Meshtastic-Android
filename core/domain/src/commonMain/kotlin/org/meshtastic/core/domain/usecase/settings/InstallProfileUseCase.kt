@@ -49,7 +49,7 @@ constructor(
      * @param destNum The destination node number.
      * @param profile The device profile to install.
      * @param currentUser The current user configuration of the destination node (to preserve names if not in profile).
-     * @throws org.meshtastic.core.repository.PacketQueueRejectedException when any profile write is refused locally.
+     * @throws org.meshtastic.core.repository.RadioRequestRejectedException when any profile write is refused locally.
      * @throws org.meshtastic.core.repository.EditSettingsTransactionException when the begin or commit boundary is
      *   refused locally.
      * @throws org.meshtastic.core.repository.LocalNodeUnavailableException when a fixed-position profile is installed
@@ -68,18 +68,17 @@ constructor(
         // session open or allow the rest of the profile to be partially applied.
         val channelSet = profile.channel_url?.takeIf { it.isNotBlank() }?.let(::parseProfileChannelSet)
         val desiredLoraConfig = channelSet?.lora_config ?: profile.config?.lora
-        val replacementPlan =
-            channelSet?.let {
-                try {
-                    it.toChannelReplacementPlan(
-                        currentSettings = emptyList(),
-                        fallbackLoraConfig = profile.config?.lora ?: currentLoraConfig,
-                        requirePrimary = true,
-                    )
-                } catch (e: IllegalArgumentException) {
-                    throw MalformedMeshtasticUrlException("Invalid channel set in device profile", e)
-                }
+        val replacementPlan = channelSet?.let {
+            try {
+                it.toChannelReplacementPlan(
+                    currentSettings = emptyList(),
+                    fallbackLoraConfig = profile.config?.lora ?: currentLoraConfig,
+                    requirePrimary = true,
+                )
+            } catch (e: IllegalArgumentException) {
+                throw MalformedMeshtasticUrlException("Invalid channel set in device profile", e)
             }
+        }
         val loraConfigToWrite = desiredLoraConfig?.takeIf { it != currentLoraConfig }
 
         radioController.editSettings(destNum) {

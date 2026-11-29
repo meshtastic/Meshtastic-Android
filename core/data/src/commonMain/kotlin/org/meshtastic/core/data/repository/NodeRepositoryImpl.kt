@@ -75,17 +75,13 @@ class NodeRepositoryImpl(
             .flowOn(dispatchers.io)
             .stateIn(processLifecycle.coroutineScope, SharingStarted.Eagerly, null)
 
-    private val _ourNodeInfo = MutableStateFlow<Node?>(null)
-
     /** Information about the locally connected node, as seen from the mesh. */
     override val ourNodeInfo: StateFlow<Node?>
-        get() = _ourNodeInfo
-
-    private val _myId = MutableStateFlow<String?>(null)
+        field: MutableStateFlow<Node?> = MutableStateFlow(null)
 
     /** The unique userId (hex string) of our local node. */
     override val myId: StateFlow<String?>
-        get() = _myId
+        field: MutableStateFlow<String?> = MutableStateFlow(null)
 
     /** The latest local stats telemetry received from the locally connected node. */
     override val localStats: StateFlow<LocalStats> =
@@ -127,8 +123,8 @@ class NodeRepositoryImpl(
         // Keep ourNodeInfo and myId correctly updated based on current connection and node DB
         combine(nodeDBbyNum, nodeInfoReadDataSource.myNodeInfoFlow()) { db, info -> info?.myNodeNum?.let { db[it] } }
             .onEach { node ->
-                _ourNodeInfo.value = node
-                _myId.value = node?.user?.id
+                ourNodeInfo.value = node
+                myId.value = node?.user?.id
             }
             .launchIn(processLifecycle.coroutineScope)
     }
@@ -272,12 +268,7 @@ class NodeRepositoryImpl(
         myNodeNum = myNodeNum,
         model = model,
         firmwareVersion = firmwareVersion,
-        couldUpdate = couldUpdate,
-        shouldUpdate = shouldUpdate,
-        currentPacketId = currentPacketId,
-        messageTimeoutMsec = messageTimeoutMsec,
         minAppVersion = minAppVersion,
-        maxChannels = maxChannels,
         hasWifi = hasWifi,
         deviceId = deviceId,
         pioEnv = pioEnv,
