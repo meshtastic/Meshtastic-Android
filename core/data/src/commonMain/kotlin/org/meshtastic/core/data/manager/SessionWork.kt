@@ -17,14 +17,19 @@
 package org.meshtastic.core.data.manager
 
 import co.touchlab.kermit.Logger
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import org.meshtastic.core.common.util.handledLaunch
@@ -37,6 +42,9 @@ import kotlin.time.Duration.Companion.minutes
  * completes and the SDK's bounded session buffer fills; two minutes is far above any real handler.
  */
 internal val SESSION_HANDLER_TIMEOUT = 2.minutes
+
+/** Wall-clock timer for admitted work, so virtual time never cancels real IO; tests point it at their scheduler. */
+internal var sessionWorkWatchdogDispatcher: CoroutineDispatcher = Dispatchers.Default
 
 /** Runs [block], cancelling it after [SESSION_HANDLER_TIMEOUT] and logging [label] instead of failing the pipeline. */
 internal suspend fun withHandlerTimeout(label: String, block: suspend () -> Unit) {
@@ -78,13 +86,19 @@ internal fun RadioInterfaceService.launchSessionWork(
                     return@handledLaunch
                 }
                 withContext(NonCancellable) {
-                    try {
-                        withTimeout(SESSION_HANDLER_TIMEOUT) { block() }
-                    } catch (timeout: TimeoutCancellationException) {
-                        Logger.e(timeout) {
-                            "Admitted session work exceeded ${SESSION_HANDLER_TIMEOUT.inWholeMilliseconds}ms and " +
-                                "was cancelled so teardown can finish"
-                        }
+                    coroutineScope {
+                        val work = launch(start = CoroutineStart.UNDISPATCHED) { block() }
+                        val watchdog =
+                            launch(sessionWorkWatchdogDispatcher) {
+                                delay(SESSION_HANDLER_TIMEOUT)
+                                Logger.e {
+                                    "Admitted session work exceeded ${SESSION_HANDLER_TIMEOUT.inWholeMilliseconds}ms " +
+                                        "and was cancelled so teardown can finish"
+                                }
+                                work.cancel()
+                            }
+                        work.join()
+                        watchdog.cancel()
                     }
                 }
             }
