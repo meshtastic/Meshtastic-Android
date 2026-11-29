@@ -21,15 +21,13 @@ package org.meshtastic.core.testing
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import org.meshtastic.core.repository.DisplayMirrorManager
-import org.meshtastic.core.repository.MirrorFrame
-import org.meshtastic.core.repository.MirrorPalette
 import org.meshtastic.proto.DisplayPalette
 import org.meshtastic.sdk.DisplayImage
 
 /** A [DisplayMirrorManager] with no frames; [resets] counts calls to [reset]. */
 class FakeDisplayMirrorManager : DisplayMirrorManager {
-    override val frame: StateFlow<MirrorFrame?> = MutableStateFlow(null)
-    override val palette: StateFlow<MirrorPalette?> = MutableStateFlow(null)
+    override val frame: StateFlow<DisplayImage?> = MutableStateFlow(null)
+    override val palette: StateFlow<DisplayPalette?> = MutableStateFlow(null)
 
     var resets = 0
 

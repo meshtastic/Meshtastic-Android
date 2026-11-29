@@ -18,8 +18,8 @@ package org.meshtastic.feature.node.component
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import org.meshtastic.core.repository.MirrorFrame
 import org.meshtastic.feature.node.model.GlbBounds
+import org.meshtastic.sdk.DisplayImage
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -42,7 +42,7 @@ internal fun orbitEyeOffset(bounds: GlbBounds): FloatArray {
     return floatArrayOf(horizontal * sin(azimuth), distance * sin(elevation), horizontal * cos(azimuth))
 }
 
-/** Whether this platform's [DeviceModelScene] draws [MirrorFrame]s on the glass; where it does not, nothing arms. */
+/** Whether this platform's [DeviceModelScene] draws [DisplayImage]s on the glass; where it does not, nothing arms. */
 internal expect val deviceModelDrawsScreen: Boolean
 
 /**
@@ -57,5 +57,5 @@ internal expect fun DeviceModelScene(
     modifier: Modifier = Modifier,
     visible: Boolean = true,
     screen: GlbBounds? = null,
-    screenFrame: MirrorFrame? = null,
+    screenFrame: DisplayImage? = null,
 )

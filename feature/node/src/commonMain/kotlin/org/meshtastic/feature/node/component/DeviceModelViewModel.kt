@@ -34,12 +34,12 @@ import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.repository.AdminController
 import org.meshtastic.core.repository.DeviceModelRepository
 import org.meshtastic.core.repository.DisplayMirrorManager
-import org.meshtastic.core.repository.MirrorFrame
 import org.meshtastic.core.repository.NodeRepository
 import org.meshtastic.core.repository.RadioConfigRepository
 import org.meshtastic.core.resources.Res
 import org.meshtastic.feature.node.model.BananaForScale
 import org.meshtastic.feature.node.model.GlbBounds
+import org.meshtastic.sdk.DisplayImage
 import kotlin.time.Duration.Companion.seconds
 
 sealed interface DeviceModelState {
@@ -76,7 +76,7 @@ class DeviceModelViewModel(
     val state: StateFlow<DeviceModelState> = _state.asStateFlow()
 
     /** The connected device's live screen while [setMirror] has it armed. */
-    val screenFrame: StateFlow<MirrorFrame?> = displayMirrorManager.frame
+    val screenFrame: StateFlow<DisplayImage?> = displayMirrorManager.frame
 
     /**
      * Only firmware that can stream the display reports one in its metadata, so without it arming the mirror would go

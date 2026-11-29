@@ -28,12 +28,12 @@ import org.koin.core.annotation.KoinViewModel
 import org.meshtastic.core.repository.AdminController
 import org.meshtastic.core.repository.ConnectionStateProvider
 import org.meshtastic.core.repository.DisplayMirrorManager
-import org.meshtastic.core.repository.MirrorFrame
-import org.meshtastic.core.repository.MirrorPalette
 import org.meshtastic.core.repository.NodeRepository
 import org.meshtastic.core.repository.RadioConfigRepository
 import org.meshtastic.proto.DisplayInfo
+import org.meshtastic.proto.DisplayPalette
 import org.meshtastic.sdk.ConnectionState
+import org.meshtastic.sdk.DisplayImage
 
 @KoinViewModel
 class DisplayMirrorViewModel(
@@ -44,9 +44,9 @@ class DisplayMirrorViewModel(
     radioConfigRepository: RadioConfigRepository,
 ) : ViewModel() {
 
-    val frame: StateFlow<MirrorFrame?> = displayMirrorManager.frame
+    val frame: StateFlow<DisplayImage?> = displayMirrorManager.frame
 
-    val palette: StateFlow<MirrorPalette?> = displayMirrorManager.palette
+    val palette: StateFlow<DisplayPalette?> = displayMirrorManager.palette
 
     val connected: StateFlow<Boolean> =
         connectionStateProvider.connectionState

@@ -21,10 +21,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import org.koin.core.annotation.Single
 import org.meshtastic.core.repository.DisplayMirrorManager
-import org.meshtastic.core.repository.MirrorFormat
-import org.meshtastic.core.repository.MirrorFrame
-import org.meshtastic.core.repository.MirrorPalette
-import org.meshtastic.proto.DisplayFrame
 import org.meshtastic.proto.DisplayPalette
 import org.meshtastic.sdk.DisplayImage
 
@@ -32,23 +28,14 @@ import org.meshtastic.sdk.DisplayImage
 @Single
 class DisplayMirrorManagerImpl : DisplayMirrorManager {
 
-    override val frame: StateFlow<MirrorFrame?>
-        field: MutableStateFlow<MirrorFrame?> = MutableStateFlow(null)
+    override val frame: StateFlow<DisplayImage?>
+        field: MutableStateFlow<DisplayImage?> = MutableStateFlow(null)
 
-    override val palette: StateFlow<MirrorPalette?>
-        field: MutableStateFlow<MirrorPalette?> = MutableStateFlow(null)
+    override val palette: StateFlow<DisplayPalette?>
+        field: MutableStateFlow<DisplayPalette?> = MutableStateFlow(null)
 
     override fun handleImage(image: DisplayImage) {
-        frame.value =
-            MirrorFrame(
-                width = image.width,
-                height = image.height,
-                frameId = image.frameId,
-                paletteSignature = image.paletteSignature,
-                pixels = image.pixels.toByteArray(),
-                format =
-                if (image.format == DisplayFrame.Format.RGB565) MirrorFormat.RGB565 else MirrorFormat.MONO_VLSB,
-            )
+        frame.value = image
     }
 
     override fun handlePalette(palette: DisplayPalette) {
@@ -56,13 +43,7 @@ class DisplayMirrorManagerImpl : DisplayMirrorManager {
             Logger.w { "DisplayMirror: dropping palette ${palette.signature} with ${palette.regions.size} regions" }
             return
         }
-        this.palette.value =
-            MirrorPalette(
-                signature = palette.signature,
-                defaultOnColor = palette.default_on_color,
-                defaultOffColor = palette.default_off_color,
-                regions = palette.regions,
-            )
+        this.palette.value = palette
     }
 
     override fun reset() {

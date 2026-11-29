@@ -17,12 +17,10 @@
 package org.meshtastic.core.data.manager
 
 import okio.ByteString.Companion.toByteString
-import org.meshtastic.core.repository.MirrorFormat
 import org.meshtastic.proto.DisplayFrame
 import org.meshtastic.proto.DisplayPalette
 import org.meshtastic.sdk.DisplayImage
 import kotlin.test.Test
-import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
@@ -58,8 +56,8 @@ class DisplayMirrorManagerImplTest {
         assertEquals(32, frame.height)
         assertEquals(6, frame.frameId)
         assertEquals(42, frame.paletteSignature)
-        assertEquals(MirrorFormat.MONO_VLSB, frame.format)
-        assertContentEquals(pixels, frame.pixels)
+        assertEquals(DisplayFrame.Format.MONO_VLSB, frame.format)
+        assertEquals(pixels.toByteString(), frame.pixels)
     }
 
     @Test
@@ -71,8 +69,8 @@ class DisplayMirrorManagerImplTest {
         assertEquals(8, frame.width)
         assertEquals(4, frame.height)
         assertEquals(3, frame.frameId)
-        assertEquals(MirrorFormat.RGB565, frame.format)
-        assertContentEquals(pixels, frame.pixels)
+        assertEquals(DisplayFrame.Format.RGB565, frame.format)
+        assertEquals(pixels.toByteString(), frame.pixels)
     }
 
     @Test
@@ -81,7 +79,7 @@ class DisplayMirrorManagerImplTest {
 
         val palette = manager.palette.value!!
         assertEquals(42, palette.signature)
-        assertEquals(0xFFFF, palette.defaultOnColor)
+        assertEquals(0xFFFF, palette.default_on_color)
         assertEquals(3, palette.regions.size)
     }
 

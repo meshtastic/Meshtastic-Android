@@ -24,8 +24,6 @@ import kotlinx.coroutines.test.runTest
 import okio.ByteString.Companion.toByteString
 import org.meshtastic.core.common.di.asServiceScope
 import org.meshtastic.core.repository.DisplayMirrorManager
-import org.meshtastic.core.repository.MirrorFrame
-import org.meshtastic.core.repository.MirrorPalette
 import org.meshtastic.core.testing.FakeNodeRepository
 import org.meshtastic.core.testing.FakeRadioInterfaceService
 import org.meshtastic.proto.DisplayFrame
@@ -43,8 +41,8 @@ import kotlin.test.assertEquals
 class RadioSessionProjectionDisplayTest {
 
     private class RecordingMirror : DisplayMirrorManager {
-        override val frame: StateFlow<MirrorFrame?> = MutableStateFlow(null)
-        override val palette: StateFlow<MirrorPalette?> = MutableStateFlow(null)
+        override val frame: StateFlow<DisplayImage?> = MutableStateFlow(null)
+        override val palette: StateFlow<DisplayPalette?> = MutableStateFlow(null)
         val frames = mutableListOf<DisplayImage>()
         val palettes = mutableListOf<DisplayPalette>()
 

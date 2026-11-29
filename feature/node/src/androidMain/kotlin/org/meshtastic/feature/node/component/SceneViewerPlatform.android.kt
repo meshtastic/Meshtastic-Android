@@ -43,9 +43,9 @@ import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberEnvironmentLoader
 import io.github.sceneview.rememberModelLoader
 import org.meshtastic.core.common.util.safeCatching
-import org.meshtastic.core.repository.MirrorFormat
-import org.meshtastic.core.repository.MirrorFrame
 import org.meshtastic.feature.node.model.GlbBounds
+import org.meshtastic.proto.DisplayFrame
+import org.meshtastic.sdk.DisplayImage
 import java.nio.ByteBuffer
 import io.github.sceneview.node.ImageNode as ImageNodeImpl
 
@@ -64,7 +64,7 @@ internal actual fun DeviceModelScene(
     modifier: Modifier,
     visible: Boolean,
     screen: GlbBounds?,
-    screenFrame: MirrorFrame?,
+    screenFrame: DisplayImage?,
 ) {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
@@ -145,7 +145,7 @@ private fun OrbitScene(
  * and fed new bitmaps: replacing it would make SceneView re-center the whole scene on every frame.
  */
 @Composable
-fun SceneScope.DeviceScreenNode(screenMin: FloatArray, screenMax: FloatArray, frame: MirrorFrame) {
+fun SceneScope.DeviceScreenNode(screenMin: FloatArray, screenMax: FloatArray, frame: DisplayImage) {
     val screen = GlbBounds(screenMin, screenMax)
     val bitmap = remember(frame) { frame.toBitmap() } ?: return
     var node by remember { mutableStateOf<ImageNodeImpl?>(null) }
@@ -174,8 +174,10 @@ private const val PIXEL_ON = 0xFFE8F4FF.toInt()
 private const val PIXEL_OFF = 0xFF05070A.toInt()
 
 /** MONO_VLSB only: byte `(y / 8) * width + x`, bit `y % 8`. */
-fun MirrorFrame.toBitmap(): Bitmap? {
-    if (format != MirrorFormat.MONO_VLSB || pixels.size < (height + PIXELS_PER_PAGE - 1) / PIXELS_PER_PAGE * width) {
+fun DisplayImage.toBitmap(): Bitmap? {
+    if (
+        format == DisplayFrame.Format.RGB565 || pixels.size < (height + PIXELS_PER_PAGE - 1) / PIXELS_PER_PAGE * width
+    ) {
         return null
     }
     val argb =
