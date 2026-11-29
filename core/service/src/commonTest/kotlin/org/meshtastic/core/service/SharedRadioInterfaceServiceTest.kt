@@ -33,6 +33,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -275,6 +276,7 @@ class SharedRadioInterfaceServiceTest {
         val (service, link) = connectedService()
         link.client.connect()
         runCurrent()
+        link.client.connection.first { it is ConnectionState.Connected }
         return service to assertNotNull(service.activeSession.value)
     }
 

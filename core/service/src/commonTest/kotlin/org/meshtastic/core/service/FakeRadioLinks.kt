@@ -40,6 +40,7 @@ internal class FakeLink(val address: String, clientScope: CoroutineScope? = null
                 FakeRadioTransport(
                     TransportIdentity("fake:$address"),
                     autoHandshake = clientScope != null,
+                    autoQueueStatus = clientScope != null,
                     nodeNum = 1,
                 ),
             )
