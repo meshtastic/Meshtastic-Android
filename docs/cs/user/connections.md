@@ -64,12 +64,12 @@ The explanation lives in that card, not in the scan control: tapping **Scan for 
 
 The **Connect** tab icon in the navigation bar shows the connection state by color:
 
-| Icon | State        | Popis                                                                                                                   |
-| ---- | ------------ | ----------------------------------------------------------------------------------------------------------------------- |
-| 🟢   | Připojeno    | Active link to the node. The badge shows the transport in use: Bluetooth, Wi-Fi, or USB |
-| 🟠   | Připojování  | Handshake in progress                                                                                                   |
-| 🔴   | Odpojeno     | No active connection. The app retries automatically, with a growing delay between attempts              |
-| 🟡   | Zařízení spí | The node is in light sleep. The app is waiting for it to wake and reconnect, not failing                |
+| Icon | State        | Popis                                                                                                                                 |
+| ---- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
+| 🟢   | Připojeno    | Active link to the node. The badge shows the transport in use: Bluetooth, Wi-Fi, or USB               |
+| 🟠   | Připojování  | Connecting, loading the node's config and node list, or reconnecting after a drop with a countdown to the next attempt                |
+| 🔴   | Odpojeno     | No active connection, or the app stopped trying after a failure. Tap **Connect** to try again                         |
+| 🟡   | Zařízení spí | A power-saving node dropped its Bluetooth link to sleep. The app is waiting for it to wake and reconnect, not failing |
 
 These are the four states the app models. "Device sleeping" is normal on power-saving configurations and needs no action.
 
@@ -77,7 +77,7 @@ When connecting, a status indicator shows the current connection state — tap *
 
 ![Connecting status](../../assets/screenshots/connections_connecting.png)
 
-Over Bluetooth, the status line names the step in progress: looking for the radio, pairing, connecting to the radio, checking the radio, setting up the connection, then loading its config and node list. A step that finishes in under half a second is skipped rather than flashed. When an attempt fails, a line under it says why, and the status line counts down to the next attempt:
+The status line names the step in progress: connecting to the radio, then loading its config and its node list. A step that lasts under half a second is skipped rather than flashed. After a drop it counts down to the next attempt. When an attempt fails, a line under it says why:
 
 | Zpráva                               | What to do                                                                                                                                                             |
 | ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

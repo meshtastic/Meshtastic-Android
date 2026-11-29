@@ -257,6 +257,7 @@
     <string name="connected_sleeping">接続しましたが、Meshtasticデバイスはスリープ状態です。</string>
     <string name="connecting">接続中</string>
     <!-- CONNECTION -->
+    <string name="connection_failed">接続に失敗しました</string>
     <string name="connection_status">現在の接続：</string>
     <string name="connections">接続</string>
     <string name="contrast">コントラスト</string>
