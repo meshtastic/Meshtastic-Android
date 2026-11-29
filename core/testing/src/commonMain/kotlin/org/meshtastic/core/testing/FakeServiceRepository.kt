@@ -107,11 +107,4 @@ class FakeServiceRepository : ServiceRepository {
     override fun setLockdownTokenInfo(info: LockdownTokenInfo?) {
         lockdownTokenInfo.value = info
     }
-
-    override val sessionAuthorized: StateFlow<Boolean>
-        field: MutableStateFlow<Boolean> = MutableStateFlow(false)
-
-    override fun setSessionAuthorized(authorized: Boolean) {
-        sessionAuthorized.value = authorized
-    }
 }

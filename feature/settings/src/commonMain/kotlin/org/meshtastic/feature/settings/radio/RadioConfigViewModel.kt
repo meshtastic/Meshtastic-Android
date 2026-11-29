@@ -204,7 +204,6 @@ open class RadioConfigViewModel(
         get() = activeDestNum.value
 
     val lockdownTokenInfo = serviceRepository.lockdownTokenInfo
-    val sessionAuthorized = serviceRepository.sessionAuthorized
     val lockdownState = serviceRepository.lockdownState
 
     fun sendLockNow(): Boolean = lockdownCoordinator.lockNow()

@@ -147,10 +147,4 @@ interface ServiceRepository :
 
     /** Sets the lockdown token info from a successful UNLOCKED status. */
     fun setLockdownTokenInfo(info: LockdownTokenInfo?)
-
-    /** True once the passphrase was accepted for the current BLE connection. */
-    val sessionAuthorized: StateFlow<Boolean>
-
-    /** Updates the session authorization flag. */
-    fun setSessionAuthorized(authorized: Boolean)
 }

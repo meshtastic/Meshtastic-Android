@@ -19,7 +19,6 @@ package org.meshtastic.core.repository
 import org.meshtastic.proto.Routing
 import org.meshtastic.sdk.AdminResult
 import org.meshtastic.sdk.MessageHandle
-import org.meshtastic.sdk.PacedMessageHandle
 import org.meshtastic.sdk.SendOutcome
 import org.meshtastic.sdk.routingError
 
@@ -40,9 +39,6 @@ class NodeRequest(val requestId: Int?, private val outcome: suspend () -> Int?) 
 
 /** Tracks [MessageHandle.await] as a [NodeRequest]. */
 fun MessageHandle.toNodeRequest(): NodeRequest = NodeRequest(id.raw) { await().routingErrorOrNull() }
-
-/** Tracks a paced send's delivery outcome as a [NodeRequest]. */
-fun PacedMessageHandle.toNodeRequest(): NodeRequest = message.toNodeRequest()
 
 /** The routing error a failed send carries; null for success and for failures the mesh did not report. */
 fun SendOutcome.routingErrorOrNull(): Int? = when (this) {

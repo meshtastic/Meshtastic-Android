@@ -129,7 +129,7 @@ interface ServiceRepository :
     val clientNotification: StateFlow<ClientNotification?>
     val errorMessage: StateFlow<String?>
     val meshPacketFlow: Flow<MeshPacket>
-    // …plus lockdown state, lockdown token info and sessionAuthorized, with their setters
+    // …plus lockdown state and lockdown token info, with their setters
 }
 ```
 

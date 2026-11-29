@@ -129,18 +129,9 @@ class LockdownCoordinatorImplTest {
     // region onConnect / onDisconnect
 
     @Test
-    fun `onConnect clears session authorization`() {
-        serviceRepo.setSessionAuthorized(true)
-        coordinator.onConnect()
-        assertEquals(false, serviceRepo.sessionAuthorized.value)
-    }
-
-    @Test
     fun `onDisconnect resets all lockdown state`() {
-        serviceRepo.setSessionAuthorized(true)
         serviceRepo.setLockdownState(LockdownState.Unlocked)
         coordinator.onDisconnect()
-        assertEquals(false, serviceRepo.sessionAuthorized.value)
         assertIs<LockdownState.None>(serviceRepo.lockdownState.value)
         assertNull(serviceRepo.lockdownTokenInfo.value)
     }
@@ -309,7 +300,6 @@ class LockdownCoordinatorImplTest {
                 .build(),
         )
 
-        assertTrue(serviceRepo.sessionAuthorized.value)
         assertIs<LockdownState.Unlocked>(serviceRepo.lockdownState.value)
 
         val stored = passphraseStore.saved[testDeviceAddress]
@@ -348,7 +338,6 @@ class LockdownCoordinatorImplTest {
 
         // Store should still have original values (pendingPassphrase was null during auto-replay)
         assertEquals("original", passphraseStore.saved[testDeviceAddress]?.passphrase)
-        assertTrue(serviceRepo.sessionAuthorized.value)
     }
 
     @Test
@@ -361,8 +350,6 @@ class LockdownCoordinatorImplTest {
             LockdownStatus.Builder().also { wb -> wb.state = LockdownStatus.State.UNLOCKED }.build(),
         )
 
-        // Session should still be authorized even if save fails
-        assertTrue(serviceRepo.sessionAuthorized.value)
         assertIs<LockdownState.Unlocked>(serviceRepo.lockdownState.value)
     }
 
@@ -380,7 +367,6 @@ class LockdownCoordinatorImplTest {
                 .build(),
         )
 
-        assertTrue(serviceRepo.sessionAuthorized.value)
         assertIs<LockdownState.Unlocked>(serviceRepo.lockdownState.value)
         assertTrue(passphraseStore.saved.isEmpty())
     }
@@ -562,7 +548,6 @@ class LockdownCoordinatorImplTest {
         )
 
         assertIs<LockdownState.LockNowAcknowledged>(serviceRepo.lockdownState.value)
-        assertEquals(false, serviceRepo.sessionAuthorized.value)
         assertTrue(connectionManager.clearRadioConfigCalled)
     }
 
@@ -694,7 +679,6 @@ class LockdownCoordinatorImplTest {
         )
 
         assertIs<LockdownState.Disabled>(serviceRepo.lockdownState.value)
-        assertFalse(serviceRepo.sessionAuthorized.value)
         assertNull(serviceRepo.lockdownTokenInfo.value)
         assertTrue(passphraseStore.saved.isEmpty())
     }
