@@ -20,7 +20,6 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import okio.ByteString.Companion.toByteString
 import org.meshtastic.core.di.CoroutineDispatchers
-import org.meshtastic.core.testing.FakeMeshConfigHandler
 import org.meshtastic.core.testing.FakeNodeRepository
 import org.meshtastic.core.testing.FakePacketHandler
 import org.meshtastic.core.testing.FakeServiceRepository
@@ -59,7 +58,6 @@ class TAKMeshIntegrationTest {
         val serverManager: FakeTAKServerManager = FakeTAKServerManager(),
         val packetHandler: FakePacketHandler = FakePacketHandler(),
         val serviceRepository: FakeServiceRepository = FakeServiceRepository(),
-        val meshConfigHandler: FakeMeshConfigHandler = FakeMeshConfigHandler(),
         val nodeRepository: FakeNodeRepository = fakeNodeRepository(),
         val takPrefs: FakeTakPrefs = FakeTakPrefs(),
         val dispatchers: CoroutineDispatchers =
@@ -73,7 +71,6 @@ class TAKMeshIntegrationTest {
                 takServerManager = serverManager,
                 packetHandler = packetHandler,
                 serviceRepository = serviceRepository,
-                meshConfigHandler = meshConfigHandler,
                 nodeRepository = nodeRepository,
                 meshToCotBroadcaster = broadcaster,
                 takPrefs = takPrefs,

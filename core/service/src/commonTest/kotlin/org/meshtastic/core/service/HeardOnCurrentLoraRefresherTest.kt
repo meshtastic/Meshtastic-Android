@@ -35,7 +35,6 @@ import okio.ByteString.Companion.toByteString
 import org.meshtastic.core.common.di.asServiceScope
 import org.meshtastic.core.common.state.RadioOperation
 import org.meshtastic.core.common.state.RadioOperationLock
-import org.meshtastic.core.repository.MeshConfigFlowManager
 import org.meshtastic.core.repository.NodeManager
 import org.meshtastic.core.repository.RadioConfigRepository
 import org.meshtastic.core.repository.RadioInterfaceService
@@ -55,7 +54,6 @@ import kotlin.test.Test
 class HeardOnCurrentLoraRefresherTest {
 
     private val serviceRepository = ServiceRepositoryImpl().apply { setConnectionState(ConnectionState.Connected) }
-    private val meshConfigFlowManager: MeshConfigFlowManager = mock(MockMode.autofill)
     private val radioOperationLock = RadioOperationLock()
     private val reportsHeard = MutableStateFlow(true)
     private val nodeManager: NodeManager =
@@ -85,9 +83,11 @@ class HeardOnCurrentLoraRefresherTest {
                 CompletableDeferred<AdminResult<Unit>>().also { pendingWrites += it }.await()
         }
 
+    private val activeSession = MutableStateFlow<RadioSessionContext?>(RadioSessionContext(1L, "tcp:radio"))
+
     private val radio: RadioInterfaceService =
         mock<RadioInterfaceService>(MockMode.autofill).also {
-            every { it.activeSession } returns MutableStateFlow(RadioSessionContext(1L, "tcp:radio"))
+            every { it.activeSession } returns activeSession
             every { it.adminForSession(any()) } returns admin
         }
 
@@ -98,7 +98,7 @@ class HeardOnCurrentLoraRefresherTest {
         heardOnCurrentLoraRefresher =
         HeardOnCurrentLoraRefresher(
             nodeManager = nodeManager,
-            meshConfigFlowManager = lazy { meshConfigFlowManager },
+            radioInterfaceService = radio,
             serviceRepository = serviceRepository,
             radioConfigRepository = radioConfigRepository,
             radioOperationLock = radioOperationLock,
@@ -147,7 +147,18 @@ class HeardOnCurrentLoraRefresherTest {
         answer()
         settle()
 
-        verify(exactly(1)) { meshConfigFlowManager.refreshNodeInfo() }
+        verify(exactly(1)) { radio.requestNodeDbRefresh(any()) }
+    }
+
+    @Test
+    fun `an acked preset change after the session closed does not refresh`() = runTest {
+        controller().setLocalConfig(turbo)
+        runCurrent()
+        answer()
+        activeSession.value = null
+        settle()
+
+        verify(exactly(0)) { radio.requestNodeDbRefresh(any()) }
     }
 
     @Test
@@ -157,7 +168,7 @@ class HeardOnCurrentLoraRefresherTest {
         answer()
         settle()
 
-        verify(exactly(1)) { meshConfigFlowManager.refreshNodeInfo() }
+        verify(exactly(1)) { radio.requestNodeDbRefresh(any()) }
     }
 
     @Test
@@ -166,7 +177,7 @@ class HeardOnCurrentLoraRefresherTest {
         advanceTimeBy(10 * 60_000L)
         runCurrent()
 
-        verify(exactly(0)) { meshConfigFlowManager.refreshNodeInfo() }
+        verify(exactly(0)) { radio.requestNodeDbRefresh(any()) }
     }
 
     @Test
@@ -177,7 +188,7 @@ class HeardOnCurrentLoraRefresherTest {
         serviceRepository.setConnectionState(ConnectionState.Disconnected)
         settle()
 
-        verify(exactly(0)) { meshConfigFlowManager.refreshNodeInfo() }
+        verify(exactly(0)) { radio.requestNodeDbRefresh(any()) }
     }
 
     @Test
@@ -187,7 +198,7 @@ class HeardOnCurrentLoraRefresherTest {
         answer()
         settle()
 
-        verify(exactly(0)) { meshConfigFlowManager.refreshNodeInfo() }
+        verify(exactly(0)) { radio.requestNodeDbRefresh(any()) }
     }
 
     @Test
@@ -205,7 +216,7 @@ class HeardOnCurrentLoraRefresherTest {
             settle()
         }
 
-        verify(exactly(0)) { meshConfigFlowManager.refreshNodeInfo() }
+        verify(exactly(0)) { radio.requestNodeDbRefresh(any()) }
     }
 
     @Test
@@ -214,7 +225,7 @@ class HeardOnCurrentLoraRefresherTest {
         answer()
         settle()
 
-        verify(exactly(0)) { meshConfigFlowManager.refreshNodeInfo() }
+        verify(exactly(0)) { radio.requestNodeDbRefresh(any()) }
     }
 
     @Test
@@ -227,13 +238,13 @@ class HeardOnCurrentLoraRefresherTest {
         runCurrent()
         answer()
         settle()
-        verify(exactly(0)) { meshConfigFlowManager.refreshNodeInfo() }
+        verify(exactly(0)) { radio.requestNodeDbRefresh(any()) }
 
         controller.setLocalChannel(channel(Channel.Role.PRIMARY, settings(name = "Away")))
         runCurrent()
         answer()
         settle()
-        verify(exactly(1)) { meshConfigFlowManager.refreshNodeInfo() }
+        verify(exactly(1)) { radio.requestNodeDbRefresh(any()) }
     }
 
     @Test
@@ -245,7 +256,7 @@ class HeardOnCurrentLoraRefresherTest {
         answer(index = 1)
         settle()
 
-        verify(exactly(1)) { meshConfigFlowManager.refreshNodeInfo() }
+        verify(exactly(1)) { radio.requestNodeDbRefresh(any()) }
     }
 
     @Test
@@ -257,7 +268,7 @@ class HeardOnCurrentLoraRefresherTest {
         answer(result = AdminResult.Failed(Routing.Error.BAD_REQUEST))
         settle()
 
-        verify(exactly(1)) { meshConfigFlowManager.refreshNodeInfo() }
+        verify(exactly(1)) { radio.requestNodeDbRefresh(any()) }
     }
 
     @Test
@@ -268,7 +279,7 @@ class HeardOnCurrentLoraRefresherTest {
         answer()
         settle()
 
-        verify(exactly(0)) { meshConfigFlowManager.refreshNodeInfo() }
+        verify(exactly(0)) { radio.requestNodeDbRefresh(any()) }
     }
 
     private companion object {

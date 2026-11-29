@@ -103,8 +103,8 @@ class TcpServiceListTest {
             val service = awaitItem().single()
             assertEquals("192.168.1.50", service.hostAddress)
             assertEquals(4403, service.port)
-            assertEquals("ptzm", service.txt["shortname"]!!.decodeToString())
-            assertEquals("!a1b2c3d4", service.txt["id"]!!.decodeToString())
+            assertEquals("ptzm", service.txt["shortname"])
+            assertEquals("!a1b2c3d4", service.txt["id"])
             awaitComplete()
         }
     }

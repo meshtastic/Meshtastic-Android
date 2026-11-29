@@ -19,7 +19,6 @@ package org.meshtastic.core.takserver
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.meshtastic.core.di.CoroutineDispatchers
-import org.meshtastic.core.testing.FakeMeshConfigHandler
 import org.meshtastic.core.testing.FakeNodeRepository
 import org.meshtastic.core.testing.FakePacketHandler
 import org.meshtastic.core.testing.FakeServiceRepository
@@ -43,7 +42,6 @@ class TakMeshTestRunnerTest {
         val serverManager = FakeTAKServerManager()
         val packetHandler = FakePacketHandler()
         val serviceRepository = FakeServiceRepository()
-        val meshConfigHandler = FakeMeshConfigHandler()
         val nodeRepository =
             FakeNodeRepository().apply {
                 setMyNodeInfo(TestDataFactory.createMyNodeInfo(firmwareVersion = firmwareVersion))
@@ -63,7 +61,6 @@ class TakMeshTestRunnerTest {
                 takServerManager = serverManager,
                 packetHandler = packetHandler,
                 serviceRepository = serviceRepository,
-                meshConfigHandler = meshConfigHandler,
                 nodeRepository = nodeRepository,
                 meshToCotBroadcaster = broadcaster,
                 takPrefs = takPrefs,

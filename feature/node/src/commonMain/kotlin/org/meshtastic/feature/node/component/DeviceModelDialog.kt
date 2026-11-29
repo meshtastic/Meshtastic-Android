@@ -64,7 +64,6 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import org.meshtastic.core.model.DeviceHardware
 import org.meshtastic.core.model.heroImageFile
-import org.meshtastic.core.repository.MirrorFrame
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.chirpy
 import org.meshtastic.core.resources.close
@@ -77,6 +76,7 @@ import org.meshtastic.core.ui.icon.Info
 import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.core.ui.icon.ViewInAr
 import org.meshtastic.core.ui.util.LocalDeviceModelArViewer
+import org.meshtastic.sdk.DisplayImage
 
 /** The hardware's real-size 3D model, orbitable, over the whole window; the illustration when it cannot be shown. */
 @Composable
@@ -161,7 +161,7 @@ private fun OrbitContent(
     deviceHardware: DeviceHardware,
     title: String,
     state: DeviceModelState,
-    screenFrame: MirrorFrame?,
+    screenFrame: DisplayImage?,
     onError: () -> Unit,
     onDismiss: () -> Unit,
     onOpenAr: (() -> Unit)?,
@@ -230,7 +230,7 @@ private fun OrbitContent(
 
 /** Arms the connected device's screen mirror while [enabled]; null when it is off. */
 @Composable
-private fun rememberMirroredScreen(viewModel: DeviceModelViewModel, enabled: Boolean): MirrorFrame? {
+private fun rememberMirroredScreen(viewModel: DeviceModelViewModel, enabled: Boolean): DisplayImage? {
     val frame by viewModel.screenFrame.collectAsStateWithLifecycle()
     DisposableEffect(enabled) {
         viewModel.setMirror(enabled)

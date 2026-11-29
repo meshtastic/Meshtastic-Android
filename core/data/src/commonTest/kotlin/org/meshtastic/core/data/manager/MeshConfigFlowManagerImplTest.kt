@@ -221,13 +221,6 @@ class MeshConfigFlowManagerImplTest {
     }
 
     @Test
-    fun `refreshNodeInfo delegates to the SDK for the active session`() {
-        every { radioInterfaceService.requestNodeDbRefresh(activeSession) } returns true
-        assertTrue(manager.refreshNodeInfo())
-        verify { radioInterfaceService.requestNodeDbRefresh(activeSession) }
-    }
-
-    @Test
     fun `SDK node refresh reinstalls the list without clearing config or publishing readiness again`() =
         testScope.runTest {
             assertTrue(manager.installRadioSnapshot(activeSession, snapshot()))

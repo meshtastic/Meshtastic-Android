@@ -36,14 +36,15 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.withContext
+import okio.ByteString
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.meshtastic.core.di.CoroutineDispatchers
-import org.meshtastic.core.repository.MirrorFormat
-import org.meshtastic.core.repository.MirrorFrame
-import org.meshtastic.core.repository.MirrorPalette
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.mirror_device_screen
+import org.meshtastic.proto.DisplayFrame
+import org.meshtastic.proto.DisplayPalette
+import org.meshtastic.sdk.DisplayImage
 
 // 4x scale for the common 128px-wide OLED; caps the image so the D-pad stays above the fold on desktop.
 private val MAX_CANVAS_WIDTH = 512.dp
@@ -57,7 +58,7 @@ private const val PIXELS_PER_PAGE = 8
  * recomposition.
  */
 @Composable
-internal fun MirrorFrameImage(frame: MirrorFrame, palette: MirrorPalette?, modifier: Modifier = Modifier) {
+internal fun MirrorFrameImage(frame: DisplayImage, palette: DisplayPalette?, modifier: Modifier = Modifier) {
     // A palette only applies when the frame references it; otherwise render monochrome.
     val activePalette = palette?.takeIf { frame.paletteSignature != 0 && it.signature == frame.paletteSignature }
     // Rendered off the main thread: an 800x480 frame is tens of milliseconds. The last bitmap stays up meanwhile.
@@ -96,7 +97,7 @@ private const val NO_RUN = -1
 
 /** Reads one little-endian RGB565 value from a packed pixel row. */
 @Suppress("MagicNumber")
-private fun leRgb565At(pixels: ByteArray, index: Int): Int =
+private fun leRgb565At(pixels: ByteString, index: Int): Int =
     (pixels[index].toInt() and 0xFF) or ((pixels[index + 1].toInt() and 0xFF) shl 8)
 
 /** Expands RGB565 to 8-bit channels by bit replication (the canonical expansion; plain scaling floors). */
@@ -126,7 +127,7 @@ internal fun resolvePixelColor(
     return if (set) defaultOn else defaultOff
 }
 
-internal fun MirrorPalette.resolveRegions(): List<ResolvedRegion> = regions.map {
+internal fun DisplayPalette.resolveRegions(): List<ResolvedRegion> = regions.map {
     ResolvedRegion(
         left = it.x,
         top = it.y,
@@ -137,13 +138,13 @@ internal fun MirrorPalette.resolveRegions(): List<ResolvedRegion> = regions.map 
     )
 }
 
-private fun renderFrame(frame: MirrorFrame, palette: MirrorPalette?): ImageBitmap = when (frame.format) {
-    MirrorFormat.RGB565 -> renderRgb565Frame(frame)
-    MirrorFormat.MONO_VLSB -> renderMonoFrame(frame, palette)
+private fun renderFrame(frame: DisplayImage, palette: DisplayPalette?): ImageBitmap = when (frame.format) {
+    DisplayFrame.Format.RGB565 -> renderRgb565Frame(frame)
+    else -> renderMonoFrame(frame, palette)
 }
 
 /** True-color frames (LVGL/MUI devices): little-endian RGB565, drawn as horizontal same-color runs. */
-private fun renderRgb565Frame(frame: MirrorFrame): ImageBitmap {
+private fun renderRgb565Frame(frame: DisplayImage): ImageBitmap {
     val bitmap = ImageBitmap(frame.width, frame.height)
     val size = Size(frame.width.toFloat(), frame.height.toFloat())
     CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, Canvas(bitmap), size) {
@@ -177,9 +178,9 @@ private fun renderRgb565Frame(frame: MirrorFrame): ImageBitmap {
     return bitmap
 }
 
-private fun renderMonoFrame(frame: MirrorFrame, palette: MirrorPalette?): ImageBitmap {
-    val defaultOn = palette?.let { rgb565ToColor(it.defaultOnColor) } ?: Color.White
-    val defaultOff = palette?.let { rgb565ToColor(it.defaultOffColor) } ?: Color.Black
+private fun renderMonoFrame(frame: DisplayImage, palette: DisplayPalette?): ImageBitmap {
+    val defaultOn = palette?.let { rgb565ToColor(it.default_on_color) } ?: Color.White
+    val defaultOff = palette?.let { rgb565ToColor(it.default_off_color) } ?: Color.Black
     val regions = palette?.resolveRegions().orEmpty()
 
     val bitmap = ImageBitmap(frame.width, frame.height)

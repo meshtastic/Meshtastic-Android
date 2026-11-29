@@ -114,7 +114,6 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.meshtastic.core.di.CoroutineDispatchers
-import org.meshtastic.core.repository.MirrorFrame
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.close
 import org.meshtastic.core.resources.device_model_ar_camera_unavailable
@@ -141,6 +140,7 @@ import org.meshtastic.feature.node.model.GlbBounds
 import org.meshtastic.feature.node.model.RestPose
 import org.meshtastic.feature.node.model.facingYawDegrees
 import org.meshtastic.feature.xr.spatialDeviceModelViewer
+import org.meshtastic.sdk.DisplayImage
 import java.nio.ByteBuffer
 
 private const val SCRIM_ALPHA = 0.4f
@@ -170,7 +170,7 @@ private object GoogleDeviceModelArViewer : DeviceModelArViewer {
         onDismiss: () -> Unit,
         screenMin: FloatArray?,
         screenMax: FloatArray?,
-        screenFrame: MirrorFrame?,
+        screenFrame: DisplayImage?,
         banana: ByteArray?,
         bananaShown: Boolean,
         onBananaShownChange: (Boolean) -> Unit,
@@ -566,7 +566,7 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
 }
 
 /** The display glass in model coordinates and the live frame to draw on it; all null when there is nothing to show. */
-private class ArScreen(val glassMin: FloatArray?, val glassMax: FloatArray?, val frame: MirrorFrame?)
+private class ArScreen(val glassMin: FloatArray?, val glassMax: FloatArray?, val frame: DisplayImage?)
 
 /** The banana's GLB while it is shown and loaded, whether it was asked for, and the toggle that shows or hides it. */
 private class ArBanana(val glb: ByteArray?, val shown: Boolean, val onShownChange: (Boolean) -> Unit)

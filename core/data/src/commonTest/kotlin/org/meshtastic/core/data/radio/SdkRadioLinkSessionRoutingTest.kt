@@ -40,8 +40,6 @@ import org.meshtastic.core.data.manager.radioSessionProjection
 import org.meshtastic.core.repository.DisplayMirrorManager
 import org.meshtastic.core.repository.LockdownCoordinator
 import org.meshtastic.core.repository.MeshConnectionManager
-import org.meshtastic.core.repository.MirrorFrame
-import org.meshtastic.core.repository.MirrorPalette
 import org.meshtastic.core.repository.RadioSessionAuthority
 import org.meshtastic.core.repository.RadioSessionContext
 import org.meshtastic.core.repository.RadioSessionHost
@@ -124,8 +122,8 @@ class SdkRadioLinkSessionRoutingTest {
             }
         val mirror =
             object : DisplayMirrorManager {
-                override val frame = MutableStateFlow<MirrorFrame?>(null)
-                override val palette = MutableStateFlow<MirrorPalette?>(null)
+                override val frame = MutableStateFlow<DisplayImage?>(null)
+                override val palette = MutableStateFlow<DisplayPalette?>(null)
 
                 override fun handleImage(image: DisplayImage) {
                     images += image

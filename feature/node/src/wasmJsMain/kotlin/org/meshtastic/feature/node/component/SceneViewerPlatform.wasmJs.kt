@@ -21,8 +21,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
-import org.meshtastic.core.repository.MirrorFrame
 import org.meshtastic.feature.node.model.GlbBounds
+import org.meshtastic.sdk.DisplayImage
 
 /** No 3D renderer on web: reports an error so the dialog shows its fallback. */
 @Composable
@@ -33,7 +33,7 @@ internal actual fun DeviceModelScene(
     modifier: Modifier,
     visible: Boolean,
     screen: GlbBounds?,
-    screenFrame: MirrorFrame?,
+    screenFrame: DisplayImage?,
 ) {
     val currentOnError by rememberUpdatedState(onError)
     LaunchedEffect(Unit) { currentOnError() }

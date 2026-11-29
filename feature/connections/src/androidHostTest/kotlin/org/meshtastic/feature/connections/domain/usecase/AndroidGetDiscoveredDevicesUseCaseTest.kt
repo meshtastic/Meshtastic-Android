@@ -134,8 +134,7 @@ class AndroidGetDiscoveredDevicesUseCaseTest {
         val ownNum = 0x0BADF00D
         databaseManager.existingDatabases += "t192.168.1.50"
         identityFlow.value = ConnectionIdentity(1L, "t192.168.1.50", ownNum, deviceId = null)
-        resolved.value =
-            listOf(DiscoveredService("ptzm", "192.168.1.50", 4403, mapOf("id" to "!5e6f964e".encodeToByteArray())))
+        resolved.value = listOf(DiscoveredService("ptzm", "192.168.1.50", 4403, mapOf("id" to "!5e6f964e")))
 
         useCase.invoke(showMock = false, showReplay = false, resolvedList = resolved).test {
             expectMostRecentItem().discoveredTcpDevices.single().node shouldBe null

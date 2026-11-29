@@ -44,7 +44,7 @@ class TcpDiscoveryHelpersTest {
                     name = "Meshtastic_abcd",
                     hostAddress = "192.168.1.10",
                     port = 4403,
-                    txt = mapOf("shortname" to "Mesh".encodeToByteArray(), "id" to "!abcd".encodeToByteArray()),
+                    txt = mapOf("shortname" to "Mesh", "id" to "!abcd"),
                 ),
             )
 
@@ -74,7 +74,7 @@ class TcpDiscoveryHelpersTest {
                     name = "Meshtastic_1234",
                     hostAddress = "192.168.1.50",
                     port = 4403,
-                    txt = mapOf("shortname" to "Mesh".encodeToByteArray()),
+                    txt = mapOf("shortname" to "Mesh"),
                 ),
             )
         val recentAddresses = listOf(RecentAddress("t192.168.1.50", "MyNode"))
@@ -93,7 +93,7 @@ class TcpDiscoveryHelpersTest {
                     name = "Meshtastic_1234",
                     hostAddress = "192.168.1.50",
                     port = 4403,
-                    txt = mapOf("shortname" to "Mesh".encodeToByteArray(), "id" to "!1234".encodeToByteArray()),
+                    txt = mapOf("shortname" to "Mesh", "id" to "!1234"),
                 ),
             )
         val recentAddresses = listOf(RecentAddress("t192.168.1.50", "Mesh_1234"))
@@ -109,8 +109,8 @@ class TcpDiscoveryHelpersTest {
     fun `processTcpServices results are sorted by name`() {
         val services =
             listOf(
-                DiscoveredService("Z", "10.0.0.2", 4403, mapOf("shortname" to "Zulu".encodeToByteArray())),
-                DiscoveredService("A", "10.0.0.1", 4403, mapOf("shortname" to "Alpha".encodeToByteArray())),
+                DiscoveredService("Z", "10.0.0.2", 4403, mapOf("shortname" to "Zulu")),
+                DiscoveredService("A", "10.0.0.1", 4403, mapOf("shortname" to "Alpha")),
             )
 
         val result = processTcpServices(services, emptyList())
@@ -127,7 +127,7 @@ class TcpDiscoveryHelpersTest {
                 name = "Meshtastic_abcd",
                 hostAddress = "192.168.1.10",
                 port = 4403,
-                txt = mapOf("shortname" to "Mesh".encodeToByteArray(), "id" to "!abcd".encodeToByteArray()),
+                txt = mapOf("shortname" to "Mesh", "id" to "!abcd"),
             )
 
         val result = processTcpServices(listOf(service, service.copy(name = "Meshtastic_abcd (2)")), emptyList())
@@ -147,7 +147,7 @@ class TcpDiscoveryHelpersTest {
                     name = "Meshtastic",
                     hostAddress = "192.168.1.50",
                     port = 4403,
-                    txt = mapOf("id" to "!1234".encodeToByteArray()),
+                    txt = mapOf("id" to "!1234"),
                 ),
             )
         val databaseManager = mock<DatabaseManager> { every { hasDatabaseFor("t192.168.1.50") } returns true }
@@ -170,7 +170,7 @@ class TcpDiscoveryHelpersTest {
                     name = "Meshtastic",
                     hostAddress = "192.168.1.50",
                     port = 4403,
-                    txt = mapOf("id" to "!1234".encodeToByteArray()),
+                    txt = mapOf("id" to "!1234"),
                 ),
             )
         val databaseManager = mock<DatabaseManager> { every { hasDatabaseFor("t192.168.1.50") } returns false }
@@ -190,8 +190,8 @@ class TcpDiscoveryHelpersTest {
             listOf(DeviceListEntry.Tcp("ptzm_964e", "t192.168.1.50"), DeviceListEntry.Tcp("New_0c0d", "t192.168.1.51"))
         val resolved =
             listOf(
-                DiscoveredService("ptzm", "192.168.1.50", 4403, mapOf("id" to "!5e6f964e".encodeToByteArray())),
-                DiscoveredService("New", "192.168.1.51", 4403, mapOf("id" to "!0a0b0c0d".encodeToByteArray())),
+                DiscoveredService("ptzm", "192.168.1.50", 4403, mapOf("id" to "!5e6f964e")),
+                DiscoveredService("New", "192.168.1.51", 4403, mapOf("id" to "!0a0b0c0d")),
             )
         val databaseManager =
             FakeDatabaseManager().apply { existingDatabases += setOf("t192.168.1.50", "t192.168.1.51") }
@@ -214,8 +214,7 @@ class TcpDiscoveryHelpersTest {
         val sd7t = TestDataFactory.createTestNode(num = 0x1A2B3C4D, userId = "!1a2b3c4d")
         val ptzm = TestDataFactory.createTestNode(num = 0x5E6F964E, userId = "!5e6f964e")
         val entries = listOf(DeviceListEntry.Tcp("ptzm_964e", "t192.168.1.50"))
-        val resolved =
-            listOf(DiscoveredService("ptzm", "192.168.1.50", 4403, mapOf("id" to "!5e6f964e".encodeToByteArray())))
+        val resolved = listOf(DiscoveredService("ptzm", "192.168.1.50", 4403, mapOf("id" to "!5e6f964e")))
         val databaseManager = FakeDatabaseManager().apply { existingDatabases += "t192.168.1.50" }
         val nums =
             LocalNodeNums(
@@ -235,8 +234,7 @@ class TcpDiscoveryHelpersTest {
         val sd7tNum = 0x1A2B3C4D
         val ptzm = TestDataFactory.createTestNode(num = 0x5E6F964E, userId = "!5e6f964e")
         val entries = listOf(DeviceListEntry.Tcp("ptzm_964e", "t192.168.1.50"))
-        val resolved =
-            listOf(DiscoveredService("ptzm", "192.168.1.50", 4403, mapOf("id" to "!5e6f964e".encodeToByteArray())))
+        val resolved = listOf(DiscoveredService("ptzm", "192.168.1.50", 4403, mapOf("id" to "!5e6f964e")))
         val databaseManager = FakeDatabaseManager().apply { existingDatabases += "t192.168.1.50" }
         val nums =
             LocalNodeNums(

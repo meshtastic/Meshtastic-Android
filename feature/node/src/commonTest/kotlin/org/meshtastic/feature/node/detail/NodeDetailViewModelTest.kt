@@ -41,7 +41,6 @@ import org.meshtastic.core.domain.usecase.session.EnsureRemoteAdminSessionUseCas
 import org.meshtastic.core.domain.usecase.session.EnsureSessionResult
 import org.meshtastic.core.domain.usecase.session.ObserveRemoteAdminSessionStatusUseCase
 import org.meshtastic.core.model.Node
-import org.meshtastic.core.model.SessionStatus
 import org.meshtastic.core.navigation.SettingsRoute
 import org.meshtastic.core.repository.LocalNodeUnavailableException
 import org.meshtastic.core.repository.PacketRepository
@@ -50,6 +49,7 @@ import org.meshtastic.feature.node.component.NodeMenuAction
 import org.meshtastic.feature.node.domain.usecase.GetNodeDetailsUseCase
 import org.meshtastic.proto.Routing
 import org.meshtastic.proto.User
+import org.meshtastic.sdk.AdminSessionStatus
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -75,7 +75,7 @@ class NodeDetailViewModelTest {
 
         every { getNodeDetailsUseCase(any()) } returns emptyFlow()
         every { packetRepository.getContacts() } returns flowOf(emptyMap())
-        every { observeRemoteAdminSessionStatus(any()) } returns flowOf(SessionStatus.NoSession)
+        every { observeRemoteAdminSessionStatus(any()) } returns flowOf(AdminSessionStatus.NoSession)
         snackbarManager.messages.clear()
         viewModel = createViewModel(1234)
     }

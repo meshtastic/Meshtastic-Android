@@ -37,7 +37,6 @@ import org.meshtastic.core.common.database.DatabaseManager
 import org.meshtastic.core.common.di.asServiceScope
 import org.meshtastic.core.common.state.RadioOperationLock
 import org.meshtastic.core.repository.AdminEditScope
-import org.meshtastic.core.repository.MeshConfigFlowManager
 import org.meshtastic.core.repository.MeshDataHandler
 import org.meshtastic.core.repository.MeshLocationManager
 import org.meshtastic.core.repository.MeshNotificationManager
@@ -106,7 +105,6 @@ class RadioControllerRestoreTest {
                 uiPrefs = uiPrefs,
                 databaseManager = databaseManager,
                 serviceNotifications = serviceNotifications,
-                meshConfigFlowManager = lazy { mock<MeshConfigFlowManager>(MockMode.autofill) },
                 radioOperationLock = RadioOperationLock(),
                 radioConfigRepository = radioConfigRepository,
                 scope = scope.asServiceScope(),
