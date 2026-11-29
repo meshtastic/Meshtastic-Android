@@ -28,7 +28,6 @@ import dev.mokkery.verify.VerifyMode.Companion.exactly
 import dev.mokkery.verifySuspend
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -601,17 +600,16 @@ class RadioConfigViewModelSaveTest : RadioConfigViewModelTestBase() {
         nodeRepository.setMyNodeInfo(myNodeInfo(myNodeNum = 123))
         val saveReply = CompletableDeferred<AdminResult<Unit>>()
         everySuspend { adminController.setConfig(any(), any()) } calls { saveReply.await() }
-        every { radioConfigRepository.localConfigFlow } returns
-            MutableStateFlow(
-                LocalConfig.Builder()
-                    .also { wb ->
-                        wb.lora =
-                            Config.LoRaConfig.Builder()
-                                .also { wb -> wb.region = Config.LoRaConfig.RegionCode.EU_868 }
-                                .build()
-                    }
-                    .build(),
-            )
+        radioConfigRepository.setLocalConfigDirect(
+            LocalConfig.Builder()
+                .also { wb ->
+                    wb.lora =
+                        Config.LoRaConfig.Builder()
+                            .also { wb -> wb.region = Config.LoRaConfig.RegionCode.EU_868 }
+                            .build()
+                }
+                .build(),
+        )
         viewModel = createViewModel(destNum = 123)
         runCurrent()
 

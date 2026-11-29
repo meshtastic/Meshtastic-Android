@@ -17,8 +17,6 @@
 package org.meshtastic.feature.settings.radio
 
 import dev.mokkery.answering.calls
-import dev.mokkery.answering.returns
-import dev.mokkery.every
 import dev.mokkery.everySuspend
 import dev.mokkery.matcher.any
 import dev.mokkery.verify.VerifyMode.Companion.exactly
@@ -26,7 +24,6 @@ import dev.mokkery.verifySuspend
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
@@ -218,11 +215,13 @@ class RadioConfigViewModelChannelWriteTest : RadioConfigViewModelTestBase() {
         val partiallyApplied = listOf(channelA, channelD, old[2], old[3])
         val writtenIndexes = mutableListOf<Int>()
 
-        every { radioConfigRepository.channelSetFlow } returns
-            MutableStateFlow(ChannelSet.Builder().also { wb -> wb.settings = old }.build())
+        // Kept on a mock: the fake applies replaceAllSettings to channelSetFlow, which re-derives channelList, so the
+        // channelList assertion below could no longer tell whether the view model committed it itself.
+        val repository =
+            autofillRadioConfigRepository(channelSet = ChannelSet.Builder().also { wb -> wb.settings = old }.build())
         nodeRepository.setNodes(listOf(node))
         nodeRepository.setMyNodeInfo(myNodeInfo(myNodeNum = 123))
-        viewModel = createViewModel()
+        viewModel = createViewModel(radioConfigRepository = repository)
         runCurrent()
 
         everySuspend { adminController.setRemoteChannel(any(), any()) } calls
@@ -239,7 +238,7 @@ class RadioConfigViewModelChannelWriteTest : RadioConfigViewModelTestBase() {
         assertEquals(partiallyApplied, viewModel.radioConfigState.value.channelList)
         assertTrue(viewModel.radioConfigState.value.responseState is ResponseState.Error)
         // replaceAllSettings re-keys the conversations itself, so the partial set must still reach it.
-        verifySuspend { radioConfigRepository.replaceAllSettings(partiallyApplied) }
+        verifySuspend { repository.replaceAllSettings(partiallyApplied) }
     }
 
     @Test
@@ -252,8 +251,7 @@ class RadioConfigViewModelChannelWriteTest : RadioConfigViewModelTestBase() {
         val writtenChannels = mutableListOf<String>()
         var firstWrite = true
 
-        every { radioConfigRepository.channelSetFlow } returns
-            MutableStateFlow(ChannelSet.Builder().also { wb -> wb.settings = old }.build())
+        radioConfigRepository.setChannelSet(ChannelSet.Builder().also { wb -> wb.settings = old }.build())
         nodeRepository.setNodes(listOf(node))
         viewModel = createViewModel()
         runCurrent()
@@ -320,11 +318,13 @@ class RadioConfigViewModelChannelWriteTest : RadioConfigViewModelTestBase() {
 
         nodeRepository.setNodes(listOf(node))
         nodeRepository.setMyNodeInfo(myNodeInfo(myNodeNum = 123))
-        viewModel = createViewModel()
+        // Kept on a mock: the fake's replaceAllSettings cannot throw or call back into the view model.
+        val repository = autofillRadioConfigRepository()
+        viewModel = createViewModel(radioConfigRepository = repository)
 
         everySuspend { adminController.getOwner(any()) } calls { ownerReply.await() }
         // The batch aborts after its writes were issued, with an owner read registered in the meantime.
-        everySuspend { radioConfigRepository.replaceAllSettings(any()) } calls
+        everySuspend { repository.replaceAllSettings(any()) } calls
             {
                 viewModel.setResponseStateLoading(ConfigRoute.USER)
                 throw IllegalStateException("boom")
@@ -444,8 +444,6 @@ class RadioConfigViewModelChannelWriteTest : RadioConfigViewModelTestBase() {
         nodeRepository.setNodes(listOf(node))
         nodeRepository.setMyNodeInfo(myNodeInfo(myNodeNum = 123))
 
-        val connectionFlow = MutableStateFlow<ConnectionState>(ConnectionState.Connected)
-        every { serviceRepository.connectionState } returns connectionFlow
         viewModel = createViewModel()
         runCurrent()
 
@@ -462,7 +460,7 @@ class RadioConfigViewModelChannelWriteTest : RadioConfigViewModelTestBase() {
         assertTrue(viewModel.radioConfigState.value.responseState is ResponseState.Loading)
 
         // Transient transport drop inside the stale restart window.
-        connectionFlow.value = ConnectionState.Disconnected
+        serviceRepository.setConnectionState(ConnectionState.Disconnected)
         runCurrent()
 
         assertFalse(viewModel.radioConfigState.value.responseState is ResponseState.Success)
