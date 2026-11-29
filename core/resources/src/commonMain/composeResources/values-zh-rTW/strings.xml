@@ -273,6 +273,7 @@ You can find detailed instructions and documentation on the official Meshtastic 
     <string name="connected_sleeping">已連接裝置，但該裝置正在休眠中</string>
     <string name="connecting">正在連線</string>
     <!-- CONNECTION -->
+    <string name="connection_failed">測試失敗</string>
     <string name="connection_status">目前連線：</string>
     <string name="connections">連線</string>
     <string name="contrast">對比度</string>

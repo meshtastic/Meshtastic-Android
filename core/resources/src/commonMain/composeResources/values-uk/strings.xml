@@ -181,6 +181,7 @@
     <string name="connected_sleeping">Підключено до радіомодуля, але він в режимі сну</string>
     <string name="connecting">Під’єднання</string>
     <!-- CONNECTION -->
+    <string name="connection_failed">З'єднання неможливе</string>
     <string name="connection_status">Поточні з'єднання:</string>
     <string name="connections">Підключення</string>
     <string name="contrast">Контраст</string>

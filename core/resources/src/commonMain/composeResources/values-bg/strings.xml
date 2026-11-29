@@ -229,6 +229,7 @@
     <string name="connected_sleeping">Свързан е с радио, но рядиото е в режим на заспиване</string>
     <string name="connecting">Свързване</string>
     <!-- CONNECTION -->
+    <string name="connection_failed">Връзката е неуспешна</string>
     <string name="connection_status">Текущи връзки:</string>
     <string name="connections">Свързване</string>
     <string name="contact_pinned">Закачен</string>
