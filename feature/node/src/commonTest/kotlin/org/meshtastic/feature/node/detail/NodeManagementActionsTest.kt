@@ -32,7 +32,7 @@ import org.meshtastic.core.model.MAX_DISPLAY_NAME_BYTES
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.repository.LocalNodeUnavailableException
 import org.meshtastic.core.repository.NodeRepository
-import org.meshtastic.core.repository.PacketQueueRejectedException
+import org.meshtastic.core.repository.RadioRequestRejectedException
 import org.meshtastic.core.repository.PlatformAnalytics
 import org.meshtastic.core.repository.RadioController
 import org.meshtastic.core.testing.FakeNodeRepository
@@ -130,7 +130,7 @@ class NodeManagementActionsTest {
         val node = Node(num = 123, user = User.Builder().also { wb -> wb.long_name = "Test Node" }.build())
         nodeRepository.setNodes(listOf(node))
 
-        actionsWithRealAlert.requestRemoveNode(testScope, node) { throw PacketQueueRejectedException("callback") }
+        actionsWithRealAlert.requestRemoveNode(testScope, node) { throw RadioRequestRejectedException("callback") }
         realAlertManager.currentAlert.value?.onConfirm?.invoke()
         testScope.runCurrent()
 
@@ -138,14 +138,14 @@ class NodeManagementActionsTest {
     }
 
     @Test
-    fun requestRemoveNode_queue_rejection_keeps_success_callback_pending_and_surfaces_feedback() {
+    fun requestRemoveNode_rejection_keeps_success_callback_pending_and_surfaces_feedback() {
         val rejectedRadio = mock<RadioController>()
         val realAlertManager = AlertManager()
         val rejectedActions = actionsWith(rejectedRadio, realAlertManager)
         val node = Node(num = 123, user = User.Builder().also { wb -> wb.long_name = "Test Node" }.build())
         var afterRemoveCalled = false
         nodeRepository.setNodes(listOf(node))
-        everySuspend { rejectedRadio.removeByNodenum(123) } throws PacketQueueRejectedException("Remove node")
+        everySuspend { rejectedRadio.removeByNodenum(123) } throws RadioRequestRejectedException("Remove node")
 
         rejectedActions.requestRemoveNode(testScope, node) { afterRemoveCalled = true }
         realAlertManager.currentAlert.value?.onConfirm?.invoke()

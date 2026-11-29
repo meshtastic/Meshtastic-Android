@@ -33,7 +33,7 @@ import org.meshtastic.core.model.TelemetryType
 import org.meshtastic.core.repository.LocalNodeUnavailableException
 import org.meshtastic.core.repository.NeighborInfoHandler
 import org.meshtastic.core.repository.NodeManager
-import org.meshtastic.core.repository.PacketQueueRejectedException
+import org.meshtastic.core.repository.RadioRequestRejectedException
 import org.meshtastic.core.repository.RadioSessionContext
 import org.meshtastic.core.repository.TracerouteHandler
 import org.meshtastic.core.testing.FakeRadioInterfaceService
@@ -309,7 +309,7 @@ class QueryControllerImplTest {
         val fixture = fixture()
         fixture.radio.disconnect()
 
-        assertFailsWith<PacketQueueRejectedException> { fixture.controller.requestTraceroute(PEER) }
+        assertFailsWith<RadioRequestRejectedException> { fixture.controller.requestTraceroute(PEER) }
 
         assertTrue(fixture.timers.traceroutes.isEmpty())
         fixture.client.disconnect()
@@ -335,8 +335,8 @@ class QueryControllerImplTest {
         val fixture = fixture()
         fixture.radio.disconnect()
 
-        assertFailsWith<PacketQueueRejectedException> { fixture.controller.requestUserInfo(PEER) }
-        assertFailsWith<PacketQueueRejectedException> {
+        assertFailsWith<RadioRequestRejectedException> { fixture.controller.requestUserInfo(PEER) }
+        assertFailsWith<RadioRequestRejectedException> {
             fixture.controller.requestTelemetry(PEER, TelemetryType.DEVICE)
         }
         fixture.client.disconnect()
@@ -349,7 +349,7 @@ class QueryControllerImplTest {
         assertEquals(SdkConnectionState.Connected, fixture.client.connection.value)
         fixture.service.setConnectionState(SdkConnectionState.Connecting(attempt = 1))
 
-        assertFailsWith<PacketQueueRejectedException> { fixture.controller.requestTraceroute(PEER) }
+        assertFailsWith<RadioRequestRejectedException> { fixture.controller.requestTraceroute(PEER) }
         assertTrue(fixture.timers.traceroutes.isEmpty())
         fixture.client.disconnect()
     }
@@ -362,9 +362,9 @@ class QueryControllerImplTest {
         val state = fixture.client.connection.value
         assertTrue(state is SdkConnectionState.Connecting || state is SdkConnectionState.Configuring, "$state")
 
-        assertFailsWith<PacketQueueRejectedException> { fixture.controller.requestTraceroute(PEER) }
-        assertFailsWith<PacketQueueRejectedException> { fixture.controller.requestNeighborInfo(PEER) }
-        assertFailsWith<PacketQueueRejectedException> {
+        assertFailsWith<RadioRequestRejectedException> { fixture.controller.requestTraceroute(PEER) }
+        assertFailsWith<RadioRequestRejectedException> { fixture.controller.requestNeighborInfo(PEER) }
+        assertFailsWith<RadioRequestRejectedException> {
             fixture.controller.requestTelemetry(PEER, TelemetryType.DEVICE)
         }
 

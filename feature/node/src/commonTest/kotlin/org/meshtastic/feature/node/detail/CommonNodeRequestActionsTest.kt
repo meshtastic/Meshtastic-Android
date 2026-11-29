@@ -35,7 +35,7 @@ import org.meshtastic.core.common.di.asServiceScope
 import org.meshtastic.core.model.getStringResFrom
 import org.meshtastic.core.repository.LocalNodeUnavailableException
 import org.meshtastic.core.repository.NodeRequest
-import org.meshtastic.core.repository.PacketQueueRejectedException
+import org.meshtastic.core.repository.RadioRequestRejectedException
 import org.meshtastic.core.repository.PlatformAnalytics
 import org.meshtastic.core.repository.RadioController
 import org.meshtastic.core.resources.Res
@@ -136,9 +136,9 @@ class CommonNodeRequestActionsTest {
     }
 
     @Test
-    fun `traceroute queue rejection is surfaced without starting the request timer`() = runTest {
+    fun `traceroute rejection is surfaced without starting the request timer`() = runTest {
         val actions = actions()
-        everySuspend { radioController.requestTraceroute(1234) } throws PacketQueueRejectedException("Traceroute")
+        everySuspend { radioController.requestTraceroute(1234) } throws RadioRequestRejectedException("Traceroute")
 
         actions.requestTraceroute(destNum = 1234, longName = "Test Node")
 
@@ -147,9 +147,9 @@ class CommonNodeRequestActionsTest {
     }
 
     @Test
-    fun `neighbor queue rejection is surfaced without starting the request timer`() = runTest {
+    fun `neighbor rejection is surfaced without starting the request timer`() = runTest {
         val actions = actions()
-        everySuspend { radioController.requestNeighborInfo(1234) } throws PacketQueueRejectedException("Neighbor")
+        everySuspend { radioController.requestNeighborInfo(1234) } throws RadioRequestRejectedException("Neighbor")
 
         actions.requestNeighborInfo(destNum = 1234, longName = "Test Node")
 
@@ -216,7 +216,7 @@ class CommonNodeRequestActionsTest {
 
     @Test
     fun `failed traceroute send leaves the cooldown unclaimed`() = runTest {
-        everySuspend { radioController.requestTraceroute(any()) } throws PacketQueueRejectedException("x")
+        everySuspend { radioController.requestTraceroute(any()) } throws RadioRequestRejectedException("x")
         val sending = sendingActions()
 
         sending.requestTraceroute(destNum = 1234, longName = "Test Node")

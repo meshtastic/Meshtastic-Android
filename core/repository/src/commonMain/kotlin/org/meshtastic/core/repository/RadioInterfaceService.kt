@@ -37,10 +37,10 @@ import org.meshtastic.sdk.NodeId
 import org.meshtastic.sdk.PacedMessageHandle
 import org.meshtastic.sdk.RadioClient
 
-/** Owns admission and revocation for work bound to one transport session. */
+/** Owns admission and revocation for work bound to one radio session. */
 interface RadioSessionAuthority {
     /**
-     * The transport session that still owns lifecycle completion, or null once teardown has joined its scope's work.
+     * The radio session that still owns lifecycle completion, or null once teardown has joined its scope's work.
      * The session collector's inline handlers can still be finishing then; they are joined when the link closes.
      */
     val activeSession: StateFlow<RadioSessionContext?>

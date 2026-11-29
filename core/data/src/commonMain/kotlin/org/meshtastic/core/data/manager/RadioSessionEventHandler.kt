@@ -89,7 +89,7 @@ class RadioSessionEventHandler(
         radioInterfaceService.launchSessionWork(
             scope = scope,
             session = session,
-            onRejected = { Logger.d { "Skipping client alert from stale transport session" } },
+            onRejected = { Logger.d { "Skipping client alert from stale radio session" } },
         ) {
             dispatchClientNotification(cn)
         }

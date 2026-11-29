@@ -22,7 +22,7 @@ import org.meshtastic.core.common.util.handledLaunch
 import org.meshtastic.core.repository.MeshNotificationManager
 import org.meshtastic.core.repository.NodeController
 import org.meshtastic.core.repository.NodeManager
-import org.meshtastic.core.repository.PacketQueueRejectedException
+import org.meshtastic.core.repository.RadioRequestRejectedException
 import org.meshtastic.core.repository.PacketRepository
 import org.meshtastic.sdk.AdminResult
 import org.meshtastic.sdk.NodeId
@@ -80,7 +80,7 @@ internal class NodeControllerImpl(
             ) {
                 removeNode(NodeId(nodeNum))
             }
-        } catch (e: PacketQueueRejectedException) {
+        } catch (e: RadioRequestRejectedException) {
             // Node removal has always been local-first and is allowed while disconnected; the radio cleanup is
             // best-effort.
             Logger.w(e) { "Remove-node admin command for $nodeNum was not admitted; local removal retained" }

@@ -50,7 +50,7 @@ interface RadioController :
      */
     val clientNotification: StateFlow<ClientNotification?>
 
-    /** Monotonic transport-session generation used to reject work captured by a replaced connection. */
+    /** Monotonic radio-session generation used to reject work captured by a replaced connection. */
     val sessionGeneration: StateFlow<Long>
 
     /** Clears the current [clientNotification]. */

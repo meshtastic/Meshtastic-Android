@@ -18,9 +18,12 @@ package org.meshtastic.core.repository
 
 import org.meshtastic.core.common.log.ExpectedCondition
 
-/** Thrown when the outbound packet queue refuses admission for an operation. */
-class PacketQueueRejectedException(operation: String) :
-    IllegalStateException("$operation was rejected by the outbound packet queue"),
+/**
+ * Thrown when an operation never reaches the radio: no session is active, a precondition such as the peer's key
+ * fails, the SDK send queue declines it, or a local request goes unanswered.
+ */
+class RadioRequestRejectedException(operation: String) :
+    IllegalStateException("$operation was not accepted by the app's radio session"),
     ExpectedCondition {
-    override val expectedConditionLabel: String = "packet-queue-rejected"
+    override val expectedConditionLabel: String = "radio-request-rejected"
 }

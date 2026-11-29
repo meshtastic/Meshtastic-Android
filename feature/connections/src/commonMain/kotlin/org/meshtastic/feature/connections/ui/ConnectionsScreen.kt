@@ -534,7 +534,7 @@ fun ConnectionsScreen(
         // firmware reports the result. Managed mode is a separate client policy: match the existing
         // settings behavior and suppress warnings only when SecurityConfig explicitly marks the device
         // managed, so an incomplete first-run config stream does not hide the region warning.
-        // Node readiness binds the warnings to the active transport session. Stage 1 clears cached
+        // Node readiness binds the warnings to the active radio session. Stage 1 clears cached
         // config before accepting the fresh stream, while a cached node can survive a database switch;
         // do not attribute post-handshake config state to a node the new session has not identified.
         RadioSetupOfferEffect(

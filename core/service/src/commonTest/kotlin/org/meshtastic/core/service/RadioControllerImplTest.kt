@@ -67,7 +67,7 @@ import org.meshtastic.core.repository.MeshPrefs
 import org.meshtastic.core.repository.NodeManager
 import org.meshtastic.core.repository.NodeRepository
 import org.meshtastic.core.repository.PacketHandler
-import org.meshtastic.core.repository.PacketQueueRejectedException
+import org.meshtastic.core.repository.RadioRequestRejectedException
 import org.meshtastic.core.repository.PacketRepository
 import org.meshtastic.core.repository.PlatformAnalytics
 import org.meshtastic.core.repository.REMOTE_READ_TIMEOUT
@@ -421,10 +421,10 @@ class RadioControllerImplTest {
     fun sendMessageDoesNotPersistWhenQueueRejects() = runTest {
         val controller = createController(scope = backgroundScope, myNodeNum = 456)
         val packet = DataPacket(to = NodeAddress.ID_BROADCAST, channel = 1, text = "ping")
-        val rejection = PacketQueueRejectedException("Data packet")
+        val rejection = RadioRequestRejectedException("Data packet")
         everySuspend { packetHandler.sendData(packet) } throws rejection
 
-        val failure = assertFailsWith<PacketQueueRejectedException> { controller.sendMessage(packet) }
+        val failure = assertFailsWith<RadioRequestRejectedException> { controller.sendMessage(packet) }
 
         assertSame(rejection, failure)
         verifySuspend(exactly(0)) { dataHandler.rememberDataPacket(any(), any(), any()) }
@@ -443,7 +443,7 @@ class RadioControllerImplTest {
                 }
                 .build()
 
-        assertFailsWith<PacketQueueRejectedException> { controller.setLocalChannel(channel) }
+        assertFailsWith<RadioRequestRejectedException> { controller.setLocalChannel(channel) }
 
         verifySuspend(exactly(0)) { radioConfigRepository.updateChannelSettings(any()) }
     }
@@ -453,7 +453,7 @@ class RadioControllerImplTest {
         val controller = editController(backgroundScope, recordingAdmin(), activeSession = MutableStateFlow(null))
         val position = Position(latitude = 1.0, longitude = 2.0, altitude = 3)
 
-        assertFailsWith<PacketQueueRejectedException> { controller.setFixedPosition(123, position) }
+        assertFailsWith<RadioRequestRejectedException> { controller.setFixedPosition(123, position) }
 
         verify(exactly(0)) { nodeManager.handleReceivedPosition(any(), any(), any(), any(), any()) }
     }
@@ -797,7 +797,7 @@ class RadioControllerImplTest {
                 .build()
         every { nodeManager.nodeDBbyNodeNum } returns mapOf(1234 to Node(num = 1234, user = user))
         every { nodeManager.getMyId() } returns "!abcd1234"
-        val rejection = PacketQueueRejectedException("Reaction")
+        val rejection = RadioRequestRejectedException("Reaction")
         everySuspend { packetHandler.sendData(any()) } calls
             {
                 (it.args[0] as DataPacket).status = MessageStatus.ERROR
@@ -805,7 +805,7 @@ class RadioControllerImplTest {
             }
 
         val failure =
-            assertFailsWith<PacketQueueRejectedException> {
+            assertFailsWith<RadioRequestRejectedException> {
                 controller.sendReaction(emoji = "👍", replyId = 42, contactKey = "0!dest5678")
             }
 
@@ -906,7 +906,7 @@ class RadioControllerImplTest {
         val node = Node(num = 99, user = User.Builder().also { wb -> wb.id = "!node99" }.build(), isFavorite = false)
         every { nodeManager.nodeDBbyNodeNum } returns mapOf(99 to node)
 
-        assertFailsWith<PacketQueueRejectedException> { controller.setFavorite(99, favorite = true) }
+        assertFailsWith<RadioRequestRejectedException> { controller.setFavorite(99, favorite = true) }
 
         verify(exactly(0)) { nodeManager.updateNode(any(), any(), any()) }
     }

@@ -38,7 +38,7 @@ import org.meshtastic.core.model.util.isWithinSizeLimit
 import org.meshtastic.core.repository.ConnectionStateProvider
 import org.meshtastic.core.repository.NodeManager
 import org.meshtastic.core.repository.PacketHandler
-import org.meshtastic.core.repository.PacketQueueRejectedException
+import org.meshtastic.core.repository.RadioRequestRejectedException
 import org.meshtastic.core.repository.PacketRepository
 import org.meshtastic.core.repository.PersistedPacketId
 import org.meshtastic.core.repository.PersistedReactionId
@@ -137,7 +137,7 @@ class PacketHandlerImpl(
         if (packet == null || !sendToRadio(packet)) {
             p.status = MessageStatus.ERROR
             // Persistence owners treat a normal return as successful admission; throw so they can requeue or fail it.
-            throw PacketQueueRejectedException("Data packet")
+            throw RadioRequestRejectedException("Data packet")
         }
         p.time = nowMillis
     }

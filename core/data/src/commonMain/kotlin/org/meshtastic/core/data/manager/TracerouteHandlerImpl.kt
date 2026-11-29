@@ -89,7 +89,7 @@ class TracerouteHandlerImpl(
         radioInterfaceService.launchSessionWork(
             scope = scope,
             session = session,
-            onRejected = { Logger.d { "Dropped traceroute work from a retired transport session" } },
+            onRejected = { Logger.d { "Dropped traceroute work from a retired radio session" } },
         ) {
             val requestId = packet.decoded?.request_id ?: 0
 

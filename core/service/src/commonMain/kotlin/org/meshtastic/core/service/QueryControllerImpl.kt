@@ -28,7 +28,7 @@ import org.meshtastic.core.repository.LocalNodeUnavailableException
 import org.meshtastic.core.repository.NeighborInfoHandler
 import org.meshtastic.core.repository.NodeManager
 import org.meshtastic.core.repository.NodeRequest
-import org.meshtastic.core.repository.PacketQueueRejectedException
+import org.meshtastic.core.repository.RadioRequestRejectedException
 import org.meshtastic.core.repository.QueryController
 import org.meshtastic.core.repository.REMOTE_READ_TIMEOUT
 import org.meshtastic.core.repository.RadioInterfaceService
@@ -69,7 +69,7 @@ internal class QueryControllerImpl(
     /** The session's client once the app has installed its snapshot, so a request can read the local node. */
     private fun requireClient(operation: String): RadioClient = radio.activeSession.value
         ?.takeIf { connectionStateProvider.connectionState.value == ConnectionState.Connected }
-        ?.let(radio::clientForSession) ?: throw PacketQueueRejectedException(operation)
+        ?.let(radio::clientForSession) ?: throw RadioRequestRejectedException(operation)
 
     /** Sends through the client's request helper; an SDK refusal reads as the session refusing admission. */
     private suspend fun send(operation: String, request: suspend RadioClient.() -> MessageHandle): NodeRequest {
@@ -78,7 +78,7 @@ internal class QueryControllerImpl(
             try {
                 client.request()
             } catch (e: MeshtasticException) {
-                throw PacketQueueRejectedException(operation).apply { addSuppressed(e) }
+                throw RadioRequestRejectedException(operation).apply { addSuppressed(e) }
             }
         return handle.toNodeRequest()
     }
@@ -190,7 +190,7 @@ internal class QueryControllerImpl(
 
 /** The SDK throws for a request to the node it knows as ours, after the call returns; refuse it before it starts. */
 private fun RadioClient.requireRemote(node: NodeId, operation: String) {
-    if (ownNode.value?.num == node.raw) throw PacketQueueRejectedException(operation)
+    if (ownNode.value?.num == node.raw) throw RadioRequestRejectedException(operation)
 }
 
 /** A request to another node waits [REMOTE_READ_TIMEOUT], so a NAK after a multi-hop retransmit still settles it. */

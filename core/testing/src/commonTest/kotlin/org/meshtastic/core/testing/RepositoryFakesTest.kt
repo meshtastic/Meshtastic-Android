@@ -27,7 +27,7 @@ import org.meshtastic.core.model.FirmwareRelease
 import org.meshtastic.core.model.MessageStatus
 import org.meshtastic.core.model.QuickChatAction
 import org.meshtastic.core.repository.EditSettingsTransactionException
-import org.meshtastic.core.repository.PacketQueueRejectedException
+import org.meshtastic.core.repository.RadioRequestRejectedException
 import org.meshtastic.proto.Channel
 import org.meshtastic.proto.ChannelSettings
 import org.meshtastic.proto.Config
@@ -268,11 +268,11 @@ class RepositoryFakesTest {
     @Test
     fun `FakePacketHandler mirrors rejected data admission`() = runTest {
         val sender = FakePacketHandler()
-        val rejection = PacketQueueRejectedException("Test packet")
+        val rejection = RadioRequestRejectedException("Test packet")
         val packet = DataPacket(bytes = null, dataType = PortNum.TEXT_MESSAGE_APP.value, time = 123L)
         sender.sendDataFailure = rejection
 
-        val failure = assertFailsWith<PacketQueueRejectedException> { sender.sendData(packet) }
+        val failure = assertFailsWith<RadioRequestRejectedException> { sender.sendData(packet) }
 
         assertSame(rejection, failure)
         assertEquals(MessageStatus.ERROR, packet.status)

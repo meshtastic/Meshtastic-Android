@@ -28,7 +28,7 @@ interface MeshDataHandler {
      *
      * @param packet The received mesh packet.
      * @param myNodeNum The local node number.
-     * @param session The transport session that admitted this packet.
+     * @param session The radio session that admitted this packet.
      * @param logUuid Optional UUID for logging purposes.
      * @param logInsertJob Optional job that tracks the insertion of the packet into the log.
      */
@@ -44,7 +44,7 @@ interface MeshDataHandler {
      * Settles the stored message or reaction a routing ACK or NAK names, from the SDK's report of it.
      *
      * @param report The SDK's reading of the `ROUTING_APP` packet.
-     * @param session The transport session that delivered it.
+     * @param session The radio session that delivered it.
      */
     fun handleRoutingReport(report: MeshEvent.RoutingReport, session: RadioSessionContext)
 

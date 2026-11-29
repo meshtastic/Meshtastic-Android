@@ -39,7 +39,7 @@ import org.meshtastic.core.model.MessageStatus
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.NodeAddress
 import org.meshtastic.core.repository.NodeManager
-import org.meshtastic.core.repository.PacketQueueRejectedException
+import org.meshtastic.core.repository.RadioRequestRejectedException
 import org.meshtastic.core.repository.PacketRepository
 import org.meshtastic.core.repository.PersistedPacket
 import org.meshtastic.core.repository.PersistedPacketId
@@ -102,7 +102,7 @@ class PacketHandlerImplTest {
     }
 
     @Test
-    fun `a late queue rejection still settles the durable outgoing row`() = runTest {
+    fun `a late rejection still settles the durable outgoing row`() = runTest {
         val fixture = fixture()
         val outgoing = packet(551)
         assertTrue(fixture.handler.sendToRadio(outgoing))
@@ -362,7 +362,7 @@ class PacketHandlerImplTest {
         fixture.radio.disconnect()
         val packet = DataPacket(to = NodeAddress.ID_BROADCAST, bytes = "x".encodeUtf8(), dataType = 1, time = 0)
 
-        assertFailsWith<PacketQueueRejectedException> { fixture.handler.sendData(packet) }
+        assertFailsWith<RadioRequestRejectedException> { fixture.handler.sendData(packet) }
 
         assertEquals(MessageStatus.ERROR, packet.status)
         assertEquals(0L, packet.time)

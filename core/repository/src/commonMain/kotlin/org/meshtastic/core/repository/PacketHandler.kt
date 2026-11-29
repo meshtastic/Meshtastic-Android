@@ -32,7 +32,7 @@ interface PacketHandler {
     /**
      * Sends a data packet under its persisted ID, assigning one when it has none. If the radio session refuses
      * admission, the packet is marked [org.meshtastic.core.model.MessageStatus.ERROR] and
-     * [PacketQueueRejectedException] is thrown so the persistence owner can requeue or fail its durable record instead
+     * [RadioRequestRejectedException] is thrown so the persistence owner can requeue or fail its durable record instead
      * of treating a normal return as successful admission.
      */
     suspend fun sendData(p: DataPacket)

@@ -21,7 +21,7 @@ import kotlinx.coroutines.CoroutineStart
 import org.koin.core.annotation.Single
 import org.meshtastic.core.common.di.ServiceScope
 import org.meshtastic.core.common.util.handledLaunch
-import org.meshtastic.core.repository.PacketQueueRejectedException
+import org.meshtastic.core.repository.RadioRequestRejectedException
 import org.meshtastic.core.repository.RadioInterfaceService
 import org.meshtastic.sdk.AdminApi
 import org.meshtastic.sdk.AdminResult
@@ -36,7 +36,7 @@ internal class SessionAdmin(private val radio: RadioInterfaceService, private va
      * Starts [command] without waiting for the device's answer and logs a failure. The SDK enqueues the packet before
      * [command] first suspends, so commands started in order reach the radio in order.
      *
-     * @throws PacketQueueRejectedException when no radio session is active.
+     * @throws RadioRequestRejectedException when no radio session is active.
      */
     fun launch(
         operation: String,
@@ -60,7 +60,7 @@ internal class SessionAdmin(private val radio: RadioInterfaceService, private va
     /**
      * Runs [command] and returns the device's answer, or [AdminResult.NodeUnreachable] when the session ends first.
      *
-     * @throws PacketQueueRejectedException when no radio session is active.
+     * @throws RadioRequestRejectedException when no radio session is active.
      */
     suspend fun <T> await(operation: String, command: suspend AdminApi.() -> AdminResult<T>): AdminResult<T> =
         runCommand(requireAdmin(operation), command)
@@ -69,7 +69,7 @@ internal class SessionAdmin(private val radio: RadioInterfaceService, private va
     fun activeClient(): RadioClient? = radio.activeSession.value?.let(radio::clientForSession)
 
     private fun requireAdmin(operation: String): AdminApi =
-        radio.activeSession.value?.let(radio::adminForSession) ?: throw PacketQueueRejectedException(operation)
+        radio.activeSession.value?.let(radio::adminForSession) ?: throw RadioRequestRejectedException(operation)
 
     private suspend fun <T> runCommand(admin: AdminApi, command: suspend AdminApi.() -> AdminResult<T>) = try {
         admin.command()

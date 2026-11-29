@@ -52,7 +52,7 @@ interface MessagingController {
     /**
      * Sends one remote shell [frame] to [destNum], PKI-encrypted with no `want_ack`.
      *
-     * @throws PacketQueueRejectedException without a radio session, or with no public key stored for [destNum].
+     * @throws RadioRequestRejectedException without a radio session, or with no public key stored for [destNum].
      */
     suspend fun sendRemoteShell(destNum: Int, frame: RemoteShell)
 }

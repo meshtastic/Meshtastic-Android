@@ -16,7 +16,7 @@
  */
 package org.meshtastic.core.repository
 
-/** Immutable identity of one app transport session, which every session-bound write carries. */
+/** Immutable identity of one radio session, which every session-bound write carries. */
 data class RadioSessionContext(val generation: Long, val address: String) {
     /** Prevent accidental disclosure of the real transport address in diagnostic interpolation. */
     override fun toString(): String = "RadioSessionContext(generation=$generation, address=...)"

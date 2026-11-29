@@ -1135,7 +1135,7 @@ open class DatabaseManager(private val datastore: DatabaseDataStore, private val
             }
         } catch (_: StaleAssociationException) {
             Logger.i {
-                "Aborted stale database association for ${anonymizeAddress(address)} after transport-session rollover"
+                "Aborted stale database association for ${anonymizeAddress(address)} after radio-session rollover"
             }
         }
     }

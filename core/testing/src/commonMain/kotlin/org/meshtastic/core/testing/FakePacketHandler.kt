@@ -20,7 +20,7 @@ import org.meshtastic.core.common.util.nowMillis
 import org.meshtastic.core.model.DataPacket
 import org.meshtastic.core.model.MessageStatus
 import org.meshtastic.core.repository.PacketHandler
-import org.meshtastic.core.repository.PacketQueueRejectedException
+import org.meshtastic.core.repository.RadioRequestRejectedException
 
 /** Recording [PacketHandler] for tests that send data packets without a radio session. */
 class FakePacketHandler :
@@ -34,7 +34,7 @@ class FakePacketHandler :
         get() = mutableSentPackets.map { it.snapshot() }
 
     /** Thrown by [sendData] after it marks the packet [MessageStatus.ERROR], when set. */
-    var sendDataFailure: PacketQueueRejectedException? = null
+    var sendDataFailure: RadioRequestRejectedException? = null
 
     private var nextPacketId = 1
 

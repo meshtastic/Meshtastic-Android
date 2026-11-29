@@ -29,7 +29,7 @@ import org.meshtastic.core.model.Position
 import org.meshtastic.core.model.TelemetryType
 import org.meshtastic.core.repository.LocalNodeUnavailableException
 import org.meshtastic.core.repository.NodeRequest
-import org.meshtastic.core.repository.PacketQueueRejectedException
+import org.meshtastic.core.repository.RadioRequestRejectedException
 import org.meshtastic.core.repository.PlatformAnalytics
 import org.meshtastic.core.repository.RadioController
 import org.meshtastic.core.resources.Res
@@ -89,8 +89,8 @@ constructor(
     private suspend fun runRequest(block: suspend () -> Unit) {
         try {
             block()
-        } catch (e: PacketQueueRejectedException) {
-            showNodeRequestFailure(e, "Node request rejected by outbound packet queue", snackbarManager, resolveUiText)
+        } catch (e: RadioRequestRejectedException) {
+            showNodeRequestFailure(e, "Node request rejected by the radio session", snackbarManager, resolveUiText)
         } catch (e: LocalNodeUnavailableException) {
             showNodeRequestFailure(
                 e,

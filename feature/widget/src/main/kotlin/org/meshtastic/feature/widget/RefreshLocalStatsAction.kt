@@ -26,14 +26,14 @@ import org.koin.core.component.inject
 import org.meshtastic.core.model.TelemetryType
 import org.meshtastic.core.repository.LocalNodeUnavailableException
 import org.meshtastic.core.repository.NodeManager
-import org.meshtastic.core.repository.PacketQueueRejectedException
+import org.meshtastic.core.repository.RadioRequestRejectedException
 import org.meshtastic.core.repository.QueryController
 
 internal suspend fun runTelemetryRequestBestEffort(type: TelemetryType, request: suspend () -> Unit) {
     try {
         request()
-    } catch (e: PacketQueueRejectedException) {
-        Logger.w(e) { "RefreshLocalStatsAction: $type request rejected by packet queue" }
+    } catch (e: RadioRequestRejectedException) {
+        Logger.w(e) { "RefreshLocalStatsAction: $type request rejected by the radio session" }
     } catch (e: LocalNodeUnavailableException) {
         Logger.w(e) { "RefreshLocalStatsAction: $type request skipped because the local node became unavailable" }
     }

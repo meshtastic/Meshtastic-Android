@@ -20,7 +20,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
 import org.meshtastic.core.model.TelemetryType
 import org.meshtastic.core.repository.LocalNodeUnavailableException
-import org.meshtastic.core.repository.PacketQueueRejectedException
+import org.meshtastic.core.repository.RadioRequestRejectedException
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -42,7 +42,7 @@ class RefreshLocalStatsActionTest {
 
         requestLocalStatsRefresh(myNodeNum = 123) { nodeNum, type ->
             requests += nodeNum to type
-            if (type == TelemetryType.LOCAL_STATS) throw PacketQueueRejectedException("queue closed")
+            if (type == TelemetryType.LOCAL_STATS) throw RadioRequestRejectedException("queue closed")
         }
 
         assertEquals(listOf(123 to TelemetryType.LOCAL_STATS, 123 to TelemetryType.DEVICE), requests)
@@ -61,12 +61,12 @@ class RefreshLocalStatsActionTest {
     }
 
     @Test
-    fun `queue rejection during request is handled as best effort`() = runTest {
+    fun `rejection during request is handled as best effort`() = runTest {
         var attempts = 0
 
         runTelemetryRequestBestEffort(TelemetryType.DEVICE) {
             attempts++
-            throw PacketQueueRejectedException("queue closed")
+            throw RadioRequestRejectedException("queue closed")
         }
 
         assertEquals(1, attempts)
