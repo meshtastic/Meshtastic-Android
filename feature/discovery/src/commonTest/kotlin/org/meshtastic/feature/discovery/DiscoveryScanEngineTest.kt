@@ -45,7 +45,7 @@ import org.meshtastic.core.model.NodeAddress
 import org.meshtastic.core.repository.DiscoveryPacketCollector
 import org.meshtastic.core.repository.DiscoveryPacketCollectorRegistry
 import org.meshtastic.core.repository.LocalNodeUnavailableException
-import org.meshtastic.core.repository.PacketQueueRejectedException
+import org.meshtastic.core.repository.RadioRequestRejectedException
 import org.meshtastic.core.testing.FakeMeshPrefs
 import org.meshtastic.core.testing.FakeNodeRepository
 import org.meshtastic.core.testing.FakeRadioConfigRepository
@@ -756,7 +756,7 @@ class DiscoveryScanEngineTest {
     @Test
     fun neighborRequestQueueRejectionKeepsBestEffortScanRunning() = runTest {
         nodeRepository.setMyNodeInfo(createMyNodeInfo())
-        radioController.requestNeighborInfoFailure = PacketQueueRejectedException("Neighbor info")
+        radioController.requestNeighborInfoFailure = RadioRequestRejectedException("Neighbor info")
         val engine = createEngine(this)
 
         engine.startScan(listOf(ChannelOption.SHORT_FAST), dwellDurationSeconds = 1)

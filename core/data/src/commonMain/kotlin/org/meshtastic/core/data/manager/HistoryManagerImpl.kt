@@ -22,7 +22,7 @@ import org.meshtastic.core.model.util.anonymize
 import org.meshtastic.core.repository.HistoryManager
 import org.meshtastic.core.repository.LocalNodeUnavailableException
 import org.meshtastic.core.repository.MeshPrefs
-import org.meshtastic.core.repository.PacketQueueRejectedException
+import org.meshtastic.core.repository.RadioRequestRejectedException
 import org.meshtastic.core.repository.RadioInterfaceService
 import org.meshtastic.core.repository.RadioSessionContext
 import org.meshtastic.proto.ModuleConfig
@@ -80,11 +80,11 @@ class HistoryManagerImpl(private val meshPrefs: MeshPrefs, private val radioInte
     /** Asks our own node for its history, only while [session] is still active. */
     private fun sendHistoryRequest(session: RadioSessionContext, lastRequest: Int, window: Int, max: Int) {
         val client =
-            radioInterfaceService.clientForSession(session) ?: throw PacketQueueRejectedException("History replay")
+            radioInterfaceService.clientForSession(session) ?: throw RadioRequestRejectedException("History replay")
         try {
             client.storeForward.requestLocalHistory(lastRequest, window, max)
         } catch (e: MeshtasticException) {
-            throw PacketQueueRejectedException("History replay").apply { addSuppressed(e) }
+            throw RadioRequestRejectedException("History replay").apply { addSuppressed(e) }
         }
     }
 

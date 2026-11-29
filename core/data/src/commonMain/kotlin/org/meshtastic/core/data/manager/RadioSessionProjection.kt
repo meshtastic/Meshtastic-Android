@@ -384,7 +384,7 @@ class RadioSessionProjection(
 
     private suspend fun runForSession(session: RadioSessionContext, label: String, block: suspend () -> Unit) {
         if (!radioInterfaceService.isSessionActive(session)) {
-            Logger.d { "Dropping SDK $label from stale transport session gen=${session.generation}" }
+            Logger.d { "Dropping SDK $label from stale radio session gen=${session.generation}" }
             return
         }
         withHandlerTimeout("SDK $label", block)

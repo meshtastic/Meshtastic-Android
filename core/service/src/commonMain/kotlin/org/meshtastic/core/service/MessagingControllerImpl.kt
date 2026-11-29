@@ -32,7 +32,7 @@ import org.meshtastic.core.repository.MessagingController
 import org.meshtastic.core.repository.NodeManager
 import org.meshtastic.core.repository.NodeRepository
 import org.meshtastic.core.repository.PacketHandler
-import org.meshtastic.core.repository.PacketQueueRejectedException
+import org.meshtastic.core.repository.RadioRequestRejectedException
 import org.meshtastic.core.repository.PacketRepository
 import org.meshtastic.core.repository.PlatformAnalytics
 import org.meshtastic.proto.PortNum
@@ -81,11 +81,11 @@ internal class MessagingControllerImpl(
     override fun newRemoteShellSessionId(): Int? = activeClient()?.remoteShell?.newSessionId()
 
     override suspend fun sendRemoteShell(destNum: Int, frame: RemoteShell) {
-        val client = activeClient() ?: throw PacketQueueRejectedException("Remote shell frame")
+        val client = activeClient() ?: throw RadioRequestRejectedException("Remote shell frame")
         try {
             client.remoteShell.send(NodeId(destNum), frame)
         } catch (e: MeshtasticException) {
-            throw PacketQueueRejectedException("Remote shell frame").apply { addSuppressed(e) }
+            throw RadioRequestRejectedException("Remote shell frame").apply { addSuppressed(e) }
         }
     }
 

@@ -177,7 +177,7 @@ internal class RadioControllerImpl(
     override val sessionGeneration: StateFlow<Long> = radioInterfaceService.sessionGeneration
 
     init {
-        // Reconcile the connection-session identity at every transport-session boundary (stop/start cycle), not only
+        // Reconcile the connection-session identity at every radio-session boundary (stop/start cycle), not only
         // when the selected address changes. Without this, a same-address same-device reconnect can retain the old
         // ConnectionIdentity. Capture the initial generation before subscribing instead of blindly dropping the first
         // emission: if a transport starts between capture and collector subscription, the collector's first replay is
@@ -322,7 +322,7 @@ internal class RadioControllerImpl(
                 }
                 meshPrefs.setDeviceAddress(address)
             } else {
-                // Revoke the old transport session before publishing a different database. Otherwise the old transport
+                // Revoke the old radio session before publishing a different database. Otherwise the old session
                 // can deliver one last frame after switchDevice() has moved currentDb, writing stale-session data into
                 // the new device's database.
                 radioInterfaceService.disconnect()

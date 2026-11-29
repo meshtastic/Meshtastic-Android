@@ -36,7 +36,7 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
 import org.meshtastic.core.repository.AdminController
 import org.meshtastic.core.repository.NodeRepository
-import org.meshtastic.core.repository.PacketQueueRejectedException
+import org.meshtastic.core.repository.RadioRequestRejectedException
 import org.meshtastic.core.repository.RadioConfigRepository
 import org.meshtastic.core.repository.ServiceRepository
 import org.meshtastic.proto.Config
@@ -130,7 +130,7 @@ internal class McpConfigTool(
                 val result =
                     try {
                         send(write, dest)
-                    } catch (e: PacketQueueRejectedException) {
+                    } catch (e: RadioRequestRejectedException) {
                         Logger.w(e) { "MCP set_config ${write.section} rejected" }
                         null
                     }

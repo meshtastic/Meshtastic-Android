@@ -26,7 +26,7 @@ import org.meshtastic.core.model.TelemetryType
  * the radio admitted the request; its [NodeRequest] reports whether the mesh then failed it. The reply itself reaches
  * Room through the session's receive projection.
  *
- * @throws PacketQueueRejectedException from each request when no radio session can take it.
+ * @throws RadioRequestRejectedException from each request when no radio session can take it.
  * @see RadioController
  */
 interface QueryController {

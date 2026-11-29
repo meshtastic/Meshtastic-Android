@@ -21,7 +21,7 @@ import org.meshtastic.core.common.log.expectedConditionLabel
 import org.meshtastic.core.model.util.MalformedMeshtasticUrlException
 import org.meshtastic.core.model.util.getChannelUrl
 import org.meshtastic.core.model.util.withOnWirePrecision
-import org.meshtastic.core.repository.PacketQueueRejectedException
+import org.meshtastic.core.repository.RadioRequestRejectedException
 import org.meshtastic.core.testing.FakeRadioConfigRepository
 import org.meshtastic.core.testing.FakeRadioController
 import org.meshtastic.core.testing.FakeRadioController.SettingsOperation
@@ -143,8 +143,8 @@ class InstallProfileUseCaseTest {
     }
 
     @Test
-    fun `fixed position queue rejection aborts profile installation after closing the edit transaction`() = runTest {
-        val rejection = PacketQueueRejectedException("Fixed position")
+    fun `fixed position rejection aborts profile installation after closing the edit transaction`() = runTest {
+        val rejection = RadioRequestRejectedException("Fixed position")
         radioController.onSetFixedPosition = { _, _ -> throw rejection }
         val profile =
             DeviceProfile.Builder()
@@ -160,7 +160,7 @@ class InstallProfileUseCaseTest {
                 .build()
 
         val failure =
-            assertFailsWith<PacketQueueRejectedException> {
+            assertFailsWith<RadioRequestRejectedException> {
                 useCase(
                     destNum = 1234,
                     profile = profile,

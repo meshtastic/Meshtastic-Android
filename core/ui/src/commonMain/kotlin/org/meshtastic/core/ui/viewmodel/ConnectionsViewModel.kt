@@ -147,7 +147,7 @@ class ConnectionsViewModel(
             .stateInWhileSubscribed(initialValue = false)
 
     /**
-     * Whether [ourNodeInfo] belongs to the active transport session rather than cached state from an earlier session.
+     * Whether [ourNodeInfo] belongs to the active radio session rather than cached state from an earlier session.
      * Warning presentation uses this boundary so a non-null repository node alone cannot make configuration actionable.
      */
     val activeNodeInfoReady: StateFlow<Boolean> =

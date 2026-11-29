@@ -84,7 +84,7 @@ class PacketHandlerRoomStatusTest {
     }
 
     @Test
-    fun `a queue rejection of a UI message marks its Room row failed`() = runTest {
+    fun `a rejection of a UI message marks its Room row failed`() = runTest {
         val fixture = fixture()
         val (id, packet) = fixture.saveUiMessage(packetId = 902)
 

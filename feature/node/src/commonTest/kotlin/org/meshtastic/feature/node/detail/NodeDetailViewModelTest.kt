@@ -44,7 +44,7 @@ import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.SessionStatus
 import org.meshtastic.core.navigation.SettingsRoute
 import org.meshtastic.core.repository.LocalNodeUnavailableException
-import org.meshtastic.core.repository.PacketQueueRejectedException
+import org.meshtastic.core.repository.RadioRequestRejectedException
 import org.meshtastic.core.repository.PacketRepository
 import org.meshtastic.feature.node.component.NodeMenuAction
 import org.meshtastic.feature.node.domain.usecase.GetNodeDetailsUseCase
@@ -209,8 +209,8 @@ class NodeDetailViewModelTest {
     }
 
     @Test
-    fun `openRemoteAdmin surfaces queue rejection and releases the in-flight guard`() = runTest(testDispatcher) {
-        everySuspend { ensureRemoteAdminSession(1234) } throws PacketQueueRejectedException("Metadata request")
+    fun `openRemoteAdmin surfaces rejection and releases the in-flight guard`() = runTest(testDispatcher) {
+        everySuspend { ensureRemoteAdminSession(1234) } throws RadioRequestRejectedException("Metadata request")
 
         viewModel.openRemoteAdmin(1234)
         runCurrent()

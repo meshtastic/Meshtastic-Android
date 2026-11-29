@@ -54,7 +54,7 @@ import org.meshtastic.core.repository.NodeManager
 import org.meshtastic.core.repository.NodeRepository
 import org.meshtastic.core.repository.NodeRestartTracker
 import org.meshtastic.core.repository.PacketHandler
-import org.meshtastic.core.repository.PacketQueueRejectedException
+import org.meshtastic.core.repository.RadioRequestRejectedException
 import org.meshtastic.core.repository.PacketRepository
 import org.meshtastic.core.repository.PlatformAnalytics
 import org.meshtastic.core.repository.RadioConfigRepository
@@ -162,10 +162,10 @@ class MeshConnectionManagerImpl(
                                         when (failure) {
                                             null -> locationRejectionLogged.value = false
 
-                                            is PacketQueueRejectedException ->
+                                            is RadioRequestRejectedException ->
                                                 logLocationSendFailure(
                                                     failure,
-                                                    "Location update was rejected by packet queue",
+                                                    "Location update was rejected by the radio session",
                                                 )
 
                                             is LocalNodeUnavailableException ->
@@ -337,7 +337,7 @@ class MeshConnectionManagerImpl(
     /** The client of [session], or of the active session when none is given, while that session is active. */
     private fun activeClient(operation: String, session: RadioSessionContext? = null): RadioClient {
         val target = session ?: radioInterfaceService.activeSession.value
-        return target?.let(radioInterfaceService::clientForSession) ?: throw PacketQueueRejectedException(operation)
+        return target?.let(radioInterfaceService::clientForSession) ?: throw RadioRequestRejectedException(operation)
     }
 
     /** Sends the phone's fix to our own node with the send builder, so its time and precision survive. */
@@ -351,7 +351,7 @@ class MeshConnectionManagerImpl(
                 priority(MeshPacket.Priority.BACKGROUND)
             }
         } catch (e: MeshtasticException) {
-            throw PacketQueueRejectedException("Position update").apply { addSuppressed(e) }
+            throw RadioRequestRejectedException("Position update").apply { addSuppressed(e) }
         }
         if (radioConfigRepository.localConfigFlow.first().position?.fixed_position != true) {
             nodeManager.handleReceivedPosition(myNum, myNum, pos, nowMillis)
@@ -367,10 +367,10 @@ class MeshConnectionManagerImpl(
             try {
                 if (local) telemetry.requestLocalStats() else telemetry.requestDevice(NodeId(myNodeNum))
             } catch (e: MeshtasticException) {
-                throw PacketQueueRejectedException(operation).apply { addSuppressed(e) }
+                throw RadioRequestRejectedException(operation).apply { addSuppressed(e) }
             }
         // An unanswered request retries like a refused one, within the same attempt cap.
-        if (result !is AdminResult.Success) throw PacketQueueRejectedException(operation)
+        if (result !is AdminResult.Success) throw RadioRequestRejectedException(operation)
     }
 
     private fun ownsPostHandshakeRequests(myNodeNum: Int, session: RadioSessionContext): Boolean =
@@ -389,17 +389,17 @@ class MeshConnectionManagerImpl(
             try {
                 send()
                 complete = true
-            } catch (e: PacketQueueRejectedException) {
+            } catch (e: RadioRequestRejectedException) {
                 rejectionCount++
                 val exhausted = rejectionCount >= MAX_POST_HANDSHAKE_ADMISSION_ATTEMPTS
                 if (exhausted) {
-                    Logger.w(e) { "$label abandoned after $rejectionCount packet-queue rejections" }
+                    Logger.w(e) { "$label abandoned after $rejectionCount radio rejections" }
                 } else {
                     if (!rejectionLogged) {
-                        Logger.w(e) { "$label rejected; waiting for packet-queue admission" }
+                        Logger.w(e) { "$label rejected; waiting for the radio session to accept it" }
                         rejectionLogged = true
                     } else {
-                        Logger.d { "$label still waiting for packet-queue admission" }
+                        Logger.d { "$label still waiting for the radio session to accept it" }
                     }
                     delay(postHandshakeAdmissionRetryDelay(rejectionCount))
                 }

@@ -48,7 +48,7 @@ import org.meshtastic.core.repository.MqttManager
 import org.meshtastic.core.repository.NodeManager
 import org.meshtastic.core.repository.NodeRestartTracker
 import org.meshtastic.core.repository.PacketHandler
-import org.meshtastic.core.repository.PacketQueueRejectedException
+import org.meshtastic.core.repository.RadioRequestRejectedException
 import org.meshtastic.core.repository.PacketRepository
 import org.meshtastic.core.repository.PersistedPacket
 import org.meshtastic.core.repository.PersistedPacketId
@@ -325,7 +325,7 @@ class MeshConnectionManagerImplTest {
             { call ->
                 admittedSessions += call.arg<RadioSessionContext>(4)
                 historyAttempts++
-                if (historyAttempts == 1) throw PacketQueueRejectedException("test history replay")
+                if (historyAttempts == 1) throw RadioRequestRejectedException("test history replay")
             }
         every { nodeManager.myNodeNum } returns MutableStateFlow(123)
         every { mqttManager.startProxy(any(), any()) } returns Unit

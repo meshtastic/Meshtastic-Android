@@ -129,7 +129,7 @@ class StoreForwardPacketHandlerImpl(
         radioInterfaceService.launchSessionWork(
             scope = scope,
             session = session,
-            onRejected = { Logger.d { "Dropped SF++ work from a retired transport session" } },
+            onRejected = { Logger.d { "Dropped SF++ work from a retired radio session" } },
         ) {
             packetRepository.value.updateSFPPStatus(
                 packetId = sfpp.encapsulated_id,
@@ -147,7 +147,7 @@ class StoreForwardPacketHandlerImpl(
         radioInterfaceService.launchSessionWork(
             scope = scope,
             session = session,
-            onRejected = { Logger.d { "Dropped SF++ work from a retired transport session" } },
+            onRejected = { Logger.d { "Dropped SF++ work from a retired radio session" } },
         ) {
             sfpp.message_hash.let {
                 packetRepository.value.updateSFPPStatusByHash(

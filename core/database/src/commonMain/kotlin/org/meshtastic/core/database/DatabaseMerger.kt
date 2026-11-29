@@ -36,7 +36,7 @@ import org.meshtastic.core.database.entity.MergeMarkerEntity
  * node), so no key remapping is needed there; autoincrement-keyed rows (packets, discovery) are re-inserted with fresh
  * ids to avoid collisions.
  */
-internal class StaleAssociationException : Exception("Transport session no longer authorizes database association")
+internal class StaleAssociationException : Exception("Radio session no longer authorizes database association")
 
 object DatabaseMerger {
 

@@ -32,7 +32,7 @@ import org.meshtastic.core.repository.AdminEditScope
 import org.meshtastic.core.repository.EditSettingsTransactionException
 import org.meshtastic.core.repository.LocalNodeUnavailableException
 import org.meshtastic.core.repository.NodeManager
-import org.meshtastic.core.repository.PacketQueueRejectedException
+import org.meshtastic.core.repository.RadioRequestRejectedException
 import org.meshtastic.core.repository.REMOTE_READ_TIMEOUT
 import org.meshtastic.core.repository.RadioInterfaceService
 import org.meshtastic.core.repository.RadioSessionContext
@@ -186,7 +186,7 @@ internal class AdminControllerImpl(
     private fun launchLocal(operation: String, command: suspend AdminApi.() -> AdminResult<*>) {
         try {
             sessionAdmin.launch(operation, command = command)
-        } catch (e: PacketQueueRejectedException) {
+        } catch (e: RadioRequestRejectedException) {
             Logger.d(e) { "$operation dropped without a radio session" }
         }
     }
@@ -203,7 +203,7 @@ internal class AdminControllerImpl(
                 .build()
         try {
             sessionAdmin.launch("Input event") { sendInputEvent(inputEvent) }
-        } catch (e: PacketQueueRejectedException) {
+        } catch (e: RadioRequestRejectedException) {
             Logger.d(e) { "Input event dropped without a radio session" }
         }
     }

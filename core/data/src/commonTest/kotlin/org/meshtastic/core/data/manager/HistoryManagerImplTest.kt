@@ -19,7 +19,7 @@ package org.meshtastic.core.data.manager
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.meshtastic.core.repository.LocalNodeUnavailableException
-import org.meshtastic.core.repository.PacketQueueRejectedException
+import org.meshtastic.core.repository.RadioRequestRejectedException
 import org.meshtastic.core.testing.FakeMeshPrefs
 import org.meshtastic.proto.MeshPacket
 import org.meshtastic.proto.ModuleConfig
@@ -121,7 +121,7 @@ class HistoryManagerImplTest {
         fixture.radio.disconnect()
         fixture.radio.connect()
 
-        assertFailsWith<PacketQueueRejectedException> {
+        assertFailsWith<RadioRequestRejectedException> {
             HistoryManagerImpl(meshPrefs, fixture.radio)
                 .requestHistoryReplay("test", myNodeNum = LOCAL_NODE, config, "BLE", captured)
         }
