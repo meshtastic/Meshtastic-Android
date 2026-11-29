@@ -19,7 +19,9 @@ package org.meshtastic.core.data.manager
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.meshtastic.core.repository.RadioSessionContext
@@ -31,6 +33,7 @@ import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SessionWorkTest {
@@ -179,5 +182,37 @@ class SessionWorkTest {
         outer.join()
 
         assertTrue(nestedDone)
+    }
+
+    @Test
+    fun `admitted work that never completes is cancelled at the ceiling so teardown finishes`() = runTest {
+        val service = FakeRadioInterfaceService(backgroundScope)
+        service.setDeviceAddress("ble:active")
+        service.connect()
+        val session = assertNotNull(service.activeSession.value)
+        var cancelled = false
+
+        val work =
+            service.launchSessionWork(backgroundScope, session) {
+                try {
+                    awaitCancellation()
+                } finally {
+                    cancelled = true
+                }
+            }
+        val disconnect = launch { service.disconnect() }
+        runCurrent()
+
+        advanceTimeBy(SESSION_HANDLER_TIMEOUT - 1.milliseconds)
+        runCurrent()
+        assertFalse(cancelled, "work must be allowed to run up to the ceiling")
+        assertFalse(disconnect.isCompleted, "teardown must still be waiting just below the ceiling")
+
+        advanceTimeBy(1.milliseconds)
+        runCurrent()
+        assertTrue(cancelled, "work must be cancelled at the ceiling")
+        assertTrue(work.isCompleted)
+        assertTrue(disconnect.isCompleted, "teardown must finish once the stuck work is cancelled")
+        assertNull(service.activeSession.value)
     }
 }
