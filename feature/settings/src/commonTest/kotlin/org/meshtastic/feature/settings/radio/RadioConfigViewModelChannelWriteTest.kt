@@ -17,7 +17,6 @@
 package org.meshtastic.feature.settings.radio
 
 import dev.mokkery.answering.calls
-import dev.mokkery.answering.returns
 import dev.mokkery.everySuspend
 import dev.mokkery.matcher.any
 import dev.mokkery.verify.VerifyMode.Companion.exactly

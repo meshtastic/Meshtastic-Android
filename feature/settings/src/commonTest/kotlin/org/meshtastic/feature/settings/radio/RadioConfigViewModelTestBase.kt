@@ -189,8 +189,8 @@ abstract class RadioConfigViewModelTestBase {
     }
 
     /**
-     * An autofill-mock [RadioConfigRepository] whose flows hold what an untouched [FakeRadioConfigRepository] holds, for
-     * the few tests that need an answer or call count the fake cannot give. Unlike the fake it ignores writes.
+     * An autofill-mock [RadioConfigRepository] whose flows hold what an untouched [FakeRadioConfigRepository] holds,
+     * for the few tests that need an answer or call count the fake cannot give. Unlike the fake it ignores writes.
      */
     protected fun autofillRadioConfigRepository(
         channelSet: ChannelSet = ChannelSet.Builder().build(),
@@ -209,33 +209,32 @@ abstract class RadioConfigViewModelTestBase {
         destNum: Int? = null,
         snackbarManager: SnackbarManager = this.snackbarManager,
         radioConfigRepository: RadioConfigRepository = this.radioConfigRepository,
-    ) =
-        RadioConfigViewModel(
-            initialDestNum = destNum,
-            radioConfigRepository = radioConfigRepository,
-            serviceRepository = serviceRepository,
-            nodeRepository = nodeRepository,
-            deviceHardwareRepository = deviceHardwareRepository,
-            locationRepository = locationRepository,
-            mapConsentPrefs = mapConsentPrefs,
-            analyticsPrefs = analyticsPrefs,
-            homoglyphEncodingPrefs = homoglyphEncodingPrefs,
-            importProfileUseCase = importProfileUseCase,
-            exportProfileUseCase = exportProfileUseCase,
-            importSecurityConfigUseCase = importSecurityConfigUseCase,
-            securityKeyBackupStore = securityKeyBackupStore,
-            snackbarManager = snackbarManager,
-            nodeRestartTracker = nodeRestartTracker,
-            installProfileUseCase = installProfileUseCase,
-            adminController = adminController,
-            adminActionsUseCase = adminActionsUseCase,
-            locationService = locationService,
-            fileService = fileService,
-            mqttManager = mqttManager,
-            lockdownCoordinator = FakeLockdownCoordinator(),
-            analytics = mock(MockMode.autofill),
-        )
-            .also { createdViewModels += it }
+    ) = RadioConfigViewModel(
+        initialDestNum = destNum,
+        radioConfigRepository = radioConfigRepository,
+        serviceRepository = serviceRepository,
+        nodeRepository = nodeRepository,
+        deviceHardwareRepository = deviceHardwareRepository,
+        locationRepository = locationRepository,
+        mapConsentPrefs = mapConsentPrefs,
+        analyticsPrefs = analyticsPrefs,
+        homoglyphEncodingPrefs = homoglyphEncodingPrefs,
+        importProfileUseCase = importProfileUseCase,
+        exportProfileUseCase = exportProfileUseCase,
+        importSecurityConfigUseCase = importSecurityConfigUseCase,
+        securityKeyBackupStore = securityKeyBackupStore,
+        snackbarManager = snackbarManager,
+        nodeRestartTracker = nodeRestartTracker,
+        installProfileUseCase = installProfileUseCase,
+        adminController = adminController,
+        adminActionsUseCase = adminActionsUseCase,
+        locationService = locationService,
+        fileService = fileService,
+        mqttManager = mqttManager,
+        lockdownCoordinator = FakeLockdownCoordinator(),
+        analytics = mock(MockMode.autofill),
+    )
+        .also { createdViewModels += it }
 
     protected fun fourChannelFixture() = listOf(
         ChannelSettings.Builder().also { wb -> wb.name = "A" }.build(),
