@@ -31,6 +31,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.TestScope
@@ -56,18 +57,20 @@ import org.meshtastic.core.repository.MqttManager
 import org.meshtastic.core.repository.NodeRestartTracker
 import org.meshtastic.core.repository.RadioConfigRepository
 import org.meshtastic.core.repository.SecurityKeyBackupStore
-import org.meshtastic.core.repository.ServiceRepository
 import org.meshtastic.core.repository.UiPrefs
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.UiText
 import org.meshtastic.core.resources.timeout
 import org.meshtastic.core.testing.FakeLockdownCoordinator
 import org.meshtastic.core.testing.FakeNodeRepository
+import org.meshtastic.core.testing.FakeRadioConfigRepository
+import org.meshtastic.core.testing.FakeServiceRepository
 import org.meshtastic.core.ui.util.SnackbarManager
 import org.meshtastic.proto.ChannelSet
 import org.meshtastic.proto.ChannelSettings
 import org.meshtastic.proto.DeviceMetadata
 import org.meshtastic.proto.DeviceProfile
+import org.meshtastic.proto.LoRaRegionPresetMap
 import org.meshtastic.proto.LocalConfig
 import org.meshtastic.proto.LocalModuleConfig
 import org.meshtastic.proto.User
@@ -80,8 +83,8 @@ import kotlin.test.BeforeTest
 abstract class RadioConfigViewModelTestBase {
     private val testDispatcher = UnconfinedTestDispatcher()
 
-    protected val radioConfigRepository: RadioConfigRepository = mock(MockMode.autofill)
-    protected val serviceRepository: ServiceRepository = mock(MockMode.autofill)
+    protected val radioConfigRepository = FakeRadioConfigRepository()
+    protected val serviceRepository = FakeServiceRepository()
     protected val nodeRepository = FakeNodeRepository()
     private val locationRepository: LocationRepository = mock(MockMode.autofill)
     private val mapConsentPrefs: MapConsentPrefs = mock(MockMode.autofill)
@@ -117,20 +120,11 @@ abstract class RadioConfigViewModelTestBase {
     fun setUp() {
         Dispatchers.setMain(testDispatcher)
 
-        every { radioConfigRepository.deviceProfileFlow } returns MutableStateFlow(DeviceProfile.Builder().build())
-        every { radioConfigRepository.localConfigFlow } returns MutableStateFlow(LocalConfig.Builder().build())
-        every { radioConfigRepository.channelSetFlow } returns MutableStateFlow(ChannelSet.Builder().build())
-        every { radioConfigRepository.moduleConfigFlow } returns MutableStateFlow(LocalModuleConfig.Builder().build())
-        every { radioConfigRepository.deviceUIConfigFlow } returns MutableStateFlow(null)
-        every { radioConfigRepository.fileManifestFlow } returns MutableStateFlow(emptyList())
-        every { radioConfigRepository.loraRegionPresetMapFlow } returns MutableStateFlow(null)
-
         every { analyticsPrefs.analyticsAllowed } returns MutableStateFlow(false)
         every { homoglyphEncodingPrefs.homoglyphEncodingEnabled } returns MutableStateFlow(false)
 
         stubRequestsUnanswered()
-        every { serviceRepository.connectionState } returns
-            MutableStateFlow(org.meshtastic.sdk.ConnectionState.Connected)
+        serviceRepository.setConnectionState(ConnectionState.Connected)
 
         every { mqttManager.mqttConnectionState } returns
             MutableStateFlow(org.meshtastic.core.model.MqttConnectionState.Inactive)
@@ -194,7 +188,28 @@ abstract class RadioConfigViewModelTestBase {
         every { snackbarManager.showSnackbar(any(), any(), any(), any(), any()) } calls { shown.complete(Unit) }
     }
 
-    protected fun createViewModel(destNum: Int? = null, snackbarManager: SnackbarManager = this.snackbarManager) =
+    /**
+     * An autofill-mock [RadioConfigRepository] whose flows hold what an untouched [FakeRadioConfigRepository] holds, for
+     * the few tests that need an answer or call count the fake cannot give. Unlike the fake it ignores writes.
+     */
+    protected fun autofillRadioConfigRepository(
+        channelSet: ChannelSet = ChannelSet.Builder().build(),
+        loraRegionPresetMapFlow: Flow<LoRaRegionPresetMap?> = MutableStateFlow(null),
+    ): RadioConfigRepository = mock<RadioConfigRepository>(MockMode.autofill).also { repository ->
+        every { repository.deviceProfileFlow } returns MutableStateFlow(DeviceProfile.Builder().build())
+        every { repository.localConfigFlow } returns MutableStateFlow(LocalConfig.Builder().build())
+        every { repository.channelSetFlow } returns MutableStateFlow(channelSet)
+        every { repository.moduleConfigFlow } returns MutableStateFlow(LocalModuleConfig.Builder().build())
+        every { repository.deviceUIConfigFlow } returns MutableStateFlow(null)
+        every { repository.fileManifestFlow } returns MutableStateFlow(emptyList())
+        every { repository.loraRegionPresetMapFlow } returns loraRegionPresetMapFlow
+    }
+
+    protected fun createViewModel(
+        destNum: Int? = null,
+        snackbarManager: SnackbarManager = this.snackbarManager,
+        radioConfigRepository: RadioConfigRepository = this.radioConfigRepository,
+    ) =
         RadioConfigViewModel(
             initialDestNum = destNum,
             radioConfigRepository = radioConfigRepository,

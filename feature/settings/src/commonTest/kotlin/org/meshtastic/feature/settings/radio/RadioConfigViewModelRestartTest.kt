@@ -23,7 +23,6 @@ import dev.mokkery.matcher.any
 import dev.mokkery.verify.VerifyMode.Companion.exactly
 import dev.mokkery.verifySuspend
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -292,8 +291,6 @@ class RadioConfigViewModelRestartTest : RadioConfigViewModelTestBase() {
         val node = Node(num = 123, user = User.Builder().also { wb -> wb.id = "!123" }.build())
         nodeRepository.setNodes(listOf(node))
         nodeRepository.setMyNodeInfo(myNodeInfo(myNodeNum = 123))
-        val connFlow = MutableStateFlow<ConnectionState>(ConnectionState.Connected)
-        every { serviceRepository.connectionState } returns connFlow
         viewModel = createViewModel()
         runCurrent()
 
@@ -309,7 +306,7 @@ class RadioConfigViewModelRestartTest : RadioConfigViewModelTestBase() {
         assertTrue(viewModel.radioConfigState.value.responseState is ResponseState.Loading)
 
         // The node reboots and the transport drops.
-        connFlow.value = ConnectionState.Disconnected
+        serviceRepository.setConnectionState(ConnectionState.Disconnected)
         runCurrent()
 
         assertTrue(viewModel.radioConfigState.value.responseState is ResponseState.Success)

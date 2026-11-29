@@ -26,7 +26,6 @@ import dev.mokkery.verify.VerifyMode.Companion.exactly
 import dev.mokkery.verifySuspend
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import org.meshtastic.core.model.MqttProbeStatus
@@ -92,20 +91,19 @@ class RadioConfigViewModelMqttTest : RadioConfigViewModelTestBase() {
 
     @Test
     fun `setMqttProxyActive true restarts proxy using current device module config`() = runTest {
-        every { radioConfigRepository.moduleConfigFlow } returns
-            MutableStateFlow(
-                LocalModuleConfig.Builder()
-                    .also { wb ->
-                        wb.mqtt =
-                            org.meshtastic.proto.ModuleConfig.MQTTConfig.Builder()
-                                .also { wb ->
-                                    wb.enabled = true
-                                    wb.proxy_to_client_enabled = true
-                                }
-                                .build()
-                    }
-                    .build(),
-            )
+        radioConfigRepository.setLocalModuleConfigDirect(
+            LocalModuleConfig.Builder()
+                .also { wb ->
+                    wb.mqtt =
+                        org.meshtastic.proto.ModuleConfig.MQTTConfig.Builder()
+                            .also { wb ->
+                                wb.enabled = true
+                                wb.proxy_to_client_enabled = true
+                            }
+                            .build()
+                }
+                .build(),
+        )
         every { mqttManager.startProxy(any(), any()) } returns Unit
         viewModel = createViewModel()
         runCurrent()
@@ -118,7 +116,7 @@ class RadioConfigViewModelMqttTest : RadioConfigViewModelTestBase() {
 
     @Test
     fun `setMqttProxyActive true is a no-op start when device MQTT is disabled`() = runTest {
-        every { radioConfigRepository.moduleConfigFlow } returns MutableStateFlow(LocalModuleConfig.Builder().build())
+        radioConfigRepository.setLocalModuleConfigDirect(LocalModuleConfig.Builder().build())
         every { mqttManager.startProxy(any(), any()) } returns Unit
         viewModel = createViewModel()
         runCurrent()

@@ -19,7 +19,6 @@ package org.meshtastic.feature.settings.radio
 import app.cash.turbine.test
 import dev.mokkery.answering.calls
 import dev.mokkery.answering.returns
-import dev.mokkery.every
 import dev.mokkery.everySuspend
 import dev.mokkery.matcher.any
 import dev.mokkery.verify.VerifyMode.Companion.exactly
@@ -463,7 +462,7 @@ class RadioConfigViewModelRouteLoadTest : RadioConfigViewModelTestBase() {
         val localNode = Node(num = 123, user = User.Builder().also { wb -> wb.id = "!123" }.build())
         nodeRepository.setNodes(listOf(localNode))
         nodeRepository.setMyNodeInfo(myNodeInfo(myNodeNum = 123))
-        every { serviceRepository.connectionState } returns MutableStateFlow(ConnectionState.Disconnected)
+        serviceRepository.setConnectionState(ConnectionState.Disconnected)
         viewModel = createViewModel(destNum = null)
 
         viewModel.loadConfigRoute(ConfigRoute.USER)
@@ -538,8 +537,9 @@ class RadioConfigViewModelRouteLoadTest : RadioConfigViewModelTestBase() {
         val node = Node(num = 123, user = User.Builder().also { wb -> wb.id = "!123" }.build())
         nodeRepository.setNodes(listOf(node))
         val mapFlow = MutableStateFlow<LoRaRegionPresetMap?>(null)
-        every { radioConfigRepository.loraRegionPresetMapFlow } returns mapFlow
-        viewModel = createViewModel()
+        // Kept on a mock: FakeRadioConfigRepository has no setter for the region preset map.
+        val repository = autofillRadioConfigRepository(loraRegionPresetMapFlow = mapFlow)
+        viewModel = createViewModel(radioConfigRepository = repository)
         runCurrent()
 
         assertEquals(null, viewModel.radioConfigState.value.loraRegionPresetMap)
