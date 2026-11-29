@@ -265,6 +265,7 @@
     <string name="connected_sleeping">Connecté à la radio, mais en mode veille</string>
     <string name="connecting">Connexion en cours</string>
     <!-- CONNECTION -->
+    <string name="connection_failed">Échec de la connexion</string>
     <string name="connection_status">Connexions actuelles :</string>
     <string name="connections">Connexion</string>
     <string name="contact_muted_snackbar">Muet %1$s</string>

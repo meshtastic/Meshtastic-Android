@@ -31,6 +31,7 @@ The `:core:data` module holds the concrete implementations of the `:core:reposit
 graph TB
   :core:data[data]:::kmp-library
   :core:data --> :core:repository
+  :core:data -.-> :core:ble
   :core:data -.-> :core:common
   :core:data -.-> :core:database
   :core:data -.-> :core:datastore
@@ -38,6 +39,7 @@ graph TB
   :core:data -.-> :core:model
   :core:data -.-> :core:network
   :core:data -.-> :core:testing
+  :core:data -.-> :core:service
 
 classDef android-application fill:#CAFFBF,stroke:#000,stroke-width:2px,color:#000;
 classDef android-application-compose fill:#CAFFBF,stroke:#000,stroke-width:2px,color:#000;

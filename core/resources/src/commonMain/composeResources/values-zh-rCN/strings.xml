@@ -253,6 +253,7 @@
     <string name="connected_sleeping">已连接至设备，但设备正在休眠中</string>
     <string name="connecting">正在连接</string>
     <!-- CONNECTION -->
+    <string name="connection_failed">连接失败</string>
     <string name="connection_status">当前连接：</string>
     <string name="connections">连接</string>
     <string name="contrast">对比度</string>
