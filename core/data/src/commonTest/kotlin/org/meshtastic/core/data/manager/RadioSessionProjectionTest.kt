@@ -568,6 +568,8 @@ class RadioSessionProjectionTest {
 
         harness.projection.onOutboundPacket(packet, harness.session)
         assertEquals(1, harness.radio.sendActivityReports, "an admitted session pulses even without a decoded payload")
+        runCurrent()
+        assertTrue(harness.logs.currentLogs.isEmpty(), "a packet without a decoded payload writes no log row")
 
         harness.radio.disconnect()
         harness.projection.onOutboundPacket(packet, harness.session)

@@ -31,6 +31,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.yield
 import okio.ByteString.Companion.toByteString
 import org.meshtastic.core.common.di.asServiceScope
 import org.meshtastic.core.data.manager.MeshConfigFlowManagerImpl
@@ -59,6 +60,7 @@ import org.meshtastic.proto.MyNodeInfo
 import org.meshtastic.proto.PortNum
 import org.meshtastic.sdk.DisplayImage
 import org.meshtastic.sdk.InMemoryStorageProvider
+import org.meshtastic.sdk.NodeId
 import org.meshtastic.sdk.RadioClient
 import org.meshtastic.sdk.RadioSessionEvent
 import org.meshtastic.sdk.SessionScoped
@@ -262,6 +264,55 @@ class SdkRadioLinkSessionRoutingTest {
 
         link.routeTagged(SessionScoped(2L, admin), projection::onOutboundPacket)
         assertEquals(1, rig.radio.sendActivityReports, "an admin packet of the open session pulses once")
+    }
+
+    // Regression: the outbound collector was never wired into the running link, so no request ever blinked send.
+    @Test
+    fun `a request sent through the running link pulses send once and none after the session closes`() = runTest {
+        val rig = Rig(this)
+        val link = rig.link { sessionReceive() }
+        backgroundScope.launch(start = CoroutineStart.UNDISPATCHED) { link.run(rig.host) }
+        link.client.connect()
+        runCurrent()
+        assertNotNull(rig.host.open, "the SDK session must have opened an app session")
+        val before = rig.radio.sendActivityReports
+
+        backgroundScope.launch { link.client.telemetry.requestDevice(NodeId(2)) }
+        runCurrent()
+        yield()
+        assertEquals(before + 1, rig.radio.sendActivityReports, "one request pulses exactly once")
+
+        rig.radio.disconnect()
+        backgroundScope.launch { link.client.telemetry.requestDevice(NodeId(2)) }
+        runCurrent()
+        yield()
+        assertEquals(before + 1, rig.radio.sendActivityReports, "a request after the session closed does not pulse")
+    }
+
+    // Regression: a paced send pulsed twice, once from the service and once from the outbound tap.
+    @Test
+    fun `a paced text message pulses send once through the real outbound collector`() = runTest {
+        val rig = Rig(this)
+        val link = rig.link { sessionReceive() }
+        backgroundScope.launch(start = CoroutineStart.UNDISPATCHED) { link.run(rig.host) }
+        link.client.connect()
+        runCurrent()
+        val session = assertNotNull(rig.host.open)
+        rig.radio.client = link.client
+        val before = rig.radio.sendActivityReports
+        val text =
+            MeshPacket.Builder()
+                .also {
+                    it.to = 2
+                    it.decoded = Data.Builder().also { d -> d.portnum = PortNum.TEXT_MESSAGE_APP }.build()
+                }
+                .build()
+
+        assertNotNull(rig.radio.sendPaced(session, text))
+        runCurrent()
+        yield()
+
+        assertEquals(before + 1, rig.radio.sendActivityReports)
     }
 
     // Regression: a snapshot that was not installed left the session open and the app short of Connected for good.
