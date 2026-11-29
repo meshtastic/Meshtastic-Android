@@ -28,7 +28,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -149,8 +148,8 @@ class FirmwareUpdateViewModel(
     /** The USB maintenance sequence's hold on the radio. Spans several passes, so it cannot use `withOperation`. */
     private var maintenanceLease: OperationLease? = null
 
-    private val _state = MutableStateFlow<FirmwareUpdateState>(FirmwareUpdateState.Idle)
-    val state: StateFlow<FirmwareUpdateState> = _state.asStateFlow()
+    val state: StateFlow<FirmwareUpdateState>
+        field: MutableStateFlow<FirmwareUpdateState> = MutableStateFlow(FirmwareUpdateState.Idle)
 
     val connectionState = radioController.connectionState
 
@@ -161,24 +160,24 @@ class FirmwareUpdateViewModel(
 
     fun recordChirpyHopScore(score: Int) = uiPrefs.recordChirpyHopScore(score)
 
-    private val _selectedReleaseType = MutableStateFlow(FirmwareReleaseType.STABLE)
-    val selectedReleaseType: StateFlow<FirmwareReleaseType> = _selectedReleaseType.asStateFlow()
+    val selectedReleaseType: StateFlow<FirmwareReleaseType>
+        field: MutableStateFlow<FirmwareReleaseType> = MutableStateFlow(FirmwareReleaseType.STABLE)
 
-    private val _selectedRelease = MutableStateFlow<FirmwareRelease?>(null)
-    val selectedRelease: StateFlow<FirmwareRelease?> = _selectedRelease.asStateFlow()
+    val selectedRelease: StateFlow<FirmwareRelease?>
+        field: MutableStateFlow<FirmwareRelease?> = MutableStateFlow(null)
 
-    private val _deviceHardware = MutableStateFlow<DeviceHardware?>(null)
-    val deviceHardware = _deviceHardware.asStateFlow()
+    val deviceHardware: StateFlow<DeviceHardware?>
+        field: MutableStateFlow<DeviceHardware?> = MutableStateFlow(null)
 
-    private val _currentFirmwareVersion = MutableStateFlow<String?>(null)
-    val currentFirmwareVersion = _currentFirmwareVersion.asStateFlow()
+    val currentFirmwareVersion: StateFlow<String?>
+        field: MutableStateFlow<String?> = MutableStateFlow(null)
 
     /**
      * The `Last-Fault:` a drive reported during the current USB maintenance sequence. The bootloader prints the record
      * once, so the first one read is kept for the rest of the sequence, past the reboot that drops it from the drive.
      */
-    private val _bootloaderFault = MutableStateFlow<BootloaderFault?>(null)
-    val bootloaderFault: StateFlow<BootloaderFault?> = _bootloaderFault.asStateFlow()
+    val bootloaderFault: StateFlow<BootloaderFault?>
+        field: MutableStateFlow<BootloaderFault?> = MutableStateFlow(null)
 
     /**
      * True where the USB firmware pass is written by picking the device's drive, so `INFO_UF2.TXT` is read and the
@@ -187,8 +186,8 @@ class FirmwareUpdateViewModel(
     val picksUsbVolume: Boolean
         get() = usbManager.supportsUf2Maintenance
 
-    private val _pendingLocalFirmwareFile = MutableStateFlow<PendingLocalFirmwareFile?>(null)
-    val pendingLocalFirmwareFile: StateFlow<PendingLocalFirmwareFile?> = _pendingLocalFirmwareFile.asStateFlow()
+    val pendingLocalFirmwareFile: StateFlow<PendingLocalFirmwareFile?>
+        field: MutableStateFlow<PendingLocalFirmwareFile?> = MutableStateFlow(null)
 
     private var updateJob: Job? = null
     private var prepareJob: Job? = null
@@ -248,7 +247,7 @@ class FirmwareUpdateViewModel(
         // One observer of every state write, so the foreground-service notification can follow a flash the user has
         // backgrounded without any write site having to remember to publish.
         viewModelScope.launch {
-            _state
+            state
                 .map { it.toUpdateProgress() }
                 .distinctUntilChanged()
                 .collect(firmwareUpdateStatusRepository::publishProgress)
@@ -284,13 +283,13 @@ class FirmwareUpdateViewModel(
     }
 
     fun setReleaseType(type: FirmwareReleaseType) {
-        _selectedReleaseType.value = type
+        selectedReleaseType.value = type
         checkForUpdates()
     }
 
     fun cancelUpdate() {
         // Still downloading means the device never left its application, so no recovery record is owed.
-        val retireRecord = !runStrandedBefore && runPersistedRecord && _state.value is FirmwareUpdateState.Downloading
+        val retireRecord = !runStrandedBefore && runPersistedRecord && state.value is FirmwareUpdateState.Downloading
         updateJob?.cancel()
         if (retireRecord) viewModelScope.launch { retireRecoveryRecord() }
         val write = maintenanceWriteJob
@@ -305,8 +304,8 @@ class FirmwareUpdateViewModel(
             endMaintenanceSequence()
         }
         clearPendingLocalFirmwareFile()
-        _bootloaderFault.value = null
-        _state.value = FirmwareUpdateState.Idle
+        bootloaderFault.value = null
+        state.value = FirmwareUpdateState.Idle
         checkForUpdates()
     }
 
@@ -328,7 +327,7 @@ class FirmwareUpdateViewModel(
         updateJob?.cancel()
         clearPendingLocalFirmwareFile()
         updateJob = viewModelScope.launch {
-            _state.value = FirmwareUpdateState.Checking
+            state.value = FirmwareUpdateState.Checking
             safeCatching {
                 val ourNode = nodeRepository.myNodeInfo.value
                 val address = radioPrefs.selectedDevice?.identity
@@ -339,8 +338,8 @@ class FirmwareUpdateViewModel(
                     return@launch
                 }
                 val deviceHardware = getDeviceHardware(ourNode) ?: return@launch
-                _deviceHardware.value = deviceHardware
-                _currentFirmwareVersion.value = ourNode.firmwareVersion
+                this@FirmwareUpdateViewModel.deviceHardware.value = deviceHardware
+                currentFirmwareVersion.value = ourNode.firmwareVersion
                 // Best-effort, once per check — not per release-flow emission below. A failed fetch, or one
                 // carrying no images at all, leaves the cache/seed untouched, so this never regresses the
                 // maintenance gate.
@@ -351,13 +350,13 @@ class FirmwareUpdateViewModel(
                     nodeRepository.ourNodeInfo.map { it?.metadata?.bootloader_version ?: 0 }.distinctUntilChanged()
 
                 val releaseFlow =
-                    if (_selectedReleaseType.value == FirmwareReleaseType.LOCAL) {
+                    if (selectedReleaseType.value == FirmwareReleaseType.LOCAL) {
                         flowOf(null)
                     } else {
-                        firmwareReleaseRepository.getReleaseFlow(_selectedReleaseType.value)
+                        firmwareReleaseRepository.getReleaseFlow(selectedReleaseType.value)
                     }
                 releaseFlow.combine(bootloaderVersionFlow, ::Pair).collectLatest { (release, bootloaderVersion) ->
-                    _selectedRelease.value = release
+                    selectedRelease.value = release
                     val bootloader = bootloaderStatus(bootloaderVersion, maintenanceUf2Manifest)
 
                     val dismissed = bootloaderWarningDataSource.isDismissed(address)
@@ -392,7 +391,7 @@ class FirmwareUpdateViewModel(
 
                             else -> FirmwareUpdateMethod.Unknown
                         }
-                    _state.value =
+                    state.value =
                         FirmwareUpdateState.Ready(
                             release = release,
                             deviceHardware = deviceHardware,
@@ -428,8 +427,7 @@ class FirmwareUpdateViewModel(
                 .onFailure { e ->
                     Logger.e(e) { "Error checking for updates" }
                     val unknownError = UiText.Resource(Res.string.firmware_update_unknown_error)
-                    _state.value =
-                        FirmwareUpdateState.Error(e.message?.let { UiText.DynamicString(it) } ?: unknownError)
+                    state.value = FirmwareUpdateState.Error(e.message?.let { UiText.DynamicString(it) } ?: unknownError)
                 }
         }
     }
@@ -444,22 +442,22 @@ class FirmwareUpdateViewModel(
         val recovery = firmwareRecoveryDataSource.pending.first()?.takeIf { bluetoothRepository.isSupported }
         if (recovery == null) {
             clearDeviceMetadata()
-            _state.value = FirmwareUpdateState.Error(UiText.Resource(Res.string.firmware_update_no_device))
+            state.value = FirmwareUpdateState.Error(UiText.Resource(Res.string.firmware_update_no_device))
             return
         }
         pendingRecovery = recovery
         val hardware =
             deviceHardwareRepository.getDeviceHardwareByModel(recovery.hwModel, recovery.pioEnv).getOrElse {
                 clearDeviceMetadata()
-                _state.value =
+                state.value =
                     FirmwareUpdateState.Error(
                         UiText.Resource(Res.string.firmware_update_unknown_hardware, recovery.hwModel),
                     )
                 null
             } ?: return
 
-        _deviceHardware.value = hardware
-        _currentFirmwareVersion.value = null
+        deviceHardware.value = hardware
+        currentFirmwareVersion.value = null
         val type = runCatching {
             FirmwareReleaseType.valueOf(recovery.releaseType)
         }
@@ -470,11 +468,11 @@ class FirmwareUpdateViewModel(
         if (type == FirmwareReleaseType.NIGHTLY) {
             hiddenFeaturesUnlock.unlock()
         }
-        _selectedReleaseType.value = type
+        selectedReleaseType.value = type
 
         firmwareReleaseRepository.getReleaseFlow(type).collectLatest { release ->
-            _selectedRelease.value = release
-            _state.value =
+            selectedRelease.value = release
+            state.value =
                 FirmwareUpdateState.Ready(
                     release = release,
                     deviceHardware = hardware,
@@ -511,11 +509,11 @@ class FirmwareUpdateViewModel(
     }
 
     fun startUpdate(wipeDevice: Boolean = false) {
-        val currentState = _state.value as? FirmwareUpdateState.Ready ?: return
+        val currentState = state.value as? FirmwareUpdateState.Ready ?: return
         val release = currentState.release ?: return
         // Every update starts from a clean slate: an opt-in from an earlier, failed attempt must not carry over.
         pendingFactoryResetAfterUpdate = false
-        _bootloaderFault.value = null
+        bootloaderFault.value = null
         trackUpdateStart(currentState, release.id, wipeDevice)
         when {
             currentState.isRecovery -> startRecoveryUpdate(currentState, release)
@@ -539,11 +537,11 @@ class FirmwareUpdateViewModel(
     /** Upgrades the bootloader over BLE with the Ready state's package, then reinstalls the selected release. */
     @Suppress("ReturnCount") // preconditions; each missing one must abort before the device is rebooted
     fun startBleBootloaderUpgrade() {
-        val currentState = _state.value as? FirmwareUpdateState.Ready ?: return
+        val currentState = state.value as? FirmwareUpdateState.Ready ?: return
         val release = currentState.release ?: return
         val bootloader = currentState.bleBootloaderUpgrade ?: return
         pendingFactoryResetAfterUpdate = false
-        _bootloaderFault.value = null
+        bootloaderFault.value = null
         trackUpdateStart(currentState, release.id, wipeDevice = false)
         startNormalUpdate(currentState, release) {
             firmwareUpdateManager.upgradeBootloaderOverBle(
@@ -551,7 +549,7 @@ class FirmwareUpdateViewModel(
                 hardware = currentState.deviceHardware,
                 address = currentState.address,
                 bootloader = bootloader,
-                updateState = { _state.value = it },
+                updateState = { state.value = it },
             )
         }
     }
@@ -564,7 +562,7 @@ class FirmwareUpdateViewModel(
                 release = release,
                 hardware = currentState.deviceHardware,
                 address = currentState.address,
-                updateState = { _state.value = it },
+                updateState = { state.value = it },
             )
         },
     ) {
@@ -603,7 +601,7 @@ class FirmwareUpdateViewModel(
             val failed = FirmwareUpdateState.Error(UiText.Resource(Res.string.firmware_update_failed))
             try {
                 tempFirmwareFile = runUpdate()
-                when (val finalState = _state.value) {
+                when (val finalState = state.value) {
                     is FirmwareUpdateState.Success ->
                         verifyUpdateResult(originalDeviceAddress, finalState.wasLowSpeedTransfer)
 
@@ -622,12 +620,12 @@ class FirmwareUpdateViewModel(
                 // A run that a newer one replaced must not touch the shared state or the newer run's record.
                 val self = coroutineContext[Job]
                 if (updateJob === self) {
-                    if (!strandedBefore && runPersistedRecord && _state.value is FirmwareUpdateState.Downloading) {
+                    if (!strandedBefore && runPersistedRecord && state.value is FirmwareUpdateState.Downloading) {
                         withContext(NonCancellable) { retireRecoveryRecord() }
                     }
                     // Retiring the record suspends, so ownership is checked again before the shared-state writes.
                     if (updateJob === self) {
-                        _state.value = FirmwareUpdateState.Idle
+                        state.value = FirmwareUpdateState.Idle
                         checkForUpdates()
                     }
                 }
@@ -645,7 +643,7 @@ class FirmwareUpdateViewModel(
      * it again.
      */
     private suspend fun endFailedUpdate(error: FirmwareUpdateState.Error, strandedBefore: Boolean) {
-        _state.value = error
+        state.value = error
         tempFirmwareFile = cleanupTemporaryFiles(fileHandler, tempFirmwareFile)
         if (!error.nothingWritten || strandedBefore) return
         // Only a record this run wrote is its own to retire; another device's record stays.
@@ -660,7 +658,7 @@ class FirmwareUpdateViewModel(
 
     /** Waits again for a flashed device to come back after [FirmwareUpdateState.VerificationFailed]. */
     fun retryVerification() {
-        if (_state.value !is FirmwareUpdateState.VerificationFailed) return
+        if (state.value !is FirmwareUpdateState.VerificationFailed) return
         updateJob?.cancel()
         updateJob = viewModelScope.launch { verifyUpdateResult(originalDeviceAddress) }
     }
@@ -674,7 +672,7 @@ class FirmwareUpdateViewModel(
      * @return True when a record was persisted.
      */
     private suspend fun maybeRecordRecovery(state: FirmwareUpdateState.Ready): Boolean {
-        val type = _selectedReleaseType.value
+        val type = selectedReleaseType.value
         val recoverable =
             state.updateMethod is FirmwareUpdateMethod.Ble &&
                 !state.deviceHardware.isEsp32Arc &&
@@ -717,7 +715,7 @@ class FirmwareUpdateViewModel(
                 release = release,
                 hardware = currentState.deviceHardware,
                 address = currentState.address,
-                updateState = { _state.value = it },
+                updateState = { state.value = it },
             )
         }
     }
@@ -730,7 +728,7 @@ class FirmwareUpdateViewModel(
 
     @Suppress("ReturnCount") // preconditions; each missing one must abort before the device is rebooted
     private fun startUsbMaintenance(request: UsbMaintenanceRequest) {
-        val currentState = _state.value as? FirmwareUpdateState.Ready ?: return
+        val currentState = state.value as? FirmwareUpdateState.Ready ?: return
         val release = currentState.release ?: return
 
         // Defence in depth: the screen already disables a refused erase and hides an unmapped bootloader upgrade,
@@ -740,20 +738,20 @@ class FirmwareUpdateViewModel(
         // A hidden gate carries no refusal (show=false, eraseRefusal=null), so the per-request checks below
         // would sail past it — refuse outright before anything can reboot the device.
         if (!gate.show) {
-            _state.value =
+            state.value =
                 FirmwareUpdateState.Error(usbMaintenanceRefusalMessage(UsbMaintenanceRefusal.UnsupportedArchitecture))
             return
         }
         when (request) {
             UsbMaintenanceRequest.FactoryErase ->
                 gate.eraseRefusal?.let {
-                    _state.value = FirmwareUpdateState.Error(usbMaintenanceRefusalMessage(it))
+                    state.value = FirmwareUpdateState.Error(usbMaintenanceRefusalMessage(it))
                     return
                 }
 
             UsbMaintenanceRequest.BootloaderUpgrade ->
                 if (!gate.showBootloaderUpgrade) {
-                    _state.value =
+                    state.value =
                         FirmwareUpdateState.Error(usbMaintenanceRefusalMessage(UsbMaintenanceRefusal.UnknownBoardId))
                     return
                 }
@@ -766,7 +764,7 @@ class FirmwareUpdateViewModel(
         // A maintenance run is a new flow: it owns no record, whatever an earlier run left in these flags.
         runStrandedBefore = false
         runPersistedRecord = false
-        _bootloaderFault.value = null
+        bootloaderFault.value = null
 
         viewModelScope.launch {
             // Battery check comes first: an abort here has touched nothing, and acquiring before it would leak
@@ -785,7 +783,7 @@ class FirmwareUpdateViewModel(
                             hardware = currentState.deviceHardware,
                             radioController = radioController,
                             nodeRepository = nodeRepository,
-                            updateState = { _state.value = it },
+                            updateState = { state.value = it },
                             retrieveUsbFirmware = firmwareRetriever::retrieveUsbFirmware,
                         )
                     // The firmware image is the last pass, so it is also what must be cleaned up if the flow dies.
@@ -795,7 +793,7 @@ class FirmwareUpdateViewModel(
                     throw e
                 } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
                     Logger.e(e) { "USB maintenance preparation failed" }
-                    _state.value = FirmwareUpdateState.Error(UiText.Resource(Res.string.firmware_update_failed))
+                    state.value = FirmwareUpdateState.Error(UiText.Resource(Res.string.firmware_update_failed))
                 } finally {
                     // Preparation that produced no passes never reached the device; hand the transport back.
                     if (pendingUsbPasses.isEmpty()) releaseMaintenanceLease()
@@ -806,7 +804,7 @@ class FirmwareUpdateViewModel(
 
     /** Writes the pending USB pass to the drive the user picked: the next maintenance pass, or a plain update. */
     fun writeToVolume(treeUri: CommonUri) {
-        val currentState = _state.value as? FirmwareUpdateState.AwaitingFileSave ?: return
+        val currentState = state.value as? FirmwareUpdateState.AwaitingFileSave ?: return
         if (pendingUsbPasses.isEmpty()) writeFirmwareToVolume(currentState, treeUri) else writeMaintenancePass(treeUri)
     }
 
@@ -817,7 +815,7 @@ class FirmwareUpdateViewModel(
     @Suppress("ReturnCount") // preconditions guarding a write to the device
     private fun writeFirmwareToVolume(currentState: FirmwareUpdateState.AwaitingFileSave, treeUri: CommonUri) {
         val artifact = currentState.uf2Artifact ?: return
-        val hardware = _deviceHardware.value ?: return
+        val hardware = deviceHardware.value ?: return
         val pass = UsbFileSavePass.Prepared(UsbFileSaveStep.Firmware, artifact, currentState.fileName ?: "firmware.uf2")
 
         // Tracked so cancelUpdate() stops the write; the hold is released only once it has.
@@ -827,11 +825,11 @@ class FirmwareUpdateViewModel(
                 try {
                     val result =
                         usbPassWriter(portsBefore = emptySet()).write(pass, treeUri, hardware) {
-                            _state.value = it
+                            state.value = it
                         }
                     val failure = result.failureMessage()
                     if (failure != null) {
-                        _state.value = currentState.copy(retryMessage = failure)
+                        state.value = currentState.copy(retryMessage = failure)
                         return@withOperation
                     }
                     verifyUpdateResult(originalDeviceAddress)
@@ -839,10 +837,10 @@ class FirmwareUpdateViewModel(
                     throw e
                 } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
                     Logger.e(e) { "Writing the firmware to the update drive failed" }
-                    _state.value = FirmwareUpdateState.Error(UiText.Resource(Res.string.firmware_update_failed))
+                    state.value = FirmwareUpdateState.Error(UiText.Resource(Res.string.firmware_update_failed))
                 } finally {
                     // A re-offered pick still needs the firmware; any other end, cancellation included, does not.
-                    if (_state.value !is FirmwareUpdateState.AwaitingFileSave) {
+                    if (state.value !is FirmwareUpdateState.AwaitingFileSave) {
                         withContext(NonCancellable) {
                             tempFirmwareFile = cleanupTemporaryFiles(fileHandler, tempFirmwareFile)
                         }
@@ -861,7 +859,7 @@ class FirmwareUpdateViewModel(
      */
     @Suppress("ReturnCount") // preconditions guarding a destructive write
     fun writeMaintenancePass(treeUri: CommonUri) {
-        val currentState = _state.value as? FirmwareUpdateState.AwaitingFileSave ?: return
+        val currentState = state.value as? FirmwareUpdateState.AwaitingFileSave ?: return
         val pass = pendingUsbPasses.firstOrNull() ?: return
         if (pass.step != currentState.step) return
         val hardware = maintenanceHardware ?: return
@@ -876,7 +874,7 @@ class FirmwareUpdateViewModel(
     /** Writes the reviewed bootloader upgrade to the drive the review read. */
     @Suppress("ReturnCount") // preconditions guarding a destructive write
     fun confirmBootloaderUpgrade() {
-        if (_state.value !is FirmwareUpdateState.ReviewingBootloader) return
+        if (state.value !is FirmwareUpdateState.ReviewingBootloader) return
         val pass = pendingUsbPasses.firstOrNull()?.takeIf { it.step == UsbFileSaveStep.BootloaderUpgrade } ?: return
         val treeUri = reviewedVolume ?: return
         val hardware = maintenanceHardware ?: return
@@ -886,7 +884,7 @@ class FirmwareUpdateViewModel(
 
     /** Moves on to reinstalling the firmware without writing the bootloader, so nothing destructive has happened. */
     fun skipBootloaderUpgrade() {
-        if (_state.value !is FirmwareUpdateState.ReviewingBootloader) return
+        if (state.value !is FirmwareUpdateState.ReviewingBootloader) return
         val pass = pendingUsbPasses.firstOrNull()?.takeIf { it.step == UsbFileSaveStep.BootloaderUpgrade } ?: return
         reviewedVolume = null
         viewModelScope.launch { advancePastPass(pass, written = false) }
@@ -901,7 +899,7 @@ class FirmwareUpdateViewModel(
 
                     is BootloaderReview.Ready -> {
                         reviewedVolume = treeUri
-                        _state.value = FirmwareUpdateState.ReviewingBootloader(review.versions)
+                        state.value = FirmwareUpdateState.ReviewingBootloader(review.versions)
                     }
                 }
             } catch (e: CancellationException) {
@@ -922,7 +920,7 @@ class FirmwareUpdateViewModel(
                 // pre-existing
                 // ones.
                 val portsBefore = usbManager.serialPortKeys()
-                val result = usbPassWriter(portsBefore).write(pass, treeUri, hardware) { _state.value = it }
+                val result = usbPassWriter(portsBefore).write(pass, treeUri, hardware) { state.value = it }
                 handlePassResult(pass, result)
             } catch (e: CancellationException) {
                 // The write has stopped, so the device can be handed back. Doing this here rather than in
@@ -953,7 +951,7 @@ class FirmwareUpdateViewModel(
             verifyUpdateResult(originalDeviceAddress)
             tempFirmwareFile = cleanupTemporaryFiles(fileHandler, tempFirmwareFile)
         } else {
-            _state.value = next.toAwaitingFileSave()
+            state.value = next.toAwaitingFileSave()
         }
     }
 
@@ -967,10 +965,10 @@ class FirmwareUpdateViewModel(
     private fun reofferOrFail(pass: UsbFileSavePass, message: UiText) {
         if (destructiveWriteDone) {
             // Still mid-sequence — hold the lock, the user is being asked to retry this pass.
-            _state.value = pass.toAwaitingFileSave(retryMessage = message)
+            state.value = pass.toAwaitingFileSave(retryMessage = message)
         } else {
             releaseMaintenanceLease()
-            _state.value = FirmwareUpdateState.Error(message)
+            state.value = FirmwareUpdateState.Error(message)
         }
     }
 
@@ -989,13 +987,13 @@ class FirmwareUpdateViewModel(
 
     private fun latchBootloaderFault(volume: MaintenanceVolume) {
         val fault = volume.lastFault ?: return
-        if (_bootloaderFault.value != null) return
-        _bootloaderFault.value = fault
+        if (bootloaderFault.value != null) return
+        bootloaderFault.value = fault
         Logger.w { "Bootloader ${volume.bootloaderVersion} on ${volume.boardId} reported Last-Fault: $fault" }
     }
 
     fun saveDfuFile(uri: CommonUri) {
-        val currentState = _state.value as? FirmwareUpdateState.AwaitingFileSave ?: return
+        val currentState = state.value as? FirmwareUpdateState.AwaitingFileSave ?: return
         // A maintenance pass carries no artifact — it goes through writeMaintenancePass with a tree URI instead.
         val firmwareArtifact = currentState.uf2Artifact ?: return
 
@@ -1006,13 +1004,13 @@ class FirmwareUpdateViewModel(
             // the copy, the flash and the detach wait run with no foreground service and no wake lock.
             radioOperationLock.withOperation(RadioOperation.FirmwareUpdate) {
                 try {
-                    _state.value =
+                    state.value =
                         FirmwareUpdateState.Processing(
                             ProgressState(UiText.Resource(Res.string.firmware_update_copying)),
                         )
                     fileHandler.copyToUri(firmwareArtifact, uri)
 
-                    _state.value =
+                    state.value =
                         FirmwareUpdateState.Processing(
                             ProgressState(UiText.Resource(Res.string.firmware_update_flashing)),
                         )
@@ -1028,7 +1026,7 @@ class FirmwareUpdateViewModel(
                     throw e
                 } catch (e: Exception) {
                     Logger.e(e) { "Error saving DFU file" }
-                    _state.value = FirmwareUpdateState.Error(UiText.Resource(Res.string.firmware_update_failed))
+                    state.value = FirmwareUpdateState.Error(UiText.Resource(Res.string.firmware_update_failed))
                 } finally {
                     cleanupTemporaryFiles(fileHandler, tempFirmwareFile)
                     // This is also the terminal pass of a USB maintenance sequence when the FromVolume leg has already
@@ -1045,7 +1043,7 @@ class FirmwareUpdateViewModel(
     }
 
     fun prepareLocalFirmwareFile(uri: CommonUri) {
-        val currentState = _state.value as? FirmwareUpdateState.Ready ?: return
+        val currentState = state.value as? FirmwareUpdateState.Ready ?: return
         clearPendingLocalFirmwareFile()
         prepareJob = viewModelScope.launch {
             try {
@@ -1060,15 +1058,15 @@ class FirmwareUpdateViewModel(
                 // State may have changed during the suspend call (e.g. cancelUpdate, checkForUpdates).
                 // Do not write errors or reopen the confirmation dialog for a stale selection.
                 when {
-                    _state.value != currentState -> Unit
+                    state.value != currentState -> Unit
 
                     fileName == null ->
-                        _state.value =
+                        state.value =
                             FirmwareUpdateState.Error(UiText.Resource(Res.string.firmware_update_filename_unavailable))
 
                     else -> {
                         val resolution = resolveLocalFirmwareFile(uri, fileName, currentState)
-                        if (_state.value != currentState) {
+                        if (state.value != currentState) {
                             cleanupResolvedLocalFirmwareFile(resolution)
                         } else {
                             applyLocalFirmwareResolution(resolution, currentState)
@@ -1079,23 +1077,23 @@ class FirmwareUpdateViewModel(
                 throw e
             } catch (e: Exception) {
                 Logger.e(e) { "Error preparing local firmware file" }
-                if (_state.value == currentState) {
-                    _state.value = FirmwareUpdateState.Error(UiText.Resource(Res.string.firmware_update_failed))
+                if (state.value == currentState) {
+                    state.value = FirmwareUpdateState.Error(UiText.Resource(Res.string.firmware_update_failed))
                 }
             }
         }
     }
 
     fun confirmLocalFirmwareFile() {
-        val pendingSelection = _pendingLocalFirmwareFile.value ?: return
+        val pendingSelection = pendingLocalFirmwareFile.value ?: return
         val pendingArtifact = pendingLocalFirmwareArtifact
-        _pendingLocalFirmwareFile.value = null
+        pendingLocalFirmwareFile.value = null
         pendingLocalFirmwareArtifact = null
-        val currentState = _state.value as? FirmwareUpdateState.Ready
+        val currentState = state.value as? FirmwareUpdateState.Ready
         if (currentState != null) {
             val validation = validatePendingLocalFirmwareFile(pendingSelection, currentState)
             if (validation is LocalFirmwareFileValidation.Invalid) {
-                _state.value =
+                state.value =
                     FirmwareUpdateState.Error(
                         localFirmwareValidationError(validation.reason, pendingSelection.fileName, currentState),
                     )
@@ -1145,7 +1143,7 @@ class FirmwareUpdateViewModel(
                     ProgressState(UiText.Resource(Res.string.firmware_update_extracting)),
                     beforeConfirmation = true,
                 )
-            _state.value = extractingState
+            this.state.value = extractingState
             try {
                 val extractedArtifact = extractLocalFirmwareArchive(uri, fileName, state, payloadExtension)
                 if (extractedArtifact == null) {
@@ -1157,8 +1155,8 @@ class FirmwareUpdateViewModel(
                     validateExtractedLocalFirmware(extractedArtifact, fileName, state)
                 }
             } finally {
-                if (_state.value == extractingState) {
-                    _state.value = state
+                if (this.state.value == extractingState) {
+                    this.state.value = state
                 }
             }
         }
@@ -1214,14 +1212,14 @@ class FirmwareUpdateViewModel(
     private fun applyLocalFirmwareResolution(resolution: LocalFirmwareResolution, state: FirmwareUpdateState.Ready) {
         when (resolution) {
             is LocalFirmwareResolution.Invalid ->
-                _state.value =
+                this.state.value =
                     FirmwareUpdateState.Error(
                         localFirmwareValidationError(resolution.reason, resolution.fileName, state),
                     )
 
             is LocalFirmwareResolution.Resolved -> {
                 pendingLocalFirmwareArtifact = resolution.temporaryArtifact
-                _pendingLocalFirmwareFile.value =
+                pendingLocalFirmwareFile.value =
                     PendingLocalFirmwareFile(
                         uri = resolution.uri,
                         fileName = resolution.fileName,
@@ -1244,7 +1242,7 @@ class FirmwareUpdateViewModel(
         prepareJob?.cancel()
         prepareJob = null
         val artifact = pendingLocalFirmwareArtifact
-        _pendingLocalFirmwareFile.value = null
+        pendingLocalFirmwareFile.value = null
         pendingLocalFirmwareArtifact = null
         cleanupPendingLocalFirmwareArtifact(artifact)
     }
@@ -1261,12 +1259,12 @@ class FirmwareUpdateViewModel(
     }
 
     private fun startUpdateFromFile(uri: CommonUri, pendingArtifact: FirmwareArtifact? = null) {
-        val currentState = _state.value as? FirmwareUpdateState.Ready ?: return
+        val currentState = state.value as? FirmwareUpdateState.Ready ?: return
         // Local-file installs never wipe; drop any opt-in left over from an earlier, failed attempt.
         pendingFactoryResetAfterUpdate = false
-        _bootloaderFault.value = null
+        bootloaderFault.value = null
         if (currentState.updateMethod is FirmwareUpdateMethod.Ble && !isValidBluetoothAddress(currentState.address)) {
-            _state.value = FirmwareUpdateState.Error(UiText.Resource(Res.string.firmware_update_no_device))
+            state.value = FirmwareUpdateState.Error(UiText.Resource(Res.string.firmware_update_no_device))
             cleanupPendingLocalFirmwareArtifact(pendingArtifact)
             return
         }
@@ -1287,7 +1285,7 @@ class FirmwareUpdateViewModel(
                         release = FirmwareRelease(id = LOCAL_RELEASE_ID, zipUrl = "", releaseNotes = ""),
                         hardware = currentState.deviceHardware,
                         address = currentState.address,
-                        updateState = { _state.value = it },
+                        updateState = { state.value = it },
                         firmwareUri = uri,
                     )
                 val kept = updateArtifact?.takeIf { it.isTemporary } ?: pendingArtifact
@@ -1341,10 +1339,10 @@ class FirmwareUpdateViewModel(
     }
 
     fun dismissBootloaderWarningForCurrentDevice() {
-        val currentState = _state.value as? FirmwareUpdateState.Ready ?: return
+        val currentState = state.value as? FirmwareUpdateState.Ready ?: return
         viewModelScope.launch {
             bootloaderWarningDataSource.dismiss(currentState.address)
-            _state.value = currentState.copy(showBootloaderWarning = false)
+            state.value = currentState.copy(showBootloaderWarning = false)
         }
     }
 
@@ -1371,7 +1369,7 @@ class FirmwareUpdateViewModel(
         // later update flow that did not opt in (e.g. a retry via a local file).
         val factoryResetAfterVerify = pendingFactoryResetAfterUpdate
         pendingFactoryResetAfterUpdate = false
-        _state.value = FirmwareUpdateState.Verifying
+        state.value = FirmwareUpdateState.Verifying
 
         // Trigger a fresh connection attempt by MeshService using the original prefixed address.
         //
@@ -1426,13 +1424,13 @@ class FirmwareUpdateViewModel(
                     "reported=${nodeRepository.myNodeInfo.value?.firmwareVersion})"
             }
             // The opted-in wipe is deliberately skipped: a device we could not verify is never wiped.
-            _state.value = FirmwareUpdateState.VerificationFailed
+            state.value = FirmwareUpdateState.VerificationFailed
         } else {
             // Device is back and healthy — retire any recovery record (covers both normal and recovery updates).
             pendingRecovery = null
             firmwareRecoveryDataSource.clear()
             val wiped = factoryResetAfterVerify && sendPostUpdateFactoryReset()
-            _state.value = FirmwareUpdateState.Success(wasLowSpeedTransfer, deviceWasWiped = wiped, verified = true)
+            state.value = FirmwareUpdateState.Success(wasLowSpeedTransfer, deviceWasWiped = wiped, verified = true)
         }
     }
 
@@ -1474,7 +1472,7 @@ class FirmwareUpdateViewModel(
         val isBatteryLow = level in 1..MIN_BATTERY_LEVEL
 
         if (isBatteryLow) {
-            _state.value = FirmwareUpdateState.Error(UiText.Resource(Res.string.firmware_update_battery_low, level))
+            state.value = FirmwareUpdateState.Error(UiText.Resource(Res.string.firmware_update_battery_low, level))
         }
         return !isBatteryLow
     }
@@ -1487,21 +1485,21 @@ class FirmwareUpdateViewModel(
         return if (hwModelInt != null) {
             deviceHardwareRepository.getDeviceHardwareByModel(hwModelInt, target).getOrElse {
                 clearDeviceMetadata()
-                _state.value =
+                state.value =
                     FirmwareUpdateState.Error(UiText.Resource(Res.string.firmware_update_unknown_hardware, hwModelInt))
                 null
             }
         } else {
             clearDeviceMetadata()
-            _state.value = FirmwareUpdateState.Error(UiText.Resource(Res.string.firmware_update_node_info_missing))
+            state.value = FirmwareUpdateState.Error(UiText.Resource(Res.string.firmware_update_node_info_missing))
             null
         }
     }
 
     private fun clearDeviceMetadata() {
-        _selectedRelease.value = null
-        _deviceHardware.value = null
-        _currentFirmwareVersion.value = null
+        selectedRelease.value = null
+        deviceHardware.value = null
+        currentFirmwareVersion.value = null
     }
 }
 

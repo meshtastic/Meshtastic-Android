@@ -22,8 +22,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asFlow
-import kotlinx.coroutines.flow.asStateFlow
 import org.meshtastic.core.model.service.LockdownState
 import org.meshtastic.core.model.service.LockdownTokenInfo
 import org.meshtastic.core.model.service.TracerouteResponse
@@ -43,96 +41,88 @@ import org.meshtastic.sdk.ConnectionState
 open class ServiceRepositoryImpl : ServiceRepository {
 
     // Canonical app-level connection state, written by SharedRadioInterfaceService.
-    private val _connectionState = MutableStateFlow<ConnectionState>(ConnectionState.Disconnected)
-    override val connectionState: StateFlow<ConnectionState> = _connectionState.asStateFlow()
+    final override val connectionState: StateFlow<ConnectionState>
+        field: MutableStateFlow<ConnectionState> = MutableStateFlow(ConnectionState.Disconnected)
 
     override fun setConnectionState(connectionState: ConnectionState) {
-        _connectionState.value = connectionState
+        this.connectionState.value = connectionState
     }
 
-    private val _clientNotification = MutableStateFlow<ClientNotification?>(null)
-    override val clientNotification: StateFlow<ClientNotification?>
-        get() = _clientNotification
+    final override val clientNotification: StateFlow<ClientNotification?>
+        field: MutableStateFlow<ClientNotification?> = MutableStateFlow(null)
 
     override fun setClientNotification(notification: ClientNotification?) {
         notification?.message?.let { Logger.w { it } }
-        _clientNotification.value = notification
+        clientNotification.value = notification
     }
 
     override fun clearClientNotification() {
-        _clientNotification.value = null
+        clientNotification.value = null
     }
 
-    private val _errorMessage = MutableStateFlow<String?>(null)
-    override val errorMessage: StateFlow<String?>
-        get() = _errorMessage
+    final override val errorMessage: StateFlow<String?>
+        field: MutableStateFlow<String?> = MutableStateFlow(null)
 
     override fun setErrorMessage(text: String, severity: Severity) {
         Logger.log(severity, "ServiceRepository", null, text)
-        _errorMessage.value = text
+        errorMessage.value = text
     }
 
     override fun clearErrorMessage() {
-        _errorMessage.value = null
+        errorMessage.value = null
     }
 
-    private val _meshPacketFlow = MutableSharedFlow<MeshPacket>(extraBufferCapacity = 64)
-    override val meshPacketFlow: Flow<MeshPacket>
-        get() = _meshPacketFlow.asFlow()
+    final override val meshPacketFlow: Flow<MeshPacket>
+        field: MutableSharedFlow<MeshPacket> = MutableSharedFlow(extraBufferCapacity = 64)
 
     override suspend fun emitMeshPacket(packet: MeshPacket) {
-        _meshPacketFlow.emit(packet)
+        meshPacketFlow.emit(packet)
     }
 
-    private val _tracerouteResponse = MutableStateFlow<TracerouteResponse?>(null)
-    override val tracerouteResponse: StateFlow<TracerouteResponse?>
-        get() = _tracerouteResponse
+    final override val tracerouteResponse: StateFlow<TracerouteResponse?>
+        field: MutableStateFlow<TracerouteResponse?> = MutableStateFlow(null)
 
     override fun setTracerouteResponse(value: TracerouteResponse?) {
-        _tracerouteResponse.value = value
+        tracerouteResponse.value = value
     }
 
     override fun clearTracerouteResponse() {
         setTracerouteResponse(null)
     }
 
-    private val _neighborInfoResponse = MutableStateFlow<String?>(null)
-    override val neighborInfoResponse: StateFlow<String?>
-        get() = _neighborInfoResponse
+    final override val neighborInfoResponse: StateFlow<String?>
+        field: MutableStateFlow<String?> = MutableStateFlow(null)
 
     override fun setNeighborInfoResponse(value: String?) {
-        _neighborInfoResponse.value = value
+        neighborInfoResponse.value = value
     }
 
     override fun clearNeighborInfoResponse() {
         setNeighborInfoResponse(null)
     }
 
-    private val _lockdownState = MutableStateFlow<LockdownState>(LockdownState.None)
-    override val lockdownState: StateFlow<LockdownState>
-        get() = _lockdownState
+    final override val lockdownState: StateFlow<LockdownState>
+        field: MutableStateFlow<LockdownState> = MutableStateFlow(LockdownState.None)
 
     override fun setLockdownState(state: LockdownState) {
-        _lockdownState.value = state
+        lockdownState.value = state
     }
 
     override fun clearLockdownState() {
-        _lockdownState.value = LockdownState.None
+        lockdownState.value = LockdownState.None
     }
 
-    private val _lockdownTokenInfo = MutableStateFlow<LockdownTokenInfo?>(null)
-    override val lockdownTokenInfo: StateFlow<LockdownTokenInfo?>
-        get() = _lockdownTokenInfo
+    final override val lockdownTokenInfo: StateFlow<LockdownTokenInfo?>
+        field: MutableStateFlow<LockdownTokenInfo?> = MutableStateFlow(null)
 
     override fun setLockdownTokenInfo(info: LockdownTokenInfo?) {
-        _lockdownTokenInfo.value = info
+        lockdownTokenInfo.value = info
     }
 
-    private val _sessionAuthorized = MutableStateFlow(false)
-    override val sessionAuthorized: StateFlow<Boolean>
-        get() = _sessionAuthorized
+    final override val sessionAuthorized: StateFlow<Boolean>
+        field: MutableStateFlow<Boolean> = MutableStateFlow(false)
 
     override fun setSessionAuthorized(authorized: Boolean) {
-        _sessionAuthorized.value = authorized
+        sessionAuthorized.value = authorized
     }
 }

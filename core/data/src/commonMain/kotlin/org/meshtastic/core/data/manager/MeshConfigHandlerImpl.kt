@@ -17,7 +17,7 @@
 package org.meshtastic.core.data.manager
 
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import org.koin.core.annotation.Single
@@ -30,14 +30,14 @@ import org.meshtastic.proto.LocalModuleConfig
 @Single
 class MeshConfigHandlerImpl(radioConfigRepository: RadioConfigRepository, scope: ServiceScope) : MeshConfigHandler {
 
-    private val _localConfig = MutableStateFlow(LocalConfig.Builder().build())
-    override val localConfig = _localConfig.asStateFlow()
+    override val localConfig: StateFlow<LocalConfig>
+        field: MutableStateFlow<LocalConfig> = MutableStateFlow(LocalConfig.Builder().build())
 
-    private val _moduleConfig = MutableStateFlow(LocalModuleConfig.Builder().build())
-    override val moduleConfig = _moduleConfig.asStateFlow()
+    override val moduleConfig: StateFlow<LocalModuleConfig>
+        field: MutableStateFlow<LocalModuleConfig> = MutableStateFlow(LocalModuleConfig.Builder().build())
 
     init {
-        radioConfigRepository.localConfigFlow.onEach { _localConfig.value = it }.launchIn(scope)
-        radioConfigRepository.moduleConfigFlow.onEach { _moduleConfig.value = it }.launchIn(scope)
+        radioConfigRepository.localConfigFlow.onEach { localConfig.value = it }.launchIn(scope)
+        radioConfigRepository.moduleConfigFlow.onEach { moduleConfig.value = it }.launchIn(scope)
     }
 }

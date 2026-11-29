@@ -18,7 +18,7 @@ package org.meshtastic.core.data.manager
 
 import co.touchlab.kermit.Logger
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import org.koin.core.annotation.Single
 import org.meshtastic.core.repository.DisplayMirrorManager
 import org.meshtastic.core.repository.MirrorFormat
@@ -32,14 +32,14 @@ import org.meshtastic.sdk.DisplayImage
 @Single
 class DisplayMirrorManagerImpl : DisplayMirrorManager {
 
-    private val _frame = MutableStateFlow<MirrorFrame?>(null)
-    override val frame = _frame.asStateFlow()
+    override val frame: StateFlow<MirrorFrame?>
+        field: MutableStateFlow<MirrorFrame?> = MutableStateFlow(null)
 
-    private val _palette = MutableStateFlow<MirrorPalette?>(null)
-    override val palette = _palette.asStateFlow()
+    override val palette: StateFlow<MirrorPalette?>
+        field: MutableStateFlow<MirrorPalette?> = MutableStateFlow(null)
 
     override fun handleImage(image: DisplayImage) {
-        _frame.value =
+        frame.value =
             MirrorFrame(
                 width = image.width,
                 height = image.height,
@@ -56,7 +56,7 @@ class DisplayMirrorManagerImpl : DisplayMirrorManager {
             Logger.w { "DisplayMirror: dropping palette ${palette.signature} with ${palette.regions.size} regions" }
             return
         }
-        _palette.value =
+        this.palette.value =
             MirrorPalette(
                 signature = palette.signature,
                 defaultOnColor = palette.default_on_color,
@@ -66,7 +66,7 @@ class DisplayMirrorManagerImpl : DisplayMirrorManager {
     }
 
     override fun reset() {
-        _frame.value = null
+        frame.value = null
     }
 
     private companion object {

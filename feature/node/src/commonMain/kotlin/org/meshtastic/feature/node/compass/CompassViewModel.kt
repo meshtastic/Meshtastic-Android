@@ -21,7 +21,6 @@ import androidx.lifecycle.ViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.update
@@ -58,8 +57,8 @@ class CompassViewModel(
     private val dispatchers: CoroutineDispatchers,
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(CompassUiState())
-    val uiState: StateFlow<CompassUiState> = _uiState.asStateFlow()
+    val uiState: StateFlow<CompassUiState>
+        field: MutableStateFlow<CompassUiState> = MutableStateFlow(CompassUiState())
 
     private var updatesJob: Job? = null
     private var targetPosition: Pair<Double, Double>? = null
@@ -75,7 +74,7 @@ class CompassViewModel(
         targetPositionTimeSec =
             node.position.timestamp.takeIf { it > 0 }?.toLong() ?: node.position.time.takeIf { it > 0 }?.toLong()
 
-        _uiState.update {
+        uiState.update {
             it.copy(
                 targetName = targetName,
                 targetColor = targetColor,
@@ -97,7 +96,7 @@ class CompassViewModel(
                     buildState(heading, location)
                 }
                     .flowOn(dispatchers.default)
-                    .collect { _uiState.value = it }
+                    .collect { uiState.value = it }
             }
     }
 
@@ -111,7 +110,7 @@ class CompassViewModel(
     }
 
     private fun buildState(headingState: HeadingState, locationState: PhoneLocationState): CompassUiState {
-        val current = _uiState.value
+        val current = uiState.value
         val warnings = buildWarnings(headingState, locationState)
         val target = targetPosition
 

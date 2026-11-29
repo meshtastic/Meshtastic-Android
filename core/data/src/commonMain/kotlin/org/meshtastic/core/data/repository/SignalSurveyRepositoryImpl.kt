@@ -24,7 +24,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
@@ -75,11 +74,11 @@ class SignalSurveyRepositoryImpl(
     private val request = MutableStateFlow(Request(on = false, id = 0))
     override val recording: StateFlow<Boolean> = request.map { it.on }.stateIn(scope, SharingStarted.Eagerly, false)
 
-    private val _blocker = MutableStateFlow<SignalSurveyBlocker?>(null)
-    override val blocker: StateFlow<SignalSurveyBlocker?> = _blocker.asStateFlow()
+    override val blocker: StateFlow<SignalSurveyBlocker?>
+        field: MutableStateFlow<SignalSurveyBlocker?> = MutableStateFlow(null)
 
-    private val _activeSessionId = MutableStateFlow<Long?>(null)
-    override val activeSessionId: StateFlow<Long?> = _activeSessionId.asStateFlow()
+    override val activeSessionId: StateFlow<Long?>
+        field: MutableStateFlow<Long?> = MutableStateFlow(null)
 
     override val sessions: Flow<List<SignalSurveySession>> =
         local.sessions().map { rows -> rows.map { it.asExternalModel() } }
@@ -121,14 +120,14 @@ class SignalSurveyRepositoryImpl(
             end(started)
             return
         }
-        _activeSessionId.value = handle.id
+        activeSessionId.value = handle.id
         try {
             // A failure ends the survey at once, before the session is closed, so the switch never reads on with
             // nothing recording behind it and a start during the close is a new request.
             safeCatching { log(handle, started) }.onFailure { end(started) }
         } finally {
-            _blocker.value = null
-            _activeSessionId.value = null
+            blocker.value = null
+            activeSessionId.value = null
             withContext(NonCancellable) { safeCatching { local.closeSession(handle, endedAt = now()) } }
         }
     }
@@ -140,7 +139,7 @@ class SignalSurveyRepositoryImpl(
         val connectedAt = MutableStateFlow<Long?>(null)
         launch {
             combine(location.filterNotNull(), serviceRepository.connectionState, radioFix, ::blockerFor).collect {
-                _blocker.value = it
+                blocker.value = it
             }
         }
         launch {

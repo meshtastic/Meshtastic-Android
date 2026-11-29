@@ -21,7 +21,6 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -75,8 +74,8 @@ class DisplayMirrorViewModel(
             .map { it.security?.is_managed == true }
             .stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
-    private val _mirroring = MutableStateFlow(false)
-    val mirroring: StateFlow<Boolean> = _mirroring.asStateFlow()
+    val mirroring: StateFlow<Boolean>
+        field: MutableStateFlow<Boolean> = MutableStateFlow(false)
 
     init {
         // A fresh mirror UI must never show a previous device's final screen as if live.
@@ -86,20 +85,20 @@ class DisplayMirrorViewModel(
         viewModelScope.launch {
             connected.collect {
                 if (!it) {
-                    _mirroring.value = false
+                    mirroring.value = false
                     displayMirrorManager.reset()
                 }
             }
         }
         // Managed mode can arrive mid-session with a stream already live; tear it down when it does.
-        viewModelScope.launch { managed.collect { if (it && _mirroring.value) setMirror(false) } }
+        viewModelScope.launch { managed.collect { if (it && mirroring.value) setMirror(false) } }
     }
 
     fun setMirror(enabled: Boolean) {
         // Disarming is always allowed - it is how a live stream is torn down when managed mode arrives.
         if (enabled && (managed.value || !supported.value)) return
         adminController.setDisplayMirror(enabled)
-        _mirroring.value = enabled
+        mirroring.value = enabled
     }
 
     fun requestFrame() {
@@ -126,7 +125,7 @@ class DisplayMirrorViewModel(
 
     /** Stops a live stream when the mirror UI goes away; safe to call redundantly. */
     fun stopMirroring() {
-        if (_mirroring.value) setMirror(false)
+        if (mirroring.value) setMirror(false)
     }
 
     override fun onCleared() = stopMirroring()

@@ -31,7 +31,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
@@ -258,10 +257,9 @@ open class RadioConfigViewModel(
         }
     }
 
-    private val _mqttProbeStatus = MutableStateFlow<MqttProbeStatus?>(null)
-
     /** Latest result from a [probeMqttConnection] call, or `null` if no probe has been run. */
-    val mqttProbeStatus: StateFlow<MqttProbeStatus?> = _mqttProbeStatus.asStateFlow()
+    val mqttProbeStatus: StateFlow<MqttProbeStatus?>
+        field: MutableStateFlow<MqttProbeStatus?> = MutableStateFlow(null)
 
     private var probeJob: Job? = null
     private val channelUpdateMutex = Mutex()
@@ -275,7 +273,7 @@ open class RadioConfigViewModel(
      */
     fun probeMqttConnection(address: String, tlsEnabled: Boolean, username: String?, password: String?) {
         probeJob?.cancel()
-        _mqttProbeStatus.value = MqttProbeStatus.Probing
+        mqttProbeStatus.value = MqttProbeStatus.Probing
         probeJob = viewModelScope.launch {
             val result = safeCatching {
                 mqttManager.probe(address, tlsEnabled, username, password)
@@ -284,19 +282,18 @@ open class RadioConfigViewModel(
                     Logger.w(e) { "MQTT probe threw" }
                     MqttProbeStatus.Other(message = e.message)
                 }
-            _mqttProbeStatus.value = result
+            mqttProbeStatus.value = result
         }
     }
 
     /** Clear the latest probe result (e.g. when the user edits the address). */
     fun clearMqttProbeStatus() {
         probeJob?.cancel()
-        _mqttProbeStatus.value = null
+        mqttProbeStatus.value = null
     }
 
-    private val _destNode = MutableStateFlow<Node?>(null)
     val destNode: StateFlow<Node?>
-        get() = _destNode
+        field: MutableStateFlow<Node?> = MutableStateFlow(null)
 
     private enum class RequestKind {
         READ,
@@ -325,11 +322,11 @@ open class RadioConfigViewModel(
     // load fanned out is a property of that load, not of the route. Null falls back to the route's flag.
     private var loadFanOut: Pair<String, Boolean>? = null
 
-    private val _radioConfigState = MutableStateFlow(RadioConfigState())
-    val radioConfigState: StateFlow<RadioConfigState> = _radioConfigState
+    val radioConfigState: StateFlow<RadioConfigState>
+        field: MutableStateFlow<RadioConfigState> = MutableStateFlow(RadioConfigState())
 
     fun setPreserveFavorites(preserveFavorites: Boolean) {
-        _radioConfigState.update { it.copy(nodeDbResetPreserveFavorites = preserveFavorites) }
+        radioConfigState.update { it.copy(nodeDbResetPreserveFavorites = preserveFavorites) }
     }
 
     private val _currentDeviceProfile = MutableStateFlow(DeviceProfile.Builder().build())
@@ -345,8 +342,8 @@ open class RadioConfigViewModel(
         }
             .distinctUntilChanged()
             .onEach {
-                _destNode.value = it
-                _radioConfigState.update { state ->
+                destNode.value = it
+                radioConfigState.update { state ->
                     state.copy(
                         metadata = it?.metadata,
                         localIsLicensed = it?.user?.is_licensed == true,
@@ -356,7 +353,7 @@ open class RadioConfigViewModel(
             }
             .launchIn(viewModelScope)
 
-        _destNode
+        destNode
             .map { it?.user?.hw_model?.value }
             .distinctUntilChanged()
             .flatMapLatest { hwModel ->
@@ -367,7 +364,7 @@ open class RadioConfigViewModel(
                 }
             }
             .onEach { hardware ->
-                _radioConfigState.update {
+                radioConfigState.update {
                     it.copy(canRebootToDfu = hardware?.isNrf52Arc == true)
                 }
             }
@@ -402,7 +399,7 @@ open class RadioConfigViewModel(
                         radioConfigRepository.localConfigFlow,
                         radioConfigRepository.moduleConfigFlow,
                     ) { cs, lc, mc ->
-                        _radioConfigState.update {
+                        radioConfigState.update {
                             it.copy(
                                 isLocal = true,
                                 pioEnv = pioEnv,
@@ -416,7 +413,7 @@ open class RadioConfigViewModel(
                     // Remote admin: clear local config once, then stay idle.
                     // Remote responses arrive through each read's apply function.
                     flowOf(Unit).onEach {
-                        _radioConfigState.update {
+                        radioConfigState.update {
                             it.copy(
                                 isLocal = false,
                                 pioEnv = null,
@@ -431,19 +428,19 @@ open class RadioConfigViewModel(
             .launchIn(viewModelScope)
 
         radioConfigRepository.deviceUIConfigFlow
-            .onEach { uiConfig -> _radioConfigState.update { it.copy(deviceUIConfig = uiConfig) } }
+            .onEach { uiConfig -> radioConfigState.update { it.copy(deviceUIConfig = uiConfig) } }
             .launchIn(viewModelScope)
 
         radioConfigRepository.fileManifestFlow
-            .onEach { manifest -> _radioConfigState.update { it.copy(fileManifest = manifest) } }
+            .onEach { manifest -> radioConfigState.update { it.copy(fileManifest = manifest) } }
             .launchIn(viewModelScope)
 
         radioConfigRepository.loraRegionPresetMapFlow
-            .onEach { map -> _radioConfigState.update { it.copy(loraRegionPresetMap = map) } }
+            .onEach { map -> radioConfigState.update { it.copy(loraRegionPresetMap = map) } }
             .launchIn(viewModelScope)
 
         combine(serviceRepository.connectionState, radioConfigState) { connState, _ ->
-            _radioConfigState.update { it.copy(connected = connState == ConnectionState.Connected) }
+            radioConfigState.update { it.copy(connected = connState == ConnectionState.Connected) }
         }
             .launchIn(viewModelScope)
 
@@ -513,7 +510,7 @@ open class RadioConfigViewModel(
 
     private fun setHamMode(destNum: Int, user: User) {
         safeLaunch(tag = "setHamMode") {
-            _radioConfigState.update { it.copy(userConfig = user) }
+            radioConfigState.update { it.copy(userConfig = user) }
             // While licensed the form's long name is the composed `CALLSIGN//Long name`; firmware rebuilds that same
             // composition from the two HamParameters fields, so send the halves rather than the whole.
             val (callSign, longName) = HamName.split(user.long_name)
@@ -537,7 +534,7 @@ open class RadioConfigViewModel(
     fun setOwner(user: User) {
         val destNum = destNum ?: destNode.value?.num ?: return
         safeLaunch(tag = "setOwner") {
-            _radioConfigState.update { it.copy(userConfig = user) }
+            radioConfigState.update { it.copy(userConfig = user) }
             launchWrite("setOwner") { adminController.setOwner(destNum, user) }
         }
     }
@@ -611,7 +608,7 @@ open class RadioConfigViewModel(
             if (destNum == myNodeNum) {
                 radioConfigRepository.replaceAllSettings(newSettings)
             }
-            _radioConfigState.update { it.copy(channelList = newSettings) }
+            radioConfigState.update { it.copy(channelList = newSettings) }
         }
     }
 
@@ -621,7 +618,7 @@ open class RadioConfigViewModel(
             if (destNum == myNodeNum) {
                 radioConfigRepository.replaceAllSettings(appliedSettings)
             }
-            _radioConfigState.update { it.copy(channelList = appliedSettings) }
+            radioConfigState.update { it.copy(channelList = appliedSettings) }
         }
     }
 
@@ -649,7 +646,7 @@ open class RadioConfigViewModel(
 
     private fun launchConfigSave(config: Config, send: suspend () -> Unit) {
         safeLaunch(tag = "setConfig") {
-            _radioConfigState.update { state ->
+            radioConfigState.update { state ->
                 state.copy(
                     radioConfig =
                     state.radioConfig
@@ -679,7 +676,7 @@ open class RadioConfigViewModel(
     fun setModuleConfig(config: ModuleConfig) {
         val destNum = destNum ?: destNode.value?.num ?: return
         safeLaunch(tag = "setModuleConfig") {
-            _radioConfigState.update { state -> state.copy(moduleConfig = state.moduleConfig.mergedWith(config)) }
+            radioConfigState.update { state -> state.copy(moduleConfig = state.moduleConfig.mergedWith(config)) }
             expectRestartIfLocal(config.saveRebootBehavior())
             launchWrite("setModuleConfig") { adminController.setModuleConfig(destNum, config) }
         }
@@ -688,7 +685,7 @@ open class RadioConfigViewModel(
     fun setRingtone(ringtone: String) {
         val destNum = destNum ?: destNode.value?.num ?: return
         retireReadRequestsForRoute(radioConfigState.value.route)
-        _radioConfigState.update { it.copy(ringtone = ringtone) }
+        radioConfigState.update { it.copy(ringtone = ringtone) }
         safeLaunch(tag = "setRingtone") { adminController.setRingtone(destNum, ringtone) }
     }
 
@@ -700,14 +697,14 @@ open class RadioConfigViewModel(
     fun setCannedMessages(messages: String) {
         val destNum = destNum ?: destNode.value?.num ?: return
         retireReadRequestsForRoute(radioConfigState.value.route)
-        _radioConfigState.update { it.copy(cannedMessageMessages = messages) }
+        radioConfigState.update { it.copy(cannedMessageMessages = messages) }
         safeLaunch(tag = "setCannedMessages") { adminController.setCannedMessages(destNum, messages) }
     }
 
     private fun sendAdminRequest(destNum: Int) {
         val route = radioConfigState.value.route
         val isLocal = radioConfigState.value.isLocal
-        _radioConfigState.update { it.copy(route = "") } // setter (response is PortNum.ROUTING_APP)
+        radioConfigState.update { it.copy(route = "") } // setter (response is PortNum.ROUTING_APP)
 
         val trackAdminAction = {
             analytics.trackAction("admin_action", mapOf("route" to route.lowercase(), "is_remote" to !isLocal))
@@ -894,7 +891,7 @@ open class RadioConfigViewModel(
 
     fun clearPacketResponse() {
         clearRequests()
-        _radioConfigState.update { it.copy(responseState = ResponseState.Empty) }
+        radioConfigState.update { it.copy(responseState = ResponseState.Empty) }
     }
 
     /**
@@ -903,12 +900,12 @@ open class RadioConfigViewModel(
      */
     suspend fun settleSave(check: suspend () -> StringResource?) {
         clearRequests()
-        _radioConfigState.update { it.copy(route = "", responseState = ResponseState.Loading()) }
+        radioConfigState.update { it.copy(route = "", responseState = ResponseState.Loading()) }
         val error = check()
         if (error == null) {
             setResponseStateSuccess()
         } else {
-            _radioConfigState.update { state ->
+            radioConfigState.update { state ->
                 if (state.responseState is ResponseState.Loading) {
                     state.copy(responseState = ResponseState.Error(UiText.Resource(error)))
                 } else {
@@ -923,9 +920,9 @@ open class RadioConfigViewModel(
      * `collectAsStateWithLifecycle` read so the LoadingOverlay is visible from the very first composition frame.
      */
     fun ensureLoadingForRemote() {
-        val state = _radioConfigState.value
+        val state = radioConfigState.value
         if (destNum != null && state.responseState is ResponseState.Empty) {
-            _radioConfigState.update { it.copy(responseState = ResponseState.Loading()) }
+            radioConfigState.update { it.copy(responseState = ResponseState.Loading()) }
         }
     }
 
@@ -942,7 +939,7 @@ open class RadioConfigViewModel(
     private fun setResponseStateLoading(route: Enum<*>, showOverlay: Boolean) {
         val destNum = destNum ?: destNode.value?.num ?: return
 
-        _radioConfigState.update {
+        radioConfigState.update {
             it.copy(route = route.name, responseState = ResponseState.Loading(showOverlay = showOverlay))
         }
         loadFanOut = null
@@ -1063,7 +1060,7 @@ open class RadioConfigViewModel(
     }
 
     private fun setResponseStateTotal(total: Int) {
-        _radioConfigState.update { state ->
+        radioConfigState.update { state ->
             if (state.responseState is ResponseState.Loading) {
                 state.copy(responseState = state.responseState.copy(total = total))
             } else {
@@ -1078,7 +1075,7 @@ open class RadioConfigViewModel(
             return false
         }
         manualChannelBatchEnqueueing = true
-        _radioConfigState.update { state ->
+        radioConfigState.update { state ->
             state.copy(route = "", responseState = ResponseState.Loading(total = total))
         }
         return true
@@ -1138,7 +1135,7 @@ open class RadioConfigViewModel(
     }
 
     protected fun setResponseStateSuccess() {
-        _radioConfigState.update { state ->
+        radioConfigState.update { state ->
             if (state.responseState is ResponseState.Loading) {
                 state.copy(responseState = ResponseState.Success(true))
             } else {
@@ -1154,11 +1151,11 @@ open class RadioConfigViewModel(
     protected fun sendError(error: UiText) = setResponseStateError(error)
 
     private fun setResponseStateError(error: UiText) {
-        _radioConfigState.update { it.copy(responseState = ResponseState.Error(error)) }
+        radioConfigState.update { it.copy(responseState = ResponseState.Error(error)) }
     }
 
     private fun incrementCompleted() {
-        _radioConfigState.update { state ->
+        radioConfigState.update { state ->
             if (state.responseState is ResponseState.Loading) {
                 val increment = state.responseState.completed + 1
                 state.copy(responseState = state.responseState.copy(completed = increment))
@@ -1173,7 +1170,7 @@ open class RadioConfigViewModel(
         val route = if (kind == RequestKind.READ) radioConfigState.value.route else ""
         val request = PendingRequest(tag, kind, route)
         pending += request
-        _radioConfigState.update { state ->
+        radioConfigState.update { state ->
             if (state.responseState is ResponseState.Loading) {
                 val total = maxOf(active.size, state.responseState.total)
                 state.copy(responseState = state.responseState.copy(total = total))
@@ -1186,7 +1183,7 @@ open class RadioConfigViewModel(
         }
         // A write owns the visible request flow even if a timed-out read retry is still tracked in the background.
         if (kind == RequestKind.WRITE) {
-            _radioConfigState.update { it.copy(route = "", responseState = ResponseState.Loading()) }
+            radioConfigState.update { it.copy(route = "", responseState = ResponseState.Loading()) }
         }
         return request
     }
@@ -1305,7 +1302,7 @@ open class RadioConfigViewModel(
         if (route.isEmpty()) return
         pending.filter { it.kind == RequestKind.READ && it.route == route }.forEach(::retire)
         if (active.isEmpty()) {
-            _radioConfigState.update { state ->
+            radioConfigState.update { state ->
                 val resolvedLateRead =
                     state.responseState is ResponseState.Loading || state.responseState is ResponseState.Error
                 if (state.route == route && resolvedLateRead) {
@@ -1391,37 +1388,37 @@ open class RadioConfigViewModel(
     }
 
     private fun applyMetadata(metadata: DeviceMetadata, late: Boolean) {
-        _radioConfigState.update { it.copy(metadata = metadata) }
+        radioConfigState.update { it.copy(metadata = metadata) }
         if (!late) incrementCompleted()
     }
 
     private fun applyOwner(user: User, late: Boolean) {
-        _radioConfigState.update { it.copy(userConfig = user) }
+        radioConfigState.update { it.copy(userConfig = user) }
         if (!late) incrementCompleted()
     }
 
     private fun applyCannedMessages(messages: String, late: Boolean) {
-        _radioConfigState.update { it.copy(cannedMessageMessages = messages) }
+        radioConfigState.update { it.copy(cannedMessageMessages = messages) }
         if (!late) incrementCompleted()
     }
 
     private fun applyRingtone(ringtone: String, late: Boolean) {
-        _radioConfigState.update { it.copy(ringtone = ringtone) }
+        radioConfigState.update { it.copy(ringtone = ringtone) }
         if (!late) incrementCompleted()
     }
 
     private fun applyConnectionStatus(status: DeviceConnectionStatus, late: Boolean) {
-        _radioConfigState.update { it.copy(deviceConnectionStatus = status) }
+        radioConfigState.update { it.copy(deviceConnectionStatus = status) }
         if (!late) incrementCompleted()
     }
 
     private fun applyModuleConfig(config: ModuleConfig, late: Boolean) {
-        _radioConfigState.update { state -> state.copy(moduleConfig = state.moduleConfig.mergedWith(config)) }
+        radioConfigState.update { state -> state.copy(moduleConfig = state.moduleConfig.mergedWith(config)) }
         if (!late) incrementCompleted()
     }
 
     private fun applyConfig(response: Config, late: Boolean) {
-        _radioConfigState.update { state ->
+        radioConfigState.update { state ->
             state.copy(
                 radioConfig =
                 state.radioConfig
@@ -1446,7 +1443,7 @@ open class RadioConfigViewModel(
         val route = radioConfigState.value.route
         // Stop once we get to the first disabled entry
         if (response.role != Channel.Role.DISABLED) {
-            _radioConfigState.update { state ->
+            radioConfigState.update { state ->
                 state.copy(
                     channelList =
                     state.channelList.toMutableList().apply {
