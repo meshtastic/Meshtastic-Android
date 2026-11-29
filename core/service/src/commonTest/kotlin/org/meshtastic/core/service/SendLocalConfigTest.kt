@@ -30,7 +30,6 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.meshtastic.core.common.di.asServiceScope
 import org.meshtastic.core.common.state.RadioOperationLock
-import org.meshtastic.core.repository.MeshConfigFlowManager
 import org.meshtastic.core.repository.NodeManager
 import org.meshtastic.core.repository.RadioConfigRepository
 import org.meshtastic.core.repository.RadioSessionContext
@@ -104,7 +103,7 @@ class SendLocalConfigTest {
             heardOnCurrentLoraRefresher =
             HeardOnCurrentLoraRefresher(
                 nodeManager = nodeManager,
-                meshConfigFlowManager = lazy { mock<MeshConfigFlowManager>(MockMode.autofill) },
+                radioInterfaceService = radio,
                 serviceRepository = serviceRepository,
                 radioConfigRepository = refresherConfig,
                 radioOperationLock = RadioOperationLock(),

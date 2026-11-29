@@ -21,7 +21,6 @@ import kotlinx.atomicfu.atomic
 import org.koin.core.annotation.Single
 import org.meshtastic.core.common.util.safeCatching
 import org.meshtastic.core.model.Node
-import org.meshtastic.core.repository.MeshConfigFlowManager
 import org.meshtastic.core.repository.NodeManager
 import org.meshtastic.core.repository.NodeRepository
 import org.meshtastic.core.repository.NotificationPrefs
@@ -48,7 +47,7 @@ class MeshConfigFlowManagerImpl(
     private val analytics: PlatformAnalytics,
     private val notificationPrefs: NotificationPrefs,
     private val radioInterfaceService: RadioInterfaceService,
-) : MeshConfigFlowManager {
+) {
     private data class InstalledSnapshot(val session: RadioSessionContext, val myNode: SharedMyNodeInfo)
 
     private val installedSnapshot = atomic<InstalledSnapshot?>(null)
@@ -214,11 +213,6 @@ class MeshConfigFlowManagerImpl(
         radioConfigRepository.clearLocalConfig()
         if (!isCurrent()) return
         radioConfigRepository.clearLocalModuleConfig()
-    }
-
-    override fun refreshNodeInfo(): Boolean {
-        val session = radioInterfaceService.activeSession.value ?: return false
-        return radioInterfaceService.requestNodeDbRefresh(session)
     }
 
     /**

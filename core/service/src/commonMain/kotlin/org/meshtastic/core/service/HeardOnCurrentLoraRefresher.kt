@@ -25,9 +25,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import org.meshtastic.core.common.state.RadioOperation
 import org.meshtastic.core.common.state.RadioOperationLock
-import org.meshtastic.core.repository.MeshConfigFlowManager
 import org.meshtastic.core.repository.NodeManager
 import org.meshtastic.core.repository.RadioConfigRepository
+import org.meshtastic.core.repository.RadioInterfaceService
 import org.meshtastic.core.repository.ServiceRepository
 import org.meshtastic.proto.Channel
 import org.meshtastic.proto.Config
@@ -47,7 +47,7 @@ import kotlin.time.Duration.Companion.seconds
  */
 internal class HeardOnCurrentLoraRefresher(
     private val nodeManager: NodeManager,
-    private val meshConfigFlowManager: Lazy<MeshConfigFlowManager>,
+    private val radioInterfaceService: RadioInterfaceService,
     private val serviceRepository: ServiceRepository,
     private val radioConfigRepository: RadioConfigRepository,
     private val radioOperationLock: RadioOperationLock,
@@ -77,8 +77,13 @@ internal class HeardOnCurrentLoraRefresher(
                 withTimeoutOrNull(REBOOT_WINDOW) {
                     serviceRepository.connectionState.first { it != ConnectionState.Connected }
                 }
-            if (dropped == null && latestAppliedChange.value == change) meshConfigFlowManager.value.refreshNodeInfo()
+            if (dropped == null && latestAppliedChange.value == change) requestNodeDbRefresh()
         }
+    }
+
+    private fun requestNodeDbRefresh() {
+        val session = radioInterfaceService.activeSession.value ?: return
+        radioInterfaceService.requestNodeDbRefresh(session)
     }
 
     private fun refreshes(): Boolean = nodeManager.reportsHeardOnCurrentLora.value &&
