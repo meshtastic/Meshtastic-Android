@@ -50,10 +50,9 @@ import kotlin.test.assertTrue
 /**
  * Demo Mode's contract with the app.
  *
- * The regression these tests exist for: the mock used to replay one combined frame array for *any* `want_config_id`, so
- * stage 2 re-sent `my_info`, which resets the app's handshake state machine and makes the stage-2 `config_complete_id`
- * get rejected. The handshake then never finished and Demo Mode showed an empty node list, no messages and an empty map
- * — in every build, debug included.
+ * Each `want_config_id` stage is answered with only its own frames: stage 2 must not re-send `my_info`, which resets the
+ * app's handshake state machine and gets the stage-2 `config_complete_id` rejected, leaving Demo Mode with an empty node
+ * list, no messages and an empty map.
  */
 class MockRadioTransportTest {
 

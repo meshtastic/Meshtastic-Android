@@ -316,7 +316,7 @@ class RadioConfigViewModelTest {
     }
 
     @Test
-    fun `ModuleConfigResponse carrying mesh_beacon is merged and survives a later response without it`() = runTest {
+    fun `module config read carrying mesh_beacon is merged and survives a later read without it`() = runTest {
         val node = Node(num = 123, user = User.Builder().also { wb -> wb.id = "!123" }.build())
         nodeRepository.setNodes(listOf(node))
         viewModel = createViewModel()
