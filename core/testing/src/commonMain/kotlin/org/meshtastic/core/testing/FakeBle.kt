@@ -76,8 +76,8 @@ class FakeBleScanner :
     /** Set false to stand in for a platform whose device identifier is not a MAC. */
     override var addressIsHardware: Boolean = true
 
-    override fun scan(timeout: Duration, serviceUuid: Uuid?, address: String?): Flow<BleDevice> {
-        return flow { emitAll(foundDevices) }
+    override fun scan(timeout: Duration, serviceUuid: Uuid?, address: String?): Flow<BleDevice> = flow {
+        emitAll(foundDevices)
     }
 
     fun emitDevice(device: BleDevice) {

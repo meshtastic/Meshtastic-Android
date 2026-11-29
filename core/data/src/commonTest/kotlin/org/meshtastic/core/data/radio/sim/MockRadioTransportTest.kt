@@ -50,9 +50,9 @@ import kotlin.test.assertTrue
 /**
  * Demo Mode's contract with the app.
  *
- * Each `want_config_id` stage is answered with only its own frames: stage 2 must not re-send `my_info`, which resets the
- * app's handshake state machine and gets the stage-2 `config_complete_id` rejected, leaving Demo Mode with an empty node
- * list, no messages and an empty map.
+ * Each `want_config_id` stage is answered with only its own frames: stage 2 must not re-send `my_info`, which resets
+ * the app's handshake state machine and gets the stage-2 `config_complete_id` rejected, leaving Demo Mode with an empty
+ * node list, no messages and an empty map.
  */
 class MockRadioTransportTest {
 
