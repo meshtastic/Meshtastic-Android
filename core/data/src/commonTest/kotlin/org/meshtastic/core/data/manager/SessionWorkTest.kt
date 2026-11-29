@@ -18,18 +18,15 @@ package org.meshtastic.core.data.manager
 
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.meshtastic.core.repository.RadioSessionContext
 import org.meshtastic.core.repository.runInSession
 import org.meshtastic.core.testing.FakeRadioInterfaceService
-import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
@@ -40,11 +37,6 @@ import kotlin.time.Duration.Companion.milliseconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SessionWorkTest {
-
-    @AfterTest
-    fun restoreWatchdogDispatcher() {
-        sessionWorkWatchdogDispatcher = Dispatchers.Default
-    }
 
     @Test
     fun `trusted work without a session executes`() = runTest {
@@ -194,7 +186,6 @@ class SessionWorkTest {
 
     @Test
     fun `admitted work that never completes is cancelled at the ceiling so teardown finishes`() = runTest {
-        sessionWorkWatchdogDispatcher = StandardTestDispatcher(testScheduler)
         val service = FakeRadioInterfaceService(backgroundScope)
         service.setDeviceAddress("ble:active")
         service.connect()
