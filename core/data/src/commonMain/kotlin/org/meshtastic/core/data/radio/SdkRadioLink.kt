@@ -38,7 +38,6 @@ import org.meshtastic.core.repository.RadioLink
 import org.meshtastic.core.repository.RadioSessionContext
 import org.meshtastic.core.repository.RadioSessionHost
 import org.meshtastic.core.repository.TransportDisconnectReason
-import org.meshtastic.proto.LogRecord
 import org.meshtastic.sdk.AutoReconnectConfig
 import org.meshtastic.sdk.InMemoryStorageProvider
 import org.meshtastic.sdk.MeshEvent
@@ -223,12 +222,9 @@ internal class SdkRadioLink(
         }
     }
 
-    internal fun routeDeviceLog(item: SessionScoped<LogRecord>) {
-        current.value
-            ?.takeIf { it.sdkId == item.sessionId }
-            ?.let {
-                pipeline.sessionProjection.onDeviceLog(item.value, it.context)
-            }
+    /** Hands [item] to [deliver] with the open session when the item's SDK session ID matches it; else drops it. */
+    internal fun <T> routeTagged(item: SessionScoped<T>, deliver: (T, RadioSessionContext) -> Unit) {
+        current.value?.takeIf { it.sdkId == item.sessionId }?.let { deliver(item.value, it.context) }
     }
 
     /** Hands the open session, if any, to [deliver]: the route for streams that carry no session ID. */
@@ -242,14 +238,12 @@ internal class SdkRadioLink(
      */
     private suspend fun collectSideFlows() = coroutineScope {
         val projection = pipeline.sessionProjection
-        launch { client.deviceLogs.collectGuarded("device log") { routeDeviceLog(it) } }
+        launch {
+            client.deviceLogs.collectGuarded("device log") { item -> routeTagged(item, projection::onDeviceLog) }
+        }
         launch {
             client.outboundPackets.collectGuarded("outbound packet") { item ->
-                current.value
-                    ?.takeIf { it.sdkId == item.sessionId }
-                    ?.let {
-                        projection.onOutboundPacket(item.value, it.context)
-                    }
+                routeTagged(item, projection::onOutboundPacket)
             }
         }
         launch {

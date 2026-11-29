@@ -49,11 +49,14 @@ import org.meshtastic.core.testing.FakeNodeRepository
 import org.meshtastic.core.testing.FakeNotificationPrefs
 import org.meshtastic.core.testing.FakeRadioConfigRepository
 import org.meshtastic.core.testing.FakeRadioInterfaceService
+import org.meshtastic.proto.Data
 import org.meshtastic.proto.DisplayFrame
 import org.meshtastic.proto.DisplayPalette
 import org.meshtastic.proto.LockdownStatus
 import org.meshtastic.proto.LogRecord
+import org.meshtastic.proto.MeshPacket
 import org.meshtastic.proto.MyNodeInfo
+import org.meshtastic.proto.PortNum
 import org.meshtastic.sdk.DisplayImage
 import org.meshtastic.sdk.InMemoryStorageProvider
 import org.meshtastic.sdk.RadioClient
@@ -230,13 +233,35 @@ class SdkRadioLinkSessionRoutingTest {
         pump(rig, link, events)
 
         send(events, lockdown(1), RadioSessionEvent.Ended(1), lockdown(2))
-        link.routeDeviceLog(SessionScoped(1L, LogRecord.Builder().build()))
+        val projection = rig.pipeline.sessionProjection
+        link.routeTagged(SessionScoped(1L, LogRecord.Builder().build()), projection::onDeviceLog)
         runCurrent()
         assertTrue(rig.logs.currentLogs.isEmpty(), "an item tagged with closed session 1 must not reach session 2")
 
-        link.routeDeviceLog(SessionScoped(2L, LogRecord.Builder().build()))
+        link.routeTagged(SessionScoped(2L, LogRecord.Builder().build()), projection::onDeviceLog)
         runCurrent()
         assertEquals(1, rig.logs.currentLogs.size, "an item tagged with the open session is written")
+    }
+
+    // Regression: admin and request packets never blinked the send light; a closed session's packet blinked it.
+    @Test
+    fun `an outbound packet pulses send for the open session and a closed session's packet does not`() = runTest {
+        val rig = Rig(this)
+        val events = MutableSharedFlow<RadioSessionEvent>()
+        val link = rig.link()
+        pump(rig, link, events)
+        val admin =
+            MeshPacket.Builder()
+                .also { it.decoded = Data.Builder().also { d -> d.portnum = PortNum.ADMIN_APP }.build() }
+                .build()
+
+        send(events, lockdown(1), RadioSessionEvent.Ended(1), lockdown(2))
+        val projection = rig.pipeline.sessionProjection
+        link.routeTagged(SessionScoped(1L, admin), projection::onOutboundPacket)
+        assertEquals(0, rig.radio.sendActivityReports, "a packet tagged with closed session 1 must not pulse")
+
+        link.routeTagged(SessionScoped(2L, admin), projection::onOutboundPacket)
+        assertEquals(1, rig.radio.sendActivityReports, "an admin packet of the open session pulses once")
     }
 
     // Regression: a snapshot that was not installed left the session open and the app short of Connected for good.

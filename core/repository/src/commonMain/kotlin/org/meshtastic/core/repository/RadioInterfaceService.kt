@@ -144,6 +144,9 @@ interface RadioInterfaceService : RadioSessionAuthority {
     /** Reports one frame received from the radio on [meshActivity]. */
     fun reportReceiveActivity() = Unit
 
+    /** Reports one packet the app queued for the radio on [meshActivity]. */
+    fun reportSendActivity() = Unit
+
     /** Hands a broker message to the active session's MQTT client proxy; false when no session can take it. */
     suspend fun deliverMqttProxy(message: MqttClientProxyMessage): Boolean = false
 

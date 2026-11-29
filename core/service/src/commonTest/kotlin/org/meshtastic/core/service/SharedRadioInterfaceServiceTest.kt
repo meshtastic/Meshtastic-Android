@@ -34,14 +34,17 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withContext
 import org.meshtastic.core.common.state.RadioOperation
 import org.meshtastic.core.common.state.RadioOperationLock
 import org.meshtastic.core.di.CoroutineDispatchers
+import org.meshtastic.core.model.MeshActivity
 import org.meshtastic.core.network.repository.NetworkRepository
 import org.meshtastic.core.network.repository.SerialDevicePresence
 import org.meshtastic.core.repository.PlatformAnalytics
@@ -52,6 +55,10 @@ import org.meshtastic.core.repository.runInSession
 import org.meshtastic.core.testing.FakeBluetoothRepository
 import org.meshtastic.core.testing.FakeRadioPrefs
 import org.meshtastic.core.testing.FakeServiceRepository
+import org.meshtastic.proto.Data
+import org.meshtastic.proto.LockdownAuth
+import org.meshtastic.proto.MeshPacket
+import org.meshtastic.proto.PortNum
 import org.meshtastic.sdk.ConfigPhase
 import org.meshtastic.sdk.ConnectionState
 import org.meshtastic.sdk.MeshtasticException
@@ -261,6 +268,46 @@ class SharedRadioInterfaceServiceTest {
         assertEquals(ConnectionState.Configuring(ConfigPhase.Stage2, 1f), serviceRepository.connectionState.value)
         link.host.onSnapshotInstalled(second)
         assertEquals(ConnectionState.Connected, serviceRepository.connectionState.value)
+    }
+
+    private suspend fun TestScope.handshakenService(): Pair<SharedRadioInterfaceService, RadioSessionContext> {
+        links.handshakeScope = backgroundScope
+        val (service, link) = connectedService()
+        link.client.connect()
+        runCurrent()
+        return service to assertNotNull(service.activeSession.value)
+    }
+
+    // The outbound-packet tap pulses Send for the queued packets; the service pulses only what the tap never sees.
+    @Test
+    fun `lockdown pulses send exactly once`() = runTest(testDispatcher) {
+        val (service, session) = handshakenService()
+        val seen = mutableListOf<MeshActivity>()
+        backgroundScope.launch(start = CoroutineStart.UNDISPATCHED) { service.meshActivity.collect { seen += it } }
+
+        assertTrue(service.tryLockdown(session, LockdownAuth.Builder().build()))
+        runCurrent()
+
+        assertEquals(listOf<MeshActivity>(MeshActivity.Send), seen)
+    }
+
+    @Test
+    fun `a paced send leaves the pulse to the outbound packet tap`() = runTest(testDispatcher) {
+        val (service, session) = handshakenService()
+        val seen = mutableListOf<MeshActivity>()
+        backgroundScope.launch(start = CoroutineStart.UNDISPATCHED) { service.meshActivity.collect { seen += it } }
+        val text =
+            MeshPacket.Builder()
+                .also {
+                    it.to = 2
+                    it.decoded = Data.Builder().also { d -> d.portnum = PortNum.TEXT_MESSAGE_APP }.build()
+                }
+                .build()
+
+        assertNotNull(service.sendPaced(session, text))
+        runCurrent()
+
+        assertEquals(emptyList(), seen)
     }
 
     @Test
