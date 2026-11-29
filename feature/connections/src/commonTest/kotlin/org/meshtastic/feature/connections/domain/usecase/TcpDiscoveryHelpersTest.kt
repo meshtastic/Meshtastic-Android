@@ -214,8 +214,7 @@ class TcpDiscoveryHelpersTest {
         val sd7t = TestDataFactory.createTestNode(num = 0x1A2B3C4D, userId = "!1a2b3c4d")
         val ptzm = TestDataFactory.createTestNode(num = 0x5E6F964E, userId = "!5e6f964e")
         val entries = listOf(DeviceListEntry.Tcp("ptzm_964e", "t192.168.1.50"))
-        val resolved =
-            listOf(DiscoveredService("ptzm", "192.168.1.50", 4403, mapOf("id" to "!5e6f964e")))
+        val resolved = listOf(DiscoveredService("ptzm", "192.168.1.50", 4403, mapOf("id" to "!5e6f964e")))
         val databaseManager = FakeDatabaseManager().apply { existingDatabases += "t192.168.1.50" }
         val nums =
             LocalNodeNums(
@@ -235,8 +234,7 @@ class TcpDiscoveryHelpersTest {
         val sd7tNum = 0x1A2B3C4D
         val ptzm = TestDataFactory.createTestNode(num = 0x5E6F964E, userId = "!5e6f964e")
         val entries = listOf(DeviceListEntry.Tcp("ptzm_964e", "t192.168.1.50"))
-        val resolved =
-            listOf(DiscoveredService("ptzm", "192.168.1.50", 4403, mapOf("id" to "!5e6f964e")))
+        val resolved = listOf(DiscoveredService("ptzm", "192.168.1.50", 4403, mapOf("id" to "!5e6f964e")))
         val databaseManager = FakeDatabaseManager().apply { existingDatabases += "t192.168.1.50" }
         val nums =
             LocalNodeNums(
