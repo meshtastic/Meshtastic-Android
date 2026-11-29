@@ -171,7 +171,7 @@ core:repository
   ├── api → org.meshtastic:protobufs     (Maven, exported to consumers)
   ├── core:common
   ├── core:database
-  └── kotlinx.coroutines, atomicfu, kermit, androidx.paging.common
+  └── kotlinx.coroutines, kermit, androidx.paging.common
 ```
 
 ## Dependency Graph

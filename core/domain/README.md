@@ -83,8 +83,7 @@ core:domain
   ├── core:repository              (repository and controller contracts)
   ├── core:model                   (domain models)
   ├── org.meshtastic:protobufs     (Meshtastic protobuf types, Maven)
-  ├── core:common
-  └── core:resources
+  └── core:common
 ```
 
 The generated Mermaid graph below renders project-module edges only, so external Maven artifacts such as `org.meshtastic:protobufs` are not shown. Solid edges are `api` dependencies and dashed edges are `implementation` ones, test source sets included (`:core:testing` comes from `commonTest`).
@@ -102,7 +101,6 @@ graph TB
   :core:domain -.-> :core:repository
   :core:domain -.-> :core:model
   :core:domain -.-> :core:common
-  :core:domain -.-> :core:resources
   :core:domain -.-> :core:testing
 
 classDef android-application fill:#CAFFBF,stroke:#000,stroke-width:2px,color:#000;
