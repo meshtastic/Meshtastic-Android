@@ -83,9 +83,11 @@ class HeardOnCurrentLoraRefresherTest {
                 CompletableDeferred<AdminResult<Unit>>().also { pendingWrites += it }.await()
         }
 
+    private val activeSession = MutableStateFlow<RadioSessionContext?>(RadioSessionContext(1L, "tcp:radio"))
+
     private val radio: RadioInterfaceService =
         mock<RadioInterfaceService>(MockMode.autofill).also {
-            every { it.activeSession } returns MutableStateFlow(RadioSessionContext(1L, "tcp:radio"))
+            every { it.activeSession } returns activeSession
             every { it.adminForSession(any()) } returns admin
         }
 
@@ -146,6 +148,17 @@ class HeardOnCurrentLoraRefresherTest {
         settle()
 
         verify(exactly(1)) { radio.requestNodeDbRefresh(any()) }
+    }
+
+    @Test
+    fun `an acked preset change after the session closed does not refresh`() = runTest {
+        controller().setLocalConfig(turbo)
+        runCurrent()
+        answer()
+        activeSession.value = null
+        settle()
+
+        verify(exactly(0)) { radio.requestNodeDbRefresh(any()) }
     }
 
     @Test
