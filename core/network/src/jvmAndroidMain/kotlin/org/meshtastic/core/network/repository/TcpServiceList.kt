@@ -43,5 +43,5 @@ private fun DiscoveredTcpRadio.toDiscoveredService() = DiscoveredService(
     name = serviceName,
     hostAddress = host,
     port = port,
-    txt = attributes.mapValues { it.value.encodeToByteArray() },
+    txt = attributes,
 )

@@ -38,7 +38,6 @@ import org.meshtastic.core.domain.usecase.session.ObserveRemoteAdminSessionStatu
 import org.meshtastic.core.model.ContactKey
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.NodeAddress
-import org.meshtastic.core.model.SessionStatus
 import org.meshtastic.core.model.effectiveLongName
 import org.meshtastic.core.model.getMessageRoutingErrorDetailResFrom
 import org.meshtastic.core.model.getStringResFrom
@@ -61,6 +60,7 @@ import org.meshtastic.feature.node.metrics.EnvironmentMetricsState
 import org.meshtastic.feature.node.model.LogsType
 import org.meshtastic.feature.node.model.MetricsState
 import org.meshtastic.proto.Routing
+import org.meshtastic.sdk.AdminSessionStatus
 
 private const val RADIO_REJECTION_LOG_MESSAGE = "Node-detail request rejected by the radio session"
 private const val LOCAL_NODE_UNAVAILABLE_LOG_MESSAGE =
@@ -84,7 +84,7 @@ data class NodeDetailUiState(
     val availableLogs: Set<LogsType> = emptySet(),
     val lastTracerouteTime: Long? = null,
     val lastRequestNeighborsTime: Long? = null,
-    val sessionStatus: SessionStatus = SessionStatus.NoSession,
+    val sessionStatus: AdminSessionStatus = AdminSessionStatus.NoSession,
     val isEnsuringSession: Boolean = false,
     /**
      * Contact key of an existing direct-message thread with this node, or null. Held as the key rather than a flag: the
@@ -126,7 +126,7 @@ class NodeDetailViewModel(
     private val isEnsuringSession = MutableStateFlow(false)
 
     private val sessionStatusFlow = activeNodeId.flatMapLatest { nodeId ->
-        if (nodeId == null) flowOf(SessionStatus.NoSession) else observeRemoteAdminSessionStatus(nodeId)
+        if (nodeId == null) flowOf(AdminSessionStatus.NoSession) else observeRemoteAdminSessionStatus(nodeId)
     }
 
     /** One-shot navigation events from session-bearing actions (e.g. successful remote-admin opens). */

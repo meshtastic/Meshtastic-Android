@@ -36,7 +36,6 @@ import org.meshtastic.core.common.state.RadioOperationLock
 import org.meshtastic.core.repository.AdminController
 import org.meshtastic.core.repository.AdminEditScope
 import org.meshtastic.core.repository.ConnectionIdentity
-import org.meshtastic.core.repository.MeshConfigFlowManager
 import org.meshtastic.core.repository.MeshDataHandler
 import org.meshtastic.core.repository.MeshLocationManager
 import org.meshtastic.core.repository.MeshNotificationManager
@@ -126,7 +125,6 @@ internal class RadioControllerImpl(
     uiPrefs: UiPrefs,
     private val databaseManager: DatabaseManager,
     private val serviceNotifications: MeshNotificationManager,
-    meshConfigFlowManager: Lazy<MeshConfigFlowManager>,
     radioOperationLock: RadioOperationLock,
     radioConfigRepository: RadioConfigRepository,
     scope: ServiceScope,
@@ -139,7 +137,7 @@ internal class RadioControllerImpl(
         heardOnCurrentLoraRefresher =
         HeardOnCurrentLoraRefresher(
             nodeManager = nodeManager,
-            meshConfigFlowManager = meshConfigFlowManager,
+            radioInterfaceService = radioInterfaceService,
             serviceRepository = serviceRepository,
             radioConfigRepository = radioConfigRepository,
             radioOperationLock = radioOperationLock,

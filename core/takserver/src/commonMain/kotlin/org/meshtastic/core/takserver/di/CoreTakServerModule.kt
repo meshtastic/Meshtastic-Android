@@ -19,7 +19,6 @@ package org.meshtastic.core.takserver.di
 import org.koin.core.annotation.Module
 import org.koin.core.annotation.Single
 import org.meshtastic.core.di.CoroutineDispatchers
-import org.meshtastic.core.repository.MeshConfigHandler
 import org.meshtastic.core.repository.NodeRepository
 import org.meshtastic.core.repository.PacketHandler
 import org.meshtastic.core.repository.ServiceRepository
@@ -60,7 +59,6 @@ class CoreTakServerModule {
         takServerManager: TAKServerManager,
         packetHandler: PacketHandler,
         serviceRepository: ServiceRepository,
-        meshConfigHandler: MeshConfigHandler,
         nodeRepository: NodeRepository,
         meshToCotBroadcaster: MeshToCotBroadcaster,
         takPrefs: TakPrefs,
@@ -68,7 +66,6 @@ class CoreTakServerModule {
         takServerManager,
         packetHandler,
         serviceRepository,
-        meshConfigHandler,
         nodeRepository,
         meshToCotBroadcaster,
         takPrefs,

@@ -18,7 +18,7 @@ package org.meshtastic.core.domain.usecase.session
 
 /**
  * Transient outcome of a single call to [EnsureRemoteAdminSessionUseCase]. This is the *event* the UI reacts to
- * (snackbar / navigate / disable button) — distinct from the durable `SessionStatus` flow used by chips and gates.
+ * (snackbar / navigate / disable button) — distinct from the durable `AdminSessionStatus` flow used by chips and gates.
  */
 sealed interface EnsureSessionResult {
     /** A fresh session was already on file; no admin packet was sent. */
@@ -29,7 +29,7 @@ sealed interface EnsureSessionResult {
 
     /**
      * The metadata request was dispatched but no response arrived within the UX deadline. The request is still in
-     * flight and a late response will still update the durable `SessionStatus` flow.
+     * flight and a late response will still update the durable `AdminSessionStatus` flow.
      */
     data object Timeout : EnsureSessionResult
 

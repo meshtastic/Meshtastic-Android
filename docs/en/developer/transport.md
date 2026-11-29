@@ -136,7 +136,7 @@ UI code observes `ConnectionStateProvider.connectionState`, which is the SDK's o
 `Connecting` and `Configuring` while a session comes up, `Connected`, `Reconnecting` with its cause and
 the time of the next attempt, `DeviceSleeping` when a power-saving node drops its BLE link by design,
 `Failed` once the client stops trying, and `Disconnecting` then `Disconnected` after the user disconnects.
-The service publishes the client's states, except `Connected`, which `MeshConfigFlowManager` publishes once
+The service publishes the client's states, except `Connected`, which `MeshConfigFlowManagerImpl` publishes once
 the session's config and nodes are installed in Room.
 
 ## Adding a New Transport
