@@ -52,9 +52,8 @@ internal suspend fun withHandlerTimeout(label: String, block: suspend () -> Unit
 }
 
 /**
- * Runs [block] as a child of [session]'s scope, so teardown joins it and does not cancel it; [onRejected] runs instead
- * when the session is closed or closes before [block] starts. The work is bounded: [block] is cancelled and the overrun
- * logged after [SESSION_HANDLER_TIMEOUT], so a stuck block cannot hold teardown forever.
+ * Runs [block] to completion as a child of [session]'s scope, so teardown joins it; [onRejected] runs instead when the
+ * session is closed or closes before [block] starts.
  */
 internal fun RadioInterfaceService.launchSessionWork(
     scope: CoroutineScope,
@@ -77,16 +76,7 @@ internal fun RadioInterfaceService.launchSessionWork(
                     onRejected()
                     return@handledLaunch
                 }
-                withContext(NonCancellable) {
-                    try {
-                        withTimeout(SESSION_HANDLER_TIMEOUT) { block() }
-                    } catch (timeout: TimeoutCancellationException) {
-                        Logger.e(timeout) {
-                            "Admitted session work exceeded ${SESSION_HANDLER_TIMEOUT.inWholeMilliseconds}ms and " +
-                                "was cancelled so teardown can finish"
-                        }
-                    }
-                }
+                withContext(NonCancellable) { block() }
             }
     }
 }
