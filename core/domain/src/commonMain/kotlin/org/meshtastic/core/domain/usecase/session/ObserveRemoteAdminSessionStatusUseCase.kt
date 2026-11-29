@@ -18,24 +18,14 @@ package org.meshtastic.core.domain.usecase.session
 
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 import org.koin.core.annotation.Single
-import org.meshtastic.core.model.SessionStatus
 import org.meshtastic.core.repository.RadioInterfaceService
 import org.meshtastic.sdk.AdminSessionStatus
 import org.meshtastic.sdk.NodeId
 
-/** Projects the selected SDK client's session status into the UI model. */
+/** Observes the selected SDK client's session status for a node. */
 @Single
 open class ObserveRemoteAdminSessionStatusUseCase(private val radio: RadioInterfaceService) {
-    open operator fun invoke(destNum: Int): Flow<SessionStatus> = radio
-        .adminSessionStatus(NodeId(destNum))
-        .map { status ->
-            when (status) {
-                AdminSessionStatus.NoSession -> SessionStatus.NoSession
-                is AdminSessionStatus.Active -> SessionStatus.Active(status.refreshedAt)
-                is AdminSessionStatus.Stale -> SessionStatus.Stale(status.refreshedAt)
-            }
-        }
-        .distinctUntilChanged()
+    open operator fun invoke(destNum: Int): Flow<AdminSessionStatus> =
+        radio.adminSessionStatus(NodeId(destNum)).distinctUntilChanged()
 }

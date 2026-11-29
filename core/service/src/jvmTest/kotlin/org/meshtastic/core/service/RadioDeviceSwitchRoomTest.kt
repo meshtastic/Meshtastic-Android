@@ -214,7 +214,6 @@ class RadioDeviceSwitchRoomTest {
             uiPrefs = FakeUiPrefs(),
             databaseManager = databaseManager,
             serviceNotifications = mock(MockMode.autofill),
-            meshConfigFlowManager = lazy { mock(MockMode.autofill) },
             radioOperationLock = RadioOperationLock(),
             radioConfigRepository = mock(MockMode.autofill),
             scope = backgroundScope.asServiceScope(),

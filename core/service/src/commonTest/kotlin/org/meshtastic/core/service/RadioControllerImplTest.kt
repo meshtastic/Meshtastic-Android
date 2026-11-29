@@ -59,7 +59,6 @@ import org.meshtastic.core.model.Reaction
 import org.meshtastic.core.repository.ConnectionIdentity
 import org.meshtastic.core.repository.EditSettingsTransactionException
 import org.meshtastic.core.repository.LocalNodeUnavailableException
-import org.meshtastic.core.repository.MeshConfigFlowManager
 import org.meshtastic.core.repository.MeshDataHandler
 import org.meshtastic.core.repository.MeshLocationManager
 import org.meshtastic.core.repository.MeshNotificationManager
@@ -133,7 +132,6 @@ class RadioControllerImplTest {
     private val uiPrefs: UiPrefs = mock(MockMode.autofill)
     private val databaseManager: DatabaseManager = mock(MockMode.autofill)
     private val serviceNotifications: MeshNotificationManager = mock(MockMode.autofill)
-    private val meshConfigFlowManager: MeshConfigFlowManager = mock(MockMode.autofill)
     private val radioConfigRepository: RadioConfigRepository = mock(MockMode.autofill)
 
     private fun createController(
@@ -182,7 +180,6 @@ class RadioControllerImplTest {
             uiPrefs = uiPrefs,
             databaseManager = databaseManager,
             serviceNotifications = serviceNotifications,
-            meshConfigFlowManager = lazy { meshConfigFlowManager },
             radioOperationLock = RadioOperationLock(),
             radioConfigRepository = radioConfigRepository,
             scope = scope.asServiceScope(),

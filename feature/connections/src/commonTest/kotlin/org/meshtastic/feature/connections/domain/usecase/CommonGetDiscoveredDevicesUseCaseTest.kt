@@ -248,7 +248,7 @@ class CommonGetDiscoveredDevicesUseCaseTest {
                     name = "Meshtastic_1234",
                     hostAddress = "192.168.1.50",
                     port = 4403,
-                    txt = mapOf("id" to "!1234".encodeToByteArray(), "shortname" to "Mesh".encodeToByteArray()),
+                    txt = mapOf("id" to "!1234", "shortname" to "Mesh"),
                 ),
             )
 
@@ -276,7 +276,7 @@ class CommonGetDiscoveredDevicesUseCaseTest {
                     name = "Meshtastic_1234",
                     hostAddress = "192.168.1.50",
                     port = 4403,
-                    txt = mapOf("id" to "!1234".encodeToByteArray(), "shortname" to "Mesh".encodeToByteArray()),
+                    txt = mapOf("id" to "!1234", "shortname" to "Mesh"),
                 ),
             )
 

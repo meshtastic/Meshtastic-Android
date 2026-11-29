@@ -40,12 +40,8 @@ internal fun processTcpServices(
     return tcpServices
         .map { service ->
             val address = "t${service.toAddressString()}"
-            val txtRecords = service.txt
-            val shortNameBytes = txtRecords["shortname"]
-            val idBytes = txtRecords["id"]
-
-            val shortName = shortNameBytes?.decodeToString() ?: defaultShortName
-            val deviceId = idBytes?.decodeToString()?.replace("!", "")
+            val shortName = service.txt["shortname"] ?: defaultShortName
+            val deviceId = service.txt["id"]?.replace("!", "")
             var displayName = recentMap[address] ?: shortName
             if (deviceId != null && displayName.split("_").none { it == deviceId }) {
                 displayName += "_$deviceId"
@@ -71,7 +67,7 @@ internal fun matchDiscoveredTcpNodes(
     nums: LocalNodeNums,
 ): List<DeviceListEntry.Tcp> = entries.map { entry ->
     val resolvedService = resolvedServices.find { "t${it.toAddressString()}" == entry.fullAddress }
-    val deviceId = resolvedService?.txt?.get("id")?.decodeToString()
+    val deviceId = resolvedService?.txt?.get("id")
     val identified =
         when {
             deviceId == null -> nums.recorded(entry.fullAddress)?.let(nodeDb::get)
