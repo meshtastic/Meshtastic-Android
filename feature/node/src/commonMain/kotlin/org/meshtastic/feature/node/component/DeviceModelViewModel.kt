@@ -34,12 +34,12 @@ import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.repository.AdminController
 import org.meshtastic.core.repository.DeviceModelRepository
 import org.meshtastic.core.repository.DisplayMirrorManager
-import org.meshtastic.sdk.DisplayImage
 import org.meshtastic.core.repository.NodeRepository
 import org.meshtastic.core.repository.RadioConfigRepository
 import org.meshtastic.core.resources.Res
 import org.meshtastic.feature.node.model.BananaForScale
 import org.meshtastic.feature.node.model.GlbBounds
+import org.meshtastic.sdk.DisplayImage
 import kotlin.time.Duration.Companion.seconds
 
 sealed interface DeviceModelState {

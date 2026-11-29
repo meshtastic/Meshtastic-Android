@@ -114,7 +114,6 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.meshtastic.core.di.CoroutineDispatchers
-import org.meshtastic.sdk.DisplayImage
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.close
 import org.meshtastic.core.resources.device_model_ar_camera_unavailable
@@ -141,6 +140,7 @@ import org.meshtastic.feature.node.model.GlbBounds
 import org.meshtastic.feature.node.model.RestPose
 import org.meshtastic.feature.node.model.facingYawDegrees
 import org.meshtastic.feature.xr.spatialDeviceModelViewer
+import org.meshtastic.sdk.DisplayImage
 import java.nio.ByteBuffer
 
 private const val SCRIM_ALPHA = 0.4f

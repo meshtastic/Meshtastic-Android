@@ -43,9 +43,9 @@ import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberEnvironmentLoader
 import io.github.sceneview.rememberModelLoader
 import org.meshtastic.core.common.util.safeCatching
+import org.meshtastic.feature.node.model.GlbBounds
 import org.meshtastic.proto.DisplayFrame
 import org.meshtastic.sdk.DisplayImage
-import org.meshtastic.feature.node.model.GlbBounds
 import java.nio.ByteBuffer
 import io.github.sceneview.node.ImageNode as ImageNodeImpl
 
@@ -175,7 +175,9 @@ private const val PIXEL_OFF = 0xFF05070A.toInt()
 
 /** MONO_VLSB only: byte `(y / 8) * width + x`, bit `y % 8`. */
 fun DisplayImage.toBitmap(): Bitmap? {
-    if (format == DisplayFrame.Format.RGB565 || pixels.size < (height + PIXELS_PER_PAGE - 1) / PIXELS_PER_PAGE * width) {
+    if (
+        format == DisplayFrame.Format.RGB565 || pixels.size < (height + PIXELS_PER_PAGE - 1) / PIXELS_PER_PAGE * width
+    ) {
         return null
     }
     val argb =

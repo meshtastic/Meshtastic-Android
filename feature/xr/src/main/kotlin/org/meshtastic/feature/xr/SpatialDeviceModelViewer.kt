@@ -61,7 +61,6 @@ import co.touchlab.kermit.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.awaitCancellation
 import org.jetbrains.compose.resources.stringResource
-import org.meshtastic.sdk.DisplayImage
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.close
 import org.meshtastic.core.resources.device_model_in_space_hint
@@ -73,6 +72,7 @@ import org.meshtastic.feature.node.component.BananaToggle
 import org.meshtastic.feature.node.component.toBitmap
 import org.meshtastic.feature.node.model.BananaForScale
 import org.meshtastic.feature.node.model.GlbBounds
+import org.meshtastic.sdk.DisplayImage
 import kotlin.math.roundToInt
 
 /** On an XR headset, the device model stands in the room instead of in [fallback]'s phone AR view. */

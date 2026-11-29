@@ -21,8 +21,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import org.meshtastic.sdk.DisplayImage
 import org.meshtastic.core.ui.input.RemoteKey
+import org.meshtastic.sdk.DisplayImage
 
 // Firmware input_broker_event codes (src/input/InputBroker.h). USER_PRESS is
 // what physical touch drivers emit for a tap, with touch coordinates attached.
