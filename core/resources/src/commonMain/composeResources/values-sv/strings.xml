@@ -190,6 +190,7 @@
     <string name="connected_sleeping">Ansluten till radioenhet, men den är i sovläge</string>
     <string name="connecting">Ansluter</string>
     <!-- CONNECTION -->
+    <string name="connection_failed">Anslutningen misslyckades</string>
     <string name="connection_status">Aktuella anslutningar:</string>
     <string name="connections">Anslutning</string>
     <string name="contrast">Kontrast</string>

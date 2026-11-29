@@ -370,17 +370,14 @@
     <string name="connected_sleeping">Подключен к ноде, но она спит</string>
     <string name="connecting">Подключение</string>
     <!-- CONNECTION -->
+    <string name="connection_failed">Соединение не удалось</string>
     <string name="connection_failure_bluetooth_or_location_unavailable">Службы Bluetooth или геолокации отключены.</string>
     <string name="connection_failure_bluetooth_unavailable">Bluetooth выкл.</string>
     <string name="connection_failure_link_lost">Соединение прервано.</string>
     <string name="connection_failure_unknown">Соединение не удалось.</string>
     <string name="connection_phase_connecting">Подключение к радиостанции</string>
-    <string name="connection_phase_discovering_services">Проверка радио</string>
-    <string name="connection_phase_finding_device">Поиск радио</string>
     <string name="connection_phase_handshake_config">Загрузка конфигурации радио</string>
     <string name="connection_phase_handshake_nodes">Загрузка списка узлов</string>
-    <string name="connection_phase_pairing">Сопряжение</string>
-    <string name="connection_phase_subscribing">Настройка соединения</string>
     <string name="connection_retry_now">Повторная попытка (%1$d)</string>
     <string name="connection_status">Текущие подключения:</string>
     <string name="connections">Соединения</string>
