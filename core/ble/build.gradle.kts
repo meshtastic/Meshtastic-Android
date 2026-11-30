@@ -34,6 +34,7 @@ kotlin {
             implementation(libs.kable.core)
             implementation(libs.kermit)
             implementation(libs.kotlinx.coroutines.core)
+            implementation(libs.meshtastic.sdk.transport.ble)
         }
 
         androidMain.dependencies {

@@ -32,9 +32,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
+import org.meshtastic.sdk.transport.ble.BleScanQuotaExceededException
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
@@ -86,31 +88,42 @@ class KableBleConnectionTest {
     }
 
     @Test
-    fun `scan reserves one platform start before collecting advertisements`() = runTest {
-        val reservationEvent = "scan-start-reserved"
-        val collectionEvent = "advertisements-collected"
+    fun `scan collects advertisements inside one scan quota`() = runTest {
         val events = mutableListOf<String>()
         val scanner =
             TestKableBleScanner(
-                scanResults = flow { events += collectionEvent },
-                scanStartLimiter = BleScanStartLimiter { events += reservationEvent },
+                scanResults = flow { events += "advertisements-collected" },
+                onQuotaAdmit = { events += "quota-admitted" },
+                onQuotaRecord = { events += "quota-recorded" },
             )
 
         scanner.scan(timeout = 1.seconds).toList()
 
-        assertEquals(1, events.count { it == reservationEvent })
-        assertEquals(listOf(reservationEvent, collectionEvent), events)
+        assertEquals(listOf("quota-admitted", "advertisements-collected", "quota-recorded"), events)
     }
 
     @Test
-    fun `expired timeout does not reserve a platform start`() = runTest {
-        var reservations = 0
-        val scanner =
-            TestKableBleScanner(scanResults = emptyFlow(), scanStartLimiter = BleScanStartLimiter { reservations += 1 })
+    fun `expired timeout does not enter the scan quota`() = runTest {
+        var admissions = 0
+        val scanner = TestKableBleScanner(scanResults = emptyFlow(), onQuotaAdmit = { admissions += 1 })
 
         scanner.scan(timeout = 0.seconds).toList()
 
-        assertEquals(0, reservations)
+        assertEquals(0, admissions)
+    }
+
+    @Test
+    fun `scan maps a refused scan quota to scanning too frequently`() = runTest {
+        val refusal = BleScanQuotaExceededException(retryAfter = 7.seconds)
+        var collected = false
+        val scanner = TestKableBleScanner(scanResults = flow { collected = true }, onQuotaAdmit = { throw refusal })
+
+        val failure = assertFailsWith<BleScanStartException> { scanner.scan(timeout = 1.seconds).toList() }
+
+        assertEquals(BleScanStartFailureReason.ScanningTooFrequently, failure.reason)
+        assertEquals(7.seconds, failure.retryAfter)
+        assertSame(refusal, failure.cause)
+        assertFalse(collected)
     }
 
     @Test
@@ -293,12 +306,16 @@ class KableBleConnectionTest {
 
     private class TestKableBleScanner(
         private val scanResults: Flow<KableScanResult>,
-        private val scanStartLimiter: BleScanStartLimiter = NoOpBleScanStartLimiter,
+        private val onQuotaAdmit: () -> Unit = {},
+        private val onQuotaRecord: () -> Unit = {},
     ) : KableBleScanner(BleLoggingConfig.Release) {
         var lastFilter: KableScanFilter? = null
             private set
 
-        override suspend fun reserveScanStart() = scanStartLimiter.reserveStart()
+        override suspend fun <T> withScanQuota(scan: suspend () -> T): T {
+            onQuotaAdmit()
+            return scan().also { onQuotaRecord() }
+        }
 
         override fun advertisements(filter: KableScanFilter): Flow<KableScanResult> {
             lastFilter = filter
