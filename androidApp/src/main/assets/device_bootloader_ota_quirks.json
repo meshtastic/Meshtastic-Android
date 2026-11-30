@@ -312,6 +312,14 @@
         "nodara"
       ],
       "softDevice": "6.1.1"
+    },
+    {
+      "hwModel": 152,
+      "hwModelSlug": "HELTEC_MESH_POCKET_V2",
+      "platformioTargets": [
+        "heltec-mesh-pocket-v2"
+      ],
+      "softDevice": "6.1.1"
     }
   ]
 }
