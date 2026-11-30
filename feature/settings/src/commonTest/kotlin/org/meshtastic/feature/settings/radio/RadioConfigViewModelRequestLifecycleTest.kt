@@ -246,6 +246,33 @@ class RadioConfigViewModelRequestLifecycleTest : RadioConfigViewModelTestBase() 
         assertEquals(ResponseState.Empty, viewModel.radioConfigState.value.responseState)
     }
 
+    // Regression: a remote read's retransmit failure, which the SDK reports at its 150 s deadline, was dropped after
+    // the
+    // app's 30 s deadline and the screen kept showing a timeout.
+    @Test
+    fun `late max retransmit on a remote read replaces its deadline timeout`() = runTest {
+        val localNode = Node(num = 100, user = User.Builder().also { wb -> wb.id = "!100" }.build())
+        val remoteNode = Node(num = 456, user = User.Builder().also { wb -> wb.id = "!456" }.build())
+        val maxRetransmit = UiText.Resource(getStringResFrom(Routing.Error.MAX_RETRANSMIT.value))
+        val readReply = CompletableDeferred<AdminResult<Config>>()
+
+        everySuspend { adminController.getConfig(any(), any()) } calls { readReply.await() }
+        nodeRepository.setNodes(listOf(localNode, remoteNode))
+        nodeRepository.setMyNodeInfo(myNodeInfo(myNodeNum = 100))
+        viewModel = createViewModel(destNum = 456)
+
+        viewModel.loadConfigRoute(ConfigRoute.DEVICE)
+        runCurrent()
+        advanceTimeBy(30_001)
+        runCurrent()
+        assertEquals(timeoutError, viewModel.radioConfigState.value.responseState)
+
+        readReply.complete(AdminResult.Failed(Routing.Error.MAX_RETRANSMIT))
+        runCurrent()
+
+        assertEquals(ResponseState.Error(maxRetransmit), viewModel.radioConfigState.value.responseState)
+    }
+
     @Test
     fun `late owner read is retained when the user route reads only the owner`() = runTest {
         val localNode = Node(num = 100, user = User.Builder().also { wb -> wb.id = "!100" }.build())

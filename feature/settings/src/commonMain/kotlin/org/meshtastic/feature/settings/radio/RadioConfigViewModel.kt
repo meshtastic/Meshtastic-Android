@@ -1344,7 +1344,13 @@ open class RadioConfigViewModel(
 
     /** A refusal, a lost link outside a restart, or a thrown failure: terminal for the visible flow. */
     private fun refuse(request: PendingRequest, message: UiText, late: Boolean) {
-        if (late) return
+        if (late) {
+            // A retained remote read's refusal outlives the 30 s deadline, so it replaces that deadline's timeout.
+            val state = radioConfigState.value
+            val showsDeadlineError = state.route == request.route && state.responseState is ResponseState.Error
+            if (showsDeadlineError && !hasPendingRequestsForRoute(request.route)) sendError(message)
+            return
+        }
         if (request.kind == RequestKind.READ && request.route != radioConfigState.value.route) {
             pending.remove(request) // a read for a route the user has left
             return
