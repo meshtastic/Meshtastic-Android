@@ -86,7 +86,8 @@ fun MeshtasticMainScreen(
             MeshtasticNavDisplay(
                 multiBackstack = multiBackstack,
                 entryProvider = provider,
-                modifier = displayModifier.fillMaxSize(),
+                // Size first: recalculateWindowInsets in displayModifier needs fixed constraints to see the nav bar.
+                modifier = Modifier.fillMaxSize().then(displayModifier),
                 analytics = analytics,
             )
         }
