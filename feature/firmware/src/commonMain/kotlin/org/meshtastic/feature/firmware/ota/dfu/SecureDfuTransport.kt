@@ -29,9 +29,7 @@ import co.touchlab.kermit.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.TimeoutCancellationException
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
@@ -41,7 +39,6 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.withTimeout
 import org.meshtastic.core.ble.BleConnectionFactory
-import org.meshtastic.core.ble.BleDevice
 import org.meshtastic.core.ble.BleScanner
 import org.meshtastic.core.ble.BleWriteType
 import org.meshtastic.core.ble.DEFAULT_BLE_WRITE_VALUE_LENGTH
@@ -50,7 +47,6 @@ import org.meshtastic.core.common.util.safeCatching
 import org.meshtastic.core.model.util.anonymize
 import org.meshtastic.feature.firmware.ota.FirmwareUpdateTimings
 import org.meshtastic.feature.firmware.ota.receiveWithin
-import org.meshtastic.feature.firmware.ota.scanForBleDevice
 import org.meshtastic.feature.firmware.ota.withDisconnectTripwire
 import kotlin.time.Duration
 import kotlin.uuid.Uuid
@@ -66,16 +62,30 @@ import kotlin.uuid.Uuid
  * 5. [close] — tear down the connection.
  */
 class SecureDfuTransport(
-    private val scanner: BleScanner,
+    scanner: BleScanner,
     connectionFactory: BleConnectionFactory,
     private val address: String,
     dispatcher: CoroutineDispatcher,
-    private val timings: FirmwareUpdateTimings = FirmwareUpdateTimings(),
+    timings: FirmwareUpdateTimings = FirmwareUpdateTimings(),
 ) : DfuUploadTransport {
     private val dfuTimings = timings.dfu
     private val secureTimings = timings.secureDfu
-    private val transportScope = CoroutineScope(SupervisorJob() + dispatcher)
-    private val bleConnection = connectionFactory.create(transportScope, "Secure DFU")
+    private val session =
+        DfuControlPointSession(
+            scanner = scanner,
+            connectionFactory = connectionFactory,
+            address = address,
+            dispatcher = dispatcher,
+            ids =
+            DfuProtocolIds(
+                serviceUuid = SecureDfuUuids.SERVICE,
+                controlPoint = SecureDfuUuids.CONTROL_POINT,
+                connectionTag = "Secure DFU",
+                logTag = "DFU",
+            ),
+            timings = timings,
+        )
+    private val bleConnection = session.connection
 
     /** Receives binary notifications from the Control Point characteristic. */
     private val notificationChannel = Channel<ByteArray>(Channel.UNLIMITED)
@@ -230,15 +240,8 @@ class SecureDfuTransport(
      * notifications on the Control Point.
      */
     override suspend fun connectToDfuMode(): Result<Unit> = safeCatching {
-        bleConnection.connectToDfuControlPoint(
-            address = address,
-            tag = "DFU",
-            serviceUuid = SecureDfuUuids.SERVICE,
-            controlPoint = SecureDfuUuids.CONTROL_POINT,
-            logScope = transportScope,
-            scan = ::scanForDevice,
+        session.connect(
             onNotification = { bytes -> notificationChannel.trySend(bytes) },
-            timings = dfuTimings,
             notFoundHint =
             " If the device never rebooted into DFU mode, a stale BLE bond may be blocking the trigger " +
                 "(Meshtastic BLEDfu requires SECMODE_ENC_WITH_MITM): forget and re-pair the device in Android " +
@@ -307,19 +310,15 @@ class SecureDfuTransport(
 
     /** Writes ABORT to the control point; returns whether the write completed. */
     suspend fun sendAbort(): Boolean = safeCatching {
-        bleConnection.profile(SecureDfuUuids.SERVICE) { service ->
-            val controlChar = service.characteristic(SecureDfuUuids.CONTROL_POINT)
-            service.write(controlChar, byteArrayOf(DfuOpcode.ABORT), BleWriteType.WITH_RESPONSE)
-        }
+        session.writeControlPoint(byteArrayOf(DfuOpcode.ABORT))
         Logger.i { "DFU: Abort sent to device." }
     }
         .onFailure { Logger.w(it) { "DFU: Failed to send abort (device may have disconnected)" } }
         .isSuccess
 
-    /** Disconnect from the DFU target and cancel the transport coroutine scope. */
+    /** Disconnect from the DFU target and cancel the session scope. */
     override suspend fun close() {
-        safeCatching { bleConnection.disconnect() }.onFailure { Logger.w(it) { "DFU: Error during disconnect" } }
-        transportScope.cancel()
+        session.close()
     }
 
     // ---------------------------------------------------------------------------
@@ -519,10 +518,7 @@ class SecureDfuTransport(
     }
 
     private suspend fun sendCommand(payload: ByteArray): DfuResponse {
-        bleConnection.profile(SecureDfuUuids.SERVICE) { service ->
-            val controlChar = service.characteristic(SecureDfuUuids.CONTROL_POINT)
-            service.write(controlChar, payload, BleWriteType.WITH_RESPONSE)
-        }
+        session.writeControlPoint(payload)
         return awaitNotification(dfuTimings.commandTimeout)
     }
 
@@ -600,18 +596,6 @@ class SecureDfuTransport(
                 )
         }
     }
-
-    // ---------------------------------------------------------------------------
-    // Scanning helpers
-    // ---------------------------------------------------------------------------
-
-    private suspend fun scanForDevice(predicate: (BleDevice) -> Boolean): BleDevice? = scanForBleDevice(
-        scanner = scanner,
-        tag = "DFU",
-        serviceUuid = SecureDfuUuids.SERVICE,
-        timings = timings.scan,
-        predicate = predicate,
-    )
 
     // ---------------------------------------------------------------------------
     // Constants

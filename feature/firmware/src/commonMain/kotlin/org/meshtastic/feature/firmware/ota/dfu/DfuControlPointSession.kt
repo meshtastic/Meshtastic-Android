@@ -18,19 +18,93 @@ package org.meshtastic.feature.firmware.ota.dfu
 
 import co.touchlab.kermit.Logger
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import org.meshtastic.core.ble.BleConnection
+import org.meshtastic.core.ble.BleConnectionFactory
 import org.meshtastic.core.ble.BleConnectionState
 import org.meshtastic.core.ble.BleDevice
+import org.meshtastic.core.ble.BleScanner
 import org.meshtastic.core.ble.BleService
+import org.meshtastic.core.ble.BleWriteType
+import org.meshtastic.core.common.util.safeCatching
 import org.meshtastic.core.model.util.anonymize
 import org.meshtastic.feature.firmware.ota.DfuTransportTimings
+import org.meshtastic.feature.firmware.ota.FirmwareUpdateTimings
 import org.meshtastic.feature.firmware.ota.calculateMacPlusOne
+import org.meshtastic.feature.firmware.ota.scanForBleDevice
 import kotlin.uuid.Uuid
+
+/**
+ * One DFU link: its scope and connection, the scan for the device in DFU mode, the Control Point subscription and
+ * writes, and teardown. Constructing it opens nothing, so the buttonless trigger can use [connection] directly.
+ */
+internal class DfuControlPointSession(
+    private val scanner: BleScanner,
+    connectionFactory: BleConnectionFactory,
+    private val address: String,
+    dispatcher: CoroutineDispatcher,
+    private val ids: DfuProtocolIds,
+    private val timings: FirmwareUpdateTimings,
+) {
+    private val scope = CoroutineScope(SupervisorJob() + dispatcher)
+    val connection: BleConnection = connectionFactory.create(scope, ids.connectionTag)
+
+    /** Connects to the device in DFU mode and subscribes to the Control Point; see [connectToDfuControlPoint]. */
+    suspend fun connect(
+        onNotification: (ByteArray) -> Unit,
+        notFoundHint: String = "",
+        ready: suspend CoroutineScope.(BleService) -> Unit = {},
+    ): BleDevice = connection.connectToDfuControlPoint(
+        address = address,
+        tag = ids.logTag,
+        serviceUuid = ids.serviceUuid,
+        controlPoint = ids.controlPoint,
+        logScope = scope,
+        scan = ::scan,
+        onNotification = onNotification,
+        notFoundHint = notFoundHint,
+        timings = timings.dfu,
+        ready = ready,
+    )
+
+    suspend fun writeControlPoint(payload: ByteArray) {
+        connection.profile(ids.serviceUuid) { service ->
+            service.write(service.characteristic(ids.controlPoint), payload, BleWriteType.WITH_RESPONSE)
+        }
+    }
+
+    /** Disconnects and cancels the session scope. */
+    suspend fun close() {
+        safeCatching { connection.disconnect() }.onFailure { Logger.w(it) { "${ids.logTag}: Error during disconnect" } }
+        scope.cancel()
+    }
+
+    private suspend fun scan(predicate: (BleDevice) -> Boolean): BleDevice? = scanForBleDevice(
+        scanner = scanner,
+        tag = ids.logTag,
+        serviceUuid = ids.serviceUuid,
+        timings = timings.scan,
+        predicate = predicate,
+    )
+}
+
+/**
+ * The GATT identity of one DFU protocol. [connectionTag] names the connection; [logTag] prefixes the scan, connect and
+ * teardown logs.
+ */
+internal class DfuProtocolIds(
+    val serviceUuid: Uuid,
+    val controlPoint: Uuid,
+    val connectionTag: String,
+    val logTag: String,
+)
 
 /**
  * Finds the DFU-mode device at [address] or MAC+1 with [scan], connects, and subscribes to [controlPoint] in
@@ -40,7 +114,7 @@ import kotlin.uuid.Uuid
  * @param notFoundHint Appended to the not-found error, for protocol-specific advice.
  */
 @Suppress("LongParameterList")
-internal suspend fun BleConnection.connectToDfuControlPoint(
+private suspend fun BleConnection.connectToDfuControlPoint(
     address: String,
     tag: String,
     serviceUuid: Uuid,
