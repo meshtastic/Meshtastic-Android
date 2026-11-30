@@ -308,6 +308,12 @@ open class RadioConfigViewModel(
 
         /** The 30 s deadline passed on a single-response remote read whose call is still waiting for its answer. */
         var late = false
+
+        /**
+         * Answered with a lost link inside a restart window. A link drop while the request is pending settles it at
+         * once, so one still pending at its deadline was never sent.
+         */
+        var unreachable = false
     }
 
     // Main-dispatcher confined, like the rest of the request state.
@@ -1229,7 +1235,9 @@ open class RadioConfigViewModel(
             // nRF52 firmware jumps to its bootloader without acking, so a DFU request only fails loudly.
             val restartWon =
                 nodeRestartTracker.restartExpected.value && !timedOutBatchRequest && !manualChannelBatchInFlight()
-            if ((restartWon || timedOutDfuRequest) && radioConfigState.value.route.isEmpty()) {
+            if (request.unreachable) {
+                sendError(Res.string.not_connected)
+            } else if ((restartWon || timedOutDfuRequest) && radioConfigState.value.route.isEmpty()) {
                 setResponseStateSuccess()
             } else {
                 sendError(Res.string.timeout)
@@ -1348,6 +1356,8 @@ open class RadioConfigViewModel(
 
                 reply == AdminResult.NodeUnreachable && !nodeRestartTracker.restartExpected.value ->
                     refuse(request, UiText.Resource(Res.string.not_connected), late)
+
+                reply == AdminResult.NodeUnreachable -> request.unreachable = true
 
                 else -> reply?.refusalText()?.let { refuse(request, it, late) }
             }
