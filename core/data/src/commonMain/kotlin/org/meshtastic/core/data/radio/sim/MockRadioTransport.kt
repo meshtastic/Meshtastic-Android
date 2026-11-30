@@ -314,9 +314,7 @@ class MockRadioTransport(private val scope: CoroutineScope, val address: String)
         scenario.peers.forEach { peer ->
             publish(FromRadio.Builder().also { wb -> wb.node_info = peer.toNodeInfo() }.build())
         }
-        publish(
-            FromRadio.Builder().also { wb -> wb.config_complete_id = HandshakeConstants.NODE_INFO_NONCE }.build(),
-        )
+        publish(FromRadio.Builder().also { wb -> wb.config_complete_id = HandshakeConstants.NODE_INFO_NONCE }.build())
 
         if (trafficStarted.compareAndSet(expect = false, update = true)) {
             transportScope.handledLaunch { seedTraffic() }
@@ -415,9 +413,7 @@ class MockRadioTransport(private val scope: CoroutineScope, val address: String)
         scenario.peers.forEach { peer ->
             val environment = peer.environment ?: return@forEach
             lifecycle.runIfOpen {
-                publish(
-                    peer.environmentTelemetryPacket(nextPacketId(), environment, tick = 0, peer.secondsSinceHeard),
-                )
+                publish(peer.environmentTelemetryPacket(nextPacketId(), environment, tick = 0, peer.secondsSinceHeard))
             }
             delay(SEED_SPACING)
         }
@@ -518,9 +514,7 @@ class MockRadioTransport(private val scope: CoroutineScope, val address: String)
         transportScope.handledLaunch {
             delay(REPLY_DELAY)
             lifecycle.runIfOpen {
-                publish(
-                    responder.textPacket(id = nextPacketId(), to = replyTo, text = AUTO_REPLY_TEXT, ageSeconds = 0),
-                )
+                publish(responder.textPacket(id = nextPacketId(), to = replyTo, text = AUTO_REPLY_TEXT, ageSeconds = 0))
             }
         }
     }

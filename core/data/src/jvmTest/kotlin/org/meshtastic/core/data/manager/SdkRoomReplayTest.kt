@@ -407,9 +407,7 @@ class SdkRoomReplayTest {
                     deliver(FromRadio.Builder().also { it.node_info = nodes.first() }.build())
                     deliver(FromRadio.Builder().also { it.node_info = refreshed }.build())
                     deliver(
-                        FromRadio.Builder()
-                            .also { it.config_complete_id = HandshakeConstants.NODE_INFO_NONCE }
-                            .build(),
+                        FromRadio.Builder().also { it.config_complete_id = HandshakeConstants.NODE_INFO_NONCE }.build(),
                     )
                     return
                 }
