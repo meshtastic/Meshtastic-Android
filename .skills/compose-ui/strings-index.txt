@@ -58,6 +58,8 @@ air_util_definition
 air_utilization
 alert_bell_text
 all_time
+allow_custom_durations
+allow_custom_durations_summary
 allow_input_source
 allow_undefined_pin_access
 alt
@@ -638,10 +640,19 @@ download_this_area
 duplicated_public_key_title
 ### DURATION ###
 duration_ago
+duration_custom_option
 duration_days_short
+duration_error_invalid_number
+duration_hint_max
+duration_hint_min
+duration_hint_min_or_unset
+duration_hint_range
+duration_hint_range_or_unset
 duration_hours_short
 duration_minutes_short
 duration_seconds_short
+duration_value_label_milliseconds
+duration_value_label_seconds
 dynamic
 easily_set_up_private_mesh_networks
 edit

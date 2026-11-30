@@ -34,3 +34,21 @@ val FieldMetadata.intRange: IntRange?
         if (high < Int.MIN_VALUE.toDouble() || low > Int.MAX_VALUE.toDouble()) return null
         return low.coerceAtLeast(Int.MIN_VALUE.toDouble()).toInt()..high.coerceAtMost(Int.MAX_VALUE.toDouble()).toInt()
     }
+
+/** Inclusive lower bound a proto field declares rounded inward, or null when unset or above the Int domain. */
+val FieldMetadata.minIntValue: Int?
+    get() {
+        val min = min_value ?: return null
+        val low = ceil(min)
+        if (low > Int.MAX_VALUE.toDouble()) return null
+        return low.coerceAtLeast(Int.MIN_VALUE.toDouble()).toInt()
+    }
+
+/** Inclusive upper bound a proto field declares rounded inward, or null when unset or below the Int domain. */
+val FieldMetadata.maxIntValue: Int?
+    get() {
+        val max = max_value ?: return null
+        val high = floor(max)
+        if (high < Int.MIN_VALUE.toDouble()) return null
+        return high.coerceAtMost(Int.MAX_VALUE.toDouble()).toInt()
+    }

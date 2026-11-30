@@ -115,6 +115,7 @@ fun SettingsScreen(
     val isConnected by settingsViewModel.isConnected.collectAsStateWithLifecycle(false)
     val isOtaCapable by settingsViewModel.isOtaCapable.collectAsStateWithLifecycle()
     val showFullMessageTimestamps by settingsViewModel.showFullMessageTimestamps.collectAsStateWithLifecycle()
+    val allowCustomDurations by settingsViewModel.allowCustomDurations.collectAsStateWithLifecycle()
     val destNode by viewModel.destNode.collectAsStateWithLifecycle()
     val state by viewModel.radioConfigState.collectAsStateWithLifecycle()
 
@@ -294,6 +295,8 @@ fun SettingsScreen(
                     AppearanceSettingsContent(
                         showFullMessageTimestamps = showFullMessageTimestamps,
                         onShowFullMessageTimestampsChange = settingsViewModel::setShowFullMessageTimestamps,
+                        allowCustomDurations = allowCustomDurations,
+                        onAllowCustomDurationsChange = settingsViewModel::setAllowCustomDurations,
                         onShowLanguagePicker = { showLanguagePickerDialog = true },
                         onShowThemePicker = { showThemePickerDialog = true },
                         unitsSummary = stringResource(UnitsOption.entries.first { it.override == unitsOverride }.label),

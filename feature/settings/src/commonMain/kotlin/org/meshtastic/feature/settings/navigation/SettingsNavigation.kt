@@ -43,6 +43,7 @@ import org.koin.core.parameter.parametersOf
 import org.meshtastic.core.navigation.NodesRoute
 import org.meshtastic.core.navigation.Route
 import org.meshtastic.core.navigation.SettingsRoute
+import org.meshtastic.core.repository.UiPrefs
 import org.meshtastic.feature.settings.AboutScreen
 import org.meshtastic.feature.settings.AcknowledgementsScreen
 import org.meshtastic.feature.settings.AdministrationScreen
@@ -71,6 +72,7 @@ import org.meshtastic.feature.settings.radio.component.DeviceConfigScreenCommon
 import org.meshtastic.feature.settings.radio.component.DisplayConfigScreen
 import org.meshtastic.feature.settings.radio.component.ExternalNotificationConfigScreenCommon
 import org.meshtastic.feature.settings.radio.component.LoRaConfigScreen
+import org.meshtastic.feature.settings.radio.component.LocalAllowCustomDurations
 import org.meshtastic.feature.settings.radio.component.MQTTConfigScreen
 import org.meshtastic.feature.settings.radio.component.MeshBeaconConfigScreen
 import org.meshtastic.feature.settings.radio.component.NeighborInfoConfigScreen
@@ -510,7 +512,11 @@ fun <R : Route> EntryProviderScope<NavKey>.configComposable(
         // connect-time repository snapshot, so their route refresh stays non-blocking and does not flash a 0% overlay.
         remember(viewModel, routeInfo) { viewModel.ensureLoadingForRemote().let { true } }
         LaunchedEffect(viewModel, routeInfo) { viewModel.loadConfigRoute(routeInfo) }
-        CompositionLocalProvider(LocalSettingsFieldFocus provides koinInject<SettingsFieldFocus>()) {
+        val allowCustomDurations by koinInject<UiPrefs>().allowCustomDurations.collectAsStateWithLifecycle()
+        CompositionLocalProvider(
+            LocalSettingsFieldFocus provides koinInject<SettingsFieldFocus>(),
+            LocalAllowCustomDurations provides allowCustomDurations,
+        ) {
             content(viewModel)
         }
     }

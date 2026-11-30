@@ -31,7 +31,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.model.Capabilities
 import org.meshtastic.core.model.Channel
@@ -63,7 +62,6 @@ import org.meshtastic.core.resources.mesh_beacon_target_default
 import org.meshtastic.core.resources.mesh_beacon_target_frequency_slot
 import org.meshtastic.core.resources.mesh_beacon_target_remove
 import org.meshtastic.core.resources.mesh_beacon_targets
-import org.meshtastic.core.resources.plurals_seconds
 import org.meshtastic.core.resources.schema_meshbeacon_broadcast_interval_secs
 import org.meshtastic.core.resources.schema_meshbeacon_broadcast_message
 import org.meshtastic.core.ui.component.DropDownItem
@@ -78,13 +76,13 @@ import org.meshtastic.feature.settings.radio.RebootBehavior
 import org.meshtastic.feature.settings.search.SettingsSearchCatalog
 import org.meshtastic.feature.settings.util.FixedUpdateIntervals
 import org.meshtastic.feature.settings.util.IntervalConfiguration
-import org.meshtastic.feature.settings.util.toDisplayString
 import org.meshtastic.proto.ChannelSettings
 import org.meshtastic.proto.Config
 import org.meshtastic.proto.Config.LoRaConfig.ModemPreset
 import org.meshtastic.proto.Config.LoRaConfig.RegionCode
 import org.meshtastic.proto.ModuleConfig
 import org.meshtastic.proto.ModuleConfig.MeshBeaconConfig
+import org.meshtastic.proto.broadcast_interval_secs
 
 // nanopb's max_size is 61 because it counts the terminator; the string itself gets a round 60.
 private const val MESSAGE_MAX_BYTES = 60
@@ -265,29 +263,7 @@ fun MeshBeaconConfigScreen(viewModel: RadioConfigViewModel, onBack: () -> Unit, 
                         },
                     )
                     HorizontalDivider()
-                    val intervalOptions = remember { IntervalConfiguration.MESH_BEACON_BROADCAST.allowedIntervals }
-                    val storedIntervalSecs = formState.value.broadcast_interval_secs.toLong()
-                    val intervalFallback =
-                        remember(storedIntervalSecs, intervalOptions) {
-                            beaconIntervalFallback(storedIntervalSecs, intervalOptions)
-                        }
-                    val intervalItems =
-                        intervalOptions.map { DropDownItem(value = it.value, label = it.toDisplayString()) } +
-                            listOfNotNull(
-                                intervalFallback?.let { fallbackSecs ->
-                                    DropDownItem(
-                                        value = fallbackSecs,
-                                        label =
-                                        pluralStringResource(
-                                            Res.plurals.plurals_seconds,
-                                            fallbackSecs.toInt(),
-                                            fallbackSecs.toInt(),
-                                        ),
-                                        enabled = false,
-                                    )
-                                },
-                            )
-                    DropDownPreference(
+                    IntervalPreference(
                         title = stringResource(Res.string.mesh_beacon_interval),
                         modifier = Modifier.settingsField(Res.string.schema_meshbeacon_broadcast_interval_secs),
                         summary =
@@ -296,15 +272,13 @@ fun MeshBeaconConfigScreen(viewModel: RadioConfigViewModel, onBack: () -> Unit, 
                         } else {
                             stringResource(Res.string.mesh_beacon_interval_error)
                         },
-                        items = intervalItems,
-                        selectedItem = storedIntervalSecs,
+                        configuration = IntervalConfiguration.MESH_BEACON_BROADCAST,
+                        metadata = ModuleConfig.MeshBeaconConfig.broadcast_interval_secs,
+                        selectedValue = formState.value.broadcast_interval_secs,
                         enabled = broadcastGate.sectionsEnabled,
-                        onItemSelected = {
+                        onValueSelect = {
                             formState.value =
-                                formState.value
-                                    .newBuilder()
-                                    .also { wb -> wb.broadcast_interval_secs = it.toInt() }
-                                    .build()
+                                formState.value.newBuilder().also { wb -> wb.broadcast_interval_secs = it }.build()
                         },
                     )
                 }

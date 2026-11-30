@@ -21,7 +21,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -42,7 +41,6 @@ import org.meshtastic.core.resources.schema_power_on_battery_shutdown_after_secs
 import org.meshtastic.core.resources.schema_power_sds_secs
 import org.meshtastic.core.resources.schema_power_sds_secs_description
 import org.meshtastic.core.resources.schema_power_wait_bluetooth_secs
-import org.meshtastic.core.ui.component.DropDownPreference
 import org.meshtastic.core.ui.component.EditTextPreference
 import org.meshtastic.core.ui.component.SwitchPreference
 import org.meshtastic.core.ui.component.TitledCard
@@ -50,8 +48,11 @@ import org.meshtastic.feature.settings.navigation.ConfigRoute
 import org.meshtastic.feature.settings.radio.RadioConfigViewModel
 import org.meshtastic.feature.settings.search.SettingsSearchCatalog
 import org.meshtastic.feature.settings.util.IntervalConfiguration
-import org.meshtastic.feature.settings.util.toDisplayString
 import org.meshtastic.proto.Config
+import org.meshtastic.proto.min_wake_secs
+import org.meshtastic.proto.on_battery_shutdown_after_secs
+import org.meshtastic.proto.sds_secs
+import org.meshtastic.proto.wait_bluetooth_secs
 
 @Composable
 fun PowerConfigScreen(viewModel: RadioConfigViewModel, onBack: () -> Unit) {
@@ -87,20 +88,17 @@ fun PowerConfigScreen(viewModel: RadioConfigViewModel, onBack: () -> Unit) {
                     containerColor = CardDefaults.cardColors().containerColor,
                 )
                 HorizontalDivider()
-                val items = remember { IntervalConfiguration.ALL.allowedIntervals }
-                DropDownPreference(
+                IntervalPreference(
                     title = stringResource(Res.string.schema_power_on_battery_shutdown_after_secs),
                     modifier = Modifier.settingsField(Res.string.schema_power_on_battery_shutdown_after_secs),
                     summary = stringResource(Res.string.schema_power_on_battery_shutdown_after_secs_description),
-                    selectedItem = formState.value.on_battery_shutdown_after_secs.toLong(),
+                    selectedValue = formState.value.on_battery_shutdown_after_secs,
+                    configuration = IntervalConfiguration.ALL,
+                    metadata = Config.PowerConfig.on_battery_shutdown_after_secs,
                     enabled = state.connected,
-                    items = items.map { it.value to it.toDisplayString() },
-                    onItemSelected = {
+                    onValueSelect = {
                         formState.value =
-                            formState.value
-                                .newBuilder()
-                                .also { wb -> wb.on_battery_shutdown_after_secs = it.toInt() }
-                                .build()
+                            formState.value.newBuilder().also { wb -> wb.on_battery_shutdown_after_secs = it }.build()
                     },
                 )
                 HorizontalDivider()
@@ -132,43 +130,42 @@ fun PowerConfigScreen(viewModel: RadioConfigViewModel, onBack: () -> Unit) {
                     )
                 }
                 HorizontalDivider()
-                val waitBluetoothItems = remember { IntervalConfiguration.NAG_TIMEOUT.allowedIntervals }
-                DropDownPreference(
+                IntervalPreference(
                     title = stringResource(Res.string.schema_power_wait_bluetooth_secs),
                     modifier = Modifier.settingsField(Res.string.schema_power_wait_bluetooth_secs),
-                    selectedItem = formState.value.wait_bluetooth_secs.toLong(),
+                    selectedValue = formState.value.wait_bluetooth_secs,
+                    configuration = IntervalConfiguration.NAG_TIMEOUT,
+                    metadata = Config.PowerConfig.wait_bluetooth_secs,
                     enabled = state.connected,
-                    items = waitBluetoothItems.map { it.value to it.toDisplayString() },
-                    onItemSelected = {
+                    onValueSelect = {
                         formState.value =
-                            formState.value.newBuilder().also { wb -> wb.wait_bluetooth_secs = it.toInt() }.build()
+                            formState.value.newBuilder().also { wb -> wb.wait_bluetooth_secs = it }.build()
                     },
                 )
                 HorizontalDivider()
-                val sdsSecsItems = remember { IntervalConfiguration.ALL.allowedIntervals }
-                DropDownPreference(
+                IntervalPreference(
                     title = stringResource(Res.string.schema_power_sds_secs),
                     modifier = Modifier.settingsField(Res.string.schema_power_sds_secs),
                     summary = stringResource(Res.string.schema_power_sds_secs_description),
-                    selectedItem = formState.value.sds_secs.toLong(),
-                    onItemSelected = {
-                        formState.value = formState.value.newBuilder().also { wb -> wb.sds_secs = it.toInt() }.build()
+                    selectedValue = formState.value.sds_secs,
+                    configuration = IntervalConfiguration.ALL,
+                    metadata = Config.PowerConfig.sds_secs,
+                    onValueSelect = {
+                        formState.value = formState.value.newBuilder().also { wb -> wb.sds_secs = it }.build()
                     },
                     enabled = state.connected,
-                    items = sdsSecsItems.map { it.value to it.toDisplayString() },
                 )
                 HorizontalDivider()
-                val minWakeItems = remember { IntervalConfiguration.NAG_TIMEOUT.allowedIntervals }
-                DropDownPreference(
+                IntervalPreference(
                     title = stringResource(Res.string.schema_power_min_wake_secs),
                     modifier = Modifier.settingsField(Res.string.schema_power_min_wake_secs),
                     summary = stringResource(Res.string.schema_power_min_wake_secs_description),
-                    selectedItem = formState.value.min_wake_secs.toLong(),
+                    selectedValue = formState.value.min_wake_secs,
+                    configuration = IntervalConfiguration.NAG_TIMEOUT,
+                    metadata = Config.PowerConfig.min_wake_secs,
                     enabled = state.connected,
-                    items = minWakeItems.map { it.value to it.toDisplayString() },
-                    onItemSelected = {
-                        formState.value =
-                            formState.value.newBuilder().also { wb -> wb.min_wake_secs = it.toInt() }.build()
+                    onValueSelect = {
+                        formState.value = formState.value.newBuilder().also { wb -> wb.min_wake_secs = it }.build()
                     },
                 )
                 HorizontalDivider()

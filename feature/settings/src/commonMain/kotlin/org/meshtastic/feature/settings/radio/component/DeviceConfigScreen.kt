@@ -37,7 +37,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -103,8 +102,8 @@ import org.meshtastic.feature.settings.navigation.ConfigRoute
 import org.meshtastic.feature.settings.radio.RadioConfigViewModel
 import org.meshtastic.feature.settings.search.SettingsSearchCatalog
 import org.meshtastic.feature.settings.util.IntervalConfiguration
-import org.meshtastic.feature.settings.util.toDisplayString
 import org.meshtastic.proto.Config
+import org.meshtastic.proto.node_info_broadcast_secs
 
 @Composable expect fun rememberSystemTimeZonePosixString(): String
 
@@ -182,17 +181,17 @@ fun DeviceConfigScreenCommon(viewModel: RadioConfigViewModel, onBack: () -> Unit
 
                 HorizontalDivider()
 
-                val nodeInfoBroadcastIntervals = remember { IntervalConfiguration.NODE_INFO_BROADCAST.allowedIntervals }
-                DropDownPreference(
+                IntervalPreference(
                     title = stringResource(Res.string.schema_device_node_info_broadcast_secs),
                     modifier = Modifier.settingsField(Res.string.schema_device_node_info_broadcast_secs),
                     summary = stringResource(Res.string.schema_device_node_info_broadcast_secs_description),
-                    selectedItem = formState.value.node_info_broadcast_secs.toLong(),
+                    selectedValue = formState.value.node_info_broadcast_secs,
+                    configuration = IntervalConfiguration.NODE_INFO_BROADCAST,
+                    metadata = Config.DeviceConfig.node_info_broadcast_secs,
                     enabled = state.connected,
-                    items = nodeInfoBroadcastIntervals.map { it.value to it.toDisplayString() },
-                    onItemSelected = {
+                    onValueSelect = {
                         formState.value =
-                            formState.value.newBuilder().also { wb -> wb.node_info_broadcast_secs = it.toInt() }.build()
+                            formState.value.newBuilder().also { wb -> wb.node_info_broadcast_secs = it }.build()
                     },
                 )
             }

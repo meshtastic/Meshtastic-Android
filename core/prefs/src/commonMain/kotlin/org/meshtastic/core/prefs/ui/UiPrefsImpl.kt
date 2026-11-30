@@ -124,6 +124,13 @@ class UiPrefsImpl(private val dataStore: UiDataStore, dispatchers: CoroutineDisp
         scope.launch { dataStore.edit { it[KEY_SHOW_FULL_MESSAGE_TIMESTAMPS] = show } }
     }
 
+    override val allowCustomDurations: StateFlow<Boolean> =
+        dataStore.data.map { it[KEY_ALLOW_CUSTOM_DURATIONS] ?: false }.stateIn(scope, SharingStarted.Eagerly, false)
+
+    override fun setAllowCustomDurations(allow: Boolean) {
+        scope.launch { dataStore.edit { it[KEY_ALLOW_CUSTOM_DURATIONS] = allow } }
+    }
+
     override val radioSetupOfferedNodes: StateFlow<Set<Int>> =
         dataStore.data
             .map { prefs -> prefs[KEY_RADIO_SETUP_OFFERED].orEmpty().mapNotNull { it.toIntOrNull() }.toSet() }
@@ -358,6 +365,7 @@ class UiPrefsImpl(private val dataStore: UiDataStore, dispatchers: CoroutineDisp
         val KEY_HAS_SHOWN_NOT_PAIRED_WARNING_PREF = booleanPrefsKey("has_shown_not_paired_warning")
         val KEY_SHOW_QUICK_CHAT_PREF = booleanPrefsKey("show-quick-chat")
         val KEY_SHOW_FULL_MESSAGE_TIMESTAMPS = booleanPrefsKey("show-full-message-timestamps")
+        val KEY_ALLOW_CUSTOM_DURATIONS = booleanPrefsKey("allow-custom-durations")
         val KEY_EVENT_THEME_ENABLED = booleanPrefsKey("event-theme-enabled")
         val KEY_RADIO_SETUP_OFFERED = stringSetPrefsKey("radio-setup-offered-nodes")
 
