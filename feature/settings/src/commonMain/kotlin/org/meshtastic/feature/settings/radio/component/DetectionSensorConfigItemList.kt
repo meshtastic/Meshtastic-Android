@@ -58,8 +58,9 @@ import org.meshtastic.feature.settings.radio.RebootBehavior
 import org.meshtastic.feature.settings.search.SettingsSearchCatalog
 import org.meshtastic.feature.settings.util.IntervalConfiguration
 import org.meshtastic.feature.settings.util.gpioPins
-import org.meshtastic.feature.settings.util.toDisplayString
 import org.meshtastic.proto.ModuleConfig
+import org.meshtastic.proto.minimum_broadcast_secs
+import org.meshtastic.proto.state_broadcast_secs
 
 @Composable
 fun DetectionSensorConfigScreen(viewModel: RadioConfigViewModel, onBack: () -> Unit) {
@@ -97,33 +98,31 @@ fun DetectionSensorConfigScreen(viewModel: RadioConfigViewModel, onBack: () -> U
                     containerColor = CardDefaults.cardColors().containerColor,
                 )
                 HorizontalDivider()
-                val minimumBroadcastIntervals = remember {
-                    IntervalConfiguration.DETECTION_SENSOR_MINIMUM.allowedIntervals
-                }
-                DropDownPreference(
+                IntervalPreference(
                     title = stringResource(Res.string.schema_detectionsensor_minimum_broadcast_secs),
                     modifier = Modifier.settingsField(Res.string.schema_detectionsensor_minimum_broadcast_secs),
                     summary = stringResource(Res.string.schema_detectionsensor_minimum_broadcast_secs_description),
-                    selectedItem = formState.value.minimum_broadcast_secs.toLong(),
+                    selectedValue = formState.value.minimum_broadcast_secs,
+                    configuration = IntervalConfiguration.DETECTION_SENSOR_MINIMUM,
+                    metadata = ModuleConfig.DetectionSensorConfig.minimum_broadcast_secs,
                     enabled = state.connected,
-                    items = minimumBroadcastIntervals.map { it.value to it.toDisplayString() },
-                    onItemSelected = {
+                    onValueSelect = {
                         formState.value =
-                            formState.value.newBuilder().also { wb -> wb.minimum_broadcast_secs = it.toInt() }.build()
+                            formState.value.newBuilder().also { wb -> wb.minimum_broadcast_secs = it }.build()
                     },
                 )
 
-                val stateBroadcastIntervals = remember { IntervalConfiguration.DETECTION_SENSOR_STATE.allowedIntervals }
-                DropDownPreference(
+                IntervalPreference(
                     title = stringResource(Res.string.schema_detectionsensor_state_broadcast_secs),
                     modifier = Modifier.settingsField(Res.string.schema_detectionsensor_state_broadcast_secs),
                     summary = stringResource(Res.string.schema_detectionsensor_state_broadcast_secs_description),
-                    selectedItem = formState.value.state_broadcast_secs.toLong(),
+                    selectedValue = formState.value.state_broadcast_secs,
+                    configuration = IntervalConfiguration.DETECTION_SENSOR_STATE,
+                    metadata = ModuleConfig.DetectionSensorConfig.state_broadcast_secs,
                     enabled = state.connected,
-                    items = stateBroadcastIntervals.map { it.value to it.toDisplayString() },
-                    onItemSelected = {
+                    onValueSelect = {
                         formState.value =
-                            formState.value.newBuilder().also { wb -> wb.state_broadcast_secs = it.toInt() }.build()
+                            formState.value.newBuilder().also { wb -> wb.state_broadcast_secs = it }.build()
                     },
                 )
                 HorizontalDivider()

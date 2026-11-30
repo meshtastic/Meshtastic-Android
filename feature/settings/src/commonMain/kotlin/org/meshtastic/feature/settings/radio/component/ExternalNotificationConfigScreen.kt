@@ -83,12 +83,18 @@ import org.meshtastic.core.ui.icon.VolumeUp
 import org.meshtastic.feature.settings.navigation.ModuleRoute
 import org.meshtastic.feature.settings.radio.RadioConfigViewModel
 import org.meshtastic.feature.settings.search.SettingsSearchCatalog
+import org.meshtastic.feature.settings.util.DurationUnit
 import org.meshtastic.feature.settings.util.FixedOutputDurations
 import org.meshtastic.feature.settings.util.IntervalConfiguration
 import org.meshtastic.feature.settings.util.toDisplayString
 import org.meshtastic.proto.ModuleConfig
+import org.meshtastic.proto.nag_timeout
+import org.meshtastic.proto.output_ms
 
 private const val MAX_RINGTONE_SIZE = 230
+
+// nanopb defines nag_timeout as int_size:16 in module_config.options
+private const val MAX_NAG_TIMEOUT_SECS = 65_535
 
 @Composable
 expect fun RingtoneTrailingIcon(ringtoneInput: String, onRingtoneImported: (String) -> Unit, enabled: Boolean)
@@ -318,29 +324,31 @@ fun ExternalNotificationConfigScreenCommon(
                 )
                 HorizontalDivider()
                 val outputItems = remember { FixedOutputDurations.allowed }
-                DropDownPreference(
+                DurationPreference(
                     title = stringResource(Res.string.schema_externalnotification_output_ms),
                     modifier = Modifier.settingsField(Res.string.schema_externalnotification_output_ms),
                     summary = stringResource(Res.string.schema_externalnotification_output_ms_description),
-                    items = outputItems.map { it.value to it.toDisplayString() },
-                    selectedItem = formState.value.output_ms.toLong(),
+                    presets = outputItems.map { DurationPreset(it.value.toInt(), it.toDisplayString()) },
+                    selectedValue = formState.value.output_ms,
+                    unit = DurationUnit.MILLISECONDS,
+                    metadata = ModuleConfig.ExternalNotificationConfig.output_ms,
                     enabled = state.connected,
-                    onItemSelected = {
-                        formState.value = formState.value.newBuilder().also { wb -> wb.output_ms = it.toInt() }.build()
+                    onValueSelect = {
+                        formState.value = formState.value.newBuilder().also { wb -> wb.output_ms = it }.build()
                     },
                 )
                 HorizontalDivider()
-                val nagItems = remember { IntervalConfiguration.NAG_TIMEOUT.allowedIntervals }
-                DropDownPreference(
+                IntervalPreference(
                     title = stringResource(Res.string.schema_externalnotification_nag_timeout),
                     modifier = Modifier.settingsField(Res.string.schema_externalnotification_nag_timeout),
                     summary = stringResource(Res.string.schema_externalnotification_nag_timeout_description),
-                    items = nagItems.map { it.value to it.toDisplayString() },
-                    selectedItem = formState.value.nag_timeout.toLong(),
+                    configuration = IntervalConfiguration.NAG_TIMEOUT,
+                    metadata = ModuleConfig.ExternalNotificationConfig.nag_timeout,
+                    selectedValue = formState.value.nag_timeout,
+                    maxValue = MAX_NAG_TIMEOUT_SECS,
                     enabled = state.connected,
-                    onItemSelected = {
-                        formState.value =
-                            formState.value.newBuilder().also { wb -> wb.nag_timeout = it.toInt() }.build()
+                    onValueSelect = {
+                        formState.value = formState.value.newBuilder().also { wb -> wb.nag_timeout = it }.build()
                     },
                 )
                 HorizontalDivider()
