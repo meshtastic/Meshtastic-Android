@@ -93,30 +93,11 @@
   <div class="breadcrumbs"><a href="../../index.html">core-repository</a><span class="delimiter">/</span><a href="../index.html">org.meshtastic.core.repository</a><span class="delimiter">/</span><span class="current">ServiceRepository</span></div>
   <div class="cover ">
     <h1 class="cover"><span>Service</span><wbr><span><span>Repository</span></span></h1>
-    <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">interface </span><a href="index.html">ServiceRepository</a> : <a href="../-connection-state-provider/index.html">ConnectionStateProvider</a>, <a href="../-traceroute-response-provider/index.html">TracerouteResponseProvider</a>, <a href="../-neighbor-info-response-provider/index.html">NeighborInfoResponseProvider</a>, <a href="../-service-state-writer/index.html">ServiceStateWriter</a><span class="source-link-wrapper"><span class="source-link" data-element-type="source-link">(<a href="https://github.com/meshtastic/Meshtastic-Android/blob/main/core/repository/src/commonMain/kotlin/org/meshtastic/core/repository/ServiceRepository.kt#L44">source</a>)</span></span></div><p class="paragraph">Interface for managing background service state, connection status, and mesh events.</p><p class="paragraph">This repository acts as the primary data bridge between the long-running mesh service and the UI/Feature layers. It maintains reactive flows for connection status, error messages, and incoming mesh traffic.</p><p class="paragraph"><strong>Connection state contract:</strong> <a href="connection-state.html">connectionState</a> is the <strong>canonical, app-level</strong> connection state that all UI, feature modules, and ViewModels should observe. It incorporates handshake progress, light-sleep policy, and transport reconciliation — unlike <a href="../-radio-interface-service/connection-state.html">RadioInterfaceService.connectionState</a>, which only reflects the raw hardware link status. The <a href="../-mesh-connection-manager/index.html">MeshConnectionManager</a> is the sole writer of this state; it bridges <a href="../-radio-interface-service/connection-state.html">RadioInterfaceService.connectionState</a> changes into app-level transitions via <a href="set-connection-state.html">setConnectionState</a>.</p><h4 class="tableheader">See also</h4><div class="table"><div class="table-row table-row_content" data-filterable-current=":core:repository/commonMain" data-filterable-set=":core:repository/commonMain"><div class="main-subrow keyValue "><div class=""><span class="inline-flex"><div><a href="../-radio-interface-service/connection-state.html"><span>Radio</span><wbr><span>Interface</span><wbr><span>Service.</span><wbr><span>connection</span><wbr><span><span>State</span></span></a></div></span></div><div></div></div></div></div></div></div>
+    <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">interface </span><a href="index.html">ServiceRepository</a> : <a href="../-connection-state-provider/index.html">ConnectionStateProvider</a>, <a href="../-traceroute-response-provider/index.html">TracerouteResponseProvider</a>, <a href="../-neighbor-info-response-provider/index.html">NeighborInfoResponseProvider</a>, <a href="../-service-state-writer/index.html">ServiceStateWriter</a><span class="source-link-wrapper"><span class="source-link" data-element-type="source-link">(<a href="https://github.com/meshtastic/Meshtastic-Android/blob/main/core/repository/src/commonMain/kotlin/org/meshtastic/core/repository/ServiceRepository.kt#L40">source</a>)</span></span></div><p class="paragraph">Interface for managing background service state, connection status, and mesh events.</p><p class="paragraph">This repository acts as the primary data bridge between the long-running mesh service and the UI/Feature layers. It maintains reactive flows for connection status, error messages, and incoming mesh traffic.</p><p class="paragraph"><strong>Connection state contract:</strong> <a href="connection-state.html">connectionState</a> is the selected radio's SDK <span data-unresolved-link="org.meshtastic.sdk/ConnectionState///PointingToDeclaration/">ConnectionState</span>, which all UI, feature modules, and ViewModels observe. <a href="../-radio-interface-service/index.html">RadioInterfaceService</a> derives it from the SDK client's state, showing <span data-unresolved-link="org.meshtastic.sdk/ConnectionState.Connected///PointingToDeclaration/">ConnectionState.Connected</span> only once the app holds the session's config and nodes.</p></div></div>
   </div>
   <div class="tabbedcontent">
     <div class="tabs-section" tabs-section="tabs-section"><button class="section-tab" data-active="" data-togglable="CONSTRUCTOR,TYPE,PROPERTY,FUNCTION">Members</button></div>
     <div class="tabs-section-body">
-      <div data-togglable="TYPE">
-        <h2 class="tableheader">Types</h2>
-        <div class="table"><a data-name="466904217%2FClasslikes%2F-1238997634" anchor-label="Companion" id="466904217%2FClasslikes%2F-1238997634" data-filterable-set=":core:repository/commonMain"></a>
-          <div class="table-row table-row_content" data-filterable-current=":core:repository/commonMain" data-filterable-set=":core:repository/commonMain">
-            <div class="main-subrow keyValue ">
-              <div class=""><span class="inline-flex">
-                  <div><a href="-companion/index.html"><span><span>Companion</span></span></a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="466904217%2FClasslikes%2F-1238997634"></span>
-                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
-                  </span></span></div>
-              <div>
-                <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">object </span><a href="-companion/index.html">Companion</a></div></div></div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
       <div data-togglable="PROPERTY">
         <h2 class="tableheader">Properties</h2>
         <div class="table"><a data-name="90300466%2FProperties%2F-1238997634" anchor-label="clientNotification" id="90300466%2FProperties%2F-1238997634" data-filterable-set=":core:repository/commonMain"></a>
@@ -134,51 +115,6 @@
               </div>
             </div>
           </div>
-<a data-name="-225111291%2FProperties%2F-1238997634" anchor-label="connectionEpochs" id="-225111291%2FProperties%2F-1238997634" data-filterable-set=":core:repository/commonMain"></a>
-          <div class="table-row table-row_content" data-filterable-current=":core:repository/commonMain" data-filterable-set=":core:repository/commonMain">
-            <div class="main-subrow keyValue ">
-              <div class=""><span class="inline-flex">
-                  <div><a href="../-connection-state-provider/connection-epochs.html"><span>connection</span><wbr><span><span>Epochs</span></span></a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-225111291%2FProperties%2F-1238997634"></span>
-                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
-                  </span></span></div>
-              <div>
-                <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">abstract </span><span class="token keyword">val </span><a href="../-connection-state-provider/connection-epochs.html">connectionEpochs</a><span class="token operator">: </span><span data-unresolved-link="kotlinx.coroutines.flow/StateFlow///PointingToDeclaration/">StateFlow</span><span class="token operator">&lt;</span><a href="../../../../core/model/org.meshtastic.core.model/-connection-epochs/index.html">ConnectionEpochs</a><span class="token operator">&gt;</span></div><div class="brief "><p class="paragraph">Convenience view of monotonic departures and completed handshakes. Use <a href="../-connection-state-provider/connection-lifecycle.html">connectionLifecycle</a> when the counters must be correlated with a specific state, because independent StateFlow collections can observe different versions.</p></div></div></div>
-                </div>
-              </div>
-            </div>
-          </div>
-<a data-name="-2014391999%2FProperties%2F-1238997634" anchor-label="connectionLifecycle" id="-2014391999%2FProperties%2F-1238997634" data-filterable-set=":core:repository/commonMain"></a>
-          <div class="table-row table-row_content" data-filterable-current=":core:repository/commonMain" data-filterable-set=":core:repository/commonMain">
-            <div class="main-subrow keyValue ">
-              <div class=""><span class="inline-flex">
-                  <div><a href="../-connection-state-provider/connection-lifecycle.html"><span>connection</span><wbr><span><span>Lifecycle</span></span></a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-2014391999%2FProperties%2F-1238997634"></span>
-                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
-                  </span></span></div>
-              <div>
-                <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">abstract </span><span class="token keyword">val </span><a href="../-connection-state-provider/connection-lifecycle.html">connectionLifecycle</a><span class="token operator">: </span><span data-unresolved-link="kotlinx.coroutines.flow/StateFlow///PointingToDeclaration/">StateFlow</span><span class="token operator">&lt;</span><a href="../../../../core/model/org.meshtastic.core.model/-connection-lifecycle/index.html">ConnectionLifecycle</a><span class="token operator">&gt;</span></div><div class="brief "><p class="paragraph">Atomically correlated canonical state and lifecycle evidence.</p></div></div></div>
-                </div>
-              </div>
-            </div>
-          </div>
-<a data-name="-1798808835%2FProperties%2F-1238997634" anchor-label="connectionProgress" id="-1798808835%2FProperties%2F-1238997634" data-filterable-set=":core:repository/commonMain"></a>
-          <div class="table-row table-row_content" data-filterable-current=":core:repository/commonMain" data-filterable-set=":core:repository/commonMain">
-            <div class="main-subrow keyValue ">
-              <div class=""><span class="inline-flex">
-                  <div><a href="connection-progress.html"><span>connection</span><wbr><span><span>Progress</span></span></a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-1798808835%2FProperties%2F-1238997634"></span>
-                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
-                  </span></span></div>
-              <div>
-                <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">abstract </span><span class="token keyword">val </span><a href="connection-progress.html">connectionProgress</a><span class="token operator">: </span><span data-unresolved-link="kotlinx.coroutines.flow/StateFlow///PointingToDeclaration/">StateFlow</span><span class="token operator">&lt;</span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token operator">?</span><span class="token operator">&gt;</span></div><div class="brief "><p class="paragraph">Reactive flow of connection progress messages.</p></div></div></div>
-                </div>
-              </div>
-            </div>
-          </div>
 <a data-name="-310979937%2FProperties%2F-1238997634" anchor-label="connectionState" id="-310979937%2FProperties%2F-1238997634" data-filterable-set=":core:repository/commonMain"></a>
           <div class="table-row table-row_content" data-filterable-current=":core:repository/commonMain" data-filterable-set=":core:repository/commonMain">
             <div class="main-subrow keyValue ">
@@ -189,7 +125,7 @@
                   </span></span></div>
               <div>
                 <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">abstract </span><span class="token keyword">override </span><span class="token keyword">val </span><a href="connection-state.html">connectionState</a><span class="token operator">: </span><span data-unresolved-link="kotlinx.coroutines.flow/StateFlow///PointingToDeclaration/">StateFlow</span><span class="token operator">&lt;</span><a href="../../../../core/model/org.meshtastic.core.model/-connection-state/index.html">ConnectionState</a><span class="token operator">&gt;</span></div><div class="brief "><p class="paragraph">Canonical app-level connection state.</p></div></div></div>
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">abstract </span><span class="token keyword">override </span><span class="token keyword">val </span><a href="connection-state.html">connectionState</a><span class="token operator">: </span><span data-unresolved-link="kotlinx.coroutines.flow/StateFlow///PointingToDeclaration/">StateFlow</span><span class="token operator">&lt;</span><span data-unresolved-link="org.meshtastic.sdk/ConnectionState///PointingToDeclaration/">ConnectionState</span><span class="token operator">&gt;</span></div><div class="brief "><p class="paragraph">The selected radio's connection state, as its SDK client reports it: <span data-unresolved-link="org.meshtastic.sdk/ConnectionState.Connecting///PointingToDeclaration/">ConnectionState.Connecting</span> and <span data-unresolved-link="org.meshtastic.sdk/ConnectionState.Configuring///PointingToDeclaration/">ConnectionState.Configuring</span> while a session comes up, <span data-unresolved-link="org.meshtastic.sdk/ConnectionState.Connected///PointingToDeclaration/">ConnectionState.Connected</span> once the app has installed the session's snapshot, <span data-unresolved-link="org.meshtastic.sdk/ConnectionState.Reconnecting///PointingToDeclaration/">ConnectionState.Reconnecting</span> and <span data-unresolved-link="org.meshtastic.sdk/ConnectionState.DeviceSleeping///PointingToDeclaration/">ConnectionState.DeviceSleeping</span> while the client retries, <span data-unresolved-link="org.meshtastic.sdk/ConnectionState.Failed///PointingToDeclaration/">ConnectionState.Failed</span> once it stops, and <span data-unresolved-link="org.meshtastic.sdk/ConnectionState.Disconnecting///PointingToDeclaration/">ConnectionState.Disconnecting</span> then <span data-unresolved-link="org.meshtastic.sdk/ConnectionState.Disconnected///PointingToDeclaration/">ConnectionState.Disconnected</span> when the user disconnects.</p></div></div></div>
                 </div>
               </div>
             </div>
@@ -265,21 +201,6 @@
               <div>
                 <div class="title">
                   <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">abstract </span><span class="token keyword">override </span><span class="token keyword">val </span><a href="neighbor-info-response.html">neighborInfoResponse</a><span class="token operator">: </span><span data-unresolved-link="kotlinx.coroutines.flow/StateFlow///PointingToDeclaration/">StateFlow</span><span class="token operator">&lt;</span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token operator">?</span><span class="token operator">&gt;</span></div><div class="brief "><p class="paragraph">Reactive flow of the most recent neighbor info response (formatted string).</p></div></div></div>
-                </div>
-              </div>
-            </div>
-          </div>
-<a data-name="1109818017%2FProperties%2F-1238997634" anchor-label="sessionAuthorized" id="1109818017%2FProperties%2F-1238997634" data-filterable-set=":core:repository/commonMain"></a>
-          <div class="table-row table-row_content" data-filterable-current=":core:repository/commonMain" data-filterable-set=":core:repository/commonMain">
-            <div class="main-subrow keyValue ">
-              <div class=""><span class="inline-flex">
-                  <div><a href="session-authorized.html"><span>session</span><wbr><span><span>Authorized</span></span></a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1109818017%2FProperties%2F-1238997634"></span>
-                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
-                  </span></span></div>
-              <div>
-                <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">abstract </span><span class="token keyword">val </span><a href="session-authorized.html">sessionAuthorized</a><span class="token operator">: </span><span data-unresolved-link="kotlinx.coroutines.flow/StateFlow///PointingToDeclaration/">StateFlow</span><span class="token operator">&lt;</span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-boolean/index.html">Boolean</a><span class="token operator">&gt;</span></div><div class="brief "><p class="paragraph">True once the passphrase was accepted for the current BLE connection.</p></div></div></div>
                 </div>
               </div>
             </div>
@@ -408,32 +329,17 @@
               </div>
             </div>
           </div>
-<a data-name="1647082463%2FFunctions%2F-1238997634" anchor-label="setConnectionProgress" id="1647082463%2FFunctions%2F-1238997634" data-filterable-set=":core:repository/commonMain"></a>
-          <div class="table-row table-row_content" data-filterable-current=":core:repository/commonMain" data-filterable-set=":core:repository/commonMain">
-            <div class="main-subrow keyValue ">
-              <div class=""><span class="inline-flex">
-                  <div><a href="set-connection-progress.html"><span>set</span><wbr><span>Connection</span><wbr><span><span>Progress</span></span></a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1647082463%2FFunctions%2F-1238997634"></span>
-                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
-                  </span></span></div>
-              <div>
-                <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">abstract </span><span class="token keyword">override </span><span class="token keyword">fun </span><a href="set-connection-progress.html"><span class="token function">setConnectionProgress</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">text<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a></span></span><span class="token punctuation">)</span></div><div class="brief "><p class="paragraph">Sets the connection progress message.</p></div></div></div>
-                </div>
-              </div>
-            </div>
-          </div>
-<a data-name="1961243837%2FFunctions%2F-1238997634" anchor-label="setConnectionState" id="1961243837%2FFunctions%2F-1238997634" data-filterable-set=":core:repository/commonMain"></a>
+<a data-name="1641242407%2FFunctions%2F-1238997634" anchor-label="setConnectionState" id="1641242407%2FFunctions%2F-1238997634" data-filterable-set=":core:repository/commonMain"></a>
           <div class="table-row table-row_content" data-filterable-current=":core:repository/commonMain" data-filterable-set=":core:repository/commonMain">
             <div class="main-subrow keyValue ">
               <div class=""><span class="inline-flex">
                   <div><a href="set-connection-state.html"><span>set</span><wbr><span>Connection</span><wbr><span><span>State</span></span></a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1961243837%2FFunctions%2F-1238997634"></span>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1641242407%2FFunctions%2F-1238997634"></span>
                     <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
                   </span></span></div>
               <div>
                 <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">abstract </span><span class="token keyword">override </span><span class="token keyword">fun </span><a href="set-connection-state.html"><span class="token function">setConnectionState</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">connectionState<span class="token operator">: </span><a href="../../../../core/model/org.meshtastic.core.model/-connection-state/index.html">ConnectionState</a></span></span><span class="token punctuation">)</span></div><div class="brief "><p class="paragraph">Updates the canonical app-level connection state.</p></div></div></div>
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">abstract </span><span class="token keyword">override </span><span class="token keyword">fun </span><a href="set-connection-state.html"><span class="token function">setConnectionState</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">connectionState<span class="token operator">: </span><span data-unresolved-link="org.meshtastic.sdk/ConnectionState///PointingToDeclaration/">ConnectionState</span></span></span><span class="token punctuation">)</span></div><div class="brief "><p class="paragraph">Publishes the connection state. Only the radio service writes it.</p></div></div></div>
                 </div>
               </div>
             </div>
@@ -494,21 +400,6 @@
               <div>
                 <div class="title">
                   <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">abstract </span><span class="token keyword">override </span><span class="token keyword">fun </span><a href="set-neighbor-info-response.html"><span class="token function">setNeighborInfoResponse</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">value<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token operator">?</span></span></span><span class="token punctuation">)</span></div><div class="brief "><p class="paragraph">Sets the neighbor info response.</p></div></div></div>
-                </div>
-              </div>
-            </div>
-          </div>
-<a data-name="1761146590%2FFunctions%2F-1238997634" anchor-label="setSessionAuthorized" id="1761146590%2FFunctions%2F-1238997634" data-filterable-set=":core:repository/commonMain"></a>
-          <div class="table-row table-row_content" data-filterable-current=":core:repository/commonMain" data-filterable-set=":core:repository/commonMain">
-            <div class="main-subrow keyValue ">
-              <div class=""><span class="inline-flex">
-                  <div><a href="set-session-authorized.html"><span>set</span><wbr><span>Session</span><wbr><span><span>Authorized</span></span></a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1761146590%2FFunctions%2F-1238997634"></span>
-                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
-                  </span></span></div>
-              <div>
-                <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">abstract </span><span class="token keyword">fun </span><a href="set-session-authorized.html"><span class="token function">setSessionAuthorized</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">authorized<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-boolean/index.html">Boolean</a></span></span><span class="token punctuation">)</span></div><div class="brief "><p class="paragraph">Updates the session authorization flag.</p></div></div></div>
                 </div>
               </div>
             </div>

@@ -144,36 +144,6 @@
               </div>
             </div>
           </div>
-<a data-name="-1017356807%2FClasslikes%2F-1238997634" anchor-label="AdminPacketHandler" id="-1017356807%2FClasslikes%2F-1238997634" data-filterable-set=":core:repository/commonMain"></a>
-          <div class="table-row table-row_content" data-filterable-current=":core:repository/commonMain" data-filterable-set=":core:repository/commonMain">
-            <div class="main-subrow keyValue ">
-              <div class=""><span class="inline-flex">
-                  <div><a href="-admin-packet-handler/index.html"><span>Admin</span><wbr><span>Packet</span><wbr><span><span>Handler</span></span></a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-1017356807%2FClasslikes%2F-1238997634"></span>
-                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
-                  </span></span></div>
-              <div>
-                <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">interface </span><a href="-admin-packet-handler/index.html">AdminPacketHandler</a></div><div class="brief "><p class="paragraph">Interface for handling admin messages from the mesh (config, metadata, session passkey).</p></div></div></div>
-                </div>
-              </div>
-            </div>
-          </div>
-<a data-name="-803638161%2FClasslikes%2F-1238997634" anchor-label="AdminRequestRegistry" id="-803638161%2FClasslikes%2F-1238997634" data-filterable-set=":core:repository/commonMain"></a>
-          <div class="table-row table-row_content" data-filterable-current=":core:repository/commonMain" data-filterable-set=":core:repository/commonMain">
-            <div class="main-subrow keyValue ">
-              <div class=""><span class="inline-flex">
-                  <div><a href="-admin-request-registry/index.html"><span>Admin</span><wbr><span>Request</span><wbr><span><span>Registry</span></span></a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-803638161%2FClasslikes%2F-1238997634"></span>
-                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
-                  </span></span></div>
-              <div>
-                <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">interface </span><a href="-admin-request-registry/index.html">AdminRequestRegistry</a></div><div class="brief "><p class="paragraph">Admin requests this app has sent and not yet seen answered. An inbound admin response is authoritative only when it answers one of these from the node it was addressed to: the firmware forwards every decoded <code class="lang-kotlin">ADMIN_APP</code> packet addressed to the node, and <code class="lang-kotlin">from</code> is an unauthenticated header field.</p></div></div></div>
-                </div>
-              </div>
-            </div>
-          </div>
 <a data-name="-421506270%2FClasslikes%2F-1238997634" anchor-label="AnalyticsPrefs" id="-421506270%2FClasslikes%2F-1238997634" data-filterable-set=":core:repository/commonMain"></a>
           <div class="table-row table-row_content" data-filterable-current=":core:repository/commonMain" data-filterable-set=":core:repository/commonMain">
             <div class="main-subrow keyValue ">
@@ -264,36 +234,6 @@
               </div>
             </div>
           </div>
-<a data-name="559799548%2FClasslikes%2F-1238997634" anchor-label="AwaitedSendResult" id="559799548%2FClasslikes%2F-1238997634" data-filterable-set=":core:repository/commonMain"></a>
-          <div class="table-row table-row_content" data-filterable-current=":core:repository/commonMain" data-filterable-set=":core:repository/commonMain">
-            <div class="main-subrow keyValue ">
-              <div class=""><span class="inline-flex">
-                  <div><a href="-awaited-send-result/index.html"><span>Awaited</span><wbr><span>Send</span><wbr><span><span>Result</span></span></a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="559799548%2FClasslikes%2F-1238997634"></span>
-                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
-                  </span></span></div>
-              <div>
-                <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">data </span><span class="token keyword">class </span><a href="-awaited-send-result/index.html">AwaitedSendResult</a><span class="token punctuation">(</span><span class="parameters "><span class="parameter "><span class="token keyword">val </span>status<span class="token operator">: </span><a href="-awaited-send-status/index.html">AwaitedSendStatus</a><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>departureEpochAtDispatch<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-long/index.html">Long</a><span class="token operator">?</span><span class="token operator"> = </span>null</span></span><span class="token punctuation">)</span></div><div class="brief "><p class="paragraph">Detailed result for an awaited send. <a href="-awaited-send-result/departure-epoch-at-dispatch.html">departureEpochAtDispatch</a> captures the canonical departure counter when an active transport accepts the outbound bytes for asynchronous delivery. Its presence is also the single source of truth for <a href="-awaited-send-result/dispatched.html">dispatched</a>, allowing callers to distinguish a later transport departure from one that happened while the packet was still queued. Correlated responses received before dispatch are ignored, so an accepted result always belongs to an admitted transport send.</p></div></div></div>
-                </div>
-              </div>
-            </div>
-          </div>
-<a data-name="1777721031%2FClasslikes%2F-1238997634" anchor-label="AwaitedSendStatus" id="1777721031%2FClasslikes%2F-1238997634" data-filterable-set=":core:repository/commonMain"></a>
-          <div class="table-row table-row_content" data-filterable-current=":core:repository/commonMain" data-filterable-set=":core:repository/commonMain">
-            <div class="main-subrow keyValue ">
-              <div class=""><span class="inline-flex">
-                  <div><a href="-awaited-send-status/index.html"><span>Awaited</span><wbr><span>Send</span><wbr><span><span>Status</span></span></a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1777721031%2FClasslikes%2F-1238997634"></span>
-                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
-                  </span></span></div>
-              <div>
-                <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">enum class </span><a href="-awaited-send-status/index.html">AwaitedSendStatus</a> : <a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-enum/index.html">Enum</a><span class="token operator">&lt;</span><a href="-awaited-send-status/index.html">AwaitedSendStatus</a><span class="token operator">&gt; </span></div><div class="brief "><p class="paragraph">Outcome of a packet whose caller waited for transport admission and any required routing result.</p></div></div></div>
-                </div>
-              </div>
-            </div>
-          </div>
 <a data-name="-1338317312%2FClasslikes%2F-1238997634" anchor-label="BootloaderOtaQuirksRepository" id="-1338317312%2FClasslikes%2F-1238997634" data-filterable-set=":core:repository/commonMain"></a>
           <div class="table-row table-row_content" data-filterable-current=":core:repository/commonMain" data-filterable-set=":core:repository/commonMain">
             <div class="main-subrow keyValue ">
@@ -309,21 +249,6 @@
               </div>
             </div>
           </div>
-<a data-name="2018026742%2FClasslikes%2F-1238997634" anchor-label="CommandSender" id="2018026742%2FClasslikes%2F-1238997634" data-filterable-set=":core:repository/commonMain"></a>
-          <div class="table-row table-row_content" data-filterable-current=":core:repository/commonMain" data-filterable-set=":core:repository/commonMain">
-            <div class="main-subrow keyValue ">
-              <div class=""><span class="inline-flex">
-                  <div><a href="-command-sender/index.html"><span>Command</span><wbr><span><span>Sender</span></span></a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="2018026742%2FClasslikes%2F-1238997634"></span>
-                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
-                  </span></span></div>
-              <div>
-                <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">interface </span><a href="-command-sender/index.html">CommandSender</a></div><div class="brief "><p class="paragraph">Interface for sending commands and packets to the mesh network.</p></div></div></div>
-                </div>
-              </div>
-            </div>
-          </div>
 <a data-name="2028091120%2FClasslikes%2F-1238997634" anchor-label="ConnectionIdentity" id="2028091120%2FClasslikes%2F-1238997634" data-filterable-set=":core:repository/commonMain"></a>
           <div class="table-row table-row_content" data-filterable-current=":core:repository/commonMain" data-filterable-set=":core:repository/commonMain">
             <div class="main-subrow keyValue ">
@@ -335,21 +260,6 @@
               <div>
                 <div class="title">
                   <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">data </span><span class="token keyword">class </span><a href="-connection-identity/index.html">ConnectionIdentity</a><span class="token punctuation">(</span><span class="parameters "><span class="parameter "><span class="token keyword">val </span>sessionGeneration<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-long/index.html">Long</a><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>address<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>nodeNum<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-int/index.html">Int</a><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>deviceId<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token operator">?</span></span></span><span class="token punctuation">)</span></div><div class="brief "><p class="paragraph">Fresh-handshake identity for one connection session. Separate from the general <a href="-node-manager/my-node-num.html">NodeManager.myNodeNum</a>/ <a href="-node-manager/my-device-id.html">NodeManager.myDeviceId</a> StateFlows, which can retain stale cached values across transport switches. <a href="-connection-identity/address.html">address</a>, <a href="-connection-identity/node-num.html">nodeNum</a>, and <a href="-connection-identity/device-id.html">deviceId</a> are captured from one selected transport and one MyNodeInfo handshake so consumers never have to combine independently delivered address and identity flows. <a href="-connection-identity/session-generation.html">sessionGeneration</a> is the active transport session generation at handshake time, so the association collector can discard an identity retained from a previous transport instance even if every other field is equal.</p></div></div></div>
-                </div>
-              </div>
-            </div>
-          </div>
-<a data-name="-2005479849%2FClasslikes%2F-1238997634" anchor-label="ConnectionStateHolder" id="-2005479849%2FClasslikes%2F-1238997634" data-filterable-set=":core:repository/commonMain"></a>
-          <div class="table-row table-row_content" data-filterable-current=":core:repository/commonMain" data-filterable-set=":core:repository/commonMain">
-            <div class="main-subrow keyValue ">
-              <div class=""><span class="inline-flex">
-                  <div><a href="-connection-state-holder/index.html"><span>Connection</span><wbr><span>State</span><wbr><span><span>Holder</span></span></a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-2005479849%2FClasslikes%2F-1238997634"></span>
-                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
-                  </span></span></div>
-              <div>
-                <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">class </span><a href="-connection-state-holder/index.html">ConnectionStateHolder</a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">initialState<span class="token operator">: </span><a href="../../../core/model/org.meshtastic.core.model/-connection-state/index.html">ConnectionState</a><span class="token operator"> = </span>ConnectionState.Disconnected<span class="token punctuation">, </span></span><span class="parameter ">initialEpochs<span class="token operator">: </span><a href="../../../core/model/org.meshtastic.core.model/-connection-epochs/index.html">ConnectionEpochs</a><span class="token operator"> = </span>ConnectionEpochs()</span></span><span class="token punctuation">)</span> : <a href="-connection-state-provider/index.html">ConnectionStateProvider</a></div><div class="brief "><p class="paragraph">Owns canonical connection state, epochs, and compatibility projections under one publication lock.</p></div></div></div>
                 </div>
               </div>
             </div>
@@ -514,7 +424,7 @@
                   </span></span></div>
               <div>
                 <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">interface </span><a href="-display-mirror-manager/index.html">DisplayMirrorManager</a></div><div class="brief "><p class="paragraph">Reassembles the chunked <span data-unresolved-link="org.meshtastic.proto/DisplayFrame///PointingToDeclaration/">DisplayFrame</span> stream from the connected device into complete framebuffer snapshots.</p></div></div></div>
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">interface </span><a href="-display-mirror-manager/index.html">DisplayMirrorManager</a></div><div class="brief "><p class="paragraph">Holds the connected device's mirrored display while mirroring is enabled (see <code class="lang-kotlin">AdminMessage.set_display_mirror</code>). The SDK reassembles, validates and composites the frames; this publishes its image for the UI.</p></div></div></div>
                 </div>
               </div>
             </div>
@@ -639,21 +549,6 @@
               </div>
             </div>
           </div>
-<a data-name="1398293019%2FClasslikes%2F-1238997634" anchor-label="FromRadioPacketHandler" id="1398293019%2FClasslikes%2F-1238997634" data-filterable-set=":core:repository/commonMain"></a>
-          <div class="table-row table-row_content" data-filterable-current=":core:repository/commonMain" data-filterable-set=":core:repository/commonMain">
-            <div class="main-subrow keyValue ">
-              <div class=""><span class="inline-flex">
-                  <div><a href="-from-radio-packet-handler/index.html"><span>From</span><wbr><span>Radio</span><wbr><span>Packet</span><wbr><span><span>Handler</span></span></a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1398293019%2FClasslikes%2F-1238997634"></span>
-                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
-                  </span></span></div>
-              <div>
-                <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">interface </span><a href="-from-radio-packet-handler/index.html">FromRadioPacketHandler</a></div><div class="brief "><p class="paragraph">Interface for dispatching non-packet <span data-unresolved-link="org.meshtastic.proto/FromRadio///PointingToDeclaration/">FromRadio</span> variants to their respective handlers.</p></div></div></div>
-                </div>
-              </div>
-            </div>
-          </div>
 <a data-name="-1206360011%2FClasslikes%2F-1238997634" anchor-label="GeocodedPlace" id="-1206360011%2FClasslikes%2F-1238997634" data-filterable-set=":core:repository/commonMain"></a>
           <div class="table-row table-row_content" data-filterable-current=":core:repository/commonMain" data-filterable-set=":core:repository/commonMain">
             <div class="main-subrow keyValue ">
@@ -680,21 +575,6 @@
               <div>
                 <div class="title">
                   <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">data </span><span class="token keyword">class </span><a href="-gnss-fix/index.html">GnssFix</a><span class="token punctuation">(</span><span class="parameters "><span class="parameter "><span class="token keyword">val </span>satellitesUsed<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-int/index.html">Int</a><span class="token operator">?</span><span class="token operator"> = </span>null<span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>hdop<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-int/index.html">Int</a><span class="token operator">?</span><span class="token operator"> = </span>null<span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>pdop<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-int/index.html">Int</a><span class="token operator">?</span><span class="token operator"> = </span>null<span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>vdop<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-int/index.html">Int</a><span class="token operator">?</span><span class="token operator"> = </span>null<span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>fixQuality<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-int/index.html">Int</a><span class="token operator">?</span><span class="token operator"> = </span>null<span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>fixType<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-int/index.html">Int</a><span class="token operator">?</span><span class="token operator"> = </span>null</span></span><span class="token punctuation">)</span></div><div class="brief "><p class="paragraph">A GNSS receiver's own account of a fix, from its NMEA GGA and GSA sentences, in the units firmware's GPS reports: dilutions of precision in hundredths. <code class="lang-kotlin">Location</code> carries none of it. A field the receiver left blank is null.</p></div></div></div>
-                </div>
-              </div>
-            </div>
-          </div>
-<a data-name="-199585516%2FClasslikes%2F-1238997634" anchor-label="HandshakeConstants" id="-199585516%2FClasslikes%2F-1238997634" data-filterable-set=":core:repository/commonMain"></a>
-          <div class="table-row table-row_content" data-filterable-current=":core:repository/commonMain" data-filterable-set=":core:repository/commonMain">
-            <div class="main-subrow keyValue ">
-              <div class=""><span class="inline-flex">
-                  <div><a href="-handshake-constants/index.html"><span>Handshake</span><wbr><span><span>Constants</span></span></a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-199585516%2FClasslikes%2F-1238997634"></span>
-                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
-                  </span></span></div>
-              <div>
-                <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">object </span><a href="-handshake-constants/index.html">HandshakeConstants</a></div><div class="brief "><p class="paragraph">Shared constants for the two-stage mesh handshake protocol.</p></div></div></div>
                 </div>
               </div>
             </div>
@@ -770,21 +650,6 @@
               <div>
                 <div class="title">
                   <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">interface </span><a href="-live-update-prefs/index.html">LiveUpdatePrefs</a></div><div class="brief "><p class="paragraph">The persisted <a href="-live-update-mode/index.html">LiveUpdateMode</a>. Off by default.</p></div></div></div>
-                </div>
-              </div>
-            </div>
-          </div>
-<a data-name="-191475157%2FClasslikes%2F-1238997634" anchor-label="LocalNodeConnection" id="-191475157%2FClasslikes%2F-1238997634" data-filterable-set=":core:repository/commonMain"></a>
-          <div class="table-row table-row_content" data-filterable-current=":core:repository/commonMain" data-filterable-set=":core:repository/commonMain">
-            <div class="main-subrow keyValue ">
-              <div class=""><span class="inline-flex">
-                  <div><a href="-local-node-connection/index.html"><span>Local</span><wbr><span>Node</span><wbr><span><span>Connection</span></span></a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-191475157%2FClasslikes%2F-1238997634"></span>
-                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
-                  </span></span></div>
-              <div>
-                <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">data </span><span class="token keyword">class </span><a href="-local-node-connection/index.html">LocalNodeConnection</a><span class="token punctuation">(</span><span class="parameters "><span class="parameter "><span class="token keyword">val </span>nodeNum<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-int/index.html">Int</a><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>connectionVersion<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-long/index.html">Long</a></span></span><span class="token punctuation">)</span></div><div class="brief "><p class="paragraph">The local node and the connection lifecycle <code class="lang-kotlin">version</code> a write was started on.</p></div></div></div>
                 </div>
               </div>
             </div>
@@ -1014,36 +879,6 @@
               </div>
             </div>
           </div>
-<a data-name="-1785108538%2FClasslikes%2F-1238997634" anchor-label="MeshConfigFlowManager" id="-1785108538%2FClasslikes%2F-1238997634" data-filterable-set=":core:repository/commonMain"></a>
-          <div class="table-row table-row_content" data-filterable-current=":core:repository/commonMain" data-filterable-set=":core:repository/commonMain">
-            <div class="main-subrow keyValue ">
-              <div class=""><span class="inline-flex">
-                  <div><a href="-mesh-config-flow-manager/index.html"><span>Mesh</span><wbr><span>Config</span><wbr><span>Flow</span><wbr><span><span>Manager</span></span></a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-1785108538%2FClasslikes%2F-1238997634"></span>
-                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
-                  </span></span></div>
-              <div>
-                <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">interface </span><a href="-mesh-config-flow-manager/index.html">MeshConfigFlowManager</a></div><div class="brief "><p class="paragraph">Interface for managing the configuration flow, including local node info and metadata.</p></div></div></div>
-                </div>
-              </div>
-            </div>
-          </div>
-<a data-name="-1537869957%2FClasslikes%2F-1238997634" anchor-label="MeshConfigHandler" id="-1537869957%2FClasslikes%2F-1238997634" data-filterable-set=":core:repository/commonMain"></a>
-          <div class="table-row table-row_content" data-filterable-current=":core:repository/commonMain" data-filterable-set=":core:repository/commonMain">
-            <div class="main-subrow keyValue ">
-              <div class=""><span class="inline-flex">
-                  <div><a href="-mesh-config-handler/index.html"><span>Mesh</span><wbr><span>Config</span><wbr><span><span>Handler</span></span></a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-1537869957%2FClasslikes%2F-1238997634"></span>
-                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
-                  </span></span></div>
-              <div>
-                <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">interface </span><a href="-mesh-config-handler/index.html">MeshConfigHandler</a></div><div class="brief "><p class="paragraph">Interface for handling device and module configuration updates.</p></div></div></div>
-                </div>
-              </div>
-            </div>
-          </div>
 <a data-name="1274259220%2FClasslikes%2F-1238997634" anchor-label="MeshConnectionManager" id="1274259220%2FClasslikes%2F-1238997634" data-filterable-set=":core:repository/commonMain"></a>
           <div class="table-row table-row_content" data-filterable-current=":core:repository/commonMain" data-filterable-set=":core:repository/commonMain">
             <div class="main-subrow keyValue ">
@@ -1149,21 +984,6 @@
               </div>
             </div>
           </div>
-<a data-name="1977023764%2FClasslikes%2F-1238997634" anchor-label="MeshMessageProcessor" id="1977023764%2FClasslikes%2F-1238997634" data-filterable-set=":core:repository/commonMain"></a>
-          <div class="table-row table-row_content" data-filterable-current=":core:repository/commonMain" data-filterable-set=":core:repository/commonMain">
-            <div class="main-subrow keyValue ">
-              <div class=""><span class="inline-flex">
-                  <div><a href="-mesh-message-processor/index.html"><span>Mesh</span><wbr><span>Message</span><wbr><span><span>Processor</span></span></a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1977023764%2FClasslikes%2F-1238997634"></span>
-                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
-                  </span></span></div>
-              <div>
-                <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">interface </span><a href="-mesh-message-processor/index.html">MeshMessageProcessor</a></div><div class="brief "><p class="paragraph">Interface for processing incoming radio messages and mesh packets.</p></div></div></div>
-                </div>
-              </div>
-            </div>
-          </div>
 <a data-name="1659357345%2FClasslikes%2F-1238997634" anchor-label="MeshNotificationManager" id="1659357345%2FClasslikes%2F-1238997634" data-filterable-set=":core:repository/commonMain"></a>
           <div class="table-row table-row_content" data-filterable-current=":core:repository/commonMain" data-filterable-set=":core:repository/commonMain">
             <div class="main-subrow keyValue ">
@@ -1265,51 +1085,6 @@
               <div>
                 <div class="title">
                   <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">interface </span><a href="-messaging-controller/index.html">MessagingController</a></div><div class="brief "><p class="paragraph">Messaging operations — sending data packets, reactions, and shared contacts.</p></div></div></div>
-                </div>
-              </div>
-            </div>
-          </div>
-<a data-name="1684973974%2FClasslikes%2F-1238997634" anchor-label="MirrorFormat" id="1684973974%2FClasslikes%2F-1238997634" data-filterable-set=":core:repository/commonMain"></a>
-          <div class="table-row table-row_content" data-filterable-current=":core:repository/commonMain" data-filterable-set=":core:repository/commonMain">
-            <div class="main-subrow keyValue ">
-              <div class=""><span class="inline-flex">
-                  <div><a href="-mirror-format/index.html"><span>Mirror</span><wbr><span><span>Format</span></span></a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1684973974%2FClasslikes%2F-1238997634"></span>
-                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
-                  </span></span></div>
-              <div>
-                <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">enum class </span><a href="-mirror-format/index.html">MirrorFormat</a> : <a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-enum/index.html">Enum</a><span class="token operator">&lt;</span><a href="-mirror-format/index.html">MirrorFormat</a><span class="token operator">&gt; </span></div><div class="brief "><p class="paragraph">Pixel encodings a <a href="-mirror-frame/index.html">MirrorFrame</a> can carry.</p></div></div></div>
-                </div>
-              </div>
-            </div>
-          </div>
-<a data-name="-753132952%2FClasslikes%2F-1238997634" anchor-label="MirrorFrame" id="-753132952%2FClasslikes%2F-1238997634" data-filterable-set=":core:repository/commonMain"></a>
-          <div class="table-row table-row_content" data-filterable-current=":core:repository/commonMain" data-filterable-set=":core:repository/commonMain">
-            <div class="main-subrow keyValue ">
-              <div class=""><span class="inline-flex">
-                  <div><a href="-mirror-frame/index.html"><span>Mirror</span><wbr><span><span>Frame</span></span></a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-753132952%2FClasslikes%2F-1238997634"></span>
-                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
-                  </span></span></div>
-              <div>
-                <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">data </span><span class="token keyword">class </span><a href="-mirror-frame/index.html">MirrorFrame</a><span class="token punctuation">(</span><span class="parameters "><span class="parameter "><span class="token keyword">val </span>width<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-int/index.html">Int</a><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>height<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-int/index.html">Int</a><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>frameId<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-int/index.html">Int</a><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>paletteSignature<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-int/index.html">Int</a><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>pixels<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-byte-array/index.html">ByteArray</a><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>format<span class="token operator">: </span><a href="-mirror-format/index.html">MirrorFormat</a><span class="token operator"> = </span>MirrorFormat.MONO_VLSB</span></span><span class="token punctuation">)</span></div><div class="brief "><p class="paragraph">One complete device framebuffer snapshot in <a href="-mirror-frame/format.html">format</a>.</p></div></div></div>
-                </div>
-              </div>
-            </div>
-          </div>
-<a data-name="-926013414%2FClasslikes%2F-1238997634" anchor-label="MirrorPalette" id="-926013414%2FClasslikes%2F-1238997634" data-filterable-set=":core:repository/commonMain"></a>
-          <div class="table-row table-row_content" data-filterable-current=":core:repository/commonMain" data-filterable-set=":core:repository/commonMain">
-            <div class="main-subrow keyValue ">
-              <div class=""><span class="inline-flex">
-                  <div><a href="-mirror-palette/index.html"><span>Mirror</span><wbr><span><span>Palette</span></span></a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-926013414%2FClasslikes%2F-1238997634"></span>
-                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
-                  </span></span></div>
-              <div>
-                <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">data </span><span class="token keyword">class </span><a href="-mirror-palette/index.html">MirrorPalette</a><span class="token punctuation">(</span><span class="parameters "><span class="parameter "><span class="token keyword">val </span>signature<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-int/index.html">Int</a><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>defaultOnColor<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-int/index.html">Int</a><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>defaultOffColor<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-int/index.html">Int</a><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>regions<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin.collections/-list/index.html">List</a><span class="token operator">&lt;</span><span data-unresolved-link="org.meshtastic.proto/DisplayPalette.ColorRegion///PointingToDeclaration/">DisplayPalette.ColorRegion</span><span class="token operator">&gt;</span></span></span><span class="token punctuation">)</span></div><div class="brief "><p class="paragraph">A complete color palette for <a href="-mirror-frame/index.html">MirrorFrame</a>s whose <code class="lang-kotlin">paletteSignature</code> matches <a href="-mirror-palette/signature.html">signature</a>: per-region RGB565 on/off colors (later regions override earlier ones where they overlap) plus defaults for pixels outside all regions.</p></div></div></div>
                 </div>
               </div>
             </div>
@@ -1434,6 +1209,21 @@
               </div>
             </div>
           </div>
+<a data-name="1196164617%2FClasslikes%2F-1238997634" anchor-label="NodeRequest" id="1196164617%2FClasslikes%2F-1238997634" data-filterable-set=":core:repository/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":core:repository/commonMain" data-filterable-set=":core:repository/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="-node-request/index.html"><span>Node</span><wbr><span><span>Request</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1196164617%2FClasslikes%2F-1238997634"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">class </span><a href="-node-request/index.html">NodeRequest</a><span class="token punctuation">(</span><span class="parameters "><span class="parameter "><span class="token keyword">val </span>requestId<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-int/index.html">Int</a><span class="token operator">?</span><span class="token punctuation">, </span></span><span class="parameter ">outcome<span class="token operator">: </span><span class="token keyword">suspend </span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token operator"> -&gt; </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-int/index.html">Int</a><span class="token operator">?</span></span></span><span class="token punctuation">)</span></div><div class="brief "><p class="paragraph">A node request the radio admitted.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
 <a data-name="1033013953%2FClasslikes%2F-1238997634" anchor-label="NodeRestartTracker" id="1033013953%2FClasslikes%2F-1238997634" data-filterable-set=":core:repository/commonMain"></a>
           <div class="table-row table-row_content" data-filterable-current=":core:repository/commonMain" data-filterable-set=":core:repository/commonMain">
             <div class="main-subrow keyValue ">
@@ -1554,21 +1344,6 @@
               </div>
             </div>
           </div>
-<a data-name="1866080860%2FClasslikes%2F-1238997634" anchor-label="OutstandingAdminRequest" id="1866080860%2FClasslikes%2F-1238997634" data-filterable-set=":core:repository/commonMain"></a>
-          <div class="table-row table-row_content" data-filterable-current=":core:repository/commonMain" data-filterable-set=":core:repository/commonMain">
-            <div class="main-subrow keyValue ">
-              <div class=""><span class="inline-flex">
-                  <div><a href="-outstanding-admin-request/index.html"><span>Outstanding</span><wbr><span>Admin</span><wbr><span><span>Request</span></span></a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1866080860%2FClasslikes%2F-1238997634"></span>
-                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
-                  </span></span></div>
-              <div>
-                <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">data </span><span class="token keyword">class </span><a href="-outstanding-admin-request/index.html">OutstandingAdminRequest</a><span class="token punctuation">(</span><span class="parameters "><span class="parameter "><span class="token keyword">val </span>requestId<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-int/index.html">Int</a><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>destNum<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-int/index.html">Int</a><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>adminChannelIndex<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-int/index.html">Int</a><span class="token operator">?</span></span></span><span class="token punctuation">)</span></div><div class="brief "><p class="paragraph">An admin request this app sent and has not seen answered.</p></div></div></div>
-                </div>
-              </div>
-            </div>
-          </div>
 <a data-name="346036980%2FClasslikes%2F-1238997634" anchor-label="PacketHandler" id="346036980%2FClasslikes%2F-1238997634" data-filterable-set=":core:repository/commonMain"></a>
           <div class="table-row table-row_content" data-filterable-current=":core:repository/commonMain" data-filterable-set=":core:repository/commonMain">
             <div class="main-subrow keyValue ">
@@ -1579,22 +1354,7 @@
                   </span></span></div>
               <div>
                 <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">interface </span><a href="-packet-handler/index.html">PacketHandler</a></div><div class="brief "><p class="paragraph">Interface for handling the transmission of packets to the radio and managing the packet queue.</p></div></div></div>
-                </div>
-              </div>
-            </div>
-          </div>
-<a data-name="1583588708%2FClasslikes%2F-1238997634" anchor-label="PacketQueueRejectedException" id="1583588708%2FClasslikes%2F-1238997634" data-filterable-set=":core:repository/commonMain"></a>
-          <div class="table-row table-row_content" data-filterable-current=":core:repository/commonMain" data-filterable-set=":core:repository/commonMain">
-            <div class="main-subrow keyValue ">
-              <div class=""><span class="inline-flex">
-                  <div><a href="-packet-queue-rejected-exception/index.html"><span>Packet</span><wbr><span>Queue</span><wbr><span>Rejected</span><wbr><span><span>Exception</span></span></a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1583588708%2FClasslikes%2F-1238997634"></span>
-                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
-                  </span></span></div>
-              <div>
-                <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">class </span><a href="-packet-queue-rejected-exception/index.html">PacketQueueRejectedException</a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">operation<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a></span></span><span class="token punctuation">)</span> : <a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-illegal-state-exception/index.html">IllegalStateException</a>, <a href="../../../core/common/org.meshtastic.core.common.log/-expected-condition/index.html">ExpectedCondition</a></div><div class="brief "><p class="paragraph">Thrown when the outbound packet queue refuses admission for an operation.</p></div></div></div>
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">interface </span><a href="-packet-handler/index.html">PacketHandler</a></div><div class="brief "><p class="paragraph">Sends packets through the session's SDK paced queue and projects each send's delivery status onto its durable Room row.</p></div></div></div>
                 </div>
               </div>
             </div>
@@ -1804,7 +1564,37 @@
                   </span></span></div>
               <div>
                 <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">interface </span><a href="-radio-interface-service/index.html">RadioInterfaceService</a> : <a href="-radio-transport-callback/index.html">RadioTransportCallback</a>, <a href="-radio-session-authority/index.html">RadioSessionAuthority</a>, <a href="-radio-transport-writer/index.html">RadioTransportWriter</a></div><div class="brief "><p class="paragraph">Interface for the low-level radio interface that handles raw byte communication.</p></div></div></div>
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">interface </span><a href="-radio-interface-service/index.html">RadioInterfaceService</a> : <a href="-radio-session-authority/index.html">RadioSessionAuthority</a></div><div class="brief "><p class="paragraph">The selected radio and its SDK client: device selection, session admission and the per-session SDK clients.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="2033128417%2FClasslikes%2F-1238997634" anchor-label="RadioLink" id="2033128417%2FClasslikes%2F-1238997634" data-filterable-set=":core:repository/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":core:repository/commonMain" data-filterable-set=":core:repository/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="-radio-link/index.html"><span>Radio</span><wbr><span><span>Link</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="2033128417%2FClasslikes%2F-1238997634"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">interface </span><a href="-radio-link/index.html">RadioLink</a></div><div class="brief "><p class="paragraph">One selected radio: its SDK client, which owns connecting and reconnecting, and the app pipeline it feeds.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-1478646418%2FClasslikes%2F-1238997634" anchor-label="RadioLinks" id="-1478646418%2FClasslikes%2F-1238997634" data-filterable-set=":core:repository/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":core:repository/commonMain" data-filterable-set=":core:repository/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="-radio-links/index.html"><span>Radio</span><wbr><span><span>Links</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-1478646418%2FClasslikes%2F-1238997634"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">interface </span><a href="-radio-links/index.html">RadioLinks</a></div><div class="brief "><p class="paragraph">The radio links this platform can open, by saved device address.</p></div></div></div>
                 </div>
               </div>
             </div>
@@ -1824,6 +1614,21 @@
               </div>
             </div>
           </div>
+<a data-name="-1942564551%2FClasslikes%2F-1238997634" anchor-label="RadioRequestRejectedException" id="-1942564551%2FClasslikes%2F-1238997634" data-filterable-set=":core:repository/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":core:repository/commonMain" data-filterable-set=":core:repository/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="-radio-request-rejected-exception/index.html"><span>Radio</span><wbr><span>Request</span><wbr><span>Rejected</span><wbr><span><span>Exception</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-1942564551%2FClasslikes%2F-1238997634"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">class </span><a href="-radio-request-rejected-exception/index.html">RadioRequestRejectedException</a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">operation<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a></span></span><span class="token punctuation">)</span> : <a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-illegal-state-exception/index.html">IllegalStateException</a>, <a href="../../../core/common/org.meshtastic.core.common.log/-expected-condition/index.html">ExpectedCondition</a></div><div class="brief "><p class="paragraph">Thrown when an operation never reaches the radio: no session is active, a precondition such as the peer's key fails, the SDK send queue declines it, or a local request goes unanswered.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
 <a data-name="279894766%2FClasslikes%2F-1238997634" anchor-label="RadioSessionAuthority" id="279894766%2FClasslikes%2F-1238997634" data-filterable-set=":core:repository/commonMain"></a>
           <div class="table-row table-row_content" data-filterable-current=":core:repository/commonMain" data-filterable-set=":core:repository/commonMain">
             <div class="main-subrow keyValue ">
@@ -1834,7 +1639,7 @@
                   </span></span></div>
               <div>
                 <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">interface </span><a href="-radio-session-authority/index.html">RadioSessionAuthority</a></div><div class="brief "><p class="paragraph">Owns admission and revocation for work bound to one transport session.</p></div></div></div>
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">interface </span><a href="-radio-session-authority/index.html">RadioSessionAuthority</a></div><div class="brief "><p class="paragraph">Owns admission and revocation for work bound to one radio session.</p></div></div></div>
                 </div>
               </div>
             </div>
@@ -1849,97 +1654,22 @@
                   </span></span></div>
               <div>
                 <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">data </span><span class="token keyword">class </span><a href="-radio-session-context/index.html">RadioSessionContext</a><span class="token punctuation">(</span><span class="parameters "><span class="parameter "><span class="token keyword">val </span>generation<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-long/index.html">Long</a><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>address<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a></span></span><span class="token punctuation">)</span></div><div class="brief "><p class="paragraph">Immutable identity of the transport session that admitted an inbound radio frame.</p></div></div></div>
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">data </span><span class="token keyword">class </span><a href="-radio-session-context/index.html">RadioSessionContext</a><span class="token punctuation">(</span><span class="parameters "><span class="parameter "><span class="token keyword">val </span>generation<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-long/index.html">Long</a><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>address<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a></span></span><span class="token punctuation">)</span></div><div class="brief "><p class="paragraph">Immutable identity of one radio session, which every session-bound write carries.</p></div></div></div>
                 </div>
               </div>
             </div>
           </div>
-<a data-name="-309052489%2FClasslikes%2F-1238997634" anchor-label="RadioSessionLease" id="-309052489%2FClasslikes%2F-1238997634" data-filterable-set=":core:repository/commonMain"></a>
+<a data-name="666074857%2FClasslikes%2F-1238997634" anchor-label="RadioSessionHost" id="666074857%2FClasslikes%2F-1238997634" data-filterable-set=":core:repository/commonMain"></a>
           <div class="table-row table-row_content" data-filterable-current=":core:repository/commonMain" data-filterable-set=":core:repository/commonMain">
             <div class="main-subrow keyValue ">
               <div class=""><span class="inline-flex">
-                  <div><a href="-radio-session-lease/index.html"><span>Radio</span><wbr><span>Session</span><wbr><span><span>Lease</span></span></a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-309052489%2FClasslikes%2F-1238997634"></span>
+                  <div><a href="-radio-session-host/index.html"><span>Radio</span><wbr><span>Session</span><wbr><span><span>Host</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="666074857%2FClasslikes%2F-1238997634"></span>
                     <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
                   </span></span></div>
               <div>
                 <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">interface </span><a href="-radio-session-lease/index.html">RadioSessionLease</a></div><div class="brief "><p class="paragraph">A lifecycle lease held by one already-admitted operation for <a href="-radio-session-lease/session.html">session</a>.</p></div></div></div>
-                </div>
-              </div>
-            </div>
-          </div>
-<a data-name="1459478782%2FClasslikes%2F-1238997634" anchor-label="RadioTransport" id="1459478782%2FClasslikes%2F-1238997634" data-filterable-set=":core:repository/commonMain"></a>
-          <div class="table-row table-row_content" data-filterable-current=":core:repository/commonMain" data-filterable-set=":core:repository/commonMain">
-            <div class="main-subrow keyValue ">
-              <div class=""><span class="inline-flex">
-                  <div><a href="-radio-transport/index.html"><span>Radio</span><wbr><span><span>Transport</span></span></a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1459478782%2FClasslikes%2F-1238997634"></span>
-                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
-                  </span></span></div>
-              <div>
-                <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">interface </span><a href="-radio-transport/index.html">RadioTransport</a></div><div class="brief "><p class="paragraph">Interface for hardware transports (BLE, Serial, TCP, etc.) that handles raw byte communication. This is the KMP-compatible replacement for the legacy Android-specific IRadioInterface.</p></div></div></div>
-                </div>
-              </div>
-            </div>
-          </div>
-<a data-name="-681276615%2FClasslikes%2F-1238997634" anchor-label="RadioTransportCallback" id="-681276615%2FClasslikes%2F-1238997634" data-filterable-set=":core:repository/commonMain"></a>
-          <div class="table-row table-row_content" data-filterable-current=":core:repository/commonMain" data-filterable-set=":core:repository/commonMain">
-            <div class="main-subrow keyValue ">
-              <div class=""><span class="inline-flex">
-                  <div><a href="-radio-transport-callback/index.html"><span>Radio</span><wbr><span>Transport</span><wbr><span><span>Callback</span></span></a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-681276615%2FClasslikes%2F-1238997634"></span>
-                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
-                  </span></span></div>
-              <div>
-                <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">interface </span><a href="-radio-transport-callback/index.html">RadioTransportCallback</a></div><div class="brief "><p class="paragraph">Narrow callback interface for transport → service communication.</p></div></div></div>
-                </div>
-              </div>
-            </div>
-          </div>
-<a data-name="1204530458%2FClasslikes%2F-1238997634" anchor-label="RadioTransportFactory" id="1204530458%2FClasslikes%2F-1238997634" data-filterable-set=":core:repository/commonMain"></a>
-          <div class="table-row table-row_content" data-filterable-current=":core:repository/commonMain" data-filterable-set=":core:repository/commonMain">
-            <div class="main-subrow keyValue ">
-              <div class=""><span class="inline-flex">
-                  <div><a href="-radio-transport-factory/index.html"><span>Radio</span><wbr><span>Transport</span><wbr><span><span>Factory</span></span></a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1204530458%2FClasslikes%2F-1238997634"></span>
-                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
-                  </span></span></div>
-              <div>
-                <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">interface </span><a href="-radio-transport-factory/index.html">RadioTransportFactory</a></div><div class="brief "><p class="paragraph">Creates <a href="-radio-transport/index.html">RadioTransport</a> instances for specific device addresses.</p></div></div></div>
-                </div>
-              </div>
-            </div>
-          </div>
-<a data-name="1565195787%2FClasslikes%2F-1238997634" anchor-label="RadioTransportWriter" id="1565195787%2FClasslikes%2F-1238997634" data-filterable-set=":core:repository/commonMain"></a>
-          <div class="table-row table-row_content" data-filterable-current=":core:repository/commonMain" data-filterable-set=":core:repository/commonMain">
-            <div class="main-subrow keyValue ">
-              <div class=""><span class="inline-flex">
-                  <div><a href="-radio-transport-writer/index.html"><span>Radio</span><wbr><span>Transport</span><wbr><span><span>Writer</span></span></a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1565195787%2FClasslikes%2F-1238997634"></span>
-                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
-                  </span></span></div>
-              <div>
-                <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">interface </span><a href="-radio-transport-writer/index.html">RadioTransportWriter</a></div><div class="brief "><p class="paragraph">Writes raw protocol frames to the currently admitted transport.</p></div></div></div>
-                </div>
-              </div>
-            </div>
-          </div>
-<a data-name="-936198759%2FClasslikes%2F-1238997634" anchor-label="ReceivedRadioFrame" id="-936198759%2FClasslikes%2F-1238997634" data-filterable-set=":core:repository/commonMain"></a>
-          <div class="table-row table-row_content" data-filterable-current=":core:repository/commonMain" data-filterable-set=":core:repository/commonMain">
-            <div class="main-subrow keyValue ">
-              <div class=""><span class="inline-flex">
-                  <div><a href="-received-radio-frame/index.html"><span>Received</span><wbr><span>Radio</span><wbr><span><span>Frame</span></span></a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-936198759%2FClasslikes%2F-1238997634"></span>
-                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
-                  </span></span></div>
-              <div>
-                <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">data </span><span class="token keyword">class </span><a href="-received-radio-frame/index.html">ReceivedRadioFrame</a><span class="token punctuation">(</span><span class="parameters "><span class="parameter "><span class="token keyword">val </span>payload<span class="token operator">: </span><span data-unresolved-link="okio/ByteString///PointingToDeclaration/">ByteString</span><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>session<span class="token operator">: </span><a href="-radio-session-context/index.html">RadioSessionContext</a></span></span><span class="token punctuation">)</span></div><div class="brief "><p class="paragraph">An inbound radio payload bound to the transport session that admitted it.</p></div></div></div>
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">interface </span><a href="-radio-session-host/index.html">RadioSessionHost</a> : <a href="-radio-session-authority/index.html">RadioSessionAuthority</a></div><div class="brief "><p class="paragraph">The service side of <a href="-radio-link/run.html">RadioLink.run</a>: app session admission for the SDK sessions of one link.</p></div></div></div>
                 </div>
               </div>
             </div>
@@ -2030,21 +1760,6 @@
               <div>
                 <div class="title">
                   <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">interface </span><a href="-service-state-writer/index.html">ServiceStateWriter</a></div><div class="brief "><p class="paragraph">Write-side interface for service state mutations.</p></div></div></div>
-                </div>
-              </div>
-            </div>
-          </div>
-<a data-name="-763395499%2FClasslikes%2F-1238997634" anchor-label="SessionManager" id="-763395499%2FClasslikes%2F-1238997634" data-filterable-set=":core:repository/commonMain"></a>
-          <div class="table-row table-row_content" data-filterable-current=":core:repository/commonMain" data-filterable-set=":core:repository/commonMain">
-            <div class="main-subrow keyValue ">
-              <div class=""><span class="inline-flex">
-                  <div><a href="-session-manager/index.html"><span>Session</span><wbr><span><span>Manager</span></span></a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-763395499%2FClasslikes%2F-1238997634"></span>
-                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
-                  </span></span></div>
-              <div>
-                <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">interface </span><a href="-session-manager/index.html">SessionManager</a></div><div class="brief "><p class="paragraph">Owns per-node remote-administration session state — the session passkey the firmware embeds in every admin response and the timestamp it was last refreshed at.</p></div></div></div>
                 </div>
               </div>
             </div>
@@ -2254,7 +1969,7 @@
                   </span></span></div>
               <div>
                 <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">class </span><a href="-transparent-mode-controller/index.html">TransparentModeController</a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">radioConfigRepository<span class="token operator">: </span><a href="-radio-config-repository/index.html">RadioConfigRepository</a><span class="token punctuation">, </span></span><span class="parameter ">serviceRepository<span class="token operator">: </span><a href="-service-repository/index.html">ServiceRepository</a><span class="token punctuation">, </span></span><span class="parameter ">radioController<span class="token operator">: </span><a href="-radio-controller/index.html">RadioController</a><span class="token punctuation">, </span></span><span class="parameter ">nodeManager<span class="token operator">: </span><a href="-node-manager/index.html">NodeManager</a><span class="token punctuation">, </span></span><span class="parameter ">scope<span class="token operator">: </span><span data-unresolved-link="kotlinx.coroutines/CoroutineScope///PointingToDeclaration/">CoroutineScope</span></span></span><span class="token punctuation">)</span></div><div class="brief "><p class="paragraph">Tracks whether the connected node is in transparent mode (a raw LoRa modem for a host such as meshtasticd), what the user chose to do about it for this connection, and turns it off on request.</p></div></div></div>
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">class </span><a href="-transparent-mode-controller/index.html">TransparentModeController</a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">radioConfigRepository<span class="token operator">: </span><a href="-radio-config-repository/index.html">RadioConfigRepository</a><span class="token punctuation">, </span></span><span class="parameter ">serviceRepository<span class="token operator">: </span><a href="-service-repository/index.html">ServiceRepository</a><span class="token punctuation">, </span></span><span class="parameter ">adminController<span class="token operator">: </span><a href="-admin-controller/index.html">AdminController</a><span class="token punctuation">, </span></span><span class="parameter ">nodeManager<span class="token operator">: </span><a href="-node-manager/index.html">NodeManager</a><span class="token punctuation">, </span></span><span class="parameter ">scope<span class="token operator">: </span><span data-unresolved-link="kotlinx.coroutines/CoroutineScope///PointingToDeclaration/">CoroutineScope</span></span></span><span class="token punctuation">)</span></div><div class="brief "><p class="paragraph">Tracks whether the connected node is in transparent mode (a raw LoRa modem for a host such as meshtasticd), what the user chose to do about it for this connection, and turns it off on request.</p></div></div></div>
                 </div>
               </div>
             </div>
@@ -2319,41 +2034,26 @@
               </div>
             </div>
           </div>
-<a data-name="341972414%2FClasslikes%2F-1238997634" anchor-label="XModemFile" id="341972414%2FClasslikes%2F-1238997634" data-filterable-set=":core:repository/commonMain"></a>
-          <div class="table-row table-row_content" data-filterable-current=":core:repository/commonMain" data-filterable-set=":core:repository/commonMain">
-            <div class="main-subrow keyValue ">
-              <div class=""><span class="inline-flex">
-                  <div><a href="-x-modem-file/index.html"><span>XModem</span><wbr><span><span>File</span></span></a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="341972414%2FClasslikes%2F-1238997634"></span>
-                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
-                  </span></span></div>
-              <div>
-                <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">data </span><span class="token keyword">class </span><a href="-x-modem-file/index.html">XModemFile</a><span class="token punctuation">(</span><span class="parameters "><span class="parameter "><span class="token keyword">val </span>name<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>data<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-byte-array/index.html">ByteArray</a></span></span><span class="token punctuation">)</span></div><div class="brief "><p class="paragraph">A file received via an XModem transfer from the connected device.</p></div></div></div>
-                </div>
-              </div>
-            </div>
-          </div>
-<a data-name="1093150971%2FClasslikes%2F-1238997634" anchor-label="XModemManager" id="1093150971%2FClasslikes%2F-1238997634" data-filterable-set=":core:repository/commonMain"></a>
-          <div class="table-row table-row_content" data-filterable-current=":core:repository/commonMain" data-filterable-set=":core:repository/commonMain">
-            <div class="main-subrow keyValue ">
-              <div class=""><span class="inline-flex">
-                  <div><a href="-x-modem-manager/index.html"><span>XModem</span><wbr><span><span>Manager</span></span></a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1093150971%2FClasslikes%2F-1238997634"></span>
-                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
-                  </span></span></div>
-              <div>
-                <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">interface </span><a href="-x-modem-manager/index.html">XModemManager</a></div><div class="brief "><p class="paragraph">Handles the XModem-CRC receive protocol for file transfers from the connected device.</p></div></div></div>
-                </div>
-              </div>
-            </div>
-          </div>
         </div>
       </div>
       <div data-togglable="PROPERTY">
         <h2 class="tableheader">Properties</h2>
-        <div class="table"><a data-name="-1206167757%2FProperties%2F-1238997634" anchor-label="selectedDevice" id="-1206167757%2FProperties%2F-1238997634" data-filterable-set=":core:repository/commonMain"></a>
+        <div class="table"><a data-name="-1962858506%2FProperties%2F-1238997634" anchor-label="REMOTE_READ_TIMEOUT" id="-1962858506%2FProperties%2F-1238997634" data-filterable-set=":core:repository/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":core:repository/commonMain" data-filterable-set=":core:repository/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="-r-e-m-o-t-e_-r-e-a-d_-t-i-m-e-o-u-t.html"><span>REMOTE_</span><wbr><span>READ_</span><wbr><span>TIMEOUT</span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-1962858506%2FProperties%2F-1238997634"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">val </span><a href="-r-e-m-o-t-e_-r-e-a-d_-t-i-m-e-o-u-t.html">REMOTE_READ_TIMEOUT</a><span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin.time/-duration/index.html">Duration</a></div><div class="brief "><p class="paragraph">How long a read addressed to another node waits: the 30 s UX deadline plus the two-minute late-reply grace.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-1206167757%2FProperties%2F-1238997634" anchor-label="selectedDevice" id="-1206167757%2FProperties%2F-1238997634" data-filterable-set=":core:repository/commonMain"></a>
           <div class="table-row table-row_content" data-togglable="EXTENSION_PROPERTY" data-filterable-current=":core:repository/commonMain" data-filterable-set=":core:repository/commonMain">
             <div class="main-subrow keyValue ">
               <div class=""><span class="inline-flex">
@@ -2477,17 +2177,32 @@
               </div>
             </div>
           </div>
-<a data-name="1554167611%2FFunctions%2F-1238997634" anchor-label="toFixedPositionAdminMessage" id="1554167611%2FFunctions%2F-1238997634" data-filterable-set=":core:repository/commonMain"></a>
+<a data-name="-1377471520%2FFunctions%2F-1238997634" anchor-label="routingErrorOrNull" id="-1377471520%2FFunctions%2F-1238997634" data-filterable-set=":core:repository/commonMain"></a>
           <div class="table-row table-row_content" data-filterable-current=":core:repository/commonMain" data-filterable-set=":core:repository/commonMain">
             <div class="main-subrow keyValue ">
               <div class=""><span class="inline-flex">
-                  <div><a href="to-fixed-position-admin-message.html"><span>to</span><wbr><span>Fixed</span><wbr><span>Position</span><wbr><span>Admin</span><wbr><span><span>Message</span></span></a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1554167611%2FFunctions%2F-1238997634"></span>
+                  <div><a href="routing-error-or-null.html"><span>routing</span><wbr><span>Error</span><wbr><span>Or</span><wbr><span><span>Null</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-1377471520%2FFunctions%2F-1238997634"></span>
                     <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
                   </span></span></div>
               <div>
                 <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">fun </span><a href="../../../core/model/org.meshtastic.core.model/-position/index.html">Position</a><span class="token punctuation">.</span><a href="to-fixed-position-admin-message.html"><span class="token function">toFixedPositionAdminMessage</span></a><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token operator">: </span><span data-unresolved-link="org.meshtastic.proto/AdminMessage///PointingToDeclaration/">AdminMessage</span></div><div class="brief "><p class="paragraph">Builds the device admin command for setting or removing a fixed position.</p></div></div></div>
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">fun </span><span data-unresolved-link="org.meshtastic.sdk/AdminResult///PointingToDeclaration/">AdminResult</span><span class="token operator">&lt;</span><span class="token operator">*</span><span class="token operator">&gt;</span><span class="token punctuation">.</span><a href="routing-error-or-null.html"><span class="token function">routingErrorOrNull</span></a><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-int/index.html">Int</a><span class="token operator">?</span></div><div class="brief "><p class="paragraph">The routing error a failed RPC carries; null for success, a timeout and a lost link.</p></div><div class="symbol monospace"><span class="token keyword">fun </span><span data-unresolved-link="org.meshtastic.sdk/SendOutcome///PointingToDeclaration/">SendOutcome</span><span class="token punctuation">.</span><a href="routing-error-or-null.html"><span class="token function">routingErrorOrNull</span></a><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-int/index.html">Int</a><span class="token operator">?</span></div><div class="brief "><p class="paragraph">The routing error a failed send carries; null for success and for failures the mesh did not report.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="2077533023%2FFunctions%2F-1238997634" anchor-label="runInSession" id="2077533023%2FFunctions%2F-1238997634" data-filterable-set=":core:repository/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":core:repository/commonMain" data-filterable-set=":core:repository/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="run-in-session.html"><span>run</span><wbr><span>In</span><wbr><span><span>Session</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="2077533023%2FFunctions%2F-1238997634"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">suspend </span><span class="token keyword">fun </span><a href="-radio-session-authority/index.html">RadioSessionAuthority</a><span class="token punctuation">.</span><a href="run-in-session.html"><span class="token function">runInSession</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">session<span class="token operator">: </span><a href="-radio-session-context/index.html">RadioSessionContext</a><span class="token punctuation">, </span></span><span class="parameter ">block<span class="token operator">: </span><span class="token keyword">suspend </span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token operator"> -&gt; </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-unit/index.html">Unit</a></span></span><span class="token punctuation">)</span><span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-boolean/index.html">Boolean</a></div><div class="brief "><p class="paragraph">Runs <a href="run-in-session.html">block</a> as a child of <a href="run-in-session.html">session</a>'s scope and returns true, or false when the session is closed or closes first. Teardown cancels <a href="run-in-session.html">block</a>; the caller's cancellation cancels it too. A failure in <a href="run-in-session.html">block</a> reaches the caller.</p></div></div></div>
                 </div>
               </div>
             </div>
@@ -2518,6 +2233,21 @@
               <div>
                 <div class="title">
                   <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">fun </span><a href="-map-filter-prefs/index.html">MapFilterPrefs</a><span class="token punctuation">.</span><a href="to-node-map-filter.html"><span class="token function">toNodeMapFilter</span></a><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token operator">: </span><a href="../../../core/model/org.meshtastic.core.model/-node-map-filter/index.html">NodeMapFilter</a></div><div class="brief "><p class="paragraph">The node-level part of these filters, for views that draw nodes without the map's filter sheet.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="500867969%2FFunctions%2F-1238997634" anchor-label="toNodeRequest" id="500867969%2FFunctions%2F-1238997634" data-filterable-set=":core:repository/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":core:repository/commonMain" data-filterable-set=":core:repository/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="to-node-request.html"><span>to</span><wbr><span>Node</span><wbr><span><span>Request</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="500867969%2FFunctions%2F-1238997634"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">fun </span><span data-unresolved-link="org.meshtastic.sdk/MessageHandle///PointingToDeclaration/">MessageHandle</span><span class="token punctuation">.</span><a href="to-node-request.html"><span class="token function">toNodeRequest</span></a><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token operator">: </span><a href="-node-request/index.html">NodeRequest</a></div><div class="brief "><p class="paragraph">Tracks <span data-unresolved-link="org.meshtastic.sdk/MessageHandle/await/#/PointingToDeclaration/">MessageHandle.await</span> as a <a href="-node-request/index.html">NodeRequest</a>.</p></div></div></div>
                 </div>
               </div>
             </div>

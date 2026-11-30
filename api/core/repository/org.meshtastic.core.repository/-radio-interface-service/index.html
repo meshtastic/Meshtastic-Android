@@ -93,10 +93,10 @@
   <div class="breadcrumbs"><a href="../../index.html">core-repository</a><span class="delimiter">/</span><a href="../index.html">org.meshtastic.core.repository</a><span class="delimiter">/</span><span class="current">RadioInterfaceService</span></div>
   <div class="cover ">
     <h1 class="cover"><span>Radio</span><wbr><span>Interface</span><wbr><span><span>Service</span></span></h1>
-    <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">interface </span><a href="index.html">RadioInterfaceService</a> : <a href="../-radio-transport-callback/index.html">RadioTransportCallback</a>, <a href="../-radio-session-authority/index.html">RadioSessionAuthority</a>, <a href="../-radio-transport-writer/index.html">RadioTransportWriter</a><span class="source-link-wrapper"><span class="source-link" data-element-type="source-link">(<a href="https://github.com/meshtastic/Meshtastic-Android/blob/main/core/repository/src/commonMain/kotlin/org/meshtastic/core/repository/RadioInterfaceService.kt#L115">source</a>)</span></span></div><p class="paragraph">Interface for the low-level radio interface that handles raw byte communication.</p><p class="paragraph">This is the <strong>transport layer</strong> — it manages the raw hardware connection (BLE, TCP, Serial, USB) to a Meshtastic radio. Its <a href="connection-state.html">connectionState</a> reflects whether the physical link is up or down, <strong>before</strong> any handshake or config-loading logic is applied.</p><p class="paragraph"><strong>Important:</strong> UI and feature modules should <strong>never</strong> observe <a href="connection-state.html">connectionState</a> directly. Instead, they should use <a href="../-service-repository/connection-state.html">ServiceRepository.connectionState</a>, which is the canonical app-level connection state that accounts for handshake progress, light-sleep policy, and other higher-level concerns. The only legitimate consumer of this transport-level flow is <a href="../-mesh-connection-manager/index.html">MeshConnectionManager</a>, which bridges transport state changes into the app-level <a href="../-service-repository/connection-state.html">ServiceRepository.connectionState</a>.</p><h4 class="tableheader">See also</h4><div class="table"><div class="table-row table-row_content" data-filterable-current=":core:repository/commonMain" data-filterable-set=":core:repository/commonMain"><div class="main-subrow keyValue "><div class=""><span class="inline-flex"><div><a href="../-service-repository/connection-state.html"><span>Service</span><wbr><span>Repository.</span><wbr><span>connection</span><wbr><span><span>State</span></span></a></div></span></div><div></div></div></div></div></div></div>
+    <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">interface </span><a href="index.html">RadioInterfaceService</a> : <a href="../-radio-session-authority/index.html">RadioSessionAuthority</a><span class="source-link-wrapper"><span class="source-link" data-element-type="source-link">(<a href="https://github.com/meshtastic/Meshtastic-Android/blob/main/core/repository/src/commonMain/kotlin/org/meshtastic/core/repository/RadioInterfaceService.kt#L96">source</a>)</span></span></div><p class="paragraph">The selected radio and its SDK client: device selection, session admission and the per-session SDK clients.</p><p class="paragraph">The SDK client owns connecting and reconnecting. This service builds one client per selected device, starts and stops it, nudges it when the environment recovers, and derives <a href="../-service-repository/connection-state.html">ServiceRepository.connectionState</a> from the client's <span data-unresolved-link="org.meshtastic.sdk/ConnectionState///PointingToDeclaration/">org.meshtastic.sdk.ConnectionState</span> and the installed snapshot, which is what UI and features observe.</p></div></div>
   </div>
   <div class="tabbedcontent">
-    <div class="tabs-section" tabs-section="tabs-section"><button class="section-tab" data-active="" data-togglable="CONSTRUCTOR,TYPE,PROPERTY,FUNCTION">Members</button></div>
+    <div class="tabs-section" tabs-section="tabs-section"><button class="section-tab" data-active="" data-togglable="CONSTRUCTOR,TYPE,PROPERTY,FUNCTION">Members</button><button class="section-tab" data-togglable="CONSTRUCTOR,TYPE,PROPERTY,FUNCTION,EXTENSION_PROPERTY,EXTENSION_FUNCTION">Members &amp; Extensions</button></div>
     <div class="tabs-section-body">
       <div data-togglable="PROPERTY">
         <h2 class="tableheader">Properties</h2>
@@ -110,7 +110,7 @@
                   </span></span></div>
               <div>
                 <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">abstract </span><span class="token keyword">val </span><a href="../-radio-session-authority/active-session.html">activeSession</a><span class="token operator">: </span><span data-unresolved-link="kotlinx.coroutines.flow/StateFlow///PointingToDeclaration/">StateFlow</span><span class="token operator">&lt;</span><a href="../-radio-session-context/index.html">RadioSessionContext</a><span class="token operator">?</span><span class="token operator">&gt;</span></div><div class="brief "><p class="paragraph">The transport session that still owns lifecycle completion, or null after teardown drains every admitted operation. Implementations close admission before teardown, so <a href="../-radio-session-authority/is-session-active.html">isSessionActive</a> and the run helpers reject new work immediately even while this flow temporarily retains the draining session.</p></div></div></div>
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">abstract </span><span class="token keyword">val </span><a href="../-radio-session-authority/active-session.html">activeSession</a><span class="token operator">: </span><span data-unresolved-link="kotlinx.coroutines.flow/StateFlow///PointingToDeclaration/">StateFlow</span><span class="token operator">&lt;</span><a href="../-radio-session-context/index.html">RadioSessionContext</a><span class="token operator">?</span><span class="token operator">&gt;</span></div><div class="brief "><p class="paragraph">The radio session that still owns lifecycle completion, or null once teardown has joined its scope's work. The session collector's inline handlers can still be finishing then; they are joined when the link closes.</p></div></div></div>
                 </div>
               </div>
             </div>
@@ -125,22 +125,7 @@
                   </span></span></div>
               <div>
                 <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">abstract </span><span class="token keyword">val </span><a href="connection-error.html">connectionError</a><span class="token operator">: </span><span data-unresolved-link="kotlinx.coroutines.flow/Flow///PointingToDeclaration/">Flow</span><span class="token operator">&lt;</span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token operator">&gt;</span></div><div class="brief "><p class="paragraph">Flow of user-facing connection error messages (e.g. permission failures).</p></div></div></div>
-                </div>
-              </div>
-            </div>
-          </div>
-<a data-name="2035518887%2FProperties%2F-1238997634" anchor-label="connectionState" id="2035518887%2FProperties%2F-1238997634" data-filterable-set=":core:repository/commonMain"></a>
-          <div class="table-row table-row_content" data-filterable-current=":core:repository/commonMain" data-filterable-set=":core:repository/commonMain">
-            <div class="main-subrow keyValue ">
-              <div class=""><span class="inline-flex">
-                  <div><a href="connection-state.html"><span>connection</span><wbr><span><span>State</span></span></a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="2035518887%2FProperties%2F-1238997634"></span>
-                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
-                  </span></span></div>
-              <div>
-                <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">abstract </span><span class="token keyword">val </span><a href="connection-state.html">connectionState</a><span class="token operator">: </span><span data-unresolved-link="kotlinx.coroutines.flow/StateFlow///PointingToDeclaration/">StateFlow</span><span class="token operator">&lt;</span><a href="../../../../core/model/org.meshtastic.core.model/-connection-state/index.html">ConnectionState</a><span class="token operator">&gt;</span></div><div class="brief "><p class="paragraph">Transport-level connection state of the radio hardware.</p></div></div></div>
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">abstract </span><span class="token keyword">val </span><a href="connection-error.html">connectionError</a><span class="token operator">: </span><span data-unresolved-link="kotlinx.coroutines.flow/Flow///PointingToDeclaration/">Flow</span><span class="token operator">&lt;</span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token operator">&gt;</span></div><div class="brief "><p class="paragraph">Flow of user-facing connection error messages (e.g. a radio that gave its slot to another client).</p></div></div></div>
                 </div>
               </div>
             </div>
@@ -205,36 +190,6 @@
               </div>
             </div>
           </div>
-<a data-name="110727989%2FProperties%2F-1238997634" anchor-label="receivedData" id="110727989%2FProperties%2F-1238997634" data-filterable-set=":core:repository/commonMain"></a>
-          <div class="table-row table-row_content" data-filterable-current=":core:repository/commonMain" data-filterable-set=":core:repository/commonMain">
-            <div class="main-subrow keyValue ">
-              <div class=""><span class="inline-flex">
-                  <div><a href="received-data.html"><span>received</span><wbr><span><span>Data</span></span></a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="110727989%2FProperties%2F-1238997634"></span>
-                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
-                  </span></span></div>
-              <div>
-                <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">abstract </span><span class="token keyword">val </span><a href="received-data.html">receivedData</a><span class="token operator">: </span><span data-unresolved-link="kotlinx.coroutines.flow/Flow///PointingToDeclaration/">Flow</span><span class="token operator">&lt;</span><a href="../-received-radio-frame/index.html">ReceivedRadioFrame</a><span class="token operator">&gt;</span></div><div class="brief "><p class="paragraph">Flow of raw data received from the radio, bound to the transport session that admitted each frame.</p></div></div></div>
-                </div>
-              </div>
-            </div>
-          </div>
-<a data-name="1463853633%2FProperties%2F-1238997634" anchor-label="serviceScope" id="1463853633%2FProperties%2F-1238997634" data-filterable-set=":core:repository/commonMain"></a>
-          <div class="table-row table-row_content" data-filterable-current=":core:repository/commonMain" data-filterable-set=":core:repository/commonMain">
-            <div class="main-subrow keyValue ">
-              <div class=""><span class="inline-flex">
-                  <div><a href="service-scope.html"><span>service</span><wbr><span><span>Scope</span></span></a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1463853633%2FProperties%2F-1238997634"></span>
-                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
-                  </span></span></div>
-              <div>
-                <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">abstract </span><span class="token keyword">val </span><a href="service-scope.html">serviceScope</a><span class="token operator">: </span><span data-unresolved-link="kotlinx.coroutines/CoroutineScope///PointingToDeclaration/">CoroutineScope</span></div><div class="brief "><p class="paragraph">The scope in which interface-related coroutines should run.</p></div></div></div>
-                </div>
-              </div>
-            </div>
-          </div>
 <a data-name="-1598957876%2FProperties%2F-1238997634" anchor-label="sessionGeneration" id="-1598957876%2FProperties%2F-1238997634" data-filterable-set=":core:repository/commonMain"></a>
           <div class="table-row table-row_content" data-filterable-current=":core:repository/commonMain" data-filterable-set=":core:repository/commonMain">
             <div class="main-subrow keyValue ">
@@ -245,7 +200,7 @@
                   </span></span></div>
               <div>
                 <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">abstract </span><span class="token keyword">val </span><a href="session-generation.html">sessionGeneration</a><span class="token operator">: </span><span data-unresolved-link="kotlinx.coroutines.flow/StateFlow///PointingToDeclaration/">StateFlow</span><span class="token operator">&lt;</span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-long/index.html">Long</a><span class="token operator">&gt;</span></div><div class="brief "><p class="paragraph">Monotonically increasing generation bumped on every transport start (including same-address reconnect). Consumers use this to discard state retained from a previous transport instance. Stub implementations that never start a real transport expose a constant zero flow.</p></div></div></div>
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">abstract </span><span class="token keyword">val </span><a href="session-generation.html">sessionGeneration</a><span class="token operator">: </span><span data-unresolved-link="kotlinx.coroutines.flow/StateFlow///PointingToDeclaration/">StateFlow</span><span class="token operator">&lt;</span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-long/index.html">Long</a><span class="token operator">&gt;</span></div><div class="brief "><p class="paragraph">Monotonically increasing generation bumped on every app session, one per SDK session, a reconnect included. Consumers use this to discard state retained from a previous session. Stub implementations expose a constant zero flow.</p></div></div></div>
                 </div>
               </div>
             </div>
@@ -265,26 +220,56 @@
               </div>
             </div>
           </div>
-<a data-name="670993023%2FProperties%2F-1238997634" anchor-label="transportStatus" id="670993023%2FProperties%2F-1238997634" data-filterable-set=":core:repository/commonMain"></a>
-          <div class="table-row table-row_content" data-filterable-current=":core:repository/commonMain" data-filterable-set=":core:repository/commonMain">
-            <div class="main-subrow keyValue ">
-              <div class=""><span class="inline-flex">
-                  <div><a href="transport-status.html"><span>transport</span><wbr><span><span>Status</span></span></a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="670993023%2FProperties%2F-1238997634"></span>
-                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
-                  </span></span></div>
-              <div>
-                <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">abstract </span><span class="token keyword">val </span><a href="transport-status.html">transportStatus</a><span class="token operator">: </span><span data-unresolved-link="kotlinx.coroutines.flow/StateFlow///PointingToDeclaration/">StateFlow</span><span class="token operator">&lt;</span><a href="../../../../core/model/org.meshtastic.core.model/-transport-status/index.html">TransportStatus</a><span class="token operator">?</span><span class="token operator">&gt;</span></div><div class="brief "><p class="paragraph">What the selected device's connection is doing and why it last failed, as reported through <a href="../-radio-transport-callback/on-status.html">RadioTransportCallback.onStatus</a>. Null when nothing has been reported since the last explicit disconnect or device switch.</p></div></div></div>
-                </div>
-              </div>
-            </div>
-          </div>
         </div>
       </div>
       <div data-togglable="FUNCTION">
         <h2 class="tableheader">Functions</h2>
-        <div class="table"><a data-name="-1570948624%2FFunctions%2F-1238997634" anchor-label="connect" id="-1570948624%2FFunctions%2F-1238997634" data-filterable-set=":core:repository/commonMain"></a>
+        <div class="table"><a data-name="-1302698002%2FFunctions%2F-1238997634" anchor-label="adminForSession" id="-1302698002%2FFunctions%2F-1238997634" data-filterable-set=":core:repository/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":core:repository/commonMain" data-filterable-set=":core:repository/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="admin-for-session.html"><span>admin</span><wbr><span>For</span><wbr><span><span>Session</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-1302698002%2FFunctions%2F-1238997634"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">open </span><span class="token keyword">fun </span><a href="admin-for-session.html"><span class="token function">adminForSession</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">session<span class="token operator">: </span><a href="../-radio-session-context/index.html">RadioSessionContext</a></span></span><span class="token punctuation">)</span><span class="token operator">: </span><span data-unresolved-link="org.meshtastic.sdk/AdminApi///PointingToDeclaration/">AdminApi</span><span class="token operator">?</span></div><div class="brief "><p class="paragraph">Captures the SDK admin API for a single active radio session.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="1598555739%2FFunctions%2F-1238997634" anchor-label="adminSessionStatus" id="1598555739%2FFunctions%2F-1238997634" data-filterable-set=":core:repository/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":core:repository/commonMain" data-filterable-set=":core:repository/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="admin-session-status.html"><span>admin</span><wbr><span>Session</span><wbr><span><span>Status</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1598555739%2FFunctions%2F-1238997634"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">open </span><span class="token keyword">fun </span><a href="admin-session-status.html"><span class="token function">adminSessionStatus</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">node<span class="token operator">: </span><span data-unresolved-link="org.meshtastic.sdk/NodeId///PointingToDeclaration/">NodeId</span></span></span><span class="token punctuation">)</span><span class="token operator">: </span><span data-unresolved-link="kotlinx.coroutines.flow/Flow///PointingToDeclaration/">Flow</span><span class="token operator">&lt;</span><span data-unresolved-link="org.meshtastic.sdk/AdminSessionStatus///PointingToDeclaration/">AdminSessionStatus</span><span class="token operator">&gt;</span></div><div class="brief "><p class="paragraph">Observes per-node admin status across radio session changes.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-654293672%2FFunctions%2F-1238997634" anchor-label="clientForSession" id="-654293672%2FFunctions%2F-1238997634" data-filterable-set=":core:repository/commonMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":core:repository/commonMain" data-filterable-set=":core:repository/commonMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="client-for-session.html"><span>client</span><wbr><span>For</span><wbr><span><span>Session</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-654293672%2FFunctions%2F-1238997634"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">open </span><span class="token keyword">fun </span><a href="client-for-session.html"><span class="token function">clientForSession</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">session<span class="token operator">: </span><a href="../-radio-session-context/index.html">RadioSessionContext</a></span></span><span class="token punctuation">)</span><span class="token operator">: </span><span data-unresolved-link="org.meshtastic.sdk/RadioClient///PointingToDeclaration/">RadioClient</span><span class="token operator">?</span></div><div class="brief "><p class="paragraph">Captures the SDK client for a single active radio session, or null once <a href="client-for-session.html">session</a> no longer owns admission.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-1570948624%2FFunctions%2F-1238997634" anchor-label="connect" id="-1570948624%2FFunctions%2F-1238997634" data-filterable-set=":core:repository/commonMain"></a>
           <div class="table-row table-row_content" data-filterable-current=":core:repository/commonMain" data-filterable-set=":core:repository/commonMain">
             <div class="main-subrow keyValue ">
               <div class=""><span class="inline-flex">
@@ -294,22 +279,22 @@
                   </span></span></div>
               <div>
                 <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">abstract </span><span class="token keyword">fun </span><a href="connect.html"><span class="token function">connect</span></a><span class="token punctuation">(</span><span class="token punctuation">)</span></div><div class="brief "><p class="paragraph">Initiates the connection to the radio.</p></div></div></div>
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">abstract </span><span class="token keyword">fun </span><a href="connect.html"><span class="token function">connect</span></a><span class="token punctuation">(</span><span class="token punctuation">)</span></div><div class="brief "><p class="paragraph">Connects the selected radio: starts its client, or asks a client waiting out a reconnect backoff to try now. A client that failed or was disconnected is replaced by a fresh one.</p></div></div></div>
                 </div>
               </div>
             </div>
           </div>
-<a data-name="68467253%2FFunctions%2F-1238997634" anchor-label="consumeGattCacheInvalidationRequest" id="68467253%2FFunctions%2F-1238997634" data-filterable-set=":core:repository/commonMain"></a>
+<a data-name="-1099280918%2FFunctions%2F-1238997634" anchor-label="deliverMqttProxy" id="-1099280918%2FFunctions%2F-1238997634" data-filterable-set=":core:repository/commonMain"></a>
           <div class="table-row table-row_content" data-filterable-current=":core:repository/commonMain" data-filterable-set=":core:repository/commonMain">
             <div class="main-subrow keyValue ">
               <div class=""><span class="inline-flex">
-                  <div><a href="consume-gatt-cache-invalidation-request.html"><span>consume</span><wbr><span>Gatt</span><wbr><span>Cache</span><wbr><span>Invalidation</span><wbr><span><span>Request</span></span></a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="68467253%2FFunctions%2F-1238997634"></span>
+                  <div><a href="deliver-mqtt-proxy.html"><span>deliver</span><wbr><span>Mqtt</span><wbr><span><span>Proxy</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-1099280918%2FFunctions%2F-1238997634"></span>
                     <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
                   </span></span></div>
               <div>
                 <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">abstract </span><span class="token keyword">fun </span><a href="consume-gatt-cache-invalidation-request.html"><span class="token function">consumeGattCacheInvalidationRequest</span></a><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-boolean/index.html">Boolean</a></div><div class="brief "><p class="paragraph">Consumes and returns the GATT cache invalidation request. Returns <code class="lang-kotlin">true</code> exactly once after <a href="request-gatt-cache-invalidation-on-next-connect.html">requestGattCacheInvalidationOnNextConnect</a> was called, then resets to <code class="lang-kotlin">false</code>.</p></div></div></div>
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">open </span><span class="token keyword">suspend </span><span class="token keyword">fun </span><a href="deliver-mqtt-proxy.html"><span class="token function">deliverMqttProxy</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">message<span class="token operator">: </span><span data-unresolved-link="org.meshtastic.proto/MqttClientProxyMessage///PointingToDeclaration/">MqttClientProxyMessage</span></span></span><span class="token punctuation">)</span><span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-boolean/index.html">Boolean</a></div><div class="brief "><p class="paragraph">Hands a broker message to the active session's MQTT client proxy; false when no session can take it.</p></div></div></div>
                 </div>
               </div>
             </div>
@@ -324,7 +309,7 @@
                   </span></span></div>
               <div>
                 <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">abstract </span><span class="token keyword">suspend </span><span class="token keyword">fun </span><a href="disconnect.html"><span class="token function">disconnect</span></a><span class="token punctuation">(</span><span class="token punctuation">)</span></div><div class="brief "><p class="paragraph">Explicitly tears down the active transport, sending a polite <code class="lang-kotlin">ToRadio(disconnect = true)</code> goodbye frame first when a transport is live. Safe to call when nothing is connected — implementations must no-op in that case. Suspends until the teardown completes.</p></div></div></div>
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">abstract </span><span class="token keyword">suspend </span><span class="token keyword">fun </span><a href="disconnect.html"><span class="token function">disconnect</span></a><span class="token punctuation">(</span><span class="token punctuation">)</span></div><div class="brief "><p class="paragraph">Revokes app session admission and disconnects the selected radio's client after its session work drains. Safe to call with nothing connected. Suspends until teardown completes.</p></div></div></div>
                 </div>
               </div>
             </div>
@@ -344,21 +329,6 @@
               </div>
             </div>
           </div>
-<a data-name="2095312647%2FFunctions%2F-1238997634" anchor-label="handleFromRadio" id="2095312647%2FFunctions%2F-1238997634" data-filterable-set=":core:repository/commonMain"></a>
-          <div class="table-row table-row_content" data-filterable-current=":core:repository/commonMain" data-filterable-set=":core:repository/commonMain">
-            <div class="main-subrow keyValue ">
-              <div class=""><span class="inline-flex">
-                  <div><a href="../-radio-transport-callback/handle-from-radio.html"><span>handle</span><wbr><span>From</span><wbr><span><span>Radio</span></span></a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="2095312647%2FFunctions%2F-1238997634"></span>
-                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
-                  </span></span></div>
-              <div>
-                <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">abstract </span><span class="token keyword">fun </span><a href="../-radio-transport-callback/handle-from-radio.html"><span class="token function">handleFromRadio</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">bytes<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-byte-array/index.html">ByteArray</a></span></span><span class="token punctuation">)</span></div><div class="brief "><p class="paragraph">Called when the transport has received raw data from the radio.</p></div></div></div>
-                </div>
-              </div>
-            </div>
-          </div>
 <a data-name="1340497799%2FFunctions%2F-1238997634" anchor-label="isSessionActive" id="1340497799%2FFunctions%2F-1238997634" data-filterable-set=":core:repository/commonMain"></a>
           <div class="table-row table-row_content" data-filterable-current=":core:repository/commonMain" data-filterable-set=":core:repository/commonMain">
             <div class="main-subrow keyValue ">
@@ -369,52 +339,37 @@
                   </span></span></div>
               <div>
                 <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">abstract </span><span class="token keyword">fun </span><a href="../-radio-session-authority/is-session-active.html"><span class="token function">isSessionActive</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">session<span class="token operator">: </span><a href="../-radio-session-context/index.html">RadioSessionContext</a></span></span><span class="token punctuation">)</span><span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-boolean/index.html">Boolean</a></div><div class="brief "><p class="paragraph">Returns whether <a href="../-radio-session-authority/is-session-active.html">session</a> still owns transport admission. Implementations must make this reflect the admission gate, not only <a href="../-radio-session-authority/active-session.html">activeSession</a>, because the draining session may remain published after new work is rejected.</p></div></div></div>
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">abstract </span><span class="token keyword">fun </span><a href="../-radio-session-authority/is-session-active.html"><span class="token function">isSessionActive</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">session<span class="token operator">: </span><a href="../-radio-session-context/index.html">RadioSessionContext</a></span></span><span class="token punctuation">)</span><span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-boolean/index.html">Boolean</a></div><div class="brief "><p class="paragraph">Whether <a href="../-radio-session-authority/is-session-active.html">session</a> still owns admission; false once teardown starts, while <a href="../-radio-session-authority/active-session.html">activeSession</a> still holds it.</p></div></div></div>
                 </div>
               </div>
             </div>
           </div>
-<a data-name="798866313%2FFunctions%2F-1238997634" anchor-label="onConnect" id="798866313%2FFunctions%2F-1238997634" data-filterable-set=":core:repository/commonMain"></a>
+<a data-name="-1663129764%2FFunctions%2F-1238997634" anchor-label="reportReceiveActivity" id="-1663129764%2FFunctions%2F-1238997634" data-filterable-set=":core:repository/commonMain"></a>
           <div class="table-row table-row_content" data-filterable-current=":core:repository/commonMain" data-filterable-set=":core:repository/commonMain">
             <div class="main-subrow keyValue ">
               <div class=""><span class="inline-flex">
-                  <div><a href="../-radio-transport-callback/on-connect.html"><span>on</span><wbr><span><span>Connect</span></span></a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="798866313%2FFunctions%2F-1238997634"></span>
+                  <div><a href="report-receive-activity.html"><span>report</span><wbr><span>Receive</span><wbr><span><span>Activity</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-1663129764%2FFunctions%2F-1238997634"></span>
                     <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
                   </span></span></div>
               <div>
                 <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">abstract </span><span class="token keyword">fun </span><a href="../-radio-transport-callback/on-connect.html"><span class="token function">onConnect</span></a><span class="token punctuation">(</span><span class="token punctuation">)</span></div><div class="brief "><p class="paragraph">Called when the transport has successfully established a connection.</p></div></div></div>
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">open </span><span class="token keyword">fun </span><a href="report-receive-activity.html"><span class="token function">reportReceiveActivity</span></a><span class="token punctuation">(</span><span class="token punctuation">)</span></div><div class="brief "><p class="paragraph">Reports one frame received from the radio on <a href="mesh-activity.html">meshActivity</a>.</p></div></div></div>
                 </div>
               </div>
             </div>
           </div>
-<a data-name="576527575%2FFunctions%2F-1238997634" anchor-label="onDisconnect" id="576527575%2FFunctions%2F-1238997634" data-filterable-set=":core:repository/commonMain"></a>
+<a data-name="1507765269%2FFunctions%2F-1238997634" anchor-label="reportSendActivity" id="1507765269%2FFunctions%2F-1238997634" data-filterable-set=":core:repository/commonMain"></a>
           <div class="table-row table-row_content" data-filterable-current=":core:repository/commonMain" data-filterable-set=":core:repository/commonMain">
             <div class="main-subrow keyValue ">
               <div class=""><span class="inline-flex">
-                  <div><a href="../-radio-transport-callback/on-disconnect.html"><span>on</span><wbr><span><span>Disconnect</span></span></a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="576527575%2FFunctions%2F-1238997634"></span>
+                  <div><a href="report-send-activity.html"><span>report</span><wbr><span>Send</span><wbr><span><span>Activity</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1507765269%2FFunctions%2F-1238997634"></span>
                     <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
                   </span></span></div>
               <div>
                 <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">abstract </span><span class="token keyword">fun </span><a href="../-radio-transport-callback/on-disconnect.html"><span class="token function">onDisconnect</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">isPermanent<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-boolean/index.html">Boolean</a><span class="token punctuation">, </span></span><span class="parameter ">errorMessage<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token operator">?</span><span class="token operator"> = </span>null<span class="token punctuation">, </span></span><span class="parameter ">reason<span class="token operator">: </span><a href="../-transport-disconnect-reason/index.html">TransportDisconnectReason</a><span class="token operator">?</span><span class="token operator"> = </span>null</span></span><span class="token punctuation">)</span></div><div class="brief "><p class="paragraph">Called when the transport has disconnected.</p></div></div></div>
-                </div>
-              </div>
-            </div>
-          </div>
-<a data-name="173459159%2FFunctions%2F-1238997634" anchor-label="onStatus" id="173459159%2FFunctions%2F-1238997634" data-filterable-set=":core:repository/commonMain"></a>
-          <div class="table-row table-row_content" data-filterable-current=":core:repository/commonMain" data-filterable-set=":core:repository/commonMain">
-            <div class="main-subrow keyValue ">
-              <div class=""><span class="inline-flex">
-                  <div><a href="../-radio-transport-callback/on-status.html"><span>on</span><wbr><span><span>Status</span></span></a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="173459159%2FFunctions%2F-1238997634"></span>
-                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
-                  </span></span></div>
-              <div>
-                <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">open </span><span class="token keyword">fun </span><a href="../-radio-transport-callback/on-status.html"><span class="token function">onStatus</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">status<span class="token operator">: </span><a href="../../../../core/model/org.meshtastic.core.model/-transport-status/index.html">TransportStatus</a></span></span><span class="token punctuation">)</span></div><div class="brief "><p class="paragraph">Called as a connection attempt moves through its phases, fails or schedules a retry. Transports that have no phases worth showing never call it.</p></div></div></div>
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">open </span><span class="token keyword">fun </span><a href="report-send-activity.html"><span class="token function">reportSendActivity</span></a><span class="token punctuation">(</span><span class="token punctuation">)</span></div><div class="brief "><p class="paragraph">Reports one packet the app queued for the radio on <a href="mesh-activity.html">meshActivity</a>.</p></div></div></div>
                 </div>
               </div>
             </div>
@@ -429,97 +384,67 @@
                   </span></span></div>
               <div>
                 <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">abstract </span><span class="token keyword">fun </span><a href="request-gatt-cache-invalidation-on-next-connect.html"><span class="token function">requestGattCacheInvalidationOnNextConnect</span></a><span class="token punctuation">(</span><span class="token punctuation">)</span></div><div class="brief "><p class="paragraph">Requests that the next BLE transport connection invalidates Android's GATT service cache before service discovery. Used after OTA firmware updates where the device reboots with a potentially different BLE service table on the same MAC address.</p></div></div></div>
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">abstract </span><span class="token keyword">fun </span><a href="request-gatt-cache-invalidation-on-next-connect.html"><span class="token function">requestGattCacheInvalidationOnNextConnect</span></a><span class="token punctuation">(</span><span class="token punctuation">)</span></div><div class="brief "><p class="paragraph">Requests that the next Bluetooth connection refreshes Android's GATT service cache before service discovery, after a firmware update that may have changed the radio's service table on the same address. Cleared by <a href="disconnect.html">disconnect</a> and by selecting a different radio.</p></div></div></div>
                 </div>
               </div>
             </div>
           </div>
-<a data-name="1013729642%2FFunctions%2F-1238997634" anchor-label="resetReceivedBuffer" id="1013729642%2FFunctions%2F-1238997634" data-filterable-set=":core:repository/commonMain"></a>
+<a data-name="427964612%2FFunctions%2F-1238997634" anchor-label="requestNodeDbRefresh" id="427964612%2FFunctions%2F-1238997634" data-filterable-set=":core:repository/commonMain"></a>
           <div class="table-row table-row_content" data-filterable-current=":core:repository/commonMain" data-filterable-set=":core:repository/commonMain">
             <div class="main-subrow keyValue ">
               <div class=""><span class="inline-flex">
-                  <div><a href="reset-received-buffer.html"><span>reset</span><wbr><span>Received</span><wbr><span><span>Buffer</span></span></a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1013729642%2FFunctions%2F-1238997634"></span>
+                  <div><a href="request-node-db-refresh.html"><span>request</span><wbr><span>Node</span><wbr><span>Db</span><wbr><span><span>Refresh</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="427964612%2FFunctions%2F-1238997634"></span>
                     <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
                   </span></span></div>
               <div>
                 <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">abstract </span><span class="token keyword">fun </span><a href="reset-received-buffer.html"><span class="token function">resetReceivedBuffer</span></a><span class="token punctuation">(</span><span class="token punctuation">)</span></div><div class="brief "><p class="paragraph">Drains any bytes currently buffered in <a href="received-data.html">receivedData</a> without emitting them to collectors.</p></div></div></div>
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">open </span><span class="token keyword">fun </span><a href="request-node-db-refresh.html"><span class="token function">requestNodeDbRefresh</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">session<span class="token operator">: </span><a href="../-radio-session-context/index.html">RadioSessionContext</a></span></span><span class="token punctuation">)</span><span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-boolean/index.html">Boolean</a></div><div class="brief "><p class="paragraph">Queues a nodes-only refresh for the admitted SDK session.</p></div></div></div>
                 </div>
               </div>
             </div>
           </div>
-<a data-name="-56383514%2FFunctions%2F-1238997634" anchor-label="restartTransport" id="-56383514%2FFunctions%2F-1238997634" data-filterable-set=":core:repository/commonMain"></a>
-          <div class="table-row table-row_content" data-filterable-current=":core:repository/commonMain" data-filterable-set=":core:repository/commonMain">
+<a data-name="2077533023%2FFunctions%2F-1238997634" anchor-label="runInSession" id="2077533023%2FFunctions%2F-1238997634" data-filterable-set=":core:repository/commonMain"></a>
+          <div class="table-row table-row_content" data-togglable="EXTENSION_FUNCTION" data-filterable-current=":core:repository/commonMain" data-filterable-set=":core:repository/commonMain">
             <div class="main-subrow keyValue ">
               <div class=""><span class="inline-flex">
-                  <div><a href="restart-transport.html"><span>restart</span><wbr><span><span>Transport</span></span></a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-56383514%2FFunctions%2F-1238997634"></span>
+                  <div><a href="../run-in-session.html"><span>run</span><wbr><span>In</span><wbr><span><span>Session</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="2077533023%2FFunctions%2F-1238997634"></span>
                     <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
                   </span></span></div>
               <div>
                 <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">abstract </span><span class="token keyword">suspend </span><span class="token keyword">fun </span><a href="restart-transport.html"><span class="token function">restartTransport</span></a><span class="token punctuation">(</span><span class="token punctuation">)</span></div><div class="brief "><p class="paragraph">Silent in-place transport restart for handshake stalls: tears down the active transport and re-establishes it in place, without touching the connection-request gate or the selected device address.</p></div></div></div>
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">suspend </span><span class="token keyword">fun </span><a href="../-radio-session-authority/index.html">RadioSessionAuthority</a><span class="token punctuation">.</span><a href="../run-in-session.html"><span class="token function">runInSession</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">session<span class="token operator">: </span><a href="../-radio-session-context/index.html">RadioSessionContext</a><span class="token punctuation">, </span></span><span class="parameter ">block<span class="token operator">: </span><span class="token keyword">suspend </span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token operator"> -&gt; </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-unit/index.html">Unit</a></span></span><span class="token punctuation">)</span><span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-boolean/index.html">Boolean</a></div><div class="brief "><p class="paragraph">Runs <a href="../run-in-session.html">block</a> as a child of <a href="../run-in-session.html">session</a>'s scope and returns true, or false when the session is closed or closes first. Teardown cancels <a href="../run-in-session.html">block</a>; the caller's cancellation cancels it too. A failure in <a href="../run-in-session.html">block</a> reaches the caller.</p></div></div></div>
                 </div>
               </div>
             </div>
           </div>
-<a data-name="-320988940%2FFunctions%2F-1238997634" anchor-label="runIfSessionActive" id="-320988940%2FFunctions%2F-1238997634" data-filterable-set=":core:repository/commonMain"></a>
+<a data-name="1846492730%2FFunctions%2F-1238997634" anchor-label="sendPaced" id="1846492730%2FFunctions%2F-1238997634" data-filterable-set=":core:repository/commonMain"></a>
           <div class="table-row table-row_content" data-filterable-current=":core:repository/commonMain" data-filterable-set=":core:repository/commonMain">
             <div class="main-subrow keyValue ">
               <div class=""><span class="inline-flex">
-                  <div><a href="../-radio-session-authority/run-if-session-active.html"><span>run</span><wbr><span>If</span><wbr><span>Session</span><wbr><span><span>Active</span></span></a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-320988940%2FFunctions%2F-1238997634"></span>
+                  <div><a href="send-paced.html"><span>send</span><wbr><span><span>Paced</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1846492730%2FFunctions%2F-1238997634"></span>
                     <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
                   </span></span></div>
               <div>
                 <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">abstract </span><span class="token keyword">fun </span><a href="../-radio-session-authority/run-if-session-active.html"><span class="token function">runIfSessionActive</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">session<span class="token operator">: </span><a href="../-radio-session-context/index.html">RadioSessionContext</a><span class="token punctuation">, </span></span><span class="parameter ">block<span class="token operator">: </span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token operator"> -&gt; </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-unit/index.html">Unit</a></span></span><span class="token punctuation">)</span><span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-boolean/index.html">Boolean</a></div><div class="brief "><p class="paragraph">Runs <a href="../-radio-session-authority/run-if-session-active.html">block</a> only while <a href="../-radio-session-authority/run-if-session-active.html">session</a> owns transport admission. Implementations must make the admission check and synchronous side effect atomic with teardown.</p></div></div></div>
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">open </span><span class="token keyword">fun </span><a href="send-paced.html"><span class="token function">sendPaced</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">session<span class="token operator">: </span><a href="../-radio-session-context/index.html">RadioSessionContext</a><span class="token punctuation">, </span></span><span class="parameter ">packet<span class="token operator">: </span><span data-unresolved-link="org.meshtastic.proto/MeshPacket///PointingToDeclaration/">MeshPacket</span></span></span><span class="token punctuation">)</span><span class="token operator">: </span><span data-unresolved-link="org.meshtastic.sdk/PacedMessageHandle///PointingToDeclaration/">PacedMessageHandle</span><span class="token operator">?</span></div><div class="brief "><p class="paragraph">Submits a mesh packet only while <a href="send-paced.html">session</a> owns transport admission.</p></div></div></div>
                 </div>
               </div>
             </div>
           </div>
-<a data-name="-555908186%2FFunctions%2F-1238997634" anchor-label="runWhileSessionActive" id="-555908186%2FFunctions%2F-1238997634" data-filterable-set=":core:repository/commonMain"></a>
+<a data-name="31235203%2FFunctions%2F-1238997634" anchor-label="sessionScope" id="31235203%2FFunctions%2F-1238997634" data-filterable-set=":core:repository/commonMain"></a>
           <div class="table-row table-row_content" data-filterable-current=":core:repository/commonMain" data-filterable-set=":core:repository/commonMain">
             <div class="main-subrow keyValue ">
               <div class=""><span class="inline-flex">
-                  <div><a href="../-radio-session-authority/run-while-session-active.html"><span>run</span><wbr><span>While</span><wbr><span>Session</span><wbr><span><span>Active</span></span></a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-555908186%2FFunctions%2F-1238997634"></span>
+                  <div><a href="../-radio-session-authority/session-scope.html"><span>session</span><wbr><span><span>Scope</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="31235203%2FFunctions%2F-1238997634"></span>
                     <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
                   </span></span></div>
               <div>
                 <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">open </span><span class="token keyword">suspend </span><span class="token keyword">fun </span><a href="../-radio-session-authority/run-while-session-active.html"><span class="token function">runWhileSessionActive</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">session<span class="token operator">: </span><a href="../-radio-session-context/index.html">RadioSessionContext</a><span class="token punctuation">, </span></span><span class="parameter ">label<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token punctuation">, </span></span><span class="parameter ">block<span class="token operator">: </span><span class="token keyword">suspend </span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token operator"> -&gt; </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-unit/index.html">Unit</a></span></span><span class="token punctuation">)</span><span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-boolean/index.html">Boolean</a></div><div class="brief "><p class="paragraph">Runs <a href="../-radio-session-authority/run-while-session-active.html">block</a> while holding the same lifecycle lease, without exposing the lease token. Implementations may serialize this convenience path to preserve handshake ordering; independently deferred work should use <a href="../-radio-session-authority/run-with-session-lease.html">runWithSessionLease</a> so it can acquire its own lease before its parent operation returns. <a href="../-radio-session-authority/run-while-session-active.html">label</a> names the operation in diagnostics and must not carry packet contents or identifiers.</p></div></div></div>
-                </div>
-              </div>
-            </div>
-          </div>
-<a data-name="-772514154%2FFunctions%2F-1238997634" anchor-label="runWithSessionLease" id="-772514154%2FFunctions%2F-1238997634" data-filterable-set=":core:repository/commonMain"></a>
-          <div class="table-row table-row_content" data-filterable-current=":core:repository/commonMain" data-filterable-set=":core:repository/commonMain">
-            <div class="main-subrow keyValue ">
-              <div class=""><span class="inline-flex">
-                  <div><a href="../-radio-session-authority/run-with-session-lease.html"><span>run</span><wbr><span>With</span><wbr><span>Session</span><wbr><span><span>Lease</span></span></a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-772514154%2FFunctions%2F-1238997634"></span>
-                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
-                  </span></span></div>
-              <div>
-                <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">abstract </span><span class="token keyword">suspend </span><span class="token keyword">fun </span><a href="../-radio-session-authority/run-with-session-lease.html"><span class="token function">runWithSessionLease</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">session<span class="token operator">: </span><a href="../-radio-session-context/index.html">RadioSessionContext</a><span class="token punctuation">, </span></span><span class="parameter ">block<span class="token operator">: </span><span class="token keyword">suspend </span><span class="token punctuation">(</span><a href="../-radio-session-lease/index.html">RadioSessionLease</a><span class="token punctuation">)</span><span class="token operator"> -&gt; </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-unit/index.html">Unit</a></span></span><span class="token punctuation">)</span><span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-boolean/index.html">Boolean</a></div><div class="brief "><p class="paragraph">Acquires a lifecycle lease for suspend <a href="../-radio-session-authority/run-with-session-lease.html">block</a>. Once admitted, teardown closes admission to later work and waits for this block to finish before publishing session completion or starting a replacement transport. <a href="../-radio-session-authority/run-with-session-lease.html">block</a> may use <a href="../-radio-session-lease/is-current.html">RadioSessionLease.isCurrent</a> for transaction-bound checks that must remain valid through commit even after teardown has closed new admission. Implementations must acquire and release the lease through the same admission state used by teardown; comparing only <a href="../-radio-session-authority/active-session.html">activeSession</a> cannot satisfy the draining contract. Callers must keep the block bounded and must not invoke transport lifecycle methods from inside it.</p></div></div></div>
-                </div>
-              </div>
-            </div>
-          </div>
-<a data-name="-1467299126%2FFunctions%2F-1238997634" anchor-label="sendToRadio" id="-1467299126%2FFunctions%2F-1238997634" data-filterable-set=":core:repository/commonMain"></a>
-          <div class="table-row table-row_content" data-filterable-current=":core:repository/commonMain" data-filterable-set=":core:repository/commonMain">
-            <div class="main-subrow keyValue ">
-              <div class=""><span class="inline-flex">
-                  <div><a href="../-radio-transport-writer/send-to-radio.html"><span>send</span><wbr><span>To</span><wbr><span><span>Radio</span></span></a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-1467299126%2FFunctions%2F-1238997634"></span>
-                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
-                  </span></span></div>
-              <div>
-                <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">open </span><span class="token keyword">fun </span><a href="../-radio-transport-writer/send-to-radio.html"><span class="token function">sendToRadio</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">bytes<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-byte-array/index.html">ByteArray</a></span></span><span class="token punctuation">)</span></div><div class="brief "><p class="paragraph">Sends <a href="../-radio-transport-writer/send-to-radio.html">bytes</a> when a transport is available; callers that need admission evidence use <a href="../-radio-transport-writer/try-send-to-radio.html">trySendToRadio</a>.</p></div></div></div>
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">abstract </span><span class="token keyword">fun </span><a href="../-radio-session-authority/session-scope.html"><span class="token function">sessionScope</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">session<span class="token operator">: </span><a href="../-radio-session-context/index.html">RadioSessionContext</a></span></span><span class="token punctuation">)</span><span class="token operator">: </span><span data-unresolved-link="kotlinx.coroutines/CoroutineScope///PointingToDeclaration/">CoroutineScope</span><span class="token operator">?</span></div><div class="brief "><p class="paragraph">The scope <a href="../-radio-session-authority/session-scope.html">session</a>'s work runs in while it owns admission, else null. Teardown cancels this scope and joins its children before <a href="../-radio-session-authority/active-session.html">activeSession</a> clears or a replacement session is admitted; a child that needs to finish (a persistence unit) runs its body under <code class="lang-kotlin">NonCancellable</code>.</p></div></div></div>
                 </div>
               </div>
             </div>
@@ -554,17 +479,17 @@
               </div>
             </div>
           </div>
-<a data-name="-2017121933%2FFunctions%2F-1238997634" anchor-label="trySendToRadio" id="-2017121933%2FFunctions%2F-1238997634" data-filterable-set=":core:repository/commonMain"></a>
+<a data-name="-1347958277%2FFunctions%2F-1238997634" anchor-label="tryLockdown" id="-1347958277%2FFunctions%2F-1238997634" data-filterable-set=":core:repository/commonMain"></a>
           <div class="table-row table-row_content" data-filterable-current=":core:repository/commonMain" data-filterable-set=":core:repository/commonMain">
             <div class="main-subrow keyValue ">
               <div class=""><span class="inline-flex">
-                  <div><a href="../-radio-transport-writer/try-send-to-radio.html"><span>try</span><wbr><span>Send</span><wbr><span>To</span><wbr><span><span>Radio</span></span></a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-2017121933%2FFunctions%2F-1238997634"></span>
+                  <div><a href="try-lockdown.html"><span>try</span><wbr><span><span>Lockdown</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-1347958277%2FFunctions%2F-1238997634"></span>
                     <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
                   </span></span></div>
               <div>
                 <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">abstract </span><span class="token keyword">fun </span><a href="../-radio-transport-writer/try-send-to-radio.html"><span class="token function">trySendToRadio</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">bytes<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-byte-array/index.html">ByteArray</a></span></span><span class="token punctuation">)</span><span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-boolean/index.html">Boolean</a></div><div class="brief "><p class="paragraph">Attempts to dispatch <a href="../-radio-transport-writer/try-send-to-radio.html">bytes</a> to the active transport.</p></div></div></div>
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">open </span><span class="token keyword">fun </span><a href="try-lockdown.html"><span class="token function">tryLockdown</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">session<span class="token operator">: </span><a href="../-radio-session-context/index.html">RadioSessionContext</a><span class="token punctuation">, </span></span><span class="parameter ">auth<span class="token operator">: </span><span data-unresolved-link="org.meshtastic.proto/LockdownAuth///PointingToDeclaration/">LockdownAuth</span></span></span><span class="token punctuation">)</span><span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-boolean/index.html">Boolean</a></div><div class="brief "><p class="paragraph">Queues authentication only while <a href="try-lockdown.html">session</a> owns the link.</p></div></div></div>
                 </div>
               </div>
             </div>

@@ -38,6 +38,8 @@ org.meshtastic.core.data.datasource
 org.meshtastic.core.data.di
 org.meshtastic.core.data.location
 org.meshtastic.core.data.manager
+org.meshtastic.core.data.radio
+org.meshtastic.core.data.radio.sim
 org.meshtastic.core.data.repository
 module:core-database
 org.meshtastic.core.database
@@ -68,7 +70,6 @@ module:core-network
 org.meshtastic.core.network
 org.meshtastic.core.network.di
 org.meshtastic.core.network.mqtt
-org.meshtastic.core.network.radio
 org.meshtastic.core.network.repository
 org.meshtastic.core.network.service
 org.meshtastic.core.network.transport
@@ -187,7 +188,6 @@ org.meshtastic.feature.messaging.navigation
 org.meshtastic.feature.messaging.translation
 org.meshtastic.feature.messaging.ui.contact
 org.meshtastic.feature.messaging.ui.sharing
-org.meshtastic.feature.messaging.worker
 module:feature-node
 org.meshtastic.feature.node.compass
 org.meshtastic.feature.node.component

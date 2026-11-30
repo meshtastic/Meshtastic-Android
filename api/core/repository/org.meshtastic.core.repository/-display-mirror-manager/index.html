@@ -93,7 +93,7 @@
   <div class="breadcrumbs"><a href="../../index.html">core-repository</a><span class="delimiter">/</span><a href="../index.html">org.meshtastic.core.repository</a><span class="delimiter">/</span><span class="current">DisplayMirrorManager</span></div>
   <div class="cover ">
     <h1 class="cover"><span>Display</span><wbr><span>Mirror</span><wbr><span><span>Manager</span></span></h1>
-    <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">interface </span><a href="index.html">DisplayMirrorManager</a><span class="source-link-wrapper"><span class="source-link" data-element-type="source-link">(<a href="https://github.com/meshtastic/Meshtastic-Android/blob/main/core/repository/src/commonMain/kotlin/org/meshtastic/core/repository/DisplayMirrorManager.kt#L30">source</a>)</span></span></div><p class="paragraph">Reassembles the chunked <span data-unresolved-link="org.meshtastic.proto/DisplayFrame///PointingToDeclaration/">DisplayFrame</span> stream from the connected device into complete framebuffer snapshots.</p><p class="paragraph">The device streams its 1bpp framebuffer as <code class="lang-kotlin">FromRadio.display_frame</code> chunks while display mirroring is enabled (see <code class="lang-kotlin">AdminMessage.set_display_mirror</code>). Chunks of one frame share a <code class="lang-kotlin">frame_id</code>; a frame is complete when <code class="lang-kotlin">offset + data.size == total_size</code>.</p></div></div>
+    <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">interface </span><a href="index.html">DisplayMirrorManager</a><span class="source-link-wrapper"><span class="source-link" data-element-type="source-link">(<a href="https://github.com/meshtastic/Meshtastic-Android/blob/main/core/repository/src/commonMain/kotlin/org/meshtastic/core/repository/DisplayMirrorManager.kt#L27">source</a>)</span></span></div><p class="paragraph">Holds the connected device's mirrored display while mirroring is enabled (see <code class="lang-kotlin">AdminMessage.set_display_mirror</code>). The SDK reassembles, validates and composites the frames; this publishes its image for the UI.</p></div></div>
   </div>
   <div class="tabbedcontent">
     <div class="tabs-section" tabs-section="tabs-section"><button class="section-tab" data-active="" data-togglable="CONSTRUCTOR,TYPE,PROPERTY,FUNCTION">Members</button></div>
@@ -110,7 +110,7 @@
                   </span></span></div>
               <div>
                 <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">abstract </span><span class="token keyword">val </span><a href="frame.html">frame</a><span class="token operator">: </span><span data-unresolved-link="kotlinx.coroutines.flow/StateFlow///PointingToDeclaration/">StateFlow</span><span class="token operator">&lt;</span><a href="../-mirror-frame/index.html">MirrorFrame</a><span class="token operator">?</span><span class="token operator">&gt;</span></div><div class="brief "><p class="paragraph">Latest completely reassembled frame, or null before the first one arrives.</p></div></div></div>
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">abstract </span><span class="token keyword">val </span><a href="frame.html">frame</a><span class="token operator">: </span><span data-unresolved-link="kotlinx.coroutines.flow/StateFlow///PointingToDeclaration/">StateFlow</span><span class="token operator">&lt;</span><span data-unresolved-link="org.meshtastic.sdk/DisplayImage///PointingToDeclaration/">DisplayImage</span><span class="token operator">?</span><span class="token operator">&gt;</span></div><div class="brief "><p class="paragraph">Latest complete frame, or null before the first one arrives.</p></div></div></div>
                 </div>
               </div>
             </div>
@@ -125,7 +125,7 @@
                   </span></span></div>
               <div>
                 <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">abstract </span><span class="token keyword">val </span><a href="palette.html">palette</a><span class="token operator">: </span><span data-unresolved-link="kotlinx.coroutines.flow/StateFlow///PointingToDeclaration/">StateFlow</span><span class="token operator">&lt;</span><a href="../-mirror-palette/index.html">MirrorPalette</a><span class="token operator">?</span><span class="token operator">&gt;</span></div><div class="brief "><p class="paragraph">Latest completely reassembled color palette, or null when the device renders monochrome.</p></div></div></div>
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">abstract </span><span class="token keyword">val </span><a href="palette.html">palette</a><span class="token operator">: </span><span data-unresolved-link="kotlinx.coroutines.flow/StateFlow///PointingToDeclaration/">StateFlow</span><span class="token operator">&lt;</span><span data-unresolved-link="org.meshtastic.proto/DisplayPalette///PointingToDeclaration/">DisplayPalette</span><span class="token operator">?</span><span class="token operator">&gt;</span></div><div class="brief "><p class="paragraph">Latest complete color palette, or null when the device renders monochrome.</p></div></div></div>
                 </div>
               </div>
             </div>
@@ -134,32 +134,32 @@
       </div>
       <div data-togglable="FUNCTION">
         <h2 class="tableheader">Functions</h2>
-        <div class="table"><a data-name="-181946874%2FFunctions%2F-1238997634" anchor-label="handleIncomingFrame" id="-181946874%2FFunctions%2F-1238997634" data-filterable-set=":core:repository/commonMain"></a>
+        <div class="table"><a data-name="635552670%2FFunctions%2F-1238997634" anchor-label="handleImage" id="635552670%2FFunctions%2F-1238997634" data-filterable-set=":core:repository/commonMain"></a>
           <div class="table-row table-row_content" data-filterable-current=":core:repository/commonMain" data-filterable-set=":core:repository/commonMain">
             <div class="main-subrow keyValue ">
               <div class=""><span class="inline-flex">
-                  <div><a href="handle-incoming-frame.html"><span>handle</span><wbr><span>Incoming</span><wbr><span><span>Frame</span></span></a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-181946874%2FFunctions%2F-1238997634"></span>
+                  <div><a href="handle-image.html"><span>handle</span><wbr><span><span>Image</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="635552670%2FFunctions%2F-1238997634"></span>
                     <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
                   </span></span></div>
               <div>
                 <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">abstract </span><span class="token keyword">fun </span><a href="handle-incoming-frame.html"><span class="token function">handleIncomingFrame</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">chunk<span class="token operator">: </span><span data-unresolved-link="org.meshtastic.proto/DisplayFrame///PointingToDeclaration/">DisplayFrame</span></span></span><span class="token punctuation">)</span></div><div class="brief "><p class="paragraph">Routes an incoming display frame chunk from the device to the reassembly state machine.</p></div></div></div>
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">abstract </span><span class="token keyword">fun </span><a href="handle-image.html"><span class="token function">handleImage</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">image<span class="token operator">: </span><span data-unresolved-link="org.meshtastic.sdk/DisplayImage///PointingToDeclaration/">DisplayImage</span></span></span><span class="token punctuation">)</span></div><div class="brief "><p class="paragraph">Publishes the SDK's current display image.</p></div></div></div>
                 </div>
               </div>
             </div>
           </div>
-<a data-name="-1256288314%2FFunctions%2F-1238997634" anchor-label="handleIncomingPalette" id="-1256288314%2FFunctions%2F-1238997634" data-filterable-set=":core:repository/commonMain"></a>
+<a data-name="-308345908%2FFunctions%2F-1238997634" anchor-label="handlePalette" id="-308345908%2FFunctions%2F-1238997634" data-filterable-set=":core:repository/commonMain"></a>
           <div class="table-row table-row_content" data-filterable-current=":core:repository/commonMain" data-filterable-set=":core:repository/commonMain">
             <div class="main-subrow keyValue ">
               <div class=""><span class="inline-flex">
-                  <div><a href="handle-incoming-palette.html"><span>handle</span><wbr><span>Incoming</span><wbr><span><span>Palette</span></span></a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-1256288314%2FFunctions%2F-1238997634"></span>
+                  <div><a href="handle-palette.html"><span>handle</span><wbr><span><span>Palette</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-308345908%2FFunctions%2F-1238997634"></span>
                     <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
                   </span></span></div>
               <div>
                 <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">abstract </span><span class="token keyword">fun </span><a href="handle-incoming-palette.html"><span class="token function">handleIncomingPalette</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">chunk<span class="token operator">: </span><span data-unresolved-link="org.meshtastic.proto/DisplayPalette///PointingToDeclaration/">DisplayPalette</span></span></span><span class="token punctuation">)</span></div><div class="brief "><p class="paragraph">Routes an incoming palette chunk from the device to the reassembly state machine.</p></div></div></div>
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">abstract </span><span class="token keyword">fun </span><a href="handle-palette.html"><span class="token function">handlePalette</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">palette<span class="token operator">: </span><span data-unresolved-link="org.meshtastic.proto/DisplayPalette///PointingToDeclaration/">DisplayPalette</span></span></span><span class="token punctuation">)</span></div><div class="brief "><p class="paragraph">Publishes a complete palette from the SDK.</p></div></div></div>
                 </div>
               </div>
             </div>
@@ -174,7 +174,7 @@
                   </span></span></div>
               <div>
                 <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">abstract </span><span class="token keyword">fun </span><a href="reset.html"><span class="token function">reset</span></a><span class="token punctuation">(</span><span class="token punctuation">)</span></div><div class="brief "><p class="paragraph">Clears all held state — latest frame, latest palette, and partial reassembly buffers. Call when a session ends or a fresh mirror UI opens, so a previous device's final screen is never shown as if live.</p></div></div></div>
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">abstract </span><span class="token keyword">fun </span><a href="reset.html"><span class="token function">reset</span></a><span class="token punctuation">(</span><span class="token punctuation">)</span></div><div class="brief "><p class="paragraph">Clears the latest frame. Call when a session ends or a fresh mirror UI opens, so a previous device's final screen is never shown as if live. The palette outlives a reset because the device sends it once per connection.</p></div></div></div>
                 </div>
               </div>
             </div>

@@ -130,21 +130,6 @@
               </div>
             </div>
           </div>
-<a data-name="-1370202897%2FProperties%2F-1628497077" anchor-label="deviceFlow" id="-1370202897%2FProperties%2F-1628497077" data-filterable-set=":core:ble/commonMain"></a>
-          <div class="table-row table-row_content" data-filterable-current=":core:ble/commonMain" data-filterable-set=":core:ble/commonMain">
-            <div class="main-subrow keyValue ">
-              <div class=""><span class="inline-flex">
-                  <div><a href="device-flow.html"><span>device</span><wbr><span><span>Flow</span></span></a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-1370202897%2FProperties%2F-1628497077"></span>
-                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
-                  </span></span></div>
-              <div>
-                <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:ble/commonMain"><div class="symbol monospace"><span class="token keyword">abstract </span><span class="token keyword">val </span><a href="device-flow.html">deviceFlow</a><span class="token operator">: </span><span data-unresolved-link="kotlinx.coroutines.flow/StateFlow///PointingToDeclaration/">StateFlow</span><span class="token operator">&lt;</span><a href="../-ble-device/index.html">BleDevice</a><span class="token operator">?</span><span class="token operator">&gt;</span></div><div class="brief "><p class="paragraph">A flow of the current device. <span data-unresolved-link="kotlinx.coroutines.flow/StateFlow///PointingToDeclaration/">StateFlow</span> semantics: replays the latest value to new collectors and conflates rapid updates.</p></div></div></div>
-                </div>
-              </div>
-            </div>
-          </div>
 <a data-name="-538029186%2FProperties%2F-1628497077" anchor-label="lastFailureCause" id="-538029186%2FProperties%2F-1628497077" data-filterable-set=":core:ble/commonMain"></a>
           <div class="table-row table-row_content" data-filterable-current=":core:ble/commonMain" data-filterable-set=":core:ble/commonMain">
             <div class="main-subrow keyValue ">
@@ -265,21 +250,6 @@
               <div>
                 <div class="title">
                   <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:ble/commonMain"><div class="symbol monospace"><span class="token keyword">abstract </span><span class="token keyword">suspend </span><span class="token keyword">fun </span><span class="token operator">&lt;</span><a href="profile.html">T</a><span class="token operator">&gt; </span><a href="profile.html"><span class="token function">profile</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">serviceUuid<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin.uuid/-uuid/index.html">Uuid</a><span class="token punctuation">, </span></span><span class="parameter ">timeout<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin.time/-duration/index.html">Duration</a><span class="token operator"> = </span>30.seconds<span class="token punctuation">, </span></span><span class="parameter ">setup<span class="token operator">: </span><span class="token keyword">suspend </span><span data-unresolved-link="kotlinx.coroutines/CoroutineScope///PointingToDeclaration/">CoroutineScope</span><span class="token punctuation">.</span><span class="token punctuation">(</span><a href="../-ble-service/index.html">BleService</a><span class="token punctuation">)</span><span class="token operator"> -&gt; </span><a href="profile.html">T</a></span></span><span class="token punctuation">)</span><span class="token operator">: </span><a href="profile.html">T</a></div><div class="brief "><p class="paragraph">Executes <a href="profile.html">setup</a> after the requested BLE profile is available. This is shared by radio, OTA, and DFU flows, so implementations should keep profile-entry setup bounded and avoid transfer-hot-path work here when a caller can reuse an already discovered <a href="../-ble-service/index.html">BleService</a>.</p></div></div></div>
-                </div>
-              </div>
-            </div>
-          </div>
-<a data-name="830702606%2FFunctions%2F-1628497077" anchor-label="requestBalancedConnectionPriority" id="830702606%2FFunctions%2F-1628497077" data-filterable-set=":core:ble/commonMain"></a>
-          <div class="table-row table-row_content" data-filterable-current=":core:ble/commonMain" data-filterable-set=":core:ble/commonMain">
-            <div class="main-subrow keyValue ">
-              <div class=""><span class="inline-flex">
-                  <div><a href="request-balanced-connection-priority.html"><span>request</span><wbr><span>Balanced</span><wbr><span>Connection</span><wbr><span><span>Priority</span></span></a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="830702606%2FFunctions%2F-1628497077"></span>
-                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
-                  </span></span></div>
-              <div>
-                <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:ble/commonMain"><div class="symbol monospace"><span class="token keyword">open </span><span class="token keyword">fun </span><a href="request-balanced-connection-priority.html"><span class="token function">requestBalancedConnectionPriority</span></a><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-boolean/index.html">Boolean</a></div><div class="brief "><p class="paragraph">Requests the platform to return to balanced BLE connection priority (default ~30–50 ms interval). Call after latency-sensitive operations (initial config drain, DFU) to reduce ongoing battery draw. Default implementation returns <code class="lang-kotlin">false</code> for platforms that don't support it.</p></div></div></div>
                 </div>
               </div>
             </div>

@@ -93,7 +93,7 @@
   <div class="breadcrumbs"><a href="../../index.html">core-testing</a><span class="delimiter">/</span><a href="../index.html">org.meshtastic.core.testing</a><span class="delimiter">/</span><span class="current">FakeRadioConfigRepository</span></div>
   <div class="cover ">
     <h1 class="cover"><span>Fake</span><wbr><span>Radio</span><wbr><span>Config</span><wbr><span><span>Repository</span></span></h1>
-    <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:testing/commonMain"><div class="symbol monospace"><span class="token keyword">class </span><a href="index.html">FakeRadioConfigRepository</a> : <a href="../-base-fake/index.html">BaseFake</a>, <a href="../../../../core/repository/org.meshtastic.core.repository/-radio-config-repository/index.html">RadioConfigRepository</a><span class="source-link-wrapper"><span class="source-link" data-element-type="source-link">(<a href="https://github.com/meshtastic/Meshtastic-Android/blob/main/core/testing/src/commonMain/kotlin/org/meshtastic/core/testing/FakeRadioConfigRepository.kt#L40">source</a>)</span></span></div><p class="paragraph">A test double for <a href="../../../../core/repository/org.meshtastic.core.repository/-radio-config-repository/index.html">RadioConfigRepository</a> backed by in-memory <span data-unresolved-link="kotlinx.coroutines.flow/MutableStateFlow///PointingToDeclaration/">kotlinx.coroutines.flow.MutableStateFlow</span>s.</p><p class="paragraph">All mutator methods update the underlying state flows synchronously so tests can observe changes immediately. <a href="device-profile-flow.html">deviceProfileFlow</a> is derived from <a href="local-config-flow.html">localConfigFlow</a>, <a href="module-config-flow.html">moduleConfigFlow</a>, and the current channel set.</p></div></div>
+    <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:testing/commonMain"><div class="symbol monospace"><span class="token keyword">class </span><a href="index.html">FakeRadioConfigRepository</a> : <a href="../-base-fake/index.html">BaseFake</a>, <a href="../../../../core/repository/org.meshtastic.core.repository/-radio-config-repository/index.html">RadioConfigRepository</a><span class="source-link-wrapper"><span class="source-link" data-element-type="source-link">(<a href="https://github.com/meshtastic/Meshtastic-Android/blob/main/core/testing/src/commonMain/kotlin/org/meshtastic/core/testing/FakeRadioConfigRepository.kt#L41">source</a>)</span></span></div><p class="paragraph">A test double for <a href="../../../../core/repository/org.meshtastic.core.repository/-radio-config-repository/index.html">RadioConfigRepository</a> backed by in-memory <span data-unresolved-link="kotlinx.coroutines.flow/MutableStateFlow///PointingToDeclaration/">kotlinx.coroutines.flow.MutableStateFlow</span>s.</p><p class="paragraph">All mutator methods update the underlying state flows synchronously so tests can observe changes immediately. <a href="device-profile-flow.html">deviceProfileFlow</a> is derived from <a href="local-config-flow.html">localConfigFlow</a>, <a href="module-config-flow.html">moduleConfigFlow</a>, and the current channel set.</p></div></div>
   </div>
   <div class="tabbedcontent">
     <div class="tabs-section" tabs-section="tabs-section"><button class="section-tab" data-active="" data-togglable="CONSTRUCTOR,TYPE,PROPERTY,FUNCTION">Members</button></div>
@@ -198,36 +198,6 @@
               </div>
             </div>
           </div>
-<a data-name="-2132666476%2FProperties%2F1783121280" anchor-label="currentDeviceUIConfig" id="-2132666476%2FProperties%2F1783121280" data-filterable-set=":core:testing/commonMain"></a>
-          <div class="table-row table-row_content" data-filterable-current=":core:testing/commonMain" data-filterable-set=":core:testing/commonMain">
-            <div class="main-subrow keyValue ">
-              <div class=""><span class="inline-flex">
-                  <div><a href="current-device-u-i-config.html"><span>current</span><wbr><span>Device</span><wbr><span><span>UIConfig</span></span></a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-2132666476%2FProperties%2F1783121280"></span>
-                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
-                  </span></span></div>
-              <div>
-                <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:testing/commonMain"><div class="symbol monospace"><span class="token keyword">val </span><a href="current-device-u-i-config.html">currentDeviceUIConfig</a><span class="token operator">: </span><span data-unresolved-link="org.meshtastic.proto/DeviceUIConfig///PointingToDeclaration/">DeviceUIConfig</span><span class="token operator">?</span></div></div></div>
-                </div>
-              </div>
-            </div>
-          </div>
-<a data-name="938522805%2FProperties%2F1783121280" anchor-label="currentFileManifest" id="938522805%2FProperties%2F1783121280" data-filterable-set=":core:testing/commonMain"></a>
-          <div class="table-row table-row_content" data-filterable-current=":core:testing/commonMain" data-filterable-set=":core:testing/commonMain">
-            <div class="main-subrow keyValue ">
-              <div class=""><span class="inline-flex">
-                  <div><a href="current-file-manifest.html"><span>current</span><wbr><span>File</span><wbr><span><span>Manifest</span></span></a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="938522805%2FProperties%2F1783121280"></span>
-                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
-                  </span></span></div>
-              <div>
-                <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:testing/commonMain"><div class="symbol monospace"><span class="token keyword">val </span><a href="current-file-manifest.html">currentFileManifest</a><span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin.collections/-list/index.html">List</a><span class="token operator">&lt;</span><span data-unresolved-link="org.meshtastic.proto/FileInfo///PointingToDeclaration/">FileInfo</span><span class="token operator">&gt;</span></div></div></div>
-                </div>
-              </div>
-            </div>
-          </div>
 <a data-name="1650256653%2FProperties%2F1783121280" anchor-label="currentLocalConfig" id="1650256653%2FProperties%2F1783121280" data-filterable-set=":core:testing/commonMain"></a>
           <div class="table-row table-row_content" data-filterable-current=":core:testing/commonMain" data-filterable-set=":core:testing/commonMain">
             <div class="main-subrow keyValue ">
@@ -239,21 +209,6 @@
               <div>
                 <div class="title">
                   <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:testing/commonMain"><div class="symbol monospace"><span class="token keyword">val </span><a href="current-local-config.html">currentLocalConfig</a><span class="token operator">: </span><span data-unresolved-link="org.meshtastic.proto/LocalConfig///PointingToDeclaration/">LocalConfig</span></div></div></div>
-                </div>
-              </div>
-            </div>
-          </div>
-<a data-name="38770659%2FProperties%2F1783121280" anchor-label="currentLoRaRegionPresetMap" id="38770659%2FProperties%2F1783121280" data-filterable-set=":core:testing/commonMain"></a>
-          <div class="table-row table-row_content" data-filterable-current=":core:testing/commonMain" data-filterable-set=":core:testing/commonMain">
-            <div class="main-subrow keyValue ">
-              <div class=""><span class="inline-flex">
-                  <div><a href="current-lo-ra-region-preset-map.html"><span>current</span><wbr><span>Lo</span><wbr><span>Ra</span><wbr><span>Region</span><wbr><span>Preset</span><wbr><span><span>Map</span></span></a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="38770659%2FProperties%2F1783121280"></span>
-                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
-                  </span></span></div>
-              <div>
-                <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:testing/commonMain"><div class="symbol monospace"><span class="token keyword">val </span><a href="current-lo-ra-region-preset-map.html">currentLoRaRegionPresetMap</a><span class="token operator">: </span><span data-unresolved-link="org.meshtastic.proto/LoRaRegionPresetMap///PointingToDeclaration/">LoRaRegionPresetMap</span><span class="token operator">?</span></div></div></div>
                 </div>
               </div>
             </div>
@@ -412,22 +367,7 @@
       </div>
       <div data-togglable="FUNCTION">
         <h2 class="tableheader">Functions</h2>
-        <div class="table"><a data-name="1022371093%2FFunctions%2F1783121280" anchor-label="addFileInfo" id="1022371093%2FFunctions%2F1783121280" data-filterable-set=":core:testing/commonMain"></a>
-          <div class="table-row table-row_content" data-filterable-current=":core:testing/commonMain" data-filterable-set=":core:testing/commonMain">
-            <div class="main-subrow keyValue ">
-              <div class=""><span class="inline-flex">
-                  <div><a href="add-file-info.html"><span>add</span><wbr><span>File</span><wbr><span><span>Info</span></span></a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1022371093%2FFunctions%2F1783121280"></span>
-                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
-                  </span></span></div>
-              <div>
-                <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:testing/commonMain"><div class="symbol monospace"><span class="token keyword">open </span><span class="token keyword">suspend override </span><span class="token keyword">fun </span><a href="add-file-info.html"><span class="token function">addFileInfo</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">info<span class="token operator">: </span><span data-unresolved-link="org.meshtastic.proto/FileInfo///PointingToDeclaration/">FileInfo</span></span></span><span class="token punctuation">)</span></div></div></div>
-                </div>
-              </div>
-            </div>
-          </div>
-<a data-name="1885677837%2FFunctions%2F1783121280" anchor-label="clearChannelSet" id="1885677837%2FFunctions%2F1783121280" data-filterable-set=":core:testing/commonMain"></a>
+        <div class="table"><a data-name="1885677837%2FFunctions%2F1783121280" anchor-label="clearChannelSet" id="1885677837%2FFunctions%2F1783121280" data-filterable-set=":core:testing/commonMain"></a>
           <div class="table-row table-row_content" data-filterable-current=":core:testing/commonMain" data-filterable-set=":core:testing/commonMain">
             <div class="main-subrow keyValue ">
               <div class=""><span class="inline-flex">
@@ -438,36 +378,6 @@
               <div>
                 <div class="title">
                   <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:testing/commonMain"><div class="symbol monospace"><span class="token keyword">open </span><span class="token keyword">suspend override </span><span class="token keyword">fun </span><a href="clear-channel-set.html"><span class="token function">clearChannelSet</span></a><span class="token punctuation">(</span><span class="token punctuation">)</span></div></div></div>
-                </div>
-              </div>
-            </div>
-          </div>
-<a data-name="-746438848%2FFunctions%2F1783121280" anchor-label="clearDeviceUIConfig" id="-746438848%2FFunctions%2F1783121280" data-filterable-set=":core:testing/commonMain"></a>
-          <div class="table-row table-row_content" data-filterable-current=":core:testing/commonMain" data-filterable-set=":core:testing/commonMain">
-            <div class="main-subrow keyValue ">
-              <div class=""><span class="inline-flex">
-                  <div><a href="clear-device-u-i-config.html"><span>clear</span><wbr><span>Device</span><wbr><span><span>UIConfig</span></span></a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-746438848%2FFunctions%2F1783121280"></span>
-                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
-                  </span></span></div>
-              <div>
-                <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:testing/commonMain"><div class="symbol monospace"><span class="token keyword">open </span><span class="token keyword">suspend override </span><span class="token keyword">fun </span><a href="clear-device-u-i-config.html"><span class="token function">clearDeviceUIConfig</span></a><span class="token punctuation">(</span><span class="token punctuation">)</span></div></div></div>
-                </div>
-              </div>
-            </div>
-          </div>
-<a data-name="2039405409%2FFunctions%2F1783121280" anchor-label="clearFileManifest" id="2039405409%2FFunctions%2F1783121280" data-filterable-set=":core:testing/commonMain"></a>
-          <div class="table-row table-row_content" data-filterable-current=":core:testing/commonMain" data-filterable-set=":core:testing/commonMain">
-            <div class="main-subrow keyValue ">
-              <div class=""><span class="inline-flex">
-                  <div><a href="clear-file-manifest.html"><span>clear</span><wbr><span>File</span><wbr><span><span>Manifest</span></span></a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="2039405409%2FFunctions%2F1783121280"></span>
-                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
-                  </span></span></div>
-              <div>
-                <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:testing/commonMain"><div class="symbol monospace"><span class="token keyword">open </span><span class="token keyword">suspend override </span><span class="token keyword">fun </span><a href="clear-file-manifest.html"><span class="token function">clearFileManifest</span></a><span class="token punctuation">(</span><span class="token punctuation">)</span></div></div></div>
                 </div>
               </div>
             </div>
@@ -498,21 +408,6 @@
               <div>
                 <div class="title">
                   <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:testing/commonMain"><div class="symbol monospace"><span class="token keyword">open </span><span class="token keyword">suspend override </span><span class="token keyword">fun </span><a href="clear-local-module-config.html"><span class="token function">clearLocalModuleConfig</span></a><span class="token punctuation">(</span><span class="token punctuation">)</span></div></div></div>
-                </div>
-              </div>
-            </div>
-          </div>
-<a data-name="-220725353%2FFunctions%2F1783121280" anchor-label="clearLoraRegionPresetMap" id="-220725353%2FFunctions%2F1783121280" data-filterable-set=":core:testing/commonMain"></a>
-          <div class="table-row table-row_content" data-filterable-current=":core:testing/commonMain" data-filterable-set=":core:testing/commonMain">
-            <div class="main-subrow keyValue ">
-              <div class=""><span class="inline-flex">
-                  <div><a href="clear-lora-region-preset-map.html"><span>clear</span><wbr><span>Lora</span><wbr><span>Region</span><wbr><span>Preset</span><wbr><span><span>Map</span></span></a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-220725353%2FFunctions%2F1783121280"></span>
-                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
-                  </span></span></div>
-              <div>
-                <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:testing/commonMain"><div class="symbol monospace"><span class="token keyword">open </span><span class="token keyword">suspend override </span><span class="token keyword">fun </span><a href="clear-lora-region-preset-map.html"><span class="token function">clearLoraRegionPresetMap</span></a><span class="token punctuation">(</span><span class="token punctuation">)</span></div></div></div>
                 </div>
               </div>
             </div>
@@ -592,21 +487,6 @@
               </div>
             </div>
           </div>
-<a data-name="1985159190%2FFunctions%2F1783121280" anchor-label="setDeviceUIConfig" id="1985159190%2FFunctions%2F1783121280" data-filterable-set=":core:testing/commonMain"></a>
-          <div class="table-row table-row_content" data-filterable-current=":core:testing/commonMain" data-filterable-set=":core:testing/commonMain">
-            <div class="main-subrow keyValue ">
-              <div class=""><span class="inline-flex">
-                  <div><a href="set-device-u-i-config.html"><span>set</span><wbr><span>Device</span><wbr><span><span>UIConfig</span></span></a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1985159190%2FFunctions%2F1783121280"></span>
-                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
-                  </span></span></div>
-              <div>
-                <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:testing/commonMain"><div class="symbol monospace"><span class="token keyword">open </span><span class="token keyword">suspend override </span><span class="token keyword">fun </span><a href="set-device-u-i-config.html"><span class="token function">setDeviceUIConfig</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">config<span class="token operator">: </span><span data-unresolved-link="org.meshtastic.proto/DeviceUIConfig///PointingToDeclaration/">DeviceUIConfig</span></span></span><span class="token punctuation">)</span></div></div></div>
-                </div>
-              </div>
-            </div>
-          </div>
 <a data-name="223434901%2FFunctions%2F1783121280" anchor-label="setLocalConfig" id="223434901%2FFunctions%2F1783121280" data-filterable-set=":core:testing/commonMain"></a>
           <div class="table-row table-row_content" data-filterable-current=":core:testing/commonMain" data-filterable-set=":core:testing/commonMain">
             <div class="main-subrow keyValue ">
@@ -663,21 +543,6 @@
               <div>
                 <div class="title">
                   <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:testing/commonMain"><div class="symbol monospace"><span class="token keyword">fun </span><a href="set-local-module-config-direct.html"><span class="token function">setLocalModuleConfigDirect</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">config<span class="token operator">: </span><span data-unresolved-link="org.meshtastic.proto/LocalModuleConfig///PointingToDeclaration/">LocalModuleConfig</span></span></span><span class="token punctuation">)</span></div><div class="brief "><p class="paragraph">Directly sets the <span data-unresolved-link="org.meshtastic.proto/LocalModuleConfig///PointingToDeclaration/">LocalModuleConfig</span> without merging (preferred for test setup).</p></div></div></div>
-                </div>
-              </div>
-            </div>
-          </div>
-<a data-name="-1660435542%2FFunctions%2F1783121280" anchor-label="setLoraRegionPresetMap" id="-1660435542%2FFunctions%2F1783121280" data-filterable-set=":core:testing/commonMain"></a>
-          <div class="table-row table-row_content" data-filterable-current=":core:testing/commonMain" data-filterable-set=":core:testing/commonMain">
-            <div class="main-subrow keyValue ">
-              <div class=""><span class="inline-flex">
-                  <div><a href="set-lora-region-preset-map.html"><span>set</span><wbr><span>Lora</span><wbr><span>Region</span><wbr><span>Preset</span><wbr><span><span>Map</span></span></a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-1660435542%2FFunctions%2F1783121280"></span>
-                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
-                  </span></span></div>
-              <div>
-                <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:testing/commonMain"><div class="symbol monospace"><span class="token keyword">open </span><span class="token keyword">suspend override </span><span class="token keyword">fun </span><a href="set-lora-region-preset-map.html"><span class="token function">setLoraRegionPresetMap</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">map<span class="token operator">: </span><span data-unresolved-link="org.meshtastic.proto/LoRaRegionPresetMap///PointingToDeclaration/">LoRaRegionPresetMap</span></span></span><span class="token punctuation">)</span></div></div></div>
                 </div>
               </div>
             </div>

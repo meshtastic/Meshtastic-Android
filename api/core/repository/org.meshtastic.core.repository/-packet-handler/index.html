@@ -93,39 +93,24 @@
   <div class="breadcrumbs"><a href="../../index.html">core-repository</a><span class="delimiter">/</span><a href="../index.html">org.meshtastic.core.repository</a><span class="delimiter">/</span><span class="current">PacketHandler</span></div>
   <div class="cover ">
     <h1 class="cover"><span>Packet</span><wbr><span><span>Handler</span></span></h1>
-    <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">interface </span><a href="index.html">PacketHandler</a><span class="source-link-wrapper"><span class="source-link" data-element-type="source-link">(<a href="https://github.com/meshtastic/Meshtastic-Android/blob/main/core/repository/src/commonMain/kotlin/org/meshtastic/core/repository/PacketHandler.kt#L24">source</a>)</span></span></div><p class="paragraph">Interface for handling the transmission of packets to the radio and managing the packet queue.</p></div></div>
+    <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">interface </span><a href="index.html">PacketHandler</a><span class="source-link-wrapper"><span class="source-link" data-element-type="source-link">(<a href="https://github.com/meshtastic/Meshtastic-Android/blob/main/core/repository/src/commonMain/kotlin/org/meshtastic/core/repository/PacketHandler.kt#L25">source</a>)</span></span></div><p class="paragraph">Sends packets through the session's SDK paced queue and projects each send's delivery status onto its durable Room row.</p></div></div>
   </div>
   <div class="tabbedcontent">
     <div class="tabs-section" tabs-section="tabs-section"><button class="section-tab" data-active="" data-togglable="CONSTRUCTOR,TYPE,PROPERTY,FUNCTION">Members</button></div>
     <div class="tabs-section-body">
       <div data-togglable="FUNCTION">
         <h2 class="tableheader">Functions</h2>
-        <div class="table"><a data-name="1354475636%2FFunctions%2F-1238997634" anchor-label="completeDispatchedResponse" id="1354475636%2FFunctions%2F-1238997634" data-filterable-set=":core:repository/commonMain"></a>
+        <div class="table"><a data-name="1802266803%2FFunctions%2F-1238997634" anchor-label="generatePacketId" id="1802266803%2FFunctions%2F-1238997634" data-filterable-set=":core:repository/commonMain"></a>
           <div class="table-row table-row_content" data-filterable-current=":core:repository/commonMain" data-filterable-set=":core:repository/commonMain">
             <div class="main-subrow keyValue ">
               <div class=""><span class="inline-flex">
-                  <div><a href="complete-dispatched-response.html"><span>complete</span><wbr><span>Dispatched</span><wbr><span><span>Response</span></span></a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1354475636%2FFunctions%2F-1238997634"></span>
+                  <div><a href="generate-packet-id.html"><span>generate</span><wbr><span>Packet</span><wbr><span><span>Id</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1802266803%2FFunctions%2F-1238997634"></span>
                     <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
                   </span></span></div>
               <div>
                 <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">abstract </span><span class="token keyword">suspend </span><span class="token keyword">fun </span><a href="complete-dispatched-response.html"><span class="token function">completeDispatchedResponse</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">dataRequestId<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-int/index.html">Int</a><span class="token punctuation">, </span></span><span class="parameter ">complete<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-boolean/index.html">Boolean</a><span class="token punctuation">, </span></span><span class="parameter ">from<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-int/index.html">Int</a><span class="token operator">?</span><span class="token operator"> = </span>null</span></span><span class="token punctuation">)</span></div><div class="brief "><p class="paragraph">Completes the strict routing response for <a href="complete-dispatched-response.html">dataRequestId</a> when an active transport already dispatched that packet. Replies that arrive before dispatch are stale and ignored. The packet ID remains reserved until both the firmware queue stage and this routing stage are terminal.</p></div></div></div>
-                </div>
-              </div>
-            </div>
-          </div>
-<a data-name="2136656134%2FFunctions%2F-1238997634" anchor-label="handleQueueStatus" id="2136656134%2FFunctions%2F-1238997634" data-filterable-set=":core:repository/commonMain"></a>
-          <div class="table-row table-row_content" data-filterable-current=":core:repository/commonMain" data-filterable-set=":core:repository/commonMain">
-            <div class="main-subrow keyValue ">
-              <div class=""><span class="inline-flex">
-                  <div><a href="handle-queue-status.html"><span>handle</span><wbr><span>Queue</span><wbr><span><span>Status</span></span></a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="2136656134%2FFunctions%2F-1238997634"></span>
-                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
-                  </span></span></div>
-              <div>
-                <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">abstract </span><span class="token keyword">fun </span><a href="handle-queue-status.html"><span class="token function">handleQueueStatus</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">queueStatus<span class="token operator">: </span><span data-unresolved-link="org.meshtastic.proto/QueueStatus///PointingToDeclaration/">QueueStatus</span></span></span><span class="token punctuation">)</span></div><div class="brief "><p class="paragraph">Processes queue status updates from the radio.</p></div></div></div>
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">abstract </span><span class="token keyword">fun </span><a href="generate-packet-id.html"><span class="token function">generatePacketId</span></a><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-int/index.html">Int</a></div><div class="brief "><p class="paragraph">A fresh non-zero packet ID from the active session's SDK client, which numbers its own sends and RPCs from the same counter, so a durable row and its wire packet share one identity.</p></div></div></div>
                 </div>
               </div>
             </div>
@@ -145,107 +130,17 @@
               </div>
             </div>
           </div>
-<a data-name="194599095%2FFunctions%2F-1238997634" anchor-label="sendToRadio" id="194599095%2FFunctions%2F-1238997634" data-filterable-set=":core:repository/commonMain"></a>
+<a data-name="-805928990%2FFunctions%2F-1238997634" anchor-label="sendData" id="-805928990%2FFunctions%2F-1238997634" data-filterable-set=":core:repository/commonMain"></a>
           <div class="table-row table-row_content" data-filterable-current=":core:repository/commonMain" data-filterable-set=":core:repository/commonMain">
             <div class="main-subrow keyValue ">
               <div class=""><span class="inline-flex">
-                  <div><a href="send-to-radio.html"><span>send</span><wbr><span>To</span><wbr><span><span>Radio</span></span></a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="194599095%2FFunctions%2F-1238997634"></span>
+                  <div><a href="send-data.html"><span>send</span><wbr><span><span>Data</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-805928990%2FFunctions%2F-1238997634"></span>
                     <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
                   </span></span></div>
               <div>
                 <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">abstract </span><span class="token keyword">suspend </span><span class="token keyword">fun </span><a href="send-to-radio.html"><span class="token function">sendToRadio</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">packet<span class="token operator">: </span><span data-unresolved-link="org.meshtastic.proto/MeshPacket///PointingToDeclaration/">MeshPacket</span></span></span><span class="token punctuation">)</span><span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-boolean/index.html">Boolean</a></div><div class="brief "><p class="paragraph">Adds a mesh packet to the queue for sending.</p></div><div class="symbol monospace"><span class="token keyword">abstract </span><span class="token keyword">fun </span><a href="send-to-radio.html"><span class="token function">sendToRadio</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">p<span class="token operator">: </span><span data-unresolved-link="org.meshtastic.proto/ToRadio///PointingToDeclaration/">ToRadio</span></span></span><span class="token punctuation">)</span></div><div class="brief "><p class="paragraph">Sends a command/packet directly to the radio, logging when no active transport accepts it.</p></div></div></div>
-                </div>
-              </div>
-            </div>
-          </div>
-<a data-name="1765606080%2FFunctions%2F-1238997634" anchor-label="sendToRadioAndAwait" id="1765606080%2FFunctions%2F-1238997634" data-filterable-set=":core:repository/commonMain"></a>
-          <div class="table-row table-row_content" data-filterable-current=":core:repository/commonMain" data-filterable-set=":core:repository/commonMain">
-            <div class="main-subrow keyValue ">
-              <div class=""><span class="inline-flex">
-                  <div><a href="send-to-radio-and-await.html"><span>send</span><wbr><span>To</span><wbr><span>Radio</span><wbr><span>And</span><wbr><span><span>Await</span></span></a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1765606080%2FFunctions%2F-1238997634"></span>
-                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
-                  </span></span></div>
-              <div>
-                <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">open </span><span class="token keyword">suspend </span><span class="token keyword">fun </span><a href="send-to-radio-and-await.html"><span class="token function">sendToRadioAndAwait</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">packet<span class="token operator">: </span><span data-unresolved-link="org.meshtastic.proto/MeshPacket///PointingToDeclaration/">MeshPacket</span></span></span><span class="token punctuation">)</span><span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-boolean/index.html">Boolean</a></div><div class="brief "><p class="paragraph">Adds a mesh packet to the queue and suspends until its routing acknowledgement arrives.</p></div></div></div>
-                </div>
-              </div>
-            </div>
-          </div>
-<a data-name="509940797%2FFunctions%2F-1238997634" anchor-label="sendToRadioAndAwaitResult" id="509940797%2FFunctions%2F-1238997634" data-filterable-set=":core:repository/commonMain"></a>
-          <div class="table-row table-row_content" data-filterable-current=":core:repository/commonMain" data-filterable-set=":core:repository/commonMain">
-            <div class="main-subrow keyValue ">
-              <div class=""><span class="inline-flex">
-                  <div><a href="send-to-radio-and-await-result.html"><span>send</span><wbr><span>To</span><wbr><span>Radio</span><wbr><span>And</span><wbr><span>Await</span><wbr><span><span>Result</span></span></a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="509940797%2FFunctions%2F-1238997634"></span>
-                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
-                  </span></span></div>
-              <div>
-                <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">abstract </span><span class="token keyword">suspend </span><span class="token keyword">fun </span><a href="send-to-radio-and-await-result.html"><span class="token function">sendToRadioAndAwaitResult</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">packet<span class="token operator">: </span><span data-unresolved-link="org.meshtastic.proto/MeshPacket///PointingToDeclaration/">MeshPacket</span></span></span><span class="token punctuation">)</span><span class="token operator">: </span><a href="../-awaited-send-result/index.html">AwaitedSendResult</a></div><div class="brief "><p class="paragraph">Detailed form of <a href="send-to-radio-and-await.html">sendToRadioAndAwait</a>, including whether an active transport admitted the packet.</p></div></div></div>
-                </div>
-              </div>
-            </div>
-          </div>
-<a data-name="1707038906%2FFunctions%2F-1238997634" anchor-label="sendToRadioAndAwaitResultForConnection" id="1707038906%2FFunctions%2F-1238997634" data-filterable-set=":core:repository/commonMain"></a>
-          <div class="table-row table-row_content" data-filterable-current=":core:repository/commonMain" data-filterable-set=":core:repository/commonMain">
-            <div class="main-subrow keyValue ">
-              <div class=""><span class="inline-flex">
-                  <div><a href="send-to-radio-and-await-result-for-connection.html"><span>send</span><wbr><span>To</span><wbr><span>Radio</span><wbr><span>And</span><wbr><span>Await</span><wbr><span>Result</span><wbr><span>For</span><wbr><span><span>Connection</span></span></a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1707038906%2FFunctions%2F-1238997634"></span>
-                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
-                  </span></span></div>
-              <div>
-                <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">abstract </span><span class="token keyword">suspend </span><span class="token keyword">fun </span><a href="send-to-radio-and-await-result-for-connection.html"><span class="token function">sendToRadioAndAwaitResultForConnection</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">packet<span class="token operator">: </span><span data-unresolved-link="org.meshtastic.proto/MeshPacket///PointingToDeclaration/">MeshPacket</span><span class="token punctuation">, </span></span><span class="parameter ">expectedConnectionVersion<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-long/index.html">Long</a></span></span><span class="token punctuation">)</span><span class="token operator">: </span><a href="../-awaited-send-result/index.html">AwaitedSendResult</a></div><div class="brief "><p class="paragraph"><a href="send-to-radio-and-await-result.html">sendToRadioAndAwaitResult</a> admitted only while <a href="send-to-radio-and-await-result-for-connection.html">expectedConnectionVersion</a> still owns the connected lifecycle generation, as <a href="send-to-radio-for-connection.html">sendToRadioForConnection</a> does for queued sends. A stale generation is reported as <a href="../-awaited-send-status/-t-r-a-n-s-p-o-r-t_-s-t-o-p-p-e-d/index.html">AwaitedSendStatus.TRANSPORT_STOPPED</a> with <code class="lang-kotlin">dispatched == false</code>.</p></div></div></div>
-                </div>
-              </div>
-            </div>
-          </div>
-<a data-name="-1718477418%2FFunctions%2F-1238997634" anchor-label="sendToRadioForConnection" id="-1718477418%2FFunctions%2F-1238997634" data-filterable-set=":core:repository/commonMain"></a>
-          <div class="table-row table-row_content" data-filterable-current=":core:repository/commonMain" data-filterable-set=":core:repository/commonMain">
-            <div class="main-subrow keyValue ">
-              <div class=""><span class="inline-flex">
-                  <div><a href="send-to-radio-for-connection.html"><span>send</span><wbr><span>To</span><wbr><span>Radio</span><wbr><span>For</span><wbr><span><span>Connection</span></span></a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-1718477418%2FFunctions%2F-1238997634"></span>
-                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
-                  </span></span></div>
-              <div>
-                <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">abstract </span><span class="token keyword">suspend </span><span class="token keyword">fun </span><a href="send-to-radio-for-connection.html"><span class="token function">sendToRadioForConnection</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">packet<span class="token operator">: </span><span data-unresolved-link="org.meshtastic.proto/MeshPacket///PointingToDeclaration/">MeshPacket</span><span class="token punctuation">, </span></span><span class="parameter ">expectedConnectionVersion<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-long/index.html">Long</a></span></span><span class="token punctuation">)</span><span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-boolean/index.html">Boolean</a></div><div class="brief "><p class="paragraph">Adds <a href="send-to-radio-for-connection.html">packet</a> only while <a href="send-to-radio-for-connection.html">expectedConnectionVersion</a> still owns the connected lifecycle generation.</p></div></div></div>
-                </div>
-              </div>
-            </div>
-          </div>
-<a data-name="1387647368%2FFunctions%2F-1238997634" anchor-label="stopPacketQueue" id="1387647368%2FFunctions%2F-1238997634" data-filterable-set=":core:repository/commonMain"></a>
-          <div class="table-row table-row_content" data-filterable-current=":core:repository/commonMain" data-filterable-set=":core:repository/commonMain">
-            <div class="main-subrow keyValue ">
-              <div class=""><span class="inline-flex">
-                  <div><a href="stop-packet-queue.html"><span>stop</span><wbr><span>Packet</span><wbr><span><span>Queue</span></span></a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1387647368%2FFunctions%2F-1238997634"></span>
-                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
-                  </span></span></div>
-              <div>
-                <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">abstract </span><span class="token keyword">fun </span><a href="stop-packet-queue.html"><span class="token function">stopPacketQueue</span></a><span class="token punctuation">(</span><span class="token punctuation">)</span></div><div class="brief "><p class="paragraph">Stops the packet queue.</p></div></div></div>
-                </div>
-              </div>
-            </div>
-          </div>
-<a data-name="204482659%2FFunctions%2F-1238997634" anchor-label="trySendToRadio" id="204482659%2FFunctions%2F-1238997634" data-filterable-set=":core:repository/commonMain"></a>
-          <div class="table-row table-row_content" data-filterable-current=":core:repository/commonMain" data-filterable-set=":core:repository/commonMain">
-            <div class="main-subrow keyValue ">
-              <div class=""><span class="inline-flex">
-                  <div><a href="try-send-to-radio.html"><span>try</span><wbr><span>Send</span><wbr><span>To</span><wbr><span><span>Radio</span></span></a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="204482659%2FFunctions%2F-1238997634"></span>
-                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
-                  </span></span></div>
-              <div>
-                <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">abstract </span><span class="token keyword">fun </span><a href="try-send-to-radio.html"><span class="token function">trySendToRadio</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">p<span class="token operator">: </span><span data-unresolved-link="org.meshtastic.proto/ToRadio///PointingToDeclaration/">ToRadio</span></span></span><span class="token punctuation">)</span><span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-boolean/index.html">Boolean</a></div><div class="brief "><p class="paragraph">Attempts a direct command/packet dispatch to the active transport.</p></div></div></div>
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:repository/commonMain"><div class="symbol monospace"><span class="token keyword">abstract </span><span class="token keyword">suspend </span><span class="token keyword">fun </span><a href="send-data.html"><span class="token function">sendData</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">p<span class="token operator">: </span><a href="../../../../core/model/org.meshtastic.core.model/-data-packet/index.html">DataPacket</a></span></span><span class="token punctuation">)</span></div><div class="brief "><p class="paragraph">Sends a data packet under its persisted ID, assigning one when it has none. If the radio session refuses admission, the packet is marked <a href="../../../../core/model/org.meshtastic.core.model/-message-status/-e-r-r-o-r/index.html">org.meshtastic.core.model.MessageStatus.ERROR</a> and <a href="../-radio-request-rejected-exception/index.html">RadioRequestRejectedException</a> is thrown so the persistence owner can requeue or fail its durable record instead of treating a normal return as successful admission.</p></div></div></div>
                 </div>
               </div>
             </div>

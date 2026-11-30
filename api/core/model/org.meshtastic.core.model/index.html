@@ -174,51 +174,6 @@
               </div>
             </div>
           </div>
-<a data-name="-244864061%2FClasslikes%2F394437785" anchor-label="ConnectionEpochs" id="-244864061%2FClasslikes%2F394437785" data-filterable-set=":core:model/commonMain"></a>
-          <div class="table-row table-row_content" data-filterable-current=":core:model/commonMain" data-filterable-set=":core:model/commonMain">
-            <div class="main-subrow keyValue ">
-              <div class=""><span class="inline-flex">
-                  <div><a href="-connection-epochs/index.html"><span>Connection</span><wbr><span><span>Epochs</span></span></a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-244864061%2FClasslikes%2F394437785"></span>
-                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
-                  </span></span></div>
-              <div>
-                <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:model/commonMain"><div class="symbol monospace"><span class="token keyword">data </span><span class="token keyword">class </span><a href="-connection-epochs/index.html">ConnectionEpochs</a><span class="token punctuation">(</span><span class="parameters "><span class="parameter "><span class="token keyword">val </span>departures<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-long/index.html">Long</a><span class="token operator"> = </span><span class="token constant">0</span><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>completedHandshakes<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-long/index.html">Long</a><span class="token operator"> = </span><span class="token constant">0</span><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>handshakesAtLastDeparture<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-long/index.html">Long</a><span class="token operator"> = </span><span class="token constant">0</span><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>lastDepartureState<span class="token operator">: </span><a href="-connection-state/index.html">ConnectionState</a><span class="token operator">?</span><span class="token operator"> = </span>null</span></span><span class="token punctuation">)</span></div><div class="brief "><p class="paragraph">Monotonic counters for connection lifecycle events that cannot be inferred reliably from transient <a href="-connection-state/index.html">ConnectionState</a> values. A fast disconnect/reconnect may be observed only as the final state, while these counters retain both lifecycle boundaries.</p></div></div></div>
-                </div>
-              </div>
-            </div>
-          </div>
-<a data-name="-1517190869%2FClasslikes%2F394437785" anchor-label="ConnectionLifecycle" id="-1517190869%2FClasslikes%2F394437785" data-filterable-set=":core:model/commonMain"></a>
-          <div class="table-row table-row_content" data-filterable-current=":core:model/commonMain" data-filterable-set=":core:model/commonMain">
-            <div class="main-subrow keyValue ">
-              <div class=""><span class="inline-flex">
-                  <div><a href="-connection-lifecycle/index.html"><span>Connection</span><wbr><span><span>Lifecycle</span></span></a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-1517190869%2FClasslikes%2F394437785"></span>
-                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
-                  </span></span></div>
-              <div>
-                <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:model/commonMain"><div class="symbol monospace"><span class="token keyword">data </span><span class="token keyword">class </span><a href="-connection-lifecycle/index.html">ConnectionLifecycle</a><span class="token punctuation">(</span><span class="parameters "><span class="parameter "><span class="token keyword">val </span>version<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-long/index.html">Long</a><span class="token operator"> = </span><span class="token constant">0</span><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>state<span class="token operator">: </span><a href="-connection-state/index.html">ConnectionState</a><span class="token operator"> = </span>ConnectionState.Disconnected<span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>epochs<span class="token operator">: </span><a href="-connection-epochs/index.html">ConnectionEpochs</a><span class="token operator"> = </span>ConnectionEpochs()</span></span><span class="token punctuation">)</span></div><div class="brief "><p class="paragraph">One atomically published view of canonical connection state and its lifecycle evidence.</p></div></div></div>
-                </div>
-              </div>
-            </div>
-          </div>
-<a data-name="-806805532%2FClasslikes%2F394437785" anchor-label="ConnectionState" id="-806805532%2FClasslikes%2F394437785" data-filterable-set=":core:model/commonMain"></a>
-          <div class="table-row table-row_content" data-filterable-current=":core:model/commonMain" data-filterable-set=":core:model/commonMain">
-            <div class="main-subrow keyValue ">
-              <div class=""><span class="inline-flex">
-                  <div><a href="-connection-state/index.html"><span>Connection</span><wbr><span><span>State</span></span></a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-806805532%2FClasslikes%2F394437785"></span>
-                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
-                  </span></span></div>
-              <div>
-                <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:model/commonMain"><div class="symbol monospace"><span class="token keyword">sealed </span><span class="token keyword">interface </span><a href="-connection-state/index.html">ConnectionState</a></div></div></div>
-                </div>
-              </div>
-            </div>
-          </div>
 <a data-name="51045047%2FClasslikes%2F394437785" anchor-label="Contact" id="51045047%2FClasslikes%2F394437785" data-filterable-set=":core:model/commonMain"></a>
           <div class="table-row table-row_content" data-filterable-current=":core:model/commonMain" data-filterable-set=":core:model/commonMain">
             <div class="main-subrow keyValue ">
@@ -774,21 +729,6 @@
               </div>
             </div>
           </div>
-<a data-name="305322483%2FClasslikes%2F394437785" anchor-label="MeshUser" id="305322483%2FClasslikes%2F394437785" data-filterable-set=":core:model/commonMain"></a>
-          <div class="table-row table-row_content" data-filterable-current=":core:model/commonMain" data-filterable-set=":core:model/commonMain">
-            <div class="main-subrow keyValue ">
-              <div class=""><span class="inline-flex">
-                  <div><a href="-mesh-user/index.html"><span>Mesh</span><wbr><span><span>User</span></span></a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="305322483%2FClasslikes%2F394437785"></span>
-                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
-                  </span></span></div>
-              <div>
-                <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:model/commonMain"><div class="symbol monospace"><span class="token keyword">data </span><span class="token keyword">class </span><a href="-mesh-user/index.html">MeshUser</a><span class="token punctuation">(</span><span class="parameters "><span class="parameter "><span class="token keyword">val </span>id<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>longName<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>shortName<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>hwModel<span class="token operator">: </span><span data-unresolved-link="org.meshtastic.proto/HardwareModel///PointingToDeclaration/">HardwareModel</span><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>isLicensed<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-boolean/index.html">Boolean</a><span class="token operator"> = </span><span class="token boolean">false</span><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>role<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-int/index.html">Int</a><span class="token operator"> = </span><span class="token constant">0</span></span></span><span class="token punctuation">)</span></div></div></div>
-                </div>
-              </div>
-            </div>
-          </div>
 <a data-name="661481648%2FClasslikes%2F394437785" anchor-label="Message" id="661481648%2FClasslikes%2F394437785" data-filterable-set=":core:model/commonMain"></a>
           <div class="table-row table-row_content" data-filterable-current=":core:model/commonMain" data-filterable-set=":core:model/commonMain">
             <div class="main-subrow keyValue ">
@@ -904,7 +844,7 @@
                   </span></span></div>
               <div>
                 <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:model/commonMain"><div class="symbol monospace"><span class="token keyword">data </span><span class="token keyword">class </span><a href="-my-node-info/index.html">MyNodeInfo</a><span class="token punctuation">(</span><span class="parameters "><span class="parameter "><span class="token keyword">val </span>myNodeNum<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-int/index.html">Int</a><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>hasGPS<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-boolean/index.html">Boolean</a><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>model<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token operator">?</span><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>firmwareVersion<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token operator">?</span><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>couldUpdate<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-boolean/index.html">Boolean</a><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>shouldUpdate<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-boolean/index.html">Boolean</a><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>currentPacketId<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-long/index.html">Long</a><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>messageTimeoutMsec<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-int/index.html">Int</a><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>minAppVersion<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-int/index.html">Int</a><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>maxChannels<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-int/index.html">Int</a><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>hasWifi<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-boolean/index.html">Boolean</a><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>channelUtilization<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-float/index.html">Float</a><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>airUtilTx<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-float/index.html">Float</a><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>deviceId<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token operator">?</span><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>pioEnv<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token operator">?</span><span class="token operator"> = </span>null</span></span><span class="token punctuation">)</span></div></div></div>
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:model/commonMain"><div class="symbol monospace"><span class="token keyword">data </span><span class="token keyword">class </span><a href="-my-node-info/index.html">MyNodeInfo</a><span class="token punctuation">(</span><span class="parameters "><span class="parameter "><span class="token keyword">val </span>myNodeNum<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-int/index.html">Int</a><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>hasGPS<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-boolean/index.html">Boolean</a><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>model<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token operator">?</span><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>firmwareVersion<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token operator">?</span><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>minAppVersion<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-int/index.html">Int</a><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>hasWifi<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-boolean/index.html">Boolean</a><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>deviceId<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token operator">?</span><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>pioEnv<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token operator">?</span><span class="token operator"> = </span>null</span></span><span class="token punctuation">)</span></div></div></div>
                 </div>
               </div>
             </div>
@@ -1164,21 +1104,6 @@
               </div>
             </div>
           </div>
-<a data-name="-633141427%2FClasslikes%2F394437785" anchor-label="RadioNotConnectedException" id="-633141427%2FClasslikes%2F394437785" data-filterable-set=":core:model/commonMain"></a>
-          <div class="table-row table-row_content" data-filterable-current=":core:model/commonMain" data-filterable-set=":core:model/commonMain">
-            <div class="main-subrow keyValue ">
-              <div class=""><span class="inline-flex">
-                  <div><a href="-radio-not-connected-exception/index.html"><span>Radio</span><wbr><span>Not</span><wbr><span>Connected</span><wbr><span><span>Exception</span></span></a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-633141427%2FClasslikes%2F394437785"></span>
-                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
-                  </span></span></div>
-              <div>
-                <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:model/commonMain"><div class="symbol monospace"><span class="token keyword">open </span><span class="token keyword">class </span><a href="-radio-not-connected-exception/index.html">RadioNotConnectedException</a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">message<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token operator"> = </span><span class="token string">"Not connected to radio"</span><span class="token punctuation">, </span></span><span class="parameter ">cause<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-throwable/index.html">Throwable</a><span class="token operator">?</span><span class="token operator"> = </span>null</span></span><span class="token punctuation">)</span> : <a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-exception/index.html">Exception</a></div><div class="brief "><p class="paragraph">Exception thrown when an operation is attempted while not connected to a mesh radio.</p></div></div></div>
-                </div>
-              </div>
-            </div>
-          </div>
 <a data-name="-638331838%2FClasslikes%2F394437785" anchor-label="Reaction" id="-638331838%2FClasslikes%2F394437785" data-filterable-set=":core:model/commonMain"></a>
           <div class="table-row table-row_content" data-filterable-current=":core:model/commonMain" data-filterable-set=":core:model/commonMain">
             <div class="main-subrow keyValue ">
@@ -1235,36 +1160,6 @@
               <div>
                 <div class="title">
                   <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:model/commonMain"><div class="symbol monospace"><div class="block"><div class="block"><span class="token annotation builtin">@</span><span data-unresolved-link="kotlinx.serialization/Serializable///PointingToDeclaration/"><span class="token annotation builtin">Serializable</span></span></div></div><span class="token keyword">data </span><span class="token keyword">class </span><a href="-releases/index.html">Releases</a><span class="token punctuation">(</span><span class="parameters "><span class="parameter "><span class="token keyword">val </span>alpha<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin.collections/-list/index.html">List</a><span class="token operator">&lt;</span><a href="-network-firmware-release/index.html">NetworkFirmwareRelease</a><span class="token operator">&gt;</span><span class="token operator"> = </span>listOf()<span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>stable<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin.collections/-list/index.html">List</a><span class="token operator">&lt;</span><a href="-network-firmware-release/index.html">NetworkFirmwareRelease</a><span class="token operator">&gt;</span><span class="token operator"> = </span>listOf()</span></span><span class="token punctuation">)</span></div></div></div>
-                </div>
-              </div>
-            </div>
-          </div>
-<a data-name="1998909849%2FClasslikes%2F394437785" anchor-label="RoutingNak" id="1998909849%2FClasslikes%2F394437785" data-filterable-set=":core:model/commonMain"></a>
-          <div class="table-row table-row_content" data-filterable-current=":core:model/commonMain" data-filterable-set=":core:model/commonMain">
-            <div class="main-subrow keyValue ">
-              <div class=""><span class="inline-flex">
-                  <div><a href="-routing-nak/index.html"><span>Routing</span><wbr><span><span>Nak</span></span></a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1998909849%2FClasslikes%2F394437785"></span>
-                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
-                  </span></span></div>
-              <div>
-                <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:model/commonMain"><div class="symbol monospace"><span class="token keyword">data </span><span class="token keyword">class </span><a href="-routing-nak/index.html">RoutingNak</a><span class="token punctuation">(</span><span class="parameters "><span class="parameter "><span class="token keyword">val </span>requestId<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-int/index.html">Int</a><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>from<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-int/index.html">Int</a><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>routingError<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-int/index.html">Int</a></span></span><span class="token punctuation">)</span></div><div class="brief "><p class="paragraph">A routing NAK from node <a href="-routing-nak/from.html">from</a> carrying <code class="lang-kotlin">Routing.Error</code> value <a href="-routing-nak/routing-error.html">routingError</a> for our packet <a href="-routing-nak/request-id.html">requestId</a>.</p></div></div></div>
-                </div>
-              </div>
-            </div>
-          </div>
-<a data-name="-213002961%2FClasslikes%2F394437785" anchor-label="SessionStatus" id="-213002961%2FClasslikes%2F394437785" data-filterable-set=":core:model/commonMain"></a>
-          <div class="table-row table-row_content" data-filterable-current=":core:model/commonMain" data-filterable-set=":core:model/commonMain">
-            <div class="main-subrow keyValue ">
-              <div class=""><span class="inline-flex">
-                  <div><a href="-session-status/index.html"><span>Session</span><wbr><span><span>Status</span></span></a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-213002961%2FClasslikes%2F394437785"></span>
-                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
-                  </span></span></div>
-              <div>
-                <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:model/commonMain"><div class="symbol monospace"><span class="token keyword">sealed </span><span class="token keyword">interface </span><a href="-session-status/index.html">SessionStatus</a></div><div class="brief "><p class="paragraph">Durable per-node remote-administration session status, derived from the time of the last admin response that carried a <code class="lang-kotlin">session_passkey</code> from the target node.</p></div></div></div>
                 </div>
               </div>
             </div>
@@ -1400,36 +1295,6 @@
               <div>
                 <div class="title">
                   <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:model/commonMain"><div class="symbol monospace"><span class="token keyword">enum class </span><a href="-transport-failure-kind/index.html">TransportFailureKind</a> : <a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-enum/index.html">Enum</a><span class="token operator">&lt;</span><a href="-transport-failure-kind/index.html">TransportFailureKind</a><span class="token operator">&gt; </span></div><div class="brief "><p class="paragraph">Why a connection attempt failed, in terms a user can act on.</p></div></div></div>
-                </div>
-              </div>
-            </div>
-          </div>
-<a data-name="-593854663%2FClasslikes%2F394437785" anchor-label="TransportPhase" id="-593854663%2FClasslikes%2F394437785" data-filterable-set=":core:model/commonMain"></a>
-          <div class="table-row table-row_content" data-filterable-current=":core:model/commonMain" data-filterable-set=":core:model/commonMain">
-            <div class="main-subrow keyValue ">
-              <div class=""><span class="inline-flex">
-                  <div><a href="-transport-phase/index.html"><span>Transport</span><wbr><span><span>Phase</span></span></a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-593854663%2FClasslikes%2F394437785"></span>
-                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
-                  </span></span></div>
-              <div>
-                <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:model/commonMain"><div class="symbol monospace"><span class="token keyword">enum class </span><a href="-transport-phase/index.html">TransportPhase</a> : <a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-enum/index.html">Enum</a><span class="token operator">&lt;</span><a href="-transport-phase/index.html">TransportPhase</a><span class="token operator">&gt; </span></div><div class="brief "><p class="paragraph">The steps of one connection attempt, in the order a transport reaches them.</p></div></div></div>
-                </div>
-              </div>
-            </div>
-          </div>
-<a data-name="2123635900%2FClasslikes%2F394437785" anchor-label="TransportStatus" id="2123635900%2FClasslikes%2F394437785" data-filterable-set=":core:model/commonMain"></a>
-          <div class="table-row table-row_content" data-filterable-current=":core:model/commonMain" data-filterable-set=":core:model/commonMain">
-            <div class="main-subrow keyValue ">
-              <div class=""><span class="inline-flex">
-                  <div><a href="-transport-status/index.html"><span>Transport</span><wbr><span><span>Status</span></span></a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="2123635900%2FClasslikes%2F394437785"></span>
-                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
-                  </span></span></div>
-              <div>
-                <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:model/commonMain"><div class="symbol monospace"><span class="token keyword">data </span><span class="token keyword">class </span><a href="-transport-status/index.html">TransportStatus</a><span class="token punctuation">(</span><span class="parameters "><span class="parameter "><span class="token keyword">val </span>phase<span class="token operator">: </span><a href="-transport-phase/index.html">TransportPhase</a><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>lastFailure<span class="token operator">: </span><a href="-transport-failure/index.html">TransportFailure</a><span class="token operator">?</span><span class="token operator"> = </span>null<span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>nextAttempt<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-int/index.html">Int</a><span class="token operator"> = </span><span class="token constant">0</span><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>retryAtMillis<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-long/index.html">Long</a><span class="token operator">?</span><span class="token operator"> = </span>null</span></span><span class="token punctuation">)</span></div><div class="brief "><p class="paragraph">What the radio transport is doing and why its last attempt failed, for the connection card.</p></div></div></div>
                 </div>
               </div>
             </div>
@@ -1674,21 +1539,6 @@
               <div>
                 <div class="title">
                   <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:model/commonMain"><div class="symbol monospace"><span class="token keyword">val </span><span data-unresolved-link="org.meshtastic.proto/LocalStats///PointingToDeclaration/">LocalStats</span><span class="token punctuation">.</span><a href="noise-floor-or-null.html">noiseFloorOrNull</a><span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-int/index.html">Int</a><span class="token operator">?</span></div><div class="brief "><p class="paragraph">Last measured noise floor in dBm, or null when this reading has never been reported (<span data-unresolved-link="org.meshtastic.proto/LocalStats/noise_floor/#/PointingToDeclaration/">LocalStats.noise_floor</span> still holds firmware's <code class="lang-kotlin">0</code> "no reading yet" sentinel). Every read of <code class="lang-kotlin">noise_floor</code> should go through this so every consumer treats absence the same way, rather than each site repeating its own <code class="lang-kotlin">!= 0</code> / <code class="lang-kotlin">?: 0</code> guard.</p></div></div></div>
-                </div>
-              </div>
-            </div>
-          </div>
-<a data-name="-870939461%2FProperties%2F394437785" anchor-label="numChannels" id="-870939461%2FProperties%2F394437785" data-filterable-set=":core:model/commonMain"></a>
-          <div class="table-row table-row_content" data-togglable="EXTENSION_PROPERTY" data-filterable-current=":core:model/commonMain" data-filterable-set=":core:model/commonMain">
-            <div class="main-subrow keyValue ">
-              <div class=""><span class="inline-flex">
-                  <div><a href="num-channels.html"><span>num</span><wbr><span><span>Channels</span></span></a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-870939461%2FProperties%2F394437785"></span>
-                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
-                  </span></span></div>
-              <div>
-                <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:model/commonMain"><div class="symbol monospace"><span class="token keyword">val </span><span data-unresolved-link="org.meshtastic.proto/Config.LoRaConfig///PointingToDeclaration/">Config.LoRaConfig</span><span class="token punctuation">.</span><a href="num-channels.html">numChannels</a><span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-int/index.html">Int</a></div></div></div>
                 </div>
               </div>
             </div>
@@ -2177,21 +2027,6 @@
               </div>
             </div>
           </div>
-<a data-name="2121089160%2FFunctions%2F394437785" anchor-label="loraBandwidthMegahertz" id="2121089160%2FFunctions%2F394437785" data-filterable-set=":core:model/commonMain"></a>
-          <div class="table-row table-row_content" data-filterable-current=":core:model/commonMain" data-filterable-set=":core:model/commonMain">
-            <div class="main-subrow keyValue ">
-              <div class=""><span class="inline-flex">
-                  <div><a href="lora-bandwidth-megahertz.html"><span>lora</span><wbr><span>Bandwidth</span><wbr><span><span>Megahertz</span></span></a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="2121089160%2FFunctions%2F394437785"></span>
-                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
-                  </span></span></div>
-              <div>
-                <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:model/commonMain"><div class="symbol monospace"><span class="token keyword">fun </span><a href="lora-bandwidth-megahertz.html"><span class="token function">loraBandwidthMegahertz</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">code<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-int/index.html">Int</a></span></span><span class="token punctuation">)</span><span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-float/index.html">Float</a></div><div class="brief "><p class="paragraph">The bandwidth in MHz that a manual <code class="lang-kotlin">LoRaConfig.bandwidth</code> wire code stands for (firmware <code class="lang-kotlin">bwCodeToKHz</code>).</p></div></div></div>
-                </div>
-              </div>
-            </div>
-          </div>
 <a data-name="810185426%2FFunctions%2F394437785" anchor-label="matchesSearch" id="810185426%2FFunctions%2F394437785" data-filterable-set=":core:model/commonMain"></a>
           <div class="table-row table-row_content" data-togglable="EXTENSION_FUNCTION" data-filterable-current=":core:model/commonMain" data-filterable-set=":core:model/commonMain">
             <div class="main-subrow keyValue ">
@@ -2308,21 +2143,6 @@
               <div>
                 <div class="title">
                   <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:model/commonMain"><div class="symbol monospace"><span class="token keyword">fun </span><span data-unresolved-link="org.meshtastic.proto/LoRaRegionPresetMap///PointingToDeclaration/">LoRaRegionPresetMap</span><span class="token operator">?</span><span class="token punctuation">.</span><a href="repair-preset-for.html"><span class="token function">repairPresetFor</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">region<span class="token operator">: </span><span data-unresolved-link="org.meshtastic.proto/Config.LoRaConfig.RegionCode///PointingToDeclaration/">Config.LoRaConfig.RegionCode</span><span class="token punctuation">, </span></span><span class="parameter ">current<span class="token operator">: </span><span data-unresolved-link="org.meshtastic.proto/Config.LoRaConfig.ModemPreset///PointingToDeclaration/">Config.LoRaConfig.ModemPreset</span></span></span><span class="token punctuation">)</span><span class="token operator">: </span><span data-unresolved-link="org.meshtastic.proto/Config.LoRaConfig.ModemPreset///PointingToDeclaration/">Config.LoRaConfig.ModemPreset</span></div><div class="brief "><p class="paragraph">Returns the modem preset the LoRa form should hold for <a href="repair-preset-for.html">region</a> given the currently-selected <a href="repair-preset-for.html">current</a> preset.</p></div></div></div>
-                </div>
-              </div>
-            </div>
-          </div>
-<a data-name="-14355922%2FFunctions%2F394437785" anchor-label="routingNakOrNull" id="-14355922%2FFunctions%2F394437785" data-filterable-set=":core:model/commonMain"></a>
-          <div class="table-row table-row_content" data-togglable="EXTENSION_FUNCTION" data-filterable-current=":core:model/commonMain" data-filterable-set=":core:model/commonMain">
-            <div class="main-subrow keyValue ">
-              <div class=""><span class="inline-flex">
-                  <div><a href="routing-nak-or-null.html"><span>routing</span><wbr><span>Nak</span><wbr><span>Or</span><wbr><span><span>Null</span></span></a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-14355922%2FFunctions%2F394437785"></span>
-                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
-                  </span></span></div>
-              <div>
-                <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":core:model/commonMain"><div class="symbol monospace"><span class="token keyword">fun </span><span data-unresolved-link="org.meshtastic.proto/MeshPacket///PointingToDeclaration/">MeshPacket</span><span class="token punctuation">.</span><a href="routing-nak-or-null.html"><span class="token function">routingNakOrNull</span></a><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token operator">: </span><a href="-routing-nak/index.html">RoutingNak</a><span class="token operator">?</span></div><div class="brief "><p class="paragraph">The routing NAK this packet carries, or null for any other packet, including a plain ACK.</p></div></div></div>
                 </div>
               </div>
             </div>
