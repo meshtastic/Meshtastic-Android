@@ -26,6 +26,8 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -33,6 +35,7 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.v2.runComposeUiTest
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
+import org.meshtastic.core.common.state.HiddenFeaturesUnlock
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.apply
 import org.meshtastic.core.resources.duration_custom_option
@@ -46,6 +49,7 @@ import org.meshtastic.core.resources.plurals_hours
 import org.meshtastic.core.resources.plurals_milliseconds
 import org.meshtastic.core.resources.plurals_seconds
 import org.meshtastic.core.ui.theme.AppTheme
+import org.meshtastic.feature.settings.navigation.ProvideCustomDurationsUnlock
 import org.meshtastic.feature.settings.util.DurationUnit
 import org.meshtastic.feature.settings.util.FixedOutputDurations
 import org.meshtastic.feature.settings.util.IntervalConfiguration
@@ -65,6 +69,7 @@ class DurationPreferenceTest {
     @Test
     fun defaultMode_hidesCustomOptionAndDisplaysNonPresetStoredValue() = runComposeUiTest {
         var selected = 5400
+        var selectCount = 0
         lateinit var storedLabel: String
         lateinit var threeHours: String
         lateinit var customOption: String
@@ -82,6 +87,7 @@ class DurationPreferenceTest {
                     metadata = Config.DeviceConfig.node_info_broadcast_secs,
                     enabled = true,
                     onValueSelect = {
+                        selectCount++
                         current = it
                         selected = it
                     },
@@ -94,10 +100,19 @@ class DurationPreferenceTest {
 
         onNodeWithTag(CUSTOM_DURATION_OPTION_TEST_TAG).assertDoesNotExist()
         onNodeWithText(customOption).assertDoesNotExist()
+        // The stored non-preset menu item is shown in the dropdown but disabled while locked
+        onAllNodesWithText(storedLabel).onLast().assertIsNotEnabled().performClick()
+        runOnIdle {
+            assertEquals(0, selectCount)
+            assertEquals(5400, selected)
+        }
 
         onNodeWithText(threeHours).performClick()
 
-        runOnIdle { assertEquals(10_800, selected) }
+        runOnIdle {
+            assertEquals(1, selectCount)
+            assertEquals(10_800, selected)
+        }
         onNodeWithText(threeHours).assertIsDisplayed()
     }
 
@@ -241,6 +256,7 @@ class DurationPreferenceTest {
     @Test
     fun customDialog_whenFieldBecomesDisabled_disablesApplyAndBlocksEdit() = runComposeUiTest {
         var selected = 10_800
+        var selectCount = 0
         var isEnabled by mutableStateOf(true)
         lateinit var threeHours: String
         lateinit var applyLabel: String
@@ -256,7 +272,10 @@ class DurationPreferenceTest {
                         configuration = IntervalConfiguration.NODE_INFO_BROADCAST,
                         metadata = Config.DeviceConfig.node_info_broadcast_secs,
                         enabled = isEnabled,
-                        onValueSelect = { selected = it },
+                        onValueSelect = {
+                            selectCount++
+                            selected = it
+                        },
                     )
                 }
             }
@@ -270,8 +289,42 @@ class DurationPreferenceTest {
         runOnIdle { isEnabled = false }
 
         onNodeWithTag(CUSTOM_DURATION_INPUT_TEST_TAG).assertIsNotEnabled()
-        onNodeWithText(applyLabel).assertIsNotEnabled()
-        runOnIdle { assertEquals(10_800, selected) }
+        onNodeWithText(applyLabel).assertIsNotEnabled().performClick()
+        runOnIdle {
+            assertEquals(0, selectCount)
+            assertEquals(10_800, selected)
+        }
+    }
+
+    @Test
+    fun provideCustomDurationsUnlock_togglesCustomOptionWithHiddenFeaturesUnlock() = runComposeUiTest {
+        val unlock = HiddenFeaturesUnlock()
+        lateinit var threeHours: String
+
+        setContent {
+            AppTheme {
+                threeHours = pluralStringResource(Res.plurals.plurals_hours, 3, 3)
+                ProvideCustomDurationsUnlock(unlock) {
+                    IntervalPreference(
+                        title = "Node Info Broadcast Interval",
+                        selectedValue = 10_800,
+                        configuration = IntervalConfiguration.NODE_INFO_BROADCAST,
+                        metadata = Config.DeviceConfig.node_info_broadcast_secs,
+                        enabled = true,
+                        onValueSelect = {},
+                    )
+                }
+            }
+        }
+
+        onNodeWithText(threeHours).performClick()
+        onNodeWithTag(CUSTOM_DURATION_OPTION_TEST_TAG).assertDoesNotExist()
+        onAllNodesWithText(threeHours).onLast().performClick()
+
+        runOnIdle { unlock.unlock() }
+
+        onNodeWithText(threeHours).performClick()
+        onNodeWithTag(CUSTOM_DURATION_OPTION_TEST_TAG).assertIsDisplayed()
     }
 
     @Test

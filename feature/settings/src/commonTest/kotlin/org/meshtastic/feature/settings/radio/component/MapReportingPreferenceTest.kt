@@ -21,8 +21,11 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.v2.runComposeUiTest
 import org.jetbrains.compose.resources.pluralStringResource
 import org.meshtastic.core.resources.Res
@@ -34,6 +37,7 @@ import org.meshtastic.core.resources.schema_mqtt_map_reporting_enabled
 import org.meshtastic.core.resources.schema_mqtt_map_reporting_enabled_description
 import org.meshtastic.core.ui.theme.AppTheme
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -105,6 +109,7 @@ class MapReportingPreferenceTest {
 
     @Test
     fun publishIntervalZero_readsAsOneHourInsteadOfZeroSeconds() = runComposeUiTest {
+        var onChangedCalls = 0
         lateinit var oneHour: String
         lateinit var zeroSeconds: String
 
@@ -118,6 +123,7 @@ class MapReportingPreferenceTest {
                             mapReportingEnabled = true,
                             shouldReportLocation = true,
                             publishIntervalSecs = 0,
+                            onPublishIntervalSecsChanged = { onChangedCalls++ },
                             enabled = true,
                         )
                     }
@@ -127,10 +133,43 @@ class MapReportingPreferenceTest {
 
         onNodeWithText(oneHour).assertIsDisplayed()
         onNodeWithText(zeroSeconds).assertDoesNotExist()
+        runOnIdle { assertEquals(0, onChangedCalls) }
     }
 
     @Test
-    fun publishIntervalUnderMinimum_readsAsOneHour_whileCustomAboveMinimumPreserved() = runComposeUiTest {
+    fun publishIntervalZero_openingCustomDialog_prefillsMinimumWithoutMutatingOnOpen() = runComposeUiTest {
+        var onChangedCalls = 0
+        lateinit var oneHour: String
+
+        setContent {
+            AppTheme {
+                CompositionLocalProvider(
+                    LocalInspectionMode provides true,
+                    LocalAllowCustomDurations provides true,
+                ) {
+                    oneHour = pluralStringResource(Res.plurals.plurals_hours, 1, 1)
+                    Column {
+                        MapReportingPreference(
+                            mapReportingEnabled = true,
+                            shouldReportLocation = true,
+                            publishIntervalSecs = 0,
+                            onPublishIntervalSecsChanged = { onChangedCalls++ },
+                            enabled = true,
+                        )
+                    }
+                }
+            }
+        }
+
+        runOnIdle { assertEquals(0, onChangedCalls) }
+        onNodeWithText(oneHour).performClick()
+        onNodeWithTag(CUSTOM_DURATION_OPTION_TEST_TAG).performScrollTo().performClick()
+        onNodeWithTag(CUSTOM_DURATION_INPUT_TEST_TAG).assertTextContains("3600")
+        runOnIdle { assertEquals(0, onChangedCalls) }
+    }
+
+    @Test
+    fun publishIntervalUnderMinimum_readsAsOneHour() = runComposeUiTest {
         lateinit var oneHour: String
         lateinit var sixtySeconds: String
 

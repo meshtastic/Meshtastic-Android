@@ -23,6 +23,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -499,6 +500,16 @@ expect fun SettingsMainScreen(
  */
 expect fun EntryProviderScope<NavKey>.registerTakServerDestination(backStack: NavBackStack<NavKey>)
 
+/** Provides [LocalAllowCustomDurations] from [HiddenFeaturesUnlock.unlocked] to settings config routes. */
+@Composable
+internal fun ProvideCustomDurationsUnlock(
+    hiddenFeaturesUnlock: HiddenFeaturesUnlock,
+    content: @Composable () -> Unit,
+) {
+    val allowCustomDurations by hiddenFeaturesUnlock.unlocked.collectAsState()
+    CompositionLocalProvider(LocalAllowCustomDurations provides allowCustomDurations, content = content)
+}
+
 /** Expect declarations for platform-specific config screens. */
 fun <R : Route> EntryProviderScope<NavKey>.configComposable(
     route: KClass<R>,
@@ -512,12 +523,9 @@ fun <R : Route> EntryProviderScope<NavKey>.configComposable(
         // connect-time repository snapshot, so their route refresh stays non-blocking and does not flash a 0% overlay.
         remember(viewModel, routeInfo) { viewModel.ensureLoadingForRemote().let { true } }
         LaunchedEffect(viewModel, routeInfo) { viewModel.loadConfigRoute(routeInfo) }
-        val allowCustomDurations by koinInject<HiddenFeaturesUnlock>().unlocked.collectAsStateWithLifecycle()
-        CompositionLocalProvider(
-            LocalSettingsFieldFocus provides koinInject<SettingsFieldFocus>(),
-            LocalAllowCustomDurations provides allowCustomDurations,
-        ) {
-            content(viewModel)
+        val hiddenFeaturesUnlock = koinInject<HiddenFeaturesUnlock>()
+        CompositionLocalProvider(LocalSettingsFieldFocus provides koinInject<SettingsFieldFocus>()) {
+            ProvideCustomDurationsUnlock(hiddenFeaturesUnlock) { content(viewModel) }
         }
     }
 }
