@@ -48,16 +48,11 @@ import org.meshtastic.core.ble.DEFAULT_BLE_WRITE_VALUE_LENGTH
 import org.meshtastic.core.ble.MeshtasticBleDevice
 import org.meshtastic.core.common.util.safeCatching
 import org.meshtastic.core.model.util.anonymize
-import org.meshtastic.feature.firmware.ota.dfu.DfuTimings.COMMAND_TIMEOUT
-import org.meshtastic.feature.firmware.ota.dfu.DfuTimings.CONNECT_TIMEOUT
-import org.meshtastic.feature.firmware.ota.dfu.DfuTimings.STREAM_TIMEOUT
-import org.meshtastic.feature.firmware.ota.dfu.DfuTimings.SUBSCRIPTION_SETTLE
+import org.meshtastic.feature.firmware.ota.FirmwareUpdateTimings
 import org.meshtastic.feature.firmware.ota.receiveWithin
 import org.meshtastic.feature.firmware.ota.scanForBleDevice
 import org.meshtastic.feature.firmware.ota.withDisconnectTripwire
 import kotlin.time.Duration
-import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
 
 /**
@@ -75,7 +70,10 @@ class SecureDfuTransport(
     connectionFactory: BleConnectionFactory,
     private val address: String,
     dispatcher: CoroutineDispatcher,
+    private val timings: FirmwareUpdateTimings = FirmwareUpdateTimings(),
 ) : DfuUploadTransport {
+    private val dfuTimings = timings.dfu
+    private val secureTimings = timings.secureDfu
     private val transportScope = CoroutineScope(SupervisorJob() + dispatcher)
     private val bleConnection = connectionFactory.create(transportScope, "Secure DFU")
 
@@ -105,7 +103,7 @@ class SecureDfuTransport(
         // unreliable because the device may not have resumed advertising in the brief window after we released the
         // mesh-service GATT.
         Logger.i { "DFU: Connecting to ${address.anonymize()} to trigger buttonless DFU..." }
-        bleConnection.connectAndAwait(MeshtasticBleDevice(address), CONNECT_TIMEOUT)
+        bleConnection.connectAndAwait(MeshtasticBleDevice(address), dfuTimings.connectTimeout)
 
         // Try the Nordic Secure DFU service (FE59) first — used when the firmware is built with BLE_DFU_SECURE.
         // If it isn't exposed, fall back to the Legacy DFU service (1530) used by Meshtastic builds that rely on
@@ -128,11 +126,11 @@ class SecureDfuTransport(
             serviceUuid = SecureDfuUuids.SERVICE,
             characteristicUuid = SecureDfuUuids.BUTTONLESS_NO_BONDS,
             payload = byteArrayOf(BUTTONLESS_ENTER_BOOTLOADER),
-            profileTimeout = TRIGGER_TIMEOUT,
+            profileTimeout = secureTimings.triggerTimeout,
             logLabel = "secure",
             awaitResponse = { channel ->
                 try {
-                    withTimeout(BUTTONLESS_RESPONSE_TIMEOUT) {
+                    withTimeout(secureTimings.buttonlessResponseTimeout) {
                         val response = channel.receive()
                         if (
                             response.size >= 3 &&
@@ -165,7 +163,7 @@ class SecureDfuTransport(
             serviceUuid = LegacyDfuUuids.SERVICE,
             characteristicUuid = LegacyDfuUuids.CONTROL_POINT,
             payload = LEGACY_BUTTONLESS_ENTER_BOOTLOADER,
-            profileTimeout = TRIGGER_TIMEOUT,
+            profileTimeout = secureTimings.triggerTimeout,
             logLabel = "legacy",
             awaitResponse = null,
         )
@@ -202,7 +200,7 @@ class SecureDfuTransport(
                             }
                             .launchIn(this)
 
-                    delay(SUBSCRIPTION_SETTLE)
+                    delay(dfuTimings.subscriptionSettle)
 
                     Logger.i { "DFU: Writing $logLabel buttonless DFU trigger..." }
                     service.write(char, payload, BleWriteType.WITH_RESPONSE)
@@ -240,6 +238,7 @@ class SecureDfuTransport(
             logScope = transportScope,
             scan = ::scanForDevice,
             onNotification = { bytes -> notificationChannel.trySend(bytes) },
+            timings = dfuTimings,
             notFoundHint =
             " If the device never rebooted into DFU mode, a stale BLE bond may be blocking the trigger " +
                 "(Meshtastic BLEDfu requires SECMODE_ENC_WITH_MITM): forget and re-pair the device in Android " +
@@ -337,7 +336,8 @@ class SecureDfuTransport(
         onProgress: (suspend (Float) -> Unit)?,
     ) {
         var lastError: Throwable? = null
-        repeat(OBJECT_RETRY_COUNT) { attempt ->
+        val attempts = secureTimings.objectRetryCount
+        repeat(attempts) { attempt ->
             try {
                 transferObject(objectType, data, onProgress)
                 return
@@ -345,11 +345,11 @@ class SecureDfuTransport(
                 throw e
             } catch (e: Throwable) {
                 lastError = e
-                Logger.w(e) { "DFU: Object transfer failed (attempt ${attempt + 1}/$OBJECT_RETRY_COUNT): ${e.message}" }
-                if (attempt < OBJECT_RETRY_COUNT - 1) delay(RETRY_DELAY)
+                Logger.w(e) { "DFU: Object transfer failed (attempt ${attempt + 1}/$attempts): ${e.message}" }
+                if (attempt < attempts - 1) delay(secureTimings.retryDelay)
             }
         }
-        throw lastError ?: DfuException.TransferFailed("Object transfer failed after $OBJECT_RETRY_COUNT attempts")
+        throw lastError ?: DfuException.TransferFailed("Object transfer failed after $attempts attempts")
     }
 
     @Suppress("CyclomaticComplexMethod", "LongMethod", "NestedBlockDepth")
@@ -407,7 +407,7 @@ class SecureDfuTransport(
             // First-chunk delay: some older bootloaders need time to prepare flash after Create.
             // The Nordic DFU library uses 400ms for the first chunk.
             if (isFirstChunk) {
-                delay(FIRST_CHUNK_DELAY)
+                delay(secureTimings.firstChunkDelay)
                 isFirstChunk = false
             }
 
@@ -459,7 +459,7 @@ class SecureDfuTransport(
             } catch (e: DfuException.ProtocolError) {
                 if (e.resultCode == DfuResultCode.INVALID_OBJECT && offset + objectSize >= totalBytes) {
                     Logger.w { "DFU: Execute returned INVALID_OBJECT on final object, retrying once..." }
-                    delay(RETRY_DELAY)
+                    delay(secureTimings.retryDelay)
                     sendExecute()
                 } else {
                     throw e
@@ -494,7 +494,7 @@ class SecureDfuTransport(
             },
         ) {
             var packetsSincePrn = 0
-            bleConnection.profile(SecureDfuUuids.SERVICE, timeout = STREAM_TIMEOUT) { service ->
+            bleConnection.profile(SecureDfuUuids.SERVICE, timeout = dfuTimings.streamTimeout) { service ->
                 val packetChar = service.characteristic(SecureDfuUuids.PACKET)
                 while (pos < until) {
                     val chunkEnd = minOf(pos + mtu, until)
@@ -503,7 +503,7 @@ class SecureDfuTransport(
                     packetsSincePrn++
 
                     if (prnInterval > 0 && packetsSincePrn >= prnInterval && pos < until) {
-                        val response = awaitNotification(COMMAND_TIMEOUT)
+                        val response = awaitNotification(dfuTimings.commandTimeout)
                         if (response is DfuResponse.ChecksumResult) {
                             val expectedCrc = DfuCrc32.calculate(data, length = pos)
                             if (response.offset != pos || response.crc32 != expectedCrc) {
@@ -523,7 +523,7 @@ class SecureDfuTransport(
             val controlChar = service.characteristic(SecureDfuUuids.CONTROL_POINT)
             service.write(controlChar, payload, BleWriteType.WITH_RESPONSE)
         }
-        return awaitNotification(COMMAND_TIMEOUT)
+        return awaitNotification(dfuTimings.commandTimeout)
     }
 
     private suspend fun setPrn(value: Int) {
@@ -605,28 +605,19 @@ class SecureDfuTransport(
     // Scanning helpers
     // ---------------------------------------------------------------------------
 
-    private suspend fun scanForDevice(predicate: (BleDevice) -> Boolean): BleDevice? =
-        scanForBleDevice(scanner = scanner, tag = "DFU", serviceUuid = SecureDfuUuids.SERVICE, predicate = predicate)
+    private suspend fun scanForDevice(predicate: (BleDevice) -> Boolean): BleDevice? = scanForBleDevice(
+        scanner = scanner,
+        tag = "DFU",
+        serviceUuid = SecureDfuUuids.SERVICE,
+        timings = timings.scan,
+        predicate = predicate,
+    )
 
     // ---------------------------------------------------------------------------
     // Constants
     // ---------------------------------------------------------------------------
 
     companion object {
-        private val BUTTONLESS_RESPONSE_TIMEOUT = 3.seconds
-
-        /**
-         * Tight wall-clock cap on the buttonless trigger phase (Secure or Legacy). After we send the opcode, the device
-         * reboots into the bootloader and disconnects — but Kable's `WITH_RESPONSE` write blocks on an ATT ACK that
-         * never arrives in this race. If we don't see the disconnect propagate within this window, the device almost
-         * certainly didn't receive the byte, so failing fast lets the caller surface a useful error (or retry) instead
-         * of waiting on the default 30s `profile()` timeout. Comfortably exceeds the secure-path indication wait
-         * ([BUTTONLESS_RESPONSE_TIMEOUT]) plus settle/write overhead.
-         */
-        private val TRIGGER_TIMEOUT = 5.seconds
-        private val RETRY_DELAY = 2.seconds
-        private val FIRST_CHUNK_DELAY = 400.milliseconds
-
         /** Response code prefix for Buttonless DFU indications (0x20 = response). */
         private const val BUTTONLESS_RESPONSE_CODE: Byte = 0x20
 
@@ -635,9 +626,6 @@ class SecureDfuTransport(
          * validation. 0 = disabled.
          */
         private const val PRN_INTERVAL = 10
-
-        /** Number of times to retry a failed object transfer before giving up. */
-        private const val OBJECT_RETRY_COUNT = 3
 
         private const val DEFAULT_MAX_OBJECT_SIZE = 4096
     }

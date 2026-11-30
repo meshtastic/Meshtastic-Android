@@ -55,21 +55,8 @@ import org.meshtastic.feature.firmware.FirmwareUpdateHandler
 import org.meshtastic.feature.firmware.FirmwareUpdateState
 import org.meshtastic.feature.firmware.ProgressState
 
-private const val RETRY_DELAY = 2000L
 private const val REBOOT_MODE_BLE = 1
 private const val REBOOT_MODE_WIFI = 2
-
-// Time to wait for the firmware to confirm OTA entry before tearing down the mesh transport.
-// The firmware emits a ClientNotification ("Rebooting to <mode> OTA" on success, a "Cannot start OTA: ..." /
-// "OTA Loader does not support ..." warning on rejection) before its 1 s scheduled reboot — so this only needs to
-// cover BLE/TCP round-trip + device processing, not the reboot itself.
-private const val OTA_PREFLIGHT_TIMEOUT_MS = 5000L
-
-// Time to wait for BLE GATT to fully release after disconnecting mesh service
-private const val GATT_RELEASE_DELAY_MS = 1000L
-
-// Wi-Fi OTA loader needs time to reboot, rejoin the network, and start its TCP OTA server after confirmation.
-private const val WIFI_OTA_READINESS_DELAY_MS = 8_000L
 
 // Firmware emits one of these human-readable messages via meshtastic.ClientNotification before rebooting.
 // "Rebooting to BLE OTA" / "Rebooting to WiFi OTA" -> success. Any other OTA status message -> rejection.
@@ -106,11 +93,12 @@ interface Esp32OtaUpdateEnvironment {
 }
 
 @Single(binds = [Esp32OtaUpdateEnvironment::class])
-class DefaultEsp32OtaUpdateEnvironment : Esp32OtaUpdateEnvironment {
-    override val otaPreflightTimeoutMs: Long = OTA_PREFLIGHT_TIMEOUT_MS
-    override val otaTransportRetryDelayMs: Long = RETRY_DELAY
-    override val wifiOtaReadinessDelayMs: Long = WIFI_OTA_READINESS_DELAY_MS
-    override val gattReleaseDelayMs: Long = GATT_RELEASE_DELAY_MS
+class DefaultEsp32OtaUpdateEnvironment(private val timings: FirmwareUpdateTimings = FirmwareUpdateTimings()) :
+    Esp32OtaUpdateEnvironment {
+    override val otaPreflightTimeoutMs: Long = timings.esp32Ota.preflightTimeout.inWholeMilliseconds
+    override val otaTransportRetryDelayMs: Long = timings.esp32Ota.transportRetryDelay.inWholeMilliseconds
+    override val wifiOtaReadinessDelayMs: Long = timings.esp32Ota.wifiReadinessDelay.inWholeMilliseconds
+    override val gattReleaseDelayMs: Long = timings.esp32Ota.gattReleaseDelay.inWholeMilliseconds
     override val wifiDiscoveryEnabled: Boolean = true
 
     override suspend fun delay(milliseconds: Long) {
@@ -122,7 +110,7 @@ class DefaultEsp32OtaUpdateEnvironment : Esp32OtaUpdateEnvironment {
         bleConnectionFactory: BleConnectionFactory,
         address: String,
         dispatcher: CoroutineDispatcher,
-    ): UnifiedOtaProtocol = BleOtaTransport(bleScanner, bleConnectionFactory, address, dispatcher)
+    ): UnifiedOtaProtocol = BleOtaTransport(bleScanner, bleConnectionFactory, address, dispatcher, timings)
 
     override fun createWifiTransport(deviceIp: String): UnifiedOtaProtocol = createWifiOtaTransport(deviceIp)
 
@@ -149,6 +137,7 @@ class Esp32OtaUpdateHandler(
     private val bleScanner: BleScanner,
     private val bleConnectionFactory: BleConnectionFactory,
     private val dispatchers: CoroutineDispatchers,
+    private val timings: FirmwareUpdateTimings = FirmwareUpdateTimings(),
 ) : FirmwareUpdateHandler {
 
     /** Entry point for FirmwareUpdateHandler interface. Routes to BLE (target is a MAC) or WiFi (anything else). */
@@ -179,7 +168,7 @@ class Esp32OtaUpdateHandler(
             environment.createBleTransport(bleScanner, bleConnectionFactory, address, dispatchers.default)
         },
         rebootMode = REBOOT_MODE_BLE,
-        connectionAttempts = 5,
+        connectionAttempts = timings.esp32Ota.bleConnectAttempts,
         postConfirmReadinessDelayMs = 0L,
     )
 
@@ -196,7 +185,7 @@ class Esp32OtaUpdateHandler(
         firmwareUri = firmwareUri,
         transportFactory = { environment.createWifiTransport(deviceIp) },
         rebootMode = REBOOT_MODE_WIFI,
-        connectionAttempts = 10,
+        connectionAttempts = timings.esp32Ota.wifiConnectAttempts,
         postConfirmReadinessDelayMs = environment.wifiOtaReadinessDelayMs,
     )
 

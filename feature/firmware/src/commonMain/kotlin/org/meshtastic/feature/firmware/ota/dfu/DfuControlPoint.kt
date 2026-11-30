@@ -28,23 +28,9 @@ import org.meshtastic.core.ble.BleConnectionState
 import org.meshtastic.core.ble.BleDevice
 import org.meshtastic.core.ble.BleService
 import org.meshtastic.core.model.util.anonymize
+import org.meshtastic.feature.firmware.ota.DfuTransportTimings
 import org.meshtastic.feature.firmware.ota.calculateMacPlusOne
-import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.Duration.Companion.minutes
-import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
-
-/** Timings both DFU transports share. */
-internal object DfuTimings {
-    val CONNECT_TIMEOUT = 15.seconds
-    val COMMAND_TIMEOUT = 30.seconds
-
-    /** Settle after the Control Point CCCD write is confirmed, before the first command. */
-    val SUBSCRIPTION_SETTLE = 500.milliseconds
-
-    /** Bound on a whole firmware stream, the longest operation either transport runs. */
-    val STREAM_TIMEOUT = 15.minutes
-}
 
 /**
  * Finds the DFU-mode device at [address] or MAC+1 with [scan], connects, and subscribes to [controlPoint] in
@@ -63,6 +49,7 @@ internal suspend fun BleConnection.connectToDfuControlPoint(
     scan: suspend (predicate: (BleDevice) -> Boolean) -> BleDevice?,
     onNotification: (ByteArray) -> Unit,
     notFoundHint: String = "",
+    timings: DfuTransportTimings = DfuTransportTimings(),
     ready: suspend CoroutineScope.(BleService) -> Unit = {},
 ): BleDevice {
     val targetAddresses = setOf(address, calculateMacPlusOne(address))
@@ -74,7 +61,7 @@ internal suspend fun BleConnection.connectToDfuControlPoint(
 
     Logger.i { "$tag: Found DFU mode device at ${device.address.anonymize()}, connecting..." }
     connectionState.onEach { Logger.d { "$tag: Connection state → $it" } }.launchIn(logScope)
-    if (connectAndAwait(device, DfuTimings.CONNECT_TIMEOUT) is BleConnectionState.Disconnected) {
+    if (connectAndAwait(device, timings.connectTimeout) is BleConnectionState.Disconnected) {
         throw DfuException.ConnectionFailed("Failed to connect to DFU device ${device.address.anonymize()}")
     }
 
@@ -93,7 +80,7 @@ internal suspend fun BleConnection.connectToDfuControlPoint(
             }
             .launchIn(this)
         subscribed.await()
-        delay(DfuTimings.SUBSCRIPTION_SETTLE)
+        delay(timings.subscriptionSettle)
         ready(service)
         Logger.i { "$tag: Connected and ready (${device.address.anonymize()})" }
     }

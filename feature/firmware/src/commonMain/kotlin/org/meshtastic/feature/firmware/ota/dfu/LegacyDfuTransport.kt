@@ -43,13 +43,11 @@ import org.meshtastic.core.ble.BleDevice
 import org.meshtastic.core.ble.BleScanner
 import org.meshtastic.core.ble.BleWriteType
 import org.meshtastic.core.common.util.safeCatching
-import org.meshtastic.feature.firmware.ota.dfu.DfuTimings.COMMAND_TIMEOUT
-import org.meshtastic.feature.firmware.ota.dfu.DfuTimings.STREAM_TIMEOUT
+import org.meshtastic.feature.firmware.ota.FirmwareUpdateTimings
 import org.meshtastic.feature.firmware.ota.scanForBleDevice
 import org.meshtastic.feature.firmware.ota.withDisconnectTripwire
 import kotlin.concurrent.Volatile
 import kotlin.time.Duration
-import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 import kotlin.uuid.Uuid
 
@@ -74,7 +72,10 @@ internal constructor(
     dispatcher: CoroutineDispatcher,
     private val streamProfile: LegacyDfuStreamProfile = LegacyDfuStreamProfile.NORMAL,
     private val image: DfuImage = DfuImage.Application,
+    private val timings: FirmwareUpdateTimings = FirmwareUpdateTimings(),
 ) : DfuUploadTransport {
+    private val dfuTimings = timings.dfu
+    private val legacyTimings = timings.legacyDfu
     private val transportScope = CoroutineScope(SupervisorJob() + dispatcher)
     private val bleConnection = connectionFactory.create(transportScope, "Legacy DFU")
 
@@ -126,6 +127,7 @@ internal constructor(
                     Logger.d { "Legacy DFU: Notification → $parsed" }
                     notificationChannel.trySend(parsed)
                 },
+                timings = dfuTimings,
             ) { service ->
                 // Best-effort DFU Version read — gate out unsupported old bootloaders (SDK ≤ 6).
                 val version = safeCatching {
@@ -171,7 +173,7 @@ internal constructor(
         return identity
     }
 
-    private suspend fun readDisString(characteristic: Uuid): String? = withTimeoutOrNull(DIS_READ_TIMEOUT) {
+    private suspend fun readDisString(characteristic: Uuid): String? = withTimeoutOrNull(legacyTimings.disReadTimeout) {
         safeCatching {
             bleConnection.profile(DEVICE_INFORMATION_SERVICE_UUID) { service ->
                 service.read(service.characteristic(characteristic)).decodeToString().trimEnd('\u0000').trim()
@@ -257,14 +259,14 @@ internal constructor(
         onPhase(DfuUploadPhase.PREPARING)
         writeControlPoint(legacyStartPayload(image))
         writePacket(legacyImageSizesPayload(image, firmware.size))
-        handleStartResponse(awaitResponse(START_RESPONSE_TIMEOUT))
+        handleStartResponse(awaitResponse(legacyTimings.startResponseTimeout))
         onPhase(DfuUploadPhase.STARTED)
 
         // ── 2. INIT_PARAMS_START → init bytes on Packet → INIT_PARAMS_COMPLETE → response ──
         writeControlPoint(byteArrayOf(LegacyDfuOpcode.INIT_DFU_PARAMS, LegacyDfuOpcode.INIT_PARAMS_START))
         writePacketChunked(initPacket)
         writeControlPoint(byteArrayOf(LegacyDfuOpcode.INIT_DFU_PARAMS, LegacyDfuOpcode.INIT_PARAMS_COMPLETE))
-        requireSuccess(LegacyDfuOpcode.INIT_DFU_PARAMS, awaitResponse(COMMAND_TIMEOUT))
+        requireSuccess(LegacyDfuOpcode.INIT_DFU_PARAMS, awaitResponse(dfuTimings.commandTimeout))
 
         // Bump the BLE link to high-throughput mode (~7.5 ms interval) before streaming.
         // Default Android intervals (~30-50 ms) starve the link during sustained DFU and trigger LSTO. Mirrors
@@ -283,11 +285,11 @@ internal constructor(
         streamFirmware(firmware, onProgress)
 
         // ── 6. Final RECEIVE_FIRMWARE_IMAGE response ────────────────────────
-        requireSuccess(LegacyDfuOpcode.RECEIVE_FIRMWARE_IMAGE, awaitResponse(VALIDATE_TIMEOUT))
+        requireSuccess(LegacyDfuOpcode.RECEIVE_FIRMWARE_IMAGE, awaitResponse(legacyTimings.validateTimeout))
 
         // ── 7. VALIDATE ────────────────────────────────────────────────────
         writeControlPoint(byteArrayOf(LegacyDfuOpcode.VALIDATE))
-        requireSuccess(LegacyDfuOpcode.VALIDATE, awaitResponse(VALIDATE_TIMEOUT))
+        requireSuccess(LegacyDfuOpcode.VALIDATE, awaitResponse(legacyTimings.validateTimeout))
 
         // ── 8. ACTIVATE_AND_RESET ──────────────────────────────────────────
         // The device may reset before the GATT write ACK lands; an ordinary disconnect/write Exception is expected
@@ -371,7 +373,7 @@ internal constructor(
             },
         ) {
             var packetsSincePrn = 0
-            bleConnection.profile(LegacyDfuUuids.SERVICE, timeout = STREAM_TIMEOUT) { service ->
+            bleConnection.profile(LegacyDfuUuids.SERVICE, timeout = dfuTimings.streamTimeout) { service ->
                 val packetChar = service.characteristic(LEGACY_DFU_PACKET_UUID)
                 while (streamOffset < firmware.size) {
                     val end = minOf(streamOffset + mtu, firmware.size)
@@ -476,7 +478,9 @@ internal constructor(
     override suspend fun abort() {
         val write =
             try {
-                withTimeoutOrNull(RESET_WRITE_TIMEOUT) { writeControlPoint(byteArrayOf(LegacyDfuOpcode.RESET)) }
+                withTimeoutOrNull(legacyTimings.resetWriteTimeout) {
+                    writeControlPoint(byteArrayOf(LegacyDfuOpcode.RESET))
+                }
             } catch (e: CancellationException) {
                 Logger.w(e) { "Legacy DFU: RESET write cancelled; disconnecting" }
                 throw e
@@ -561,7 +565,7 @@ internal constructor(
      * and only then surface the local [DfuException.Timeout].
      */
     private suspend fun awaitPacketReceiptDuringStream(): LegacyDfuResponse.PacketReceipt = try {
-        withTimeout(COMMAND_TIMEOUT) {
+        withTimeout(dfuTimings.commandTimeout) {
             while (true) {
                 val r = notificationChannel.receive()
                 if (r is LegacyDfuResponse.PacketReceipt) return@withTimeout r
@@ -575,7 +579,7 @@ internal constructor(
         }
     } catch (_: TimeoutCancellationException) {
         currentCoroutineContext().ensureActive()
-        throw DfuException.Timeout("No packet receipt notification after $COMMAND_TIMEOUT")
+        throw DfuException.Timeout("No packet receipt notification after ${dfuTimings.commandTimeout}")
     }
 
     /** Error for a link drop while awaiting a Control Point response — distinguishes a disconnect from a true stall. */
@@ -634,6 +638,7 @@ internal constructor(
         scanner = scanner,
         tag = "Legacy DFU",
         serviceUuid = LegacyDfuUuids.SERVICE,
+        timings = timings.scan,
         predicate = predicate,
     )
 
@@ -642,29 +647,6 @@ internal constructor(
     // ---------------------------------------------------------------------------
 
     companion object {
-        /**
-         * Best-effort timeout around the Legacy `RESET` (`0x06`) Control-Point write. Legacy bootloaders may disconnect
-         * before the RESET write acknowledgement returns. A missing acknowledgement is ambiguous: the device may have
-         * accepted RESET and rebooted, become unresponsive, disconnected, or failed to receive/complete the write.
-         * Bound the acknowledgement wait to one second, report it as unacknowledged, then rely on connection teardown
-         * and the subsequent retry/re-advertisement flow.
-         */
-        internal val RESET_WRITE_TIMEOUT = 1.seconds
-
-        /**
-         * Time to wait for the START_DFU response notification.
-         *
-         * The stock Adafruit nRF52 bootloader is single-bank: on START it erases the **entire** application bank (~800
-         * KB ≈ 200 flash pages) before firing the START-procedure response, and because the BLE link is live the
-         * SoftDevice time-slices each page erase against radio events, stretching the erase to ~30-50 s. The old 30 s
-         * cap aborted mid-erase (killing an otherwise-healthy session); Nordic's own DFU library imposes no such short
-         * cap here. 90 s covers the worst-case erase with margin. The disconnect tripwire still fast-fails on a genuine
-         * link drop, so this only extends the *silent-but-connected* wait.
-         */
-        private val START_RESPONSE_TIMEOUT = 90.seconds
-        private val VALIDATE_TIMEOUT = 60.seconds
-        private val DIS_READ_TIMEOUT = 5.seconds
-
         /**
          * Per-receipt latency threshold above which a PRN wait is logged at WARN. The Legacy bootloader normally ACKs
          * each PRN window inside a few tens of milliseconds. A latency at or above this threshold is diagnostic only —

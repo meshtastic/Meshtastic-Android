@@ -67,7 +67,12 @@ class BleScanSupportTest {
         scanner.emitDevice(target)
 
         val result =
-            scanForBleDevice(scanner = scanner, tag = "test", serviceUuid = testServiceUuid, retryCount = 1) {
+            scanForBleDevice(
+                scanner = scanner,
+                tag = "test",
+                serviceUuid = testServiceUuid,
+                timings = BleScanTimings(retryCount = 1),
+            ) {
                 it.address == "AA:BB:CC:DD:EE:FF"
             }
 
@@ -85,7 +90,12 @@ class BleScanSupportTest {
         scanner.emitDevice(FakeBleDevice(address = "AA:BB:CC:DD:EE:FF"))
 
         val result =
-            scanForBleDevice(scanner = scanner, tag = "test", serviceUuid = testServiceUuid, retryCount = 1) {
+            scanForBleDevice(
+                scanner = scanner,
+                tag = "test",
+                serviceUuid = testServiceUuid,
+                timings = BleScanTimings(retryCount = 1),
+            ) {
                 it.address == "AA:BB:CC:DD:EE:FF"
             }
 
