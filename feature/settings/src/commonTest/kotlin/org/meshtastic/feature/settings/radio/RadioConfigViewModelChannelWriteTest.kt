@@ -33,6 +33,7 @@ import org.meshtastic.feature.settings.navigation.ConfigRoute
 import org.meshtastic.proto.Channel
 import org.meshtastic.proto.ChannelSet
 import org.meshtastic.proto.ChannelSettings
+import org.meshtastic.proto.Config
 import org.meshtastic.proto.Routing
 import org.meshtastic.proto.User
 import org.meshtastic.sdk.AdminResult
@@ -269,6 +270,96 @@ class RadioConfigViewModelChannelWriteTest : RadioConfigViewModelTestBase() {
         assertEquals(old, viewModel.radioConfigState.value.channelList)
         assertTrue(viewModel.radioConfigState.value.responseState is ResponseState.Error)
         verifySuspend(exactly(0)) { repository.replaceAllSettings(any()) }
+    }
+
+    @Test
+    fun `a manual channel write waits for its answer before the next is sent`() = runTest {
+        val node = Node(num = 123, user = User.Builder().also { wb -> wb.id = "!123" }.build())
+        nodeRepository.setNodes(listOf(node))
+        viewModel = createViewModel()
+        val (channelA, channelB, channelC) = fourChannelFixture()
+        val writeReplies = mutableListOf<CompletableDeferred<AdminResult<Unit>>>()
+
+        everySuspend { adminController.setRemoteChannel(any(), any()) } calls
+            {
+                CompletableDeferred<AdminResult<Unit>>().also { reply -> writeReplies += reply }.await()
+            }
+
+        viewModel.updateChannels(listOf(channelA, channelC, channelB), listOf(channelA, channelB, channelC))
+        runCurrent()
+        advanceTimeBy(2 * MANUAL_CHANNEL_WRITE_DELAY.inWholeMilliseconds)
+        runCurrent()
+
+        assertEquals(1, writeReplies.size)
+    }
+
+    // Regression: an unanswered channel write past its deadline left the batch waiting, holding every later batch.
+    @Test
+    fun `a channel write with no answer by its deadline stops the batch and lets the next one run`() = runTest {
+        val node = Node(num = 123, user = User.Builder().also { wb -> wb.id = "!123" }.build())
+        val old = fourChannelFixture()
+        val (channelA, _, channelC, channelD) = old
+        val partiallyApplied = listOf(channelA, channelD, channelC, channelD)
+        val writtenIndexes = mutableListOf<Int>()
+
+        val repository =
+            autofillRadioConfigRepository(channelSet = ChannelSet.Builder().also { wb -> wb.settings = old }.build())
+        nodeRepository.setNodes(listOf(node))
+        nodeRepository.setMyNodeInfo(myNodeInfo(myNodeNum = 123))
+        viewModel = createViewModel(radioConfigRepository = repository)
+        runCurrent()
+
+        everySuspend { adminController.setRemoteChannel(any(), any()) } calls
+            {
+                writtenIndexes += (it.args[1] as Channel).index
+                if (writtenIndexes.size == 2) CompletableDeferred<AdminResult<Unit>>().await()
+                AdminResult.Success(Unit)
+            }
+
+        viewModel.updateChannels(listOf(channelA, channelD), old)
+        runCurrent()
+        advanceTimeBy(MANUAL_CHANNEL_WRITE_DELAY.inWholeMilliseconds + 31_000)
+        runCurrent()
+
+        assertEquals(listOf(1, 2), writtenIndexes)
+        assertEquals(partiallyApplied, viewModel.radioConfigState.value.channelList)
+        assertEquals(timeoutError, viewModel.radioConfigState.value.responseState)
+        verifySuspend { repository.replaceAllSettings(partiallyApplied) }
+
+        viewModel.updateChannels(listOf(channelA, channelC), partiallyApplied)
+        advanceUntilIdle()
+
+        assertTrue(writtenIndexes.size > 2)
+        assertTrue(viewModel.radioConfigState.value.responseState is ResponseState.Success)
+    }
+
+    // Regression: dismissing the dialog mid-batch left the batch flag set, so the next save stuck on loading.
+    @Test
+    fun `dismissing the dialog mid-batch lets the next save complete`() = runTest {
+        val node = Node(num = 123, user = User.Builder().also { wb -> wb.id = "!123" }.build())
+        nodeRepository.setNodes(listOf(node))
+        viewModel = createViewModel()
+        val (channelA, channelB, channelC) = fourChannelFixture()
+        val writeReply = CompletableDeferred<AdminResult<Unit>>()
+
+        everySuspend { adminController.setRemoteChannel(any(), any()) } calls { writeReply.await() }
+        everySuspend { adminController.setConfig(any(), any()) } returns AdminResult.Success(Unit)
+
+        viewModel.updateChannels(listOf(channelA, channelC, channelB), listOf(channelA, channelB, channelC))
+        runCurrent()
+        viewModel.clearPacketResponse()
+        runCurrent()
+
+        viewModel.setConfig(
+            Config.Builder()
+                .also { wb ->
+                    wb.display = Config.DisplayConfig.Builder().also { wb -> wb.screen_on_secs = 60 }.build()
+                }
+                .build(),
+        )
+        runCurrent()
+
+        assertTrue(viewModel.radioConfigState.value.responseState is ResponseState.Success)
     }
 
     @Test

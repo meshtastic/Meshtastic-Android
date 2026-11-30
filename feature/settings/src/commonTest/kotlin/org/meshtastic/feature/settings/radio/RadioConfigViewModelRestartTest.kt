@@ -104,6 +104,29 @@ class RadioConfigViewModelRestartTest : RadioConfigViewModelTestBase() {
         assertTrue(viewModel.radioConfigState.value.responseState is ResponseState.Success)
     }
 
+    // Regression: a lost link answer outranked the DFU rule, so a sent local DFU request ended in not connected.
+    @Test
+    fun `a local DFU request answered with a lost link settles as success at the deadline`() = runTest {
+        val node = Node(num = 123, user = User.Builder().also { wb -> wb.id = "!123" }.build())
+        nodeRepository.setNodes(listOf(node))
+        nodeRepository.setMyNodeInfo(myNodeInfo(myNodeNum = 123))
+        everySuspend { adminController.getDeviceMetadata(any()) } returns
+            AdminResult.Success(DeviceMetadata.Builder().build())
+        everySuspend { adminActionsUseCase.rebootToDfu(any()) } returns AdminResult.NodeUnreachable
+        viewModel = createViewModel()
+        runCurrent()
+
+        viewModel.setResponseStateLoading(AdminRoute.REBOOT_DFU)
+        runCurrent()
+        assertTrue(nodeRestartTracker.restartExpected.value)
+        assertTrue(viewModel.radioConfigState.value.responseState is ResponseState.Loading)
+
+        advanceTimeBy(31_000)
+        runCurrent()
+
+        assertTrue(viewModel.radioConfigState.value.responseState is ResponseState.Success)
+    }
+
     @Test
     fun `canRebootToDfu is true only for nRF52 hardware`() = runTest {
         val node =

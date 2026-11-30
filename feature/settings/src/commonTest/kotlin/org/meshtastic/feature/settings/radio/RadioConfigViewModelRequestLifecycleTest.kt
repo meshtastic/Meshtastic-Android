@@ -246,9 +246,8 @@ class RadioConfigViewModelRequestLifecycleTest : RadioConfigViewModelTestBase() 
         assertEquals(ResponseState.Empty, viewModel.radioConfigState.value.responseState)
     }
 
-    // Regression: a remote read's retransmit failure, which the SDK reports at its 150 s deadline, was dropped after
-    // the
-    // app's 30 s deadline and the screen kept showing a timeout.
+    // Regression: the SDK reports a remote read's retransmit failure at its 150 s deadline; after the app's 30 s
+    // deadline it was dropped and the screen kept showing a timeout.
     @Test
     fun `late max retransmit on a remote read replaces its deadline timeout`() = runTest {
         val localNode = Node(num = 100, user = User.Builder().also { wb -> wb.id = "!100" }.build())
