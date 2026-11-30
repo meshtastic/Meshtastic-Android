@@ -14,11 +14,10 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-@file:Suppress("MagicNumber", "TooGenericExceptionCaught")
+@file:Suppress("MagicNumber")
 
 package org.meshtastic.core.model.util
 
-import okio.ByteString.Companion.decodeBase64
 import okio.ByteString.Companion.toByteString
 import org.meshtastic.core.common.util.CommonUri
 import org.meshtastic.core.model.Channel
@@ -28,48 +27,15 @@ import org.meshtastic.proto.Config.LoRaConfig
 import org.meshtastic.proto.Config.LoRaConfig.RegionCode
 import org.meshtastic.proto.MeshBeacon
 import org.meshtastic.proto.ModuleSettings
+import org.meshtastic.sdk.MeshtasticUrl
 
 /**
  * Return a [ChannelSet] that represents the ChannelSet encoded by the URL.
  *
  * @throws MalformedMeshtasticUrlException when not recognized as a valid Meshtastic URL
  */
-@Suppress("ThrowsCount")
 @Throws(MalformedMeshtasticUrlException::class)
-fun CommonUri.toChannelSet(): ChannelSet {
-    val h = host ?: ""
-    val isCorrectHost =
-        h.equals(MESHTASTIC_HOST, ignoreCase = true) || h.equals("www.$MESHTASTIC_HOST", ignoreCase = true)
-    val segments = pathSegments
-    val isCorrectPath = segments.any { it.equals("e", ignoreCase = true) }
-    val frag = fragment
-
-    if (frag.isNullOrBlank() || !isCorrectHost || !isCorrectPath) {
-        throw MalformedMeshtasticUrlException(
-            "Not a valid Meshtastic URL: host=$h, segmentCount=${segments.size}, hasFragment=${!frag.isNullOrBlank()}",
-        )
-    }
-
-    // Older versions of Meshtastic clients (Apple/web) included `?add=true` within the URL fragment.
-    // This gracefully handles those cases until the newer version are generally available/used.
-    val fragmentBase64 = frag.substringBefore('?').replace('-', '+').replace('_', '/')
-    val fragmentBytes =
-        fragmentBase64.decodeBase64() ?: throw MalformedMeshtasticUrlException("Invalid Base64 in URL fragment")
-    val url =
-        try {
-            ChannelSet.ADAPTER.decode(fragmentBytes)
-        } catch (e: Exception) {
-            throw MalformedMeshtasticUrlException("Failed to decode channel set: ${e::class.simpleName}", e)
-        }
-    val shouldAdd = frag.substringAfter('?', "").addParameter() ?: getBooleanQueryParameter("add", false)
-
-    return if (shouldAdd) url.newBuilder().also { wb -> wb.lora_config = null }.build() else url
-}
-
-private fun String.addParameter(): Boolean? = split('&')
-    .firstOrNull { it.substringBefore('=').equals("add", ignoreCase = true) }
-    ?.substringAfter('=', missingDelimiterValue = "true")
-    ?.equals("true", ignoreCase = true)
+fun CommonUri.toChannelSet(): ChannelSet = MeshtasticUrl.parseChannelSet(toString()).orThrow()
 
 /** @return A list of globally unique channel IDs usable with MQTT subscribe() */
 val ChannelSet.subscribeList: List<String>

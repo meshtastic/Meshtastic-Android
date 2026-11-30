@@ -304,22 +304,17 @@ class MockRadioTransport(private val scope: CoroutineScope, val address: String)
                 FromRadio.Builder().also { wb -> wb.channel = defaultChannel }.build(),
                 FromRadio.Builder().also { wb -> wb.config_complete_id = HandshakeConstants.CONFIG_NONCE }.build(),
             )
-        frames.forEach { publish(it.encode()) }
+        frames.forEach { publish(it) }
     }
 
     /** Stage 2: the node database. This is the only window in which the app accepts `node_info`. */
     private fun sendNodeInfoStage() {
         Logger.d { "Mock transport answering node-info stage with ${scenario.peers.size + 1} nodes" }
-        publish(FromRadio.Builder().also { wb -> wb.node_info = localNodeInfo() }.build().encode())
+        publish(FromRadio.Builder().also { wb -> wb.node_info = localNodeInfo() }.build())
         scenario.peers.forEach { peer ->
-            publish(FromRadio.Builder().also { wb -> wb.node_info = peer.toNodeInfo() }.build().encode())
+            publish(FromRadio.Builder().also { wb -> wb.node_info = peer.toNodeInfo() }.build())
         }
-        publish(
-            FromRadio.Builder()
-                .also { wb -> wb.config_complete_id = HandshakeConstants.NODE_INFO_NONCE }
-                .build()
-                .encode(),
-        )
+        publish(FromRadio.Builder().also { wb -> wb.config_complete_id = HandshakeConstants.NODE_INFO_NONCE }.build())
 
         if (trafficStarted.compareAndSet(expect = false, update = true)) {
             transportScope.handledLaunch { seedTraffic() }
@@ -403,16 +398,14 @@ class MockRadioTransport(private val scope: CoroutineScope, val address: String)
     private suspend fun seedTraffic() {
         scenario.peers.forEach { peer ->
             lifecycle.runIfOpen {
-                publish(peer.positionPacket(nextPacketId(), peer.secondsSinceHeard).encode())
+                publish(peer.positionPacket(nextPacketId(), peer.secondsSinceHeard))
             }
             delay(SEED_SPACING)
         }
 
         scenario.peers.take(scenario.telemetryPeerCount).forEach { peer ->
             lifecycle.runIfOpen {
-                publish(
-                    peer.deviceTelemetryPacket(nextPacketId(), tick = 0, ageSeconds = peer.secondsSinceHeard).encode(),
-                )
+                publish(peer.deviceTelemetryPacket(nextPacketId(), tick = 0, ageSeconds = peer.secondsSinceHeard))
             }
             delay(SEED_SPACING)
         }
@@ -420,23 +413,19 @@ class MockRadioTransport(private val scope: CoroutineScope, val address: String)
         scenario.peers.forEach { peer ->
             val environment = peer.environment ?: return@forEach
             lifecycle.runIfOpen {
-                publish(
-                    peer
-                        .environmentTelemetryPacket(nextPacketId(), environment, tick = 0, peer.secondsSinceHeard)
-                        .encode(),
-                )
+                publish(peer.environmentTelemetryPacket(nextPacketId(), environment, tick = 0, peer.secondsSinceHeard))
             }
             delay(SEED_SPACING)
         }
 
         lifecycle.runIfOpen {
-            publish(scenario.peers[0].let { it.neighborInfoPacket(nextPacketId(), it.secondsSinceHeard) }.encode())
+            publish(scenario.peers[0].let { it.neighborInfoPacket(nextPacketId(), it.secondsSinceHeard) })
         }
         delay(SEED_SPACING)
         scenario.peers.forEach { peer ->
             val status = peer.status ?: return@forEach
             lifecycle.runIfOpen {
-                publish(peer.nodeStatusPacket(nextPacketId(), status, peer.secondsSinceHeard).encode())
+                publish(peer.nodeStatusPacket(nextPacketId(), status, peer.secondsSinceHeard))
             }
             delay(SEED_SPACING)
         }
@@ -457,14 +446,12 @@ class MockRadioTransport(private val scope: CoroutineScope, val address: String)
             val peer = scenario.peers[peerIndex]
             lifecycle.runIfOpen {
                 publish(
-                    peer
-                        .textPacket(
-                            id = nextPacketId(),
-                            to = BROADCAST_ADDR,
-                            text = text,
-                            ageSeconds = messageAgeSeconds(scenario.channelConversation.size, index),
-                        )
-                        .encode(),
+                    peer.textPacket(
+                        id = nextPacketId(),
+                        to = BROADCAST_ADDR,
+                        text = text,
+                        ageSeconds = messageAgeSeconds(scenario.channelConversation.size, index),
+                    ),
                 )
             }
             delay(SEED_SPACING)
@@ -473,14 +460,12 @@ class MockRadioTransport(private val scope: CoroutineScope, val address: String)
         scenario.directConversation.forEachIndexed { index, text ->
             lifecycle.runIfOpen {
                 publish(
-                    scenario.peers[scenario.directPeerIndex]
-                        .textPacket(
-                            id = nextPacketId(),
-                            to = scenario.myNode,
-                            text = text,
-                            ageSeconds = messageAgeSeconds(scenario.directConversation.size, index),
-                        )
-                        .encode(),
+                    scenario.peers[scenario.directPeerIndex].textPacket(
+                        id = nextPacketId(),
+                        to = scenario.myNode,
+                        text = text,
+                        ageSeconds = messageAgeSeconds(scenario.directConversation.size, index),
+                    ),
                 )
             }
             delay(SEED_SPACING)
@@ -499,12 +484,12 @@ class MockRadioTransport(private val scope: CoroutineScope, val address: String)
         while (true) {
             delay(LIVE_TICK)
             val peer = scenario.peers[tick % scenario.telemetryPeerCount]
-            lifecycle.runIfOpen { publish(peer.deviceTelemetryPacket(nextPacketId(), tick).encode()) }
+            lifecycle.runIfOpen { publish(peer.deviceTelemetryPacket(nextPacketId(), tick)) }
             val weatherPeer = scenario.peers.firstOrNull { it.environment != null }
             val environment = weatherPeer?.environment
             if (tick % WEATHER_TICK_INTERVAL == 0 && environment != null) {
                 lifecycle.runIfOpen {
-                    publish(weatherPeer.environmentTelemetryPacket(nextPacketId(), environment, tick).encode())
+                    publish(weatherPeer.environmentTelemetryPacket(nextPacketId(), environment, tick))
                 }
             }
             tick++
@@ -529,11 +514,7 @@ class MockRadioTransport(private val scope: CoroutineScope, val address: String)
         transportScope.handledLaunch {
             delay(REPLY_DELAY)
             lifecycle.runIfOpen {
-                publish(
-                    responder
-                        .textPacket(id = nextPacketId(), to = replyTo, text = AUTO_REPLY_TEXT, ageSeconds = 0)
-                        .encode(),
-                )
+                publish(responder.textPacket(id = nextPacketId(), to = replyTo, text = AUTO_REPLY_TEXT, ageSeconds = 0))
             }
         }
     }
@@ -801,8 +782,7 @@ class MockRadioTransport(private val scope: CoroutineScope, val address: String)
                         }
                         .build()
             }
-            .build()
-            .encode(),
+            .build(),
     )
 
     private fun sendAdmin(fromIn: Int, toIn: Int, reqId: Int, initFn: AdminMessage.() -> AdminMessage) {
@@ -829,7 +809,7 @@ class MockRadioTransport(private val scope: CoroutineScope, val address: String)
                 // Firmware answers remote admin over PKI; the app discards a remote response without it.
                 pkiEncrypted = fromIn != toIn,
             )
-        publish(p.encode())
+        publish(p)
     }
 
     // / Send a fake ack packet back if the sender asked for want_ack
@@ -839,7 +819,7 @@ class MockRadioTransport(private val scope: CoroutineScope, val address: String)
             delay(ACK_DELAY)
             lifecycle.runIfOpen {
                 val directPeer = scenario.peers[scenario.directPeerIndex]
-                publish(makeAck(directPeer.num, packet.from, packet.id).encode())
+                publish(makeAck(directPeer.num, packet.from, packet.id))
             }
         }
     }

@@ -175,7 +175,7 @@ class ReplayRadioTransport(
                             .build()
                 }
                 .build()
-        publish(FromRadio.Builder().also { it.packet = reply }.build().encode())
+        publish(FromRadio.Builder().also { it.packet = reply }.build())
     }
 
     private suspend fun replayHandshake(nonce: Int) {

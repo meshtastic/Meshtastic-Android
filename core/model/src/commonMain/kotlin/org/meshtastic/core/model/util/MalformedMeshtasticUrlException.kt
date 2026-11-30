@@ -17,10 +17,16 @@
 package org.meshtastic.core.model.util
 
 import org.meshtastic.core.common.log.ExpectedCondition
+import org.meshtastic.sdk.MeshtasticUrlResult
 
 /** Exception thrown when a Meshtastic URL cannot be parsed. */
 class MalformedMeshtasticUrlException(message: String, cause: Throwable? = null) :
     Exception(message, cause),
     ExpectedCondition {
     override val expectedConditionLabel: String = "malformed-meshtastic-url"
+}
+
+internal fun <T> MeshtasticUrlResult<T>.orThrow(): T = when (this) {
+    is MeshtasticUrlResult.Success -> value
+    is MeshtasticUrlResult.Failure -> throw MalformedMeshtasticUrlException("Not a valid Meshtastic URL: $reason")
 }

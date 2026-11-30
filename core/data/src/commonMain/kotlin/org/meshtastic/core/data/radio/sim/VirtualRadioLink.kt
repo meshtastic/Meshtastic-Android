@@ -21,11 +21,13 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import okio.Buffer
+import org.meshtastic.proto.FromRadio
 import org.meshtastic.proto.ToRadio
 import org.meshtastic.sdk.Frame
 import org.meshtastic.sdk.MeshtasticException
 import org.meshtastic.sdk.RadioTransport
 import org.meshtastic.sdk.TransportState
+import org.meshtastic.sdk.WireCodec
 import org.meshtastic.sdk.WireFraming
 
 /** Firmware-side stream framing for the app’s simulated peers. */
@@ -45,8 +47,8 @@ abstract class VirtualRadioLink : RadioTransport {
         inbound.close()
     }
 
-    protected fun publish(payload: ByteArray) {
-        val result = inbound.trySend(virtualPhoneApiFrame(payload))
+    protected fun publish(message: FromRadio) {
+        val result = inbound.trySend(Frame(WireCodec.encodeFromRadio(message)))
         if (result.isFailure && !result.isClosed) {
             inbound.close(MeshtasticException.Transport("Virtual radio receive buffer overflowed"))
         }
@@ -54,16 +56,14 @@ abstract class VirtualRadioLink : RadioTransport {
 
     protected suspend fun emitFrame(payload: ByteArray) = inbound.send(virtualPhoneApiFrame(payload))
 
-    @Suppress("ReturnCount")
     final override suspend fun send(frame: Frame) {
         check(state.value == TransportState.Connected) { "Virtual radio is disconnected" }
-        val bytes = frame.bytes
-        val start = WireFraming.HEADER_SIZE
-        if (bytes.size < start || bytes[0] != WireFraming.MAGIC_0 || bytes[1] != WireFraming.MAGIC_1) return
-        val length =
-            ((bytes[2].toInt() and BYTE_MASK) shl Byte.SIZE_BITS) or (bytes[LENGTH_LOW_BYTE].toInt() and BYTE_MASK)
-        if (length != bytes.size - start) return
-        val request = runCatching { ToRadio.ADAPTER.decode(bytes.substring(start)) }.getOrNull() ?: return
+        val request =
+            try {
+                WireCodec.decodeToRadioFrame(frame.bytes)
+            } catch (_: MeshtasticException.Protocol) {
+                return
+            }
         respond(request)
     }
 
@@ -82,8 +82,3 @@ internal fun virtualPhoneApiFrame(payload: ByteArray): Frame = Frame(
         .write(payload)
         .readByteString(),
 )
-
-private const val BYTE_MASK = 0xff
-
-/** Index of the frame header's low length byte. */
-private const val LENGTH_LOW_BYTE = 3
