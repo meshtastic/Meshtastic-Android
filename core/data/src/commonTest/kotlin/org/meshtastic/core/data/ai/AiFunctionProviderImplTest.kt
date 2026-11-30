@@ -42,6 +42,7 @@ import org.meshtastic.proto.Data
 import org.meshtastic.proto.PortNum
 import org.meshtastic.proto.User
 import org.meshtastic.sdk.ConnectionState
+import org.meshtastic.sdk.testing.TestClock
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -49,7 +50,6 @@ import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlin.time.Clock
 import kotlin.time.Instant
 
 class AiFunctionProviderImplTest {
@@ -426,8 +426,4 @@ class AiFunctionProviderImplTest {
         assertEquals(0, result.summary.totalUnreadCount)
         assertEquals(0, result.summary.contacts.size)
     }
-}
-
-private class TestClock(var currentTime: Instant) : Clock {
-    override fun now(): Instant = currentTime
 }
