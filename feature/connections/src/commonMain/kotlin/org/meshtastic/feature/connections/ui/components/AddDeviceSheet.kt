@@ -53,7 +53,6 @@ import org.meshtastic.core.resources.add_network_device
 import org.meshtastic.core.resources.address
 import org.meshtastic.core.resources.cancel
 import org.meshtastic.core.resources.ip_port
-import org.meshtastic.core.resources.websocket_needs_plain
 import org.meshtastic.core.resources.websocket_needs_tls_browser
 import org.meshtastic.core.resources.websocket_needs_tls_native
 import org.meshtastic.core.resources.websocket_port_in_url
@@ -164,8 +163,7 @@ private fun WebSocketPortProblem.message(browser: Boolean): String =
             WebSocketPortProblem.NeedsTls ->
                 if (browser) Res.string.websocket_needs_tls_browser else Res.string.websocket_needs_tls_native
 
-            WebSocketPortProblem.NeedsPlain -> Res.string.websocket_needs_plain
-        },
+            },
     )
 
 /**

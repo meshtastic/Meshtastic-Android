@@ -2439,7 +2439,6 @@ websocket_browser_tls_failed
 websocket_connect_failed
 websocket_handshake_rejected
 websocket_message_too_big
-websocket_needs_plain
 websocket_needs_tls_browser
 websocket_needs_tls_native
 websocket_not_supported

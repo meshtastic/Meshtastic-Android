@@ -115,7 +115,8 @@ class WebSocketUrlTest {
     fun `the scheme must match the listener on firmware's fixed ports`() {
         assertEquals(WebSocketPortProblem.NeedsTls, webSocketPortProblem("ws://192.168.178.40:9443/api/v1/ws"))
         assertEquals(WebSocketPortProblem.NeedsTls, webSocketPortProblem("ws://node.local:443"))
-        assertEquals(WebSocketPortProblem.NeedsPlain, webSocketPortProblem("wss://node.local:80"))
+        // meshtasticd may put its TLS Webserver.Port on 80.
+        assertNull(webSocketPortProblem("wss://node.local:80"))
         assertNull(webSocketPortProblem("wss://192.168.178.40:9443/api/v1/ws"))
         assertNull(webSocketPortProblem("ws://node.local"))
         assertNull(webSocketPortProblem("wss://node.local"))

@@ -79,8 +79,6 @@ enum class WebSocketPortProblem {
     /** `ws://` to a TLS port, whose listener expects a TLS handshake. */
     NeedsTls,
 
-    /** `wss://` to an ESP32's plain port 80, whose listener has no TLS. */
-    NeedsPlain,
 }
 
 /**
@@ -94,7 +92,6 @@ fun webSocketPortProblem(url: String): WebSocketPortProblem? {
     return when {
         port == RAW_TCP_API_PORT -> WebSocketPortProblem.RawTcpApi
         scheme == "ws" && port in FIRMWARE_TLS_PORTS -> WebSocketPortProblem.NeedsTls
-        scheme == "wss" && port == FIRMWARE_PLAIN_PORT -> WebSocketPortProblem.NeedsPlain
         else -> null
     }
 }

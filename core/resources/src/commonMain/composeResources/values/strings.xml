@@ -2538,7 +2538,6 @@
     <string name="websocket_connect_failed">Couldn't reach the radio's WebSocket. Check the address and that the radio is on this network.</string>
     <string name="websocket_handshake_rejected">The radio refused a WebSocket at this address. Check that the path is /api/v1/ws and that its firmware has the WebSocket API.</string>
     <string name="websocket_message_too_big">The radio closed the WebSocket because a message was too large.</string>
-    <string name="websocket_needs_plain">Port 80 has no TLS. Use ws:// instead of wss://.</string>
     <string name="websocket_needs_tls_browser">This is the radio's secure port. Use wss:// instead of ws://.</string>
     <string name="websocket_needs_tls_native">This is the radio's TLS port, and this app doesn't trust a radio's own certificate. Use ws:// on its plain HTTP port.</string>
     <string name="websocket_not_supported">This radio's firmware doesn't support WebSocket connections yet. Update the firmware or connect over TCP.</string>

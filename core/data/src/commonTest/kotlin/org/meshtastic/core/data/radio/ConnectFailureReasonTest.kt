@@ -76,6 +76,9 @@ class ConnectFailureReasonTest {
             TransportDisconnectReason.WebSocketBrowserInsecureBlocked,
             connectFailureReason("ws://127.example.com/api/v1/ws", BrowserPage.Https),
         )
+        listOf("ws://localhost:9080", "ws://node.localhost:9080", "ws://[::1]:9080").forEach { url ->
+            assertEquals(TransportDisconnectReason.WebSocketConnectFailed, connectFailureReason(url, BrowserPage.Https))
+        }
         assertEquals(
             TransportDisconnectReason.WebSocketConnectFailed,
             connectFailureReason("ws://192.168.178.40:9080/api/v1/ws", BrowserPage.Http),
