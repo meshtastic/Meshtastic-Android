@@ -546,8 +546,9 @@ open class RadioConfigViewModel(
             val batchJob = checkNotNull(currentCoroutineContext()[Job])
             synchronized(manualChannelBatchJobsLock) { manualChannelBatchJobs += batchJob }
             try {
-                // Manual channel saves are an ordered batch: only update canonical local state after every write
-                // request is enqueued. Serialize batches so two ordered write plans cannot interleave on the radio
+                // Manual channel saves are an ordered batch: each write waits for the node to apply it, and canonical
+                // local state updates only once every write has been applied. Serialize batches so two ordered write
+                // plans cannot interleave on the radio
                 // link, and diff each queued save against the canonical list at the moment it starts.
                 channelUpdateMutex.withLock {
                     val current = radioConfigState.value.channelList.ifEmpty { old }
@@ -557,25 +558,36 @@ open class RadioConfigViewModel(
                     val batch = mutableListOf<PendingRequest>()
 
                     try {
-                        applyManualChannelUpdatePlan(
-                            updatePlan = updatePlan,
-                            currentSettings = current,
-                            writeChannel = { channel ->
-                                currentCoroutineContext().ensureActive()
-                                batch +=
-                                    launchRequest(
-                                        "setRemoteChannel",
-                                        RequestKind.BATCH_WRITE,
-                                        { adminController.setRemoteChannel(destNum, channel) },
+                        val applied =
+                            applyManualChannelUpdatePlan(
+                                updatePlan = updatePlan,
+                                currentSettings = current,
+                                writeChannel = { channel ->
+                                    currentCoroutineContext().ensureActive()
+                                    var written = false
+                                    val request =
+                                        launchRequest(
+                                            "setRemoteChannel",
+                                            RequestKind.BATCH_WRITE,
+                                            { adminController.setRemoteChannel(destNum, channel) },
+                                            apply = { _, _ -> written = true },
+                                        )
+                                    batch += request
+                                    // A refusal or the deadline cancels this batch; otherwise the request has settled.
+                                    request.job?.join()
+                                    written
+                                },
+                                onInterrupted = { result ->
+                                    reconcileInterruptedManualChannelUpdate(
+                                        destNum = destNum,
+                                        appliedSettings = result.appliedSettings,
                                     )
-                            },
-                            onInterrupted = { result ->
-                                reconcileInterruptedManualChannelUpdate(
-                                    destNum = destNum,
-                                    appliedSettings = result.appliedSettings,
-                                )
-                            },
-                        )
+                                },
+                            )
+                        if (!applied) {
+                            abortManualChannelBatch(batch)
+                            return@withLock
+                        }
                         currentCoroutineContext().ensureActive()
                         commitManualChannelSettings(destNum = destNum, newSettings = new)
                         finishManualChannelBatch()
@@ -1208,6 +1220,8 @@ open class RadioConfigViewModel(
         } else {
             pending.remove(request)
         }
+        // A channel write with no answer by its deadline was not applied, so its batch stops there.
+        if (timedOutBatchRequest) invalidateManualChannelBatch()
         if (!hasPendingRequestsForRoute(request.route) && radioConfigState.value.route == request.route) {
             // A save that reboots the node races the reboot against its ACK; a timeout here during an
             // expected restart means the reboot won - treat it as the restarting-success, not an error.
@@ -1497,20 +1511,23 @@ internal data class InterruptedManualChannelUpdate(
     val appliedWriteCount: Int,
 )
 
+/**
+ * Runs [updatePlan] in order; [writeChannel] returns whether the node applied that write. True once every write did.
+ */
 internal suspend fun applyManualChannelUpdatePlan(
     updatePlan: List<Channel>,
     currentSettings: List<ChannelSettings>,
-    writeChannel: suspend (Channel) -> Unit,
+    writeChannel: suspend (Channel) -> Boolean,
     onInterrupted: suspend (InterruptedManualChannelUpdate) -> Unit = {},
     writeDelay: Duration = MANUAL_CHANNEL_WRITE_DELAY,
     delayFn: suspend (Duration) -> Unit = { delay(it) },
-) {
+): Boolean {
     val appliedSettings = currentSettings.toMutableList()
     var appliedWriteCount = 0
     var updateComplete = false
     try {
         for ((index, channel) in updatePlan.withIndex()) {
-            writeChannel(channel)
+            if (!writeChannel(channel)) return false
             appliedSettings.applyManualChannelWrite(channel)
             appliedWriteCount++
             if (index < updatePlan.lastIndex) {
@@ -1528,6 +1545,7 @@ internal suspend fun applyManualChannelUpdatePlan(
             )
         }
     }
+    return true
 }
 
 private fun MutableList<ChannelSettings>.applyManualChannelWrite(channel: Channel) {

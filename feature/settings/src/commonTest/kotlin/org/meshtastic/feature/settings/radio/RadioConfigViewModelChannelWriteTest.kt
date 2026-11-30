@@ -17,6 +17,7 @@
 package org.meshtastic.feature.settings.radio
 
 import dev.mokkery.answering.calls
+import dev.mokkery.answering.returns
 import dev.mokkery.everySuspend
 import dev.mokkery.matcher.any
 import dev.mokkery.verify.VerifyMode.Companion.exactly
@@ -54,6 +55,7 @@ class RadioConfigViewModelChannelWriteTest : RadioConfigViewModelTestBase() {
 
         val old = listOf(ChannelSettings.Builder().also { wb -> wb.name = "Old" }.build())
         val new = listOf(ChannelSettings.Builder().also { wb -> wb.name = "New" }.build())
+        everySuspend { adminController.setRemoteChannel(any(), any()) } returns AdminResult.Success(Unit)
 
         viewModel.updateChannels(new, old)
 
@@ -84,7 +86,7 @@ class RadioConfigViewModelChannelWriteTest : RadioConfigViewModelTestBase() {
                 writtenIndexes.add(channel.index)
                 delay(1)
                 activeWrites--
-                AdminResult.Timeout
+                AdminResult.Success(Unit)
             }
 
         viewModel.updateChannels(new, old)
@@ -228,17 +230,45 @@ class RadioConfigViewModelChannelWriteTest : RadioConfigViewModelTestBase() {
             {
                 val channel = it.args[1] as Channel
                 writtenIndexes.add(channel.index)
-                AdminResult.Failed(Routing.Error.NO_CHANNEL)
+                if (channel.index == 1) AdminResult.Success(Unit) else AdminResult.Failed(Routing.Error.NO_CHANNEL)
             }
 
         viewModel.updateChannels(new, old)
         advanceUntilIdle()
 
-        assertEquals(listOf(1), writtenIndexes)
+        assertEquals(listOf(1, 2), writtenIndexes)
         assertEquals(partiallyApplied, viewModel.radioConfigState.value.channelList)
         assertTrue(viewModel.radioConfigState.value.responseState is ResponseState.Error)
         // replaceAllSettings re-keys the conversations itself, so the partial set must still reach it.
         verifySuspend { repository.replaceAllSettings(partiallyApplied) }
+    }
+
+    // Regression: a write counted as applied once it was launched, so a refused write reached the channel list and
+    // replaceAllSettings as if the node had taken it.
+    @Test
+    fun `a refused channel write is not counted as applied`() = runTest {
+        val node = Node(num = 123, user = User.Builder().also { wb -> wb.id = "!123" }.build())
+        val old = fourChannelFixture()
+        val (channelA, _, _, channelD) = old
+        val writeReply = CompletableDeferred<AdminResult<Unit>>()
+
+        val repository =
+            autofillRadioConfigRepository(channelSet = ChannelSet.Builder().also { wb -> wb.settings = old }.build())
+        nodeRepository.setNodes(listOf(node))
+        nodeRepository.setMyNodeInfo(myNodeInfo(myNodeNum = 123))
+        viewModel = createViewModel(radioConfigRepository = repository)
+        runCurrent()
+
+        everySuspend { adminController.setRemoteChannel(any(), any()) } calls { writeReply.await() }
+
+        viewModel.updateChannels(listOf(channelA, channelD), old)
+        runCurrent()
+        writeReply.complete(AdminResult.Failed(Routing.Error.NO_CHANNEL))
+        advanceUntilIdle()
+
+        assertEquals(old, viewModel.radioConfigState.value.channelList)
+        assertTrue(viewModel.radioConfigState.value.responseState is ResponseState.Error)
+        verifySuspend(exactly(0)) { repository.replaceAllSettings(any()) }
     }
 
     @Test
@@ -264,7 +294,7 @@ class RadioConfigViewModelChannelWriteTest : RadioConfigViewModelTestBase() {
                     firstWrite = false
                     delay(10_000)
                 }
-                AdminResult.Timeout
+                AdminResult.Success(Unit)
             }
 
         viewModel.updateChannels(firstNew, old)
@@ -323,6 +353,7 @@ class RadioConfigViewModelChannelWriteTest : RadioConfigViewModelTestBase() {
         viewModel = createViewModel(radioConfigRepository = repository)
 
         everySuspend { adminController.getOwner(any()) } calls { ownerReply.await() }
+        everySuspend { adminController.setRemoteChannel(any(), any()) } returns AdminResult.Success(Unit)
         // The batch aborts after its writes were issued, with an owner read registered in the meantime.
         everySuspend { repository.replaceAllSettings(any()) } calls
             {
@@ -420,6 +451,7 @@ class RadioConfigViewModelChannelWriteTest : RadioConfigViewModelTestBase() {
                     writeChannel = { channel ->
                         writtenIndexes.add(channel.index)
                         if (channel.index == 2) throw IllegalStateException("boom")
+                        true
                     },
                     onInterrupted = { interrupted = it },
                     delayFn = {},
