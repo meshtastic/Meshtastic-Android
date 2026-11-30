@@ -29,6 +29,9 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import org.meshtastic.core.model.Node
+import org.meshtastic.core.resources.Res
+import org.meshtastic.core.resources.UiText
+import org.meshtastic.core.resources.not_connected
 import org.meshtastic.feature.settings.navigation.ConfigRoute
 import org.meshtastic.proto.Channel
 import org.meshtastic.proto.ChannelSet
@@ -360,6 +363,68 @@ class RadioConfigViewModelChannelWriteTest : RadioConfigViewModelTestBase() {
         runCurrent()
 
         assertTrue(viewModel.radioConfigState.value.responseState is ResponseState.Success)
+    }
+
+    @Test
+    fun `a remote read finishing in a pacing gap leaves the manual batch running`() = runTest {
+        val localNode = Node(num = 100, user = User.Builder().also { wb -> wb.id = "!100" }.build())
+        val remoteNode = Node(num = 456, user = User.Builder().also { wb -> wb.id = "!456" }.build())
+        val (channelA, channelB, channelC) = fourChannelFixture()
+        val old = listOf(channelA, channelB, channelC)
+        val new = listOf(channelA, channelC, channelB)
+        val writtenIndexes = mutableListOf<Int>()
+
+        nodeRepository.setNodes(listOf(localNode, remoteNode))
+        nodeRepository.setMyNodeInfo(myNodeInfo(myNodeNum = 100))
+        viewModel = createViewModel(destNum = 456)
+        everySuspend { adminController.setRemoteChannel(any(), any()) } calls
+            {
+                writtenIndexes += (it.args[1] as Channel).index
+                AdminResult.Success(Unit)
+            }
+        everySuspend { adminController.getConfig(any(), any()) } returns AdminResult.Success(Config.Builder().build())
+
+        viewModel.updateChannels(new, old)
+        runCurrent()
+        assertEquals(listOf(1), writtenIndexes)
+
+        viewModel.loadConfigRoute(ConfigRoute.DISPLAY)
+        runCurrent()
+        advanceUntilIdle()
+
+        assertEquals(listOf(1, 2), writtenIndexes)
+        assertEquals(new, viewModel.radioConfigState.value.channelList)
+        assertTrue(viewModel.radioConfigState.value.responseState is ResponseState.Success)
+    }
+
+    @Test
+    fun `a channel write answered with a lost link in a restart window stops the batch at once`() = runTest {
+        val node = Node(num = 123, user = User.Builder().also { wb -> wb.id = "!123" }.build())
+        val (channelA, channelB, channelC) = fourChannelFixture()
+        val old = listOf(channelA, channelB, channelC)
+        val writtenIndexes = mutableListOf<Int>()
+
+        radioConfigRepository.setChannelSet(ChannelSet.Builder().also { wb -> wb.settings = old }.build())
+        nodeRepository.setNodes(listOf(node))
+        viewModel = createViewModel()
+        runCurrent()
+        everySuspend { adminController.setRemoteChannel(any(), any()) } calls
+            {
+                writtenIndexes += (it.args[1] as Channel).index
+                AdminResult.NodeUnreachable
+            }
+
+        nodeRestartTracker.expectRestart()
+        viewModel.updateChannels(listOf(channelA, channelC, channelB), old)
+        runCurrent()
+
+        assertEquals(
+            ResponseState.Error(UiText.Resource(Res.string.not_connected)),
+            viewModel.radioConfigState.value.responseState,
+        )
+        advanceUntilIdle()
+        assertEquals(listOf(1), writtenIndexes)
+        assertEquals(old, viewModel.radioConfigState.value.channelList)
     }
 
     @Test

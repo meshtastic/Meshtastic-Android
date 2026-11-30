@@ -273,6 +273,64 @@ class RadioConfigViewModelRequestLifecycleTest : RadioConfigViewModelTestBase() 
     }
 
     @Test
+    fun `a late refusal leaves a retry of its route loading`() = runTest {
+        val localNode = Node(num = 100, user = User.Builder().also { wb -> wb.id = "!100" }.build())
+        val remoteNode = Node(num = 456, user = User.Builder().also { wb -> wb.id = "!456" }.build())
+        val readReplies = mutableListOf<CompletableDeferred<AdminResult<Config>>>()
+
+        everySuspend { adminController.getConfig(any(), any()) } calls
+            {
+                CompletableDeferred<AdminResult<Config>>().also { reply -> readReplies += reply }.await()
+            }
+        nodeRepository.setNodes(listOf(localNode, remoteNode))
+        nodeRepository.setMyNodeInfo(myNodeInfo(myNodeNum = 100))
+        viewModel = createViewModel(destNum = 456)
+
+        viewModel.loadConfigRoute(ConfigRoute.DEVICE)
+        runCurrent()
+        advanceTimeBy(30_001)
+        runCurrent()
+        viewModel.loadConfigRoute(ConfigRoute.DEVICE)
+        runCurrent()
+
+        readReplies[0].complete(AdminResult.Failed(Routing.Error.MAX_RETRANSMIT))
+        runCurrent()
+
+        assertTrue(viewModel.radioConfigState.value.responseState is ResponseState.Loading)
+    }
+
+    @Test
+    fun `a late refusal leaves the timeout of another route alone`() = runTest {
+        val localNode = Node(num = 100, user = User.Builder().also { wb -> wb.id = "!100" }.build())
+        val remoteNode = Node(num = 456, user = User.Builder().also { wb -> wb.id = "!456" }.build())
+        val readReplies = mutableListOf<CompletableDeferred<AdminResult<Config>>>()
+
+        everySuspend { adminController.getConfig(any(), any()) } calls
+            {
+                CompletableDeferred<AdminResult<Config>>().also { reply -> readReplies += reply }.await()
+            }
+        nodeRepository.setNodes(listOf(localNode, remoteNode))
+        nodeRepository.setMyNodeInfo(myNodeInfo(myNodeNum = 100))
+        viewModel = createViewModel(destNum = 456)
+
+        viewModel.loadConfigRoute(ConfigRoute.DEVICE)
+        runCurrent()
+        advanceTimeBy(30_001)
+        runCurrent()
+        viewModel.loadConfigRoute(ConfigRoute.DISPLAY)
+        runCurrent()
+        advanceTimeBy(30_001)
+        runCurrent()
+        assertEquals(ConfigRoute.DISPLAY.name, viewModel.radioConfigState.value.route)
+        assertEquals(timeoutError, viewModel.radioConfigState.value.responseState)
+
+        readReplies[0].complete(AdminResult.Failed(Routing.Error.MAX_RETRANSMIT))
+        runCurrent()
+
+        assertEquals(timeoutError, viewModel.radioConfigState.value.responseState)
+    }
+
+    @Test
     fun `late owner read is retained when the user route reads only the owner`() = runTest {
         val localNode = Node(num = 100, user = User.Builder().also { wb -> wb.id = "!100" }.build())
         val remoteNode =

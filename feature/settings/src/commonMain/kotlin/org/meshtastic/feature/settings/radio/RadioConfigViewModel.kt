@@ -304,15 +304,20 @@ open class RadioConfigViewModel(
     }
 
     /** One radio request the visible flow waits on. [route] is the route a read was issued for; writes carry none. */
-    private class PendingRequest(val tag: String, val kind: RequestKind, val route: String) {
+    private class PendingRequest(
+        val tag: String,
+        val kind: RequestKind,
+        val route: String,
+        /** Whether the link was up when the request was issued; with it down the app sends nothing. */
+        val linkUpAtIssue: Boolean,
+    ) {
         var job: Job? = null
 
         /** The 30 s deadline passed on a single-response remote read whose call is still waiting for its answer. */
         var late = false
 
         /**
-         * Answered with a lost link inside a restart window. A link drop while the request is pending settles it at
-         * once, so one still pending at its deadline was never sent.
+         * Answered with a lost link inside a restart window after being issued with the link already down: never sent.
          */
         var unreachable = false
     }
@@ -1150,7 +1155,8 @@ open class RadioConfigViewModel(
         // A manual channel batch shares the save shape (empty route + Loading) but never reboots the node; a stale
         // restart window must not flip an in-flight batch to success. The batch stays in flight through its ack-wait,
         // past finishManualChannelBatch, so key off its pending batch writes, not just the enqueue flag.
-        if (manualChannelBatchInFlight()) return
+        // A save the app never sent was not applied, so its deadline reports it whatever the link does meanwhile.
+        if (manualChannelBatchInFlight() || pending.any { it.unreachable }) return
         val state = radioConfigState.value
         if (state.responseState is ResponseState.Loading && state.route.isEmpty()) {
             clearRequests()
@@ -1192,7 +1198,8 @@ open class RadioConfigViewModel(
     private fun register(tag: String, kind: RequestKind): PendingRequest {
         // A read belongs to the route on screen when it is issued; the state update below may clear that route.
         val route = if (kind == RequestKind.READ) radioConfigState.value.route else ""
-        val request = PendingRequest(tag, kind, route)
+        val linkUp = serviceRepository.connectionState.value == ConnectionState.Connected
+        val request = PendingRequest(tag, kind, route, linkUpAtIssue = linkUp)
         pending += request
         radioConfigState.update { state ->
             if (state.responseState is ResponseState.Loading) {
@@ -1240,7 +1247,7 @@ open class RadioConfigViewModel(
             // expected restart means the reboot won - treat it as the restarting-success, not an error.
             // A manual channel batch never reboots, so exclude it even inside a stale restart window.
             // nRF52 firmware jumps to its bootloader without acking, so a DFU request only fails loudly.
-            // A write answered with a lost link and still pending was never sent, so no restart can have won it.
+            // A request the app never sent cannot have been won by a restart.
             val restartWon =
                 nodeRestartTracker.restartExpected.value &&
                     !timedOutBatchRequest &&
@@ -1365,10 +1372,13 @@ open class RadioConfigViewModel(
 
                 reply is AdminResult.Success -> accept(request, reply.value, apply, late, destNum)
 
-                reply == AdminResult.NodeUnreachable && !nodeRestartTracker.restartExpected.value ->
+                // A channel write never reboots the node, so a restart window does not excuse its lost link.
+                reply == AdminResult.NodeUnreachable &&
+                    (!nodeRestartTracker.restartExpected.value || request.kind == RequestKind.BATCH_WRITE) ->
                     refuse(request, UiText.Resource(Res.string.not_connected), late)
 
-                reply == AdminResult.NodeUnreachable -> request.unreachable = true
+                // A sent save may lose its answer to the reboot it triggers; only an unsent one fails at the deadline.
+                reply == AdminResult.NodeUnreachable -> request.unreachable = !request.linkUpAtIssue
 
                 else -> reply?.refusalText()?.let { refuse(request, it, late) }
             }
@@ -1382,9 +1392,10 @@ open class RadioConfigViewModel(
         if (late) {
             // A retained remote read's refusal outlives the 30 s deadline, so it replaces that deadline's timeout.
             val state = radioConfigState.value
-            val showsDeadlineError =
-                state.route == request.route && state.responseState == ResponseState.Error(TIMEOUT_TEXT)
-            if (showsDeadlineError && !hasPendingRequestsForRoute(request.route)) sendError(message)
+            // Any newer read of the route moved the state off that timeout, so the state check covers it too.
+            if (state.route == request.route && state.responseState == ResponseState.Error(TIMEOUT_TEXT)) {
+                sendError(message)
+            }
             return
         }
         if (request.kind == RequestKind.READ && request.route != radioConfigState.value.route) {
