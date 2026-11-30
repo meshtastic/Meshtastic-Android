@@ -139,11 +139,6 @@ interface UiPrefs {
 
     fun setShowFullMessageTimestamps(show: Boolean)
 
-    /** Whether duration pickers in radio and module settings offer a Custom option for free numeric entry. */
-    val allowCustomDurations: StateFlow<Boolean>
-
-    fun setAllowCustomDurations(allow: Boolean)
-
     /**
      * Whether to apply an event edition's ambient theme (accent wash + custom typeface) app-wide (opt-out; default on).
      */

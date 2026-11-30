@@ -244,13 +244,6 @@ class SettingsViewModelTest {
     }
 
     @Test
-    fun `setAllowCustomDurations updates prefs`() = runTest {
-        viewModel.setAllowCustomDurations(true)
-
-        appPreferences.ui.allowCustomDurations.value shouldBe true
-    }
-
-    @Test
     fun `setLocale updates prefs`() = runTest {
         viewModel.setLocale("fr")
         appPreferences.ui.locale.value shouldBe "fr"

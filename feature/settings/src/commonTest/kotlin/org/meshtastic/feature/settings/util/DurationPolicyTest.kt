@@ -101,14 +101,14 @@ class DurationPolicyTest {
     }
 
     @Test
-    fun formatDurationPreview_formatsMinutesHoursDays() {
-        assertNull(formatDurationPreview(0))
-        assertNull(formatDurationPreview(59))
-        assertEquals("1m", formatDurationPreview(60))
-        assertEquals("1m 30s", formatDurationPreview(90))
-        assertEquals("1h 30m", formatDurationPreview(5400))
-        assertEquals("1d", formatDurationPreview(86_400))
-        assertEquals("1d 1h 1m 1s", formatDurationPreview(90_061))
-        assertNull(formatDurationPreview(Int.MAX_VALUE))
+    fun decomposeDuration_breaksIntoDaysHoursMinutesSeconds() {
+        assertNull(decomposeDuration(0))
+        assertNull(decomposeDuration(59))
+        assertEquals(DurationParts(days = 0, hours = 0, minutes = 1, seconds = 0), decomposeDuration(60))
+        assertEquals(DurationParts(days = 0, hours = 0, minutes = 1, seconds = 30), decomposeDuration(90))
+        assertEquals(DurationParts(days = 0, hours = 1, minutes = 30, seconds = 0), decomposeDuration(5400))
+        assertEquals(DurationParts(days = 1, hours = 0, minutes = 0, seconds = 0), decomposeDuration(86_400))
+        assertEquals(DurationParts(days = 1, hours = 1, minutes = 1, seconds = 1), decomposeDuration(90_061))
+        assertNull(decomposeDuration(Int.MAX_VALUE))
     }
 }

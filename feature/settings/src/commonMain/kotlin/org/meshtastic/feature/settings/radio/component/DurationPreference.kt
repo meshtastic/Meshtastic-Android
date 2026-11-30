@@ -41,12 +41,16 @@ import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.apply
 import org.meshtastic.core.resources.cancel
 import org.meshtastic.core.resources.duration_custom_option
+import org.meshtastic.core.resources.duration_days_short
 import org.meshtastic.core.resources.duration_error_invalid_number
 import org.meshtastic.core.resources.duration_hint_max
 import org.meshtastic.core.resources.duration_hint_min
 import org.meshtastic.core.resources.duration_hint_min_or_unset
 import org.meshtastic.core.resources.duration_hint_range
 import org.meshtastic.core.resources.duration_hint_range_or_unset
+import org.meshtastic.core.resources.duration_hours_short
+import org.meshtastic.core.resources.duration_minutes_short
+import org.meshtastic.core.resources.duration_seconds_short
 import org.meshtastic.core.resources.duration_value_label_milliseconds
 import org.meshtastic.core.resources.duration_value_label_seconds
 import org.meshtastic.core.resources.plurals_milliseconds
@@ -59,7 +63,7 @@ import org.meshtastic.feature.settings.util.DurationBounds
 import org.meshtastic.feature.settings.util.DurationParseResult
 import org.meshtastic.feature.settings.util.DurationUnit
 import org.meshtastic.feature.settings.util.IntervalConfiguration
-import org.meshtastic.feature.settings.util.formatDurationPreview
+import org.meshtastic.feature.settings.util.decomposeDuration
 import org.meshtastic.feature.settings.util.parseDurationInput
 import org.meshtastic.feature.settings.util.resolveDurationBounds
 import org.meshtastic.feature.settings.util.toDisplayString
@@ -194,10 +198,11 @@ fun DurationPreference(
             draftInput = draftInput,
             unit = unit,
             bounds = bounds,
+            enabled = enabled,
             onDraftChange = { draftInput = it },
             onApply = { value ->
                 showCustomDialog = false
-                onValueSelect(value)
+                if (enabled) onValueSelect(value)
             },
             onDismiss = { showCustomDialog = false },
         )
@@ -211,6 +216,7 @@ private fun CustomDurationDialog(
     draftInput: String,
     unit: DurationUnit,
     bounds: DurationBounds,
+    enabled: Boolean,
     onDraftChange: (String) -> Unit,
     onApply: (Int) -> Unit,
     onDismiss: () -> Unit,
@@ -234,6 +240,7 @@ private fun CustomDurationDialog(
                 OutlinedTextField(
                     value = draftInput,
                     onValueChange = onDraftChange,
+                    enabled = enabled,
                     modifier = Modifier.fillMaxWidth().testTag(CUSTOM_DURATION_INPUT_TEST_TAG),
                     singleLine = true,
                     label = { Text(text = unitLabel) },
@@ -243,7 +250,7 @@ private fun CustomDurationDialog(
                     keyboardActions =
                     KeyboardActions(
                         onDone = {
-                            if (parseResult is DurationParseResult.Valid) {
+                            if (enabled && parseResult is DurationParseResult.Valid) {
                                 onApply(parseResult.value)
                             }
                         },
@@ -253,9 +260,9 @@ private fun CustomDurationDialog(
         },
         confirmButton = {
             TextButton(
-                enabled = parseResult is DurationParseResult.Valid,
+                enabled = enabled && parseResult is DurationParseResult.Valid,
                 onClick = {
-                    if (parseResult is DurationParseResult.Valid) {
+                    if (enabled && parseResult is DurationParseResult.Valid) {
                         onApply(parseResult.value)
                     }
                 },
@@ -269,6 +276,18 @@ private fun CustomDurationDialog(
             }
         },
     )
+}
+
+@Composable
+private fun formatDurationPreview(seconds: Int): String? {
+    val parts = decomposeDuration(seconds) ?: return null
+    return buildList {
+        if (parts.days > 0) add(stringResource(Res.string.duration_days_short, parts.days))
+        if (parts.hours > 0) add(stringResource(Res.string.duration_hours_short, parts.hours))
+        if (parts.minutes > 0) add(stringResource(Res.string.duration_minutes_short, parts.minutes))
+        if (parts.seconds > 0) add(stringResource(Res.string.duration_seconds_short, parts.seconds))
+    }
+        .joinToString(" ")
 }
 
 @Composable

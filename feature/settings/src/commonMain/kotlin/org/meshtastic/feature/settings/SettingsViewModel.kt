@@ -175,12 +175,6 @@ class SettingsViewModel(
         uiPrefs.setShowFullMessageTimestamps(show)
     }
 
-    val allowCustomDurations = uiPrefs.allowCustomDurations
-
-    fun setAllowCustomDurations(allow: Boolean) {
-        uiPrefs.setAllowCustomDurations(allow)
-    }
-
     /** Set the application locale. Empty string means system default. */
     fun setLocale(languageTag: String) {
         uiPrefs.setLocale(languageTag)

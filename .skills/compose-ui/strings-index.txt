@@ -58,8 +58,6 @@ air_util_definition
 air_utilization
 alert_bell_text
 all_time
-allow_custom_durations
-allow_custom_durations_summary
 allow_input_source
 allow_undefined_pin_access
 alt

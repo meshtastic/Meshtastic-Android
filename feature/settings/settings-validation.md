@@ -425,8 +425,8 @@ Channel editing is handled by `EditChannelDialog`.
 Time-based fields use predefined interval sets from `IntervalConfiguration` (in
 `feature/settings/.../util/FixedUpdateIntervals.kt`) rendered through `DurationPreference` /
 `IntervalPreference`. By default only the preset choices (plus any stored non-preset value, shown
-with its unit so it never renders blank) appear in the dropdown. When the user enables the
-**Custom duration entry** app setting (`UiPrefs.allowCustomDurations`), each picker appends a
+with its unit so it never renders blank) appear in the dropdown. When the user activates the 5-tap
+App Version hidden-features unlock (`HiddenFeaturesUnlock.unlocked`), each picker appends a
 `Custom…` option that opens a numeric dialog bounded by the field's schema `FieldMetadata`
 (`minIntValue` / `maxIntValue`, plus `0` when the field's preset list permits Unset/Disabled). Each
 configuration context restricts the preset choices to a specific subset of `FixedUpdateIntervals`.
@@ -497,7 +497,7 @@ layer. Each component accepts validation parameters and rejects or flags invalid
   fields (`IntervalConfiguration` in seconds or `FixedOutputDurations` in milliseconds).
 - Preserves any non-preset stored value in the dropdown so it never renders blank or gets
   clobbered on open.
-- When `UiPrefs.allowCustomDurations` is enabled (`LocalAllowCustomDurations`), appends a `Custom…`
+- When `HiddenFeaturesUnlock.unlocked` is active (`LocalAllowCustomDurations`), appends a `Custom…`
   option opening an input dialog validated by `DurationPolicy` against `FieldMetadata.minIntValue`
   / `FieldMetadata.maxIntValue` (admitting `0` only when the field's presets include `0`). Out-of-
   bounds or non-numeric input displays the allowed bounds and disables **Apply**.

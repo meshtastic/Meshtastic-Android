@@ -19,6 +19,7 @@ package org.meshtastic.feature.settings.radio.component
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -37,6 +38,8 @@ import org.meshtastic.core.resources.apply
 import org.meshtastic.core.resources.duration_custom_option
 import org.meshtastic.core.resources.duration_hint_min
 import org.meshtastic.core.resources.duration_hint_min_or_unset
+import org.meshtastic.core.resources.duration_hours_short
+import org.meshtastic.core.resources.duration_minutes_short
 import org.meshtastic.core.resources.duration_value_label_milliseconds
 import org.meshtastic.core.resources.plurals_hours
 import org.meshtastic.core.resources.plurals_milliseconds
@@ -103,6 +106,7 @@ class DurationPreferenceTest {
         lateinit var expectedBoundsText: String
         lateinit var applyLabel: String
         lateinit var appliedLabel: String
+        lateinit var previewText: String
 
         setContent {
             AppTheme {
@@ -111,6 +115,9 @@ class DurationPreferenceTest {
                 expectedBoundsText = stringResource(Res.string.duration_hint_min_or_unset, minLabel)
                 applyLabel = stringResource(Res.string.apply)
                 appliedLabel = pluralStringResource(Res.plurals.plurals_seconds, 5400, 5400)
+                val hoursShort = stringResource(Res.string.duration_hours_short, 1)
+                val minutesShort = stringResource(Res.string.duration_minutes_short, 30)
+                previewText = "$hoursShort $minutesShort · $expectedBoundsText"
                 CompositionLocalProvider(LocalAllowCustomDurations provides true) {
                     var current by remember { mutableIntStateOf(selected) }
                     IntervalPreference(
@@ -142,7 +149,7 @@ class DurationPreferenceTest {
 
         // Valid custom value shows live preview and applies cleanly
         onNodeWithTag(CUSTOM_DURATION_INPUT_TEST_TAG).performTextReplacement("5400")
-        onNodeWithText("1h 30m · $expectedBoundsText").assertIsDisplayed()
+        onNodeWithText(previewText).assertIsDisplayed()
         onNodeWithText(applyLabel).assertIsEnabled().performClick()
 
         runOnIdle { assertEquals(5400, selected) }
@@ -227,5 +234,41 @@ class DurationPreferenceTest {
 
         runOnIdle { assertEquals(250, selected) }
         onNodeWithText(appliedMsLabel).assertIsDisplayed()
+    }
+
+    @Test
+    fun customDialog_whenFieldBecomesDisabled_disablesApplyAndBlocksEdit() = runComposeUiTest {
+        var selected = 10_800
+        var isEnabled by mutableStateOf(true)
+        lateinit var threeHours: String
+        lateinit var applyLabel: String
+
+        setContent {
+            AppTheme {
+                threeHours = pluralStringResource(Res.plurals.plurals_hours, 3, 3)
+                applyLabel = stringResource(Res.string.apply)
+                CompositionLocalProvider(LocalAllowCustomDurations provides true) {
+                    IntervalPreference(
+                        title = "Node Info Broadcast Interval",
+                        selectedValue = selected,
+                        configuration = IntervalConfiguration.NODE_INFO_BROADCAST,
+                        metadata = Config.DeviceConfig.node_info_broadcast_secs,
+                        enabled = isEnabled,
+                        onValueSelect = { selected = it },
+                    )
+                }
+            }
+        }
+
+        onNodeWithText(threeHours).performClick()
+        onNodeWithTag(CUSTOM_DURATION_OPTION_TEST_TAG).performClick()
+        onNodeWithTag(CUSTOM_DURATION_INPUT_TEST_TAG).performTextReplacement("5400")
+        onNodeWithText(applyLabel).assertIsEnabled()
+
+        runOnIdle { isEnabled = false }
+
+        onNodeWithTag(CUSTOM_DURATION_INPUT_TEST_TAG).assertIsNotEnabled()
+        onNodeWithText(applyLabel).assertIsNotEnabled()
+        runOnIdle { assertEquals(10_800, selected) }
     }
 }

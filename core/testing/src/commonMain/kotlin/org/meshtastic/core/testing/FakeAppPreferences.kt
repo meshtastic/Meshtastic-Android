@@ -146,12 +146,6 @@ class FakeUiPrefs : UiPrefs {
         showFullMessageTimestamps.value = show
     }
 
-    override val allowCustomDurations = MutableStateFlow(false)
-
-    override fun setAllowCustomDurations(allow: Boolean) {
-        allowCustomDurations.value = allow
-    }
-
     override val eventThemeEnabled = MutableStateFlow(true)
 
     override fun setEventThemeEnabled(enabled: Boolean) {

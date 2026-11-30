@@ -101,11 +101,14 @@ fun parseDurationInput(input: String, bounds: DurationBounds): DurationParseResu
     }
 }
 
+/** Decomposed calendar components of a duration in seconds for localized formatting. */
+data class DurationParts(val days: Int, val hours: Int, val minutes: Int, val seconds: Int)
+
 /**
- * Formats [seconds] as a compact human-readable breakdown (e.g., `"1h 30m"`), or returns null when [seconds] is under
- * one minute or equals `Int.MAX_VALUE` (Always On).
+ * Breaks [seconds] into days, hours, minutes, and remaining seconds, or returns null when [seconds] is under one minute
+ * or equals `Int.MAX_VALUE` (Always On).
  */
-fun formatDurationPreview(seconds: Int): String? {
+fun decomposeDuration(seconds: Int): DurationParts? {
     if (seconds < SECONDS_PER_MINUTE || seconds == Int.MAX_VALUE) return null
     var remaining = seconds
     val days = remaining / SECONDS_PER_DAY
@@ -114,12 +117,5 @@ fun formatDurationPreview(seconds: Int): String? {
     remaining %= SECONDS_PER_HOUR
     val minutes = remaining / SECONDS_PER_MINUTE
     val secs = remaining % SECONDS_PER_MINUTE
-
-    return buildList {
-        if (days > 0) add("${days}d")
-        if (hours > 0) add("${hours}h")
-        if (minutes > 0) add("${minutes}m")
-        if (secs > 0) add("${secs}s")
-    }
-        .joinToString(" ")
+    return DurationParts(days = days, hours = hours, minutes = minutes, seconds = secs)
 }

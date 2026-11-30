@@ -45,8 +45,6 @@ import org.meshtastic.core.ui.theme.AppTheme
 internal fun ColumnScope.AppearanceSettingsContent(
     showFullMessageTimestamps: Boolean,
     onShowFullMessageTimestampsChange: (Boolean) -> Unit,
-    allowCustomDurations: Boolean,
-    onAllowCustomDurationsChange: (Boolean) -> Unit,
     onShowLanguagePicker: () -> Unit,
     onShowThemePicker: () -> Unit,
     unitsSummary: String,
@@ -95,11 +93,6 @@ internal fun ColumnScope.AppearanceSettingsContent(
         checked = showFullMessageTimestamps,
         onCheckedChange = onShowFullMessageTimestampsChange,
     )
-
-    CustomDurationsSetting(
-        checked = allowCustomDurations,
-        onCheckedChange = onAllowCustomDurationsChange,
-    )
 }
 
 @Preview(showBackground = true)
@@ -110,8 +103,6 @@ fun AppearanceSectionPreview() {
             AppearanceSettingsContent(
                 showFullMessageTimestamps = false,
                 onShowFullMessageTimestampsChange = {},
-                allowCustomDurations = false,
-                onAllowCustomDurationsChange = {},
                 onShowLanguagePicker = {},
                 onShowThemePicker = {},
                 unitsSummary = "System default",

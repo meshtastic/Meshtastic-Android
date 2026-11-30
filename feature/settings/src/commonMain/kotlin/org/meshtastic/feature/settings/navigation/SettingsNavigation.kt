@@ -40,10 +40,10 @@ import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.annotation.KoinViewModel
 import org.koin.core.parameter.parametersOf
+import org.meshtastic.core.common.state.HiddenFeaturesUnlock
 import org.meshtastic.core.navigation.NodesRoute
 import org.meshtastic.core.navigation.Route
 import org.meshtastic.core.navigation.SettingsRoute
-import org.meshtastic.core.repository.UiPrefs
 import org.meshtastic.feature.settings.AboutScreen
 import org.meshtastic.feature.settings.AcknowledgementsScreen
 import org.meshtastic.feature.settings.AdministrationScreen
@@ -512,7 +512,7 @@ fun <R : Route> EntryProviderScope<NavKey>.configComposable(
         // connect-time repository snapshot, so their route refresh stays non-blocking and does not flash a 0% overlay.
         remember(viewModel, routeInfo) { viewModel.ensureLoadingForRemote().let { true } }
         LaunchedEffect(viewModel, routeInfo) { viewModel.loadConfigRoute(routeInfo) }
-        val allowCustomDurations by koinInject<UiPrefs>().allowCustomDurations.collectAsStateWithLifecycle()
+        val allowCustomDurations by koinInject<HiddenFeaturesUnlock>().unlocked.collectAsStateWithLifecycle()
         CompositionLocalProvider(
             LocalSettingsFieldFocus provides koinInject<SettingsFieldFocus>(),
             LocalAllowCustomDurations provides allowCustomDurations,

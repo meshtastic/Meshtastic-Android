@@ -79,8 +79,6 @@
     <string name="air_utilization">AirUtil</string>
     <string name="alert_bell_text">Alert Bell Character!</string>
     <string name="all_time">All</string>
-    <string name="allow_custom_durations">Custom duration entry</string>
-    <string name="allow_custom_durations_summary">Add a Custom option to duration pickers to enter exact values</string>
     <string name="allow_input_source">Allow input source</string>
     <string name="allow_undefined_pin_access">Allow undefined pin access</string>
     <string name="alt">Alt</string>

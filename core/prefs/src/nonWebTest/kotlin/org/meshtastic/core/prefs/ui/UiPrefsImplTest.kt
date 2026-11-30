@@ -145,20 +145,6 @@ class UiPrefsImplTest {
     }
 
     @Test
-    fun `allow custom durations defaults to false`() = testScope.runTest {
-        assertFalse(prefs.allowCustomDurations.value)
-    }
-
-    @Test
-    fun `allow custom durations persists when enabled`() = testScope.runTest {
-        prefs.setAllowCustomDurations(true)
-
-        val stored = dataStore.asPrefsStore().data.first { it[UiPrefsImpl.KEY_ALLOW_CUSTOM_DURATIONS] == true }
-        assertTrue(prefs.allowCustomDurations.value)
-        assertEquals(true, stored[UiPrefsImpl.KEY_ALLOW_CUSTOM_DURATIONS])
-    }
-
-    @Test
     fun `firmware update notification keys persist without duplicates`() = testScope.runTest {
         prefs.recordFirmwareUpdateNotificationKey("firmware-update-notified:node:target:2.8.0")
         prefs.recordFirmwareUpdateNotificationKey("firmware-update-notified:node:target:2.8.0")
