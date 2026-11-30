@@ -44,6 +44,6 @@ class DfuErrorStateTest {
         assertFalse(DfuException.TransferFailed("write failed").toErrorState().nothingWritten)
         assertFalse(DfuException.ConnectionFailed("link lost").toErrorState().nothingWritten)
         assertFalse(DfuException.StartTimedOut(kotlin.time.Duration.ZERO).toErrorState().nothingWritten)
-        assertFalse(BootloaderSwapTimeout().toErrorState().nothingWritten)
+        assertFalse(DfuException.BootloaderSwapTimeout().toErrorState().nothingWritten)
     }
 }

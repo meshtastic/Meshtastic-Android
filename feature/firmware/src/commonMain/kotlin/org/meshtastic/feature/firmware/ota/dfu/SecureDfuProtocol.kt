@@ -21,6 +21,7 @@ package org.meshtastic.feature.firmware.ota.dfu
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import org.meshtastic.core.ble.NordicDfu
+import org.meshtastic.feature.firmware.ota.FirmwareUpdateException
 import kotlin.time.Duration
 import kotlin.uuid.Uuid
 
@@ -299,17 +300,26 @@ internal data class DfuManifestEntry(
 // Exceptions
 // ---------------------------------------------------------------------------
 
-/** Errors specific to the Nordic Secure DFU protocol. */
-sealed class DfuException(message: String, cause: Throwable? = null) : Exception(message, cause) {
+/** Errors from an nRF52 DFU run, Secure or Legacy, including the bootloader swap. */
+sealed class DfuException(message: String, cause: Throwable? = null) : FirmwareUpdateException(message, cause) {
     /** BLE connection to the DFU target could not be established or was lost. */
     class ConnectionFailed(message: String, cause: Throwable? = null) : DfuException(message, cause)
 
     /** The DFU zip package is malformed or missing required entries. */
-    class InvalidPackage(message: String, cause: Throwable? = null) : DfuException(message, cause)
+    class InvalidPackage(message: String, cause: Throwable? = null) : DfuException(message, cause) {
+        override val nothingWritten: Boolean
+            get() = true
+    }
 
     /** The bootloader in DFU mode speaks Secure DFU, so the Legacy-only bootloader package was not sent. */
     class BootloaderNotLegacy :
-        DfuException("Bootloader speaks Secure DFU; only Legacy DFU bootloaders take this package")
+        DfuException("Bootloader speaks Secure DFU; only Legacy DFU bootloaders take this package") {
+        override val nothingWritten: Boolean
+            get() = true
+    }
+
+    /** The bootloader did not re-advertise within the swap bound after activating a new SoftDevice and bootloader. */
+    class BootloaderSwapTimeout : DfuException("Bootloader did not re-advertise after the SoftDevice+bootloader swap")
 
     /** The device returned a DFU error response for a given opcode. */
     class ProtocolError(val opcode: Byte, val resultCode: Byte, val extendedError: Byte? = null) :
@@ -344,5 +354,8 @@ sealed class DfuException(message: String, cause: Throwable? = null) : Exception
     ) : DfuException(
         "Bootloader reports model '${reported.model}' and '${reported.firmwareRevision}', " +
             "package is for '$expectedModel' with S140 $expectedSoftDevice",
-    )
+    ) {
+        override val nothingWritten: Boolean
+            get() = true
+    }
 }
