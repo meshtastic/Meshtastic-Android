@@ -16,6 +16,7 @@
  */
 package org.meshtastic.core.ui.component
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
@@ -24,3 +25,7 @@ import androidx.compose.ui.Modifier
 @Composable
 @Suppress("UNUSED_PARAMETER")
 actual fun BoxScope.ListScrollbar(state: LazyListState, modifier: Modifier) = Unit
+
+@Composable
+@Suppress("UNUSED_PARAMETER")
+actual fun BoxScope.ListScrollbar(state: ScrollState, modifier: Modifier) = Unit

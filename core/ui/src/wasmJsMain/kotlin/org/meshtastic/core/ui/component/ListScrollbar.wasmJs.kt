@@ -16,12 +16,17 @@
  */
 package org.meshtastic.core.ui.component
 
+import androidx.compose.foundation.LocalScrollbarStyle
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.ScrollbarStyle
 import androidx.compose.foundation.VerticalScrollbar
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.rememberScrollbarAdapter
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 
@@ -32,5 +37,26 @@ actual fun BoxScope.ListScrollbar(state: LazyListState, modifier: Modifier) {
         adapter = rememberScrollbarAdapter(state),
         modifier = modifier.align(Alignment.CenterEnd).fillMaxHeight(),
         reverseLayout = state.layoutInfo.reverseLayout,
+        style = themedScrollbarStyle(),
+    )
+}
+
+@Composable
+actual fun BoxScope.ListScrollbar(state: ScrollState, modifier: Modifier) {
+    VerticalScrollbar(
+        adapter = rememberScrollbarAdapter(state),
+        modifier = modifier.align(Alignment.CenterEnd).fillMaxHeight(),
+        style = themedScrollbarStyle(),
+    )
+}
+
+// The default thumb is translucent black, which disappears on the dark theme.
+@Composable
+@ReadOnlyComposable
+private fun themedScrollbarStyle(): ScrollbarStyle {
+    val onSurface = MaterialTheme.colorScheme.onSurface
+    return LocalScrollbarStyle.current.copy(
+        unhoverColor = onSurface.copy(alpha = 0.3f),
+        hoverColor = onSurface.copy(alpha = 0.6f),
     )
 }
