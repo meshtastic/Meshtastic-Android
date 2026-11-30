@@ -59,16 +59,17 @@ class VirtualRadioLinkFrameLimitTest {
 
     private fun toRadioOfPayloadSize(size: Int): ToRadio {
         for (dataBytes in 0..size) {
-            val candidate = ToRadio.Builder()
-                .also { wb ->
-                    wb.packet =
-                        MeshPacket.Builder()
-                            .also { pb ->
-                                pb.decoded = Data.Builder().also { db -> db.payload = payloadOf(dataBytes) }.build()
-                            }
-                            .build()
-                }
-                .build()
+            val candidate =
+                ToRadio.Builder()
+                    .also { wb ->
+                        wb.packet =
+                            MeshPacket.Builder()
+                                .also { pb ->
+                                    pb.decoded = Data.Builder().also { db -> db.payload = payloadOf(dataBytes) }.build()
+                                }
+                                .build()
+                    }
+                    .build()
             if (ToRadio.ADAPTER.encode(candidate).size == size) return candidate
         }
         error("No ToRadio encodes to $size bytes")
