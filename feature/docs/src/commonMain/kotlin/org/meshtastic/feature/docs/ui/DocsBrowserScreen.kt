@@ -36,6 +36,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.rememberSearchBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -46,7 +47,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.doc_loading
@@ -58,7 +58,6 @@ import org.meshtastic.core.resources.doc_section_user
 import org.meshtastic.core.resources.help_and_documentation
 import org.meshtastic.core.resources.navigate_back
 import org.meshtastic.core.ui.component.collapseImmediately
-import org.meshtastic.core.ui.component.rememberMeshtasticSearchBarState
 import org.meshtastic.core.ui.icon.ArrowBack
 import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.feature.docs.model.AIDocAssistantSessionState
@@ -90,7 +89,7 @@ fun DocsBrowserScreen(
     onChirpyNavigateToPage: (String) -> Unit = {},
 ) {
     val searchScrollBehavior = SearchBarDefaults.enterAlwaysSearchBarScrollBehavior()
-    val searchBarState = rememberMeshtasticSearchBarState()
+    val searchBarState = rememberSearchBarState()
     val scope = rememberCoroutineScope()
 
     Scaffold(
@@ -127,7 +126,7 @@ fun DocsBrowserScreen(
                         isLoading = isLoading,
                         searchQuery = searchQuery,
                         onSelectPage = { path ->
-                            scope.launch { searchBarState.collapseImmediately() }
+                            searchBarState.collapseImmediately(scope)
                             onSelectPage(path)
                         },
                     )

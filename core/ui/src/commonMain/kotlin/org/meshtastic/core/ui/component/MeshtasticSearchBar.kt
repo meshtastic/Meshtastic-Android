@@ -29,7 +29,6 @@ import androidx.compose.material3.ExpandedFullScreenSearchBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SearchBar
 import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.SearchBarScrollBehavior
@@ -39,10 +38,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.material3.adaptive.layout.calculatePaneScaffoldDirective
+import androidx.compose.material3.rememberSearchBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
@@ -51,6 +50,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.resources.Res
@@ -65,32 +66,12 @@ import org.meshtastic.core.ui.icon.Search
 const val SEARCH_BAR_EXPANDED_TAG_SUFFIX = "Expanded"
 
 /**
- * Remembers a [SearchBarState] that starts collapsed and is not saved across navigation or process death.
- *
- * Material's `rememberSearchBarState` uses `rememberSaveable`, which persists [SearchBarValue.Expanded] in Navigation
- * 3's saveable-state holder. When the user starts an Android 14+ predictive back gesture from a detail screen,
- * `NavDisplay` composes the previous destination mid-gesture to preview it; restoring `Expanded` immediately opens
- * `ExpandedFullScreenSearchBar`'s `Dialog` window, stealing window focus from the activity and cancelling the
- * predictive back gesture back onto the detail screen.
+ * Collapses this search bar immediately without animation, starting undispatched so [SearchBarState.snapTo] updates
+ * state synchronously before a following navigation call can dispose the scope or save state.
  */
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun rememberMeshtasticSearchBarState(): SearchBarState {
-    val expandSpec = MaterialTheme.motionScheme.slowSpatialSpec<Float>()
-    val collapseSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
-    return remember {
-        SearchBarState(
-            initialValue = SearchBarValue.Collapsed,
-            animationSpecForExpand = expandSpec,
-            animationSpecForCollapse = collapseSpec,
-        )
-    }
-}
-
-/** Collapses the search bar immediately without animation, dismissing any open dialog or popup overlay. */
-@OptIn(ExperimentalMaterial3Api::class)
-suspend fun SearchBarState.collapseImmediately() {
-    snapTo(0f)
+fun SearchBarState.collapseImmediately(scope: CoroutineScope) {
+    scope.launch(start = CoroutineStart.UNDISPATCHED) { snapTo(0f) }
 }
 
 /**
@@ -109,7 +90,7 @@ suspend fun SearchBarState.collapseImmediately() {
  *   [SEARCH_BAR_EXPANDED_TAG_SUFFIX].
  * @param scrollBehavior lets the bar react to the content scrolling under it; see
  *   [SearchBarDefaults.enterAlwaysSearchBarScrollBehavior].
- * @param searchBarState state controlling expansion and collapse; defaults to [rememberMeshtasticSearchBarState].
+ * @param searchBarState state controlling expansion and collapse; defaults to [rememberSearchBarState].
  * @param trailingActions extra icons after the clear button, for controls that belong to the search itself (a sort
  *   menu, a filter menu). They render in the collapsed and expanded field alike.
  * @param expandedContent the results shown under the field once expanded.
@@ -125,7 +106,7 @@ fun MeshtasticSearchBar(
     resetKey: Any? = Unit,
     inputFieldTag: String = SEARCH_BAR_INPUT_FIELD_TAG,
     scrollBehavior: SearchBarScrollBehavior? = null,
-    searchBarState: SearchBarState = rememberMeshtasticSearchBarState(),
+    searchBarState: SearchBarState = rememberSearchBarState(),
     trailingActions: @Composable RowScope.() -> Unit = {},
     expandedContent: @Composable ColumnScope.() -> Unit = {},
 ) {
@@ -168,22 +149,27 @@ fun MeshtasticSearchBar(
         }
     SearchBar(state = searchBarState, inputField = { inputField(inputFieldTag) }, modifier = barModifier)
 
-    val expandedTag = inputFieldTag + SEARCH_BAR_EXPANDED_TAG_SUFFIX
-    // Material docks the expanded bar on medium and larger windows and only goes full-screen on compact ones. The
-    // pane directive is the width test the rest of the app already adapts on, so search agrees with the panes.
-    val splitsHorizontally = calculatePaneScaffoldDirective(currentWindowAdaptiveInfoV2()).maxHorizontalPartitions > 1
-    if (splitsHorizontally) {
-        ExpandedDockedSearchBar(
-            state = searchBarState,
-            inputField = { inputField(expandedTag) },
-            content = expandedContent,
-        )
-    } else {
-        ExpandedFullScreenSearchBar(
-            state = searchBarState,
-            inputField = { inputField(expandedTag) },
-            content = expandedContent,
-        )
+    // Defer mounting the separate Dialog/Popup window while a NavDisplay transition is in flight (including predictive
+    // back PreEnter previews): opening a focusable Dialog mid-gesture steals window focus and cancels the back gesture.
+    if (LocalNavEntryTransitionSettled.current) {
+        val expandedTag = inputFieldTag + SEARCH_BAR_EXPANDED_TAG_SUFFIX
+        // Material docks the expanded bar on medium and larger windows and only goes full-screen on compact ones. The
+        // pane directive is the width test the rest of the app already adapts on, so search agrees with the panes.
+        val splitsHorizontally =
+            calculatePaneScaffoldDirective(currentWindowAdaptiveInfoV2()).maxHorizontalPartitions > 1
+        if (splitsHorizontally) {
+            ExpandedDockedSearchBar(
+                state = searchBarState,
+                inputField = { inputField(expandedTag) },
+                content = expandedContent,
+            )
+        } else {
+            ExpandedFullScreenSearchBar(
+                state = searchBarState,
+                inputField = { inputField(expandedTag) },
+                content = expandedContent,
+            )
+        }
     }
 }
 

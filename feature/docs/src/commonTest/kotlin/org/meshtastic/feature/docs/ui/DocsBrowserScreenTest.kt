@@ -18,7 +18,10 @@ package org.meshtastic.feature.docs.ui
 
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
@@ -152,5 +155,31 @@ class DocsBrowserScreenTest {
             )
         }
         onNodeWithText("User Guide").assertIsDisplayed()
+    }
+
+    @Test
+    fun expandedSearchResultClick_collapsesOverlayAndSelectsPage() = runComposeUiTest {
+        var selectedId: String? = null
+        setContent {
+            DocsBrowserScreen(
+                pages = listOf(samplePage()),
+                isLoading = false,
+                searchQuery = "Connections",
+                onSearchQueryChange = {},
+                onSelectPage = { selectedId = it },
+                onBack = {},
+            )
+        }
+
+        onNodeWithTag(DOCS_SEARCH_BAR_INPUT_FIELD_TAG).performClick()
+        waitUntil(timeoutMillis = 5_000) {
+            runCatching { onNodeWithTag(DOCS_SEARCH_BAR_EXPANDED_INPUT_FIELD_TAG).assertIsDisplayed() }.isSuccess
+        }
+
+        onAllNodesWithText("Connections").onLast().performClick()
+        waitForIdle()
+
+        assertEquals("connections", selectedId)
+        onNodeWithTag(DOCS_SEARCH_BAR_EXPANDED_INPUT_FIELD_TAG).assertDoesNotExist()
     }
 }

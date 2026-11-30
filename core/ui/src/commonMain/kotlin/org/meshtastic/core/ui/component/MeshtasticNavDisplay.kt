@@ -18,6 +18,7 @@ package org.meshtastic.core.ui.component
 
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.core.FiniteAnimationSpec
@@ -32,8 +33,10 @@ import androidx.compose.material3.adaptive.layout.ThreePaneScaffoldScope
 import androidx.compose.material3.adaptive.layout.rememberPaneExpansionState
 import androidx.compose.material3.adaptive.navigation3.rememberListDetailSceneStrategy
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -46,6 +49,7 @@ import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.rememberDecoratedNavEntries
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.scene.Scene
+import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import androidx.navigation3.ui.NavDisplay
 import co.touchlab.kermit.Logger
 import org.meshtastic.core.navigation.MultiBackstack
@@ -115,11 +119,35 @@ fun MeshtasticNavDisplay(
     }
 }
 
+/**
+ * Whether the enclosing Navigation 3 entry's enter/exit transition is settled at [EnterExitState.Visible].
+ *
+ * Defaults to `true` outside [MeshtasticNavDisplay]. During a predictive back gesture (`PreEnter`) or forward exit
+ * (`PostExit`), this is `false` so composables that open separate Android windows (such as
+ * `ExpandedFullScreenSearchBar`'s `Dialog`) defer mounting until the transition settles instead of stealing window
+ * focus and cancelling the gesture.
+ */
+@Suppress("CompositionLocalAllowlist") // Scoped by MeshtasticNavDisplay's entry decorator without threading nav state.
+val LocalNavEntryTransitionSettled = compositionLocalOf { true }
+
 @Composable
 private fun rememberMeshtasticEntryDecorators(): List<NavEntryDecorator<NavKey>> {
     val saveableDecorator = rememberSaveableStateHolderNavEntryDecorator<NavKey>()
     val vmStoreDecorator = rememberViewModelStoreNavEntryDecorator<NavKey>()
-    return remember(saveableDecorator, vmStoreDecorator) { listOf(saveableDecorator, vmStoreDecorator) }
+    val transitionSettledDecorator = rememberNavEntryTransitionSettledDecorator()
+    return remember(saveableDecorator, vmStoreDecorator, transitionSettledDecorator) {
+        listOf(saveableDecorator, vmStoreDecorator, transitionSettledDecorator)
+    }
+}
+
+@Composable
+private fun rememberNavEntryTransitionSettledDecorator(): NavEntryDecorator<NavKey> = remember {
+    NavEntryDecorator { entry ->
+        val transition = LocalNavAnimatedContentScope.current.transition
+        val settled =
+            transition.currentState == EnterExitState.Visible && transition.targetState == EnterExitState.Visible
+        CompositionLocalProvider(LocalNavEntryTransitionSettled provides settled) { entry.Content() }
+    }
 }
 
 @OptIn(ExperimentalMaterial3AdaptiveApi::class, ExperimentalSharedTransitionApi::class)
