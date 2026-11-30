@@ -64,6 +64,7 @@ import org.meshtastic.feature.firmware.FirmwareUpdateState
 import org.meshtastic.feature.firmware.ProgressState
 import org.meshtastic.feature.firmware.ota.BleScanTimings
 import org.meshtastic.feature.firmware.ota.DfuSessionTimings
+import org.meshtastic.feature.firmware.ota.FirmwareUpdateException
 import org.meshtastic.feature.firmware.ota.FirmwareUpdateTimings
 import org.meshtastic.feature.firmware.ota.ThroughputTracker
 import org.meshtastic.feature.firmware.ota.calculateMacPlusOne
@@ -493,9 +494,6 @@ internal data class UploadSessionOptions(
     val uploadMessage: UiText? = null,
 )
 
-/** The bootloader did not re-advertise within the swap bound after activating a new SoftDevice and bootloader. */
-internal class BootloaderSwapTimeout : Exception("Bootloader did not re-advertise after the SoftDevice+bootloader swap")
-
 /**
  * Refuses [asset] unless the bootloader's DIS names the board's `BLEDIS_MODEL` and the SoftDevice the package carries.
  * A missing field refuses too: an app linked for the other SoftDevice does not boot, and a bootloader for other
@@ -512,30 +510,21 @@ private suspend fun readIdentity(transport: DfuUploadTransport): BootloaderIdent
     (transport as? LegacyDfuTransport)?.readBootloaderIdentity() ?: BootloaderIdentity(null, null)
 
 /** The Error state for a failed DFU run. A refused bootloader package wrote nothing, so it owes no recovery. */
-internal fun Exception.toErrorState(): FirmwareUpdateState.Error = when (this) {
-    is DfuException.StartTimedOut ->
-        FirmwareUpdateState.Error(UiText.Resource(Res.string.firmware_update_start_timed_out))
+internal fun Exception.toErrorState(): FirmwareUpdateState.Error {
+    val text =
+        when (this) {
+            is DfuException.StartTimedOut -> UiText.Resource(Res.string.firmware_update_start_timed_out)
 
-    is DfuException.BootloaderMismatch ->
-        FirmwareUpdateState.Error(
-            reported.model?.let {
-                UiText.Resource(Res.string.firmware_update_bootloader_mismatch, it, expectedModel)
-            } ?: UiText.Resource(Res.string.firmware_update_bootloader_model_unknown, expectedModel),
-            nothingWritten = true,
-        )
+            is DfuException.BootloaderMismatch ->
+                reported.model?.let {
+                    UiText.Resource(Res.string.firmware_update_bootloader_mismatch, it, expectedModel)
+                } ?: UiText.Resource(Res.string.firmware_update_bootloader_model_unknown, expectedModel)
 
-    is DfuException.InvalidPackage,
-    is DfuException.BootloaderNotLegacy,
-    ->
-        FirmwareUpdateState.Error(
-            UiText.Resource(Res.string.firmware_update_ota_failed, message.orEmpty()),
-            nothingWritten = true,
-        )
+            is DfuException.BootloaderSwapTimeout -> UiText.Resource(Res.string.firmware_update_bootloader_not_back)
 
-    is BootloaderSwapTimeout ->
-        FirmwareUpdateState.Error(UiText.Resource(Res.string.firmware_update_bootloader_not_back))
-
-    else -> FirmwareUpdateState.Error(UiText.Resource(Res.string.firmware_update_ota_failed, message.orEmpty()))
+            else -> UiText.Resource(Res.string.firmware_update_ota_failed, message.orEmpty())
+        }
+    return FirmwareUpdateState.Error(text, nothingWritten = (this as? FirmwareUpdateException)?.nothingWritten == true)
 }
 
 /**
@@ -764,7 +753,7 @@ class SecureDfuHandler(
                         ProgressState(UiText.Resource(Res.string.firmware_update_bootloader_installing)),
                     ),
                 )
-                if (!awaitBootloaderAfterSwap(target)) throw BootloaderSwapTimeout()
+                if (!awaitBootloaderAfterSwap(target)) throw DfuException.BootloaderSwapTimeout()
 
                 var after: BootloaderIdentity? = null
                 var lowSpeed = false
