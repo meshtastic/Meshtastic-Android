@@ -126,6 +126,7 @@ import kotlin.time.Duration.Companion.seconds
 
 internal val MANUAL_CHANNEL_WRITE_DELAY: Duration = 1.seconds
 private val REQUEST_TIMEOUT: Duration = 30.seconds
+private val TIMEOUT_TEXT = UiText.Resource(Res.string.timeout)
 
 /** One stored key backup offered for restore; [longName] is null when the node DB no longer knows [nodeNum]. */
 data class SecurityKeyBackupOption(
@@ -303,11 +304,22 @@ open class RadioConfigViewModel(
     }
 
     /** One radio request the visible flow waits on. [route] is the route a read was issued for; writes carry none. */
-    private class PendingRequest(val tag: String, val kind: RequestKind, val route: String) {
+    private class PendingRequest(
+        val tag: String,
+        val kind: RequestKind,
+        val route: String,
+        /** Whether the link was up when the request was issued; with it down the app sends nothing. */
+        val linkUpAtIssue: Boolean,
+    ) {
         var job: Job? = null
 
         /** The 30 s deadline passed on a single-response remote read whose call is still waiting for its answer. */
         var late = false
+
+        /**
+         * Answered with a lost link inside a restart window after being issued with the link already down: never sent.
+         */
+        var unreachable = false
     }
 
     // Main-dispatcher confined, like the rest of the request state.
@@ -546,9 +558,10 @@ open class RadioConfigViewModel(
             val batchJob = checkNotNull(currentCoroutineContext()[Job])
             synchronized(manualChannelBatchJobsLock) { manualChannelBatchJobs += batchJob }
             try {
-                // Manual channel saves are an ordered batch: only update canonical local state after every write
-                // request is enqueued. Serialize batches so two ordered write plans cannot interleave on the radio
-                // link, and diff each queued save against the canonical list at the moment it starts.
+                // Manual channel saves are an ordered batch: each write waits for its acknowledgement, and canonical
+                // local state updates only once every write is acknowledged. Serialize batches so two ordered write
+                // plans cannot interleave on the radio link, and diff each queued save against the canonical list at
+                // the moment it starts.
                 channelUpdateMutex.withLock {
                     val current = radioConfigState.value.channelList.ifEmpty { old }
                     val updatePlan = getManualChannelUpdatePlan(new, current)
@@ -557,25 +570,35 @@ open class RadioConfigViewModel(
                     val batch = mutableListOf<PendingRequest>()
 
                     try {
-                        applyManualChannelUpdatePlan(
-                            updatePlan = updatePlan,
-                            currentSettings = current,
-                            writeChannel = { channel ->
-                                currentCoroutineContext().ensureActive()
-                                batch +=
-                                    launchRequest(
-                                        "setRemoteChannel",
-                                        RequestKind.BATCH_WRITE,
-                                        { adminController.setRemoteChannel(destNum, channel) },
+                        val applied =
+                            applyManualChannelUpdatePlan(
+                                updatePlan = updatePlan,
+                                currentSettings = current,
+                                writeChannel = { channel, acknowledge ->
+                                    currentCoroutineContext().ensureActive()
+                                    val request =
+                                        launchRequest(
+                                            "setRemoteChannel",
+                                            RequestKind.BATCH_WRITE,
+                                            { adminController.setRemoteChannel(destNum, channel) },
+                                            apply = { _, _ -> acknowledge() },
+                                        )
+                                    batch += request
+                                    // A refusal, dismissal or the deadline cancels this batch; otherwise it has
+                                    // settled.
+                                    request.job?.join()
+                                },
+                                onInterrupted = { result ->
+                                    reconcileInterruptedManualChannelUpdate(
+                                        destNum = destNum,
+                                        appliedSettings = result.appliedSettings,
                                     )
-                            },
-                            onInterrupted = { result ->
-                                reconcileInterruptedManualChannelUpdate(
-                                    destNum = destNum,
-                                    appliedSettings = result.appliedSettings,
-                                )
-                            },
-                        )
+                                },
+                            )
+                        if (!applied) {
+                            abortManualChannelBatch(batch)
+                            return@withLock
+                        }
                         currentCoroutineContext().ensureActive()
                         commitManualChannelSettings(destNum = destNum, newSettings = new)
                         finishManualChannelBatch()
@@ -888,7 +911,13 @@ open class RadioConfigViewModel(
         }
     }
 
+    /** Dismisses the request dialog, ending a manual channel batch with it so its counted writes are reconciled. */
     fun clearPacketResponse() {
+        invalidateManualChannelBatch()
+        clearResponse()
+    }
+
+    private fun clearResponse() {
         clearRequests()
         radioConfigState.update { it.copy(responseState = ResponseState.Empty) }
     }
@@ -1099,9 +1128,9 @@ open class RadioConfigViewModel(
     }
 
     /**
-     * True while a manual channel batch is in flight, from enqueue through the ack-wait that outlives
-     * [finishManualChannelBatch]. [manualChannelBatchEnqueueing] alone only covers the enqueue phase, so pending batch
-     * writes are the authoritative signal that a batch (not a reboot-applying save) owns the current Loading state.
+     * True while a manual channel batch owns the current Loading state rather than a reboot-applying save: through its
+     * writes and the pacing gaps between them, which [manualChannelBatchEnqueueing] covers, or while a batch write is
+     * still pending.
      */
     private fun manualChannelBatchInFlight(): Boolean =
         manualChannelBatchEnqueueing || active.any { it.kind == RequestKind.BATCH_WRITE }
@@ -1125,7 +1154,8 @@ open class RadioConfigViewModel(
         // A manual channel batch shares the save shape (empty route + Loading) but never reboots the node; a stale
         // restart window must not flip an in-flight batch to success. The batch stays in flight through its ack-wait,
         // past finishManualChannelBatch, so key off its pending batch writes, not just the enqueue flag.
-        if (manualChannelBatchInFlight()) return
+        // A save the app never sent was not applied, so its deadline reports it whatever the link does meanwhile.
+        if (manualChannelBatchInFlight() || pending.any { it.unreachable }) return
         val state = radioConfigState.value
         if (state.responseState is ResponseState.Loading && state.route.isEmpty()) {
             clearRequests()
@@ -1167,7 +1197,8 @@ open class RadioConfigViewModel(
     private fun register(tag: String, kind: RequestKind): PendingRequest {
         // A read belongs to the route on screen when it is issued; the state update below may clear that route.
         val route = if (kind == RequestKind.READ) radioConfigState.value.route else ""
-        val request = PendingRequest(tag, kind, route)
+        val linkUp = serviceRepository.connectionState.value == ConnectionState.Connected
+        val request = PendingRequest(tag, kind, route, linkUpAtIssue = linkUp)
         pending += request
         radioConfigState.update { state ->
             if (state.responseState is ResponseState.Loading) {
@@ -1208,15 +1239,23 @@ open class RadioConfigViewModel(
         } else {
             pending.remove(request)
         }
+        // A channel write unacknowledged by its deadline is not counted, so its batch stops there.
+        if (timedOutBatchRequest) invalidateManualChannelBatch()
         if (!hasPendingRequestsForRoute(request.route) && radioConfigState.value.route == request.route) {
             // A save that reboots the node races the reboot against its ACK; a timeout here during an
             // expected restart means the reboot won - treat it as the restarting-success, not an error.
             // A manual channel batch never reboots, so exclude it even inside a stale restart window.
             // nRF52 firmware jumps to its bootloader without acking, so a DFU request only fails loudly.
+            // A request the app never sent cannot have been won by a restart.
             val restartWon =
-                nodeRestartTracker.restartExpected.value && !timedOutBatchRequest && !manualChannelBatchInFlight()
+                nodeRestartTracker.restartExpected.value &&
+                    !timedOutBatchRequest &&
+                    !manualChannelBatchInFlight() &&
+                    !request.unreachable
             if ((restartWon || timedOutDfuRequest) && radioConfigState.value.route.isEmpty()) {
                 setResponseStateSuccess()
+            } else if (request.unreachable) {
+                sendError(Res.string.not_connected)
             } else {
                 sendError(Res.string.timeout)
             }
@@ -1332,8 +1371,13 @@ open class RadioConfigViewModel(
 
                 reply is AdminResult.Success -> accept(request, reply.value, apply, late, destNum)
 
-                reply == AdminResult.NodeUnreachable && !nodeRestartTracker.restartExpected.value ->
+                // A channel write never reboots the node, so a restart window does not excuse its lost link.
+                reply == AdminResult.NodeUnreachable &&
+                    (!nodeRestartTracker.restartExpected.value || request.kind == RequestKind.BATCH_WRITE) ->
                     refuse(request, UiText.Resource(Res.string.not_connected), late)
+
+                // A sent save may lose its answer to the reboot it triggers; only an unsent one fails at the deadline.
+                reply == AdminResult.NodeUnreachable -> request.unreachable = !request.linkUpAtIssue
 
                 else -> reply?.refusalText()?.let { refuse(request, it, late) }
             }
@@ -1344,7 +1388,15 @@ open class RadioConfigViewModel(
 
     /** A refusal, a lost link outside a restart, or a thrown failure: terminal for the visible flow. */
     private fun refuse(request: PendingRequest, message: UiText, late: Boolean) {
-        if (late) return
+        if (late) {
+            // A retained remote read's refusal outlives the 30 s deadline, so it replaces that deadline's timeout.
+            val state = radioConfigState.value
+            // Any newer read of the route moved the state off that timeout, so the state check covers it too.
+            if (state.route == request.route && state.responseState == ResponseState.Error(TIMEOUT_TEXT)) {
+                sendError(message)
+            }
+            return
+        }
         if (request.kind == RequestKind.READ && request.route != radioConfigState.value.route) {
             pending.remove(request) // a read for a route the user has left
             return
@@ -1382,7 +1434,7 @@ open class RadioConfigViewModel(
             // The metadata preflight: the action it launches settles the flow.
             sendAdminRequest(destNum)
         } else if (active.isEmpty()) {
-            if (route.isNotEmpty()) clearPacketResponse() else completeSetRequestOrProgressBatch()
+            if (route.isNotEmpty()) clearResponse() else completeSetRequestOrProgressBatch()
         }
     }
 
@@ -1491,22 +1543,33 @@ internal data class InterruptedManualChannelUpdate(
     val appliedWriteCount: Int,
 )
 
+/**
+ * Runs [updatePlan] in order. [writeChannel] calls its acknowledge callback when the node acknowledges that write,
+ * which counts it at once so an interruption still reconciles it; an unacknowledged write stops the plan. True once
+ * every write was acknowledged.
+ */
 internal suspend fun applyManualChannelUpdatePlan(
     updatePlan: List<Channel>,
     currentSettings: List<ChannelSettings>,
-    writeChannel: suspend (Channel) -> Unit,
+    writeChannel: suspend (Channel, acknowledge: () -> Unit) -> Unit,
     onInterrupted: suspend (InterruptedManualChannelUpdate) -> Unit = {},
     writeDelay: Duration = MANUAL_CHANNEL_WRITE_DELAY,
     delayFn: suspend (Duration) -> Unit = { delay(it) },
-) {
+): Boolean {
     val appliedSettings = currentSettings.toMutableList()
     var appliedWriteCount = 0
     var updateComplete = false
     try {
         for ((index, channel) in updatePlan.withIndex()) {
-            writeChannel(channel)
-            appliedSettings.applyManualChannelWrite(channel)
-            appliedWriteCount++
+            var acknowledged = false
+            writeChannel(channel) {
+                if (!acknowledged) {
+                    acknowledged = true
+                    appliedSettings.applyManualChannelWrite(channel)
+                    appliedWriteCount++
+                }
+            }
+            if (!acknowledged) return false
             if (index < updatePlan.lastIndex) {
                 delayFn(writeDelay)
             }
@@ -1522,6 +1585,7 @@ internal suspend fun applyManualChannelUpdatePlan(
             )
         }
     }
+    return true
 }
 
 private fun MutableList<ChannelSettings>.applyManualChannelWrite(channel: Channel) {
