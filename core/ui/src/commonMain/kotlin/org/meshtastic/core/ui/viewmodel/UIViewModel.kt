@@ -96,7 +96,7 @@ class UIViewModel(
     radioInterfaceService: RadioInterfaceService,
     meshLogRepository: MeshLogRepository,
     firmwareReleaseRepository: FirmwareReleaseRepository,
-    private val eventFirmwareRepository: EventFirmwareRepository,
+    eventFirmwareRepository: EventFirmwareRepository,
     private val firmwareUpdateStatusRepository: FirmwareUpdateStatusRepository,
     private val uiPrefs: UiPrefs,
     private val serviceNotifications: MeshNotificationManager,

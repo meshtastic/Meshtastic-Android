@@ -120,9 +120,7 @@ val unspecified_scheme = ColorFamily(Color.Unspecified, Color.Unspecified, Color
 fun AppTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     dynamicColor: Boolean = true,
-    content:
-    @Composable()
-    () -> Unit,
+    content: @Composable () -> Unit,
 ) {
     val colorScheme =
         if (dynamicColor) {

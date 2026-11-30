@@ -54,8 +54,7 @@ import org.meshtastic.core.ui.util.SnackbarManager
 
 @Suppress("TooManyFunctions") // One method per node action.
 @Single
-open class NodeManagementActions
-constructor(
+open class NodeManagementActions(
     private val nodeRepository: NodeRepository,
     private val radioController: RadioController,
     private val alertManager: AlertManager,

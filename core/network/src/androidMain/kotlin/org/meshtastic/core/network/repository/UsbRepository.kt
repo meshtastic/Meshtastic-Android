@@ -58,7 +58,7 @@ class UsbRepository(
     @Named(PROCESS_LIFECYCLE) private val processLifecycle: Lifecycle,
     private val usbBroadcastReceiverLazy: Lazy<UsbBroadcastReceiver>,
     private val usbManagerLazy: Lazy<UsbManager?>,
-    private val usbSerialProberLazy: Lazy<UsbSerialProber>,
+    usbSerialProberLazy: Lazy<UsbSerialProber>,
 ) {
     /** False when the device cannot act as a USB host, so no USB serial transport can ever work (e.g. Android XR). */
     val isSupported: Boolean = application.hasUsbHost()

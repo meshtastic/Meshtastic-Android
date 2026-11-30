@@ -45,7 +45,7 @@ import org.meshtastic.sdk.ConnectionState
 @KoinViewModel
 class DiscoveryViewModel(
     private val scanEngine: DiscoveryScanEngine,
-    private val serviceRepository: ServiceRepository,
+    serviceRepository: ServiceRepository,
     private val discoveryPrefs: DiscoveryPrefs,
     private val check24GhzCapability: Check24GhzCapability,
     private val meshBeaconRepository: MeshBeaconRepository,

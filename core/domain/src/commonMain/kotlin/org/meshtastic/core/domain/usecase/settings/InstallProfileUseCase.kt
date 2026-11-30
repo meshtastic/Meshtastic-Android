@@ -39,8 +39,7 @@ import org.meshtastic.sdk.toModuleConfigSections
 
 /** Use case for installing a device profile onto a radio. */
 @Single
-open class InstallProfileUseCase
-constructor(
+open class InstallProfileUseCase(
     private val radioController: RadioController,
     private val radioConfigRepository: RadioConfigRepository,
 ) {

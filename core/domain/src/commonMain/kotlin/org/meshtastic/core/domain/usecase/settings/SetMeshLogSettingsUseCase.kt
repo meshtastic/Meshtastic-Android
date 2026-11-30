@@ -31,8 +31,7 @@ import org.meshtastic.core.repository.MeshLogRepository
  * in batches and stops at cancellation, so closing the screen that asked for it must not cut the pass short.
  */
 @Single
-open class SetMeshLogSettingsUseCase
-constructor(
+open class SetMeshLogSettingsUseCase(
     private val meshLogRepository: MeshLogRepository,
     private val meshLogPrefs: MeshLogPrefs,
     private val applicationScope: ApplicationCoroutineScope,

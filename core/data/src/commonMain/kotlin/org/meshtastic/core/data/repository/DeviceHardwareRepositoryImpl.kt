@@ -107,11 +107,11 @@ private class ResolvedHardwareCache {
 
 @Single
 class DeviceHardwareRepositoryImpl(
-    private val remoteDataSource: DeviceHardwareRemoteDataSource,
+    remoteDataSource: DeviceHardwareRemoteDataSource,
     private val localDataSource: DeviceHardwareLocalDataSource,
     private val assetReader: BundledAssetReader,
     private val json: Json,
-    private val deviceLinkRepository: DeviceLinkRepository,
+    deviceLinkRepository: DeviceLinkRepository,
     private val bootloaderOtaQuirksRepository: BootloaderOtaQuirksRepository,
     private val dispatchers: CoroutineDispatchers,
 ) : DeviceHardwareRepository {

@@ -37,7 +37,7 @@ import org.koin.core.annotation.Single
  * platform's own lint check satisfied.
  */
 @Single
-class AndroidLocaleChangeNotifier(private val context: Application) : LocaleChangeNotifier {
+class AndroidLocaleChangeNotifier(context: Application) : LocaleChangeNotifier {
 
     override val localeChanges: Flow<Unit> = callbackFlow {
         val receiver =

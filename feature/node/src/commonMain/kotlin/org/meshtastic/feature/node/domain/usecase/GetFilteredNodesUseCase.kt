@@ -28,7 +28,7 @@ import org.meshtastic.feature.node.list.NodeFilterState
 import org.meshtastic.proto.Config
 
 @Single
-open class GetFilteredNodesUseCase constructor(private val nodeRepository: NodeRepository) {
+open class GetFilteredNodesUseCase(private val nodeRepository: NodeRepository) {
     @Suppress("CyclomaticComplexMethod", "LongMethod")
     open operator fun invoke(filter: NodeFilterState, sort: NodeSortOption): Flow<List<Node>> = nodeRepository
         .getNodes(

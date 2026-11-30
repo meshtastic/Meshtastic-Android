@@ -97,7 +97,7 @@ open class MetricsViewModel(
     private val tracerouteSnapshotRepository: TracerouteSnapshotRepository,
     private val nodeRequestActions: NodeRequestActions,
     private val alertManager: AlertManager,
-    private val getNodeDetailsUseCase: GetNodeDetailsUseCase,
+    getNodeDetailsUseCase: GetNodeDetailsUseCase,
     private val fileService: FileService,
 ) : ViewModel() {
 

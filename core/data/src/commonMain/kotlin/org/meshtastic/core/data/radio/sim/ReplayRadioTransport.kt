@@ -96,7 +96,7 @@ import org.meshtastic.sdk.TransportIdentity
  * ingestion path — see `ReplayFuzz` in the test sources.
  */
 class ReplayRadioTransport(
-    private val scope: CoroutineScope,
+    scope: CoroutineScope,
     val address: String,
     frames: ByteArray,
     private val packetDelayMs: Long = DEFAULT_PACKET_DELAY_MS,

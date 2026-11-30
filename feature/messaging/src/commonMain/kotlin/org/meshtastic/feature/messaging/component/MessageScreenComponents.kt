@@ -789,10 +789,10 @@ fun MessageSearchBar(
     onQueryChange: (String) -> Unit,
     onClose: () -> Unit,
     resultCount: Int,
+    modifier: Modifier = Modifier,
     currentIndex: Int = 0,
     onPrevious: () -> Unit = {},
     onNext: () -> Unit = {},
-    modifier: Modifier = Modifier,
 ) {
     TopAppBar(
         modifier = modifier,

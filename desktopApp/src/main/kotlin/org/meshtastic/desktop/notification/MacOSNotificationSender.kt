@@ -27,11 +27,9 @@ import kotlin.uuid.Uuid
  * Sends notifications through macOS UserNotifications (`UNUserNotificationCenter`) via JNA + Objective-C runtime. This
  * ensures notifications are attributed to the app bundle instead of Script Editor.
  */
-class MacOSNotificationSender private constructor(private val bridge: MacNotificationBridge) :
+class MacOSNotificationSender internal constructor(private val bridge: MacNotificationBridge) :
     NativeNotificationSender {
     constructor() : this(JnaMacNotificationBridge())
-
-    internal constructor(bridge: MacNotificationBridge, unused: Unit = Unit) : this(bridge)
 
     @Volatile private var authorizationRequested = false
 

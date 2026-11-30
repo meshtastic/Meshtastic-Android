@@ -65,9 +65,9 @@ fun WaypointInfoDialog(
     alertsEnabled: Boolean,
     onToggleAlerts: (Boolean) -> Unit,
     onDismissRequest: () -> Unit,
+    modifier: Modifier = Modifier,
     onEdit: (() -> Unit)? = null,
     onDeleteForMe: (() -> Unit)? = null,
-    modifier: Modifier = Modifier,
 ) {
     // waypoint.icon is untrusted input; toCodePointString substitutes a fallback rather than throwing.
     val emoji = if (waypoint.icon == 0) PUSHPIN_CODE_POINT.toCodePointString() else waypoint.icon.toCodePointString()

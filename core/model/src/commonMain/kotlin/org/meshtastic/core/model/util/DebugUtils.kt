@@ -22,5 +22,4 @@ package org.meshtastic.core.model.util
  * This is a compile-time constant for the shared module. For runtime debug detection, use
  * [org.meshtastic.core.common.BuildConfigProvider.isDebug] from DI instead.
  */
-@Suppress("ktlint:standard:property-naming", "TopLevelPropertyNaming")
-const val isDebug: Boolean = false
+const val IS_DEBUG: Boolean = false

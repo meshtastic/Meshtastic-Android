@@ -99,7 +99,7 @@ aboutlibraries = "15.3.0"
 coil = "3.6.3"
 datadog-gradle = "1.32.0"
 dd-sdk-android = "3.16.0"
-detekt = "2.0.0-alpha.6"
+detekt = "2.0.0-alpha.7"
 dokka = "2.3.0"
 devtools-ksp = "2.3.14"
 firebase-crashlytics-gradle = "3.0.8"
@@ -361,7 +361,7 @@ compose-gradlePlugin = { module = "org.jetbrains.kotlin:compose-compiler-gradle-
 compose-multiplatform-gradlePlugin = { module = "org.jetbrains.compose:compose-gradle-plugin", version.ref = "compose-multiplatform" }
 datadog-gradlePlugin = { module = "com.datadoghq.dd-sdk-android-gradle-plugin:com.datadoghq.dd-sdk-android-gradle-plugin.gradle.plugin", version.ref = "datadog-gradle" }
 compose-screenshot-gradlePlugin = { module = "com.android.compose.screenshot:screenshot-test-gradle-plugin", version.ref = "compose-screenshot" }
-detekt-compose = { module = "io.nlopez.compose.rules:detekt", version = "0.6.8" }
+detekt-compose = { module = "io.nlopez.compose.rules:detekt", version = "0.6.10" }
 detekt-formatting = { module = "dev.detekt:detekt-rules-ktlint-wrapper", version.ref = "detekt" }
 detekt-gradlePlugin = { module = "dev.detekt:detekt-gradle-plugin", version.ref = "detekt" }
 firebase-crashlytics-gradlePlugin = { module = "com.google.firebase:firebase-crashlytics-gradle", version.ref = "firebase-crashlytics-gradle" }

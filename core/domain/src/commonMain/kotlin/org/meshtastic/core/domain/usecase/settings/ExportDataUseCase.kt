@@ -32,8 +32,7 @@ import org.meshtastic.proto.Position as ProtoPosition
 
 /** Use case for exporting persisted packet data to a CSV format. */
 @Single
-open class ExportDataUseCase
-constructor(
+open class ExportDataUseCase(
     private val nodeRepository: NodeRepository,
     private val meshLogRepository: MeshLogRepository,
 ) {

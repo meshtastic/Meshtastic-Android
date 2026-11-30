@@ -23,7 +23,7 @@ import org.meshtastic.core.repository.UiPrefs
 
 @Single
 @Suppress("TooManyFunctions")
-open class NodeFilterPreferences constructor(private val uiPrefs: UiPrefs) {
+open class NodeFilterPreferences(private val uiPrefs: UiPrefs) {
     /** Every node-list filter as one value; see [org.meshtastic.core.repository.NodeFilterPrefs]. */
     open val filters = uiPrefs.nodeFilters
 

@@ -53,7 +53,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.model.schemaDescriptionRes
-import org.meshtastic.core.model.util.isDebug
+import org.meshtastic.core.model.util.IS_DEBUG
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.accept
 import org.meshtastic.core.resources.are_you_sure
@@ -325,7 +325,7 @@ fun DeviceConfigScreenCommon(viewModel: RadioConfigViewModel, onBack: () -> Unit
             }
         }
 
-        if ((state.deviceUIConfig != null || state.fileManifest.isNotEmpty()) && isDebug) {
+        if ((state.deviceUIConfig != null || state.fileManifest.isNotEmpty()) && IS_DEBUG) {
             item {
                 TitledCard(title = stringResource(Res.string.device_storage_ui_title)) {
                     state.deviceUIConfig?.let { uiConfig ->

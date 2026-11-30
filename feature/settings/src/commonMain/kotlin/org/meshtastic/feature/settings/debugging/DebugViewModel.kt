@@ -223,7 +223,7 @@ private const val LOG_DECODE_DEBOUNCE_MS = 200L
 class DebugViewModel(
     private val meshLogRepository: MeshLogRepository,
     private val nodeRepository: NodeRepository,
-    private val meshLogPrefs: MeshLogPrefs,
+    meshLogPrefs: MeshLogPrefs,
     private val setMeshLogSettingsUseCase: SetMeshLogSettingsUseCase,
     private val alertManager: AlertManager,
     private val dispatchers: org.meshtastic.core.di.CoroutineDispatchers,
