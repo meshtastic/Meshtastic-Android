@@ -38,6 +38,7 @@ import org.meshtastic.proto.Config.PositionConfig
 import org.meshtastic.proto.Config.PowerConfig
 import org.meshtastic.proto.Config.SecurityConfig
 import org.meshtastic.proto.DeviceProfile
+import org.meshtastic.proto.ModuleConfig
 import org.meshtastic.proto.ModuleConfig.AmbientLightingConfig
 import org.meshtastic.proto.ModuleConfig.AudioConfig
 import org.meshtastic.proto.ModuleConfig.CannedMessageConfig
@@ -53,6 +54,7 @@ import org.meshtastic.proto.ModuleConfig.StatusMessageConfig
 import org.meshtastic.proto.ModuleConfig.StoreForwardConfig
 import org.meshtastic.proto.ModuleConfig.TAKConfig
 import org.meshtastic.proto.ModuleConfig.TelemetryConfig
+import org.meshtastic.proto.ModuleConfig.TrafficManagementConfig
 import org.meshtastic.proto.User
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -140,6 +142,35 @@ class InstallProfileUseCaseTest {
         )
 
         assertTrue(radioController.editSettingsCalled)
+    }
+
+    @Test
+    fun `invoke never installs traffic_management`() = runTest {
+        val tak = TAKConfig.Builder().build()
+        val profile =
+            DeviceProfile.Builder()
+                .also { wb ->
+                    wb.module_config =
+                        org.meshtastic.proto.LocalModuleConfig.Builder()
+                            .also { wb ->
+                                wb.traffic_management = TrafficManagementConfig.Builder().build()
+                                wb.tak = tak
+                            }
+                            .build()
+                }
+                .build()
+
+        useCase(1234, profile, User.Builder().build(), currentLoraConfig = null, isLocal = false)
+
+        assertEquals(
+            listOf(
+                FakeRadioController.ModuleConfigWrite(
+                    destination = 1234,
+                    config = ModuleConfig.Builder().also { wb -> wb.tak = tak }.build(),
+                ),
+            ),
+            radioController.moduleConfigWrites,
+        )
     }
 
     @Test
