@@ -118,6 +118,7 @@ class WebSocketUrlTest {
         assertEquals(WebSocketPortProblem.NeedsPlain, webSocketPortProblem("wss://node.local:80"))
         assertNull(webSocketPortProblem("wss://192.168.178.40:9443/api/v1/ws"))
         assertNull(webSocketPortProblem("ws://node.local"))
+        assertNull(webSocketPortProblem("wss://node.local"))
         // meshtasticd's plain HTTPPort has no default, so any other port may be either listener.
         assertNull(webSocketPortProblem("wss://192.168.178.40:9080/api/v1/ws"))
         assertNull(webSocketPortProblem("ws://192.168.178.40:9080/api/v1/ws"))
