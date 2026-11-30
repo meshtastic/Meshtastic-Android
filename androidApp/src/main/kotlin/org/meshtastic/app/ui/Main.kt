@@ -18,8 +18,12 @@
 
 package org.meshtastic.app.ui
 
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.recalculateWindowInsets
-import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -52,7 +56,12 @@ fun MainScreen() {
     MeshtasticMainScreen(
         uiViewModel = viewModel,
         multiBackstack = multiBackstack,
-        displayModifier = Modifier.recalculateWindowInsets().safeDrawingPadding(),
+        // The top edge is each screen's: app bars draw under the status bar. Sides and bottom, IME included, stay here.
+        displayModifier =
+        Modifier.recalculateWindowInsets()
+            .windowInsetsPadding(
+                WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
+            ),
         analytics = koinInject<PlatformAnalytics>(),
     )
 }

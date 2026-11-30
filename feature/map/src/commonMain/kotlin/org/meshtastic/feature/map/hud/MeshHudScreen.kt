@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -378,7 +379,7 @@ fun MeshHudScreen(
             onOpenFilters = if (targets.ready && !targets.scoped) ({ showFilters = true }) else null,
             onCapture = rememberHudCapture(still, overlayLayer).takeIf { showCamera && cameraAvailable },
             modifier =
-            Modifier.align(Alignment.TopStart).onPlaced {
+            Modifier.align(Alignment.TopStart).statusBarsPadding().onPlaced {
                 topBarBottomPx = (it.positionInParent().y + it.size.height).toInt()
             },
         )
