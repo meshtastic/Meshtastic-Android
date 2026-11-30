@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
 import org.junit.runner.RunWith
+import org.meshtastic.sdk.transport.ble.BleScanQuota
 import org.meshtastic.sdk.transport.ble.BleScanQuotaExceededException
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -40,20 +41,33 @@ import kotlin.time.Duration.Companion.seconds
 class KableBleScannerScanQuotaTest {
 
     // Android refuses a scan once 5 scans have stopped within 30 s (AOSP AppScanStats.isScanningTooFrequently),
-    // counting a discovery scan its timeout ended, and admits one again after the window.
+    // counting a discovery scan its timeout ended but not one that failed before startScan, and admits one again
+    // after the window.
     @Test
-    fun `timed out scans fill the Android quota and the window reopens it`() = runTest {
+    fun `timed out scans fill the Android quota shared with SDK scans and the window reopens it`() = runTest {
+        var missingPermission = true
         val scanner =
             object : KableBleScanner(BleLoggingConfig.Release) {
                 override fun advertisements(filter: KableScanFilter): Flow<KableScanResult> = flow {
+                    // Kable 0.46 checkScanPermissions message shape.
+                    if (missingPermission) {
+                        throw IllegalStateException("Missing required android.permission.BLUETOOTH_SCAN for scanning")
+                    }
                     awaitCancellation()
                 }
             }
 
+        repeat(6) {
+            val failure = assertFailsWith<BleScanStartException> { scanner.scan(timeout = 1.seconds).toList() }
+            assertEquals(BleScanStartFailureReason.MissingScanPermission, failure.reason)
+        }
+
+        missingPermission = false
         repeat(5) { scanner.scan(timeout = 1.seconds).toList() }
         val failure = assertFailsWith<BleScanStartException> { scanner.scan(timeout = 1.seconds).toList() }
         assertEquals(BleScanStartFailureReason.ScanningTooFrequently, failure.reason)
         assertIs<BleScanQuotaExceededException>(failure.cause)
+        assertFailsWith<BleScanQuotaExceededException> { BleScanQuota.withScan {} }
 
         // Android's 30 s window plus the SDK's 1 s hold and a margin.
         ShadowSystemClock.advanceBy(java.time.Duration.ofSeconds(32))
