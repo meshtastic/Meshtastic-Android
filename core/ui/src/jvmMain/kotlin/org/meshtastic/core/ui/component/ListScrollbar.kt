@@ -26,6 +26,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.rememberScrollbarAdapter
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 
@@ -50,6 +51,7 @@ actual fun BoxScope.ListScrollbar(state: ScrollState, modifier: Modifier) {
 
 // The default thumb is translucent black, which disappears on the dark theme.
 @Composable
+@ReadOnlyComposable
 private fun themedScrollbarStyle(): ScrollbarStyle {
     val onSurface = MaterialTheme.colorScheme.onSurface
     return LocalScrollbarStyle.current.copy(
