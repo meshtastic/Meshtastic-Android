@@ -37,6 +37,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -88,6 +89,8 @@ import org.meshtastic.core.ui.component.NodeItem
 import org.meshtastic.core.ui.component.NodeItemCompact
 import org.meshtastic.core.ui.component.ScrollToTopEvent
 import org.meshtastic.core.ui.component.ShareContactDialog
+import org.meshtastic.core.ui.component.collapseImmediately
+import org.meshtastic.core.ui.component.rememberMeshtasticSearchBarState
 import org.meshtastic.core.ui.component.smartScrollToTop
 import org.meshtastic.core.ui.icon.BarChart
 import org.meshtastic.core.ui.icon.Info
@@ -134,7 +137,7 @@ internal data class OwnNodeMenuItems(val updateStatus: Boolean, val editName: Bo
 }
 
 @Suppress("LongMethod", "CyclomaticComplexMethod")
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun NodeListScreen(
     navigateToNodeDetails: (Int) -> Unit,
@@ -152,6 +155,8 @@ fun NodeListScreen(
 ) {
     val showToast = org.meshtastic.core.ui.util.rememberShowToastResource()
     val scope = rememberCoroutineScope()
+    val searchBarState = rememberMeshtasticSearchBarState()
+    val collapseSearch: () -> Unit = { scope.launch { searchBarState.collapseImmediately() } }
     val state by viewModel.nodesUiState.collectAsStateWithLifecycle()
     val lastTracerouteTime by viewModel.lastTracerouteTime.collectAsStateWithLifecycle()
 
@@ -250,7 +255,10 @@ fun NodeListScreen(
                         thatNode = node,
                         distanceUnits = state.distanceUnits,
                         tempInFahrenheit = state.tempInFahrenheit,
-                        onClick = { navigateToNodeDetails(node.num) },
+                        onClick = {
+                            collapseSearch()
+                            navigateToNodeDetails(node.num)
+                        },
                         onLongClick = longClick,
                         connectionState = connectionState,
                         deviceType = deviceType,
@@ -265,7 +273,10 @@ fun NodeListScreen(
                         thisNode = ourNode,
                         thatNode = node,
                         distanceUnits = state.distanceUnits,
-                        onClick = { navigateToNodeDetails(node.num) },
+                        onClick = {
+                            collapseSearch()
+                            navigateToNodeDetails(node.num)
+                        },
                         onLongClick = longClick,
                         isActive = isActive,
                         showPower = showPower,
@@ -285,8 +296,16 @@ fun NodeListScreen(
                 LocalNodeContextMenu(
                     expanded = expanded && ownItems.any,
                     onDismiss = { expanded = false },
-                    onUpdateStatus = onEditStatusMessage.takeIf { ownItems.updateStatus },
-                    onEditName = onEditName.takeIf { ownItems.editName },
+                    onUpdateStatus = {
+                        collapseSearch()
+                        onEditStatusMessage()
+                    }
+                        .takeIf { ownItems.updateStatus },
+                    onEditName = {
+                        collapseSearch()
+                        onEditName()
+                    }
+                        .takeIf { ownItems.editName },
                     onShareContact = { showShareContact = true }.takeIf { ownItems.shareContact },
                 )
             } else {
@@ -297,6 +316,7 @@ fun NodeListScreen(
                     onFavorite = { viewModel.favoriteNode(node) },
                     onMute = { viewModel.muteNode(node) },
                     onMessage = {
+                        collapseSearch()
                         val route = viewModel.getDirectMessageRoute(node)
                         navigateToMessages(route)
                     },
@@ -305,8 +325,14 @@ fun NodeListScreen(
                     onIgnore = { viewModel.ignoreNode(node) },
                     onRemove = { viewModel.removeNodes(listOf(node)) },
                     onDismiss = { expanded = false },
-                    onOpenMeshView = { navigateToMeshView(node.num) },
-                    onOpenCompass = { navigateToCompass(node.num) },
+                    onOpenMeshView = {
+                        collapseSearch()
+                        navigateToMeshView(node.num)
+                    },
+                    onOpenCompass = {
+                        collapseSearch()
+                        navigateToCompass(node.num)
+                    },
                     onSetDisplayName = { showDisplayNameDialog = true },
                 )
             }
@@ -391,6 +417,7 @@ fun NodeListScreen(
                             currentSortOption = state.sort,
                             onSortSelect = viewModel::setSortOption,
                             modifier = Modifier.fillMaxWidth(),
+                            searchBarState = searchBarState,
                             searchResults = {
                                 // The full-screen expanded bar hides the sticky header's counts.
                                 LazyColumn(modifier = Modifier.fillMaxSize()) {

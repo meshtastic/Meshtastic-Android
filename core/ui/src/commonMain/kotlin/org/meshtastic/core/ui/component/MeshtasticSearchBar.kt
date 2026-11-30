@@ -29,6 +29,7 @@ import androidx.compose.material3.ExpandedFullScreenSearchBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SearchBar
 import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.SearchBarScrollBehavior
@@ -38,10 +39,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.material3.adaptive.layout.calculatePaneScaffoldDirective
-import androidx.compose.material3.rememberSearchBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
@@ -64,6 +65,35 @@ import org.meshtastic.core.ui.icon.Search
 const val SEARCH_BAR_EXPANDED_TAG_SUFFIX = "Expanded"
 
 /**
+ * Remembers a [SearchBarState] that starts collapsed and is not saved across navigation or process death.
+ *
+ * Material's `rememberSearchBarState` uses `rememberSaveable`, which persists [SearchBarValue.Expanded] in Navigation
+ * 3's saveable-state holder. When the user starts an Android 14+ predictive back gesture from a detail screen,
+ * `NavDisplay` composes the previous destination mid-gesture to preview it; restoring `Expanded` immediately opens
+ * `ExpandedFullScreenSearchBar`'s `Dialog` window, stealing window focus from the activity and cancelling the
+ * predictive back gesture back onto the detail screen.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun rememberMeshtasticSearchBarState(): SearchBarState {
+    val expandSpec = MaterialTheme.motionScheme.slowSpatialSpec<Float>()
+    val collapseSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
+    return remember {
+        SearchBarState(
+            initialValue = SearchBarValue.Collapsed,
+            animationSpecForExpand = expandSpec,
+            animationSpecForCollapse = collapseSpec,
+        )
+    }
+}
+
+/** Collapses the search bar immediately without animation, dismissing any open dialog or popup overlay. */
+@OptIn(ExperimentalMaterial3Api::class)
+suspend fun SearchBarState.collapseImmediately() {
+    snapTo(0f)
+}
+
+/**
  * The Material 3 search bar every Meshtastic search field is built from: a collapsed [SearchBar] that expands into a
  * results surface over the screen.
  *
@@ -79,6 +109,7 @@ const val SEARCH_BAR_EXPANDED_TAG_SUFFIX = "Expanded"
  *   [SEARCH_BAR_EXPANDED_TAG_SUFFIX].
  * @param scrollBehavior lets the bar react to the content scrolling under it; see
  *   [SearchBarDefaults.enterAlwaysSearchBarScrollBehavior].
+ * @param searchBarState state controlling expansion and collapse; defaults to [rememberMeshtasticSearchBarState].
  * @param trailingActions extra icons after the clear button, for controls that belong to the search itself (a sort
  *   menu, a filter menu). They render in the collapsed and expanded field alike.
  * @param expandedContent the results shown under the field once expanded.
@@ -94,6 +125,7 @@ fun MeshtasticSearchBar(
     resetKey: Any? = Unit,
     inputFieldTag: String = SEARCH_BAR_INPUT_FIELD_TAG,
     scrollBehavior: SearchBarScrollBehavior? = null,
+    searchBarState: SearchBarState = rememberMeshtasticSearchBarState(),
     trailingActions: @Composable RowScope.() -> Unit = {},
     expandedContent: @Composable ColumnScope.() -> Unit = {},
 ) {
@@ -103,7 +135,6 @@ fun MeshtasticSearchBar(
     // typing - the node list's does, through SavedStateHandle and a combined flow - because a stale value arriving
     // while the field is further ahead overwrites what was typed.
     val textFieldState = rememberTextFieldState(query)
-    val searchBarState = rememberSearchBarState()
     val latestOnQueryChange by rememberUpdatedState(onQueryChange)
     val latestQuery by rememberUpdatedState(query)
 

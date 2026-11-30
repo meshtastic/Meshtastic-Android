@@ -37,6 +37,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.SearchBarState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -67,6 +68,7 @@ import org.meshtastic.core.resources.node_sort_button
 import org.meshtastic.core.resources.node_sort_title
 import org.meshtastic.core.ui.component.MeshtasticSearchBar
 import org.meshtastic.core.ui.component.SignedNodeIcon
+import org.meshtastic.core.ui.component.rememberMeshtasticSearchBarState
 import org.meshtastic.core.ui.icon.Lock
 import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.core.ui.icon.Sort
@@ -88,6 +90,7 @@ fun NodeFilterSearchBar(
     onSortSelect: (NodeSortOption) -> Unit,
     toggles: NodeFilterToggles,
     modifier: Modifier = Modifier,
+    searchBarState: SearchBarState = rememberMeshtasticSearchBarState(),
     searchResults: @Composable ColumnScope.() -> Unit = {},
 ) {
     Column(modifier = modifier) {
@@ -96,6 +99,7 @@ fun NodeFilterSearchBar(
             onQueryChange = onTextChange,
             placeholder = stringResource(Res.string.node_filter_placeholder),
             inputFieldTag = NODE_FILTER_SEARCH_BAR_INPUT_FIELD_TAG,
+            searchBarState = searchBarState,
             trailingActions = {
                 NodeSortButton(currentSortOption = currentSortOption, onSortSelect = onSortSelect, toggles = toggles)
             },

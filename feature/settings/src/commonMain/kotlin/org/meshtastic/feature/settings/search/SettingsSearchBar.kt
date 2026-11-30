@@ -32,17 +32,21 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.navigation.Route
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.settings_search_no_results
 import org.meshtastic.core.resources.settings_search_placeholder
 import org.meshtastic.core.ui.component.MeshtasticSearchBar
+import org.meshtastic.core.ui.component.collapseImmediately
+import org.meshtastic.core.ui.component.rememberMeshtasticSearchBarState
 
 /** Tag for the collapsed settings search field, so a test can target it rather than the expanded overlay's copy. */
 const val SETTINGS_SEARCH_BAR_INPUT_FIELD_TAG = "SettingsSearchBarInputField"
@@ -62,6 +66,8 @@ fun SettingsSearchBar(
 ) {
     val query by viewModel.query.collectAsStateWithLifecycle()
     val results by viewModel.results.collectAsStateWithLifecycle()
+    val searchBarState = rememberMeshtasticSearchBarState()
+    val scope = rememberCoroutineScope()
 
     LaunchedEffect(includeAppLocal) { viewModel.setIncludeAppLocal(includeAppLocal) }
 
@@ -71,11 +77,15 @@ fun SettingsSearchBar(
         placeholder = stringResource(Res.string.settings_search_placeholder),
         modifier = modifier,
         inputFieldTag = SETTINGS_SEARCH_BAR_INPUT_FIELD_TAG,
+        searchBarState = searchBarState,
         expandedContent = {
             SettingsSearchResults(
                 results = results,
                 query = query,
-                onSelect = { entry -> onNavigate(viewModel.select(entry)) },
+                onSelect = { entry ->
+                    scope.launch { searchBarState.collapseImmediately() }
+                    onNavigate(viewModel.select(entry))
+                },
             )
         },
     )
