@@ -29,6 +29,9 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import org.meshtastic.core.model.DeviceHardware
 import org.meshtastic.core.model.Node
+import org.meshtastic.core.resources.Res
+import org.meshtastic.core.resources.UiText
+import org.meshtastic.core.resources.not_connected
 import org.meshtastic.proto.Config
 import org.meshtastic.proto.DeviceMetadata
 import org.meshtastic.proto.HardwareModel
@@ -38,6 +41,7 @@ import org.meshtastic.proto.User
 import org.meshtastic.sdk.AdminResult
 import org.meshtastic.sdk.ConnectionState
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -92,6 +96,29 @@ class RadioConfigViewModelRestartTest : RadioConfigViewModelTestBase() {
         viewModel.setResponseStateLoading(AdminRoute.REBOOT_DFU)
         runCurrent()
         verifySuspend { adminActionsUseCase.rebootToDfu(123) }
+        assertTrue(viewModel.radioConfigState.value.responseState is ResponseState.Loading)
+
+        advanceTimeBy(31_000)
+        runCurrent()
+
+        assertTrue(viewModel.radioConfigState.value.responseState is ResponseState.Success)
+    }
+
+    // Guards that the unsent-save check does not outrank the DFU rule at the deadline.
+    @Test
+    fun `a local DFU request answered with a lost link settles as success at the deadline`() = runTest {
+        val node = Node(num = 123, user = User.Builder().also { wb -> wb.id = "!123" }.build())
+        nodeRepository.setNodes(listOf(node))
+        nodeRepository.setMyNodeInfo(myNodeInfo(myNodeNum = 123))
+        everySuspend { adminController.getDeviceMetadata(any()) } returns
+            AdminResult.Success(DeviceMetadata.Builder().build())
+        everySuspend { adminActionsUseCase.rebootToDfu(any()) } returns AdminResult.NodeUnreachable
+        viewModel = createViewModel()
+        runCurrent()
+
+        viewModel.setResponseStateLoading(AdminRoute.REBOOT_DFU)
+        runCurrent()
+        assertTrue(nodeRestartTracker.restartExpected.value)
         assertTrue(viewModel.radioConfigState.value.responseState is ResponseState.Loading)
 
         advanceTimeBy(31_000)
@@ -242,6 +269,107 @@ class RadioConfigViewModelRestartTest : RadioConfigViewModelTestBase() {
         val node = Node(num = 123, user = User.Builder().also { wb -> wb.id = "!123" }.build())
         nodeRepository.setNodes(listOf(node))
         nodeRepository.setMyNodeInfo(myNodeInfo(myNodeNum = 123))
+        viewModel = createViewModel()
+        runCurrent()
+
+        nodeRestartTracker.onConnected()
+        viewModel.setConfig(
+            Config.Builder()
+                .also { wb ->
+                    wb.network = Config.NetworkConfig.Builder().also { wb -> wb.wifi_enabled = true }.build()
+                }
+                .build(),
+        )
+        runCurrent()
+        assertTrue(nodeRestartTracker.restartExpected.value)
+        assertTrue(viewModel.radioConfigState.value.responseState is ResponseState.Loading)
+
+        advanceTimeBy(31_000)
+        runCurrent()
+
+        assertTrue(viewModel.radioConfigState.value.responseState is ResponseState.Success)
+    }
+
+    // Regression: a save the app never sent, because the link was already down, settled as restarting at the deadline
+    // just because a restart window was open.
+    @Test
+    fun `a save never sent while the node is restarting ends in not connected at the deadline`() = runTest {
+        val node = Node(num = 123, user = User.Builder().also { wb -> wb.id = "!123" }.build())
+        nodeRepository.setNodes(listOf(node))
+        nodeRepository.setMyNodeInfo(myNodeInfo(myNodeNum = 123))
+        everySuspend { adminController.setConfig(any(), any()) } returns AdminResult.NodeUnreachable
+        viewModel = createViewModel()
+        runCurrent()
+
+        // An earlier reboot-applying save opened the window and the node has dropped the link to restart.
+        nodeRestartTracker.expectRestart()
+        serviceRepository.setConnectionState(ConnectionState.Disconnected)
+        runCurrent()
+
+        viewModel.setConfig(
+            Config.Builder()
+                .also { wb ->
+                    wb.network = Config.NetworkConfig.Builder().also { wb -> wb.wifi_enabled = true }.build()
+                }
+                .build(),
+        )
+        runCurrent()
+        assertTrue(nodeRestartTracker.restartExpected.value)
+        assertTrue(viewModel.radioConfigState.value.responseState is ResponseState.Loading)
+
+        advanceTimeBy(31_000)
+        runCurrent()
+
+        assertEquals(
+            ResponseState.Error(UiText.Resource(Res.string.not_connected)),
+            viewModel.radioConfigState.value.responseState,
+        )
+    }
+
+    @Test
+    fun `an unsent save stays not connected when the link drops during the restart window`() = runTest {
+        val node = Node(num = 123, user = User.Builder().also { wb -> wb.id = "!123" }.build())
+        nodeRepository.setNodes(listOf(node))
+        nodeRepository.setMyNodeInfo(myNodeInfo(myNodeNum = 123))
+        everySuspend { adminController.setConfig(any(), any()) } returns AdminResult.NodeUnreachable
+        viewModel = createViewModel()
+        runCurrent()
+
+        nodeRestartTracker.expectRestart()
+        serviceRepository.setConnectionState(ConnectionState.Disconnected)
+        runCurrent()
+        viewModel.setConfig(
+            Config.Builder()
+                .also { wb ->
+                    wb.network = Config.NetworkConfig.Builder().also { wb -> wb.wifi_enabled = true }.build()
+                }
+                .build(),
+        )
+        runCurrent()
+
+        // The link comes back briefly and drops again before the save's deadline.
+        serviceRepository.setConnectionState(ConnectionState.Connected)
+        runCurrent()
+        serviceRepository.setConnectionState(ConnectionState.Disconnected)
+        runCurrent()
+        assertFalse(viewModel.radioConfigState.value.responseState is ResponseState.Success)
+
+        advanceTimeBy(31_000)
+        runCurrent()
+
+        assertEquals(
+            ResponseState.Error(UiText.Resource(Res.string.not_connected)),
+            viewModel.radioConfigState.value.responseState,
+        )
+    }
+
+    // Guards that only an unsent save fails at the deadline; a sent one keeps the restarting-success.
+    @Test
+    fun `a sent reboot-applying save answered with a lost link settles as restarting at the deadline`() = runTest {
+        val node = Node(num = 123, user = User.Builder().also { wb -> wb.id = "!123" }.build())
+        nodeRepository.setNodes(listOf(node))
+        nodeRepository.setMyNodeInfo(myNodeInfo(myNodeNum = 123))
+        everySuspend { adminController.setConfig(any(), any()) } returns AdminResult.NodeUnreachable
         viewModel = createViewModel()
         runCurrent()
 
