@@ -87,6 +87,7 @@ import org.meshtastic.sdk.RadioSessionEvent
 import org.meshtastic.sdk.RadioTransport
 import org.meshtastic.sdk.TransportIdentity
 import org.meshtastic.sdk.TransportState
+import org.meshtastic.sdk.WireCodec
 import org.meshtastic.sdk.WireFraming
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -403,13 +404,12 @@ class SdkRoomReplayTest {
                             }
                             .build()
                     // Firmware opens a nodes-only dump with its own node_info (PhoneAPI STATE_SEND_OWN_NODEINFO).
-                    deliver(FromRadio.Builder().also { it.node_info = nodes.first() }.build().encode())
-                    deliver(FromRadio.Builder().also { it.node_info = refreshed }.build().encode())
+                    deliver(FromRadio.Builder().also { it.node_info = nodes.first() }.build())
+                    deliver(FromRadio.Builder().also { it.node_info = refreshed }.build())
                     deliver(
                         FromRadio.Builder()
                             .also { it.config_complete_id = HandshakeConstants.NODE_INFO_NONCE }
-                            .build()
-                            .encode(),
+                            .build(),
                     )
                     return
                 }
@@ -417,17 +417,8 @@ class SdkRoomReplayTest {
             replay.send(frame)
         }
 
-        private fun deliver(payload: ByteArray) {
-            val bytes =
-                Buffer()
-                    .apply {
-                        writeByte(WireFraming.MAGIC_0.toInt())
-                        writeByte(WireFraming.MAGIC_1.toInt())
-                        writeShort(payload.size)
-                        write(payload)
-                    }
-                    .readByteString()
-            check(frames.trySend(Frame(bytes)).isSuccess)
+        private fun deliver(message: FromRadio) {
+            check(frames.trySend(Frame(WireCodec.encodeFromRadio(message))).isSuccess)
         }
 
         override fun frames() = merge(replay.frames(), frames.receiveAsFlow())

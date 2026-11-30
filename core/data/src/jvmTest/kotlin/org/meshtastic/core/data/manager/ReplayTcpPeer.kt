@@ -35,6 +35,7 @@ import org.meshtastic.proto.QueueStatus
 import org.meshtastic.proto.Routing
 import org.meshtastic.proto.ToRadio
 import org.meshtastic.sdk.Frame
+import org.meshtastic.sdk.WireCodec
 import org.meshtastic.sdk.WireFraming
 import java.io.DataInputStream
 import java.io.OutputStream
@@ -204,15 +205,9 @@ private fun OutputStream.sendLockdownState(state: LockdownStatus.State) {
 }
 
 private fun OutputStream.sendEnvelope(envelope: FromRadio) {
-    val payload = envelope.encode()
-    val frame =
-        Buffer()
-            .writeByte(WireFraming.MAGIC_0.toInt())
-            .writeByte(WireFraming.MAGIC_1.toInt())
-            .writeShort(payload.size)
-            .write(payload)
+    val frame = WireCodec.encodeFromRadio(envelope)
     synchronized(this) {
-        write(frame.readByteArray())
+        write(frame.toByteArray())
         flush()
     }
 }
