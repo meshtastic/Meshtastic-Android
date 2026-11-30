@@ -93,6 +93,9 @@ import org.meshtastic.proto.output_ms
 
 private const val MAX_RINGTONE_SIZE = 230
 
+// nanopb defines nag_timeout as int_size:16 in module_config.options
+private const val MAX_NAG_TIMEOUT_SECS = 65_535
+
 @Composable
 expect fun RingtoneTrailingIcon(ringtoneInput: String, onRingtoneImported: (String) -> Unit, enabled: Boolean)
 
@@ -342,6 +345,7 @@ fun ExternalNotificationConfigScreenCommon(
                     configuration = IntervalConfiguration.NAG_TIMEOUT,
                     metadata = ModuleConfig.ExternalNotificationConfig.nag_timeout,
                     selectedValue = formState.value.nag_timeout,
+                    maxValue = MAX_NAG_TIMEOUT_SECS,
                     enabled = state.connected,
                     onValueSelect = {
                         formState.value = formState.value.newBuilder().also { wb -> wb.nag_timeout = it }.build()

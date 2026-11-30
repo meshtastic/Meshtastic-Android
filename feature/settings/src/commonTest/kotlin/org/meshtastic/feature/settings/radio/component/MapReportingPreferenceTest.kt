@@ -17,16 +17,22 @@
 package org.meshtastic.feature.settings.radio.component
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
+import org.jetbrains.compose.resources.pluralStringResource
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.getString
 import org.meshtastic.core.resources.i_agree
+import org.meshtastic.core.resources.plurals_hours
+import org.meshtastic.core.resources.plurals_seconds
 import org.meshtastic.core.resources.schema_mqtt_map_reporting_enabled
 import org.meshtastic.core.resources.schema_mqtt_map_reporting_enabled_description
+import org.meshtastic.core.ui.theme.AppTheme
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -95,5 +101,80 @@ class MapReportingPreferenceTest {
         onNodeWithText(getString(Res.string.i_agree)).assertDoesNotExist()
         assertTrue(shouldReportLocation)
         assertFalse(mapReportingEnabled)
+    }
+
+    @Test
+    fun publishIntervalZero_readsAsOneHourInsteadOfZeroSeconds() = runComposeUiTest {
+        lateinit var oneHour: String
+        lateinit var zeroSeconds: String
+
+        setContent {
+            AppTheme {
+                CompositionLocalProvider(LocalInspectionMode provides true) {
+                    oneHour = pluralStringResource(Res.plurals.plurals_hours, 1, 1)
+                    zeroSeconds = pluralStringResource(Res.plurals.plurals_seconds, 0, 0)
+                    Column {
+                        MapReportingPreference(
+                            mapReportingEnabled = true,
+                            shouldReportLocation = true,
+                            publishIntervalSecs = 0,
+                            enabled = true,
+                        )
+                    }
+                }
+            }
+        }
+
+        onNodeWithText(oneHour).assertIsDisplayed()
+        onNodeWithText(zeroSeconds).assertDoesNotExist()
+    }
+
+    @Test
+    fun publishIntervalUnderMinimum_readsAsOneHour_whileCustomAboveMinimumPreserved() = runComposeUiTest {
+        lateinit var oneHour: String
+        lateinit var sixtySeconds: String
+
+        setContent {
+            AppTheme {
+                CompositionLocalProvider(LocalInspectionMode provides true) {
+                    oneHour = pluralStringResource(Res.plurals.plurals_hours, 1, 1)
+                    sixtySeconds = pluralStringResource(Res.plurals.plurals_seconds, 60, 60)
+                    Column {
+                        MapReportingPreference(
+                            mapReportingEnabled = true,
+                            shouldReportLocation = true,
+                            publishIntervalSecs = 60,
+                            enabled = true,
+                        )
+                    }
+                }
+            }
+        }
+
+        onNodeWithText(oneHour).assertIsDisplayed()
+        onNodeWithText(sixtySeconds).assertDoesNotExist()
+    }
+
+    @Test
+    fun publishIntervalCustomAboveMinimum_displaysRawSeconds() = runComposeUiTest {
+        lateinit var customLabel: String
+
+        setContent {
+            AppTheme {
+                CompositionLocalProvider(LocalInspectionMode provides true) {
+                    customLabel = pluralStringResource(Res.plurals.plurals_seconds, 5400, 5400)
+                    Column {
+                        MapReportingPreference(
+                            mapReportingEnabled = true,
+                            shouldReportLocation = true,
+                            publishIntervalSecs = 5400,
+                            enabled = true,
+                        )
+                    }
+                }
+            }
+        }
+
+        onNodeWithText(customLabel).assertIsDisplayed()
     }
 }

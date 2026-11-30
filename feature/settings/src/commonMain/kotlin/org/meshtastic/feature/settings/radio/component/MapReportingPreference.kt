@@ -53,12 +53,14 @@ import org.meshtastic.core.resources.schema_mqtt_map_reporting_enabled
 import org.meshtastic.core.resources.schema_mqtt_map_reporting_enabled_description
 import org.meshtastic.core.ui.component.SwitchPreference
 import org.meshtastic.feature.settings.util.IntervalConfiguration
+import org.meshtastic.feature.settings.util.minIntValue
 import org.meshtastic.proto.ModuleConfig
 import org.meshtastic.proto.publish_interval_secs
 import kotlin.math.roundToInt
 
 private const val POSITION_PRECISION_MIN = 12
 private const val POSITION_PRECISION_MAX = 15
+private const val PUBLISH_INTERVAL_DEFAULT_SECS = 3600
 
 @Suppress("LongMethod")
 @Composable
@@ -69,7 +71,7 @@ fun MapReportingPreference(
     onShouldReportLocationChanged: (Boolean) -> Unit = {},
     positionPrecision: Int = 14,
     onPositionPrecisionChanged: (Int) -> Unit = {},
-    publishIntervalSecs: Int = 3600,
+    publishIntervalSecs: Int = PUBLISH_INTERVAL_DEFAULT_SECS,
     onPublishIntervalSecsChanged: (Int) -> Unit = {},
     enabled: Boolean,
 ) {
@@ -139,6 +141,11 @@ fun MapReportingPreference(
                         overflow = TextOverflow.Companion.Ellipsis,
                         maxLines = 1,
                     )
+                    // Firmware treats 0 (or anything under 3600s) as the 3600s default
+                    val minPublishIntervalSecs =
+                        ModuleConfig.MapReportSettings.publish_interval_secs.minIntValue
+                            ?: PUBLISH_INTERVAL_DEFAULT_SECS
+                    val effectivePublishIntervalSecs = publishIntervalSecs.coerceAtLeast(minPublishIntervalSecs)
                     IntervalPreference(
                         modifier =
                         Modifier.settingsField(Res.string.schema_mapreportsettings_publish_interval_secs)
@@ -147,7 +154,7 @@ fun MapReportingPreference(
                         summary = stringResource(Res.string.schema_mapreportsettings_publish_interval_secs_description),
                         configuration = IntervalConfiguration.BROADCAST_MEDIUM,
                         metadata = ModuleConfig.MapReportSettings.publish_interval_secs,
-                        selectedValue = publishIntervalSecs,
+                        selectedValue = effectivePublishIntervalSecs,
                         enabled = enabled,
                         onValueSelect = onPublishIntervalSecsChanged,
                     )

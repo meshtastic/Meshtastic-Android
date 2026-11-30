@@ -19,6 +19,7 @@ package org.meshtastic.feature.settings.util
 import org.meshtastic.proto.Config
 import org.meshtastic.proto.FieldMetadata
 import org.meshtastic.proto.ModuleConfig
+import org.meshtastic.proto.nag_timeout
 import org.meshtastic.proto.node_info_broadcast_secs
 import org.meshtastic.proto.publish_interval_secs
 import kotlin.test.Test
@@ -66,6 +67,40 @@ class DurationPolicyTest {
         assertEquals(Int.MAX_VALUE, inverted.max)
         assertFalse(inverted.hasSchemaMin)
         assertFalse(inverted.hasSchemaMax)
+    }
+
+    @Test
+    fun resolveDurationBounds_appliesCallerMaxOverrideAndTighterCap() {
+        val nagBounds =
+            resolveDurationBounds(
+                ModuleConfig.ExternalNotificationConfig.nag_timeout,
+                allowsZero = true,
+                maxOverride = 65_535,
+            )
+        assertEquals(0, nagBounds.min)
+        assertEquals(65_535, nagBounds.max)
+        assertTrue(nagBounds.hasSchemaMax)
+        assertEquals(DurationParseResult.Valid(0), parseDurationInput("0", nagBounds))
+        assertEquals(DurationParseResult.Valid(65_535), parseDurationInput("65535", nagBounds))
+        assertIs<DurationParseResult.OutOfRange>(parseDurationInput("65536", nagBounds))
+
+        val tighterCallerCap =
+            resolveDurationBounds(
+                FieldMetadata.Builder().min_value(10.0).max_value(1000.0).build(),
+                allowsZero = false,
+                maxOverride = 500,
+            )
+        assertEquals(10, tighterCallerCap.min)
+        assertEquals(500, tighterCallerCap.max)
+
+        val tighterSchemaCap =
+            resolveDurationBounds(
+                FieldMetadata.Builder().min_value(10.0).max_value(200.0).build(),
+                allowsZero = false,
+                maxOverride = 500,
+            )
+        assertEquals(10, tighterSchemaCap.min)
+        assertEquals(200, tighterSchemaCap.max)
     }
 
     @Test

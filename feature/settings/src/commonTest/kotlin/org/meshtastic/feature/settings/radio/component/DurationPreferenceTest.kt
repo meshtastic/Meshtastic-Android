@@ -36,6 +36,7 @@ import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.apply
 import org.meshtastic.core.resources.duration_custom_option
+import org.meshtastic.core.resources.duration_hint_max
 import org.meshtastic.core.resources.duration_hint_min
 import org.meshtastic.core.resources.duration_hint_min_or_unset
 import org.meshtastic.core.resources.duration_hours_short
@@ -51,6 +52,7 @@ import org.meshtastic.feature.settings.util.IntervalConfiguration
 import org.meshtastic.feature.settings.util.toDisplayString
 import org.meshtastic.proto.Config
 import org.meshtastic.proto.ModuleConfig
+import org.meshtastic.proto.nag_timeout
 import org.meshtastic.proto.node_info_broadcast_secs
 import org.meshtastic.proto.output_ms
 import org.meshtastic.proto.publish_interval_secs
@@ -270,5 +272,45 @@ class DurationPreferenceTest {
         onNodeWithTag(CUSTOM_DURATION_INPUT_TEST_TAG).assertIsNotEnabled()
         onNodeWithText(applyLabel).assertIsNotEnabled()
         runOnIdle { assertEquals(10_800, selected) }
+    }
+
+    @Test
+    fun customEnabled_nagTimeout_enforcesMaxCap() = runComposeUiTest {
+        var selected = 10
+        lateinit var tenSeconds: String
+        lateinit var expectedMaxHint: String
+        lateinit var applyLabel: String
+
+        setContent {
+            AppTheme {
+                tenSeconds = pluralStringResource(Res.plurals.plurals_seconds, 10, 10)
+                val maxLabel = pluralStringResource(Res.plurals.plurals_seconds, 65_535, 65_535)
+                expectedMaxHint = stringResource(Res.string.duration_hint_max, maxLabel)
+                applyLabel = stringResource(Res.string.apply)
+                CompositionLocalProvider(LocalAllowCustomDurations provides true) {
+                    IntervalPreference(
+                        title = "Nag Timeout",
+                        selectedValue = selected,
+                        configuration = IntervalConfiguration.NAG_TIMEOUT,
+                        metadata = ModuleConfig.ExternalNotificationConfig.nag_timeout,
+                        maxValue = 65_535,
+                        enabled = true,
+                        onValueSelect = { selected = it },
+                    )
+                }
+            }
+        }
+
+        onNodeWithText(tenSeconds).performClick()
+        onNodeWithTag(CUSTOM_DURATION_OPTION_TEST_TAG).performClick()
+
+        onNodeWithTag(CUSTOM_DURATION_INPUT_TEST_TAG).performTextReplacement("65536")
+        onNodeWithText(expectedMaxHint).assertIsDisplayed()
+        onNodeWithText(applyLabel).assertIsNotEnabled()
+
+        onNodeWithTag(CUSTOM_DURATION_INPUT_TEST_TAG).performTextReplacement("65535")
+        onNodeWithText(applyLabel).assertIsEnabled().performClick()
+
+        runOnIdle { assertEquals(65_535, selected) }
     }
 }

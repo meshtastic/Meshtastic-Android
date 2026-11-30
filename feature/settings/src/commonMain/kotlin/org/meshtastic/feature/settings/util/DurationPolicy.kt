@@ -35,7 +35,7 @@ enum class DurationUnit {
  * @property max Inclusive upper bound (`Int.MAX_VALUE` when the schema declares no maximum).
  * @property allowsZero Whether `0` (Unset / Disabled) is valid even when [min] > 0.
  * @property hasSchemaMin Whether [min] came from the protobuf field metadata.
- * @property hasSchemaMax Whether [max] came from the protobuf field metadata.
+ * @property hasSchemaMax Whether [max] came from the protobuf field metadata or an explicit caller cap.
  */
 data class DurationBounds(
     val min: Int,
@@ -58,12 +58,14 @@ sealed interface DurationParseResult {
 }
 
 /**
- * Resolves [DurationBounds] from optional protobuf [metadata] and whether the field's preset list allows `0` (Unset).
- * Inverted schema bounds (`min > max`) are treated as unbounded rather than locking the user out.
+ * Resolves [DurationBounds] from optional protobuf [metadata], whether the field's preset list allows `0` (Unset), and
+ * an optional explicit [maxOverride] cap (for example, a nanopb `int_size` storage limit not reflected in proto
+ * `FieldMetadata`). When both `metadata` and [maxOverride] specify a maximum, the tighter cap applies. Inverted bounds
+ * (`min > max`) are treated as unbounded rather than locking the user out.
  */
-fun resolveDurationBounds(metadata: FieldMetadata?, allowsZero: Boolean): DurationBounds {
+fun resolveDurationBounds(metadata: FieldMetadata?, allowsZero: Boolean, maxOverride: Int? = null): DurationBounds {
     val rawMin = metadata?.minIntValue?.coerceAtLeast(0)
-    val rawMax = metadata?.maxIntValue?.coerceAtLeast(0)
+    val rawMax = listOfNotNull(metadata?.maxIntValue?.coerceAtLeast(0), maxOverride?.coerceAtLeast(0)).minOrNull()
     val invalidSchemaBounds = rawMin != null && rawMax != null && rawMin > rawMax
     val min = if (invalidSchemaBounds) 0 else rawMin ?: 0
     val max = if (invalidSchemaBounds) Int.MAX_VALUE else rawMax ?: Int.MAX_VALUE

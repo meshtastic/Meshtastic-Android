@@ -97,6 +97,7 @@ fun IntervalPreference(
     onValueSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
     summary: String? = null,
+    maxValue: Int? = null,
     allowCustom: Boolean = LocalAllowCustomDurations.current,
     nonPresetItemEnabled: Boolean = allowCustom,
 ) {
@@ -113,6 +114,7 @@ fun IntervalPreference(
         unit = DurationUnit.SECONDS,
         metadata = metadata,
         allowsZero = allowed.any { it.value == 0L },
+        maxValue = maxValue,
         allowCustom = allowCustom,
         nonPresetItemEnabled = nonPresetItemEnabled,
     )
@@ -120,7 +122,7 @@ fun IntervalPreference(
 
 /**
  * A duration dropdown selector that preserves non-preset stored values and optionally offers a `Custom…` dialog for
- * free numeric entry bounded by [metadata].
+ * free numeric entry bounded by [metadata] (and optional [maxValue] cap).
  */
 @Composable
 @Suppress("LongParameterList", "LongMethod")
@@ -135,10 +137,14 @@ fun DurationPreference(
     unit: DurationUnit = DurationUnit.SECONDS,
     metadata: FieldMetadata? = null,
     allowsZero: Boolean = presets.any { it.value == 0 },
+    maxValue: Int? = null,
     allowCustom: Boolean = LocalAllowCustomDurations.current,
     nonPresetItemEnabled: Boolean = allowCustom,
 ) {
-    val bounds = remember(metadata, allowsZero) { resolveDurationBounds(metadata, allowsZero) }
+    val bounds =
+        remember(metadata, allowsZero, maxValue) {
+            resolveDurationBounds(metadata, allowsZero, maxOverride = maxValue)
+        }
     val hasMatchingPreset = remember(presets, selectedValue) { presets.any { it.value == selectedValue } }
     val customOptionLabel = stringResource(Res.string.duration_custom_option)
     val customIcon = if (allowCustom) MeshtasticIcons.Edit else null
