@@ -2533,11 +2533,17 @@
     <string name="web_transports_unsupported">This browser has no Bluetooth or USB serial access, so it reaches a radio only over the network. Bluetooth and USB work in Chrome, Edge and Opera on a computer, and Bluetooth also in Chrome on Android.</string>
     <string name="website">Website</string>
     <!-- WEBSOCKET -->
+    <string name="websocket_browser_insecure_blocked">Couldn't reach the radio's WebSocket. Allow local network access if the browser asks. Some browsers block ws:// on an https page, so use wss:// on the radio's secure port instead.</string>
+    <string name="websocket_browser_tls_failed">Couldn't reach the radio's secure WebSocket. Check the address and port: meshtasticd serves wss:// on 9443. If the radio uses its own certificate, open %1$s in a new tab, accept the warning, then connect again. Allow local network access if the browser asks.</string>
     <string name="websocket_connect_failed">Couldn't reach the radio's WebSocket. Check the address and that the radio is on this network.</string>
     <string name="websocket_handshake_rejected">The radio refused a WebSocket at this address. Check that the path is /api/v1/ws and that its firmware has the WebSocket API.</string>
     <string name="websocket_message_too_big">The radio closed the WebSocket because a message was too large.</string>
+    <string name="websocket_needs_tls_browser">This is the radio's secure port. Use wss:// instead of ws://.</string>
+    <string name="websocket_needs_tls_native">This is the radio's TLS port, and this app doesn't trust a radio's own certificate. Use ws:// on its plain HTTP port.</string>
     <string name="websocket_not_supported">This radio's firmware doesn't support WebSocket connections yet. Update the firmware or connect over TCP.</string>
     <string name="websocket_port_in_url">Not used for a ws:// or wss:// address. Put the port in the URL.</string>
+    <string name="websocket_raw_tcp_port_browser">Port 4403 is the radio's TCP API, not its WebSocket. Use wss:// on port 9443 for meshtasticd, or 443 for other radios.</string>
+    <string name="websocket_raw_tcp_port_native">Port 4403 is the radio's TCP API, not its WebSocket. Enter the host without ws:// to connect over TCP.</string>
     <string name="websocket_replaced_by_another_client">Another app took this radio's WebSocket connection. Connect again to take it back.</string>
     <string name="websocket_slot_contested">The radio keeps dropping this WebSocket connection. Another app may be using it. Connect again to retry.</string>
     <string name="websocket_tls_failed">Couldn't open a secure connection to the radio. Radios use a self-signed certificate this app doesn't trust, so connect with ws:// instead of wss://.</string>

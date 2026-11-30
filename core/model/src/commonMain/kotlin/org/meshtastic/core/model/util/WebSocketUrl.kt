@@ -59,3 +59,60 @@ fun normalizeWebSocketUrl(url: String): String? {
         else -> null
     }
 }
+
+/** Firmware's raw framed TCP API port, which never answers a WebSocket. */
+const val RAW_TCP_API_PORT = 4403
+
+/** Firmware's TLS web server ports: an ESP32's 443 and meshtasticd's default 9443. */
+val FIRMWARE_TLS_PORTS = setOf(443, 9443)
+
+/** An ESP32's plain HTTP web server port. */
+const val FIRMWARE_PLAIN_PORT = 80
+
+private val LOOPBACK_IPV4 = Regex("""127\.\d{1,3}\.\d{1,3}\.\d{1,3}""")
+
+/** Why a WebSocket URL's port and scheme can't reach firmware's phone API. */
+enum class WebSocketPortProblem {
+    /** The port is [RAW_TCP_API_PORT], which speaks framed protobufs, not HTTP. */
+    RawTcpApi,
+
+    /** `ws://` to a TLS port, whose listener expects a TLS handshake. */
+    NeedsTls,
+}
+
+/**
+ * The reason [url] can never reach firmware's WebSocket phone API, or null when its port and scheme fit a firmware
+ * listener or name one firmware does not know (meshtasticd's plain `HTTPPort` has no default).
+ */
+fun webSocketPortProblem(url: String): WebSocketPortProblem? {
+    val groups = WEBSOCKET_URL.matchEntire(url.trim())?.groupValues ?: return null
+    val scheme = groups[SCHEME_GROUP].lowercase()
+    val port = groups[PORT_GROUP].toIntOrNull() ?: DEFAULT_PORTS.getValue(scheme)
+    return when {
+        port == RAW_TCP_API_PORT -> WebSocketPortProblem.RawTcpApi
+        scheme == "ws" && port in FIRMWARE_TLS_PORTS -> WebSocketPortProblem.NeedsTls
+        else -> null
+    }
+}
+
+/**
+ * The `https://host:port` page a browser user opens to accept the radio's self-signed certificate for the `wss://` URL
+ * [url], or null when [url] is not a `wss://` URL. Chrome then opens WebSockets to that host. An IPv6 zone identifier
+ * is left off: browsers reject one in a URL.
+ */
+fun webSocketCertificatePage(url: String): String? {
+    val groups =
+        WEBSOCKET_URL.matchEntire(url.trim())?.groupValues?.takeIf {
+            it[SCHEME_GROUP].equals("wss", ignoreCase = true)
+        } ?: return null
+    val port = groups[PORT_GROUP].takeUnless { it.isEmpty() || it.toInt() == DEFAULT_PORTS.getValue("wss") }
+    val host =
+        groups[HOST_GROUP].let { if (it.startsWith("[")) it.substringBefore('%').removeSuffix("]") + "]" else it }
+    return "https://$host${port?.let { ":$it" }.orEmpty()}"
+}
+
+/** Whether [url]'s host is this machine, which browsers let a secure page reach over `ws://`. */
+fun isLoopbackWebSocketUrl(url: String): Boolean {
+    val host = WEBSOCKET_URL.matchEntire(url.trim())?.groupValues?.get(HOST_GROUP)?.lowercase() ?: return false
+    return host == "localhost" || host.endsWith(".localhost") || LOOPBACK_IPV4.matches(host) || host == "[::1]"
+}

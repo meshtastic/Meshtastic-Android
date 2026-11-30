@@ -42,14 +42,22 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.common.util.isValidAddress
+import org.meshtastic.core.model.util.FIRMWARE_PLAIN_PORT
+import org.meshtastic.core.model.util.FIRMWARE_TLS_PORTS
+import org.meshtastic.core.model.util.WebSocketPortProblem
 import org.meshtastic.core.model.util.normalizeWebSocketUrl
+import org.meshtastic.core.model.util.webSocketPortProblem
 import org.meshtastic.core.network.repository.NetworkConstants
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.add_network_device
 import org.meshtastic.core.resources.address
 import org.meshtastic.core.resources.cancel
 import org.meshtastic.core.resources.ip_port
+import org.meshtastic.core.resources.websocket_needs_tls_browser
+import org.meshtastic.core.resources.websocket_needs_tls_native
 import org.meshtastic.core.resources.websocket_port_in_url
+import org.meshtastic.core.resources.websocket_raw_tcp_port_browser
+import org.meshtastic.core.resources.websocket_raw_tcp_port_native
 import org.meshtastic.feature.connections.TCP_DEVICE_PREFIX
 import org.meshtastic.feature.connections.WEBSOCKET_DEVICE_PREFIX
 
@@ -82,11 +90,16 @@ internal fun AddDeviceForm(onCancel: () -> Unit, onClickAdd: (address: String, f
     val portState = rememberTextFieldState(defaultPort)
     val webSocket = isWebSocketEntry(addressState.text.toString())
     val portOutOfRange = !webSocket && portState.text.toString().toIntOrNull()?.let { it !in VALID_PORTS } ?: false
+    val portProblem =
+        manualWebSocketPortProblem(addressState.text.toString(), portState.text.toString(), webSocketScheme)
+    val portProblemText: (@Composable () -> Unit)? = portProblem?.let { problem ->
+        { Text(problem.message(browser = webSocketScheme != null)) }
+    }
     val portHint: (@Composable () -> Unit)? =
         if (webSocket) {
             { Text(stringResource(Res.string.websocket_port_in_url)) }
         } else {
-            null
+            portProblemText
         }
 
     // Scrolls so a short window (landscape, large font) can still reach the actions.
@@ -100,6 +113,8 @@ internal fun AddDeviceForm(onCancel: () -> Unit, onClickAdd: (address: String, f
             lineLimits = TextFieldLineLimits.SingleLine,
             label = { Text(stringResource(Res.string.address)) },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next),
+            supportingText = portProblemText.takeIf { webSocket },
+            isError = webSocket && portProblem != null,
             modifier = Modifier.fillMaxWidth(),
         )
 
@@ -112,7 +127,7 @@ internal fun AddDeviceForm(onCancel: () -> Unit, onClickAdd: (address: String, f
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
             enabled = !webSocket,
             supportingText = portHint,
-            isError = portOutOfRange,
+            isError = portOutOfRange || (!webSocket && portProblem != null),
             modifier = Modifier.fillMaxWidth(),
         )
 
@@ -137,17 +152,46 @@ internal fun AddDeviceForm(onCancel: () -> Unit, onClickAdd: (address: String, f
 
 private val VALID_PORTS = 1..65535
 
+@Composable
+// A browser can reach a radio only over WebSocket and accepts its certificate; the apps also have raw TCP.
+private fun WebSocketPortProblem.message(browser: Boolean): String =
+    stringResource(
+        when (this) {
+            WebSocketPortProblem.RawTcpApi ->
+                if (browser) Res.string.websocket_raw_tcp_port_browser else Res.string.websocket_raw_tcp_port_native
+
+            WebSocketPortProblem.NeedsTls ->
+                if (browser) Res.string.websocket_needs_tls_browser else Res.string.websocket_needs_tls_native
+        },
+    )
+
+/**
+ * Why a manual entry's WebSocket can never reach firmware, or null when it can or the entry is no WebSocket: a TCP host
+ * off the web, where [webSocketScheme] is null.
+ */
+internal fun manualWebSocketPortProblem(
+    address: String,
+    portText: String,
+    webSocketScheme: String? = bareHostWebSocketScheme(),
+): WebSocketPortProblem? = when {
+    isWebSocketEntry(address) -> webSocketPortProblem(address)
+    webSocketScheme != null -> webSocketPortProblem(bareHostWebSocketUrl(address.trim(), portText, webSocketScheme))
+    else -> null
+}
+
 /**
  * The full address a manual entry adds, prefix included, or null when it can't be connected to. A `ws://` or `wss://`
  * URL in the address field is a WebSocket phone link, normalized by [normalizeWebSocketUrl] with the port field
  * ignored. A bare host is firmware's WebSocket endpoint where raw TCP cannot open ([webSocketScheme] set, on web) and a
- * TCP host checked by [manualTcpAddress] everywhere else.
+ * TCP host checked by [manualTcpAddress] everywhere else. A WebSocket whose port and scheme fit no firmware listener,
+ * per [manualWebSocketPortProblem], is refused.
  */
 internal fun manualAddress(
     address: String,
     portText: String,
     webSocketScheme: String? = bareHostWebSocketScheme(),
 ): String? = when {
+    manualWebSocketPortProblem(address, portText, webSocketScheme) != null -> null
     isWebSocketEntry(address) -> normalizeWebSocketUrl(address)?.let { WEBSOCKET_DEVICE_PREFIX + it }
     webSocketScheme != null -> bareHostWebSocket(address.trim(), portText, webSocketScheme)
     else -> manualTcpAddress(address, portText)?.let { TCP_DEVICE_PREFIX + it }
@@ -159,24 +203,33 @@ internal fun isWebSocketEntry(address: String): Boolean {
     return trimmed.startsWith("ws://", ignoreCase = true) || trimmed.startsWith("wss://", ignoreCase = true)
 }
 
-/**
- * A bare host where raw TCP cannot reach: firmware's WebSocket phone API at it, on [portText] or the scheme's port.
- * Firmware's TLS ports, meshtasticd's 9443 and an ESP32's 443, take `wss` even from a plain page, which may open
- * either.
- */
+/** A bare host where raw TCP cannot reach: firmware's WebSocket phone API at it, on [portText] or the scheme's port. */
 private fun bareHostWebSocket(host: String, portText: String, scheme: String): String? {
     val portField = portText.trim()
     val port = portField.toIntOrNull()
     val portOk = portField.isEmpty() || (port != null && port in VALID_PORTS)
-    val hostPart = if (':' in host && !host.startsWith("[")) "[$host]" else host
-    val secure = if (port in FIRMWARE_TLS_PORTS) "wss" else scheme
-    val url = "$secure://$hostPart${port?.let { ":$it" }.orEmpty()}"
     // An IPv6 literal is validated bare: the brackets belong to the URL, not the address.
     val hostOk = host.removeSurrounding("[", "]").isValidAddress()
-    return normalizeWebSocketUrl(url)?.takeIf { portOk && hostOk }?.let { WEBSOCKET_DEVICE_PREFIX + it }
+    return normalizeWebSocketUrl(bareHostWebSocketUrl(host, portText, scheme))
+        ?.takeIf { portOk && hostOk }
+        ?.let { WEBSOCKET_DEVICE_PREFIX + it }
 }
 
-private val FIRMWARE_TLS_PORTS = setOf(443, 9443)
+/**
+ * The WebSocket URL for a bare host, unvalidated. Firmware's TLS ports, meshtasticd's 9443 and an ESP32's 443, take
+ * `wss` and an ESP32's plain port 80 takes `ws`, whatever the page's own [scheme]; a page may open either.
+ */
+private fun bareHostWebSocketUrl(host: String, portText: String, scheme: String): String {
+    val port = portText.trim().toIntOrNull()
+    val hostPart = if (':' in host && !host.startsWith("[")) "[$host]" else host
+    val fitted =
+        when (port) {
+            in FIRMWARE_TLS_PORTS -> "wss"
+            FIRMWARE_PLAIN_PORT -> "ws"
+            else -> scheme
+        }
+    return "$fitted://$hostPart${port?.let { ":$it" }.orEmpty()}"
+}
 
 /**
  * The address a manual entry adds, or null when it can't be connected to: an invalid host, or a numeric port outside

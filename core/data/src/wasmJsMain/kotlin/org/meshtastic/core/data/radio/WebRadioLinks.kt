@@ -17,6 +17,7 @@
 package org.meshtastic.core.data.radio
 
 import kotlinx.atomicfu.atomic
+import kotlinx.browser.window
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -45,6 +46,9 @@ class WebRadioLinks(
     override val supportedDeviceTypes: List<DeviceType> = listOf(DeviceType.BLE, DeviceType.TCP, DeviceType.USB)
 
     override val isRawTcpSupported: Boolean = false
+
+    override val browserPage: BrowserPage
+        get() = if (window.location.protocol == "https:") BrowserPage.Https else BrowserPage.Http
 
     // No unlock gesture and no demo entry exist on web yet (mirrors desktop): `connections?address=m` is reachable
     // from any page via the verified app link, so the virtual transports stay inadmissible.

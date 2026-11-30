@@ -24,6 +24,21 @@ enum class TransportDisconnectReason {
     /** A WebSocket could not be opened: the host refused, timed out or did not resolve. */
     WebSocketConnectFailed,
 
+    /** A browser's WebSocket to port 4403 failed: that is firmware's raw TCP API, which never answers a WebSocket. */
+    WebSocketRawTcpPort,
+
+    /**
+     * A browser could not open a `wss://` WebSocket. The page can't see why; the radio's untrusted self-signed
+     * certificate is the usual cause.
+     */
+    WebSocketBrowserTlsFailed,
+
+    /**
+     * A browser could not open a `ws://` WebSocket from a secure page to another host, which the browser may block as
+     * mixed content or hold behind its local network access permission.
+     */
+    WebSocketBrowserInsecureBlocked,
+
     /** The server answered a WebSocket upgrade with something other than 101, such as a 403 or a 401. */
     WebSocketHandshakeRejected,
 
