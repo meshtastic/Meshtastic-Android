@@ -33,8 +33,9 @@ import org.meshtastic.proto.Config
 import org.meshtastic.proto.DeviceProfile
 import org.meshtastic.proto.LocalConfig
 import org.meshtastic.proto.LocalModuleConfig
-import org.meshtastic.proto.ModuleConfig
 import org.meshtastic.proto.User
+import org.meshtastic.sdk.toConfigSections
+import org.meshtastic.sdk.toModuleConfigSections
 
 /** Use case for installing a device profile onto a radio. */
 @Single
@@ -123,16 +124,9 @@ constructor(
         }
     }
 
+    // LoRa is left to installChannelsAndLora so it is written once, after the channels.
     private suspend fun AdminEditScope.installConfig(config: LocalConfig?) {
-        config?.let { lc ->
-            lc.device?.let { setConfig(Config.Builder().also { wb -> wb.device = it }.build()) }
-            lc.position?.let { setConfig(Config.Builder().also { wb -> wb.position = it }.build()) }
-            lc.power?.let { setConfig(Config.Builder().also { wb -> wb.power = it }.build()) }
-            lc.network?.let { setConfig(Config.Builder().also { wb -> wb.network = it }.build()) }
-            lc.display?.let { setConfig(Config.Builder().also { wb -> wb.display = it }.build()) }
-            lc.bluetooth?.let { setConfig(Config.Builder().also { wb -> wb.bluetooth = it }.build()) }
-            lc.security?.let { setConfig(Config.Builder().also { wb -> wb.security = it }.build()) }
-        }
+        config?.toConfigSections()?.filter { it.lora == null }?.forEach { setConfig(it) }
     }
 
     private suspend fun AdminEditScope.installFixedPosition(fixedPosition: org.meshtastic.proto.Position?) {
@@ -141,45 +135,13 @@ constructor(
         }
     }
 
+    // traffic_management is not installed: it has no settings screen, and a node built without the module exports
+    // position_min_interval_secs = 0, which would silently turn off this node's default-on position dedup.
     private suspend fun AdminEditScope.installModuleConfig(moduleConfig: LocalModuleConfig?) {
-        moduleConfig?.let { lmc ->
-            installModuleConfigPart1(lmc)
-            installModuleConfigPart2(lmc)
-        }
-    }
-
-    private suspend fun AdminEditScope.installModuleConfigPart1(lmc: LocalModuleConfig) {
-        lmc.mqtt?.let { setModuleConfig(ModuleConfig.Builder().also { wb -> wb.mqtt = it }.build()) }
-        lmc.serial?.let { setModuleConfig(ModuleConfig.Builder().also { wb -> wb.serial = it }.build()) }
-        lmc.external_notification?.let {
-            setModuleConfig(ModuleConfig.Builder().also { wb -> wb.external_notification = it }.build())
-        }
-        lmc.store_forward?.let { setModuleConfig(ModuleConfig.Builder().also { wb -> wb.store_forward = it }.build()) }
-        lmc.range_test?.let { setModuleConfig(ModuleConfig.Builder().also { wb -> wb.range_test = it }.build()) }
-        lmc.telemetry?.let { setModuleConfig(ModuleConfig.Builder().also { wb -> wb.telemetry = it }.build()) }
-        lmc.canned_message?.let {
-            setModuleConfig(ModuleConfig.Builder().also { wb -> wb.canned_message = it }.build())
-        }
-        lmc.audio?.let { setModuleConfig(ModuleConfig.Builder().also { wb -> wb.audio = it }.build()) }
-    }
-
-    private suspend fun AdminEditScope.installModuleConfigPart2(lmc: LocalModuleConfig) {
-        lmc.remote_hardware?.let {
-            setModuleConfig(ModuleConfig.Builder().also { wb -> wb.remote_hardware = it }.build())
-        }
-        lmc.neighbor_info?.let { setModuleConfig(ModuleConfig.Builder().also { wb -> wb.neighbor_info = it }.build()) }
-        lmc.ambient_lighting?.let {
-            setModuleConfig(ModuleConfig.Builder().also { wb -> wb.ambient_lighting = it }.build())
-        }
-        lmc.detection_sensor?.let {
-            setModuleConfig(ModuleConfig.Builder().also { wb -> wb.detection_sensor = it }.build())
-        }
-        lmc.paxcounter?.let { setModuleConfig(ModuleConfig.Builder().also { wb -> wb.paxcounter = it }.build()) }
-        lmc.statusmessage?.let { setModuleConfig(ModuleConfig.Builder().also { wb -> wb.statusmessage = it }.build()) }
-        // traffic_management is not installed: it has no settings screen, and a node built without the module exports
-        // position_min_interval_secs = 0, which would silently turn off this node's default-on position dedup.
-        lmc.tak?.let { setModuleConfig(ModuleConfig.Builder().also { wb -> wb.tak = it }.build()) }
-        lmc.mesh_beacon?.let { setModuleConfig(ModuleConfig.Builder().also { wb -> wb.mesh_beacon = it }.build()) }
+        moduleConfig
+            ?.toModuleConfigSections()
+            ?.filter { it.traffic_management == null }
+            ?.forEach { setModuleConfig(it) }
     }
 
     private suspend fun AdminEditScope.installChannelsAndLora(
