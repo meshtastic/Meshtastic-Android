@@ -17,6 +17,9 @@
 package org.meshtastic.core.data.radio
 
 import org.meshtastic.core.model.util.WEBSOCKET_API_PATH
+import org.meshtastic.core.model.util.WebSocketPortProblem
+import org.meshtastic.core.model.util.isLoopbackWebSocketUrl
+import org.meshtastic.core.model.util.webSocketPortProblem
 import org.meshtastic.core.repository.TransportDisconnectReason
 import org.meshtastic.sdk.MeshtasticException
 import org.meshtastic.sdk.transport.websocket.WebSocketTransportException
@@ -28,8 +31,15 @@ private const val HTTP_NOT_FOUND = 404
 // The exception has no field for an untrusted certificate; its message is the only sign.
 private const val TLS_UNTRUSTED = "TLS certificate for"
 
-/** What a WebSocket failure to reach [url] means to the user, from the close or upgrade the SDK recorded. */
-internal fun webSocketFailureReason(cause: MeshtasticException, url: String): TransportDisconnectReason? {
+/**
+ * What a WebSocket failure to reach [url] means to the user, from the close or upgrade the SDK recorded. [browserPage]
+ * is null off the web and otherwise says whether the page was served over https.
+ */
+internal fun webSocketFailureReason(
+    cause: MeshtasticException,
+    url: String,
+    browserPage: BrowserPage? = null,
+): TransportDisconnectReason? {
     val failure = cause as? WebSocketTransportException ?: return null
     return when {
         failure.slotContested -> TransportDisconnectReason.WebSocketSlotContested
@@ -43,14 +53,48 @@ internal fun webSocketFailureReason(cause: MeshtasticException, url: String): Tr
 
         failure.httpStatus != null -> TransportDisconnectReason.WebSocketHandshakeRejected
 
-        failure.cause?.message.orEmpty().startsWith(TLS_UNTRUSTED) ||
-            failure.message.orEmpty().startsWith(TLS_UNTRUSTED) -> TransportDisconnectReason.WebSocketTlsFailed
-
         // A failed connect carries no close code; a drop without a close frame is an ordinary reconnect.
-        failure.closeCode == null && failure.closeReason == null -> TransportDisconnectReason.WebSocketConnectFailed
+        failure.closeCode == null && failure.closeReason == null ->
+            connectFailureReason(
+                url,
+                browserPage,
+                tlsUntrusted =
+                failure.cause?.message.orEmpty().startsWith(TLS_UNTRUSTED) ||
+                    failure.message.orEmpty().startsWith(TLS_UNTRUSTED),
+            )
 
         else -> null
     }
+}
+
+/** The scheme of the page a browser build runs in. */
+internal enum class BrowserPage {
+    Http,
+    Https,
+}
+
+/**
+ * Why a connect to [url] failed, when the transport recorded no close or status. [tlsUntrusted] is the SDK's reading of
+ * the error text as an untrusted certificate. A browser reports every failure as close code 1006 and hides the cause
+ * from the page, so there the reason comes from the URL and [browserPage] alone and [tlsUntrusted] means nothing.
+ */
+internal fun connectFailureReason(
+    url: String,
+    browserPage: BrowserPage?,
+    tlsUntrusted: Boolean = false,
+): TransportDisconnectReason = when {
+    browserPage != null && webSocketPortProblem(url) == WebSocketPortProblem.RawTcpApi ->
+        TransportDisconnectReason.WebSocketRawTcpPort
+
+    browserPage != null && url.startsWith("wss://", ignoreCase = true) ->
+        TransportDisconnectReason.WebSocketBrowserTlsFailed
+
+    browserPage == BrowserPage.Https && !isLoopbackWebSocketUrl(url) ->
+        TransportDisconnectReason.WebSocketBrowserInsecureBlocked
+
+    browserPage == null && tlsUntrusted -> TransportDisconnectReason.WebSocketTlsFailed
+
+    else -> TransportDisconnectReason.WebSocketConnectFailed
 }
 
 private fun String.isFirmwareEndpoint(): Boolean {

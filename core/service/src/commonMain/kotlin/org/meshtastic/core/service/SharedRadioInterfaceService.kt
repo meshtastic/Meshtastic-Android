@@ -162,7 +162,8 @@ class SharedRadioInterfaceService(
         field: MutableSharedFlow<String> = MutableSharedFlow(extraBufferCapacity = 64)
 
     // Text lookup suspends, so one consumer keeps the errors in the order their states arrived.
-    private val connectionErrorReasons = Channel<TransportDisconnectReason>(Channel.UNLIMITED)
+    // Each reason travels with the address of the link that failed, which some messages name.
+    private val connectionErrorReasons = Channel<Pair<TransportDisconnectReason, String>>(Channel.UNLIMITED)
 
     companion object {
         /** How often [revokeSession] reports a session drain that has not completed. */
@@ -187,7 +188,9 @@ class SharedRadioInterfaceService(
             .catch { Logger.e(it) { "radioPrefs.devAddr address-sync flow crashed" } }
             .launchIn(processLifecycle.coroutineScope)
         processLifecycle.coroutineScope.launch(dispatchers.default) {
-            for (reason in connectionErrorReasons) connectionError.emit(connectionErrorText(reason))
+            for ((reason, address) in connectionErrorReasons) {
+                connectionError.emit(connectionErrorText(reason, address))
+            }
         }
     }
 
@@ -288,7 +291,9 @@ class SharedRadioInterfaceService(
                     ignoreExceptionSuspend { closeLinkLocked() }
                     idleState.value =
                         ConnectionState.Failed(MeshtasticException.HandshakeTimeout(SNAPSHOT_INSTALL_STAGE))
-                    connectionErrorReasons.trySend(TransportDisconnectReason.HandshakeRecoveryExhausted)
+                    connectionErrorReasons.trySend(
+                        TransportDisconnectReason.HandshakeRecoveryExhausted to active.address,
+                    )
                 }
             }
         }
@@ -304,7 +309,7 @@ class SharedRadioInterfaceService(
         val reason = active.failureReason(state) ?: return
         if (reason == active.shownReason) return
         active.shownReason = reason
-        connectionErrorReasons.trySend(reason)
+        connectionErrorReasons.trySend(reason to active.address)
     }
 
     /** Opens the selected radio's link and starts its client. Must be called under [linkMutex]. */

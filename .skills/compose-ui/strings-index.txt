@@ -2434,11 +2434,18 @@ web_serial_unsupported
 web_transports_unsupported
 website
 ### WEBSOCKET ###
+websocket_browser_insecure_blocked
+websocket_browser_tls_failed
 websocket_connect_failed
 websocket_handshake_rejected
 websocket_message_too_big
+websocket_needs_plain
+websocket_needs_tls_browser
+websocket_needs_tls_native
 websocket_not_supported
 websocket_port_in_url
+websocket_raw_tcp_port_browser
+websocket_raw_tcp_port_native
 websocket_replaced_by_another_client
 websocket_slot_contested
 websocket_tls_failed

@@ -98,6 +98,9 @@ abstract class BaseRadioLinks(
     /** Opens a Bluetooth link for a saved address with its interface prefix removed. */
     protected abstract fun openBle(address: String, scope: CoroutineScope): RadioLink?
 
+    /** The page a browser build runs in, which shapes WebSocket failure messages; null off the web. */
+    internal open val browserPage: BrowserPage? = null
+
     /** Opens a WebSocket link for a normalized radio URL; one transport keeps the SDK's state across attempts. */
     protected open fun openWebSocket(url: String, scope: CoroutineScope): RadioLink? {
         val transport = WebSocketTransport(url)
@@ -106,7 +109,7 @@ abstract class BaseRadioLinks(
             ble = false,
             scope = scope,
             provider = { _, _ -> transport },
-            failureReason = { webSocketFailureReason(it, url) },
+            failureReason = { webSocketFailureReason(it, url, browserPage) },
         )
     }
 
