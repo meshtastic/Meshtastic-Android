@@ -34,11 +34,6 @@ import org.meshtastic.core.ble.BleDevice
 import org.meshtastic.core.ble.BleScanner
 import org.meshtastic.core.ble.NordicDfu
 import kotlin.time.Duration
-import kotlin.time.Duration.Companion.seconds
-
-internal const val DEFAULT_SCAN_RETRY_COUNT = 3
-internal val DEFAULT_SCAN_RETRY_DELAY: Duration = 2.seconds
-internal val DEFAULT_SCAN_TIMEOUT: Duration = 10.seconds
 
 /**
  * Increment the last byte of a BLE MAC address by one.
@@ -58,17 +53,16 @@ internal suspend fun scanForBleDevice(
     scanner: BleScanner,
     tag: String,
     serviceUuid: kotlin.uuid.Uuid,
-    retryCount: Int = DEFAULT_SCAN_RETRY_COUNT,
-    retryDelay: Duration = DEFAULT_SCAN_RETRY_DELAY,
-    scanTimeout: Duration = DEFAULT_SCAN_TIMEOUT,
+    timings: BleScanTimings = BleScanTimings(),
     predicate: (BleDevice) -> Boolean,
 ): BleDevice? {
+    val retryCount = timings.retryCount
     repeat(retryCount) { attempt ->
         Logger.d { "$tag: Scan attempt ${attempt + 1}/$retryCount" }
         val foundDevices = mutableSetOf<String>()
         val device =
             scanner
-                .scan(timeout = scanTimeout, serviceUuid = serviceUuid)
+                .scan(timeout = timings.timeout, serviceUuid = serviceUuid)
                 .onEach { d ->
                     if (foundDevices.add(d.address)) {
                         Logger.d { "$tag: Scan found candidate device (name=${d.name})" }
@@ -80,7 +74,7 @@ internal suspend fun scanForBleDevice(
             return device
         }
         Logger.w { "$tag: Target not in ${foundDevices.size} devices found" }
-        if (attempt < retryCount - 1) delay(retryDelay)
+        if (attempt < retryCount - 1) delay(timings.retryDelay)
     }
     return null
 }
