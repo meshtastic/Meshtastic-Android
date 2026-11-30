@@ -25,6 +25,8 @@ import dev.mokkery.verifySuspend
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
@@ -427,6 +429,46 @@ class RadioConfigViewModelChannelWriteTest : RadioConfigViewModelTestBase() {
         assertEquals(old, viewModel.radioConfigState.value.channelList)
     }
 
+    // Regression: an acknowledged write was counted only once the batch resumed, so a dismissal in between dropped it
+    // from the reconcile.
+    @Test
+    fun `a write acknowledged just before dismissal is kept in the reconcile`() = runTest {
+        val node = Node(num = 123, user = User.Builder().also { wb -> wb.id = "!123" }.build())
+        val old = fourChannelFixture()
+        val (channelA, _, _, channelD) = old
+        val reconciled = listOf(channelA, channelD, ChannelSettings.Builder().build(), channelD)
+        val writeReplies = mutableListOf<CompletableDeferred<AdminResult<Unit>>>()
+
+        val repository =
+            autofillRadioConfigRepository(channelSet = ChannelSet.Builder().also { wb -> wb.settings = old }.build())
+        nodeRepository.setNodes(listOf(node))
+        nodeRepository.setMyNodeInfo(myNodeInfo(myNodeNum = 123))
+        viewModel = createViewModel(radioConfigRepository = repository)
+        runCurrent()
+        everySuspend { adminController.setRemoteChannel(any(), any()) } calls
+            {
+                CompletableDeferred<AdminResult<Unit>>().also { reply -> writeReplies += reply }.await()
+            }
+        // Dismisses the dialog as the second acknowledgement lands, before the batch resumes from it.
+        backgroundScope.launch {
+            viewModel.radioConfigState.first { (it.responseState as? ResponseState.Loading)?.completed == 2 }
+            viewModel.clearPacketResponse()
+        }
+
+        viewModel.updateChannels(listOf(channelA, channelD), old)
+        runCurrent()
+        writeReplies[0].complete(AdminResult.Success(Unit))
+        runCurrent()
+        advanceTimeBy(MANUAL_CHANNEL_WRITE_DELAY.inWholeMilliseconds)
+        runCurrent()
+        writeReplies[1].complete(AdminResult.Success(Unit))
+        advanceUntilIdle()
+
+        assertEquals(2, writeReplies.size)
+        assertEquals(reconciled, viewModel.radioConfigState.value.channelList)
+        verifySuspend { repository.replaceAllSettings(reconciled) }
+    }
+
     @Test
     fun `updateChannels serializes overlapping channel saves`() = runTest {
         val node = Node(num = 123, user = User.Builder().also { wb -> wb.id = "!123" }.build())
@@ -561,7 +603,10 @@ class RadioConfigViewModelChannelWriteTest : RadioConfigViewModelTestBase() {
         applyManualChannelUpdatePlan(
             updatePlan = listOf(channelA, channelB, channelC),
             currentSettings = listOf(ChannelSettings.Builder().also { wb -> wb.name = "old" }.build()),
-            writeChannel = { channel -> writtenIndexes.add(channel.index) },
+            writeChannel = { channel, acknowledge ->
+                writtenIndexes.add(channel.index)
+                acknowledge()
+            },
             delayFn = { delays.add(it) },
         )
 
@@ -604,10 +649,10 @@ class RadioConfigViewModelChannelWriteTest : RadioConfigViewModelTestBase() {
                 applyManualChannelUpdatePlan(
                     updatePlan = listOf(channelA, channelB, channelC),
                     currentSettings = listOf(ChannelSettings.Builder().also { wb -> wb.name = "old" }.build()),
-                    writeChannel = { channel ->
+                    writeChannel = { channel, acknowledge ->
                         writtenIndexes.add(channel.index)
                         if (channel.index == 2) throw IllegalStateException("boom")
-                        true
+                        acknowledge()
                     },
                     onInterrupted = { interrupted = it },
                     delayFn = {},

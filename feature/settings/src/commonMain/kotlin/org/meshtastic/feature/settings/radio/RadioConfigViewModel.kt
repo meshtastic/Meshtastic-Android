@@ -574,20 +574,19 @@ open class RadioConfigViewModel(
                             applyManualChannelUpdatePlan(
                                 updatePlan = updatePlan,
                                 currentSettings = current,
-                                writeChannel = { channel ->
+                                writeChannel = { channel, acknowledge ->
                                     currentCoroutineContext().ensureActive()
-                                    var written = false
                                     val request =
                                         launchRequest(
                                             "setRemoteChannel",
                                             RequestKind.BATCH_WRITE,
                                             { adminController.setRemoteChannel(destNum, channel) },
-                                            apply = { _, _ -> written = true },
+                                            apply = { _, _ -> acknowledge() },
                                         )
                                     batch += request
-                                    // A refusal or the deadline cancels this batch; otherwise the request has settled.
+                                    // A refusal, dismissal or the deadline cancels this batch; otherwise it has
+                                    // settled.
                                     request.job?.join()
-                                    written
                                 },
                                 onInterrupted = { result ->
                                     reconcileInterruptedManualChannelUpdate(
@@ -1545,12 +1544,14 @@ internal data class InterruptedManualChannelUpdate(
 )
 
 /**
- * Runs [updatePlan] in order; [writeChannel] returns whether that write was acknowledged. True once every write was.
+ * Runs [updatePlan] in order. [writeChannel] calls its acknowledge callback when the node acknowledges that write,
+ * which counts it at once so an interruption still reconciles it; an unacknowledged write stops the plan. True once
+ * every write was acknowledged.
  */
 internal suspend fun applyManualChannelUpdatePlan(
     updatePlan: List<Channel>,
     currentSettings: List<ChannelSettings>,
-    writeChannel: suspend (Channel) -> Boolean,
+    writeChannel: suspend (Channel, acknowledge: () -> Unit) -> Unit,
     onInterrupted: suspend (InterruptedManualChannelUpdate) -> Unit = {},
     writeDelay: Duration = MANUAL_CHANNEL_WRITE_DELAY,
     delayFn: suspend (Duration) -> Unit = { delay(it) },
@@ -1560,9 +1561,15 @@ internal suspend fun applyManualChannelUpdatePlan(
     var updateComplete = false
     try {
         for ((index, channel) in updatePlan.withIndex()) {
-            if (!writeChannel(channel)) return false
-            appliedSettings.applyManualChannelWrite(channel)
-            appliedWriteCount++
+            var acknowledged = false
+            writeChannel(channel) {
+                if (!acknowledged) {
+                    acknowledged = true
+                    appliedSettings.applyManualChannelWrite(channel)
+                    appliedWriteCount++
+                }
+            }
+            if (!acknowledged) return false
             if (index < updatePlan.lastIndex) {
                 delayFn(writeDelay)
             }

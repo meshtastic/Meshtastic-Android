@@ -272,6 +272,7 @@ class RadioConfigViewModelRequestLifecycleTest : RadioConfigViewModelTestBase() 
         assertEquals(ResponseState.Error(maxRetransmit), viewModel.radioConfigState.value.responseState)
     }
 
+    // Guards that a late refusal replaces only its own deadline timeout, never a retry in flight.
     @Test
     fun `a late refusal leaves a retry of its route loading`() = runTest {
         val localNode = Node(num = 100, user = User.Builder().also { wb -> wb.id = "!100" }.build())
@@ -299,6 +300,7 @@ class RadioConfigViewModelRequestLifecycleTest : RadioConfigViewModelTestBase() 
         assertTrue(viewModel.radioConfigState.value.responseState is ResponseState.Loading)
     }
 
+    // Guards that a late refusal replaces only the timeout of its own route.
     @Test
     fun `a late refusal leaves the timeout of another route alone`() = runTest {
         val localNode = Node(num = 100, user = User.Builder().also { wb -> wb.id = "!100" }.build())

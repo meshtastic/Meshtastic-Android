@@ -104,7 +104,7 @@ class RadioConfigViewModelRestartTest : RadioConfigViewModelTestBase() {
         assertTrue(viewModel.radioConfigState.value.responseState is ResponseState.Success)
     }
 
-    // Regression: a lost link answer outranked the DFU rule, so a sent local DFU request ended in not connected.
+    // Guards that the unsent-save check does not outrank the DFU rule at the deadline.
     @Test
     fun `a local DFU request answered with a lost link settles as success at the deadline`() = runTest {
         val node = Node(num = 123, user = User.Builder().also { wb -> wb.id = "!123" }.build())
@@ -363,6 +363,7 @@ class RadioConfigViewModelRestartTest : RadioConfigViewModelTestBase() {
         )
     }
 
+    // Guards that only an unsent save fails at the deadline; a sent one keeps the restarting-success.
     @Test
     fun `a sent reboot-applying save answered with a lost link settles as restarting at the deadline`() = runTest {
         val node = Node(num = 123, user = User.Builder().also { wb -> wb.id = "!123" }.build())
