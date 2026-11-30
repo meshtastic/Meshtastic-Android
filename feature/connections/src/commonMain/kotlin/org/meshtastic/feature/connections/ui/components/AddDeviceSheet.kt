@@ -162,8 +162,7 @@ private fun WebSocketPortProblem.message(browser: Boolean): String =
 
             WebSocketPortProblem.NeedsTls ->
                 if (browser) Res.string.websocket_needs_tls_browser else Res.string.websocket_needs_tls_native
-
-            },
+        },
     )
 
 /**

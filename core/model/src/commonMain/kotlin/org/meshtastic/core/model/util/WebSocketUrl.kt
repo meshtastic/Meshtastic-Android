@@ -78,7 +78,6 @@ enum class WebSocketPortProblem {
 
     /** `ws://` to a TLS port, whose listener expects a TLS handshake. */
     NeedsTls,
-
 }
 
 /**
