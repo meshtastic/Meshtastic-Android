@@ -105,7 +105,14 @@ class DfuSessionTimings(
     val legacySessionAttempts: Int = LEGACY_SESSION_ATTEMPTS,
     val limitedSessionAttempts: Int = LIMITED_SESSION_ATTEMPTS,
     val maxLegacyStaleResets: Int = MAX_LEGACY_STALE_RESETS,
-)
+) {
+    init {
+        // Checked here, not in DfuAttemptBudget: that one throws after the device has rebooted into its bootloader.
+        require(limitedSessionAttempts in 1..legacySessionAttempts) {
+            "limitedSessionAttempts ($limitedSessionAttempts) must be in 1..$legacySessionAttempts"
+        }
+    }
+}
 
 /** Timings for the ESP32 unified OTA protocol over BLE. */
 class BleOtaTimings(
