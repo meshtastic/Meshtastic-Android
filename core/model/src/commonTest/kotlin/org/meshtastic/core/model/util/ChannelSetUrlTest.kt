@@ -25,12 +25,64 @@ import org.meshtastic.proto.Config.LoRaConfig
 import org.meshtastic.proto.Config.LoRaConfig.ModemPreset
 import org.meshtastic.proto.Config.LoRaConfig.RegionCode
 import org.meshtastic.proto.ModuleSettings
+import org.meshtastic.proto.SharedContact
+import org.meshtastic.proto.User
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 
 class ChannelSetUrlTest {
+
+    @Test
+    fun `host and path variants parse to the encoded channel set`() {
+        val variants =
+            listOf(
+                "https://www.meshtastic.org/e/#$ENCODED",
+                "HTTPS://MESHTASTIC.ORG/E/#$ENCODED",
+                "HTTPS://mEsHtAsTiC.OrG/e/#$ENCODED",
+                "https://meshtastic.org/e#$ENCODED",
+                "https://meshtastic.org/channel/e/#$ENCODED",
+            )
+        for (url in variants) {
+            val parsed = CommonUri.parse(url).toChannelSet()
+            assertEquals(SET.settings, parsed.settings, url)
+            assertEquals(SET.lora_config, parsed.lora_config, url)
+        }
+    }
+
+    @Test
+    fun `add in the fragment or the query parses with the lora config cleared`() {
+        val addLinks =
+            listOf(
+                "https://meshtastic.org/e/#$ENCODED?add=true",
+                "https://meshtastic.org/e/#$ENCODED?source=ios&add=true",
+                "https://meshtastic.org/e/?add=true#$ENCODED",
+            )
+        for (url in addLinks) {
+            val parsed = CommonUri.parse(url).toChannelSet()
+            assertEquals(SET.settings, parsed.settings, url)
+            assertNull(parsed.lora_config, url)
+        }
+    }
+
+    @Test
+    fun `a contact parses on the www host and a long path`() {
+        val contact =
+            SharedContact.Builder()
+                .also { wb ->
+                    wb.user = User.Builder().also { ub -> ub.long_name = "Suzume" }.build()
+                    wb.node_num = 12345
+                }
+                .build()
+        val url = contact.getSharedContactUrl().toString()
+        val variants = listOf(url.replace("meshtastic.org", "www.meshtastic.org"), url.replace("/v/", "/contact/v/"))
+        for (variant in variants) {
+            val parsed = CommonUri.parse(variant).toSharedContact()
+            assertEquals(contact.node_num, parsed.node_num, variant)
+            assertEquals(contact.user, parsed.user, variant)
+        }
+    }
 
     @Test
     fun `a rejected channel link surfaces as the app's malformed url exception`() {
@@ -115,6 +167,22 @@ class ChannelSetUrlTest {
         .build()
 
     private companion object {
+        val SET: ChannelSet =
+            ChannelSet.Builder()
+                .also { wb ->
+                    wb.settings = listOf(ChannelSettings.Builder().also { cb -> cb.name = "Conference" }.build())
+                    wb.lora_config =
+                        LoRaConfig.Builder()
+                            .also { lb ->
+                                lb.use_preset = true
+                                lb.modem_preset = ModemPreset.LONG_FAST
+                                lb.region = RegionCode.US
+                            }
+                            .build()
+                }
+                .build()
+        val ENCODED: String = ChannelSet.ADAPTER.encode(SET).toByteString().base64Url().trimEnd('=')
+
         /** The default LongFast channel with use_preset, hop limit 3 and TX on, as the Python CLI encodes it. */
         const val PAYLOAD = "CgMSAQESBggBQANIAQ"
         const val HOST = "https://meshtastic.org"
