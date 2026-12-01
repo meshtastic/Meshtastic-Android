@@ -16,6 +16,7 @@
  */
 package org.meshtastic.feature.firmware.ota.dfu
 
+import org.meshtastic.feature.firmware.toErrorState
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue

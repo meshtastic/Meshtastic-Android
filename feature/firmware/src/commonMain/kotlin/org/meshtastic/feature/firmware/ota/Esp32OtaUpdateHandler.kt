@@ -32,19 +32,6 @@ import org.meshtastic.core.model.util.isOtaStatusNotification
 import org.meshtastic.core.repository.FirmwareUpdateStatusRepository
 import org.meshtastic.core.repository.NodeRepository
 import org.meshtastic.core.repository.RadioController
-import org.meshtastic.core.resources.Res
-import org.meshtastic.core.resources.UiText
-import org.meshtastic.core.resources.firmware_update_connecting_attempt
-import org.meshtastic.core.resources.firmware_update_erasing
-import org.meshtastic.core.resources.firmware_update_hash_rejected
-import org.meshtastic.core.resources.firmware_update_ota_failed
-import org.meshtastic.core.resources.firmware_update_ota_unsupported_reason
-import org.meshtastic.core.resources.firmware_update_searching_device
-import org.meshtastic.core.resources.firmware_update_starting_ota
-import org.meshtastic.core.resources.firmware_update_uploading
-import org.meshtastic.core.resources.firmware_update_waiting_reboot
-import org.meshtastic.feature.firmware.FirmwareUpdateState
-import org.meshtastic.feature.firmware.ProgressState
 
 private const val REBOOT_MODE_BLE = 1
 private const val REBOOT_MODE_WIFI = 2
@@ -128,44 +115,38 @@ class Esp32OtaUpdateHandler(
 ) {
 
     /** Sends [firmware] to [target]: over BLE when it is a MAC address, otherwise over WiFi. */
-    internal suspend fun startUpdate(firmware: ByteArray, target: String, updateState: (FirmwareUpdateState) -> Unit) =
+    internal suspend fun startUpdate(firmware: ByteArray, target: String, onEvent: (UpdateEvent) -> Unit) =
         if (isBleMacAddress(target)) {
-            startBleUpdate(firmware, target, updateState)
+            startBleUpdate(firmware, target, onEvent)
         } else {
-            startWifiUpdate(firmware, target, updateState)
+            startWifiUpdate(firmware, target, onEvent)
         }
 
-    private suspend fun startBleUpdate(
-        firmware: ByteArray,
-        address: String,
-        updateState: (FirmwareUpdateState) -> Unit,
-    ) = performUpdate(
-        firmware = firmware,
-        updateState = updateState,
-        transportFactory = {
-            environment.createBleTransport(bleScanner, bleConnectionFactory, address, dispatchers.default)
-        },
-        rebootMode = REBOOT_MODE_BLE,
-        connectionAttempts = timings.esp32Ota.bleConnectAttempts,
-        postConfirmReadinessDelayMs = 0L,
-    )
+    private suspend fun startBleUpdate(firmware: ByteArray, address: String, onEvent: (UpdateEvent) -> Unit) =
+        performUpdate(
+            firmware = firmware,
+            onEvent = onEvent,
+            transportFactory = {
+                environment.createBleTransport(bleScanner, bleConnectionFactory, address, dispatchers.default)
+            },
+            rebootMode = REBOOT_MODE_BLE,
+            connectionAttempts = timings.esp32Ota.bleConnectAttempts,
+            postConfirmReadinessDelayMs = 0L,
+        )
 
-    private suspend fun startWifiUpdate(
-        firmware: ByteArray,
-        deviceIp: String,
-        updateState: (FirmwareUpdateState) -> Unit,
-    ) = performUpdate(
-        firmware = firmware,
-        updateState = updateState,
-        transportFactory = { environment.createWifiTransport(deviceIp) },
-        rebootMode = REBOOT_MODE_WIFI,
-        connectionAttempts = timings.esp32Ota.wifiConnectAttempts,
-        postConfirmReadinessDelayMs = environment.wifiOtaReadinessDelayMs,
-    )
+    private suspend fun startWifiUpdate(firmware: ByteArray, deviceIp: String, onEvent: (UpdateEvent) -> Unit) =
+        performUpdate(
+            firmware = firmware,
+            onEvent = onEvent,
+            transportFactory = { environment.createWifiTransport(deviceIp) },
+            rebootMode = REBOOT_MODE_WIFI,
+            connectionAttempts = timings.esp32Ota.wifiConnectAttempts,
+            postConfirmReadinessDelayMs = environment.wifiOtaReadinessDelayMs,
+        )
 
     private suspend fun performUpdate(
         firmware: ByteArray,
-        updateState: (FirmwareUpdateState) -> Unit,
+        onEvent: (UpdateEvent) -> Unit,
         transportFactory: () -> UnifiedOtaProtocol,
         rebootMode: Int,
         connectionAttempts: Int,
@@ -177,7 +158,7 @@ class Esp32OtaUpdateHandler(
                 withContext(ioDispatcher) {
                     performUpdateFlow(
                         firmware,
-                        updateState,
+                        onEvent,
                         transportFactory,
                         rebootMode,
                         connectionAttempts,
@@ -188,17 +169,13 @@ class Esp32OtaUpdateHandler(
                 throw e
             } catch (e: OtaProtocolException.HashRejected) {
                 Logger.e(e) { "ESP32 OTA: Hash rejected by device" }
-                updateState(FirmwareUpdateState.Error(UiText.Resource(Res.string.firmware_update_hash_rejected)))
+                onEvent(UpdateEvent.Failed(UpdateFailure.HashRejected))
             } catch (e: OtaProtocolException) {
                 Logger.e(e) { "ESP32 OTA: Protocol error" }
-                updateState(
-                    FirmwareUpdateState.Error(UiText.Resource(Res.string.firmware_update_ota_failed, e.message ?: "")),
-                )
+                onEvent(UpdateEvent.Failed(UpdateFailure.Other(e.message.orEmpty())))
             } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
                 Logger.e(e) { "ESP32 OTA: Unexpected error" }
-                updateState(
-                    FirmwareUpdateState.Error(UiText.Resource(Res.string.firmware_update_ota_failed, e.message ?: "")),
-                )
+                onEvent(UpdateEvent.Failed(UpdateFailure.Other(e.message.orEmpty())))
             }
         } finally {
             firmwareUpdateStatusRepository.endOtaUpdate()
@@ -209,7 +186,7 @@ class Esp32OtaUpdateHandler(
     // hash → preflight (clearClientNotification + trigger + runOtaPreflight) → connect → execute.
     private suspend fun performUpdateFlow(
         firmwareBytes: ByteArray,
-        updateState: (FirmwareUpdateState) -> Unit,
+        onEvent: (UpdateEvent) -> Unit,
         transportFactory: () -> UnifiedOtaProtocol,
         rebootMode: Int,
         connectionAttempts: Int,
@@ -240,7 +217,7 @@ class Esp32OtaUpdateHandler(
             // before its scheduled reboot, so we race that signal against a bounded timeout. On rejection
             // we fail fast and leave the mesh connection intact. On timeout we preserve legacy behavior by
             // releasing the mesh transport and trying the OTA path; older firmware may be silent.
-            if (!runOtaPreflight(rebootMode, baselineMessage, updateState).continueToOtaTransport) {
+            if (!runOtaPreflight(rebootMode, baselineMessage, onEvent).continueToOtaTransport) {
                 return
             }
         } finally {
@@ -253,11 +230,11 @@ class Esp32OtaUpdateHandler(
                 attempts = connectionAttempts,
                 rebootMode = rebootMode,
                 postConfirmReadinessDelayMs = postConfirmReadinessDelayMs,
-                updateState = updateState,
+                onEvent = onEvent,
             )
 
         try {
-            executeOtaSequence(transport, firmwareBytes, sha256Hash, rebootMode, updateState)
+            executeOtaSequence(transport, firmwareBytes, sha256Hash, rebootMode, onEvent)
         } finally {
             transport.close()
         }
@@ -284,22 +261,20 @@ class Esp32OtaUpdateHandler(
         attempts: Int,
         rebootMode: Int,
         postConfirmReadinessDelayMs: Long,
-        updateState: (FirmwareUpdateState) -> Unit,
+        onEvent: (UpdateEvent) -> Unit,
     ): UnifiedOtaProtocol {
-        updateState(
-            FirmwareUpdateState.Processing(ProgressState(UiText.Resource(Res.string.firmware_update_waiting_reboot))),
-        )
+        onEvent(UpdateEvent.WaitingForReboot)
 
-        val resolution = resolvePostConfirmTransportFactory(rebootMode, transportFactory, updateState)
+        val resolution = resolvePostConfirmTransportFactory(rebootMode, transportFactory, onEvent)
         waitForPostConfirmReadiness(rebootMode, postConfirmReadinessDelayMs, resolution.readinessAlreadyWaited)
 
-        return runTransportConnectRetries(resolution.factory, attempts, rebootMode, updateState)
+        return runTransportConnectRetries(resolution.factory, attempts, rebootMode, onEvent)
     }
 
     private suspend fun resolvePostConfirmTransportFactory(
         rebootMode: Int,
         transportFactory: () -> UnifiedOtaProtocol,
-        updateState: (FirmwareUpdateState) -> Unit,
+        onEvent: (UpdateEvent) -> Unit,
     ): TransportFactoryResolution {
         // In WiFi mode the device may have picked up a different DHCP lease after rebooting into the OTA loader. Listen
         // for the loader's UDP discovery broadcast and, if one arrives, redirect the TCP transport at the discovered
@@ -308,9 +283,7 @@ class Esp32OtaUpdateHandler(
             return TransportFactoryResolution(factory = transportFactory, readinessAlreadyWaited = false)
         }
 
-        updateState(
-            FirmwareUpdateState.Processing(ProgressState(UiText.Resource(Res.string.firmware_update_searching_device))),
-        )
+        onEvent(UpdateEvent.SearchingDevice)
         val discoveredIp = environment.discoverWifiOtaDevice()
         val factory: () -> UnifiedOtaProtocol =
             if (discoveredIp != null) {
@@ -337,20 +310,14 @@ class Esp32OtaUpdateHandler(
         transportFactory: () -> UnifiedOtaProtocol,
         attempts: Int,
         rebootMode: Int,
-        updateState: (FirmwareUpdateState) -> Unit,
+        onEvent: (UpdateEvent) -> Unit,
     ): UnifiedOtaProtocol {
         var connectedTransport: UnifiedOtaProtocol? = null
         val result =
             retryWithDelay(
                 attempts = attempts,
                 retryDelayMillis = environment.otaTransportRetryDelayMs,
-                onAttempt = { i ->
-                    updateState(
-                        FirmwareUpdateState.Processing(
-                            ProgressState(UiText.Resource(Res.string.firmware_update_connecting_attempt, i, attempts)),
-                        ),
-                    )
-                },
+                onAttempt = { i -> onEvent(UpdateEvent.Connecting(i, attempts)) },
             ) {
                 val transport = transportFactory()
                 val connectResult = connectTransportAttempt(transport, rebootMode)
@@ -421,30 +388,23 @@ class Esp32OtaUpdateHandler(
         firmwareData: ByteArray,
         sha256Hash: String,
         rebootMode: Int,
-        updateState: (FirmwareUpdateState) -> Unit,
+        onEvent: (UpdateEvent) -> Unit,
     ) {
         val fileSize = firmwareData.size.toLong()
         // Start OTA handshake
-        updateState(
-            FirmwareUpdateState.Processing(ProgressState(UiText.Resource(Res.string.firmware_update_starting_ota))),
-        )
+        onEvent(UpdateEvent.StartingOta)
         transport
             .startOta(sizeBytes = fileSize, sha256Hash = sha256Hash) { status ->
                 when (status) {
                     OtaHandshakeStatus.Erasing -> {
-                        updateState(
-                            FirmwareUpdateState.Processing(
-                                ProgressState(UiText.Resource(Res.string.firmware_update_erasing)),
-                            ),
-                        )
+                        onEvent(UpdateEvent.Erasing)
                     }
                 }
             }
             .getOrThrow()
 
         // Stream firmware data
-        val uploadingMsg = UiText.Resource(Res.string.firmware_update_uploading)
-        updateState(FirmwareUpdateState.Updating(ProgressState(uploadingMsg, 0f)))
+        onEvent(UpdateEvent.Streaming(UploadImage.Application, lowSpeed = false))
         val chunkSize =
             if (rebootMode == REBOOT_MODE_BLE) {
                 BleOtaTransport.RECOMMENDED_CHUNK_SIZE
@@ -452,27 +412,16 @@ class Esp32OtaUpdateHandler(
                 WIFI_OTA_CHUNK_SIZE
             }
 
-        val throughputTracker = ThroughputTracker()
         transport
             .streamFirmware(
                 data = firmwareData,
                 chunkSize = chunkSize,
-                onProgress = { progress ->
-                    val bytesSent = (progress * firmwareData.size).toLong()
-                    throughputTracker.record(bytesSent)
-                    val details =
-                        formatTransferProgress(progress, firmwareData.size, throughputTracker.bytesPerSecond())
-                    updateState(
-                        FirmwareUpdateState.Updating(
-                            ProgressState(message = uploadingMsg, progress = progress, details = details),
-                        ),
-                    )
-                },
+                onProgress = { progress -> onEvent(UpdateEvent.Progress(progress, firmwareData.size)) },
             )
             .getOrThrow()
         Logger.i { "ESP32 OTA: Firmware stream completed" }
 
-        updateState(FirmwareUpdateState.Success())
+        onEvent(UpdateEvent.Completed(lowSpeed = false))
     }
 
     /**
@@ -502,14 +451,14 @@ class Esp32OtaUpdateHandler(
 
     /**
      * Run the OTA preflight gate. On [OtaPreflightResult.Confirmed] this releases the mesh transport (with the GATT
-     * release delay) and returns Confirmed. On rejection it emits [FirmwareUpdateState.Error] and returns the failure
-     * result so the caller can abort while preserving the cleanup artifact and mesh transport. On legacy fallback it
-     * releases the mesh transport and continues to the OTA connection attempts just as older app versions did.
+     * release delay) and returns Confirmed. On rejection it emits [UpdateEvent.Failed] and returns the failure result
+     * so the caller can abort while preserving the cleanup artifact and mesh transport. On legacy fallback it releases
+     * the mesh transport and continues to the OTA connection attempts just as older app versions did.
      */
     private suspend fun runOtaPreflight(
         rebootMode: Int,
         baselineMessage: String?,
-        updateState: (FirmwareUpdateState) -> Unit,
+        onEvent: (UpdateEvent) -> Unit,
     ): OtaPreflightResult =
         when (val preflight = awaitOtaConfirmation(environment.otaPreflightTimeoutMs, rebootMode, baselineMessage)) {
             is OtaPreflightResult.Confirmed -> {
@@ -520,11 +469,7 @@ class Esp32OtaUpdateHandler(
 
             is OtaPreflightResult.Rejected -> {
                 Logger.w { "ESP32 OTA: Firmware rejected OTA entry (${preflight.message}); mesh transport preserved" }
-                updateState(
-                    FirmwareUpdateState.Error(
-                        UiText.Resource(Res.string.firmware_update_ota_unsupported_reason, preflight.message),
-                    ),
-                )
+                onEvent(UpdateEvent.Failed(UpdateFailure.DeviceRefused(preflight.message)))
                 preflight
             }
 

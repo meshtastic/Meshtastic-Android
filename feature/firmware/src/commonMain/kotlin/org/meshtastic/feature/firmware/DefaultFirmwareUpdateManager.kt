@@ -40,8 +40,8 @@ internal enum class FirmwareUpdateRoute {
  * Default [FirmwareUpdateManager] that routes to the correct handler based on the current connection type and device
  * architecture. All handlers are KMP-ready and work on Android, Desktop, and (future) iOS.
  *
- * The BLE handlers take a prepared image from [FirmwareImageObtainer]; the returned artifact is the downloaded file the
- * caller deletes.
+ * The BLE handlers take a prepared image from [FirmwareImageObtainer] and report [UpdateStateMapper] events; the
+ * returned artifact is the downloaded file the caller deletes.
  */
 @Single
 class DefaultFirmwareUpdateManager(
@@ -75,7 +75,9 @@ class DefaultFirmwareUpdateManager(
 
             FirmwareUpdateRoute.Esp32Ota -> {
                 val obtained = imageObtainer.esp32(release, hardware, firmwareUri, updateState)
-                obtained.image?.let { esp32OtaUpdateHandler.startUpdate(it, target, updateState) }
+                obtained.image?.let {
+                    esp32OtaUpdateHandler.startUpdate(it, target, UpdateStateMapper(updateState)::onEvent)
+                }
                 obtained.artifact
             }
         }
@@ -102,7 +104,9 @@ class DefaultFirmwareUpdateManager(
     ): FirmwareArtifact? = radioOperationLock.withOperation(RadioOperation.FirmwareUpdate) {
         check(radioPrefs.isBle() && hardware.isNrf52Arc) { "BLE bootloader upgrade needs an nRF52 node on BLE" }
         val obtained = imageObtainer.nordicBootloaderUpgrade(release, hardware, bootloader, updateState)
-        obtained.image?.let { secureDfuHandler.upgradeBootloader(it, address, bootloader, updateState) }
+        obtained.image?.let {
+            secureDfuHandler.upgradeBootloader(it, address, bootloader, UpdateStateMapper(updateState)::onEvent)
+        }
         obtained.artifact
     }
 
@@ -114,7 +118,7 @@ class DefaultFirmwareUpdateManager(
         firmwareUri: CommonUri?,
     ): FirmwareArtifact? {
         val obtained = imageObtainer.nordicDfu(release, hardware, firmwareUri, updateState)
-        obtained.image?.let { secureDfuHandler.startUpdate(it, target, updateState) }
+        obtained.image?.let { secureDfuHandler.startUpdate(it, target, UpdateStateMapper(updateState)::onEvent) }
         return obtained.artifact
     }
 

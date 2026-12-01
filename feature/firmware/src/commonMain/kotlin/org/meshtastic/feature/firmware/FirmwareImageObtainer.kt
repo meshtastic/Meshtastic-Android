@@ -37,7 +37,6 @@ import org.meshtastic.feature.firmware.ota.dfu.DfuException
 import org.meshtastic.feature.firmware.ota.dfu.DfuZipPackage
 import org.meshtastic.feature.firmware.ota.dfu.parseBootloaderDfuZipEntries
 import org.meshtastic.feature.firmware.ota.dfu.parseDfuZipEntries
-import org.meshtastic.feature.firmware.ota.dfu.toErrorState
 import org.meshtastic.feature.firmware.ota.downloadWithProgress
 
 /** An image ready for an update handler, or null when obtaining it failed and the failure was reported. */
