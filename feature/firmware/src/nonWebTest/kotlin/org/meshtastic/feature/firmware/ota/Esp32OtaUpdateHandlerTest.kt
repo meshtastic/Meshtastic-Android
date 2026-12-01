@@ -29,6 +29,7 @@ import org.meshtastic.core.testing.FakeNodeRepository
 import org.meshtastic.core.testing.FakeRadioController
 import org.meshtastic.core.testing.TestDataFactory
 import org.meshtastic.feature.firmware.FirmwareUpdateState
+import org.meshtastic.feature.firmware.RadioMeshLink
 import org.meshtastic.feature.firmware.UpdateStateMapper
 import org.meshtastic.proto.ClientNotification
 import kotlin.test.Test
@@ -72,8 +73,7 @@ class Esp32OtaUpdateHandlerTest {
         firmwareUpdateStatusRepository: FirmwareUpdateStatusRepository,
         environment: TestEsp32OtaUpdateEnvironment,
     ): Esp32OtaUpdateHandler = Esp32OtaUpdateHandler(
-        radioController = radioController,
-        nodeRepository = nodeRepository,
+        meshLink = RadioMeshLink(radioController, nodeRepository),
         firmwareUpdateStatusRepository = firmwareUpdateStatusRepository,
         environment = environment,
         bleScanner = mock(MockMode.autofill),

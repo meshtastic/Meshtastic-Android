@@ -31,10 +31,12 @@ import org.meshtastic.core.model.SoftDeviceVariant
 import org.meshtastic.core.testing.FakeBleConnection
 import org.meshtastic.core.testing.FakeBleConnectionFactory
 import org.meshtastic.core.testing.FakeBleDevice
+import org.meshtastic.core.testing.FakeNodeRepository
 import org.meshtastic.core.testing.FakeRadioController
 import org.meshtastic.feature.firmware.BootloaderDfuZip
 import org.meshtastic.feature.firmware.BootloaderUpgradeImages
 import org.meshtastic.feature.firmware.FirmwareUpdateState
+import org.meshtastic.feature.firmware.RadioMeshLink
 import org.meshtastic.feature.firmware.UpdateStateMapper
 import org.meshtastic.feature.firmware.toErrorState
 import kotlin.test.Test
@@ -100,7 +102,7 @@ class SecureDfuHandlerTest {
             }
         val handler =
             SecureDfuHandler(
-                radioController = radio,
+                meshLink = RadioMeshLink(radio, FakeNodeRepository()),
                 bleScanner = scanner,
                 bleConnectionFactory = FakeBleConnectionFactory(connection),
                 dispatchers = dispatchers,
