@@ -14,42 +14,26 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-package org.meshtastic.feature.firmware.ota
+package org.meshtastic.feature.firmware
 
 import dev.mokkery.MockMode
 import dev.mokkery.mock
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
-import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.model.DeviceHardware
 import org.meshtastic.core.model.FirmwareRelease
-import org.meshtastic.core.repository.FirmwareUpdateStatusRepository
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.UiText
 import org.meshtastic.core.resources.firmware_update_transfer_percent
-import org.meshtastic.core.testing.FakeNodeRepository
-import org.meshtastic.core.testing.FakeRadioController
-import org.meshtastic.feature.firmware.FirmwareArtifact
-import org.meshtastic.feature.firmware.FirmwareFileHandler
-import org.meshtastic.feature.firmware.FirmwareRetriever
-import org.meshtastic.feature.firmware.FirmwareUpdateState
-import org.meshtastic.feature.firmware.ota.dfu.SecureDfuHandler
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** The download step of the ESP32 and Nordic handlers, which resolves compose resources and so runs on the JVM. */
+/** The download step for ESP32 and Nordic images, which resolves compose resources and so runs on the JVM. */
 class DownloadProgressDetailTest {
 
     private val release = FirmwareRelease(id = "v2.7.17", title = "test")
     private val fileHandler: FirmwareFileHandler = mock(MockMode.autofill)
-    private val dispatchers =
-        CoroutineDispatchers(
-            io = Dispatchers.Unconfined,
-            main = Dispatchers.Unconfined,
-            default = Dispatchers.Unconfined,
-        )
 
-    /** Reports a quarter of the download, then finds no file, so each handler stops right after its download step. */
+    /** Reports a quarter of the download, then finds no file, so obtaining stops right after the download step. */
     private val retriever =
         object : FirmwareRetriever(fileHandler) {
             override suspend fun retrieveEsp32Firmware(
@@ -73,39 +57,20 @@ class DownloadProgressDetailTest {
 
     @Test
     fun `ESP32 download progress is a translated percentage`() = runTest {
-        val handler =
-            Esp32OtaUpdateHandler(
-                firmwareRetriever = retriever,
-                firmwareFileHandler = fileHandler,
-                radioController = FakeRadioController(),
-                nodeRepository = FakeNodeRepository(),
-                firmwareUpdateStatusRepository = FirmwareUpdateStatusRepository(),
-                environment = DefaultEsp32OtaUpdateEnvironment(),
-                bleScanner = mock(MockMode.autofill),
-                bleConnectionFactory = mock(MockMode.autofill),
-                dispatchers = dispatchers,
-            )
         val states = mutableListOf<FirmwareUpdateState>()
 
-        handler.startUpdate(release, ESP32, target = BLE_ADDRESS, updateState = states::add, firmwareUri = null)
+        FirmwareImageObtainer(retriever, fileHandler)
+            .esp32(release, ESP32, firmwareUri = null, updateState = states::add)
 
         assertEquals(listOf(percentDetail(25)), states.downloadDetails())
     }
 
     @Test
     fun `Nordic DFU download progress is a translated percentage`() = runTest {
-        val handler =
-            SecureDfuHandler(
-                firmwareRetriever = retriever,
-                firmwareFileHandler = fileHandler,
-                radioController = FakeRadioController(),
-                bleScanner = mock(MockMode.autofill),
-                bleConnectionFactory = mock(MockMode.autofill),
-                dispatchers = dispatchers,
-            )
         val states = mutableListOf<FirmwareUpdateState>()
 
-        handler.startUpdate(release, NRF52, target = BLE_ADDRESS, updateState = states::add, firmwareUri = null)
+        FirmwareImageObtainer(retriever, fileHandler)
+            .nordicDfu(release, NRF52, firmwareUri = null, updateState = states::add)
 
         assertEquals(listOf(percentDetail(25)), states.downloadDetails())
     }
@@ -117,7 +82,6 @@ class DownloadProgressDetailTest {
 
     private companion object {
         const val QUARTER = 0.25f
-        const val BLE_ADDRESS = "AA:BB:CC:DD:EE:FF"
         val ESP32 = DeviceHardware(hwModelSlug = "HELTEC_V3", platformioTarget = "heltec-v3", architecture = "esp32-s3")
         val NRF52 = DeviceHardware(hwModelSlug = "RAK4631", platformioTarget = "rak4631", architecture = "nrf52840")
     }
