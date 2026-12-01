@@ -27,6 +27,7 @@ import org.meshtastic.core.repository.isBle
 import org.meshtastic.core.repository.isSerial
 import org.meshtastic.core.repository.isTcp
 import org.meshtastic.feature.firmware.ota.Esp32OtaUpdateHandler
+import org.meshtastic.feature.firmware.ota.UpdateEvent
 import org.meshtastic.feature.firmware.ota.dfu.SecureDfuHandler
 
 /** Which update path a connection and device architecture take. */
@@ -40,8 +41,8 @@ internal enum class FirmwareUpdateRoute {
  * Default [FirmwareUpdateManager] that routes to the correct handler based on the current connection type and device
  * architecture. All handlers are KMP-ready and work on Android, Desktop, and (future) iOS.
  *
- * The BLE handlers take a prepared image from [FirmwareImageObtainer] and report [UpdateStateMapper] events; the
- * returned artifact is the downloaded file the caller deletes.
+ * The BLE handlers take a prepared image from [FirmwareImageObtainer] and report [UpdateEvent]s through an
+ * [UpdateStateMapper]; the returned artifact is the downloaded file the caller deletes.
  */
 @Single
 class DefaultFirmwareUpdateManager(
