@@ -504,6 +504,8 @@
     <string name="download">下载</string>
     <string name="duplicated_public_key_title">检测到重复公钥</string>
     <!-- DURATION -->
+    <string name="duration_value_label_milliseconds">毫秒</string>
+    <string name="duration_value_label_seconds">秒数。</string>
     <string name="dynamic">动态</string>
     <string name="easily_set_up_private_mesh_networks">轻松建立私人网格网络，以便在偏远地区进行安全和可靠的通信。</string>
     <string name="edit">编辑</string>

@@ -322,6 +322,8 @@
     <string name="download">Завантажити</string>
     <string name="duplicated_public_key_title">Виявлено дублікат публічного ключа</string>
     <!-- DURATION -->
+    <string name="duration_value_label_milliseconds">Мілісекунди</string>
+    <string name="duration_value_label_seconds">Секунд</string>
     <string name="dynamic">Динамічна</string>
     <string name="easily_set_up_private_mesh_networks">Легко налаштовуйте приватні mesh-мережі для безпечного та надійного зв'язку у віддалених районах.</string>
     <string name="edit">Редагувати</string>

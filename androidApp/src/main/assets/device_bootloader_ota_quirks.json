@@ -274,6 +274,14 @@
       "softDevice": "6.1.1"
     },
     {
+      "hwModel": 135,
+      "hwModelSlug": "T_IMPULSE_PLUS",
+      "platformioTargets": [
+        "t-impulse-plus"
+      ],
+      "softDevice": "6.1.1"
+    },
+    {
       "hwModel": 136,
       "hwModelSlug": "T_ECHO_CARD",
       "platformioTargets": [

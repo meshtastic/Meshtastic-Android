@@ -428,6 +428,8 @@ You can find detailed instructions and documentation on the official Meshtastic 
     <string name="download">下載</string>
     <string name="duplicated_public_key_title">偵測到重複的公鑰</string>
     <!-- DURATION -->
+    <string name="duration_value_label_milliseconds">毫秒</string>
+    <string name="duration_value_label_seconds">秒</string>
     <string name="dynamic">動態</string>
     <string name="easily_set_up_private_mesh_networks">輕鬆設定私有網狀網絡，以實現偏遠地區安全可靠的通訊。</string>
     <string name="edit">編輯</string>

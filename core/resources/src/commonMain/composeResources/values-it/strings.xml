@@ -499,6 +499,8 @@
     <string name="download">Scarica</string>
     <string name="duplicated_public_key_title">Rilevata chiave pubblica duplicata</string>
     <!-- DURATION -->
+    <string name="duration_value_label_milliseconds">Millisecondi</string>
+    <string name="duration_value_label_seconds">Secondi</string>
     <string name="dynamic">Dinamico</string>
     <string name="easily_set_up_private_mesh_networks">Crea reti mesh private in modo semplice per connessioni sicure e affidabili in zone remote.</string>
     <string name="edit">Modifica</string>

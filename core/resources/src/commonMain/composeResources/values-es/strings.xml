@@ -221,6 +221,8 @@
     <string name="done">Hecho</string>
     <string name="download">Descarga</string>
     <!-- DURATION -->
+    <string name="duration_value_label_milliseconds">Milisegundos</string>
+    <string name="duration_value_label_seconds">Segundos</string>
     <string name="dynamic">Dinámico</string>
     <string name="edit">Editar</string>
     <string name="eight_hours">8 Horas</string>
