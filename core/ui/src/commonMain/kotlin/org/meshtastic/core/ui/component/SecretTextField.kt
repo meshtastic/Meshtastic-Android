@@ -36,8 +36,8 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.KeyboardType
 
 /**
- * A [TextFieldState] for a caller that holds its text as a plain String. [value] stays the source of truth: edits
- * reach [onValueChange], and a [value] the caller changes on its own (a reset, a config load) replaces the text. A
+ * A [TextFieldState] for a caller that holds its text as a plain String. [value] stays the source of truth: edits reach
+ * [onValueChange], and a [value] the caller changes on its own (a reset, a config load) replaces the text. A
  * state-based field cannot drop an edit by ignoring the callback, so limits belong in an [InputTransformation].
  */
 @Composable

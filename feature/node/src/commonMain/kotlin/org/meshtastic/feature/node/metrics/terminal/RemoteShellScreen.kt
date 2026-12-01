@@ -393,7 +393,7 @@ private fun CommandComposer(composer: String, history: List<String>, masked: Boo
 
 /** The command line: a plain field, swapped for a secure one at a password prompt with focus carried across. */
 @Composable
-private fun ComposerField(composer: String, masked: Boolean, actions: ComposerActions, modifier: Modifier) {
+private fun ComposerField(composer: String, masked: Boolean, actions: ComposerActions, modifier: Modifier = Modifier) {
     val state = rememberSyncedTextFieldState(composer, actions.onChange)
     val focusRequester = remember { FocusRequester() }
     var focused by remember { mutableStateOf(false) }
@@ -417,7 +417,11 @@ private fun ComposerField(composer: String, masked: Boolean, actions: ComposerAc
             placeholder = placeholder,
             textStyle = textStyle,
             keyboardOptions =
-            KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Password, imeAction = ImeAction.Send),
+            KeyboardOptions(
+                autoCorrectEnabled = false,
+                keyboardType = KeyboardType.Password,
+                imeAction = ImeAction.Send,
+            ),
             onKeyboardAction = onKeyboardAction,
         )
     } else {
