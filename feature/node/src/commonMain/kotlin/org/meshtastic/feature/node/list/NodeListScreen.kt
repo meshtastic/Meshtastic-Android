@@ -291,8 +291,8 @@ fun NodeListScreen(
                 LocalNodeContextMenu(
                     expanded = expanded && ownItems.any,
                     onDismiss = { expanded = false },
-                    onUpdateStatus = onEditStatusMessage.takeIf { ownItems.updateStatus },
-                    onEditName = onEditName.takeIf { ownItems.editName },
+                    onUpdateStatus = { leaveList(onEditStatusMessage) }.takeIf { ownItems.updateStatus },
+                    onEditName = { leaveList(onEditName) }.takeIf { ownItems.editName },
                     onShareContact = { showShareContact = true }.takeIf { ownItems.shareContact },
                 )
             } else {
