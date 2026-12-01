@@ -45,7 +45,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.model.DeviceLink
@@ -88,9 +87,8 @@ fun DeviceLinksSection(links: List<DeviceLink>, modifier: Modifier = Modifier) {
             ) {
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.titleLarge,
+                    style = MaterialTheme.typography.titleLargeEmphasized,
                     color = colorScheme.primary,
-                    fontWeight = FontWeight.Bold,
                     modifier = Modifier.weight(1f).semantics { heading() },
                 )
                 Icon(
@@ -132,8 +130,8 @@ private fun DeviceLinkRow(link: DeviceLink) {
     ) {
         Text(
             text = label,
-            style = if (prominent) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.bodyMedium,
-            fontWeight = if (prominent) FontWeight.SemiBold else FontWeight.Normal,
+            style =
+            if (prominent) MaterialTheme.typography.bodyLargeEmphasized else MaterialTheme.typography.bodyMedium,
             color = colorScheme.onSurface,
             modifier = Modifier.weight(1f),
         )

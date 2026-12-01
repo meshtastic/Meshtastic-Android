@@ -32,7 +32,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.common.util.NumberFormatter
@@ -99,7 +98,7 @@ private fun PresetHeader(result: DiscoveryPresetResultEntity, rank: Int?, isTied
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(text = result.presetName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text(text = result.presetName, style = MaterialTheme.typography.titleMediumEmphasized)
             if (rank != null) {
                 val rankLabel = if (isTied) "#$rank (tied)" else "#$rank"
                 val rankColor =
@@ -172,7 +171,7 @@ private fun MetricChip(label: String, value: String, modifier: Modifier = Modifi
         modifier = modifier.fillMaxWidth().padding(vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(text = value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        Text(text = value, style = MaterialTheme.typography.titleLargeEmphasized)
         Text(
             text = label,
             style = MaterialTheme.typography.bodySmall,

@@ -265,7 +265,7 @@ private fun CompassDial(
 
     val textMeasurer = rememberTextMeasurer()
     val cardinalStyle = TextStyle(fontSize = 24.sp, fontWeight = FontWeight.Bold)
-    val degreeStyle = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Medium)
+    val degreeStyle = MaterialTheme.typography.labelMedium
 
     Canvas(modifier = modifier) {
         val center = Offset(size.width / 2f, size.height / 2f)

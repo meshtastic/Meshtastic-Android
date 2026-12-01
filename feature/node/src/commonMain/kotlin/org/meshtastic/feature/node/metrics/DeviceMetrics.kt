@@ -43,7 +43,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -452,7 +451,6 @@ private fun DeviceMetricsCard(
                 Text(
                     text = timeTextOverride ?: DateFormatter.formatDateTime(time),
                     style = MaterialTheme.typography.titleMediumEmphasized,
-                    fontWeight = FontWeight.Bold,
                 )
 
                 Row(verticalAlignment = Alignment.CenterVertically) {

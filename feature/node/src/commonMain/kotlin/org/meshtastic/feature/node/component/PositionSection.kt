@@ -81,7 +81,6 @@ internal fun PositionInlineContent(
         Spacer(Modifier.width(6.dp))
         Text(
             text = stringResource(Res.string.open_compass),
-            style = MaterialTheme.typography.labelLarge,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -97,7 +96,6 @@ internal fun PositionInlineContent(
             Spacer(Modifier.width(6.dp))
             Text(
                 text = stringResource(Res.string.mesh_hud_open),
-                style = MaterialTheme.typography.labelLarge,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -115,7 +113,6 @@ internal fun PositionInlineContent(
             Spacer(Modifier.width(6.dp))
             Text(
                 text = stringResource(Res.string.site_planner_estimate),
-                style = MaterialTheme.typography.labelLarge,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )

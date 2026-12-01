@@ -137,7 +137,7 @@ fun MapReportingPreference(
                     Text(
                         text = "± ${precisionMeters?.toDistanceString(unit).orEmpty()}",
                         modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
-                        fontSize = MaterialTheme.typography.bodyLarge.fontSize,
+                        style = MaterialTheme.typography.bodyLarge,
                         overflow = TextOverflow.Companion.Ellipsis,
                         maxLines = 1,
                     )
