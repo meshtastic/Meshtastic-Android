@@ -115,6 +115,7 @@ import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.core.ui.icon.Send
 import org.meshtastic.core.ui.icon.Warning
 import org.meshtastic.core.ui.theme.AppTheme
+import org.meshtastic.core.ui.util.LocalTvMode
 import org.meshtastic.core.ui.util.createClipEntry
 import org.meshtastic.core.ui.util.isFromSoftKeyboard
 import org.meshtastic.feature.messaging.component.ActionModeTopBar
@@ -930,13 +931,34 @@ internal fun MessageInput(
 
     var isFocused by remember { mutableStateOf(false) }
 
+    val sendButton: @Composable () -> Unit = {
+        // Colour, not just enablement, carries "this will send" — a greyed-out icon reads as broken rather
+        // than as waiting for input.
+        val sendEnabled = isEnabled && (canSend || mentionActive)
+        IconButton(onClick = onSendAction, enabled = sendEnabled) {
+            Icon(
+                imageVector = MeshtasticIcons.Send,
+                contentDescription = stringResource(Res.string.send),
+                tint =
+                if (sendEnabled) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+            )
+        }
+    }
+    // D-pad focus search looks beyond the focused field's edge, so a trailing icon inside the field is unreachable.
+    val tvMode = LocalTvMode.current
+
     Column(modifier = modifier.fillMaxWidth()) {
         if (mentionActive) {
             MentionSuggestions(suggestions = suggestions, onPick = ::insertMention)
         }
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         OutlinedTextField(
             modifier =
-            Modifier.fillMaxWidth()
+            Modifier.weight(1f)
                 .padding(horizontal = 8.dp, vertical = 4.dp)
                 .onFocusChanged { isFocused = it.isFocused }
                 // Tunnel phase, not bubble: a multi-line field consumes Enter to insert its newline, so an
@@ -986,24 +1008,10 @@ internal fun MessageInput(
             // The current approach (show error, disable send) is generally preferred for UX.
             // If strict real-time byte trimming is required, it needs careful handling of
             // cursor position and multi-byte characters, likely outside simple inputTransformation.
-            trailingIcon = {
-                // Colour, not just enablement, carries "this will send" — a greyed-out icon reads as broken rather
-                // than as waiting for input.
-                val sendEnabled = isEnabled && (canSend || mentionActive)
-                IconButton(onClick = onSendAction, enabled = sendEnabled) {
-                    Icon(
-                        imageVector = MeshtasticIcons.Send,
-                        contentDescription = stringResource(Res.string.send),
-                        tint =
-                        if (sendEnabled) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                    )
-                }
-            },
+            trailingIcon = sendButton.takeUnless { tvMode },
         )
+        if (tvMode) sendButton()
+        }
         // Markdown formatting toolbar — shown once the field is focused and holds enough text to format (iOS parity).
         if (isEnabled && isFocused && currentText.length >= FORMATTING_TOOLBAR_MIN_CHARS) {
             FormattingToolbar(state = textFieldState, modifier = Modifier.padding(horizontal = 8.dp))

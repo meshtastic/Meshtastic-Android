@@ -744,7 +744,8 @@ fun MapView(
     Box(modifier = modifier) {
         GoogleMap(
             mapColorScheme = mapColorScheme,
-            modifier = Modifier.fillMaxSize().onSizeChanged { mapSize = it },
+            modifier =
+            Modifier.fillMaxSize().onSizeChanged { mapSize = it }.then(rememberMapDpadModifier(cameraPositionState)),
             cameraPositionState = cameraPositionState,
             uiSettings =
             MapUiSettings(
