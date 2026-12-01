@@ -20,8 +20,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.KeyboardActionScope
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.KeyboardActionHandler
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -39,7 +41,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusEvent
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.stringResource
@@ -220,39 +221,21 @@ fun EditTextPreference(
     // [modifier] lands on the wrapping column, so a caller that needs the text field itself focused passes one here.
     focusRequester: FocusRequester? = null,
     trailingIcon: (@Composable () -> Unit)? = null,
-    visualTransformation: VisualTransformation = VisualTransformation.None,
+    // Non-null makes this a single-line secret field, its text shown only while this is true.
+    passwordRevealed: Boolean? = null,
     multiline: Boolean = false,
 ) {
     var isFocused by remember { mutableStateOf(false) }
 
     Column(modifier = modifier.fillMaxWidth().padding(8.dp)) {
-        OutlinedTextField(
-            modifier =
+        val fieldModifier =
             Modifier.fillMaxWidth()
                 .then(focusRequester?.let { Modifier.focusRequester(it) } ?: Modifier)
                 .onFocusEvent {
                     isFocused = it.isFocused
                     onFocusChanged(it)
-                },
-            value = value,
-            singleLine = !multiline,
-            maxLines = if (multiline) 5 else 1,
-            enabled = enabled,
-            isError = isError,
-            onValueChange = {
-                if (maxSize > 0) {
-                    if (it.encodeToByteArray().size <= maxSize) {
-                        onValueChanged(it)
-                    }
-                } else {
-                    onValueChanged(it)
                 }
-            },
-            label = { Text(title) },
-            keyboardOptions = keyboardOptions,
-            keyboardActions = keyboardActions,
-            visualTransformation = visualTransformation,
-            trailingIcon =
+        val fieldTrailingIcon: (@Composable () -> Unit)? =
             if (trailingIcon != null) {
                 { trailingIcon() }
             } else if (isError) {
@@ -265,8 +248,44 @@ fun EditTextPreference(
                 }
             } else {
                 null
-            },
-        )
+            }
+        if (passwordRevealed != null) {
+            SecretTextField(
+                value = value,
+                onValueChange = onValueChanged,
+                revealed = passwordRevealed,
+                modifier = fieldModifier,
+                enabled = enabled,
+                label = { Text(title) },
+                trailingIcon = fieldTrailingIcon,
+                isError = isError,
+                inputTransformation = if (maxSize > 0) utf8ByteLimit(maxSize) else null,
+                keyboardOptions = keyboardOptions,
+                onKeyboardAction = keyboardActions.doneHandler(),
+            )
+        } else {
+            OutlinedTextField(
+                modifier = fieldModifier,
+                value = value,
+                singleLine = !multiline,
+                maxLines = if (multiline) 5 else 1,
+                enabled = enabled,
+                isError = isError,
+                onValueChange = {
+                    if (maxSize > 0) {
+                        if (it.encodeToByteArray().size <= maxSize) {
+                            onValueChanged(it)
+                        }
+                    } else {
+                        onValueChanged(it)
+                    }
+                },
+                label = { Text(title) },
+                keyboardOptions = keyboardOptions,
+                keyboardActions = keyboardActions,
+                trailingIcon = fieldTrailingIcon,
+            )
+        }
         if (summary != null) {
             Text(
                 text = summary,
@@ -280,6 +299,17 @@ fun EditTextPreference(
         if (showByteCounter(valueBytes, maxSize, counterVisibleWithinBytes, isFocused)) {
             ByteCounter(valueBytes = valueBytes, maxSize = maxSize, isError = isError)
         }
+    }
+}
+
+/** A state-based field hands its action handler the default action as a lambda; [KeyboardActions] wants a scope. */
+private fun KeyboardActions.doneHandler(): KeyboardActionHandler? = onDone?.let { onDone ->
+    KeyboardActionHandler { performDefault ->
+        val scope =
+            object : KeyboardActionScope {
+                override fun defaultKeyboardAction(imeAction: ImeAction) = performDefault()
+            }
+        scope.onDone()
     }
 }
 

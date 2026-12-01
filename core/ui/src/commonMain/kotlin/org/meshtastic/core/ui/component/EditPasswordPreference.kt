@@ -28,8 +28,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.tooling.preview.Preview
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.resources.Res
@@ -63,7 +61,7 @@ fun EditPasswordPreference(
         keyboardActions = keyboardActions,
         onValueChanged = { onValueChanged(it) },
         onFocusChanged = {},
-        visualTransformation = if (isPasswordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+        passwordRevealed = isPasswordVisible,
         trailingIcon = {
             IconToggleButton(checked = isPasswordVisible, onCheckedChange = { isPasswordVisible = it }) {
                 Icon(
