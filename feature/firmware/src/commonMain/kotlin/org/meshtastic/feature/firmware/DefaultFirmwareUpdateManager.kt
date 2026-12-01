@@ -28,6 +28,7 @@ import org.meshtastic.core.repository.isSerial
 import org.meshtastic.core.repository.isTcp
 import org.meshtastic.feature.firmware.ota.Esp32OtaUpdateHandler
 import org.meshtastic.feature.firmware.ota.UpdateEvent
+import org.meshtastic.feature.firmware.ota.dfu.DfuJob
 import org.meshtastic.feature.firmware.ota.dfu.SecureDfuHandler
 
 /** Which update path a connection and device architecture take. */
@@ -106,7 +107,8 @@ class DefaultFirmwareUpdateManager(
         check(radioPrefs.isBle() && hardware.isNrf52Arc) { "BLE bootloader upgrade needs an nRF52 node on BLE" }
         val obtained = imageObtainer.nordicBootloaderUpgrade(release, hardware, bootloader, updateState)
         obtained.image?.let {
-            secureDfuHandler.upgradeBootloader(it, address, bootloader, UpdateStateMapper(updateState)::onEvent)
+            val job = DfuJob.BootloaderUpgrade(it, bootloader)
+            secureDfuHandler.update(job, address, UpdateStateMapper(updateState)::onEvent)
         }
         obtained.artifact
     }
@@ -119,7 +121,9 @@ class DefaultFirmwareUpdateManager(
         firmwareUri: CommonUri?,
     ): FirmwareArtifact? {
         val obtained = imageObtainer.nordicDfu(release, hardware, firmwareUri, updateState)
-        obtained.image?.let { secureDfuHandler.startUpdate(it, target, UpdateStateMapper(updateState)::onEvent) }
+        obtained.image?.let {
+            secureDfuHandler.update(DfuJob.Application(it), target, UpdateStateMapper(updateState)::onEvent)
+        }
         return obtained.artifact
     }
 

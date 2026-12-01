@@ -109,7 +109,9 @@ class SecureDfuHandlerTest {
             )
         val states = mutableListOf<FirmwareUpdateState>()
 
-        runBlocking { handler.upgradeBootloader(images, target, asset, UpdateStateMapper(states::add)::onEvent) }
+        runBlocking {
+            handler.update(DfuJob.BootloaderUpgrade(images, asset), target, UpdateStateMapper(states::add)::onEvent)
+        }
         return states
     }
 
