@@ -43,32 +43,14 @@ import kotlinx.coroutines.flow.drop
 private const val MAX_PENDING_ECHOES = 64
 
 /**
- * A value-and-callback secret field over [OutlinedSecureTextField], masked with bullets unless [revealed].
+ * A [TextFieldState] for a caller that holds its text as a String and takes edits through [onValueChange].
  *
- * The field owns its text. A new [value] replaces it only when it is not one of the field's own edits coming back, so a
+ * The state owns its text. A new [value] replaces it only when it is not one of the state's own edits coming back, so a
  * caller whose state lags the typing (a `StateFlow` collected in composition) cannot overwrite keystrokes with a stale
- * value. Cut and copy are disabled, as they were for `PasswordVisualTransformation`.
- *
- * @param maxBytes rejects any edit that would make the UTF-8 encoding longer than this; 0 means no limit.
+ * value.
  */
 @Composable
-fun PasswordTextField(
-    value: String,
-    onValueChange: (String) -> Unit,
-    revealed: Boolean,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-    isError: Boolean = false,
-    label: (@Composable () -> Unit)? = null,
-    placeholder: (@Composable () -> Unit)? = null,
-    trailingIcon: (@Composable () -> Unit)? = null,
-    supportingText: (@Composable () -> Unit)? = null,
-    textStyle: TextStyle = LocalTextStyle.current,
-    maxBytes: Int = 0,
-    keyboardOptions: KeyboardOptions =
-        KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Password),
-    onKeyboardAction: KeyboardActionHandler? = null,
-) {
+fun rememberCallerTextFieldState(value: String, onValueChange: (String) -> Unit): TextFieldState {
     // Not saveable: the caller's state is the source of truth, and a secret has no business in the saved-state bundle.
     val state = remember { TextFieldState(value) }
     val pendingEchoes = remember { ArrayDeque<String>() }
@@ -104,9 +86,36 @@ fun PasswordTextField(
             }
         }
     }
+    return state
+}
 
+/**
+ * A value-and-callback secret field over [OutlinedSecureTextField], masked with bullets unless [revealed], kept in step
+ * with its caller by [rememberCallerTextFieldState]. Cut and copy are disabled, as they were for
+ * `PasswordVisualTransformation`.
+ *
+ * @param maxBytes rejects any edit that would make the UTF-8 encoding longer than this; 0 means no limit.
+ */
+@Composable
+fun PasswordTextField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    revealed: Boolean,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    isError: Boolean = false,
+    label: (@Composable () -> Unit)? = null,
+    placeholder: (@Composable () -> Unit)? = null,
+    trailingIcon: (@Composable () -> Unit)? = null,
+    supportingText: (@Composable () -> Unit)? = null,
+    textStyle: TextStyle = LocalTextStyle.current,
+    maxBytes: Int = 0,
+    keyboardOptions: KeyboardOptions =
+        KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Password),
+    onKeyboardAction: KeyboardActionHandler? = null,
+) {
     OutlinedSecureTextField(
-        state = state,
+        state = rememberCallerTextFieldState(value, onValueChange),
         modifier = modifier,
         enabled = enabled,
         textStyle = textStyle,
