@@ -57,8 +57,8 @@ profileinstaller = "1.4.1"
 androidx-uiautomator = "2.4.1"
 
 # Compose Multiplatform
-compose-multiplatform = "1.13.0-rc01"
-compose-multiplatform-material3 = "1.13.0-rc01"
+compose-multiplatform = "1.13.0"
+compose-multiplatform-material3 = "1.13.0"
 # `androidx-compose-bom-aligned` tracks androidx.compose.{runtime,ui,foundation,animation}
 # artifacts that ship in lockstep with CMP. Kept as a separate version ref so Renovate
 # can bump androidx releases (which often land first) without dragging the
