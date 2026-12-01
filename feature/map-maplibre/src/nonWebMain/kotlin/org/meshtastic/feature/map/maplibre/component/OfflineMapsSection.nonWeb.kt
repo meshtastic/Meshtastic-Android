@@ -78,14 +78,7 @@ import org.meshtastic.core.ui.icon.PlayArrow
 import org.meshtastic.feature.map.maplibre.tileCount
 import kotlin.math.roundToInt
 
-/** What the map must tell the offline sheet: which style to pack, and which region is on screen. */
-internal class OfflineMapTarget(
-    val styleUrl: String?,
-    val bounds: () -> BoundingBox?,
-    val zoom: () -> Double,
-    /** Moves the map onto a downloaded region, so a pack in the list can actually be gone to. */
-    val showRegion: (BoundingBox) -> Unit,
-)
+internal actual val offlineTerrainAvailable: Boolean = true
 
 /**
  * Offline downloads, as a section of the layers sheet.
@@ -94,7 +87,7 @@ internal class OfflineMapTarget(
  * `BaseStyle.Empty` and so has no style URL to pack.
  */
 @Composable
-internal fun OfflineMapsSection(target: OfflineMapTarget, onShowRegion: (BoundingBox) -> Unit) {
+internal actual fun OfflineMapsSection(target: OfflineMapTarget, onShowRegion: (BoundingBox) -> Unit) {
     // Offline storage hangs off the runtime. The default runtime is the one every map here uses, so its packs are
     // the ones the user sees on the map.
     val manager = DefaultMapRuntime.instance.offlineStorage

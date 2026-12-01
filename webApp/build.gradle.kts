@@ -123,7 +123,9 @@ kotlin {
             implementation(projects.core.ble)
             implementation(projects.appShell)
 
-            // The feature modules with a wasmJs target. maplibre-compose publishes no wasmJs variant, so no map.
+            // The feature modules with a wasmJs target.
+            implementation(projects.feature.map)
+            implementation(projects.feature.mapMaplibre)
             implementation(projects.feature.settings)
             implementation(projects.feature.node)
             implementation(projects.feature.messaging)

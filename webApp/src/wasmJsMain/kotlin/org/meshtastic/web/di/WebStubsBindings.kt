@@ -69,7 +69,11 @@ import org.meshtastic.web.platform.WebLocationRepository
 import org.meshtastic.web.platform.WebLocationService
 import org.meshtastic.web.platform.WebMeshLocationManager
 import org.meshtastic.web.platform.WebPhoneLocationProvider
+import org.meshtastic.feature.map.hud.CameraPoseProvider
+import org.meshtastic.feature.map.hud.PhonePressureProvider
+import org.meshtastic.web.stub.NoopCameraPoseProvider
 import org.meshtastic.web.stub.NoopLocaleChangeNotifier
+import org.meshtastic.web.stub.NoopPhonePressureProvider
 import org.meshtastic.web.stub.NoopLockdownPassphraseStore
 import org.meshtastic.web.stub.NoopSecurityKeyBackupStore
 import org.meshtastic.web.stub.NoopServiceDiscovery
@@ -107,6 +111,14 @@ object WebStubsBindings {
     @Provides
     @SingleIn(AppScope::class)
     fun provideMagneticFieldProvider(): MagneticFieldProvider = NoopMagneticFieldProvider()
+
+    @Provides
+    @SingleIn(AppScope::class)
+    fun provideCameraPoseProvider(): CameraPoseProvider = NoopCameraPoseProvider()
+
+    @Provides
+    @SingleIn(AppScope::class)
+    fun providePhonePressureProvider(): PhonePressureProvider = NoopPhonePressureProvider()
 
     @Provides @SingleIn(AppScope::class) fun provideServiceDiscovery(): ServiceDiscovery = NoopServiceDiscovery()
 

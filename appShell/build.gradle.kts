@@ -52,6 +52,6 @@ kotlin {
             implementation(libs.metrox.viewmodel.compose)
         }
 
-        getByName("nonWebMain").dependencies { implementation(projects.feature.map) }
+        commonMain.dependencies { implementation(projects.feature.map) }
     }
 }
