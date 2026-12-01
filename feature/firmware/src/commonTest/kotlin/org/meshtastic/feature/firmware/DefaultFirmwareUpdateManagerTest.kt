@@ -18,7 +18,9 @@ package org.meshtastic.feature.firmware
 
 import dev.mokkery.MockMode
 import dev.mokkery.answering.returns
+import dev.mokkery.answering.throws
 import dev.mokkery.every
+import dev.mokkery.everySuspend
 import dev.mokkery.matcher.any
 import dev.mokkery.mock
 import dev.mokkery.verify.VerifyMode
@@ -29,6 +31,7 @@ import kotlinx.coroutines.test.runTest
 import org.meshtastic.core.ble.BleConnectionFactory
 import org.meshtastic.core.ble.BleScanner
 import org.meshtastic.core.common.state.RadioOperationLock
+import org.meshtastic.core.common.util.CommonUri
 import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.model.DeviceHardware
 import org.meshtastic.core.model.FirmwareRelease
@@ -45,14 +48,15 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /**
- * Tests for [DefaultFirmwareUpdateManager] routing logic. Verifies that `getHandler()` selects the correct handler
- * based on connection type (BLE/Serial/TCP) and device architecture (ESP32 vs nRF52), and that `getTarget()` returns
- * the correct address.
+ * Tests for [DefaultFirmwareUpdateManager] routing logic. Verifies that `route()` selects the correct update path based
+ * on connection type (BLE/Serial/TCP) and device architecture (ESP32 vs nRF52), and that `getTarget()` returns the
+ * correct address.
  *
- * Handler instances are constructed with mocked interface dependencies; only the routing logic (`getHandler` /
- * `getTarget`) is exercised — no handler methods are called.
+ * Handler instances are constructed with mocked interface dependencies; only the routing logic (`route` / `getTarget`)
+ * is exercised — no handler methods are called.
  */
 class DefaultFirmwareUpdateManagerTest {
 
@@ -80,8 +84,6 @@ class DefaultFirmwareUpdateManagerTest {
 
     private val secureDfuHandler =
         SecureDfuHandler(
-            firmwareRetriever = firmwareRetriever,
-            firmwareFileHandler = fileHandler,
             radioController = radioController,
             bleScanner = bleScanner,
             bleConnectionFactory = bleConnectionFactory,
@@ -97,8 +99,6 @@ class DefaultFirmwareUpdateManagerTest {
 
     private val esp32OtaHandler =
         Esp32OtaUpdateHandler(
-            firmwareRetriever = firmwareRetriever,
-            firmwareFileHandler = fileHandler,
             radioController = radioController,
             nodeRepository = nodeRepository,
             firmwareUpdateStatusRepository = FirmwareUpdateStatusRepository(),
@@ -115,68 +115,65 @@ class DefaultFirmwareUpdateManagerTest {
             secureDfuHandler = secureDfuHandler,
             usbUpdateHandler = usbUpdateHandler,
             esp32OtaUpdateHandler = esp32OtaHandler,
+            imageObtainer = FirmwareImageObtainer(firmwareRetriever, fileHandler),
             radioOperationLock = RadioOperationLock(),
         )
     }
 
-    // ── getHandler: BLE connection ──────────────────────────────────────────
+    // ── route: BLE connection ──────────────────────────────────────────
 
     @Test
     fun `BLE + ESP32 routes to OTA handler`() {
         val manager = createManager("xAA:BB:CC:DD:EE:FF")
-        val handler = manager.getHandler(esp32Hardware)
-        assertIs<Esp32OtaUpdateHandler>(handler)
+        assertEquals(FirmwareUpdateRoute.Esp32Ota, manager.route(esp32Hardware))
     }
 
     @Test
     fun `BLE + nRF52 routes to Secure DFU handler`() {
         val manager = createManager("xAA:BB:CC:DD:EE:FF")
-        val handler = manager.getHandler(nrf52Hardware)
-        assertIs<SecureDfuHandler>(handler)
+        assertEquals(FirmwareUpdateRoute.NordicDfu, manager.route(nrf52Hardware))
     }
 
-    // ── getHandler: Serial/USB connection ───────────────────────────────────
+    // ── route: Serial/USB connection ───────────────────────────────────
 
     @Test
     fun `Serial + nRF52 routes to USB handler`() {
         val manager = createManager("s/dev/ttyUSB0")
-        val handler = manager.getHandler(nrf52Hardware)
-        assertIs<UsbUpdateHandler>(handler)
+        assertEquals(FirmwareUpdateRoute.Usb, manager.route(nrf52Hardware))
     }
 
     @Test
     fun `Serial + ESP32 throws error`() {
         val manager = createManager("s/dev/ttyUSB0")
-        assertFailsWith<IllegalStateException> { manager.getHandler(esp32Hardware) }
+        assertFailsWith<IllegalStateException> { manager.route(esp32Hardware) }
     }
 
-    // ── getHandler: TCP/WiFi connection ─────────────────────────────────────
+    // ── route: TCP/WiFi connection ─────────────────────────────────────
 
     @Test
     fun `TCP + ESP32 routes to OTA handler`() {
         val manager = createManager("t192.168.1.100")
-        val handler = manager.getHandler(esp32Hardware)
-        assertIs<Esp32OtaUpdateHandler>(handler)
+        assertEquals(FirmwareUpdateRoute.Esp32Ota, manager.route(esp32Hardware))
     }
 
     @Test
     fun `TCP + nRF52 throws error`() {
         val manager = createManager("t192.168.1.100")
-        assertFailsWith<IllegalStateException> { manager.getHandler(nrf52Hardware) }
+        assertFailsWith<IllegalStateException> { manager.route(nrf52Hardware) }
     }
 
-    // ── getHandler: Unknown / null connection ───────────────────────────────
+    // ── route: Unknown / null connection ───────────────────────────────
 
     @Test
     fun `Unknown connection type throws error`() {
         val manager = createManager("z_unknown")
-        assertFailsWith<IllegalStateException> { manager.getHandler(esp32Hardware) }
+        assertFailsWith<IllegalStateException> { manager.route(esp32Hardware) }
     }
 
     @Test
     fun `Null address throws error`() {
         val manager = createManager(null)
-        assertFailsWith<IllegalStateException> { manager.getHandler(esp32Hardware) }
+        assertFailsWith<IllegalStateException> { manager.route(esp32Hardware) }
     }
 
     // ── getTarget ───────────────────────────────────────────────────────────
@@ -253,6 +250,52 @@ class DefaultFirmwareUpdateManagerTest {
 
         assertNull(artifact)
         assertIs<FirmwareUpdateState.Error>(states.last())
+        verifySuspend(mode = VerifyMode.not) { radioController.setDeviceAddress(any()) }
+    }
+
+    // ── An unreadable package ───────────────────────────────────────────────
+
+    private suspend fun startWithUnreadablePackage(failure: Exception): List<FirmwareUpdateState> {
+        everySuspend { fileHandler.extractZipEntries(any()) } throws failure
+        val states = mutableListOf<FirmwareUpdateState>()
+        createManager("xAA:BB:CC:DD:EE:FF")
+            .startUpdate(
+                FirmwareRelease(),
+                nrf52Hardware,
+                "AA:BB:CC:DD:EE:FF",
+                states::add,
+                CommonUri.parse("file:///tmp/f.zip"),
+            )
+        return states
+    }
+
+    @Test
+    fun `an extraction that rejects the archive wrote nothing`() = runTest {
+        val states = startWithUnreadablePackage(IllegalArgumentException("entry too large"))
+        assertTrue(states.filterIsInstance<FirmwareUpdateState.Error>().single().nothingWritten)
+        verifySuspend(mode = VerifyMode.not) { radioController.setDeviceAddress(any()) }
+    }
+
+    @Test
+    fun `an extraction that fails on a corrupt archive wrote nothing`() = runTest {
+        val states = startWithUnreadablePackage(Exception("invalid entry"))
+        assertTrue(states.filterIsInstance<FirmwareUpdateState.Error>().single().nothingWritten)
+        verifySuspend(mode = VerifyMode.not) { radioController.setDeviceAddress(any()) }
+    }
+
+    @Test
+    fun `an ESP32 image missing from the release wrote nothing`() = runTest {
+        val states = mutableListOf<FirmwareUpdateState>()
+
+        createManager("xAA:BB:CC:DD:EE:FF").startUpdate(
+            FirmwareRelease(id = "v2.8.3.771efca", zipUrl = "https://example.com/fw.zip"),
+            esp32Hardware,
+            "AA:BB:CC:DD:EE:FF",
+            states::add,
+            firmwareUri = null,
+        )
+
+        assertTrue(states.filterIsInstance<FirmwareUpdateState.Error>().single().nothingWritten)
         verifySuspend(mode = VerifyMode.not) { radioController.setDeviceAddress(any()) }
     }
 }

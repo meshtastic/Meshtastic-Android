@@ -26,25 +26,19 @@ import org.meshtastic.core.ble.BleConnectionFactory
 import org.meshtastic.core.ble.BleDevice
 import org.meshtastic.core.ble.BleScanStartException
 import org.meshtastic.core.ble.BleScanner
-import org.meshtastic.core.common.util.CommonUri
 import org.meshtastic.core.common.util.ioDispatcher
 import org.meshtastic.core.di.CoroutineDispatchers
-import org.meshtastic.core.model.DeviceHardware
-import org.meshtastic.core.model.FirmwareRelease
 import org.meshtastic.core.repository.RadioController
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.UiText
-import org.meshtastic.core.resources.firmware_update_bootloader_downloading
 import org.meshtastic.core.resources.firmware_update_bootloader_installing
 import org.meshtastic.core.resources.firmware_update_bootloader_mismatch
 import org.meshtastic.core.resources.firmware_update_bootloader_model_unknown
 import org.meshtastic.core.resources.firmware_update_bootloader_not_back
 import org.meshtastic.core.resources.firmware_update_bootloader_not_upgraded
-import org.meshtastic.core.resources.firmware_update_bootloader_unverified
 import org.meshtastic.core.resources.firmware_update_bootloader_uploading
 import org.meshtastic.core.resources.firmware_update_connecting_attempt
 import org.meshtastic.core.resources.firmware_update_enabling_dfu
-import org.meshtastic.core.resources.firmware_update_not_found_in_release
 import org.meshtastic.core.resources.firmware_update_ota_failed
 import org.meshtastic.core.resources.firmware_update_preparing_flash
 import org.meshtastic.core.resources.firmware_update_retrying_upload
@@ -56,10 +50,7 @@ import org.meshtastic.core.resources.firmware_update_uploading_after_bootloader
 import org.meshtastic.core.resources.firmware_update_validating
 import org.meshtastic.core.resources.firmware_update_waiting_reboot
 import org.meshtastic.feature.firmware.BootloaderDfuZip
-import org.meshtastic.feature.firmware.FirmwareArtifact
-import org.meshtastic.feature.firmware.FirmwareFileHandler
-import org.meshtastic.feature.firmware.FirmwareRetriever
-import org.meshtastic.feature.firmware.FirmwareUpdateHandler
+import org.meshtastic.feature.firmware.BootloaderUpgradeImages
 import org.meshtastic.feature.firmware.FirmwareUpdateState
 import org.meshtastic.feature.firmware.ProgressState
 import org.meshtastic.feature.firmware.ota.BleScanTimings
@@ -68,7 +59,6 @@ import org.meshtastic.feature.firmware.ota.FirmwareUpdateException
 import org.meshtastic.feature.firmware.ota.FirmwareUpdateTimings
 import org.meshtastic.feature.firmware.ota.ThroughputTracker
 import org.meshtastic.feature.firmware.ota.calculateMacPlusOne
-import org.meshtastic.feature.firmware.ota.downloadWithProgress
 import org.meshtastic.feature.firmware.ota.formatTransferProgress
 import org.meshtastic.feature.firmware.ota.retryWithDelay
 import org.meshtastic.feature.firmware.ota.scanForBleDevice
@@ -397,66 +387,33 @@ private suspend fun enterDfuMode(
     return preStart
 }
 
-/** Unzips [artifact]; a size-limit or corrupt-archive failure surfaces as [DfuException.InvalidPackage]. */
-private suspend fun FirmwareFileHandler.extractPackageEntries(artifact: FirmwareArtifact): Map<String, ByteArray> =
-    try {
-        extractZipEntries(artifact)
-    } catch (e: CancellationException) {
-        throw e
-    } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-        throw DfuException.InvalidPackage("Could not read the DFU zip: ${e.message}", e)
-    }
-
 private fun DfuUploadResult.throwOnFailure() {
     if (this is DfuUploadResult.Failure) throw error
 }
 
 /**
- * KMP [FirmwareUpdateHandler] for nRF52 devices.
+ * Updates nRF52 devices over BLE from a package the caller has already obtained.
  *
  * Despite its historical name, this handler now drives **both** Nordic Secure DFU (service `FE59`) and Nordic Legacy
  * DFU / Adafruit `BLEDfu` (service `1530`). After triggering the buttonless reboot it sniffs which DFU service the
  * bootloader exposes and dispatches to the matching [DfuUploadTransport] implementation.
- *
- * All platform I/O (zip extraction, file reading) is delegated to [FirmwareFileHandler].
  */
 @Single
 class SecureDfuHandler(
-    private val firmwareRetriever: FirmwareRetriever,
-    private val firmwareFileHandler: FirmwareFileHandler,
     private val radioController: RadioController,
     private val bleScanner: BleScanner,
     private val bleConnectionFactory: BleConnectionFactory,
     private val dispatchers: CoroutineDispatchers,
     private val timings: FirmwareUpdateTimings = FirmwareUpdateTimings(),
-) : FirmwareUpdateHandler {
+) {
     private val sessionTimings = timings.dfuSession
 
+    /** Installs [pkg] on the radio at [target]. */
     @Suppress("LongMethod")
-    override suspend fun startUpdate(
-        release: FirmwareRelease,
-        hardware: DeviceHardware,
-        target: String,
-        updateState: (FirmwareUpdateState) -> Unit,
-        firmwareUri: CommonUri?,
-    ): FirmwareArtifact? {
-        var cleanupArtifact: FirmwareArtifact? = null
-        return try {
+    internal suspend fun startUpdate(pkg: DfuZipPackage, target: String, updateState: (FirmwareUpdateState) -> Unit) {
+        try {
             withContext(ioDispatcher) {
-                // ── 1. Obtain the .zip file ──────────────────────────────────────
-                cleanupArtifact = obtainZipFile(release, hardware, firmwareUri, updateState)
-                val zipFile = cleanupArtifact ?: return@withContext null
-
-                // ── 2. Extract .dat and .bin from zip ────────────────────────────
-                updateState(
-                    FirmwareUpdateState.Processing(
-                        ProgressState(UiText.Resource(Res.string.firmware_update_starting_dfu)),
-                    ),
-                )
-                val entries = firmwareFileHandler.extractPackageEntries(zipFile)
-                val pkg = parseDfuZipEntries(entries)
-
-                // ── 3. Disconnect mesh service, trigger buttonless DFU ───────────
+                // ── Disconnect mesh service, trigger buttonless DFU ──────────────
                 val preStart =
                     enterDfuMode(
                         target,
@@ -468,7 +425,7 @@ class SecureDfuHandler(
                         updateState,
                     )
 
-                // ── 4. Service detection: which DFU service does the bootloader advertise? ─
+                // ── Service detection: which DFU service does the bootloader advertise? ─
                 val detection = detectBootloaderProtocol(target, updateState)
                 Logger.i { "DFU: Bootloader detection = $detection" }
 
@@ -491,60 +448,29 @@ class SecureDfuHandler(
                 DfuFallbackCoordinator(detection, sessionTimings).execute { protocol, budget ->
                     runDfuUploadWithRetry(protocol, target, pkg, budget, preStart, updateState)
                 }
-                zipFile
             }
         } catch (e: CancellationException) {
             throw e
         } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
             Logger.e(e) { "DFU: update failed" }
             updateState(e.toErrorState())
-            cleanupArtifact
         }
     }
 
     /**
-     * Installs [asset]'s SoftDevice and bootloader over Legacy DFU, waits out the bootloader's own swap, then
-     * reinstalls [release]'s application, which staging the new images erased. Both packages are downloaded and checked
-     * before the device leaves its application, and nothing is written unless the bootloader's DIS reports the board
-     * and SoftDevice [asset] was built for.
+     * Installs [images]' bootloader package (built for [asset]) over Legacy DFU, waits out the bootloader's own swap,
+     * then reinstalls the application, which staging the new images erased. Nothing is written unless the bootloader's
+     * DIS reports the board and SoftDevice [asset] was built for.
      */
     @Suppress("LongMethod", "CyclomaticComplexMethod", "ThrowsCount")
-    suspend fun upgradeBootloader(
-        release: FirmwareRelease,
-        hardware: DeviceHardware,
+    internal suspend fun upgradeBootloader(
+        images: BootloaderUpgradeImages,
         target: String,
         asset: BootloaderDfuZip,
         updateState: (FirmwareUpdateState) -> Unit,
-    ): FirmwareArtifact? {
-        var appZip: FirmwareArtifact? = null
-        var bootloaderZip: FirmwareArtifact? = null
-        return try {
+    ) {
+        try {
             withContext(ioDispatcher) {
-                appZip = obtainZipFile(release, hardware, null, updateState)
-                val appArtifact = appZip ?: return@withContext null
-                val appPkg = parseDfuZipEntries(firmwareFileHandler.extractPackageEntries(appArtifact))
-
-                bootloaderZip =
-                    downloadWithProgress(
-                        updateState,
-                        UiText.Resource(Res.string.firmware_update_bootloader_downloading),
-                    ) { onProgress ->
-                        firmwareRetriever.retrieveBootloaderDfuZip(asset, onProgress)
-                    }
-                val bootloaderArtifact =
-                    bootloaderZip
-                        ?: run {
-                            updateState(
-                                FirmwareUpdateState.Error(
-                                    UiText.Resource(Res.string.firmware_update_bootloader_unverified, asset.fileName),
-                                    nothingWritten = true,
-                                ),
-                            )
-                            return@withContext appArtifact
-                        }
-                val bootloaderPkg =
-                    parseBootloaderDfuZipEntries(firmwareFileHandler.extractPackageEntries(bootloaderArtifact))
-
                 val preStart =
                     enterDfuMode(
                         target,
@@ -571,7 +497,7 @@ class SecureDfuHandler(
                 runDfuUploadWithRetry(
                     protocol = DfuProtocolKind.LEGACY,
                     target = target,
-                    pkg = bootloaderPkg,
+                    pkg = images.bootloader,
                     budget = budget,
                     preStart = preStart,
                     updateState = updateState,
@@ -598,7 +524,7 @@ class SecureDfuHandler(
                 runDfuUploadWithRetry(
                     protocol = DfuProtocolKind.LEGACY,
                     target = target,
-                    pkg = appPkg,
+                    pkg = images.application,
                     budget = budget,
                     preStart = PreStartBudget(sessionTimings.preStartBudget),
                     updateState = updateState,
@@ -629,16 +555,12 @@ class SecureDfuHandler(
                 } else {
                     updateState(FirmwareUpdateState.Success(wasLowSpeedTransfer = lowSpeed))
                 }
-                appArtifact
             }
         } catch (e: CancellationException) {
             throw e
         } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
             Logger.e(e) { "Bootloader DFU: failed" }
             updateState(e.toErrorState())
-            appZip
-        } finally {
-            bootloaderZip?.let { withContext(NonCancellable) { firmwareFileHandler.deleteFile(it) } }
         }
     }
 
@@ -970,31 +892,5 @@ class SecureDfuHandler(
                     it,
                 )
             }
-    }
-
-    private suspend fun obtainZipFile(
-        release: FirmwareRelease,
-        hardware: DeviceHardware,
-        firmwareUri: CommonUri?,
-        updateState: (FirmwareUpdateState) -> Unit,
-    ): FirmwareArtifact? {
-        if (firmwareUri != null) {
-            return FirmwareArtifact(uri = firmwareUri, fileName = firmwareUri.pathSegments.lastOrNull())
-        }
-
-        val path =
-            downloadWithProgress(updateState) { onProgress ->
-                firmwareRetriever.retrieveOtaFirmware(release, hardware, onProgress)
-            }
-
-        if (path == null) {
-            updateState(
-                FirmwareUpdateState.Error(
-                    UiText.Resource(Res.string.firmware_update_not_found_in_release, hardware.displayName),
-                    nothingWritten = true,
-                ),
-            )
-        }
-        return path
     }
 }
