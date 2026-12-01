@@ -96,7 +96,7 @@ guard_tripped() {
   while IFS= read -r expr; do
     [ -n "$expr" ] || continue
     count=$(jq -r "$expr" "$tmp" 2>/dev/null || echo 0)
-    if [ "$count" -eq 0 ]; then
+    if ! [[ "$count" =~ ^[0-9]+$ ]] || [ "$count" -eq 0 ]; then
       return 0
     fi
   done <<< "$guards"
@@ -109,13 +109,15 @@ fetch() {
   tmp=/tmp/new_$file
 
   echo "Fetching latest $fetching..."
-  http_code=$(curl -s --max-time 90 -o "$tmp" -w '%{http_code}' "$url" || true)
+  # The query string is a fresh CDN cache key; Cloudflare ignores a no-cache request header.
+  http_code=$(curl -s --max-time 90 -o "$tmp" -w '%{http_code}' "$url?_=$(date +%s)" || true)
   http_code="${http_code:-0}"
 
   if [ "$http_code" -lt 200 ] || [ "$http_code" -ge 300 ]; then
     echo "::warning::${api^} returned HTTP $http_code. Skipping $skipping."
     output error "HTTP $http_code from $api"
-  elif ! jq empty "$tmp" 2>/dev/null; then
+  # -e also rejects an empty body, which `jq empty` accepts.
+  elif ! jq -e . "$tmp" >/dev/null 2>&1; then
     echo "::warning::${api^} returned invalid JSON data. Skipping $skipping."
     output error "Invalid JSON response from $api"
   elif guard_tripped; then
