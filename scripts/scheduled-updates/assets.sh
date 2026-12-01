@@ -5,6 +5,7 @@
 set -e
 
 assets_dir=androidApp/src/main/assets
+quirks_seed=$assets_dir/device_bootloader_ota_quirks.json
 keys=(firmware hardware event_firmware device_links bootloader_quirks maintenance_uf2 mqtt_roots)
 
 # `compare` is the jq filter both copies are diffed through and `write` the one the new copy is written through
@@ -26,6 +27,11 @@ asset() {
       url=https://api.meshtastic.org/resource/deviceHardware
       fetching="device hardware data" api="hardware API" skipping="hardware update" subject="hardware list"
       compare=. write=""
+      # A stale copy drops recently added boards; any nRF52840 target the bundled quirks map must survive.
+      # shellcheck disable=SC2016 # $quirks is a jq variable
+      guards='if ([$quirks[0].softDeviceVariants[]?.platformioTargets[]?] - [.[] | select(.architecture == "nrf52840") | .platformioTarget] | length) == 0 then 1 else 0 end'
+      guard_warning="Hardware API response drops an nRF52840 target the bootloader quirks still map. Skipping to protect the bundled seed."
+      guard_detail="response drops a target mapped in device_bootloader_ota_quirks.json"
       ;;
     event_firmware)
       file=event_firmware.json
@@ -95,7 +101,7 @@ guard_tripped() {
   local expr count
   while IFS= read -r expr; do
     [ -n "$expr" ] || continue
-    count=$(jq -r "$expr" "$tmp" 2>/dev/null || echo 0)
+    count=$(jq -r --slurpfile quirks "$quirks_seed" "$expr" "$tmp" 2>/dev/null || echo 0)
     if [ "$count" -eq 0 ]; then
       return 0
     fi
@@ -109,7 +115,8 @@ fetch() {
   tmp=/tmp/new_$file
 
   echo "Fetching latest $fetching..."
-  http_code=$(curl -s --max-time 90 -o "$tmp" -w '%{http_code}' "$url" || true)
+  # The query string is a fresh CDN cache key; Cloudflare ignores a no-cache request header.
+  http_code=$(curl -s --max-time 90 -o "$tmp" -w '%{http_code}' "$url?_=$(date +%s)" || true)
   http_code="${http_code:-0}"
 
   if [ "$http_code" -lt 200 ] || [ "$http_code" -ge 300 ]; then
