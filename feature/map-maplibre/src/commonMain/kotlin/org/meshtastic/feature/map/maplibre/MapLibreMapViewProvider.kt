@@ -340,8 +340,8 @@ private fun BoxScope.BoxAuthoringSlot(editing: WaypointEditing, mapState: MapSta
 private fun ClusterMembersSlot(
     members: List<ClusterMember>,
     onPick: (Int) -> Unit,
-    onClear: () -> Unit,
     viewModel: SharedMapViewModel = metroViewModel(),
+    onClear: () -> Unit,
 ) {
     val nodes by viewModel.nodes.collectAsStateWithLifecycle()
     val byNum = remember(nodes) { nodes.associateBy { it.num } }

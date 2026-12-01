@@ -83,10 +83,7 @@ fun EntryProviderScope<NavKey>.discoveryGraph(backStack: NavBackStack<NavKey>) {
 }
 
 @Composable
-private fun DiscoveryScanScreenEntry(
-    backStack: NavBackStack<NavKey>,
-    uiViewModel: UIViewModel = metroViewModel(),
-) {
+private fun DiscoveryScanScreenEntry(backStack: NavBackStack<NavKey>, uiViewModel: UIViewModel = metroViewModel()) {
     // Join reuses the QR channel-import flow (same ADD/REPLACE + "this retunes your radio" confirmation a scanned
     // channel URL shows). The screen decides add-vs-switch and hands us the ready ChannelSet (add = no lora_config →
     // no reboot; switch = lora_config present → replace + reboot). UIViewModel is ViewModel-store-scoped per nav entry

@@ -32,7 +32,6 @@ import org.meshtastic.feature.map.hud.FusedOrientationSource
 object FlavorBindings {
     @Suppress("FunctionOnlyReturningConstant") // Flavor-dispatched: the google flavor returns a different value.
     @Provides
-    @SingleIn(AppScope::class)
     @Named(GOOGLE_SERVICES_AVAILABLE)
     fun googleServicesAvailable(): Boolean = false
 

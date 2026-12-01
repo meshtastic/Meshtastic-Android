@@ -49,7 +49,6 @@ object AppFunctionsBindings {
     ): AppFunctionStateSync = AppFunctionStateSync(context, prefs, dispatchers)
 
     @Provides
-    @SingleIn(AppScope::class)
     @Named(GOOGLE_SERVICES_AVAILABLE)
     // Flavor-dispatched: the fdroid flavor returns a different value.
     @Suppress("FunctionOnlyReturningConstant")
