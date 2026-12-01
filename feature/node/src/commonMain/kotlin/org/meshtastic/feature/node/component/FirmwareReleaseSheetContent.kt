@@ -60,15 +60,12 @@ fun FirmwareReleaseSheetContent(firmwareRelease: FirmwareRelease, modifier: Modi
         Markdown(modifier = Modifier.padding(8.dp), content = firmwareRelease.releaseNotes)
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = { openUrl(firmwareRelease.pageUrl) }, modifier = Modifier.weight(1f)) {
-                Icon(
-                    imageVector = MeshtasticIcons.LinkIcon,
-                    contentDescription = stringResource(Res.string.view_release),
-                )
+                Icon(imageVector = MeshtasticIcons.LinkIcon, contentDescription = null)
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(text = stringResource(Res.string.view_release))
             }
             Button(onClick = { openUrl(firmwareRelease.zipUrl) }, modifier = Modifier.weight(1f)) {
-                Icon(imageVector = MeshtasticIcons.Download, contentDescription = stringResource(Res.string.download))
+                Icon(imageVector = MeshtasticIcons.Download, contentDescription = null)
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(text = stringResource(Res.string.download))
             }

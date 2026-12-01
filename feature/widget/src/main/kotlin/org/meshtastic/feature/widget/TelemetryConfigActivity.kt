@@ -23,7 +23,6 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -32,6 +31,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -41,6 +41,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
@@ -52,6 +53,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.datastore.preferences.core.Preferences
@@ -264,18 +266,19 @@ private fun ReadingList(
             val shown = reading.id !in hiddenIds
             ListItem(
                 modifier =
-                Modifier.clickable {
-                    onToggle(reading.id, !shown)
-                },
+                Modifier.toggleable(
+                    value = shown,
+                    role = Role.Switch,
+                    onValueChange = { on -> onToggle(reading.id, on) },
+                ),
                 leadingContent = { Icon(painterResource(tile.icon), contentDescription = null) },
                 headlineContent = { Text(tile.label) },
                 supportingContent = { Text(tile.value ?: MISSING_VALUE) },
                 trailingContent = {
                     Switch(
                         checked = shown,
-                        onCheckedChange = { on ->
-                            onToggle(reading.id, on)
-                        },
+                        onCheckedChange = null,
+                        modifier = Modifier.minimumInteractiveComponentSize(),
                     )
                 },
             )

@@ -243,13 +243,13 @@ fun HardwareInfo(
                 imageVector = MeshtasticIcons.HardwareModel,
                 contentDescription = stringResource(Res.string.hardware_model),
                 modifier = Modifier.size(SIZE_ICON.dp),
-                tint = contentColor.copy(alpha = 0.65f),
+                tint = secondaryContentColor(contentColor),
             )
         }
         Text(
             text = hwModel,
             style = MaterialTheme.typography.labelSmallEmphasized,
-            color = contentColor.copy(alpha = 0.95f),
+            color = contentColor,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -314,7 +314,7 @@ fun OverlayIconInfo(
         Icon(
             imageVector = icon,
             contentDescription = contentDescription,
-            tint = contentColor.copy(alpha = 0.65f),
+            tint = secondaryContentColor(contentColor),
             modifier =
             Modifier.size(SIZE_ICON.dp).drawWithContent {
                 drawContent()
@@ -328,7 +328,7 @@ fun OverlayIconInfo(
             Text(
                 text = it,
                 style = MaterialTheme.typography.labelSmall,
-                color = contentColor.copy(alpha = 0.55f),
+                color = secondaryContentColor(contentColor),
                 maxLines = 1,
                 overflow = TextOverflow.Clip,
                 softWrap = false,
@@ -338,7 +338,7 @@ fun OverlayIconInfo(
             Text(
                 text = it,
                 style = style,
-                color = contentColor.copy(alpha = 0.95f),
+                color = contentColor,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )

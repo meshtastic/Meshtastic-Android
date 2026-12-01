@@ -19,7 +19,6 @@ package org.meshtastic.feature.settings.debugging
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -53,6 +52,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
@@ -281,7 +282,8 @@ internal fun DebugItem(
     val colorScheme = MaterialTheme.colorScheme
 
     Card(
-        modifier = modifier.fillMaxWidth().padding(4.dp),
+        onClick = onLogClick,
+        modifier = modifier.fillMaxWidth().padding(4.dp).semantics { selected = isSelected },
         colors =
         CardDefaults.cardColors(
             containerColor =
@@ -299,9 +301,7 @@ internal fun DebugItem(
         },
     ) {
         SelectionContainer {
-            Column(
-                modifier = Modifier.padding(if (isSelected) 12.dp else 8.dp).fillMaxWidth().clickable { onLogClick() },
-            ) {
+            Column(modifier = Modifier.padding(if (isSelected) 12.dp else 8.dp).fillMaxWidth()) {
                 DebugItemHeader(log = log, searchTerms = searchTerms, isSelected = isSelected, theme = colorScheme)
                 val messageAnnotatedString = rememberAnnotatedLogMessage(log, searchTerms)
                 Text(

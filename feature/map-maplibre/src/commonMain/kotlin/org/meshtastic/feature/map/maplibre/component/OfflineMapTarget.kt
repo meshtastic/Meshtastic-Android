@@ -28,6 +28,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -37,6 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import co.touchlab.kermit.Logger
@@ -69,6 +71,7 @@ import org.meshtastic.core.resources.map_tile_download_estimate
 import org.meshtastic.core.resources.map_tile_limit_reached
 import org.meshtastic.core.resources.map_zoom_levels
 import org.meshtastic.core.resources.offline_maps_empty
+import org.meshtastic.core.resources.view_on_map
 import org.meshtastic.core.ui.icon.Delete
 import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.core.ui.icon.PlayArrow
@@ -206,6 +209,7 @@ private fun OfflinePackRow(
 ) {
     val progress = pack.downloadProgress.collectAsStateWithLifecycle().value
     val bounds = (pack.definition as? OfflinePackDefinition.TilePyramid)?.bounds
+    val showLabel = stringResource(Res.string.view_on_map)
 
     Row(
         modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
@@ -215,7 +219,14 @@ private fun OfflinePackRow(
         Column(
             modifier =
             Modifier.fillMaxWidth(PACK_ROW_TEXT_FRACTION)
-                .then(if (bounds != null) Modifier.clickable { onShow(bounds) } else Modifier),
+                .then(
+                    if (bounds != null) {
+                        Modifier.clickable(onClickLabel = showLabel, role = Role.Button) { onShow(bounds) }
+                            .minimumInteractiveComponentSize()
+                    } else {
+                        Modifier
+                    },
+                ),
         ) {
             Text(text = pack.label(), style = MaterialTheme.typography.bodyLarge)
             if (progress is DownloadProgress.Healthy && progress.status != DownloadStatus.Complete) {

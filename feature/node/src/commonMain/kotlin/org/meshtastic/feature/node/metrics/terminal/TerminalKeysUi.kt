@@ -30,6 +30,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -161,7 +162,8 @@ private fun RowScope.KeyCap(label: String, description: String?, state: Modifier
         Modifier.weight(1f)
             .height(KEY_HEIGHT)
             .padding(KEY_SPACING)
-            .background(container, MaterialTheme.shapes.small)
+            .clip(MaterialTheme.shapes.small)
+            .background(container)
             .clickable(role = Role.Button, onClick = onClick)
             .semantics {
                 description?.let { contentDescription = it }

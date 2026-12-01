@@ -136,7 +136,7 @@ internal fun InfoItem(
                 onLongClick = { coroutineScope.launch { clipboard.setClipEntry(createClipEntry(value, label)) } },
                 onLongClickLabel = copyLabel, // Clear intent for accessibility
                 onClick = onClick ?: {},
-                role = Role.Button,
+                role = if (onClick != null) Role.Button else null,
             )
             .padding(horizontal = 20.dp, vertical = 8.dp)
             .semantics(mergeDescendants = true) {

@@ -49,7 +49,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.jetbrains.compose.resources.pluralStringResource
@@ -179,19 +178,14 @@ internal fun SignalSurveyContent(
                 .toggleable(value = state.recording, role = Role.Switch, onValueChange = actions.onRecordingChange),
             headlineContent = { Text(stringResource(Res.string.signal_survey_record)) },
             supportingContent = { Text(statusText(blocker, state.readingCount)) },
-            // The row is the switch; a second toggle inside it would be announced twice.
-            trailingContent = {
-                Switch(modifier = Modifier.clearAndSetSemantics {}, checked = state.recording, onCheckedChange = null)
-            },
+            trailingContent = { Switch(checked = state.recording, onCheckedChange = null) },
         )
         ListItem(
             modifier =
             Modifier.testTag(SIGNAL_SURVEY_HEATMAP_TAG)
                 .toggleable(value = state.heatmap, role = Role.Switch, onValueChange = actions.onHeatmapChange),
             headlineContent = { Text(stringResource(Res.string.signal_survey_heatmap)) },
-            trailingContent = {
-                Switch(modifier = Modifier.clearAndSetSemantics {}, checked = state.heatmap, onCheckedChange = null)
-            },
+            trailingContent = { Switch(checked = state.heatmap, onCheckedChange = null) },
         )
         fixLabel(blocker)?.let { label ->
             Button(

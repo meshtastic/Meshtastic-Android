@@ -55,7 +55,7 @@ fun NodeActionButton(
             if (icon != null) {
                 Icon(
                     imageVector = icon,
-                    contentDescription = title,
+                    contentDescription = null,
                     modifier = Modifier.size(ButtonDefaults.iconSizeFor(mediumHeight)),
                     tint = iconTint ?: LocalContentColor.current,
                 )

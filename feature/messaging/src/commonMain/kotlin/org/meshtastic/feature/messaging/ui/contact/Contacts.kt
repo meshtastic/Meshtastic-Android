@@ -29,9 +29,10 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
@@ -39,6 +40,7 @@ import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -407,7 +409,7 @@ private fun MuteNotificationsDialog(
         },
         dismissTextRes = Res.string.cancel,
         text = {
-            Column {
+            Column(modifier = Modifier.selectableGroup()) {
                 // Show current mute status
                 selectedContactKeys.forEach { contactKey ->
                     contactSettings[contactKey]?.let { settings ->
@@ -446,11 +448,19 @@ private fun MuteNotificationsDialog(
                     Row(
                         modifier =
                         Modifier.fillMaxWidth()
-                            .selectable(selected = isSelected, onClick = { selectedOptionIndex = index })
+                            .selectable(
+                                selected = isSelected,
+                                role = Role.RadioButton,
+                                onClick = { selectedOptionIndex = index },
+                            )
                             .padding(vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        RadioButton(selected = isSelected, onClick = { selectedOptionIndex = index })
+                        RadioButton(
+                            selected = isSelected,
+                            onClick = null,
+                            modifier = Modifier.minimumInteractiveComponentSize(),
+                        )
                         Text(text = text, modifier = Modifier.padding(start = 8.dp))
                     }
                 }
@@ -522,17 +532,11 @@ private fun SelectionToolbar(
                     ),
                 )
             }
-            IconButton(onClick = onTogglePin) {
+            IconToggleButton(checked = isAllPinned, onCheckedChange = { onTogglePin() }) {
                 Icon(
                     imageVector = MeshtasticIcons.Keep,
                     contentDescription =
                     stringResource(if (isAllPinned) Res.string.unpin_selected else Res.string.pin_selected),
-                    tint =
-                    if (isAllPinned) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        LocalContentColor.current
-                    },
                 )
             }
             IconButton(onClick = onMarkUnread) {
@@ -668,6 +672,7 @@ private fun LazyListScope.contactSection(
                     },
                     onNodeChipClick = { onNodeChipClick(contact) },
                     channels = channels,
+                    inSelectionMode = selectedList.isNotEmpty(),
                 )
             }
         }
@@ -817,6 +822,7 @@ private fun ContactSectionHeader(title: String, count: Int, collapsed: Boolean, 
             .background(MaterialTheme.colorScheme.surface)
             .clickable(role = Role.Button, onClick = onClick)
             .semantics { stateDescription = expandStateDescription }
+            .minimumInteractiveComponentSize()
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

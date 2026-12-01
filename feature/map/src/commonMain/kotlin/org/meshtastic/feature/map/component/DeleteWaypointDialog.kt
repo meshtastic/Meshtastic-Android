@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -71,7 +72,8 @@ fun DeleteWaypointDialog(
                             value = alsoDeleteForEveryone,
                             role = Role.Checkbox,
                             onValueChange = { alsoDeleteForEveryone = it },
-                        ),
+                        )
+                        .minimumInteractiveComponentSize(),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Checkbox(checked = alsoDeleteForEveryone, onCheckedChange = null)

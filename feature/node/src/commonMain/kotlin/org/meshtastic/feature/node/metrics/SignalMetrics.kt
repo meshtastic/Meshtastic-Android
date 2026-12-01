@@ -286,19 +286,19 @@ private fun LocalStatsActionButtons(
                 onClick = onClear,
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
             ) {
-                Icon(imageVector = MeshtasticIcons.Delete, contentDescription = stringResource(Res.string.clear))
+                Icon(imageVector = MeshtasticIcons.Delete, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
                 Text(text = stringResource(Res.string.clear), maxLines = 1)
             }
         }
         OutlinedButton(modifier = Modifier.weight(1f), onClick = onRequest) {
-            Icon(imageVector = MeshtasticIcons.Refresh, contentDescription = stringResource(Res.string.request))
+            Icon(imageVector = MeshtasticIcons.Refresh, contentDescription = null)
             Spacer(Modifier.width(8.dp))
             Text(text = stringResource(Res.string.request), maxLines = 1)
         }
         if (hasVisibleLocalStats) {
             OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = onSave) {
-                Icon(imageVector = MeshtasticIcons.Save, contentDescription = stringResource(Res.string.save))
+                Icon(imageVector = MeshtasticIcons.Save, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
                 Text(text = stringResource(Res.string.save), maxLines = 1)
             }

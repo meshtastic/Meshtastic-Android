@@ -16,7 +16,6 @@
  */
 package org.meshtastic.feature.discovery.ui
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -148,10 +147,8 @@ private fun SessionListItem(session: DiscoverySessionEntity, onClick: () -> Unit
         listOf(formatTimestamp(session.timestamp), session.presetsScanned, uniqueNodes, status).joinToString(", ")
 
     Card(
-        modifier =
-        Modifier.fillMaxWidth().clickable(onClick = onClick).semantics(mergeDescendants = true) {
-            contentDescription = sessionDescription
-        },
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth().semantics { contentDescription = sessionDescription },
     ) {
         Row(modifier = Modifier.padding(16.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             CompletionStatusIcon(session.completionStatus)

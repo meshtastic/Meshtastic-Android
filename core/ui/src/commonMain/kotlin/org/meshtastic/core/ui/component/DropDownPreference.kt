@@ -185,12 +185,12 @@ fun <T> DropDownPreference(
                 value = currentItem?.label ?: "",
                 onValueChange = {},
                 leadingIcon =
-                currentItem?.icon?.let { { Icon(imageVector = it, contentDescription = currentItem.label) } }
+                currentItem?.icon?.let { { Icon(imageVector = it, contentDescription = null) } }
                     ?: currentItem?.color?.let {
                         {
                             Icon(
                                 painter = ColorPainter(it),
-                                contentDescription = currentItem.label,
+                                contentDescription = null,
                                 tint = Color.Unspecified,
                             )
                         }

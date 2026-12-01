@@ -16,18 +16,19 @@
  */
 package org.meshtastic.feature.map.component
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.resources.Res
@@ -66,12 +67,16 @@ fun ClusterMembersDialog(
     )
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun ClusterMemberRow(member: ClusterMemberEntry, onClick: () -> Unit) {
     ListItem(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
         leadingContent = member.node?.let { { NodeChip(node = it) } },
-        headlineContent = { Text(member.title) },
         supportingContent = { if (member.subtitle.isNotBlank()) Text(member.subtitle) },
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 8.dp, vertical = 4.dp),
-    )
+        shapes = ListItemDefaults.shapes(shape = RectangleShape),
+    ) {
+        Text(member.title)
+    }
 }

@@ -16,7 +16,6 @@
  */
 package org.meshtastic.feature.node.metrics
 
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -37,6 +36,7 @@ import org.meshtastic.core.common.util.DateFormatter
 import org.meshtastic.core.model.effectiveLongName
 import org.meshtastic.core.model.getNeighborInfoResponse
 import org.meshtastic.core.resources.Res
+import org.meshtastic.core.resources.delete
 import org.meshtastic.core.resources.neighbor_info
 import org.meshtastic.core.resources.neighbor_info_received
 import org.meshtastic.core.resources.routing_error_no_response
@@ -114,7 +114,7 @@ fun NeighborInfoLogScreen(viewModel: MetricsViewModel, onNavigateUp: () -> Unit,
                 modifier = chartModifier,
             )
         },
-        listPart = { listModifier, _, lazyListState, onCardClick ->
+        listPart = { listModifier, selectedX, lazyListState, onCardClick ->
             LazyColumn(modifier = listModifier.fillMaxSize(), state = lazyListState) {
                 items(entries, key = { it.log.uuid }) { entry ->
                     val report = entry.report
@@ -132,8 +132,10 @@ fun NeighborInfoLogScreen(viewModel: MetricsViewModel, onNavigateUp: () -> Unit,
                             icon = if (report != null) MeshtasticIcons.Groups else MeshtasticIcons.PersonOff,
                             text = "$time - $text",
                             contentDescription = header,
-                            modifier =
-                            Modifier.combinedClickable(onLongClick = { expanded = true }) {
+                            selected = entry.timeSeconds == selectedX,
+                            onLongClick = { expanded = true },
+                            onLongClickLabel = stringResource(Res.string.delete),
+                            onClick = {
                                 onCardClick(entry.timeSeconds)
                                 report
                                     ?.fromRadio

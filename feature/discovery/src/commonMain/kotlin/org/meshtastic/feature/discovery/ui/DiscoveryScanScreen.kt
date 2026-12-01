@@ -84,7 +84,6 @@ import org.meshtastic.core.resources.discovery_scan_history
 import org.meshtastic.core.resources.discovery_scan_progress
 import org.meshtastic.core.resources.discovery_shifting_to
 import org.meshtastic.core.resources.discovery_start_scan
-import org.meshtastic.core.resources.discovery_start_scan_disabled
 import org.meshtastic.core.resources.discovery_start_scan_reason_24ghz_unsupported
 import org.meshtastic.core.resources.discovery_start_scan_reason_no_presets
 import org.meshtastic.core.resources.discovery_start_scan_reason_not_connected
@@ -407,15 +406,8 @@ private fun ScanButton(
                 !hasPresetsSelected -> stringResource(Res.string.discovery_start_scan_reason_no_presets)
                 else -> ""
             }
-        val disabledDescription = stringResource(Res.string.discovery_start_scan_disabled, disabledReason)
-        val buttonModifier =
-            if (!isEnabled) {
-                Modifier.fillMaxWidth().semantics { contentDescription = disabledDescription }
-            } else {
-                Modifier.fillMaxWidth()
-            }
         Column(modifier = modifier) {
-            Button(onClick = onStart, enabled = isEnabled, modifier = buttonModifier) {
+            Button(onClick = onStart, enabled = isEnabled, modifier = Modifier.fillMaxWidth()) {
                 Icon(imageVector = MeshtasticIcons.PlayArrow, contentDescription = null)
                 Text(stringResource(Res.string.discovery_start_scan), modifier = Modifier.padding(start = 8.dp))
             }
