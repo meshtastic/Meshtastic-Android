@@ -33,6 +33,7 @@ import org.meshtastic.core.ble.BleConnectionState
 import org.meshtastic.core.ble.BleDevice
 import org.meshtastic.core.ble.BleScanner
 import org.meshtastic.core.ble.NordicDfu
+import org.meshtastic.core.common.util.safeCatching
 import kotlin.time.Duration
 
 /**
@@ -99,10 +100,13 @@ internal suspend fun <T> Channel<T>.receiveWithin(timeout: Duration, onTimeout: 
  * reaches [Disconnected][BleConnectionState.Disconnected] mid-[block], the watcher throws the result of [onDrop],
  * cancelling [block] and surfacing the drop immediately instead of blocking on a write that will never complete.
  *
+ * A failure [block] throws first, before the state catches up, goes through [onFailure], which can replace it.
+ *
  * Shared by the firmware-streaming paths of the Secure and Legacy DFU transports.
  */
 internal suspend fun <T> BleConnection.withDisconnectTripwire(
     onDrop: (BleConnectionState) -> Throwable,
+    onFailure: (Throwable) -> Throwable = { it },
     block: suspend () -> T,
 ): T = coroutineScope {
     val watcher = launch {
@@ -110,7 +114,7 @@ internal suspend fun <T> BleConnection.withDisconnectTripwire(
         throw onDrop(state)
     }
     try {
-        block()
+        safeCatching { block() }.getOrElse { throw onFailure(it) }
     } finally {
         watcher.cancel()
     }
