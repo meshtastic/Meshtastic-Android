@@ -16,6 +16,7 @@
  */
 package org.meshtastic.feature.intro
 
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -24,19 +25,37 @@ import org.meshtastic.core.service.NotificationChannels
 
 internal class AndroidIntroSettingsNavigator(private val context: Context) : IntroSettingsNavigator {
     override fun openAppSettings() {
-        val intent =
-            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-                data = Uri.fromParts("package", context.packageName, null)
-            }
-        context.startActivity(intent)
+        startFirstResolvable(appDetailsIntent())
     }
 
     override fun openCriticalAlertsSettings() {
-        val intent =
+        // Google TV and some OEM builds ship no per-channel or per-app notification settings screen.
+        startFirstResolvable(
             Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).apply {
                 putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
                 putExtra(Settings.EXTRA_CHANNEL_ID, NotificationChannels.ALERTS)
-            }
-        context.startActivity(intent)
+            },
+            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+            },
+            appDetailsIntent(),
+        )
+    }
+
+    private fun appDetailsIntent() = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+        data = Uri.fromParts("package", context.packageName, null)
+    }
+
+    private fun startFirstResolvable(vararg intents: Intent) {
+        for (intent in intents) {
+            val started =
+                try {
+                    context.startActivity(intent)
+                    true
+                } catch (ignored: ActivityNotFoundException) {
+                    false
+                }
+            if (started) return
+        }
     }
 }
