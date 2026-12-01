@@ -136,7 +136,7 @@ fun MessageActionsContent(
         }
 
         if (channelKeyEncrypted) {
-            ListItem(
+            StaticListItem(
                 headlineContent = { Text(stringResource(Res.string.security_channel_key_message)) },
                 supportingContent = { Text(stringResource(Res.string.security_channel_key_message_info)) },
                 leadingContent = {
@@ -168,7 +168,7 @@ fun MessageActionsContent(
         }
 
         if (relay != null) {
-            ListItem(
+            StaticListItem(
                 headlineContent = { Text(stringResource(Res.string.relayed_by, relay)) },
                 leadingContent = { Icon(MeshtasticIcons.HopCount, contentDescription = null) },
             )

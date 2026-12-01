@@ -374,12 +374,7 @@ private fun CommandComposer(composer: String, history: List<String>, masked: Boo
  * one at a password prompt with the text and focus carried across.
  */
 @Composable
-private fun ComposerField(
-    composer: String,
-    masked: Boolean,
-    actions: ComposerActions,
-    modifier: Modifier = Modifier,
-) {
+private fun ComposerField(composer: String, masked: Boolean, actions: ComposerActions, modifier: Modifier = Modifier) {
     val state = rememberCallerTextFieldState(composer, actions.onChange)
     val focusRequester = remember { FocusRequester() }
     var focused by remember { mutableStateOf(false) }
@@ -406,7 +401,11 @@ private fun ComposerField(
             placeholder = placeholder,
             textStyle = textStyle,
             keyboardOptions =
-            KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Password, imeAction = ImeAction.Send),
+            KeyboardOptions(
+                autoCorrectEnabled = false,
+                keyboardType = KeyboardType.Password,
+                imeAction = ImeAction.Send,
+            ),
             onKeyboardAction = onKeyboardAction,
         )
     } else {

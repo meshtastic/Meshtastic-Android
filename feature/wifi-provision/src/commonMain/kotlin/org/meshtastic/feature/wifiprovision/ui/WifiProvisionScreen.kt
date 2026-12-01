@@ -587,7 +587,7 @@ private fun RescanButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
  */
 @Composable
 internal fun DeviceRow(device: DiscoveredDevice, showAddress: Boolean, onClick: () -> Unit) {
-    ListItem(
+    StaticListItem(
         headlineContent = { Text(device.name ?: stringResource(Res.string.unknown_device)) },
         // The address and the signal share one wrapping line, so a large font moves the signal below the address
         // instead of squeezing the address into a break inside its own characters.
