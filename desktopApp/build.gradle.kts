@@ -388,9 +388,11 @@ abstract class RewriteDebDependencyNames : Action<Task> {
 }
 
 tasks.withType<AbstractJPackageTask>().configureEach {
-    if (targetFormat == TargetFormat.Deb) {
+    if (targetFormat == TargetFormat.Deb || targetFormat == TargetFormat.Rpm) {
         // The CMP plugin reads packageAppImage's output without declaring it, which Gradle 9.9 rejects.
         dependsOn("packageAppImage")
+    }
+    if (targetFormat == TargetFormat.Deb) {
         doLast(objects.newInstance<RewriteDebDependencyNames>())
     }
 }
