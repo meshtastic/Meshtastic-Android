@@ -51,12 +51,11 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * Tests for [DefaultFirmwareUpdateManager] routing logic. Verifies that `route()` selects the correct update path based
- * on connection type (BLE/Serial/TCP) and device architecture (ESP32 vs nRF52), and that `getTarget()` returns the
- * correct address.
+ * Tests for [DefaultFirmwareUpdateManager]: `route()` picks the update path from the connection type (BLE/Serial/TCP)
+ * and architecture (ESP32 vs nRF52), `getTarget()` returns the address, and a package that cannot be obtained never
+ * reaches the device.
  *
- * Handler instances are constructed with mocked interface dependencies; only the routing logic (`route` / `getTarget`)
- * is exercised — no handler methods are called.
+ * Handler instances are real, with mocked interface dependencies.
  */
 class DefaultFirmwareUpdateManagerTest {
 
@@ -287,15 +286,35 @@ class DefaultFirmwareUpdateManagerTest {
     fun `an ESP32 image missing from the release wrote nothing`() = runTest {
         val states = mutableListOf<FirmwareUpdateState>()
 
-        createManager("xAA:BB:CC:DD:EE:FF").startUpdate(
-            FirmwareRelease(id = "v2.8.3.771efca", zipUrl = "https://example.com/fw.zip"),
-            esp32Hardware,
-            "AA:BB:CC:DD:EE:FF",
-            states::add,
-            firmwareUri = null,
-        )
+        createManager("xAA:BB:CC:DD:EE:FF")
+            .startUpdate(
+                FirmwareRelease(id = "v2.8.3.771efca", zipUrl = "https://example.com/fw.zip"),
+                esp32Hardware,
+                "AA:BB:CC:DD:EE:FF",
+                states::add,
+                firmwareUri = null,
+            )
 
         assertTrue(states.filterIsInstance<FirmwareUpdateState.Error>().single().nothingWritten)
         verifySuspend(mode = VerifyMode.not) { radioController.setDeviceAddress(any()) }
+    }
+
+    @Test
+    fun `an ESP32 file that cannot be read is still handed back for cleanup`() = runTest {
+        val imported = FirmwareArtifact(uri = CommonUri.parse("file:///tmp/firmware.bin"), isTemporary = true)
+        everySuspend { fileHandler.importFromUri(any()) } returns imported
+        everySuspend { fileHandler.readBytes(any()) } throws IllegalStateException("unreadable")
+
+        val artifact =
+            createManager("xAA:BB:CC:DD:EE:FF")
+                .startUpdate(
+                    FirmwareRelease(),
+                    esp32Hardware,
+                    "AA:BB:CC:DD:EE:FF",
+                    {},
+                    CommonUri.parse("content://firmware.bin"),
+                )
+
+        assertEquals(imported, artifact)
     }
 }
