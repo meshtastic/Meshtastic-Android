@@ -119,7 +119,7 @@ fun DocsBrowserScreen(
                 onQueryChange = onSearchQueryChange,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                 scrollBehavior = searchScrollBehavior,
-                state = searchBarState,
+                searchBarState = searchBarState,
                 expandedContent = {
                     DocsResultsContent(
                         pages = pages,

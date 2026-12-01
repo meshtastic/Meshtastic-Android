@@ -75,7 +75,7 @@ fun SettingsSearchBar(
         onQueryChange = viewModel::setQuery,
         placeholder = stringResource(Res.string.settings_search_placeholder),
         modifier = modifier,
-        state = searchBarState,
+        searchBarState = searchBarState,
         inputFieldTag = SETTINGS_SEARCH_BAR_INPUT_FIELD_TAG,
         expandedContent = {
             SettingsSearchResults(

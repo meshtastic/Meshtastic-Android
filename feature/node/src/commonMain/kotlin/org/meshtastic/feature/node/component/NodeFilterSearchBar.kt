@@ -98,7 +98,7 @@ fun NodeFilterSearchBar(
             query = filterText,
             onQueryChange = onTextChange,
             placeholder = stringResource(Res.string.node_filter_placeholder),
-            state = searchBarState,
+            searchBarState = searchBarState,
             inputFieldTag = NODE_FILTER_SEARCH_BAR_INPUT_FIELD_TAG,
             trailingActions = {
                 NodeSortButton(currentSortOption = currentSortOption, onSortSelect = onSortSelect, toggles = toggles)

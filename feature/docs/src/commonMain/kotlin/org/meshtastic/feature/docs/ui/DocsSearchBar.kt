@@ -46,7 +46,7 @@ fun DocsSearchBar(
     onQueryChange: (String) -> Unit,
     modifier: Modifier = Modifier,
     scrollBehavior: SearchBarScrollBehavior? = null,
-    state: SearchBarState = rememberMeshtasticSearchBarState(),
+    searchBarState: SearchBarState = rememberMeshtasticSearchBarState(),
     expandedContent: @Composable ColumnScope.() -> Unit = {},
 ) {
     MeshtasticSearchBar(
@@ -54,7 +54,7 @@ fun DocsSearchBar(
         onQueryChange = onQueryChange,
         placeholder = stringResource(Res.string.doc_search_placeholder),
         modifier = modifier,
-        state = state,
+        searchBarState = searchBarState,
         clearDescription = stringResource(Res.string.doc_clear_search),
         inputFieldTag = DOCS_SEARCH_BAR_INPUT_FIELD_TAG,
         scrollBehavior = scrollBehavior,

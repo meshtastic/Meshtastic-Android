@@ -39,6 +39,7 @@ import org.meshtastic.core.ui.theme.AppTheme
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotSame
+import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class, ExperimentalMaterial3Api::class)
 class MeshtasticSearchBarStateTest {
@@ -64,7 +65,7 @@ class MeshtasticSearchBarStateTest {
                                 query = "",
                                 onQueryChange = {},
                                 placeholder = "Search",
-                                state = state,
+                                searchBarState = state,
                             )
                         }
                         entry<NodesRoute.NodeDetail> { Text("detail") }
@@ -91,21 +92,30 @@ class MeshtasticSearchBarStateTest {
     }
 
     @Test
-    fun collapseThenRunsItsActionOnceTheBarIsCollapsed() = runComposeUiTest {
+    fun collapseThenRunsItsActionOnlyOnceAnExpandInFlightHasCollapsed() = runComposeUiTest {
         lateinit var state: SearchBarState
         lateinit var scope: CoroutineScope
         setContent {
             state = rememberMeshtasticSearchBarState()
             scope = rememberCoroutineScope()
-            AppTheme { MeshtasticSearchBar(query = "", onQueryChange = {}, placeholder = "Search", state = state) }
+            AppTheme {
+                MeshtasticSearchBar(query = "", onQueryChange = {}, placeholder = "Search", searchBarState = state)
+            }
         }
+        mainClock.autoAdvance = false
         onNodeWithTag(SEARCH_BAR_INPUT_FIELD_TAG).performClick()
-        waitUntil(timeoutMillis = 5_000) { state.currentValue == SearchBarValue.Expanded }
+        repeat(EXPAND_FRAMES) { mainClock.advanceTimeByFrame() }
+        assertTrue(state.isAnimating && state.progress > 0f, "the expand was not caught in flight")
 
-        var seenByAction: SearchBarValue? = null
-        runOnIdle { state.collapseThen(scope) { seenByAction = state.currentValue } }
+        var progressSeenByAction: Float? = null
+        runOnUiThread { state.collapseThen(scope) { progressSeenByAction = state.progress } }
+        mainClock.autoAdvance = true
         waitForIdle()
 
-        assertEquals(SearchBarValue.Collapsed, seenByAction)
+        assertEquals(0f, progressSeenByAction)
+    }
+
+    private companion object {
+        const val EXPAND_FRAMES = 3
     }
 }
