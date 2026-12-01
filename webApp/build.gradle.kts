@@ -21,7 +21,7 @@ plugins {
     alias(libs.plugins.meshtastic.web.application)
     alias(libs.plugins.meshtastic.kmp.library.compose)
     alias(libs.plugins.kotlin.serialization)
-    alias(libs.plugins.meshtastic.koin)
+    alias(libs.plugins.meshtastic.metro)
     alias(libs.plugins.meshtastic.aboutlibraries)
 }
 
@@ -153,9 +153,8 @@ kotlin {
             implementation(libs.jetbrains.lifecycle.viewmodel.compose)
             implementation(libs.jetbrains.lifecycle.runtime.compose)
 
-            // Koin DI
-            implementation(libs.koin.core)
-            implementation(libs.koin.compose.viewmodel)
+            // Metro DI
+            implementation(libs.metrox.viewmodel.compose)
 
             implementation(libs.kotlinx.coroutines.core)
             implementation(libs.kotlinx.serialization.core)
@@ -170,7 +169,7 @@ kotlin {
             implementation(libs.ktor.client.logging)
             implementation(libs.ktor.serialization.kotlinx.json)
 
-            // Coil fetches over CoreNetworkWasmJsModule's Js HttpClient.
+            // Coil fetches over WebRuntimeBindings' Js HttpClient.
             implementation(libs.coil)
             implementation(libs.coil.network.ktor3)
             implementation(libs.coil.svg)

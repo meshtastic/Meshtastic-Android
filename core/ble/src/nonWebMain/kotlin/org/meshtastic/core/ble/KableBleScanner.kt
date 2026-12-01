@@ -26,7 +26,9 @@ import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withTimeoutOrNull
-import org.koin.core.annotation.Single
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
 import org.meshtastic.sdk.transport.ble.BleScanQuota
 import org.meshtastic.sdk.transport.ble.BleScanQuotaExceededException
 import kotlin.time.Duration
@@ -68,7 +70,8 @@ internal fun resolveKableScanFilter(
 private fun Advertisement.toScanResult(): KableScanResult =
     KableScanResult(identifier = identifier.toString(), name = name, advertisement = this)
 
-@Single(binds = [BleScanner::class])
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 open class KableBleScanner(private val loggingConfig: BleLoggingConfig) : BleScanner {
     override val addressIsHardware: Boolean = bleAddressIsHardware
 

@@ -33,7 +33,9 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import org.koin.core.annotation.Single
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.model.Channel
 import org.meshtastic.core.model.DataPacket
@@ -63,7 +65,8 @@ import java.util.concurrent.ConcurrentHashMap
  * - [ensureConversationShortcut] publishes a single shortcut on demand when a notification is about to reference one
  *   that the observer has not emitted yet (e.g. the very first message of a brand-new conversation).
  */
-@Single
+@SingleIn(AppScope::class)
+@Inject
 class ConversationShortcutPublisher(
     private val context: Context,
     private val nodeRepository: NodeRepository,

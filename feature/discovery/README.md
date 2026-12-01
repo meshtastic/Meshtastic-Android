@@ -31,7 +31,7 @@ Navigation entries are registered by `discoveryGraph()` in `navigation/Discovery
 Same Google-flavor Gemini Nano vs fallback split as `:feature:docs`:
 
 - `ai/DiscoverySummaryAiProvider` — interface for natural-language session/preset summaries.
-- `ai/AlgorithmicSummaryProvider` — deterministic fallback delegating to `DiscoverySummaryGenerator`. Registered with `binds = []`; each platform binds the interface explicitly: the Android `google` flavor binds `GeminiNanoSummaryProvider` (`GoogleAiModule` in `:androidApp`), while `fdroid` (`FdroidAiModule`) and Desktop (`DesktopAiModule`) bind the algorithmic provider.
+- `ai/AlgorithmicSummaryProvider` — deterministic fallback delegating to `DiscoverySummaryGenerator`. Injectable by concrete type only; each platform graph binds `DiscoverySummaryAiProvider` explicitly: the Android `google` flavor binds `GeminiNanoSummaryProvider`, while `fdroid` and Desktop bind the algorithmic provider.
 - `ai/LoRaPresetReference` — modem-preset reference data (bandwidth, spreading factor, link budget) used to enrich AI prompts and algorithmic summaries.
 
 ## Export

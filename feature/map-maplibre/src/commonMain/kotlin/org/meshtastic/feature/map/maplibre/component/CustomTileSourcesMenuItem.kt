@@ -30,10 +30,11 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
-import org.koin.compose.koinInject
+import org.meshtastic.core.common.di.graphAccessor
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.manage_custom_tile_sources
 import org.meshtastic.feature.map.component.CustomTileProviderManager
+import org.meshtastic.feature.map.maplibre.di.FeatureMapMaplibreCommonAccessors
 import org.meshtastic.feature.map.tiles.CustomTileProviderRepository
 
 /**
@@ -48,7 +49,9 @@ import org.meshtastic.feature.map.tiles.CustomTileProviderRepository
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CustomTileSourcesMenuItem(modifier: Modifier = Modifier, onAddLocalMbTiles: (() -> Unit)? = null) {
-    val repository: CustomTileProviderRepository = koinInject()
+    val repository: CustomTileProviderRepository = remember {
+        graphAccessor<FeatureMapMaplibreCommonAccessors>().customTileProviderRepository
+    }
     val scope = rememberCoroutineScope()
     val providers by repository.getCustomTileProviders().collectAsStateWithLifecycle(emptyList())
 

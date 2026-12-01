@@ -18,7 +18,9 @@ package org.meshtastic.core.data.manager
 
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import org.koin.core.annotation.Single
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 
 /** The transition observed when a node's inside/outside state for a geofence is updated. */
 enum class GeofenceTransition {
@@ -36,7 +38,8 @@ enum class GeofenceTransition {
  * what prevents spurious alerts at startup. Mutated from the service scope as positions arrive, so guarded by a
  * [Mutex].
  */
-@Single
+@SingleIn(AppScope::class)
+@Inject
 class GeofenceCrossingStore {
     private val mutex = Mutex()
     private val inside = mutableMapOf<Pair<Int, Int>, Boolean>()

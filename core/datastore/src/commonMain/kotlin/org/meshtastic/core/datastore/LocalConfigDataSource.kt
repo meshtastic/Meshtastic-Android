@@ -17,15 +17,18 @@
 package org.meshtastic.core.datastore
 
 import co.touchlab.kermit.Logger
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
-import org.koin.core.annotation.Single
 import org.meshtastic.core.datastore.di.CoreLocalConfigDataStore
 import org.meshtastic.proto.Config
 import org.meshtastic.proto.LocalConfig
 
 /** Class that handles saving and retrieving [LocalConfig] data. */
-@Single
+@SingleIn(AppScope::class)
+@Inject
 class LocalConfigDataSource(private val localConfigStore: CoreLocalConfigDataStore) {
     val localConfigFlow: Flow<LocalConfig> =
         localConfigStore.data.catch { exception ->

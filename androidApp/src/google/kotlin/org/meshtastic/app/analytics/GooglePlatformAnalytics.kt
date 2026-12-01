@@ -57,7 +57,9 @@ import com.google.firebase.initialize
 import io.opentelemetry.api.GlobalOpenTelemetry
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
-import org.koin.core.annotation.Single
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
 import org.meshtastic.app.BuildConfig
 import org.meshtastic.core.common.log.ErrorReportThrottle
 import org.meshtastic.core.common.log.shouldDowngradeForDatadog
@@ -74,7 +76,8 @@ import co.touchlab.kermit.Logger as KermitLogger
  * This implementation delays initialization of SDKs until user consent is granted to reduce tracking "noise" and
  * respect privacy-focused environments.
  */
-@Single
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 class GooglePlatformAnalytics(private val context: Context, private val analyticsPrefs: AnalyticsPrefs) :
     PlatformAnalytics {
 

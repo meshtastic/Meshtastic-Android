@@ -34,10 +34,10 @@ import org.meshtastic.feature.connections.model.GetDiscoveredDevicesUseCase
 /**
  * Platform-agnostic implementation of [GetDiscoveredDevicesUseCase].
  *
- * Intentionally NOT annotated `@Single` in common source: on Android, the richer
+ * Intentionally NOT contributed from common source: on Android, the richer
  * [org.meshtastic.feature.connections.domain.usecase.AndroidGetDiscoveredDevicesUseCase] is the canonical binding, and
- * a common `@Single` here would silently override it (last-write-wins), producing an empty USB list. Each non-Android
- * target registers its own `@Single` wrapper (see `JvmGetDiscoveredDevicesUseCase`).
+ * a common binding here would duplicate it. Each non-Android target contributes its own wrapper (see
+ * `JvmGetDiscoveredDevicesUseCase`).
  */
 open class CommonGetDiscoveredDevicesUseCase(
     private val recentAddressesDataSource: RecentAddressesSource,

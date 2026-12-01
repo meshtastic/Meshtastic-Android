@@ -17,12 +17,20 @@
 package org.meshtastic.app.map
 
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.CreationExtras
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Assisted
+import dev.zacsweers.metro.AssistedFactory
+import dev.zacsweers.metro.AssistedInject
+import dev.zacsweers.metro.ContributesIntoMap
+import dev.zacsweers.metrox.viewmodel.ViewModelAssistedFactory
+import dev.zacsweers.metrox.viewmodel.ViewModelAssistedFactoryKey
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import org.koin.core.annotation.KoinViewModel
 import org.meshtastic.core.common.util.LocaleUnitsProvider
 import org.meshtastic.core.network.repository.NetworkRepository
 import org.meshtastic.core.repository.MapCameraPosition
@@ -38,7 +46,7 @@ import org.meshtastic.feature.map.layers.MapLayersManager
 import org.meshtastic.feature.map.layers.PickedMapFile
 
 @Suppress("LongParameterList")
-@KoinViewModel
+@AssistedInject
 class MapViewModel(
     mapPrefs: MapPrefs,
     packetRepository: PacketRepository,
@@ -47,7 +55,7 @@ class MapViewModel(
     radioConfigRepository: RadioConfigRepository,
     notificationPrefs: NotificationPrefs,
     private val mapLayersManager: MapLayersManager,
-    savedStateHandle: SavedStateHandle,
+    @Assisted savedStateHandle: SavedStateHandle,
     localeUnitsProvider: LocaleUnitsProvider,
     networkRepository: NetworkRepository,
 ) : BaseMapViewModel(
@@ -60,6 +68,15 @@ class MapViewModel(
     localeUnitsProvider,
     networkRepository,
 ) {
+
+    @AssistedFactory
+    @ViewModelAssistedFactoryKey(MapViewModel::class)
+    @ContributesIntoMap(AppScope::class)
+    fun interface Factory : ViewModelAssistedFactory {
+        override fun create(extras: CreationExtras): MapViewModel = create(extras.createSavedStateHandle())
+
+        fun create(savedStateHandle: SavedStateHandle): MapViewModel
+    }
 
     private val mutableInitialCameraState = MutableStateFlow<InitialCameraState>(InitialCameraState.Loading)
     internal val initialCameraState: StateFlow<InitialCameraState> = mutableInitialCameraState.asStateFlow()

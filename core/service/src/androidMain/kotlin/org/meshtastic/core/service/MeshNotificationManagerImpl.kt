@@ -51,7 +51,9 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.compose.resources.StringResource
-import org.koin.core.annotation.Single
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
 import org.meshtastic.core.common.di.ServiceScope
 import org.meshtastic.core.common.state.RadioOperation
 import org.meshtastic.core.common.state.RadioOperationLock
@@ -154,7 +156,8 @@ import org.meshtastic.core.repository.Notification as MeshNotification
  */
 @Suppress("TooManyFunctions", "LongParameterList", "LargeClass")
 @OptIn(ExperimentalCoroutinesApi::class)
-@Single
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 class MeshNotificationManagerImpl(
     private val context: Context,
     private val packetRepository: Lazy<PacketRepository>,

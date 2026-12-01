@@ -29,10 +29,12 @@ import android.os.PowerManager
 import android.view.Display
 import android.view.Surface
 import androidx.annotation.RequiresApi
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
-import org.koin.core.annotation.Single
 import java.util.concurrent.Executor
 import kotlin.math.max
 import kotlin.math.sqrt
@@ -53,7 +55,8 @@ private const val REDUCED_INTERVAL_NS = 66_667_000L
  * Prefers [fused] and falls back to the platform rotation vector, or the geomagnetic one on devices without a
  * gyroscope. Running hot, either source is slowed.
  */
-@Single
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 class AndroidCameraPoseProvider(context: Context, private val fused: FusedOrientationSource) : CameraPoseProvider {
     private val context = context.applicationContext
 

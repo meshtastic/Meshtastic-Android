@@ -31,12 +31,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import co.touchlab.kermit.Logger
-import org.koin.compose.koinInject
-import org.koin.compose.viewmodel.koinViewModel
+import dev.zacsweers.metrox.viewmodel.metroViewModel
 import org.meshtastic.app.BuildConfig
 import org.meshtastic.appshell.MeshtasticMainScreen
+import org.meshtastic.app.di.AndroidAppMainAccessors
+import org.meshtastic.core.common.di.graphAccessor
 import org.meshtastic.core.navigation.rememberMultiBackstack
-import org.meshtastic.core.repository.PlatformAnalytics
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.app_too_old
 import org.meshtastic.core.resources.must_update
@@ -46,7 +46,8 @@ import org.meshtastic.sdk.ConnectionState
 
 @Composable
 fun MainScreen() {
-    val viewModel: UIViewModel = koinViewModel()
+    val viewModel: UIViewModel = metroViewModel()
+    val analytics = remember { graphAccessor<AndroidAppMainAccessors>().platformAnalytics }
     // Land on Connections for first-run / no-device-selected; otherwise on Nodes (seeded from prefs).
     val initialTab = remember { startDestination(viewModel.currentDeviceAddressFlow.value) }
     val multiBackstack = rememberMultiBackstack(initialTab)
@@ -62,7 +63,7 @@ fun MainScreen() {
             .windowInsetsPadding(
                 WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
             ),
-        analytics = koinInject<PlatformAnalytics>(),
+        analytics = analytics,
     )
 }
 

@@ -59,7 +59,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import co.touchlab.kermit.Logger
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
-import org.koin.compose.viewmodel.koinViewModel
+import dev.zacsweers.metrox.viewmodel.metroViewModel
 import org.meshtastic.core.model.Channel
 import org.meshtastic.core.navigation.Route
 import org.meshtastic.core.navigation.SettingsRoute
@@ -109,8 +109,8 @@ import org.meshtastic.sdk.ConnectionState
 @Composable
 @Suppress("LongMethod")
 fun ChannelScreen(
-    viewModel: ChannelViewModel = koinViewModel(),
-    radioConfigViewModel: RadioConfigViewModel = koinViewModel(),
+    viewModel: ChannelViewModel = metroViewModel(),
+    radioConfigViewModel: RadioConfigViewModel = metroViewModel(),
     onNavigate: (Route) -> Unit,
     onNavigateUp: () -> Unit,
 ) {

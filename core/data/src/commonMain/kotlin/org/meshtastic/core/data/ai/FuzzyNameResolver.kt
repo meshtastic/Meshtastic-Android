@@ -17,7 +17,9 @@
 package org.meshtastic.core.data.ai
 
 import kotlinx.coroutines.flow.first
-import org.koin.core.annotation.Single
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import org.meshtastic.core.model.effectiveLongName
 import org.meshtastic.core.repository.NodeRepository
 import org.meshtastic.core.repository.RadioConfigRepository
@@ -28,7 +30,8 @@ import org.meshtastic.core.repository.RadioConfigRepository
  * Uses longest-common-substring matching with a minimum threshold of 50% of the query length. Returns an error with
  * candidate list if ambiguous.
  */
-@Single
+@SingleIn(AppScope::class)
+@Inject
 class FuzzyNameResolver(
     private val nodeRepository: NodeRepository,
     private val radioConfigRepository: RadioConfigRepository,

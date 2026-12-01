@@ -38,7 +38,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.callbackFlow
-import org.koin.core.annotation.Single
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
 import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.repository.GnssFix
 import org.meshtastic.core.repository.Location
@@ -46,7 +48,8 @@ import org.meshtastic.core.repository.LocationRepository
 import org.meshtastic.core.repository.PlatformAnalytics
 import android.location.Location as AndroidLocation
 
-@Single
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 class LocationRepositoryImpl(
     private val context: Application,
     private val locationManager: Lazy<LocationManager>,

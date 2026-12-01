@@ -16,9 +16,11 @@
  */
 package org.meshtastic.core.data.repository
 
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import org.koin.core.annotation.Single
 import org.meshtastic.core.network.DeviceModelRemoteDataSource
 import org.meshtastic.core.repository.DeviceModelRepository
 
@@ -26,7 +28,8 @@ import org.meshtastic.core.repository.DeviceModelRepository
  * Memoizes per image name for the process lifetime: a model is a few hundred KB to a few MB and the hero re-asks on
  * every node detail open. The flasher's answer is cached either way; a failed request is not, so a later open retries.
  */
-@Single
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 class DeviceModelRepositoryImpl(private val remote: DeviceModelRemoteDataSource) : DeviceModelRepository {
     private val lock = Mutex()
     private val existing = mutableSetOf<String>()

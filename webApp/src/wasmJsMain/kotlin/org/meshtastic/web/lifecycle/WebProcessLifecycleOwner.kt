@@ -26,7 +26,7 @@ import kotlinx.browser.document
  * the app moving to the background: [Lifecycle.State.RESUMED] while the tab is visible, [Lifecycle.State.CREATED] while
  * it is hidden (another tab in front, the window minimized, the screen locked). It lives as long as the page.
  */
-internal class WebProcessLifecycleOwner : LifecycleOwner {
+class WebProcessLifecycleOwner : LifecycleOwner {
     private val registry = LifecycleRegistry(this)
 
     init {

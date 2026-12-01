@@ -39,20 +39,19 @@ import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
-import org.koin.compose.koinInject
+import org.meshtastic.core.common.di.graphAccessor
 import org.meshtastic.core.model.InterfaceId
 import org.meshtastic.core.model.MessageStatus
 import org.meshtastic.core.model.NodeAddress
-import org.meshtastic.core.repository.MeshLogRepository
 import org.meshtastic.core.repository.NodeRepository
 import org.meshtastic.core.repository.PacketRepository
-import org.meshtastic.core.repository.RadioConfigRepository
 import org.meshtastic.core.repository.RadioController
 import org.meshtastic.core.repository.RadioInterfaceService
 import org.meshtastic.core.repository.ServiceRepository
 import org.meshtastic.core.repository.usecase.SendMessageOutcome
 import org.meshtastic.core.repository.usecase.SendMessageUseCase
 import org.meshtastic.desktop.DesktopBuildConfig
+import org.meshtastic.desktop.di.DesktopAppAccessors
 import org.meshtastic.sdk.ConnectionState
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
@@ -62,27 +61,30 @@ import kotlin.time.TimeSource
 @Composable
 fun DesktopMcpLifecycle() {
     val port = remember { DesktopMcpServer.configuredPort()?.takeIf { DesktopBuildConfig.IS_DEBUG } } ?: return
-    val serviceRepository = koinInject<ServiceRepository>()
-    val radioController = koinInject<RadioController>()
-    val radioInterfaceService = koinInject<RadioInterfaceService>()
-    val nodeRepository = koinInject<NodeRepository>()
-    val packetRepository = koinInject<PacketRepository>()
-    val sendMessageUseCase = koinInject<SendMessageUseCase>()
-    val meshLogRepository = koinInject<MeshLogRepository>()
-    val radioConfigRepository = koinInject<RadioConfigRepository>()
     val server = remember {
+        val graph = graphAccessor<DesktopAppAccessors>()
         DesktopMcpServer(
-            serviceRepository,
-            radioController,
-            radioInterfaceService,
-            nodeRepository,
-            packetRepository,
-            sendMessageUseCase,
+            graph.serviceRepository,
+            graph.radioController,
+            graph.radioInterfaceService,
+            graph.nodeRepository,
+            graph.packetRepository,
+            graph.sendMessageUseCase,
             extraTools =
             listOf(
-                McpRequestTool(radioController, serviceRepository, nodeRepository, meshLogRepository),
-                McpConfigTool(radioController, radioConfigRepository, nodeRepository, serviceRepository),
-                McpMessagesTool(packetRepository, nodeRepository),
+                McpRequestTool(
+                    graph.radioController,
+                    graph.serviceRepository,
+                    graph.nodeRepository,
+                    graph.meshLogRepository,
+                ),
+                McpConfigTool(
+                    graph.radioController,
+                    graph.radioConfigRepository,
+                    graph.nodeRepository,
+                    graph.serviceRepository,
+                ),
+                McpMessagesTool(graph.packetRepository, graph.nodeRepository),
             ),
         )
     }

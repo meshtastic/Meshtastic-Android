@@ -19,7 +19,10 @@ package org.meshtastic.feature.settings.radio
 import androidx.lifecycle.ViewModel
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
-import org.koin.core.annotation.KoinViewModel
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesIntoMap
+import dev.zacsweers.metro.binding
+import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import org.meshtastic.core.common.util.CommonUri
 import org.meshtastic.core.common.util.nowInstant
 import org.meshtastic.core.common.util.safeCatching
@@ -55,7 +58,8 @@ import org.meshtastic.feature.settings.settingsPlatform
 import org.meshtastic.sdk.ConnectionState
 
 /** Backs up the app database for the connected device, and stages a restore that applies on the next launch. */
-@KoinViewModel
+@ViewModelKey
+@ContributesIntoMap(AppScope::class, binding<ViewModel>())
 class DatabaseBackupViewModel(
     private val backupService: DatabaseBackupOperations,
     private val fileService: FileService,

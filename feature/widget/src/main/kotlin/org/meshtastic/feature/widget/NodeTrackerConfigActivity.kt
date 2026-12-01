@@ -57,8 +57,7 @@ import co.touchlab.kermit.Logger
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
-import org.koin.core.component.KoinComponent
-import org.koin.core.component.inject
+import org.meshtastic.core.common.di.graphAccessor
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.effectiveLongName
 import org.meshtastic.core.repository.ConnectionStateProvider
@@ -79,6 +78,7 @@ import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.core.ui.icon.NoDevice
 import org.meshtastic.core.ui.icon.Nodes
 import org.meshtastic.core.ui.icon.Search
+import org.meshtastic.core.ui.di.MeshtasticDiRoot
 import org.meshtastic.core.ui.theme.AppTheme
 import org.meshtastic.core.ui.theme.MODE_DYNAMIC
 import org.meshtastic.core.ui.util.formatAgo
@@ -88,13 +88,13 @@ import org.meshtastic.sdk.ConnectionState
  * Picks the node a [NodeTrackerWidget] instance tracks. The launcher opens it when the widget is placed or
  * reconfigured, and the widget opens it when its node has gone.
  */
-class NodeTrackerConfigActivity :
-    ComponentActivity(),
-    KoinComponent {
+class NodeTrackerConfigActivity : ComponentActivity() {
 
-    private val nodeRepository: NodeRepository by inject()
-    private val connectionStateProvider: ConnectionStateProvider by inject()
-    private val uiPrefs: UiPrefs by inject()
+    private val nodeRepository: NodeRepository by lazy { graphAccessor<FeatureWidgetMainAccessors>().nodeRepository }
+    private val connectionStateProvider: ConnectionStateProvider by lazy {
+        graphAccessor<FeatureWidgetMainAccessors>().connectionStateProvider
+    }
+    private val uiPrefs: UiPrefs by lazy { graphAccessor<FeatureWidgetMainAccessors>().uiPrefs }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -127,22 +127,25 @@ class NodeTrackerConfigActivity :
                     isAppearanceLightNavigationBars = !dark
                 }
             }
-            AppTheme(dynamicColor = theme == MODE_DYNAMIC, darkTheme = dark) {
-                // One snapshot: a live list re-sorts by last heard under the user's finger on a busy mesh. Read the DB
-                // directly, since the repository's flow opens on an empty map; an empty DB waits for its first nodes.
-                val nodes by
-                    produceState<Map<Int, Node>?>(null) {
-                        value = nodeRepository.getNodeDbSnapshot()
-                        if (value.isNullOrEmpty()) value = nodeRepository.nodeDBbyNum.first { it.isNotEmpty() }
-                    }
-                val ourNodeNum = nodeRepository.myNodeInfo.collectAsState().value?.myNodeNum
-                val connectionState by connectionStateProvider.connectionState.collectAsState()
-                NodeTrackerPicker(
-                    nodes = nodes?.values,
-                    ourNodeNum = ourNodeNum,
-                    connected = connectionState is ConnectionState.Connected,
-                    onPick = { node -> track(appWidgetId, node.num) },
-                )
+            MeshtasticDiRoot {
+                AppTheme(dynamicColor = theme == MODE_DYNAMIC, darkTheme = dark) {
+                    // One snapshot: a live list re-sorts by last heard under the user's finger on a busy mesh. Read
+                    // the DB directly, since the repository's flow opens on an empty map; an empty DB waits for its
+                    // first nodes.
+                    val nodes by
+                        produceState<Map<Int, Node>?>(null) {
+                            value = nodeRepository.getNodeDbSnapshot()
+                            if (value.isNullOrEmpty()) value = nodeRepository.nodeDBbyNum.first { it.isNotEmpty() }
+                        }
+                    val ourNodeNum = nodeRepository.myNodeInfo.collectAsState().value?.myNodeNum
+                    val connectionState by connectionStateProvider.connectionState.collectAsState()
+                    NodeTrackerPicker(
+                        nodes = nodes?.values,
+                        ourNodeNum = ourNodeNum,
+                        connected = connectionState is ConnectionState.Connected,
+                        onPick = { node -> track(appWidgetId, node.num) },
+                    )
+                }
             }
         }
     }

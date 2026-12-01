@@ -19,6 +19,7 @@ plugins {
     alias(libs.plugins.meshtastic.kmp.library)
     alias(libs.plugins.meshtastic.kmp.web)
     alias(libs.plugins.meshtastic.kmp.library.compose)
+    alias(libs.plugins.meshtastic.metro)
 }
 
 kotlin {
@@ -26,6 +27,7 @@ kotlin {
 
     sourceSets {
         commonMain.dependencies {
+            implementation(projects.core.common)
             implementation(projects.core.model)
             implementation(projects.core.navigation)
             implementation(projects.core.repository)
@@ -47,7 +49,7 @@ kotlin {
             implementation(libs.compose.multiplatform.ui)
             implementation(libs.jetbrains.lifecycle.runtime.compose)
             implementation(libs.jetbrains.navigation3.ui)
-            implementation(libs.koin.compose.viewmodel)
+            implementation(libs.metrox.viewmodel.compose)
         }
 
         getByName("nonWebMain").dependencies { implementation(projects.feature.map) }

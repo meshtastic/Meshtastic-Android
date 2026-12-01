@@ -16,14 +16,17 @@
  */
 package org.meshtastic.core.common.state
 
-import org.koin.core.annotation.Single
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 
 /**
  * Switches a debug build's entry point sets for automation such as the store-screenshot pipeline: Android from a launch
  * through its shell-only automation alias, desktop from its command line. A deep link can never set one, because the
  * checks they relax exist to stop links.
  */
-@Single
+@SingleIn(AppScope::class)
+@Inject
 class LaunchOptions {
     /** Show the main screen without onboarding, before the persisted "intro completed" flag has loaded. */
     var skipOnboarding: Boolean = false

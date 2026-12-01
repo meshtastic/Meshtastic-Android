@@ -22,7 +22,8 @@ import androidx.appfunctions.AppFunctionDeclaration
 import androidx.appfunctions.AppFunctionIntValueConstraint
 import androidx.appfunctions.AppFunctionService
 import androidx.appfunctions.AppFunctionServiceEntryPoint
-import org.koin.android.ext.android.inject
+import org.meshtastic.app.di.AndroidAppGoogleAccessors
+import org.meshtastic.core.common.di.graphAccessor
 import org.meshtastic.core.data.ai.AiFunctionProvider
 
 /**
@@ -39,7 +40,9 @@ import org.meshtastic.core.data.ai.AiFunctionProvider
 )
 abstract class BaseMeshtasticAppFunctionService : AppFunctionService() {
 
-    private val appFunctions: MeshtasticAppFunctions by inject()
+    private val appFunctions: MeshtasticAppFunctions by lazy {
+        graphAccessor<AndroidAppGoogleAccessors>().meshtasticAppFunctions
+    }
 
     /**
      * Send a text message over the Meshtastic mesh radio network.

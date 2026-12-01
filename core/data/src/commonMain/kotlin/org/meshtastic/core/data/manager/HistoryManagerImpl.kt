@@ -17,7 +17,9 @@
 package org.meshtastic.core.data.manager
 
 import co.touchlab.kermit.Logger
-import org.koin.core.annotation.Single
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
 import org.meshtastic.core.model.util.anonymize
 import org.meshtastic.core.repository.HistoryManager
 import org.meshtastic.core.repository.LocalNodeUnavailableException
@@ -28,7 +30,8 @@ import org.meshtastic.core.repository.RadioSessionContext
 import org.meshtastic.proto.ModuleConfig
 import org.meshtastic.sdk.MeshtasticException
 
-@Single
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 class HistoryManagerImpl(private val meshPrefs: MeshPrefs, private val radioInterfaceService: RadioInterfaceService) :
     HistoryManager {
 

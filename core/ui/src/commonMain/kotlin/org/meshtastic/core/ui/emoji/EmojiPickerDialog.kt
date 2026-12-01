@@ -84,9 +84,9 @@ import androidx.compose.ui.unit.max
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.zacsweers.metrox.viewmodel.metroViewModel
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
-import org.koin.compose.viewmodel.koinViewModel
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.clear
 import org.meshtastic.core.resources.emoji_category_activities
@@ -149,7 +149,7 @@ fun EmojiPickerDialog(
     selectedEmojis: Set<String> = emptySet(),
     onConfirm: (String) -> Unit,
 ) {
-    val viewModel: EmojiPickerViewModel = koinViewModel()
+    val viewModel: EmojiPickerViewModel = metroViewModel()
     val isLoaded by viewModel.isLoaded.collectAsStateWithLifecycle()
     val loadError by viewModel.loadError.collectAsStateWithLifecycle()
     var searchQuery by rememberSaveable { mutableStateOf("") }
@@ -221,7 +221,7 @@ fun EmojiPickerDialog(
  */
 @Composable
 fun rememberQuickReactions(count: Int = DEFAULT_QUICK_REACTION_COUNT): List<String> {
-    val viewModel: EmojiPickerViewModel = koinViewModel()
+    val viewModel: EmojiPickerViewModel = metroViewModel()
     val recents by
         remember(viewModel.customEmojiFrequency) { derivedStateOf { parseRecents(viewModel.customEmojiFrequency) } }
     return remember(recents) {

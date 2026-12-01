@@ -109,12 +109,12 @@ Located in `build-logic/convention/src/main/kotlin/`. The full set is registered
 
 | Plugin | Purpose |
 |--------|---------|
-| `meshtastic.kmp.feature` | Feature module setup: applies `meshtastic.kmp.library`, `meshtastic.kmp.library.compose` and `meshtastic.koin`, and adds the Compose, Navigation 3, Lifecycle and Koin dependencies every feature needs |
+| `meshtastic.kmp.feature` | Feature module setup: applies `meshtastic.kmp.library`, `meshtastic.kmp.library.compose` and `meshtastic.metro`, and adds the Compose, Navigation 3, Lifecycle and `metrox-viewmodel-compose` dependencies every feature needs |
 | `meshtastic.kmp.library` | Shared KMP library module |
 | `meshtastic.kmp.library.compose` | KMP library that also ships Compose UI |
 | `meshtastic.kmp.jvm.android` | Adds the `jvmAndroidMain` source set shared by the Android and desktop JVM targets |
 | `meshtastic.kmp.web` | Adds the opt-in `wasmJs` target, registered only with `-Pmeshtastic.web=true`, and the `nonWebMain`/`nonWebTest` and `nonAndroidMain` source sets |
-| `meshtastic.koin` | Koin Annotations + K2 compiler plugin |
+| `meshtastic.metro` | Metro compiler plugin (`dev.zacsweers.metro`) |
 | `meshtastic.kotlinx.serialization` | Serialization plugin setup |
 | `meshtastic.android.room` | Room KMP setup and schema location |
 | `meshtastic.android.screenshot` | Compose Preview screenshot testing |
@@ -163,7 +163,7 @@ Key dependencies in `gradle/libs.versions.toml`:
 |----------|---------|
 | Compose | Compose Multiplatform (JetBrains) |
 | Navigation | Navigation 3 |
-| DI | Koin (annotations) |
+| DI | Metro (`AppScope` aggregation) |
 | Serialization | kotlinx.serialization |
 | Database | Room KMP |
 | Networking | Ktor |

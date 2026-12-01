@@ -21,7 +21,10 @@ import kotlinx.browser.window
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import org.koin.core.annotation.Single
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
+import dev.zacsweers.metro.binding
 import org.meshtastic.core.ble.BluetoothRepository
 import org.meshtastic.core.ble.WebBleScanner
 import org.meshtastic.core.model.DeviceType
@@ -34,7 +37,8 @@ import org.meshtastic.sdk.TransportSpec
 import org.meshtastic.sdk.transport.ble.BleTransport
 
 /** The browser's radio links: Web Bluetooth and Web Serial devices the user granted, and the WebSocket link. */
-@Single(binds = [RadioLinks::class])
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class, binding = binding<RadioLinks>())
 class WebRadioLinks(
     private val scanner: WebBleScanner,
     private val serialPorts: WebSerialPortRegistry,

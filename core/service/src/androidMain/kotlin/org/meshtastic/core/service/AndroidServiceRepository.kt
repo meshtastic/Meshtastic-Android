@@ -16,7 +16,10 @@
  */
 package org.meshtastic.core.service
 
-import org.koin.core.annotation.Single
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
+import dev.zacsweers.metro.binding
 import org.meshtastic.core.repository.ConnectionStateProvider
 import org.meshtastic.core.repository.NeighborInfoResponseProvider
 import org.meshtastic.core.repository.ServiceRepository
@@ -24,14 +27,10 @@ import org.meshtastic.core.repository.ServiceStateWriter
 import org.meshtastic.core.repository.TracerouteResponseProvider
 
 /** Android DI binding of the shared [ServiceRepositoryImpl]. */
-@Single(
-    binds =
-    [
-        ServiceRepository::class,
-        ConnectionStateProvider::class,
-        TracerouteResponseProvider::class,
-        NeighborInfoResponseProvider::class,
-        ServiceStateWriter::class,
-    ],
-)
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class, binding = binding<ServiceRepository>())
+@ContributesBinding(AppScope::class, binding = binding<ConnectionStateProvider>())
+@ContributesBinding(AppScope::class, binding = binding<TracerouteResponseProvider>())
+@ContributesBinding(AppScope::class, binding = binding<NeighborInfoResponseProvider>())
+@ContributesBinding(AppScope::class, binding = binding<ServiceStateWriter>())
 class AndroidServiceRepository : ServiceRepositoryImpl()

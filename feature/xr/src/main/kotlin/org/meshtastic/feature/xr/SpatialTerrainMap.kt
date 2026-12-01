@@ -107,6 +107,7 @@ import org.meshtastic.core.resources.xr_terrain_loading
 import org.meshtastic.core.resources.xr_terrain_map
 import org.meshtastic.core.resources.xr_terrain_unavailable
 import org.meshtastic.core.resources.xr_terrain_zoom
+import org.meshtastic.core.ui.di.MeshtasticDiRoot
 import org.meshtastic.feature.map.terrain.GeoBounds
 import org.meshtastic.feature.map.terrain.MapterhornEndpoints
 import org.meshtastic.feature.map.terrain.spatial.SpatialCircle
@@ -487,16 +488,18 @@ private fun TableControls(stage: TableStage?, session: Session, content: @Compos
         place()
         view.setParentCompositionContext(composition)
         view.setContent {
-            // As tall as what is on it, measured free of the panel's current height.
-            Box(
-                Modifier.wrapContentHeight(align = Alignment.Top, unbounded = true).onSizeChanged {
-                    if (!table.isGone && it.height > 0 && it.height != panel.sizeInPixels.height) {
-                        panel.sizeInPixels = IntSize2d(width, it.height)
-                        place()
-                    }
-                },
-            ) {
-                shown()
+            MeshtasticDiRoot {
+                // As tall as what is on it, measured free of the panel's current height.
+                Box(
+                    Modifier.wrapContentHeight(align = Alignment.Top, unbounded = true).onSizeChanged {
+                        if (!table.isGone && it.height > 0 && it.height != panel.sizeInPixels.height) {
+                            panel.sizeInPixels = IntSize2d(width, it.height)
+                            place()
+                        }
+                    },
+                ) {
+                    shown()
+                }
             }
         }
         onDispose {

@@ -17,11 +17,13 @@
 package org.meshtastic.feature.firmware.ota.dfu
 
 import co.touchlab.kermit.Logger
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
-import org.koin.core.annotation.Single
 import org.meshtastic.core.ble.BleConnectionFactory
 import org.meshtastic.core.ble.BleDevice
 import org.meshtastic.core.ble.BleScanStartException
@@ -356,7 +358,8 @@ private fun DfuUploadResult.throwOnFailure() {
  * DFU / Adafruit `BLEDfu` (service `1530`). After triggering the buttonless reboot it sniffs which DFU service the
  * bootloader exposes and dispatches to the matching [DfuUploadTransport] implementation.
  */
-@Single
+@SingleIn(AppScope::class)
+@Inject
 class SecureDfuHandler(
     private val meshLink: MeshLink,
     private val bleScanner: BleScanner,

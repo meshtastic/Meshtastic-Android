@@ -18,9 +18,12 @@ package org.meshtastic.core.ble
 
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import org.koin.core.annotation.Single
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
 
-@Single
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 class KableBluetoothRepository : BluetoothRepository {
     // Desktop Kable doesn't currently expose much state tracking easily, assume true.
     private val _state = MutableStateFlow(BluetoothState(hasPermissions = true, enabled = true))

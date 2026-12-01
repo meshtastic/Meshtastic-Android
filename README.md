@@ -109,7 +109,7 @@ The app follows modern Android development practices, built on top of a shared K
 - **KMP Modules:** Business logic (`core:domain`), data sources (`core:data`, `core:database`, `core:datastore`), and communications (`core:network`, `core:ble`) are entirely platform-agnostic, targeting Android and Compose Desktop, plus the opt-in Kotlin/Wasm browser build (`-Pmeshtastic.web=true`).
 - **UI:** JetBrains Compose Multiplatform (Material 3) using Compose Multiplatform resources.
 - **State Management:** Unidirectional Data Flow (UDF) with ViewModels, Coroutines, and Flow.
-- **Dependency Injection:** Koin with Koin Annotations (K2 Compiler Plugin).
+- **Dependency Injection:** Metro (Kotlin compiler plugin) with `AppScope` aggregation and `metrox-viewmodel`.
 - **Navigation:** JetBrains Navigation 3 (Multiplatform routing with RESTful deep linking).
 - **Data Layer:** Repository pattern with Room KMP (local DB), DataStore (prefs), and Protobuf (device comms). Protobuf models are consumed from the upstream `org.meshtastic:protobufs` Maven artifact, pinned in `gradle/libs.versions.toml`.
 
@@ -122,7 +122,7 @@ Most modules have their own README with details on their responsibilities, API s
 
 | Module | Description |
 |---|---|
-| [androidApp](androidApp/README.md) | Android application host — activity, manifest, flavors, root Koin graph |
+| [androidApp](androidApp/README.md) | Android application host — activity, manifest, flavors, root Metro graph |
 | [desktopApp](desktopApp/README.md) | Compose Desktop host — window, tray, notifications, packaging |
 | [webApp](webApp/README.md) | Kotlin/Wasm browser host, opt-in with `-Pmeshtastic.web=true`: building, running and hosting it |
 | [core/domain](core/domain/README.md) | Business-logic use cases (radio config, sessions, exports) |
@@ -139,7 +139,7 @@ Most modules have their own README with details on their responsibilities, API s
 | [core/model](core/model/README.md) | Shared domain models |
 | [core/ui](core/ui/README.md) | Shared UI components |
 | [core/common](core/common/README.md) | Common utilities |
-| [core/di](core/di/README.md) | Koin DI modules |
+| [core/di](core/di/README.md) | Injectable `CoroutineDispatchers` and its Metro binding |
 | [core/testing](core/testing/README.md) | Shared test fakes & utilities |
 | [core/konsist](core/konsist/README.md) | Konsist architecture-rule tests (KMP boundary guards) |
 | [core/nfc](core/nfc/README.md) | NFC support |

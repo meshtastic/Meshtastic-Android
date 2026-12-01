@@ -26,12 +26,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.zacsweers.metrox.viewmodel.metroViewModel
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
-import org.koin.compose.viewmodel.koinViewModel
 import org.maplibre.compose.expressions.dsl.asNumber
 import org.maplibre.compose.expressions.dsl.const
 import org.maplibre.compose.expressions.dsl.feature
@@ -108,7 +108,7 @@ fun MapLibreNodeTrackMap(
     // Null for the one frame before the preference has loaded from disk; see rememberBasemapSelection.
     val basemaps = rememberBasemapSelection(customBasemaps()) ?: return
 
-    val viewModel: SharedMapViewModel = koinViewModel()
+    val viewModel: SharedMapViewModel = metroViewModel()
     val filterState by viewModel.mapFilterStateFlow.collectAsStateWithLifecycle()
     val nodes by viewModel.nodes.collectAsStateWithLifecycle()
     val displayUnits by viewModel.displayUnits.collectAsStateWithLifecycle()

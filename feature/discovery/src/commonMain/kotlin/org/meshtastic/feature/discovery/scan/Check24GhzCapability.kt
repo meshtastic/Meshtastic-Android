@@ -16,7 +16,9 @@
  */
 package org.meshtastic.feature.discovery.scan
 
-import org.koin.core.annotation.Single
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import org.meshtastic.core.model.DeviceHardware
 import org.meshtastic.core.repository.DeviceHardwareRepository
 import org.meshtastic.core.repository.NodeRepository
@@ -41,7 +43,8 @@ sealed interface HardwareCapabilityResult {
  * 2. Check the platformIO target or slug for `sx1280`, `2.4`, or `2400` patterns.
  * 3. Default to [HardwareCapabilityResult.Unknown] when no evidence is available.
  */
-@Single
+@SingleIn(AppScope::class)
+@Inject
 class Check24GhzCapability(
     private val nodeRepository: NodeRepository,
     private val deviceHardwareRepository: DeviceHardwareRepository,

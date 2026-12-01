@@ -21,8 +21,7 @@ import androidx.glance.GlanceId
 import androidx.glance.action.ActionParameters
 import androidx.glance.appwidget.action.ActionCallback
 import co.touchlab.kermit.Logger
-import org.koin.core.component.KoinComponent
-import org.koin.core.component.inject
+import org.meshtastic.core.common.di.graphAccessor
 import org.meshtastic.core.model.TelemetryType
 import org.meshtastic.core.repository.LocalNodeUnavailableException
 import org.meshtastic.core.repository.NodeManager
@@ -49,12 +48,10 @@ internal suspend fun requestLocalStatsRefresh(
     }
 }
 
-class RefreshLocalStatsAction :
-    ActionCallback,
-    KoinComponent {
+class RefreshLocalStatsAction : ActionCallback {
 
-    private val queryController: QueryController by inject()
-    private val nodeManager: NodeManager by inject()
+    private val queryController: QueryController by lazy { graphAccessor<FeatureWidgetMainAccessors>().queryController }
+    private val nodeManager: NodeManager by lazy { graphAccessor<FeatureWidgetMainAccessors>().nodeManager }
 
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
         val myNodeNum = nodeManager.myNodeNum.value

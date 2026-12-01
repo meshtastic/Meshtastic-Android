@@ -35,11 +35,8 @@ import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.koin.core.context.startKoin
-import org.koin.core.context.stopKoin
-import org.koin.dsl.module
+import org.meshtastic.core.common.di.AppGraphHolder
 import org.meshtastic.core.di.CoroutineDispatchers
-import org.meshtastic.core.repository.MeshNotificationManager
 import org.meshtastic.core.repository.MeshPrefs
 import org.meshtastic.core.testing.FakeMeshNotificationManager
 import org.robolectric.RobolectricTestRunner
@@ -61,7 +58,7 @@ class BootCompleteReceiverTest {
 
     @After
     fun tearDown() {
-        stopKoin()
+        AppGraphHolder.graph = null
     }
 
     @Test
@@ -199,17 +196,13 @@ class BootCompleteReceiverTest {
         ioDispatcher: CoroutineDispatcher,
         defaultDispatcher: CoroutineDispatcher = ioDispatcher,
     ) {
-        startKoin {
-            modules(
-                module {
-                    single { meshPrefs }
-                    single<MeshNotificationManager> { recordingNotifications }
-                    single {
-                        CoroutineDispatchers(io = ioDispatcher, main = defaultDispatcher, default = defaultDispatcher)
-                    }
-                },
+        AppGraphHolder.graph =
+            FakeCoreServiceAndroidAccessors(
+                providedMeshPrefs = meshPrefs,
+                providedNotifications = recordingNotifications,
+                providedDispatchers =
+                CoroutineDispatchers(io = ioDispatcher, main = defaultDispatcher, default = defaultDispatcher),
             )
-        }
     }
 
     /** Captures what the receiver tried to tell the user when it declined to start the service. */

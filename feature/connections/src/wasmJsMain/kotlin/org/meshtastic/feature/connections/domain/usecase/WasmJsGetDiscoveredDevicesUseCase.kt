@@ -16,7 +16,10 @@
  */
 package org.meshtastic.feature.connections.domain.usecase
 
-import org.koin.core.annotation.Single
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
+import dev.zacsweers.metro.binding
 import org.meshtastic.core.common.database.DatabaseManager
 import org.meshtastic.core.repository.NodeManager
 import org.meshtastic.core.repository.NodeRepository
@@ -29,7 +32,8 @@ import org.meshtastic.feature.connections.model.GetDiscoveredDevicesUseCase
  * (`NoDefinitionFoundException` for [GetDiscoveredDevicesUseCase], since [CommonGetDiscoveredDevicesUseCase] is
  * deliberately un-annotated in commonMain — see its own KDoc), not a compile-time check.
  */
-@Single(binds = [GetDiscoveredDevicesUseCase::class])
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class, binding = binding<GetDiscoveredDevicesUseCase>())
 class WasmJsGetDiscoveredDevicesUseCase(
     recentAddressesDataSource: RecentAddressesSource,
     nodeRepository: NodeRepository,

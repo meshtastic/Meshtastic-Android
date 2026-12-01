@@ -31,7 +31,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import org.koin.core.annotation.Single
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
 import org.meshtastic.app.map.prefs.di.GoogleMapsDataStore
 import org.meshtastic.core.di.CoroutineDispatchers
 
@@ -62,7 +64,8 @@ data class GoogleCameraPosition(
     val bearing: Float,
 )
 
-@Single
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 class GoogleMapsPrefsImpl(private val dataStore: GoogleMapsDataStore, dispatchers: CoroutineDispatchers) :
     GoogleMapsPrefs {
     private val scope = CoroutineScope(SupervisorJob() + dispatchers.default)

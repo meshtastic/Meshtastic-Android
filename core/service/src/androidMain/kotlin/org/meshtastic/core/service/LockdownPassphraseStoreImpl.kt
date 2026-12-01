@@ -18,7 +18,9 @@ package org.meshtastic.core.service
 
 import android.app.Application
 import android.content.SharedPreferences
-import org.koin.core.annotation.Single
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
 import org.meshtastic.core.repository.LockdownPassphraseStore
 import org.meshtastic.core.repository.StoredPassphrase
 
@@ -26,7 +28,8 @@ import org.meshtastic.core.repository.StoredPassphrase
  * Encrypted per-device storage for lockdown passphrases, in [openEncryptedPreferences]. The key is not gated behind
  * biometric authentication so that auto-unlock can run in the background without user interaction.
  */
-@Single(binds = [LockdownPassphraseStore::class])
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 class LockdownPassphraseStoreImpl(app: Application) : LockdownPassphraseStore {
 
     private val prefs: SharedPreferences? by lazy { openEncryptedPreferences(app, PREFS_FILE_NAME) }

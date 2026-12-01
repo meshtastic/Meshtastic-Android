@@ -18,10 +18,14 @@ package org.meshtastic.feature.intro
 
 import androidx.lifecycle.ViewModel
 import androidx.navigation3.runtime.NavKey
-import org.koin.core.annotation.KoinViewModel
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesIntoMap
+import dev.zacsweers.metro.binding
+import dev.zacsweers.metrox.viewmodel.ViewModelKey
 
 /** ViewModel for the app introduction flow. */
-@KoinViewModel
+@ViewModelKey
+@ContributesIntoMap(AppScope::class, binding<ViewModel>())
 class IntroViewModel : ViewModel() {
 
     /**

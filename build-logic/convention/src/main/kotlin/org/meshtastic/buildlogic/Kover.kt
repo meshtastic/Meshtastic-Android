@@ -50,7 +50,7 @@ fun Project.configureKover() {
                     annotatedBy("*.Module", "*.Provides", "*.Binds", "*.Composable")
 
                     // Suppress generated code
-                    packages("koin_aggregated_deps")
+                    packages("metro.hints")
                     packages("org.meshtastic.core.resources")
                 }
             }

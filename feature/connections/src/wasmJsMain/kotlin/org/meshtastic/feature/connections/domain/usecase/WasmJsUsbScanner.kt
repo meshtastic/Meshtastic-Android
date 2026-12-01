@@ -19,6 +19,9 @@
 package org.meshtastic.feature.connections.domain.usecase
 
 import co.touchlab.kermit.Logger
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.await
 import kotlinx.coroutines.channels.Channel
@@ -27,7 +30,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withTimeoutOrNull
-import org.koin.core.annotation.Single
 import org.meshtastic.core.network.serial.GrantedSerialPort
 import org.meshtastic.core.network.serial.WebSerialPortRegistry
 import org.meshtastic.core.resources.Res
@@ -47,7 +49,8 @@ import kotlin.time.Duration.Companion.seconds
  * needs [requestNewDevice] instead, which shows the browser's picker (see [WebSerialPortRegistry]'s KDoc for why the
  * two are split).
  */
-@Single
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 class WasmJsUsbScanner(private val registry: WebSerialPortRegistry) : UsbScanner {
     private val refreshRequests = Channel<Unit>(Channel.CONFLATED)
     private var listedPortIds: Set<String> = emptySet()

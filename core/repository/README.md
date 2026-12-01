@@ -58,10 +58,8 @@ src/
 │   ├── StoreForwardPacketHandler.kt
 │   ├── TelemetryPacketHandler.kt
 │   ├── TracerouteHandler.kt / TracerouteSnapshotRepository.kt
-│   ├── usecase/
-│   │   └── SendMessageUseCase.kt
-│   └── di/
-│       └── CoreRepositoryModule.kt
+│   └── usecase/
+│       └── SendMessageUseCase.kt
 └── commonTest/kotlin/
 ```
 

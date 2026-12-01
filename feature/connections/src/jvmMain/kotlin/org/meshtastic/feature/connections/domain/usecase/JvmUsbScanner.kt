@@ -16,19 +16,22 @@
  */
 package org.meshtastic.feature.connections.domain.usecase
 
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.isActive
-import org.koin.core.annotation.Single
 import org.meshtastic.core.network.SerialPortEntry
 import org.meshtastic.core.network.availableSerialPorts
 import org.meshtastic.feature.connections.model.DeviceListEntry
 import org.meshtastic.feature.connections.model.JvmUsbDeviceData
 import kotlin.coroutines.coroutineContext
 
-@Single
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 class JvmUsbScanner : UsbScanner {
     override fun scanUsbDevices(): Flow<List<DeviceListEntry.Usb>> = flow {
         while (coroutineContext.isActive) {

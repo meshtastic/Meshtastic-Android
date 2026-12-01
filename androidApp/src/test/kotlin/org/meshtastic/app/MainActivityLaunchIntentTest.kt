@@ -30,8 +30,9 @@ import androidx.work.testing.WorkManagerTestInitHelper
 import kotlinx.coroutines.Dispatchers
 import org.junit.After
 import org.junit.runner.RunWith
-import org.koin.core.context.loadKoinModules
-import org.koin.dsl.module
+import org.meshtastic.app.di.AndroidAppGraph
+import org.meshtastic.app.di.AndroidAppMainAccessors
+import org.meshtastic.core.common.di.AppGraphHolder
 import org.meshtastic.core.di.CoroutineDispatchers
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
@@ -100,13 +101,18 @@ class MainActivityLaunchIntentTest {
     }
 }
 
-private val inlineIoDispatchersModule = module {
-    single { CoroutineDispatchers(io = Dispatchers.Unconfined, main = Dispatchers.Main, default = Dispatchers.Default) }
+/** The production graph with IO work run inline; everything else is the real binding. */
+private class InlineIoGraph(graph: AndroidAppGraph, accessors: AndroidAppMainAccessors) :
+    AndroidAppGraph by graph,
+    AndroidAppMainAccessors by accessors {
+    override val coroutineDispatchers =
+        CoroutineDispatchers(io = Dispatchers.Unconfined, main = Dispatchers.Main, default = Dispatchers.Default)
 }
 
 /**
- * The production Application with Koin, no background init, and IO work run inline, so a shared file's metadata query
- * has happened by the time the main looper is idle. Must not be private: Robolectric instantiates it reflectively.
+ * The production Application with its real graph, no background init, and IO work run inline, so a shared file's
+ * metadata query has happened by the time the main looper is idle. Must not be private: Robolectric instantiates it
+ * reflectively.
  */
 internal class InlineIoApplication : MeshUtilApplication() {
     override fun onCreate() {
@@ -114,7 +120,8 @@ internal class InlineIoApplication : MeshUtilApplication() {
             Configuration.Builder().setExecutor(SynchronousExecutor()).setTaskExecutor(SynchronousExecutor()).build()
         WorkManagerTestInitHelper.initializeTestWorkManager(this, configuration)
         super.onCreate()
-        loadKoinModules(inlineIoDispatchersModule)
+        val graph = checkNotNull(AppGraphHolder.graph)
+        AppGraphHolder.graph = InlineIoGraph(graph as AndroidAppGraph, graph as AndroidAppMainAccessors)
     }
 
     override fun startBackgroundInit() = Unit

@@ -16,6 +16,9 @@
  */
 package org.meshtastic.feature.connections.data
 
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
 import kotlinx.browser.localStorage
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -23,7 +26,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
-import org.koin.core.annotation.Single
 import org.meshtastic.core.datastore.model.PendingFirmwareRecovery
 import org.meshtastic.core.datastore.model.RecentAddress
 
@@ -31,7 +33,8 @@ import org.meshtastic.core.datastore.model.RecentAddress
  * The recent network radios in the browser's local storage, newest first, as the Preferences-backed source keeps them
  * elsewhere; that one has no wasmJs variant. Storage that is off, as in a private window, keeps them for the page only.
  */
-@Single
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 class WebRecentAddressesSource : RecentAddressesSource {
     private val serializer = ListSerializer(RecentAddress.serializer())
     private val state = MutableStateFlow(load())
@@ -65,7 +68,8 @@ class WebRecentAddressesSource : RecentAddressesSource {
 }
 
 /** Web has no firmware-recovery banner: its data source is Preferences-backed, which has no wasmJs variant. */
-@Single
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 class NoopPendingFirmwareRecoverySource : PendingFirmwareRecoverySource {
     override val pending: Flow<PendingFirmwareRecovery?> = flowOf(null)
 

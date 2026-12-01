@@ -16,13 +16,16 @@
  */
 package org.meshtastic.core.data.datasource
 
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.withContext
-import org.koin.core.annotation.Single
 import org.meshtastic.core.database.DatabaseProvider
 import org.meshtastic.core.database.entity.BootloaderOtaQuirksCacheEntity
 import org.meshtastic.core.di.CoroutineDispatchers
 
-@Single
+@SingleIn(AppScope::class)
+@Inject
 class BootloaderOtaQuirksLocalDataSource(
     private val dbManager: DatabaseProvider,
     private val dispatchers: CoroutineDispatchers,

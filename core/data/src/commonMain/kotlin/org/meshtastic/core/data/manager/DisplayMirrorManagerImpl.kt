@@ -19,13 +19,16 @@ package org.meshtastic.core.data.manager
 import co.touchlab.kermit.Logger
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import org.koin.core.annotation.Single
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
 import org.meshtastic.core.repository.DisplayMirrorManager
 import org.meshtastic.proto.DisplayPalette
 import org.meshtastic.sdk.DisplayImage
 
 /** This singleton outlives a session, so [reset] must be called when one ends. */
-@Single
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 class DisplayMirrorManagerImpl : DisplayMirrorManager {
 
     override val frame: StateFlow<DisplayImage?>

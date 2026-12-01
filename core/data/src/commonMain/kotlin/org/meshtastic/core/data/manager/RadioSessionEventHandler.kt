@@ -19,7 +19,9 @@ package org.meshtastic.core.data.manager
 import co.touchlab.kermit.Logger
 import okio.ByteString
 import org.jetbrains.compose.resources.StringResource
-import org.koin.core.annotation.Single
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import org.meshtastic.core.common.di.ServiceScope
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.util.isOtaStatusNotification
@@ -46,7 +48,8 @@ import org.meshtastic.sdk.MeshEvent
  * Applies the [MeshEvent]s an SDK session delivers after Ready. Callers run it on the session collector only while the
  * session is active, so each synchronous effect lands in the session that raised it.
  */
-@Single
+@SingleIn(AppScope::class)
+@Inject
 class RadioSessionEventHandler(
     private val serviceStateWriter: ServiceStateWriter,
     private val mqttManager: MqttManager,

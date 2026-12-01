@@ -29,9 +29,12 @@ import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.runner.RunWith
-import org.koin.core.context.startKoin
-import org.koin.core.context.stopKoin
-import org.koin.dsl.module
+import org.meshtastic.core.common.di.AppGraphHolder
+import org.meshtastic.core.repository.ConnectionStateProvider
+import org.meshtastic.core.repository.NodeManager
+import org.meshtastic.core.repository.NodeRepository
+import org.meshtastic.core.repository.QueryController
+import org.meshtastic.core.repository.UiPrefs
 import org.meshtastic.core.testing.FakeNodeRepository
 import org.meshtastic.core.testing.FakeServiceRepository
 import org.robolectric.RobolectricTestRunner
@@ -48,7 +51,7 @@ class WidgetPreviewTest {
 
     @After
     fun tearDown() {
-        stopKoin()
+        AppGraphHolder.graph = null
     }
 
     @Test
@@ -65,9 +68,8 @@ class WidgetPreviewTest {
 
     @Test
     fun `the local stats picker preview composes without a glance id`() = runTest {
-        startKoin {
-            modules(module { single { LocalStatsWidgetStateProvider(FakeNodeRepository(), FakeServiceRepository()) } })
-        }
+        AppGraphHolder.graph =
+            StatsAccessors(LocalStatsWidgetStateProvider(FakeNodeRepository(), FakeServiceRepository()))
         val views = LocalStatsWidget().composeForPreview(context, AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN)
         assertContains(texts(views), "ME")
     }
@@ -82,4 +84,17 @@ class WidgetPreviewTest {
             .map { it.text.toString() }
             .toList()
     }
+}
+
+private class StatsAccessors(override val localStatsWidgetStateProvider: LocalStatsWidgetStateProvider) :
+    FeatureWidgetMainAccessors {
+    override val nodeRepository: NodeRepository get() = error("not used by the local stats widget")
+    override val connectionStateProvider: ConnectionStateProvider get() = error("not used by the local stats widget")
+    override val uiPrefs: UiPrefs get() = error("not used by the local stats widget")
+    override val queryController: QueryController get() = error("not used by the local stats widget")
+    override val nodeManager: NodeManager get() = error("not used by the local stats widget")
+    override val nodeTrackerWidgetDataSource: NodeTrackerWidgetDataSource
+        get() = error("not used by the local stats widget")
+    override val telemetryWidgetDataSource: TelemetryWidgetDataSource
+        get() = error("not used by the local stats widget")
 }

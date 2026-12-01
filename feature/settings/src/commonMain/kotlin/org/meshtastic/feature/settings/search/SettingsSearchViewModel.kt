@@ -25,7 +25,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import org.koin.core.annotation.KoinViewModel
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesIntoMap
+import dev.zacsweers.metro.binding
+import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import org.meshtastic.core.navigation.Route
 import org.meshtastic.core.resources.getStringSuspend
 
@@ -35,7 +38,8 @@ import org.meshtastic.core.resources.getStringSuspend
  * The catalog's text is resolved once, not per keystroke: reading a string resource suspends, and there are several
  * hundred of them. Matching then runs over the resolved copy.
  */
-@KoinViewModel
+@ViewModelKey
+@ContributesIntoMap(AppScope::class, binding<ViewModel>())
 class SettingsSearchViewModel(private val fieldFocus: SettingsFieldFocus) : ViewModel() {
 
     private val _query = MutableStateFlow("")

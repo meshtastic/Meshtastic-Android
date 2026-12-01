@@ -11,8 +11,8 @@ The single Activity of the application. `Main.kt` runs the app version check and
 ### 2. `MeshService`
 The core background service that manages long-running communication with the mesh radio. While it is declared in the `:androidApp` manifest for system visibility, its implementation resides in the `:core:service` module. It runs as a **Foreground Service** to ensure reliable communication even when the app is in the background.
 
-### 3. Koin Application
-`MeshUtilApplication` is the Koin entry point, providing the global dependency injection container.
+### 3. Application Graph
+`MeshUtilApplication` creates `AndroidAppGraph`, the Metro dependency graph, and stores it in `AppGraphHolder` so services, receivers and composables reach it through `graphAccessor<T>()`.
 
 ## Architecture
 The module primarily serves as a "glue" layer, connecting:

@@ -65,8 +65,8 @@ dependencies {
     compileOnly(libs.dokka.gradlePlugin)
     compileOnly(libs.firebase.crashlytics.gradlePlugin)
     compileOnly(libs.google.services.gradlePlugin)
-    compileOnly(libs.koin.gradlePlugin)
     compileOnly(libs.kover.gradlePlugin)
+    compileOnly(libs.metro.gradlePlugin)
     // Mokkery needs `implementation` because convention plugins reference its types at compile time
     implementation(libs.mokkery.gradlePlugin)
     compileOnly(libs.kotlin.gradlePlugin)
@@ -183,9 +183,9 @@ gradlePlugin {
             id = "meshtastic.analytics"
             implementationClass = "AnalyticsConventionPlugin"
         }
-        register("meshtasticKoin") {
-            id = "meshtastic.koin"
-            implementationClass = "KoinConventionPlugin"
+        register("meshtasticMetro") {
+            id = "meshtastic.metro"
+            implementationClass = "MetroConventionPlugin"
         }
         register("meshtasticDetekt") {
             id = "meshtastic.detekt"

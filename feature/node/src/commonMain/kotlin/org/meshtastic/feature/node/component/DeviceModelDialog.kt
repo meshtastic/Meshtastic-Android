@@ -61,7 +61,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.jetbrains.compose.resources.stringResource
-import org.koin.compose.viewmodel.koinViewModel
+import dev.zacsweers.metrox.viewmodel.metroViewModel
 import org.meshtastic.core.model.DeviceHardware
 import org.meshtastic.core.model.heroImageFile
 import org.meshtastic.core.resources.Res
@@ -86,7 +86,7 @@ fun DeviceModelDialog(
     modifier: Modifier = Modifier,
     mirrorScreen: Boolean = false,
 ) {
-    val viewModel = koinViewModel<DeviceModelViewModel>()
+    val viewModel = metroViewModel<DeviceModelViewModel>()
     val state by viewModel.state.collectAsStateWithLifecycle()
     val screenFrame =
         rememberMirroredScreen(

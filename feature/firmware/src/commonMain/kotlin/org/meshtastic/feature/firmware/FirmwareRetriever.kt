@@ -17,10 +17,12 @@
 package org.meshtastic.feature.firmware
 
 import co.touchlab.kermit.Logger
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.json.Json
-import org.koin.core.annotation.Single
 import org.meshtastic.core.model.DeviceHardware
 import org.meshtastic.core.model.FirmwareRelease
 import org.meshtastic.core.model.FirmwareReleaseType
@@ -42,7 +44,8 @@ private val manifestJson = Json {
 }
 
 /** Retrieves firmware files, either by direct download or by extracting from a release asset zip. */
-@Single
+@SingleIn(AppScope::class)
+@Inject
 open class FirmwareRetriever(private val fileHandler: FirmwareFileHandler) {
 
     /**

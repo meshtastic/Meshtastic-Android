@@ -17,12 +17,16 @@
 package org.meshtastic.feature.firmware.game
 
 import androidx.lifecycle.ViewModel
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesIntoMap
+import dev.zacsweers.metro.binding
+import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import kotlinx.coroutines.flow.StateFlow
-import org.koin.core.annotation.KoinViewModel
 import org.meshtastic.core.repository.UiPrefs
 
 /** Backs [ChirpyHopScreen], keeping the best score in [UiPrefs]. */
-@KoinViewModel
+@ViewModelKey
+@ContributesIntoMap(AppScope::class, binding<ViewModel>())
 class ChirpyHopViewModel(private val uiPrefs: UiPrefs) : ViewModel() {
     val bestScore: StateFlow<Int> = uiPrefs.chirpyHopBestScore
 

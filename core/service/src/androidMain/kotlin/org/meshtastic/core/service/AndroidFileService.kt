@@ -26,13 +26,16 @@ import okio.BufferedSource
 import okio.buffer
 import okio.sink
 import okio.source
-import org.koin.core.annotation.Single
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
 import org.meshtastic.core.common.util.CommonUri
 import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.repository.FileService
 import java.io.FileOutputStream
 
-@Single
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 class AndroidFileService(private val context: Application, private val dispatchers: CoroutineDispatchers) :
     FileService {
     override suspend fun write(uri: CommonUri, block: suspend (BufferedSink) -> Unit): Boolean =

@@ -17,14 +17,18 @@
 package org.meshtastic.feature.discovery
 
 import androidx.lifecycle.ViewModel
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesIntoMap
+import dev.zacsweers.metro.binding
+import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import kotlinx.coroutines.flow.StateFlow
-import org.koin.core.annotation.KoinViewModel
 import org.meshtastic.core.database.entity.DiscoverySessionEntity
 import org.meshtastic.core.repository.DiscoveryRepository
 import org.meshtastic.core.ui.viewmodel.safeLaunch
 import org.meshtastic.core.ui.viewmodel.stateInWhileSubscribed
 
-@KoinViewModel
+@ViewModelKey
+@ContributesIntoMap(AppScope::class, binding<ViewModel>())
 class DiscoveryHistoryViewModel(private val discoveryRepository: DiscoveryRepository) : ViewModel() {
 
     val sessions: StateFlow<List<DiscoverySessionEntity>> =

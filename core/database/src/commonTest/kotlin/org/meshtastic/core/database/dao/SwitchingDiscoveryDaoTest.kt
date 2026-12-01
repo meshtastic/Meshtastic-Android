@@ -39,7 +39,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * Regression for #6235: the DAO Koin hands to `feature:discovery` used to be pinned to the injection-time database, so
+ * Regression for #6235: the DAO the graph hands to `feature:discovery` used to be pinned to the injection-time database, so
  * a device/DB switch left long-lived consumers reading (and writing!) the old DB. [SwitchingDiscoveryDao] must resolve
  * the active database per call/collection instead.
  */

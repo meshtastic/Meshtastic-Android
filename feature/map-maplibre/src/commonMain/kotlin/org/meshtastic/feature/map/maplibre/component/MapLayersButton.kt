@@ -35,7 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.jetbrains.compose.resources.stringResource
-import org.koin.compose.koinInject
+import org.meshtastic.core.common.di.graphAccessor
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.manage_map_layers
 import org.meshtastic.core.ui.icon.Layers
@@ -43,6 +43,7 @@ import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.feature.map.component.MapButton
 import org.meshtastic.feature.map.component.RasterOverlayToggles
 import org.meshtastic.feature.map.layers.LayerOpacityStore
+import org.meshtastic.feature.map.maplibre.di.FeatureMapMaplibreCommonAccessors
 import org.meshtastic.feature.map.maplibre.style.MapOverlay
 import org.meshtastic.feature.map.maplibre.style.MapOverlays
 import org.meshtastic.feature.map.tiles.MapTileCatalogue
@@ -69,7 +70,9 @@ internal fun MapLayersButton(
     extra: @Composable () -> Unit,
 ) {
     var sheetVisible by remember { mutableStateOf(false) }
-    val opacityStore: LayerOpacityStore = koinInject()
+    val opacityStore: LayerOpacityStore = remember {
+        graphAccessor<FeatureMapMaplibreCommonAccessors>().layerOpacityStore
+    }
     val opacity by opacityStore.opacity.collectAsStateWithLifecycle()
 
     MapButton(

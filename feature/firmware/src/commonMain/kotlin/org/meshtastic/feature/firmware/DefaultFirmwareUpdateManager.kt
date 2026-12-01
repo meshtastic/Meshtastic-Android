@@ -16,7 +16,9 @@
  */
 package org.meshtastic.feature.firmware
 
-import org.koin.core.annotation.Single
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
 import org.meshtastic.core.common.state.RadioOperation
 import org.meshtastic.core.common.state.RadioOperationLock
 import org.meshtastic.core.common.util.CommonUri
@@ -45,7 +47,8 @@ internal enum class FirmwareUpdateRoute {
  * The BLE handlers take a prepared image from [FirmwareImageObtainer] and report [UpdateEvent]s through an
  * [UpdateStateMapper]; the returned artifact is the downloaded file the caller deletes.
  */
-@Single
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 class DefaultFirmwareUpdateManager(
     private val radioPrefs: RadioPrefs,
     private val secureDfuHandler: SecureDfuHandler,

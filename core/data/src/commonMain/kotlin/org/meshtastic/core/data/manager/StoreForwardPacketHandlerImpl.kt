@@ -19,7 +19,9 @@ package org.meshtastic.core.data.manager
 import co.touchlab.kermit.Logger
 import okio.ByteString.Companion.toByteString
 import okio.IOException
-import org.koin.core.annotation.Single
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
 import org.meshtastic.core.common.di.ServiceScope
 import org.meshtastic.core.model.DataPacket
 import org.meshtastic.core.model.MessageStatus
@@ -39,7 +41,8 @@ import org.meshtastic.sdk.SfppHash
 import kotlin.time.Duration.Companion.milliseconds
 
 /** Implementation of [StoreForwardPacketHandler] that handles both legacy S&F and SF++ packets. */
-@Single
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 class StoreForwardPacketHandlerImpl(
     private val nodeManager: NodeManager,
     private val packetRepository: Lazy<PacketRepository>,

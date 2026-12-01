@@ -22,7 +22,9 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
-import org.koin.core.annotation.Single
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
 import org.meshtastic.core.repository.DeviceHardwareRepository
 import org.meshtastic.core.repository.NodeRepository
 import org.meshtastic.core.repository.RadioController
@@ -39,7 +41,8 @@ interface IsOtaCapableUseCase {
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
-@Single
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 class IsOtaCapableUseCaseImpl(
     private val nodeRepository: NodeRepository,
     private val radioController: RadioController,

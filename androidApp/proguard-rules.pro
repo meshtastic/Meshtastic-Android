@@ -6,7 +6,7 @@
 # each GitHub release. The fdroid flavor adds proguard-rules-fdroid.pro, which
 # keeps it unobfuscated.
 #
-# Cross-platform library rules (Koin, kotlinx-serialization, Wire, Room,
+# Cross-platform library rules (Metro, kotlinx-serialization, Wire, Room,
 # Ktor, Coil, Kable, Kermit, Okio, DataStore, Paging, Lifecycle, Navigation 3,
 # AboutLibraries, Markdown, QRCode, CMP resources, core model) live in
 # config/proguard/shared-rules.pro and are wired in by the

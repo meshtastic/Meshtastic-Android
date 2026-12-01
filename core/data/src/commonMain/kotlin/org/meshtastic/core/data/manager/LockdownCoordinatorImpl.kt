@@ -20,7 +20,9 @@ import co.touchlab.kermit.Logger
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 import okio.ByteString.Companion.toByteString
-import org.koin.core.annotation.Single
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
 import org.meshtastic.core.common.util.nowMillis
 import org.meshtastic.core.model.service.LockdownState
 import org.meshtastic.core.model.service.LockdownTokenInfo
@@ -40,7 +42,8 @@ import org.meshtastic.proto.LockdownStatus
  * The UI and the session receiver serialize commands and replies so a fast firmware reply cannot arrive before the
  * command's pending state is installed.
  */
-@Single(binds = [LockdownCoordinator::class])
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 @Suppress("TooManyFunctions")
 class LockdownCoordinatorImpl(
     private val serviceRepository: ServiceRepository,

@@ -1,0 +1,109 @@
+/*
+ * Copyright (c) 2026 Meshtastic LLC
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+package org.meshtastic.core.datastore.di
+
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.core.DataStoreFactory
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
+import androidx.datastore.core.okio.OkioSerializer
+import androidx.datastore.core.okio.OkioStorage
+import androidx.datastore.dataStoreFile
+import androidx.datastore.preferences.SharedPreferencesMigration
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.preferencesDataStoreFile
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.BindingContainer
+import dev.zacsweers.metro.ContributesTo
+import dev.zacsweers.metro.Provides
+import dev.zacsweers.metro.SingleIn
+import okio.FileSystem
+import okio.Path
+import okio.Path.Companion.toOkioPath
+import org.meshtastic.core.datastore.serializer.LocalConfigSerializer
+import org.meshtastic.core.datastore.serializer.LocalStatsSerializer
+import org.meshtastic.core.datastore.serializer.ModuleConfigSerializer
+import org.meshtastic.core.datastore.store.asStore
+import org.meshtastic.proto.LocalConfig
+import org.meshtastic.proto.LocalModuleConfig
+import org.meshtastic.proto.LocalStats
+
+private const val USER_PREFERENCES_NAME = "user_preferences"
+
+@ContributesTo(AppScope::class)
+@BindingContainer
+object CoreDatastoreAndroidBindings {
+    @Provides
+    @SingleIn(AppScope::class)
+    fun providePreferencesDataStore(context: Context, scope: DataStoreScope): CorePreferencesDataStore =
+        PreferenceDataStoreFactory.create(
+            corruptionHandler = ReplaceFileCorruptionHandler(produceNewData = { emptyPreferences() }),
+            migrations =
+            listOf(
+                SharedPreferencesMigration(context = context, sharedPreferencesName = USER_PREFERENCES_NAME),
+            ),
+            scope = scope,
+            produceFile = { context.preferencesDataStoreFile(USER_PREFERENCES_NAME) },
+        )
+            .asCorePreferencesDataStore()
+
+    @Provides
+    @SingleIn(AppScope::class)
+    fun provideLocalConfigDataStore(context: Context, scope: DataStoreScope): CoreLocalConfigDataStore = protoStore(
+        serializer = LocalConfigSerializer,
+        producePath = { context.dataStoreFile("local_config.pb").toOkioPath() },
+        produceNewData = { LocalConfig.Builder().build() },
+        scope = scope,
+    )
+        .asStore()
+        .asCoreLocalConfigDataStore()
+
+    @Provides
+    @SingleIn(AppScope::class)
+    fun provideModuleConfigDataStore(context: Context, scope: DataStoreScope): CoreModuleConfigDataStore = protoStore(
+        serializer = ModuleConfigSerializer,
+        producePath = { context.dataStoreFile("module_config.pb").toOkioPath() },
+        produceNewData = { LocalModuleConfig.Builder().build() },
+        scope = scope,
+    )
+        .asStore()
+        .asCoreModuleConfigDataStore()
+
+    @Provides
+    @SingleIn(AppScope::class)
+    fun provideLocalStatsDataStore(context: Context, scope: DataStoreScope): CoreLocalStatsDataStore = protoStore(
+        serializer = LocalStatsSerializer,
+        producePath = { context.dataStoreFile("local_stats.pb").toOkioPath() },
+        produceNewData = { LocalStats.Builder().build() },
+        scope = scope,
+    )
+        .asStore()
+        .asCoreLocalStatsDataStore()
+}
+
+/** [producePath] is an on-disk identity — changing it orphans existing user data. */
+private fun <T> protoStore(
+    serializer: OkioSerializer<T>,
+    producePath: () -> Path,
+    produceNewData: () -> T,
+    scope: DataStoreScope,
+): DataStore<T> = DataStoreFactory.create(
+    storage = OkioStorage(fileSystem = FileSystem.SYSTEM, serializer = serializer, producePath = producePath),
+    corruptionHandler = ReplaceFileCorruptionHandler(produceNewData = { produceNewData() }),
+    scope = scope,
+)

@@ -27,7 +27,9 @@ import com.juul.kable.toIdentifier
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
-import org.koin.core.annotation.Single
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
 import org.meshtastic.core.common.util.awaitOrThrowException
 import org.meshtastic.core.model.util.anonymize
 import kotlin.js.Promise
@@ -49,7 +51,8 @@ import kotlin.uuid.Uuid
  * is no longer in range", so the scan watches the device's advertisements, which puts it back. [timeout] is not
  * applied: the chooser cannot be closed from script.
  */
-@Single(binds = [BleScanner::class])
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 class WebBleScanner(private val loggingConfig: BleLoggingConfig) : BleScanner {
     override val picksDevice: Boolean = true
 

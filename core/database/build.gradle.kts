@@ -20,7 +20,7 @@ plugins {
     alias(libs.plugins.meshtastic.kmp.web)
     alias(libs.plugins.meshtastic.android.room)
     alias(libs.plugins.meshtastic.kotlinx.serialization)
-    alias(libs.plugins.meshtastic.koin)
+    alias(libs.plugins.meshtastic.metro)
 }
 
 kotlin {

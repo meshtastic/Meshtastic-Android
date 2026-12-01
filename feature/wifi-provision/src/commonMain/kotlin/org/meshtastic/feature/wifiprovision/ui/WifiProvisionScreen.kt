@@ -100,9 +100,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.zacsweers.metrox.viewmodel.metroViewModel
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
-import org.koin.compose.viewmodel.koinViewModel
 import org.meshtastic.core.ble.normalizeBleAddress
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.action_select_device
@@ -200,7 +200,7 @@ fun WifiProvisionScreen(
     onNavigateUp: () -> Unit,
     modifier: Modifier = Modifier,
     address: String? = null,
-    viewModel: WifiProvisionViewModel = koinViewModel(),
+    viewModel: WifiProvisionViewModel = metroViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }

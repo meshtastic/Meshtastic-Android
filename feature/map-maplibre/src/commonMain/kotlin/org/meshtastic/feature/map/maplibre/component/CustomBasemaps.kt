@@ -18,8 +18,10 @@ package org.meshtastic.feature.map.maplibre.component
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import org.koin.compose.koinInject
+import org.meshtastic.core.common.di.graphAccessor
+import org.meshtastic.feature.map.maplibre.di.FeatureMapMaplibreCommonAccessors
 import org.meshtastic.feature.map.maplibre.style.Basemap
 import org.meshtastic.feature.map.tiles.CustomTileProviderConfig
 import org.meshtastic.feature.map.tiles.CustomTileProviderRepository
@@ -43,7 +45,9 @@ internal fun mbTilesUrl(absolutePath: String): String = "mbtiles://$absolutePath
  */
 @Composable
 fun customRasterBasemaps(resolveLocalArchive: (String) -> String? = { null }): List<Basemap.Raster> {
-    val tileProviders: CustomTileProviderRepository = koinInject()
+    val tileProviders: CustomTileProviderRepository = remember {
+        graphAccessor<FeatureMapMaplibreCommonAccessors>().customTileProviderRepository
+    }
     val configs by tileProviders.getCustomTileProviders().collectAsStateWithLifecycle(emptyList())
     return configs.mapNotNull { config ->
         val tiles = config.tileUrl(resolveLocalArchive) ?: return@mapNotNull null

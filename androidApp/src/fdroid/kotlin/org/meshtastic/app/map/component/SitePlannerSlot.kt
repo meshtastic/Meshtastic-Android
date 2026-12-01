@@ -21,7 +21,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import org.koin.compose.viewmodel.koinViewModel
+import dev.zacsweers.metrox.viewmodel.assistedMetroViewModel
+import dev.zacsweers.metrox.viewmodel.metroViewModel
 import org.maplibre.spatialk.geojson.Position
 import org.meshtastic.app.map.MapViewModel
 import org.meshtastic.feature.coverage.RegionTerrain
@@ -42,8 +43,8 @@ import org.meshtastic.feature.map.maplibre.terrain.OfflineTerrainRepository
  */
 @Composable
 fun SitePlannerSlot(session: SitePlannerSession) {
-    val sharedViewModel: SharedMapViewModel = koinViewModel()
-    val mapViewModel: MapViewModel = koinViewModel()
+    val sharedViewModel: SharedMapViewModel = metroViewModel()
+    val mapViewModel: MapViewModel = assistedMetroViewModel()
 
     val ourNode by sharedViewModel.ourNodeInfo.collectAsStateWithLifecycle()
     val channelSet by sharedViewModel.channelSet.collectAsStateWithLifecycle()

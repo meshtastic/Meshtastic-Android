@@ -21,7 +21,7 @@ import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
-import org.koin.compose.viewmodel.koinViewModel
+import dev.zacsweers.metrox.viewmodel.metroViewModel
 import org.meshtastic.core.navigation.FirmwareRoute
 import org.meshtastic.feature.firmware.FirmwareUpdateScreen
 import org.meshtastic.feature.firmware.FirmwareUpdateViewModel
@@ -38,7 +38,7 @@ fun EntryProviderScope<NavKey>.firmwareGraph(backStack: NavBackStack<NavKey>) {
     }
     entry<FirmwareRoute.ChirpyHop> {
         ChirpyHopScreen(
-            viewModel = koinViewModel<ChirpyHopViewModel>(),
+            viewModel = metroViewModel<ChirpyHopViewModel>(),
             onNavigateUp = dropUnlessResumed { backStack.removeLastOrNull() },
         )
     }
@@ -46,6 +46,6 @@ fun EntryProviderScope<NavKey>.firmwareGraph(backStack: NavBackStack<NavKey>) {
 
 @Composable
 private fun FirmwareScreen(onNavigateUp: () -> Unit) {
-    val viewModel = koinViewModel<FirmwareUpdateViewModel>()
+    val viewModel = metroViewModel<FirmwareUpdateViewModel>()
     FirmwareUpdateScreen(onNavigateUp = onNavigateUp, viewModel = viewModel)
 }

@@ -17,14 +17,18 @@
 package org.meshtastic.feature.messaging
 
 import androidx.lifecycle.ViewModel
-import org.koin.core.annotation.KoinViewModel
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesIntoMap
+import dev.zacsweers.metro.binding
+import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import org.meshtastic.core.common.util.ioDispatcher
 import org.meshtastic.core.model.QuickChatAction
 import org.meshtastic.core.repository.QuickChatActionRepository
 import org.meshtastic.core.ui.viewmodel.safeLaunch
 import org.meshtastic.core.ui.viewmodel.stateInWhileSubscribed
 
-@KoinViewModel
+@ViewModelKey
+@ContributesIntoMap(AppScope::class, binding<ViewModel>())
 class QuickChatViewModel(private val quickChatActionRepository: QuickChatActionRepository) : ViewModel() {
     val quickChatActions
         get() = quickChatActionRepository.getAllActions().stateInWhileSubscribed(initialValue = emptyList())

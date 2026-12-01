@@ -27,8 +27,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.StringResource
-import org.koin.compose.viewmodel.koinViewModel
-import org.koin.core.parameter.parametersOf
+import dev.zacsweers.metrox.viewmodel.assistedMetroViewModel
+import dev.zacsweers.metrox.viewmodel.metroViewModel
 import org.meshtastic.core.navigation.ContactsRoute
 import org.meshtastic.core.navigation.MapRoute
 import org.meshtastic.core.navigation.NodeDetailRoute
@@ -102,15 +102,15 @@ fun EntryProviderScope<NavKey>.nodesGraph(
 @Suppress("LongMethod")
 fun EntryProviderScope<NavKey>.nodeDetailGraph(backStack: NavBackStack<NavKey>) {
     entry<NodesRoute.NodeDetail>(metadata = { ListDetailSceneStrategy.detailPane() }) { args ->
-        val nodeDetailViewModel: NodeDetailViewModel = koinViewModel()
-        val compassViewModel: CompassViewModel = koinViewModel()
+        val nodeDetailViewModel: NodeDetailViewModel = assistedMetroViewModel()
+        val compassViewModel: CompassViewModel = metroViewModel()
         val destNum = args.destNum ?: 0
         NodeDetailScreen(
             nodeId = destNum,
             viewModel = nodeDetailViewModel,
             compassViewModel = compassViewModel,
             openCompass = args.openCompass,
-            liveUpdateViewModel = koinViewModel(),
+            liveUpdateViewModel = metroViewModel(),
             navigateToMessages = { key -> backStack.add(ContactsRoute.Messages(key)) },
             onNavigate = { route -> backStack.navigateFromNodeDetail(route) },
             onNavigateUp = dropUnlessResumed { backStack.removeLastOrNull() },
@@ -118,7 +118,7 @@ fun EntryProviderScope<NavKey>.nodeDetailGraph(backStack: NavBackStack<NavKey>) 
     }
 
     entry<NodeDetailRoute.TracerouteLog>(metadata = { ListDetailSceneStrategy.extraPane() }) { args ->
-        val metricsViewModel = koinViewModel<MetricsViewModel> { parametersOf(args.destNum) }
+        val metricsViewModel = assistedMetroViewModel<MetricsViewModel, MetricsViewModel.Factory> { create(args.destNum) }
         metricsViewModel.setNodeId(args.destNum)
 
         TracerouteLogScreen(
@@ -137,7 +137,7 @@ fun EntryProviderScope<NavKey>.nodeDetailGraph(backStack: NavBackStack<NavKey>) 
     }
 
     entry<NodeDetailRoute.TracerouteMap>(metadata = { ListDetailSceneStrategy.extraPane() }) { args ->
-        val metricsViewModel = koinViewModel<MetricsViewModel> { parametersOf(args.destNum) }
+        val metricsViewModel = assistedMetroViewModel<MetricsViewModel, MetricsViewModel.Factory> { create(args.destNum) }
         metricsViewModel.setNodeId(args.destNum)
 
         TracerouteMapScreen(
@@ -166,7 +166,7 @@ fun EntryProviderScope<NavKey>.nodeDetailGraph(backStack: NavBackStack<NavKey>) 
     // RemoteShell uses its own ViewModel and is wired up separately from the MetricsViewModel-based screens. No pane
     // metadata: a terminal wants the whole window, so it takes the single-pane fallback instead of the extra pane.
     entry<NodeDetailRoute.RemoteShell> { args ->
-        val remoteShellViewModel = koinViewModel<RemoteShellViewModel> { parametersOf(args.destNum) }
+        val remoteShellViewModel = assistedMetroViewModel<RemoteShellViewModel, RemoteShellViewModel.Factory> { create(args.destNum) }
         RemoteShellScreen(
             viewModel = remoteShellViewModel,
             onNavigateUp = dropUnlessResumed { backStack.removeLastOrNull() },
@@ -174,7 +174,7 @@ fun EntryProviderScope<NavKey>.nodeDetailGraph(backStack: NavBackStack<NavKey>) 
     }
 
     entry<NodeDetailRoute.PositionLog>(metadata = { ListDetailSceneStrategy.extraPane() }) { args ->
-        val metricsViewModel = koinViewModel<MetricsViewModel> { parametersOf(args.destNum) }
+        val metricsViewModel = assistedMetroViewModel<MetricsViewModel, MetricsViewModel.Factory> { create(args.destNum) }
         metricsViewModel.setNodeId(args.destNum)
         PositionLogScreen(
             viewModel = metricsViewModel,
@@ -236,7 +236,7 @@ private inline fun <reified R : Route> EntryProviderScope<NavKey>.addNodeDetailS
 ) {
     entry<R>(metadata = { ListDetailSceneStrategy.extraPane() }) { args ->
         val destNum = getDestNum(args)
-        val metricsViewModel = koinViewModel<MetricsViewModel> { parametersOf(destNum) }
+        val metricsViewModel = assistedMetroViewModel<MetricsViewModel, MetricsViewModel.Factory> { create(destNum) }
         metricsViewModel.setNodeId(destNum)
 
         routeInfo.screenComposable(metricsViewModel, dropUnlessResumed { backStack.removeLastOrNull() })

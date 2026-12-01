@@ -17,10 +17,12 @@
 package org.meshtastic.core.data.repository
 
 import co.touchlab.kermit.Logger
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
-import org.koin.core.annotation.Single
 import org.meshtastic.core.common.util.safeCatching
 import org.meshtastic.core.data.datasource.BundledAssetReader
 import org.meshtastic.core.data.datasource.MaintenanceUf2LocalDataSource
@@ -37,7 +39,8 @@ import org.meshtastic.core.repository.MaintenanceUf2Repository
  * seed-then-refresh shape exactly, including its "reconcile carries no TTL of its own" contract:
  * [DeviceHardwareRepositoryImpl]'s refresher calls this on the same cadence as its catalog refresh.
  */
-@Single
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 class MaintenanceUf2RepositoryImpl(
     private val remoteDataSource: MaintenanceUf2RemoteDataSource,
     private val localDataSource: MaintenanceUf2LocalDataSource,

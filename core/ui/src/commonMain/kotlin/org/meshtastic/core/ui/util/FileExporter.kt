@@ -18,16 +18,18 @@ package org.meshtastic.core.ui.util
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import co.touchlab.kermit.Logger
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.koin.compose.koinInject
+import org.meshtastic.core.common.di.graphAccessor
 import org.meshtastic.core.common.util.CommonUri
 import org.meshtastic.core.common.util.ioDispatcher
 import org.meshtastic.core.common.util.safeCatching
 import org.meshtastic.core.repository.FileService
+import org.meshtastic.core.ui.di.CoreUiCommonAccessors
 
 /**
  * Returns a launcher that asks the user where to save a file, then writes the bytes [content] produces there through
@@ -39,7 +41,7 @@ fun rememberFileExporter(
     content: suspend () -> ByteArray?,
     onResult: suspend (exported: Boolean) -> Unit = {},
 ): (fileName: String, mimeType: String) -> Unit {
-    val fileService: FileService = koinInject()
+    val fileService: FileService = remember { graphAccessor<CoreUiCommonAccessors>().fileService }
     val scope = rememberCoroutineScope()
     val currentContent by rememberUpdatedState(content)
     val currentOnResult by rememberUpdatedState(onResult)

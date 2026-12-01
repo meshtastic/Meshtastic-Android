@@ -17,10 +17,12 @@
 package org.meshtastic.core.data.repository
 
 import co.touchlab.kermit.Logger
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
-import org.koin.core.annotation.Single
 import org.meshtastic.core.common.util.safeCatching
 import org.meshtastic.core.data.datasource.BundledAssetReader
 import org.meshtastic.core.data.datasource.MqttRootsLocalDataSource
@@ -36,7 +38,8 @@ import org.meshtastic.core.repository.MqttRootsRepository
  * `mqtt_roots.json` snapshot, in [MaintenanceUf2RepositoryImpl]'s seed-then-refresh shape: [reconcile] carries no TTL
  * of its own, and each topic finder ViewModel calls it once when created.
  */
-@Single
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 class MqttRootsRepositoryImpl(
     private val remoteDataSource: MqttRootsRemoteDataSource,
     private val localDataSource: MqttRootsLocalDataSource,

@@ -17,9 +17,12 @@
 package org.meshtastic.feature.connections
 
 import androidx.lifecycle.ViewModel
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesIntoMap
+import dev.zacsweers.metro.binding
+import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import org.koin.core.annotation.KoinViewModel
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.repository.LiveUpdateMode
 import org.meshtastic.core.repository.LiveUpdatePrefs
@@ -27,7 +30,8 @@ import org.meshtastic.core.repository.NodeRepository
 import org.meshtastic.core.ui.viewmodel.stateInWhileSubscribed
 
 /** Starts, switches and stops the Live Update from the Connections screen. */
-@KoinViewModel
+@ViewModelKey
+@ContributesIntoMap(AppScope::class, binding<ViewModel>())
 class LiveUpdateViewModel(private val prefs: LiveUpdatePrefs, nodeRepository: NodeRepository) : ViewModel() {
     val mode: StateFlow<LiveUpdateMode> = prefs.mode
 

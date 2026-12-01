@@ -26,7 +26,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.mapNotNull
-import org.koin.core.annotation.Single
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
+import dev.zacsweers.metro.binding
 import org.meshtastic.core.ble.BluetoothRepository
 import org.meshtastic.core.common.BuildConfigProvider
 import org.meshtastic.core.common.state.HiddenFeaturesUnlock
@@ -46,7 +49,8 @@ import org.meshtastic.sdk.transport.serial.AndroidUsbSerialPorts
 import org.meshtastic.sdk.transport.tcp.TcpTransport
 
 /** Android's radio links: Bluetooth, TCP, WebSocket, USB serial and the demo radios. */
-@Single(binds = [RadioLinks::class])
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class, binding = binding<RadioLinks>())
 @Suppress("LongParameterList")
 class AndroidRadioLinks(
     private val application: Application,

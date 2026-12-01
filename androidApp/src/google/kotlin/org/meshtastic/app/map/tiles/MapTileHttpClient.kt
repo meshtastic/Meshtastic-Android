@@ -20,7 +20,9 @@ import android.content.Context
 import okhttp3.Cache
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
-import org.koin.core.annotation.Single
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import org.meshtastic.core.common.BuildConfigProvider
 import java.io.File
 
@@ -39,7 +41,8 @@ private const val FALLBACK_MAX_AGE_SECONDS = 60 * 60
  * Deliberately separate from the app's shared Ktor client: tiles would evict API responses from a shared cache, and
  * they want a far larger budget than anything else the app fetches.
  */
-@Single
+@SingleIn(AppScope::class)
+@Inject
 class MapTileHttpClient(private val context: Context, private val buildConfig: BuildConfigProvider) {
 
     /** Built on first use: nothing needs a tile cache until a raster source is actually selected. */

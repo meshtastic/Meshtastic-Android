@@ -63,10 +63,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.zacsweers.metrox.viewmodel.metroViewModel
 import org.jetbrains.compose.resources.ResourceEnvironment
 import org.jetbrains.compose.resources.rememberResourceEnvironment
 import org.jetbrains.compose.resources.stringResource
-import org.koin.compose.viewmodel.koinViewModel
 import org.meshtastic.core.model.DeviceType
 import org.meshtastic.core.model.FirmwareUpdateDestination
 import org.meshtastic.core.model.FirmwareUpdateNotice
@@ -262,9 +262,9 @@ internal fun ConfigurationWarningCards(
 @Suppress("CyclomaticComplexMethod", "LongMethod", "MagicNumber", "ModifierMissing", "ComposableParamOrder")
 @Composable
 fun ConnectionsScreen(
-    connectionsViewModel: ConnectionsViewModel = koinViewModel(),
-    scanModel: ScannerViewModel = koinViewModel(),
-    transparentModeViewModel: TransparentModeViewModel = koinViewModel(),
+    connectionsViewModel: ConnectionsViewModel = metroViewModel(),
+    scanModel: ScannerViewModel = metroViewModel(),
+    transparentModeViewModel: TransparentModeViewModel = metroViewModel(),
     onClickNodeChip: (Int) -> Unit,
     onNavigateToNodeDetails: (Int) -> Unit,
     onConfigNavigate: (Route) -> Unit,

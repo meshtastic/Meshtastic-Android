@@ -57,10 +57,10 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.zacsweers.metrox.viewmodel.metroViewModel
 import org.jetbrains.compose.resources.Font
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
-import org.koin.compose.viewmodel.koinViewModel
 import org.meshtastic.core.ble.BleDevice
 import org.meshtastic.core.ble.BleScanStartFailureReason
 import org.meshtastic.core.ble.niimbot.NiimbotFault
@@ -127,7 +127,7 @@ private val LABEL_LENGTHS_MM = listOf(30, 40)
 fun LabelPrintSheet(
     spec: LabelSpec,
     onDismiss: () -> Unit,
-    viewModel: LabelPrintViewModel = koinViewModel(),
+    viewModel: LabelPrintViewModel = metroViewModel(),
     permission: PermissionUiState = rememberBluetoothPermissionState(),
     bluetoothOff: Boolean = isBluetoothDisabled(),
 ) {

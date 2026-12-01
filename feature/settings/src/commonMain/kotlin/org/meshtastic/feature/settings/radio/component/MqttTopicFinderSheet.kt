@@ -41,7 +41,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.jetbrains.compose.resources.stringResource
-import org.koin.compose.viewmodel.koinViewModel
+import dev.zacsweers.metrox.viewmodel.metroViewModel
 import org.meshtastic.core.network.mqtt.LatLon
 import org.meshtastic.core.network.mqtt.MqttTopicSampler
 import org.meshtastic.core.network.mqtt.TopicPlan
@@ -83,7 +83,7 @@ fun MqttTopicFinderSheet(
     onPick: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val viewModel = koinViewModel<MqttTopicFinderViewModel>()
+    val viewModel = metroViewModel<MqttTopicFinderViewModel>()
     val state by viewModel.state.collectAsStateWithLifecycle()
     SideEffect { viewModel.open(session, config, regionName, radioPosition) }
     val pick: (String) -> Unit = { topic ->

@@ -53,6 +53,7 @@ import androidx.compose.ui.window.isTraySupported
 import androidx.compose.ui.window.rememberTrayState
 import androidx.compose.ui.window.rememberWindowState
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.CreationExtras
 import co.touchlab.kermit.Logger
 import coil3.ImageLoader
 import coil3.annotation.ExperimentalCoilApi
@@ -64,21 +65,18 @@ import coil3.network.ktor3.KtorNetworkFetcherFactory
 import coil3.request.crossfade
 import coil3.svg.SvgDecoder
 import coil3.util.DebugLogger
-import io.ktor.client.HttpClient
+import dev.zacsweers.metro.createGraph
+import dev.zacsweers.metrox.viewmodel.metroViewModel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import okio.Path.Companion.toPath
 import org.jetbrains.compose.resources.decodeToSvgPainter
 import org.jetbrains.compose.resources.stringResource
-import org.koin.compose.koinInject
-import org.koin.compose.viewmodel.koinViewModel
-import org.koin.core.context.GlobalContext
-import org.koin.core.context.stopKoin
-import org.koin.plugin.module.dsl.startKoin
 import org.maplibre.compose.desktop.ProvideMapPresentationHost
 import org.maplibre.compose.desktop.rememberAwtComposeMapPresentationHost
 import org.meshtastic.appshell.MeshServiceLifecycle
-import org.meshtastic.core.common.BuildConfigProvider
+import org.meshtastic.core.common.di.AppGraphHolder
+import org.meshtastic.core.common.di.graphAccessor
 import org.meshtastic.core.common.log.RoomPoolTimeoutLog
 import org.meshtastic.core.common.state.LaunchOptions
 import org.meshtastic.core.common.util.CommonUri
@@ -90,7 +88,6 @@ import org.meshtastic.core.navigation.SettingsRoute
 import org.meshtastic.core.navigation.TopLevelDestination
 import org.meshtastic.core.navigation.rememberMultiBackstack
 import org.meshtastic.core.repository.Notification
-import org.meshtastic.core.repository.UiPrefs
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.desktop_tray_quit
 import org.meshtastic.core.resources.desktop_tray_show
@@ -99,7 +96,7 @@ import org.meshtastic.core.resources.desktop_update_available_message
 import org.meshtastic.core.resources.desktop_update_available_title
 import org.meshtastic.core.resources.desktop_update_download
 import org.meshtastic.core.resources.getStringSuspend
-import org.meshtastic.core.service.MeshLogCleanup
+import org.meshtastic.core.ui.di.MeshtasticDiRoot
 import org.meshtastic.core.ui.navigation.startDestination
 import org.meshtastic.core.ui.theme.AppTheme
 import org.meshtastic.core.ui.theme.isDarkTheme
@@ -116,11 +113,11 @@ import org.meshtastic.core.ui.util.TracerouteMapOverlayInsets
 import org.meshtastic.core.ui.util.rememberOpenUrl
 import org.meshtastic.core.ui.viewmodel.UIViewModel
 import org.meshtastic.desktop.data.DesktopPreferencesDataSource
-import org.meshtastic.desktop.di.DesktopKoinApp
+import org.meshtastic.desktop.di.DesktopAppAccessors
+import org.meshtastic.desktop.di.DesktopAppGraph
 import org.meshtastic.desktop.map.desktopMapViewProvider
 import org.meshtastic.desktop.mcp.DesktopMcpLifecycle
 import org.meshtastic.desktop.notification.DesktopOS
-import org.meshtastic.desktop.notification.NativeNotificationSender
 import org.meshtastic.desktop.tray.SniTrayEffect
 import org.meshtastic.desktop.tray.TRAY_ICON_DARK
 import org.meshtastic.desktop.tray.TRAY_ICON_LIGHT
@@ -179,34 +176,37 @@ fun main(args: Array<String>) {
     //
     // No MapLibre.configure() call: the first map applies a default cache configuration process-wide.
     application(exitProcessOnExit = false) {
-        val koinApp = remember {
+        val accessors = remember {
             installDesktopLogging(isDebug = DesktopBuildConfig.IS_DEBUG)
             RoomPoolTimeoutLog.install()
             Logger.i { "Meshtastic Desktop — Starting" }
-            startKoin<DesktopKoinApp> {}
-                .also { app ->
-                    if (DesktopBuildConfig.IS_DEBUG && SKIP_CONNECT_CONFIRM_ARG in args) {
-                        app.koin.get<LaunchOptions>().skipDeepLinkConfirmation = true
-                    }
+            AppGraphHolder.graph = createGraph<DesktopAppGraph>()
+            graphAccessor<DesktopAppAccessors>().also { graph ->
+                if (DesktopBuildConfig.IS_DEBUG && SKIP_CONNECT_CONFIRM_ARG in args) {
+                    graph.launchOptions.skipDeepLinkConfirmation = true
                 }
+            }
         }
         LaunchedEffect(Unit) { publishExitApplication(::exitApplication) }
-        val uiViewModel = remember { koinApp.koin.get<UIViewModel>() }
+        val uiViewModel = remember { accessors.viewModelFactory.create(UIViewModel::class, CreationExtras.Empty) }
 
-        DeepLinkHandler(args, uiViewModel, remember { koinApp.koin.get<LaunchOptions>() })
-        MeshServiceLifecycle()
-        DesktopMcpLifecycle()
-        // Desktop has no WorkManager, so the hourly mesh log cleanup lives as long as the application composition.
-        LaunchedEffect(Unit) { withContext(ioDispatcher) { koinApp.koin.get<MeshLogCleanup>().runHourly() } }
-        ThemeAndLocaleProvider(uiViewModel)
+        MeshtasticDiRoot {
+            DeepLinkHandler(args, uiViewModel, accessors.launchOptions)
+            MeshServiceLifecycle()
+            DesktopMcpLifecycle()
+            // Desktop has no WorkManager, so the hourly mesh log cleanup lives as long as the application composition.
+            LaunchedEffect(Unit) { withContext(ioDispatcher) { accessors.meshLogCleanup.runHourly() } }
+            ThemeAndLocaleProvider(uiViewModel)
+        }
     }
 
-    // Runs on the main thread with the UI already gone. The native sender must be closed before the container goes,
+    // Runs on the main thread with the UI already gone. The native sender must be closed before the graph is released,
     // because it owns libnotify's process-wide handle on Linux. Both guarded: a teardown failure must not turn a
     // clean quit into a non-zero exit.
-    runCatching { (GlobalContext.get().get<NativeNotificationSender>() as? AutoCloseable)?.close() }
+    runCatching { (graphAccessor<DesktopAppAccessors>().nativeNotificationSender as? AutoCloseable)?.close() }
         .onFailure { Logger.w(it) { "Closing the native notification sender failed during shutdown" } }
-    runCatching { stopKoin() }.onFailure { Logger.w(it) { "stopKoin() failed during shutdown" } }
+    runCatching { AppGraphHolder.graph = null }
+        .onFailure { Logger.w(it) { "Releasing the app graph failed during shutdown" } }
     Logger.i { "Meshtastic Desktop — Stopped" }
 
     // Restores the exit application() no longer performs. Not optional: lingering non-daemon threads (coroutine
@@ -260,7 +260,7 @@ private fun ApplicationScope.DeepLinkHandler(
 @OptIn(ExperimentalCoilApi::class)
 private fun ApplicationScope.ThemeAndLocaleProvider(uiViewModel: UIViewModel) {
     val systemLocale = remember { Locale.getDefault() }
-    val uiPrefs = koinInject<UiPrefs>()
+    val uiPrefs = remember { graphAccessor<DesktopAppAccessors>().uiPrefs }
     val themePref by uiPrefs.theme.collectAsState(initial = -1)
     val localePref by uiPrefs.locale.collectAsState(initial = "")
     Locale.setDefault(resolveLocale(localePref, systemLocale))
@@ -283,8 +283,9 @@ private fun ApplicationScope.MeshtasticDesktopApp(uiViewModel: UIViewModel, isDa
 
     val trayIcon = svgPainterResource(if (isSystemInDarkTheme()) TRAY_ICON_LIGHT else TRAY_ICON_DARK, density)
 
-    val notificationManager = koinInject<DesktopNotificationManager>()
-    val desktopPrefs = koinInject<DesktopPreferencesDataSource>()
+    val accessors = remember { graphAccessor<DesktopAppAccessors>() }
+    val notificationManager = accessors.desktopNotificationManager
+    val desktopPrefs = accessors.desktopPreferencesDataSource
     val windowState = rememberWindowState()
 
     LaunchedEffect(Unit) {
@@ -363,8 +364,9 @@ private fun ApplicationScope.MeshtasticDesktopApp(uiViewModel: UIViewModel, isDa
  */
 @Composable
 private fun rememberAvailableUpdate(notificationManager: DesktopNotificationManager): UpdateChecker.UpdateInfo? {
-    val buildConfig = koinInject<BuildConfigProvider>()
-    val httpClient = koinInject<HttpClient>()
+    val accessors = remember { graphAccessor<DesktopAppAccessors>() }
+    val buildConfig = accessors.buildConfigProvider
+    val httpClient = accessors.httpClient
     val updateInfo by
         produceState<UpdateChecker.UpdateInfo?>(initialValue = null) {
             if (!buildConfig.isDebug && System.getenv("FLATPAK_ID") == null) {
@@ -462,7 +464,7 @@ private fun ApplicationScope.MeshtasticWindow(
                 LocalMapMainScreenProvider provides
                     { onClickNodeChip, navigateToNodeDetails, waypointId, sitePlannerNodeNum, _ ->
                         MapScreen(
-                            viewModel = koinViewModel<SharedMapViewModel>(),
+                            viewModel = metroViewModel<SharedMapViewModel>(),
                             onClickNodeChip = onClickNodeChip,
                             navigateToNodeDetails = navigateToNodeDetails,
                             waypointId = waypointId,
@@ -503,8 +505,9 @@ private fun ApplicationScope.MeshtasticWindow(
 @Composable
 @OptIn(ExperimentalCoilApi::class)
 private fun CoilImageLoaderSetup() {
-    val httpClient = koinInject<HttpClient>()
-    val buildConfigProvider = koinInject<BuildConfigProvider>()
+    val accessors = remember { graphAccessor<DesktopAppAccessors>() }
+    val httpClient = accessors.httpClient
+    val buildConfigProvider = accessors.buildConfigProvider
 
     setSingletonImageLoaderFactory { context ->
         val cacheDir = desktopDataDir() + "/image_cache_v3"

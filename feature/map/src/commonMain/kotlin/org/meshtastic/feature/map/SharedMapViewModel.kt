@@ -16,7 +16,11 @@
  */
 package org.meshtastic.feature.map
 
-import org.koin.core.annotation.KoinViewModel
+import androidx.lifecycle.ViewModel
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesIntoMap
+import dev.zacsweers.metro.binding
+import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import org.meshtastic.core.common.util.LocaleUnitsProvider
 import org.meshtastic.core.network.repository.NetworkRepository
 import org.meshtastic.core.repository.MapPrefs
@@ -26,7 +30,8 @@ import org.meshtastic.core.repository.PacketRepository
 import org.meshtastic.core.repository.RadioConfigRepository
 import org.meshtastic.core.repository.RadioController
 
-@KoinViewModel
+@ViewModelKey
+@ContributesIntoMap(AppScope::class, binding<ViewModel>())
 class SharedMapViewModel(
     mapPrefs: MapPrefs,
     nodeRepository: NodeRepository,

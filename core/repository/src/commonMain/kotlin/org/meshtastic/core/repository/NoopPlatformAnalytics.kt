@@ -18,7 +18,7 @@
 
 package org.meshtastic.core.repository
 
-/** [PlatformAnalytics] for hosts with no analytics SDK. Bind it per platform; it has no Koin binding of its own. */
+/** [PlatformAnalytics] for hosts with no analytics SDK. Bind it per platform; it has no binding of its own. */
 class NoopPlatformAnalytics : PlatformAnalytics {
     override fun track(event: String, vararg properties: DataPair) {}
 

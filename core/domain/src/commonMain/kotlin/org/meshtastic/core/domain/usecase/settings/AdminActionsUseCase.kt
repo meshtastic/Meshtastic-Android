@@ -20,7 +20,9 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
-import org.koin.core.annotation.Single
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import org.meshtastic.core.repository.NodeRepository
 import org.meshtastic.core.repository.RadioController
 import org.meshtastic.core.repository.routingErrorOrNull
@@ -33,7 +35,8 @@ import org.meshtastic.sdk.AdminResult
  * the device answers and returns that answer. A reset of the locally connected node also clears the phone's node
  * database, unless the device refuses the reset.
  */
-@Single
+@SingleIn(AppScope::class)
+@Inject
 open class AdminActionsUseCase(
     private val radioController: RadioController,
     private val nodeRepository: NodeRepository,

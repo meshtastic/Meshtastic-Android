@@ -16,6 +16,9 @@
  */
 package org.meshtastic.core.common.util
 
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -24,7 +27,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
-import org.koin.core.annotation.Single
 import org.meshtastic.core.common.di.ApplicationCoroutineScope
 
 /**
@@ -47,7 +49,8 @@ interface LocaleUnitsProvider {
     val temperatureUnit: StateFlow<TemperatureUnit>
 }
 
-@Single
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 class LocaleUnitsProviderImpl(
     localeChangeNotifier: LocaleChangeNotifier,
     overrideSource: UnitsOverrideSource,

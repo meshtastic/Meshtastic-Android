@@ -49,9 +49,7 @@ src/
 │   ├── TakV2Compressor.kt           ← TAKPacketV2 ↔ wire bytes bridge
 │   ├── ZipArchiver.kt               ← expect
 │   ├── TakFixtureLoader.kt          ← expect (test fixtures)
-│   ├── TakMeshTestRunner.kt
-│   └── di/
-│       └── CoreTakServerModule.kt
+│   └── TakMeshTestRunner.kt
 ├── jvmAndroidMain/
 │   ├── kotlin/                      ← actual TAKServerJvm, TAKClientConnection, TakCertificateGenerator/Manager, ZipArchiver, fixture loader
 │   └── resources/                   ← tak_test_fixtures/*.xml

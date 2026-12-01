@@ -63,8 +63,7 @@ import androidx.lifecycle.lifecycleScope
 import co.touchlab.kermit.Logger
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
-import org.koin.core.component.KoinComponent
-import org.koin.core.component.inject
+import org.meshtastic.core.common.di.graphAccessor
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.effectiveLongName
 import org.meshtastic.core.repository.UiPrefs
@@ -84,6 +83,7 @@ import org.meshtastic.core.ui.component.NodeChip
 import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.core.ui.icon.Nodes
 import org.meshtastic.core.ui.icon.Search
+import org.meshtastic.core.ui.di.MeshtasticDiRoot
 import org.meshtastic.core.ui.theme.AppTheme
 import org.meshtastic.core.ui.theme.MODE_DYNAMIC
 
@@ -92,12 +92,12 @@ import org.meshtastic.core.ui.theme.MODE_DYNAMIC
  * or reconfigured, and the widget opens it when its node has gone. A new widget starts on our own node when it reports
  * telemetry, with every reading shown.
  */
-class TelemetryConfigActivity :
-    ComponentActivity(),
-    KoinComponent {
+class TelemetryConfigActivity : ComponentActivity() {
 
-    private val dataSource: TelemetryWidgetDataSource by inject()
-    private val uiPrefs: UiPrefs by inject()
+    private val dataSource: TelemetryWidgetDataSource by lazy {
+        graphAccessor<FeatureWidgetMainAccessors>().telemetryWidgetDataSource
+    }
+    private val uiPrefs: UiPrefs by lazy { graphAccessor<FeatureWidgetMainAccessors>().uiPrefs }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -130,11 +130,17 @@ class TelemetryConfigActivity :
                     isAppearanceLightNavigationBars = !dark
                 }
             }
-            AppTheme(dynamicColor = theme == MODE_DYNAMIC, darkTheme = dark) {
-                // One snapshot: a live list re-sorts under the user's finger on a busy mesh.
-                val setup by produceState<TelemetrySetup?>(null) { value = loadSetup(appWidgetId) }
-                setup?.let {
-                    TelemetryConfigScreen(it, dataSource, onSave = { node, hidden -> save(appWidgetId, node, hidden) })
+            MeshtasticDiRoot {
+                AppTheme(dynamicColor = theme == MODE_DYNAMIC, darkTheme = dark) {
+                    // One snapshot: a live list re-sorts under the user's finger on a busy mesh.
+                    val setup by produceState<TelemetrySetup?>(null) { value = loadSetup(appWidgetId) }
+                    setup?.let {
+                        TelemetryConfigScreen(
+                            it,
+                            dataSource,
+                            onSave = { node, hidden -> save(appWidgetId, node, hidden) },
+                        )
+                    }
                 }
             }
         }

@@ -17,10 +17,13 @@
 package org.meshtastic.core.network.repository
 
 import kotlinx.coroutines.flow.Flow
-import org.koin.core.annotation.Single
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
 import org.meshtastic.sdk.transport.tcp.JvmTcpDiscovery
 
-@Single(binds = [ServiceDiscovery::class])
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 class JvmServiceDiscovery : ServiceDiscovery {
     override val resolvedServices: Flow<List<DiscoveredService>> = JvmTcpDiscovery().discover().toServiceList()
 }

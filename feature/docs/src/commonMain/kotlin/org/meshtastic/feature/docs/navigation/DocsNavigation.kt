@@ -32,22 +32,18 @@ import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import kotlinx.coroutines.withContext
-import org.koin.compose.koinInject
+import org.meshtastic.core.common.di.graphAccessor
 import org.meshtastic.core.common.util.currentLocaleCode
 import org.meshtastic.core.common.util.ioDispatcher
 import org.meshtastic.core.navigation.SettingsRoute
 import org.meshtastic.core.navigation.popUnlessRoot
-import org.meshtastic.feature.docs.ai.AIDocAssistant
-import org.meshtastic.feature.docs.ai.ChirpySessionHolder
 import org.meshtastic.feature.docs.data.DefaultDocBundleLoader
-import org.meshtastic.feature.docs.data.DocBundleLoader
-import org.meshtastic.feature.docs.data.KeywordSearchEngine
+import org.meshtastic.feature.docs.di.FeatureDocsCommonAccessors
 import org.meshtastic.feature.docs.model.DocPage
 import org.meshtastic.feature.docs.model.DocPageContent
 import org.meshtastic.feature.docs.model.ModelReadiness
 import org.meshtastic.feature.docs.model.TranslationSource
 import org.meshtastic.feature.docs.model.loadedTranslationSource
-import org.meshtastic.feature.docs.translation.DocTranslationService
 import org.meshtastic.feature.docs.translation.TranslationResult
 import org.meshtastic.feature.docs.ui.DocsBrowserScreen
 import org.meshtastic.feature.docs.ui.DocsPageRouteScreen
@@ -89,8 +85,8 @@ private fun rememberChirpyState(
     currentPageId: String?,
     showFab: Boolean,
 ): ChirpyUiState {
-    val aiAssistant = koinInject<AIDocAssistant>()
-    val holder = koinInject<ChirpySessionHolder>()
+    val aiAssistant = remember { graphAccessor<FeatureDocsCommonAccessors>().aiDocAssistant }
+    val holder = remember { graphAccessor<FeatureDocsCommonAccessors>().chirpySessionHolder }
 
     val modelReadiness by aiAssistant.modelStatus.collectAsStateWithLifecycle()
     var isSupported by remember { mutableStateOf(false) }
@@ -134,8 +130,8 @@ private fun rememberChirpyState(
 
 @Composable
 private fun DocsHelpScreen(backStack: NavBackStack<NavKey>, chirpy: ChirpyUiState) {
-    val bundleLoader = koinInject<DocBundleLoader>()
-    val searchEngine = koinInject<KeywordSearchEngine>()
+    val bundleLoader = remember { graphAccessor<FeatureDocsCommonAccessors>().docBundleLoader }
+    val searchEngine = remember { graphAccessor<FeatureDocsCommonAccessors>().keywordSearchEngine }
 
     var pages by remember { mutableStateOf<List<DocPage>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
@@ -184,8 +180,8 @@ private fun DocsHelpScreen(backStack: NavBackStack<NavKey>, chirpy: ChirpyUiStat
 @Suppress("LongMethod")
 @Composable
 private fun DocsPageScreen(pageId: String, backStack: NavBackStack<NavKey>, chirpy: ChirpyUiState) {
-    val bundleLoader = koinInject<DocBundleLoader>()
-    val translationService = koinInject<DocTranslationService>()
+    val bundleLoader = remember { graphAccessor<FeatureDocsCommonAccessors>().docBundleLoader }
+    val translationService = remember { graphAccessor<FeatureDocsCommonAccessors>().docTranslationService }
 
     var content by remember { mutableStateOf<DocPageContent?>(null) }
     var isLoading by remember { mutableStateOf(true) }

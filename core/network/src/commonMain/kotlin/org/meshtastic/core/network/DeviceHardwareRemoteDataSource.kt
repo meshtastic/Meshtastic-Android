@@ -17,12 +17,15 @@
 package org.meshtastic.core.network
 
 import kotlinx.coroutines.withContext
-import org.koin.core.annotation.Single
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.model.NetworkDeviceHardware
 import org.meshtastic.core.network.service.ApiService
 
-@Single
+@SingleIn(AppScope::class)
+@Inject
 class DeviceHardwareRemoteDataSource(
     private val apiService: ApiService,
     private val dispatchers: CoroutineDispatchers,

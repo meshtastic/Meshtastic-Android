@@ -61,8 +61,7 @@ import co.touchlab.kermit.Logger
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import org.jetbrains.compose.resources.stringResource
-import org.koin.core.component.KoinComponent
-import org.koin.core.component.inject
+import org.meshtastic.core.common.di.graphAccessor
 import org.meshtastic.core.common.util.MeasurementSystem
 import org.meshtastic.core.common.util.nowSeconds
 import org.meshtastic.core.navigation.DEEP_LINK_BASE_URI
@@ -79,14 +78,14 @@ import org.meshtastic.proto.PowerMetrics
  * One node's environment, air quality and power readings as tiles (meshtastic/design#179). It renders only what the app
  * has stored, and sends nothing over the mesh.
  */
-class TelemetryWidget :
-    GlanceAppWidget(),
-    KoinComponent {
+class TelemetryWidget : GlanceAppWidget() {
 
     override val sizeMode: SizeMode = WidgetSizes.telemetrySizeMode
     override val previewSizeMode: PreviewSizeMode = WidgetSizes.telemetryPreviewSizeMode
 
-    private val dataSource: TelemetryWidgetDataSource by inject()
+    private val dataSource: TelemetryWidgetDataSource by lazy {
+        graphAccessor<FeatureWidgetMainAccessors>().telemetryWidgetDataSource
+    }
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val appWidgetId = GlanceAppWidgetManager(context).getAppWidgetId(id)

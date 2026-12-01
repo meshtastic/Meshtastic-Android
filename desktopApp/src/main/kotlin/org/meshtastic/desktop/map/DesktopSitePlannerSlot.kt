@@ -21,9 +21,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import org.koin.compose.koinInject
-import org.koin.compose.viewmodel.koinViewModel
+import dev.zacsweers.metrox.viewmodel.metroViewModel
 import org.maplibre.spatialk.geojson.Position
+import org.meshtastic.core.common.di.graphAccessor
+import org.meshtastic.desktop.di.DesktopAppAccessors
 import org.meshtastic.feature.coverage.RegionTerrain
 import org.meshtastic.feature.coverage.rememberCoverageEstimate
 import org.meshtastic.feature.map.SharedMapViewModel
@@ -36,8 +37,8 @@ import org.meshtastic.feature.map.maplibre.terrain.OfflineTerrainRepository
 /** Runs the Site Planner for the desktop map; the estimate becomes a GeoJSON map layer and the map moves to it. */
 @Composable
 fun DesktopSitePlannerSlot(session: SitePlannerSession) {
-    val sharedViewModel: SharedMapViewModel = koinViewModel()
-    val layersManager: MapLayersManager = koinInject()
+    val sharedViewModel: SharedMapViewModel = metroViewModel()
+    val layersManager: MapLayersManager = remember { graphAccessor<DesktopAppAccessors>().mapLayersManager }
 
     val ourNode by sharedViewModel.ourNodeInfo.collectAsStateWithLifecycle()
     val channelSet by sharedViewModel.channelSet.collectAsStateWithLifecycle()

@@ -23,13 +23,16 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import org.koin.core.annotation.Single
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
 import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.prefs.di.HomoglyphEncodingDataStore
 import org.meshtastic.core.prefs.store.booleanPrefsKey
 import org.meshtastic.core.repository.HomoglyphPrefs
 
-@Single
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 class HomoglyphPrefsImpl(private val dataStore: HomoglyphEncodingDataStore, dispatchers: CoroutineDispatchers) :
     HomoglyphPrefs {
     private val scope = CoroutineScope(SupervisorJob() + dispatchers.default)

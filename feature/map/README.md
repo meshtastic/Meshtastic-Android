@@ -22,7 +22,7 @@ All providers are injected via `CompositionLocal` — in `MainActivity.kt` on An
 
 ### Shared ViewModels (in `commonMain`)
 
-- **`BaseMapViewModel`** — Core contract for all map state management, node markers, camera positions, and traceroute node selection logic (`TracerouteNodeSelection`, `tracerouteNodeSelection()`). `SharedMapViewModel` is the concrete Koin ViewModel both hosts hand to `MapScreen`.
+- **`BaseMapViewModel`** — Core contract for all map state management, node markers, camera positions, and traceroute node selection logic (`TracerouteNodeSelection`, `tracerouteNodeSelection()`). `SharedMapViewModel` is the concrete Metro ViewModel both hosts hand to `MapScreen`.
 - **`NodeMapViewModel`** — resolves a node number to its `Node` for the Google flavor's embedded node-track map.
 - **`MeshHudViewModel`** (`hud/`) — state for the camera mesh view (`MeshHudScreen`, route `MapRoute.MeshHud`), which overlays nodes, traceroutes and position tracks on the live camera. It is reached from the Map tab on Android; the Desktop host doesn't offer it, and its `HudCameraPreview` is a no-op there.
 

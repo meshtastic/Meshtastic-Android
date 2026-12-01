@@ -20,7 +20,9 @@ import co.touchlab.kermit.Logger
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
-import org.koin.core.annotation.Single
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
 import org.meshtastic.core.model.util.decodeOrNull
 import org.meshtastic.core.repository.ReceivedShellFrame
 import org.meshtastic.core.repository.RemoteShellHandler
@@ -31,7 +33,8 @@ import org.meshtastic.proto.RemoteShell
  * Decodes incoming [RemoteShell] frames (REMOTE_SHELL_APP) and hands them on; session state lives with the terminal
  * screen.
  */
-@Single
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 class RemoteShellPacketHandlerImpl : RemoteShellHandler {
 
     /**

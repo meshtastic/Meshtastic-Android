@@ -37,7 +37,7 @@ import kotlin.io.encoding.ExperimentalEncodingApi
  * unequal by reference to the last, exactly what [MutableStateFlow] needs to avoid conflating the update away.
  *
  * Corruption policy mirrors this module's Android/JVM `ReplaceFileCorruptionHandler` (see
- * `CoreDatastoreAndroidModule`'s `protoStore`): no value yet (first launch) or a value that fails to decode both fall
+ * `CoreDatastoreAndroidBindings`'s `protoStore`): no value yet (first launch) or a value that fails to decode both fall
  * back to [defaultValue]. A decode failure is also logged and the recovered default written back, so a corrupted read
  * is not repeated on every subsequent access — "first launch" is not logged, since it isn't corruption.
  */

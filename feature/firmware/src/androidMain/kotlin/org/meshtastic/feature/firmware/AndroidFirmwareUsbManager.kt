@@ -23,6 +23,9 @@ import android.content.IntentFilter
 import android.hardware.usb.UsbManager
 import android.os.Build
 import co.touchlab.kermit.Logger
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
@@ -31,11 +34,11 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withTimeoutOrNull
-import org.koin.core.annotation.Single
 import org.meshtastic.core.network.repository.UsbRepository
 
 /** Manages USB-related interactions for firmware updates. */
-@Single
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 class AndroidFirmwareUsbManager(private val context: Context, private val usbRepository: UsbRepository) :
     FirmwareUsbManager {
 

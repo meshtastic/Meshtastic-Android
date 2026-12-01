@@ -61,7 +61,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.jetbrains.compose.resources.stringResource
-import org.koin.compose.viewmodel.koinViewModel
+import dev.zacsweers.metrox.viewmodel.metroViewModel
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.mirror_active
 import org.meshtastic.core.resources.mirror_back
@@ -128,7 +128,7 @@ private fun MirrorHeaderRow(
 
 /** Live view of the connected device's screen, with remote D-pad, keyboard, and touch control. */
 @Composable
-fun DisplayMirrorContent(modifier: Modifier = Modifier, viewModel: DisplayMirrorViewModel = koinViewModel()) {
+fun DisplayMirrorContent(modifier: Modifier = Modifier, viewModel: DisplayMirrorViewModel = metroViewModel()) {
     val frame by viewModel.frame.collectAsStateWithLifecycle()
     val palette by viewModel.palette.collectAsStateWithLifecycle()
     val mirroring by viewModel.mirroring.collectAsStateWithLifecycle()

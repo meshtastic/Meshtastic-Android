@@ -49,7 +49,7 @@ plugins {
     id("org.jetbrains.compose.hot-reload")
     alias(libs.plugins.meshtastic.detekt)
     alias(libs.plugins.meshtastic.spotless)
-    alias(libs.plugins.meshtastic.koin)
+    alias(libs.plugins.meshtastic.metro)
     alias(libs.plugins.meshtastic.kover)
     alias(libs.plugins.meshtastic.aboutlibraries)
     // Version-less because Mokkery is embedded in the convention-plugin classpath.
@@ -463,9 +463,8 @@ dependencies {
     implementation(libs.jetbrains.lifecycle.viewmodel.compose)
     implementation(libs.jetbrains.lifecycle.runtime.compose)
 
-    // Koin DI
-    implementation(libs.koin.core)
-    implementation(libs.koin.compose.viewmodel)
+    // Metro DI
+    implementation(libs.metrox.viewmodel.compose)
 
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.kotlinx.coroutines.swing)
@@ -500,7 +499,6 @@ dependencies {
 
     testRuntimeOnly(libs.junit.vintage.engine)
     testImplementation(projects.core.testing)
-    testImplementation(libs.koin.test)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(kotlin("test"))
 }

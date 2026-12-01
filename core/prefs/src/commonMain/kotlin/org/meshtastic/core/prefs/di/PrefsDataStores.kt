@@ -20,7 +20,7 @@ package org.meshtastic.core.prefs.di
 
 import org.meshtastic.core.prefs.store.PrefsStore
 
-// One type per preference domain, so the compiler distinguishes them instead of a Koin string qualifier. Each is a
+// One type per preference domain, so the compiler distinguishes them instead of a string qualifier. Each is a
 // transparent PrefsStore — inject and use it exactly like one.
 
 interface AnalyticsDataStore : PrefsStore

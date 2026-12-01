@@ -25,8 +25,8 @@ import org.meshtastic.buildlogic.libs
 /**
  * Convention plugin for KMP feature modules.
  *
- * Composes [KmpLibraryConventionPlugin], [KmpLibraryComposeConventionPlugin], and [KoinConventionPlugin] and wires the
- * common Compose / Lifecycle / Koin dependencies that every feature module needs. Feature `build.gradle.kts` files only
+ * Composes [KmpLibraryConventionPlugin], [KmpLibraryComposeConventionPlugin], and [MetroConventionPlugin] and wires the
+ * common Compose / Lifecycle / Metro dependencies that every feature module needs. Feature `build.gradle.kts` files only
  * declare their module-specific deps.
  *
  * Modelled after the `AndroidFeatureImplConventionPlugin` pattern from
@@ -37,7 +37,7 @@ class KmpFeatureConventionPlugin : Plugin<Project> {
         with(target) {
             apply(plugin = "meshtastic.kmp.library")
             apply(plugin = "meshtastic.kmp.library.compose")
-            apply(plugin = "meshtastic.koin")
+            apply(plugin = "meshtastic.metro")
 
             extensions.configure<KotlinMultiplatformExtension> {
                 sourceSets.getByName("commonMain").dependencies {
@@ -53,8 +53,8 @@ class KmpFeatureConventionPlugin : Plugin<Project> {
                     implementation(libs.library("jetbrains-lifecycle-viewmodel-compose"))
                     implementation(libs.library("jetbrains-lifecycle-runtime-compose"))
 
-                    // Koin ViewModel wiring
-                    implementation(libs.library("koin-compose-viewmodel"))
+                    // Metro ViewModel wiring
+                    implementation(libs.library("metrox-viewmodel-compose"))
 
                     // Logging
                     implementation(libs.library("kermit"))

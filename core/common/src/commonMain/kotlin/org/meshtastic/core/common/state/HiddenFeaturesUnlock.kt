@@ -16,17 +16,20 @@
  */
 package org.meshtastic.core.common.state
 
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import org.koin.core.annotation.Single
 
 /**
  * Process-scoped easter-egg unlock (tapping the app version row in Settings five times). Deliberately not persisted —
  * like the web flasher's konami code, it re-locks on the next launch. Gates the firmware-excluded module configuration
  * screens, custom numeric duration entry in radio/module settings, and Demo Mode in Android release builds.
  */
-@Single
+@SingleIn(AppScope::class)
+@Inject
 class HiddenFeaturesUnlock {
     private val _unlocked = MutableStateFlow(false)
     val unlocked: StateFlow<Boolean> = _unlocked.asStateFlow()

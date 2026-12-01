@@ -41,10 +41,9 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.format
 import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.stringResource
-import org.koin.compose.koinInject
-import org.koin.compose.viewmodel.koinViewModel
-import org.koin.core.qualifier.named
-import org.meshtastic.core.common.di.GOOGLE_SERVICES_AVAILABLE
+import org.meshtastic.core.common.di.graphAccessor
+import dev.zacsweers.metrox.viewmodel.metroViewModel
+import org.meshtastic.feature.settings.di.FeatureSettingsAndroidAccessors
 import org.meshtastic.core.common.util.UnitsOverride
 import org.meshtastic.core.common.util.nowMillis
 import org.meshtastic.core.model.effectiveLongName
@@ -108,7 +107,7 @@ fun SettingsScreen(
     onNavigate: (Route) -> Unit = {},
     onBack: (() -> Unit)? = null,
 ) {
-    val appFunctionsAvailable: Boolean = koinInject(qualifier = named(GOOGLE_SERVICES_AVAILABLE))
+    val appFunctionsAvailable: Boolean = remember { graphAccessor<FeatureSettingsAndroidAccessors>().booleanGoogleServicesAvailable }
     val hiddenFeaturesUnlocked by settingsViewModel.hiddenFeaturesUnlocked.collectAsStateWithLifecycle()
     val localConfig by settingsViewModel.localConfig.collectAsStateWithLifecycle()
     val ourNode by settingsViewModel.ourNodeInfo.collectAsStateWithLifecycle()
@@ -230,7 +229,7 @@ fun SettingsScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             SettingsSearchBar(
-                viewModel = koinViewModel<SettingsSearchViewModel>(),
+                viewModel = metroViewModel<SettingsSearchViewModel>(),
                 onNavigate = onNavigate,
                 // This phone's own settings are hidden below while administering another node; search hides them too.
                 includeAppLocal = state.isLocal,

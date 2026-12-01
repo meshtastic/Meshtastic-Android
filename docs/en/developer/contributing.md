@@ -64,7 +64,7 @@ Before submitting:
 - [ ] Static analysis passes: `./gradlew detekt detektTypeResolved`
 - [ ] New code has appropriate test coverage
 - [ ] No `android.*` imports in `commonMain`
-- [ ] Koin modules registered if new DI is added
+- [ ] New DI classes carry a Metro `@Contributes*` annotation and no `internal` modifier
 - [ ] Routes added to `Routes.kt` and registered in `NavigationConfig.kt` if new navigation is introduced
 - [ ] Documentation updated if user-facing behavior changes
 
@@ -86,7 +86,7 @@ Run formatting:
 - `commonMain` must not contain `android.*`, `java.io.*`, or platform-specific imports
 - Prefer interface + DI over `expect`/`actual` for complex platform behaviors
 - All navigation routes must be `@Serializable` and defined in `Routes.kt`
-- Use Koin annotations (`@Single`, `@Factory`, `@Module`) for dependency injection
+- Use Metro annotations (`@SingleIn`, `@ContributesBinding`, `@ContributesIntoMap`, `@ViewModelKey`) for dependency injection
 
 ## Verification
 

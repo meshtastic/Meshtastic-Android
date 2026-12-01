@@ -35,7 +35,7 @@ import kotlin.test.assertEquals
 class PositionPrecisionPreferenceUiTest {
     private val changes = mutableListOf<Int>()
 
-    // Inspection mode stands in for the Koin-provided units, as it does in previews.
+    // Inspection mode stands in for the graph-provided units, as it does in previews.
     private fun ComposeUiTest.show(value: Int, usesPublicKey: Boolean) = setContent {
         CompositionLocalProvider(LocalInspectionMode provides true) {
             PositionPrecisionPreference(

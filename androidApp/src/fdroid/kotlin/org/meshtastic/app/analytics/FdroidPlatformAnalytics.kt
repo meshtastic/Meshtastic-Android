@@ -18,7 +18,9 @@ package org.meshtastic.app.analytics
 
 import co.touchlab.kermit.Logger
 import co.touchlab.kermit.Severity
-import org.koin.core.annotation.Single
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
 import org.meshtastic.app.BuildConfig
 import org.meshtastic.core.repository.DataPair
 import org.meshtastic.core.repository.PlatformAnalytics
@@ -27,7 +29,8 @@ import org.meshtastic.core.repository.PlatformAnalytics
  * F-Droid specific implementation of [PlatformAnalytics]. This provides no-op implementations for analytics and other
  * platform services.
  */
-@Single
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 class FdroidPlatformAnalytics : PlatformAnalytics {
     init {
         // For F-Droid builds we don't initialize external analytics services.

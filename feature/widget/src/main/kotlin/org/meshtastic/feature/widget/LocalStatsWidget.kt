@@ -49,8 +49,7 @@ import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import co.touchlab.kermit.Logger
 import org.jetbrains.compose.resources.stringResource
-import org.koin.core.component.KoinComponent
-import org.koin.core.component.inject
+import org.meshtastic.core.common.di.graphAccessor
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.getString
 import org.meshtastic.core.resources.meshtastic_app_name
@@ -59,14 +58,14 @@ import org.meshtastic.core.resources.unknown_error
 import org.meshtastic.core.ui.util.label
 import org.meshtastic.sdk.ConnectionState
 
-class LocalStatsWidget :
-    GlanceAppWidget(),
-    KoinComponent {
+class LocalStatsWidget : GlanceAppWidget() {
 
     override val sizeMode: SizeMode = WidgetSizes.sizeMode
     override val previewSizeMode: PreviewSizeMode = WidgetSizes.previewSizeMode
 
-    private val stateProvider: LocalStatsWidgetStateProvider by inject()
+    private val stateProvider: LocalStatsWidgetStateProvider by lazy {
+        graphAccessor<FeatureWidgetMainAccessors>().localStatsWidgetStateProvider
+    }
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         provideContent {

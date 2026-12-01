@@ -16,7 +16,11 @@
  */
 package org.meshtastic.feature.discovery.export
 
-import org.koin.core.annotation.Single
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
+import dev.zacsweers.metro.binding
 
-@Single(binds = [DiscoveryExporter::class])
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class, binding = binding<DiscoveryExporter>())
 class DesktopDiscoveryExporter : TextDiscoveryExporter()

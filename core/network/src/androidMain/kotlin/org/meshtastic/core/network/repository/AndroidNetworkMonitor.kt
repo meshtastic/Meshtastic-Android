@@ -18,9 +18,12 @@ package org.meshtastic.core.network.repository
 
 import android.net.ConnectivityManager
 import kotlinx.coroutines.flow.Flow
-import org.koin.core.annotation.Single
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
 
-@Single(binds = [NetworkMonitor::class])
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 class AndroidNetworkMonitor(connectivityManager: ConnectivityManager) : NetworkMonitor {
     override val networkAvailable: Flow<Boolean> = connectivityManager.networkAvailable()
 }

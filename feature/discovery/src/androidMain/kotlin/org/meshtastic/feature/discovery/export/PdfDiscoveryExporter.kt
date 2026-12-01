@@ -18,8 +18,10 @@ package org.meshtastic.feature.discovery.export
 
 import android.graphics.Paint
 import android.graphics.pdf.PdfDocument
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.withContext
-import org.koin.core.annotation.Single
 import org.meshtastic.core.common.util.ioDispatcher
 import java.io.ByteArrayOutputStream
 
@@ -37,7 +39,8 @@ private const val FOOTER_SIZE = 8f
 private const val PAGE_BOTTOM_MARGIN = 60f
 private const val LABEL_COLUMN_WIDTH = 160f
 
-@Single
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 class PdfDiscoveryExporter : DiscoveryExporter {
 
     override suspend fun export(data: DiscoveryExportData): ExportResult = withContext(ioDispatcher) {

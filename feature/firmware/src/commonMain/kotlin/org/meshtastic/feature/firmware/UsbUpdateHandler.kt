@@ -16,7 +16,9 @@
  */
 package org.meshtastic.feature.firmware
 
-import org.koin.core.annotation.Single
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import org.meshtastic.core.common.util.CommonUri
 import org.meshtastic.core.model.DeviceHardware
 import org.meshtastic.core.model.FirmwareRelease
@@ -24,7 +26,8 @@ import org.meshtastic.core.repository.NodeRepository
 import org.meshtastic.core.repository.RadioController
 
 /** Handles firmware updates via USB Mass Storage (UF2). */
-@Single
+@SingleIn(AppScope::class)
+@Inject
 class UsbUpdateHandler(
     private val firmwareRetriever: FirmwareRetriever,
     private val radioController: RadioController,

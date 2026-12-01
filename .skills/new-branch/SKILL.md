@@ -62,7 +62,7 @@ valid — don't reject one.
 `release/*` and `automation/*` are reserved for maintainers and automated
 workflows.
 
-Keep the slug short and kebab-case, e.g. `fix/r8-animation-release`, `chore/koin-application-migration`.
+Keep the slug short and kebab-case, e.g. `fix/r8-animation-release`, `chore/dependency-graph-cleanup`.
 
 ## Rebase Variant
 When the user says *"rebase #NNNN"* or *"dust off PR NNNN"*:

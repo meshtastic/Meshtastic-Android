@@ -28,7 +28,7 @@ import androidx.compose.runtime.setValue
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
-import org.koin.compose.koinInject
+import org.meshtastic.core.common.di.graphAccessor
 import org.meshtastic.core.repository.MapPrefs
 import org.meshtastic.core.repository.MapTileProviderPrefs
 import org.meshtastic.core.resources.Res
@@ -38,6 +38,7 @@ import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.feature.map.component.BasemapChoice
 import org.meshtastic.feature.map.component.BasemapMenu
 import org.meshtastic.feature.map.component.MapButton
+import org.meshtastic.feature.map.maplibre.di.FeatureMapMaplibreCommonAccessors
 import org.meshtastic.feature.map.maplibre.style.Basemap
 import org.meshtastic.feature.map.maplibre.style.Basemaps
 
@@ -76,8 +77,10 @@ internal class BasemapSelection(
  */
 @Composable
 internal fun rememberBasemapSelection(customs: List<Basemap.Raster>): BasemapSelection? {
-    val mapPrefs: MapPrefs = koinInject()
-    val tilePrefs: MapTileProviderPrefs = koinInject()
+    val mapPrefs: MapPrefs = remember { graphAccessor<FeatureMapMaplibreCommonAccessors>().mapPrefs }
+    val tilePrefs: MapTileProviderPrefs = remember {
+        graphAccessor<FeatureMapMaplibreCommonAccessors>().mapTileProviderPrefs
+    }
     val scope = rememberCoroutineScope()
 
     var styleIndex by remember { mutableStateOf<Loaded<Int>?>(null) }

@@ -23,7 +23,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import org.koin.compose.viewmodel.koinViewModel
+import dev.zacsweers.metrox.viewmodel.metroViewModel
 import org.maplibre.spatialk.geojson.BoundingBox
 import org.maplibre.spatialk.geojson.Position
 import org.meshtastic.core.common.util.MeasurementSystem
@@ -191,7 +191,7 @@ internal class WaypointEditing(
  */
 @Composable
 internal fun rememberWaypointEditing(): WaypointEditing {
-    val viewModel: SharedMapViewModel = koinViewModel()
+    val viewModel: SharedMapViewModel = metroViewModel()
     val isConnected by viewModel.isConnected.collectAsStateWithLifecycle()
     var pending by remember { mutableStateOf<Waypoint?>(null) }
     val box = rememberBoxAuthoring(onApplyBox = { pending = it }, onReopenEditor = { pending = it })

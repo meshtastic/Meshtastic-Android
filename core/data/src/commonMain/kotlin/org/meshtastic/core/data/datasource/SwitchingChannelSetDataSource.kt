@@ -19,13 +19,15 @@ package org.meshtastic.core.data.datasource
 import androidx.room3.immediateTransaction
 import androidx.room3.useWriterConnection
 import co.touchlab.kermit.Logger
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import org.koin.core.annotation.Single
 import org.meshtastic.core.database.DatabaseProvider
 import org.meshtastic.core.database.MeshtasticDatabase
 import org.meshtastic.core.database.entity.ChannelSetEntity
@@ -48,7 +50,8 @@ import org.meshtastic.proto.Config
  * are serialized through [writeMutex] to preserve the atomicity the old DataStore's `updateData {}` provided (the
  * handshake fires overlapping [updateChannelSettings] calls as it downloads channels one by one).
  */
-@Single
+@SingleIn(AppScope::class)
+@Inject
 class SwitchingChannelSetDataSource(
     private val dbManager: DatabaseProvider,
     private val dispatchers: CoroutineDispatchers,
