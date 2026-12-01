@@ -49,6 +49,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -399,7 +400,10 @@ private fun ComposerField(composer: String, masked: Boolean, actions: ComposerAc
     var focused by remember { mutableStateOf(false) }
     // Read while recomposing: the outgoing field reports losing focus before the effect runs.
     val refocus = remember(masked) { focused }
-    LaunchedEffect(masked) { if (refocus) focusRequester.requestFocus() }
+    DisposableEffect(masked) {
+        if (refocus) focusRequester.requestFocus()
+        onDispose {}
+    }
 
     val fieldModifier =
         modifier

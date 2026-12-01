@@ -62,14 +62,17 @@ fun rememberSyncedTextFieldState(value: String, onValueChange: (String) -> Unit)
         // Once the two agree nothing is in flight, even if [value] settled where it started and never changed.
         snapshotFlow { state.text.toString() == currentValue }.collect { agree -> if (agree) unechoed.clear() }
     }
-    LaunchedEffect(value) {
-        val echoed = unechoed.indexOf(value)
-        if (echoed >= 0) {
-            repeat(echoed + 1) { unechoed.removeFirst() }
-        } else if (state.text.toString() != value) {
-            unechoed.clear()
-            state.setTextAndPlaceCursorAtEnd(value)
-        }
+    LaunchedEffect(state) {
+        snapshotFlow { currentValue }
+            .collect { latest ->
+                val echoed = unechoed.indexOf(latest)
+                if (echoed >= 0) {
+                    repeat(echoed + 1) { unechoed.removeFirst() }
+                } else if (state.text.toString() != latest) {
+                    unechoed.clear()
+                    state.setTextAndPlaceCursorAtEnd(latest)
+                }
+            }
     }
     return state
 }
