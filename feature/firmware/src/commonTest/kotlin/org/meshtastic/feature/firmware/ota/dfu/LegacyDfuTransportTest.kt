@@ -979,6 +979,7 @@ class LegacyDfuTransportTest {
 
         val error = assertIs<LegacyDfuException.MidStreamDisconnect>(result.exceptionOrNull())
         assertEquals(20, error.bytesSent)
+        assertEquals(-1, error.lastConfirmedBytes)
         assertSame(linkLoss, error.cause)
     }
 
