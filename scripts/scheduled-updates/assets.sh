@@ -5,14 +5,14 @@
 set -e
 
 assets_dir=androidApp/src/main/assets
-quirks_seed=$assets_dir/device_bootloader_ota_quirks.json
+hardware_seed=$assets_dir/device_hardware.json
 keys=(firmware hardware event_firmware device_links bootloader_quirks maintenance_uf2 mqtt_roots)
 
 # `compare` is the jq filter both copies are diffed through and `write` the one the new copy is written through
 # (empty copies it as served). Each `guards` line is a jq count that must not be 0, so a degraded response never
 # replaces the bundled seed.
 asset() {
-  guards="" guard_warning="" guard_detail=""
+  guards="" guard_warning="" guard_detail="" prune="" prune_built="" prune_report=""
   case "$1" in
     firmware)
       file=firmware_releases.json
@@ -27,11 +27,10 @@ asset() {
       url=https://api.meshtastic.org/resource/deviceHardware
       fetching="device hardware data" api="hardware API" skipping="hardware update" subject="hardware list"
       compare=. write=""
-      # A stale copy drops recently added boards; any nRF52840 target the bundled quirks map must survive.
-      # shellcheck disable=SC2016 # $quirks is a jq variable
-      guards='if ([$quirks[0].softDeviceVariants[]?.platformioTargets[]?] - [.[] | select(.architecture == "nrf52840") | .platformioTarget] | length) == 0 then 1 else 0 end'
-      guard_warning="Hardware API response drops an nRF52840 target the bootloader quirks still map. Skipping to protect the bundled seed."
-      guard_detail="response drops a target mapped in device_bootloader_ota_quirks.json"
+      # The bootloader quirks are pruned to this list, so an empty one would wipe every SoftDevice mapping.
+      guards='[.[]? | objects | select(.architecture == "nrf52840")] | length'
+      guard_warning="Hardware API returned no nRF52840 boards. Skipping to protect the bundled seed."
+      guard_detail="no nRF52840 boards from hardware API"
       ;;
     event_firmware)
       file=event_firmware.json
@@ -59,6 +58,16 @@ asset() {
       guards='if (.softDeviceVariants | type) == "array" then (.softDeviceVariants | length) else 0 end'
       guard_warning="Bootloader quirks API returned no softDeviceVariants. Skipping to protect the bundled seed."
       guard_detail="empty softDeviceVariants from bootloader quirks API"
+      # A target the hardware catalog (fetched first) no longer builds is dropped, and so is a row that leaves empty,
+      # so the two never disagree. A row that already lists no target is left alone.
+      # shellcheck disable=SC2016 # $hw and $built are jq variables
+      prune_built='[$hw[0][] | select(.architecture == "nrf52840") | .platformioTarget] as $built'
+      # shellcheck disable=SC2016 # $built is a jq variable
+      prune='.softDeviceVariants |= map(if (.platformioTargets | length) > 0
+        then .platformioTargets |= map(select(IN($built[]))) | select(.platformioTargets != []) else . end)'
+      # shellcheck disable=SC2016 # $built is a jq variable
+      prune_report='[.softDeviceVariants[] | {hwModel, gone: [.platformioTargets[]? | select(IN($built[]) | not)]}
+        | select(.gone != []) | "\(.hwModel) (\(.gone | join(", ")))"] | join("; ")'
       ;;
     maintenance_uf2)
       file=maintenance_uf2.json
@@ -101,12 +110,19 @@ guard_tripped() {
   local expr count
   while IFS= read -r expr; do
     [ -n "$expr" ] || continue
-    count=$(jq -r --slurpfile quirks "$quirks_seed" "$expr" "$tmp" 2>/dev/null || echo 0)
+    count=$(jq -r "$expr" "$tmp" 2>/dev/null || echo 0)
     if [ "$count" -eq 0 ]; then
       return 0
     fi
   done <<< "$guards"
   return 1
+}
+
+# Applies `prune` to the response against the bundled hardware catalog and names what it dropped in $pruned, on one
+# line since it becomes a step output.
+prune_tmp() {
+  pruned=$(jq -r --slurpfile hw "$hardware_seed" "$prune_built | $prune_report" "$tmp" | tr -d '\r\n') &&
+    jq --slurpfile hw "$hardware_seed" "$prune_built | $prune" "$tmp" > "$tmp.pruned" && mv "$tmp.pruned" "$tmp"
 }
 
 fetch() {
@@ -128,6 +144,9 @@ fetch() {
   elif guard_tripped; then
     echo "::warning::$guard_warning"
     output error "$guard_detail"
+  elif [ -n "$prune" ] && ! prune_tmp; then
+    echo "::warning::Could not prune $subject to the hardware catalog. Skipping $skipping."
+    output error "pruning to the hardware catalog failed"
   elif [ ! -f "$path" ] || ! jq --sort-keys "$compare" "$tmp" | diff -q - <(jq --sort-keys "$compare" "$path"); then
     echo "Changes detected in $subject or local file missing. Updating $path."
     if [ -n "$write" ]; then
@@ -135,10 +154,10 @@ fetch() {
     else
       cp "$tmp" "$path"
     fi
-    output updated
+    output updated "${pruned:+dropped hwModel $pruned, not in the hardware catalog}"
   else
     echo "No changes detected in $subject."
-    output unchanged
+    output unchanged "${pruned:+dropped hwModel $pruned, not in the hardware catalog}"
   fi
 }
 
@@ -152,8 +171,8 @@ body() {
     status_var=${key^^}_STATUS detail_var=${key^^}_DETAIL
     status=${!status_var} detail=${!detail_var}
     case "$status" in
-      updated)   body+=$'\n'"- ✅ \`$file\` updated from the Meshtastic API." ;;
-      unchanged) body+=$'\n'"- ✔️ \`$file\` checked and unchanged." ;;
+      updated)   body+=$'\n'"- ✅ \`$file\` updated from the Meshtastic API${detail:+ ($detail)}." ;;
+      unchanged) body+=$'\n'"- ✔️ \`$file\` checked and unchanged${detail:+ ($detail)}." ;;
       error)     body+=$'\n'"- ⚠️ \`$file\` skipped ($detail)." ;;
       *)         body+=$'\n'"- ❓ \`$file\` status unknown." ;;
     esac
