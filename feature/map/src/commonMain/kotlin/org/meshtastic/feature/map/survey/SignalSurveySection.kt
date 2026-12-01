@@ -34,6 +34,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconToggleButton
+import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -75,7 +76,6 @@ import org.meshtastic.core.resources.signal_survey_readings
 import org.meshtastic.core.resources.signal_survey_record
 import org.meshtastic.core.resources.signal_survey_title
 import org.meshtastic.core.ui.component.Quality
-import org.meshtastic.core.ui.component.StaticListItem
 import org.meshtastic.core.ui.icon.Delete
 import org.meshtastic.core.ui.icon.FileDownload
 import org.meshtastic.core.ui.icon.MeshtasticIcons
@@ -173,22 +173,22 @@ internal fun SignalSurveyContent(
             style = MaterialTheme.typography.bodySmall,
         )
         SignalLegend(modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp))
-        StaticListItem(
+        ListItem(
             modifier =
             Modifier.testTag(SIGNAL_SURVEY_SWITCH_TAG)
                 .toggleable(value = state.recording, role = Role.Switch, onValueChange = actions.onRecordingChange),
-            headlineContent = { Text(stringResource(Res.string.signal_survey_record)) },
+            content = { Text(stringResource(Res.string.signal_survey_record)) },
             supportingContent = { Text(statusText(blocker, state.readingCount)) },
             // The row is the switch; a second toggle inside it would be announced twice.
             trailingContent = {
                 Switch(modifier = Modifier.clearAndSetSemantics {}, checked = state.recording, onCheckedChange = null)
             },
         )
-        StaticListItem(
+        ListItem(
             modifier =
             Modifier.testTag(SIGNAL_SURVEY_HEATMAP_TAG)
                 .toggleable(value = state.heatmap, role = Role.Switch, onValueChange = actions.onHeatmapChange),
-            headlineContent = { Text(stringResource(Res.string.signal_survey_heatmap)) },
+            content = { Text(stringResource(Res.string.signal_survey_heatmap)) },
             trailingContent = {
                 Switch(modifier = Modifier.clearAndSetSemantics {}, checked = state.heatmap, onCheckedChange = null)
             },
@@ -232,8 +232,8 @@ private fun SessionRow(
     onDelete: () -> Unit,
 ) {
     val count = item.session.readingCount
-    StaticListItem(
-        headlineContent = { Text(DateFormatter.formatDateTimeShort(item.session.startedAtMillis)) },
+    ListItem(
+        content = { Text(DateFormatter.formatDateTimeShort(item.session.startedAtMillis)) },
         supportingContent = { Text(pluralStringResource(Res.plurals.signal_survey_readings, count, count)) },
         trailingContent = {
             Row(verticalAlignment = Alignment.CenterVertically) {

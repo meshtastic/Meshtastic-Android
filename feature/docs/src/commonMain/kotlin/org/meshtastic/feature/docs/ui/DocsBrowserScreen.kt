@@ -30,6 +30,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SearchBarDefaults
@@ -57,7 +58,6 @@ import org.meshtastic.core.resources.help_and_documentation
 import org.meshtastic.core.resources.navigate_back
 import org.meshtastic.core.ui.component.collapseThen
 import org.meshtastic.core.ui.component.rememberMeshtasticSearchBarState
-import org.meshtastic.core.ui.component.StaticListItem
 import org.meshtastic.core.ui.icon.ArrowBack
 import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.feature.docs.model.AIDocAssistantSessionState
@@ -235,7 +235,7 @@ private fun DocsTocList(pages: List<DocPage>, onSelectPage: (String) -> Unit, mo
 @Composable
 private fun DocPageListItem(page: DocPage, onSelectPage: (String) -> Unit, modifier: Modifier = Modifier) {
     val openPageLabel = stringResource(Res.string.doc_open_page, page.title)
-    StaticListItem(
+    ListItem(
         leadingContent = {
             Icon(
                 imageVector = page.resolveIcon(),
@@ -243,7 +243,7 @@ private fun DocPageListItem(page: DocPage, onSelectPage: (String) -> Unit, modif
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         },
-        headlineContent = { Text(page.title) },
+        content = { Text(page.title) },
         modifier = modifier.clickable { onSelectPage(page.id) }.semantics { contentDescription = openPageLabel },
     )
 }

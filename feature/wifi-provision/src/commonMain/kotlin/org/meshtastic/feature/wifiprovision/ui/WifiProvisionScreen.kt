@@ -61,6 +61,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.LinearWavyProgressIndicator
+import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
@@ -168,7 +169,6 @@ import org.meshtastic.core.ui.component.CopyIconButton
 import org.meshtastic.core.ui.component.EmptyState
 import org.meshtastic.core.ui.component.MaterialBluetoothSignalInfo
 import org.meshtastic.core.ui.component.PasswordTextField
-import org.meshtastic.core.ui.component.StaticListItem
 import org.meshtastic.core.ui.icon.ArrowBack
 import org.meshtastic.core.ui.icon.Bluetooth
 import org.meshtastic.core.ui.icon.BluetoothSearching
@@ -587,8 +587,8 @@ private fun RescanButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
  */
 @Composable
 internal fun DeviceRow(device: DiscoveredDevice, showAddress: Boolean, onClick: () -> Unit) {
-    StaticListItem(
-        headlineContent = { Text(device.name ?: stringResource(Res.string.unknown_device)) },
+    ListItem(
+        content = { Text(device.name ?: stringResource(Res.string.unknown_device)) },
         // The address and the signal share one wrapping line, so a large font moves the signal below the address
         // instead of squeezing the address into a break inside its own characters.
         supportingContent =
@@ -1064,9 +1064,9 @@ private fun ProvisionSuccessContent(ipAddress: String?, onDone: () -> Unit) {
 
 @Composable
 private fun ProvisionInfoItem(label: String, value: String, copyEnabled: Boolean = true) {
-    StaticListItem(
+    ListItem(
         overlineContent = { Text(text = label, style = MaterialTheme.typography.labelLarge) },
-        headlineContent = { Text(text = value, style = MaterialTheme.typography.bodyLargeEmphasized) },
+        content = { Text(text = value, style = MaterialTheme.typography.bodyLargeEmphasized) },
         trailingContent = {
             if (copyEnabled) {
                 CopyIconButton(valueToCopy = value)
@@ -1084,8 +1084,8 @@ internal fun NetworkRow(network: WifiNetwork, isSelected: Boolean, onClick: () -
         } else {
             MaterialTheme.colorScheme.surfaceContainerHigh
         }
-    StaticListItem(
-        headlineContent = { Text(network.ssid) },
+    ListItem(
+        content = { Text(network.ssid) },
         supportingContent = { Text(stringResource(Res.string.wifi_provision_signal_strength, network.signalStrength)) },
         leadingContent = {
             Icon(MeshtasticIcons.Wifi, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
