@@ -742,7 +742,8 @@ fun MapView(
     // --- Main UI ---
     val isMainMode = mode is GoogleMapMode.Main
 
-    Box(modifier = modifier.then(rememberMapDpadModifier(cameraPositionState))) {
+    val dpadControl = rememberMapDpadControl(cameraPositionState)
+    Box(modifier = modifier.then(dpadControl.map)) {
         GoogleMap(
             mapColorScheme = mapColorScheme,
             modifier = Modifier.fillMaxSize().onSizeChanged { mapSize = it },
@@ -1139,7 +1140,7 @@ fun MapView(
         if (mode is GoogleMapMode.Main) SignalSurveyCellInfo(modifier = Modifier.align(Alignment.BottomStart))
 
         MapControlsOverlay(
-            modifier = Modifier.align(Alignment.TopCenter).padding(top = 8.dp),
+            modifier = Modifier.align(Alignment.TopCenter).padding(top = 8.dp).then(dpadControl.overlay),
             onToggleFilterMenu = { mapFilterMenuExpanded = true },
             filtersActive = mode !is GoogleMapMode.NodeTrack && mapFilterState.isNarrowing,
             filterDropdownContent = {
