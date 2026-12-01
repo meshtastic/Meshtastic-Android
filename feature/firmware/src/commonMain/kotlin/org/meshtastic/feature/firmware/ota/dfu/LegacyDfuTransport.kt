@@ -28,10 +28,7 @@ package org.meshtastic.feature.firmware.ota.dfu
 import co.touchlab.kermit.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.TimeoutCancellationException
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -39,12 +36,10 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import org.meshtastic.core.ble.BleConnectionFactory
 import org.meshtastic.core.ble.BleConnectionState
-import org.meshtastic.core.ble.BleDevice
 import org.meshtastic.core.ble.BleScanner
 import org.meshtastic.core.ble.BleWriteType
 import org.meshtastic.core.common.util.safeCatching
 import org.meshtastic.feature.firmware.ota.FirmwareUpdateTimings
-import org.meshtastic.feature.firmware.ota.scanForBleDevice
 import org.meshtastic.feature.firmware.ota.withDisconnectTripwire
 import kotlin.concurrent.Volatile
 import kotlin.time.Duration
@@ -66,18 +61,32 @@ import kotlin.uuid.Uuid
  */
 class LegacyDfuTransport
 internal constructor(
-    private val scanner: BleScanner,
+    scanner: BleScanner,
     connectionFactory: BleConnectionFactory,
-    private val address: String,
+    address: String,
     dispatcher: CoroutineDispatcher,
     private val streamProfile: LegacyDfuStreamProfile = LegacyDfuStreamProfile.NORMAL,
     private val image: DfuImage = DfuImage.Application,
-    private val timings: FirmwareUpdateTimings = FirmwareUpdateTimings(),
+    timings: FirmwareUpdateTimings = FirmwareUpdateTimings(),
 ) : DfuUploadTransport {
     private val dfuTimings = timings.dfu
     private val legacyTimings = timings.legacyDfu
-    private val transportScope = CoroutineScope(SupervisorJob() + dispatcher)
-    private val bleConnection = connectionFactory.create(transportScope, "Legacy DFU")
+    private val session =
+        DfuControlPointSession(
+            scanner = scanner,
+            connectionFactory = connectionFactory,
+            address = address,
+            dispatcher = dispatcher,
+            ids =
+            DfuProtocolIds(
+                serviceUuid = LegacyDfuUuids.SERVICE,
+                controlPoint = LegacyDfuUuids.CONTROL_POINT,
+                connectionTag = "Legacy DFU",
+                logTag = "Legacy DFU",
+            ),
+            timings = timings,
+        )
+    private val bleConnection = session.connection
 
     /**
      * Stream progress captured by the disconnect-tripwire callback. The disconnect watcher runs in a child coroutine on
@@ -115,19 +124,12 @@ internal constructor(
      */
     override suspend fun connectToDfuMode(): Result<Unit> = safeCatching {
         val device =
-            bleConnection.connectToDfuControlPoint(
-                address = address,
-                tag = "Legacy DFU",
-                serviceUuid = LegacyDfuUuids.SERVICE,
-                controlPoint = LegacyDfuUuids.CONTROL_POINT,
-                logScope = transportScope,
-                scan = ::scanForDevice,
+            session.connect(
                 onNotification = { bytes ->
                     val parsed = LegacyDfuResponse.parse(bytes)
                     Logger.d { "Legacy DFU: Notification → $parsed" }
                     notificationChannel.trySend(parsed)
                 },
-                timings = dfuTimings,
             ) { service ->
                 // Best-effort DFU Version read — gate out unsupported old bootloaders (SDK ≤ 6).
                 val version = safeCatching {
@@ -496,20 +498,14 @@ internal constructor(
     }
 
     override suspend fun close() {
-        safeCatching { bleConnection.disconnect() }.onFailure { Logger.w(it) { "Legacy DFU: Error during disconnect" } }
-        transportScope.cancel()
+        session.close()
     }
 
     // ---------------------------------------------------------------------------
     // Low-level GATT helpers
     // ---------------------------------------------------------------------------
 
-    private suspend fun writeControlPoint(payload: ByteArray) {
-        bleConnection.profile(LegacyDfuUuids.SERVICE) { service ->
-            val controlChar = service.characteristic(LegacyDfuUuids.CONTROL_POINT)
-            service.write(controlChar, payload, BleWriteType.WITH_RESPONSE)
-        }
-    }
+    private suspend fun writeControlPoint(payload: ByteArray) = session.writeControlPoint(payload)
 
     private suspend fun writePacket(payload: ByteArray) {
         bleConnection.profile(LegacyDfuUuids.SERVICE) { service ->
@@ -629,18 +625,6 @@ internal constructor(
                 )
         }
     }
-
-    // ---------------------------------------------------------------------------
-    // Scanning
-    // ---------------------------------------------------------------------------
-
-    private suspend fun scanForDevice(predicate: (BleDevice) -> Boolean): BleDevice? = scanForBleDevice(
-        scanner = scanner,
-        tag = "Legacy DFU",
-        serviceUuid = LegacyDfuUuids.SERVICE,
-        timings = timings.scan,
-        predicate = predicate,
-    )
 
     // ---------------------------------------------------------------------------
     // Constants
