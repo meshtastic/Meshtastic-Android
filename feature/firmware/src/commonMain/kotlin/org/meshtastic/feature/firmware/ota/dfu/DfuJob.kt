@@ -22,8 +22,8 @@ import org.meshtastic.feature.firmware.BootloaderUpgradeImages
 /** What one nRF52 DFU run installs. */
 internal sealed interface DfuJob {
     /** The application, over whichever DFU protocol the bootloader speaks. */
-    data class Application(val pkg: DfuZipPackage) : DfuJob
+    class Application(val pkg: DfuZipPackage) : DfuJob
 
     /** A new bootloader over Legacy DFU, then the application again, which staging the bootloader erased. */
-    data class BootloaderUpgrade(val images: BootloaderUpgradeImages, val asset: BootloaderDfuZip) : DfuJob
+    class BootloaderUpgrade(val images: BootloaderUpgradeImages, val asset: BootloaderDfuZip) : DfuJob
 }
