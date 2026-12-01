@@ -17,10 +17,10 @@
 package org.meshtastic.core.data.manager
 
 import co.touchlab.kermit.Logger
-import kotlinx.atomicfu.atomic
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import kotlinx.atomicfu.atomic
 import org.meshtastic.core.common.util.safeCatching
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.repository.NodeManager

@@ -32,8 +32,7 @@ import org.meshtastic.core.ui.util.rememberSaveFileLauncher
 class DatabaseBackupActions(val available: Boolean, val onBackup: () -> Unit, val onRestore: () -> Unit)
 
 @Composable
-fun rememberDatabaseBackupActions(): DatabaseBackupActions {
-    val viewModel = metroViewModel<DatabaseBackupViewModel>()
+fun rememberDatabaseBackupActions(viewModel: DatabaseBackupViewModel = metroViewModel()): DatabaseBackupActions {
     val available by viewModel.hasDeviceDatabase.collectAsStateWithLifecycle()
     val saveFile = rememberSaveFileLauncher { uri -> viewModel.backup(uri) }
     val openFile = rememberOpenFileLauncher { uri -> if (uri != null) viewModel.restore(uri) }

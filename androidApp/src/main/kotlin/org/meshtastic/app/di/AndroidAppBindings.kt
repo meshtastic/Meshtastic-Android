@@ -64,5 +64,7 @@ object AndroidAppBindings {
     fun provideUsbManager(application: Application): UsbManager? =
         application.getSystemService(Context.USB_SERVICE) as UsbManager?
 
-    @Provides @SingleIn(AppScope::class) fun provideUsbSerialProber(): UsbSerialProber = AndroidUsbSerialPorts.prober
+    @Provides
+    @SingleIn(AppScope::class)
+    fun provideUsbSerialProber(): UsbSerialProber = AndroidUsbSerialPorts.prober
 }

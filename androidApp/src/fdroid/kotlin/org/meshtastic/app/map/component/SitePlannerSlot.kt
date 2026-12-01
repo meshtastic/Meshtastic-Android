@@ -42,9 +42,11 @@ import org.meshtastic.feature.map.maplibre.terrain.OfflineTerrainRepository
  * shortcuts.
  */
 @Composable
-fun SitePlannerSlot(session: SitePlannerSession) {
-    val sharedViewModel: SharedMapViewModel = metroViewModel()
-    val mapViewModel: MapViewModel = assistedMetroViewModel()
+fun SitePlannerSlot(
+    session: SitePlannerSession,
+    sharedViewModel: SharedMapViewModel = metroViewModel(),
+    mapViewModel: MapViewModel = assistedMetroViewModel(),
+) {
 
     val ourNode by sharedViewModel.ourNodeInfo.collectAsStateWithLifecycle()
     val channelSet by sharedViewModel.channelSet.collectAsStateWithLifecycle()

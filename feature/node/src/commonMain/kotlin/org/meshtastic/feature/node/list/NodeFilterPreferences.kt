@@ -16,10 +16,10 @@
  */
 package org.meshtastic.feature.node.list
 
-import kotlinx.coroutines.flow.map
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import kotlinx.coroutines.flow.map
 import org.meshtastic.core.model.NodeSortOption
 import org.meshtastic.core.repository.UiPrefs
 

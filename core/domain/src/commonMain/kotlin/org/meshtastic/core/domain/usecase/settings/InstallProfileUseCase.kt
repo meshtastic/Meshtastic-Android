@@ -16,11 +16,11 @@
  */
 package org.meshtastic.core.domain.usecase.settings
 
-import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.withContext
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import org.meshtastic.core.common.util.CommonUri
 import org.meshtastic.core.model.Position
 import org.meshtastic.core.model.util.ChannelReplacementPlan

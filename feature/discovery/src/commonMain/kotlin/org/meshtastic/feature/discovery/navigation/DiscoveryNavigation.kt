@@ -44,7 +44,10 @@ fun EntryProviderScope<NavKey>.discoveryGraph(backStack: NavBackStack<NavKey>) {
     entry<DiscoveryRoute.DiscoveryGraph> { DiscoveryScanScreenEntry(backStack) }
     entry<DiscoveryRoute.DiscoveryScan> { DiscoveryScanScreenEntry(backStack) }
     entry<DiscoveryRoute.DiscoverySummary> { route ->
-        val viewModel = assistedMetroViewModel<DiscoverySummaryViewModel, DiscoverySummaryViewModel.Factory> { create(route.sessionId) }
+        val viewModel =
+            assistedMetroViewModel<DiscoverySummaryViewModel, DiscoverySummaryViewModel.Factory> {
+                create(route.sessionId)
+            }
         DiscoverySummaryScreen(
             viewModel = viewModel,
             onNavigateUp = dropUnlessResumed { backStack.removeLastOrNull() },
@@ -52,7 +55,8 @@ fun EntryProviderScope<NavKey>.discoveryGraph(backStack: NavBackStack<NavKey>) {
         )
     }
     entry<DiscoveryRoute.DiscoveryMap> { route ->
-        val viewModel = assistedMetroViewModel<DiscoveryMapViewModel, DiscoveryMapViewModel.Factory> { create(route.sessionId) }
+        val viewModel =
+            assistedMetroViewModel<DiscoveryMapViewModel, DiscoveryMapViewModel.Factory> { create(route.sessionId) }
         DiscoveryMapScreen(viewModel = viewModel, onNavigateUp = dropUnlessResumed { backStack.removeLastOrNull() })
     }
     entry<DiscoveryRoute.DiscoveryHistory> {
@@ -67,9 +71,10 @@ fun EntryProviderScope<NavKey>.discoveryGraph(backStack: NavBackStack<NavKey>) {
         )
     }
     entry<DiscoveryRoute.DiscoveryHistoryDetail> { route ->
-        val viewModel = assistedMetroViewModel<DiscoveryHistoryDetailViewModel, DiscoveryHistoryDetailViewModel.Factory> {
-            create(route.sessionId)
-        }
+        val viewModel =
+            assistedMetroViewModel<DiscoveryHistoryDetailViewModel, DiscoveryHistoryDetailViewModel.Factory> {
+                create(route.sessionId)
+            }
         DiscoveryHistoryDetailScreen(
             viewModel = viewModel,
             onNavigateUp = dropUnlessResumed { backStack.removeLastOrNull() },
@@ -79,15 +84,17 @@ fun EntryProviderScope<NavKey>.discoveryGraph(backStack: NavBackStack<NavKey>) {
 }
 
 @Composable
-private fun DiscoveryScanScreenEntry(backStack: NavBackStack<NavKey>) {
-    val viewModel = metroViewModel<DiscoveryViewModel>()
+private fun DiscoveryScanScreenEntry(
+    backStack: NavBackStack<NavKey>,
+    viewModel: DiscoveryViewModel = metroViewModel(),
+    uiViewModel: UIViewModel = metroViewModel(),
+) {
     // Join reuses the QR channel-import flow (same ADD/REPLACE + "this retunes your radio" confirmation a scanned
     // channel URL shows). The screen decides add-vs-switch and hands us the ready ChannelSet (add = no lora_config →
     // no reboot; switch = lora_config present → replace + reboot). UIViewModel is ViewModel-store-scoped per nav entry
     // (MeshtasticNavDisplay uses rememberViewModelStoreNavEntryDecorator), so the app-shell SharedDialogs observes a
     // *different* instance — we must render the dialog here, against this entry's instance, or the offer never
     // surfaces.
-    val uiViewModel = metroViewModel<UIViewModel>()
     val requestChannelSet by uiViewModel.requestChannelSet.collectAsStateWithLifecycle()
     DiscoveryScanScreen(
         viewModel = viewModel,

@@ -16,10 +16,10 @@
  */
 package org.meshtastic.core.domain.usecase.settings
 
-import okio.ByteString.Companion.decodeBase64
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import okio.ByteString.Companion.decodeBase64
 import org.meshtastic.core.repository.StoredSecurityKeys
 import org.meshtastic.proto.Config
 

@@ -45,7 +45,6 @@ fun EntryProviderScope<NavKey>.firmwareGraph(backStack: NavBackStack<NavKey>) {
 }
 
 @Composable
-private fun FirmwareScreen(onNavigateUp: () -> Unit) {
-    val viewModel = metroViewModel<FirmwareUpdateViewModel>()
+private fun FirmwareScreen(onNavigateUp: () -> Unit, viewModel: FirmwareUpdateViewModel = metroViewModel()) {
     FirmwareUpdateScreen(onNavigateUp = onNavigateUp, viewModel = viewModel)
 }

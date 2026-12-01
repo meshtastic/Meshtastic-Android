@@ -17,11 +17,11 @@
 package org.meshtastic.core.data.datasource
 
 import android.app.Application
-import okio.Source
-import okio.source
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
+import okio.Source
+import okio.source
 
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)

@@ -18,12 +18,12 @@ package org.meshtastic.core.data.manager
 
 import co.touchlab.kermit.Logger
 import co.touchlab.kermit.Severity
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.firstOrNull
-import okio.ByteString.Companion.toByteString
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.firstOrNull
+import okio.ByteString.Companion.toByteString
 import org.meshtastic.core.common.di.ServiceScope
 import org.meshtastic.core.common.util.nowMillis
 import org.meshtastic.core.common.util.nowSeconds

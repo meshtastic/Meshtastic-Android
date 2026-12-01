@@ -97,6 +97,7 @@ fun MapLibreNodeTrackMap(
     onPositionSelect: ((Int) -> Unit)? = null,
     showAttribution: Boolean = true,
     customBasemaps: @Composable () -> List<Basemap.Raster> = { customRasterBasemaps() },
+    viewModel: SharedMapViewModel = metroViewModel(),
 ) {
     // Oldest first, as the Google flavor sorts its own track. Everything downstream reads order as age: the gradient
     // runs from the start of the line, the fade runs from index 0, and the chip goes on the last point. The view model
@@ -108,7 +109,6 @@ fun MapLibreNodeTrackMap(
     // Null for the one frame before the preference has loaded from disk; see rememberBasemapSelection.
     val basemaps = rememberBasemapSelection(customBasemaps()) ?: return
 
-    val viewModel: SharedMapViewModel = metroViewModel()
     val filterState by viewModel.mapFilterStateFlow.collectAsStateWithLifecycle()
     val nodes by viewModel.nodes.collectAsStateWithLifecycle()
     val displayUnits by viewModel.displayUnits.collectAsStateWithLifecycle()

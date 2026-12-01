@@ -16,10 +16,10 @@
  */
 package org.meshtastic.core.network
 
-import kotlinx.coroutines.withContext
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import kotlinx.coroutines.withContext
 import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.model.MqttRootsResponse
 import org.meshtastic.core.network.service.ApiService

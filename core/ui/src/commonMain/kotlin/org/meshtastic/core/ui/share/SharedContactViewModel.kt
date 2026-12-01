@@ -38,6 +38,7 @@ class SharedContactViewModel(nodeRepository: NodeRepository, private val radioCo
     val unfilteredNodes: StateFlow<List<Node>> =
         nodeRepository.getNodes().stateInWhileSubscribed(initialValue = emptyList())
 
-    fun addSharedContact(sharedContact: SharedContact) =
-        viewModelScope.launch { radioController.importContact(sharedContact) }
+    fun addSharedContact(sharedContact: SharedContact) = viewModelScope.launch {
+        radioController.importContact(sharedContact)
+    }
 }

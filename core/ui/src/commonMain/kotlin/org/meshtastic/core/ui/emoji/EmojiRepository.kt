@@ -25,11 +25,7 @@ import kotlinx.serialization.json.Json
 import meshtasticandroid.core.ui.generated.resources.Res
 
 /** A single emoji entry with optional skin-tone support and search keywords. */
-data class Emoji(
-    val base: String,
-    val keywords: List<String> = emptyList(),
-    val supportsSkinTone: Boolean = false,
-)
+data class Emoji(val base: String, val keywords: List<String> = emptyList(), val supportsSkinTone: Boolean = false)
 
 /** A named category of emojis with an icon emoji for the tab. */
 data class EmojiCategory(val name: String, val icon: String, val emojis: List<Emoji>)

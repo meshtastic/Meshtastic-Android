@@ -40,9 +40,9 @@ import kotlinx.coroutines.withContext
 import okio.ByteString
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.common.di.graphAccessor
-import org.meshtastic.feature.settings.di.FeatureSettingsCommonAccessors
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.mirror_device_screen
+import org.meshtastic.feature.settings.di.FeatureSettingsCommonAccessors
 import org.meshtastic.proto.DisplayFrame
 import org.meshtastic.proto.DisplayPalette
 import org.meshtastic.sdk.DisplayImage

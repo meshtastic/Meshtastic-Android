@@ -59,8 +59,7 @@ class ModuleConfigDataSource(private val moduleConfigStore: CoreModuleConfigData
             config.store_forward != null ->
                 current.newBuilder().also { wb -> wb.store_forward = config.store_forward }.build()
 
-            config.range_test != null ->
-                current.newBuilder().also { wb -> wb.range_test = config.range_test }.build()
+            config.range_test != null -> current.newBuilder().also { wb -> wb.range_test = config.range_test }.build()
 
             config.telemetry != null -> current.newBuilder().also { wb -> wb.telemetry = config.telemetry }.build()
 
@@ -81,8 +80,7 @@ class ModuleConfigDataSource(private val moduleConfigStore: CoreModuleConfigData
             config.detection_sensor != null ->
                 current.newBuilder().also { wb -> wb.detection_sensor = config.detection_sensor }.build()
 
-            config.paxcounter != null ->
-                current.newBuilder().also { wb -> wb.paxcounter = config.paxcounter }.build()
+            config.paxcounter != null -> current.newBuilder().also { wb -> wb.paxcounter = config.paxcounter }.build()
 
             config.statusmessage != null ->
                 current.newBuilder().also { wb -> wb.statusmessage = config.statusmessage }.build()

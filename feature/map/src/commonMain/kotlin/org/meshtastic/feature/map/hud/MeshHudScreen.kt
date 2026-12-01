@@ -140,6 +140,8 @@ fun MeshHudScreen(
     trackNodeNum: Int? = null,
     onEditWaypoint: ((Int) -> Unit)? = null,
     viewModel: MeshHudViewModel = metroViewModel(),
+    survey: SignalSurveyViewModel = metroViewModel(),
+    mapViewModel: SharedMapViewModel = metroViewModel(),
 ) {
     LaunchedEffect(tracerouteDestNum, tracerouteRequestId, tracerouteLogUuid) {
         viewModel.showTraceroute(tracerouteDestNum, tracerouteRequestId, tracerouteLogUuid)
@@ -171,7 +173,6 @@ fun MeshHudScreen(
     // The survey is painted on the ground, and while one records the view says so, so a walk can be checked live.
     val surveyTiles by viewModel.surveyTiles.collectAsStateWithLifecycle()
     val surveyColors = Quality.entries.associateWith { it.color() }
-    val survey: SignalSurveyViewModel = metroViewModel()
     val surveyState by survey.state.collectAsStateWithLifecycle()
     val surveyLabel =
         if (surveyState.recording) {
@@ -429,7 +430,6 @@ fun MeshHudScreen(
 
     if (showFilters) {
         // The map's own filters and sheet, so the two views always agree on what they show.
-        val mapViewModel: SharedMapViewModel = metroViewModel()
         val filterState by mapViewModel.mapFilterStateFlow.collectAsStateWithLifecycle()
         MapFilterSheet(
             onDismissRequest = { showFilters = false },

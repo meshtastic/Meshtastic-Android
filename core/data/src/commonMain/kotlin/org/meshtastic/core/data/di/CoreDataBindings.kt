@@ -38,7 +38,9 @@ object CoreDataBindings {
     @SingleIn(AppScope::class)
     fun provideMeshDataMapper(nodeIdLookup: NodeIdLookup): MeshDataMapper = MeshDataMapper(nodeIdLookup)
 
-    @Provides @SingleIn(AppScope::class) fun provideClock(): Clock = Clock.System
+    @Provides
+    @SingleIn(AppScope::class)
+    fun provideClock(): Clock = Clock.System
 
     /**
      * [ActiveConversationTracker] is a plain holder so it stays trivially constructible in tests; the process lifecycle

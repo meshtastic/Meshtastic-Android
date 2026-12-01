@@ -88,13 +88,24 @@ class WidgetPreviewTest {
 
 private class StatsAccessors(override val localStatsWidgetStateProvider: LocalStatsWidgetStateProvider) :
     FeatureWidgetMainAccessors {
-    override val nodeRepository: NodeRepository get() = error("not used by the local stats widget")
-    override val connectionStateProvider: ConnectionStateProvider get() = error("not used by the local stats widget")
-    override val uiPrefs: UiPrefs get() = error("not used by the local stats widget")
-    override val queryController: QueryController get() = error("not used by the local stats widget")
-    override val nodeManager: NodeManager get() = error("not used by the local stats widget")
+    override val nodeRepository: NodeRepository
+        get() = error("not used by the local stats widget")
+
+    override val connectionStateProvider: ConnectionStateProvider
+        get() = error("not used by the local stats widget")
+
+    override val uiPrefs: UiPrefs
+        get() = error("not used by the local stats widget")
+
+    override val queryController: QueryController
+        get() = error("not used by the local stats widget")
+
+    override val nodeManager: NodeManager
+        get() = error("not used by the local stats widget")
+
     override val nodeTrackerWidgetDataSource: NodeTrackerWidgetDataSource
         get() = error("not used by the local stats widget")
+
     override val telemetryWidgetDataSource: TelemetryWidgetDataSource
         get() = error("not used by the local stats widget")
 }

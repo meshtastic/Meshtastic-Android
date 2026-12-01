@@ -43,7 +43,9 @@ object DesktopAiBindings {
     @SingleIn(AppScope::class)
     fun provideDiscoverySummaryAiProvider(fallback: AlgorithmicSummaryProvider): DiscoverySummaryAiProvider = fallback
 
-    @Provides @SingleIn(AppScope::class) fun provideDocTranslationService(): DocTranslationService = NoOpDocTranslator()
+    @Provides
+    @SingleIn(AppScope::class)
+    fun provideDocTranslationService(): DocTranslationService = NoOpDocTranslator()
 
     @Provides
     @SingleIn(AppScope::class)

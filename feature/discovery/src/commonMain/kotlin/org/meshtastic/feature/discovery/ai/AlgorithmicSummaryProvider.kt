@@ -27,8 +27,8 @@ import org.meshtastic.feature.discovery.DiscoverySummaryGenerator
  * Algorithmic [DiscoverySummaryAiProvider] that delegates to the deterministic [DiscoverySummaryGenerator].
  *
  * Used wherever no on-device AI model is available: Desktop, iOS, and the Android F-Droid flavor. Injectable by
- * concrete type but not bound to [DiscoverySummaryAiProvider]; each platform binds the interface explicitly (the
- * Google flavor binds the Gemini Nano provider instead).
+ * concrete type but not bound to [DiscoverySummaryAiProvider]; each platform binds the interface explicitly (the Google
+ * flavor binds the Gemini Nano provider instead).
  */
 @SingleIn(AppScope::class)
 @Inject

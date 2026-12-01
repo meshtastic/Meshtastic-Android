@@ -85,7 +85,10 @@ class DesktopAppGraphTest {
             )
         val manual = setOf(MetricsViewModel.Factory::class, RadioConfigViewModel.Factory::class)
 
-        assertTrue(graph.viewModelProviders.keys.containsAll(plain), "missing: ${plain - graph.viewModelProviders.keys}")
+        assertTrue(
+            graph.viewModelProviders.keys.containsAll(plain),
+            "missing: ${plain - graph.viewModelProviders.keys}",
+        )
         assertTrue(
             graph.assistedFactoryProviders.keys.containsAll(assisted),
             "missing: ${assisted - graph.assistedFactoryProviders.keys}",
@@ -115,7 +118,9 @@ class DesktopAppGraphTest {
     @Test
     fun `every accessor resolves`() {
         val failures =
-            DesktopAppAccessors::class.java.methods
+            DesktopAppAccessors::class
+                .java
+                .methods
                 .filter { it.parameterCount == 0 }
                 .mapNotNull { getter ->
                     try {

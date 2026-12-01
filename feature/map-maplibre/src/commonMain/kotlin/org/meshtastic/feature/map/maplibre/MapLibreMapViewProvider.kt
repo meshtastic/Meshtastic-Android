@@ -83,8 +83,8 @@ import org.meshtastic.feature.map.survey.SignalSurveyViewModel
 /**
  * MapLibre implementation of [MapViewProvider], shared by the F-Droid flavor and the desktop app.
  *
- * Not a DI binding: the two call sites construct it directly, which keeps this module free of any assumption about
- * how the host app wires its graph.
+ * Not a DI binding: the two call sites construct it directly, which keeps this module free of any assumption about how
+ * the host app wires its graph.
  */
 class MapLibreMapViewProvider(
     /**
@@ -228,8 +228,7 @@ class MapLibreMapViewProvider(
  * level below the 256 px convention the survey's sizing uses.
  */
 @Composable
-private fun SurveyCellSizeFollowsZoom(mapState: MapState) {
-    val survey: SignalSurveyViewModel = metroViewModel()
+private fun SurveyCellSizeFollowsZoom(mapState: MapState, survey: SignalSurveyViewModel = metroViewModel()) {
     LaunchedEffect(mapState, survey) {
         snapshotFlow { mapState.cameraPosition }
             .collect { camera -> survey.setCamera(zoom = camera.zoom + 1, latitude = camera.center.latitude) }
@@ -246,9 +245,9 @@ private fun rememberMapScreenMapState(
     location: LocationControls,
     customLayers: List<CustomLayer>,
     navigateToNodeDetails: (Int) -> Unit,
+    viewModel: SharedMapViewModel = metroViewModel(),
+    survey: SignalSurveyViewModel = metroViewModel(),
 ): MapState {
-    val viewModel: SharedMapViewModel = metroViewModel()
-    val survey: SignalSurveyViewModel = metroViewModel()
     val layerOpacityStore: LayerOpacityStore = remember {
         graphAccessor<FeatureMapMaplibreCommonAccessors>().layerOpacityStore
     }
@@ -338,8 +337,12 @@ private fun BoxScope.BoxAuthoringSlot(editing: WaypointEditing, mapState: MapSta
  * chip the rest of the app draws, and stays null for a node the database no longer has.
  */
 @Composable
-private fun ClusterMembersSlot(members: List<ClusterMember>, onPick: (Int) -> Unit, onClear: () -> Unit) {
-    val viewModel: SharedMapViewModel = metroViewModel()
+private fun ClusterMembersSlot(
+    members: List<ClusterMember>,
+    onPick: (Int) -> Unit,
+    onClear: () -> Unit,
+    viewModel: SharedMapViewModel = metroViewModel(),
+) {
     val nodes by viewModel.nodes.collectAsStateWithLifecycle()
     val byNum = remember(nodes) { nodes.associateBy { it.num } }
 
@@ -406,11 +409,11 @@ private fun BoxScope.MapToolbar(
     layersSheetExtra: @Composable () -> Unit,
     offlineMapsSupported: Boolean,
     onSitePlannerClick: (() -> Unit)?,
+    filterViewModel: SharedMapViewModel = metroViewModel(),
 ) {
     var filterMenuExpanded by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     // Hoisted out of the dropdown slot: the button's badge needs the same state the sheet does.
-    val filterViewModel: SharedMapViewModel = metroViewModel()
     val filterState by filterViewModel.mapFilterStateFlow.collectAsStateWithLifecycle()
 
     MapControlsOverlay(
@@ -546,8 +549,7 @@ private const val AUTHORING_BAR_SIDE = 16
  * nothing ever rendered.
  */
 @Composable
-private fun DefaultWaypointEditor(request: WaypointEditRequest) {
-    val viewModel: SharedMapViewModel = metroViewModel()
+private fun DefaultWaypointEditor(request: WaypointEditRequest, viewModel: SharedMapViewModel = metroViewModel()) {
     val displayUnits by viewModel.displayUnits.collectAsStateWithLifecycle()
     EditWaypointDialog(
         waypoint = request.waypoint,

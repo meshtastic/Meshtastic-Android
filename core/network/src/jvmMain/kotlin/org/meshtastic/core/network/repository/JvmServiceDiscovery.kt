@@ -16,10 +16,10 @@
  */
 package org.meshtastic.core.network.repository
 
-import kotlinx.coroutines.flow.Flow
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
+import kotlinx.coroutines.flow.Flow
 import org.meshtastic.sdk.transport.tcp.JvmTcpDiscovery
 
 @SingleIn(AppScope::class)

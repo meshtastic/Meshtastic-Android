@@ -33,8 +33,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import co.touchlab.kermit.Logger
 import dev.zacsweers.metrox.viewmodel.metroViewModel
 import org.meshtastic.app.BuildConfig
-import org.meshtastic.appshell.MeshtasticMainScreen
 import org.meshtastic.app.di.AndroidAppMainAccessors
+import org.meshtastic.appshell.MeshtasticMainScreen
 import org.meshtastic.core.common.di.graphAccessor
 import org.meshtastic.core.navigation.rememberMultiBackstack
 import org.meshtastic.core.resources.Res
@@ -45,8 +45,7 @@ import org.meshtastic.core.ui.viewmodel.UIViewModel
 import org.meshtastic.sdk.ConnectionState
 
 @Composable
-fun MainScreen() {
-    val viewModel: UIViewModel = metroViewModel()
+fun MainScreen(viewModel: UIViewModel = metroViewModel()) {
     val analytics = remember { graphAccessor<AndroidAppMainAccessors>().platformAnalytics }
     // Land on Connections for first-run / no-device-selected; otherwise on Nodes (seeded from prefs).
     val initialTab = remember { startDestination(viewModel.currentDeviceAddressFlow.value) }

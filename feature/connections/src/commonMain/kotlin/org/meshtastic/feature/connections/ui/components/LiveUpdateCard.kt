@@ -88,10 +88,13 @@ import org.meshtastic.feature.connections.filterLiveUpdateCandidates
  * whatever the connection, so a running Live Update can always be stopped.
  */
 @Composable
-fun LiveUpdateSection(connected: Boolean, modifier: Modifier = Modifier) {
+fun LiveUpdateSection(
+    connected: Boolean,
+    modifier: Modifier = Modifier,
+    viewModel: LiveUpdateViewModel = metroViewModel(),
+) {
     val support = rememberLiveUpdateSupport()
     if (!support.available) return
-    val viewModel: LiveUpdateViewModel = metroViewModel()
     val mode by viewModel.mode.collectAsStateWithLifecycle()
     val trackedNode by viewModel.trackedNode.collectAsStateWithLifecycle()
     val candidates by viewModel.candidates.collectAsStateWithLifecycle()

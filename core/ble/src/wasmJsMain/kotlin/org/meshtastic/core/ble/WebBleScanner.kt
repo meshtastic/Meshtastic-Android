@@ -24,12 +24,12 @@ import com.juul.kable.Options
 import com.juul.kable.Peripheral
 import com.juul.kable.requestPeripheral
 import com.juul.kable.toIdentifier
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flow
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
 import org.meshtastic.core.common.util.awaitOrThrowException
 import org.meshtastic.core.model.util.anonymize
 import kotlin.js.Promise

@@ -82,6 +82,5 @@ object CoreTakServerBindings {
         takPrefs,
     )
 
-    @Provides
-    fun provideTakServerIntegration(integration: TAKMeshIntegration): TakServerIntegration = integration
+    @Provides fun provideTakServerIntegration(integration: TAKMeshIntegration): TakServerIntegration = integration
 }

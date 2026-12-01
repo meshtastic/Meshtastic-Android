@@ -20,8 +20,8 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 
 /**
- * Google Maps preferences, google flavor only. A type rather than a qualifier so the compiler tells it apart from
- * every other `DataStore<Preferences>`.
+ * Google Maps preferences, google flavor only. A type rather than a qualifier so the compiler tells it apart from every
+ * other `DataStore<Preferences>`.
  */
 interface GoogleMapsDataStore : DataStore<Preferences>
 

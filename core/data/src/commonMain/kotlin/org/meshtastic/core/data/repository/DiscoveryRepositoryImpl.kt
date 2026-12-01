@@ -28,8 +28,8 @@ import org.meshtastic.core.database.entity.DiscoverySessionEntity
 import org.meshtastic.core.repository.DiscoveryRepository
 
 /**
- * Backed by the injected [DiscoveryDao], which resolves the active database on every call, so readers follow a
- * device switch and writes register with the cross-transport merge barrier.
+ * Backed by the injected [DiscoveryDao], which resolves the active database on every call, so readers follow a device
+ * switch and writes register with the cross-transport merge barrier.
  */
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)

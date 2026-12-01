@@ -19,11 +19,11 @@ package org.meshtastic.app
 import android.app.Application
 import android.content.Intent
 import android.os.Looper
+import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ApplicationProvider
 import androidx.work.testing.WorkManagerTestInitHelper
 import org.junit.After
 import org.junit.runner.RunWith
-import androidx.lifecycle.ViewModelProvider
 import org.meshtastic.core.model.util.primaryChannel
 import org.meshtastic.core.ui.viewmodel.UIViewModel
 import org.robolectric.Robolectric

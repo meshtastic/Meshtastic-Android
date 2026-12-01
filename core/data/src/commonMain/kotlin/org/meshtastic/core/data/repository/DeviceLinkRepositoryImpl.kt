@@ -132,9 +132,7 @@ class DeviceLinkRepositoryImpl(
         writeMutex.withLock {
             if (localDataSource.count() == 0) {
                 safeCatching {
-                    store(
-                        assetReader.decode<NetworkDeviceLinksResponse>("device_links.json", json)?.links.orEmpty(),
-                    )
+                    store(assetReader.decode<NetworkDeviceLinksResponse>("device_links.json", json)?.links.orEmpty())
                 }
                     .onFailure { e -> Logger.w(e) { "DeviceLinkRepository: failed to seed from bundled JSON" } }
             }

@@ -57,9 +57,9 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import co.touchlab.kermit.Logger
+import dev.zacsweers.metrox.viewmodel.metroViewModel
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
-import dev.zacsweers.metrox.viewmodel.metroViewModel
 import org.meshtastic.core.model.Channel
 import org.meshtastic.core.navigation.Route
 import org.meshtastic.core.navigation.SettingsRoute

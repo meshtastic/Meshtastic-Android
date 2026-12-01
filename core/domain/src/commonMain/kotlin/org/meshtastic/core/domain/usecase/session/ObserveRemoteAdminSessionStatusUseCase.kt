@@ -16,11 +16,11 @@
  */
 package org.meshtastic.core.domain.usecase.session
 
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.distinctUntilChanged
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import org.meshtastic.core.repository.RadioInterfaceService
 import org.meshtastic.sdk.AdminSessionStatus
 import org.meshtastic.sdk.NodeId

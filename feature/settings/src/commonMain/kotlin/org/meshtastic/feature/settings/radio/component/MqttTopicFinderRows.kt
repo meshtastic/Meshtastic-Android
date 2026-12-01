@@ -44,7 +44,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.common.di.graphAccessor
-import org.meshtastic.feature.settings.di.FeatureSettingsCommonAccessors
 import org.meshtastic.core.common.util.MeasurementSystem
 import org.meshtastic.core.model.util.toDistanceString
 import org.meshtastic.core.network.mqtt.MqttRootTopic
@@ -80,6 +79,7 @@ import org.meshtastic.core.resources.mqtt_topic_finder_nodes
 import org.meshtastic.core.resources.mqtt_topic_finder_use
 import org.meshtastic.core.ui.icon.Check
 import org.meshtastic.core.ui.icon.MeshtasticIcons
+import org.meshtastic.feature.settings.di.FeatureSettingsCommonAccessors
 
 private const val MAX_CHANNELS_SHOWN = 3
 
@@ -98,7 +98,10 @@ internal fun subtitle(root: RankedRoot): String? {
                 // Previews and screenshot tests render with no DI graph.
                 MeasurementSystem.METRIC
             } else {
-                remember { graphAccessor<FeatureSettingsCommonAccessors>().localeUnitsProvider }.measurementSystem.collectAsStateWithLifecycle().value
+                remember { graphAccessor<FeatureSettingsCommonAccessors>().localeUnitsProvider }
+                    .measurementSystem
+                    .collectAsStateWithLifecycle()
+                    .value
             }
         parts += stringResource(Res.string.mqtt_topic_finder_nearest, meters.toInt().toDistanceString(system))
     }

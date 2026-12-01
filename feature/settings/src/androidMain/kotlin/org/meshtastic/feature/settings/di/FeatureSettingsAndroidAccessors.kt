@@ -23,5 +23,6 @@ import org.meshtastic.core.common.di.GOOGLE_SERVICES_AVAILABLE
 
 @ContributesTo(AppScope::class)
 interface FeatureSettingsAndroidAccessors {
-    @Named(GOOGLE_SERVICES_AVAILABLE) val booleanGoogleServicesAvailable: Boolean
+    @Named(GOOGLE_SERVICES_AVAILABLE)
+    val booleanGoogleServicesAvailable: Boolean
 }

@@ -16,12 +16,12 @@
  */
 package org.meshtastic.core.domain.usecase.settings
 
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.toLocalDateTime
-import okio.BufferedSink
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
+import okio.BufferedSink
 import org.meshtastic.core.model.Position
 import org.meshtastic.core.model.util.positionToMeter
 import org.meshtastic.core.model.util.snrOrNull

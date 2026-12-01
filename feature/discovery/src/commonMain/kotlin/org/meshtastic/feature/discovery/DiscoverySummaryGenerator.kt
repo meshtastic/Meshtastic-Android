@@ -162,8 +162,9 @@ class DiscoverySummaryGenerator {
     }
 
     private fun buildTrafficMixNote(results: List<DiscoveryPresetResultEntity>): String? {
-        val significantResults =
-            results.filter { it.messageCount + it.sensorPacketCount >= TRAFFIC_MIN_PACKET_THRESHOLD }
+        val significantResults = results.filter {
+            it.messageCount + it.sensorPacketCount >= TRAFFIC_MIN_PACKET_THRESHOLD
+        }
         val chatDominant = significantResults.filter { it.messageCount > it.sensorPacketCount }
         val sensorDominant = significantResults.filter { it.sensorPacketCount > it.messageCount }
         val parts = buildList {

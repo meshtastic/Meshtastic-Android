@@ -17,10 +17,10 @@
 package org.meshtastic.core.service
 
 import android.app.Application
-import kotlinx.coroutines.flow.firstOrNull
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
+import kotlinx.coroutines.flow.firstOrNull
 import org.meshtastic.core.common.hasLocationPermission
 import org.meshtastic.core.repository.Location
 import org.meshtastic.core.repository.LocationRepository

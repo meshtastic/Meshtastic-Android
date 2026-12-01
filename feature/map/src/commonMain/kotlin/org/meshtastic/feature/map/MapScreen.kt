@@ -25,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.zacsweers.metrox.viewmodel.metroViewModel
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.map
@@ -39,7 +40,7 @@ fun MapScreen(
     onClickNodeChip: (Int) -> Unit,
     navigateToNodeDetails: (Int) -> Unit,
     modifier: Modifier = Modifier,
-    viewModel: SharedMapViewModel,
+    viewModel: SharedMapViewModel = metroViewModel(),
     waypointId: Int? = null,
     sitePlannerNodeNum: Int? = null,
     /** Null hides the mesh view button, for platforms with no camera. */

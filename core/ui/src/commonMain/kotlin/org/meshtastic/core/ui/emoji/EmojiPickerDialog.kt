@@ -148,8 +148,8 @@ fun EmojiPickerDialog(
     onDismiss: () -> Unit = {},
     selectedEmojis: Set<String> = emptySet(),
     onConfirm: (String) -> Unit,
+    viewModel: EmojiPickerViewModel = metroViewModel(),
 ) {
-    val viewModel: EmojiPickerViewModel = metroViewModel()
     val isLoaded by viewModel.isLoaded.collectAsStateWithLifecycle()
     val loadError by viewModel.loadError.collectAsStateWithLifecycle()
     var searchQuery by rememberSaveable { mutableStateOf("") }
@@ -220,8 +220,10 @@ fun EmojiPickerDialog(
  * user's actual usage patterns.
  */
 @Composable
-fun rememberQuickReactions(count: Int = DEFAULT_QUICK_REACTION_COUNT): List<String> {
-    val viewModel: EmojiPickerViewModel = metroViewModel()
+fun rememberQuickReactions(
+    count: Int = DEFAULT_QUICK_REACTION_COUNT,
+    viewModel: EmojiPickerViewModel = metroViewModel(),
+): List<String> {
     val recents by
         remember(viewModel.customEmojiFrequency) { derivedStateOf { parseRecents(viewModel.customEmojiFrequency) } }
     return remember(recents) {

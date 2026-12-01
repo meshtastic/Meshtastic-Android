@@ -54,12 +54,12 @@ import com.google.firebase.analytics.analytics
 import com.google.firebase.crashlytics.crashlytics
 import com.google.firebase.crashlytics.setCustomKeys
 import com.google.firebase.initialize
-import io.opentelemetry.api.GlobalOpenTelemetry
-import kotlinx.coroutines.flow.launchIn
-import kotlinx.coroutines.flow.onEach
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
+import io.opentelemetry.api.GlobalOpenTelemetry
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
 import org.meshtastic.app.BuildConfig
 import org.meshtastic.core.common.log.ErrorReportThrottle
 import org.meshtastic.core.common.log.shouldDowngradeForDatadog

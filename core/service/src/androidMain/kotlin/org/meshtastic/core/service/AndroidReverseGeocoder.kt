@@ -21,11 +21,11 @@ import android.location.Address
 import android.location.Geocoder
 import android.os.Build
 import co.touchlab.kermit.Logger
-import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlinx.coroutines.withContext
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
 import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.repository.GeocodedPlace
 import org.meshtastic.core.repository.ReverseGeocoder

@@ -16,10 +16,10 @@
  */
 package org.meshtastic.core.domain.usecase.settings
 
-import okio.BufferedSource
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import okio.BufferedSource
 import org.meshtastic.proto.DeviceProfile
 
 /** Use case for importing a device profile from an input stream. */

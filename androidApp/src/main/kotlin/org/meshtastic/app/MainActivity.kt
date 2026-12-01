@@ -109,7 +109,6 @@ import org.meshtastic.core.ui.viewmodel.UIViewModel
 import org.meshtastic.feature.intro.AppIntroductionScreen
 import org.meshtastic.feature.intro.IntroViewModel
 import org.meshtastic.feature.map.MapScreen
-import org.meshtastic.feature.map.SharedMapViewModel
 import org.meshtastic.feature.map.layers.PickedMapFile
 
 class MainActivity : AppCompatActivity() {
@@ -299,9 +298,7 @@ class MainActivity : AppCompatActivity() {
                 },
             LocalMapMainScreenProvider provides
                 { onClickNodeChip, navigateToNodeDetails, waypointId, sitePlannerNodeNum, onOpenMeshHud ->
-                    val viewModel = metroViewModel<SharedMapViewModel>()
                     MapScreen(
-                        viewModel = viewModel,
                         onClickNodeChip = onClickNodeChip,
                         navigateToNodeDetails = navigateToNodeDetails,
                         waypointId = waypointId,

@@ -35,15 +35,14 @@ import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
-import kotlinx.coroutines.flow.distinctUntilChanged
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.binding
 import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import dev.zacsweers.metrox.viewmodel.assistedMetroViewModel
 import dev.zacsweers.metrox.viewmodel.metroViewModel
+import kotlinx.coroutines.flow.distinctUntilChanged
 import org.meshtastic.core.common.di.graphAccessor
-import org.meshtastic.feature.settings.di.FeatureSettingsCommonAccessors
 import org.meshtastic.core.navigation.NodesRoute
 import org.meshtastic.core.navigation.Route
 import org.meshtastic.core.navigation.SettingsRoute
@@ -60,6 +59,7 @@ import org.meshtastic.feature.settings.appfunctions.AppFunctionsSettingsScreen
 import org.meshtastic.feature.settings.appfunctions.AppFunctionsSettingsViewModel
 import org.meshtastic.feature.settings.debugging.DebugScreen
 import org.meshtastic.feature.settings.debugging.DebugViewModel
+import org.meshtastic.feature.settings.di.FeatureSettingsCommonAccessors
 import org.meshtastic.feature.settings.filter.FilterSettingsScreen
 import org.meshtastic.feature.settings.filter.FilterSettingsViewModel
 import org.meshtastic.feature.settings.radio.CleanNodeDatabaseScreen
@@ -200,21 +200,20 @@ internal fun rememberSettingsRadioConfigSession(backStack: NavBackStack<NavKey>)
 internal fun settingsRadioConfigViewModel(
     session: SettingsRadioConfigSession.Active,
     viewModelStoreOwner: ViewModelStoreOwner,
-): RadioConfigViewModel =
-    assistedMetroViewModel<RadioConfigViewModel, RadioConfigViewModel.Factory>(
-        key = session.viewModelKey,
-        viewModelStoreOwner = viewModelStoreOwner,
-    ) {
-        create(session.destination)
-    }
+): RadioConfigViewModel = assistedMetroViewModel<RadioConfigViewModel, RadioConfigViewModel.Factory>(
+    key = session.viewModelKey,
+    viewModelStoreOwner = viewModelStoreOwner,
+) {
+    create(session.destination)
+}
 
 /** Returns the retained provider used by all entries in the active settings session. */
 @Composable
 fun rememberSettingsRadioConfigViewModelProvider(
     backStack: NavBackStack<NavKey>,
+    holder: SettingsRadioConfigSessionHolder = metroViewModel(),
 ): @Composable (SettingsRoute.Settings?) -> RadioConfigViewModel {
     val session by rememberSettingsRadioConfigSession(backStack)
-    val holder: SettingsRadioConfigSessionHolder = metroViewModel()
     SideEffect { holder.activate(session) }
 
     return remember(backStack, holder) {
@@ -318,9 +317,9 @@ fun EntryProviderScope<NavKey>.settingsGraph(
     entry<SettingsRoute.RemoteContacts> { args ->
         RemoteContactsScreen(
             viewModel =
-                assistedMetroViewModel<RemoteContactsViewModel, RemoteContactsViewModel.Factory> {
-                    create(args.destNum)
-                },
+            assistedMetroViewModel<RemoteContactsViewModel, RemoteContactsViewModel.Factory> {
+                create(args.destNum)
+            },
             onBack = dropUnlessResumed { backStack.removeLastOrNull() },
         )
     }
@@ -522,9 +521,14 @@ fun <R : Route> EntryProviderScope<NavKey>.configComposable(
         // connect-time repository snapshot, so their route refresh stays non-blocking and does not flash a 0% overlay.
         remember(viewModel, routeInfo) { viewModel.ensureLoadingForRemote().let { true } }
         LaunchedEffect(viewModel, routeInfo) { viewModel.loadConfigRoute(routeInfo) }
-        val allowCustomDurations by remember { graphAccessor<FeatureSettingsCommonAccessors>().hiddenFeaturesUnlock }.unlocked.collectAsStateWithLifecycle()
+        val allowCustomDurations by remember {
+            graphAccessor<FeatureSettingsCommonAccessors>().hiddenFeaturesUnlock
+        }
+            .unlocked
+            .collectAsStateWithLifecycle()
         CompositionLocalProvider(
-            LocalSettingsFieldFocus provides remember { graphAccessor<FeatureSettingsCommonAccessors>().settingsFieldFocus },
+            LocalSettingsFieldFocus provides
+                remember { graphAccessor<FeatureSettingsCommonAccessors>().settingsFieldFocus },
             LocalAllowCustomDurations provides allowCustomDurations,
         ) {
             content(viewModel)

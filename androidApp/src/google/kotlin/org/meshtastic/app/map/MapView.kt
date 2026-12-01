@@ -394,6 +394,7 @@ fun MapView(
     mapViewModel: MapViewModel = assistedMetroViewModel(),
     navigateToNodeDetails: (Int) -> Unit = {},
     mode: GoogleMapMode = GoogleMapMode.Main,
+    survey: SignalSurveyViewModel = metroViewModel(),
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
@@ -462,7 +463,6 @@ fun MapView(
     var isMapLoaded by remember { mutableStateOf(false) }
 
     // --- Signal survey ---
-    val survey: SignalSurveyViewModel = metroViewModel()
     val surveyCells by survey.cells.collectAsStateWithLifecycle()
     val surveyHeatPoints by survey.heatPoints.collectAsStateWithLifecycle()
     val surveyColors = Quality.entries.associateWith { it.color() }

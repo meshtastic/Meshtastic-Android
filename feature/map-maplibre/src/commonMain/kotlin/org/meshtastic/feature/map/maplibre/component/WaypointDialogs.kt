@@ -190,8 +190,7 @@ internal class WaypointEditing(
  * live connection, since saving a waypoint means broadcasting it.
  */
 @Composable
-internal fun rememberWaypointEditing(): WaypointEditing {
-    val viewModel: SharedMapViewModel = metroViewModel()
+internal fun rememberWaypointEditing(viewModel: SharedMapViewModel = metroViewModel()): WaypointEditing {
     val isConnected by viewModel.isConnected.collectAsStateWithLifecycle()
     var pending by remember { mutableStateOf<Waypoint?>(null) }
     val box = rememberBoxAuthoring(onApplyBox = { pending = it }, onReopenEditor = { pending = it })

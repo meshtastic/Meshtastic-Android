@@ -17,11 +17,11 @@
 package org.meshtastic.core.data.manager
 
 import co.touchlab.kermit.Logger
-import okio.ByteString
-import org.jetbrains.compose.resources.StringResource
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import okio.ByteString
+import org.jetbrains.compose.resources.StringResource
 import org.meshtastic.core.common.di.ServiceScope
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.util.isOtaStatusNotification

@@ -41,8 +41,8 @@ fun MapLibreTracerouteMapSlot(
     onMappableCountChange: (shown: Int, total: Int) -> Unit,
     modifier: Modifier = Modifier,
     customBasemaps: @Composable () -> List<Basemap.Raster> = { customRasterBasemaps() },
+    viewModel: SharedMapViewModel = metroViewModel(),
 ) {
-    val viewModel: SharedMapViewModel = metroViewModel()
     // The effect below restarts on hop-count changes; capturing the callback keeps a recomposition
     // with a fresh lambda from firing a stale one.
     val reportCount by rememberUpdatedState(onMappableCountChange)

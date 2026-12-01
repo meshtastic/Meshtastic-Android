@@ -36,8 +36,7 @@ import org.meshtastic.feature.map.maplibre.terrain.OfflineTerrainRepository
 
 /** Runs the Site Planner for the desktop map; the estimate becomes a GeoJSON map layer and the map moves to it. */
 @Composable
-fun DesktopSitePlannerSlot(session: SitePlannerSession) {
-    val sharedViewModel: SharedMapViewModel = metroViewModel()
+fun DesktopSitePlannerSlot(session: SitePlannerSession, sharedViewModel: SharedMapViewModel = metroViewModel()) {
     val layersManager: MapLayersManager = remember { graphAccessor<DesktopAppAccessors>().mapLayersManager }
 
     val ourNode by sharedViewModel.ourNodeInfo.collectAsStateWithLifecycle()

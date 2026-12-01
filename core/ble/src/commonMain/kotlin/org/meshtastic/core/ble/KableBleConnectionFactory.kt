@@ -16,10 +16,10 @@
  */
 package org.meshtastic.core.ble
 
-import kotlinx.coroutines.CoroutineScope
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
+import kotlinx.coroutines.CoroutineScope
 
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)

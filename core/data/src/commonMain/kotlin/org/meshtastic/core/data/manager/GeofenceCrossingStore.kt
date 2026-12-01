@@ -16,11 +16,11 @@
  */
 package org.meshtastic.core.data.manager
 
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /** The transition observed when a node's inside/outside state for a geofence is updated. */
 enum class GeofenceTransition {
@@ -56,6 +56,7 @@ class GeofenceCrossingStore {
     }
 
     /** Drop crossing state for waypoints no longer active, bounding memory growth. */
-    suspend fun retainOnly(waypointIds: Set<Int>): Unit =
-        mutex.withLock { inside.keys.retainAll { it.first in waypointIds } }
+    suspend fun retainOnly(waypointIds: Set<Int>): Unit = mutex.withLock {
+        inside.keys.retainAll { it.first in waypointIds }
+    }
 }

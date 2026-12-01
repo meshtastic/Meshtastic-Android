@@ -38,7 +38,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.common.di.graphAccessor
-import org.meshtastic.feature.settings.di.FeatureSettingsCommonAccessors
 import org.meshtastic.core.common.util.MeasurementSystem
 import org.meshtastic.core.model.util.precisionRadiusMetersOrNull
 import org.meshtastic.core.model.util.toDistanceString
@@ -53,6 +52,7 @@ import org.meshtastic.core.resources.schema_mapreportsettings_should_report_loca
 import org.meshtastic.core.resources.schema_mqtt_map_reporting_enabled
 import org.meshtastic.core.resources.schema_mqtt_map_reporting_enabled_description
 import org.meshtastic.core.ui.component.SwitchPreference
+import org.meshtastic.feature.settings.di.FeatureSettingsCommonAccessors
 import org.meshtastic.feature.settings.util.IntervalConfiguration
 import org.meshtastic.feature.settings.util.minIntValue
 import org.meshtastic.proto.ModuleConfig
@@ -133,7 +133,10 @@ fun MapReportingPreference(
                             // arbitrary there.
                             MeasurementSystem.METRIC
                         } else {
-                            remember { graphAccessor<FeatureSettingsCommonAccessors>().localeUnitsProvider }.measurementSystem.collectAsStateWithLifecycle().value
+                            remember { graphAccessor<FeatureSettingsCommonAccessors>().localeUnitsProvider }
+                                .measurementSystem
+                                .collectAsStateWithLifecycle()
+                                .value
                         }
                     Text(
                         text = "± ${precisionMeters?.toDistanceString(unit).orEmpty()}",

@@ -17,10 +17,10 @@
 package org.meshtastic.core.network.serial
 
 import co.touchlab.kermit.Logger
-import kotlinx.coroutines.CancellationException
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import kotlinx.coroutines.CancellationException
 
 /**
  * Everything a caller outside `core:network` needs about a granted port — deliberately not the raw [JsSerialPort]

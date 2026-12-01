@@ -69,10 +69,10 @@ import org.meshtastic.feature.node.domain.usecase.GetNodeDetailsUseCase
 import org.meshtastic.feature.node.metrics.MetricsViewModel
 import org.meshtastic.feature.node.model.MetricsState
 import org.meshtastic.proto.User
+import kotlin.reflect.KClass
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
-import kotlin.reflect.KClass
 import kotlin.test.assertEquals
 
 @OptIn(ExperimentalCoroutinesApi::class, ExperimentalTestApi::class)
@@ -94,10 +94,9 @@ class TracerouteMapRouteTest {
     fun tracerouteMapRouteRendersTheMapScreenAroundTheHostMap() = runComposeUiTest {
         val route = NodeDetailRoute.TracerouteMap(destNum = NODE_NUM, requestId = REQUEST_ID)
         var factoryDestNum: Int? = null
-        val metricsFactory =
-            MetricsViewModel.Factory { destNum ->
-                createMetricsViewModel(destNum = destNum.also { factoryDestNum = it })
-            }
+        val metricsFactory = MetricsViewModel.Factory { destNum ->
+            createMetricsViewModel(destNum = destNum.also { factoryDestNum = it })
+        }
         val viewModelFactory =
             TestViewModelFactory(
                 manualAssistedFactoryProviders = mapOf(MetricsViewModel.Factory::class to { metricsFactory }),
@@ -167,7 +166,7 @@ class TracerouteMapRouteTest {
 
     private class TestViewModelFactory(
         override val manualAssistedFactoryProviders:
-            Map<KClass<out ManualViewModelAssistedFactory>, () -> ManualViewModelAssistedFactory>,
+        Map<KClass<out ManualViewModelAssistedFactory>, () -> ManualViewModelAssistedFactory>,
     ) : MetroViewModelFactory() {
         override val viewModelProviders: Map<KClass<out ViewModel>, () -> ViewModel> = emptyMap()
         override val assistedFactoryProviders: Map<KClass<out ViewModel>, () -> ViewModelAssistedFactory> = emptyMap()

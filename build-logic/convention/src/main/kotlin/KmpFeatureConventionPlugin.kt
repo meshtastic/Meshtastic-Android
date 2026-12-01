@@ -25,9 +25,9 @@ import org.meshtastic.buildlogic.libs
 /**
  * Convention plugin for KMP feature modules.
  *
- * Composes [KmpLibraryConventionPlugin], [KmpLibraryComposeConventionPlugin], and [MetroConventionPlugin] and wires the
- * common Compose / Lifecycle / Metro dependencies that every feature module needs. Feature `build.gradle.kts` files only
- * declare their module-specific deps.
+ * Composes [KmpLibraryConventionPlugin], [KmpLibraryComposeConventionPlugin], and [MetroConventionPlugin] and wires
+ * the common Compose / Lifecycle / Metro dependencies that every feature module needs. Feature `build.gradle.kts`
+ * files only declare their module-specific deps.
  *
  * Modelled after the `AndroidFeatureImplConventionPlugin` pattern from
  * [Now in Android](https://github.com/android/nowinandroid).

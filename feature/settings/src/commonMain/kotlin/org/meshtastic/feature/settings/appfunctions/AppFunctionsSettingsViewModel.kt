@@ -17,11 +17,11 @@
 package org.meshtastic.feature.settings.appfunctions
 
 import androidx.lifecycle.ViewModel
-import kotlinx.coroutines.flow.StateFlow
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.binding
 import dev.zacsweers.metrox.viewmodel.ViewModelKey
+import kotlinx.coroutines.flow.StateFlow
 import org.meshtastic.core.repository.AppFunctionsPrefs
 import org.meshtastic.core.repository.AppFunctionsSetting
 
