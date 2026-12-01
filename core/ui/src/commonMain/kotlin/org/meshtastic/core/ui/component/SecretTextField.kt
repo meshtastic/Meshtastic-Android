@@ -19,8 +19,8 @@ package org.meshtastic.core.ui.component
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.KeyboardActionHandler
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.TextObfuscationMode
-import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.OutlinedSecureTextField
@@ -36,10 +36,45 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.KeyboardType
 
 /**
- * An outlined secure field over a plain String. [value] stays the source of truth: edits reach [onValueChange], and a
- * [value] the caller changes on its own (a reset, a config load) replaces the field's text. A state-based field cannot
- * drop an edit by ignoring the callback, so limits belong in [inputTransformation].
+ * A [TextFieldState] for a caller that holds its text as a plain String. [value] stays the source of truth: edits
+ * reach [onValueChange], and a [value] the caller changes on its own (a reset, a config load) replaces the text. A
+ * state-based field cannot drop an edit by ignoring the callback, so limits belong in an [InputTransformation].
  */
+@Composable
+fun rememberSyncedTextFieldState(value: String, onValueChange: (String) -> Unit): TextFieldState {
+    // Not saveable: restored text would be reported as an edit and undo whatever the caller changed meanwhile.
+    val state = remember { TextFieldState(value) }
+    val currentValue by rememberUpdatedState(value)
+    val currentOnValueChange by rememberUpdatedState(onValueChange)
+    // Text reported to the caller that it has not echoed back as [value] yet: a late echo must not undo newer typing.
+    val unechoed = remember { ArrayDeque<String>() }
+
+    LaunchedEffect(state) {
+        snapshotFlow { state.text.toString() }
+            .collect { text ->
+                if (text != currentValue) {
+                    unechoed.addLast(text)
+                    currentOnValueChange(text)
+                }
+            }
+    }
+    LaunchedEffect(state) {
+        // Once the two agree nothing is in flight, even if [value] settled where it started and never changed.
+        snapshotFlow { state.text.toString() == currentValue }.collect { agree -> if (agree) unechoed.clear() }
+    }
+    LaunchedEffect(value) {
+        val echoed = unechoed.indexOf(value)
+        if (echoed >= 0) {
+            repeat(echoed + 1) { unechoed.removeFirst() }
+        } else if (state.text.toString() != value) {
+            unechoed.clear()
+            state.setTextAndPlaceCursorAtEnd(value)
+        }
+    }
+    return state
+}
+
+/** An outlined secure field over a plain String, kept in step with it by [rememberSyncedTextFieldState]. */
 @Composable
 fun SecretTextField(
     value: String,
@@ -57,33 +92,8 @@ fun SecretTextField(
     keyboardOptions: KeyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
     onKeyboardAction: KeyboardActionHandler? = null,
 ) {
-    val state = rememberTextFieldState(value)
-    val currentValue by rememberUpdatedState(value)
-    val currentOnValueChange by rememberUpdatedState(onValueChange)
-    // Text reported to the caller that it has not echoed back as [value] yet: a late echo must not undo newer typing.
-    val unechoed = remember { ArrayDeque<String>() }
-
-    LaunchedEffect(state) {
-        snapshotFlow { state.text.toString() }
-            .collect { text ->
-                if (text != currentValue) {
-                    unechoed.addLast(text)
-                    currentOnValueChange(text)
-                }
-            }
-    }
-    LaunchedEffect(value) {
-        val echoed = unechoed.indexOf(value)
-        if (echoed >= 0) {
-            repeat(echoed + 1) { unechoed.removeFirst() }
-        } else if (state.text.toString() != value) {
-            unechoed.clear()
-            state.setTextAndPlaceCursorAtEnd(value)
-        }
-    }
-
     OutlinedSecureTextField(
-        state = state,
+        state = rememberSyncedTextFieldState(value, onValueChange),
         modifier = modifier,
         enabled = enabled,
         textStyle = textStyle,

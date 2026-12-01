@@ -229,26 +229,11 @@ fun EditTextPreference(
 
     Column(modifier = modifier.fillMaxWidth().padding(8.dp)) {
         val fieldModifier =
-            Modifier.fillMaxWidth()
-                .then(focusRequester?.let { Modifier.focusRequester(it) } ?: Modifier)
-                .onFocusEvent {
-                    isFocused = it.isFocused
-                    onFocusChanged(it)
-                }
-        val fieldTrailingIcon: (@Composable () -> Unit)? =
-            if (trailingIcon != null) {
-                { trailingIcon() }
-            } else if (isError) {
-                {
-                    Icon(
-                        imageVector = MeshtasticIcons.Info,
-                        contentDescription = stringResource(Res.string.error),
-                        tint = MaterialTheme.colorScheme.error,
-                    )
-                }
-            } else {
-                null
+            Modifier.fillMaxWidth().then(focusRequester?.let { Modifier.focusRequester(it) } ?: Modifier).onFocusEvent {
+                isFocused = it.isFocused
+                onFocusChanged(it)
             }
+        val fieldTrailingIcon = trailingIcon ?: errorIcon.takeIf { isError }
         if (passwordRevealed != null) {
             SecretTextField(
                 value = value,
@@ -259,7 +244,7 @@ fun EditTextPreference(
                 label = { Text(title) },
                 trailingIcon = fieldTrailingIcon,
                 isError = isError,
-                inputTransformation = if (maxSize > 0) utf8ByteLimit(maxSize) else null,
+                inputTransformation = remember(maxSize) { if (maxSize > 0) utf8ByteLimit(maxSize) else null },
                 keyboardOptions = keyboardOptions,
                 onKeyboardAction = keyboardActions.doneHandler(),
             )
@@ -300,6 +285,14 @@ fun EditTextPreference(
             ByteCounter(valueBytes = valueBytes, maxSize = maxSize, isError = isError)
         }
     }
+}
+
+private val errorIcon: @Composable () -> Unit = {
+    Icon(
+        imageVector = MeshtasticIcons.Info,
+        contentDescription = stringResource(Res.string.error),
+        tint = MaterialTheme.colorScheme.error,
+    )
 }
 
 /** A state-based field hands its action handler the default action as a lambda; [KeyboardActions] wants a scope. */

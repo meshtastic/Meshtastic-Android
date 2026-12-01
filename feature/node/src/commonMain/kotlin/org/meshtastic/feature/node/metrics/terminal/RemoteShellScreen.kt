@@ -33,6 +33,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.KeyboardActionHandler
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Checkbox
@@ -41,6 +43,8 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedSecureTextField
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -57,6 +61,8 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
@@ -109,7 +115,7 @@ import org.meshtastic.core.resources.remote_shell_status_not_connected
 import org.meshtastic.core.resources.remote_shell_status_opening
 import org.meshtastic.core.resources.remote_shell_subtitle_round_trip
 import org.meshtastic.core.ui.component.MainAppBar
-import org.meshtastic.core.ui.component.SecretTextField
+import org.meshtastic.core.ui.component.rememberSyncedTextFieldState
 import org.meshtastic.core.ui.icon.Add
 import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.core.ui.icon.More
@@ -377,27 +383,53 @@ private fun CommandComposer(composer: String, history: List<String>, masked: Boo
             modifier = Modifier.fillMaxWidth().padding(horizontal = TERMINAL_PADDING),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // One secure field throughout, so a password prompt arriving mid-session does not swap the field and drop
-            // focus. At the prompt the answer must not be readable, nor offered to the keyboard's suggestions.
-            SecretTextField(
-                value = composer,
-                onValueChange = actions.onChange,
-                revealed = !masked,
-                modifier = Modifier.weight(1f).onPreviewKeyEvent { event -> composerKey(event, actions) },
-                placeholder = { Text(stringResource(Res.string.remote_shell_command_hint)) },
-                textStyle = TextStyle(fontFamily = FontFamily.Monospace),
-                keyboardOptions =
-                KeyboardOptions(
-                    autoCorrectEnabled = false,
-                    keyboardType = if (masked) KeyboardType.Password else KeyboardType.Text,
-                    imeAction = ImeAction.Send,
-                ),
-                onKeyboardAction = { actions.onSubmit() },
-            )
+            ComposerField(composer, masked, actions, Modifier.weight(1f))
             IconButton(onClick = actions.onSubmit) {
                 Icon(MeshtasticIcons.Send, contentDescription = stringResource(Res.string.remote_shell_send))
             }
         }
+    }
+}
+
+/** The command line: a plain field, swapped for a secure one at a password prompt with focus carried across. */
+@Composable
+private fun ComposerField(composer: String, masked: Boolean, actions: ComposerActions, modifier: Modifier) {
+    val state = rememberSyncedTextFieldState(composer, actions.onChange)
+    val focusRequester = remember { FocusRequester() }
+    var focused by remember { mutableStateOf(false) }
+    // Read while recomposing: the outgoing field reports losing focus before the effect runs.
+    val refocus = remember(masked) { focused }
+    LaunchedEffect(masked) { if (refocus) focusRequester.requestFocus() }
+
+    val fieldModifier =
+        modifier
+            .focusRequester(focusRequester)
+            .onFocusChanged { focused = it.isFocused }
+            .onPreviewKeyEvent { event -> composerKey(event, actions) }
+    val placeholder: @Composable () -> Unit = { Text(stringResource(Res.string.remote_shell_command_hint)) }
+    val textStyle = TextStyle(fontFamily = FontFamily.Monospace)
+    val onKeyboardAction = KeyboardActionHandler { actions.onSubmit() }
+    if (masked) {
+        // At a password prompt the answer must not be readable or copyable, nor offered to the keyboard's suggestions.
+        OutlinedSecureTextField(
+            state = state,
+            modifier = fieldModifier,
+            placeholder = placeholder,
+            textStyle = textStyle,
+            keyboardOptions =
+            KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Password, imeAction = ImeAction.Send),
+            onKeyboardAction = onKeyboardAction,
+        )
+    } else {
+        OutlinedTextField(
+            state = state,
+            modifier = fieldModifier,
+            placeholder = placeholder,
+            textStyle = textStyle,
+            lineLimits = TextFieldLineLimits.SingleLine,
+            keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Send),
+            onKeyboardAction = onKeyboardAction,
+        )
     }
 }
 

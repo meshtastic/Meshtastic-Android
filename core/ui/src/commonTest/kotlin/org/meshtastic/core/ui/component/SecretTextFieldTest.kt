@@ -19,12 +19,14 @@ package org.meshtastic.core.ui.component
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.v2.runComposeUiTest
 import org.meshtastic.core.ui.theme.AppTheme
 import kotlin.test.Test
@@ -64,6 +66,51 @@ class SecretTextFieldTest {
 
         assertEquals(listOf("a", "ab"), reported)
         assertEquals("ab", field.editableText())
+    }
+
+    @Test
+    fun `a field brought back after the caller reset its value shows the reset`() = runComposeUiTest {
+        // What a LazyColumn does to a settings item scrolled away and back, e.g. around a Discard tap.
+        var value by mutableStateOf("")
+        var shown by mutableStateOf(true)
+        setContent {
+            AppTheme {
+                val holder = rememberSaveableStateHolder()
+                if (shown) {
+                    holder.SaveableStateProvider("field") {
+                        SecretTextField(value = value, onValueChange = { value = it }, revealed = true)
+                    }
+                }
+            }
+        }
+
+        onNode(hasSetTextAction()).performTextInput("typed")
+        waitForIdle()
+        shown = false
+        waitForIdle()
+        value = ""
+        shown = true
+        waitForIdle()
+
+        assertEquals("", value)
+        assertEquals("", onNode(hasSetTextAction()).editableText())
+    }
+
+    @Test
+    fun `text that settles back where it started leaves no pending echo`() = runComposeUiTest {
+        var value by mutableStateOf("ab")
+        setContent { AppTheme { SecretTextField(value = value, onValueChange = {}, revealed = true) } }
+        val field = onNode(hasSetTextAction())
+
+        field.performTextInput("c")
+        waitForIdle()
+        field.performTextReplacement("ab")
+        waitForIdle()
+        // A history recall that happens to match the abandoned edit.
+        value = "abc"
+        waitForIdle()
+
+        assertEquals("abc", field.editableText())
     }
 
     @Test
