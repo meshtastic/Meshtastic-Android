@@ -38,7 +38,9 @@ import org.meshtastic.core.ble.BleConnectionFactory
 import org.meshtastic.core.ble.BleConnectionState
 import org.meshtastic.core.ble.BleScanner
 import org.meshtastic.core.ble.BleWriteType
+import org.meshtastic.core.ble.classifyBleFailure
 import org.meshtastic.core.common.util.safeCatching
+import org.meshtastic.core.model.TransportFailureKind
 import org.meshtastic.feature.firmware.ota.FirmwareUpdateTimings
 import org.meshtastic.feature.firmware.ota.withDisconnectTripwire
 import kotlin.concurrent.Volatile
@@ -365,13 +367,12 @@ internal constructor(
                     "Legacy DFU: Link dropped mid-stream at host in-flight offset $streamOffset/${firmware.size} " +
                         "(state=$state, lastConfirmedPrn=$streamLastPrnOffset, lastPrnLatencyMs=$streamLastPrnLatencyMs)"
                 }
-                LegacyDfuException.MidStreamDisconnect(
-                    bytesSent = streamOffset,
-                    totalBytes = firmware.size,
-                    connectionState = state,
-                    lastConfirmedBytes = streamLastPrnOffset,
-                    bootloaderVersion = bootloaderVersion,
-                )
+                midStreamDrop(firmware.size, state, cause = null)
+            },
+            // connectionState can lag the failure: a write, or profile() itself when the connection scope dies,
+            // throws first. Classified here, the retry policy still sees a drop.
+            onFailure = { e ->
+                if (e is LegacyDfuException) e else linkLossState(e)?.let { midStreamDrop(firmware.size, it, e) } ?: e
             },
         ) {
             var packetsSincePrn = 0
@@ -394,26 +395,11 @@ internal constructor(
                         }
                         throw e
                     } catch (e: Exception) {
-                        // The outer stream tripwire watches `connectionState` for Disconnected, but `service.write()`
-                        // can throw BEFORE the state-flow watcher processes the Disconnected emission. In that ordering
-                        // the raw write exception would escape without typed MidStreamDisconnect classification, so
-                        // later retries would not switch to the RECOVERY profile. Re-check the typed state here: if the
-                        // link is already Disconnected, classify as MidStreamDisconnect so the retry coordinator can
-                        // react. Error subtypes are NOT caught here — they propagate unchanged.
-                        val state = bleConnection.connectionState.value
-                        if (state is BleConnectionState.Disconnected) {
-                            throw LegacyDfuException.MidStreamDisconnect(
-                                bytesSent = streamOffset,
-                                totalBytes = firmware.size,
-                                connectionState = state,
-                                lastConfirmedBytes = streamLastPrnOffset,
-                                cause = e,
-                                bootloaderVersion = bootloaderVersion,
-                            )
-                        }
-                        Logger.w(e) {
-                            "Legacy DFU: Write FAILED for chunk ending at host in-flight offset $streamOffset/" +
-                                "${firmware.size}: ${e.message}"
+                        if (linkLossState(e) == null) {
+                            Logger.w(e) {
+                                "Legacy DFU: Write FAILED for chunk ending at host in-flight offset $streamOffset/" +
+                                    "${firmware.size}: ${e.message}"
+                            }
                         }
                         throw e
                     }
@@ -457,6 +443,23 @@ internal constructor(
             Logger.d { "Legacy DFU: Streamed $streamOffset/${firmware.size} bytes (lastPRN=$streamLastPrnOffset)" }
         }
     }
+
+    /** Disconnected when the link is gone: the state says so, or [error] is a link loss it has not caught up with. */
+    private fun linkLossState(error: Throwable): BleConnectionState.Disconnected? =
+        bleConnection.connectionState.value as? BleConnectionState.Disconnected
+            ?: BleConnectionState.Disconnected().takeIf {
+                error.classifyBleFailure().kind == TransportFailureKind.LinkLost
+            }
+
+    private fun midStreamDrop(totalBytes: Int, state: BleConnectionState, cause: Throwable?) =
+        LegacyDfuException.MidStreamDisconnect(
+            bytesSent = streamOffset,
+            totalBytes = totalBytes,
+            connectionState = state,
+            lastConfirmedBytes = streamLastPrnOffset,
+            cause = cause,
+            bootloaderVersion = bootloaderVersion,
+        )
 
     // ---------------------------------------------------------------------------
     // Abort & teardown

@@ -18,6 +18,7 @@
 
 package org.meshtastic.feature.firmware.ota.dfu
 
+import com.juul.kable.NotConnectedException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -962,6 +963,24 @@ class LegacyDfuTransportTest {
         assertEquals(-1, error.lastConfirmedBytes)
         assertIs<BleConnectionState.Disconnected>(error.connectionState)
         assertSame(writeFailure, error.cause)
+    }
+
+    @Test
+    fun `a link loss that beats the disconnected state classifies as MidStreamDisconnect`() = runTest {
+        val env = createConnectedTransport()
+        env.responder.scheme = LegacyResponderScheme.HappyPath
+
+        // KableBleConnection.profile() throws this when its connection scope dies, before connectionState flips.
+        val linkLoss = NotConnectedException("Connection lost during BLE profile execution")
+        env.responder.onFirmwarePacketWrite = { bytes -> if (bytes >= 20L) throw linkLoss }
+
+        env.transport.transferInitPacket(ByteArray(14)).getOrThrow()
+        val result = env.transport.transferFirmware(ByteArray(200)) {}
+
+        val error = assertIs<LegacyDfuException.MidStreamDisconnect>(result.exceptionOrNull())
+        assertEquals(20, error.bytesSent)
+        assertEquals(-1, error.lastConfirmedBytes)
+        assertSame(linkLoss, error.cause)
     }
 
     /**
