@@ -29,7 +29,6 @@ import org.meshtastic.core.ble.BleScanner
 import org.meshtastic.core.common.util.ioDispatcher
 import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.feature.firmware.BootloaderDfuZip
-import org.meshtastic.feature.firmware.BootloaderUpgradeImages
 import org.meshtastic.feature.firmware.ota.BleScanTimings
 import org.meshtastic.feature.firmware.ota.DfuSessionTimings
 import org.meshtastic.feature.firmware.ota.FirmwareUpdateTimings
@@ -367,12 +366,10 @@ class SecureDfuHandler(
 ) {
     private val sessionTimings = timings.dfuSession
 
-    /** Installs [pkg] on the radio at [target]. */
-    @Suppress("LongMethod")
-    internal suspend fun startUpdate(pkg: DfuZipPackage, target: String, onEvent: (UpdateEvent) -> Unit) {
+    /** Installs [job] on the radio at [target]. */
+    internal suspend fun update(job: DfuJob, target: String, onEvent: (UpdateEvent) -> Unit) {
         try {
             withContext(ioDispatcher) {
-                // ── Disconnect mesh service, trigger buttonless DFU ──────────────
                 val preStart =
                     enterDfuMode(
                         target,
@@ -383,133 +380,123 @@ class SecureDfuHandler(
                         timings,
                         onEvent,
                     )
-
-                // ── Service detection: which DFU service does the bootloader advertise? ─
                 val detection = detectBootloaderProtocol(target, onEvent)
-                Logger.i { "DFU: Bootloader detection = $detection" }
-
-                // NOTE: do NOT drop the bond for a same-address Legacy bootloader. When Meshtastic triggers
-                // buttonless DFU it hands the app's bond keys to the bootloader (peer_data), and the Adafruit
-                // bootloader then advertises the DFU service on the SAME address using whitelist filtering
-                // (BLE_GAP_ADV_FP_FILTER_BOTH) keyed to the bonded peer. Removing the bond strips the phone's
-                // identity so it no longer matches the whitelist — the phone then can't connect at all. The
-                // shared LTK also lets the DFU link encrypt cleanly (verified on-air: AES-128, keySize 16), so the
-                // bond must be KEPT, mirroring Nordic's DfuServiceInitiator.setKeepBond(true)/setRestoreBond(true).
-                // This applies to BOTH protocols and to the fallback path — the bond is never removed or refreshed
-                // anywhere in this handler.
-
-                // Legacy DFU has no resume, so a confirmed Legacy session is retried whole (fresh transport +
-                // reconnect + re-handshake), mirroring Nordic's DFU library ("the Legacy DFU will start again"). A
-                // stock bootloader that leaves the first session's control-point handshake unanswered often responds
-                // after a clean reconnect. Secure DFU resumes in place, so it runs a single session.
-                // DfuFallbackCoordinator resolves the detection into an ordered protocol list; whether the alternate
-                // is tried depends on detection-specific engagement rules (shouldTryAlternateAfterFailure).
-                DfuFallbackCoordinator(detection, sessionTimings).execute { protocol, budget ->
-                    runDfuUploadWithRetry(protocol, target, pkg, budget, preStart, onEvent)
+                when (job) {
+                    is DfuJob.Application -> runApplication(detection, job.pkg, target, preStart, onEvent)
+                    is DfuJob.BootloaderUpgrade -> runBootloaderUpgrade(detection, job, target, preStart, onEvent)
                 }
             }
         } catch (e: CancellationException) {
             throw e
         } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-            Logger.e(e) { "DFU: update failed" }
+            Logger.e(e) { if (job is DfuJob.BootloaderUpgrade) "Bootloader DFU: failed" else "DFU: update failed" }
             onEvent(e.toFailedEvent())
         }
     }
 
-    /**
-     * Installs [images]' bootloader package (built for [asset]) over Legacy DFU, waits out the bootloader's own swap,
-     * then reinstalls the application, which staging the new images erased. Nothing is written unless the bootloader's
-     * DIS reports the board and SoftDevice [asset] was built for.
-     */
-    @Suppress("LongMethod", "CyclomaticComplexMethod", "ThrowsCount")
-    internal suspend fun upgradeBootloader(
-        images: BootloaderUpgradeImages,
+    private suspend fun runApplication(
+        detection: BootloaderDetection,
+        pkg: DfuZipPackage,
         target: String,
-        asset: BootloaderDfuZip,
+        preStart: PreStartBudget,
         onEvent: (UpdateEvent) -> Unit,
     ) {
-        try {
-            withContext(ioDispatcher) {
-                val preStart =
-                    enterDfuMode(
-                        target,
-                        meshLink,
-                        bleScanner,
-                        bleConnectionFactory,
-                        dispatchers,
-                        timings,
-                        onEvent,
-                    )
-                if (detectBootloaderProtocol(target, onEvent) == BootloaderDetection.SecureObserved) {
-                    // Nothing was written; reset it back to its application instead of leaving it in DFU mode. If the
-                    // reset could not be sent the board may still be in its bootloader, so the failure keeps its
-                    // record.
-                    if (!resetStaleBootloader(DfuProtocolKind.SECURE, target, preStart)) {
-                        throw DfuException.TransferFailed(
-                            "Bootloader speaks Secure DFU and could not be reset back to its application",
-                        )
-                    }
-                    throw DfuException.BootloaderNotLegacy()
-                }
-                val budget =
-                    DfuAttemptBudget(sessionTimings.legacySessionAttempts, sessionTimings.legacySessionAttempts)
-                runDfuUploadWithRetry(
-                    protocol = DfuProtocolKind.LEGACY,
-                    target = target,
-                    pkg = images.bootloader,
-                    budget = budget,
-                    preStart = preStart,
-                    onEvent = onEvent,
-                    session =
-                    UploadSessionOptions(
-                        beforeUpload = { transport ->
-                            requireBootloaderMatches(readIdentity(transport), asset)
-                        },
-                        reportSuccess = false,
-                        image = UploadImage.Bootloader,
-                    ),
+        Logger.i { "DFU: Bootloader detection = $detection" }
+
+        // NOTE: do NOT drop the bond for a same-address Legacy bootloader. When Meshtastic triggers
+        // buttonless DFU it hands the app's bond keys to the bootloader (peer_data), and the Adafruit
+        // bootloader then advertises the DFU service on the SAME address using whitelist filtering
+        // (BLE_GAP_ADV_FP_FILTER_BOTH) keyed to the bonded peer. Removing the bond strips the phone's
+        // identity so it no longer matches the whitelist — the phone then can't connect at all. The
+        // shared LTK also lets the DFU link encrypt cleanly (verified on-air: AES-128, keySize 16), so the
+        // bond must be KEPT, mirroring Nordic's DfuServiceInitiator.setKeepBond(true)/setRestoreBond(true).
+        // This applies to BOTH protocols and to the fallback path — the bond is never removed or refreshed
+        // anywhere in this handler.
+
+        // Legacy DFU has no resume, so a confirmed Legacy session is retried whole (fresh transport +
+        // reconnect + re-handshake), mirroring Nordic's DFU library ("the Legacy DFU will start again"). A
+        // stock bootloader that leaves the first session's control-point handshake unanswered often responds
+        // after a clean reconnect. Secure DFU resumes in place, so it runs a single session.
+        // DfuFallbackCoordinator resolves the detection into an ordered protocol list; whether the alternate
+        // is tried depends on detection-specific engagement rules (shouldTryAlternateAfterFailure).
+        DfuFallbackCoordinator(detection, sessionTimings).execute { protocol, budget ->
+            runDfuUploadWithRetry(protocol, target, pkg, budget, preStart, onEvent)
+        }
+    }
+
+    /**
+     * Installs [job]'s bootloader package over Legacy DFU, waits out the bootloader's own swap, then reinstalls the
+     * application, which staging the new images erased. Nothing is written unless the bootloader's DIS reports the
+     * board and SoftDevice the package was built for.
+     */
+    @Suppress("LongMethod", "ThrowsCount")
+    private suspend fun runBootloaderUpgrade(
+        detection: BootloaderDetection,
+        job: DfuJob.BootloaderUpgrade,
+        target: String,
+        preStart: PreStartBudget,
+        onEvent: (UpdateEvent) -> Unit,
+    ) {
+        if (detection == BootloaderDetection.SecureObserved) {
+            // Nothing was written; reset it back to its application instead of leaving it in DFU mode. If the
+            // reset could not be sent the board may still be in its bootloader, so the failure keeps its
+            // record.
+            if (!resetStaleBootloader(DfuProtocolKind.SECURE, target, preStart)) {
+                throw DfuException.TransferFailed(
+                    "Bootloader speaks Secure DFU and could not be reset back to its application",
                 )
-                    .throwOnFailure()
-
-                onEvent(UpdateEvent.BootloaderInstalling)
-                if (!awaitBootloaderAfterSwap(target)) throw DfuException.BootloaderSwapTimeout()
-
-                var after: BootloaderIdentity? = null
-                var lowSpeed = false
-                runDfuUploadWithRetry(
-                    protocol = DfuProtocolKind.LEGACY,
-                    target = target,
-                    pkg = images.application,
-                    budget = budget,
-                    preStart = PreStartBudget(sessionTimings.preStartBudget),
-                    onEvent = onEvent,
-                    session =
-                    UploadSessionOptions(
-                        beforeUpload = { transport ->
-                            after = readIdentity(transport)
-                            lowSpeed = transport.isLowSpeedTransfer
-                        },
-                        reportSuccess = false,
-                        image = UploadImage.ApplicationAfterBootloader,
-                    ),
-                )
-                    .throwOnFailure()
-
-                val installed = after?.version
-                Logger.i { "Bootloader DFU: after upgrade the bootloader reports ${after?.firmwareRevision}" }
-                if (installed != null && installed.toString() != asset.version) {
-                    onEvent(
-                        UpdateEvent.Failed(UpdateFailure.BootloaderNotUpgraded(installed.toString(), asset.version)),
-                    )
-                } else {
-                    onEvent(UpdateEvent.Completed(lowSpeed))
-                }
             }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-            Logger.e(e) { "Bootloader DFU: failed" }
-            onEvent(e.toFailedEvent())
+            throw DfuException.BootloaderNotLegacy()
+        }
+        val budget = DfuAttemptBudget(sessionTimings.legacySessionAttempts, sessionTimings.legacySessionAttempts)
+        runDfuUploadWithRetry(
+            protocol = DfuProtocolKind.LEGACY,
+            target = target,
+            pkg = job.images.bootloader,
+            budget = budget,
+            preStart = preStart,
+            onEvent = onEvent,
+            session =
+            UploadSessionOptions(
+                beforeUpload = { transport ->
+                    requireBootloaderMatches(readIdentity(transport), job.asset)
+                },
+                reportSuccess = false,
+                image = UploadImage.Bootloader,
+            ),
+        )
+            .throwOnFailure()
+
+        onEvent(UpdateEvent.BootloaderInstalling)
+        if (!awaitBootloaderAfterSwap(target)) throw DfuException.BootloaderSwapTimeout()
+
+        var after: BootloaderIdentity? = null
+        var lowSpeed = false
+        runDfuUploadWithRetry(
+            protocol = DfuProtocolKind.LEGACY,
+            target = target,
+            pkg = job.images.application,
+            budget = budget,
+            preStart = PreStartBudget(sessionTimings.preStartBudget),
+            onEvent = onEvent,
+            session =
+            UploadSessionOptions(
+                beforeUpload = { transport ->
+                    after = readIdentity(transport)
+                    lowSpeed = transport.isLowSpeedTransfer
+                },
+                reportSuccess = false,
+                image = UploadImage.ApplicationAfterBootloader,
+            ),
+        )
+            .throwOnFailure()
+
+        val installed = after?.version
+        Logger.i { "Bootloader DFU: after upgrade the bootloader reports ${after?.firmwareRevision}" }
+        if (installed != null && installed.toString() != job.asset.version) {
+            onEvent(UpdateEvent.Failed(UpdateFailure.BootloaderNotUpgraded(installed.toString(), job.asset.version)))
+        } else {
+            onEvent(UpdateEvent.Completed(lowSpeed))
         }
     }
 
