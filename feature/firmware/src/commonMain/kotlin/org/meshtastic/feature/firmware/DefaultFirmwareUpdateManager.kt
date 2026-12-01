@@ -27,6 +27,7 @@ import org.meshtastic.core.repository.isBle
 import org.meshtastic.core.repository.isSerial
 import org.meshtastic.core.repository.isTcp
 import org.meshtastic.feature.firmware.ota.Esp32OtaUpdateHandler
+import org.meshtastic.feature.firmware.ota.UpdateEvent
 import org.meshtastic.feature.firmware.ota.dfu.SecureDfuHandler
 
 /** Which update path a connection and device architecture take. */
@@ -40,8 +41,8 @@ internal enum class FirmwareUpdateRoute {
  * Default [FirmwareUpdateManager] that routes to the correct handler based on the current connection type and device
  * architecture. All handlers are KMP-ready and work on Android, Desktop, and (future) iOS.
  *
- * The BLE handlers take a prepared image from [FirmwareImageObtainer]; the returned artifact is the downloaded file the
- * caller deletes.
+ * The BLE handlers take a prepared image from [FirmwareImageObtainer] and report [UpdateEvent]s through an
+ * [UpdateStateMapper]; the returned artifact is the downloaded file the caller deletes.
  */
 @Single
 class DefaultFirmwareUpdateManager(
@@ -75,7 +76,9 @@ class DefaultFirmwareUpdateManager(
 
             FirmwareUpdateRoute.Esp32Ota -> {
                 val obtained = imageObtainer.esp32(release, hardware, firmwareUri, updateState)
-                obtained.image?.let { esp32OtaUpdateHandler.startUpdate(it, target, updateState) }
+                obtained.image?.let {
+                    esp32OtaUpdateHandler.startUpdate(it, target, UpdateStateMapper(updateState)::onEvent)
+                }
                 obtained.artifact
             }
         }
@@ -102,7 +105,9 @@ class DefaultFirmwareUpdateManager(
     ): FirmwareArtifact? = radioOperationLock.withOperation(RadioOperation.FirmwareUpdate) {
         check(radioPrefs.isBle() && hardware.isNrf52Arc) { "BLE bootloader upgrade needs an nRF52 node on BLE" }
         val obtained = imageObtainer.nordicBootloaderUpgrade(release, hardware, bootloader, updateState)
-        obtained.image?.let { secureDfuHandler.upgradeBootloader(it, address, bootloader, updateState) }
+        obtained.image?.let {
+            secureDfuHandler.upgradeBootloader(it, address, bootloader, UpdateStateMapper(updateState)::onEvent)
+        }
         obtained.artifact
     }
 
@@ -114,7 +119,7 @@ class DefaultFirmwareUpdateManager(
         firmwareUri: CommonUri?,
     ): FirmwareArtifact? {
         val obtained = imageObtainer.nordicDfu(release, hardware, firmwareUri, updateState)
-        obtained.image?.let { secureDfuHandler.startUpdate(it, target, updateState) }
+        obtained.image?.let { secureDfuHandler.startUpdate(it, target, UpdateStateMapper(updateState)::onEvent) }
         return obtained.artifact
     }
 

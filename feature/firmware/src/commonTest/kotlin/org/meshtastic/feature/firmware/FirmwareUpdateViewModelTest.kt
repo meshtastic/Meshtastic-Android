@@ -72,7 +72,6 @@ import org.meshtastic.core.testing.FakeRadioController
 import org.meshtastic.core.testing.FakeUiPrefs
 import org.meshtastic.core.testing.TestDataFactory
 import org.meshtastic.feature.firmware.ota.dfu.DfuException
-import org.meshtastic.feature.firmware.ota.dfu.toErrorState
 import org.meshtastic.proto.DeviceMetadata
 import org.meshtastic.sdk.ConnectionState
 import kotlin.test.AfterTest

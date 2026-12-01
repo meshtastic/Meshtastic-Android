@@ -35,6 +35,8 @@ import org.meshtastic.core.testing.FakeRadioController
 import org.meshtastic.feature.firmware.BootloaderDfuZip
 import org.meshtastic.feature.firmware.BootloaderUpgradeImages
 import org.meshtastic.feature.firmware.FirmwareUpdateState
+import org.meshtastic.feature.firmware.UpdateStateMapper
+import org.meshtastic.feature.firmware.toErrorState
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -105,7 +107,7 @@ class SecureDfuHandlerTest {
             )
         val states = mutableListOf<FirmwareUpdateState>()
 
-        runBlocking { handler.upgradeBootloader(images, target, asset, states::add) }
+        runBlocking { handler.upgradeBootloader(images, target, asset, UpdateStateMapper(states::add)::onEvent) }
         return states
     }
 

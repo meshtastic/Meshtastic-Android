@@ -29,6 +29,7 @@ import org.meshtastic.core.testing.FakeNodeRepository
 import org.meshtastic.core.testing.FakeRadioController
 import org.meshtastic.core.testing.TestDataFactory
 import org.meshtastic.feature.firmware.FirmwareUpdateState
+import org.meshtastic.feature.firmware.UpdateStateMapper
 import org.meshtastic.proto.ClientNotification
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -94,7 +95,7 @@ class Esp32OtaUpdateHandlerTest {
         confirmationMessage: String? = BLE_CONFIRMATION,
         configure: TestEsp32OtaUpdateEnvironment.() -> Unit = {},
         runUpdate: suspend PreflightFixture.() -> Unit = {
-            handler.startUpdate(firmware, target, states::add)
+            handler.startUpdate(firmware, target, UpdateStateMapper(states::add)::onEvent)
         },
         assertions: PreflightFixture.() -> Unit,
     ) = runBlocking {
@@ -143,7 +144,7 @@ class Esp32OtaUpdateHandlerTest {
             // Bound the call: we only need to observe the preflight side effect. The post-preflight BLE transport
             // phase would otherwise burn ~30 s of real wall-clock time on retry/delay loops with mocked BLE deps.
             withTimeoutOrNull(3000L) {
-                handler.startUpdate(firmware, BLE_TARGET, states::add)
+                handler.startUpdate(firmware, BLE_TARGET, UpdateStateMapper(states::add)::onEvent)
             }
         },
     ) {
@@ -415,7 +416,7 @@ class Esp32OtaUpdateHandlerTest {
         },
         runUpdate = {
             withTimeoutOrNull(3000L) {
-                handler.startUpdate(firmware, BLE_TARGET, states::add)
+                handler.startUpdate(firmware, BLE_TARGET, UpdateStateMapper(states::add)::onEvent)
             }
         },
     ) {
