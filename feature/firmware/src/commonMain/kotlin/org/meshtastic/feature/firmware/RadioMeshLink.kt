@@ -28,10 +28,8 @@ import org.meshtastic.proto.ClientNotification
 /** [MeshLink] over the app's radio connection. */
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
-class RadioMeshLink(
-    private val radioController: RadioController,
-    private val nodeRepository: NodeRepository,
-) : MeshLink {
+class RadioMeshLink(private val radioController: RadioController, private val nodeRepository: NodeRepository) :
+    MeshLink {
     override val notifications: StateFlow<ClientNotification?>
         get() = radioController.clientNotification
 
