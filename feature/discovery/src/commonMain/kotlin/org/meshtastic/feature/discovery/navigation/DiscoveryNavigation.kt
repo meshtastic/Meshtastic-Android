@@ -32,7 +32,6 @@ import org.meshtastic.feature.discovery.DiscoveryHistoryDetailViewModel
 import org.meshtastic.feature.discovery.DiscoveryHistoryViewModel
 import org.meshtastic.feature.discovery.DiscoveryMapViewModel
 import org.meshtastic.feature.discovery.DiscoverySummaryViewModel
-import org.meshtastic.feature.discovery.DiscoveryViewModel
 import org.meshtastic.feature.discovery.ui.DiscoveryHistoryDetailScreen
 import org.meshtastic.feature.discovery.ui.DiscoveryHistoryScreen
 import org.meshtastic.feature.discovery.ui.DiscoveryMapScreen
@@ -86,7 +85,6 @@ fun EntryProviderScope<NavKey>.discoveryGraph(backStack: NavBackStack<NavKey>) {
 @Composable
 private fun DiscoveryScanScreenEntry(
     backStack: NavBackStack<NavKey>,
-    viewModel: DiscoveryViewModel = metroViewModel(),
     uiViewModel: UIViewModel = metroViewModel(),
 ) {
     // Join reuses the QR channel-import flow (same ADD/REPLACE + "this retunes your radio" confirmation a scanned
@@ -97,7 +95,6 @@ private fun DiscoveryScanScreenEntry(
     // surfaces.
     val requestChannelSet by uiViewModel.requestChannelSet.collectAsStateWithLifecycle()
     DiscoveryScanScreen(
-        viewModel = viewModel,
         onNavigateUp = dropUnlessResumed { backStack.removeLastOrNull() },
         onNavigateToSummary = { sessionId -> backStack.add(DiscoveryRoute.DiscoverySummary(sessionId)) },
         onNavigateToHistory = dropUnlessResumed { backStack.add(DiscoveryRoute.DiscoveryHistory) },

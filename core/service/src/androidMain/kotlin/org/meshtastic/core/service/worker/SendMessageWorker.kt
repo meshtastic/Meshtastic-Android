@@ -44,7 +44,7 @@ class SendMessageWorker(
     @WorkerKey(SendMessageWorker::class)
     @ContributesIntoMap(AppScope::class, binding = binding<MetroWorkerFactory.WorkerInstanceFactory<*>>())
     @AssistedFactory
-    abstract class Factory : MetroWorkerFactory.WorkerInstanceFactory<SendMessageWorker>
+    interface Factory : MetroWorkerFactory.WorkerInstanceFactory<SendMessageWorker>
 
     // A failed or cancelled send rolls its claim back (NonCancellable in the repository); cancellation is rethrown.
     @Suppress("TooGenericExceptionCaught", "SwallowedException", "ReturnCount", "SuspendFunSwallowedCancellation")

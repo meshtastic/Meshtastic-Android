@@ -147,8 +147,8 @@ private val DEFAULT_QUICK_REACTIONS = listOf("👍", "❤️", "😂", "😮", "
 fun EmojiPickerDialog(
     onDismiss: () -> Unit = {},
     selectedEmojis: Set<String> = emptySet(),
-    onConfirm: (String) -> Unit,
     viewModel: EmojiPickerViewModel = metroViewModel(),
+    onConfirm: (String) -> Unit,
 ) {
     val isLoaded by viewModel.isLoaded.collectAsStateWithLifecycle()
     val loadError by viewModel.loadError.collectAsStateWithLifecycle()

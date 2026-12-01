@@ -47,7 +47,6 @@ fun SitePlannerSlot(
     sharedViewModel: SharedMapViewModel = metroViewModel(),
     mapViewModel: MapViewModel = assistedMetroViewModel(),
 ) {
-
     val ourNode by sharedViewModel.ourNodeInfo.collectAsStateWithLifecycle()
     val channelSet by sharedViewModel.channelSet.collectAsStateWithLifecycle()
     val nodes by sharedViewModel.nodes.collectAsStateWithLifecycle()

@@ -106,7 +106,7 @@ open class MetricsViewModel(
     private val fileService: FileService,
 ) : ViewModel() {
     @AssistedFactory
-    @ManualViewModelAssistedFactoryKey(Factory::class)
+    @ManualViewModelAssistedFactoryKey
     @ContributesIntoMap(AppScope::class)
     fun interface Factory : ManualViewModelAssistedFactory {
         fun create(destNum: Int): MetricsViewModel

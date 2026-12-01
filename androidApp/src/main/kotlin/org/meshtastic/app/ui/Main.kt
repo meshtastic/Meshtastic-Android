@@ -51,10 +51,9 @@ fun MainScreen(viewModel: UIViewModel = metroViewModel()) {
     val initialTab = remember { startDestination(viewModel.currentDeviceAddressFlow.value) }
     val multiBackstack = rememberMultiBackstack(initialTab)
 
-    AndroidAppVersionCheck(viewModel)
+    AndroidAppVersionCheck()
 
     MeshtasticMainScreen(
-        uiViewModel = viewModel,
         multiBackstack = multiBackstack,
         // The top edge is each screen's: app bars draw under the status bar. Sides and bottom, IME included, stay here.
         displayModifier =
@@ -68,7 +67,7 @@ fun MainScreen(viewModel: UIViewModel = metroViewModel()) {
 
 @Composable
 @Suppress("LongMethod", "CyclomaticComplexMethod")
-private fun AndroidAppVersionCheck(viewModel: UIViewModel) {
+private fun AndroidAppVersionCheck(viewModel: UIViewModel = metroViewModel()) {
     val connectionState by viewModel.connectionState.collectAsStateWithLifecycle()
     val myNodeInfo by viewModel.myNodeInfo.collectAsStateWithLifecycle()
 

@@ -39,7 +39,7 @@ class MeshLogCleanupWorker(
     @WorkerKey(MeshLogCleanupWorker::class)
     @ContributesIntoMap(AppScope::class, binding = binding<MetroWorkerFactory.WorkerInstanceFactory<*>>())
     @AssistedFactory
-    abstract class Factory : MetroWorkerFactory.WorkerInstanceFactory<MeshLogCleanupWorker>
+    interface Factory : MetroWorkerFactory.WorkerInstanceFactory<MeshLogCleanupWorker>
 
     @Suppress("TooGenericExceptionCaught")
     override suspend fun doWork(): Result = try {

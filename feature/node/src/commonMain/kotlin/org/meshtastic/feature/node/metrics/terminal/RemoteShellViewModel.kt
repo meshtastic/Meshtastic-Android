@@ -112,7 +112,7 @@ class RemoteShellViewModel(
     private val applicationScope: ApplicationCoroutineScope,
 ) : ViewModel() {
     @AssistedFactory
-    @ManualViewModelAssistedFactoryKey(Factory::class)
+    @ManualViewModelAssistedFactoryKey
     @ContributesIntoMap(AppScope::class)
     fun interface Factory : ManualViewModelAssistedFactory {
         fun create(destNum: Int): RemoteShellViewModel
