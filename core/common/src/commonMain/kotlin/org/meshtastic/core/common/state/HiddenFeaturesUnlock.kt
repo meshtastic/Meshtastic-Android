@@ -24,7 +24,7 @@ import org.koin.core.annotation.Single
 /**
  * Process-scoped easter-egg unlock (tapping the app version row in Settings five times). Deliberately not persisted —
  * like the web flasher's konami code, it re-locks on the next launch. Gates the firmware-excluded module configuration
- * screens, the nightly firmware preview channel, and custom numeric duration entry in radio/module settings.
+ * screens, custom numeric duration entry in radio/module settings, and Demo Mode in Android release builds.
  */
 @Single
 class HiddenFeaturesUnlock {
