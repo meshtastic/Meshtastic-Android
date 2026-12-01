@@ -51,7 +51,7 @@ import org.meshtastic.sdk.ConfigBundle
 @Single
 @Suppress("TooManyFunctions") // All functions mandated by RadioConfigRepository interface; logically grouped by concern
 open class RadioConfigRepositoryImpl(
-    private val nodeDB: NodeRepository,
+    nodeDB: NodeRepository,
     private val channelSetDataSource: SwitchingChannelSetDataSource,
     private val localConfigDataSource: LocalConfigDataSource,
     private val moduleConfigDataSource: ModuleConfigDataSource,

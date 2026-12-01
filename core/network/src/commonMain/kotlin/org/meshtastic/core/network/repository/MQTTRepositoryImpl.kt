@@ -74,7 +74,7 @@ import kotlin.uuid.Uuid
 
 @Single(binds = [MQTTRepository::class])
 class MQTTRepositoryImpl(
-    private val radioConfigRepository: RadioConfigRepository,
+    radioConfigRepository: RadioConfigRepository,
     private val nodeRepository: NodeRepository,
     private val buildConfigProvider: org.meshtastic.core.common.BuildConfigProvider,
     dispatchers: CoroutineDispatchers,

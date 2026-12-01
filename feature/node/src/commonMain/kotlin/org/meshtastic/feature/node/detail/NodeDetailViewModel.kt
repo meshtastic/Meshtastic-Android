@@ -105,13 +105,13 @@ data class NodeDetailUiState(
 @KoinViewModel
 @Suppress("LongParameterList")
 class NodeDetailViewModel(
-    private val savedStateHandle: SavedStateHandle,
+    savedStateHandle: SavedStateHandle,
     private val nodeManagementActions: NodeManagementActions,
     private val nodeRequestActions: NodeRequestActions,
-    private val getNodeDetailsUseCase: GetNodeDetailsUseCase,
+    getNodeDetailsUseCase: GetNodeDetailsUseCase,
     private val packetRepository: PacketRepository,
     private val ensureRemoteAdminSession: EnsureRemoteAdminSessionUseCase,
-    private val observeRemoteAdminSessionStatus: ObserveRemoteAdminSessionStatusUseCase,
+    observeRemoteAdminSessionStatus: ObserveRemoteAdminSessionStatusUseCase,
     private val snackbarManager: SnackbarManager,
     private val resolveUiText: suspend (UiText) -> String = { it.resolve() },
 ) : ViewModel() {

@@ -90,7 +90,7 @@ class DiscoveryScanEngine(
     private val collectorRegistry: DiscoveryPacketCollectorRegistry,
     private val discoveryDao: DiscoveryDao,
     private val aiProvider: DiscoverySummaryAiProvider,
-    private val applicationScope: ApplicationCoroutineScope,
+    applicationScope: ApplicationCoroutineScope,
     private val dispatchers: CoroutineDispatchers,
     private val meshPrefs: MeshPrefs,
     private val radioOperationLock: RadioOperationLock,

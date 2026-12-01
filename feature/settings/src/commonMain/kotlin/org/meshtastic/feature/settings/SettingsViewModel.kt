@@ -54,7 +54,7 @@ import org.meshtastic.sdk.ConnectionState
 class SettingsViewModel(
     radioConfigRepository: RadioConfigRepository,
     private val radioController: RadioController,
-    private val nodeRepository: NodeRepository,
+    nodeRepository: NodeRepository,
     private val uiPrefs: UiPrefs,
     private val buildConfigProvider: BuildConfigProvider,
     private val databaseManager: DatabaseManager,
@@ -63,7 +63,7 @@ class SettingsViewModel(
     private val setMeshLogSettingsUseCase: SetMeshLogSettingsUseCase,
     private val exportDataUseCase: ExportDataUseCase,
     private val exportNodeDatabaseUseCase: ExportNodeDatabaseUseCase,
-    private val isOtaCapableUseCase: IsOtaCapableUseCase,
+    isOtaCapableUseCase: IsOtaCapableUseCase,
     private val fileService: FileService,
     private val hiddenFeaturesUnlock: HiddenFeaturesUnlock,
 ) : ViewModel() {

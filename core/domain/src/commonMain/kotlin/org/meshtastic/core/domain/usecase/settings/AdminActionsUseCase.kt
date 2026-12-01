@@ -34,8 +34,7 @@ import org.meshtastic.sdk.AdminResult
  * database, unless the device refuses the reset.
  */
 @Single
-open class AdminActionsUseCase
-constructor(
+open class AdminActionsUseCase(
     private val radioController: RadioController,
     private val nodeRepository: NodeRepository,
 ) {

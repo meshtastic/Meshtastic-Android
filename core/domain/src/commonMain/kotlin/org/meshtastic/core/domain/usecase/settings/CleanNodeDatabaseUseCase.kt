@@ -24,8 +24,7 @@ import kotlin.time.Duration.Companion.days
 
 /** Use case for cleaning up nodes from the database. */
 @Single
-open class CleanNodeDatabaseUseCase
-constructor(
+open class CleanNodeDatabaseUseCase(
     private val nodeRepository: NodeRepository,
     private val radioController: RadioController,
 ) {

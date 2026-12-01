@@ -52,8 +52,7 @@ import org.meshtastic.core.ui.util.SnackbarManager
 import org.meshtastic.feature.node.component.COOL_DOWN_TIME_MS
 
 @Single(binds = [NodeRequestActions::class])
-class CommonNodeRequestActions
-constructor(
+class CommonNodeRequestActions(
     private val radioController: RadioController,
     private val snackbarManager: SnackbarManager,
     private val analytics: PlatformAnalytics,

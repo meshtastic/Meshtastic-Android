@@ -60,7 +60,7 @@ internal class TAKClientConnection(
     private val socket: Socket,
     val clientInfo: TAKClientInfo,
     private val onEvent: (TAKConnectionEvent) -> Unit,
-    private val scope: CoroutineScope,
+    scope: CoroutineScope,
     private val ioDispatcher: CoroutineDispatcher,
 ) {
     private var currentClientInfo = clientInfo

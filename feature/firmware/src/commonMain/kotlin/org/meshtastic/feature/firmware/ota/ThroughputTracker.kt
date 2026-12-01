@@ -23,7 +23,7 @@ import kotlin.time.TimeSource
  * Sliding window throughput tracker to calculate current transfer speed in bytes per second. Adapted from kmp-ble's
  * DfuProgress throughput tracking.
  */
-class ThroughputTracker(private val windowSize: Int = 10, private val timeSource: TimeSource = TimeSource.Monotonic) {
+class ThroughputTracker(private val windowSize: Int = 10, timeSource: TimeSource = TimeSource.Monotonic) {
     private val timestamps = LongArray(windowSize)
     private val byteCounts = LongArray(windowSize)
     private var head = 0

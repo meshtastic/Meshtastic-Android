@@ -65,9 +65,9 @@ class ConnectionsViewModel(
     nodeManager: NodeManager,
     nodeRestartTracker: NodeRestartTracker,
     private val uiPrefs: UiPrefs,
-    private val deviceHardwareRepository: DeviceHardwareRepository,
-    private val firmwareReleaseRepository: FirmwareReleaseRepository,
-    private val radioPrefs: RadioPrefs,
+    deviceHardwareRepository: DeviceHardwareRepository,
+    firmwareReleaseRepository: FirmwareReleaseRepository,
+    radioPrefs: RadioPrefs,
     private val serviceNotifications: MeshNotificationManager,
 ) : ViewModel() {
 

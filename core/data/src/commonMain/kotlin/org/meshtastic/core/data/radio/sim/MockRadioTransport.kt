@@ -92,7 +92,7 @@ private val defaultChannel =
  *    as internal traffic and contribute no signal information at all.
  */
 @Suppress("detekt:TooManyFunctions", "detekt:MagicNumber")
-class MockRadioTransport(private val scope: CoroutineScope, val address: String) : VirtualRadioLink() {
+class MockRadioTransport(scope: CoroutineScope, val address: String) : VirtualRadioLink() {
     override val identity = TransportIdentity("mock:$address")
 
     /** The mesh this transport plays, picked by the address suffix; see [MockScenario.forAddress]. */

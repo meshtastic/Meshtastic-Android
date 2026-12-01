@@ -52,7 +52,7 @@ import kotlin.time.Duration.Companion.minutes
  */
 @Single
 class EventFirmwareRepositoryImpl(
-    private val remoteDataSource: EventFirmwareRemoteDataSource,
+    remoteDataSource: EventFirmwareRemoteDataSource,
     private val assetReader: BundledAssetReader,
     private val json: Json,
     private val localDataSource: EventFirmwareEditionLocalDataSource,

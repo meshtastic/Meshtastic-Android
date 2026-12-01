@@ -89,7 +89,7 @@ internal fun Project.configureDetekt(extension: DetektExtension) = extension.app
         }
     }
     registerTypeResolvedDetekt()
-    dependencies {
+    this@configureDetekt.dependencies {
         "detektPlugins"(libs.library("detekt-formatting"))
         "detektPlugins"(libs.library("detekt-compose"))
     }
@@ -146,7 +146,7 @@ private fun Project.addJavacClassesToDetektClasspath(variantName: String) {
         .withType<Detekt>()
         .named { name -> name == "detekt$suffix" }
         .configureEach {
-            classpath.setFrom(variantClasspath())
+            libraries.setFrom(variantClasspath())
         }
     tasks
         .withType<DetektCreateBaselineTask>()

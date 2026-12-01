@@ -64,7 +64,7 @@ fun ModuleConfig.toOneLineString(): String = toString().redactOneLine(MODULE_CON
 /** Redacts the hardware unique identifier. */
 fun MyNodeInfo.toOneLineString(): String = toString().redactOneLine(MY_NODE_INFO_SECRETS)
 
-fun Any.toPIIString() = if (!isDebug) {
+fun Any.toPIIString() = if (!IS_DEBUG) {
     "<PII?>"
 } else {
     this.toOneLineString()

@@ -16,7 +16,7 @@
  */
 package org.meshtastic.core.model
 
-import org.meshtastic.core.model.util.isDebug
+import org.meshtastic.core.model.util.IS_DEBUG
 import org.meshtastic.proto.FieldMetadata
 import org.meshtastic.proto.ModuleConfig
 import org.meshtastic.proto.mesh_beacon
@@ -31,7 +31,7 @@ import org.meshtastic.proto.tak
  *
  * Note: Properties are calculated once during initialization for efficiency.
  */
-data class Capabilities(val firmwareVersion: String?, internal val forceEnableAll: Boolean = isDebug) {
+data class Capabilities(val firmwareVersion: String?, internal val forceEnableAll: Boolean = IS_DEBUG) {
     private val version = firmwareVersion?.let { DeviceVersion(it) }
 
     private fun atLeast(min: DeviceVersion): Boolean = forceEnableAll || (version != null && version >= min)

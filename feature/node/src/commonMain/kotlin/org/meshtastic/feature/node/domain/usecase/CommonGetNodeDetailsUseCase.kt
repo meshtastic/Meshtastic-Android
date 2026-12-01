@@ -64,8 +64,7 @@ import org.meshtastic.proto.PortNum
 import org.meshtastic.proto.Telemetry
 
 @Single(binds = [GetNodeDetailsUseCase::class])
-class CommonGetNodeDetailsUseCase
-constructor(
+class CommonGetNodeDetailsUseCase(
     private val nodeRepository: NodeRepository,
     private val meshLogRepository: MeshLogRepository,
     private val radioConfigRepository: RadioConfigRepository,
