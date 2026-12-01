@@ -29,6 +29,7 @@ import androidx.compose.material3.ExpandedFullScreenSearchBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SearchBar
 import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.SearchBarScrollBehavior
@@ -38,10 +39,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.material3.adaptive.layout.calculatePaneScaffoldDirective
-import androidx.compose.material3.rememberSearchBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
@@ -50,6 +51,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.resources.Res
@@ -62,6 +65,33 @@ import org.meshtastic.core.ui.icon.Search
 
 /** Appended to the caller's tag for the field the expanded overlay shows, so a test can target one of the two. */
 const val SEARCH_BAR_EXPANDED_TAG_SUFFIX = "Expanded"
+
+/**
+ * A [SearchBarState] that is deliberately not saved, unlike [androidx.compose.material3.rememberSearchBarState]: a
+ * screen that comes back, or that predictive back composes to preview, starts collapsed. A restored expanded state
+ * would reopen [ExpandedFullScreenSearchBar]'s dialog window mid-gesture and cancel the back. An open search also
+ * collapses on rotation; the query, which the field saves, stays.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun rememberMeshtasticSearchBarState(): SearchBarState {
+    val expandSpec = MaterialTheme.motionScheme.slowSpatialSpec<Float>()
+    val collapseSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
+    return remember { SearchBarState(SearchBarValue.Collapsed, expandSpec, collapseSpec) }
+}
+
+/**
+ * Collapses the bar at once and then runs [action], so picking a result closes the overlay before the screen it opens,
+ * as Material's own search samples do. Runs inline unless an expand animation still holds the state, in which case
+ * [action] waits for it; if [scope] is canceled first, [action] never runs.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+fun SearchBarState.collapseThen(scope: CoroutineScope, action: () -> Unit) {
+    scope.launch(start = CoroutineStart.UNDISPATCHED) {
+        snapTo(0f)
+        action()
+    }
+}
 
 /**
  * The Material 3 search bar every Meshtastic search field is built from: a collapsed [SearchBar] that expands into a
@@ -82,6 +112,8 @@ const val SEARCH_BAR_EXPANDED_TAG_SUFFIX = "Expanded"
  * @param trailingActions extra icons after the clear button, for controls that belong to the search itself (a sort
  *   menu, a filter menu). They render in the collapsed and expanded field alike.
  * @param expandedContent the results shown under the field once expanded.
+ * @param searchBarState the bar's expansion; a caller whose results navigate hoists it and opens them through
+ *   [collapseThen].
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3AdaptiveApi::class)
 @Composable
@@ -90,6 +122,7 @@ fun MeshtasticSearchBar(
     onQueryChange: (String) -> Unit,
     placeholder: String,
     modifier: Modifier = Modifier,
+    searchBarState: SearchBarState = rememberMeshtasticSearchBarState(),
     clearDescription: String = stringResource(Res.string.clear),
     resetKey: Any? = Unit,
     inputFieldTag: String = SEARCH_BAR_INPUT_FIELD_TAG,
@@ -103,7 +136,6 @@ fun MeshtasticSearchBar(
     // typing - the node list's does, through SavedStateHandle and a combined flow - because a stale value arriving
     // while the field is further ahead overwrites what was typed.
     val textFieldState = rememberTextFieldState(query)
-    val searchBarState = rememberSearchBarState()
     val latestOnQueryChange by rememberUpdatedState(onQueryChange)
     val latestQuery by rememberUpdatedState(query)
 

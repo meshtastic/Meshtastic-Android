@@ -18,7 +18,13 @@ package org.meshtastic.feature.docs.ui
 
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
@@ -152,5 +158,31 @@ class DocsBrowserScreenTest {
             )
         }
         onNodeWithText("User Guide").assertIsDisplayed()
+    }
+
+    @Test
+    fun choosingASearchResultClosesTheOverlayAndOpensThePage() = runComposeUiTest {
+        var selected: String? = null
+        setContent {
+            DocsBrowserScreen(
+                pages = listOf(samplePage()),
+                isLoading = false,
+                searchQuery = "Connections",
+                onSearchQueryChange = {},
+                onSelectPage = { selected = it },
+                onBack = {},
+            )
+        }
+        onNodeWithTag(DOCS_SEARCH_BAR_INPUT_FIELD_TAG).performClick()
+        waitUntil(timeoutMillis = 5_000) {
+            onAllNodesWithTag(DOCS_SEARCH_BAR_EXPANDED_INPUT_FIELD_TAG).fetchSemanticsNodes().isNotEmpty()
+        }
+
+        // The screen's own list renders the page too; the overlay's copy is the last one, as its window is added last.
+        onAllNodes(hasText("Connections") and hasClickAction() and !hasSetTextAction()).onLast().performClick()
+        waitForIdle()
+
+        assertEquals("connections", selected)
+        onNodeWithTag(DOCS_SEARCH_BAR_EXPANDED_INPUT_FIELD_TAG).assertDoesNotExist()
     }
 }

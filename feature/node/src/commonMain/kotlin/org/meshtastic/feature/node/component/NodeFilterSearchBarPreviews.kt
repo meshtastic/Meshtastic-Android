@@ -17,6 +17,7 @@
 package org.meshtastic.feature.node.component
 
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -49,6 +50,7 @@ private val previewToggles =
     )
 
 @Suppress("PreviewPublic")
+@OptIn(ExperimentalMaterial3Api::class)
 @PreviewLightDark
 @Composable
 fun NodeFilterSearchBarEmptyPreview() {
@@ -67,6 +69,7 @@ fun NodeFilterSearchBarEmptyPreview() {
 }
 
 @Suppress("PreviewPublic")
+@OptIn(ExperimentalMaterial3Api::class)
 @PreviewLightDark
 @Composable
 fun NodeFilterSearchBarWithQueryPreview() {

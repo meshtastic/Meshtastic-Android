@@ -38,6 +38,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -55,6 +56,8 @@ import org.meshtastic.core.resources.doc_section_developer
 import org.meshtastic.core.resources.doc_section_user
 import org.meshtastic.core.resources.help_and_documentation
 import org.meshtastic.core.resources.navigate_back
+import org.meshtastic.core.ui.component.collapseThen
+import org.meshtastic.core.ui.component.rememberMeshtasticSearchBarState
 import org.meshtastic.core.ui.icon.ArrowBack
 import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.feature.docs.model.AIDocAssistantSessionState
@@ -86,6 +89,8 @@ fun DocsBrowserScreen(
     onChirpyNavigateToPage: (String) -> Unit = {},
 ) {
     val searchScrollBehavior = SearchBarDefaults.enterAlwaysSearchBarScrollBehavior()
+    val scope = rememberCoroutineScope()
+    val searchBarState = rememberMeshtasticSearchBarState()
 
     Scaffold(
         topBar = {
@@ -114,12 +119,13 @@ fun DocsBrowserScreen(
                 onQueryChange = onSearchQueryChange,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                 scrollBehavior = searchScrollBehavior,
+                searchBarState = searchBarState,
                 expandedContent = {
                     DocsResultsContent(
                         pages = pages,
                         isLoading = isLoading,
                         searchQuery = searchQuery,
-                        onSelectPage = onSelectPage,
+                        onSelectPage = { id -> searchBarState.collapseThen(scope) { onSelectPage(id) } },
                     )
                 },
             )
