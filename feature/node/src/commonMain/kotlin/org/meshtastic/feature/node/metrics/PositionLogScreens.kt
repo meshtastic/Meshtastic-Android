@@ -39,6 +39,7 @@ import org.meshtastic.core.resources.delete
 import org.meshtastic.core.resources.export_gpx
 import org.meshtastic.core.resources.mesh_hud_open
 import org.meshtastic.core.resources.position_log
+import org.meshtastic.core.resources.request
 import org.meshtastic.core.ui.component.MeshtasticResourceDialog
 import org.meshtastic.core.ui.icon.CenterFocusStrong
 import org.meshtastic.core.ui.icon.Delete
@@ -97,7 +98,7 @@ fun PositionLogScreen(
             }
             if (!state.isLocal) {
                 IconButton(onClick = { viewModel.requestPosition() }) {
-                    Icon(imageVector = MeshtasticIcons.Refresh, contentDescription = null)
+                    Icon(imageVector = MeshtasticIcons.Refresh, contentDescription = stringResource(Res.string.request))
                 }
             }
         },

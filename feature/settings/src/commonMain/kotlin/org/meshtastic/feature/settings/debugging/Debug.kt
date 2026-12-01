@@ -71,6 +71,7 @@ import org.meshtastic.core.repository.MeshLogRetention
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.debug_clear
 import org.meshtastic.core.resources.debug_decoded_payload
+import org.meshtastic.core.resources.debug_log_settings
 import org.meshtastic.core.resources.debug_logs_export
 import org.meshtastic.core.resources.debug_logs_export_warning
 import org.meshtastic.core.resources.debug_panel
@@ -165,7 +166,10 @@ fun DebugScreen(onNavigateUp: () -> Unit, viewModel: DebugViewModel) {
                     // The settings and delete actions apply to the Packets (MeshLog) list only.
                     if (selectedTab == 0) {
                         IconToggleButton(checked = showSettings, onCheckedChange = { showSettings = it }) {
-                            Icon(imageVector = MeshtasticIcons.Settings, contentDescription = null)
+                            Icon(
+                                imageVector = MeshtasticIcons.Settings,
+                                contentDescription = stringResource(Res.string.debug_log_settings),
+                            )
                         }
                         DebugMenuActions(deleteLogs = { viewModel.requestDeleteAllLogs() })
                     }

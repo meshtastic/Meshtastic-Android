@@ -431,6 +431,7 @@
     <string name="debug_filter_included">Filter included</string>
     <string name="debug_filter_preset_title">Preset Filters</string>
     <string name="debug_filters">Filters</string>
+    <string name="debug_log_settings">Log settings</string>
     <string name="debug_logcat_empty">No app logs to show</string>
     <string name="debug_logcat_refresh">Refresh</string>
     <string name="debug_logs_export">Export Logs</string>

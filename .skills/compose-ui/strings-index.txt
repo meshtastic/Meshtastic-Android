@@ -386,6 +386,7 @@ debug_filter_clear
 debug_filter_included
 debug_filter_preset_title
 debug_filters
+debug_log_settings
 debug_logcat_empty
 debug_logcat_refresh
 debug_logs_export

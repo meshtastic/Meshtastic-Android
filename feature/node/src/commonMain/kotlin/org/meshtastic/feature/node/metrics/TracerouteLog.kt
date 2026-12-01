@@ -68,6 +68,7 @@ import org.meshtastic.core.model.getTracerouteResponse
 import org.meshtastic.core.model.tracerouteHopName
 import org.meshtastic.core.model.util.TimeConstants.MS_PER_SEC
 import org.meshtastic.core.resources.Res
+import org.meshtastic.core.resources.request
 import org.meshtastic.core.resources.traceroute
 import org.meshtastic.core.resources.traceroute_diff
 import org.meshtastic.core.resources.traceroute_direct
@@ -184,7 +185,7 @@ fun TracerouteLogScreen(
                     onClick = { viewModel.requestTraceroute() },
                     cooldownTimestamp = lastTracerouteTime,
                 ) {
-                    Icon(imageVector = MeshtasticIcons.Refresh, contentDescription = null)
+                    Icon(imageVector = MeshtasticIcons.Refresh, contentDescription = stringResource(Res.string.request))
                 }
             }
         },

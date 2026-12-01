@@ -76,6 +76,7 @@ import org.meshtastic.core.resources.collapse_chart
 import org.meshtastic.core.resources.expand_chart
 import org.meshtastic.core.resources.info
 import org.meshtastic.core.resources.logs
+import org.meshtastic.core.resources.request_telemetry
 import org.meshtastic.core.resources.save
 import org.meshtastic.core.ui.component.MainAppBar
 import org.meshtastic.core.ui.icon.BarChart
@@ -354,7 +355,10 @@ fun <T> BaseMetricScreen(
                             onClick = { onRequestTelemetry?.invoke() },
                             modifier = Modifier.testTag("refresh_button"),
                         ) {
-                            Icon(imageVector = MeshtasticIcons.Refresh, contentDescription = null)
+                            Icon(
+                                imageVector = MeshtasticIcons.Refresh,
+                                contentDescription = stringResource(Res.string.request_telemetry),
+                            )
                         }
                     }
                 },

@@ -69,6 +69,11 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
@@ -413,6 +418,11 @@ private fun ShellMenu(
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             DropdownMenuItem(
                 text = { Text(stringResource(Res.string.remote_shell_menu_line_mode)) },
+                modifier =
+                Modifier.semantics {
+                    role = Role.Checkbox
+                    toggleableState = ToggleableState(inputMode == InputMode.LINE)
+                },
                 trailingIcon = { Checkbox(checked = inputMode == InputMode.LINE, onCheckedChange = null) },
                 onClick = {
                     onToggleLineMode()
