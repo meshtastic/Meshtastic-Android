@@ -160,6 +160,8 @@
     <string name="doc_title_nodes">Nodelar</string>
     <string name="download">İndir</string>
     <!-- DURATION -->
+    <string name="duration_value_label_milliseconds">Milisaniye</string>
+    <string name="duration_value_label_seconds">Saniye</string>
     <string name="dynamic">Dinamik</string>
     <string name="edit">Düzenle</string>
     <string name="eight_hours">8 Saat</string>

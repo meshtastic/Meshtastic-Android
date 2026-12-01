@@ -540,6 +540,8 @@
     <string name="download_this_area">Lataa tämä alue</string>
     <string name="duplicated_public_key_title">Päällekkäinen julkinen avain havaittu</string>
     <!-- DURATION -->
+    <string name="duration_value_label_milliseconds">Millisekuntia</string>
+    <string name="duration_value_label_seconds">Sekuntia</string>
     <string name="dynamic">Dynaaminen</string>
     <string name="easily_set_up_private_mesh_networks">Luo vaivattomasti yksityisiä meshtastic verkkoja turvalliseen ja luotettavaan viestintään kaukana asutuista paikoista.</string>
     <string name="edit">Muokkaa</string>

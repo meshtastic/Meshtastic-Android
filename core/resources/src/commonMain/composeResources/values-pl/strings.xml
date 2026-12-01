@@ -215,6 +215,8 @@
     <string name="done">Wykonano</string>
     <string name="download">Pobierz</string>
     <!-- DURATION -->
+    <string name="duration_value_label_milliseconds">Milisekund</string>
+    <string name="duration_value_label_seconds">Sekund</string>
     <string name="edit">Edytuj</string>
     <string name="eight_hours">8 Godzin</string>
     <!-- EMOJI -->

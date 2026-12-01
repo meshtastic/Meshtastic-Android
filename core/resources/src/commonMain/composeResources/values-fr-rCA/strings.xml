@@ -471,6 +471,8 @@
     <string name="download">Télécharger</string>
     <string name="duplicated_public_key_title">Clé publique dupliquée détectée</string>
     <!-- DURATION -->
+    <string name="duration_value_label_milliseconds">Millisecondes</string>
+    <string name="duration_value_label_seconds">Secondes</string>
     <string name="dynamic">Dynamique</string>
     <string name="easily_set_up_private_mesh_networks">Installez facilement des réseaux de maillage privé pour une communication sûre et fiable dans les régions éloignées.</string>
     <string name="edit">Modifier</string>

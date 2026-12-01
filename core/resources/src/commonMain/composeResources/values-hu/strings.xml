@@ -223,6 +223,8 @@
     <string name="downlink_feature_description">A nyilvános internetes átjáróból érkező üzenetek továbbításra kerülnek a helyi mesh hálózatra. A zéró-ugrási szabály miatt az alapértelmezett MQTT szerver forgalma nem terjed tovább ennél az eszköznél.</string>
     <string name="download">Letöltés</string>
     <!-- DURATION -->
+    <string name="duration_value_label_milliseconds">Milliszekundumok</string>
+    <string name="duration_value_label_seconds">Másodpercek</string>
     <string name="dynamic">Dinamikus</string>
     <string name="easily_set_up_private_mesh_networks">Egyszerűen állíts be privát mesh hálózatokat a biztonságos és megbízható kommunikáció érdekében távoli területeken.</string>
     <string name="edit">Szerkesztés</string>

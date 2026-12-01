@@ -684,6 +684,8 @@
     <string name="duration_hours_short">%1$dч</string>
     <string name="duration_minutes_short">%1$dм</string>
     <string name="duration_seconds_short">%1$dс</string>
+    <string name="duration_value_label_milliseconds">Миллисекунд</string>
+    <string name="duration_value_label_seconds">Секунд</string>
     <string name="dynamic">Динамический</string>
     <string name="easily_set_up_private_mesh_networks">Легко создать частные сети для защищённой и надежной связи в удаленных районах.</string>
     <string name="edit">Редактировать</string>
