@@ -1840,7 +1840,7 @@
     "hwModelSlug": "MESHPAGER_X2",
     "platformioTarget": "seeed_meshpager_x2",
     "architecture": "esp32-s3",
-    "activelySupported": false,
+    "activelySupported": true,
     "supportLevel": 1,
     "requiresDfu": true,
     "hasMui": true,
@@ -1848,6 +1848,9 @@
     "displayName": "Seeed MeshPager X2",
     "tags": [
       "Seeed"
+    ],
+    "images": [
+      "meshpager-x2.svg"
     ]
   },
   {

@@ -373,8 +373,8 @@ appears only when your own node is selected. It holds, in order:
 
 A **Permissions** section sits above **App**, so a user who skipped a permission during
 onboarding can get back to it. **Information** sits below it, with **Show Introduction**,
-**App Notifications**, **System Settings**, **About**, and the app version. **Help &
-Documentation** closes the screen.
+**App Notifications**, **System Settings**, **About**, the app version, and **Chirpy Hop**,
+the runner game. **Help & Documentation** closes the screen.
 
 ### Σχετικά
 

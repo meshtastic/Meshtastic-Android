@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-10-28T22:20:40.000Z",
+  "generatedAt": "2026-12-01T17:25:17.000Z",
   "source": "https://msh.to/api/urls",
   "links": [
     {
@@ -4182,6 +4182,20 @@
       ],
       "hwModels": [
         134
+      ],
+      "marketplace": null,
+      "regions": null
+    },
+    {
+      "shortCode": "heltec-mesh-pocket-v2",
+      "url": "https://msh.to/heltec-mesh-pocket-v2",
+      "description": "Heltec MeshPocket V2",
+      "type": "vendor",
+      "targets": [
+        "heltec-mesh-pocket-v2"
+      ],
+      "hwModels": [
+        152
       ],
       "marketplace": null,
       "regions": null
