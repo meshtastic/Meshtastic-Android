@@ -83,7 +83,7 @@ class DefaultFirmwareUpdateManagerTest {
 
     private val secureDfuHandler =
         SecureDfuHandler(
-            radioController = radioController,
+            meshLink = RadioMeshLink(radioController, nodeRepository),
             bleScanner = bleScanner,
             bleConnectionFactory = bleConnectionFactory,
             dispatchers = dispatchers,
@@ -98,8 +98,7 @@ class DefaultFirmwareUpdateManagerTest {
 
     private val esp32OtaHandler =
         Esp32OtaUpdateHandler(
-            radioController = radioController,
-            nodeRepository = nodeRepository,
+            meshLink = RadioMeshLink(radioController, nodeRepository),
             firmwareUpdateStatusRepository = FirmwareUpdateStatusRepository(),
             environment = DefaultEsp32OtaUpdateEnvironment(),
             bleScanner = bleScanner,

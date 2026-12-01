@@ -30,8 +30,6 @@ import org.meshtastic.core.common.util.ioDispatcher
 import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.model.util.isOtaStatusNotification
 import org.meshtastic.core.repository.FirmwareUpdateStatusRepository
-import org.meshtastic.core.repository.NodeRepository
-import org.meshtastic.core.repository.RadioController
 
 private const val REBOOT_MODE_BLE = 1
 private const val REBOOT_MODE_WIFI = 2
@@ -104,8 +102,7 @@ internal fun isBleMacAddress(target: String): Boolean = MAC_ADDRESS_REGEX.matche
 @Suppress("TooManyFunctions", "LongParameterList")
 @Single
 class Esp32OtaUpdateHandler(
-    private val radioController: RadioController,
-    private val nodeRepository: NodeRepository,
+    private val meshLink: MeshLink,
     private val firmwareUpdateStatusRepository: FirmwareUpdateStatusRepository,
     private val environment: Esp32OtaUpdateEnvironment,
     private val bleScanner: BleScanner,
@@ -201,13 +198,13 @@ class Esp32OtaUpdateHandler(
             // Clear any stale notification from a previous attempt so the firmware's response is always
             // treated as a fresh emission (StateFlow conflates identical values — a retry would otherwise
             // time out waiting for a value that the flow already holds).
-            radioController.clearClientNotification()
+            meshLink.clearNotification()
 
             // Snapshot the current notification message BEFORE sending the OTA trigger. After the clear
             // above this is null today, but capturing it remains defense-in-depth: if the clear is ever
             // removed or the value is repopulated between the clear and the trigger, the predicate must
             // still distinguish the response from a pre-existing value.
-            val baselineMessage = radioController.clientNotification.value?.message
+            val baselineMessage = meshLink.notifications.value?.message
             triggerRebootOta(rebootMode, sha256Bytes)
 
             // Step 3: Preflight — wait for the firmware to confirm OTA entry BEFORE tearing down the mesh
@@ -241,19 +238,14 @@ class Esp32OtaUpdateHandler(
     }
 
     private suspend fun triggerRebootOta(mode: Int, hash: ByteArray?) {
-        val myInfo = nodeRepository.myNodeInfo.value ?: return
-        val myNodeNum = myInfo.myNodeNum
         Logger.i { "ESP32 OTA: Triggering reboot OTA mode $mode with hash" }
-        radioController.requestRebootOta(myNodeNum, mode, hash)
+        meshLink.requestOtaReboot(mode, hash)
     }
 
-    /**
-     * Disconnect the mesh service BLE connection to free up the GATT for OTA. Setting device address to "n" (NOP
-     * interface) cleanly disconnects without reconnection attempts.
-     */
+    /** Disconnect the mesh service BLE connection to free up the GATT for OTA. */
     private suspend fun disconnectMeshService() {
         Logger.i { "ESP32 OTA: Disconnecting mesh service for OTA" }
-        radioController.setDeviceAddress("n")
+        meshLink.release()
     }
 
     private suspend fun connectToDevice(
@@ -502,13 +494,13 @@ class Esp32OtaUpdateHandler(
         val modeName = otaModeName(rebootMode)
         val matched =
             withTimeoutOrNull(timeoutMs) {
-                radioController.clientNotification.first { cn ->
+                meshLink.notifications.first { cn ->
                     cn != null && cn.message != baselineMessage && cn.isOtaStatusNotification()
                 }
             }
         matched ?: return OtaPreflightResult.LegacyFallback
 
-        radioController.clearClientNotification()
+        meshLink.clearNotification()
 
         return when {
             // Defense-in-depth: require both the canonical "Rebooting to" prefix AND the requested mode name in the

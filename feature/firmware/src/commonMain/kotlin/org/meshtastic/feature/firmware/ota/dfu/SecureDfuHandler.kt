@@ -28,12 +28,12 @@ import org.meshtastic.core.ble.BleScanStartException
 import org.meshtastic.core.ble.BleScanner
 import org.meshtastic.core.common.util.ioDispatcher
 import org.meshtastic.core.di.CoroutineDispatchers
-import org.meshtastic.core.repository.RadioController
 import org.meshtastic.feature.firmware.BootloaderDfuZip
 import org.meshtastic.feature.firmware.BootloaderUpgradeImages
 import org.meshtastic.feature.firmware.ota.BleScanTimings
 import org.meshtastic.feature.firmware.ota.DfuSessionTimings
 import org.meshtastic.feature.firmware.ota.FirmwareUpdateTimings
+import org.meshtastic.feature.firmware.ota.MeshLink
 import org.meshtastic.feature.firmware.ota.UpdateEvent
 import org.meshtastic.feature.firmware.ota.UpdateFailure
 import org.meshtastic.feature.firmware.ota.UploadImage
@@ -323,7 +323,7 @@ private suspend fun readIdentity(transport: DfuUploadTransport): BootloaderIdent
  */
 private suspend fun enterDfuMode(
     target: String,
-    radioController: RadioController,
+    meshLink: MeshLink,
     bleScanner: BleScanner,
     bleConnectionFactory: BleConnectionFactory,
     dispatchers: CoroutineDispatchers,
@@ -331,7 +331,7 @@ private suspend fun enterDfuMode(
     onEvent: (UpdateEvent) -> Unit,
 ): PreStartBudget {
     onEvent(UpdateEvent.EnablingDfu)
-    radioController.setDeviceAddress("n")
+    meshLink.release()
     delay(timings.dfuSession.gattReleaseDelay)
     val triggerTransport = SecureDfuTransport(bleScanner, bleConnectionFactory, target, dispatchers.default, timings)
     try {
@@ -359,7 +359,7 @@ private fun DfuUploadResult.throwOnFailure() {
  */
 @Single
 class SecureDfuHandler(
-    private val radioController: RadioController,
+    private val meshLink: MeshLink,
     private val bleScanner: BleScanner,
     private val bleConnectionFactory: BleConnectionFactory,
     private val dispatchers: CoroutineDispatchers,
@@ -376,7 +376,7 @@ class SecureDfuHandler(
                 val preStart =
                     enterDfuMode(
                         target,
-                        radioController,
+                        meshLink,
                         bleScanner,
                         bleConnectionFactory,
                         dispatchers,
@@ -433,7 +433,7 @@ class SecureDfuHandler(
                 val preStart =
                     enterDfuMode(
                         target,
-                        radioController,
+                        meshLink,
                         bleScanner,
                         bleConnectionFactory,
                         dispatchers,
