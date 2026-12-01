@@ -742,13 +742,10 @@ fun MapView(
     // --- Main UI ---
     val isMainMode = mode is GoogleMapMode.Main
 
-    Box(modifier = modifier) {
+    Box(modifier = modifier.then(rememberMapDpadModifier(cameraPositionState))) {
         GoogleMap(
             mapColorScheme = mapColorScheme,
-            modifier =
-            Modifier.fillMaxSize()
-                .onSizeChanged { mapSize = it }
-                .then(rememberMapDpadModifier(cameraPositionState)),
+            modifier = Modifier.fillMaxSize().onSizeChanged { mapSize = it },
             cameraPositionState = cameraPositionState,
             uiSettings =
             MapUiSettings(

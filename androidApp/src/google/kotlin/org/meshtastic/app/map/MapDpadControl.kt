@@ -32,7 +32,7 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntSize
@@ -47,6 +47,9 @@ import org.meshtastic.core.ui.util.LocalTvMode
  * Remote control for the map on a TV, where a map that cannot take focus cannot be moved at all. Select enters pan
  * mode; there the D-pad pans, Select zooms in, holding Select zooms out, and Back leaves pan mode so the D-pad moves
  * focus again. Off a TV it is a no-op.
+ *
+ * Apply it to the box that holds the map and its overlays: directional focus search only looks past the focused node's
+ * edge, so overlay buttons inside the map's bounds are reachable only as children of the focused node.
  */
 @Composable
 internal fun rememberMapDpadModifier(cameraPositionState: CameraPositionState): Modifier {
@@ -112,17 +115,19 @@ internal fun rememberMapDpadModifier(cameraPositionState: CameraPositionState): 
             },
         )
         .onFocusChanged {
-            focused = it.hasFocus
-            if (!it.hasFocus) {
+            // The map itself, not an overlay button inside it: focus on a child ends pan mode.
+            focused = it.isFocused
+            if (!it.isFocused) {
                 panning = false
                 zoomedOutOnHold = false
             }
         }
-        .onPreviewKeyEvent { event ->
+        // Bubble phase, so a focused overlay button handles its own Select before the map sees it.
+        .onKeyEvent { event ->
             when {
                 panning -> onPanKey(event)
 
-                event.key in SELECT_KEYS -> {
+                focused && event.key in SELECT_KEYS -> {
                     if (event.type == KeyEventType.KeyUp) panning = true
                     true
                 }
