@@ -16,6 +16,7 @@
  */
 package org.meshtastic.app.map
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
 import androidx.compose.material3.MaterialTheme
@@ -43,9 +44,9 @@ import kotlinx.coroutines.launch
 import org.meshtastic.core.ui.util.LocalTvMode
 
 /**
- * Remote control for the map on a TV, where a map that cannot take focus cannot be moved at all. Select enters pan mode;
- * there the D-pad pans, Select zooms in, holding Select zooms out, and Back leaves pan mode so the D-pad moves focus
- * again. Off a TV it is a no-op.
+ * Remote control for the map on a TV, where a map that cannot take focus cannot be moved at all. Select enters pan
+ * mode; there the D-pad pans, Select zooms in, holding Select zooms out, and Back leaves pan mode so the D-pad moves
+ * focus again. Off a TV it is a no-op.
  */
 @Composable
 internal fun rememberMapDpadModifier(cameraPositionState: CameraPositionState): Modifier {
@@ -57,6 +58,9 @@ internal fun rememberMapDpadModifier(cameraPositionState: CameraPositionState): 
     var size by remember { mutableStateOf(IntSize.Zero) }
     val outlineColor = MaterialTheme.colorScheme.primary
 
+    // Predictive back is on, so Back never reaches the key handlers; it arrives as a back callback.
+    BackHandler(enabled = panning) { panning = false }
+
     fun move(update: CameraUpdate) {
         scope.launch { cameraPositionState.animate(update, CAMERA_STEP_MS) }
     }
@@ -66,10 +70,6 @@ internal fun rememberMapDpadModifier(cameraPositionState: CameraPositionState): 
         val stepY = size.height / PAN_STEP_FRACTION
         val down = event.type == KeyEventType.KeyDown
         return when (event.key) {
-            Key.Back -> {
-                if (event.type == KeyEventType.KeyUp) panning = false
-                true
-            }
             in SELECT_KEYS -> {
                 if (down && event.nativeKeyEvent.repeatCount == 1) {
                     zoomedOutOnHold = true
@@ -80,6 +80,7 @@ internal fun rememberMapDpadModifier(cameraPositionState: CameraPositionState): 
                 }
                 true
             }
+
             Key.DirectionUp,
             Key.DirectionDown,
             Key.DirectionLeft,
@@ -97,6 +98,7 @@ internal fun rememberMapDpadModifier(cameraPositionState: CameraPositionState): 
                 }
                 true
             }
+
             else -> false
         }
     }
@@ -110,16 +112,21 @@ internal fun rememberMapDpadModifier(cameraPositionState: CameraPositionState): 
             },
         )
         .onFocusChanged {
-            focused = it.isFocused
-            if (!it.isFocused) panning = false
+            focused = it.hasFocus
+            if (!it.hasFocus) {
+                panning = false
+                zoomedOutOnHold = false
+            }
         }
         .onPreviewKeyEvent { event ->
             when {
                 panning -> onPanKey(event)
+
                 event.key in SELECT_KEYS -> {
                     if (event.type == KeyEventType.KeyUp) panning = true
                     true
                 }
+
                 else -> false
             }
         }

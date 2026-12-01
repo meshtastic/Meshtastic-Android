@@ -18,5 +18,8 @@ package org.meshtastic.core.ui.util
 
 import androidx.compose.runtime.staticCompositionLocalOf
 
-/** True on a TV (Android's leanback feature): the D-pad is the only pointer and the screen is read from across a room. */
+/**
+ * True on a TV (Android's leanback feature): the D-pad is the only pointer and the screen is read from across a room.
+ */
+@Suppress("CompositionLocalAllowlist") // a platform fact read deep in shared UI, instead of a flag on every screen
 val LocalTvMode = staticCompositionLocalOf { false }
