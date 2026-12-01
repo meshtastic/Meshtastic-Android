@@ -58,10 +58,12 @@ class AppTypographyTest {
     }
 
     @Test
-    fun `body text stays at 16sp`() {
+    fun `body text stays at 16sp with or without emphasis`() {
         // Design standards section 5: default body text is 16px.
         assertEquals(16.sp, AppTypography.bodyLarge.fontSize)
         assertEquals(16.sp, AppTypography.bodyMedium.fontSize)
+        assertEquals(16.sp, AppTypography.bodyLargeEmphasized.fontSize)
+        assertEquals(16.sp, AppTypography.bodyMediumEmphasized.fontSize)
     }
 
     @Test
