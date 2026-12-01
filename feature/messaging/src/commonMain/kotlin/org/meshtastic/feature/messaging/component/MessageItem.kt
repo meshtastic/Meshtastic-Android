@@ -715,15 +715,14 @@ private fun OriginalMessageSnippet(
         // automatically and stays square on the bottom where body text follows.
         val viewOriginalLabel = stringResource(Res.string.action_view_original_message)
         Surface(
-            onClick = { onNavigateToOriginalMessage(originalMessage.packetId) },
             modifier =
             modifier
                 .fillMaxWidth()
                 // clickable makes this its own a11y node, so the bubble's isSensitiveData doesn't reach it
-                .semantics {
-                    isSensitiveData = true
-                    onClick(label = viewOriginalLabel, action = null)
-                },
+                .clickable(onClickLabel = viewOriginalLabel, role = Role.Button) {
+                    onNavigateToOriginalMessage(originalMessage.packetId)
+                }
+                .semantics { isSensitiveData = true },
             contentColor = replyContentColor,
             color = replyContainerColor,
             shape = RectangleShape,
