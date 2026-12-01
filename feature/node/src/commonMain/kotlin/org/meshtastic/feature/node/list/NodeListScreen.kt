@@ -37,6 +37,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -88,6 +89,8 @@ import org.meshtastic.core.ui.component.NodeItem
 import org.meshtastic.core.ui.component.NodeItemCompact
 import org.meshtastic.core.ui.component.ScrollToTopEvent
 import org.meshtastic.core.ui.component.ShareContactDialog
+import org.meshtastic.core.ui.component.collapseThen
+import org.meshtastic.core.ui.component.rememberMeshtasticSearchBarState
 import org.meshtastic.core.ui.component.smartScrollToTop
 import org.meshtastic.core.ui.icon.BarChart
 import org.meshtastic.core.ui.icon.Info
@@ -134,7 +137,7 @@ internal data class OwnNodeMenuItems(val updateStatus: Boolean, val editName: Bo
 }
 
 @Suppress("LongMethod", "CyclomaticComplexMethod")
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun NodeListScreen(
     navigateToNodeDetails: (Int) -> Unit,
@@ -152,6 +155,9 @@ fun NodeListScreen(
 ) {
     val showToast = org.meshtastic.core.ui.util.rememberShowToastResource()
     val scope = rememberCoroutineScope()
+    // Rows also render in the search overlay, so anything that leaves the list collapses the bar first.
+    val searchBarState = rememberMeshtasticSearchBarState()
+    val leaveList: (() -> Unit) -> Unit = { action -> searchBarState.collapseThen(scope, action) }
     val state by viewModel.nodesUiState.collectAsStateWithLifecycle()
     val lastTracerouteTime by viewModel.lastTracerouteTime.collectAsStateWithLifecycle()
 
@@ -250,7 +256,7 @@ fun NodeListScreen(
                         thatNode = node,
                         distanceUnits = state.distanceUnits,
                         tempInFahrenheit = state.tempInFahrenheit,
-                        onClick = { navigateToNodeDetails(node.num) },
+                        onClick = { leaveList { navigateToNodeDetails(node.num) } },
                         onLongClick = longClick,
                         connectionState = connectionState,
                         deviceType = deviceType,
@@ -265,7 +271,7 @@ fun NodeListScreen(
                         thisNode = ourNode,
                         thatNode = node,
                         distanceUnits = state.distanceUnits,
-                        onClick = { navigateToNodeDetails(node.num) },
+                        onClick = { leaveList { navigateToNodeDetails(node.num) } },
                         onLongClick = longClick,
                         isActive = isActive,
                         showPower = showPower,
@@ -298,15 +304,15 @@ fun NodeListScreen(
                     onMute = { viewModel.muteNode(node) },
                     onMessage = {
                         val route = viewModel.getDirectMessageRoute(node)
-                        navigateToMessages(route)
+                        leaveList { navigateToMessages(route) }
                     },
                     onTraceRoute = { viewModel.traceRoute(node) },
                     lastTracerouteTime = lastTracerouteTime,
                     onIgnore = { viewModel.ignoreNode(node) },
                     onRemove = { viewModel.removeNodes(listOf(node)) },
                     onDismiss = { expanded = false },
-                    onOpenMeshView = { navigateToMeshView(node.num) },
-                    onOpenCompass = { navigateToCompass(node.num) },
+                    onOpenMeshView = { leaveList { navigateToMeshView(node.num) } },
+                    onOpenCompass = { leaveList { navigateToCompass(node.num) } },
                     onSetDisplayName = { showDisplayNameDialog = true },
                 )
             }
@@ -391,6 +397,7 @@ fun NodeListScreen(
                             currentSortOption = state.sort,
                             onSortSelect = viewModel::setSortOption,
                             modifier = Modifier.fillMaxWidth(),
+                            searchBarState = searchBarState,
                             searchResults = {
                                 // The full-screen expanded bar hides the sticky header's counts.
                                 LazyColumn(modifier = Modifier.fillMaxSize()) {

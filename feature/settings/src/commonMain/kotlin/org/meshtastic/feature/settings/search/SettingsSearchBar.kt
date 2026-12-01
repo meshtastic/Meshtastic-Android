@@ -32,6 +32,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
@@ -43,6 +44,8 @@ import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.settings_search_no_results
 import org.meshtastic.core.resources.settings_search_placeholder
 import org.meshtastic.core.ui.component.MeshtasticSearchBar
+import org.meshtastic.core.ui.component.collapseThen
+import org.meshtastic.core.ui.component.rememberMeshtasticSearchBarState
 
 /** Tag for the collapsed settings search field, so a test can target it rather than the expanded overlay's copy. */
 const val SETTINGS_SEARCH_BAR_INPUT_FIELD_TAG = "SettingsSearchBarInputField"
@@ -65,17 +68,23 @@ fun SettingsSearchBar(
 
     LaunchedEffect(includeAppLocal) { viewModel.setIncludeAppLocal(includeAppLocal) }
 
+    val scope = rememberCoroutineScope()
+    val searchBarState = rememberMeshtasticSearchBarState()
     MeshtasticSearchBar(
         query = query,
         onQueryChange = viewModel::setQuery,
         placeholder = stringResource(Res.string.settings_search_placeholder),
         modifier = modifier,
+        state = searchBarState,
         inputFieldTag = SETTINGS_SEARCH_BAR_INPUT_FIELD_TAG,
         expandedContent = {
             SettingsSearchResults(
                 results = results,
                 query = query,
-                onSelect = { entry -> onNavigate(viewModel.select(entry)) },
+                onSelect = { entry ->
+                    val route = viewModel.select(entry)
+                    searchBarState.collapseThen(scope) { onNavigate(route) }
+                },
             )
         },
     )
