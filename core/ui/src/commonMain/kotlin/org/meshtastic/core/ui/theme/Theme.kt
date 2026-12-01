@@ -19,11 +19,10 @@
 package org.meshtastic.core.ui.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.material.ripple.RippleAlpha
-import androidx.compose.material3.LocalRippleConfiguration
+import androidx.compose.material3.LocalRippleThemeConfiguration
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MotionScheme.Companion.expressive
-import androidx.compose.material3.RippleConfiguration
+import androidx.compose.material3.RippleThemeConfiguration
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
@@ -34,6 +33,7 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFontFamilyResolver
+import androidx.compose.ui.unit.dp
 import co.touchlab.kermit.Logger
 import kotlinx.coroutines.CancellationException
 import org.meshtastic.core.ui.util.LocalTvMode
@@ -159,27 +159,22 @@ fun AppTheme(
 
     MaterialExpressiveTheme(colorScheme = colorScheme, typography = typography, motionScheme = expressive()) {
         if (LocalTvMode.current) {
-            CompositionLocalProvider(LocalRippleConfiguration provides TvRippleConfiguration, content = content)
+            CompositionLocalProvider(LocalRippleThemeConfiguration provides TvRippleTheme, content = content)
         } else {
             content()
         }
     }
 }
 
-// Material's 10% focus layer is invisible from a sofa; a remote user has no other cue for where they are.
-private const val TV_FOCUSED_ALPHA = 0.32f
-private const val PRESSED_ALPHA = 0.1f
-private const val DRAGGED_ALPHA = 0.16f
-private const val HOVERED_ALPHA = 0.08f
-
-private val TvRippleConfiguration =
-    RippleConfiguration(
-        rippleAlpha =
-        RippleAlpha(
-            draggedAlpha = DRAGGED_ALPHA,
-            focusedAlpha = TV_FOCUSED_ALPHA,
-            hoveredAlpha = HOVERED_ALPHA,
-            pressedAlpha = PRESSED_ALPHA,
+// Material's 10% focus layer is invisible from a sofa; a ring is the TV focus cue a remote user can find.
+private val TvRippleTheme =
+    RippleThemeConfiguration(
+        focus =
+        RippleThemeConfiguration.Focus.InsetRing(
+            outerStrokeInset = 0.dp,
+            outerStrokeWidth = 3.dp,
+            innerStrokeInset = 3.dp,
+            innerStrokeWidth = 2.dp,
         ),
     )
 
