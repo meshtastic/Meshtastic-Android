@@ -31,7 +31,6 @@ import kotlinx.coroutines.Dispatchers
 import org.junit.After
 import org.junit.runner.RunWith
 import org.meshtastic.app.di.AndroidAppGraph
-import org.meshtastic.app.di.AndroidAppMainAccessors
 import org.meshtastic.core.common.di.AppGraphHolder
 import org.meshtastic.core.di.CoroutineDispatchers
 import org.robolectric.Robolectric
@@ -102,9 +101,7 @@ class MainActivityLaunchIntentTest {
 }
 
 /** The production graph with IO work run inline; everything else is the real binding. */
-private class InlineIoGraph(graph: AndroidAppGraph, accessors: AndroidAppMainAccessors) :
-    AndroidAppGraph by graph,
-    AndroidAppMainAccessors by accessors {
+private class InlineIoGraph(graph: AndroidAppGraph) : AndroidAppGraph by graph {
     override val coroutineDispatchers =
         CoroutineDispatchers(io = Dispatchers.Unconfined, main = Dispatchers.Main, default = Dispatchers.Default)
 }
@@ -121,7 +118,7 @@ internal class InlineIoApplication : MeshUtilApplication() {
         WorkManagerTestInitHelper.initializeTestWorkManager(this, configuration)
         super.onCreate()
         val graph = checkNotNull(AppGraphHolder.graph)
-        AppGraphHolder.graph = InlineIoGraph(graph as AndroidAppGraph, graph as AndroidAppMainAccessors)
+        AppGraphHolder.graph = InlineIoGraph(graph as AndroidAppGraph)
     }
 
     override fun startBackgroundInit() = Unit
