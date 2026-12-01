@@ -17,10 +17,12 @@
 package org.meshtastic.feature.firmware
 
 import co.touchlab.kermit.Logger
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
-import org.koin.core.annotation.Single
 import org.meshtastic.core.common.util.CommonUri
 import org.meshtastic.core.common.util.ioDispatcher
 import org.meshtastic.core.model.DeviceHardware
@@ -50,7 +52,8 @@ internal class BootloaderUpgradeImages(val bootloader: DfuZipPackage, val applic
  * through the same states the handlers used to. [ObtainedImage.artifact] is the caller's to delete once the update
  * ends.
  */
-@Single
+@SingleIn(AppScope::class)
+@Inject
 class FirmwareImageObtainer(
     private val firmwareRetriever: FirmwareRetriever,
     private val firmwareFileHandler: FirmwareFileHandler,
