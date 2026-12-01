@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -169,10 +168,7 @@ private fun EnableLockdownDialog(
         title = { Text(stringResource(Res.string.lockdown_set_passphrase)) },
         text = {
             Column {
-                Text(
-                    text = stringResource(Res.string.lockdown_enable_warning),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Text(text = stringResource(Res.string.lockdown_enable_warning))
                 Spacer(modifier = Modifier.height(SPACING_DP.dp))
                 LockdownPassphraseField(
                     value = passphrase,

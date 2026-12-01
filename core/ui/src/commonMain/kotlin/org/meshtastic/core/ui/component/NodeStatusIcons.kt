@@ -19,7 +19,6 @@ package org.meshtastic.core.ui.component
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -54,7 +53,6 @@ import org.meshtastic.core.ui.util.LocalMeshActivity
 import org.meshtastic.core.ui.util.label
 import org.meshtastic.sdk.ConnectionState
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NodeStatusIcons(
     isThisNode: Boolean,
@@ -106,7 +104,6 @@ fun NodeStatusIcons(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ThisNodeStatusBadge(connectionState: ConnectionState, deviceType: DeviceType?) {
     TooltipBox(
@@ -138,7 +135,6 @@ private fun ThisNodeStatusBadge(connectionState: ConnectionState, deviceType: De
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun StatusBadge(
     imageVector: ImageVector,

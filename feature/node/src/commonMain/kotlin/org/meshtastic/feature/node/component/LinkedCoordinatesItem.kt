@@ -16,7 +16,6 @@
  */
 package org.meshtastic.feature.node.component
 
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
@@ -46,7 +45,6 @@ import org.meshtastic.core.ui.util.createClipEntry
 import org.meshtastic.core.ui.util.formatAgo
 import org.meshtastic.core.ui.util.rememberOpenMap
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun LinkedCoordinatesItem(node: Node, displayUnits: MeasurementSystem = MeasurementSystem.METRIC) {
     val clipboard: Clipboard = LocalClipboard.current

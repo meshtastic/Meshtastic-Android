@@ -181,7 +181,7 @@ fun LogcatContent(modifier: Modifier = Modifier) {
                             fontSize = 11.sp,
                             modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
                         )
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        HorizontalDivider()
                     }
                 }
             }

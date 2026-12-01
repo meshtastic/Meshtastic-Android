@@ -236,13 +236,7 @@ private fun DocsTocList(pages: List<DocPage>, onSelectPage: (String) -> Unit, mo
 private fun DocPageListItem(page: DocPage, onSelectPage: (String) -> Unit, modifier: Modifier = Modifier) {
     val openPageLabel = stringResource(Res.string.doc_open_page, page.title)
     ListItem(
-        leadingContent = {
-            Icon(
-                imageVector = page.resolveIcon(),
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        },
+        leadingContent = { Icon(imageVector = page.resolveIcon(), contentDescription = null) },
         headlineContent = { Text(page.title) },
         modifier = modifier.clickable { onSelectPage(page.id) }.semantics { contentDescription = openPageLabel },
     )

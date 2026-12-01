@@ -16,7 +16,6 @@
  */
 package org.meshtastic.feature.node.metrics
 
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -61,7 +60,6 @@ import org.meshtastic.feature.node.model.neighborInfoEntries
  * Neighbor-info log with chart and list, built on [BaseMetricScreen]: our requests with their replies, and neighbor
  * info the node sent on its own, newest first.
  */
-@OptIn(ExperimentalFoundationApi::class)
 @Suppress("LongMethod")
 @Composable
 fun NeighborInfoLogScreen(viewModel: MetricsViewModel, onNavigateUp: () -> Unit, modifier: Modifier = Modifier) {

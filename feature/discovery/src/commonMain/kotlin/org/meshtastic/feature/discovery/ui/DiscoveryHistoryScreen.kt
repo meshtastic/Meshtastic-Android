@@ -30,8 +30,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -75,7 +75,6 @@ import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.core.ui.icon.Warning
 import org.meshtastic.feature.discovery.DiscoveryHistoryViewModel
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DiscoveryHistoryScreen(
     viewModel: DiscoveryHistoryViewModel,
@@ -219,8 +218,11 @@ private fun DeleteConfirmationDialog(onConfirm: () -> Unit, onDismiss: () -> Uni
         title = { Text(stringResource(Res.string.discovery_delete_session)) },
         text = { Text(stringResource(Res.string.discovery_delete_session_confirm)) },
         confirmButton = {
-            TextButton(onClick = onConfirm) {
-                Text(stringResource(Res.string.delete), color = MaterialTheme.colorScheme.error)
+            TextButton(
+                onClick = onConfirm,
+                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+            ) {
+                Text(stringResource(Res.string.delete))
             }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } },

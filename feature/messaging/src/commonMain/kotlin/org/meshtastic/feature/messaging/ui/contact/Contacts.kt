@@ -29,7 +29,6 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
@@ -485,7 +484,6 @@ private fun DeleteConfirmationDialog(
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SelectionToolbar(
     selectedCount: Int,
@@ -691,7 +689,6 @@ private fun LazyListScope.contactSection(
  * the conversation's packets with nothing to restore from, so it routes into the same confirmation dialog the selection
  * toolbar uses.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun SwipeableContactRow(
     contact: Contact,
@@ -771,7 +768,6 @@ internal fun SwipeableContactRow(
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SwipeBackground(direction: SwipeToDismissBoxValue, isMuted: Boolean) {
     val muting = direction == SwipeToDismissBoxValue.StartToEnd

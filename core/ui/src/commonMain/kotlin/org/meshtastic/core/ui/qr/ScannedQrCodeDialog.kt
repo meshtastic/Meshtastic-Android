@@ -231,7 +231,6 @@ fun ScannedQrCodeDialog(
             Text(
                 text = stringResource(Res.string.channel_import_title),
                 modifier = Modifier.semantics { heading() },
-                style = MaterialTheme.typography.headlineSmall,
             )
         },
         text = {

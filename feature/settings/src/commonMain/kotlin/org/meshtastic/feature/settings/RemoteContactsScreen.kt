@@ -165,11 +165,7 @@ fun RemoteContactsScreen(viewModel: RemoteContactsViewModel, onBack: () -> Unit,
 @Composable
 private fun TargetBanner(target: String, targetId: String, targetNode: Node?) {
     Card(
-        colors =
-        CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.secondaryContainer,
-            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-        ),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(

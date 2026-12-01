@@ -31,7 +31,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -130,7 +129,6 @@ fun DiscoverySummaryScreen(
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 @Suppress("LongParameterList", "LongMethod")
 private fun DiscoverySummaryContent(
@@ -280,7 +278,6 @@ private fun AiSummaryCard(
                         Icon(
                             MeshtasticIcons.Refresh,
                             contentDescription = stringResource(Res.string.discovery_rerun_analysis),
-                            tint = MaterialTheme.colorScheme.onTertiaryContainer,
                         )
                     }
                 }

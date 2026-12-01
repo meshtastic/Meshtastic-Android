@@ -19,7 +19,6 @@
 package org.meshtastic.feature.node.metrics
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -38,7 +37,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ProgressIndicatorDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -72,7 +70,6 @@ import org.meshtastic.proto.Telemetry
  * Full-screen host metrics log with chart and card list, built on [BaseMetricScreen]. Shows load averages and free
  * memory over time with time-frame filtering, chart expand/collapse, and card-to-chart synchronisation.
  */
-@OptIn(ExperimentalFoundationApi::class)
 @Suppress("LongMethod")
 @Composable
 fun HostMetricsLogScreen(viewModel: MetricsViewModel, onNavigateUp: () -> Unit) {
@@ -125,7 +122,6 @@ fun HostMetricsLogScreen(viewModel: MetricsViewModel, onNavigateUp: () -> Unit) 
 }
 
 /** A selectable card summarising a single host metrics telemetry snapshot. */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun HostMetricsCard(telemetry: Telemetry, isSelected: Boolean, onClick: () -> Unit) {
     val hostMetrics = telemetry.host_metrics
@@ -215,8 +211,6 @@ private fun LoadRow(label: String, value: Int, color: androidx.compose.ui.graphi
         progress = { (value / 10000.0f).coerceIn(0f, 1f) },
         modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
         color = color,
-        trackColor = ProgressIndicatorDefaults.linearTrackColor,
-        strokeCap = ProgressIndicatorDefaults.LinearStrokeCap,
     )
 }
 

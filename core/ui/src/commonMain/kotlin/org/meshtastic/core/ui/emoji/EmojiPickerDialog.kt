@@ -23,7 +23,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -316,7 +315,7 @@ private fun SearchBar(query: String, onQueryChange: (String) -> Unit) {
             }
         },
         singleLine = true,
-        shape = RoundedCornerShape(12.dp),
+        shape = TextFieldDefaults.roundedShape,
         colors =
         TextFieldDefaults.colors(
             focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -612,7 +611,6 @@ private fun SectionHeader(title: String) {
  * - **Long-press** → if the emoji supports skin tones, show a popup with 6 Fitzpatrick variants
  * - **Selected highlight** → tinted background when the emoji is in [isSelected]
  */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 @Suppress("LongParameterList")
 private fun EmojiCellWithSkinTone(
@@ -691,7 +689,7 @@ private fun SkinTonePopup(emoji: Emoji, onSelect: (String, Int) -> Unit, onDismi
 @Composable
 private fun SkinToneSurface(emoji: Emoji, onSelect: (String, Int) -> Unit) {
     Surface(
-        shape = RoundedCornerShape(12.dp),
+        shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surfaceContainer,
         shadowElevation = 8.dp,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)),

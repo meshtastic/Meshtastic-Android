@@ -16,11 +16,6 @@
  */
 package org.meshtastic.feature.settings.radio.channel
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -43,7 +38,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.runtime.toMutableStateList
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -290,21 +284,6 @@ private fun ChannelConfigScreen(
                     }
                 }
             }
-
-            AnimatedVisibility(
-                visible = maxChannels > settingsListInput.size,
-                modifier = Modifier.align(Alignment.BottomEnd),
-                enter =
-                slideInHorizontally(
-                    initialOffsetX = { it },
-                    animationSpec = tween(durationMillis = 600, easing = FastOutSlowInEasing),
-                ),
-                exit =
-                slideOutHorizontally(
-                    targetOffsetX = { it },
-                    animationSpec = tween(durationMillis = 600, easing = FastOutSlowInEasing),
-                ),
-            ) {}
         }
     }
 }

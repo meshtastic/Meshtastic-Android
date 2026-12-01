@@ -40,7 +40,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
@@ -150,7 +149,6 @@ import org.meshtastic.proto.ChannelSet
  * @param unreadCount The number of unread messages to display as a badge.
  * @param newestUnreadSender Display name of whoever sent the newest unread message, or null when there is none.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BoxScope.ScrollToBottomFab(
     coroutineScope: CoroutineScope,
@@ -342,7 +340,6 @@ sealed class MessageMenuAction {
  * @param selectedCount The number of currently selected messages.
  * @param onAction Callback for when a menu action is triggered.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ActionModeTopBar(selectedCount: Int, onAction: (MessageMenuAction) -> Unit) = TopAppBar(
     title = { Text(text = selectedCount.toString()) },
@@ -384,7 +381,6 @@ fun ActionModeTopBar(selectedCount: Int, onAction: (MessageMenuAction) -> Unit) 
  * @param channels The set of all channels, used for the [SecurityIcon].
  * @param channelIndexParam The specific channel index for the [SecurityIcon].
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MessageTopBar(
     title: String,
@@ -782,7 +778,6 @@ fun String.limitBytes(maxBytes: Int): String {
  * This uses [TopAppBar] rather than [SearchBar] because we're filtering within an existing conversation (contextual
  * search), not performing primary app-level navigation search.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MessageSearchBar(
     query: String,

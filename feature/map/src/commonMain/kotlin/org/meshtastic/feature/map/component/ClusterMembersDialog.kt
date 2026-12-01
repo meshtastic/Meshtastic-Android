@@ -19,7 +19,6 @@ package org.meshtastic.feature.map.component
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -73,14 +72,6 @@ private fun ClusterMemberRow(member: ClusterMemberEntry, onClick: () -> Unit) {
         leadingContent = member.node?.let { { NodeChip(node = it) } },
         headlineContent = { Text(member.title) },
         supportingContent = { if (member.subtitle.isNotBlank()) Text(member.subtitle) },
-        modifier =
-        Modifier.fillMaxWidth()
-            // A member with only one line of text lands under the minimum touch target without this.
-            .heightIn(min = MIN_TOUCH_TARGET.dp)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 4.dp),
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 8.dp, vertical = 4.dp),
     )
 }
-
-/** Material's minimum touch target, matching the 48dp the shared nav display uses. */
-private const val MIN_TOUCH_TARGET = 48

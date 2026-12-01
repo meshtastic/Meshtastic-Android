@@ -25,12 +25,10 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Card
@@ -103,7 +101,6 @@ fun ContactItem(
             .fillMaxWidth()
             .padding(horizontal = 8.dp, vertical = 4.dp)
             .semantics { contentDescription = shortName },
-        shape = RoundedCornerShape(12.dp),
         colors = colors,
         border = border,
     ) {
@@ -127,13 +124,10 @@ private fun ContactHeader(
             AssistChipDefaults.assistChipColors(labelColor = Color(it.first), containerColor = Color(it.second))
         } ?: AssistChipDefaults.assistChipColors()
 
-    Row(modifier = modifier.padding(0.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
         AssistChip(
             onClick = onNodeChipClick,
-            modifier =
-            Modifier.width(IntrinsicSize.Min).heightIn(min = 32.dp).semantics {
-                contentDescription = contact.shortName
-            },
+            modifier = Modifier.width(IntrinsicSize.Min).semantics { contentDescription = contact.shortName },
             label = {
                 Text(
                     text = contact.shortName,

@@ -29,12 +29,10 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -337,7 +335,7 @@ fun MessageItem(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                NodeChip(node = node, onClick = onClickChip, modifier = Modifier.heightIn(min = 28.dp))
+                NodeChip(node = node, onClick = onClickChip)
                 Text(
                     text = node.effectiveLongName,
                     modifier = Modifier.weight(1f, fill = false),
@@ -363,7 +361,7 @@ fun MessageItem(
     ) {
         Surface(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp),
-            shape = RoundedCornerShape(QUICK_REACTION_BAR_CORNER),
+            shape = MaterialTheme.shapes.largeIncreased,
             tonalElevation = 3.dp,
             shadowElevation = 2.dp,
         ) {
@@ -605,8 +603,6 @@ private val REPLY_SWIPE_THRESHOLD = 64.dp
 
 /** How far past the threshold the bubble may still be dragged, so the gesture has some give. */
 private const val REPLY_SWIPE_OVERDRAG = 1.5f
-
-private val QUICK_REACTION_BAR_CORNER = 20.dp
 
 /** Reply arrow revealed behind a bubble as it is dragged; [progress] runs 0..1 up to the commit threshold. */
 @Composable

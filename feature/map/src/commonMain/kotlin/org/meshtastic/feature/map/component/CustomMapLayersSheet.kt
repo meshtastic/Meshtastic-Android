@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -85,7 +84,6 @@ import org.meshtastic.feature.map.layers.opacityOf
 
 @Suppress("LongMethod", "ParameterNaming") // onAddLayerClicked is the established callback name used by both flavors
 @Composable
-@OptIn(ExperimentalMaterial3Api::class)
 fun CustomMapLayersSheet(
     mapLayers: List<MapLayerItem>,
     onToggleVisibility: (String) -> Unit,
@@ -160,7 +158,6 @@ fun CustomMapLayersSheet(
  * distinguishable from each other and from imported KML/GeoJSON files — they otherwise share a default name.
  */
 @Composable
-@OptIn(ExperimentalMaterial3Api::class)
 private fun MapLayerRow(
     layer: MapLayerItem,
     onToggleVisibility: (String) -> Unit,

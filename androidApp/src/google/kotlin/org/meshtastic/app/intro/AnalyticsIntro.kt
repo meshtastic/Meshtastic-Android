@@ -57,7 +57,6 @@ fun AnalyticsIntro(modifier: Modifier = Modifier) {
             textAlign = TextAlign.Center,
             text = stringResource(Res.string.analytics_platforms),
             style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurface,
         )
         AutoLinkText(
             text = stringResource(Res.string.firebase_link),

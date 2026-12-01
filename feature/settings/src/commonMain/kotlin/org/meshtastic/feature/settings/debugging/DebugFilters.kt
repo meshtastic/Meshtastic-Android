@@ -117,14 +117,13 @@ fun DebugPresetFilters(
     onFilterTextsChange: (List<String>) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val availableFilters =
-        presetFilters.filter { filter ->
-            logs.any { log ->
-                log.logMessage.contains(filter, ignoreCase = true) ||
-                    log.messageType.contains(filter, ignoreCase = true) ||
-                    log.formattedReceivedDate.contains(filter, ignoreCase = true)
-            }
+    val availableFilters = presetFilters.filter { filter ->
+        logs.any { log ->
+            log.logMessage.contains(filter, ignoreCase = true) ||
+                log.messageType.contains(filter, ignoreCase = true) ||
+                log.formattedReceivedDate.contains(filter, ignoreCase = true)
         }
+    }
     Column(modifier = modifier) {
         Text(
             text = stringResource(Res.string.debug_filter_preset_title),
@@ -237,10 +236,7 @@ fun DebugActiveFilters(
     if (filterTexts.isNotEmpty()) {
         Column(modifier = modifier) {
             Row(
-                modifier =
-                Modifier.fillMaxWidth()
-                    .padding(vertical = 2.dp)
-                    .background(colorScheme.background.copy(alpha = 1.0f)),
+                modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp).background(colorScheme.background),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
