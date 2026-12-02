@@ -16,14 +16,22 @@
  */
 package org.meshtastic.core.ui.util
 
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusManager
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+
+/** Requests focus once the next frame has laid out the target, which a request made during composition can precede. */
+suspend fun FocusRequester.requestFocusAfterLayout() {
+    withFrameNanos {}
+    requestFocus()
+}
 
 /**
  * Makes D-pad Up and Down move focus out of a component that would otherwise keep them: a dropdown anchor turns them

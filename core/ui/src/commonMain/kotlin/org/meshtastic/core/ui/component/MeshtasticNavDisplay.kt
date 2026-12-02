@@ -55,6 +55,7 @@ import org.meshtastic.core.navigation.MultiBackstack
 import org.meshtastic.core.navigation.rumViewName
 import org.meshtastic.core.repository.PlatformAnalytics
 import org.meshtastic.core.ui.util.LocalTvMode
+import org.meshtastic.core.ui.util.requestFocusAfterLayout
 
 /**
  * Shared [NavDisplay] wrapper that configures the standard Meshtastic entry decorators, scene strategies, and
@@ -138,7 +139,7 @@ private val TvEntryFocusDecorator =
         val requester = remember { FocusRequester() }
         // Not a focus target itself, so the request lands on the destination's first focusable child.
         Box(modifier = Modifier.focusRequester(requester)) { entry.Content() }
-        LaunchedEffect(Unit) { requester.requestFocus() }
+        LaunchedEffect(Unit) { requester.requestFocusAfterLayout() }
     }
 
 @OptIn(ExperimentalMaterial3AdaptiveApi::class, ExperimentalSharedTransitionApi::class)

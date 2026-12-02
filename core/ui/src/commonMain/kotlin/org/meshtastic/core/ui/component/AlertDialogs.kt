@@ -51,6 +51,7 @@ import org.meshtastic.core.resources.okay
 import org.meshtastic.core.ui.theme.link
 import org.meshtastic.core.ui.util.LocalTvMode
 import org.meshtastic.core.ui.util.annotatedStringFromHtml
+import org.meshtastic.core.ui.util.requestFocusAfterLayout
 
 /** The confirm and dismiss buttons of a [MeshtasticDialog], for tests that cannot match their resolved labels. */
 const val DIALOG_CONFIRM_BUTTON_TAG = "dialog_confirm_button"
@@ -139,7 +140,7 @@ fun MeshtasticDialog(
                 ) {
                     Text(text = dismissButtonText ?: stringResource(Res.string.cancel))
                 }
-                if (tvMode) LaunchedEffect(Unit) { initialFocus.requestFocus() }
+                if (tvMode) LaunchedEffect(Unit) { initialFocus.requestFocusAfterLayout() }
             }
         },
         confirmButton = {
@@ -155,7 +156,7 @@ fun MeshtasticDialog(
                 ) {
                     Text(text = confirmButtonText ?: stringResource(Res.string.okay))
                 }
-                if (focusConfirm) LaunchedEffect(Unit) { initialFocus.requestFocus() }
+                if (focusConfirm) LaunchedEffect(Unit) { initialFocus.requestFocusAfterLayout() }
             }
         },
         title = {

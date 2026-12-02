@@ -48,6 +48,7 @@ import org.meshtastic.core.ui.icon.KeyboardArrowDown
 import org.meshtastic.core.ui.icon.KeyboardArrowUp
 import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.core.ui.util.LocalTvMode
+import org.meshtastic.core.ui.util.requestFocusAfterLayout
 import org.meshtastic.proto.ChannelSettings
 import org.meshtastic.proto.Config
 
@@ -83,8 +84,8 @@ internal fun ChannelCard(
         // one instead, falling back to the other arrow when it has reached an end of the list.
         LaunchedEffect(focusAfterMove) {
             when (focusAfterMove) {
-                MoveDirection.Up -> if (canMoveUp) upFocus.requestFocus() else downFocus.requestFocus()
-                MoveDirection.Down -> if (canMoveDown) downFocus.requestFocus() else upFocus.requestFocus()
+                MoveDirection.Up -> (if (canMoveUp) upFocus else downFocus).requestFocusAfterLayout()
+                MoveDirection.Down -> (if (canMoveDown) downFocus else upFocus).requestFocusAfterLayout()
                 null -> return@LaunchedEffect
             }
             currentOnFocusMove()
