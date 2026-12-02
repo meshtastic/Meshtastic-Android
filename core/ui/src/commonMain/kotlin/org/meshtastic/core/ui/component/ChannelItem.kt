@@ -50,8 +50,8 @@ import org.meshtastic.core.ui.theme.AppTheme
  * A channel row: its index, [title] and the trailing [content], with optional [supportingContent] under them inside the
  * same card.
  *
- * The card is a button for [onClick] unless a [selection] is given. With a [selection] the card is one checkbox, so the
- * index badge is not a separate click target and [onClick] is unused.
+ * The card is a button for [onClick] unless a [selection] is given, in which case it is one checkbox and [onClick] is
+ * unused. Either way the index badge is part of the card, not a separate click target.
  */
 @Composable
 fun ChannelItem(
@@ -70,15 +70,7 @@ fun ChannelItem(
     val body: @Composable () -> Unit = {
         Column(modifier = Modifier.padding(vertical = 4.dp, horizontal = 4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (selection == null) {
-                    AssistChip(
-                        onClick = onClick,
-                        enabled = enabled,
-                        label = { Text(text = "$index", color = fontColor) },
-                    )
-                } else {
-                    ChannelIndexBadge(index = index, color = fontColor)
-                }
+                ChannelIndexBadge(index = index, color = fontColor)
                 Text(
                     text = title,
                     modifier = Modifier.weight(1f),
@@ -125,7 +117,7 @@ fun ChannelItem(
  */
 @Immutable class ChannelItemSelection(val selected: Boolean, val onSelectedChange: (Boolean) -> Unit)
 
-/** The index chip without a click action, laid out like an [AssistChip] so a selectable row looks like the others. */
+/** The index chip without a click action, laid out like an [AssistChip] inside the card's single target. */
 @Composable
 private fun ChannelIndexBadge(index: Int, color: Color) {
     Surface(

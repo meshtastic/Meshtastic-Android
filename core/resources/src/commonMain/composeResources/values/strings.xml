@@ -2494,7 +2494,6 @@
     <string name="unmonitored_or_infrastructure">Unmonitored or Infrastructure</string>
     <string name="unmute">Unmute</string>
     <string name="unmute_selected">Unmute selected</string>
-    <string name="unpin_selected">Unpin</string>
     <string name="unrecognized">Unrecognized</string>
     <string name="unset">Unset - 0</string>
     <string name="unsupported_device">This device isn't supported</string>
