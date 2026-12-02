@@ -555,7 +555,7 @@ class MetricsViewModelTest {
     }
 
     @Test
-    fun `deleteTelemetry deletes the entry for the route node, then the manually chosen node`() =
+    fun `deleteTelemetry deletes the entry for the route node and then the manually chosen node`() =
         runTest(testDispatcher) {
             val telemetry = Telemetry.Builder().also { wb -> wb.time = 1 }.build()
             everySuspend { meshLogRepository.deleteTelemetryLog(any(), any()) } returns Unit
