@@ -40,12 +40,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.ColorPainter
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.model.schemaLabelRes
 import org.meshtastic.core.ui.theme.AppTheme
+import org.meshtastic.core.ui.util.LocalTvMode
+import org.meshtastic.core.ui.util.verticalDpadMovesFocus
 import kotlin.enums.enumEntries
 import kotlin.jvm.JvmName
 
@@ -180,7 +183,9 @@ fun <T> DropDownPreference(
             OutlinedTextField(
                 label = { Text(text = title) },
                 modifier =
-                Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, enabled),
+                Modifier.fillMaxWidth()
+                    .verticalDpadMovesFocus(LocalTvMode.current, LocalFocusManager.current)
+                    .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, enabled),
                 readOnly = true,
                 value = currentItem?.label ?: "",
                 onValueChange = {},
