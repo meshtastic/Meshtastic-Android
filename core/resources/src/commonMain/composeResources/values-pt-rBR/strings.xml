@@ -167,7 +167,6 @@
     <string name="debug_default_search">Pesquisar nos logs…</string>
     <string name="debug_filter_add">Adicionar filtro</string>
     <string name="debug_filter_clear">Limpar todos os filtros</string>
-    <string name="debug_filter_included">Filtro incluído</string>
     <string name="debug_filters">Filtros</string>
     <string name="debug_logs_export">Exportar Logs</string>
     <string name="debug_panel">Painel de depuração</string>
@@ -576,7 +575,6 @@
     <string name="security_icon_secure">Seguro</string>
     <string name="security_icon_warning_precise_mqtt">Atenção: Inseguro, Localização Precisa &amp; MQTT Uplink</string>
     <string name="select_all">Selecionar tudo</string>
-    <string name="selected_map_type">Tipo de Mapa Selecionado</string>
     <string name="send">Enviar</string>
     <!-- SERIAL -->
     <string name="serial">Serial</string>

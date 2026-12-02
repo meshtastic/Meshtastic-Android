@@ -286,7 +286,6 @@
     <string name="debug_filter_add">添加筛选条件</string>
     <string name="debug_filter_add_custom">添加过滤器</string>
     <string name="debug_filter_clear">清除所有筛选条件</string>
-    <string name="debug_filter_included">筛选已包含</string>
     <string name="debug_filter_preset_title">重置筛选</string>
     <string name="debug_filters">筛选器</string>
     <string name="debug_logcat_empty">没有应用日志可以显示</string>
@@ -401,7 +400,6 @@
     <string name="discovery_session_detail">会话详情</string>
     <string name="discovery_shifting_to">正在切换至 %1$s</string>
     <string name="discovery_start_scan">开始扫描</string>
-    <string name="discovery_start_scan_disabled">开始扫描按钮处于不可点击状态 %1$s</string>
     <string name="discovery_start_scan_reason_24ghz_unsupported">无线电硬件不支持 2.4 GHz 频段</string>
     <string name="discovery_start_scan_reason_no_presets">未选择任何预设</string>
     <string name="discovery_start_scan_reason_not_connected">设备未连接</string>
@@ -424,7 +422,6 @@
     <string name="discovery_stat_preset_results">预设结果</string>
     <string name="discovery_stat_presets_scanned">已扫描的预设</string>
     <string name="discovery_stat_rf_health">射频健康状况</string>
-    <string name="discovery_stat_selected">选择</string>
     <string name="discovery_stat_sensor_pkts">传感器数据包</string>
     <string name="discovery_stat_session_overview">会话概览</string>
     <string name="discovery_stat_status">状态</string>
@@ -433,7 +430,6 @@
     <string name="discovery_stat_total_messages">消息数</string>
     <string name="discovery_stat_total_unique_nodes">独立节点数量</string>
     <string name="discovery_stat_unique_nodes">独立节点</string>
-    <string name="discovery_stat_unselected">未选择</string>
     <string name="discovery_stop_scan">停止扫描</string>
     <string name="discovery_summary_not_available">AI 分析不可用</string>
     <string name="discovery_time_remaining">%1$s 剩余时间</string>
@@ -1369,7 +1365,6 @@
     <string name="select">选择</string>
     <string name="select_all">选择全部</string>
     <string name="selected">选择</string>
-    <string name="selected_map_type">所选地图类型</string>
     <string name="send">传送</string>
     <!-- SERIAL -->
     <string name="serial">串口</string>

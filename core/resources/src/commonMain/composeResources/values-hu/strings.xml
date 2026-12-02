@@ -161,7 +161,6 @@
     <string name="debug_export_success">%1$d napló exportálva</string>
     <string name="debug_filter_add">Szűrő hozzáadása</string>
     <string name="debug_filter_clear">Összes szűrő törlése</string>
-    <string name="debug_filter_included">Szűrő hozzáadva</string>
     <string name="debug_filters">Szűrők</string>
     <string name="debug_logs_export">Naplók exportálása</string>
     <string name="debug_panel">Hibakereső panel</string>
@@ -207,7 +206,6 @@
     <string name="discovery_stat_date">Dátum</string>
     <string name="discovery_stat_direct">Közvetlen</string>
     <string name="discovery_stat_messages">Üzenetek</string>
-    <string name="discovery_stat_selected">Kijelölve</string>
     <string name="disk_free_indexed">Szabad lemezterület %1$d</string>
     <string name="display">Kijelző</string>
     <!-- DISTANCE -->
@@ -656,7 +654,6 @@
     <string name="security_icon_warning_precise_mqtt">Figyelmeztetés: Nem biztonságos, pontos helyadatok és MQTT feltöltés</string>
     <string name="select_all">Összes kijelölése</string>
     <string name="selected">Kijelölve</string>
-    <string name="selected_map_type">Kiválasztott térképtípus</string>
     <string name="send">Küldeni</string>
     <!-- SERIAL -->
     <string name="serial">Soros port</string>

@@ -259,7 +259,6 @@
     <string name="debug_filter_add">Добавяне на филтър</string>
     <string name="debug_filter_add_custom">Добавяне на персонализиран филтър</string>
     <string name="debug_filter_clear">Изчистване на всички филтри</string>
-    <string name="debug_filter_included">Филтъра включва</string>
     <string name="debug_filter_preset_title">Предварително зададени филтри</string>
     <string name="debug_filters">Филтри</string>
     <string name="debug_logcat_refresh">Опресняване</string>
@@ -336,7 +335,6 @@
     <string name="discovery_scan_failed">Сканирането не е успешно: %1$s</string>
     <string name="discovery_scan_history">История на сканирането</string>
     <string name="discovery_scan_progress">Напредък на сканирането</string>
-    <string name="discovery_start_scan_disabled">Бутонът за стартиране на сканиране е деактивиран. %1$s</string>
     <string name="discovery_start_scan_reason_24ghz_unsupported">радио хардуерът не поддържа 2.4 GHz</string>
     <string name="discovery_start_scan_reason_not_connected">устройството не е свързано</string>
     <string name="discovery_stat_analysis">Анализ</string>
@@ -350,7 +348,6 @@
     <string name="discovery_stat_online_total_nodes">Онлайн / Общо възли</string>
     <string name="discovery_stat_packets_rx">Пакети RX</string>
     <string name="discovery_stat_packets_tx">Пакети TX</string>
-    <string name="discovery_stat_selected">Избрани</string>
     <string name="discovery_stat_status">Статус</string>
     <string name="discovery_stat_total_messages">Общо съобщения</string>
     <string name="discovery_stat_total_unique_nodes">Общо уникални възли</string>
@@ -1225,7 +1222,6 @@
     <string name="select">Изберете</string>
     <string name="select_all">Избери всички</string>
     <string name="selected">Избрани</string>
-    <string name="selected_map_type">Избран тип на картата</string>
     <string name="send">Изпрати</string>
     <!-- SERIAL -->
     <string name="serial">Серийна</string>

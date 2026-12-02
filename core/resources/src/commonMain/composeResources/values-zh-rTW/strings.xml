@@ -307,7 +307,6 @@ You can find detailed instructions and documentation on the official Meshtastic 
     <string name="debug_filter_add">增加篩選條件</string>
     <string name="debug_filter_add_custom">新增自訂篩選條件</string>
     <string name="debug_filter_clear">清除所有篩選</string>
-    <string name="debug_filter_included">包含篩選器</string>
     <string name="debug_filter_preset_title">預設篩選條件</string>
     <string name="debug_filters">篩選</string>
     <string name="debug_logcat_refresh">重新整理</string>
@@ -372,7 +371,6 @@ You can find detailed instructions and documentation on the official Meshtastic 
     <string name="discovery_stat_direct">直線</string>
     <string name="discovery_stat_mesh">網狀網路 (Mesh)</string>
     <string name="discovery_stat_messages">訊息</string>
-    <string name="discovery_stat_selected">已選取</string>
     <string name="disk_free_indexed">硬碟可用空間：%1$d</string>
     <string name="display">顯示</string>
     <string name="display_config">裝置列表</string>
@@ -1173,7 +1171,6 @@ You can find detailed instructions and documentation on the official Meshtastic 
     <string name="select">選擇</string>
     <string name="select_all">選擇全部</string>
     <string name="selected">已選取</string>
-    <string name="selected_map_type">已選擇的地圖類型</string>
     <string name="send">傳送</string>
     <!-- SERIAL -->
     <string name="serial">序列埠</string>

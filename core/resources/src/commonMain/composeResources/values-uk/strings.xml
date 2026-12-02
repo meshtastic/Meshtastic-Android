@@ -211,7 +211,6 @@
     <string name="debug_filter_add">Додати фільтр</string>
     <string name="debug_filter_add_custom">Додати свій фільтр</string>
     <string name="debug_filter_clear">Очистити всі фільтри</string>
-    <string name="debug_filter_included">Фільтр включено</string>
     <string name="debug_filter_preset_title">Готові фільтри</string>
     <string name="debug_filters">Фільтри</string>
     <string name="debug_logcat_refresh">Оновити</string>
@@ -285,7 +284,6 @@
     <string name="discovery_stat_direct">Прямий</string>
     <string name="discovery_stat_messages">Повідомлення</string>
     <string name="discovery_stat_online_total_nodes">Онлайн / Всього вузлів</string>
-    <string name="discovery_stat_selected">Вибраний</string>
     <string name="discovery_stat_status">Статус</string>
     <string name="discovery_stop_scan">Зупинити сканування</string>
     <string name="discovery_time_remaining">%1$s залишилось</string>
