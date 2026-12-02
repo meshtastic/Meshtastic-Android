@@ -25,7 +25,6 @@ import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -36,8 +35,8 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration.Companion.seconds
 
 /**
- * On a TV, gives a screen's list (or its first row) the focus when the screen opens, so a remote user lands there
- * rather than on a top-bar action, and returns to the row last used when coming back. A no-op off a TV.
+ * On a TV, gives a screen's first list row the focus when the screen opens, so a remote user lands there rather than on
+ * a top-bar action. Apply the result to that row. A no-op off a TV.
  *
  * Rows often load after the screen opens, so the request repeats each frame until the target holds focus, then stops
  * for good; it also gives up after [ENTRY_FOCUS_WINDOW], so it cannot keep pulling focus from a user who has moved on.
@@ -56,7 +55,7 @@ fun rememberTvListEntryFocus(): Modifier {
             }
         }
     }
-    return Modifier.onFocusChanged { if (it.hasFocus) entry.landed = true }.focusRequester(requester).focusRestorer()
+    return Modifier.onFocusChanged { if (it.hasFocus) entry.landed = true }.focusRequester(requester)
 }
 
 private class ListEntryFocus {
