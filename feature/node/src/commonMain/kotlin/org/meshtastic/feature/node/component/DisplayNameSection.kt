@@ -37,7 +37,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.stringResource
@@ -64,7 +63,6 @@ fun DisplayNameSection(node: Node, onSaveDisplayName: (Int, String) -> Unit, mod
                 text = stringResource(Res.string.display_name),
                 style = MaterialTheme.typography.titleMediumEmphasized,
                 color = MaterialTheme.colorScheme.primary,
-                fontWeight = FontWeight.Bold,
             )
 
             Spacer(Modifier.height(16.dp))

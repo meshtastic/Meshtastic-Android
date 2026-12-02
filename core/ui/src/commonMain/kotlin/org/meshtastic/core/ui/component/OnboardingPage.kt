@@ -37,7 +37,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.StringResource
@@ -53,7 +52,7 @@ fun OnboardingPageHeader(headline: String, body: String, modifier: Modifier = Mo
     Column(modifier = modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
             text = headline,
-            style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.Bold),
+            style = MaterialTheme.typography.headlineLargeEmphasized,
             textAlign = TextAlign.Center,
         )
         Spacer(modifier = Modifier.padding(top = 16.dp))
@@ -108,7 +107,7 @@ fun OnboardingFeatureRow(feature: OnboardingFeature, modifier: Modifier = Modifi
             feature.titleRes?.let { titleRes ->
                 Text(
                     text = stringResource(titleRes),
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                    style = MaterialTheme.typography.titleMediumEmphasized,
                 )
             }
             Text(

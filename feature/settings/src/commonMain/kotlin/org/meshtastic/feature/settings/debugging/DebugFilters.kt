@@ -43,7 +43,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
@@ -117,19 +116,17 @@ fun DebugPresetFilters(
     onFilterTextsChange: (List<String>) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val availableFilters =
-        presetFilters.filter { filter ->
-            logs.any { log ->
-                log.logMessage.contains(filter, ignoreCase = true) ||
-                    log.messageType.contains(filter, ignoreCase = true) ||
-                    log.formattedReceivedDate.contains(filter, ignoreCase = true)
-            }
+    val availableFilters = presetFilters.filter { filter ->
+        logs.any { log ->
+            log.logMessage.contains(filter, ignoreCase = true) ||
+                log.messageType.contains(filter, ignoreCase = true) ||
+                log.formattedReceivedDate.contains(filter, ignoreCase = true)
         }
+    }
     Column(modifier = modifier) {
         Text(
             text = stringResource(Res.string.debug_filter_preset_title),
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.Bold,
+            style = MaterialTheme.typography.bodyMediumEmphasized,
             modifier = Modifier.padding(vertical = 4.dp),
         )
         FlowRow(
@@ -183,11 +180,7 @@ fun DebugFilterBar(
         Box {
             TextButton(onClick = { showFilterMenu = !showFilterMenu }) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = stringResource(Res.string.debug_filters),
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Bold,
-                    )
+                    Text(text = stringResource(Res.string.debug_filters))
                     Icon(
                         imageVector =
                         if (filterTexts.isNotEmpty()) {
@@ -246,8 +239,7 @@ fun DebugActiveFilters(
             ) {
                 Text(
                     text = stringResource(Res.string.debug_active_filters),
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.bodyMediumEmphasized,
                 )
                 TextButton(
                     onClick = {

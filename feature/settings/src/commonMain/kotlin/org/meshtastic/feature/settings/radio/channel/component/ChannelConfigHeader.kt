@@ -20,11 +20,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.sp
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.channels
@@ -42,9 +42,12 @@ internal fun ChannelConfigHeader(frequency: Float, slot: Int, isAutoSlot: Boolea
     ) {
         PreferenceCategory(text = stringResource(Res.string.channels))
         Column {
-            Text(text = "${stringResource(Res.string.freq)}: ${frequency}MHz", fontSize = 11.sp)
+            Text(
+                text = "${stringResource(Res.string.freq)}: ${frequency}MHz",
+                style = MaterialTheme.typography.labelSmall,
+            )
             val auto = if (isAutoSlot) " (${stringResource(Res.string.slot_auto)})" else ""
-            Text(text = "${stringResource(Res.string.slot)}: $slot$auto", fontSize = 11.sp)
+            Text(text = "${stringResource(Res.string.slot)}: $slot$auto", style = MaterialTheme.typography.labelSmall)
         }
     }
 }

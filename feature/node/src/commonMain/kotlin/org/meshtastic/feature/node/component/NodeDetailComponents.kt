@@ -47,7 +47,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
@@ -77,9 +76,8 @@ internal fun SectionCard(
             ) {
                 Text(
                     text = stringResource(title),
-                    style = MaterialTheme.typography.titleLarge,
+                    style = MaterialTheme.typography.titleLargeEmphasized,
                     color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.Bold,
                     modifier =
                     Modifier.weight(1f).padding(vertical = 8.dp).semantics {
                         heading()
@@ -98,7 +96,7 @@ internal fun InfoItem(
     value: String,
     icon: ImageVector,
     modifier: Modifier = Modifier,
-    valueStyle: TextStyle = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+    valueStyle: TextStyle = MaterialTheme.typography.titleMediumEmphasized,
     valueColor: Color = MaterialTheme.colorScheme.onSurface,
     iconTint: Color = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f),
     iconSize: Dp = 14.dp,
@@ -121,7 +119,7 @@ internal fun InfoItem(
     label: String,
     value: String,
     modifier: Modifier = Modifier,
-    valueStyle: TextStyle = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+    valueStyle: TextStyle = MaterialTheme.typography.titleMediumEmphasized,
     valueColor: Color = MaterialTheme.colorScheme.onSurface,
     onClick: (() -> Unit)? = null,
     icon: @Composable () -> Unit,
@@ -153,9 +151,8 @@ internal fun InfoItem(
             Spacer(Modifier.width(6.dp))
             Text(
                 text = label,
-                style = MaterialTheme.typography.labelSmall,
+                style = MaterialTheme.typography.labelSmallEmphasized,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontWeight = FontWeight.Bold,
             )
         }
         Spacer(Modifier.height(4.dp))

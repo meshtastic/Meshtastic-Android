@@ -331,7 +331,7 @@ private fun ChirpyChip(modifier: Modifier = Modifier) {
             Spacer(modifier = Modifier.width(4.dp))
             Text(
                 text = stringResource(CoreRes.string.chirpy),
-                fontSize = MaterialTheme.typography.labelLarge.fontSize,
+                style = MaterialTheme.typography.labelLarge,
                 textAlign = TextAlign.Center,
                 maxLines = 1,
             )

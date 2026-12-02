@@ -55,7 +55,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import co.touchlab.kermit.Logger
 import kotlinx.coroutines.launch
@@ -402,8 +401,8 @@ private fun ModemPresetInfo(modemPresetName: String, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f).padding(16.dp)) {
-            Text(text = stringResource(Res.string.modem_preset), fontSize = 16.sp)
-            Text(text = modemPresetName, fontSize = 14.sp)
+            Text(text = stringResource(Res.string.modem_preset), style = MaterialTheme.typography.bodyLarge)
+            Text(text = modemPresetName, style = MaterialTheme.typography.bodyMedium)
         }
         Spacer(modifier = Modifier.width(16.dp))
         Icon(

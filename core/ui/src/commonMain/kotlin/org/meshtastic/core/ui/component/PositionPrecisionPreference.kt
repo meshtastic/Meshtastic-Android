@@ -114,7 +114,7 @@ fun PositionPrecisionPreference(
                 Text(
                     text = "± ${precisionMeters?.toDistanceString(unit).orEmpty()}",
                     modifier = Modifier.padding(bottom = 16.dp),
-                    fontSize = MaterialTheme.typography.bodyLarge.fontSize,
+                    style = MaterialTheme.typography.bodyLarge,
                     overflow = TextOverflow.Ellipsis,
                     maxLines = 1,
                 )

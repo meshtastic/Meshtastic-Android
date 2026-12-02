@@ -1025,8 +1025,7 @@ private fun MentionSuggestions(suggestions: List<MentionCandidate>, onPick: (Men
                 ) {
                     Text(
                         text = candidate.shortName,
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.labelLargeEmphasized,
                     )
                     Text(
                         text = candidate.longName,

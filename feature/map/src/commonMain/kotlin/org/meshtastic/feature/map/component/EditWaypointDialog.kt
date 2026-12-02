@@ -418,7 +418,7 @@ private fun GeofenceSection(
     Column(modifier = Modifier.fillMaxWidth()) {
         Text(
             text = stringResource(Res.string.geofence),
-            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+            style = MaterialTheme.typography.titleMediumEmphasized,
         )
         Spacer(modifier = Modifier.size(4.dp))
         Text(stringResource(Res.string.geofence_radius), style = MaterialTheme.typography.bodyMedium)
