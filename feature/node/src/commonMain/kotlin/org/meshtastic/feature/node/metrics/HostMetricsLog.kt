@@ -118,6 +118,7 @@ fun HostMetricsLogScreen(viewModel: MetricsViewModel, onNavigateUp: () -> Unit, 
                         telemetry = telemetry,
                         isSelected = telemetry.time.toDouble() == selectedX,
                         onClick = { onCardClick(telemetry.time.toDouble()) },
+                        onDelete = { viewModel.deleteTelemetry(telemetry) },
                     )
                 }
             }
@@ -127,7 +128,7 @@ fun HostMetricsLogScreen(viewModel: MetricsViewModel, onNavigateUp: () -> Unit, 
 
 /** A selectable card summarising a single host metrics telemetry snapshot. */
 @Composable
-private fun HostMetricsCard(telemetry: Telemetry, isSelected: Boolean, onClick: () -> Unit) {
+internal fun HostMetricsCard(telemetry: Telemetry, isSelected: Boolean, onClick: () -> Unit, onDelete: () -> Unit) {
     val hostMetrics = telemetry.host_metrics
     val time = DateFormatter.formatDateTime(telemetry.time.toLong() * MS_PER_SEC)
     var expanded by remember { mutableStateOf(false) }
@@ -157,7 +158,12 @@ private fun HostMetricsCard(telemetry: Telemetry, isSelected: Boolean, onClick: 
         ) {
             HostMetricsCardContent(time = time, hostMetrics = hostMetrics)
         }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) { DeleteItem { expanded = false } }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            DeleteItem {
+                onDelete()
+                expanded = false
+            }
+        }
     }
 }
 

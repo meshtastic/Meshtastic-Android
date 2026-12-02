@@ -51,6 +51,7 @@ import org.meshtastic.proto.Data
 import org.meshtastic.proto.DeviceMetrics
 import org.meshtastic.proto.EnvironmentMetrics
 import org.meshtastic.proto.FromRadio
+import org.meshtastic.proto.HostMetrics
 import org.meshtastic.proto.LocalStats
 import org.meshtastic.proto.MeshPacket
 import org.meshtastic.proto.PortNum
@@ -189,6 +190,41 @@ abstract class CommonMeshLogRepositoryTest {
 
         val logs = repository.getAllLogsUnbounded().first()
         assertTrue(logs.isEmpty())
+    }
+
+    @Test
+    fun `deleteTelemetryLog deletes only the local node log behind that telemetry`() = runTest(testDispatcher) {
+        val localNodeNum = 999
+        every { nodeInfoReadDataSource.myNodeInfoFlow() } returns
+            MutableStateFlow(
+                MyNodeEntity(
+                    myNodeNum = localNodeNum,
+                    model = "model",
+                    firmwareVersion = "1.0",
+                    minAppVersion = 0,
+                    hasWifi = false,
+                ),
+            )
+        fun hostLog(uuid: String, uptime: Int, secondsAgo: Int) = telemetryLog(
+            uuid = uuid,
+            nodeNum = MeshLog.NODE_NUM_LOCAL,
+            telemetry =
+            Telemetry.Builder()
+                .also { wb ->
+                    wb.time = nowSeconds.toInt() - secondsAgo
+                    wb.host_metrics = HostMetrics.Builder().also { it.uptime_seconds = uptime }.build()
+                }
+                .build(),
+            receivedDate = nowMillis - secondsAgo * 1000L,
+        )
+        listOf(hostLog("older", uptime = 10, secondsAgo = 120), hostLog("newer", uptime = 20, secondsAgo = 60))
+            .forEach { repository.insert(it) }
+        val shown =
+            repository.getTelemetryFrom(localNodeNum).first().single { it.host_metrics?.uptime_seconds == 10 }
+
+        repository.deleteTelemetryLog(localNodeNum, shown)
+
+        assertEquals(listOf("newer"), repository.getAllLogsUnbounded().first().map { it.uuid })
     }
 
     @Test

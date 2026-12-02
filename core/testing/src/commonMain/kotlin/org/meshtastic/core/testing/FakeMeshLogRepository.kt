@@ -115,6 +115,12 @@ class FakeMeshLogRepository :
         logsFlow.value = logsFlow.value.filterNot { it.fromNum == nodeNum && it.portNum == portNum }
     }
 
+    val deletedTelemetryLogs = mutableListOf<Pair<Int, Telemetry>>()
+
+    override suspend fun deleteTelemetryLog(nodeNum: Int, telemetry: Telemetry) {
+        deletedTelemetryLogs += nodeNum to telemetry
+    }
+
     override suspend fun deleteLocalStatsLogs(nodeNum: Int) {
         lastDeletedLocalStatsNodeNum = nodeNum
         logsFlow.value =

@@ -223,6 +223,19 @@ open class MeshLogRepositoryImpl(
         Unit
     }
 
+    /** Matches on the parsed value, so [telemetry] must come from [getTelemetryFrom] for the same [nodeNum]. */
+    override suspend fun deleteTelemetryLog(nodeNum: Int, telemetry: Telemetry) = withContext(dispatchers.io) {
+        val myNodeNum = nodeInfoReadDataSource.myNodeInfoFlow().firstOrNull()?.myNodeNum
+        val logId = if (nodeNum == myNodeNum) MeshLog.NODE_NUM_LOCAL else nodeNum
+        dbManager.withDb { selectedDb ->
+            val dao = selectedDb.meshLogDao()
+            dao.getLogsSnapshot(logId, PortNum.TELEMETRY_APP.value, DEFAULT_MAX_LOGS)
+                .firstOrNull { parseTelemetryLog(it.asExternalModel()) == telemetry }
+                ?.let { dao.deleteLog(it.uuid) }
+        }
+        Unit
+    }
+
     /**
      * Deletes only local stats telemetry logs for [nodeNum], preserving other telemetry types. The bounded keyset scan
      * and atomic deletion remain under one manager-tracked database lease, while protobuf parsing runs on the compute
