@@ -18,15 +18,20 @@
 
 package org.meshtastic.core.ui.component
 
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -46,6 +51,7 @@ import org.meshtastic.core.ui.icon.Android
 import org.meshtastic.core.ui.icon.ChevronRight
 import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.core.ui.theme.AppTheme
+import org.meshtastic.core.ui.util.LocalTvMode
 import org.meshtastic.core.ui.util.createClipEntry
 
 /**
@@ -146,6 +152,11 @@ fun BasicListItem(
     onLongClickLabel: String? = null,
 ) {
     if (onClick != null) {
+        val interactionSource = remember { MutableInteractionSource() }
+        val focused by interactionSource.collectIsFocusedAsState()
+        // A focus ring is lost on a full-width row read from a sofa; a TV list fills the focused row instead.
+        val containerColor =
+            if (LocalTvMode.current && focused) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent
         ListItem(
             onClick = onClick,
             modifier = modifier,
@@ -153,7 +164,8 @@ fun BasicListItem(
             onLongClick = onLongClick,
             onLongClickLabel = onLongClickLabel,
             shapes = ListItemDefaults.shapes(shape = RectangleShape),
-            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+            colors = ListItemDefaults.colors(containerColor = containerColor),
+            interactionSource = interactionSource,
             leadingContent = leadingIcon.icon(leadingIconTint),
             trailingContent = trailingContent,
             supportingContent = supportingText?.let { { Text(text = it, color = supportingTextColor) } },
