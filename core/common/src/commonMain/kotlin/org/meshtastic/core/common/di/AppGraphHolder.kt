@@ -20,7 +20,8 @@ import kotlin.concurrent.Volatile
 
 /**
  * Holds the running app's Metro dependency graph for code the graph does not construct (Android framework classes,
- * composables, Glance widgets). The app entry point sets it once at startup and clears it on shutdown.
+ * Glance widgets, workers) and for composition-root glue. Composables get their dependencies through ViewModels, not
+ * from here. The app entry point sets it once at startup and clears it on shutdown.
  */
 object AppGraphHolder {
     @Volatile var graph: Any? = null

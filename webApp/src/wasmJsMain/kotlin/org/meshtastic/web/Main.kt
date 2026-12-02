@@ -186,9 +186,8 @@ private fun AppShellServices(uiViewModel: UIViewModel) {
 @Suppress("ViewModelForwarding")
 @Composable
 private fun ThemeAndContent(uiViewModel: UIViewModel) {
-    val uiPrefs = remember { graphAccessor<WebAppAccessors>().uiPrefs }
-    val themePref by uiPrefs.theme.collectAsState(initial = -1)
-    val languagePref by uiPrefs.locale.collectAsState(initial = "")
+    val themePref by uiViewModel.theme.collectAsState()
+    val languagePref by uiViewModel.locale.collectAsState()
     chooseLanguage(languagePref)
 
     val multiBackstack = rememberMultiBackstack(startDestination(uiViewModel.currentDeviceAddressFlow.value))

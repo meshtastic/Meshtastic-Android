@@ -42,12 +42,15 @@ import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.onEach
 import org.jetbrains.compose.resources.StringResource
 import org.meshtastic.core.common.util.CommonUri
+import org.meshtastic.core.common.util.LocaleUnitsProvider
+import org.meshtastic.core.common.util.MeasurementSystem
 import org.meshtastic.core.model.EventFirmwareEdition
 import org.meshtastic.core.model.MeshActivity
 import org.meshtastic.core.model.MyNodeInfo
 import org.meshtastic.core.model.TracerouteMapAvailability
 import org.meshtastic.core.model.asDeviceVersion
 import org.meshtastic.core.model.evaluateTracerouteMapAvailability
+import org.meshtastic.core.model.noiseFloorOrNull
 import org.meshtastic.core.model.service.TracerouteResponse
 import org.meshtastic.core.model.util.MESHTASTIC_HOST
 import org.meshtastic.core.model.util.dispatchMeshtasticUri
@@ -63,6 +66,7 @@ import org.meshtastic.core.repository.MeshNotificationManager
 import org.meshtastic.core.repository.NodeRepository
 import org.meshtastic.core.repository.NodeRestartTracker
 import org.meshtastic.core.repository.PacketRepository
+import org.meshtastic.core.repository.RadioConfigRepository
 import org.meshtastic.core.repository.RadioController
 import org.meshtastic.core.repository.RadioInterfaceService
 import org.meshtastic.core.repository.ServiceRepository
@@ -79,6 +83,7 @@ import org.meshtastic.core.ui.util.ComposableContent
 import org.meshtastic.core.ui.util.SnackbarManager
 import org.meshtastic.proto.ChannelSet
 import org.meshtastic.proto.ClientNotification
+import org.meshtastic.proto.Config.LoRaConfig.ModemPreset
 import org.meshtastic.proto.SharedContact
 import org.meshtastic.sdk.ConnectionState
 
@@ -108,6 +113,8 @@ class UIViewModel(
     val alertManager: AlertManager,
     val snackbarManager: SnackbarManager,
     nodeRestartTracker: NodeRestartTracker,
+    radioConfigRepository: RadioConfigRepository,
+    localeUnitsProvider: LocaleUnitsProvider,
 ) : ViewModel() {
 
     /** True while the connected node is expected to be mid-restart (reboot-applying config save or reboot command). */
@@ -157,6 +164,21 @@ class UIViewModel(
     }
 
     val theme: StateFlow<Int> = uiPrefs.theme
+
+    val locale: StateFlow<String> = uiPrefs.locale
+
+    val measurementSystem: StateFlow<MeasurementSystem> = localeUnitsProvider.measurementSystem
+
+    /** The connected device's active modem preset; distinct so it only changes when the preset itself does. */
+    val modemPreset: StateFlow<ModemPreset?> =
+        radioConfigRepository.localConfigFlow
+            .map { it.lora?.modem_preset }
+            .distinctUntilChanged()
+            .stateInWhileSubscribed(initialValue = null)
+
+    /** The connected device's own noise floor in dBm, null until it reports one. */
+    val noiseFloor: StateFlow<Int?> =
+        nodeDB.localStats.map { it.noiseFloorOrNull }.distinctUntilChanged().stateInWhileSubscribed(initialValue = null)
 
     /** Opt-out for applying an event edition's ambient theme (accent + typeface) app-wide. */
     val eventThemeEnabled: StateFlow<Boolean> = uiPrefs.eventThemeEnabled

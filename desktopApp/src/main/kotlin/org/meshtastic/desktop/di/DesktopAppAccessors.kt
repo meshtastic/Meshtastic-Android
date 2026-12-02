@@ -28,7 +28,6 @@ import org.meshtastic.core.repository.RadioConfigRepository
 import org.meshtastic.core.repository.RadioController
 import org.meshtastic.core.repository.RadioInterfaceService
 import org.meshtastic.core.repository.ServiceRepository
-import org.meshtastic.core.repository.UiPrefs
 import org.meshtastic.core.repository.usecase.SendMessageUseCase
 import org.meshtastic.core.service.MeshLogCleanup
 import org.meshtastic.desktop.DesktopNotificationManager
@@ -44,7 +43,6 @@ interface DesktopAppAccessors {
     val launchOptions: LaunchOptions
     val meshLogCleanup: MeshLogCleanup
     val nativeNotificationSender: NativeNotificationSender
-    val uiPrefs: UiPrefs
     val desktopNotificationManager: DesktopNotificationManager
     val desktopPreferencesDataSource: DesktopPreferencesDataSource
     val buildConfigProvider: BuildConfigProvider
