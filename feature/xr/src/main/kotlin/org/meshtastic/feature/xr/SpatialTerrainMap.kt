@@ -109,9 +109,8 @@ import org.meshtastic.core.resources.xr_terrain_loading
 import org.meshtastic.core.resources.xr_terrain_map
 import org.meshtastic.core.resources.xr_terrain_unavailable
 import org.meshtastic.core.resources.xr_terrain_zoom
-import org.meshtastic.core.ui.di.MeshtasticDiRoot
-
 import org.meshtastic.core.ui.component.rememberHoistedSliderState
+import org.meshtastic.core.ui.di.MeshtasticDiRoot
 import org.meshtastic.feature.map.terrain.GeoBounds
 import org.meshtastic.feature.map.terrain.MapterhornEndpoints
 import org.meshtastic.feature.map.terrain.spatial.SpatialCircle

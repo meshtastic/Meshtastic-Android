@@ -47,9 +47,8 @@ import org.meshtastic.core.resources.schema_mapreportsettings_should_report_loca
 import org.meshtastic.core.resources.schema_mqtt_map_reporting_enabled
 import org.meshtastic.core.resources.schema_mqtt_map_reporting_enabled_description
 import org.meshtastic.core.ui.component.SwitchPreference
-import org.meshtastic.core.ui.util.LocalMeasurementSystem
-
 import org.meshtastic.core.ui.component.rememberHoistedSliderState
+import org.meshtastic.core.ui.util.LocalMeasurementSystem
 import org.meshtastic.feature.settings.util.IntervalConfiguration
 import org.meshtastic.feature.settings.util.minIntValue
 import org.meshtastic.proto.ModuleConfig
