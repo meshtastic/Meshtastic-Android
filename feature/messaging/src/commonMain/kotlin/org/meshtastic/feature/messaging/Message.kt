@@ -161,6 +161,7 @@ fun MessageScreen(
     navigateToQuickChatOptions: () -> Unit,
     navigateToFilterSettings: () -> Unit,
     onNavigateBack: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val coroutineScope = rememberCoroutineScope()
     val clipboardManager = LocalClipboard.current
@@ -412,7 +413,7 @@ fun MessageScreen(
         }
 
     Scaffold(
-        modifier = Modifier.fillMaxSize(),
+        modifier = modifier.fillMaxSize(),
         topBar = {
             if (inSelectionMode) {
                 ActionModeTopBar(
@@ -571,7 +572,12 @@ fun MessageScreen(
             )
             // Show FAB if we can scroll towards the newest messages (index 0).
             if (listState.canScrollBackward) {
-                ScrollToBottomFab(coroutineScope, listState, unreadCount, newestUnreadSender)
+                ScrollToBottomFab(
+                    coroutineScope = coroutineScope,
+                    listState = listState,
+                    unreadCount = unreadCount,
+                    newestUnreadSender = newestUnreadSender,
+                )
             }
         }
     }

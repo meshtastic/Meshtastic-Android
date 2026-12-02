@@ -154,9 +154,10 @@ fun BoxScope.ScrollToBottomFab(
     coroutineScope: CoroutineScope,
     listState: LazyListState,
     unreadCount: Int,
+    modifier: Modifier = Modifier,
     newestUnreadSender: String? = null,
 ) {
-    val modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp)
+    val fabModifier = modifier.align(Alignment.BottomEnd).padding(16.dp)
     val onClick: () -> Unit = { coroutineScope.launch { listState.animateScrollToItem(0) } }
     val icon =
         @Composable {
@@ -168,7 +169,7 @@ fun BoxScope.ScrollToBottomFab(
 
     if (unreadCount > 0 && newestUnreadSender != null) {
         ExtendedFloatingActionButton(
-            modifier = modifier,
+            modifier = fabModifier,
             onClick = onClick,
             icon = icon,
             text = {
@@ -185,7 +186,7 @@ fun BoxScope.ScrollToBottomFab(
             },
         )
     } else {
-        FloatingActionButton(modifier = modifier, onClick = onClick) {
+        FloatingActionButton(modifier = fabModifier, onClick = onClick) {
             if (unreadCount > 0) {
                 BadgedBox(badge = { Badge { Text(unreadCount.toString()) } }) { icon() }
             } else {
@@ -341,31 +342,33 @@ sealed class MessageMenuAction {
  * @param onAction Callback for when a menu action is triggered.
  */
 @Composable
-fun ActionModeTopBar(selectedCount: Int, onAction: (MessageMenuAction) -> Unit) = TopAppBar(
-    title = { Text(text = selectedCount.toString()) },
-    navigationIcon = {
-        IconButton(onClick = { onAction(MessageMenuAction.Dismiss) }) {
-            Icon(
-                imageVector = MeshtasticIcons.ArrowBack,
-                contentDescription = stringResource(Res.string.clear_selection),
-            )
-        }
-    },
-    actions = {
-        IconButton(onClick = { onAction(MessageMenuAction.ClipboardCopy) }) {
-            Icon(imageVector = MeshtasticIcons.Copy, contentDescription = stringResource(Res.string.copy))
-        }
-        IconButton(onClick = { onAction(MessageMenuAction.Delete) }) {
-            Icon(imageVector = MeshtasticIcons.Delete, contentDescription = stringResource(Res.string.delete))
-        }
-        IconButton(onClick = { onAction(MessageMenuAction.SelectAll) }) {
-            Icon(
-                imageVector = MeshtasticIcons.SelectAll,
-                contentDescription = stringResource(Res.string.select_all),
-            )
-        }
-    },
-)
+fun ActionModeTopBar(selectedCount: Int, onAction: (MessageMenuAction) -> Unit, modifier: Modifier = Modifier) =
+    TopAppBar(
+        modifier = modifier,
+        title = { Text(text = selectedCount.toString()) },
+        navigationIcon = {
+            IconButton(onClick = { onAction(MessageMenuAction.Dismiss) }) {
+                Icon(
+                    imageVector = MeshtasticIcons.ArrowBack,
+                    contentDescription = stringResource(Res.string.clear_selection),
+                )
+            }
+        },
+        actions = {
+            IconButton(onClick = { onAction(MessageMenuAction.ClipboardCopy) }) {
+                Icon(imageVector = MeshtasticIcons.Copy, contentDescription = stringResource(Res.string.copy))
+            }
+            IconButton(onClick = { onAction(MessageMenuAction.Delete) }) {
+                Icon(imageVector = MeshtasticIcons.Delete, contentDescription = stringResource(Res.string.delete))
+            }
+            IconButton(onClick = { onAction(MessageMenuAction.SelectAll) }) {
+                Icon(
+                    imageVector = MeshtasticIcons.SelectAll,
+                    contentDescription = stringResource(Res.string.select_all),
+                )
+            }
+        },
+    )
 
 // endregion
 
@@ -391,6 +394,7 @@ fun MessageTopBar(
     channelIndexParam: Int?,
     showQuickChat: Boolean,
     onToggleQuickChat: () -> Unit,
+    modifier: Modifier = Modifier,
     onNavigateToQuickChatOptions: () -> Unit = {},
     showFilterToggle: Boolean = true,
     filteringDisabled: Boolean = false,
@@ -401,6 +405,7 @@ fun MessageTopBar(
     onNavigateToFilterSettings: () -> Unit = {},
     onSearchClick: () -> Unit = {},
 ) = TopAppBar(
+    modifier = modifier,
     title = {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(text = title, maxLines = 1, overflow = TextOverflow.Ellipsis)

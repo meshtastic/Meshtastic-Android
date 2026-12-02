@@ -71,7 +71,7 @@ internal fun PositionInlineContent(
     val distance = ourNode?.distance(node)?.takeIf { it > 0 }?.toDistanceString(displayUnits)
 
     PositionMap(node, distance)
-    LinkedCoordinatesItem(node, displayUnits)
+    LinkedCoordinatesItem(node = node, displayUnits = displayUnits)
     Spacer(Modifier.height(8.dp))
     FilledTonalButton(
         onClick = { onAction(NodeDetailAction.OpenCompass(node, displayUnits)) },

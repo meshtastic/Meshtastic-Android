@@ -46,7 +46,11 @@ import org.meshtastic.core.ui.util.formatAgo
 import org.meshtastic.core.ui.util.rememberOpenMap
 
 @Composable
-fun LinkedCoordinatesItem(node: Node, displayUnits: MeasurementSystem = MeasurementSystem.METRIC) {
+fun LinkedCoordinatesItem(
+    node: Node,
+    modifier: Modifier = Modifier,
+    displayUnits: MeasurementSystem = MeasurementSystem.METRIC,
+) {
     val clipboard: Clipboard = LocalClipboard.current
     val coroutineScope = rememberCoroutineScope()
     val openMap = rememberOpenMap()
@@ -63,7 +67,7 @@ fun LinkedCoordinatesItem(node: Node, displayUnits: MeasurementSystem = Measurem
 
     BasicListItem(
         modifier =
-        Modifier.semantics {
+        modifier.semantics {
             role = Role.Button
             customActions =
                 listOf(

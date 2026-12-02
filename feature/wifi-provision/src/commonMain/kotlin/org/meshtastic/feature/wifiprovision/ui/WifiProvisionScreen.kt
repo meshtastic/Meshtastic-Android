@@ -198,6 +198,7 @@ private const val NETWORK_LIST_MAX_HEIGHT_DP = 240
 @Composable
 fun WifiProvisionScreen(
     onNavigateUp: () -> Unit,
+    modifier: Modifier = Modifier,
     address: String? = null,
     viewModel: WifiProvisionViewModel = koinViewModel(),
 ) {
@@ -212,6 +213,7 @@ fun WifiProvisionScreen(
     LaunchedEffect(viewModel, address) { viewModel.open(address) }
 
     WifiProvisionScreenContent(
+        modifier = modifier,
         uiState = uiState,
         picksDevice = viewModel.picksDevice,
         snackbarHostState = snackbarHostState,
@@ -290,8 +292,10 @@ internal fun WifiProvisionScreenContent(
     picksDevice: Boolean,
     snackbarHostState: SnackbarHostState,
     actions: WifiProvisionActions,
+    modifier: Modifier = Modifier,
 ) {
     Scaffold(
+        modifier = modifier,
         topBar = {
             CenterAlignedTopAppBar(
                 title = { Text(stringResource(Res.string.wifi_provisioning)) },

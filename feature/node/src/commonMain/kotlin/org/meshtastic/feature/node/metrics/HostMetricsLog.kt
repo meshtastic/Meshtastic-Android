@@ -72,7 +72,7 @@ import org.meshtastic.proto.Telemetry
  */
 @Suppress("LongMethod")
 @Composable
-fun HostMetricsLogScreen(viewModel: MetricsViewModel, onNavigateUp: () -> Unit) {
+fun HostMetricsLogScreen(viewModel: MetricsViewModel, onNavigateUp: () -> Unit, modifier: Modifier = Modifier) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val timeFrame by viewModel.timeFrame.collectAsStateWithLifecycle()
     val availableTimeFrames by viewModel.availableTimeFrames.collectAsStateWithLifecycle()
@@ -82,6 +82,7 @@ fun HostMetricsLogScreen(viewModel: MetricsViewModel, onNavigateUp: () -> Unit) 
         remember(state.hostMetrics, threshold) { state.hostMetrics.filter { it.time.toLong() >= threshold } }
 
     BaseMetricScreen(
+        modifier = modifier,
         onNavigateUp = onNavigateUp,
         telemetryType = TelemetryType.HOST,
         titleRes = Res.string.host_metrics_log,

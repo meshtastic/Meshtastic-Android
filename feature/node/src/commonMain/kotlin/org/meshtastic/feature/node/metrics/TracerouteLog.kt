@@ -111,12 +111,12 @@ import org.meshtastic.proto.RouteDiscovery
  * round-trip duration over time. Supports time-frame filtering, chart expand/collapse, and card-to-chart
  * synchronisation.
  */
-@Suppress("LongMethod", "CyclomaticComplexMethod", "UnusedParameter")
+@Suppress("LongMethod", "CyclomaticComplexMethod")
 @Composable
 fun TracerouteLogScreen(
-    modifier: Modifier = Modifier,
     viewModel: MetricsViewModel,
     onNavigateUp: () -> Unit,
+    modifier: Modifier = Modifier,
     onViewOnMap: (requestId: Int, responseLogUuid: String) -> Unit = { _, _ -> },
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -171,6 +171,7 @@ fun TracerouteLogScreen(
         }
 
     BaseMetricScreen(
+        modifier = modifier,
         onNavigateUp = onNavigateUp,
         telemetryType = null,
         titleRes = Res.string.traceroute_log,

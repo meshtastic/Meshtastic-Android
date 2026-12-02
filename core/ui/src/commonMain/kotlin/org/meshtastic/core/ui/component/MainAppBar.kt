@@ -53,14 +53,14 @@ private val EVENT_BRAND_RULE_HEIGHT = 3.dp
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun MainAppBar(
-    modifier: Modifier = Modifier,
     title: String,
-    subtitle: String? = null,
     ourNode: Node?,
     showNodeChip: Boolean,
     canNavigateUp: Boolean,
     onNavigateUp: () -> Unit,
     onClickChip: (Node) -> Unit,
+    modifier: Modifier = Modifier,
+    subtitle: String? = null,
     // Trailing slot: a @Composable content lambda, not an event handler (detekt LambdaParameterEventTrailing).
     actions: @Composable () -> Unit,
 ) {
