@@ -17,6 +17,7 @@
 package org.meshtastic.feature.map.survey
 
 import org.meshtastic.core.model.SignalSample
+import org.meshtastic.core.model.snrLimit
 import org.meshtastic.core.ui.component.Quality
 import org.meshtastic.core.ui.component.RSSI_BAD_THRESHOLD
 import org.meshtastic.core.ui.component.RSSI_FAIR_THRESHOLD
@@ -131,7 +132,7 @@ internal fun SurveyCell.quality(preset: ModemPreset?): Quality = SurveyReception
 internal fun SurveyReception.quality(preset: ModemPreset?): Quality {
     val measured = snr
     return when {
-        measured != null -> determineSignalQuality(measured, preset, rssi)
+        measured != null -> determineSignalQuality(measured, preset.snrLimit, rssi)
         rssi > RSSI_GOOD_THRESHOLD -> Quality.GOOD
         rssi > RSSI_FAIR_THRESHOLD -> Quality.FAIR
         rssi > RSSI_BAD_THRESHOLD -> Quality.BAD

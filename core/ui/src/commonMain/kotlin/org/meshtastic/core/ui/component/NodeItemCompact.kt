@@ -92,7 +92,7 @@ import org.meshtastic.core.ui.icon.Temperature
 import org.meshtastic.core.ui.icon.Unmessageable
 import org.meshtastic.core.ui.icon.role
 import org.meshtastic.core.ui.theme.StatusColors.StatusYellow
-import org.meshtastic.core.ui.util.LocalModemPreset
+import org.meshtastic.core.ui.util.LocalSnrLimit
 
 private const val COMPACT_ICON_SIZE_DP = 16
 
@@ -142,9 +142,9 @@ fun NodeItemCompact(
     // plain lambda.
     val roleLabel = stringResource(thatNode.user.role.label)
     val a11yStrings = rememberNodeDescriptionStrings(hopsAway = thatNode.hopsAway)
-    val modemPreset = LocalModemPreset.current
+    val snrLimit = LocalSnrLimit.current
     val nodeDescription =
-        remember(thatNode, distance, lastHeardIsRelative, a11yStrings, modemPreset) {
+        remember(thatNode, distance, lastHeardIsRelative, a11yStrings, snrLimit) {
             buildNodeDescription(
                 name = longName,
                 isOnline = thatNode.isOnline,
@@ -158,7 +158,7 @@ fun NodeItemCompact(
                 viaMqtt = thatNode.viaMqtt,
                 strings = a11yStrings,
                 lastHeardIsRelative = lastHeardIsRelative,
-                modemPreset = modemPreset,
+                snrLimit = snrLimit,
                 isUnknownUser = thatNode.isUnknownUser,
             )
         }
@@ -359,7 +359,7 @@ private fun CompactHealthRow(
         // Signal quality, rated from SNR alone — RSSI is not part of the rating (#5446), so it must not gate it.
         val directSnr = thatNode.snrOrNull?.takeIf { thatNode.hopsAway == 0 && !thatNode.viaMqtt }
         if (showSignal && directSnr != null) {
-            val quality = determineSignalQuality(directSnr, LocalModemPreset.current)
+            val quality = determineSignalQuality(directSnr, LocalSnrLimit.current)
             add(
                 @Composable {
                     IconInfo(
