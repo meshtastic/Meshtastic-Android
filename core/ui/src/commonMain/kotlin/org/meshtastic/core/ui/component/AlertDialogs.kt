@@ -128,7 +128,7 @@ fun MeshtasticDialog(
         modifier = modifier,
         icon = { icon?.let { Icon(it, contentDescription = null) } },
         dismissButton = {
-            if (showDismiss && onDismiss != null) {
+            if (showDismiss) {
                 TextButton(
                     onClick = onDismiss,
                     modifier =
