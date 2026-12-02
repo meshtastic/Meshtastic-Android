@@ -48,8 +48,10 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -1237,6 +1239,11 @@ fun MapView(
                 mapViewModel.clearOfflineDownloadState()
                 mapViewModel.clearTerrainDownloadState()
             },
+            sheetState =
+            rememberBottomSheetState(
+                initialValue = SheetValue.Hidden,
+                enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+            ),
         ) {
             // One scroll container for the whole sheet: the offline region list grows with every saved region, and
             // the layer toggles below it must stay reachable.
@@ -1367,7 +1374,14 @@ fun MapView(
         )
     }
     if (showCustomTileManagerSheet) {
-        ModalBottomSheet(onDismissRequest = { showCustomTileManagerSheet = false }) {
+        ModalBottomSheet(
+            onDismissRequest = { showCustomTileManagerSheet = false },
+            sheetState =
+            rememberBottomSheetState(
+                initialValue = SheetValue.Hidden,
+                enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+            ),
+        ) {
             CustomTileProviderManagerSheet(mapViewModel = mapViewModel)
         }
     }
