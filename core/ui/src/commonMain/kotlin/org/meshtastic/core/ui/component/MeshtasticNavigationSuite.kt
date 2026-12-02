@@ -40,10 +40,17 @@ import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
 import androidx.window.core.layout.WindowSizeClass
 import kotlinx.coroutines.flow.Flow
 import org.jetbrains.compose.resources.stringResource
@@ -57,6 +64,7 @@ import org.meshtastic.core.navigation.TopLevelDestination
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.node_restarting
 import org.meshtastic.core.ui.navigation.icon
+import org.meshtastic.core.ui.util.LocalTvMode
 import org.meshtastic.core.ui.util.label
 import org.meshtastic.core.ui.viewmodel.UIViewModel
 import org.meshtastic.sdk.ConnectionState
@@ -92,13 +100,26 @@ fun MeshtasticNavigationSuite(
         layoutType == NavigationSuiteType.NavigationRail &&
             adaptiveInfo.windowSizeClass.isHeightAtLeastBreakpoint(WindowSizeClass.HEIGHT_DP_MEDIUM_LOWER_BOUND)
 
+    // TV navigation guidance: Back from a screen's content moves focus to the active tab, and only a further Back goes
+    // Home. Registered ahead of the content, so a screen's own back handling (a pop, a selection mode) comes first.
+    val tvMode = LocalTvMode.current
+    val activeTabFocus = remember { FocusRequester() }
+    var contentHasFocus by remember { mutableStateOf(false) }
+    NavigationBackHandler(
+        state = rememberNavigationEventState(NavigationEventInfo.None),
+        isBackEnabled = tvMode && contentHasFocus,
+        onBackCompleted = { activeTabFocus.requestFocus() },
+    )
+
     NavigationSuiteScaffold(
         modifier = modifier,
         layoutType = layoutType,
         navigationSuiteItems = {
             visibleDestinations.forEach { destination ->
+                val selected = destination == topLevelDestination
                 item(
-                    selected = destination == topLevelDestination,
+                    selected = selected,
+                    modifier = if (tvMode && selected) Modifier.focusRequester(activeTabFocus) else Modifier,
                     onClick = { handleNavigation(destination, topLevelDestination, multiBackstack, uiViewModel) },
                     icon = {
                         NavigationIconContent(
@@ -120,7 +141,7 @@ fun MeshtasticNavigationSuite(
             }
         },
     ) {
-        Row { content() }
+        Row(modifier = Modifier.onFocusChanged { contentHasFocus = it.hasFocus }) { content() }
     }
 }
 
