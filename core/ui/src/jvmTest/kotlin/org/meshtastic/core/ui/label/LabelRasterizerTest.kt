@@ -19,6 +19,7 @@ package org.meshtastic.core.ui.label
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.createFontFamilyResolver
+import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.text.platform.Font
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
@@ -33,7 +34,10 @@ class LabelRasterizerTest {
     private val emojiFont =
         FontFamily(Font(File("../resources/src/commonMain/composeResources/font/NotoEmoji-Regular.ttf")))
     private val rasterizer =
-        LabelRasterizer(TextMeasurer(createFontFamilyResolver(), Density(1f), LayoutDirection.Ltr), emojiFont)
+        LabelRasterizer(
+            TextMeasurer(createFontFamilyResolver(), LocaleList("en-US"), Density(1f), LayoutDirection.Ltr),
+            emojiFont,
+        )
 
     /** Ink in reading orientation, undoing the quarter turn onto the head. */
     private fun LabelBitmap.inkAt(x: Int, y: Int) = isInk(x = width - 1 - y, y = x)

@@ -230,7 +230,7 @@ internal fun TelemetryConfigScreen(
                         as? TelemetryWidgetState.Showing
                 ListItem(
                     leadingContent = { NodeChip(node = node) },
-                    headlineContent = { Text(node.effectiveLongName.ifEmpty { node.user.id }, maxLines = 1) },
+                    content = { Text(node.effectiveLongName.ifEmpty { node.user.id }, maxLines = 1) },
                     trailingContent = {
                         TextButton(onClick = { picking = true }) {
                             Text(stringResource(Res.string.widget_telemetry_change_node))
@@ -279,7 +279,7 @@ private fun ReadingList(
                     onValueChange = { on -> onToggle(reading.id, on) },
                 ),
                 leadingContent = { Icon(painterResource(tile.icon), contentDescription = null) },
-                headlineContent = { Text(tile.label) },
+                content = { Text(tile.label) },
                 supportingContent = { Text(tile.value ?: MISSING_VALUE) },
                 trailingContent = {
                     Switch(

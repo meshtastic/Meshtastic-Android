@@ -107,7 +107,7 @@ fun RegularPreference(
         // Read-only: no click semantics, so a screen reader does not announce a button that does nothing.
         val disabledColor = MaterialTheme.colorScheme.onSurface.copy(alpha = DISABLED_ALPHA)
         ListItem(
-            headlineContent = headlineContent,
+            content = headlineContent,
             modifier = modifier,
             colors =
             if (enabled) {

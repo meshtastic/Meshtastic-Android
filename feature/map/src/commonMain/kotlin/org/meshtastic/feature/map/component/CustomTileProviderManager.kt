@@ -113,7 +113,7 @@ fun CustomTileProviderManager(
         } else {
             items(providers, key = { it.id }) { config ->
                 ListItem(
-                    headlineContent = { Text(config.name) },
+                    content = { Text(config.name) },
                     supportingContent = {
                         Text(
                             if (config.isLocal) {

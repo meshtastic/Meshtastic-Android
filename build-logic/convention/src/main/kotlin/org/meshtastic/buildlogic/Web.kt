@@ -19,6 +19,9 @@ package org.meshtastic.buildlogic
 import org.gradle.api.DefaultTask
 import org.gradle.api.GradleException
 import org.gradle.api.Project
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
+import org.gradle.api.attributes.Attribute
+import org.gradle.api.attributes.Usage
 import org.gradle.api.configuration.BuildFeatures
 import org.gradle.api.file.ArchiveOperations
 import org.gradle.api.file.ConfigurableFileCollection
@@ -35,6 +38,7 @@ import org.gradle.api.tasks.OutputDirectory
 import org.gradle.api.tasks.TaskAction
 import org.gradle.kotlin.dsl.configure
 import org.gradle.kotlin.dsl.create
+import org.gradle.kotlin.dsl.named
 import org.gradle.kotlin.dsl.register
 import org.gradle.kotlin.dsl.withType
 import org.gradle.work.DisableCachingByDefault
@@ -185,25 +189,24 @@ internal fun Project.configureKmpWebTarget() {
  */
 private fun Project.configureSkikoForWasmTests(kotlin: KotlinMultiplatformExtension) {
     val testRuntime = configurations.named("wasmJsTestRuntimeClasspath")
-    val dependencyFactory = dependencies
-    val skikoRuntime =
-        configurations.dependencyScope("meshtasticSkikoWasmRuntime") {
-            // The runtime jar's version is that of the skiko the test binary already links.
-            dependencies.addAllLater(
-                testRuntime.map { classpath ->
-                    classpath.incoming.resolutionResult.allComponents
-                        .mapNotNull { it.moduleVersion }
-                        .filter { it.group == "org.jetbrains.skiko" }
-                        .map { it.version }
-                        .distinct()
-                        .map { version ->
-                            dependencyFactory.create("org.jetbrains.skiko:skiko-js-wasm-runtime:$version")
-                        }
-                },
-            )
-        }
-    val skikoRuntimeFiles =
-        configurations.resolvable("meshtasticSkikoWasmRuntimeFiles") { extendsFrom(skikoRuntime.get()) }
+    val skikoRuntimeUsage = objects.named<Usage>("skiko-runtime")
+    // Skiko publishes its runtime as a `skiko-runtime` variant of the module the test binary already links, so
+    // reselecting that variant keeps the runtime at the linked version.
+    val skikoRuntimeFiles = testRuntime.map { classpath ->
+        classpath.incoming
+            .artifactView {
+                withVariantReselection()
+                componentFilter { it is ModuleComponentIdentifier && it.group == "org.jetbrains.skiko" }
+                attributes {
+                    classpath.attributes.keySet().forEach { key ->
+                        @Suppress("UNCHECKED_CAST")
+                        attribute(key as Attribute<Any>, classpath.attributes.getAttribute(key)!!)
+                    }
+                    attribute(Usage.USAGE_ATTRIBUTE, skikoRuntimeUsage)
+                }
+            }
+            .files
+    }
     val unpack =
         tasks.register<UnpackSkikoWasmRuntime>("unpackSkikoWasmRuntimeForTests") {
             runtimeJars.from(skikoRuntimeFiles)

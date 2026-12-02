@@ -169,10 +169,7 @@ fun MeshtasticSearchBar(
         )
     }
 
-    val barModifier =
-        modifier.fillMaxWidth().let { base ->
-            scrollBehavior?.let { behavior -> with(behavior) { base.searchBarScrollBehavior() } } ?: base
-        }
+    val barModifier = modifier.fillMaxWidth().then(scrollBehavior?.searchBarScrollBehaviorModifier ?: Modifier)
     if (tvMode) {
         // The collapsed field turns D-pad Down into "expand", which would trap focus above the list it filters.
         Row(
