@@ -288,6 +288,10 @@ open class MetricsViewModel(
         (manualNodeId.value ?: nodeIdFromRoute)?.let { meshLogRepository.deleteLocalStatsLogs(it) }
     }
 
+    fun deleteTelemetry(telemetry: Telemetry) = safeLaunch(context = dispatchers.io, tag = "deleteTelemetry") {
+        (manualNodeId.value ?: nodeIdFromRoute)?.let { meshLogRepository.deleteTelemetryLog(it, telemetry) }
+    }
+
     fun requestPosition() {
         (manualNodeId.value ?: nodeIdFromRoute)?.let {
             safeLaunch(tag = "requestPosition") {
