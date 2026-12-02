@@ -24,6 +24,7 @@ import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.VerticalDragHandle
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
@@ -37,6 +38,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavBackStack
@@ -51,6 +54,7 @@ import co.touchlab.kermit.Logger
 import org.meshtastic.core.navigation.MultiBackstack
 import org.meshtastic.core.navigation.rumViewName
 import org.meshtastic.core.repository.PlatformAnalytics
+import org.meshtastic.core.ui.util.LocalTvMode
 
 /**
  * Shared [NavDisplay] wrapper that configures the standard Meshtastic entry decorators, scene strategies, and
@@ -119,8 +123,23 @@ fun MeshtasticNavDisplay(
 private fun rememberMeshtasticEntryDecorators(): List<NavEntryDecorator<NavKey>> {
     val saveableDecorator = rememberSaveableStateHolderNavEntryDecorator<NavKey>()
     val vmStoreDecorator = rememberViewModelStoreNavEntryDecorator<NavKey>()
-    return remember(saveableDecorator, vmStoreDecorator) { listOf(saveableDecorator, vmStoreDecorator) }
+    val tvMode = LocalTvMode.current
+    return remember(saveableDecorator, vmStoreDecorator, tvMode) {
+        listOfNotNull(saveableDecorator, vmStoreDecorator, TvEntryFocusDecorator.takeIf { tvMode })
+    }
 }
+
+/**
+ * On a TV, moves focus into a destination as it appears. Otherwise focus falls back to the first rail item, and the
+ * next Select a remote user presses navigates away from the screen they just opened.
+ */
+private val TvEntryFocusDecorator =
+    NavEntryDecorator<NavKey> { entry ->
+        val requester = remember { FocusRequester() }
+        // Not a focus target itself, so the request lands on the destination's first focusable child.
+        Box(modifier = Modifier.focusRequester(requester)) { entry.Content() }
+        LaunchedEffect(Unit) { requester.requestFocus() }
+    }
 
 @OptIn(ExperimentalMaterial3AdaptiveApi::class, ExperimentalSharedTransitionApi::class)
 @Composable

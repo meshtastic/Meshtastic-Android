@@ -36,6 +36,7 @@ import com.google.maps.android.compose.rememberUpdatedMarkerState
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.util.precisionRadiusMetersOrNull
 import org.meshtastic.core.ui.component.NodeChip
+import org.meshtastic.core.ui.util.LocalTvMode
 
 private const val DEFAULT_ZOOM = 15f
 
@@ -66,7 +67,8 @@ fun InlineMap(node: Node, modifier: Modifier = Modifier) {
             modifier = modifier,
             uiSettings =
             MapUiSettings(
-                zoomControlsEnabled = true,
+                // Native zoom buttons inside the map view are unreachable by D-pad on a TV.
+                zoomControlsEnabled = !LocalTvMode.current,
                 mapToolbarEnabled = false,
                 compassEnabled = false,
                 myLocationButtonEnabled = false,

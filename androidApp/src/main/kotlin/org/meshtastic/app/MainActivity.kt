@@ -239,6 +239,8 @@ class MainActivity : AppCompatActivity() {
         val resolvedEventFonts =
             remember(eventEdition, eventFontResolver) { eventFontResolver.resolve(eventEdition?.theme?.fonts) }
         val tvMode = remember { packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK) }
+        // A TV usually has no camera, and a Scan QR action there would open a scanner with nothing to see.
+        val hasCamera = remember { !tvMode || packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY) }
         CompositionLocalProvider(
             LocalTvMode provides tvMode,
             LocalEventBranding provides eventEdition,
@@ -258,7 +260,7 @@ class MainActivity : AppCompatActivity() {
             LocalBarcodeScannerProvider provides { onResult -> rememberBarcodeScanner(onResult) },
             LocalNfcScannerProvider provides { onResult, onDisabled -> NfcScannerEffect(onResult, onDisabled) },
             LocalNfcWriterProvider provides { url, onResult, onDisabled -> NfcWriterEffect(url, onResult, onDisabled) },
-            LocalBarcodeScannerSupported provides true,
+            LocalBarcodeScannerSupported provides hasCamera,
             // Was a constant true, so the NFC affordance appeared on phones with no NFC radio and
             // failed when used. uses-feature declares nfc as not required, so such devices do install.
             LocalNfcScannerSupported provides packageManager.hasSystemFeature(PackageManager.FEATURE_NFC),
