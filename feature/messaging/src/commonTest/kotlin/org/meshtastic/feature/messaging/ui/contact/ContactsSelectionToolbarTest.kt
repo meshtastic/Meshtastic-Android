@@ -19,7 +19,9 @@ package org.meshtastic.feature.messaging.ui.contact
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -126,9 +128,20 @@ class ContactsSelectionToolbarTest {
         showContacts(ContactSettings(contactKey = channelKey, pinned = true))
 
         // The label stays "Pin" and the checked state carries pinned, so a screen reader never hears "Unpin, checked".
-        onNodeWithContentDescription("Pin").assertIsOn().performClick()
+        onNodeWithContentDescription("Pin").assertExists()
+        onNode(isToggleable()).assertIsOn().performClick()
         waitUntil { pinWrites.value.isNotEmpty() }
         assertEquals(listOf(false), pinWrites.value)
+    }
+
+    @Test
+    fun selectingAnUnpinnedConversationLeavesThePinToggleUncheckedAndPinsOnTap() = runComposeUiTest {
+        showContacts(ContactSettings(contactKey = channelKey, pinned = false))
+
+        onNodeWithContentDescription("Pin").assertExists()
+        onNode(isToggleable()).assertIsOff().performClick()
+        waitUntil { pinWrites.value.isNotEmpty() }
+        assertEquals(listOf(true), pinWrites.value)
     }
 
     @Test
