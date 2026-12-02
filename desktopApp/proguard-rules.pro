@@ -91,6 +91,10 @@
 # rules R8 needs. The JVM bindings jar ships none.
 -keep class org.maplibre.nativeffi.** { *; }
 -keep interface org.maplibre.nativeffi.** { *; }
+# The Compose 1.13 builds move the platform glue to org.maplibre.compose.mlnffi; on macOS the
+# shrinker strips MacosNetworkFunctions.ignore, which native code calls the same way.
+-keep class org.maplibre.compose.mlnffi.** { *; }
+-keep interface org.maplibre.compose.mlnffi.** { *; }
 
 # ---- Filament's Panama FFI bindings - the 3D device model viewer ------------
 # Same jextract shape as MapLibre above: each `Fila*Callback$Function` upcall
