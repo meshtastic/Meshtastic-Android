@@ -42,6 +42,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavBackStack
@@ -87,7 +88,7 @@ fun MeshtasticNavDisplay(
                     val keys = stack.toList()
                     val isActive = tab == activeTab
                     // Host providers close over the active stack, so a tab's entries are rebuilt when it activates.
-                    val entries = remember(keys, isActive) { keys.map(entryProvider) }
+                    val entries = remember(keys, isActive) { keys.map { screenTagged(entryProvider(it)) } }
                     rememberDecoratedNavEntries(entries, rememberMeshtasticEntryDecorators())
                 }
             }
@@ -105,6 +106,7 @@ fun MeshtasticNavDisplay(
     analytics: PlatformAnalytics? = null,
 ) {
     val decorators = rememberMeshtasticEntryDecorators()
+    val taggedProvider = remember(entryProvider) { { key: NavKey -> screenTagged(entryProvider(key)) } }
     MeshtasticNavDisplayHost(
         backStack = backStack,
         onBack =
@@ -117,8 +119,19 @@ fun MeshtasticNavDisplay(
         modifier = modifier,
         analytics = analytics,
     ) {
-        rememberDecoratedNavEntries(backStack, decorators, entryProvider)
+        rememberDecoratedNavEntries(backStack, decorators, taggedProvider)
     }
+}
+
+/**
+ * Test tag on every destination's root: `screen:` plus the route's [rumViewName], such as `screen:NodesRoute.Nodes`.
+ */
+private fun screenTag(key: NavKey): String = "screen:${key.rumViewName()}"
+
+// Lets UI tests and UI Automator (through testTagsAsResourceId on Android) tell which screen is showing. The Box passes
+// its constraints through unchanged, so a screen lays out as it would without it.
+private fun screenTagged(entry: NavEntry<NavKey>): NavEntry<NavKey> = NavEntry(navEntry = entry) { key: NavKey ->
+    Box(Modifier.testTag(screenTag(key)), propagateMinConstraints = true) { entry.Content() }
 }
 
 @Composable

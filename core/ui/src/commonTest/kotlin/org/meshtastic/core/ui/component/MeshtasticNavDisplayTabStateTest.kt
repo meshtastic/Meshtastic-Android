@@ -22,10 +22,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
@@ -178,6 +180,33 @@ class MeshtasticNavDisplayTabStateTest {
 
         assertEquals(2, multiBackstack.backStacks.getValue(MapRoute.Map()).size)
         assertEquals(1, multiBackstack.backStacks.getValue(NodesRoute.Nodes).size)
+    }
+
+    // UI Automator agents read these tags to tell which screen is showing.
+    @Test
+    fun tabDestinationsCarryTheirScreenTag() = runComposeUiTest {
+        lateinit var multiBackstack: MultiBackstack
+        setContent { multiBackstack = TabHost() }
+
+        onNodeWithTag("screen:NodesRoute.Nodes").assertIsDisplayed()
+        runOnIdle { multiBackstack.activeBackStack.add(NodesRoute.NodeDetail(destNum = 1)) }
+        waitForIdle()
+        onNodeWithTag("screen:NodesRoute.NodeDetail").assertIsDisplayed()
+    }
+
+    @Test
+    fun singleStackDestinationsCarryTheirScreenTag() = runComposeUiTest {
+        setContent {
+            val backStack = remember { NavBackStack<NavKey>().apply { add(SettingsRoute.Settings()) } }
+            AppTheme {
+                MeshtasticNavDisplay(
+                    backStack = backStack,
+                    entryProvider = entryProvider<NavKey> { entry<SettingsRoute.Settings> { Text("settings") } },
+                )
+            }
+        }
+
+        onNodeWithTag("screen:SettingsRoute.Settings").assertIsDisplayed()
     }
 
     // Like the app hosts, the entry provider closes over the active tab's stack.
