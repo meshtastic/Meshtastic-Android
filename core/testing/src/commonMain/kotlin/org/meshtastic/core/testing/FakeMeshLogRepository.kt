@@ -58,6 +58,7 @@ class FakeMeshLogRepository :
         lastDeletedOlderThan = null
         deleteAllCalled = false
         lastDeletedLocalStatsNodeNum = null
+        deletedTelemetryLogs.clear()
         deleteLogsOlderThanCalls = 0
         beforeDeleteLogsOlderThan = {}
     }

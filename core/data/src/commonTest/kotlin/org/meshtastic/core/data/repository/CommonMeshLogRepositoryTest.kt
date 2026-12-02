@@ -205,19 +205,10 @@ abstract class CommonMeshLogRepositoryTest {
                     hasWifi = false,
                 ),
             )
-        fun hostLog(uuid: String, uptime: Int, secondsAgo: Int) = telemetryLog(
-            uuid = uuid,
-            nodeNum = MeshLog.NODE_NUM_LOCAL,
-            telemetry =
-            Telemetry.Builder()
-                .also { wb ->
-                    wb.time = nowSeconds.toInt() - secondsAgo
-                    wb.host_metrics = HostMetrics.Builder().also { it.uptime_seconds = uptime }.build()
-                }
-                .build(),
-            receivedDate = nowMillis - secondsAgo * 1000L,
+        listOf(
+            hostLog("older", MeshLog.NODE_NUM_LOCAL, uptime = 10, secondsAgo = 120),
+            hostLog("newer", MeshLog.NODE_NUM_LOCAL, uptime = 20, secondsAgo = 60),
         )
-        listOf(hostLog("older", uptime = 10, secondsAgo = 120), hostLog("newer", uptime = 20, secondsAgo = 60))
             .forEach { repository.insert(it) }
         val shown =
             repository.getTelemetryFrom(localNodeNum).first().single { it.host_metrics?.uptime_seconds == 10 }
@@ -226,6 +217,38 @@ abstract class CommonMeshLogRepositoryTest {
 
         assertEquals(listOf("newer"), repository.getAllLogsUnbounded().first().map { it.uuid })
     }
+
+    @Test
+    fun `deleteTelemetryLog deletes a remote node log only when one matches`() = runTest(testDispatcher) {
+        val remoteNodeNum = 4321
+        listOf(
+            hostLog("target", remoteNodeNum, uptime = 10, secondsAgo = 120),
+            hostLog("other", remoteNodeNum, uptime = 20, secondsAgo = 60),
+        )
+            .forEach { repository.insert(it) }
+        val shown =
+            repository.getTelemetryFrom(remoteNodeNum).first().single { it.host_metrics?.uptime_seconds == 10 }
+        val unstored = shown.newBuilder().also { wb -> wb.time = shown.time - 1 }.build()
+
+        repository.deleteTelemetryLog(remoteNodeNum, unstored)
+        assertEquals(setOf("target", "other"), repository.getAllLogsUnbounded().first().map { it.uuid }.toSet())
+
+        repository.deleteTelemetryLog(remoteNodeNum, shown)
+        assertEquals(listOf("other"), repository.getAllLogsUnbounded().first().map { it.uuid })
+    }
+
+    private fun hostLog(uuid: String, nodeNum: Int, uptime: Int, secondsAgo: Int) = telemetryLog(
+        uuid = uuid,
+        nodeNum = nodeNum,
+        telemetry =
+        Telemetry.Builder()
+            .also { wb ->
+                wb.time = nowSeconds.toInt() - secondsAgo
+                wb.host_metrics = HostMetrics.Builder().also { it.uptime_seconds = uptime }.build()
+            }
+            .build(),
+        receivedDate = nowMillis - secondsAgo * 1000L,
+    )
 
     @Test
     fun `deleteLocalStatsLogs deletes only local stats telemetry`() = runTest(testDispatcher) {

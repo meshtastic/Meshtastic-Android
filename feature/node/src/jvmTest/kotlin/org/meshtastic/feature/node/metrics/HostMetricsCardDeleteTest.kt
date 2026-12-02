@@ -33,7 +33,7 @@ import kotlin.test.assertEquals
 class HostMetricsCardDeleteTest {
 
     @Test
-    fun `delete from the long press menu deletes the card`() = runComposeUiTest {
+    fun `delete in the long press menu asks to delete the entry`() = runComposeUiTest {
         val telemetry =
             Telemetry.Builder()
                 .also { wb ->
