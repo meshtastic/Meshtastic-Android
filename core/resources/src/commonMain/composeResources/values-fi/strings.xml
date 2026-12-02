@@ -1448,6 +1448,7 @@
     <string name="request_local_stats">Paikalliset tilastot</string>
     <string name="request_metadata">Metatiedot</string>
     <string name="request_pax_metrics">Pax mittarit</string>
+    <string name="request_position">Pyydä sijaintia</string>
     <string name="request_power_metrics">Virranhallinnan arvot</string>
     <string name="request_telemetry">Pyydä telemetriatiedot</string>
     <string name="requesting_from">Pyydetään %1$s kohteelta %2$s</string>

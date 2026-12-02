@@ -1141,6 +1141,7 @@
     <string name="request_local_stats">Statistiques locales</string>
     <string name="request_metadata">Métadonnées</string>
     <string name="request_pax_metrics">Métriques de Pax</string>
+    <string name="request_position">Demander la position</string>
     <string name="request_power_metrics">Métriques d'alimentation</string>
     <string name="request_telemetry">Demander la télémétrie</string>
     <string name="requesting_from">Requête %1$s de %2$s</string>

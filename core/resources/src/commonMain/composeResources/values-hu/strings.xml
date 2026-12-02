@@ -599,6 +599,7 @@
     <string name="request_environment_metrics">Környezeti metrikák</string>
     <string name="request_local_stats">Helyi statisztikák</string>
     <string name="request_metadata">Metaadatok</string>
+    <string name="request_position">Pozíció kérése</string>
     <string name="request_power_metrics">Tápellátási metrikák</string>
     <string name="request_telemetry">Telemetria kérése</string>
     <string name="resend">Újraküldés</string>

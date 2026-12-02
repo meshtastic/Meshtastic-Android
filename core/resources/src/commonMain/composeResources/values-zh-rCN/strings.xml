@@ -1279,6 +1279,7 @@
     <string name="request_local_stats">本地统计数据</string>
     <string name="request_metadata">元数据</string>
     <string name="request_pax_metrics">Pax 计量</string>
+    <string name="request_position">请求位置</string>
     <string name="request_power_metrics">电源计量日志</string>
     <string name="request_telemetry">请求远程操作</string>
     <string name="requesting_from">正在从 %2$s 请求 %1$s</string>

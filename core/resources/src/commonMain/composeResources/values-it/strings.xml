@@ -1266,6 +1266,7 @@
     <string name="request_local_stats">Statistiche Locali</string>
     <string name="request_metadata">Metadati</string>
     <string name="request_pax_metrics">Metriche Pax</string>
+    <string name="request_position">Richiedi posizione</string>
     <string name="request_power_metrics">Metriche Alimentazione</string>
     <string name="request_telemetry">Richiedi Telemetria</string>
     <string name="requesting_from">Richiesta di %1$s da %2$s in corso</string>

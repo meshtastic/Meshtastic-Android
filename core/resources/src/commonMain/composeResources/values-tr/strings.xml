@@ -423,6 +423,7 @@
     <string name="report">Bildir</string>
     <!-- REQUEST -->
     <string name="request_host_metrics">Sunucu Ölçümleri</string>
+    <string name="request_position">Konum İste</string>
     <string name="resend">Tekrar gönder</string>
     <string name="reset">Sıfırla</string>
     <string name="reset_to_defaults">Varsayılana dön</string>

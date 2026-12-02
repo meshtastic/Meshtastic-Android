@@ -909,6 +909,7 @@
     <string name="request_local_stats">Локальна статистика</string>
     <string name="request_metadata">Метадані</string>
     <string name="request_pax_metrics">Показники Pax</string>
+    <string name="request_position">Запитати позицію</string>
     <string name="request_power_metrics">Показники живлення</string>
     <string name="request_telemetry">Запросити телеметрію</string>
     <string name="requesting_from">Запит %1$s з %2$s</string>

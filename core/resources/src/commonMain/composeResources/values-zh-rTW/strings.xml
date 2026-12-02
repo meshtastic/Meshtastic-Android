@@ -1099,6 +1099,7 @@ You can find detailed instructions and documentation on the official Meshtastic 
     <string name="request_local_stats">本機統計資料</string>
     <string name="request_metadata">中繼資料</string>
     <string name="request_pax_metrics">人流計量資料</string>
+    <string name="request_position">請求位置</string>
     <string name="request_power_metrics">電源計量資料</string>
     <string name="request_telemetry">請求遙測資料</string>
     <string name="requesting_from">正在向  %1$s 請求 %2$s</string>

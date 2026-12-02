@@ -612,6 +612,7 @@ Estos datos de ubicación pueden ser utilizados para fines como aparecer en un m
     <string name="request_host_metrics">Métricas del anfitrión</string>
     <string name="request_local_stats">Estadísticas Locales</string>
     <string name="request_metadata">Metadatos</string>
+    <string name="request_position">Solicitar ubicación</string>
     <string name="request_power_metrics">Métricas de Energía</string>
     <string name="request_telemetry">Solicitar Telemetría</string>
     <string name="resend">Reenviar</string>
