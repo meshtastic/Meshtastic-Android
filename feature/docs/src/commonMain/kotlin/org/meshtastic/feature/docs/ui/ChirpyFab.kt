@@ -16,13 +16,7 @@
  */
 package org.meshtastic.feature.docs.ui
 
-import androidx.compose.animation.core.EaseInOutCubic
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
@@ -34,7 +28,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.painterResource
@@ -49,14 +42,11 @@ import org.meshtastic.core.resources.Res as CoreRes
 private const val FAB_ICON_SIZE = 32
 private const val FAB_PROGRESS_SIZE = 56
 private const val PROGRESS_STROKE_WIDTH = 3
-private const val PULSE_SCALE_MIN = 0.96f
-private const val PULSE_SCALE_MAX = 1.04f
-private const val PULSE_DURATION_MS = 1800
 private const val PERCENT_MULTIPLIER = 100
 
 /**
  * Expressive Chirpy FAB that communicates model state through motion.
- * - **Available**: Gentle breathing pulse — alive and ready.
+ * - **Available**: A still FAB; nothing moves without an operation in progress.
  * - **Checking**: Spinning indeterminate ring with reduced opacity icon.
  * - **Downloading**: Determinate circular progress arc wrapping the FAB.
  * - **Unavailable**: Not rendered (caller should hide).
@@ -77,23 +67,7 @@ fun ChirpyFab(modelReadiness: ModelReadiness, onClick: () -> Unit, modifier: Mod
 
 @Composable
 private fun AvailableFab(onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val infiniteTransition = rememberInfiniteTransition(label = "chirpyPulse")
-    val scale by
-        infiniteTransition.animateFloat(
-            initialValue = PULSE_SCALE_MIN,
-            targetValue = PULSE_SCALE_MAX,
-            animationSpec =
-            infiniteRepeatable(
-                animation = tween(durationMillis = PULSE_DURATION_MS, easing = EaseInOutCubic),
-                repeatMode = RepeatMode.Reverse,
-            ),
-            label = "pulseScale",
-        )
-
-    FloatingActionButton(
-        onClick = onClick,
-        modifier = modifier.scale(scale),
-    ) {
+    FloatingActionButton(onClick = onClick, modifier = modifier) {
         Image(
             painter = painterResource(CoreRes.drawable.img_chirpy),
             contentDescription = stringResource(CoreRes.string.chirpy_ready),
