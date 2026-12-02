@@ -33,6 +33,6 @@ actual fun formatDecimalLocalized(value: Double, fractionDigits: Int): String =
             maximumFractionDigits = fractionDigits
             // NumberFormat's own contract lets an implementation reject this; only DecimalFormat, which every locale
             // returns in practice, honors it. Falling back to the platform default beats crashing on an odd locale.
-            runCatching { roundingMode = RoundingMode.HALF_UP }
+            val _ = runCatching { roundingMode = RoundingMode.HALF_UP }
         }
         .format(value)
