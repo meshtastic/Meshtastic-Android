@@ -204,6 +204,7 @@ import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.core.ui.theme.TracerouteColors
 import org.meshtastic.core.ui.util.ActiveWhileStarted
 import org.meshtastic.core.ui.util.KeepScreenOn
+import org.meshtastic.core.ui.util.LocalTvMode
 import org.meshtastic.core.ui.util.PermissionStatus
 import org.meshtastic.core.ui.util.formatAgo
 import org.meshtastic.core.ui.util.formatPositionTime
@@ -741,14 +742,16 @@ fun MapView(
     // --- Main UI ---
     val isMainMode = mode is GoogleMapMode.Main
 
-    Box(modifier = modifier) {
+    val dpadControl = rememberMapDpadControl(cameraPositionState)
+    Box(modifier = modifier.then(dpadControl.map)) {
         GoogleMap(
             mapColorScheme = mapColorScheme,
             modifier = Modifier.fillMaxSize().onSizeChanged { mapSize = it },
             cameraPositionState = cameraPositionState,
             uiSettings =
             MapUiSettings(
-                zoomControlsEnabled = true,
+                // On a TV the native zoom buttons would steal D-pad focus from the map's own pan mode.
+                zoomControlsEnabled = !LocalTvMode.current,
                 mapToolbarEnabled = isMainMode,
                 compassEnabled = false,
                 myLocationButtonEnabled = false,
@@ -1137,7 +1140,7 @@ fun MapView(
         if (mode is GoogleMapMode.Main) SignalSurveyCellInfo(modifier = Modifier.align(Alignment.BottomStart))
 
         MapControlsOverlay(
-            modifier = Modifier.align(Alignment.TopCenter).padding(top = 8.dp),
+            modifier = Modifier.align(Alignment.TopCenter).padding(top = 8.dp).then(dpadControl.overlay),
             onToggleFilterMenu = { mapFilterMenuExpanded = true },
             filtersActive = mode !is GoogleMapMode.NodeTrack && mapFilterState.isNarrowing,
             filterDropdownContent = {

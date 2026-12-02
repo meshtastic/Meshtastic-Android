@@ -29,7 +29,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
@@ -45,7 +49,9 @@ import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.cancel
 import org.meshtastic.core.resources.okay
 import org.meshtastic.core.ui.theme.link
+import org.meshtastic.core.ui.util.LocalTvMode
 import org.meshtastic.core.ui.util.annotatedStringFromHtml
+import org.meshtastic.core.ui.util.requestFocusAfterLayout
 
 /** The confirm and dismiss buttons of a [MeshtasticDialog], for tests that cannot match their resolved labels. */
 const val DIALOG_CONFIRM_BUTTON_TAG = "dialog_confirm_button"
@@ -113,30 +119,44 @@ fun MeshtasticDialog(
         )
     }
 
+    // A remote has no pointer: open on the safe button, so the first press can never land on a destructive confirm.
+    val tvMode = LocalTvMode.current
+    val initialFocus = remember { FocusRequester() }
+    val showDismiss = choices.isEmpty() && onDismiss != null
+
     AlertDialog(
         onDismissRequest = { if (dismissable) onDismiss?.invoke() },
         modifier = modifier,
         icon = { icon?.let { Icon(it, contentDescription = null) } },
         dismissButton = {
-            if (choices.isEmpty() && onDismiss != null) {
+            if (showDismiss) {
                 TextButton(
                     onClick = onDismiss,
-                    modifier = Modifier.padding(horizontal = 16.dp).testTag(DIALOG_DISMISS_BUTTON_TAG),
+                    modifier =
+                    Modifier.padding(horizontal = 16.dp)
+                        .testTag(DIALOG_DISMISS_BUTTON_TAG)
+                        .then(if (tvMode) Modifier.focusRequester(initialFocus) else Modifier),
                     colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
                 ) {
                     Text(text = dismissButtonText ?: stringResource(Res.string.cancel))
                 }
+                if (tvMode) LaunchedEffect(Unit) { initialFocus.requestFocusAfterLayout() }
             }
         },
         confirmButton = {
             if (choices.isEmpty() && onConfirm != null) {
+                val focusConfirm = tvMode && !showDismiss
                 TextButton(
                     onClick = onConfirm,
-                    modifier = Modifier.padding(horizontal = 16.dp).testTag(DIALOG_CONFIRM_BUTTON_TAG),
+                    modifier =
+                    Modifier.padding(horizontal = 16.dp)
+                        .testTag(DIALOG_CONFIRM_BUTTON_TAG)
+                        .then(if (focusConfirm) Modifier.focusRequester(initialFocus) else Modifier),
                     colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
                 ) {
                     Text(text = confirmButtonText ?: stringResource(Res.string.okay))
                 }
+                if (focusConfirm) LaunchedEffect(Unit) { initialFocus.requestFocusAfterLayout() }
             }
         },
         title = {

@@ -1527,6 +1527,8 @@
     <string name="modules_already_unlocked">Modules already unlocked</string>
     <string name="modules_unlocked">Modules unlocked</string>
     <string name="more_reactions">More reactions</string>
+    <string name="move_down">Move down</string>
+    <string name="move_up">Move up</string>
     <string name="mpwrd_os" translatable="false">mPWRD-OS</string>
     <!-- MQTT -->
     <string name="mqtt">MQTT</string>

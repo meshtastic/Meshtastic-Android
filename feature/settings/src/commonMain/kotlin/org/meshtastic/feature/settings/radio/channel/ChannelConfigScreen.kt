@@ -34,6 +34,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -44,6 +45,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.model.Capabilities
 import org.meshtastic.core.model.Channel
@@ -70,6 +72,7 @@ import org.meshtastic.feature.settings.radio.channel.component.ChannelLegend
 import org.meshtastic.feature.settings.radio.channel.component.ChannelLegendDialog
 import org.meshtastic.feature.settings.radio.channel.component.ChannelPskEditState
 import org.meshtastic.feature.settings.radio.channel.component.EditChannelDialog
+import org.meshtastic.feature.settings.radio.channel.component.MoveDirection
 import org.meshtastic.feature.settings.radio.component.LoadingOverlay
 import org.meshtastic.feature.settings.radio.component.PacketResponseStateDialog
 import org.meshtastic.proto.ChannelSettings
@@ -145,6 +148,17 @@ private fun ChannelConfigScreen(
     }
 
     val listState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+
+    // A row off screen is not composed, so it could not take the focus that follows a moved channel; channels are the
+    // list's first items, so a channel's index is its list index.
+    fun showMoved(target: Int) {
+        if (listState.layoutInfo.visibleItemsInfo.none { it.index == target }) {
+            scope.launch { listState.scrollToItem(target) }
+        }
+    }
+    // The row a TV Move up/down just sent a channel to, and which way, so focus can follow it.
+    var pendingMoveFocus by remember { mutableStateOf<Pair<Int, MoveDirection>?>(null) }
     val dragDropState =
         rememberDragDropState(listState) { fromIndex, toIndex ->
             if (toIndex in settingsListInput.indices && fromIndex in settingsListInput.indices) {
@@ -259,6 +273,30 @@ private fun ChannelConfigScreen(
                                 pskEditStatesInput.removeAt(index)
                             },
                             sharesLocation = locationChannel == index,
+                            onMoveUp =
+                            if (index > 0) {
+                                {
+                                    settingsListInput.move(index, index - 1)
+                                    pskEditStatesInput.move(index, index - 1)
+                                    pendingMoveFocus = index - 1 to MoveDirection.Up
+                                    showMoved(index - 1)
+                                }
+                            } else {
+                                null
+                            },
+                            onMoveDown =
+                            if (index < settingsListInput.lastIndex) {
+                                {
+                                    settingsListInput.move(index, index + 1)
+                                    pskEditStatesInput.move(index, index + 1)
+                                    pendingMoveFocus = index + 1 to MoveDirection.Down
+                                    showMoved(index + 1)
+                                }
+                            } else {
+                                null
+                            },
+                            focusAfterMove = pendingMoveFocus?.takeIf { it.first == index }?.second,
+                            onFocusMove = { pendingMoveFocus = null },
                         )
                     }
                     item { Spacer(modifier = Modifier.weight(1f)) }

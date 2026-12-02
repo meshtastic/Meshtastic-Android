@@ -34,6 +34,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -42,6 +43,8 @@ import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.clear
 import org.meshtastic.core.resources.close
 import org.meshtastic.core.ui.theme.AppTheme
+import org.meshtastic.core.ui.util.LocalTvMode
+import org.meshtastic.core.ui.util.verticalDpadMovesFocus
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -66,7 +69,10 @@ fun BitwisePreference(
         modifier = modifier.padding(8.dp),
     ) {
         OutlinedTextField(
-            modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, enabled),
+            modifier =
+            Modifier.fillMaxWidth()
+                .verticalDpadMovesFocus(LocalTvMode.current, LocalFocusManager.current)
+                .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, enabled),
             readOnly = true,
             value = value.toString(),
             onValueChange = {},

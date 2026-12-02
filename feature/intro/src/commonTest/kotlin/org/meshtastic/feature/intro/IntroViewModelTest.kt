@@ -87,4 +87,30 @@ class IntroViewModelTest {
         val next = viewModel.getNextKey(CriticalAlerts, allPermissionsGranted = true)
         assertNull(next, "CriticalAlerts should not navigate further")
     }
+
+    @Test
+    fun testTvStillAsksForBluetooth() {
+        val next = viewModel.getNextKey(Welcome, allPermissionsGranted = false, tvMode = true)
+        assertEquals(Bluetooth, next)
+    }
+
+    /** A TV has no GPS to share and no notification or Do Not Disturb settings to send the user to. */
+    @Test
+    fun testTvOnboardingEndsAfterBluetooth() {
+        val next =
+            viewModel.getNextKey(
+                Bluetooth,
+                allPermissionsGranted = true,
+                bluetoothRequiresLocation = true,
+                tvMode = true,
+            )
+        assertNull(next)
+    }
+
+    @Test
+    fun testTvWithoutBluetoothEndsAfterWelcome() {
+        val next =
+            viewModel.getNextKey(Welcome, allPermissionsGranted = true, bluetoothSupported = false, tvMode = true)
+        assertNull(next)
+    }
 }

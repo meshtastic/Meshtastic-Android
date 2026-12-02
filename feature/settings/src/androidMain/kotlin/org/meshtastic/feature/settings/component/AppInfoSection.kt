@@ -16,6 +16,7 @@
  */
 package org.meshtastic.feature.settings.component
 
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
@@ -72,7 +73,15 @@ fun AppInfoSection(
                 Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
                     putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
                 }
-            settingsLauncher.launch(intent)
+            // Google TV has no per-app notification screen; the app's details page is the nearest one.
+            try {
+                settingsLauncher.launch(intent)
+            } catch (ignored: ActivityNotFoundException) {
+                settingsLauncher.launch(
+                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                        .setData(Uri.fromParts("package", context.packageName, null)),
+                )
+            }
         }
 
         ListItem(

@@ -115,6 +115,7 @@ import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.core.ui.icon.Send
 import org.meshtastic.core.ui.icon.Warning
 import org.meshtastic.core.ui.theme.AppTheme
+import org.meshtastic.core.ui.util.LocalTvMode
 import org.meshtastic.core.ui.util.createClipEntry
 import org.meshtastic.core.ui.util.isFromSoftKeyboard
 import org.meshtastic.feature.messaging.component.ActionModeTopBar
@@ -141,6 +142,9 @@ private const val FORMATTING_TOOLBAR_MIN_CHARS = 3
 
 // Byte counter appears only once the draft is within this much of the limit.
 private const val COUNTER_VISIBLE_WITHIN_BYTES = 20
+
+// The field's 4dp outer padding plus half of (56dp field - 48dp button) centres the button on a one-line field.
+private val SEND_BUTTON_TOP_PADDING = 8.dp
 
 /**
  * The main screen for displaying and sending messages to a contact or channel.
@@ -526,7 +530,9 @@ fun MessageScreen(
             }
         },
     ) { paddingValues ->
-        Box(Modifier.fillMaxSize().padding(paddingValues).focusable()) {
+        // On a TV this catch-all focus target would swallow the D-pad before it reaches a message.
+        val listFocus = if (LocalTvMode.current) Modifier else Modifier.focusable()
+        Box(Modifier.fillMaxSize().padding(paddingValues).then(listFocus)) {
             MessageListPaged(
                 modifier = Modifier.fillMaxSize(),
                 listState = listState,
@@ -930,80 +936,92 @@ internal fun MessageInput(
 
     var isFocused by remember { mutableStateOf(false) }
 
+    val sendButton: @Composable () -> Unit = {
+        // Colour, not just enablement, carries "this will send" — a greyed-out icon reads as broken rather
+        // than as waiting for input.
+        val sendEnabled = isEnabled && (canSend || mentionActive)
+        IconButton(onClick = onSendAction, enabled = sendEnabled) {
+            Icon(
+                imageVector = MeshtasticIcons.Send,
+                contentDescription = stringResource(Res.string.send),
+                tint =
+                if (sendEnabled) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+            )
+        }
+    }
+    // D-pad focus search looks beyond the focused field's edge, so a trailing icon inside the field is unreachable.
+    val tvMode = LocalTvMode.current
+
     Column(modifier = modifier.fillMaxWidth()) {
         if (mentionActive) {
             MentionSuggestions(suggestions = suggestions, onPick = ::insertMention)
         }
-        OutlinedTextField(
-            modifier =
-            Modifier.fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 4.dp)
-                .onFocusChanged { isFocused = it.isFocused }
-                // Tunnel phase, not bubble: a multi-line field consumes Enter to insert its newline, so an
-                // Enter-to-send shortcut has to claim the event before the field ever sees it.
-                .onPreviewKeyEvent { keyEvent ->
-                    // Enter-to-send is a physical-keyboard shortcut, reached past with Shift. An on-screen keyboard
-                    // has no Shift, so its Enter is left alone to insert the newline it is labelled with.
-                    val isEnterNoShift =
-                        keyEvent.key == Key.Enter && !keyEvent.isShiftPressed && !keyEvent.isFromSoftKeyboard()
-                    if (isEnterNoShift) {
-                        if (keyEvent.type == KeyEventType.KeyUp) onSendAction()
-                        true // consume both KeyDown and KeyUp to prevent newline insertion
-                    } else {
-                        false
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+            OutlinedTextField(
+                modifier =
+                Modifier.weight(1f)
+                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                    .onFocusChanged { isFocused = it.isFocused }
+                    // Tunnel phase, not bubble: a multi-line field consumes Enter to insert its newline, so an
+                    // Enter-to-send shortcut has to claim the event before the field ever sees it.
+                    .onPreviewKeyEvent { keyEvent ->
+                        // Enter-to-send is a physical-keyboard shortcut, reached past with Shift. An on-screen
+                        // keyboard
+                        // has no Shift, so its Enter is left alone to insert the newline it is labelled with.
+                        val isEnterNoShift =
+                            keyEvent.key == Key.Enter && !keyEvent.isShiftPressed && !keyEvent.isFromSoftKeyboard()
+                        if (isEnterNoShift) {
+                            if (keyEvent.type == KeyEventType.KeyUp) onSendAction()
+                            true // consume both KeyDown and KeyUp to prevent newline insertion
+                        } else {
+                            false
+                        }
+                    },
+                state = textFieldState,
+                outputTransformation = mentionOutput,
+                lineLimits = TextFieldLineLimits.MultiLine(1, MAX_LINES),
+                enabled = isEnabled,
+                shape = RoundedCornerShape(ROUNDED_CORNER_PERCENT.toFloat()),
+                isError = isOverLimit,
+                placeholder = { Text(stringResource(Res.string.type_a_message)) },
+                // A multi-line field must keep its Enter key: Compose only sets IME_FLAG_NO_ENTER_ACTION for
+                // ImeAction.Default, and without it an IME may swap Enter for the action, leaving no way to type a
+                // newline.
+                keyboardOptions =
+                KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Default),
+                supportingText = {
+                    // The counter is only useful as the limit approaches. Showing 0/200 before a character is typed is
+                    // chrome that every chat client has learned to hide.
+                    if (isEnabled && currentByteLength >= maxByteSize - COUNTER_VISIBLE_WITHIN_BYTES) {
+                        Text(
+                            text = "$currentByteLength/$maxByteSize",
+                            style = MaterialTheme.typography.bodySmall,
+                            color =
+                            if (isOverLimit) {
+                                MaterialTheme.colorScheme.error
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            textAlign = TextAlign.End,
+                        )
                     }
                 },
-            state = textFieldState,
-            outputTransformation = mentionOutput,
-            lineLimits = TextFieldLineLimits.MultiLine(1, MAX_LINES),
-            enabled = isEnabled,
-            shape = RoundedCornerShape(ROUNDED_CORNER_PERCENT.toFloat()),
-            isError = isOverLimit,
-            placeholder = { Text(stringResource(Res.string.type_a_message)) },
-            // A multi-line field must keep its Enter key: Compose only sets IME_FLAG_NO_ENTER_ACTION for
-            // ImeAction.Default, and without it an IME may swap Enter for the action, leaving no way to type a newline.
-            keyboardOptions =
-            KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Default),
-            supportingText = {
-                // The counter is only useful as the limit approaches. Showing 0/200 before a character is typed is
-                // chrome that every chat client has learned to hide.
-                if (isEnabled && currentByteLength >= maxByteSize - COUNTER_VISIBLE_WITHIN_BYTES) {
-                    Text(
-                        text = "$currentByteLength/$maxByteSize",
-                        style = MaterialTheme.typography.bodySmall,
-                        color =
-                        if (isOverLimit) {
-                            MaterialTheme.colorScheme.error
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        textAlign = TextAlign.End,
-                    )
-                }
-            },
-            // Direct byte limiting via inputTransformation in TextFieldState is complex.
-            // The current approach (show error, disable send) is generally preferred for UX.
-            // If strict real-time byte trimming is required, it needs careful handling of
-            // cursor position and multi-byte characters, likely outside simple inputTransformation.
-            trailingIcon = {
-                // Colour, not just enablement, carries "this will send" — a greyed-out icon reads as broken rather
-                // than as waiting for input.
-                val sendEnabled = isEnabled && (canSend || mentionActive)
-                IconButton(onClick = onSendAction, enabled = sendEnabled) {
-                    Icon(
-                        imageVector = MeshtasticIcons.Send,
-                        contentDescription = stringResource(Res.string.send),
-                        tint =
-                        if (sendEnabled) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                    )
-                }
-            },
-        )
+                // Direct byte limiting via inputTransformation in TextFieldState is complex.
+                // The current approach (show error, disable send) is generally preferred for UX.
+                // If strict real-time byte trimming is required, it needs careful handling of
+                // cursor position and multi-byte characters, likely outside simple inputTransformation.
+                trailingIcon = sendButton.takeUnless { tvMode },
+            )
+            if (tvMode) {
+                // Level with the field's single line, not the field plus its byte counter.
+                Box(modifier = Modifier.padding(top = SEND_BUTTON_TOP_PADDING, end = 8.dp)) { sendButton() }
+            }
+        }
         // Markdown formatting toolbar — shown once the field is focused and holds enough text to format (iOS parity).
         if (isEnabled && isFocused && currentText.length >= FORMATTING_TOOLBAR_MIN_CHARS) {
             FormattingToolbar(state = textFieldState, modifier = Modifier.padding(horizontal = 8.dp))

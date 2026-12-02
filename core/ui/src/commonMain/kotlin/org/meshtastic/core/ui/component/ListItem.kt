@@ -18,17 +18,25 @@
 
 package org.meshtastic.core.ui.component
 
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -46,6 +54,7 @@ import org.meshtastic.core.ui.icon.Android
 import org.meshtastic.core.ui.icon.ChevronRight
 import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.core.ui.theme.AppTheme
+import org.meshtastic.core.ui.util.LocalTvMode
 import org.meshtastic.core.ui.util.createClipEntry
 
 /**
@@ -145,7 +154,8 @@ fun BasicListItem(
     onLongClick: (() -> Unit)? = null,
     onLongClickLabel: String? = null,
 ) {
-    if (onClick != null) {
+    val tvMode = LocalTvMode.current
+    if (onClick != null && !tvMode) {
         ListItem(
             onClick = onClick,
             modifier = modifier,
@@ -160,9 +170,31 @@ fun BasicListItem(
             content = { Text(text = text, color = textColor) },
         )
     } else {
+        // The expressive clickable ListItem keeps its focus where D-pad search cannot leave it, so a TV row is a plain
+        // clickable, and it fills when focused because a ring is lost on a full-width row read from a sofa.
+        val interactionSource = remember { MutableInteractionSource() }
+        val focused by interactionSource.collectIsFocusedAsState()
+        val clickModifier =
+            if (onClick == null) {
+                Modifier
+            } else {
+                Modifier.combinedClickable(
+                    interactionSource = interactionSource,
+                    indication = LocalIndication.current,
+                    enabled = enabled,
+                    role = Role.Button,
+                    onLongClickLabel = onLongClickLabel,
+                    onLongClick = onLongClick,
+                    onClick = onClick,
+                )
+                    .alpha(if (enabled) 1f else DISABLED_ALPHA)
+            }
         ListItem(
-            modifier = modifier,
-            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+            modifier = modifier.then(clickModifier),
+            colors =
+            ListItemDefaults.colors(
+                containerColor = if (focused) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
+            ),
             headlineContent = { Text(text = text, color = textColor) },
             supportingContent = supportingText?.let { { Text(text = it, color = supportingTextColor) } },
             leadingContent = leadingIcon.icon(leadingIconTint),
@@ -170,6 +202,8 @@ fun BasicListItem(
         )
     }
 }
+
+private const val DISABLED_ALPHA = 0.38f
 
 fun ImageVector?.icon(tint: Color = Color.Unspecified): @Composable (() -> Unit)? = this?.let {
     {

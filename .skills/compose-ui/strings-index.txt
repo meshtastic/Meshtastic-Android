@@ -1464,6 +1464,8 @@ module_settings
 modules_already_unlocked
 modules_unlocked
 more_reactions
+move_down
+move_up
 mpwrd_os
 ### MQTT ###
 mqtt
