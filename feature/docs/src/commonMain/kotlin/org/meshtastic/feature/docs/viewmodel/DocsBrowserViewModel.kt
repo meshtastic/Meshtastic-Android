@@ -36,8 +36,7 @@ import org.meshtastic.feature.docs.model.DocPage
 @ViewModelKey
 @ContributesIntoMap(AppScope::class, binding<ViewModel>())
 @Inject
-class DocsBrowserViewModel(bundleLoader: DocBundleLoader, searchEngine: KeywordSearchEngine) :
-    ViewModel() {
+class DocsBrowserViewModel(bundleLoader: DocBundleLoader, searchEngine: KeywordSearchEngine) : ViewModel() {
 
     private val _searchQuery = MutableStateFlow("")
     val searchQuery: StateFlow<String> = _searchQuery

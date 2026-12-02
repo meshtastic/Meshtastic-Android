@@ -22,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -369,7 +370,14 @@ private fun ApplicationScope.MeshtasticDesktopApp(
     if (isWindowReady) {
         // Hide via `visible` rather than dropping the Window from composition so the UI tree
         // (navigation backstack, scroll positions) survives a hide-to-tray round trip.
-        MeshtasticWindow(uiViewModel, isDarkTheme, appIcon, windowState, visible = isAppVisible, accessors = accessors) {
+        MeshtasticWindow(
+            uiViewModel,
+            isDarkTheme,
+            appIcon,
+            windowState,
+            visible = isAppVisible,
+            accessors = accessors,
+        ) {
             // Minimize to the tray on close — but only where the tray icon can actually be clicked
             // back. Where it cannot, there is nowhere to minimize to, so quit instead; otherwise the
             // process is stranded with no window, no reachable tray menu and no key handler either.
@@ -534,6 +542,7 @@ private fun ApplicationScope.MeshtasticWindow(
 
 /** Configures the Coil singleton [ImageLoader] with Ktor networking, SVG decoding, and caching. */
 @Composable
+@ReadOnlyComposable
 @OptIn(ExperimentalCoilApi::class)
 private fun CoilImageLoaderSetup(accessors: DesktopAppAccessors) {
     val httpClient = accessors.httpClient
