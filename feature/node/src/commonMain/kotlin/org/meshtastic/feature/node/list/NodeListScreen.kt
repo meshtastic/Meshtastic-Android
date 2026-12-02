@@ -99,6 +99,7 @@ import org.meshtastic.core.ui.icon.SignalOff
 import org.meshtastic.core.ui.theme.StatusColors.StatusOrange
 import org.meshtastic.core.ui.util.LocalTvMode
 import org.meshtastic.core.ui.util.parseDeepLinkOrInvalid
+import org.meshtastic.core.ui.util.rememberTvListEntryFocus
 import org.meshtastic.feature.node.component.DisplayNameDialog
 import org.meshtastic.feature.node.component.LocalNodeContextMenu
 import org.meshtastic.feature.node.component.NodeContextMenu
@@ -222,6 +223,9 @@ fun NodeListScreen(
 
     // One row renderer, used by the list itself and by the search bar's expanded results, so the two can never drift.
     // It stays a LazyItemScope lambda rather than a composable of its own because animateItem() needs that receiver.
+    // On a TV, the screen opens on its first node rather than the filter field in the list's sticky header.
+    val firstRowFocus = rememberTvListEntryFocus()
+    val firstNodeNum = nodes.firstOrNull()?.num
     val nodeRow: @Composable LazyItemScope.(Node) -> Unit = { node ->
         var expanded by remember { mutableStateOf(false) }
         var showDisplayNameDialog by remember { mutableStateOf(false) }
@@ -234,7 +238,11 @@ fun NodeListScreen(
             )
         }
 
-        Box(modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
+        Box(
+            modifier =
+            Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                .then(if (node.num == firstNodeNum) firstRowFocus else Modifier),
+        ) {
             val isThisNode = node.num == ourNode?.num
             val ownItems = ownNodeMenuItems(node, ourNode, connectionState)
             // Our own node only earns a long press while it has something to offer, or it opens an empty menu.

@@ -37,9 +37,11 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavBackStack
@@ -55,7 +57,6 @@ import org.meshtastic.core.navigation.MultiBackstack
 import org.meshtastic.core.navigation.rumViewName
 import org.meshtastic.core.repository.PlatformAnalytics
 import org.meshtastic.core.ui.util.LocalTvMode
-import org.meshtastic.core.ui.util.requestFocusAfterLayout
 
 /**
  * Shared [NavDisplay] wrapper that configures the standard Meshtastic entry decorators, scene strategies, and
@@ -137,10 +138,21 @@ private fun rememberMeshtasticEntryDecorators(): List<NavEntryDecorator<NavKey>>
 private val TvEntryFocusDecorator =
     NavEntryDecorator<NavKey> { entry ->
         val requester = remember { FocusRequester() }
-        // Not a focus target itself, so the request lands on the destination's first focusable child.
-        Box(modifier = Modifier.focusRequester(requester)) { entry.Content() }
-        LaunchedEffect(Unit) { requester.requestFocusAfterLayout() }
+        val inside = remember { EntryHasFocus() }
+        // Not a focus target itself, so the request lands on the destination's first focusable child. A screen that
+        // has already placed focus itself (a list's first row) keeps it.
+        Box(modifier = Modifier.onFocusChanged { inside.value = it.hasFocus }.focusRequester(requester)) {
+            entry.Content()
+        }
+        LaunchedEffect(Unit) {
+            withFrameNanos {}
+            if (!inside.value) requester.requestFocus()
+        }
     }
+
+private class EntryHasFocus {
+    var value = false
+}
 
 @OptIn(ExperimentalMaterial3AdaptiveApi::class, ExperimentalSharedTransitionApi::class)
 @Composable

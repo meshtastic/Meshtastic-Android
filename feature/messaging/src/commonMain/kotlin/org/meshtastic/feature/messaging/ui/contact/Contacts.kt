@@ -19,6 +19,7 @@ package org.meshtastic.feature.messaging.ui.contact
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -142,6 +143,7 @@ import org.meshtastic.core.ui.icon.VolumeMute
 import org.meshtastic.core.ui.icon.VolumeUp
 import org.meshtastic.core.ui.util.parseDeepLinkOrInvalid
 import org.meshtastic.core.ui.util.rememberShowToastResource
+import org.meshtastic.core.ui.util.rememberTvListEntryFocus
 import org.meshtastic.proto.ChannelSet
 import org.meshtastic.sdk.ConnectionState
 import kotlin.time.Duration.Companion.days
@@ -587,12 +589,17 @@ private fun ContactListView(
     val channelsTitle = stringResource(Res.string.channels)
     val dmTitle = stringResource(Res.string.direct_messages)
 
+    // On a TV, the screen opens on the first contact rather than a top-bar action.
+    val firstRowFocus = rememberTvListEntryFocus()
+    val channelsCollapsed = ContactSection.CHANNELS.key in collapsedSections
+    val channelsLeadFocus = channelContacts.isNotEmpty() && !channelsCollapsed
     LazyColumn(state = listState, modifier = modifier.fillMaxSize()) {
         contactSection(
             section = ContactSection.CHANNELS,
             title = channelsTitle,
             sectionContacts = channelContacts,
-            collapsed = ContactSection.CHANNELS.key in collapsedSections,
+            collapsed = channelsCollapsed,
+            firstRowFocus = if (channelsLeadFocus) firstRowFocus else Modifier,
             onToggleCollapse = onToggleSectionCollapse,
             selectedList = selectedList,
             activeContactKey = activeContactKey,
@@ -610,6 +617,7 @@ private fun ContactListView(
             title = dmTitle,
             sectionContacts = dmContacts,
             collapsed = ContactSection.DIRECT_MESSAGES.key in collapsedSections,
+            firstRowFocus = if (channelsLeadFocus) Modifier else firstRowFocus,
             onToggleCollapse = onToggleSectionCollapse,
             selectedList = selectedList,
             activeContactKey = activeContactKey,
@@ -639,6 +647,7 @@ private fun LazyListScope.contactSection(
     onSwipeDelete: (Contact) -> Unit,
     channels: ChannelSet?,
     haptic: HapticFeedback,
+    firstRowFocus: Modifier = Modifier,
 ) {
     if (sectionContacts.isEmpty()) return
 
@@ -654,26 +663,28 @@ private fun LazyListScope.contactSection(
     if (!collapsed) {
         items(count = sectionContacts.size, key = { index -> sectionContacts[index].contactKey }) { index ->
             val contact = sectionContacts[index]
-            SwipeableContactRow(
-                contact = contact,
-                // Selection mode owns the row's gestures; a swipe there would fight multi-select.
-                enabled = selectedList.isEmpty(),
-                onMute = { onSwipeMute(contact) },
-                onDelete = { onSwipeDelete(contact) },
-            ) {
-                ContactItem(
+            Box(modifier = if (index == 0) firstRowFocus else Modifier) {
+                SwipeableContactRow(
                     contact = contact,
-                    selected = selectedList.contains(contact.contactKey),
-                    isActive = contact.contactKey == activeContactKey,
-                    onClick = { onClick(contact) },
-                    onLongClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        onLongClick(contact)
-                    },
-                    onNodeChipClick = { onNodeChipClick(contact) },
-                    channels = channels,
-                    inSelectionMode = selectedList.isNotEmpty(),
-                )
+                    // Selection mode owns the row's gestures; a swipe there would fight multi-select.
+                    enabled = selectedList.isEmpty(),
+                    onMute = { onSwipeMute(contact) },
+                    onDelete = { onSwipeDelete(contact) },
+                ) {
+                    ContactItem(
+                        contact = contact,
+                        selected = selectedList.contains(contact.contactKey),
+                        isActive = contact.contactKey == activeContactKey,
+                        onClick = { onClick(contact) },
+                        onLongClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            onLongClick(contact)
+                        },
+                        onNodeChipClick = { onNodeChipClick(contact) },
+                        channels = channels,
+                        inSelectionMode = selectedList.isNotEmpty(),
+                    )
+                }
             }
         }
     }
