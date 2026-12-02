@@ -30,6 +30,7 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import org.meshtastic.core.ui.theme.AppTheme
@@ -57,6 +58,23 @@ class SwitchRowSemanticsTest {
         }
 
         onNodeWithTag(ROW_TAG).assertExists()
+    }
+
+    @Test
+    fun `SwitchPreference announces a switch with its on off state`() = runComposeUiTest {
+        // The checked ListItem it wraps would otherwise announce a checkbox.
+        var checked by mutableStateOf(true)
+        setContent {
+            AppTheme {
+                SwitchPreference(title = "Uplink enabled", checked = checked, enabled = true, onCheckedChange = {})
+            }
+        }
+
+        val row = onNodeWithText("Uplink enabled")
+        row.assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch)).assertIsOn()
+
+        checked = false
+        row.assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch)).assertIsOff()
     }
 
     @Test

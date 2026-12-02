@@ -40,7 +40,7 @@ import org.meshtastic.core.model.getNeighborInfoResponse
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.neighbor_info
 import org.meshtastic.core.resources.neighbor_info_received
-import org.meshtastic.core.resources.request
+import org.meshtastic.core.resources.request_neighbor_info
 import org.meshtastic.core.resources.routing_error_no_response
 import org.meshtastic.core.resources.success
 import org.meshtastic.core.ui.icon.Groups
@@ -99,7 +99,10 @@ fun NeighborInfoLogScreen(viewModel: MetricsViewModel, onNavigateUp: () -> Unit,
                     onClick = { viewModel.requestNeighborInfo() },
                     cooldownTimestamp = lastRequestNeighborsTime,
                 ) {
-                    Icon(imageVector = MeshtasticIcons.Refresh, contentDescription = stringResource(Res.string.request))
+                    Icon(
+                        imageVector = MeshtasticIcons.Refresh,
+                        contentDescription = stringResource(Res.string.request_neighbor_info),
+                    )
                 }
             }
         },

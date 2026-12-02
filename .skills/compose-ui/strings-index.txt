@@ -1978,9 +1978,12 @@ request_failed_from
 request_host_metrics
 request_local_stats
 request_metadata
+request_neighbor_info
 request_pax_metrics
+request_position
 request_power_metrics
 request_telemetry
+request_traceroute
 request_user_info
 requesting_from
 requesting_neighbor_info_from
