@@ -16,8 +16,7 @@
  */
 package org.meshtastic.web.map
 
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.ProvidedValue
 import dev.zacsweers.metrox.viewmodel.metroViewModel
 import org.meshtastic.core.ui.util.LocalDiscoveryMapProvider
 import org.meshtastic.core.ui.util.LocalInlineMapProvider
@@ -32,36 +31,32 @@ import org.meshtastic.feature.map.maplibre.MapLibreMapViewProvider
 import org.meshtastic.feature.map.maplibre.MapLibreNodeTrackMap
 
 /** The MapLibre map surfaces web renders through MapLibre GL JS, mirroring the desktop host minus the Site Planner. */
-@Composable
-fun ProvideWebMaps(content: @Composable () -> Unit) {
-    CompositionLocalProvider(
-        LocalMapViewProvider provides MapLibreMapViewProvider(),
-        LocalMapMainScreenProvider provides
-            { onClickNodeChip, navigateToNodeDetails, waypointId, sitePlannerNodeNum, _ ->
-                MapScreen(
-                    viewModel = metroViewModel<SharedMapViewModel>(),
-                    onClickNodeChip = onClickNodeChip,
-                    navigateToNodeDetails = navigateToNodeDetails,
-                    waypointId = waypointId,
-                    sitePlannerNodeNum = sitePlannerNodeNum,
-                )
-            },
-        LocalInlineMapProvider provides { node, modifier -> MapLibreInlineMap(node, modifier) },
-        LocalNodeTrackMapProvider provides
-            { destNum, positions, modifier, selectedPositionTime, onPositionSelect, showAttribution ->
-                MapLibreNodeTrackMap(
-                    destNum = destNum,
-                    positions = positions,
-                    modifier = modifier,
-                    selectedPositionTime = selectedPositionTime,
-                    onPositionSelect = onPositionSelect,
-                    showAttribution = showAttribution,
-                )
-            },
-        LocalDiscoveryMapProvider provides
-            { userLatitude, userLongitude, nodes, modifier ->
-                MapLibreDiscoveryMap(userLatitude, userLongitude, nodes, modifier)
-            },
-        content = content,
-    )
-}
+fun webMapProviders(): Array<ProvidedValue<*>> = arrayOf(
+    LocalMapViewProvider provides MapLibreMapViewProvider(),
+    LocalMapMainScreenProvider provides
+        { onClickNodeChip, navigateToNodeDetails, waypointId, sitePlannerNodeNum, _ ->
+            MapScreen(
+                viewModel = metroViewModel<SharedMapViewModel>(),
+                onClickNodeChip = onClickNodeChip,
+                navigateToNodeDetails = navigateToNodeDetails,
+                waypointId = waypointId,
+                sitePlannerNodeNum = sitePlannerNodeNum,
+            )
+        },
+    LocalInlineMapProvider provides { node, modifier -> MapLibreInlineMap(node, modifier) },
+    LocalNodeTrackMapProvider provides
+        { destNum, positions, modifier, selectedPositionTime, onPositionSelect, showAttribution ->
+            MapLibreNodeTrackMap(
+                destNum = destNum,
+                positions = positions,
+                modifier = modifier,
+                selectedPositionTime = selectedPositionTime,
+                onPositionSelect = onPositionSelect,
+                showAttribution = showAttribution,
+            )
+        },
+    LocalDiscoveryMapProvider provides
+        { userLatitude, userLongitude, nodes, modifier ->
+            MapLibreDiscoveryMap(userLatitude, userLongitude, nodes, modifier)
+        },
+)

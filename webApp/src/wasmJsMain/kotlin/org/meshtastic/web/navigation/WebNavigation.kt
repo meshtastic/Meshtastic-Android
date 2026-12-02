@@ -37,11 +37,20 @@ fun unknownWebDestination(key: NavKey, backStack: NavBackStack<NavKey>): NavEntr
 
 val webVisibleDestinations: List<TopLevelDestination> = TopLevelDestination.entries
 
-/**
- * Whether the web registers the screen [deepLink] (a `NotificationDeepLinks` path) opens.
- */
+/** Whether the web registers the screen [deepLink] (a `NotificationDeepLinks` path) opens. */
 fun isWebDeepLink(deepLink: String): Boolean =
     deepLink.substringBefore('?').substringBefore('/').lowercase() in webDeepLinkSegments
 
 private val webDeepLinkSegments =
-    setOf("messages", "share", "quickchat", "nodes", "map", "settings", "channels", "connections", "discovery", "firmware")
+    setOf(
+        "messages",
+        "share",
+        "quickchat",
+        "nodes",
+        "map",
+        "settings",
+        "channels",
+        "connections",
+        "discovery",
+        "firmware",
+    )
