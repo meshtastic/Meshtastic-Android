@@ -20,6 +20,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.coroutineScope
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.BindingContainer
+import dev.zacsweers.metro.Binds
 import dev.zacsweers.metro.ContributesTo
 import dev.zacsweers.metro.Named
 import dev.zacsweers.metro.Provides
@@ -150,14 +151,14 @@ object WebStubsBindings {
     @SingleIn(AppScope::class)
     fun provideMessageTranslationService(): MessageTranslationService = NoOpMessageTranslator()
 
-    /** No on-device model in a browser: Chirpy answers from keyword search, and docs show untranslated. */
-    @Provides
-    @SingleIn(AppScope::class)
-    fun provideAiDocAssistant(fallback: KeywordFallbackAssistant): AIDocAssistant = fallback
-
     @Provides @SingleIn(AppScope::class) fun provideDocTranslationService(): DocTranslationService = NoOpDocTranslator()
+}
 
-    @Provides
-    @SingleIn(AppScope::class)
-    fun provideDiscoverySummaryAiProvider(fallback: AlgorithmicSummaryProvider): DiscoverySummaryAiProvider = fallback
+/** No on-device model in a browser: Chirpy answers from keyword search, and docs show untranslated. */
+@ContributesTo(AppScope::class)
+@BindingContainer
+interface WebAiBinds {
+    @Binds val KeywordFallbackAssistant.bindAiDocAssistant: AIDocAssistant
+
+    @Binds val AlgorithmicSummaryProvider.bindDiscoverySummaryAiProvider: DiscoverySummaryAiProvider
 }

@@ -46,10 +46,10 @@ import androidx.lifecycle.compose.currentStateAsState
 import androidx.lifecycle.lifecycleScope
 import co.touchlab.kermit.Logger
 import com.eygraber.uri.toKmpUri
-import dev.zacsweers.metrox.viewmodel.ViewModelGraph
 import dev.zacsweers.metrox.viewmodel.metroViewModel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.meshtastic.app.di.AndroidAppGraph
 import org.meshtastic.app.di.AndroidAppMainAccessors
 import org.meshtastic.app.intro.AnalyticsIntro
 import org.meshtastic.app.map.getMapViewProvider
@@ -59,7 +59,6 @@ import org.meshtastic.app.node.metrics.getTracerouteMapOverlayInsets
 import org.meshtastic.app.ui.MainScreen
 import org.meshtastic.app.xr.AppSpatialShell
 import org.meshtastic.core.barcode.rememberBarcodeScanner
-import org.meshtastic.core.common.di.graphAccessor
 import org.meshtastic.core.common.util.CommonUri
 import org.meshtastic.core.model.DeviceAddress
 import org.meshtastic.core.model.util.toChannelSet
@@ -115,14 +114,18 @@ class MainActivity : AppCompatActivity() {
     override val defaultViewModelProviderFactory: ViewModelProvider.Factory
         get() =
             if (isSupportedDevice) {
-                graphAccessor<ViewModelGraph>().metroViewModelFactory
+                graph.metroViewModelFactory
             } else {
                 super.defaultViewModelProviderFactory
             }
 
     private val model: UIViewModel by viewModels()
 
-    private val accessors by lazy { graphAccessor<AndroidAppMainAccessors>() }
+    private val graph: AndroidAppGraph
+        get() = checkNotNull((application as MeshUtilApplication).graph) { "The app graph is not created" }
+
+    private val accessors: AndroidAppMainAccessors
+        get() = graph
     private val usbRepository by lazy { accessors.usbRepository }
     private val mapLayersManager by lazy { accessors.mapLayersManager }
     private val launchOptions by lazy { accessors.launchOptions }
@@ -155,7 +158,7 @@ class MainActivity : AppCompatActivity() {
         WindowCompat.enableEdgeToEdge(window)
 
         setContent {
-            MeshtasticDiRoot {
+            MeshtasticDiRoot(graph.metroViewModelFactory) {
                 val theme by model.theme.collectAsStateWithLifecycle()
                 val dynamic = theme == MODE_DYNAMIC
                 val dark =

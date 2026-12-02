@@ -50,7 +50,6 @@ import org.meshtastic.app.di.AndroidAppGraph
 import org.meshtastic.app.di.AndroidAppMainAccessors
 import org.meshtastic.core.common.ContextServices
 import org.meshtastic.core.common.di.AppGraphHolder
-import org.meshtastic.core.common.di.graphAccessor
 import org.meshtastic.core.common.log.RoomPoolTimeoutLog
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.discovery_interrupted_scan_restored
@@ -98,10 +97,12 @@ open class MeshUtilApplication :
     var isSupportedDevice: Boolean = true
         private set
 
-    private var graph: AndroidAppGraph? = null
+    /** Null until [onCreate] builds it, and always null on an unsupported device. */
+    var graph: AndroidAppGraph? = null
+        private set
 
     private val accessors: AndroidAppMainAccessors
-        get() = graphAccessor()
+        get() = checkNotNull(graph) { "The app graph is not created" }
 
     /** Supplies Coil's process-wide loader without retaining an Activity in its singleton factory. */
     override fun newImageLoader(context: Context): ImageLoader = accessors.imageLoader
@@ -119,7 +120,7 @@ open class MeshUtilApplication :
             return
         }
 
-        val appGraph = createGraphFactory<AndroidAppGraph.Factory>().create(this)
+        val appGraph = createAppGraph()
         graph = appGraph
         AppGraphHolder.graph = appGraph
         // A test may have installed its own WorkManager before the Application runs.
@@ -127,6 +128,9 @@ open class MeshUtilApplication :
 
         startBackgroundInit()
     }
+
+    /** Open so a test can build the graph with replaced bindings. */
+    protected open fun createAppGraph(): AndroidAppGraph = createGraphFactory<AndroidAppGraph.Factory>().create(this)
 
     /** Open so a test can stand in for the device's linker; the host JVM has no `libsqliteJni.so` to load by name. */
     protected open fun loadBundledSqlite() = System.loadLibrary(BUNDLED_SQLITE_LIBRARY)

@@ -103,11 +103,12 @@ fun main() {
     installLanguageOverride()
     // Before Compose: the navigation shell rewrites the address, and a notification may have opened this page.
     NotificationClicks.start()
-    AppGraphHolder.graph = createGraph<WebAppGraph>()
+    val appGraph = createGraph<WebAppGraph>()
+    AppGraphHolder.graph = appGraph
     Logger.i { "Meshtastic Web — Starting" }
 
     ComposeViewport("webApp") {
-        MeshtasticDiRoot {
+        MeshtasticDiRoot(appGraph.metroViewModelFactory) {
             // Compose has drawn by the time effects run, so index.html's static spinner can go.
             LaunchedEffect(Unit) { removeStaticLoader() }
             // Reading webDatabaseAccess starts the worker that queues for the database, so a tab that just gave the

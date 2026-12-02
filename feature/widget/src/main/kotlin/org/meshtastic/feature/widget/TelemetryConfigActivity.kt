@@ -61,6 +61,7 @@ import androidx.glance.appwidget.state.updateAppWidgetState
 import androidx.glance.state.PreferencesGlanceStateDefinition
 import androidx.lifecycle.lifecycleScope
 import co.touchlab.kermit.Logger
+import dev.zacsweers.metrox.viewmodel.ViewModelGraph
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.common.di.graphAccessor
@@ -130,7 +131,7 @@ class TelemetryConfigActivity : ComponentActivity() {
                     isAppearanceLightNavigationBars = !dark
                 }
             }
-            MeshtasticDiRoot {
+            MeshtasticDiRoot(graphAccessor<ViewModelGraph>().metroViewModelFactory) {
                 AppTheme(dynamicColor = theme == MODE_DYNAMIC, darkTheme = dark) {
                     // One snapshot: a live list re-sorts under the user's finger on a busy mesh.
                     val setup by produceState<TelemetrySetup?>(null) { value = loadSetup(appWidgetId) }

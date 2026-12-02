@@ -52,7 +52,7 @@ kotlin {
             implementation(libs.jetbrains.markdown)
             implementation(libs.kermit)
             implementation(libs.kotlinx.serialization.json)
-            implementation(libs.metrox.viewmodel.compose)
+            api(libs.metrox.viewmodel.compose)
             implementation(libs.qrcode.kotlin)
             implementation(libs.jetbrains.compose.material3.adaptive)
             implementation(libs.jetbrains.compose.material3.adaptive.layout)

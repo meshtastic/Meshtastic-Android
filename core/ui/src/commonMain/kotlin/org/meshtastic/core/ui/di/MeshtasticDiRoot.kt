@@ -18,14 +18,11 @@ package org.meshtastic.core.ui.di
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.remember
 import dev.zacsweers.metrox.viewmodel.LocalMetroViewModelFactory
-import dev.zacsweers.metrox.viewmodel.ViewModelGraph
-import org.meshtastic.core.common.di.graphAccessor
+import dev.zacsweers.metrox.viewmodel.MetroViewModelFactory
 
 /** Installs the app graph's ViewModel factory for `metroViewModel` lookups; wrap every composition root in it. */
 @Composable
-fun MeshtasticDiRoot(content: @Composable () -> Unit) {
-    val factory = remember { graphAccessor<ViewModelGraph>().metroViewModelFactory }
+fun MeshtasticDiRoot(factory: MetroViewModelFactory, content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalMetroViewModelFactory provides factory, content = content)
 }

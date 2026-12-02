@@ -18,6 +18,7 @@ package org.meshtastic.desktop.di
 
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.BindingContainer
+import dev.zacsweers.metro.Binds
 import dev.zacsweers.metro.ContributesTo
 import dev.zacsweers.metro.Provides
 import dev.zacsweers.metro.SingleIn
@@ -65,16 +66,6 @@ object DesktopRuntimeBindings {
     @SingleIn(AppScope::class)
     fun provideServiceRepositoryImpl(): ServiceRepositoryImpl = ServiceRepositoryImpl()
 
-    @Provides fun provideServiceRepository(impl: ServiceRepositoryImpl): ServiceRepository = impl
-
-    @Provides fun provideConnectionStateProvider(impl: ServiceRepositoryImpl): ConnectionStateProvider = impl
-
-    @Provides fun provideTracerouteResponseProvider(impl: ServiceRepositoryImpl): TracerouteResponseProvider = impl
-
-    @Provides fun provideNeighborInfoResponseProvider(impl: ServiceRepositoryImpl): NeighborInfoResponseProvider = impl
-
-    @Provides fun provideServiceStateWriter(impl: ServiceRepositoryImpl): ServiceStateWriter = impl
-
     /**
      * Only the Linux sender holds a native handle; the others are stateless. `Main.kt` closes it explicitly during
      * shutdown, because annotations have no `onClose` equivalent.
@@ -104,10 +95,6 @@ object DesktopRuntimeBindings {
         dispatchers = dispatchers,
     )
 
-    @Provides fun provideMessageQueue(impl: InProcessMessageQueue): MessageQueue = impl
-
-    @Provides fun provideMeshWorkerManager(impl: InProcessMessageQueue): MeshWorkerManager = impl
-
     /** The real `ApiService` over its own disk-cached copy of the shared client below; see [withApiCache]. */
     @Provides
     @SingleIn(AppScope::class)
@@ -133,4 +120,22 @@ object DesktopRuntimeBindings {
     @Provides
     @SingleIn(AppScope::class)
     fun provideBundledAssetReader(): BundledAssetReader = BundledAssetReader { null }
+}
+
+@ContributesTo(AppScope::class)
+@BindingContainer
+interface DesktopRuntimeBinds {
+    @Binds val ServiceRepositoryImpl.bindServiceRepository: ServiceRepository
+
+    @Binds val ServiceRepositoryImpl.bindConnectionStateProvider: ConnectionStateProvider
+
+    @Binds val ServiceRepositoryImpl.bindTracerouteResponseProvider: TracerouteResponseProvider
+
+    @Binds val ServiceRepositoryImpl.bindNeighborInfoResponseProvider: NeighborInfoResponseProvider
+
+    @Binds val ServiceRepositoryImpl.bindServiceStateWriter: ServiceStateWriter
+
+    @Binds val InProcessMessageQueue.bindMessageQueue: MessageQueue
+
+    @Binds val InProcessMessageQueue.bindMeshWorkerManager: MeshWorkerManager
 }

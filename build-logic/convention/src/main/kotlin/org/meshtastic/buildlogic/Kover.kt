@@ -47,7 +47,7 @@ fun Project.configureKover() {
                     annotatedBy("*Preview")
 
                     // Exclude declarations
-                    annotatedBy("*.Module", "*.Provides", "*.Binds", "*.Composable")
+                    annotatedBy("*.Provides", "*.Binds", "*.Composable")
 
                     // Suppress generated code
                     packages("metro.hints")

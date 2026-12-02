@@ -34,8 +34,6 @@ import androidx.core.net.toUri
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import dev.zacsweers.metrox.viewmodel.ViewModelGraph
-import org.meshtastic.core.common.di.graphAccessor
 import org.meshtastic.core.navigation.DEEP_LINK_BASE_URI
 import org.meshtastic.core.ui.di.MeshtasticDiRoot
 import org.meshtastic.core.ui.theme.AppTheme
@@ -58,7 +56,10 @@ import org.meshtastic.feature.messaging.MessageViewModel
 class BubbleActivity : AppCompatActivity() {
 
     override val defaultViewModelProviderFactory: ViewModelProvider.Factory
-        get() = graphAccessor<ViewModelGraph>().metroViewModelFactory
+        get() = graph.metroViewModelFactory
+
+    private val graph: AndroidAppGraph
+        get() = checkNotNull((application as MeshUtilApplication).graph) { "The app graph is not created" }
 
     private val model: UIViewModel by viewModels()
     private val messageViewModel: MessageViewModel by viewModels()
@@ -89,7 +90,7 @@ class BubbleActivity : AppCompatActivity() {
                     isAppearanceLightNavigationBars = !dark
                 }
             }
-            MeshtasticDiRoot {
+            MeshtasticDiRoot(graph.metroViewModelFactory) {
                 AppTheme(dynamicColor = theme == MODE_DYNAMIC, darkTheme = dark) {
                     // Edge to edge, only this padding keeps the composer clear of the keyboard and the navigation bar.
                     Box(Modifier.fillMaxSize().recalculateWindowInsets().safeDrawingPadding()) {

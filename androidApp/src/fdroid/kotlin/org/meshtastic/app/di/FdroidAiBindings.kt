@@ -18,6 +18,7 @@ package org.meshtastic.app.di
 
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.BindingContainer
+import dev.zacsweers.metro.Binds
 import dev.zacsweers.metro.ContributesTo
 import dev.zacsweers.metro.Provides
 import dev.zacsweers.metro.SingleIn
@@ -36,17 +37,17 @@ import org.meshtastic.feature.messaging.translation.NoOpMessageTranslator
 object FdroidAiBindings {
     @Provides
     @SingleIn(AppScope::class)
-    fun aiDocAssistant(fallback: KeywordFallbackAssistant): AIDocAssistant = fallback
-
-    @Provides
-    @SingleIn(AppScope::class)
-    fun discoverySummaryAiProvider(fallback: AlgorithmicSummaryProvider): DiscoverySummaryAiProvider = fallback
-
-    @Provides
-    @SingleIn(AppScope::class)
     fun docTranslationService(): DocTranslationService = NoOpDocTranslator()
 
     @Provides
     @SingleIn(AppScope::class)
     fun messageTranslationService(): MessageTranslationService = NoOpMessageTranslator()
+}
+
+@ContributesTo(AppScope::class)
+@BindingContainer
+interface FdroidAiBinds {
+    @Binds val KeywordFallbackAssistant.bindAiDocAssistant: AIDocAssistant
+
+    @Binds val AlgorithmicSummaryProvider.bindDiscoverySummaryAiProvider: DiscoverySummaryAiProvider
 }

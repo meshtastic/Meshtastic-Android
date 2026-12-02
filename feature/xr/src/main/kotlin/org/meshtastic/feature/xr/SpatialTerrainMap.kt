@@ -89,6 +89,7 @@ import androidx.xr.scenecore.VertexAttributeType
 import androidx.xr.scenecore.VertexLayout
 import androidx.xr.scenecore.scene
 import co.touchlab.kermit.Logger
+import dev.zacsweers.metrox.viewmodel.ViewModelGraph
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -97,6 +98,7 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
+import org.meshtastic.core.common.di.graphAccessor
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.map_offline_terrain_contours
 import org.meshtastic.core.resources.xr_terrain_buildings
@@ -488,7 +490,7 @@ private fun TableControls(stage: TableStage?, session: Session, content: @Compos
         place()
         view.setParentCompositionContext(composition)
         view.setContent {
-            MeshtasticDiRoot {
+            MeshtasticDiRoot(graphAccessor<ViewModelGraph>().metroViewModelFactory) {
                 // As tall as what is on it, measured free of the panel's current height.
                 Box(
                     Modifier.wrapContentHeight(align = Alignment.Top, unbounded = true).onSizeChanged {

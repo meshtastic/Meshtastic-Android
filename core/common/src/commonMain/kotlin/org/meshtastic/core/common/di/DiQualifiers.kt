@@ -18,7 +18,7 @@ package org.meshtastic.core.common.di
 
 // The two bindings that cannot be told apart by type: `Lifecycle` is an abstract class, so it cannot be wrapped by
 // delegation, and the flavor flag is a `Boolean`. Everything else uses a distinct type instead of a qualifier — see
-// [ServiceScope]. Reference the constant, since a misspelled literal resolves to nothing and fails at runtime.
+// [ServiceScope]. Reference the constant, so a typo cannot split a qualifier in two.
 
 /** `androidx.lifecycle.Lifecycle` of the whole process, not of any single Activity. */
 const val PROCESS_LIFECYCLE = "ProcessLifecycle"

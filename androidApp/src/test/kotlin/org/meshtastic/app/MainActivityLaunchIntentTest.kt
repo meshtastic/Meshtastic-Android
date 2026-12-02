@@ -27,11 +27,13 @@ import android.provider.OpenableColumns
 import androidx.work.Configuration
 import androidx.work.testing.SynchronousExecutor
 import androidx.work.testing.WorkManagerTestInitHelper
+import dev.zacsweers.metro.BindingContainer
+import dev.zacsweers.metro.Provides
+import dev.zacsweers.metro.createDynamicGraphFactory
 import kotlinx.coroutines.Dispatchers
 import org.junit.After
 import org.junit.runner.RunWith
 import org.meshtastic.app.di.AndroidAppGraph
-import org.meshtastic.core.common.di.AppGraphHolder
 import org.meshtastic.core.di.CoroutineDispatchers
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
@@ -100,9 +102,11 @@ class MainActivityLaunchIntentTest {
     }
 }
 
-/** The production graph with IO work run inline; everything else is the real binding. */
-private class InlineIoGraph(graph: AndroidAppGraph) : AndroidAppGraph by graph {
-    override val coroutineDispatchers =
+/** Replaces the production dispatchers in the graph, so every class it builds runs IO work inline. */
+@BindingContainer
+internal object InlineIoBindings {
+    @Provides
+    fun provideCoroutineDispatchers(): CoroutineDispatchers =
         CoroutineDispatchers(io = Dispatchers.Unconfined, main = Dispatchers.Main, default = Dispatchers.Default)
 }
 
@@ -117,9 +121,10 @@ internal class InlineIoApplication : MeshUtilApplication() {
             Configuration.Builder().setExecutor(SynchronousExecutor()).setTaskExecutor(SynchronousExecutor()).build()
         WorkManagerTestInitHelper.initializeTestWorkManager(this, configuration)
         super.onCreate()
-        val graph = checkNotNull(AppGraphHolder.graph)
-        AppGraphHolder.graph = InlineIoGraph(graph as AndroidAppGraph)
     }
+
+    override fun createAppGraph(): AndroidAppGraph =
+        createDynamicGraphFactory<AndroidAppGraph.Factory>(InlineIoBindings).create(this)
 
     override fun startBackgroundInit() = Unit
 

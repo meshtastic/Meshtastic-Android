@@ -54,6 +54,7 @@ import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.state.updateAppWidgetState
 import androidx.lifecycle.lifecycleScope
 import co.touchlab.kermit.Logger
+import dev.zacsweers.metrox.viewmodel.ViewModelGraph
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
@@ -127,7 +128,7 @@ class NodeTrackerConfigActivity : ComponentActivity() {
                     isAppearanceLightNavigationBars = !dark
                 }
             }
-            MeshtasticDiRoot {
+            MeshtasticDiRoot(graphAccessor<ViewModelGraph>().metroViewModelFactory) {
                 AppTheme(dynamicColor = theme == MODE_DYNAMIC, darkTheme = dark) {
                     // One snapshot: a live list re-sorts by last heard under the user's finger on a busy mesh. Read
                     // the DB directly, since the repository's flow opens on an empty map; an empty DB waits for its

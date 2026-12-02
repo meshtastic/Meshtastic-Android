@@ -32,6 +32,7 @@ import coil3.util.DebugLogger
 import coil3.util.Logger
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.BindingContainer
+import dev.zacsweers.metro.Binds
 import dev.zacsweers.metro.ContributesTo
 import dev.zacsweers.metro.Provides
 import dev.zacsweers.metro.SingleIn
@@ -59,10 +60,6 @@ private const val MAX_REQUESTS_PER_HOST = 10
 @ContributesTo(AppScope::class)
 @BindingContainer
 object AndroidNetworkBindings {
-
-    @Provides
-    @SingleIn(AppScope::class)
-    fun bindApiService(apiServiceImpl: ApiServiceImpl): ApiService = apiServiceImpl
 
     @Provides
     @SingleIn(AppScope::class)
@@ -141,4 +138,10 @@ object AndroidNetworkBindings {
             logRequests = buildConfigProvider.isDebug,
         )
     }
+}
+
+@ContributesTo(AppScope::class)
+@BindingContainer
+interface AndroidNetworkBinds {
+    @Binds val ApiServiceImpl.bindApiService: ApiService
 }

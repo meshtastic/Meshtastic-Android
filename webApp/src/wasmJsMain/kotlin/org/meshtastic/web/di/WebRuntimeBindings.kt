@@ -20,6 +20,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.coroutineScope
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.BindingContainer
+import dev.zacsweers.metro.Binds
 import dev.zacsweers.metro.ContributesTo
 import dev.zacsweers.metro.Named
 import dev.zacsweers.metro.Provides
@@ -67,16 +68,6 @@ object WebRuntimeBindings {
     @SingleIn(AppScope::class)
     fun provideServiceRepositoryImpl(): ServiceRepositoryImpl = ServiceRepositoryImpl()
 
-    @Provides fun provideServiceRepository(impl: ServiceRepositoryImpl): ServiceRepository = impl
-
-    @Provides fun provideConnectionStateProvider(impl: ServiceRepositoryImpl): ConnectionStateProvider = impl
-
-    @Provides fun provideTracerouteResponseProvider(impl: ServiceRepositoryImpl): TracerouteResponseProvider = impl
-
-    @Provides fun provideNeighborInfoResponseProvider(impl: ServiceRepositoryImpl): NeighborInfoResponseProvider = impl
-
-    @Provides fun provideServiceStateWriter(impl: ServiceRepositoryImpl): ServiceStateWriter = impl
-
     @Provides
     @SingleIn(AppScope::class)
     fun provideNotificationManager(
@@ -108,10 +99,6 @@ object WebRuntimeBindings {
         dispatchers = dispatchers,
     )
 
-    @Provides fun provideMessageQueue(impl: InProcessMessageQueue): MessageQueue = impl
-
-    @Provides fun provideMeshWorkerManager(impl: InProcessMessageQueue): MeshWorkerManager = impl
-
     @Provides
     @SingleIn(AppScope::class)
     fun provideApiService(httpClient: HttpClient): ApiService = ApiServiceImpl(httpClient)
@@ -127,4 +114,22 @@ object WebRuntimeBindings {
     @Provides
     @SingleIn(AppScope::class)
     fun provideBundledAssetReader(): BundledAssetReader = BundledAssetReader { null }
+}
+
+@ContributesTo(AppScope::class)
+@BindingContainer
+interface WebRuntimeBinds {
+    @Binds val ServiceRepositoryImpl.bindServiceRepository: ServiceRepository
+
+    @Binds val ServiceRepositoryImpl.bindConnectionStateProvider: ConnectionStateProvider
+
+    @Binds val ServiceRepositoryImpl.bindTracerouteResponseProvider: TracerouteResponseProvider
+
+    @Binds val ServiceRepositoryImpl.bindNeighborInfoResponseProvider: NeighborInfoResponseProvider
+
+    @Binds val ServiceRepositoryImpl.bindServiceStateWriter: ServiceStateWriter
+
+    @Binds val InProcessMessageQueue.bindMessageQueue: MessageQueue
+
+    @Binds val InProcessMessageQueue.bindMeshWorkerManager: MeshWorkerManager
 }

@@ -176,11 +176,13 @@ fun main(args: Array<String>) {
     //
     // No MapLibre.configure() call: the first map applies a default cache configuration process-wide.
     application(exitProcessOnExit = false) {
-        val accessors = remember {
+        val appGraph = remember {
             installDesktopLogging(isDebug = DesktopBuildConfig.IS_DEBUG)
             RoomPoolTimeoutLog.install()
             Logger.i { "Meshtastic Desktop — Starting" }
-            AppGraphHolder.graph = createGraph<DesktopAppGraph>()
+            createGraph<DesktopAppGraph>().also { AppGraphHolder.graph = it }
+        }
+        val accessors = remember {
             graphAccessor<DesktopAppAccessors>().also { graph ->
                 if (DesktopBuildConfig.IS_DEBUG && SKIP_CONNECT_CONFIRM_ARG in args) {
                     graph.launchOptions.skipDeepLinkConfirmation = true
@@ -190,7 +192,7 @@ fun main(args: Array<String>) {
         LaunchedEffect(Unit) { publishExitApplication(::exitApplication) }
         val uiViewModel = remember { accessors.viewModelFactory.create(UIViewModel::class, CreationExtras.Empty) }
 
-        MeshtasticDiRoot {
+        MeshtasticDiRoot(appGraph.metroViewModelFactory) {
             DeepLinkHandler(args, uiViewModel, accessors.launchOptions)
             MeshServiceLifecycle()
             DesktopMcpLifecycle()

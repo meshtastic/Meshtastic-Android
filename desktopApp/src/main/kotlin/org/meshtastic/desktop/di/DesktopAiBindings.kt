@@ -18,6 +18,7 @@ package org.meshtastic.desktop.di
 
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.BindingContainer
+import dev.zacsweers.metro.Binds
 import dev.zacsweers.metro.ContributesTo
 import dev.zacsweers.metro.Provides
 import dev.zacsweers.metro.SingleIn
@@ -37,17 +38,17 @@ object DesktopAiBindings {
 
     @Provides
     @SingleIn(AppScope::class)
-    fun provideAiDocAssistant(fallback: KeywordFallbackAssistant): AIDocAssistant = fallback
-
-    @Provides
-    @SingleIn(AppScope::class)
-    fun provideDiscoverySummaryAiProvider(fallback: AlgorithmicSummaryProvider): DiscoverySummaryAiProvider = fallback
-
-    @Provides
-    @SingleIn(AppScope::class)
     fun provideDocTranslationService(): DocTranslationService = NoOpDocTranslator()
 
     @Provides
     @SingleIn(AppScope::class)
     fun provideMessageTranslationService(): MessageTranslationService = NoOpMessageTranslator()
+}
+
+@ContributesTo(AppScope::class)
+@BindingContainer
+interface DesktopAiBinds {
+    @Binds val KeywordFallbackAssistant.bindAiDocAssistant: AIDocAssistant
+
+    @Binds val AlgorithmicSummaryProvider.bindDiscoverySummaryAiProvider: DiscoverySummaryAiProvider
 }

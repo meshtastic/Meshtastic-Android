@@ -27,6 +27,7 @@ android {
 }
 
 dependencies {
+    implementation(projects.core.common)
     implementation(projects.core.repository)
     implementation(projects.core.resources)
     implementation(projects.core.ui)

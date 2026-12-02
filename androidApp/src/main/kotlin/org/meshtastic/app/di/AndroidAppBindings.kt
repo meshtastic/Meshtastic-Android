@@ -25,6 +25,7 @@ import androidx.work.WorkManager
 import com.hoho.android.usbserial.driver.UsbSerialProber
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.BindingContainer
+import dev.zacsweers.metro.Binds
 import dev.zacsweers.metro.ContributesTo
 import dev.zacsweers.metro.Named
 import dev.zacsweers.metro.Provides
@@ -37,8 +38,6 @@ import org.meshtastic.sdk.transport.serial.AndroidUsbSerialPorts
 @ContributesTo(AppScope::class)
 @BindingContainer
 object AndroidAppBindings {
-    @Provides fun provideContext(application: Application): Context = application
-
     @Provides
     @SingleIn(AppScope::class)
     @Named(PROCESS_LIFECYCLE)
@@ -67,4 +66,10 @@ object AndroidAppBindings {
     @Provides
     @SingleIn(AppScope::class)
     fun provideUsbSerialProber(): UsbSerialProber = AndroidUsbSerialPorts.prober
+}
+
+@ContributesTo(AppScope::class)
+@BindingContainer
+interface AndroidAppBinds {
+    @Binds val Application.bindContext: Context
 }
