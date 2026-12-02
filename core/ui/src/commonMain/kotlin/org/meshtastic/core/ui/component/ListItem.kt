@@ -143,6 +143,7 @@ fun BasicListItem(
     trailingContent: @Composable (() -> Unit)? = null,
     onClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
+    onLongClickLabel: String? = null,
 ) {
     if (onClick != null) {
         ListItem(
@@ -150,6 +151,7 @@ fun BasicListItem(
             modifier = modifier,
             enabled = enabled,
             onLongClick = onLongClick,
+            onLongClickLabel = onLongClickLabel,
             shapes = ListItemDefaults.shapes(shape = RectangleShape),
             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
             leadingContent = leadingIcon.icon(leadingIconTint),

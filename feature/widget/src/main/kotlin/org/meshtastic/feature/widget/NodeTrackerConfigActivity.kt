@@ -23,7 +23,6 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -33,7 +32,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -47,6 +48,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
@@ -212,22 +214,23 @@ internal fun NodeTrackerPicker(nodes: Collection<Node>?, ourNodeNum: Int?, conne
 }
 
 /** The rows both pickers list: chip, name and when the node was last heard. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun ColumnScope.CandidateList(nodes: List<Node>, onPick: (Node) -> Unit) {
     LazyColumn(modifier = Modifier.weight(1f)) {
         items(nodes, key = { it.num }) { node ->
             ListItem(
-                modifier = Modifier.clickable { onPick(node) },
+                onClick = { onPick(node) },
                 leadingContent = { NodeChip(node = node) },
-                headlineContent = {
-                    Text(
-                        node.effectiveLongName.ifEmpty { node.user.id },
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                },
                 supportingContent = { Text(formatAgo(node.lastHeard)) },
-            )
+                shapes = ListItemDefaults.shapes(shape = RectangleShape),
+            ) {
+                Text(
+                    node.effectiveLongName.ifEmpty { node.user.id },
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }

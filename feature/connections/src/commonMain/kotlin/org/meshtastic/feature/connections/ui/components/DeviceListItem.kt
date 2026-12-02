@@ -16,14 +16,13 @@
  */
 package org.meshtastic.feature.connections.ui.components
 
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.CircularWavyProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
@@ -41,8 +40,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -74,6 +72,7 @@ import kotlin.time.Duration.Companion.seconds
 
 private val RSSI_UPDATE_RATE = 2.seconds
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Suppress("LongMethod", "CyclomaticComplexMethod")
 @Composable
 fun DeviceListItem(
@@ -143,19 +142,6 @@ fun DeviceListItem(
             value = getStringSuspend(resourceEnvironment, Res.string.remove)
         }
     val isSelected = connectionState is ConnectionState.Connected
-    val clickableModifier =
-        if (onDelete != null) {
-            Modifier.semantics { selected = isSelected }
-                .combinedClickable(
-                    onClickLabel = selectLabel,
-                    role = Role.RadioButton,
-                    onClick = onSelect,
-                    onLongClickLabel = removeLabel,
-                    onLongClick = onDelete,
-                )
-        } else {
-            Modifier.selectable(selected = isSelected, role = Role.RadioButton, onClick = onSelect)
-        }
 
     val iconTint =
         if (connectionState is ConnectionState.Connected) {
@@ -165,8 +151,14 @@ fun DeviceListItem(
         }
 
     ListItem(
-        modifier = modifier.fillMaxWidth().then(clickableModifier).padding(vertical = 4.dp),
-        headlineContent = { DeviceHeadline(device = device) },
+        selected = isSelected,
+        onClick = onSelect,
+        onLongClick = onDelete,
+        onLongClickLabel = if (onDelete != null) removeLabel else null,
+        modifier =
+        modifier.fillMaxWidth().padding(vertical = 4.dp).semantics {
+            onClick(label = selectLabel, action = null)
+        },
         leadingContent = {
             Icon(
                 imageVector = icon,
@@ -189,8 +181,18 @@ fun DeviceListItem(
                 }
             }
         },
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-    )
+        colors =
+        ListItemDefaults.colors(
+            containerColor = Color.Transparent,
+            selectedContainerColor = Color.Transparent,
+            selectedContentColor = MaterialTheme.colorScheme.onSurface,
+            selectedLeadingContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            selectedTrailingContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            selectedSupportingContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        ),
+    ) {
+        DeviceHeadline(device = device)
+    }
 }
 
 /**

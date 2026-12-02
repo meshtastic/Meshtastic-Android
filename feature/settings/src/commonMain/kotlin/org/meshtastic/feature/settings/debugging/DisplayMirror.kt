@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilterChip
@@ -39,6 +40,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
@@ -58,6 +60,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.jetbrains.compose.resources.stringResource
@@ -103,7 +106,7 @@ private val SIDE_BY_SIDE_MIN_WIDTH = 760.dp
 
 /** Toggle, one-shot refresh, and the live frame's geometry. Split out to keep [DisplayMirrorContent] readable. */
 @Composable
-private fun MirrorHeaderRow(
+internal fun MirrorHeaderRow(
     mirroring: Boolean,
     active: Boolean,
     frame: DisplayImage?,
@@ -111,11 +114,23 @@ private fun MirrorHeaderRow(
     onRefresh: () -> Unit,
 ) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Switch(checked = mirroring, onCheckedChange = onToggle, enabled = active)
-        Text(
-            text = stringResource(if (mirroring) Res.string.mirror_active else Res.string.mirror_off),
-            style = MaterialTheme.typography.titleMedium,
-        )
+        Row(
+            modifier =
+            Modifier.toggleable(value = mirroring, enabled = active, role = Role.Switch, onValueChange = onToggle),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Switch(
+                checked = mirroring,
+                onCheckedChange = null,
+                enabled = active,
+                modifier = Modifier.minimumInteractiveComponentSize(),
+            )
+            Text(
+                text = stringResource(if (mirroring) Res.string.mirror_active else Res.string.mirror_off),
+                style = MaterialTheme.typography.titleMedium,
+            )
+        }
         OutlinedButton(onClick = onRefresh, enabled = active) { Text(stringResource(Res.string.refresh)) }
         if (frame != null) {
             Text(
@@ -422,7 +437,7 @@ private fun BackKey(enabled: Boolean, onBack: () -> Unit) {
                     MaterialTheme.colorScheme.surfaceVariant
                 },
             )
-            .combinedClickable(enabled = enabled) {
+            .combinedClickable(enabled = enabled, role = Role.Button) {
                 haptics.performHapticFeedback(HapticFeedbackType.VirtualKey)
                 onBack()
             },

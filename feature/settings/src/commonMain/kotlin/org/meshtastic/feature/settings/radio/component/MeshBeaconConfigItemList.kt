@@ -205,7 +205,7 @@ fun MeshBeaconConfigScreen(viewModel: RadioConfigViewModel, onBack: () -> Unit, 
                     radioLora.region.schemaLabelRes()?.let { stringResource(it) }
                         ?: RegionInfo.fromRegionCode(radioLora.region)?.description
                         ?: radioLora.region.name.replace('_', ' '),
-                    onClick = {},
+                    onClick = null,
                     enabled = false,
                 )
                 HorizontalDivider()

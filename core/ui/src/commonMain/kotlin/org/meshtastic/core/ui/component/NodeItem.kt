@@ -44,7 +44,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextDecoration
@@ -155,13 +154,7 @@ fun NodeItem(
         }
 
     Card(
-        modifier =
-        modifier.nodeCardGlow(lastHeard = thatNode.lastHeard, nodeColor = nodeColor).fillMaxWidth().semantics(
-            mergeDescendants = true,
-        ) {
-            contentDescription = nodeDescription
-            role = Role.Button
-        },
+        modifier = modifier.nodeCardGlow(lastHeard = thatNode.lastHeard, nodeColor = nodeColor).fillMaxWidth(),
         colors = cardColors,
         border = cardBorder,
     ) {
@@ -169,10 +162,12 @@ fun NodeItem(
             modifier =
             Modifier.combinedClickable(
                 onClickLabel = stringResource(Res.string.node_list_click_label),
+                role = Role.Button,
                 onClick = onClick,
                 onLongClickLabel = stringResource(Res.string.node_list_long_click_label),
                 onLongClick = onLongClick,
             )
+                .semantics { contentDescription = nodeDescription }
                 .fillMaxWidth()
                 .padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),

@@ -41,7 +41,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -123,9 +122,8 @@ private fun DeviceLinkRow(link: DeviceLink) {
         modifier =
         Modifier.fillMaxWidth()
             .defaultMinSize(minHeight = 48.dp)
-            .clickable(role = Role.Button) { uriHandler.openUri(link.url) }
-            .padding(horizontal = 20.dp, vertical = 8.dp)
-            .semantics { contentDescription = "$openLabel: $label" },
+            .clickable(onClickLabel = openLabel, role = Role.Button) { uriHandler.openUri(link.url) }
+            .padding(horizontal = 20.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(

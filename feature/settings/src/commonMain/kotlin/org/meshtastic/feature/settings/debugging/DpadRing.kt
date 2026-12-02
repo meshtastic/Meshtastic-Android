@@ -63,6 +63,7 @@ import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.mirror_key_down
 import org.meshtastic.core.resources.mirror_key_left
 import org.meshtastic.core.resources.mirror_key_ok
+import org.meshtastic.core.resources.mirror_key_ok_long_press
 import org.meshtastic.core.resources.mirror_key_right
 import org.meshtastic.core.resources.mirror_key_up
 import org.meshtastic.core.ui.icon.KeyboardArrowDown
@@ -257,6 +258,8 @@ private fun OkDisc(enabled: Boolean, haptics: HapticFeedback, onSelect: () -> Un
             )
             .combinedClickable(
                 enabled = enabled,
+                role = Role.Button,
+                onLongClickLabel = stringResource(Res.string.mirror_key_ok_long_press),
                 onLongClick = onSelectLong,
                 onClick = {
                     haptics.performHapticFeedback(HapticFeedbackType.VirtualKey)

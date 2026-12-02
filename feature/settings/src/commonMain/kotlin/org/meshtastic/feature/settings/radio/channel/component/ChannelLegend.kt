@@ -28,9 +28,11 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.StringResource
@@ -45,7 +47,6 @@ import org.meshtastic.core.resources.ic_cloud_download
 import org.meshtastic.core.resources.ic_cloud_upload
 import org.meshtastic.core.resources.ic_location_on
 import org.meshtastic.core.resources.icon_meanings
-import org.meshtastic.core.resources.info
 import org.meshtastic.core.resources.location_sharing
 import org.meshtastic.core.resources.manual_position_request
 import org.meshtastic.core.resources.periodic_position_broadcast
@@ -64,11 +65,18 @@ import org.meshtastic.core.ui.icon.MeshtasticIcons
 @Composable
 internal fun ChannelLegend(onClick: () -> Unit) {
     Row(
-        modifier = Modifier.fillMaxWidth().clickable { onClick.invoke() },
+        modifier =
+        Modifier.fillMaxWidth()
+            .clickable(
+                onClickLabel = stringResource(Res.string.channel_features),
+                role = Role.Button,
+                onClick = onClick,
+            )
+            .minimumInteractiveComponentSize(),
         horizontalArrangement = Arrangement.SpaceEvenly,
     ) {
         Row {
-            Icon(imageVector = MeshtasticIcons.Info, contentDescription = stringResource(Res.string.info))
+            Icon(imageVector = MeshtasticIcons.Info, contentDescription = null)
             Text(
                 text = stringResource(Res.string.primary),
                 color = MaterialTheme.colorScheme.primary,

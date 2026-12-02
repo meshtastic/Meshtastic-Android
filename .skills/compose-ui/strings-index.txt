@@ -30,6 +30,7 @@ action_send_reply
 action_show_message_status
 action_toggle_translation
 action_translate_message
+action_view_original_message
 actions
 adc_multiplier_override
 adc_voltage
@@ -1453,6 +1454,7 @@ mirror_hint_tap_touch
 mirror_key_down
 mirror_key_left
 mirror_key_ok
+mirror_key_ok_long_press
 mirror_key_right
 mirror_key_up
 mirror_keyboard
@@ -1950,6 +1952,7 @@ remote_shell_reconnect
 remote_shell_send
 remote_shell_session_closed
 remote_shell_session_closed_reason
+remote_shell_show_keyboard
 remote_shell_status_closed
 remote_shell_status_closing
 remote_shell_status_failed

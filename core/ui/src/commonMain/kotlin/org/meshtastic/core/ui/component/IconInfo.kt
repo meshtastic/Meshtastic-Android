@@ -23,6 +23,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -36,6 +37,16 @@ import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.core.ui.theme.AppTheme
 
 private const val SIZE_ICON = 14
+
+/** Labels and icons beside a value: onSurfaceVariant over onSurface, else [contentColor] itself, never faded. */
+@Composable
+@ReadOnlyComposable
+internal fun secondaryContentColor(contentColor: Color): Color =
+    if (contentColor == MaterialTheme.colorScheme.onSurface) {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    } else {
+        contentColor
+    }
 
 @Composable
 fun IconInfo(
@@ -57,7 +68,7 @@ fun IconInfo(
             modifier = Modifier.size(SIZE_ICON.dp),
             imageVector = icon,
             contentDescription = contentDescription,
-            tint = contentColor.copy(alpha = 0.65f),
+            tint = secondaryContentColor(contentColor),
         )
         if (label != null || text != null) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -65,7 +76,7 @@ fun IconInfo(
                     Text(
                         text = it,
                         style = MaterialTheme.typography.labelSmall,
-                        color = contentColor.copy(alpha = 0.55f),
+                        color = secondaryContentColor(contentColor),
                         maxLines = 1,
                         overflow = TextOverflow.Clip,
                         softWrap = false,
@@ -75,7 +86,7 @@ fun IconInfo(
                     Text(
                         text = it,
                         style = style,
-                        color = contentColor.copy(alpha = 0.95f),
+                        color = contentColor,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )

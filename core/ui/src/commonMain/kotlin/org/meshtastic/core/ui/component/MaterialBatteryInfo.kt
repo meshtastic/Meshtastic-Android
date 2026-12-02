@@ -108,20 +108,20 @@ private fun Percents(level: Int?, contentColor: Color, unknownLabel: String, lev
             Icon(
                 modifier = Modifier.size(SIZE_ICON.dp),
                 imageVector = MeshtasticIcons.BatteryUnknown,
-                tint = contentColor.copy(alpha = 0.65f),
+                tint = secondaryContentColor(contentColor),
                 contentDescription = unknownLabel,
             )
         } else if (level > 100) {
             Icon(
                 modifier = Modifier.size(SIZE_ICON.dp).rotate(90f),
                 imageVector = MeshtasticIcons.PowerSupply,
-                tint = contentColor.copy(alpha = 0.65f),
+                tint = secondaryContentColor(contentColor),
                 contentDescription = levelString,
             )
 
             Text(
                 text = stringResource(Res.string.external_power_short),
-                color = contentColor.copy(alpha = 0.95f),
+                color = contentColor,
                 style = MaterialTheme.typography.labelMediumEmphasized,
             )
         } else {
@@ -154,13 +154,13 @@ private fun Percents(level: Int?, contentColor: Color, unknownLabel: String, lev
                     )
                 },
                 imageVector = MeshtasticIcons.BatteryEmpty,
-                tint = contentColor.copy(alpha = 0.65f),
+                tint = secondaryContentColor(contentColor),
                 contentDescription = levelString,
             )
 
             Text(
                 text = levelString,
-                color = contentColor.copy(alpha = 0.95f),
+                color = contentColor,
                 style = MaterialTheme.typography.labelMediumEmphasized,
             )
         }
@@ -175,7 +175,7 @@ private fun Volts(voltage: Float?, contentColor: Color) {
         ?.let {
             Text(
                 text = MetricFormatter.voltage(it),
-                color = contentColor.copy(alpha = 0.8f),
+                color = secondaryContentColor(contentColor),
                 style = MaterialTheme.typography.labelMedium,
             )
         }

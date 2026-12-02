@@ -17,7 +17,7 @@
 package org.meshtastic.feature.node.metrics.terminal
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -66,10 +66,12 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
@@ -103,6 +105,7 @@ import org.meshtastic.core.resources.remote_shell_menu_text_smaller
 import org.meshtastic.core.resources.remote_shell_more_options
 import org.meshtastic.core.resources.remote_shell_reconnect
 import org.meshtastic.core.resources.remote_shell_send
+import org.meshtastic.core.resources.remote_shell_show_keyboard
 import org.meshtastic.core.resources.remote_shell_status_closed
 import org.meshtastic.core.resources.remote_shell_status_closing
 import org.meshtastic.core.resources.remote_shell_status_failed
@@ -226,7 +229,7 @@ fun RemoteShellScreen(viewModel: RemoteShellViewModel, onNavigateUp: () -> Unit,
                     screen = screen,
                     fontSizeSp = fontSize,
                     showCursor = inputMode == InputMode.CHARACTER,
-                    onTap = { if (inputMode == InputMode.CHARACTER) focusRequester.requestFocus() },
+                    onTap = if (inputMode == InputMode.CHARACTER) ({ focusRequester.requestFocus() }) else null,
                 )
                 if (inputMode == InputMode.CHARACTER) {
                     RemoteKeyboardSink(
@@ -295,9 +298,24 @@ fun RemoteShellScreen(viewModel: RemoteShellViewModel, onNavigateUp: () -> Unit,
 }
 
 @Composable
-private fun TerminalPane(screen: TerminalScreenState, fontSizeSp: Int, showCursor: Boolean, onTap: () -> Unit) {
+internal fun TerminalPane(screen: TerminalScreenState, fontSizeSp: Int, showCursor: Boolean, onTap: (() -> Unit)?) {
     val palette = TerminalPalette.from(MaterialTheme.colorScheme)
     val listState = rememberLazyListState()
+    val currentOnTap by rememberUpdatedState(onTap)
+    val showKeyboardLabel = stringResource(Res.string.remote_shell_show_keyboard)
+    // Not clickable: a clickable merges every line into one node, so a screen reader could not read the output.
+    val tapModifier =
+        if (onTap != null) {
+            Modifier.pointerInput(Unit) { detectTapGestures { currentOnTap?.invoke() } }
+                .semantics {
+                    onClick(label = showKeyboardLabel) {
+                        currentOnTap?.invoke()
+                        true
+                    }
+                }
+        } else {
+            Modifier
+        }
 
     // Follow new output only while the reader is at the bottom; scrolling up to read must not be yanked back.
     var follow by remember { mutableStateOf(true) }
@@ -311,7 +329,7 @@ private fun TerminalPane(screen: TerminalScreenState, fontSizeSp: Int, showCurso
     SelectionContainer {
         LazyColumn(
             state = listState,
-            modifier = Modifier.fillMaxSize().padding(TERMINAL_PADDING).clickable(onClick = onTap),
+            modifier = Modifier.fillMaxSize().padding(TERMINAL_PADDING).then(tapModifier),
         ) {
             val last = screen.lines.lastIndex
             itemsIndexed(screen.lines) { index, line ->

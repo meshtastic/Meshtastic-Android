@@ -534,7 +534,7 @@ private fun QuickChatToggleMenuItem(showQuickChat: Boolean, onDismiss: () -> Uni
         leadingIcon = {
             Icon(
                 imageVector = if (showQuickChat) MeshtasticIcons.Muted else MeshtasticIcons.Unmuted,
-                contentDescription = title,
+                contentDescription = null,
             )
         },
     )
@@ -549,7 +549,7 @@ private fun QuickChatOptionsMenuItem(onDismiss: () -> Unit, onNavigate: () -> Un
             onDismiss()
             onNavigate()
         },
-        leadingIcon = { Icon(imageVector = MeshtasticIcons.ChatBubbleOutline, contentDescription = title) },
+        leadingIcon = { Icon(imageVector = MeshtasticIcons.ChatBubbleOutline, contentDescription = null) },
     )
 }
 
@@ -565,7 +565,7 @@ private fun FilteredMessagesMenuItem(showFiltered: Boolean, count: Int, onDismis
         leadingIcon = {
             Icon(
                 imageVector = if (showFiltered) MeshtasticIcons.VisibilityOff else MeshtasticIcons.Visibility,
-                contentDescription = title,
+                contentDescription = null,
             )
         },
     )
@@ -586,7 +586,7 @@ private fun FilterToggleMenuItem(filteringDisabled: Boolean, onDismiss: () -> Un
         leadingIcon = {
             Icon(
                 imageVector = if (filteringDisabled) MeshtasticIcons.FilterList else MeshtasticIcons.FilterListOff,
-                contentDescription = title,
+                contentDescription = null,
             )
         },
     )
@@ -601,7 +601,7 @@ private fun FilterSettingsMenuItem(onDismiss: () -> Unit, onNavigate: () -> Unit
             onDismiss()
             onNavigate()
         },
-        leadingIcon = { Icon(imageVector = MeshtasticIcons.Settings, contentDescription = title) },
+        leadingIcon = { Icon(imageVector = MeshtasticIcons.Settings, contentDescription = null) },
     )
 }
 

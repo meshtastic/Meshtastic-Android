@@ -33,7 +33,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.model.ChannelOption
@@ -41,8 +40,6 @@ import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.discovery_lora_presets
 import org.meshtastic.core.resources.discovery_lora_presets_description
 import org.meshtastic.core.resources.discovery_preset_home_label
-import org.meshtastic.core.resources.discovery_stat_selected
-import org.meshtastic.core.resources.discovery_stat_unselected
 import org.meshtastic.core.resources.mesh_beacon_preset_indicator
 import org.meshtastic.core.ui.icon.CellTower
 import org.meshtastic.core.ui.icon.Check
@@ -100,8 +97,6 @@ fun PresetPickerCard(
                             } else {
                                 preset.displayName()
                             }
-                        val selectedDesc = stringResource(Res.string.discovery_stat_selected)
-                        val unselectedDesc = stringResource(Res.string.discovery_stat_unselected)
                         val fromBeacon = preset in beaconPresets
                         val beaconDesc = stringResource(Res.string.mesh_beacon_preset_indicator)
                         FilterChip(
@@ -109,10 +104,6 @@ fun PresetPickerCard(
                             onClick = { onTogglePreset(preset) },
                             label = { Text(label) },
                             enabled = enabled,
-                            modifier =
-                            Modifier.semantics {
-                                stateDescription = if (selected) selectedDesc else unselectedDesc
-                            },
                             leadingIcon =
                             if (selected) {
                                 {

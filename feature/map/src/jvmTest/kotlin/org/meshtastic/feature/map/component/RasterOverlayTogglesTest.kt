@@ -21,6 +21,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.v2.runComposeUiTest
 import org.meshtastic.feature.map.tiles.MapTileCatalogue
@@ -79,6 +80,25 @@ class RasterOverlayTogglesTest {
         onNodeWithTag(layerOpacityTestTag(overlay.id)).performSemanticsAction(SemanticsActions.SetProgress) { it(0.8f) }
 
         runOnIdle { assertEquals(listOf(overlay.id to 0.8f), reported) }
+    }
+
+    @Test
+    fun `tapping an overlay label toggles that overlay once`() = runComposeUiTest {
+        // The row is the target, not just the checkbox at its end.
+        val toggled = mutableListOf<String>()
+        setContent {
+            RasterOverlayToggles(
+                available = listOf(overlay),
+                enabledIds = emptySet(),
+                onToggle = { toggled += it },
+                opacity = emptyMap(),
+                onOpacityChange = { _, _ -> },
+            )
+        }
+
+        onNodeWithText("Hillshade", useUnmergedTree = true).performClick()
+
+        runOnIdle { assertEquals(listOf(overlay.id), toggled) }
     }
 
     @Test

@@ -17,7 +17,6 @@
 package org.meshtastic.core.ui.component
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -25,10 +24,10 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -40,6 +39,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -63,18 +64,9 @@ fun ChannelItem(
     content: @Composable RowScope.() -> Unit,
 ) {
     val fontColor = if (index == 0) MaterialTheme.colorScheme.primary else Color.Unspecified
-    val rowAction =
-        if (selection == null) {
-            Modifier.clickable(enabled = enabled) { onClick() }
-        } else {
-            Modifier.toggleable(
-                value = selection.selected,
-                enabled = enabled,
-                role = Role.Checkbox,
-                onValueChange = selection.onSelectedChange,
-            )
-        }
-    Card(modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp).then(rowAction)) {
+    val colors = CardDefaults.cardColors()
+    val cardModifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)
+    val body: @Composable () -> Unit = {
         Column(modifier = Modifier.padding(vertical = 4.dp, horizontal = 4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (selection == null) {
@@ -98,6 +90,31 @@ fun ChannelItem(
             }
             supportingContent?.let { Box(modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp)) { it() } }
         }
+    }
+    if (selection == null) {
+        Card(
+            onClick = onClick,
+            modifier = cardModifier.semantics { role = Role.Button },
+            enabled = enabled,
+            colors =
+            CardDefaults.cardColors(
+                disabledContainerColor = colors.containerColor,
+                disabledContentColor = colors.contentColor,
+            ),
+        ) {
+            body()
+        }
+    } else {
+        Surface(
+            checked = selection.selected,
+            onCheckedChange = selection.onSelectedChange,
+            modifier = cardModifier.semantics { role = Role.Checkbox },
+            enabled = enabled,
+            shape = CardDefaults.shape,
+            color = colors.containerColor,
+            contentColor = colors.contentColor,
+            content = body,
+        )
     }
 }
 

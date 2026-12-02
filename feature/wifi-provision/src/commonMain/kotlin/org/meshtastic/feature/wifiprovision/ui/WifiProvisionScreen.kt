@@ -27,7 +27,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -46,6 +45,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -73,6 +74,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
@@ -86,11 +88,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -589,8 +594,14 @@ private fun RescanButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
  */
 @Composable
 internal fun DeviceRow(device: DiscoveredDevice, showAddress: Boolean, onClick: () -> Unit) {
+    val selectLabel = stringResource(Res.string.action_select_device)
     ListItem(
-        headlineContent = { Text(device.name ?: stringResource(Res.string.unknown_device)) },
+        onClick = onClick,
+        modifier =
+        Modifier.semantics {
+            role = Role.Button
+            this.onClick(label = selectLabel, action = null)
+        },
         // The address and the signal share one wrapping line, so a large font moves the signal below the address
         // instead of squeezing the address into a break inside its own characters.
         supportingContent =
@@ -617,14 +628,11 @@ internal fun DeviceRow(device: DiscoveredDevice, showAddress: Boolean, onClick: 
         leadingContent = {
             Icon(MeshtasticIcons.Bluetooth, contentDescription = null)
         },
+        shapes = ListItemDefaults.shapes(shape = RectangleShape),
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        modifier =
-        Modifier.clickable(
-            onClickLabel = stringResource(Res.string.action_select_device),
-            role = Role.Button,
-            onClick = onClick,
-        ),
-    )
+    ) {
+        Text(device.name ?: stringResource(Res.string.unknown_device))
+    }
 }
 
 /**
@@ -855,7 +863,7 @@ internal fun ConnectedContent(
                     shape = MaterialTheme.shapes.large,
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
                 ) {
-                    LazyColumn(modifier = Modifier.heightIn(max = NETWORK_LIST_MAX_HEIGHT_DP.dp)) {
+                    LazyColumn(modifier = Modifier.heightIn(max = NETWORK_LIST_MAX_HEIGHT_DP.dp).selectableGroup()) {
                         items(networks, key = { it.ssid }) { network ->
                             NetworkRow(
                                 network = network,
@@ -916,12 +924,22 @@ internal fun ConnectedContent(
 
         // Hidden network toggle
         Row(
-            modifier = Modifier.fillMaxWidth().clickable(role = Role.Switch) { hiddenNetwork = !hiddenNetwork },
+            modifier =
+            Modifier.fillMaxWidth()
+                .toggleable(
+                    value = hiddenNetwork,
+                    role = Role.Switch,
+                    onValueChange = { hiddenNetwork = it },
+                ),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(stringResource(Res.string.wifi_provision_hidden_network), style = MaterialTheme.typography.bodyMedium)
-            Switch(checked = hiddenNetwork, onCheckedChange = { hiddenNetwork = it })
+            Switch(
+                checked = hiddenNetwork,
+                onCheckedChange = null,
+                modifier = Modifier.minimumInteractiveComponentSize(),
+            )
         }
 
         // Inline provision status (matches web flasher's status chip) — animated entrance
@@ -1076,14 +1094,11 @@ private fun ProvisionInfoItem(label: String, value: String, copyEnabled: Boolean
 
 @Composable
 internal fun NetworkRow(network: WifiNetwork, isSelected: Boolean, onClick: () -> Unit) {
-    val containerColor =
-        if (isSelected) {
-            MaterialTheme.colorScheme.primaryContainer
-        } else {
-            MaterialTheme.colorScheme.surfaceContainerHigh
-        }
+    val selectLabel = stringResource(Res.string.action_select_network)
     ListItem(
-        headlineContent = { Text(network.ssid) },
+        selected = isSelected,
+        onClick = onClick,
+        modifier = Modifier.semantics { this.onClick(label = selectLabel, action = null) },
         supportingContent = { Text(stringResource(Res.string.wifi_provision_signal_strength, network.signalStrength)) },
         leadingContent = {
             Icon(MeshtasticIcons.Wifi, contentDescription = null)
@@ -1093,14 +1108,17 @@ internal fun NetworkRow(network: WifiNetwork, isSelected: Boolean, onClick: () -
                 Icon(MeshtasticIcons.Lock, contentDescription = stringResource(Res.string.password))
             }
         },
-        colors = ListItemDefaults.colors(containerColor = containerColor),
-        modifier =
-        Modifier.clickable(
-            onClickLabel = stringResource(Res.string.action_select_network),
-            role = Role.Button,
-            onClick = onClick,
+        shapes = ListItemDefaults.shapes(shape = RectangleShape, selectedShape = RectangleShape),
+        colors =
+        ListItemDefaults.colors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+            selectedContentColor = MaterialTheme.colorScheme.onSurface,
+            selectedSupportingContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
         ),
-    )
+    ) {
+        Text(network.ssid)
+    }
 }
 
 // ---------------------------------------------------------------------------

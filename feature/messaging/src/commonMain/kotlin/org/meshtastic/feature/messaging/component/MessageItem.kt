@@ -50,6 +50,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
@@ -64,6 +65,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.isSensitiveData
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -81,7 +83,10 @@ import org.meshtastic.core.model.effectiveLongName
 import org.meshtastic.core.model.isAckProofForged
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.a11y_message_from
+import org.meshtastic.core.resources.action_react_with_emoji
+import org.meshtastic.core.resources.action_select_message
 import org.meshtastic.core.resources.action_show_message_status
+import org.meshtastic.core.resources.action_view_original_message
 import org.meshtastic.core.resources.filter_message_label
 import org.meshtastic.core.resources.message_translated_label
 import org.meshtastic.core.resources.reply
@@ -318,6 +323,8 @@ fun MessageItem(
             )
     val senderName = if (message.fromLocal) ourNode.effectiveLongName else node.effectiveLongName
     val messageA11yText = stringResource(Res.string.a11y_message_from, senderName, bodyText)
+    val selectLabel = stringResource(Res.string.action_select_message)
+    val reactLabel = stringResource(Res.string.action_react_with_emoji)
     // Timestamp lives in the group header (Google Chat pattern) rather than inside every bubble; grouping is
     // time-windowed upstream, so the header time is always close to every message in the run.
     if (showUserName) {
@@ -440,8 +447,12 @@ fun MessageItem(
                     end = if (message.fromLocal) 0.dp else 36.dp,
                 )
                 .widthIn(max = 480.dp)
+                .then(messageModifier)
+                .clip(messageShape)
                 .combinedClickable(
+                    onClickLabel = if (inSelectionMode) selectLabel else null,
                     onClick = { if (quickReactionsOpen) onQuickReactionsOpenChange(false) else onClick() },
+                    onLongClickLabel = if (inSelectionMode) selectLabel else reactLabel,
                     onLongClick = {
                         onLongClick()
                         if (!inSelectionMode) {
@@ -453,7 +464,6 @@ fun MessageItem(
                         if (!inSelectionMode) onQuickReactionsOpenChange(!quickReactionsOpen)
                     },
                 )
-                .then(messageModifier)
                 .semantics(mergeDescendants = true) {
                     contentDescription = messageA11yText
                     role = Role.Button
@@ -703,12 +713,15 @@ private fun OriginalMessageSnippet(
         // Rectangle shape — the outer message bubble's Surface clips to its
         // rounded corners, so the reply header inherits the correct top radii
         // automatically and stays square on the bottom where body text follows.
+        val viewOriginalLabel = stringResource(Res.string.action_view_original_message)
         Surface(
             modifier =
             modifier
                 .fillMaxWidth()
-                .clickable { onNavigateToOriginalMessage(originalMessage.packetId) }
                 // clickable makes this its own a11y node, so the bubble's isSensitiveData doesn't reach it
+                .clickable(onClickLabel = viewOriginalLabel, role = Role.Button) {
+                    onNavigateToOriginalMessage(originalMessage.packetId)
+                }
                 .semantics { isSensitiveData = true },
             contentColor = replyContentColor,
             color = replyContainerColor,

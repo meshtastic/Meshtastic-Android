@@ -16,13 +16,13 @@
  */
 package org.meshtastic.feature.settings.radio.component
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
@@ -34,6 +34,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -44,6 +45,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.input.ImeAction
@@ -282,10 +284,7 @@ fun DeviceConfigScreenCommon(viewModel: RadioConfigViewModel, onBack: () -> Unit
                             formState.value.newBuilder().also { wb -> wb.tzdef = appTzPosixString }.build()
                     },
                 ) {
-                    Icon(
-                        imageVector = MeshtasticIcons.PhoneAndroid,
-                        contentDescription = stringResource(Res.string.config_device_use_phone_tz),
-                    )
+                    Icon(imageVector = MeshtasticIcons.PhoneAndroid, contentDescription = null)
 
                     Spacer(modifier = Modifier.width(8.dp))
 
@@ -396,10 +395,20 @@ fun RouterRoleConfirmationDialog(onDismiss: () -> Unit, onConfirm: () -> Unit) {
             Column {
                 Text(text = annotatedDialogText)
                 Row(
-                    modifier = Modifier.fillMaxWidth().clickable(true) { confirmed = !confirmed },
+                    modifier =
+                    Modifier.fillMaxWidth()
+                        .toggleable(
+                            value = confirmed,
+                            role = Role.Checkbox,
+                            onValueChange = { confirmed = it },
+                        ),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Checkbox(checked = confirmed, onCheckedChange = { confirmed = it })
+                    Checkbox(
+                        checked = confirmed,
+                        onCheckedChange = null,
+                        modifier = Modifier.minimumInteractiveComponentSize(),
+                    )
                     Text(stringResource(Res.string.i_know_what_i_m_doing))
                 }
             }

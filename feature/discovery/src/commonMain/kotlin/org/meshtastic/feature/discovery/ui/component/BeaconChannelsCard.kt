@@ -16,27 +16,28 @@
  */
 package org.meshtastic.feature.discovery.ui.component
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.mesh_beacon_channels_title
-import org.meshtastic.core.resources.mesh_beacon_preset_indicator
 import org.meshtastic.core.ui.icon.CellTower
 import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.feature.discovery.BeaconChannel
@@ -67,15 +68,24 @@ fun BeaconChannelsCard(
             channels.forEach { channel ->
                 val selected = channel.id in selectedIds
                 Row(
-                    modifier = Modifier.fillMaxWidth().clickable(enabled = enabled) { onToggle(channel.id) },
+                    modifier =
+                    Modifier.fillMaxWidth()
+                        .toggleable(
+                            value = selected,
+                            enabled = enabled,
+                            role = Role.Checkbox,
+                            onValueChange = { onToggle(channel.id) },
+                        ),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(ROW_SPACING),
                 ) {
-                    Checkbox(checked = selected, onCheckedChange = { onToggle(channel.id) }, enabled = enabled)
-                    Icon(
-                        imageVector = MeshtasticIcons.CellTower,
-                        contentDescription = stringResource(Res.string.mesh_beacon_preset_indicator),
+                    Checkbox(
+                        checked = selected,
+                        onCheckedChange = null,
+                        enabled = enabled,
+                        modifier = Modifier.minimumInteractiveComponentSize(),
                     )
+                    Icon(imageVector = MeshtasticIcons.CellTower, contentDescription = null)
                     Column {
                         Text(text = channel.name, style = MaterialTheme.typography.bodyMedium)
                         channel.preset?.let {

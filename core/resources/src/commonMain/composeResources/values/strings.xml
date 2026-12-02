@@ -51,6 +51,7 @@
     <string name="action_show_message_status">Show message status</string>
     <string name="action_toggle_translation">Toggle between original and translated text</string>
     <string name="action_translate_message">Translate message</string>
+    <string name="action_view_original_message">Go to original message</string>
     <string name="actions">Actions</string>
     <string name="adc_multiplier_override">ADC multiplier override</string>
     <string name="adc_voltage">ADC Voltage</string>
@@ -1516,6 +1517,7 @@
     <string name="mirror_key_down">Down</string>
     <string name="mirror_key_left">Left</string>
     <string name="mirror_key_ok">OK</string>
+    <string name="mirror_key_ok_long_press">Send long press</string>
     <string name="mirror_key_right">Right</string>
     <string name="mirror_key_up">Up</string>
     <string name="mirror_keyboard">Keyboard</string>
@@ -2031,6 +2033,7 @@
     <string name="remote_shell_send">Send</string>
     <string name="remote_shell_session_closed">Session closed</string>
     <string name="remote_shell_session_closed_reason">Session closed: %1$s</string>
+    <string name="remote_shell_show_keyboard">Show keyboard</string>
     <string name="remote_shell_status_closed">Session closed</string>
     <string name="remote_shell_status_closing">Closing…</string>
     <string name="remote_shell_status_failed">Session failed</string>

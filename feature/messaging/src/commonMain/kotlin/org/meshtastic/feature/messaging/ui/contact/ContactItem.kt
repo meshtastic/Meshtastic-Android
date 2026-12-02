@@ -40,9 +40,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.isSensitiveData
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -56,6 +58,7 @@ import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.archived_channel
 import org.meshtastic.core.resources.contact_draft_prefix
 import org.meshtastic.core.resources.contact_pinned
+import org.meshtastic.core.resources.select
 import org.meshtastic.core.ui.component.SecurityIcon
 import org.meshtastic.core.ui.icon.History
 import org.meshtastic.core.ui.icon.Keep
@@ -75,6 +78,7 @@ fun ContactItem(
     onLongClick: () -> Unit = {},
     onNodeChipClick: () -> Unit = {},
     channels: ChannelSet? = null,
+    inSelectionMode: Boolean = false,
 ) = with(contact) {
     val isOutlined = !selected && !isActive
 
@@ -82,7 +86,12 @@ fun ContactItem(
         if (isOutlined) {
             CardDefaults.outlinedCardColors(containerColor = Color.Transparent)
         } else {
-            val containerColor = if (selected) Color.Gray else MaterialTheme.colorScheme.surfaceVariant
+            val containerColor =
+                if (selected) {
+                    MaterialTheme.colorScheme.secondaryContainer
+                } else {
+                    MaterialTheme.colorScheme.surfaceVariant
+                }
             CardDefaults.cardColors(containerColor = containerColor)
         }
 
@@ -93,13 +102,20 @@ fun ContactItem(
             null
         }
 
+    val shape = CardDefaults.shape
     Card(
         modifier =
         modifier
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .fillMaxWidth()
             .padding(horizontal = 8.dp, vertical = 4.dp)
-            .semantics { contentDescription = shortName },
+            .clip(shape)
+            .combinedClickable(
+                onClick = onClick,
+                onLongClickLabel = stringResource(Res.string.select),
+                onLongClick = onLongClick,
+            )
+            .semantics { if (inSelectionMode) this.selected = selected },
+        shape = shape,
         colors = colors,
         border = border,
     ) {

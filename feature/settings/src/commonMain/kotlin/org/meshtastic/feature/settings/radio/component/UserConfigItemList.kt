@@ -139,7 +139,7 @@ fun UserConfigScreen(viewModel: RadioConfigViewModel, onBack: () -> Unit, focusS
                 RegularPreference(
                     title = stringResource(Res.string.node_id),
                     subtitle = formState.value.id,
-                    onClick = {},
+                    onClick = null,
                 )
                 HorizontalDivider()
                 UserNameFields(
@@ -163,7 +163,7 @@ fun UserConfigScreen(viewModel: RadioConfigViewModel, onBack: () -> Unit, focusS
                 RegularPreference(
                     title = stringResource(Res.string.hardware_model),
                     subtitle = formState.value.hw_model.name,
-                    onClick = {},
+                    onClick = null,
                 )
                 HorizontalDivider()
                 SwitchPreference(

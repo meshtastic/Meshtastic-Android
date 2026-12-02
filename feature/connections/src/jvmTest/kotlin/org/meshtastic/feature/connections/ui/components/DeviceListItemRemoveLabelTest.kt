@@ -20,10 +20,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.v2.runComposeUiTest
 import org.meshtastic.feature.connections.model.DeviceListEntry
 import org.meshtastic.sdk.ConnectionState
 import kotlin.test.Test
+import kotlin.test.assertEquals
 
 /** A recent address is removed by long-press only, so TalkBack has to announce what that action does. */
 @OptIn(ExperimentalTestApi::class)
@@ -47,5 +51,28 @@ class DeviceListItemRemoveLabelTest {
                 it.config.getOrElseNullable(SemanticsActions.OnLongClick) { null }?.label == "Remove"
             }
         waitUntil(timeoutMillis = 5_000) { onAllNodes(longClickLabeled).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test
+    fun `long-pressing a recent address removes it without selecting it`() = runComposeUiTest {
+        var selects = 0
+        var deletes = 0
+        setContent {
+            MaterialTheme {
+                DeviceListItem(
+                    connectionState = ConnectionState.Disconnected,
+                    device = DeviceListEntry.Tcp(name = "Sensor", fullAddress = "t192.168.0.2"),
+                    onSelect = { selects++ },
+                    onDelete = { deletes++ },
+                )
+            }
+        }
+
+        onNodeWithText("Sensor").performTouchInput { longClick() }
+
+        runOnIdle {
+            assertEquals(1, deletes)
+            assertEquals(0, selects)
+        }
     }
 }

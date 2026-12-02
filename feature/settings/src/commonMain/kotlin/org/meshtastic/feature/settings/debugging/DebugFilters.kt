@@ -52,7 +52,6 @@ import org.meshtastic.core.resources.debug_active_filters
 import org.meshtastic.core.resources.debug_filter_add
 import org.meshtastic.core.resources.debug_filter_add_custom
 import org.meshtastic.core.resources.debug_filter_clear
-import org.meshtastic.core.resources.debug_filter_included
 import org.meshtastic.core.resources.debug_filter_preset_title
 import org.meshtastic.core.resources.debug_filters
 import org.meshtastic.core.resources.filter_icon
@@ -149,10 +148,7 @@ fun DebugPresetFilters(
                     label = { Text(filter) },
                     leadingIcon = {
                         if (filter in filterTexts) {
-                            Icon(
-                                imageVector = MeshtasticIcons.Check,
-                                contentDescription = stringResource(Res.string.debug_filter_included),
-                            )
+                            Icon(imageVector = MeshtasticIcons.Check, contentDescription = null)
                         }
                     },
                 )
