@@ -16,6 +16,9 @@
  */
 package org.meshtastic.core.prefs.discovery
 
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -26,14 +29,14 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import org.koin.core.annotation.Single
 import org.meshtastic.core.common.util.safeCatching
 import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.prefs.di.UiDataStore
 import org.meshtastic.core.prefs.store.stringPrefsKey
 import org.meshtastic.core.repository.MeshBeaconPrefs
 
-@Single
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 class MeshBeaconPrefsImpl(private val dataStore: UiDataStore, dispatchers: CoroutineDispatchers) : MeshBeaconPrefs {
     private val scope = CoroutineScope(SupervisorJob() + dispatchers.default)
 

@@ -19,8 +19,6 @@ The `:core:domain` module is the **business-logic layer** of the KMP architectur
 
 ```text
 src/commonMain/kotlin/org/meshtastic/core/domain/
-├── di/
-│   └── CoreDomainModule.kt          ← Koin @Module + component scan
 └── usecase/
     ├── session/
     │   ├── EnsureRemoteAdminSessionUseCase.kt
@@ -90,7 +88,7 @@ The generated Mermaid graph below renders project-module edges only, so external
 
 ## DI
 
-All use cases are registered via Koin component scan on `org.meshtastic.core.domain`. No manual binding is needed — annotate a new use case with `@Single` and it is picked up automatically.
+Use cases are `@SingleIn(AppScope::class) @Inject` classes (or `@ContributesBinding` when they implement an interface). Metro aggregates them into the app graph; no module registration is needed.
 
 ## Dependency Graph
 

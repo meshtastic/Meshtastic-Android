@@ -18,9 +18,11 @@ package org.meshtastic.app.map
 
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import org.koin.compose.koinInject
+import org.meshtastic.app.di.AndroidAppFdroidAccessors
 import org.meshtastic.app.map.component.SitePlannerSlot
+import org.meshtastic.core.common.di.graphAccessor
 import org.meshtastic.core.ui.util.MapViewProvider
 import org.meshtastic.feature.map.layers.MapLayersManager
 import org.meshtastic.feature.map.maplibre.MapLibreMapViewProvider
@@ -31,7 +33,9 @@ import org.meshtastic.feature.map.survey.SignalSurveySection
 
 fun getMapViewProvider(): MapViewProvider = MapLibreMapViewProvider(
     customLayers = {
-        val layersManager: MapLayersManager = koinInject()
+        val layersManager: MapLayersManager = remember {
+            graphAccessor<AndroidAppFdroidAccessors>().mapLayersManager
+        }
         val layers by layersManager.mapLayers.collectAsStateWithLifecycle()
         // KML and KMZ are converted to GeoJSON on the way through; everything else MapLibre fetches directly.
         rememberRenderableLayers(layersManager, layers.filter { it.isVisible })

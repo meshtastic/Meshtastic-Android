@@ -16,10 +16,12 @@
  */
 package org.meshtastic.core.network.repository
 
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import org.koin.core.annotation.Single
 import org.meshtastic.core.network.availableSerialPorts
 import java.io.File
 
@@ -29,7 +31,8 @@ import java.io.File
  * Desktop serial publishes no hot-plug device set, so [deviceKeys] stays empty. [portExists] takes the port a desktop
  * selection stores and answers through [serialPortExists].
  */
-@Single
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 class JvmSerialDevicePresence : SerialDevicePresence {
     override val deviceKeys: StateFlow<Set<String>> = MutableStateFlow<Set<String>>(emptySet()).asStateFlow()
 

@@ -16,9 +16,11 @@
  */
 package org.meshtastic.core.data.ai
 
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import org.koin.core.annotation.Single
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
@@ -31,7 +33,8 @@ import kotlin.time.Instant
  *
  * The limiter is intentionally process-scoped and global so concurrent AI surfaces share a single airtime budget.
  */
-@Single
+@SingleIn(AppScope::class)
+@Inject
 class RateLimiter(private val clock: Clock) {
 
     private val mutex = Mutex()

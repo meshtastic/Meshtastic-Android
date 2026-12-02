@@ -17,6 +17,9 @@
 package org.meshtastic.core.data.radio
 
 import co.touchlab.kermit.Logger
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancelAndJoin
@@ -27,7 +30,6 @@ import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.koin.core.annotation.Single
 import org.meshtastic.core.common.util.safeCatching
 import org.meshtastic.core.data.manager.PacketHandlerImpl
 import org.meshtastic.core.data.manager.RadioSessionProjection
@@ -60,7 +62,8 @@ fun radioReconnectConfig(ble: Boolean): AutoReconnectConfig = AutoReconnectConfi
 )
 
 /** Builds the SDK client of a selected radio and the pipeline that writes its sessions into the app. */
-@Single
+@SingleIn(AppScope::class)
+@Inject
 class RadioSessionPipeline(
     private val projection: Lazy<RadioSessionProjection>,
     private val connectionManager: Lazy<MeshConnectionManager>,

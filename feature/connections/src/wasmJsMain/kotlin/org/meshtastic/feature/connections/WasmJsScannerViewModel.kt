@@ -16,8 +16,12 @@
  */
 package org.meshtastic.feature.connections
 
+import androidx.lifecycle.ViewModel
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesIntoMap
+import dev.zacsweers.metro.binding
+import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import org.jetbrains.compose.resources.StringResource
-import org.koin.core.annotation.KoinViewModel
 import org.meshtastic.core.ble.BleScanner
 import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.model.DeviceType
@@ -42,7 +46,8 @@ import org.meshtastic.feature.connections.model.GetDiscoveredDevicesUseCase
  * The web [ScannerViewModel]: Web Bluetooth and Web Serial. Each pane needs both the transport factory to support it
  * and this browser to have the API behind it, so Firefox and Safari never reach a picker that cannot open.
  */
-@KoinViewModel(binds = [ScannerViewModel::class])
+@ViewModelKey(ScannerViewModel::class)
+@ContributesIntoMap(AppScope::class, binding<ViewModel>())
 @Suppress("LongParameterList")
 class WasmJsScannerViewModel(
     serviceRepository: ServiceRepository,

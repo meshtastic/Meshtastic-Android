@@ -29,7 +29,7 @@ fun Project.configureDokka() {
 
         dokkaSourceSets.configureEach {
             perPackageOption {
-                matchingRegex.set("koin_aggregated_deps")
+                matchingRegex.set("metro.hints")
                 suppress.set(true)
             }
             perPackageOption {

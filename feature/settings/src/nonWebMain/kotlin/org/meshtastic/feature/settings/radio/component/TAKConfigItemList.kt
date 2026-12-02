@@ -51,8 +51,8 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
-import org.koin.compose.koinInject
 import org.meshtastic.core.common.BuildConfigProvider
+import org.meshtastic.core.common.di.graphAccessor
 import org.meshtastic.core.model.Capabilities
 import org.meshtastic.core.model.Channel
 import org.meshtastic.core.model.getColorFrom
@@ -124,6 +124,7 @@ import org.meshtastic.core.ui.icon.Refresh
 import org.meshtastic.core.ui.icon.Share
 import org.meshtastic.core.ui.icon.Warning
 import org.meshtastic.core.ui.util.SnackbarManager
+import org.meshtastic.feature.settings.di.FeatureSettingsNonWebAccessors
 import org.meshtastic.feature.settings.navigation.ModuleRoute
 import org.meshtastic.feature.settings.radio.RadioConfigViewModel
 import org.meshtastic.feature.settings.radio.RebootBehavior
@@ -221,12 +222,18 @@ internal fun handleTakPermissionResult(granted: Boolean, isTakServerEnabled: Boo
 
 @Composable
 fun TakServerScreen(onBack: () -> Unit) {
-    val takPrefs: TakPrefs = koinInject()
-    val takServerManager: TAKServerManager = koinInject()
-    val takCertificates: TakCertificateProvider = koinInject()
-    val snackbarManager: SnackbarManager = koinInject()
-    val nodeRepository: NodeRepository = koinInject()
-    val radioConfigRepository: RadioConfigRepository = koinInject()
+    val takPrefs: TakPrefs = remember { graphAccessor<FeatureSettingsNonWebAccessors>().takPrefs }
+    val takServerManager: TAKServerManager = remember {
+        graphAccessor<FeatureSettingsNonWebAccessors>().takServerManager
+    }
+    val takCertificates: TakCertificateProvider = remember {
+        graphAccessor<FeatureSettingsNonWebAccessors>().takCertificateProvider
+    }
+    val snackbarManager: SnackbarManager = remember { graphAccessor<FeatureSettingsNonWebAccessors>().snackbarManager }
+    val nodeRepository: NodeRepository = remember { graphAccessor<FeatureSettingsNonWebAccessors>().nodeRepository }
+    val radioConfigRepository: RadioConfigRepository = remember {
+        graphAccessor<FeatureSettingsNonWebAccessors>().radioConfigRepository
+    }
     val isTakServerEnabled by takPrefs.isTakServerEnabled.collectAsStateWithLifecycle()
     val isMeshToCotEnabled by takPrefs.isMeshToCotEnabled.collectAsStateWithLifecycle()
     val takServerChannel by takPrefs.takServerChannel.collectAsStateWithLifecycle()
@@ -580,10 +587,14 @@ private fun TakServerStatusRow(status: TakServerStatus, clientCount: Int) {
 
 @Composable
 private fun TakMeshTestCard() {
-    val buildConfig: BuildConfigProvider = koinInject()
+    val buildConfig: BuildConfigProvider = remember {
+        graphAccessor<FeatureSettingsNonWebAccessors>().buildConfigProvider
+    }
     if (!buildConfig.isDebug) return
 
-    val takMeshIntegration: TAKMeshIntegration = koinInject()
+    val takMeshIntegration: TAKMeshIntegration = remember {
+        graphAccessor<FeatureSettingsNonWebAccessors>().takMeshIntegration
+    }
     val testRunner = remember { TakMeshTestRunner(takMeshIntegration) }
     val results by testRunner.results.collectAsStateWithLifecycle()
     val isRunning by testRunner.isRunning.collectAsStateWithLifecycle()

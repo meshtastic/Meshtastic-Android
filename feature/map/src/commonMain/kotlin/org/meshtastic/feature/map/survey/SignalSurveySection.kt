@@ -51,9 +51,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.zacsweers.metrox.viewmodel.metroViewModel
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
-import org.koin.compose.viewmodel.koinViewModel
 import org.meshtastic.core.common.util.DateFormatter
 import org.meshtastic.core.repository.SignalSurveyBlocker
 import org.meshtastic.core.resources.Res
@@ -94,7 +94,7 @@ private const val CSV_MIME_TYPE = "text/csv"
 
 /** The signal survey controls and session history, for a map's layers sheet. */
 @Composable
-fun SignalSurveySection(modifier: Modifier = Modifier, viewModel: SignalSurveyViewModel = koinViewModel()) {
+fun SignalSurveySection(modifier: Modifier = Modifier, viewModel: SignalSurveyViewModel = metroViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     var exportSessionId by rememberSaveable { mutableStateOf<Long?>(null) }
     var exportStartedAt by rememberSaveable { mutableStateOf<Long?>(null) }

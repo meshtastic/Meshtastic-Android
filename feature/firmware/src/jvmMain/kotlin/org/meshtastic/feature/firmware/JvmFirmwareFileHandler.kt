@@ -16,9 +16,12 @@
  */
 package org.meshtastic.feature.firmware
 
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
+import dev.zacsweers.metro.binding
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.withContext
-import org.koin.core.annotation.Single
 import org.meshtastic.core.common.util.CommonUri
 import org.meshtastic.core.common.util.ioDispatcher
 import org.meshtastic.core.common.util.safeCatching
@@ -30,7 +33,8 @@ import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 
 @Suppress("TooManyFunctions")
-@Single(binds = [FirmwareFileHandler::class])
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class, binding = binding<FirmwareFileHandler>())
 class JvmFirmwareFileHandler(client: HttpClient) :
     BaseFirmwareFileHandler(client, File(System.getProperty("java.io.tmpdir"), "meshtastic/firmware_update")) {
 

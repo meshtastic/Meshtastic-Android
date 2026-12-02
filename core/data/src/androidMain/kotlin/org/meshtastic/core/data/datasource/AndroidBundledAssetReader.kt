@@ -17,11 +17,14 @@
 package org.meshtastic.core.data.datasource
 
 import android.app.Application
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
 import okio.Source
 import okio.source
-import org.koin.core.annotation.Single
 
-@Single
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 class AndroidBundledAssetReader(private val application: Application) : BundledAssetReader {
     override fun open(name: String): Source? = runCatching { application.assets.open(name).source() }.getOrNull()
 }

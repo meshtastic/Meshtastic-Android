@@ -25,7 +25,8 @@ import coil3.SingletonImageLoader
 import coil3.annotation.DelicateCoilApi
 import org.junit.After
 import org.junit.runner.RunWith
-import org.koin.android.ext.android.get
+import org.meshtastic.app.di.AndroidAppMainAccessors
+import org.meshtastic.core.common.di.graphAccessor
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import kotlin.test.Test
@@ -42,9 +43,9 @@ class CoilImageLoaderLifecycleTest {
     }
 
     @Test
-    fun productionApplicationProvidesConfiguredKoinImageLoader() {
+    fun productionApplicationProvidesConfiguredImageLoader() {
         val application = ApplicationProvider.getApplicationContext<MeshUtilApplication>()
-        val configuredImageLoader = application.get<ImageLoader>()
+        val configuredImageLoader: ImageLoader = graphAccessor<AndroidAppMainAccessors>().imageLoader
 
         assertSame(configuredImageLoader, SingletonImageLoader.get(application))
     }
@@ -52,9 +53,8 @@ class CoilImageLoaderLifecycleTest {
 
 /**
  * Boots the production Application with no database open left in flight at teardown: [startBackgroundInit] is
- * suppressed, and WorkManager is initialized synchronously first so Koin's eager `workManagerFactory()` skips its own
- * `initialize`, whose `ForceStopRunnable` would otherwise open WorkDatabase on framework SQLite from a background
- * thread.
+ * suppressed, and WorkManager is initialized synchronously first so the Application's own `initialize` is skipped,
+ * whose `ForceStopRunnable` would otherwise open WorkDatabase on framework SQLite from a background thread.
  *
  * Must not be private: Robolectric instantiates the `@Config` application through `AppComponentFactory`, whose
  * `Class.newInstance()` call cannot reach a package-private class.

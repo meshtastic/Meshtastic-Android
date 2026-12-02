@@ -17,13 +17,16 @@
 package org.meshtastic.core.data.manager
 
 import co.touchlab.kermit.Logger
-import org.koin.core.annotation.Single
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
 import org.meshtastic.core.repository.FilterPrefs
 import org.meshtastic.core.repository.MessageFilter
 import kotlin.concurrent.Volatile
 
 /** Implementation of [MessageFilter] that uses regex and plain text matching. */
-@Single
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 class MessageFilterImpl(private val filterPrefs: FilterPrefs) : MessageFilter {
     private class Compiled(val words: Set<String>, val patterns: List<Regex>)
 

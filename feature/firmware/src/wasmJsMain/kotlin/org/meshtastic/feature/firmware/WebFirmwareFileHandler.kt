@@ -17,6 +17,9 @@
 package org.meshtastic.feature.firmware
 
 import co.touchlab.kermit.Logger
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.onDownload
 import io.ktor.client.request.get
@@ -25,7 +28,6 @@ import io.ktor.client.statement.bodyAsBytes
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.CancellationException
-import org.koin.core.annotation.Single
 import org.meshtastic.core.common.util.CommonUri
 import org.meshtastic.core.model.DeviceHardware
 import org.meshtastic.core.ui.util.readWebFile
@@ -39,7 +41,8 @@ import org.meshtastic.core.ui.util.writeWebFile
  * No volume can be vetted or listed, so the multi-pass UF2 maintenance calls answer as refusals, as on desktop.
  */
 @Suppress("TooManyFunctions")
-@Single(binds = [FirmwareFileHandler::class])
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 class WebFirmwareFileHandler(private val client: HttpClient) : FirmwareFileHandler {
     // Wasm runs on one thread, so the plain map needs no lock.
     private val files = mutableMapOf<String, ByteArray>()

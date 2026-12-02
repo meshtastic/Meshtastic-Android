@@ -16,13 +16,16 @@
  */
 package org.meshtastic.feature.connections.data
 
-import org.koin.core.annotation.Single
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
 import org.meshtastic.core.datastore.FirmwareRecoveryDataSource
 import org.meshtastic.core.datastore.RecentAddressesDataSource
 import org.meshtastic.core.datastore.model.RecentAddress
 
 /** Delegates to the Preferences-backed `RecentAddressesDataSource`. */
-@Single
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 class RecentAddressesSourceAdapter(private val delegate: RecentAddressesDataSource) : RecentAddressesSource {
     override val recentAddresses = delegate.recentAddresses
 
@@ -32,7 +35,8 @@ class RecentAddressesSourceAdapter(private val delegate: RecentAddressesDataSour
 }
 
 /** Delegates to the Preferences-backed `FirmwareRecoveryDataSource`. */
-@Single
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 class PendingFirmwareRecoverySourceAdapter(private val delegate: FirmwareRecoveryDataSource) :
     PendingFirmwareRecoverySource {
     override val pending = delegate.pending

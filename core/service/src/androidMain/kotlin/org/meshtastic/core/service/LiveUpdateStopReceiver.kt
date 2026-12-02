@@ -20,20 +20,18 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import co.touchlab.kermit.Logger
-import org.koin.core.component.KoinComponent
-import org.koin.core.component.inject
+import org.meshtastic.core.common.di.graphAccessor
 import org.meshtastic.core.repository.LiveUpdateMode
 import org.meshtastic.core.repository.LiveUpdatePrefs
+import org.meshtastic.core.service.di.CoreServiceAndroidAccessors
 
 /**
  * The Stop action on a Live Update notification. Turning the mode off is all it takes: the service notification
  * re-renders as the plain connection state, and the radio stays connected.
  */
-class LiveUpdateStopReceiver :
-    BroadcastReceiver(),
-    KoinComponent {
+class LiveUpdateStopReceiver : BroadcastReceiver() {
 
-    private val prefs: LiveUpdatePrefs by inject()
+    private val prefs: LiveUpdatePrefs by lazy { graphAccessor<CoreServiceAndroidAccessors>().liveUpdatePrefs }
 
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != ACTION_STOP) {

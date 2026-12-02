@@ -17,12 +17,16 @@
 package org.meshtastic.feature.settings.appfunctions
 
 import androidx.lifecycle.ViewModel
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesIntoMap
+import dev.zacsweers.metro.binding
+import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import kotlinx.coroutines.flow.StateFlow
-import org.koin.core.annotation.KoinViewModel
 import org.meshtastic.core.repository.AppFunctionsPrefs
 import org.meshtastic.core.repository.AppFunctionsSetting
 
-@KoinViewModel
+@ViewModelKey
+@ContributesIntoMap(AppScope::class, binding<ViewModel>())
 class AppFunctionsSettingsViewModel(private val prefs: AppFunctionsPrefs) : ViewModel() {
 
     val masterEnabled: StateFlow<Boolean> = prefs.masterEnabled

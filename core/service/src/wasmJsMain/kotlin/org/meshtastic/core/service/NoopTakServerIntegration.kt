@@ -16,15 +16,18 @@
  */
 package org.meshtastic.core.service
 
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import org.koin.core.annotation.Single
 import org.meshtastic.core.repository.TakServerIntegration
 
 /** A page cannot accept inbound TLS connections, so web has no TAK server. */
-@Single(binds = [TakServerIntegration::class])
-internal class NoopTakServerIntegration : TakServerIntegration {
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
+class NoopTakServerIntegration : TakServerIntegration {
     override val isRunning: StateFlow<Boolean> = MutableStateFlow(false)
 
     override fun start(scope: CoroutineScope) = Unit

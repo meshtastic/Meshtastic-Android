@@ -60,6 +60,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.zacsweers.metrox.viewmodel.metroViewModel
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.model.util.beaconJoinOption
 import org.meshtastic.core.model.util.toJoinChannelSet
@@ -114,11 +115,11 @@ private val DWELL_OPTIONS = listOf(1, 5, 15, 30, 45, 60, 90, 120, 180)
 @Suppress("LongMethod")
 @Composable
 fun DiscoveryScanScreen(
-    viewModel: DiscoveryViewModel,
     onNavigateUp: () -> Unit,
     onNavigateToSummary: (sessionId: Long) -> Unit,
     onNavigateToHistory: () -> Unit,
     modifier: Modifier = Modifier,
+    viewModel: DiscoveryViewModel = metroViewModel(),
     onJoinOffer: (ChannelSet) -> Unit = {},
 ) {
     val scanState by viewModel.scanState.collectAsStateWithLifecycle()

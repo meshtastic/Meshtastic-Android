@@ -16,19 +16,20 @@
  */
 package org.meshtastic.feature.firmware
 
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.StateFlow
-import org.koin.core.annotation.Single
 import org.meshtastic.core.repository.NodeRepository
 import org.meshtastic.core.repository.RadioController
 import org.meshtastic.feature.firmware.ota.MeshLink
 import org.meshtastic.proto.ClientNotification
 
 /** [MeshLink] over the app's radio connection. */
-@Single(binds = [MeshLink::class])
-internal class RadioMeshLink(
-    private val radioController: RadioController,
-    private val nodeRepository: NodeRepository,
-) : MeshLink {
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
+class RadioMeshLink(private val radioController: RadioController, private val nodeRepository: NodeRepository) :
+    MeshLink {
     override val notifications: StateFlow<ClientNotification?>
         get() = radioController.clientNotification
 

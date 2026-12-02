@@ -16,11 +16,13 @@
  */
 package org.meshtastic.core.domain.usecase.settings
 
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.okio.encodeToBufferedSink
 import okio.BufferedSink
-import org.koin.core.annotation.Single
 import org.meshtastic.core.common.util.nowMillis
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.util.GeoConstants
@@ -41,7 +43,8 @@ import org.meshtastic.proto.Position as WirePosition
  * Exports the currently selected device's node database as a JSON [NodeDatabaseExport] document. Absent readings are
  * omitted rather than written as 0/sentinel values, so 0 dB SNR or 0 °C stay distinguishable from "no reading".
  */
-@Single
+@SingleIn(AppScope::class)
+@Inject
 class ExportNodeDatabaseUseCase(private val nodeRepository: NodeRepository) {
 
     companion object {

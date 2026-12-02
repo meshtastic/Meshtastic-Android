@@ -47,10 +47,10 @@ fun Project.configureKover() {
                     annotatedBy("*Preview")
 
                     // Exclude declarations
-                    annotatedBy("*.Module", "*.Provides", "*.Binds", "*.Composable")
+                    annotatedBy("*.Provides", "*.Binds", "*.Composable")
 
                     // Suppress generated code
-                    packages("koin_aggregated_deps")
+                    packages("metro.hints")
                     packages("org.meshtastic.core.resources")
                 }
             }

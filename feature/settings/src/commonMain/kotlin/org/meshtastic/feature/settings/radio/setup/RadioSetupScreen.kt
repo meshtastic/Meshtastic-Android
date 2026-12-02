@@ -40,10 +40,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
+import dev.zacsweers.metrox.viewmodel.metroViewModel
 import kotlinx.coroutines.flow.filterNotNull
 import org.jetbrains.compose.resources.stringResource
-import org.koin.compose.koinInject
-import org.koin.compose.viewmodel.koinViewModel
+import org.meshtastic.core.common.di.graphAccessor
 import org.meshtastic.core.model.Capabilities
 import org.meshtastic.core.model.excludes
 import org.meshtastic.core.model.utf8Size
@@ -61,6 +61,7 @@ import org.meshtastic.core.ui.component.MainAppBar
 import org.meshtastic.core.ui.component.OnboardingBottomBar
 import org.meshtastic.core.ui.qr.ScannedQrCodeDialog
 import org.meshtastic.core.ui.viewmodel.UIViewModel
+import org.meshtastic.feature.settings.di.FeatureSettingsCommonAccessors
 import org.meshtastic.feature.settings.navigation.ModuleRoute
 import org.meshtastic.feature.settings.radio.RadioConfigViewModel
 import org.meshtastic.feature.settings.radio.RebootBehavior
@@ -87,9 +88,11 @@ fun RadioSetupScreen(
     boundAddress: String?,
     onNavigate: (Route) -> Unit,
     modifier: Modifier = Modifier,
-    nodeManager: NodeManager = koinInject(),
-    meshBeaconRepository: MeshBeaconRepository = koinInject(),
-    uiViewModel: UIViewModel = koinViewModel(),
+    nodeManager: NodeManager = remember { graphAccessor<FeatureSettingsCommonAccessors>().nodeManager },
+    meshBeaconRepository: MeshBeaconRepository = remember {
+        graphAccessor<FeatureSettingsCommonAccessors>().meshBeaconRepository
+    },
+    uiViewModel: UIViewModel = metroViewModel(),
 ) {
     val state by viewModel.radioConfigState.collectAsStateWithLifecycle()
     // The setup is bound to the radio it was opened for, by the transport address its route carries, never to the

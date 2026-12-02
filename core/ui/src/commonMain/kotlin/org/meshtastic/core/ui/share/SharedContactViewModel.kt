@@ -18,22 +18,27 @@ package org.meshtastic.core.ui.share
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesIntoMap
+import dev.zacsweers.metro.binding
+import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
-import org.koin.core.annotation.KoinViewModel
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.repository.NodeRepository
 import org.meshtastic.core.repository.RadioController
 import org.meshtastic.core.ui.viewmodel.stateInWhileSubscribed
 import org.meshtastic.proto.SharedContact
 
-@KoinViewModel
+@ViewModelKey
+@ContributesIntoMap(AppScope::class, binding<ViewModel>())
 class SharedContactViewModel(nodeRepository: NodeRepository, private val radioController: RadioController) :
     ViewModel() {
 
     val unfilteredNodes: StateFlow<List<Node>> =
         nodeRepository.getNodes().stateInWhileSubscribed(initialValue = emptyList())
 
-    fun addSharedContact(sharedContact: SharedContact) =
-        viewModelScope.launch { radioController.importContact(sharedContact) }
+    fun addSharedContact(sharedContact: SharedContact) = viewModelScope.launch {
+        radioController.importContact(sharedContact)
+    }
 }

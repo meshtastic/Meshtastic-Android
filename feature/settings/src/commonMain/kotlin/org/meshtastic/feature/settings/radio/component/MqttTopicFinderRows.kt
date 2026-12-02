@@ -46,8 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
-import org.koin.compose.koinInject
-import org.meshtastic.core.common.util.LocaleUnitsProvider
+import org.meshtastic.core.common.di.graphAccessor
 import org.meshtastic.core.common.util.MeasurementSystem
 import org.meshtastic.core.model.util.toDistanceString
 import org.meshtastic.core.network.mqtt.MqttRootTopic
@@ -83,6 +82,7 @@ import org.meshtastic.core.resources.mqtt_topic_finder_nodes
 import org.meshtastic.core.resources.mqtt_topic_finder_use
 import org.meshtastic.core.ui.icon.Check
 import org.meshtastic.core.ui.icon.MeshtasticIcons
+import org.meshtastic.feature.settings.di.FeatureSettingsCommonAccessors
 
 private const val MAX_CHANNELS_SHOWN = 3
 
@@ -98,10 +98,13 @@ internal fun subtitle(root: RankedRoot): String? {
     root.distanceMeters?.let { meters ->
         val system =
             if (LocalInspectionMode.current) {
-                // Previews and screenshot tests render with no Koin application.
+                // Previews and screenshot tests render with no DI graph.
                 MeasurementSystem.METRIC
             } else {
-                koinInject<LocaleUnitsProvider>().measurementSystem.collectAsStateWithLifecycle().value
+                remember { graphAccessor<FeatureSettingsCommonAccessors>().localeUnitsProvider }
+                    .measurementSystem
+                    .collectAsStateWithLifecycle()
+                    .value
             }
         parts += stringResource(Res.string.mqtt_topic_finder_nearest, meters.toInt().toDistanceString(system))
     }

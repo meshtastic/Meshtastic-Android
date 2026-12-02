@@ -17,10 +17,12 @@
 package org.meshtastic.core.ui.util
 
 import androidx.compose.material3.SnackbarDuration
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.receiveAsFlow
-import org.koin.core.annotation.Single
 
 /**
  * A global manager for displaying snackbars across the application. This allows ViewModels to trigger transient
@@ -35,7 +37,8 @@ import org.koin.core.annotation.Single
  *
  * @see AlertManager for the modal dialog equivalent.
  */
-@Single
+@SingleIn(AppScope::class)
+@Inject
 open class SnackbarManager {
     data class SnackbarEvent(
         val message: String,

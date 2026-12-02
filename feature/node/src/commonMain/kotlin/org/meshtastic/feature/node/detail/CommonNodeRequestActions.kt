@@ -17,12 +17,14 @@
 package org.meshtastic.feature.node.detail
 
 import co.touchlab.kermit.Logger
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
-import org.koin.core.annotation.Single
 import org.meshtastic.core.common.di.ServiceScope
 import org.meshtastic.core.common.util.nowMillis
 import org.meshtastic.core.model.Position
@@ -51,7 +53,8 @@ import org.meshtastic.core.resources.user_info
 import org.meshtastic.core.ui.util.SnackbarManager
 import org.meshtastic.feature.node.component.COOL_DOWN_TIME_MS
 
-@Single(binds = [NodeRequestActions::class])
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 class CommonNodeRequestActions(
     private val radioController: RadioController,
     private val snackbarManager: SnackbarManager,

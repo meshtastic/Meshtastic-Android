@@ -16,15 +16,18 @@
  */
 package org.meshtastic.core.domain.usecase.session
 
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
-import org.koin.core.annotation.Single
 import org.meshtastic.core.repository.RadioInterfaceService
 import org.meshtastic.sdk.AdminSessionStatus
 import org.meshtastic.sdk.NodeId
 
 /** Observes the selected SDK client's session status for a node. */
-@Single
+@SingleIn(AppScope::class)
+@Inject
 open class ObserveRemoteAdminSessionStatusUseCase(private val radio: RadioInterfaceService) {
     open operator fun invoke(destNum: Int): Flow<AdminSessionStatus> =
         radio.adminSessionStatus(NodeId(destNum)).distinctUntilChanged()

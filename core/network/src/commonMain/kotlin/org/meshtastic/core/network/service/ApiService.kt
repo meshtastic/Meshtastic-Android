@@ -16,6 +16,9 @@
  */
 package org.meshtastic.core.network.service
 
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.get
@@ -23,7 +26,6 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.isSuccess
 import kotlinx.serialization.json.Json
-import org.koin.core.annotation.Single
 import org.meshtastic.core.model.BootloaderOtaQuirksResponse
 import org.meshtastic.core.model.EventFirmwareResponse
 import org.meshtastic.core.model.FirmwareReleaseManifest
@@ -105,12 +107,13 @@ interface ApiService {
 /**
  * Ktor-based [ApiService] implementation.
  *
- * Uses relative paths — the base URL is set via the `DefaultRequest` plugin in the platform Koin modules.
+ * Uses relative paths — the base URL is set via the `DefaultRequest` plugin in the platform HTTP client bindings.
  *
- * Registered with `binds = []` to prevent Koin from auto-binding to [ApiService]; host modules (`app`, `desktop`)
- * provide their own explicit `ApiService` binding to allow platform-specific `HttpClient` engines.
+ * Deliberately not bound to [ApiService]; host modules (`app`, `desktop`) provide their own explicit `ApiService`
+ * binding to allow platform-specific `HttpClient` engines.
  */
-@Single(binds = [])
+@SingleIn(AppScope::class)
+@Inject
 class ApiServiceImpl(private val client: HttpClient) : ApiService {
     override suspend fun getDeviceHardware(): List<NetworkDeviceHardware> = client.get("resource/deviceHardware").body()
 

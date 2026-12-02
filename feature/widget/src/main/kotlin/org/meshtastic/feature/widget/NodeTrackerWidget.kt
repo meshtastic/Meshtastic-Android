@@ -59,8 +59,7 @@ import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import co.touchlab.kermit.Logger
 import org.jetbrains.compose.resources.stringResource
-import org.koin.core.component.KoinComponent
-import org.koin.core.component.inject
+import org.meshtastic.core.common.di.graphAccessor
 import org.meshtastic.core.common.util.nowSeconds
 import org.meshtastic.core.navigation.DEEP_LINK_BASE_URI
 import org.meshtastic.core.resources.Res
@@ -70,14 +69,14 @@ import org.meshtastic.core.resources.widget_node_tracker_not_found
 import org.meshtastic.core.resources.widget_node_tracker_title
 
 /** Tracks one node the user picked: battery, signal, last heard, hops away and distance from our radio. */
-class NodeTrackerWidget :
-    GlanceAppWidget(),
-    KoinComponent {
+class NodeTrackerWidget : GlanceAppWidget() {
 
     override val sizeMode: SizeMode = WidgetSizes.sizeMode
     override val previewSizeMode: PreviewSizeMode = WidgetSizes.previewSizeMode
 
-    private val dataSource: NodeTrackerWidgetDataSource by inject()
+    private val dataSource: NodeTrackerWidgetDataSource by lazy {
+        graphAccessor<FeatureWidgetMainAccessors>().nodeTrackerWidgetDataSource
+    }
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val appWidgetId = GlanceAppWidgetManager(context).getAppWidgetId(id)

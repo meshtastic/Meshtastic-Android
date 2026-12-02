@@ -18,6 +18,9 @@ package org.meshtastic.core.service
 
 import co.touchlab.kermit.Logger
 import co.touchlab.kermit.Severity
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.atomicfu.atomic
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -27,7 +30,6 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import org.koin.core.annotation.Single
 import org.meshtastic.core.common.database.DatabaseManager
 import org.meshtastic.core.common.util.handledLaunch
 import org.meshtastic.core.common.util.isValidDeviceAddress
@@ -61,7 +63,8 @@ internal const val UNTRANSLATED_LOCAL_NETWORK_PERMISSION_DENIED_HINT =
  * All injected dependencies are `commonMain` interfaces with real implementations in `core:data`.
  */
 @Suppress("LongParameterList")
-@Single
+@SingleIn(AppScope::class)
+@Inject
 class MeshServiceOrchestrator(
     private val radioInterfaceService: RadioInterfaceService,
     private val serviceStateWriter: ServiceStateWriter,

@@ -50,8 +50,6 @@ src/
 │   │       ├── DisconnectButton.kt
 │   │       ├── EventFirmwareCard.kt
 │   │       └── TransportSelector.kt
-│   └── di/
-│       └── FeatureConnectionsModule.kt
 ├── androidMain/kotlin/
 │   ├── AndroidScannerViewModel.kt   ← overrides bond/permission requests
 │   ├── model/AndroidUsbDeviceData.kt
@@ -133,7 +131,7 @@ fun removeRecentAddress(address: String)
 // Registration (in androidApp / desktopApp nav graph)
 fun EntryProviderScope<NavKey>.connectionsGraph(backStack: NavBackStack<NavKey>) {
     // Registers ConnectionsRoute.Connections entry
-    // Injects ScannerViewModel via Koin
+    // Injects ScannerViewModel via Metro
 }
 ```
 

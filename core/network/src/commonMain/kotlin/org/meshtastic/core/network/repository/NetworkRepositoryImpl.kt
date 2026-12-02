@@ -18,18 +18,21 @@ package org.meshtastic.core.network.repository
 
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.coroutineScope
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.Named
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.shareIn
-import org.koin.core.annotation.Named
-import org.koin.core.annotation.Single
 import org.meshtastic.core.common.di.PROCESS_LIFECYCLE
 import org.meshtastic.core.di.CoroutineDispatchers
 
-@Single(binds = [NetworkRepository::class])
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 class NetworkRepositoryImpl(
     networkMonitor: NetworkMonitor,
     serviceDiscovery: ServiceDiscovery,

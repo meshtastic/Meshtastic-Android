@@ -17,6 +17,9 @@
 package org.meshtastic.core.data.manager
 
 import co.touchlab.kermit.Logger
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.currentCoroutineContext
@@ -24,7 +27,6 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
-import org.koin.core.annotation.Single
 import org.meshtastic.core.common.di.ServiceScope
 import org.meshtastic.core.common.util.nowSeconds
 import org.meshtastic.core.model.effectiveLongName
@@ -67,7 +69,8 @@ import kotlin.time.Instant
  * Received positions are funnelled through a single ordered worker so that two positions for the same node can never be
  * evaluated out of order (which would corrupt the inside/outside baseline and fire a spurious or missed alert).
  */
-@Single
+@SingleIn(AppScope::class)
+@Inject
 class GeofenceMonitor(
     private val packetRepository: Lazy<PacketRepository>,
     private val nodeManager: NodeManager,

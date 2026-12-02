@@ -26,16 +26,13 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
-import org.koin.compose.koinInject
+import org.meshtastic.app.di.AndroidAppGoogleAccessors
 import org.meshtastic.app.map.offline.pmtiles.OfflineBuildings
 import org.meshtastic.app.map.offline.pmtiles.OfflineRegionExtractor
 import org.meshtastic.app.map.offline.pmtiles.OfflineRegionStore
-import org.meshtastic.core.common.util.LocaleUnitsProvider
+import org.meshtastic.core.common.di.graphAccessor
 import org.meshtastic.core.common.util.MeasurementSystem
-import org.meshtastic.core.di.CoroutineDispatchers
-import org.meshtastic.core.repository.NodeRepository
 import org.meshtastic.core.repository.RadioConfigRepository
-import org.meshtastic.core.repository.ServiceRepository
 import org.meshtastic.core.ui.component.Quality
 import org.meshtastic.core.ui.component.determineSignalQuality
 import org.meshtastic.feature.map.terrain.spatial.LatLon
@@ -85,15 +82,16 @@ private fun signalOf(snr: Float, preset: Config.LoRaConfig.ModemPreset?): Spatia
 
 @Composable
 fun AppSpatialShell(content: @Composable () -> Unit) {
-    val repository = koinInject<NodeRepository>()
+    val accessors = remember { graphAccessor<AndroidAppGoogleAccessors>() }
+    val repository = accessors.nodeRepository
     val nodes by repository.nodeDBbyNum.collectAsState()
     val ours by repository.ourNodeInfo.collectAsState()
     // The node list rates signal against the connected radio's preset, so the table does too.
-    val radioConfig = koinInject<RadioConfigRepository>()
+    val radioConfig = accessors.radioConfigRepository
     val presetFlow = remember(radioConfig) { presetOf(radioConfig) }
     val preset by presetFlow.collectAsState(initial = null)
     // The app's own Units setting, as the 2D map's contours follow, not the device locale alone.
-    val unitsFlow = koinInject<LocaleUnitsProvider>().measurementSystem
+    val unitsFlow = accessors.localeUnitsProvider.measurementSystem
     val units by unitsFlow.collectAsState()
     val snapshots =
         remember(nodes, ours, preset) {
@@ -116,7 +114,7 @@ fun AppSpatialShell(content: @Composable () -> Unit) {
                     )
                 }
         }
-    val dispatchers = koinInject<CoroutineDispatchers>()
+    val dispatchers = accessors.coroutineDispatchers
     val context = LocalContext.current
     val buildings =
         remember(context, dispatchers) {
@@ -129,7 +127,7 @@ fun AppSpatialShell(content: @Composable () -> Unit) {
             )
         }
     // The screen that shows a trace route clears it, so the table keeps the last one that had a route.
-    val traced by koinInject<ServiceRepository>().tracerouteResponse.collectAsState()
+    val traced by accessors.serviceRepository.tracerouteResponse.collectAsState()
     val route by
         produceState<TerrainRoute?>(null, traced) {
             traced

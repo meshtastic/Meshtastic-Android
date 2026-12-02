@@ -19,8 +19,13 @@ package org.meshtastic.core.service.worker
 import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Assisted
+import dev.zacsweers.metro.AssistedFactory
+import dev.zacsweers.metro.AssistedInject
+import dev.zacsweers.metro.ContributesIntoMap
+import dev.zacsweers.metro.binding
 import kotlinx.coroutines.CancellationException
-import org.koin.android.annotation.KoinWorker
 import org.meshtastic.core.model.MessageStatus
 import org.meshtastic.core.repository.PacketRepository
 import org.meshtastic.core.repository.PersistedPacket
@@ -28,13 +33,18 @@ import org.meshtastic.core.repository.PersistedPacketId
 import org.meshtastic.core.repository.RadioController
 import org.meshtastic.sdk.ConnectionState
 
-@KoinWorker
+@AssistedInject
 class SendMessageWorker(
     context: Context,
-    params: WorkerParameters,
+    @Assisted params: WorkerParameters,
     private val packetRepository: PacketRepository,
     private val radioController: RadioController,
 ) : CoroutineWorker(context, params) {
+
+    @WorkerKey(SendMessageWorker::class)
+    @ContributesIntoMap(AppScope::class, binding = binding<MetroWorkerFactory.WorkerInstanceFactory<*>>())
+    @AssistedFactory
+    interface Factory : MetroWorkerFactory.WorkerInstanceFactory<SendMessageWorker>
 
     // A failed or cancelled send rolls its claim back (NonCancellable in the repository); cancellation is rethrown.
     @Suppress("TooGenericExceptionCaught", "SwallowedException", "ReturnCount", "SuspendFunSwallowedCancellation")

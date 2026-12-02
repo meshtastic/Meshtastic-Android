@@ -21,9 +21,12 @@ import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import co.touchlab.kermit.Logger
 import com.eygraber.uri.toAndroidUri
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
+import dev.zacsweers.metro.binding
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.withContext
-import org.koin.core.annotation.Single
 import org.meshtastic.core.common.util.CommonUri
 import org.meshtastic.core.common.util.ioDispatcher
 import org.meshtastic.core.common.util.safeCatching
@@ -41,7 +44,8 @@ private const val PRIMARY_VOLUME_ID = "primary"
  * Helper class to handle file operations related to firmware updates, such as downloading, copying from URI, and
  * extracting specific files from Zip archives.
  */
-@Single(binds = [FirmwareFileHandler::class])
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class, binding = binding<FirmwareFileHandler>())
 @Suppress("TooManyFunctions")
 class AndroidFirmwareFileHandler(private val context: Context, client: HttpClient) :
     BaseFirmwareFileHandler(client, File(context.cacheDir, "firmware_update")) {

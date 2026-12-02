@@ -17,6 +17,9 @@
 package org.meshtastic.feature.map.tiles
 
 import co.touchlab.kermit.Logger
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
@@ -29,7 +32,6 @@ import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
-import org.koin.core.annotation.Single
 import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.repository.MapTileProviderPrefs
 
@@ -55,7 +57,8 @@ enum class CustomTileProviderSaveResult {
     NOT_FOUND,
 }
 
-@Single
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 class CustomTileProviderRepositoryImpl(
     private val json: Json,
     dispatchers: CoroutineDispatchers,

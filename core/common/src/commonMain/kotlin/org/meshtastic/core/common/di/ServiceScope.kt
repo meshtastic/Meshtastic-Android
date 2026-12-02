@@ -22,7 +22,7 @@ import kotlinx.coroutines.CoroutineScope
  * Process-lifetime scope owned by the mesh service, distinct from [ApplicationCoroutineScope] and from the DataStore
  * scope. Backed by a `SupervisorJob` so one failed child does not tear down the rest of the service.
  *
- * A type rather than a Koin qualifier so the compiler tells it apart from every other [CoroutineScope].
+ * A type rather than a qualifier so the compiler tells it apart from every other [CoroutineScope].
  */
 interface ServiceScope : CoroutineScope
 

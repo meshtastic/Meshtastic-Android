@@ -17,8 +17,10 @@
 package org.meshtastic.core.data.manager
 
 import co.touchlab.kermit.Logger
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.atomicfu.atomic
-import org.koin.core.annotation.Single
 import org.meshtastic.core.common.util.safeCatching
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.repository.NodeManager
@@ -39,7 +41,8 @@ import org.meshtastic.core.model.MyNodeInfo as SharedMyNodeInfo
 import org.meshtastic.proto.MyNodeInfo as ProtoMyNodeInfo
 
 @Suppress("TooManyFunctions")
-@Single
+@SingleIn(AppScope::class)
+@Inject
 class MeshConfigFlowManagerImpl(
     private val nodeManager: NodeManager,
     private val nodeRepository: NodeRepository,

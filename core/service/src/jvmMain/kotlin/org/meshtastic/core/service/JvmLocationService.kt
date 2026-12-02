@@ -16,11 +16,14 @@
  */
 package org.meshtastic.core.service
 
-import org.koin.core.annotation.Single
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
 import org.meshtastic.core.repository.Location
 import org.meshtastic.core.repository.LocationService
 
-@Single
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 class JvmLocationService : LocationService {
     override suspend fun getCurrentLocation(): Location? {
         // Location services on JVM/Desktop are currently stubbed

@@ -35,7 +35,7 @@ The Meshtastic Android, Desktop and web apps follow a modular Kotlin Multiplatfo
 
 The Android application entry point:
 - Activity, Application, and Manifest definitions
-- Koin DI module composition (`AppKoinModule`)
+- The Metro `AndroidAppGraph`, one `@DependencyGraph` that aggregates every `AppScope` contribution
 - Flavor-specific bindings (`google/`, `fdroid/`)
 - Android-only integrations (widgets, services)
 
@@ -43,14 +43,14 @@ The Android application entry point:
 
 The Desktop (Linux/macOS/Windows) entry point:
 - Compose Desktop window management
-- Desktop-specific DI (`DesktopKoinModule`)
+- Desktop-specific DI (`DesktopAppGraph`)
 - Platform stubs for Android-only capabilities
 
 ### `webApp/` — Web Application
 
 The browser (Kotlin/Wasm) entry point, opt-in with `-Pmeshtastic.web=true`; see `webApp/README.md`:
 - `ComposeViewport` into `index.html`'s `webApp` element, with a service worker (`sw.js`) for notifications and offline reloads and a PWA manifest
-- Web-specific DI (`WebKoinModule`, whose `includes` mirror `DesktopKoinModule`'s)
+- Web-specific DI (`WebAppGraph`, which aggregates the same `AppScope` contributions as `DesktopAppGraph`)
 - The Room database on SQLite's OPFS SAH pool, held by one tab at a time
 - `WebRadioLinks` in `core:data`'s `wasmJsMain`: BLE through Kable over Web Bluetooth, Web Serial, and WebSocket; no raw TCP
 
@@ -168,11 +168,11 @@ modules that need them. `wasmJsMain`, `nonWebMain` and `nonAndroidMain` exist on
 
 ## Dependency Injection
 
-The project uses **Koin** with annotation processing:
-- `@Module`, `@Single`, `@Factory` annotations
-- `@ComponentScan` for automatic registration
-- Feature modules export their own `Feature*Module` class
-- App/Desktop compose all modules in their root DI configuration
+The project uses **Metro** (Kotlin compiler plugin, applied through `meshtastic.metro`) with `AppScope` aggregation:
+- `@ContributesBinding`, `@ContributesTo` and `@ContributesIntoMap` register a class or binding container from any module; there are no per-module DI classes to include
+- Each app entry point (`androidApp`, `desktopApp`, `webApp`) declares one `@DependencyGraph(AppScope::class)` in a platform source set, and the graph picks up every contribution on its classpath
+- ViewModels are contributed with `@ViewModelKey` and built through `metrox-viewmodel`; `MeshtasticDiRoot` provides the factory at each composition root
+- Composables and Android framework classes (`Service`, `BroadcastReceiver`, Glance widgets) reach the graph through `graphAccessor<T>()`, where `T` is an `@ContributesTo(AppScope::class)` accessor interface declared in the same module and source set
 
 ## Radio Control
 

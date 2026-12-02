@@ -16,15 +16,18 @@
  */
 package org.meshtastic.core.common.util
 
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
-import org.koin.core.annotation.Single
 
 /**
  * The desktop JVM has no locale-change notification: `Locale.getDefault()` is fixed for the life of the process unless
  * the app itself changes it, so there is nothing to observe. Consumers still get their initial read.
  */
-@Single
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 class DesktopLocaleChangeNotifier : LocaleChangeNotifier {
     override val localeChanges: Flow<Unit> = emptyFlow()
 }

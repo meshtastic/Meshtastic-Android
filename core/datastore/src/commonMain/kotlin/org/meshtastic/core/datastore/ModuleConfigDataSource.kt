@@ -17,15 +17,18 @@
 package org.meshtastic.core.datastore
 
 import co.touchlab.kermit.Logger
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
-import org.koin.core.annotation.Single
 import org.meshtastic.core.datastore.di.CoreModuleConfigDataStore
 import org.meshtastic.proto.LocalModuleConfig
 import org.meshtastic.proto.ModuleConfig
 
 /** Class that handles saving and retrieving [LocalModuleConfig] data. */
-@Single
+@SingleIn(AppScope::class)
+@Inject
 class ModuleConfigDataSource(private val moduleConfigStore: CoreModuleConfigDataStore) {
     val moduleConfigFlow: Flow<LocalModuleConfig> =
         moduleConfigStore.data.catch { exception ->
@@ -56,8 +59,7 @@ class ModuleConfigDataSource(private val moduleConfigStore: CoreModuleConfigData
             config.store_forward != null ->
                 current.newBuilder().also { wb -> wb.store_forward = config.store_forward }.build()
 
-            config.range_test != null ->
-                current.newBuilder().also { wb -> wb.range_test = config.range_test }.build()
+            config.range_test != null -> current.newBuilder().also { wb -> wb.range_test = config.range_test }.build()
 
             config.telemetry != null -> current.newBuilder().also { wb -> wb.telemetry = config.telemetry }.build()
 
@@ -78,8 +80,7 @@ class ModuleConfigDataSource(private val moduleConfigStore: CoreModuleConfigData
             config.detection_sensor != null ->
                 current.newBuilder().also { wb -> wb.detection_sensor = config.detection_sensor }.build()
 
-            config.paxcounter != null ->
-                current.newBuilder().also { wb -> wb.paxcounter = config.paxcounter }.build()
+            config.paxcounter != null -> current.newBuilder().also { wb -> wb.paxcounter = config.paxcounter }.build()
 
             config.statusmessage != null ->
                 current.newBuilder().also { wb -> wb.statusmessage = config.statusmessage }.build()

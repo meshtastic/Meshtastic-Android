@@ -25,14 +25,13 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
-import org.koin.compose.koinInject
+import org.meshtastic.core.common.di.graphAccessor
 import org.meshtastic.core.model.noiseFloorOrNull
 import org.meshtastic.core.navigation.FirmwareRoute
 import org.meshtastic.core.navigation.MultiBackstack
 import org.meshtastic.core.navigation.NodeDetailRoute
 import org.meshtastic.core.navigation.NodesRoute
-import org.meshtastic.core.repository.NodeRepository
-import org.meshtastic.core.repository.RadioConfigRepository
+import org.meshtastic.core.ui.di.CoreUiCommonAccessors
 import org.meshtastic.core.ui.util.LocalMeshActivity
 import org.meshtastic.core.ui.util.LocalModemPreset
 import org.meshtastic.core.ui.util.LocalNoiseFloor
@@ -75,7 +74,7 @@ fun MeshtasticAppShell(
 
     // Connected device's modem preset, provided once here so signal-quality rating is preset-relative across all
     // screens without per-screen plumbing. Distinct so the value only changes when the preset itself does.
-    val radioConfigRepository = koinInject<RadioConfigRepository>()
+    val radioConfigRepository = remember { graphAccessor<CoreUiCommonAccessors>().radioConfigRepository }
     val modemPreset by
         remember(radioConfigRepository) {
             radioConfigRepository.localConfigFlow.map { it.lora?.modem_preset }.distinctUntilChanged()
@@ -85,7 +84,7 @@ fun MeshtasticAppShell(
     // Connected device's own noise floor (dBm, from its LocalStats telemetry), provided once here so signal-quality
     // rating can blend it in (design#15) without per-screen plumbing. See [noiseFloorOrNull] for the "no reading yet"
     // sentinel normalization.
-    val nodeRepository = koinInject<NodeRepository>()
+    val nodeRepository = remember { graphAccessor<CoreUiCommonAccessors>().nodeRepository }
     val noiseFloor by
         remember(nodeRepository) { nodeRepository.localStats.map { it.noiseFloorOrNull }.distinctUntilChanged() }
             .collectAsStateWithLifecycle(initialValue = null)

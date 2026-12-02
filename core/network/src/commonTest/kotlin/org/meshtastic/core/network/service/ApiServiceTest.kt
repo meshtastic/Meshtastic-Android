@@ -29,7 +29,7 @@ import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.SerializationException
 import org.meshtastic.core.model.FirmwareTarget
-import org.meshtastic.core.network.di.CoreNetworkModule
+import org.meshtastic.core.network.di.CoreNetworkBindings
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -92,7 +92,7 @@ class ApiServiceTest {
                 headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
             )
         }
-        val client = HttpClient(engine) { install(ContentNegotiation) { json(CoreNetworkModule().provideJson()) } }
+        val client = HttpClient(engine) { install(ContentNegotiation) { json(CoreNetworkBindings.provideJson()) } }
 
         try {
             val roots = ApiServiceImpl(client).getMqttRoots()
@@ -115,7 +115,7 @@ class ApiServiceTest {
                 headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
             )
         }
-        val client = HttpClient(engine) { install(ContentNegotiation) { json(CoreNetworkModule().provideJson()) } }
+        val client = HttpClient(engine) { install(ContentNegotiation) { json(CoreNetworkBindings.provideJson()) } }
 
         try {
             assertFailsWith<Exception> { ApiServiceImpl(client).getMqttRoots() }

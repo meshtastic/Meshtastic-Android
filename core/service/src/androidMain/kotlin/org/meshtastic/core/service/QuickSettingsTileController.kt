@@ -20,13 +20,15 @@ import android.content.ComponentName
 import android.content.Context
 import android.service.quicksettings.TileService
 import co.touchlab.kermit.Logger
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
-import org.koin.core.annotation.Single
 import org.meshtastic.core.common.di.ApplicationCoroutineScope
 import org.meshtastic.core.common.util.isValidDeviceAddress
 import org.meshtastic.core.common.util.safeCatching
@@ -41,7 +43,8 @@ import java.util.concurrent.atomic.AtomicBoolean
  * Backs [MeshQuickSettingsTileService]: publishes the tile's state and performs its taps on the application scope, so a
  * tap's work outlives the tile service, which the system unbinds as soon as the shade closes.
  */
-@Single
+@SingleIn(AppScope::class)
+@Inject
 @Suppress("LongParameterList")
 class QuickSettingsTileController(
     private val context: Context,

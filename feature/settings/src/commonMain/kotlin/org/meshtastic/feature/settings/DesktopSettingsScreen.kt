@@ -33,8 +33,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.zacsweers.metrox.viewmodel.metroViewModel
 import org.jetbrains.compose.resources.stringResource
-import org.koin.compose.viewmodel.koinViewModel
 import org.meshtastic.core.common.util.UnitsOverride
 import org.meshtastic.core.navigation.DiscoveryRoute
 import org.meshtastic.core.navigation.FirmwareRoute
@@ -163,7 +163,7 @@ fun DesktopSettingsScreen(
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 SettingsSearchBar(
-                    viewModel = koinViewModel<SettingsSearchViewModel>(),
+                    viewModel = metroViewModel<SettingsSearchViewModel>(),
                     onNavigate = onNavigate,
                     // This phone's own settings are hidden below while administering another node; search hides them
                     // too.

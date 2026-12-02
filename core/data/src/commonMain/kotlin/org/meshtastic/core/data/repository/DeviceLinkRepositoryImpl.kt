@@ -17,6 +17,9 @@
 package org.meshtastic.core.data.repository
 
 import co.touchlab.kermit.Logger
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -28,7 +31,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
-import org.koin.core.annotation.Single
 import org.meshtastic.core.common.util.nowMillis
 import org.meshtastic.core.common.util.safeCatching
 import org.meshtastic.core.data.datasource.BundledAssetReader
@@ -52,7 +54,8 @@ import kotlin.concurrent.Volatile
  * classification (type/targets/regions), so the client just seeds from a bundled snapshot, refreshes from the network,
  * and filters the cache. Mirrors [DeviceHardwareRepositoryImpl]'s seed → single-flight refresh pattern.
  */
-@Single
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 class DeviceLinkRepositoryImpl(
     private val remoteDataSource: DeviceLinksRemoteDataSource,
     private val assetReader: BundledAssetReader,
@@ -129,9 +132,7 @@ class DeviceLinkRepositoryImpl(
         writeMutex.withLock {
             if (localDataSource.count() == 0) {
                 safeCatching {
-                    store(
-                        assetReader.decode<NetworkDeviceLinksResponse>("device_links.json", json)?.links.orEmpty(),
-                    )
+                    store(assetReader.decode<NetworkDeviceLinksResponse>("device_links.json", json)?.links.orEmpty())
                 }
                     .onFailure { e -> Logger.w(e) { "DeviceLinkRepository: failed to seed from bundled JSON" } }
             }

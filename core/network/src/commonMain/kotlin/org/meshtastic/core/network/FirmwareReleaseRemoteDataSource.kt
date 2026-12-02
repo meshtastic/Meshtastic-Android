@@ -16,15 +16,18 @@
  */
 package org.meshtastic.core.network
 
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.withContext
-import org.koin.core.annotation.Single
 import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.model.FirmwareReleaseManifest
 import org.meshtastic.core.model.NetworkFirmwareNightly
 import org.meshtastic.core.model.NetworkFirmwareReleases
 import org.meshtastic.core.network.service.ApiService
 
-@Single
+@SingleIn(AppScope::class)
+@Inject
 class FirmwareReleaseRemoteDataSource(
     private val apiService: ApiService,
     private val dispatchers: CoroutineDispatchers,

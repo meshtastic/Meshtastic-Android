@@ -20,16 +20,26 @@ import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import co.touchlab.kermit.Logger
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Assisted
+import dev.zacsweers.metro.AssistedFactory
+import dev.zacsweers.metro.AssistedInject
+import dev.zacsweers.metro.ContributesIntoMap
+import dev.zacsweers.metro.binding
 import kotlinx.coroutines.CancellationException
-import org.koin.android.annotation.KoinWorker
 import org.meshtastic.core.service.MeshLogCleanup
 
-@KoinWorker
+@AssistedInject
 class MeshLogCleanupWorker(
     appContext: Context,
-    workerParams: WorkerParameters,
+    @Assisted params: WorkerParameters,
     private val meshLogCleanup: MeshLogCleanup,
-) : CoroutineWorker(appContext, workerParams) {
+) : CoroutineWorker(appContext, params) {
+
+    @WorkerKey(MeshLogCleanupWorker::class)
+    @ContributesIntoMap(AppScope::class, binding = binding<MetroWorkerFactory.WorkerInstanceFactory<*>>())
+    @AssistedFactory
+    interface Factory : MetroWorkerFactory.WorkerInstanceFactory<MeshLogCleanupWorker>
 
     @Suppress("TooGenericExceptionCaught")
     override suspend fun doWork(): Result = try {

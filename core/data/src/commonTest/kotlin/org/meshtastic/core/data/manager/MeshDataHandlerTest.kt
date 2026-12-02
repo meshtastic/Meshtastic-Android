@@ -158,7 +158,7 @@ class MeshDataHandlerTest {
                 telemetryHandler = telemetryHandler,
                 remoteShellHandler = remoteShellHandler,
                 collectorRegistry = mock(MockMode.autofill),
-                // GeofenceMonitor is a final @Single (mokkery can't mock it) — use a real one over mocked
+                // GeofenceMonitor is a final injected class (mokkery can't mock it) — use a real one over mocked
                 // collaborators. With no geofence-bearing waypoints emitted, onPositionReceived is a no-op.
                 geofenceMonitor =
                 GeofenceMonitor(

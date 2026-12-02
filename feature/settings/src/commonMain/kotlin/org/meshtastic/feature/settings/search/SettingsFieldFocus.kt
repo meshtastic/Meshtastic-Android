@@ -17,10 +17,12 @@
 package org.meshtastic.feature.settings.search
 
 import androidx.compose.runtime.compositionLocalOf
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import org.koin.core.annotation.Single
 
 /**
  * The control a settings search result named, handed from the search field to the config screen it opened.
@@ -29,7 +31,8 @@ import org.koin.core.annotation.Single
  * The screen's list host scrolls to the item carrying the key and calls [consume]; a screen whose items carry no
  * matching key leaves the request pending until the host leaves composition, which [clear]s it.
  */
-@Single
+@SingleIn(AppScope::class)
+@Inject
 class SettingsFieldFocus {
     private val _pending = MutableStateFlow<FieldFocusRequest?>(null)
     val pending: StateFlow<FieldFocusRequest?> = _pending.asStateFlow()

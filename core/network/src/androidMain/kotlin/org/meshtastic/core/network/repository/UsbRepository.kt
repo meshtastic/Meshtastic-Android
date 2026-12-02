@@ -25,6 +25,10 @@ import co.touchlab.kermit.Logger
 import com.hoho.android.usbserial.driver.UsbSerialDriver
 import com.hoho.android.usbserial.driver.UsbSerialPort
 import com.hoho.android.usbserial.driver.UsbSerialProber
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.Named
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -36,8 +40,6 @@ import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.koin.core.annotation.Named
-import org.koin.core.annotation.Single
 import org.meshtastic.core.common.di.PROCESS_LIFECYCLE
 import org.meshtastic.core.common.hasUsbHost
 import org.meshtastic.core.common.util.ignoreException
@@ -51,7 +53,8 @@ private const val DATA_BITS_8 = 8
 
 /** Repository responsible for maintaining and updating the state of USB connectivity. */
 @OptIn(ExperimentalCoroutinesApi::class)
-@Single
+@SingleIn(AppScope::class)
+@Inject
 class UsbRepository(
     private val application: Application,
     private val dispatchers: CoroutineDispatchers,
@@ -87,7 +90,7 @@ class UsbRepository(
         processLifecycle.coroutineScope.launch(dispatchers.default) {
             // Register the attach/detach receiver first so that events fired while we are
             // scanning the current device list are not dropped. The receiver resolution must
-            // happen off the construction thread to avoid a Koin cycle
+            // happen off the construction thread to avoid a construction cycle
             // (UsbRepository <-> UsbBroadcastReceiver).
             usbBroadcastReceiverLazy.value.let { receiver ->
                 application.registerReceiverCompat(receiver, receiver.intentFilter)

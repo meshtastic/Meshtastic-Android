@@ -12,7 +12,7 @@ The `:core:service` module runs the mesh service: the shared orchestrator that w
 `MeshServiceOrchestrator` (commonMain) starts and stops the mesh service graph. Android's foreground `MeshService` hosts it; the Desktop app starts it from `Main.kt` while its window is composed.
 
 ### 2. `ServiceRepositoryImpl`
-The shared implementation of `:core:repository`'s `ServiceRepository`, exposing reactive `Flow`s for connection status, errors and arriving packets. `AndroidServiceRepository` is its Android Koin binding.
+The shared implementation of `:core:repository`'s `ServiceRepository`, exposing reactive `Flow`s for connection status, errors and arriving packets. `AndroidServiceRepository` is its Android `@ContributesBinding`.
 
 ### 3. `SharedRadioInterfaceService`
 The multiplatform connection orchestrator: builds the selected radio's SDK client through the platform `RadioLinks`, connects and disconnects it, and asks it to retry at once when Bluetooth, the network or the USB device returns. The SDK client owns backoff and reconnecting. It publishes the SDK's `ConnectionState` to `ServiceStateWriter`.

@@ -32,14 +32,11 @@
 -keep class org.meshtastic.core.resources.Res { *; }
 -keepclassmembers class org.meshtastic.core.resources.Res$* { *; }
 
-# ---- Koin Annotations -------------------------------------------------------
-# R8 must not merge a Koin-annotated class: the registration's const-class is
-# its Koin key. Members may still shrink.
--keep,allowshrinking @org.koin.core.annotation.Module class *
--keep,allowshrinking @org.koin.core.annotation.ComponentScan class *
--keep,allowshrinking @org.koin.core.annotation.Single class *
--keep,allowshrinking @org.koin.core.annotation.Factory class *
--keep,allowshrinking @org.koin.core.annotation.KoinViewModel class *
+# ---- Metro ------------------------------------------------------------------
+# R8 must not merge a ViewModel or Worker class: its KClass is the multibinding
+# map key. Members may still shrink.
+-keep,allowshrinking class * extends androidx.lifecycle.ViewModel
+-keep,allowshrinking class * extends androidx.work.ListenableWorker
 
 # ---- kotlinx.coroutines (inlined from coroutines.pro consumer rules) --------
 -keepnames class kotlinx.coroutines.internal.MainDispatcherFactory {}

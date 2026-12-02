@@ -18,6 +18,9 @@ package org.meshtastic.core.data.manager
 
 import co.touchlab.kermit.Logger
 import co.touchlab.kermit.Severity
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -28,7 +31,6 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import org.jetbrains.compose.resources.StringResource
-import org.koin.core.annotation.Single
 import org.meshtastic.core.common.di.ServiceScope
 import org.meshtastic.core.common.util.safeCatchingAll
 import org.meshtastic.core.model.MqttConnectionState
@@ -63,7 +65,8 @@ import org.meshtastic.mqtt.probe
 import org.meshtastic.proto.MqttClientProxyMessage
 import kotlin.uuid.Uuid
 
-@Single
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 class MqttManagerImpl(
     private val mqttRepository: MQTTRepository,
     private val radioInterfaceService: RadioInterfaceService,

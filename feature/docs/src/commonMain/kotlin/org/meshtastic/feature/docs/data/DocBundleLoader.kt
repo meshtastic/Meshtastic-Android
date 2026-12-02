@@ -16,10 +16,12 @@
  */
 package org.meshtastic.feature.docs.data
 
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CancellationException
 import meshtasticandroid.feature.docs.generated.resources.Res
 import org.jetbrains.compose.resources.StringResource
-import org.koin.core.annotation.Single
 import org.meshtastic.core.common.util.currentLocaleTag
 import org.meshtastic.core.resources.doc_keywords_app_functions
 import org.meshtastic.core.resources.doc_keywords_connections
@@ -93,7 +95,8 @@ interface DocBundleLoader {
  *
  * No cross-locale caching — the bundle rebuilds on each [load] call (~1 ms) so locale changes take effect immediately.
  */
-@Single(binds = [DocBundleLoader::class])
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 @Suppress("TooManyFunctions")
 class DefaultDocBundleLoader : DocBundleLoader {
 
@@ -531,7 +534,7 @@ class DefaultDocBundleLoader : DocBundleLoader {
             "developer",
             "en/developer/adding-a-feature-module.html",
             3,
-            listOf("module", "feature", "new", "create", "plugin", "di", "koin"),
+            listOf("module", "feature", "new", "create", "plugin", "di", "metro"),
             listOf("new-module", "feature-module", "module-guide"),
             3200,
             "adding-features",

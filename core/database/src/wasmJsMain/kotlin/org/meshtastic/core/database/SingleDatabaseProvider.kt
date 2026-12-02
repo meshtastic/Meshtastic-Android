@@ -16,19 +16,22 @@
  */
 package org.meshtastic.core.database
 
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import org.koin.core.annotation.Single
 
 /**
  * wasmJs [DatabaseProvider]: one persistent, OPFS-backed database for every device, with no per-device switching,
  * legacy-database migration or cross-transport merge. `DatabaseManager`, which does those on the other platforms, is
  * built on `DataStore<Preferences>`, which has no wasmJs variant.
  *
- * The database opens on first access, not when Koin constructs this `@Single`.
+ * The database opens on first access, not when the graph constructs this singleton.
  */
-@Single(binds = [DatabaseProvider::class])
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 class SingleDatabaseProvider : DatabaseProvider {
 
     private val database: MeshtasticDatabase by lazy { getDatabaseBuilder(DatabaseConstants.DEFAULT_DB_NAME).build() }

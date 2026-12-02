@@ -36,7 +36,7 @@ A Homebrew cask is rendered from `.github/homebrew/meshtastic-desktop.rb` by the
 Release builds run ProGuard 7.9.1 to shrink the app. Obfuscation is off (`obfuscate.set(false)`), and `-dontoptimize` in `proguard-rules.pro` turns the optimizer off as well, overriding `optimize.set(true)` in `build.gradle.kts`, because the Compose Multiplatform consumer rules carry `-assumenosideeffects` directives the optimizer would act on.
 
 **Configuration:**
-- `config/proguard/shared-rules.pro`: keep rules shared with the Android R8 build, for Compose Multiplatform resources, Koin Annotations, kotlinx coroutines, serialization and datetime, Ktor, DataStore, Wire, the bundled SQLite driver and Room KMP (`androidx.room3`). Compose Desktop's ProGuard task does not read the `META-INF/proguard/*.pro` consumer rules inside dependency jars, so they are inlined here.
+- `config/proguard/shared-rules.pro`: keep rules shared with the Android R8 build, for Compose Multiplatform resources, Metro ViewModel keys, kotlinx coroutines, serialization and datetime, Ktor, DataStore, Wire, the bundled SQLite driver and Room KMP (`androidx.room3`). Compose Desktop's ProGuard task does not read the `META-INF/proguard/*.pro` consumer rules inside dependency jars, so they are inlined here.
 - `proguard-rules.pro`: desktop-only rules, for JNA (libnotify and Kable's btleplug bindings), dbus-java for the Linux tray, the MapLibre and Filament FFI bindings, LWJGL, jSerialComm and Vico.
 
 **Troubleshooting ProGuard issues:**
@@ -52,7 +52,7 @@ The module depends on the JVM variants of the KMP modules: every `core:*` module
 
 **Coroutines:** Requires `kotlinx-coroutines-swing` for `Dispatchers.Main` on JVM/Desktop. Without it, any code using `lifecycle.coroutineScope` or `Dispatchers.Main` crashes at runtime.
 
-**DI:** `Main.kt` starts Koin with `startKoin<DesktopKoinApp>`. `DesktopKoinModule` includes the `commonMain` modules of the core libraries, then the desktop modules, so a desktop binding wins over any `commonMain` default it replaces.
+**DI:** `Main.kt` creates `DesktopAppGraph` and stores it in `AppGraphHolder`. The graph aggregates every `AppScope` contribution on the desktop classpath; a desktop binding that replaces a `commonMain` default declares `replaces` on its `@ContributesBinding`.
 
 **UI:** JetBrains Compose for Desktop with Material 3 theming. Desktop is a thin host shell that delegates almost entirely to the shared KMP UI modules. The tray uses Compose's `Tray` on macOS and Windows, and a StatusNotifierItem over D-Bus on Linux (`tray/SniTray.kt`), since AWT's XEmbed tray loses clicks on GNOME and Plasma.
 
@@ -70,7 +70,7 @@ The module depends on the JVM variants of the KMP modules: every `core:*` module
 
 | File | Purpose |
 |---|---|
-| `Main.kt` | App entry point: Koin bootstrap, Compose Desktop window and tray, theme and locale application, update check |
+| `Main.kt` | App entry point: graph creation, Compose Desktop window and tray, theme and locale application, update check |
 | `ui/DesktopMainScreen.kt` | The shared `MeshtasticMainScreen`, padded for the window's bottom edge |
 | `notification/NativeNotificationSender.kt` | Native-sender contract, implemented by `MacOSNotificationSender` / `WindowsNotificationSender` / `LinuxNotificationSender` |
 | `DesktopNotificationManager.kt` | Bridge between repository notifications, the native senders and the Compose `TrayState` fallback |
@@ -78,11 +78,13 @@ The module depends on the JVM variants of the KMP modules: every `core:*` module
 | `tray/` | Linux StatusNotifierItem tray and its D-Bus menu |
 | `map/DesktopMapViewProvider.kt` | MapLibre map surfaces, imported map layers and the Site Planner slot |
 | `mcp/DesktopMcpServer.kt` | Debug-only loopback MCP server for agents, started from `Main.kt` by `DesktopMcpLifecycle` |
-| `di/DesktopKoinModule.kt` | Aggregate Koin module that `DesktopKoinApp` points at |
-| `di/DesktopRuntimeModule.kt` | Radio stack, notifications and networking the JVM host owns |
-| `di/DesktopStubsModule.kt` | Bindings for interfaces whose only real implementation needs Android APIs |
+| `di/DesktopAppGraph.kt` | The `@DependencyGraph(AppScope::class)` for the desktop host |
+| `di/DesktopAppAccessors.kt` | Graph entry points for `Main.kt`, its composables and the debug MCP server |
+| `di/DesktopRuntimeBindings.kt` | Binding container for the radio stack, notifications and networking the JVM host owns |
+| `di/DesktopStubsBindings.kt` | Binding container for interfaces whose only real implementation needs Android APIs |
+| `di/DesktopPlatformBindings.kt`, `di/DesktopPreferencesDataStoreBindings.kt`, `di/DesktopProtoDataStoreBindings.kt`, `di/DesktopAiBindings.kt` | Build config and process lifecycle, the DataStore instances, and the keyword-only AI and no-op translator bindings |
 | `stub/NoopStubs.kt`, `stub/CompassStubs.kt` | The no-op implementations those bindings use |
 
 ## Tests
 
-`src/test/` covers the desktop host itself: Koin graph resolution (`DesktopKoinTest`), top-level destination parity with Android (`DesktopTopLevelDestinationParityTest`), the native notification senders and the notification managers, the message queue, the Linux tray, locale resolution, the update checker, the HTTP cache and logging. The shared modules' own tests run under `allTests`.
+`src/test/` covers the desktop host itself: DI graph resolution (`DesktopAppGraphTest`), top-level destination parity with Android (`DesktopTopLevelDestinationParityTest`), the native notification senders and the notification managers, the message queue, the Linux tray, locale resolution, the update checker, the HTTP cache and logging. The shared modules' own tests run under `allTests`.

@@ -40,8 +40,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.zacsweers.metrox.viewmodel.metroViewModel
 import org.jetbrains.compose.resources.stringResource
-import org.koin.compose.viewmodel.koinViewModel
 import org.meshtastic.core.repository.TransparentModeTurnOff
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.lora_field_transparent_mode
@@ -81,7 +81,7 @@ const val TRANSPARENT_MODE_NOTICE_UNCONFIRMED_TAG = "transparent_mode_notice_unc
  * while a flow that must not be interrupted, the firmware update, is open.
  */
 @Composable
-fun TransparentModeNoticeHost(suppressed: Boolean, viewModel: TransparentModeViewModel = koinViewModel()) {
+fun TransparentModeNoticeHost(suppressed: Boolean, viewModel: TransparentModeViewModel = metroViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     if (state.noticeVisible && !suppressed) {
         TransparentModeNotice(turnOff = state.turnOff, onTurnOff = viewModel::turnOff, onClose = viewModel::closeNotice)

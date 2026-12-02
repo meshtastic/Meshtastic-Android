@@ -1,6 +1,30 @@
 <!--
 SYNC IMPACT REPORT
 ==================
+Version change: 1.4.2 → 1.5.0
+Modified principles:
+  - I. Kotlin Multiplatform Core: the multiplatform library list names Metro 1.6+ in place of
+    Koin 4.2+.
+  - Technology Constraints, Dependency Injection: now "Metro 1.6+ (Kotlin compiler plugin) with
+    AppScope aggregation (@ContributesBinding, @ContributesTo, @ContributesIntoMap); one
+    @DependencyGraph per app entry point in platform source sets; metrox-viewmodel for
+    ViewModels." MINOR: the DI framework changed from Koin to Metro. The Koin compiler plugin
+    could not aggregate bindings across modules without hand-listed includes (see
+    InsertKoinIO/koin-compiler-plugin#152), which Metro's contribution aggregation removes.
+    The rule that no alternative DI framework may be introduced is unchanged.
+Added sections: none
+Removed sections: none
+Templates requiring updates:
+  - .specify/templates/* ✅ no reference to the DI framework
+Downstream references (Amendment Procedure step 3):
+  - .skills/speckit/SKILL.md ✅ updated (declared constitution version)
+  - AGENTS.md ✅ updated (DI skill description; principle count still 7)
+Follow-up TODOs: none
+-->
+
+<!--
+SYNC IMPACT REPORT
+==================
 Version change: 1.4.1 → 1.4.2
 Modified principles:
   - I. Kotlin Multiplatform Core: the list of source sets that may hold actual declarations
@@ -148,7 +172,7 @@ Business logic MUST reside exclusively in `commonMain` source sets. KMP-equivale
 MUST be used in place of JVM/Android-specific APIs:
 
 - MUST use Okio (not `java.io`), Ktor (not `java.net`/OkHttp in common), Mutex/atomicfu
-  (not `java.util.concurrent`), Room KMP, DataStore KMP, and Koin 4.2+.
+  (not `java.util.concurrent`), Room KMP, DataStore KMP, and Metro 1.6+.
 - MUST NOT import `java.*` or `android.*` in any `commonMain` module.
 - Platform-specific implementations belong in platform source sets as actual declarations
   only: `androidMain`, `jvmMain`, `jvmAndroidMain`, and `iosMain` or `nativeMain` (there is
@@ -291,7 +315,9 @@ The following module boundaries and technology choices are fixed for this projec
   `core:ble` (Kable multiplatform BLE).
 - **State Management**: Unidirectional Data Flow (UDF) with ViewModels, Kotlin Coroutines,
   and Flow. No reactive frameworks other than Coroutines/Flow in `commonMain`.
-- **Dependency Injection**: Koin 4.2+ with Koin Annotations and the K2 Compiler Plugin.
+- **Dependency Injection**: Metro 1.6+ (Kotlin compiler plugin) with AppScope aggregation
+  (@ContributesBinding, @ContributesTo, @ContributesIntoMap); one @DependencyGraph per app
+  entry point in platform source sets; metrox-viewmodel for ViewModels.
   No alternative DI framework may be introduced.
 - **Navigation**: JetBrains Navigation 3 for multiplatform routing with RESTful deep
   linking. All navigation MUST use `MeshtasticNavDisplay`.
@@ -342,4 +368,4 @@ summary derived from this constitution. The files `.github/copilot-instructions.
 Constitution Check confirming all seven principles were evaluated. Complexity violations
 require explicit justification in the Complexity Tracking table of the plan document.
 
-**Version**: 1.4.2 | **Ratified**: 2026-05-07 | **Last Amended**: 2026-09-28
+**Version**: 1.5.0 | **Ratified**: 2026-05-07 | **Last Amended**: 2026-12-01

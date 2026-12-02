@@ -12,7 +12,7 @@ You are an expert Android/KMP engineer. Maintain architectural boundaries, use M
   - `.skills/kmp-architecture/` - Expect/actual, source-sets, conventions.
   - `.skills/compose-ui/` - Adaptive UI, **String Resources (consult strings-index.txt first)**.
   - `.skills/design-standards/` - **Visual design standards** (brand colors, M3 tokens, MeshtasticIcons, accessibility); upstream `meshtastic/design` is source of truth.
-  - `.skills/navigation-and-di/` - Navigation 3 & Koin annotations.
+  - `.skills/navigation-and-di/` - Navigation 3 & Metro dependency injection.
   - `.skills/testing-ci/` - Validation commands, **CI Architecture**.
   - `.skills/ci-cost-control/` - **CI Budgeting & Monitoring**.
   - `.skills/implement-feature/` - Feature workflow.

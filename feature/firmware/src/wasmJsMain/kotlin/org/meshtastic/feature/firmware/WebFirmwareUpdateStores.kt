@@ -16,20 +16,23 @@
  */
 package org.meshtastic.feature.firmware
 
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
 import kotlinx.browser.localStorage
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
-import org.koin.core.annotation.Single
 import org.meshtastic.core.datastore.model.PendingFirmwareRecovery
 
 /**
  * The dismissed bootloader warnings in the browser's local storage. Storage that is off, as in a private window, keeps
  * them for the page only.
  */
-@Single
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 class WebBootloaderWarningSource : BootloaderWarningSource {
     private val serializer = ListSerializer(String.serializer())
     private var dismissed: Set<String> = load()
@@ -55,7 +58,8 @@ class WebBootloaderWarningSource : BootloaderWarningSource {
 }
 
 /** Recovery re-flashes a stranded radio over BLE DFU, which the browser cannot run, so there is never a record. */
-@Single
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 class NoopFirmwareRecoverySource : FirmwareRecoverySource {
     override val pending: Flow<PendingFirmwareRecovery?> = flowOf(null)
 

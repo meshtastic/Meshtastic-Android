@@ -16,9 +16,11 @@
  */
 package org.meshtastic.feature.docs.ai
 
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import org.koin.core.annotation.Single
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.chirpy_fallback_unavailable
 import org.meshtastic.core.resources.getStringSuspend
@@ -27,7 +29,8 @@ import org.meshtastic.feature.docs.model.AIDocAssistantResult
 import org.meshtastic.feature.docs.model.ModelReadiness
 
 /** Keyword-search-only fallback AI assistant implementation. Used on Desktop, iOS, and Android fdroid flavor. */
-@Single(binds = [])
+@SingleIn(AppScope::class)
+@Inject
 class KeywordFallbackAssistant(private val searchEngine: KeywordSearchEngine) : AIDocAssistant {
 
     override val modelStatus: StateFlow<ModelReadiness> = MutableStateFlow(ModelReadiness.Unavailable(null))

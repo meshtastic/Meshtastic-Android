@@ -16,7 +16,9 @@
  */
 package org.meshtastic.feature.docs.data
 
-import org.koin.core.annotation.Single
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import org.meshtastic.feature.docs.model.DocPage
 import org.meshtastic.feature.docs.model.DocSearchQuery
 import org.meshtastic.feature.docs.model.DocSearchResult
@@ -24,7 +26,8 @@ import org.meshtastic.feature.docs.model.DocSearchResult
 /**
  * Keyword-based search engine for the docs corpus. Provides search functionality without AI, working on all platforms.
  */
-@Single
+@SingleIn(AppScope::class)
+@Inject
 class KeywordSearchEngine(private val bundleLoader: DocBundleLoader) {
     private val stopWords =
         setOf(

@@ -16,7 +16,7 @@
  */
 package org.meshtastic.core.repository
 
-/** [ReverseGeocoder] for hosts with no geocoder. Bind it per platform; it has no Koin binding of its own. */
+/** [ReverseGeocoder] for hosts with no geocoder. Bind it per platform; it has no binding of its own. */
 class NoopReverseGeocoder : ReverseGeocoder {
     override suspend fun place(latitude: Double, longitude: Double): GeocodedPlace? = null
 }

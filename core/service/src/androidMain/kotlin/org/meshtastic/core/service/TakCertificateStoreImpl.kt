@@ -19,7 +19,9 @@ package org.meshtastic.core.service
 import android.app.Application
 import android.content.SharedPreferences
 import co.touchlab.kermit.Logger
-import org.koin.core.annotation.Single
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
 import org.meshtastic.core.repository.TakCertificateMaterial
 import org.meshtastic.core.repository.TakCertificateStore
 import kotlin.io.encoding.Base64
@@ -28,7 +30,8 @@ import kotlin.io.encoding.Base64
  * Encrypted per-install storage for the local TAK server's TLS material, in [openEncryptedPreferences]. Blobs are
  * Base64-encoded because EncryptedSharedPreferences only stores strings.
  */
-@Single(binds = [TakCertificateStore::class])
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 @Suppress("TooGenericExceptionCaught")
 class TakCertificateStoreImpl(app: Application) : TakCertificateStore {
 

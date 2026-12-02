@@ -16,12 +16,15 @@
  */
 package org.meshtastic.core.data.radio
 
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
+import dev.zacsweers.metro.binding
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
-import org.koin.core.annotation.Single
 import org.meshtastic.core.ble.BluetoothRepository
 import org.meshtastic.core.common.BuildConfigProvider
 import org.meshtastic.core.model.DeviceType
@@ -40,7 +43,8 @@ import java.io.File
 import kotlin.time.Duration.Companion.seconds
 
 /** Desktop's radio links: Bluetooth, TCP, WebSocket, serial ports and, in debug builds, the demo radio. */
-@Single(binds = [RadioLinks::class])
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class, binding = binding<RadioLinks>())
 class DesktopRadioLinks(
     buildConfigProvider: BuildConfigProvider,
     private val networkRepository: NetworkRepository,

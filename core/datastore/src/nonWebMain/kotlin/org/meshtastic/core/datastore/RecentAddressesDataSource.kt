@@ -19,6 +19,9 @@ package org.meshtastic.core.datastore
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import co.touchlab.kermit.Logger
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -27,7 +30,6 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
-import org.koin.core.annotation.Single
 import org.meshtastic.core.datastore.di.CorePreferencesDataStore
 import org.meshtastic.core.datastore.model.RecentAddress
 
@@ -35,7 +37,8 @@ import org.meshtastic.core.datastore.model.RecentAddress
  * The stored addresses and names are user data, so no log line here carries the stored value or an exception message,
  * which kotlinx.serialization can fill with the input it failed on.
  */
-@Single
+@SingleIn(AppScope::class)
+@Inject
 open class RecentAddressesDataSource(private val dataStore: CorePreferencesDataStore) {
     private object PreferencesKeys {
         val RECENT_IP_ADDRESSES = stringPreferencesKey("recent-ip-addresses")

@@ -20,7 +20,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 
 /**
- * Store holding which device database is currently active. A type rather than a Koin qualifier so the compiler tells it
+ * Store holding which device database is currently active. A type rather than a qualifier so the compiler tells it
  * apart from every other `DataStore<Preferences>`.
  */
 interface DatabaseDataStore : DataStore<Preferences>

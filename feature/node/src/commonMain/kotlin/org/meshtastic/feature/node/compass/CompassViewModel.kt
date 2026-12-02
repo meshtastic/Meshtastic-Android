@@ -18,13 +18,16 @@ package org.meshtastic.feature.node.compass
 
 import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.ViewModel
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesIntoMap
+import dev.zacsweers.metro.binding
+import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.update
-import org.koin.core.annotation.KoinViewModel
 import org.meshtastic.core.common.util.MeasurementSystem
 import org.meshtastic.core.common.util.formatString
 import org.meshtastic.core.common.util.nowMillis
@@ -49,7 +52,8 @@ private const val FULL_CIRCLE_DEGREES = 360f
 private const val BEARING_FORMAT = "%.0f°"
 
 @Suppress("TooManyFunctions")
-@KoinViewModel
+@ViewModelKey
+@ContributesIntoMap(AppScope::class, binding<ViewModel>())
 class CompassViewModel(
     private val headingProvider: CompassHeadingProvider,
     private val phoneLocationProvider: PhoneLocationProvider,

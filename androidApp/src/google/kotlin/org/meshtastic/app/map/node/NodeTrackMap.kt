@@ -20,7 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import org.koin.compose.viewmodel.koinViewModel
+import dev.zacsweers.metrox.viewmodel.assistedMetroViewModel
 import org.meshtastic.app.map.GoogleMapMode
 import org.meshtastic.app.map.MapView
 import org.meshtastic.feature.map.node.NodeMapViewModel
@@ -44,7 +44,7 @@ fun NodeTrackMap(
     // Accepted for the shared seam and ignored: Google Maps draws its own attribution, in MapView.
     @Suppress("UNUSED_PARAMETER") showAttribution: Boolean = true,
 ) {
-    val vm = koinViewModel<NodeMapViewModel>()
+    val vm = assistedMetroViewModel<NodeMapViewModel>()
     vm.setDestNum(destNum)
     val focusedNode by vm.node.collectAsStateWithLifecycle()
     MapView(

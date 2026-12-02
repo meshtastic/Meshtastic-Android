@@ -17,11 +17,16 @@
 package org.meshtastic.feature.discovery
 
 import androidx.lifecycle.ViewModel
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Assisted
+import dev.zacsweers.metro.AssistedFactory
+import dev.zacsweers.metro.AssistedInject
+import dev.zacsweers.metro.ContributesIntoMap
+import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactory
+import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactoryKey
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import org.koin.core.annotation.InjectedParam
-import org.koin.core.annotation.KoinViewModel
 import org.meshtastic.core.database.entity.DiscoveredNodeEntity
 import org.meshtastic.core.database.entity.DiscoveryPresetResultEntity
 import org.meshtastic.core.database.entity.DiscoverySessionEntity
@@ -29,9 +34,9 @@ import org.meshtastic.core.repository.DiscoveryRepository
 import org.meshtastic.core.ui.viewmodel.safeLaunch
 import org.meshtastic.core.ui.viewmodel.stateInWhileSubscribed
 
-@KoinViewModel
+@AssistedInject
 class DiscoveryHistoryDetailViewModel(
-    @InjectedParam private val sessionId: Long,
+    @Assisted private val sessionId: Long,
     private val discoveryRepository: DiscoveryRepository,
 ) : ViewModel() {
 
@@ -53,5 +58,12 @@ class DiscoveryHistoryDetailViewModel(
             val results = discoveryRepository.getPresetResults(sessionId)
             _nodesByPreset.value = discoveryRepository.getNodesByPresetResult(results.map { it.id })
         }
+    }
+
+    @AssistedFactory
+    @ManualViewModelAssistedFactoryKey
+    @ContributesIntoMap(AppScope::class)
+    fun interface Factory : ManualViewModelAssistedFactory {
+        fun create(sessionId: Long): DiscoveryHistoryDetailViewModel
     }
 }

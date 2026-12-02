@@ -31,12 +31,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import co.touchlab.kermit.Logger
-import org.koin.compose.koinInject
-import org.koin.compose.viewmodel.koinViewModel
+import dev.zacsweers.metrox.viewmodel.metroViewModel
 import org.meshtastic.app.BuildConfig
+import org.meshtastic.app.di.AndroidAppMainAccessors
 import org.meshtastic.appshell.MeshtasticMainScreen
+import org.meshtastic.core.common.di.graphAccessor
 import org.meshtastic.core.navigation.rememberMultiBackstack
-import org.meshtastic.core.repository.PlatformAnalytics
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.app_too_old
 import org.meshtastic.core.resources.must_update
@@ -45,16 +45,15 @@ import org.meshtastic.core.ui.viewmodel.UIViewModel
 import org.meshtastic.sdk.ConnectionState
 
 @Composable
-fun MainScreen() {
-    val viewModel: UIViewModel = koinViewModel()
+fun MainScreen(viewModel: UIViewModel = metroViewModel()) {
+    val analytics = remember { graphAccessor<AndroidAppMainAccessors>().platformAnalytics }
     // Land on Connections for first-run / no-device-selected; otherwise on Nodes (seeded from prefs).
     val initialTab = remember { startDestination(viewModel.currentDeviceAddressFlow.value) }
     val multiBackstack = rememberMultiBackstack(initialTab)
 
-    AndroidAppVersionCheck(viewModel)
+    AndroidAppVersionCheck()
 
     MeshtasticMainScreen(
-        uiViewModel = viewModel,
         multiBackstack = multiBackstack,
         // The top edge is each screen's: app bars draw under the status bar. Sides and bottom, IME included, stay here.
         displayModifier =
@@ -62,13 +61,13 @@ fun MainScreen() {
             .windowInsetsPadding(
                 WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
             ),
-        analytics = koinInject<PlatformAnalytics>(),
+        analytics = analytics,
     )
 }
 
 @Composable
 @Suppress("LongMethod", "CyclomaticComplexMethod")
-private fun AndroidAppVersionCheck(viewModel: UIViewModel) {
+private fun AndroidAppVersionCheck(viewModel: UIViewModel = metroViewModel()) {
     val connectionState by viewModel.connectionState.collectAsStateWithLifecycle()
     val myNodeInfo by viewModel.myNodeInfo.collectAsStateWithLifecycle()
 

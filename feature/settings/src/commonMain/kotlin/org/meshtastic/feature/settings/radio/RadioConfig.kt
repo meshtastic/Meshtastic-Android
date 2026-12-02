@@ -24,6 +24,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -31,7 +32,7 @@ import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.vectorResource
-import org.koin.compose.koinInject
+import org.meshtastic.core.common.di.graphAccessor
 import org.meshtastic.core.navigation.DiscoveryRoute
 import org.meshtastic.core.navigation.FirmwareRoute
 import org.meshtastic.core.navigation.Route
@@ -84,6 +85,7 @@ import org.meshtastic.core.ui.icon.SystemUpdate
 import org.meshtastic.core.ui.icon.Upload
 import org.meshtastic.feature.settings.RemoteContactsRow
 import org.meshtastic.feature.settings.component.ExpressiveSection
+import org.meshtastic.feature.settings.di.FeatureSettingsCommonAccessors
 import org.meshtastic.feature.settings.navigation.ConfigRoute
 import org.meshtastic.feature.settings.settingsPlatform
 
@@ -167,7 +169,7 @@ private fun ColumnScope.RadioConfigContent(enabled: Boolean, onRouteClick: (Enum
 private fun ColumnScope.SetUpRadioContent(
     enabled: Boolean,
     onNavigate: (Route) -> Unit,
-    nodeManager: NodeManager = koinInject(),
+    nodeManager: NodeManager = remember { graphAccessor<FeatureSettingsCommonAccessors>().nodeManager },
 ) {
     val identity by nodeManager.connectionIdentity.collectAsStateWithLifecycle()
     ListItem(

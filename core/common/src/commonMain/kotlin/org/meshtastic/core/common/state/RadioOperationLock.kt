@@ -16,11 +16,13 @@
  */
 package org.meshtastic.core.common.state
 
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.atomicfu.atomic
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
-import org.koin.core.annotation.Single
 
 /**
  * A long-running operation that owns the radio and must not be interrupted halfway.
@@ -80,7 +82,8 @@ class OperationLease internal constructor(internal val id: Long, val operation: 
  * Process-local by design. A process death drops every lease, which is correct — nothing is in flight any more — but it
  * means this narrows the window in which an interrupted flash can strand a device rather than closing it.
  */
-@Single
+@SingleIn(AppScope::class)
+@Inject
 class RadioOperationLock {
     private val nextLeaseId = atomic(0L)
 

@@ -17,13 +17,16 @@
 package org.meshtastic.feature.firmware.ota
 
 import co.touchlab.kermit.Logger
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import org.koin.core.annotation.Single
 import org.meshtastic.core.ble.BleConnectionFactory
 import org.meshtastic.core.ble.BleScanner
 import org.meshtastic.core.common.util.ioDispatcher
@@ -68,7 +71,8 @@ interface Esp32OtaUpdateEnvironment {
     suspend fun discoverWifiOtaDevice(): String?
 }
 
-@Single(binds = [Esp32OtaUpdateEnvironment::class])
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 class DefaultEsp32OtaUpdateEnvironment(private val timings: FirmwareUpdateTimings = FirmwareUpdateTimings()) :
     Esp32OtaUpdateEnvironment {
     override val otaPreflightTimeoutMs: Long = timings.esp32Ota.preflightTimeout.inWholeMilliseconds
@@ -100,7 +104,8 @@ internal fun isBleMacAddress(target: String): Boolean = MAC_ADDRESS_REGEX.matche
  * [UnifiedOtaProtocol]. The caller obtains the firmware image.
  */
 @Suppress("TooManyFunctions", "LongParameterList")
-@Single
+@SingleIn(AppScope::class)
+@Inject
 class Esp32OtaUpdateHandler(
     private val meshLink: MeshLink,
     private val firmwareUpdateStatusRepository: FirmwareUpdateStatusRepository,

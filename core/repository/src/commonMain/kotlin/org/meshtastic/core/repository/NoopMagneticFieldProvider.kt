@@ -16,7 +16,7 @@
  */
 package org.meshtastic.core.repository
 
-/** [MagneticFieldProvider] that reports zero declination. Bind it per platform; it has no Koin binding of its own. */
+/** [MagneticFieldProvider] that reports zero declination. Bind it per platform; it has no binding of its own. */
 class NoopMagneticFieldProvider : MagneticFieldProvider {
     override fun getDeclination(latitude: Double, longitude: Double, altitude: Double, timeMillis: Long): Float = 0f
 }

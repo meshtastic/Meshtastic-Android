@@ -19,11 +19,11 @@ package org.meshtastic.app
 import android.app.Application
 import android.content.Intent
 import android.os.Looper
+import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ApplicationProvider
 import androidx.work.testing.WorkManagerTestInitHelper
 import org.junit.After
 import org.junit.runner.RunWith
-import org.koin.androidx.viewmodel.ext.android.getViewModel
 import org.meshtastic.core.model.util.primaryChannel
 import org.meshtastic.core.ui.viewmodel.UIViewModel
 import org.robolectric.Robolectric
@@ -63,7 +63,7 @@ class SharedTextRoutingTest {
     fun `a shared channel link opens the channel import and sends no message`() {
         val activity = share("https://meshtastic.org/e/#CgMSAQESBggBQANIAQ")
 
-        val requested = activity.getViewModel<UIViewModel>().requestChannelSet.value
+        val requested = ViewModelProvider(activity)[UIViewModel::class.java].requestChannelSet.value
         assertNotNull(requested)
         assertEquals("LongFast", requested.primaryChannel?.name)
         assertNull(app.nextStartedActivity)
@@ -73,7 +73,7 @@ class SharedTextRoutingTest {
     fun `other shared text opens the message composer and imports nothing`() {
         val activity = share("camp & ridge #4")
 
-        assertNull(activity.getViewModel<UIViewModel>().requestChannelSet.value)
+        assertNull(ViewModelProvider(activity)[UIViewModel::class.java].requestChannelSet.value)
         val started = assertNotNull(app.nextStartedActivity)
         assertEquals(Intent.ACTION_VIEW, started.action)
         assertEquals("camp & ridge #4", started.data?.getQueryParameter("message"))

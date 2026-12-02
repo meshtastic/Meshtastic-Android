@@ -65,7 +65,7 @@ class DesktopHttpCacheTest {
 
     @Test
     fun `only the api client caches responses`() {
-        val shared = DesktopRuntimeModule().httpClient(Json)
+        val shared = DesktopRuntimeBindings.provideHttpClient(Json)
         val api = shared.withApiCache(File(dir, "http_cache"))
         try {
             assertNull(shared.pluginOrNull(HttpCache), "the shared client also carries firmware and images")

@@ -22,7 +22,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import org.koin.compose.viewmodel.koinViewModel
+import dev.zacsweers.metrox.viewmodel.metroViewModel
 import org.meshtastic.core.model.TracerouteOverlay
 import org.meshtastic.feature.map.SharedMapViewModel
 import org.meshtastic.feature.map.maplibre.component.customRasterBasemaps
@@ -41,8 +41,8 @@ fun MapLibreTracerouteMapSlot(
     onMappableCountChange: (shown: Int, total: Int) -> Unit,
     modifier: Modifier = Modifier,
     customBasemaps: @Composable () -> List<Basemap.Raster> = { customRasterBasemaps() },
+    viewModel: SharedMapViewModel = metroViewModel(),
 ) {
-    val viewModel: SharedMapViewModel = koinViewModel()
     // The effect below restarts on hop-count changes; capturing the callback keeps a recomposition
     // with a fresh lambda from firing a stale one.
     val reportCount by rememberUpdatedState(onMappableCountChange)

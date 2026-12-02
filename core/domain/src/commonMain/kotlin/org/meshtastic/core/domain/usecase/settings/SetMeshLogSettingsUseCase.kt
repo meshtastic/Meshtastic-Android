@@ -17,8 +17,10 @@
 package org.meshtastic.core.domain.usecase.settings
 
 import co.touchlab.kermit.Logger
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.launch
-import org.koin.core.annotation.Single
 import org.meshtastic.core.common.di.ApplicationCoroutineScope
 import org.meshtastic.core.common.util.safeCatching
 import org.meshtastic.core.repository.MeshLogPrefs
@@ -30,7 +32,8 @@ import org.meshtastic.core.repository.MeshLogRepository
  * The deletes a settings change triggers run on [applicationScope], not the caller's scope: a retention prune deletes
  * in batches and stops at cancellation, so closing the screen that asked for it must not cut the pass short.
  */
-@Single
+@SingleIn(AppScope::class)
+@Inject
 open class SetMeshLogSettingsUseCase(
     private val meshLogRepository: MeshLogRepository,
     private val meshLogPrefs: MeshLogPrefs,

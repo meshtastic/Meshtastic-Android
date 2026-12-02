@@ -16,8 +16,12 @@
  */
 package org.meshtastic.feature.firmware
 
-import org.koin.core.annotation.Single
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
+import dev.zacsweers.metro.binding
 
 /** The browser's [FirmwareUsbManager]: Web Serial asks for its port in the picker, and no volume can be vetted. */
-@Single(binds = [FirmwareUsbManager::class])
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class, binding = binding<FirmwareUsbManager>())
 class WebFirmwareUsbManager : NoMaintenanceFirmwareUsbManager()

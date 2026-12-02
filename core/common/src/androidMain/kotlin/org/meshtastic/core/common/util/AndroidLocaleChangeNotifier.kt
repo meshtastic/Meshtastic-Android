@@ -22,10 +22,12 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import androidx.core.content.ContextCompat
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
-import org.koin.core.annotation.Single
 
 /**
  * Listens for `ACTION_LOCALE_CHANGED`, which the platform also broadcasts when the user edits the Android 14+ regional
@@ -36,7 +38,8 @@ import org.koin.core.annotation.Single
  * but a protected system broadcast is still delivered to a not-exported receiver, and passing the flag keeps the
  * platform's own lint check satisfied.
  */
-@Single
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 class AndroidLocaleChangeNotifier(context: Application) : LocaleChangeNotifier {
 
     override val localeChanges: Flow<Unit> = callbackFlow {

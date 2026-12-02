@@ -33,9 +33,7 @@ import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.koin.core.context.startKoin
-import org.koin.core.context.stopKoin
-import org.koin.dsl.module
+import org.meshtastic.core.common.di.AppGraphHolder
 import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.repository.MeshNotificationManager
 import org.meshtastic.core.repository.PacketRepository
@@ -58,29 +56,25 @@ class ConversationActionServiceTest {
 
     @Before
     fun setUp() {
-        startKoin {
-            modules(
-                module {
-                    single { sendMessageUseCase }
-                    single { packetRepository }
-                    single { radioController }
-                    single { notifications }
-                    // Unconfined so each action completes inside startCommand.
-                    single {
-                        CoroutineDispatchers(
-                            io = Dispatchers.Unconfined,
-                            main = Dispatchers.Unconfined,
-                            default = Dispatchers.Unconfined,
-                        )
-                    }
-                },
+        AppGraphHolder.graph =
+            FakeCoreServiceAndroidAccessors(
+                providedSendMessageUseCase = sendMessageUseCase,
+                providedPacketRepository = packetRepository,
+                providedRadioController = radioController,
+                providedNotifications = notifications,
+                // Unconfined so each action completes inside startCommand.
+                providedDispatchers =
+                CoroutineDispatchers(
+                    io = Dispatchers.Unconfined,
+                    main = Dispatchers.Unconfined,
+                    default = Dispatchers.Unconfined,
+                ),
             )
-        }
     }
 
     @After
     fun tearDown() {
-        stopKoin()
+        AppGraphHolder.graph = null
     }
 
     private fun run(intent: Intent) {

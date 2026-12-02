@@ -112,8 +112,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
-import org.koin.compose.koinInject
-import org.meshtastic.core.di.CoroutineDispatchers
+import org.meshtastic.app.di.AndroidAppGoogleAccessors
+import org.meshtastic.core.common.di.graphAccessor
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.close
 import org.meshtastic.core.resources.device_model_ar_camera_unavailable
@@ -531,7 +531,7 @@ private fun rememberArCapture(title: String): (() -> Unit)? {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null
     val view = LocalView.current
     val scope = rememberCoroutineScope()
-    val dispatchers = koinInject<CoroutineDispatchers>()
+    val dispatchers = remember { graphAccessor<AndroidAppGoogleAccessors>().coroutineDispatchers }
     val haptic = LocalHapticFeedback.current
     val saved = stringResource(Res.string.device_model_capture_saved)
     val failed = stringResource(Res.string.device_model_capture_failed)

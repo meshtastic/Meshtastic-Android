@@ -19,8 +19,9 @@ package org.meshtastic.feature.map.maplibre.tiles
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import io.ktor.client.HttpClient
-import org.koin.compose.koinInject
+import org.meshtastic.core.common.di.graphAccessor
 import org.meshtastic.core.di.CoroutineDispatchers
+import org.meshtastic.feature.map.maplibre.di.FeatureMapMaplibreCommonAccessors
 import kotlin.coroutines.CoroutineContext
 
 /**
@@ -31,8 +32,10 @@ import kotlin.coroutines.CoroutineContext
  */
 @Composable
 internal fun InstallRadarSmoothing() {
-    val client: HttpClient = koinInject()
-    val dispatchers: CoroutineDispatchers = koinInject()
+    val client: HttpClient = remember { graphAccessor<FeatureMapMaplibreCommonAccessors>().httpClient }
+    val dispatchers: CoroutineDispatchers = remember {
+        graphAccessor<FeatureMapMaplibreCommonAccessors>().coroutineDispatchers
+    }
     remember(client) { installRadarSmoothing(client, dispatchers.default) }
 }
 

@@ -129,6 +129,8 @@ import com.google.maps.android.data.renderer.model.PointStyle
 import com.google.maps.android.data.renderer.model.PolygonStyle
 import com.google.maps.android.heatmaps.Gradient
 import com.google.maps.android.heatmaps.HeatmapTileProvider
+import dev.zacsweers.metrox.viewmodel.assistedMetroViewModel
+import dev.zacsweers.metrox.viewmodel.metroViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.currentCoroutineContext
@@ -143,7 +145,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
-import org.koin.compose.viewmodel.koinViewModel
 import org.meshtastic.app.map.component.CustomTileProviderManagerSheet
 import org.meshtastic.app.map.component.MapTypeDropdown
 import org.meshtastic.app.map.component.NodeClusterMarkers
@@ -390,9 +391,10 @@ private const val COORDINATE_DECIMALS = 5
 @Composable
 fun MapView(
     modifier: Modifier = Modifier,
-    mapViewModel: MapViewModel = koinViewModel(),
+    mapViewModel: MapViewModel = assistedMetroViewModel(),
     navigateToNodeDetails: (Int) -> Unit = {},
     mode: GoogleMapMode = GoogleMapMode.Main,
+    survey: SignalSurveyViewModel = metroViewModel(),
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
@@ -461,7 +463,6 @@ fun MapView(
     var isMapLoaded by remember { mutableStateOf(false) }
 
     // --- Signal survey ---
-    val survey: SignalSurveyViewModel = koinViewModel()
     val surveyCells by survey.cells.collectAsStateWithLifecycle()
     val surveyHeatPoints by survey.heatPoints.collectAsStateWithLifecycle()
     val surveyColors = Quality.entries.associateWith { it.color() }

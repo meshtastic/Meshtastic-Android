@@ -78,11 +78,11 @@ When reviewing code, meticulously verify the following categories. Flag any devi
 ### 3. Navigation & State
 - [ ] **Shared Navigation Graphs:** Feature navigation graphs must be defined as extension functions on `EntryProviderScope<NavKey>` in `commonMain` (e.g., `fun EntryProviderScope<NavKey>.settingsGraph(...)`). Flag any graphs defined in platform-specific source sets.
 - [ ] **Navigation Host:** Ensure `MeshtasticNavDisplay` (from `core:ui/commonMain`) is used as the host instead of invoking `NavDisplay` directly. Host modules should not configure `entryDecorators` themselves.
-- [ ] **ViewModel Scoping:** ViewModels obtained via `koinViewModel()` must be inside `entry<T>` blocks to correctly tie to the backstack lifetime.
+- [ ] **ViewModel Scoping:** ViewModels obtained via `metroViewModel()` or `assistedMetroViewModel()` must be inside `entry<T>` blocks to correctly tie to the backstack lifetime.
 
-### 4. Dependency Injection (Koin Annotations)
-- [ ] **Annotation Usage:** Ensure Koin is configured via annotations (`@Single`, `@Factory`, `@KoinViewModel`).
-- [ ] **Root Assembly:** Confirm that the root Koin DI graph is only assembled in host shells (`androidApp` and `desktopApp`).
+### 4. Dependency Injection (Metro)
+- [ ] **Annotation Usage:** Ensure bindings are contributed through Metro annotations (`@SingleIn` with `@ContributesBinding` or `@Inject`, `@ViewModelKey @ContributesIntoMap`), never `internal`, and that a class with several project supertypes names each `binding<T>()`.
+- [ ] **Root Assembly:** Confirm that each `@DependencyGraph` lives only in a host shell (`androidApp`, `desktopApp`, `webApp`) and that composables and framework classes reach it through `graphAccessor<T>()` with an `@ContributesTo(AppScope::class)` accessor interface.
 
 ### 5. Networking, DB & I/O
 - [ ] **Ktor Strictly:** Check that Ktor's `HttpClient` is the only HTTP API. OkHttp appears as the Ktor engine `androidApp`'s `NetworkModule` configures (with Datadog's interceptor on google) and in the google flavor's map-tile client (`MapTileHttpClient`); flag any other direct OkHttp use.
@@ -143,7 +143,7 @@ A bug fix needs a test that fails *without* the fix. An updated screenshot golde
 
 ### Review moved code as if it were new
 
-When a type moves files or is extracted, diff the old implementation against the new one: a removed `override`, a changed exception contract, a dropped `require`/`check`, a changed default parameter value, a nullability flip on a numeric field (class A), a lost `@Serializable`/`@Parcelize`/Koin annotation, a scope change altering instance lifetime, a changed dispatcher or `SharingStarted`. Then verify every call site of the removed declaration still holds. Pre-existing defects that came along with the move are in scope — label them *"pre-existing — good opportunity to fix during this refactor"* so the author can decide on scope.
+When a type moves files or is extracted, diff the old implementation against the new one: a removed `override`, a changed exception contract, a dropped `require`/`check`, a changed default parameter value, a nullability flip on a numeric field (class A), a lost `@Serializable`/`@Parcelize`/Metro annotation, a scope change altering instance lifetime, a changed dispatcher or `SharingStarted`. Then verify every call site of the removed declaration still holds. Pre-existing defects that came along with the move are in scope — label them *"pre-existing — good opportunity to fix during this refactor"* so the author can decide on scope.
 
 ## Git & PR Hygiene Rules
 - **Commit Hygiene:** The merge queue squash-merges every PR, so the PR title becomes the commit on `main` and branch history is not preserved. Don't rewrite pushed history to tidy it; squash only when a maintainer asks.

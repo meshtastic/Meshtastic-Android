@@ -27,8 +27,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
-import org.koin.core.component.KoinComponent
-import org.koin.core.component.inject
+import org.meshtastic.core.common.di.graphAccessor
 import org.meshtastic.core.navigation.DEEP_LINK_BASE_URI
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.connected
@@ -40,16 +39,17 @@ import org.meshtastic.core.resources.disconnecting
 import org.meshtastic.core.resources.getStringSuspend
 import org.meshtastic.core.resources.no_device_selected
 import org.meshtastic.core.resources.reconnecting
+import org.meshtastic.core.service.di.CoreServiceAndroidAccessors
 
 /**
  * Quick Settings tile for the radio link: shows the connection and connects or disconnects the selected radio. An
  * active tile, so it listens only when [QuickSettingsTileController] asks the system to refresh it.
  */
-class MeshQuickSettingsTileService :
-    TileService(),
-    KoinComponent {
+class MeshQuickSettingsTileService : TileService() {
 
-    private val controller: QuickSettingsTileController by inject()
+    private val controller: QuickSettingsTileController by lazy {
+        graphAccessor<CoreServiceAndroidAccessors>().quickSettingsTileController
+    }
     private val scope: CoroutineScope = MainScope()
     private var listenJob: Job? = null
 

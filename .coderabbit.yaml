@@ -336,8 +336,8 @@ reviews:
 
           - a nullability change on a numeric field, which is the presence-vs-sentinel-zero class;
 
-          - a lost `@Serializable`/`@Parcelize`/Koin annotation, or a scope change (`@Single` to
-          `@Factory`) that alters instance lifetime;
+          - a lost `@Serializable`/`@Parcelize`/Metro annotation, or a scope change (`@SingleIn` to
+          unscoped) that alters instance lifetime;
 
           - a coroutine scope, dispatcher, or `SharingStarted` policy that changed during the move.
 

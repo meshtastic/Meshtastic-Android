@@ -20,7 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import org.koin.compose.viewmodel.koinViewModel
+import dev.zacsweers.metrox.viewmodel.metroViewModel
 import org.meshtastic.core.database.DatabaseBackup
 import org.meshtastic.core.ui.util.rememberOpenFileLauncher
 import org.meshtastic.core.ui.util.rememberSaveFileLauncher
@@ -32,8 +32,7 @@ import org.meshtastic.core.ui.util.rememberSaveFileLauncher
 class DatabaseBackupActions(val available: Boolean, val onBackup: () -> Unit, val onRestore: () -> Unit)
 
 @Composable
-fun rememberDatabaseBackupActions(): DatabaseBackupActions {
-    val viewModel = koinViewModel<DatabaseBackupViewModel>()
+fun rememberDatabaseBackupActions(viewModel: DatabaseBackupViewModel = metroViewModel()): DatabaseBackupActions {
     val available by viewModel.hasDeviceDatabase.collectAsStateWithLifecycle()
     val saveFile = rememberSaveFileLauncher { uri -> viewModel.backup(uri) }
     val openFile = rememberOpenFileLauncher { uri -> if (uri != null) viewModel.restore(uri) }

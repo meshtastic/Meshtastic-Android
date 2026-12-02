@@ -16,9 +16,11 @@
  */
 package org.meshtastic.core.common.di
 
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
-import org.koin.core.annotation.Single
 import org.meshtastic.core.common.util.ioDispatcher
 
 /**
@@ -33,7 +35,8 @@ import org.meshtastic.core.common.util.ioDispatcher
  */
 interface ApplicationCoroutineScope : CoroutineScope
 
-@Single(binds = [ApplicationCoroutineScope::class])
-internal class ApplicationCoroutineScopeImpl : ApplicationCoroutineScope {
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
+class ApplicationCoroutineScopeImpl : ApplicationCoroutineScope {
     override val coroutineContext = SupervisorJob() + ioDispatcher
 }

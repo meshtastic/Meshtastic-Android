@@ -17,6 +17,10 @@
 package org.meshtastic.core.service
 
 import co.touchlab.kermit.Logger
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
+import dev.zacsweers.metro.binding
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.StateFlow
@@ -29,7 +33,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import org.koin.core.annotation.Single
 import org.meshtastic.core.common.database.DatabaseManager
 import org.meshtastic.core.common.di.ServiceScope
 import org.meshtastic.core.common.state.RadioOperationLock
@@ -98,17 +101,13 @@ internal suspend fun restoreLocalConfigurationIfOwned(
  * surfacing, packet-id generation, location provisioning, and device-address switching.
  */
 @Suppress("LongParameterList")
-@Single(
-    binds =
-    [
-        RadioController::class,
-        AdminController::class,
-        MessagingController::class,
-        NodeController::class,
-        QueryController::class,
-    ],
-)
-internal class RadioControllerImpl(
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class, binding = binding<RadioController>())
+@ContributesBinding(AppScope::class, binding = binding<AdminController>())
+@ContributesBinding(AppScope::class, binding = binding<MessagingController>())
+@ContributesBinding(AppScope::class, binding = binding<NodeController>())
+@ContributesBinding(AppScope::class, binding = binding<QueryController>())
+class RadioControllerImpl(
     private val serviceRepository: ServiceRepository,
     nodeRepository: NodeRepository,
     private val packetHandler: PacketHandler,

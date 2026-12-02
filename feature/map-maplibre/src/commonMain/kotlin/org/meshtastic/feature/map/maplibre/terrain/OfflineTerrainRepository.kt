@@ -47,13 +47,11 @@ import org.meshtastic.feature.map.terrain.TerrainTileStore
 /**
  * Owns the one downloaded offline-terrain region: its manifest, and the [TerrainTileStore] holding its tiles.
  *
- * Not a Koin `@Single`. [MapLibreMapViewProvider][org.meshtastic.feature.map.maplibre.MapLibreMapViewProvider]'s own
- * doc comment already states this module's rule — "free of any assumption about how the host app wires its graph" — and
- * it turns out to bind harder than usual here: a `@Module @ComponentScan` in this package would only take effect once
- * some host's Koin startup imports it, and every host that does that (`androidApp/src/main`'s `MainKoinModule`)
- * compiles into *both* Android flavors, so registering it there would pull a MapLibre-only type into the Google
- * flavor's dependency graph, exactly what this module's own build.gradle.kts forbids. [default] is how every caller
- * reaches the same instance instead — a plain lazily-initialized singleton, not a DI one.
+ * Not a DI binding. [MapLibreMapViewProvider][org.meshtastic.feature.map.maplibre.MapLibreMapViewProvider]'s own doc
+ * comment already states this module's rule — "free of any assumption about how the host app wires its graph" — and it
+ * binds harder than usual here: a contributed binding in this module would be aggregated into *both* Android flavors'
+ * graphs, pulling a MapLibre-only type into the Google flavor, exactly what this module's own build.gradle.kts forbids.
+ * [default] is how every caller reaches the same instance instead — a plain lazily-initialized singleton, not a DI one.
  *
  * Single region, not a list: see [OfflineTerrainRegion]'s own doc comment for why. A new [download] therefore replaces
  * whatever was there before — deleting the old tiles and manifest *before* fetching the first new one, not after. This
@@ -287,7 +285,7 @@ class OfflineTerrainRepository(private val fileSystem: FileSystem, private val b
 
         /**
          * The one instance every host and composable in this module shares — see the class doc comment for why this is
-         * a plain lazy singleton rather than a Koin one. Backed by [terrainStorageDirectory] and [mapLayerFileSystem],
+         * a plain lazy singleton rather than a DI one. Backed by [terrainStorageDirectory] and [mapLayerFileSystem],
          * the same storage-location split [org.meshtastic.feature.map.layers.MapLayersManager] uses.
          */
         val default: OfflineTerrainRepository by lazy {

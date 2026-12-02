@@ -19,6 +19,13 @@ package org.meshtastic.feature.node.metrics.terminal
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import co.touchlab.kermit.Logger
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Assisted
+import dev.zacsweers.metro.AssistedFactory
+import dev.zacsweers.metro.AssistedInject
+import dev.zacsweers.metro.ContributesIntoMap
+import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactory
+import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactoryKey
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.delay
@@ -32,8 +39,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import okio.ByteString.Companion.encodeUtf8
-import org.koin.core.annotation.InjectedParam
-import org.koin.core.annotation.KoinViewModel
 import org.meshtastic.core.common.di.ApplicationCoroutineScope
 import org.meshtastic.core.common.util.nowMillis
 import org.meshtastic.core.common.util.safeCatching
@@ -97,15 +102,21 @@ internal val QUICK_COMMANDS =
  * local history so recalling a command costs no round trip.
  */
 @Suppress("TooManyFunctions")
-@KoinViewModel
+@AssistedInject
 class RemoteShellViewModel(
-    @InjectedParam val destNum: Int,
+    @Assisted val destNum: Int,
     private val dispatchers: CoroutineDispatchers,
     private val nodeRepository: NodeRepository,
     private val messagingController: MessagingController,
     private val remoteShellHandler: RemoteShellHandler,
     private val applicationScope: ApplicationCoroutineScope,
 ) : ViewModel() {
+    @AssistedFactory
+    @ManualViewModelAssistedFactoryKey
+    @ContributesIntoMap(AppScope::class)
+    fun interface Factory : ManualViewModelAssistedFactory {
+        fun create(destNum: Int): RemoteShellViewModel
+    }
 
     enum class SessionState {
         IDLE,

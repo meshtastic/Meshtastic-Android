@@ -19,6 +19,10 @@ package org.meshtastic.core.data.repository
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.coroutineScope
 import androidx.lifecycle.repeatOnLifecycle
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.Named
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -34,8 +38,6 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.koin.core.annotation.Named
-import org.koin.core.annotation.Single
 import org.meshtastic.core.common.di.PROCESS_LIFECYCLE
 import org.meshtastic.core.common.util.handledLaunch
 import org.meshtastic.core.data.datasource.NodeInfoReadDataSource
@@ -58,7 +60,8 @@ import org.meshtastic.proto.LocalStats
 import org.meshtastic.proto.User
 
 /** Repository for managing node-related data, including hardware info, node database, and identity. */
-@Single
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 @Suppress("TooManyFunctions")
 class NodeRepositoryImpl(
     @Named(PROCESS_LIFECYCLE) private val processLifecycle: Lifecycle,

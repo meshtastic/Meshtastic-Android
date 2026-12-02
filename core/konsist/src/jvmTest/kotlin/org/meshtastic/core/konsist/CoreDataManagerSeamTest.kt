@@ -23,8 +23,8 @@ import kotlin.test.assertTrue
 
 /**
  * In `core:data`, the mesh engine (`manager`) and the storage side (`repository`, `datasource`) reach each other only
- * through the `core:repository` interfaces that Koin binds, never by naming each other's packages. That keeps `manager`
- * separable into its own module. Production code only; a test may wire both halves.
+ * through the `core:repository` interfaces that the DI graph binds, never by naming each other's packages. That keeps
+ * `manager` separable into its own module. Production code only; a test may wire both halves.
  */
 class CoreDataManagerSeamTest {
 

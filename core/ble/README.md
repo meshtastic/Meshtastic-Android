@@ -47,7 +47,7 @@ The module follows a clean multiplatform architecture approach:
 
 - **Repository Pattern:** `BluetoothRepository` mediates data access.
 - **Coroutines & Flow:** All asynchronous operations use Kotlin Coroutines and Flows.
-- **Dependency Injection:** Koin, through `CoreBleModule` (common, provides `BleLoggingConfig`) and `CoreBleAndroidModule` (Android).
+- **Dependency Injection:** Metro `AppScope` contributions: common bindings (including `BleLoggingConfig`) and Android bindings are contributed from their source sets and aggregated by each host's graph.
 
 ## Testing
 

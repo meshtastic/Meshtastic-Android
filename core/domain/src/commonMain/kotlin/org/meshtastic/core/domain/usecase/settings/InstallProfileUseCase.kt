@@ -16,9 +16,11 @@
  */
 package org.meshtastic.core.domain.usecase.settings
 
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
-import org.koin.core.annotation.Single
 import org.meshtastic.core.common.util.CommonUri
 import org.meshtastic.core.model.Position
 import org.meshtastic.core.model.util.ChannelReplacementPlan
@@ -38,7 +40,8 @@ import org.meshtastic.sdk.toConfigSections
 import org.meshtastic.sdk.toModuleConfigSections
 
 /** Use case for installing a device profile onto a radio. */
-@Single
+@SingleIn(AppScope::class)
+@Inject
 open class InstallProfileUseCase(
     private val radioController: RadioController,
     private val radioConfigRepository: RadioConfigRepository,

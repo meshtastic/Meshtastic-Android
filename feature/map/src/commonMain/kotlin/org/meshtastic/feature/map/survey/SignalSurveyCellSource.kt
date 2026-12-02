@@ -16,6 +16,9 @@
  */
 package org.meshtastic.feature.map.survey
 
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -27,14 +30,14 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import org.koin.core.annotation.Single
 import org.meshtastic.core.common.di.ServiceScope
 import org.meshtastic.core.repository.SignalSurveyRepository
 import org.meshtastic.core.ui.component.Quality
 import kotlin.math.pow
 
 /** What the map and the AR view show of the survey. Outlives both screens, so a choice holds across a tab switch. */
-@Single
+@SingleIn(AppScope::class)
+@Inject
 class SignalSurveyVisibility(repository: SignalSurveyRepository, scope: ServiceScope) {
     /** The sessions drawn. */
     val sessionIds = MutableStateFlow<Set<Long>>(emptySet())
@@ -95,7 +98,8 @@ internal fun List<SurveyCellUi>.containing(spot: SurveySpot): SurveyCellUi? {
 }
 
 /** The rated squares of every visible session, shared by the map and the AR view so the two cannot disagree. */
-@Single
+@SingleIn(AppScope::class)
+@Inject
 class SignalSurveyCellSource(
     private val repository: SignalSurveyRepository,
     private val visibility: SignalSurveyVisibility,

@@ -22,7 +22,7 @@ import androidx.compose.ui.Modifier
 
 /**
  * Interface for providing a flavored MapView. This allows the map feature to be decoupled from specific map
- * implementations (Google Maps vs OSMDroid). Platform implementations create their own ViewModel via Koin.
+ * implementations (Google Maps vs OSMDroid). Platform implementations create their own ViewModel via Metro.
  */
 interface MapViewProvider {
     @Composable

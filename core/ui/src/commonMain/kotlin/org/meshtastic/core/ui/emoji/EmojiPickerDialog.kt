@@ -84,9 +84,9 @@ import androidx.compose.ui.unit.max
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.zacsweers.metrox.viewmodel.metroViewModel
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
-import org.koin.compose.viewmodel.koinViewModel
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.clear
 import org.meshtastic.core.resources.emoji_category_activities
@@ -147,9 +147,9 @@ private val DEFAULT_QUICK_REACTIONS = listOf("👍", "❤️", "😂", "😮", "
 fun EmojiPickerDialog(
     onDismiss: () -> Unit = {},
     selectedEmojis: Set<String> = emptySet(),
+    viewModel: EmojiPickerViewModel = metroViewModel(),
     onConfirm: (String) -> Unit,
 ) {
-    val viewModel: EmojiPickerViewModel = koinViewModel()
     val isLoaded by viewModel.isLoaded.collectAsStateWithLifecycle()
     val loadError by viewModel.loadError.collectAsStateWithLifecycle()
     var searchQuery by rememberSaveable { mutableStateOf("") }
@@ -220,8 +220,10 @@ fun EmojiPickerDialog(
  * user's actual usage patterns.
  */
 @Composable
-fun rememberQuickReactions(count: Int = DEFAULT_QUICK_REACTION_COUNT): List<String> {
-    val viewModel: EmojiPickerViewModel = koinViewModel()
+fun rememberQuickReactions(
+    count: Int = DEFAULT_QUICK_REACTION_COUNT,
+    viewModel: EmojiPickerViewModel = metroViewModel(),
+): List<String> {
     val recents by
         remember(viewModel.customEmojiFrequency) { derivedStateOf { parseRecents(viewModel.customEmojiFrequency) } }
     return remember(recents) {

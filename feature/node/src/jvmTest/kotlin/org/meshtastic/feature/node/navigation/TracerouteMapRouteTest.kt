@@ -27,6 +27,7 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -37,6 +38,10 @@ import androidx.navigation3.runtime.entryProvider
 import dev.mokkery.answering.returns
 import dev.mokkery.every
 import dev.mokkery.mock
+import dev.zacsweers.metrox.viewmodel.LocalMetroViewModelFactory
+import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactory
+import dev.zacsweers.metrox.viewmodel.MetroViewModelFactory
+import dev.zacsweers.metrox.viewmodel.ViewModelAssistedFactory
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -44,10 +49,6 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
-import org.koin.compose.KoinIsolatedContext
-import org.koin.core.module.dsl.viewModel
-import org.koin.dsl.koinApplication
-import org.koin.dsl.module
 import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.navigation.NodeDetailRoute
@@ -68,6 +69,7 @@ import org.meshtastic.feature.node.domain.usecase.GetNodeDetailsUseCase
 import org.meshtastic.feature.node.metrics.MetricsViewModel
 import org.meshtastic.feature.node.model.MetricsState
 import org.meshtastic.proto.User
+import kotlin.reflect.KClass
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -92,36 +94,33 @@ class TracerouteMapRouteTest {
     fun tracerouteMapRouteRendersTheMapScreenAroundTheHostMap() = runComposeUiTest {
         val route = NodeDetailRoute.TracerouteMap(destNum = NODE_NUM, requestId = REQUEST_ID)
         var factoryDestNum: Int? = null
-        val koinApp = koinApplication {
-            modules(
-                module {
-                    viewModel { params ->
-                        createMetricsViewModel(destNum = params.get<Int>().also { factoryDestNum = it })
-                    }
-                },
-            )
+        val metricsFactory = MetricsViewModel.Factory { destNum ->
+            createMetricsViewModel(destNum = destNum.also { factoryDestNum = it })
         }
+        val viewModelFactory =
+            TestViewModelFactory(
+                manualAssistedFactoryProviders = mapOf(MetricsViewModel.Factory::class to { metricsFactory }),
+            )
         val viewModelStoreOwner = TestViewModelStoreOwner()
         val lifecycleOwner = ResumedLifecycleOwner()
         try {
             setContent {
                 val backStack = remember { NavBackStack<NavKey>().apply { add(route) } }
-                KoinIsolatedContext(context = koinApp) {
-                    CompositionLocalProvider(
-                        LocalViewModelStoreOwner provides viewModelStoreOwner,
-                        LocalLifecycleOwner provides lifecycleOwner,
-                        LocalTracerouteMapProvider provides
-                            { _, _, onMappableCountChanged, modifier ->
-                                LaunchedEffect(Unit) { onMappableCountChanged(SHOWN_NODES, TOTAL_NODES) }
-                                Text(text = FAKE_MAP, modifier = modifier)
-                            },
-                    ) {
-                        MaterialTheme {
-                            MeshtasticNavDisplay(
-                                backStack = backStack,
-                                entryProvider = entryProvider { nodeDetailGraph(backStack) },
-                            )
-                        }
+                CompositionLocalProvider(
+                    LocalMetroViewModelFactory provides viewModelFactory,
+                    LocalViewModelStoreOwner provides viewModelStoreOwner,
+                    LocalLifecycleOwner provides lifecycleOwner,
+                    LocalTracerouteMapProvider provides
+                        { _, _, onMappableCountChanged, modifier ->
+                            LaunchedEffect(Unit) { onMappableCountChanged(SHOWN_NODES, TOTAL_NODES) }
+                            Text(text = FAKE_MAP, modifier = modifier)
+                        },
+                ) {
+                    MaterialTheme {
+                        MeshtasticNavDisplay(
+                            backStack = backStack,
+                            entryProvider = entryProvider { nodeDetailGraph(backStack) },
+                        )
                     }
                 }
             }
@@ -133,7 +132,6 @@ class TracerouteMapRouteTest {
             assertEquals(NODE_NUM, factoryDestNum)
         } finally {
             viewModelStoreOwner.viewModelStore.clear()
-            koinApp.close()
         }
     }
 
@@ -164,6 +162,14 @@ class TracerouteMapRouteTest {
             getNodeDetailsUseCase = getNodeDetailsUseCase,
             fileService = mock<FileService>(),
         )
+    }
+
+    private class TestViewModelFactory(
+        override val manualAssistedFactoryProviders:
+        Map<KClass<out ManualViewModelAssistedFactory>, () -> ManualViewModelAssistedFactory>,
+    ) : MetroViewModelFactory() {
+        override val viewModelProviders: Map<KClass<out ViewModel>, () -> ViewModel> = emptyMap()
+        override val assistedFactoryProviders: Map<KClass<out ViewModel>, () -> ViewModelAssistedFactory> = emptyMap()
     }
 
     private class TestViewModelStoreOwner : ViewModelStoreOwner {

@@ -16,6 +16,9 @@
  */
 package org.meshtastic.core.prefs.analytics
 
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.SharingStarted
@@ -23,7 +26,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import org.koin.core.annotation.Single
 import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.prefs.di.AnalyticsDataStore
 import org.meshtastic.core.prefs.di.AppDataStore
@@ -32,7 +34,8 @@ import org.meshtastic.core.prefs.store.stringPrefsKey
 import org.meshtastic.core.repository.AnalyticsPrefs
 import kotlin.uuid.Uuid
 
-@Single
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 class AnalyticsPrefsImpl(
     private val analyticsDataStore: AnalyticsDataStore,
     private val appDataStore: AppDataStore,

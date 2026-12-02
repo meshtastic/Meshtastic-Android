@@ -17,7 +17,10 @@
 package org.meshtastic.core.ui.qr
 
 import androidx.lifecycle.ViewModel
-import org.koin.core.annotation.KoinViewModel
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesIntoMap
+import dev.zacsweers.metro.binding
+import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import org.meshtastic.core.repository.RadioConfigRepository
 import org.meshtastic.core.repository.RadioController
 import org.meshtastic.core.ui.util.SnackbarManager
@@ -28,7 +31,8 @@ import org.meshtastic.proto.ChannelSet
 
 internal const val DEFAULT_MAX_CHANNELS = 8
 
-@KoinViewModel
+@ViewModelKey
+@ContributesIntoMap(AppScope::class, binding<ViewModel>())
 class ScannedQrCodeViewModel(
     private val radioConfigRepository: RadioConfigRepository,
     private val radioController: RadioController,

@@ -21,13 +21,15 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
-import org.koin.core.annotation.Single
 import org.meshtastic.core.common.di.ApplicationCoroutineScope
 import org.meshtastic.core.common.util.LocaleUnitsProvider
 import org.meshtastic.core.common.util.MeasurementSystem
@@ -164,7 +166,8 @@ private fun <T> MutablePreferences.putOrRemove(key: Preferences.Key<T>, value: T
     if (value == null) remove(key) else this[key] = value
 }
 
-@Single
+@SingleIn(AppScope::class)
+@Inject
 class NodeTrackerWidgetDataSource(
     private val nodeRepository: NodeRepository,
     connectionStateProvider: ConnectionStateProvider,

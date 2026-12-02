@@ -28,24 +28,25 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.window.ComposeViewport
 import co.touchlab.kermit.Logger
-import org.koin.compose.koinInject
-import org.koin.core.KoinApplication
-import org.koin.plugin.module.dsl.startKoin
+import dev.zacsweers.metro.createGraph
+import dev.zacsweers.metrox.viewmodel.metroViewModel
 import org.meshtastic.appshell.MeshServiceLifecycle
+import org.meshtastic.core.common.di.AppGraphHolder
+import org.meshtastic.core.common.di.graphAccessor
 import org.meshtastic.core.common.util.CommonUri
 import org.meshtastic.core.database.WebDatabaseAccess
 import org.meshtastic.core.database.webDatabaseAccess
 import org.meshtastic.core.navigation.NotificationDeepLinks
 import org.meshtastic.core.navigation.rememberMultiBackstack
-import org.meshtastic.core.repository.UiPrefs
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.web_database_unavailable
-import org.meshtastic.core.service.UnreadBadgeSync
+import org.meshtastic.core.ui.di.MeshtasticDiRoot
 import org.meshtastic.core.ui.navigation.startDestination
 import org.meshtastic.core.ui.theme.AppTheme
 import org.meshtastic.core.ui.theme.isDarkTheme
 import org.meshtastic.core.ui.viewmodel.UIViewModel
-import org.meshtastic.web.di.WebKoinApp
+import org.meshtastic.web.di.WebAppAccessors
+import org.meshtastic.web.di.WebAppGraph
 import org.meshtastic.web.lifecycle.TabHandoff
 import org.meshtastic.web.navigation.WebIntroGate
 import org.meshtastic.web.navigation.isWebDeepLink
@@ -102,32 +103,35 @@ fun main() {
     installLanguageOverride()
     // Before Compose: the navigation shell rewrites the address, and a notification may have opened this page.
     NotificationClicks.start()
-    val koinApp = startKoin<WebKoinApp> {}
+    val appGraph = createGraph<WebAppGraph>()
+    AppGraphHolder.graph = appGraph
     Logger.i { "Meshtastic Web — Starting" }
 
     ComposeViewport("webApp") {
-        // Compose has drawn by the time effects run, so index.html's static spinner can go.
-        LaunchedEffect(Unit) { removeStaticLoader() }
-        // Reading webDatabaseAccess starts the worker that queues for the database, so a tab that just gave the
-        // database away does not read it until the user takes the database back.
-        var waitingForUser by remember { mutableStateOf(TabHandoff.movedAway) }
-        var asked by remember { mutableStateOf(false) }
-        if (waitingForUser) {
-            MovedToAnotherTab(
-                onUseHere = {
-                    waitingForUser = false
-                    asked = true
-                    TabHandoff.requestRelease()
-                },
-            )
-        } else {
-            DatabaseGate(koinApp, askedForDatabase = asked)
+        MeshtasticDiRoot(appGraph.metroViewModelFactory) {
+            // Compose has drawn by the time effects run, so index.html's static spinner can go.
+            LaunchedEffect(Unit) { removeStaticLoader() }
+            // Reading webDatabaseAccess starts the worker that queues for the database, so a tab that just gave the
+            // database away does not read it until the user takes the database back.
+            var waitingForUser by remember { mutableStateOf(TabHandoff.movedAway) }
+            var asked by remember { mutableStateOf(false) }
+            if (waitingForUser) {
+                MovedToAnotherTab(
+                    onUseHere = {
+                        waitingForUser = false
+                        asked = true
+                        TabHandoff.requestRelease()
+                    },
+                )
+            } else {
+                DatabaseGate(askedForDatabase = asked)
+            }
         }
     }
 }
 
 @Composable
-private fun DatabaseGate(koinApp: KoinApplication, askedForDatabase: Boolean) {
+private fun DatabaseGate(askedForDatabase: Boolean) {
     val access by webDatabaseAccess.collectAsState()
     when (access) {
         WebDatabaseAccess.Ready -> {
@@ -135,10 +139,7 @@ private fun DatabaseGate(koinApp: KoinApplication, askedForDatabase: Boolean) {
                 val handoff = TabHandoff.honorReleaseRequests()
                 onDispose { handoff.stop() }
             }
-            val uiViewModel = remember { koinApp.koin.get<UIViewModel>() }
-            MeshServiceLifecycle()
-            AppShellServices(uiViewModel)
-            ThemeAndContent(uiViewModel)
+            WebShell()
         }
 
         WebDatabaseAccess.Busy -> DatabaseBusy(alreadyAsked = askedForDatabase, onUseHere = TabHandoff::requestRelease)
@@ -149,6 +150,14 @@ private fun DatabaseGate(koinApp: KoinApplication, askedForDatabase: Boolean) {
     }
 }
 
+@Suppress("ViewModelForwarding")
+@Composable
+private fun WebShell(uiViewModel: UIViewModel = metroViewModel()) {
+    MeshServiceLifecycle()
+    AppShellServices(uiViewModel)
+    ThemeAndContent(uiViewModel)
+}
+
 /**
  * The installed-app side of the shell, once the database is open: keeps the origin's storage from eviction, puts the
  * unread count on the app icon, hands the service worker what this page loaded, and opens notification clicks.
@@ -156,7 +165,7 @@ private fun DatabaseGate(koinApp: KoinApplication, askedForDatabase: Boolean) {
 @Suppress("ViewModelForwarding")
 @Composable
 private fun AppShellServices(uiViewModel: UIViewModel) {
-    val unreadBadgeSync = koinInject<UnreadBadgeSync>()
+    val unreadBadgeSync = remember { graphAccessor<WebAppAccessors>().unreadBadgeSync }
     LaunchedEffect(Unit) {
         requestPersistentStorage()
         cacheLoadedResources()
@@ -177,7 +186,7 @@ private fun AppShellServices(uiViewModel: UIViewModel) {
 @Suppress("ViewModelForwarding")
 @Composable
 private fun ThemeAndContent(uiViewModel: UIViewModel) {
-    val uiPrefs = koinInject<UiPrefs>()
+    val uiPrefs = remember { graphAccessor<WebAppAccessors>().uiPrefs }
     val themePref by uiPrefs.theme.collectAsState(initial = -1)
     val languagePref by uiPrefs.locale.collectAsState(initial = "")
     chooseLanguage(languagePref)

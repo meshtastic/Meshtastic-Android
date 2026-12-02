@@ -22,7 +22,7 @@ import org.meshtastic.proto.LocalConfig
 import org.meshtastic.proto.LocalModuleConfig
 import org.meshtastic.proto.LocalStats
 
-// One type per store, so the compiler distinguishes them instead of a Koin string qualifier. Each is a transparent
+// One type per store, so the compiler distinguishes them instead of a string qualifier. Each is a transparent
 // `Store` of its payload. `CorePreferencesDataStore` lives in nonWebMain: `Preferences` has no wasmJs variant.
 
 /**

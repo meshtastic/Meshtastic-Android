@@ -24,6 +24,7 @@ import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
+import dev.zacsweers.metrox.viewmodel.metroViewModel
 import org.meshtastic.core.navigation.MultiBackstack
 import org.meshtastic.core.navigation.SettingsRoute
 import org.meshtastic.core.navigation.TopLevelDestination
@@ -53,11 +54,11 @@ import org.meshtastic.feature.wifiprovision.navigation.wifiProvisionGraph
 @Suppress("ViewModelForwarding", "LongParameterList")
 @Composable
 fun MeshtasticMainScreen(
-    uiViewModel: UIViewModel,
     multiBackstack: MultiBackstack,
     modifier: Modifier = Modifier,
     hostModifier: Modifier = Modifier,
     displayModifier: Modifier = Modifier,
+    uiViewModel: UIViewModel = metroViewModel(),
     visibleDestinations: List<TopLevelDestination> = TopLevelDestination.entries,
     analytics: PlatformAnalytics? = null,
     unknownDestination: ((key: NavKey, backStack: NavBackStack<NavKey>) -> NavEntry<NavKey>)? = null,

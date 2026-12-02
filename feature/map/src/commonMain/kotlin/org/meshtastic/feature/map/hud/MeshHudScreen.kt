@@ -57,10 +57,10 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.zacsweers.metrox.viewmodel.metroViewModel
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
-import org.koin.compose.viewmodel.koinViewModel
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.mesh_hud_camera_rationale
 import org.meshtastic.core.resources.mesh_hud_cardinal_east
@@ -139,7 +139,9 @@ fun MeshHudScreen(
     tracerouteLogUuid: String? = null,
     trackNodeNum: Int? = null,
     onEditWaypoint: ((Int) -> Unit)? = null,
-    viewModel: MeshHudViewModel = koinViewModel(),
+    viewModel: MeshHudViewModel = metroViewModel(),
+    survey: SignalSurveyViewModel = metroViewModel(),
+    mapViewModel: SharedMapViewModel = metroViewModel(),
 ) {
     LaunchedEffect(tracerouteDestNum, tracerouteRequestId, tracerouteLogUuid) {
         viewModel.showTraceroute(tracerouteDestNum, tracerouteRequestId, tracerouteLogUuid)
@@ -171,7 +173,6 @@ fun MeshHudScreen(
     // The survey is painted on the ground, and while one records the view says so, so a walk can be checked live.
     val surveyTiles by viewModel.surveyTiles.collectAsStateWithLifecycle()
     val surveyColors = Quality.entries.associateWith { it.color() }
-    val survey: SignalSurveyViewModel = koinViewModel()
     val surveyState by survey.state.collectAsStateWithLifecycle()
     val surveyLabel =
         if (surveyState.recording) {
@@ -429,7 +430,6 @@ fun MeshHudScreen(
 
     if (showFilters) {
         // The map's own filters and sheet, so the two views always agree on what they show.
-        val mapViewModel: SharedMapViewModel = koinViewModel()
         val filterState by mapViewModel.mapFilterStateFlow.collectAsStateWithLifecycle()
         MapFilterSheet(
             onDismissRequest = { showFilters = false },

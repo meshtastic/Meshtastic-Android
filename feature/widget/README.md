@@ -45,9 +45,7 @@ src/main/kotlin/org/meshtastic/feature/widget/
 ├── WidgetValues.kt                  ← stale-value color and battery text
 ├── AndroidAppWidgetUpdater.kt       ← implements AppWidgetUpdater (core:repository)
 ├── RefreshLocalStatsAction.kt       ← ActionCallback (refresh button)
-├── WidgetResourceEnvironment.kt     ← bridges Compose resources into Glance
-└── di/
-    └── FeatureWidgetModule.kt
+└── WidgetResourceEnvironment.kt     ← bridges Compose resources into Glance
 ```
 
 ## Node Tracker
@@ -132,7 +130,7 @@ Every field has a default in the source; the listing leaves them out. Until the 
 
 ### `LocalStatsWidgetStateProvider`
 
-Koin `@Single` that eagerly combines four reactive flows (`ConnectionStateProvider` is injected as the constructor param `connectionStateProvider`):
+`@SingleIn(AppScope::class)` class that eagerly combines four reactive flows (`ConnectionStateProvider` is injected as the constructor param `connectionStateProvider`):
 - `ConnectionStateProvider.connectionState`
 - `NodeRepository.nodeDBbyNum` (online/total counts)
 - `NodeRepository.localStats`
@@ -145,7 +143,7 @@ val state: StateFlow<LocalStatsWidgetUiState>
 ### `LocalStatsWidget`
 
 ```kotlin
-class LocalStatsWidget : GlanceAppWidget(), KoinComponent {
+class LocalStatsWidget : GlanceAppWidget() {
     override val sizeMode: SizeMode = WidgetSizes.sizeMode
 }
 ```
@@ -164,8 +162,11 @@ The mesh service holds a reference to `AppWidgetUpdater` (defined in `:core:repo
 
 ```kotlin
 // Simplified — the real update wraps each call in a try/catch
-@Single
-class AndroidAppWidgetUpdater(
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
+class AndroidAppWidgetUpdater
+@Inject
+constructor(
     private val context: Context,
     stateProvider: LocalStatsWidgetStateProvider,
     trackerDataSource: NodeTrackerWidgetDataSource,

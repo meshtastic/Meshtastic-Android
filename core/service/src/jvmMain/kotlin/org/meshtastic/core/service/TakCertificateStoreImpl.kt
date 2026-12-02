@@ -17,7 +17,9 @@
 package org.meshtastic.core.service
 
 import co.touchlab.kermit.Logger
-import org.koin.core.annotation.Single
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
 import org.meshtastic.core.database.createOwnerOnlyDirectories
 import org.meshtastic.core.database.desktopDataDir
 import org.meshtastic.core.database.restrictToOwner
@@ -37,7 +39,8 @@ import javax.crypto.SecretKey
  * The material is one AES-256-GCM `.enc` file under `$MESHTASTIC_DATA_DIR/tak_certs/` (default:
  * `~/.meshtastic/tak_certs/`); see [DesktopKeystoreCipher] for the key handling.
  */
-@Single(binds = [TakCertificateStore::class])
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 @Suppress("TooGenericExceptionCaught")
 class TakCertificateStoreImpl(dataDir: File = File(desktopDataDir())) : TakCertificateStore {
 

@@ -18,10 +18,12 @@ package org.meshtastic.core.ui.util
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.vector.ImageVector
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import org.jetbrains.compose.resources.StringResource
-import org.koin.core.annotation.Single
 
 fun interface ComposableContent {
     @Composable fun Content()
@@ -31,7 +33,8 @@ fun interface ComposableContent {
  * A global manager for displaying alerts across the application. This allows ViewModels to trigger alerts without
  * direct dependencies on UI components.
  */
-@Single
+@SingleIn(AppScope::class)
+@Inject
 open class AlertManager {
     data class AlertData(
         val title: String? = null,

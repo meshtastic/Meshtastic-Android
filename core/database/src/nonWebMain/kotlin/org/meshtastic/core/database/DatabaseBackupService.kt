@@ -23,13 +23,15 @@ import androidx.sqlite.driver.bundled.SQLITE_OPEN_READONLY
 import androidx.sqlite.driver.bundled.SQLITE_OPEN_READWRITE
 import androidx.sqlite.execSQL
 import co.touchlab.kermit.Logger
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.withContext
 import okio.BufferedSink
 import okio.BufferedSource
 import okio.FileSystem
 import okio.IOException
 import okio.Path
-import org.koin.core.annotation.Single
 import org.meshtastic.core.database.DatabaseBackup.Validation
 import org.meshtastic.core.di.CoroutineDispatchers
 
@@ -37,7 +39,8 @@ import org.meshtastic.core.di.CoroutineDispatchers
  * Copies a device database out to a user-chosen sink, and stages a validated backup to replace it the next time that
  * database is opened. A restore is never applied to an open database.
  */
-@Single
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 class DatabaseBackupService(private val manager: DatabaseManager, private val dispatchers: CoroutineDispatchers) :
     DatabaseBackupOperations {
     private val fileSystem: FileSystem = getFileSystem()

@@ -17,8 +17,10 @@
 package org.meshtastic.core.service
 
 import co.touchlab.kermit.Logger
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CoroutineStart
-import org.koin.core.annotation.Single
 import org.meshtastic.core.common.di.ServiceScope
 import org.meshtastic.core.common.util.handledLaunch
 import org.meshtastic.core.repository.RadioInterfaceService
@@ -29,8 +31,9 @@ import org.meshtastic.sdk.MeshtasticException
 import org.meshtastic.sdk.RadioClient
 
 /** Runs admin commands on the local node through the active radio session's SDK admin API. */
-@Single
-internal class SessionAdmin(private val radio: RadioInterfaceService, private val scope: ServiceScope) {
+@SingleIn(AppScope::class)
+@Inject
+class SessionAdmin(private val radio: RadioInterfaceService, private val scope: ServiceScope) {
 
     /**
      * Starts [command] without waiting for the device's answer and logs a failure. The SDK enqueues the packet before

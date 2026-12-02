@@ -26,8 +26,6 @@ src/commonMain/kotlin/org/meshtastic/feature/docs/
 ├── data/
 │   ├── DocBundleLoader.kt           ← interface + DefaultDocBundleLoader (the in-app page index)
 │   └── KeywordSearchEngine.kt       ← weighted keyword search
-├── di/
-│   └── FeatureDocsModule.kt         ← Koin module
 ├── model/
 │   └── DocModels.kt                 ← DocSection, DocPage, DocBundle, DocSearchResult, ...
 ├── navigation/
@@ -94,7 +92,7 @@ interface AIDocAssistant {
 `AIDocAssistantResult` is a sealed interface: `Partial`, `Success`, `Fallback`, `Error`.
 
 Platform bindings:
-- **Google flavor**: `GeminiNanoDocAssistant` (`GoogleAiModule` in `:androidApp`), Gemini Nano on device
+- **Google flavor**: `GeminiNanoDocAssistant` (bound in the Google flavor graph), Gemini Nano on device
 - **F-Droid / Desktop**: `KeywordFallbackAssistant`, which returns the best-matching pages as suggestions with no generated answer and no network
 
 ### `ChirpyMessage`

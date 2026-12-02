@@ -16,10 +16,12 @@
  */
 package org.meshtastic.core.data.ai
 
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeout
-import org.koin.core.annotation.Single
 import org.meshtastic.core.model.NodeAddress
 import org.meshtastic.core.model.effectiveLongName
 import org.meshtastic.core.model.util.TimeConstants
@@ -39,7 +41,8 @@ import kotlin.time.Duration.Companion.seconds
  * use cases.
  */
 @Suppress("TooManyFunctions")
-@Single(binds = [AiFunctionProvider::class])
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 class AiFunctionProviderImpl(
     private val serviceRepository: ServiceRepository,
     private val nodeRepository: NodeRepository,
