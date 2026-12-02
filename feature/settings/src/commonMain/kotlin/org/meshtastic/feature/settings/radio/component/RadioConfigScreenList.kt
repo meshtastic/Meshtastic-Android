@@ -18,11 +18,10 @@ package org.meshtastic.feature.settings.radio.component
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandIn
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -130,7 +129,7 @@ fun <T : Message<T, *>> RadioConfigScreenList(
             val tint =
                 animateColorAsState(
                     targetValue = MaterialTheme.colorScheme.primary.copy(alpha = tintAlpha),
-                    animationSpec = tween(durationMillis = HIGHLIGHT_FADE_MILLIS),
+                    animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
                     label = "fieldHighlight",
                 )
             val highlight = remember(tint) { FieldHighlight(tint) }
@@ -203,8 +202,12 @@ fun <T : Message<T, *>> RadioConfigScreenList(
                             AnimatedVisibility(
                                 modifier = Modifier.fillMaxWidth(),
                                 visible = showFooterButtons,
-                                enter = fadeIn() + expandIn(),
-                                exit = fadeOut() + shrinkOut(),
+                                enter =
+                                fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()) +
+                                    expandVertically(MaterialTheme.motionScheme.defaultSpatialSpec()),
+                                exit =
+                                fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) +
+                                    shrinkVertically(MaterialTheme.motionScheme.defaultSpatialSpec()),
                             ) {
                                 PreferenceFooter(
                                     enabled = enabled && showFooterButtons,

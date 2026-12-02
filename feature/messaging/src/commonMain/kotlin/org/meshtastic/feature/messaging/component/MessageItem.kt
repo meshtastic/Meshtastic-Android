@@ -394,6 +394,7 @@ fun MessageItem(
     // Drag toward the reading direction, so the gesture reads the same way under RTL.
     val swipeSign = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1f else 1f
     val swipeOffset = remember(message.uuid) { Animatable(0f) }
+    val settleSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
     var swipeArmed by remember(message.uuid) { mutableStateOf(false) }
 
     Box(modifier = Modifier.fillMaxWidth()) {
@@ -419,11 +420,11 @@ fun MessageItem(
                             // would
                             // cancel the settle coroutine and take the reply with it.
                             if (reached) onReply()
-                            coroutineScope.launch { swipeOffset.animateTo(0f) }
+                            coroutineScope.launch { swipeOffset.animateTo(0f, settleSpec) }
                         },
                         onDragCancel = {
                             swipeArmed = false
-                            coroutineScope.launch { swipeOffset.animateTo(0f) }
+                            coroutineScope.launch { swipeOffset.animateTo(0f, settleSpec) }
                         },
                     ) { change, dragAmount ->
                         // detectHorizontalDragGestures already applies horizontal touch slop, so this tests

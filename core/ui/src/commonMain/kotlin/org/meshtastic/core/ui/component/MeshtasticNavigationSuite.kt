@@ -17,7 +17,6 @@
 package org.meshtastic.core.ui.component
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.Crossfade
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -26,8 +25,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.MaterialTheme.colorScheme
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Text
 import androidx.compose.material3.TooltipAnchorPosition
@@ -99,14 +97,12 @@ fun MeshtasticNavigationSuite(
         layoutType = layoutType,
         navigationSuiteItems = {
             visibleDestinations.forEach { destination ->
-                val isSelected = destination == topLevelDestination
                 item(
-                    selected = isSelected,
+                    selected = destination == topLevelDestination,
                     onClick = { handleNavigation(destination, topLevelDestination, multiBackstack, uiViewModel) },
                     icon = {
                         NavigationIconContent(
                             destination = destination,
-                            isSelected = isSelected,
                             connectionState = connectionState,
                             nodeRestartExpected = nodeRestartExpected,
                             unreadMessageCount = unreadMessageCount,
@@ -185,7 +181,6 @@ private fun handleNavigation(
 @Composable
 private fun NavigationIconContent(
     destination: TopLevelDestination,
-    isSelected: Boolean,
     connectionState: ConnectionState,
     unreadMessageCount: Int,
     selectedDevice: String?,
@@ -230,21 +225,22 @@ private fun NavigationIconContent(
                         }
                         AnimatedVisibility(
                             visible = unreadMessageCount > 0,
-                            enter = scaleIn() + fadeIn(),
-                            exit = scaleOut() + fadeOut(),
+                            enter =
+                            scaleIn(MaterialTheme.motionScheme.fastSpatialSpec()) +
+                                fadeIn(MaterialTheme.motionScheme.fastEffectsSpec()),
+                            exit =
+                            scaleOut(MaterialTheme.motionScheme.fastSpatialSpec()) +
+                                fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()),
                         ) {
                             Badge { Text(lastNonZeroCount.toString()) }
                         }
                     }
                 },
             ) {
-                Crossfade(isSelected, label = "BottomBarIcon") { isSelectedState ->
-                    Icon(
-                        imageVector = vectorResource(destination.icon),
-                        contentDescription = stringResource(destination.label),
-                        tint = if (isSelectedState) colorScheme.primary else LocalContentColor.current,
-                    )
-                }
+                Icon(
+                    imageVector = vectorResource(destination.icon),
+                    contentDescription = stringResource(destination.label),
+                )
             }
         }
     }

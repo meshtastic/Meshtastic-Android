@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ProgressIndicatorDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -117,7 +118,12 @@ fun <T> PacketResponseStateDialog(
 @Suppress("MagicNumber")
 private fun LoadingContent(state: ResponseState.Loading, onComplete: () -> Unit) {
     val clampedProgress = (state.completed.toFloat() / state.total.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
-    val progress by animateFloatAsState(targetValue = clampedProgress, label = "progress")
+    val progress by
+        animateFloatAsState(
+            targetValue = clampedProgress,
+            animationSpec = ProgressIndicatorDefaults.ProgressAnimationSpec,
+            label = "progress",
+        )
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
             text = MetricFormatter.percent(progress * 100f, decimalPlaces = 0),

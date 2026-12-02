@@ -35,8 +35,8 @@ private const val GLOW_MAX_ELEVATION_DP = 8
 /**
  * A modifier that applies a glow animation to a node card when a packet is received.
  *
- * The glow blooms quickly using [MaterialTheme.motionScheme.fastSpatialSpec] and decays slowly using
- * [MaterialTheme.motionScheme.slowSpatialSpec], creating an M3 Expressive motion effect.
+ * The glow blooms quickly using [MaterialTheme.motionScheme.fastEffectsSpec] and decays slowly using
+ * [MaterialTheme.motionScheme.slowEffectsSpec], effects specs because it animates alpha and does not overshoot.
  *
  * @param lastHeard The node's lastHeard timestamp. Changes trigger the glow animation.
  * @param nodeColor The color used for the glow shadow (typically the node's assigned color).
@@ -44,8 +44,8 @@ private const val GLOW_MAX_ELEVATION_DP = 8
 @Composable
 fun Modifier.nodeCardGlow(lastHeard: Int, nodeColor: Color): Modifier {
     val glowAlpha = remember { Animatable(0f) }
-    val bloomSpec = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
-    val decaySpec = MaterialTheme.motionScheme.slowSpatialSpec<Float>()
+    val bloomSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
+    val decaySpec = MaterialTheme.motionScheme.slowEffectsSpec<Float>()
     val cardShape = CardDefaults.shape
 
     // Track previous value to distinguish initial composition from actual changes

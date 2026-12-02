@@ -280,7 +280,6 @@ private fun Tinted(tint: () -> Color, content: @Composable () -> Unit) {
 }
 
 internal const val HIGHLIGHT_ALPHA = 0.24f
-internal const val HIGHLIGHT_FADE_MILLIS = 300
 internal const val HIGHLIGHT_HOLD_MILLIS = 1_800L
 
 /** How long the host waits for the named row to be placed before it skips centering. */

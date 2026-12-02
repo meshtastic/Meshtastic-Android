@@ -17,7 +17,6 @@
 package org.meshtastic.feature.settings
 
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -81,7 +80,6 @@ import org.meshtastic.core.ui.theme.AppTheme
 import org.meshtastic.feature.settings.component.ExpressiveSection
 
 private const val CAROUSEL_INTERVAL_MS = 3000L
-private const val CROSSFADE_DURATION_MS = 500
 private val CAROUSEL_IMAGE_WIDTH = 110.dp
 private val CAROUSEL_IMAGE_HEIGHT = 130.dp
 
@@ -275,7 +273,7 @@ private fun NeedHardwareRow(onOpenHardwareLink: () -> Unit, modifier: Modifier =
         ) {
             Crossfade(
                 targetState = POPULAR_DEVICES[currentDeviceIndex],
-                animationSpec = tween(durationMillis = CROSSFADE_DURATION_MS),
+                animationSpec = MaterialTheme.motionScheme.slowEffectsSpec(),
             ) { device ->
                 val imageUri = remember(device.svgFileName) { Res.getUri("files/${device.svgFileName}") }
                 AsyncImage(

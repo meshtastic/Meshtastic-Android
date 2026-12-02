@@ -17,7 +17,9 @@
 package org.meshtastic.feature.node.metrics
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -27,11 +29,13 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconToggleButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
@@ -46,6 +50,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass
 import androidx.window.core.layout.computeWindowSizeClass
@@ -220,6 +225,7 @@ fun AdaptiveMetricLayout(
             listPart = listPart,
             isSplit = windowAllowsSplit && paneIsExpanded,
             isChartExpanded = isChartExpanded,
+            splitListWidth = maxWidth / 2,
         )
     }
 }
@@ -230,18 +236,21 @@ private fun MetricPanes(
     listPart: @Composable (Modifier) -> Unit,
     isSplit: Boolean,
     isChartExpanded: Boolean,
+    splitListWidth: Dp,
     modifier: Modifier = Modifier,
 ) {
     if (isSplit) {
         Row(modifier = modifier.fillMaxSize()) {
             chartPart(Modifier.weight(1f).fillMaxHeight())
+            // Not weighted: a weight fixes the pane's width, so the shrink could not narrow it
+            // and the chart would jump.
             AnimatedVisibility(
                 visible = !isChartExpanded,
-                modifier = Modifier.weight(1f).fillMaxHeight(),
-                enter = expandVertically(),
-                exit = shrinkVertically(),
+                modifier = Modifier.fillMaxHeight(),
+                enter = expandHorizontally(MaterialTheme.motionScheme.defaultSpatialSpec()),
+                exit = shrinkHorizontally(MaterialTheme.motionScheme.defaultSpatialSpec()),
             ) {
-                listPart(Modifier.fillMaxSize())
+                listPart(Modifier.width(splitListWidth).fillMaxHeight())
             }
         }
     } else {
@@ -256,8 +265,8 @@ private fun MetricPanes(
             AnimatedVisibility(
                 visible = !isChartExpanded,
                 modifier = Modifier.fillMaxWidth().weight(1f),
-                enter = expandVertically(),
-                exit = shrinkVertically(),
+                enter = expandVertically(MaterialTheme.motionScheme.defaultSpatialSpec()),
+                exit = shrinkVertically(MaterialTheme.motionScheme.defaultSpatialSpec()),
             ) {
                 listPart(Modifier.fillMaxSize())
             }
