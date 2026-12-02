@@ -299,7 +299,6 @@
     <string name="debug_filter_add">Ajouter un filtre</string>
     <string name="debug_filter_add_custom">Ajouter un filtre personnalisé</string>
     <string name="debug_filter_clear">Supprimer tous les filtres</string>
-    <string name="debug_filter_included">Filtre inclus</string>
     <string name="debug_filter_preset_title">Filtres prédéfinis</string>
     <string name="debug_filters">Filtres</string>
     <string name="debug_logcat_empty">Aucun journal d'application à afficher</string>
@@ -412,7 +411,6 @@
     <string name="discovery_session_detail">Détails de la Session</string>
     <string name="discovery_shifting_to">Déplacement vers %1$s</string>
     <string name="discovery_start_scan">Démarrer l'analyse</string>
-    <string name="discovery_start_scan_disabled">Bouton de démarrage d'analyse désactivé. %1$s</string>
     <string name="discovery_start_scan_reason_24ghz_unsupported">le matériel radio ne supporte pas le 2.4 GHz</string>
     <string name="discovery_start_scan_reason_no_presets">Aucun préréglage sélectionné</string>
     <string name="discovery_start_scan_reason_not_connected">Appareil non connecté</string>
@@ -428,14 +426,12 @@
     <string name="discovery_stat_online_total_nodes">Nœuds en ligne / Total</string>
     <string name="discovery_stat_packets_rx">Paquets RX</string>
     <string name="discovery_stat_packets_tx">Paquets TX</string>
-    <string name="discovery_stat_selected">Sélectionné</string>
     <string name="discovery_stat_session_overview">Aperçu de la session</string>
     <string name="discovery_stat_status">Statut</string>
     <string name="discovery_stat_success_rate">Taux de réussite</string>
     <string name="discovery_stat_total_messages">Messages totaux</string>
     <string name="discovery_stat_total_unique_nodes">Total de nœuds uniques</string>
     <string name="discovery_stat_unique_nodes">Nœuds uniques</string>
-    <string name="discovery_stat_unselected">Non sélectionné</string>
     <string name="discovery_stop_scan">Arrêter le scan</string>
     <string name="discovery_summary_not_available">Analyse IA non disponible</string>
     <string name="discovery_time_remaining">%1$s restants</string>
@@ -1215,7 +1211,6 @@
     <string name="select">Sélectionner</string>
     <string name="select_all">Sélectionner tout</string>
     <string name="selected">Sélectionné</string>
-    <string name="selected_map_type">Type de carte sélectionné</string>
     <string name="send">Envoyer</string>
     <!-- SERIAL -->
     <string name="serial">Série</string>

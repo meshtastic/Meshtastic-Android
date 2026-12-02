@@ -417,7 +417,6 @@
     <string name="debug_filter_add">Добавить фильтр</string>
     <string name="debug_filter_add_custom">Добавить свой фильтр</string>
     <string name="debug_filter_clear">Очистить все фильтры</string>
-    <string name="debug_filter_included">Фильтр включен</string>
     <string name="debug_filter_preset_title">Готовые фильтры</string>
     <string name="debug_filters">Фильтры</string>
     <string name="debug_logcat_empty">Нет журналов приложения</string>
@@ -555,7 +554,6 @@
     <string name="discovery_session_detail">Детали сессии</string>
     <string name="discovery_shifting_to">Шифтинг to %1$s</string>
     <string name="discovery_start_scan">Начало сканирования</string>
-    <string name="discovery_start_scan_disabled">Кнопка начала сканирования отключена. %1$s</string>
     <string name="discovery_start_scan_reason_24ghz_unsupported">радиооборудование не поддерживает 2,4 ГГц</string>
     <string name="discovery_start_scan_reason_no_presets">пресеты не выбраны</string>
     <string name="discovery_start_scan_reason_not_connected">устройство не подключено</string>
@@ -578,7 +576,6 @@
     <string name="discovery_stat_preset_results">Результаты пресета</string>
     <string name="discovery_stat_presets_scanned">Предустановки просканированы</string>
     <string name="discovery_stat_rf_health">RF Health</string>
-    <string name="discovery_stat_selected">Выбрано</string>
     <string name="discovery_stat_sensor_pkts">Пакеты датчика</string>
     <string name="discovery_stat_session_overview">Обзор сессии</string>
     <string name="discovery_stat_status">Состояние</string>
@@ -587,7 +584,6 @@
     <string name="discovery_stat_total_messages">Всего сообщений</string>
     <string name="discovery_stat_total_unique_nodes">Всего уникальных нод</string>
     <string name="discovery_stat_unique_nodes">Уникальные ноды</string>
-    <string name="discovery_stat_unselected">Не выбрано</string>
     <string name="discovery_stop_scan">Остановить сканирование</string>
     <string name="discovery_summary_not_available">Анализ ИИ недоступен</string>
     <string name="discovery_time_remaining">Осталось %1$s</string>
@@ -2091,7 +2087,6 @@
     <string name="select">Выбрать</string>
     <string name="select_all">Выбрать все</string>
     <string name="selected">Выбрано</string>
-    <string name="selected_map_type">Выбранный тип карты</string>
     <string name="send">Отправить</string>
     <!-- SERIAL -->
     <string name="serial">COM-порт</string>

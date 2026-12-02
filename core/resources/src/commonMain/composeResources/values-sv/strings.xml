@@ -224,7 +224,6 @@
     <string name="debug_filter_add">Lägg till filter</string>
     <string name="debug_filter_add_custom">Lägg till anpassat filter</string>
     <string name="debug_filter_clear">Rensa alla filter</string>
-    <string name="debug_filter_included">Filtrera inkluderade</string>
     <string name="debug_filter_preset_title">Förinställda filter</string>
     <string name="debug_filters">Filter</string>
     <string name="debug_logcat_empty">Inga applikationsloggar finns att visa</string>
@@ -315,10 +314,8 @@
     <string name="discovery_stat_mesh">Meshnätverk</string>
     <string name="discovery_stat_messages">Meddelanden</string>
     <string name="discovery_stat_online_total_nodes">Online / Totala noder</string>
-    <string name="discovery_stat_selected">Vald</string>
     <string name="discovery_stat_status">Status</string>
     <string name="discovery_stat_unique_nodes">Unika noder</string>
-    <string name="discovery_stat_unselected">Ej vald</string>
     <string name="discovery_stop_scan">Stoppa sökning</string>
     <string name="discovery_time_remaining">%1$s återstår</string>
     <string name="discovery_view_map">Visa karta</string>
@@ -1025,7 +1022,6 @@
     <string name="select">Välj</string>
     <string name="select_all">Välj alla</string>
     <string name="selected">Vald</string>
-    <string name="selected_map_type">Vald karttyp</string>
     <string name="send">Skicka</string>
     <!-- SERIAL -->
     <string name="serial">Seriell kommunikation</string>

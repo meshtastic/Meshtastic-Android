@@ -152,7 +152,6 @@
     <string name="debug_filter_add">Dodaj filtr</string>
     <string name="debug_filter_add_custom">Dodaj niestandardowy filtr</string>
     <string name="debug_filter_clear">Wyczyść wszystkie filtry</string>
-    <string name="debug_filter_included">Filtr włączony</string>
     <string name="debug_filter_preset_title">Wstępnie ustawione filtry</string>
     <string name="debug_filters">Filtry</string>
     <string name="debug_logs_export">Eksportuj logi</string>
@@ -203,7 +202,6 @@
     <string name="discovery_stat_date">Data</string>
     <string name="discovery_stat_direct">Bezpośrednio</string>
     <string name="discovery_stat_messages">Wiadomości</string>
-    <string name="discovery_stat_selected">Wybrane</string>
     <string name="display">Wyświetlacz</string>
     <string name="display_config">Ustawienia wyświetlacza</string>
     <!-- DISTANCE -->
@@ -636,7 +634,6 @@
     <string name="select">Wybierz</string>
     <string name="select_all">Zaznacz wszystko</string>
     <string name="selected">Wybrane</string>
-    <string name="selected_map_type">Wybierz typ mapy</string>
     <string name="send">Wyślij</string>
     <!-- SERIAL -->
     <string name="serial">Seryjny</string>

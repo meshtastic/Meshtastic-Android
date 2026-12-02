@@ -284,7 +284,6 @@
     <string name="debug_filter_add">Filter hinzufügen</string>
     <string name="debug_filter_add_custom">Benutzerdefinierten Filter hinzufügen</string>
     <string name="debug_filter_clear">Alle Filter löschen</string>
-    <string name="debug_filter_included">Filter enthält</string>
     <string name="debug_filter_preset_title">Voreingestellte Filter</string>
     <string name="debug_filters">Filter</string>
     <string name="debug_logcat_empty">Keine App logs zum Anzeigen</string>
@@ -398,14 +397,12 @@
     <string name="discovery_stat_preset_results">Voreinstellung Ergebnisse</string>
     <string name="discovery_stat_presets_scanned">Voreinstellungen gescannt</string>
     <string name="discovery_stat_rf_health">HF Gesundheit</string>
-    <string name="discovery_stat_selected">Ausgewählt</string>
     <string name="discovery_stat_session_overview">Sitzungsübersicht</string>
     <string name="discovery_stat_status">Status</string>
     <string name="discovery_stat_success_rate">Erfolgsrate</string>
     <string name="discovery_stat_total_messages">Nachrichten gesamt</string>
     <string name="discovery_stat_total_unique_nodes">Einzigartige Knoten gesamt</string>
     <string name="discovery_stat_unique_nodes">Einzigartige Knoten</string>
-    <string name="discovery_stat_unselected">Nicht ausgewählt</string>
     <string name="discovery_stop_scan">Scan stoppen</string>
     <string name="discovery_summary_not_available">KI Analyse nicht verfügbar</string>
     <string name="discovery_time_remaining">%1$s übrig</string>
@@ -1260,7 +1257,6 @@
     <string name="select">Auswählen</string>
     <string name="select_all">Alle auswählen</string>
     <string name="selected">Ausgewählt</string>
-    <string name="selected_map_type">Ausgewählter Kartentyp</string>
     <string name="send">Senden</string>
     <!-- SERIAL -->
     <string name="serial">Seriell</string>

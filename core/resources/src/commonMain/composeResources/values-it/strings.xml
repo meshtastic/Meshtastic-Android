@@ -287,7 +287,6 @@
     <string name="debug_filter_add">Aggiungi filtro</string>
     <string name="debug_filter_add_custom">Aggiungi filtro personalizzato</string>
     <string name="debug_filter_clear">Rimuovi tutti i filtri</string>
-    <string name="debug_filter_included">Filtra inclusi</string>
     <string name="debug_filter_preset_title">Filtri Preset</string>
     <string name="debug_filters">Filtri</string>
     <string name="debug_logcat_empty">Nessun registro dell'app da visualizzare</string>
@@ -400,7 +399,6 @@
     <string name="discovery_session_detail">Dettagli Sessione</string>
     <string name="discovery_shifting_to">Spostamento a %1$s</string>
     <string name="discovery_start_scan">Inizia Scansione</string>
-    <string name="discovery_start_scan_disabled">Pulsante Inizia scansione disabilitato. %1$s</string>
     <string name="discovery_start_scan_reason_24ghz_unsupported">l'hardware radio non supporta 2.4 GHz</string>
     <string name="discovery_start_scan_reason_no_presets">nessun preset selezionato</string>
     <string name="discovery_start_scan_reason_not_connected">dispositivo non connesso</string>
@@ -423,7 +421,6 @@
     <string name="discovery_stat_preset_results">Risultati Preset</string>
     <string name="discovery_stat_presets_scanned">Preset analizzati</string>
     <string name="discovery_stat_rf_health">Salute RF</string>
-    <string name="discovery_stat_selected">Selezionato</string>
     <string name="discovery_stat_sensor_pkts">Pacchetti sensore</string>
     <string name="discovery_stat_session_overview">Panoramica Sessione</string>
     <string name="discovery_stat_status">Stato</string>
@@ -432,7 +429,6 @@
     <string name="discovery_stat_total_messages">Messaggi totali</string>
     <string name="discovery_stat_total_unique_nodes">Nodi unici totali</string>
     <string name="discovery_stat_unique_nodes">Nodi unici</string>
-    <string name="discovery_stat_unselected">Non selezionato</string>
     <string name="discovery_stop_scan">Interrompi Scansione</string>
     <string name="discovery_summary_not_available">Analisi AI non disponibile</string>
     <string name="discovery_time_remaining">%1$s rimanenti</string>
@@ -1356,7 +1352,6 @@
     <string name="select">Seleziona</string>
     <string name="select_all">Seleziona tutti</string>
     <string name="selected">Selezionato</string>
-    <string name="selected_map_type">Tipo di mappa selezionata</string>
     <string name="send">Invia</string>
     <!-- SERIAL -->
     <string name="serial">Seriale</string>
