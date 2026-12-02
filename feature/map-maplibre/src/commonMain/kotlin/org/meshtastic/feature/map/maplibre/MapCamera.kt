@@ -50,7 +50,8 @@ internal const val ZOOM_STEP = 1.0
  * so nodes standing metres apart open on their surroundings rather than on empty tiles. Eased, not the default flight.
  */
 internal suspend fun MapState.frameBounds(bounds: BoundingBox, padding: DpPadding = DpPadding.Zero) {
-    val fitted = cameraForBounds(bounds, CameraFit(fitPadding = padding))
+    // Null when the padding and insets leave no room to fit anything; the camera stays put.
+    val fitted = cameraForBounds(bounds, CameraFit(fitPadding = padding)) ?: return
     animateCamera(fitted.cappedTo(FRAME_MAX_ZOOM).toCameraUpdate(), CameraAnimation.Ease.Standard)
 }
 
