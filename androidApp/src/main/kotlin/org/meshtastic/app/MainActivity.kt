@@ -151,14 +151,11 @@ class MainActivity : AppCompatActivity() {
             return
         }
 
-        // MainActivity is exported, so any app can send these extras; only the shell can start the debug alias.
-        val automationLaunch = BuildConfig.DEBUG && intent.component?.className == AUTOMATION_LAUNCHER
-        if (automationLaunch && intent.getBooleanExtra(EXTRA_SKIP_ONBOARDING, false)) {
+        if (intent.automationSwitch(EXTRA_SKIP_ONBOARDING)) {
             launchOptions.skipOnboarding = true
             model.onAppIntroCompleted()
         }
-        launchOptions.skipDeepLinkConfirmation =
-            automationLaunch && intent.getBooleanExtra(EXTRA_SKIP_CONNECT_CONFIRM, false)
+        launchOptions.skipDeepLinkConfirmation = intent.automationSwitch(EXTRA_SKIP_CONNECT_CONFIRM)
 
         // Transparent bars, cutout mode ALWAYS and no contrast scrim, which Play's edge-to-edge checks expect.
         WindowCompat.enableEdgeToEdge(window)
@@ -209,8 +206,8 @@ class MainActivity : AppCompatActivity() {
 
         // Listen for new intents (e.g. deep links, NFC) without overriding onNewIntent
         addOnNewIntentListener { intent ->
-            // The switch covers the launch it came with; a link that arrives later still asks.
-            launchOptions.skipDeepLinkConfirmation = false
+            // The switch covers the launch it came with, so a link that arrives later without it still asks.
+            launchOptions.skipDeepLinkConfirmation = intent.automationSwitch(EXTRA_SKIP_CONNECT_CONFIRM)
             handleIntent(intent)
         }
 
@@ -464,11 +461,15 @@ class MainActivity : AppCompatActivity() {
     private companion object {
         const val EXTRA_SKIP_ONBOARDING = "skip_onboarding"
         const val EXTRA_SKIP_CONNECT_CONFIRM = "skip_connect_confirm"
-
-        /** The DUMP-guarded alias in the debug manifest. */
-        const val AUTOMATION_LAUNCHER = "org.meshtastic.app.AutomationLauncher"
     }
 }
+
+/** The DUMP-guarded alias in the debug manifest. */
+private const val AUTOMATION_LAUNCHER = "org.meshtastic.app.AutomationLauncher"
+
+// MainActivity is exported, so any app can send these extras; only the shell can start the debug alias.
+private fun Intent.automationSwitch(extra: String): Boolean =
+    BuildConfig.DEBUG && component?.className == AUTOMATION_LAUNCHER && getBooleanExtra(extra, false)
 
 /**
  * Shared text that is a channel link, and nothing else, goes to the channel import like a tapped link; any other text,
