@@ -17,6 +17,7 @@
 package org.meshtastic.feature.map.hud
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 
 @Composable
@@ -25,4 +26,6 @@ actual fun HudCameraPreview(
     onAvailable: (Boolean) -> Unit,
     onStill: (HudStill?) -> Unit,
     modifier: Modifier,
-) = Unit
+) {
+    LaunchedEffect(onAvailable) { onAvailable(false) }
+}
