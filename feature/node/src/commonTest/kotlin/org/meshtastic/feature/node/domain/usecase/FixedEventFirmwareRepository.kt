@@ -26,6 +26,11 @@ import org.meshtastic.core.repository.EventFirmwareRepository
 class FixedEventFirmwareRepository(editions: Map<String, EventFirmwareEdition> = emptyMap()) : EventFirmwareRepository {
     private val known = MutableStateFlow(editions)
 
+    /** Replaces the served editions, as a manifest refresh would. */
+    fun publish(editions: Map<String, EventFirmwareEdition>) {
+        known.value = editions
+    }
+
     override suspend fun getEdition(editionName: String): EventFirmwareEdition? = known.value[editionName]
 
     override fun observeEdition(editionName: String): Flow<EventFirmwareEdition?> = known.map { it[editionName] }

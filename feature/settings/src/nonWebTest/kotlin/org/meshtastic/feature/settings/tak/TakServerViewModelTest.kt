@@ -46,6 +46,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
 private class ScriptedTakCertificateProvider(
@@ -125,5 +126,13 @@ class TakServerViewModelTest {
         val viewModel = viewModel(ScriptedTakCertificateProvider(Result.success(Unit), credentials = null))
 
         assertNull(viewModel.dataPackage())
+    }
+
+    @Test
+    fun `available credentials produce a data package`() = runTest {
+        val credentials = TakDataPackageCredentials(byteArrayOf(1), byteArrayOf(2), password = "secret")
+        val viewModel = viewModel(ScriptedTakCertificateProvider(Result.success(Unit), credentials))
+
+        assertNotNull(viewModel.dataPackage())
     }
 }

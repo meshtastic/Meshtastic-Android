@@ -25,6 +25,7 @@ import dev.zacsweers.metro.binding
 import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.meshtastic.feature.docs.ai.AIDocAssistant
 import org.meshtastic.feature.docs.ai.ChirpySessionHolder
@@ -52,7 +53,10 @@ class ChirpyViewModel(private val aiAssistant: AIDocAssistant, private val holde
         get() = holder.sessionState
 
     init {
-        viewModelScope.launch { _isSupported.value = aiAssistant.isSupported() }
+        viewModelScope.launch {
+            val supported = aiAssistant.isSupported()
+            _isSupported.update { it || supported }
+        }
         // Any non-Unavailable state shows the FAB so the expressive FAB can communicate progress.
         viewModelScope.launch {
             modelReadiness.collect { readiness ->

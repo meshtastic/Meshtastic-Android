@@ -45,6 +45,7 @@ class DocsPageViewModelTest {
 
     private val testDispatcher = StandardTestDispatcher()
     private val translation = CompletableDeferred<TranslationResult>()
+    private val translationService = FakeTranslationService(translation)
 
     @BeforeTest
     fun setUp() {
@@ -84,6 +85,7 @@ class DocsPageViewModelTest {
         viewModel.load("fr")
         advanceUntilIdle()
 
+        assertEquals(listOf(PAGE.id to "fr"), translationService.requests)
         val state = viewModel.uiState.value
         assertEquals(ENGLISH, state.content?.markdown)
         assertEquals(TranslationSource.UNTRANSLATED, state.translationSource)
@@ -93,7 +95,7 @@ class DocsPageViewModelTest {
     private fun viewModel() = DocsPageViewModel(
         pageId = PAGE.id,
         bundleLoader = SinglePageBundleLoader(),
-        translationService = FakeTranslationService(translation),
+        translationService = translationService,
         dispatchers = CoroutineDispatchers(io = testDispatcher, main = testDispatcher, default = testDispatcher),
     )
 }
@@ -129,7 +131,12 @@ private class SinglePageBundleLoader : DocBundleLoader {
 
 private class FakeTranslationService(private val result: CompletableDeferred<TranslationResult>) :
     DocTranslationService {
-    override suspend fun translatePage(pageId: String, markdown: String, targetLocale: String) = result.await()
+    val requests = mutableListOf<Pair<String, String>>()
+
+    override suspend fun translatePage(pageId: String, markdown: String, targetLocale: String): TranslationResult {
+        requests += pageId to targetLocale
+        return result.await()
+    }
 
     override suspend fun isLanguageAvailable(locale: String) = true
 

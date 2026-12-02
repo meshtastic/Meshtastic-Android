@@ -20,10 +20,13 @@ import dev.mokkery.MockMode
 import dev.mokkery.answering.returns
 import dev.mokkery.every
 import dev.mokkery.mock
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.meshtastic.core.model.EventFirmwareEdition
 import org.meshtastic.core.model.Node
@@ -34,7 +37,6 @@ import org.meshtastic.core.testing.FakeLocaleUnitsProvider
 import org.meshtastic.core.testing.FakeMeshLogRepository
 import org.meshtastic.core.testing.FakeNodeRepository
 import org.meshtastic.core.testing.FakeRadioConfigRepository
-import org.meshtastic.feature.node.detail.NodeDetailUiState
 import org.meshtastic.feature.node.detail.NodeRequestActions
 import org.meshtastic.proto.FirmwareEdition
 import org.meshtastic.proto.MyNodeInfo
@@ -42,6 +44,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 /** The firmware edition row shows the event display name, and the enum name when no event metadata is known. */
+@OptIn(ExperimentalCoroutinesApi::class)
 class FirmwareEditionDisplayNameUseCaseTest {
 
     private val nodeRequestActions =
@@ -50,7 +53,10 @@ class FirmwareEditionDisplayNameUseCaseTest {
             every { it.lastRequestNeighborTimes } returns MutableStateFlow(emptyMap())
         }
 
-    private fun useCaseWith(editions: Map<String, EventFirmwareEdition>): CommonGetNodeDetailsUseCase {
+    private val eventFirmware =
+        FixedEventFirmwareRepository(mapOf("DEFCON" to EventFirmwareEdition(displayName = EVENT_NAME)))
+
+    private fun useCase(): CommonGetNodeDetailsUseCase {
         val meshLogs = FakeMeshLogRepository()
         val withEdition =
             object : MeshLogRepository by meshLogs {
@@ -67,17 +73,24 @@ class FirmwareEditionDisplayNameUseCaseTest {
             firmwareReleaseRepository = FakeFirmwareReleaseRepository(),
             nodeRequestActions = nodeRequestActions,
             localeUnitsProvider = FakeLocaleUnitsProvider(),
-            eventFirmwareRepository = FixedEventFirmwareRepository(editions),
+            eventFirmwareRepository = eventFirmware,
         )
     }
 
-    private suspend fun CommonGetNodeDetailsUseCase.firstWithEdition(): NodeDetailUiState =
-        invoke(1).first { it.metricsState.firmwareEdition != null }
-
     @Test
-    fun `an unknown edition falls back to the enum name`() = runTest {
-        val state = useCaseWith(emptyMap()).firstWithEdition()
+    fun `the edition row follows the manifest and falls back to the enum name`() = runTest {
+        val shown = mutableListOf<String?>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            useCase().invoke(1).collect { shown += it.metricsState.firmwareEditionDisplayName }
+        }
+        advanceUntilIdle()
+        assertEquals(EVENT_NAME, shown.last())
 
-        assertEquals("DEFCON", state.metricsState.firmwareEditionDisplayName)
+        eventFirmware.publish(emptyMap())
+        advanceUntilIdle()
+
+        assertEquals("DEFCON", shown.last())
     }
 }
+
+private const val EVENT_NAME = "DEF CON 34"
