@@ -65,6 +65,7 @@ import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.UiText
 import org.meshtastic.core.resources.timeout
 import org.meshtastic.core.testing.FakeLockdownCoordinator
+import org.meshtastic.core.testing.FakeMeshBeaconPrefs
 import org.meshtastic.core.testing.FakeNodeRepository
 import org.meshtastic.core.testing.FakeRadioConfigRepository
 import org.meshtastic.core.testing.FakeServiceRepository
@@ -109,8 +110,7 @@ abstract class RadioConfigViewModelTestBase {
     protected val snackbarManager: SnackbarManager = mock(MockMode.autofill)
     private val nodeManager: NodeManager =
         mock<NodeManager>(MockMode.autofill).also { every { it.connectionIdentity } returns MutableStateFlow(null) }
-    private val meshBeaconRepository: MeshBeaconRepository =
-        mock<MeshBeaconRepository>(MockMode.autofill).also { every { it.offers } returns MutableStateFlow(emptyList()) }
+    private val meshBeaconRepository = MeshBeaconRepository(FakeMeshBeaconPrefs(), CoroutineScope(SupervisorJob()))
     private val trackerScope = CoroutineScope(SupervisorJob())
     protected val nodeRestartTracker = NodeRestartTracker(trackerScope)
 

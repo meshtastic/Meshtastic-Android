@@ -59,6 +59,7 @@ import org.meshtastic.core.repository.RadioConfigRepository
 import org.meshtastic.core.repository.SecurityKeyBackupStore
 import org.meshtastic.core.repository.ServiceRepository
 import org.meshtastic.core.testing.FakeLockdownCoordinator
+import org.meshtastic.core.testing.FakeMeshBeaconPrefs
 import org.meshtastic.core.testing.FakeNodeRepository
 import org.meshtastic.core.ui.util.SnackbarManager
 import org.meshtastic.proto.ChannelSet
@@ -98,7 +99,7 @@ class ProfileRoundTripTest {
     private val locationService: LocationService = mock(MockMode.autofill)
     private val mqttManager: MqttManager = mock(MockMode.autofill)
     private val nodeManager: NodeManager = mock(MockMode.autofill)
-    private val meshBeaconRepository: MeshBeaconRepository = mock(MockMode.autofill)
+    private val meshBeaconRepository = MeshBeaconRepository(FakeMeshBeaconPrefs(), CoroutineScope(SupervisorJob()))
     private lateinit var fileService: InMemoryFileService
     private lateinit var viewModel: RadioConfigViewModel
 
@@ -116,7 +117,6 @@ class ProfileRoundTripTest {
         every { radioConfigRepository.loraRegionPresetMapFlow } returns MutableStateFlow(null)
 
         every { nodeManager.connectionIdentity } returns MutableStateFlow(null)
-        every { meshBeaconRepository.offers } returns MutableStateFlow(emptyList())
         every { analyticsPrefs.analyticsAllowed } returns MutableStateFlow(false)
         every { homoglyphEncodingPrefs.homoglyphEncodingEnabled } returns MutableStateFlow(false)
 

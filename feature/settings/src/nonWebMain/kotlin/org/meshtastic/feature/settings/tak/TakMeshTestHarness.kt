@@ -23,8 +23,11 @@ import org.meshtastic.core.takserver.TakMeshTestRunner
 
 /** Debug-only access to the TAK mesh self-test; the runner is built on first use so release builds never create one. */
 @Inject
-class TakMeshTestHarness(buildConfigProvider: BuildConfigProvider, private val takMeshIntegration: TAKMeshIntegration) {
+class TakMeshTestHarness(
+    buildConfigProvider: BuildConfigProvider,
+    private val takMeshIntegration: Lazy<TAKMeshIntegration>,
+) {
     val isDebug: Boolean = buildConfigProvider.isDebug
 
-    val runner: TakMeshTestRunner by lazy { TakMeshTestRunner(takMeshIntegration) }
+    val runner: TakMeshTestRunner by lazy { TakMeshTestRunner(takMeshIntegration.value) }
 }
