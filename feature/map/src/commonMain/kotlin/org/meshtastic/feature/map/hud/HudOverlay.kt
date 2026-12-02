@@ -73,7 +73,7 @@ internal fun DrawScope.drawHorizon(pose: CameraPose, focalPx: Float) {
         (-HORIZON_SPAN_DEG..HORIZON_SPAN_DEG step HORIZON_STEP_DEG).mapNotNull { offset ->
             project(directionEnu(pose.azimuthDeg + offset, 0.0), pose, focalPx, size.width, size.height)
         }
-    points.zipWithNext { a, b ->
+    for ((a, b) in points.zipWithNext()) {
         drawLine(Color.White.copy(alpha = HORIZON_ALPHA), Offset(a.x, a.y), Offset(b.x, b.y), 1.dp.toPx())
     }
 }

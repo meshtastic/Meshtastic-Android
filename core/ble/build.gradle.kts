@@ -31,7 +31,7 @@ kotlin {
             implementation(projects.core.di)
             implementation(projects.core.model)
 
-            implementation(libs.kable.core)
+            api(libs.kable.core)
             implementation(libs.kermit)
             implementation(libs.kotlinx.coroutines.core)
             implementation(libs.meshtastic.sdk.transport.ble)

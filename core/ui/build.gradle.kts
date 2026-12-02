@@ -39,7 +39,7 @@ kotlin {
             implementation(projects.core.model)
             implementation(projects.core.navigation)
             implementation(libs.meshtastic.protobufs)
-            implementation(projects.core.repository)
+            api(projects.core.repository)
             implementation(projects.core.resources)
 
             implementation(libs.compose.multiplatform.animation)

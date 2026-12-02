@@ -82,10 +82,10 @@ private fun DrawScope.drawPolyline(
     dashed: Boolean,
 ) {
     val effect = if (dashed) PathEffect.dashPathEffect(Dashes) else null
-    directions.zipWithNext { a, b ->
-        val (ca, cb) = clipToNearPlane(a, b, pose) ?: return@zipWithNext
-        val pa = screen(ca, pose, focalPx) ?: return@zipWithNext
-        val pb = screen(cb, pose, focalPx) ?: return@zipWithNext
+    for ((a, b) in directions.zipWithNext()) {
+        val (ca, cb) = clipToNearPlane(a, b, pose) ?: continue
+        val pa = screen(ca, pose, focalPx) ?: continue
+        val pb = screen(cb, pose, focalPx) ?: continue
         drawLine(color, pa, pb, strokeWidth = width, cap = StrokeCap.Round, pathEffect = effect)
     }
 }

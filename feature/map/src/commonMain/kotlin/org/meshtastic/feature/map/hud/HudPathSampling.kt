@@ -80,10 +80,10 @@ internal fun sparksAlong(path: List<Vec3>, phaseDeg: Double, spacingDeg: Double)
     val sparks = mutableListOf<Spark>()
     var next = phaseDeg.mod(spacingDeg)
     var walked = 0.0
-    path.zipWithNext { a, b ->
+    for ((a, b) in path.zipWithNext()) {
         val length = acos((a dot b).coerceIn(-1.0, 1.0)) * FULL_CIRCLE / (2 * PI)
         // Two copies of one direction rarely dot to exactly 1, so a leg this short counts as none.
-        if (length < MIN_LEG_DEG) return@zipWithNext
+        if (length < MIN_LEG_DEG) continue
         while (next <= walked + length) {
             val t = (next - walked) / length
             val step = SPARK_HEADING_DEG / length
