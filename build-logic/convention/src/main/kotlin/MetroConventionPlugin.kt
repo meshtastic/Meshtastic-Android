@@ -29,7 +29,8 @@ class MetroConventionPlugin : Plugin<Project> {
         with(target) {
             // The Metro plugin adds dev.zacsweers.metro:runtime to every Kotlin target itself.
             apply(plugin = libs.plugin("metro").get().pluginId)
-            // A contribution behind an `implementation` edge never reaches the graph; Metro checks only JVM and Android.
+            // A contribution behind an `implementation` edge never reaches the graph; Metro checks only JVM and
+            // Android.
             if (path in HIDDEN_DEPENDENCY_CHECKED_GRAPHS) {
                 extensions.configure<MetroPluginExtension> { hiddenDependencies { checkOnCompile.set(true) } }
             }
