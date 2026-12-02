@@ -27,8 +27,10 @@ import android.provider.OpenableColumns
 import androidx.work.Configuration
 import androidx.work.testing.SynchronousExecutor
 import androidx.work.testing.WorkManagerTestInitHelper
+import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.BindingContainer
 import dev.zacsweers.metro.Provides
+import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.createDynamicGraphFactory
 import kotlinx.coroutines.Dispatchers
 import org.junit.After
@@ -106,6 +108,7 @@ class MainActivityLaunchIntentTest {
 @BindingContainer
 internal object InlineIoBindings {
     @Provides
+    @SingleIn(AppScope::class)
     fun provideCoroutineDispatchers(): CoroutineDispatchers =
         CoroutineDispatchers(io = Dispatchers.Unconfined, main = Dispatchers.Main, default = Dispatchers.Default)
 }
