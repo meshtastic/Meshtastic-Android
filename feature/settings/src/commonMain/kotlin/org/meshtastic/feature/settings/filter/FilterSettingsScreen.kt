@@ -117,7 +117,7 @@ fun FilterSettingsScreen(viewModel: FilterSettingsViewModel, onBack: () -> Unit)
 }
 
 @Composable
-private fun FilterEnableCard(enabled: Boolean, onToggle: (Boolean) -> Unit) {
+internal fun FilterEnableCard(enabled: Boolean, onToggle: (Boolean) -> Unit) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier =

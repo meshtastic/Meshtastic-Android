@@ -152,7 +152,7 @@ fun ColumnScope.LockdownModeSetting(
 }
 
 @Composable
-private fun EnableLockdownDialog(
+internal fun EnableLockdownDialog(
     onConfirm: (passphrase: String, boots: Int, hours: Int, sessionMinutes: Int) -> Unit,
     onDismiss: () -> Unit,
 ) {

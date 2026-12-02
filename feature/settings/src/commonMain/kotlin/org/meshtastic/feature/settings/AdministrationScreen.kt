@@ -164,7 +164,7 @@ private fun AdminRouteItem(
 }
 
 @Composable
-private fun AdminActionDialog(
+internal fun AdminActionDialog(
     route: AdminRoute,
     destNode: Node?,
     enabled: Boolean,

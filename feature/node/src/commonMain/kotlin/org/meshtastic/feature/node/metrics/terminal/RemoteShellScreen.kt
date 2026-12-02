@@ -298,7 +298,7 @@ fun RemoteShellScreen(viewModel: RemoteShellViewModel, onNavigateUp: () -> Unit,
 }
 
 @Composable
-private fun TerminalPane(screen: TerminalScreenState, fontSizeSp: Int, showCursor: Boolean, onTap: (() -> Unit)?) {
+internal fun TerminalPane(screen: TerminalScreenState, fontSizeSp: Int, showCursor: Boolean, onTap: (() -> Unit)?) {
     val palette = TerminalPalette.from(MaterialTheme.colorScheme)
     val listState = rememberLazyListState()
     val currentOnTap by rememberUpdatedState(onTap)

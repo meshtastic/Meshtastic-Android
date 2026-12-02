@@ -106,7 +106,7 @@ private val SIDE_BY_SIDE_MIN_WIDTH = 760.dp
 
 /** Toggle, one-shot refresh, and the live frame's geometry. Split out to keep [DisplayMirrorContent] readable. */
 @Composable
-private fun MirrorHeaderRow(
+internal fun MirrorHeaderRow(
     mirroring: Boolean,
     active: Boolean,
     frame: DisplayImage?,

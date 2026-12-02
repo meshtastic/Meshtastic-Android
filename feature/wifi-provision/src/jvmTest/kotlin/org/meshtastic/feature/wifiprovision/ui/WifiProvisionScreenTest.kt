@@ -32,6 +32,8 @@ import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
@@ -48,6 +50,7 @@ import org.meshtastic.core.testing.FakeBleScanner
 import org.meshtastic.core.ui.theme.AppTheme
 import org.meshtastic.feature.wifiprovision.WifiProvisionUiState
 import org.meshtastic.feature.wifiprovision.WifiProvisionUiState.Phase
+import org.meshtastic.feature.wifiprovision.WifiProvisionUiState.ProvisionStatus
 import org.meshtastic.feature.wifiprovision.WifiProvisionViewModel
 import org.meshtastic.feature.wifiprovision.model.DiscoveredDevice
 import kotlin.test.AfterTest
@@ -198,5 +201,30 @@ class WifiProvisionScreenTest {
 
         assertEquals(1, connection.connectAndAwaitCalls)
         assertEquals("00:00:00:00:00:0C", connection.device?.address)
+    }
+
+    @Test
+    fun `tapping the Hidden network label sends the network as hidden`() = runComposeUiTest {
+        val sent = mutableListOf<Triple<String, String, Boolean>>()
+        setContent {
+            AppTheme {
+                ConnectedContent(
+                    networks = emptyList(),
+                    provisionStatus = ProvisionStatus.Idle,
+                    ipAddress = null,
+                    isProvisioning = false,
+                    isScanning = false,
+                    onScanNetworks = {},
+                    onProvision = { ssid, password, hidden -> sent += Triple(ssid, password, hidden) },
+                    onDisconnect = {},
+                )
+            }
+        }
+
+        onNodeWithText("Network name (SSID)").performTextInput("Cabin")
+        onNodeWithText("Hidden network", useUnmergedTree = true).performScrollTo().performClick()
+        onNodeWithText("Apply").performScrollTo().performClick()
+
+        runOnIdle { assertEquals(listOf(Triple("Cabin", "", true)), sent) }
     }
 }
