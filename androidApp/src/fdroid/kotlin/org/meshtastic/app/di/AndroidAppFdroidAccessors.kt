@@ -18,6 +18,7 @@ package org.meshtastic.app.di
 
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesTo
+import org.meshtastic.feature.docs.translation.DocTranslationService
 import org.meshtastic.feature.map.layers.MapLayersManager
 import org.meshtastic.feature.map.tiles.CustomTileProviderRepository
 import org.meshtastic.feature.messaging.translation.MessageTranslationService
@@ -28,4 +29,5 @@ interface AndroidAppFdroidAccessors {
     val customTileProviderRepository: CustomTileProviderRepository
     val mapLayersManager: MapLayersManager
     val messageTranslationService: MessageTranslationService
+    val docTranslationService: DocTranslationService
 }

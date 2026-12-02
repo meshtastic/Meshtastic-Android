@@ -20,7 +20,6 @@ import android.app.Application
 import androidx.test.core.app.ApplicationProvider
 import dev.zacsweers.metro.createGraphFactory
 import org.junit.runner.RunWith
-import org.meshtastic.feature.docs.di.FeatureDocsCommonAccessors
 import org.meshtastic.feature.docs.translation.NoOpDocTranslator
 import org.meshtastic.feature.messaging.translation.NoOpMessageTranslator
 import org.robolectric.RobolectricTestRunner
@@ -42,6 +41,6 @@ class FdroidBindingWinnerTest {
         val graph = createGraphFactory<AndroidAppGraph.Factory>().create(ApplicationProvider.getApplicationContext())
 
         assertIs<NoOpMessageTranslator>((graph as AndroidAppFdroidAccessors).messageTranslationService)
-        assertIs<NoOpDocTranslator>((graph as FeatureDocsCommonAccessors).docTranslationService)
+        assertIs<NoOpDocTranslator>((graph as AndroidAppFdroidAccessors).docTranslationService)
     }
 }
