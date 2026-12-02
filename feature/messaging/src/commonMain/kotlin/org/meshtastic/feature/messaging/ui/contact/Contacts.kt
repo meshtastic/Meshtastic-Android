@@ -121,7 +121,6 @@ import org.meshtastic.core.resources.swipe_action_unmute
 import org.meshtastic.core.resources.undo
 import org.meshtastic.core.resources.unmute
 import org.meshtastic.core.resources.unmute_selected
-import org.meshtastic.core.resources.unpin_selected
 import org.meshtastic.core.ui.component.MainAppBar
 import org.meshtastic.core.ui.component.MeshtasticDialog
 import org.meshtastic.core.ui.component.MeshtasticImportFAB
@@ -535,8 +534,7 @@ private fun SelectionToolbar(
             IconToggleButton(checked = isAllPinned, onCheckedChange = { onTogglePin() }) {
                 Icon(
                     imageVector = MeshtasticIcons.Keep,
-                    contentDescription =
-                    stringResource(if (isAllPinned) Res.string.unpin_selected else Res.string.pin_selected),
+                    contentDescription = stringResource(Res.string.pin_selected),
                 )
             }
             IconButton(onClick = onMarkUnread) {

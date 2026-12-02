@@ -19,6 +19,7 @@ package org.meshtastic.feature.messaging.ui.contact
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -121,10 +122,11 @@ class ContactsSelectionToolbarTest {
     }
 
     @Test
-    fun selectingAPinnedConversationOffersUnpin() = runComposeUiTest {
+    fun selectingAPinnedConversationChecksThePinToggleAndUnpinsOnTap() = runComposeUiTest {
         showContacts(ContactSettings(contactKey = channelKey, pinned = true))
 
-        onNodeWithContentDescription("Unpin").performClick()
+        // The label stays "Pin" and the checked state carries pinned, so a screen reader never hears "Unpin, checked".
+        onNodeWithContentDescription("Pin").assertIsOn().performClick()
         waitUntil { pinWrites.value.isNotEmpty() }
         assertEquals(listOf(false), pinWrites.value)
     }
