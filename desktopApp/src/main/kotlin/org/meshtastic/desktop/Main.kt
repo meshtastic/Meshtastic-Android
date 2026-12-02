@@ -53,9 +53,9 @@ import androidx.compose.ui.window.application
 import androidx.compose.ui.window.isTraySupported
 import androidx.compose.ui.window.rememberTrayState
 import androidx.compose.ui.window.rememberWindowState
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import co.touchlab.kermit.Logger
 import coil3.ImageLoader
@@ -196,12 +196,8 @@ fun main(args: Array<String>) {
 
         // Windows each own a ViewModelStore; app-wide ViewModels outlive them, so they get a root store cleared
         // when application() leaves the composition.
-        val appViewModelStoreOwner = remember {
-            object : ViewModelStoreOwner {
-                override val viewModelStore = ViewModelStore()
-            }
-        }
-        DisposableEffect(appViewModelStoreOwner) { onDispose { appViewModelStoreOwner.viewModelStore.clear() } }
+        val appViewModelStoreOwner = remember { AppViewModelStoreOwner() }
+        DisposableEffect(appViewModelStoreOwner) { onDispose(appViewModelStoreOwner::clear) }
         CompositionLocalProvider(LocalViewModelStoreOwner provides appViewModelStoreOwner) {
             MeshtasticDiRoot(appGraph.metroViewModelFactory) {
                 DesktopShell(args, accessors)
@@ -222,6 +218,12 @@ fun main(args: Array<String>) {
     // dispatchers, ktor pools, AWT stragglers) would otherwise keep the JVM alive after the last window closes,
     // turning "quit" into a hung background process.
     exitProcess(0)
+}
+
+private class AppViewModelStoreOwner : ViewModelStoreOwner {
+    override val viewModelStore: ViewModelStore = ViewModelStore()
+
+    fun clear() = viewModelStore.clear()
 }
 
 @Suppress("ViewModelForwarding")
