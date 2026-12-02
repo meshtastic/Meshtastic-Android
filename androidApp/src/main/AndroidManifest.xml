@@ -111,6 +111,13 @@
     <uses-feature
         android:name="android.hardware.touchscreen"
         android:required="false" />
+    <!-- One APK for phones and TVs; CHANGE_WIFI_MULTICAST_STATE otherwise implies Wi-Fi and hides Ethernet-only TVs. -->
+    <uses-feature
+        android:name="android.software.leanback"
+        android:required="false" />
+    <uses-feature
+        android:name="android.hardware.wifi"
+        android:required="false" />
 
     <uses-feature
         android:name="android.hardware.nfc"
