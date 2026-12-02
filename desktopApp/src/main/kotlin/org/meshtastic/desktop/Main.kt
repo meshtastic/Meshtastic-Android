@@ -20,6 +20,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -53,8 +54,9 @@ import androidx.compose.ui.window.isTraySupported
 import androidx.compose.ui.window.rememberTrayState
 import androidx.compose.ui.window.rememberWindowState
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
-import androidx.lifecycle.viewmodel.compose.rememberViewModelStoreOwner
 import co.touchlab.kermit.Logger
 import coil3.ImageLoader
 import coil3.annotation.ExperimentalCoilApi
@@ -194,7 +196,12 @@ fun main(args: Array<String>) {
 
         // Windows each own a ViewModelStore; app-wide ViewModels outlive them, so they get a root store cleared
         // when application() leaves the composition.
-        val appViewModelStoreOwner = rememberViewModelStoreOwner(parent = null, savedStateRegistryOwner = null)
+        val appViewModelStoreOwner = remember {
+            object : ViewModelStoreOwner {
+                override val viewModelStore = ViewModelStore()
+            }
+        }
+        DisposableEffect(appViewModelStoreOwner) { onDispose { appViewModelStoreOwner.viewModelStore.clear() } }
         CompositionLocalProvider(LocalViewModelStoreOwner provides appViewModelStoreOwner) {
             MeshtasticDiRoot(appGraph.metroViewModelFactory) {
                 DesktopShell(args, accessors)
