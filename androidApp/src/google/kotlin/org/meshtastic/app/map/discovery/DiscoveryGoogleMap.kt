@@ -23,7 +23,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.model.CameraPosition
 import com.google.android.gms.maps.model.LatLng
@@ -40,16 +39,12 @@ import org.meshtastic.core.common.util.MetricFormatter
 import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.core.ui.icon.Person
 import org.meshtastic.core.ui.icon.Temperature
+import org.meshtastic.core.ui.theme.DiscoveryMapColors
 import org.meshtastic.core.ui.util.DiscoveryMapNode
 import org.meshtastic.core.ui.util.DiscoveryNeighborType
 
 private const val DEFAULT_ZOOM = 12f
 private const val BOUNDS_PADDING_PX = 100
-
-private val DirectColor = Color(0xFF4CAF50)
-private val MeshColor = Color(0xFF2196F3)
-private val UserColor = Color(0xFFFF9800)
-private val DirectLineColor = Color(0xFF4CAF50).copy(alpha = 0.5f)
 
 /**
  * Google Maps implementation of the discovery map. Renders discovered node markers color-coded by neighbor type (green
@@ -105,7 +100,7 @@ fun DiscoveryGoogleMap(
         // User position marker
         if (hasValidUserPosition) {
             MarkerComposable(state = rememberUpdatedMarkerState(position = userLatLng), title = "Your Position") {
-                DiscoveryMarkerChip(label = "You", color = UserColor)
+                DiscoveryMarkerChip(label = "You", color = DiscoveryMapColors.UserPosition)
             }
         }
 
@@ -114,8 +109,8 @@ fun DiscoveryGoogleMap(
             val nodeLatLng = LatLng(node.latitude, node.longitude)
             val markerColor =
                 when (node.neighborType) {
-                    DiscoveryNeighborType.DIRECT -> DirectColor
-                    DiscoveryNeighborType.MESH -> MeshColor
+                    DiscoveryNeighborType.DIRECT -> DiscoveryMapColors.DirectNode
+                    DiscoveryNeighborType.MESH -> DiscoveryMapColors.MeshNode
                 }
             val nodeIcon =
                 if (node.isSensorNode) {
@@ -139,7 +134,7 @@ fun DiscoveryGoogleMap(
                 .forEach { node ->
                     Polyline(
                         points = listOf(userLatLng, LatLng(node.latitude, node.longitude)),
-                        color = DirectLineColor,
+                        color = DiscoveryMapColors.DirectLine,
                         width = 4f,
                     )
                 }

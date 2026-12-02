@@ -230,10 +230,7 @@ fun DebugActiveFilters(
     if (filterTexts.isNotEmpty()) {
         Column(modifier = modifier) {
             Row(
-                modifier =
-                Modifier.fillMaxWidth()
-                    .padding(vertical = 2.dp)
-                    .background(colorScheme.background.copy(alpha = 1.0f)),
+                modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp).background(colorScheme.background),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {

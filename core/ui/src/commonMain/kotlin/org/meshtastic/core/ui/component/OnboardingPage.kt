@@ -59,7 +59,6 @@ fun OnboardingPageHeader(headline: String, body: String, modifier: Modifier = Mo
         Text(
             text = body,
             style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(horizontal = 16.dp),
         )

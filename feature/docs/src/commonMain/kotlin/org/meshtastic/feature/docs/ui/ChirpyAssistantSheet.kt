@@ -89,7 +89,6 @@ import org.meshtastic.feature.docs.model.ModelReadiness
 import org.meshtastic.core.resources.Res as CoreRes
 
 /** Chirpy AI Assistant bottom sheet with chat UI. Hidden entirely when the assistant reports unsupported. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ChirpyAssistantSheet(
     state: AIDocAssistantSessionState,
@@ -313,11 +312,7 @@ private fun ChirpyChip(modifier: Modifier = Modifier) {
     Card(
         modifier = modifier.height(CHIRPY_CHIP_HEIGHT),
         shape = MaterialTheme.shapes.small,
-        colors =
-        CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-            contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
-        ),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,

@@ -296,7 +296,7 @@ enum class NodeDetailScreen(
         Res.string.host,
         NodeDetailRoute.HostMetricsLog::class,
         Res.drawable.ic_memory,
-        { metricsVM, onNavigateUp -> HostMetricsLogScreen(metricsVM, onNavigateUp) },
+        { metricsVM, onNavigateUp -> HostMetricsLogScreen(viewModel = metricsVM, onNavigateUp = onNavigateUp) },
     ),
     PAX(
         Res.string.pax,

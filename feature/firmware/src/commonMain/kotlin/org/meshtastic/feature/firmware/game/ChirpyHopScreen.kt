@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CenterAlignedTopAppBar
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -46,7 +45,6 @@ import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.core.ui.util.KeepScreenOn
 
 /** Chirpy Hop with no update attached, opened from Settings. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ChirpyHopScreen(viewModel: ChirpyHopViewModel, onNavigateUp: () -> Unit, modifier: Modifier = Modifier) {
     val bestScore by viewModel.bestScore.collectAsStateWithLifecycle()

@@ -36,6 +36,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -121,7 +122,7 @@ import kotlin.time.Instant
  * triggered via [onBeginBoxAuthoring], which hands the current draft back to the flavor's map so the user can define
  * the bounding box there; the flavor re-opens this dialog with the drawn box applied.
  */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class)
 @Suppress("LongMethod", "CyclomaticComplexMethod", "MagicNumber")
 @Composable
 fun EditWaypointDialog(
@@ -373,8 +374,12 @@ fun EditWaypointDialog(
                     horizontalArrangement = Arrangement.End,
                 ) {
                     if (waypoint.id != 0) {
-                        TextButton(onClick = { onDelete(waypointInput) }, modifier = Modifier.padding(end = 8.dp)) {
-                            Text(stringResource(Res.string.delete), color = MaterialTheme.colorScheme.error)
+                        TextButton(
+                            onClick = { onDelete(waypointInput) },
+                            modifier = Modifier.padding(end = 8.dp),
+                            colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                        ) {
+                            Text(stringResource(Res.string.delete))
                         }
                     }
                     Spacer(modifier = Modifier.weight(1f))
@@ -559,6 +564,7 @@ private fun Waypoint.normalizeGeofenceNotifications(): Waypoint = when {
  * The picker works in UTC-midnight milliseconds, so the value is converted through [TimeZone.UTC] on the way in and
  * out. Reading it back in the local zone would land on the previous day for anyone west of Greenwich.
  */
+// DatePickerDialog is still experimental in Material3.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ExpiryDatePickerDialog(initial: LocalDateTime, onPick: (LocalDate) -> Unit, onDismiss: () -> Unit) {
@@ -591,7 +597,6 @@ private fun ExpiryDatePickerDialog(initial: LocalDateTime, onPick: (LocalDate) -
  * `is24Hour` is left to [rememberTimePickerState], whose default resolves the platform's own clock preference — which
  * is what `android.text.format.DateFormat.is24HourFormat` used to supply here, and what made this Android-only.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ExpiryTimePickerDialog(initial: LocalDateTime, onPick: (Int, Int) -> Unit, onDismiss: () -> Unit) {
     val state = rememberTimePickerState(initialHour = initial.hour, initialMinute = initial.minute)

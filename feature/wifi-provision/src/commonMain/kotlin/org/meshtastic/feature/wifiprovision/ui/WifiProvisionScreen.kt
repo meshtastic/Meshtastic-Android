@@ -55,7 +55,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CenterAlignedTopAppBar
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -195,11 +194,11 @@ import org.meshtastic.feature.wifiprovision.model.WifiNetwork
 
 private const val NETWORK_LIST_MAX_HEIGHT_DP = 240
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Suppress("LongMethod")
 @Composable
 fun WifiProvisionScreen(
     onNavigateUp: () -> Unit,
+    modifier: Modifier = Modifier,
     address: String? = null,
     viewModel: WifiProvisionViewModel = koinViewModel(),
 ) {
@@ -214,6 +213,7 @@ fun WifiProvisionScreen(
     LaunchedEffect(viewModel, address) { viewModel.open(address) }
 
     WifiProvisionScreenContent(
+        modifier = modifier,
         uiState = uiState,
         picksDevice = viewModel.picksDevice,
         snackbarHostState = snackbarHostState,
@@ -286,15 +286,16 @@ internal class WifiProvisionActions(
 /** One width for every state: wider windows get a column, not lines of more than 70 characters. */
 private val ContentMaxWidth = 560.dp
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun WifiProvisionScreenContent(
     uiState: WifiProvisionUiState,
     picksDevice: Boolean,
     snackbarHostState: SnackbarHostState,
     actions: WifiProvisionActions,
+    modifier: Modifier = Modifier,
 ) {
     Scaffold(
+        modifier = modifier,
         topBar = {
             CenterAlignedTopAppBar(
                 title = { Text(stringResource(Res.string.wifi_provisioning)) },
@@ -394,7 +395,6 @@ private fun ProgressSlot(visible: Boolean) {
 private fun LinkAddressNotice() {
     Card(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-        shape = MaterialTheme.shapes.medium,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
     ) {
         Text(
@@ -476,7 +476,7 @@ internal fun ScanningBleContent(errorMessage: String? = null, onRetry: () -> Uni
             Spacer(Modifier.height(16.dp))
             FilledTonalButton(onClick = onRetry) { Text(stringResource(Res.string.retry)) }
         } else {
-            LoadingIndicator(modifier = Modifier.size(48.dp))
+            LoadingIndicator()
             Spacer(Modifier.height(24.dp))
             Text(stringResource(Res.string.wifi_provision_scanning_ble), style = MaterialTheme.typography.bodyLarge)
         }
@@ -615,11 +615,7 @@ internal fun DeviceRow(device: DiscoveredDevice, showAddress: Boolean, onClick: 
             null
         },
         leadingContent = {
-            Icon(
-                MeshtasticIcons.Bluetooth,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Icon(MeshtasticIcons.Bluetooth, contentDescription = null)
         },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         modifier =
@@ -771,7 +767,7 @@ internal fun DeviceFoundContent(
 @Composable
 internal fun ScanningNetworksContent() {
     CenteredStatusContent {
-        LoadingIndicator(modifier = Modifier.size(48.dp))
+        LoadingIndicator()
         Spacer(Modifier.height(24.dp))
         Text(stringResource(Res.string.wifi_provision_scanning_wifi), style = MaterialTheme.typography.bodyLarge)
     }
@@ -830,9 +826,9 @@ internal fun ConnectedContent(
             if (isScanning) {
                 LoadingIndicator(modifier = Modifier.size(18.dp))
             } else {
-                Icon(MeshtasticIcons.Wifi, contentDescription = null, modifier = Modifier.size(18.dp))
+                Icon(MeshtasticIcons.Wifi, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
             }
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(ButtonDefaults.IconSpacing))
             Text(
                 if (isScanning) {
                     stringResource(Res.string.wifi_provision_scanning_wifi)
@@ -947,11 +943,15 @@ internal fun ConnectedContent(
             ) {
                 if (isProvisioning) {
                     LoadingIndicator(modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
+                    Spacer(Modifier.width(ButtonDefaults.IconSpacing))
                     Text(stringResource(Res.string.wifi_provision_sending_credentials))
                 } else {
-                    Icon(MeshtasticIcons.Wifi, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
+                    Icon(
+                        MeshtasticIcons.Wifi,
+                        contentDescription = null,
+                        modifier = Modifier.size(ButtonDefaults.IconSize),
+                    )
+                    Spacer(Modifier.width(ButtonDefaults.IconSpacing))
                     Text(stringResource(Res.string.apply))
                 }
             }
@@ -1040,9 +1040,9 @@ private fun ProvisionSuccessContent(ipAddress: String?, onDone: () -> Unit) {
                     Icon(
                         imageVector = MeshtasticIcons.Serial,
                         contentDescription = null,
-                        modifier = Modifier.size(18.dp),
+                        modifier = Modifier.size(ButtonDefaults.IconSize),
                     )
-                    Spacer(Modifier.width(8.dp))
+                    Spacer(Modifier.width(ButtonDefaults.IconSpacing))
                     Text(stringResource(Res.string.wifi_provision_success_open_ssh))
                 }
                 Text(
@@ -1086,15 +1086,11 @@ internal fun NetworkRow(network: WifiNetwork, isSelected: Boolean, onClick: () -
         headlineContent = { Text(network.ssid) },
         supportingContent = { Text(stringResource(Res.string.wifi_provision_signal_strength, network.signalStrength)) },
         leadingContent = {
-            Icon(MeshtasticIcons.Wifi, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Icon(MeshtasticIcons.Wifi, contentDescription = null)
         },
         trailingContent = {
             if (network.isProtected) {
-                Icon(
-                    MeshtasticIcons.Lock,
-                    contentDescription = stringResource(Res.string.password),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Icon(MeshtasticIcons.Lock, contentDescription = stringResource(Res.string.password))
             }
         },
         colors = ListItemDefaults.colors(containerColor = containerColor),
@@ -1118,7 +1114,6 @@ private const val MPWRD_LOGO_SIZE_DP = 40
 internal fun MpwrdDisclaimerBanner() {
     Card(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-        shape = MaterialTheme.shapes.medium,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
     ) {
         Row(

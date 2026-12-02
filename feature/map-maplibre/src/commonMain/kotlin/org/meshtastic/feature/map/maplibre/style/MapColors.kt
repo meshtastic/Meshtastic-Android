@@ -17,6 +17,7 @@
 package org.meshtastic.feature.map.maplibre.style
 
 import androidx.compose.ui.graphics.Color
+import org.meshtastic.core.ui.theme.DiscoveryMapColors
 
 /**
  * Colours shared across the MapLibre map surfaces.
@@ -33,14 +34,14 @@ internal object MapColors {
     val Highlight = Color(0xFFFF8C00)
 
     /** A node the scanner heard itself. The same green the Google discovery map uses. */
-    val DiscoveryDirect = Color(0xFF4CAF50)
+    val DiscoveryDirect = DiscoveryMapColors.DirectNode
 
     /**
      * A node that reached the scanner through the mesh. Blue, as on the Google discovery map — the distinction is the
      * point of the screen, so it belongs on the markers and not only on the links.
      */
-    val DiscoveryMesh = Color(0xFF2196F3)
+    val DiscoveryMesh = DiscoveryMapColors.MeshNode
 
     /** The scanner itself. */
-    val DiscoveryUser = Color(0xFFFF9800)
+    val DiscoveryUser = DiscoveryMapColors.UserPosition
 }

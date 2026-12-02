@@ -179,7 +179,7 @@ fun LogcatContent(modifier: Modifier = Modifier) {
                             style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
                             modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
                         )
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        HorizontalDivider()
                     }
                 }
             }

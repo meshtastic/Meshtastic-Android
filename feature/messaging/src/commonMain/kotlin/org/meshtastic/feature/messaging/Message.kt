@@ -19,7 +19,6 @@
 package org.meshtastic.feature.messaging
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
@@ -153,7 +152,6 @@ private const val COUNTER_VISIBLE_WITHIN_BYTES = 20
  * @param onNavigateBack Callback to navigate back from this screen.
  */
 @Suppress("LongMethod", "CyclomaticComplexMethod")
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun MessageScreen(
     contactKey: String,
@@ -163,6 +161,7 @@ fun MessageScreen(
     navigateToQuickChatOptions: () -> Unit,
     navigateToFilterSettings: () -> Unit,
     onNavigateBack: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val coroutineScope = rememberCoroutineScope()
     val clipboardManager = LocalClipboard.current
@@ -414,7 +413,7 @@ fun MessageScreen(
         }
 
     Scaffold(
-        modifier = Modifier.fillMaxSize(),
+        modifier = modifier.fillMaxSize(),
         topBar = {
             if (inSelectionMode) {
                 ActionModeTopBar(
@@ -573,7 +572,12 @@ fun MessageScreen(
             )
             // Show FAB if we can scroll towards the newest messages (index 0).
             if (listState.canScrollBackward) {
-                ScrollToBottomFab(coroutineScope, listState, unreadCount, newestUnreadSender)
+                ScrollToBottomFab(
+                    coroutineScope = coroutineScope,
+                    listState = listState,
+                    unreadCount = unreadCount,
+                    newestUnreadSender = newestUnreadSender,
+                )
             }
         }
     }
@@ -762,7 +766,6 @@ private fun remapBoundary(
  * it the latest node names. A fresh instance while the field is focused restarts the IME session, which on Android
  * hides and re-shows the keyboard.
  */
-@OptIn(ExperimentalFoundationApi::class)
 private fun mentionOutputTransformation(candidatesById: () -> Map<String, MentionCandidate>) = OutputTransformation {
     val source = toString()
     // Fast path: plain text with no mention tokens or markdown delimiters — skip all scanning.
@@ -1011,7 +1014,7 @@ private fun MentionSuggestions(suggestions: List<MentionCandidate>, onPick: (Men
     Surface(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
         tonalElevation = 3.dp,
-        shape = RoundedCornerShape(12.dp),
+        shape = MaterialTheme.shapes.medium,
     ) {
         Column {
             suggestions.forEach { candidate ->

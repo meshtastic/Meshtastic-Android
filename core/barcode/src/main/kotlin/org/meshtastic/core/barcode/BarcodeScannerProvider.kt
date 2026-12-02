@@ -103,7 +103,7 @@ fun rememberBarcodeScanner(onResult: (String?) -> Unit): BarcodeScanner {
 
     if (showPermissionRecovery) {
         Dialog(onDismissRequest = { showPermissionRecovery = false }) {
-            Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surface) {
+            Surface(shape = MaterialTheme.shapes.large) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     // Heading gives screen readers context for the standalone dialog (unlike the in-sheet Compass
                     // card).

@@ -150,7 +150,6 @@ fun CompassSheetContent(
                             altitude = altitude,
                             system = uiState.displayUnits,
                             suffix = stringResource(Res.string.elevation_suffix),
-                            contentColor = MaterialTheme.colorScheme.onSurface,
                         )
                     }
                 }

@@ -19,7 +19,6 @@
 package org.meshtastic.feature.node.metrics
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -111,13 +110,12 @@ import org.meshtastic.proto.RouteDiscovery
  * round-trip duration over time. Supports time-frame filtering, chart expand/collapse, and card-to-chart
  * synchronisation.
  */
-@OptIn(ExperimentalFoundationApi::class)
-@Suppress("LongMethod", "CyclomaticComplexMethod", "UnusedParameter")
+@Suppress("LongMethod", "CyclomaticComplexMethod")
 @Composable
 fun TracerouteLogScreen(
-    modifier: Modifier = Modifier,
     viewModel: MetricsViewModel,
     onNavigateUp: () -> Unit,
+    modifier: Modifier = Modifier,
     onViewOnMap: (requestId: Int, responseLogUuid: String) -> Unit = { _, _ -> },
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -172,6 +170,7 @@ fun TracerouteLogScreen(
         }
 
     BaseMetricScreen(
+        modifier = modifier,
         onNavigateUp = onNavigateUp,
         telemetryType = null,
         titleRes = Res.string.traceroute_log,
@@ -262,7 +261,6 @@ fun TracerouteLogScreen(
 
 /** A selectable card summarising a single traceroute request/response pair. */
 @Composable
-@OptIn(ExperimentalFoundationApi::class)
 private fun TracerouteCard(
     point: TraceroutePoint,
     requestState: TracerouteRequestState?,

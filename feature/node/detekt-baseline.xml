@@ -8,13 +8,11 @@
     <ID>ComposableParamOrder:EnvironmentCharts.kt:@Suppress("LongMethod", "CyclomaticComplexMethod") @Composable fun EnvironmentMetricsChart</ID>
     <ID>ComposableParamOrder:HostMetricsChart.kt:@Suppress("LongMethod", "CyclomaticComplexMethod") @Composable internal fun HostMetricsChart</ID>
     <ID>ComposableParamOrder:HostMetricsLog.kt:@Composable fun LogLine</ID>
-    <ID>ComposableParamOrder:NeighborInfoLog.kt:@OptIn(ExperimentalFoundationApi::class) @Suppress("LongMethod", "CyclomaticComplexMethod") @Composable fun NeighborInfoLogScreen</ID>
     <ID>ComposableParamOrder:NodeDetailScreens.kt:@Composable fun NodeDetailScreen</ID>
     <ID>ComposableParamOrder:PaxMetrics.kt:@Suppress("LongMethod") @Composable private fun PaxMetricsChart</ID>
     <ID>ComposableParamOrder:PowerMetrics.kt:@Suppress("LongMethod") @Composable private fun PowerMetricsChart</ID>
     <ID>ComposableParamOrder:SignalMetrics.kt:@Suppress("LongMethod", "CyclomaticComplexMethod") @Composable private fun SignalMetricsChart</ID>
     <ID>ComposableParamOrder:TracerouteChart.kt:@Suppress("LongMethod", "CyclomaticComplexMethod") @Composable internal fun TracerouteMetricsChart</ID>
-    <ID>ComposableParamOrder:TracerouteLog.kt:@OptIn(ExperimentalFoundationApi::class) @Suppress("LongMethod", "CyclomaticComplexMethod", "UnusedParameter") @Composable fun TracerouteLogScreen</ID>
     <ID>ComposableParamOrder:TracerouteMapScreen.kt:@Composable private fun TracerouteNodeCount</ID>
     <ID>ContentSlotReused:BaseMetricChart.kt:chartPart: @Composable (Modifier) -> Unit</ID>
     <ID>ContentSlotReused:BaseMetricChart.kt:listPart: @Composable (Modifier) -> Unit</ID>
@@ -31,8 +29,6 @@
     <ID>ModifierMissing:CommonCharts.kt:@Composable fun LegendIndicator</ID>
     <ID>ModifierMissing:DeviceMetrics.kt:@Suppress("LongMethod") @Composable fun DeviceMetricsScreen</ID>
     <ID>ModifierMissing:EnvironmentMetrics.kt:@Composable fun EnvironmentMetricsScreen</ID>
-    <ID>ModifierMissing:HostMetricsLog.kt:@OptIn(ExperimentalFoundationApi::class) @Suppress("LongMethod") @Composable fun HostMetricsLogScreen</ID>
-    <ID>ModifierMissing:LinkedCoordinatesItem.kt:@OptIn(ExperimentalFoundationApi::class) @Composable fun LinkedCoordinatesItem</ID>
     <ID>ModifierMissing:MetricLogComponents.kt:@Composable fun DeleteItem</ID>
     <ID>ModifierMissing:PaxMetrics.kt:@Composable @Suppress("MagicNumber", "LongMethod") fun PaxMetricsScreen</ID>
     <ID>ModifierMissing:PaxMetrics.kt:@Composable fun PaxMetricsItem</ID>

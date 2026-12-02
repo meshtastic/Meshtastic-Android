@@ -30,7 +30,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -251,8 +251,9 @@ internal fun EditQuickChatDialog(
                             onDelete(actionInput)
                             onDismiss()
                         },
+                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
                     ) {
-                        Text(text = stringResource(Res.string.delete), color = MaterialTheme.colorScheme.error)
+                        Text(text = stringResource(Res.string.delete))
                     }
                 }
             }
@@ -297,7 +298,7 @@ internal fun QuickChatItem(
     modifier: Modifier = Modifier,
     onEdit: (QuickChatAction) -> Unit = {},
 ) {
-    Card(modifier = modifier.fillMaxWidth().padding(8.dp), shape = RoundedCornerShape(12.dp)) {
+    Card(modifier = modifier.fillMaxWidth().padding(8.dp)) {
         ListItem(
             leadingContent = {
                 if (action.mode == QuickChatAction.Mode.Instant) {

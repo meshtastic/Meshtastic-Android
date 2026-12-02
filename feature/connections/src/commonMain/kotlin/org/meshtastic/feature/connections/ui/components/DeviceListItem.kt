@@ -16,7 +16,6 @@
  */
 package org.meshtastic.feature.connections.ui.components
 
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -75,7 +74,6 @@ import kotlin.time.Duration.Companion.seconds
 
 private val RSSI_UPDATE_RATE = 2.seconds
 
-@OptIn(ExperimentalFoundationApi::class)
 @Suppress("LongMethod", "CyclomaticComplexMethod")
 @Composable
 fun DeviceListItem(

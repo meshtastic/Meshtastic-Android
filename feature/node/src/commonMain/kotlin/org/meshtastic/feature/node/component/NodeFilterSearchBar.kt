@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentHeight
@@ -164,7 +163,6 @@ private fun NodeSortButton(
         Icon(
             imageVector = MeshtasticIcons.Sort,
             contentDescription = stringResource(Res.string.node_sort_button),
-            modifier = Modifier.heightIn(max = 48.dp),
             tint = MaterialTheme.colorScheme.onSurface,
         )
     }
@@ -172,7 +170,7 @@ private fun NodeSortButton(
     DropdownMenu(
         expanded = expanded,
         onDismissRequest = { expanded = false },
-        modifier = Modifier.background(MaterialTheme.colorScheme.background.copy(alpha = 1f)),
+        modifier = Modifier.background(MaterialTheme.colorScheme.background),
     ) {
         DropdownMenuGroup(shapes = MenuDefaults.groupShapes()) {
             DropdownMenuTitle(text = stringResource(Res.string.node_sort_title))

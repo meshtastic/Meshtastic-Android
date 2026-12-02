@@ -17,7 +17,6 @@
 package org.meshtastic.feature.settings.debugging
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -246,7 +245,6 @@ private fun WedgeDecorations(wedges: List<Wedge>, enabled: Boolean, onEvent: (In
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun OkDisc(enabled: Boolean, haptics: HapticFeedback, onSelect: () -> Unit, onSelectLong: () -> Unit) {
     Box(

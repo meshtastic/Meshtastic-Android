@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
@@ -112,11 +113,12 @@ fun WaypointInfoDialog(
             {
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     if (onDeleteForMe != null) {
-                        TextButton(onClick = onDeleteForMe) {
-                            Text(
-                                text = stringResource(Res.string.delete_for_me),
-                                color = MaterialTheme.colorScheme.error,
-                            )
+                        TextButton(
+                            onClick = onDeleteForMe,
+                            colors =
+                            ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                        ) {
+                            Text(text = stringResource(Res.string.delete_for_me))
                         }
                     }
                     if (onEdit != null) {

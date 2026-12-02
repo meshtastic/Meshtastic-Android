@@ -113,7 +113,6 @@ private val DWELL_OPTIONS = listOf(1, 5, 15, 30, 45, 60, 90, 120, 180)
 
 /** Main scan screen for the Local Mesh Discovery feature. */
 @Suppress("LongMethod")
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DiscoveryScanScreen(
     viewModel: DiscoveryViewModel,

@@ -30,7 +30,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -97,9 +96,6 @@ private fun AvailableFab(onClick: () -> Unit, modifier: Modifier = Modifier) {
     FloatingActionButton(
         onClick = onClick,
         modifier = modifier.scale(scale),
-        containerColor = MaterialTheme.colorScheme.primaryContainer,
-        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-        elevation = FloatingActionButtonDefaults.elevation(),
     ) {
         Image(
             painter = painterResource(CoreRes.drawable.img_chirpy),
@@ -158,7 +154,6 @@ private fun DownloadingFab(readiness: ModelReadiness.Downloading, onClick: () ->
         onClick = onClick,
         modifier = modifier,
         containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-        contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
     ) {
         Box(contentAlignment = Alignment.Center) {
             if (targetProgress > 0f) {

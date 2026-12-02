@@ -16,7 +16,6 @@
  */
 package org.meshtastic.feature.node.component
 
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -113,7 +112,6 @@ internal fun InfoItem(
 }
 
 /** [InfoItem] with the leading glyph as a slot, for a composite icon that is not a single [ImageVector]. */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun InfoItem(
     label: String,

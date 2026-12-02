@@ -158,9 +158,9 @@ fun DebugSearchState(
     val colorScheme = MaterialTheme.colorScheme
     var customFilterText by rememberSaveable { mutableStateOf("") }
 
-    Column(modifier = modifier.background(color = colorScheme.background.copy(alpha = 1.0f)).padding(8.dp)) {
+    Column(modifier = modifier.background(color = colorScheme.background).padding(8.dp)) {
         Row(
-            modifier = Modifier.fillMaxWidth().background(colorScheme.background.copy(alpha = 1.0f)),
+            modifier = Modifier.fillMaxWidth().background(colorScheme.background),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -182,11 +182,10 @@ fun DebugSearchState(
                 modifier = Modifier,
             )
             onExportLogs?.let { onExport ->
-                IconButton(onClick = onExport, modifier = Modifier) {
+                IconButton(onClick = onExport) {
                     Icon(
                         imageVector = MeshtasticIcons.FileDownload,
                         contentDescription = stringResource(Res.string.debug_logs_export),
-                        modifier = Modifier.size(24.dp),
                     )
                 }
             }
