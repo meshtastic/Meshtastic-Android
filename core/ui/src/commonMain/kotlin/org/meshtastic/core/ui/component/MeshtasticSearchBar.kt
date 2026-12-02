@@ -48,6 +48,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -62,6 +63,8 @@ import org.meshtastic.core.ui.icon.ArrowBack
 import org.meshtastic.core.ui.icon.Close
 import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.core.ui.icon.Search
+import org.meshtastic.core.ui.util.LocalTvMode
+import org.meshtastic.core.ui.util.verticalDpadMovesFocus
 
 /** Appended to the caller's tag for the field the expanded overlay shows, so a test can target one of the two. */
 const val SEARCH_BAR_EXPANDED_TAG_SUFFIX = "Expanded"
@@ -110,7 +113,8 @@ fun SearchBarState.collapseThen(scope: CoroutineScope, action: () -> Unit) {
  * @param scrollBehavior lets the bar react to the content scrolling under it; see
  *   [SearchBarDefaults.enterAlwaysSearchBarScrollBehavior].
  * @param trailingActions extra icons after the clear button, for controls that belong to the search itself (a sort
- *   menu, a filter menu). They render in the collapsed and expanded field alike.
+ *   menu, a filter menu). They render in the collapsed and expanded field alike, except on a TV, where they sit beside
+ *   the collapsed bar so the D-pad can reach them.
  * @param expandedContent the results shown under the field once expanded.
  * @param searchBarState the bar's expansion; a caller whose results navigate hoists it and opens them through
  *   [collapseThen].
@@ -152,6 +156,8 @@ fun MeshtasticSearchBar(
         snapshotFlow { textFieldState.text.toString() }.collect { latestOnQueryChange(it) }
     }
 
+    // D-pad search never enters a field's trailing icon, so on a TV the actions sit beside the bar instead.
+    val tvMode = LocalTvMode.current
     val inputField: @Composable (String) -> Unit = { tag ->
         SearchInputField(
             textFieldState = textFieldState,
@@ -159,7 +165,7 @@ fun MeshtasticSearchBar(
             placeholder = placeholder,
             clearDescription = clearDescription,
             testTag = tag,
-            trailingActions = trailingActions,
+            trailingActions = if (tvMode) ({}) else trailingActions,
         )
     }
 
@@ -167,7 +173,22 @@ fun MeshtasticSearchBar(
         modifier.fillMaxWidth().let { base ->
             scrollBehavior?.let { behavior -> with(behavior) { base.searchBarScrollBehavior() } } ?: base
         }
-    SearchBar(state = searchBarState, inputField = { inputField(inputFieldTag) }, modifier = barModifier)
+    if (tvMode) {
+        // The collapsed field turns D-pad Down into "expand", which would trap focus above the list it filters.
+        Row(
+            modifier = barModifier.verticalDpadMovesFocus(enabled = true, LocalFocusManager.current),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            SearchBar(
+                state = searchBarState,
+                inputField = { inputField(inputFieldTag) },
+                modifier = Modifier.weight(1f),
+            )
+            trailingActions()
+        }
+    } else {
+        SearchBar(state = searchBarState, inputField = { inputField(inputFieldTag) }, modifier = barModifier)
+    }
 
     val expandedTag = inputFieldTag + SEARCH_BAR_EXPANDED_TAG_SUFFIX
     // Material docks the expanded bar on medium and larger windows and only goes full-screen on compact ones. The

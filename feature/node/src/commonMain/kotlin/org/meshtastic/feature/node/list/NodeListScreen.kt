@@ -97,6 +97,7 @@ import org.meshtastic.core.ui.icon.NoDevice
 import org.meshtastic.core.ui.icon.Nodes
 import org.meshtastic.core.ui.icon.SignalOff
 import org.meshtastic.core.ui.theme.StatusColors.StatusOrange
+import org.meshtastic.core.ui.util.LocalTvMode
 import org.meshtastic.core.ui.util.parseDeepLinkOrInvalid
 import org.meshtastic.feature.node.component.DisplayNameDialog
 import org.meshtastic.feature.node.component.LocalNodeContextMenu
@@ -363,7 +364,9 @@ fun NodeListScreen(
             )
         },
     ) { contentPadding ->
-        Box(modifier = Modifier.fillMaxSize().padding(contentPadding).focusable()) {
+        // On a TV this catch-all focus target would swallow the D-pad before it reaches a node row.
+        val listFocus = if (LocalTvMode.current) Modifier else Modifier.focusable()
+        Box(modifier = Modifier.fillMaxSize().padding(contentPadding).then(listFocus)) {
             LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
                 stickyHeader {
                     val animatedAlpha by

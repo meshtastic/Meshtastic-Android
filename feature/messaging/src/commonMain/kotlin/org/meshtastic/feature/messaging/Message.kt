@@ -530,7 +530,9 @@ fun MessageScreen(
             }
         },
     ) { paddingValues ->
-        Box(Modifier.fillMaxSize().padding(paddingValues).focusable()) {
+        // On a TV this catch-all focus target would swallow the D-pad before it reaches a message.
+        val listFocus = if (LocalTvMode.current) Modifier else Modifier.focusable()
+        Box(Modifier.fillMaxSize().padding(paddingValues).then(listFocus)) {
             MessageListPaged(
                 modifier = Modifier.fillMaxSize(),
                 listState = listState,
