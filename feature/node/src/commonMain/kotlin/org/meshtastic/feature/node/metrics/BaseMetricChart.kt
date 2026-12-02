@@ -82,7 +82,6 @@ import org.meshtastic.core.ui.icon.BarChart
 import org.meshtastic.core.ui.icon.Info
 import org.meshtastic.core.ui.icon.List
 import org.meshtastic.core.ui.icon.MeshtasticIcons
-import org.meshtastic.core.ui.icon.Refresh
 import org.meshtastic.core.ui.icon.Save
 
 /** Minimum x-step (in seconds) to prevent the default GCD from producing a value of 1 with irregular timestamps. */
@@ -350,12 +349,10 @@ fun <T> BaseMetricScreen(
                         }
                     }
                     if (telemetryType != null) {
-                        IconButton(
+                        RequestTelemetryButton(
                             onClick = { onRequestTelemetry?.invoke() },
                             modifier = Modifier.testTag("refresh_button"),
-                        ) {
-                            Icon(imageVector = MeshtasticIcons.Refresh, contentDescription = null)
-                        }
+                        )
                     }
                 },
                 onClickChip = {},

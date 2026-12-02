@@ -431,6 +431,7 @@
     <string name="debug_filter_included">Filter included</string>
     <string name="debug_filter_preset_title">Preset Filters</string>
     <string name="debug_filters">Filters</string>
+    <string name="debug_log_settings">Log settings</string>
     <string name="debug_logcat_empty">No app logs to show</string>
     <string name="debug_logcat_refresh">Refresh</string>
     <string name="debug_logs_export">Export Logs</string>
@@ -2061,9 +2062,12 @@
     <string name="request_host_metrics">Host Metrics</string>
     <string name="request_local_stats">Local Stats</string>
     <string name="request_metadata">Metadata</string>
+    <string name="request_neighbor_info">Request Neighbor Info</string>
     <string name="request_pax_metrics">Pax Metrics</string>
+    <string name="request_position">Request Position</string>
     <string name="request_power_metrics">Power Metrics</string>
     <string name="request_telemetry">Request Telemetry</string>
+    <string name="request_traceroute">Request Traceroute</string>
     <string name="request_user_info">Request User Info</string>
     <string name="requesting_from">Requesting %1$s from %2$s</string>
     <string name="requesting_neighbor_info_from">Requesting neighbor info from %1$s. It only answers if its Neighbor Info module is enabled.</string>

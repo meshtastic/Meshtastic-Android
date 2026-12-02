@@ -44,7 +44,6 @@ import org.meshtastic.core.ui.icon.CenterFocusStrong
 import org.meshtastic.core.ui.icon.Delete
 import org.meshtastic.core.ui.icon.FileDownload
 import org.meshtastic.core.ui.icon.MeshtasticIcons
-import org.meshtastic.core.ui.icon.Refresh
 import org.meshtastic.core.ui.util.LocalNodeTrackMapProvider
 import org.meshtastic.core.ui.util.rememberSaveFileLauncher
 
@@ -96,9 +95,7 @@ fun PositionLogScreen(
                 ClearPositionTrackButton(onConfirm = { viewModel.clearPosition() })
             }
             if (!state.isLocal) {
-                IconButton(onClick = { viewModel.requestPosition() }) {
-                    Icon(imageVector = MeshtasticIcons.Refresh, contentDescription = null)
-                }
+                RequestPositionButton(onClick = { viewModel.requestPosition() })
             }
         },
         chartPart = { modifier, selectedX, _, onPointSelected ->

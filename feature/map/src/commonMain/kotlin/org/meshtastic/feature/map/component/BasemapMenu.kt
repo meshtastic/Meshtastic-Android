@@ -24,9 +24,10 @@ import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import org.jetbrains.compose.resources.stringResource
-import org.meshtastic.core.resources.Res
-import org.meshtastic.core.resources.selected_map_type
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import org.meshtastic.core.ui.icon.Check
 import org.meshtastic.core.ui.icon.MeshtasticIcons
 
@@ -73,9 +74,14 @@ private fun BasemapMenuItem(choice: BasemapChoice, selected: Boolean, onClick: (
     DropdownMenuItem(
         text = { Text(text = choice.label) },
         onClick = onClick,
+        modifier =
+        Modifier.semantics {
+            role = Role.RadioButton
+            this.selected = selected
+        },
         trailingIcon =
         if (selected) {
-            { Icon(MeshtasticIcons.Check, contentDescription = stringResource(Res.string.selected_map_type)) }
+            { Icon(MeshtasticIcons.Check, contentDescription = null) }
         } else {
             null
         },
