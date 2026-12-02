@@ -17,10 +17,9 @@
 package org.meshtastic.feature.node.metrics
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandHorizontally
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkHorizontally
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -41,6 +40,7 @@ import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.material3.adaptive.layout.calculatePaneScaffoldDirective
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -49,6 +49,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -88,9 +89,11 @@ import org.meshtastic.core.ui.icon.Info
 import org.meshtastic.core.ui.icon.List
 import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.core.ui.icon.Save
+import kotlin.math.roundToInt
 
 /** Minimum x-step (in seconds) to prevent the default GCD from producing a value of 1 with irregular timestamps. */
 private const val MIN_X_STEP_SECONDS = 60.0
+private const val STACKED_CHART_FRACTION = 0.45f
 
 /**
  * A generic chart host for Meshtastic metric charts. Handles common boilerplate for markers, scrolling, and point
@@ -254,22 +257,26 @@ private fun MetricPanes(
             }
         }
     } else {
+        // The chart's height animates and the weighted list takes what is left; a weighted AnimatedVisibility could
+        // not shrink, so the panes snapped to an even split and then jumped.
+        val chartFraction =
+            animateFloatAsState(
+                targetValue = if (isChartExpanded) 1f else STACKED_CHART_FRACTION,
+                animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
+            )
+        val showList by remember(isChartExpanded) { derivedStateOf { !isChartExpanded || chartFraction.value < 1f } }
         Column(modifier = modifier.fillMaxSize()) {
             chartPart(
-                if (isChartExpanded) {
-                    Modifier.fillMaxWidth().weight(1f)
-                } else {
-                    Modifier.fillMaxWidth().fillMaxHeight(fraction = 0.45f)
+                Modifier.fillMaxWidth().layout { measurable, constraints ->
+                    val height =
+                        (constraints.maxHeight * chartFraction.value)
+                            .roundToInt()
+                            .coerceIn(constraints.minHeight, constraints.maxHeight)
+                    val placeable = measurable.measure(constraints.copy(minHeight = height, maxHeight = height))
+                    layout(placeable.width, placeable.height) { placeable.place(0, 0) }
                 },
             )
-            AnimatedVisibility(
-                visible = !isChartExpanded,
-                modifier = Modifier.fillMaxWidth().weight(1f),
-                enter = expandVertically(MaterialTheme.motionScheme.defaultSpatialSpec()),
-                exit = shrinkVertically(MaterialTheme.motionScheme.defaultSpatialSpec()),
-            ) {
-                listPart(Modifier.fillMaxSize())
-            }
+            if (showList) listPart(Modifier.fillMaxWidth().weight(1f))
         }
     }
 }
