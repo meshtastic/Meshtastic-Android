@@ -521,11 +521,7 @@ fun <R : Route> EntryProviderScope<NavKey>.configComposable(
         // connect-time repository snapshot, so their route refresh stays non-blocking and does not flash a 0% overlay.
         remember(viewModel, routeInfo) { viewModel.ensureLoadingForRemote().let { true } }
         LaunchedEffect(viewModel, routeInfo) { viewModel.loadConfigRoute(routeInfo) }
-        val allowCustomDurations by remember {
-            graphAccessor<FeatureSettingsCommonAccessors>().hiddenFeaturesUnlock
-        }
-            .unlocked
-            .collectAsStateWithLifecycle()
+        val allowCustomDurations by viewModel.allowCustomDurations.collectAsStateWithLifecycle()
         CompositionLocalProvider(
             LocalSettingsFieldFocus provides
                 remember { graphAccessor<FeatureSettingsCommonAccessors>().settingsFieldFocus },

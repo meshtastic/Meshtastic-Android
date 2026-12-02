@@ -23,6 +23,7 @@ import dev.zacsweers.metro.binding
 import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import org.jetbrains.compose.resources.StringResource
 import org.meshtastic.core.ble.BleScanner
+import org.meshtastic.core.common.state.LaunchOptions
 import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.model.DeviceType
 import org.meshtastic.core.network.repository.NetworkRepository
@@ -60,6 +61,7 @@ class WasmJsScannerViewModel(
     dispatchers: CoroutineDispatchers,
     uiPrefs: UiPrefs,
     firmwareRecoveryDataSource: PendingFirmwareRecoverySource,
+    launchOptions: LaunchOptions,
     bleScanner: BleScanner,
     usbScanner: WasmJsUsbScanner,
 ) : ScannerViewModel(
@@ -73,6 +75,7 @@ class WasmJsScannerViewModel(
     dispatchers,
     uiPrefs,
     firmwareRecoveryDataSource,
+    launchOptions,
     bleScanner = bleScanner,
     bluetoothSupported = DeviceType.BLE in radioInterfaceService.supportedDeviceTypes && webBluetoothAvailable(),
     usbSupported = DeviceType.USB in radioInterfaceService.supportedDeviceTypes && webSerialAvailable(),

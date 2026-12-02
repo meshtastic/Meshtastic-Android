@@ -24,18 +24,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import kotlinx.coroutines.launch
+import dev.zacsweers.metrox.viewmodel.metroViewModel
 import org.jetbrains.compose.resources.stringResource
-import org.meshtastic.core.common.di.graphAccessor
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.manage_custom_tile_sources
 import org.meshtastic.feature.map.component.CustomTileProviderManager
-import org.meshtastic.feature.map.maplibre.di.FeatureMapMaplibreCommonAccessors
-import org.meshtastic.feature.map.tiles.CustomTileProviderRepository
+import org.meshtastic.feature.map.tiles.BasemapViewModel
 
 /**
  * The basemap menu's entry for editing custom raster tile sources.
@@ -48,12 +45,12 @@ import org.meshtastic.feature.map.tiles.CustomTileProviderRepository
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun CustomTileSourcesMenuItem(modifier: Modifier = Modifier, onAddLocalMbTiles: (() -> Unit)? = null) {
-    val repository: CustomTileProviderRepository = remember {
-        graphAccessor<FeatureMapMaplibreCommonAccessors>().customTileProviderRepository
-    }
-    val scope = rememberCoroutineScope()
-    val providers by repository.getCustomTileProviders().collectAsStateWithLifecycle(emptyList())
+fun CustomTileSourcesMenuItem(
+    modifier: Modifier = Modifier,
+    viewModel: BasemapViewModel = metroViewModel(),
+    onAddLocalMbTiles: (() -> Unit)? = null,
+) {
+    val providers by viewModel.customTileProviders.collectAsStateWithLifecycle()
 
     var sheetVisible by remember { mutableStateOf(false) }
 
@@ -67,9 +64,9 @@ fun CustomTileSourcesMenuItem(modifier: Modifier = Modifier, onAddLocalMbTiles: 
         ModalBottomSheet(onDismissRequest = { sheetVisible = false }) {
             CustomTileProviderManager(
                 providers = providers,
-                onAdd = { config -> scope.launch { repository.addCustomTileProvider(config) } },
-                onUpdate = { config -> scope.launch { repository.updateCustomTileProvider(config) } },
-                onDelete = { id -> scope.launch { repository.deleteCustomTileProvider(id) } },
+                onAdd = viewModel::addCustomTileProvider,
+                onUpdate = viewModel::updateCustomTileProvider,
+                onDelete = viewModel::deleteCustomTileProvider,
                 onAddLocalMbTiles = onAddLocalMbTiles,
             )
         }

@@ -38,6 +38,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
+import org.meshtastic.core.common.state.HiddenFeaturesUnlock
 import org.meshtastic.core.domain.usecase.settings.AdminActionsUseCase
 import org.meshtastic.core.domain.usecase.settings.ExportProfileUseCase
 import org.meshtastic.core.domain.usecase.settings.ImportProfileUseCase
@@ -53,7 +54,9 @@ import org.meshtastic.core.repository.HomoglyphPrefs
 import org.meshtastic.core.repository.LocationRepository
 import org.meshtastic.core.repository.LocationService
 import org.meshtastic.core.repository.MapConsentPrefs
+import org.meshtastic.core.repository.MeshBeaconRepository
 import org.meshtastic.core.repository.MqttManager
+import org.meshtastic.core.repository.NodeManager
 import org.meshtastic.core.repository.NodeRestartTracker
 import org.meshtastic.core.repository.RadioConfigRepository
 import org.meshtastic.core.repository.SecurityKeyBackupStore
@@ -104,6 +107,10 @@ abstract class RadioConfigViewModelTestBase {
     private val uiPrefs: UiPrefs = mock(MockMode.autofill)
     protected val securityKeyBackupStore: SecurityKeyBackupStore = mock(MockMode.autofill)
     protected val snackbarManager: SnackbarManager = mock(MockMode.autofill)
+    private val nodeManager: NodeManager =
+        mock<NodeManager>(MockMode.autofill).also { every { it.connectionIdentity } returns MutableStateFlow(null) }
+    private val meshBeaconRepository: MeshBeaconRepository =
+        mock<MeshBeaconRepository>(MockMode.autofill).also { every { it.offers } returns MutableStateFlow(emptyList()) }
     private val trackerScope = CoroutineScope(SupervisorJob())
     protected val nodeRestartTracker = NodeRestartTracker(trackerScope)
 
@@ -233,6 +240,9 @@ abstract class RadioConfigViewModelTestBase {
         mqttManager = mqttManager,
         lockdownCoordinator = FakeLockdownCoordinator(),
         analytics = mock(MockMode.autofill),
+        nodeManager = nodeManager,
+        meshBeaconRepository = meshBeaconRepository,
+        hiddenFeaturesUnlock = HiddenFeaturesUnlock(),
     )
         .also { createdViewModels += it }
 

@@ -14,13 +14,20 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-package org.meshtastic.feature.node.di
+package org.meshtastic.feature.node.domain.usecase
 
-import dev.zacsweers.metro.AppScope
-import dev.zacsweers.metro.ContributesTo
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
+import org.meshtastic.core.model.EventFirmwareEdition
 import org.meshtastic.core.repository.EventFirmwareRepository
 
-@ContributesTo(AppScope::class)
-interface FeatureNodeCommonAccessors {
-    val eventFirmwareRepository: EventFirmwareRepository
+/** Serves the event editions in [editions], keyed by enum name; every other edition is unknown. */
+class FixedEventFirmwareRepository(editions: Map<String, EventFirmwareEdition> = emptyMap()) : EventFirmwareRepository {
+    private val known = MutableStateFlow(editions)
+
+    override suspend fun getEdition(editionName: String): EventFirmwareEdition? = known.value[editionName]
+
+    override fun observeEdition(editionName: String): Flow<EventFirmwareEdition?> =
+        known.map { it[editionName] }
 }

@@ -34,7 +34,6 @@ import org.meshtastic.desktop.DesktopNotificationManager
 import org.meshtastic.desktop.data.DesktopPreferencesDataSource
 import org.meshtastic.desktop.notification.NativeNotificationSender
 import org.meshtastic.feature.docs.translation.DocTranslationService
-import org.meshtastic.feature.map.layers.MapLayersManager
 import org.meshtastic.feature.messaging.translation.MessageTranslationService
 
 /** Graph entry points for the Desktop entry point, its composables and the debug MCP server. */
@@ -47,7 +46,6 @@ interface DesktopAppAccessors {
     val desktopPreferencesDataSource: DesktopPreferencesDataSource
     val buildConfigProvider: BuildConfigProvider
     val httpClient: HttpClient
-    val mapLayersManager: MapLayersManager
     val serviceRepository: ServiceRepository
     val radioController: RadioController
     val radioInterfaceService: RadioInterfaceService

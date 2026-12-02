@@ -18,19 +18,14 @@ package org.meshtastic.feature.map.maplibre.component
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import kotlinx.coroutines.flow.drop
-import kotlinx.coroutines.launch
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.zacsweers.metrox.viewmodel.metroViewModel
 import org.jetbrains.compose.resources.stringResource
-import org.meshtastic.core.common.di.graphAccessor
-import org.meshtastic.core.repository.MapPrefs
-import org.meshtastic.core.repository.MapTileProviderPrefs
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.map_tile_source
 import org.meshtastic.core.ui.icon.Map
@@ -38,12 +33,9 @@ import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.feature.map.component.BasemapChoice
 import org.meshtastic.feature.map.component.BasemapMenu
 import org.meshtastic.feature.map.component.MapButton
-import org.meshtastic.feature.map.maplibre.di.FeatureMapMaplibreCommonAccessors
 import org.meshtastic.feature.map.maplibre.style.Basemap
 import org.meshtastic.feature.map.maplibre.style.Basemaps
-
-/** A preference value that has been read from disk; distinguishes "not read yet" from a persisted null. */
-private data class Loaded<T>(val value: T)
+import org.meshtastic.feature.map.tiles.BasemapViewModel
 
 /** The basemap in use, everything selectable, and how to change it. */
 @Stable
@@ -76,50 +68,25 @@ internal class BasemapSelection(
  * away from.)
  */
 @Composable
-internal fun rememberBasemapSelection(customs: List<Basemap.Raster>): BasemapSelection? {
-    val mapPrefs: MapPrefs = remember { graphAccessor<FeatureMapMaplibreCommonAccessors>().mapPrefs }
-    val tilePrefs: MapTileProviderPrefs = remember {
-        graphAccessor<FeatureMapMaplibreCommonAccessors>().mapTileProviderPrefs
-    }
-    val scope = rememberCoroutineScope()
-
-    var styleIndex by remember { mutableStateOf<Loaded<Int>?>(null) }
-    var selectedCustomId by remember { mutableStateOf<Loaded<String?>?>(null) }
-
-    // Subscribe before reading, and drop each flow's replayed current value: it can predate the first disk read and
-    // so may still be the eager default. The awaited reads supply the initial values — re-delivering anything a
-    // dropped replay carried — and every later emission is a genuine update that overwrites them. The reads fill only
-    // a still-null slot, so they never clobber a newer collected value. Plain collect rather than a lifecycle-aware
-    // collector: drop(1) must drop only the subscription replay, and a lifecycle restart would re-drop a real value.
-    LaunchedEffect(mapPrefs, tilePrefs) {
-        launch { mapPrefs.mapStyle.drop(1).collect { styleIndex = Loaded(it) } }
-        launch { tilePrefs.selectedCustomTileProviderId.drop(1).collect { selectedCustomId = Loaded(it) } }
-        val style = Loaded(mapPrefs.awaitMapStyle())
-        val custom = Loaded(tilePrefs.awaitSelectedCustomTileProviderId())
-        if (styleIndex == null) styleIndex = style
-        if (selectedCustomId == null) selectedCustomId = custom
-    }
-
-    val loadedStyle = styleIndex
-    val loadedCustom = selectedCustomId
-    if (loadedStyle == null || loadedCustom == null) return null
+internal fun rememberBasemapSelection(
+    customs: List<Basemap.Raster>,
+    viewModel: BasemapViewModel = metroViewModel(),
+): BasemapSelection? {
+    val prefs = viewModel.selection.collectAsStateWithLifecycle().value ?: return null
 
     val current =
-        customs.firstOrNull { it.id == loadedCustom.value }
-            ?: Basemaps.all.getOrElse(loadedStyle.value) { Basemaps.default }
+        customs.firstOrNull { it.id == prefs.customTileProviderId }
+            ?: Basemaps.all.getOrElse(prefs.styleIndex) { Basemaps.default }
 
     return BasemapSelection(
         current = current,
         builtIns = Basemaps.all,
         customs = customs,
         onSelect = { chosen ->
-            scope.launch {
-                if (customs.any { it.id == chosen.id }) {
-                    tilePrefs.setSelectedCustomTileProviderId(chosen.id)
-                } else {
-                    tilePrefs.setSelectedCustomTileProviderId(null)
-                    mapPrefs.setMapStyle(Basemaps.all.indexOf(chosen))
-                }
+            if (customs.any { it.id == chosen.id }) {
+                viewModel.selectCustom(chosen.id)
+            } else {
+                viewModel.selectBuiltIn(Basemaps.all.indexOf(chosen))
             }
         },
     )

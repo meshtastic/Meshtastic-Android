@@ -27,15 +27,11 @@ import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.vectorResource
-import org.meshtastic.core.common.di.graphAccessor
 import org.meshtastic.core.model.DeviceVersion
 import org.meshtastic.core.model.FirmwareRelease
 import org.meshtastic.core.model.Node
@@ -67,7 +63,6 @@ import org.meshtastic.core.ui.theme.StatusColors.StatusGreen
 import org.meshtastic.core.ui.theme.StatusColors.StatusOrange
 import org.meshtastic.core.ui.theme.StatusColors.StatusRed
 import org.meshtastic.core.ui.theme.StatusColors.StatusYellow
-import org.meshtastic.feature.node.di.FeatureNodeCommonAccessors
 import org.meshtastic.feature.node.model.MetricsState
 import org.meshtastic.feature.node.model.NodeDetailAction
 import org.meshtastic.proto.FirmwareEdition
@@ -235,18 +230,10 @@ private fun FirmwareSection(
                         FirmwareEdition.VANILLA -> MeshtasticIcons.Icecream
                         else -> MeshtasticIcons.ForkLeft
                     }
-                val eventFirmwareRepository = remember {
-                    graphAccessor<FeatureNodeCommonAccessors>().eventFirmwareRepository
-                }
-                val displayName by
-                    produceState(edition.name, edition) {
-                        value = eventFirmwareRepository.getEdition(edition.name)?.displayName ?: edition.name
-                    }
-
                 ListItem(
                     text = stringResource(Res.string.firmware_edition),
                     leadingIcon = icon,
-                    supportingText = displayName,
+                    supportingText = metricsState.firmwareEditionDisplayName ?: edition.name,
                     copyable = true,
                     trailingIcon = null,
                 )

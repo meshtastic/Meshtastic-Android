@@ -46,6 +46,7 @@ import org.meshtastic.core.ble.BleScanner
 import org.meshtastic.core.ble.MeshtasticBleConstants
 import org.meshtastic.core.ble.NordicDfu
 import org.meshtastic.core.ble.addressOnlyBleDevice
+import org.meshtastic.core.common.state.LaunchOptions
 import org.meshtastic.core.common.util.safeCatchingAll
 import org.meshtastic.core.datastore.model.PendingFirmwareRecovery
 import org.meshtastic.core.datastore.model.RecentAddress
@@ -163,6 +164,7 @@ open class ScannerViewModel(
     private val dispatchers: CoroutineDispatchers,
     private val uiPrefs: UiPrefs,
     private val firmwareRecoveryDataSource: PendingFirmwareRecoverySource,
+    private val launchOptions: LaunchOptions,
     private val bleScanner: BleScanner? = null,
     /** False on hardware with no Bluetooth LE: the BLE pane is hidden and never selected or scanned. */
     val bluetoothSupported: Boolean = true,
@@ -175,6 +177,10 @@ open class ScannerViewModel(
     /** Set where a USB device must be requested explicitly, as with Web Serial. */
     private val usbScanner: UsbScanner? = null,
 ) : ViewModel() {
+
+    /** The debug launch switch that applies a `connections` deep link without asking. */
+    val skipDeepLinkConfirmation: Boolean
+        get() = launchOptions.skipDeepLinkConfirmation
 
     /** A card naming which transports this platform lacks and where to find them, or null when it needs none. */
     open val unsupportedTransportNotice: StringResource? = null

@@ -60,6 +60,8 @@ data class MetricsState(
     /** Whether the flasher serves a 3D model for [deviceHardware]'s hero illustration. */
     val hasDeviceModel: Boolean = false,
     val firmwareEdition: FirmwareEdition? = null,
+    /** The event edition's display name, or the enum name until the event metadata resolves. */
+    val firmwareEditionDisplayName: String? = null,
     val latestStableFirmware: FirmwareRelease = FirmwareRelease(),
     val latestAlphaFirmware: FirmwareRelease = FirmwareRelease(),
     val paxMetrics: List<MeshLog> = emptyList(),

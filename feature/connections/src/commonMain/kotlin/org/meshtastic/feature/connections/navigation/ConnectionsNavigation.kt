@@ -20,7 +20,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -33,7 +32,6 @@ import androidx.navigation3.runtime.NavKey
 import dev.zacsweers.metrox.viewmodel.metroViewModel
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
-import org.meshtastic.core.common.di.graphAccessor
 import org.meshtastic.core.common.util.CommonUri
 import org.meshtastic.core.navigation.ConnectionsRoute
 import org.meshtastic.core.navigation.DEEP_LINK_BASE_URI
@@ -55,7 +53,6 @@ import org.meshtastic.core.ui.util.rememberShowToastResource
 import org.meshtastic.feature.connections.NO_DEVICE_SELECTED
 import org.meshtastic.feature.connections.ScannerViewModel
 import org.meshtastic.feature.connections.blePairingPinFor
-import org.meshtastic.feature.connections.di.FeatureConnectionsCommonAccessors
 import org.meshtastic.feature.connections.isLinkableAddress
 import org.meshtastic.feature.connections.ui.ConnectionsScreen
 
@@ -77,7 +74,6 @@ fun EntryProviderScope<NavKey>.connectionsGraph(backStack: NavBackStack<NavKey>)
         // The debug launch switch covers the link the app was started with, never a code scanned afterwards.
         var pendingFromScan by rememberSaveable(key.address, key.pin) { mutableStateOf(false) }
         val pendingPin = blePairingPinFor(pendingAddress, pendingPinParam)
-        val launchOptions = remember { graphAccessor<FeatureConnectionsCommonAccessors>().launchOptions }
         // Not the prompt's own scope: the prompt leaves composition as soon as it is answered.
         val clipboard = LocalClipboard.current
         val scope = rememberCoroutineScope()
@@ -101,7 +97,7 @@ fun EntryProviderScope<NavKey>.connectionsGraph(backStack: NavBackStack<NavKey>)
             DeepLinkConnectPrompt(
                 address = address,
                 pin = pendingPin,
-                skipConfirmation = launchOptions.skipDeepLinkConfirmation && !pendingFromScan,
+                skipConfirmation = scanModel.skipDeepLinkConfirmation && !pendingFromScan,
                 onApply = {
                     if (it == NO_DEVICE_SELECTED) {
                         scanModel.disconnect()

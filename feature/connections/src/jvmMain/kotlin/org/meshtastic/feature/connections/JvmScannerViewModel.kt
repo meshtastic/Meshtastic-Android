@@ -21,6 +21,7 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.binding
 import dev.zacsweers.metrox.viewmodel.ViewModelKey
+import org.meshtastic.core.common.state.LaunchOptions
 import org.meshtastic.core.network.repository.NetworkRepository
 import org.meshtastic.core.repository.RadioController
 import org.meshtastic.core.repository.RadioInterfaceService
@@ -51,6 +52,7 @@ class JvmScannerViewModel(
     dispatchers: org.meshtastic.core.di.CoroutineDispatchers,
     uiPrefs: UiPrefs,
     firmwareRecoveryDataSource: PendingFirmwareRecoverySource,
+    launchOptions: LaunchOptions,
     bleScanner: org.meshtastic.core.ble.BleScanner,
 ) : ScannerViewModel(
     serviceRepository,
@@ -63,5 +65,6 @@ class JvmScannerViewModel(
     dispatchers,
     uiPrefs,
     firmwareRecoveryDataSource,
+    launchOptions,
     bleScanner,
 )

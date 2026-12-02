@@ -21,6 +21,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
+import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.testing.FakeDisplayMirrorManager
 import org.meshtastic.core.testing.FakeNodeRepository
@@ -62,6 +63,7 @@ class DisplayMirrorViewModelTest {
         nodeRepository = nodeRepository,
         adminController = radioController,
         radioConfigRepository = radioConfigRepository,
+        dispatchers = CoroutineDispatchers(testDispatcher, testDispatcher, testDispatcher),
     )
 
     private fun ourNode(display: DisplayInfo?) =

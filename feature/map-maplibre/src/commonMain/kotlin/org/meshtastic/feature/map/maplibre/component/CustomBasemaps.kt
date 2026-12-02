@@ -18,13 +18,11 @@ package org.meshtastic.feature.map.maplibre.component
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import org.meshtastic.core.common.di.graphAccessor
-import org.meshtastic.feature.map.maplibre.di.FeatureMapMaplibreCommonAccessors
+import dev.zacsweers.metrox.viewmodel.metroViewModel
 import org.meshtastic.feature.map.maplibre.style.Basemap
+import org.meshtastic.feature.map.tiles.BasemapViewModel
 import org.meshtastic.feature.map.tiles.CustomTileProviderConfig
-import org.meshtastic.feature.map.tiles.CustomTileProviderRepository
 import org.meshtastic.feature.map.tiles.RasterTileSpec
 
 /**
@@ -44,11 +42,11 @@ internal fun mbTilesUrl(absolutePath: String): String = "mbtiles://$absolutePath
  *   desktop renderer aborts the process on the native MBTiles source rather than failing softly.
  */
 @Composable
-fun customRasterBasemaps(resolveLocalArchive: (String) -> String? = { null }): List<Basemap.Raster> {
-    val tileProviders: CustomTileProviderRepository = remember {
-        graphAccessor<FeatureMapMaplibreCommonAccessors>().customTileProviderRepository
-    }
-    val configs by tileProviders.getCustomTileProviders().collectAsStateWithLifecycle(emptyList())
+fun customRasterBasemaps(
+    viewModel: BasemapViewModel = metroViewModel(),
+    resolveLocalArchive: (String) -> String? = { null },
+): List<Basemap.Raster> {
+    val configs by viewModel.customTileProviders.collectAsStateWithLifecycle()
     return configs.mapNotNull { config ->
         val tiles = config.tileUrl(resolveLocalArchive) ?: return@mapNotNull null
         Basemap.Raster(id = config.id, label = config.name, spec = RasterTileSpec(tiles = listOf(tiles)))

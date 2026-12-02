@@ -14,13 +14,17 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-package org.meshtastic.feature.connections.di
+package org.meshtastic.feature.settings.tak
 
-import dev.zacsweers.metro.AppScope
-import dev.zacsweers.metro.ContributesTo
-import org.meshtastic.core.common.state.LaunchOptions
+import dev.zacsweers.metro.Inject
+import org.meshtastic.core.common.BuildConfigProvider
+import org.meshtastic.core.takserver.TAKMeshIntegration
+import org.meshtastic.core.takserver.TakMeshTestRunner
 
-@ContributesTo(AppScope::class)
-interface FeatureConnectionsCommonAccessors {
-    val launchOptions: LaunchOptions
+/** Debug-only access to the TAK mesh self-test; the runner is built on first use so release builds never create one. */
+@Inject
+class TakMeshTestHarness(buildConfigProvider: BuildConfigProvider, private val takMeshIntegration: TAKMeshIntegration) {
+    val isDebug: Boolean = buildConfigProvider.isDebug
+
+    val runner: TakMeshTestRunner by lazy { TakMeshTestRunner(takMeshIntegration) }
 }

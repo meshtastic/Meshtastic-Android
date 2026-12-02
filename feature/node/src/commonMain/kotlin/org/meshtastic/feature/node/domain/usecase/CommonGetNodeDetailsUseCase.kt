@@ -44,6 +44,7 @@ import org.meshtastic.core.model.util.isDirectSignal
 import org.meshtastic.core.repository.DeviceHardwareRepository
 import org.meshtastic.core.repository.DeviceLinkRepository
 import org.meshtastic.core.repository.DeviceModelRepository
+import org.meshtastic.core.repository.EventFirmwareRepository
 import org.meshtastic.core.repository.FirmwareReleaseRepository
 import org.meshtastic.core.repository.MeshLogRepository
 import org.meshtastic.core.repository.NodeRepository
@@ -77,6 +78,7 @@ class CommonGetNodeDetailsUseCase(
     private val firmwareReleaseRepository: FirmwareReleaseRepository,
     private val nodeRequestActions: NodeRequestActions,
     private val localeUnitsProvider: LocaleUnitsProvider,
+    private val eventFirmwareRepository: EventFirmwareRepository,
 ) : GetNodeDetailsUseCase {
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -166,6 +168,16 @@ class CommonGetNodeDetailsUseCase(
                     .getMyNodeInfo()
                     .map { it?.firmware_edition }
                     .distinctUntilChanged()
+                    .flatMapLatest { edition ->
+                        if (edition == null) {
+                            flowOf(null)
+                        } else {
+                            eventFirmwareRepository
+                                .observeEdition(edition.name)
+                                .onStart { emit(null) }
+                                .map { EditionGroup(edition, it?.displayName ?: edition.name) }
+                        }
+                    }
                     .onStart { emit(null) },
                 // Placeholders keep the first UI emission from waiting on the firmware cache/refresh pipeline —
                 // real values land via re-emission once the repository produces them.
@@ -174,7 +186,14 @@ class CommonGetNodeDetailsUseCase(
                 nodeRequestActions.lastTracerouteTime,
                 nodeRequestActions.lastRequestNeighborTimes.map { it[nodeId] },
             ) { edition, stable, alpha, trTime, niTime ->
-                MetadataGroup(edition = edition, stable = stable, alpha = alpha, trTime = trTime, niTime = niTime)
+                MetadataGroup(
+                    edition = edition?.edition,
+                    editionName = edition?.displayName,
+                    stable = stable,
+                    alpha = alpha,
+                    trTime = trTime,
+                    niTime = niTime,
+                )
             }
 
         // 5. Requests History (we still query request logs by the target nodeId)
@@ -250,6 +269,7 @@ class CommonGetNodeDetailsUseCase(
                     neighborInfoRequests = niReqs,
                     neighborInfoResults = logs.niRes,
                     firmwareEdition = metadata.edition,
+                    firmwareEditionDisplayName = metadata.editionName,
                     latestStableFirmware = metadata.stable ?: FirmwareRelease(),
                     latestAlphaFirmware = metadata.alpha ?: FirmwareRelease(),
                 )
@@ -306,8 +326,11 @@ class CommonGetNodeDetailsUseCase(
 
     private data class IdentityGroup(val ourNode: Node?, val myInfo: MyNodeInfo?, val profile: DeviceProfile)
 
+    private data class EditionGroup(val edition: FirmwareEdition, val displayName: String)
+
     private data class MetadataGroup(
         val edition: FirmwareEdition?,
+        val editionName: String?,
         val stable: FirmwareRelease?,
         val alpha: FirmwareRelease?,
         val trTime: Long?,

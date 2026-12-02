@@ -22,9 +22,6 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -36,13 +33,10 @@ import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.withContext
 import okio.ByteString
 import org.jetbrains.compose.resources.stringResource
-import org.meshtastic.core.common.di.graphAccessor
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.mirror_device_screen
-import org.meshtastic.feature.settings.di.FeatureSettingsCommonAccessors
 import org.meshtastic.proto.DisplayFrame
 import org.meshtastic.proto.DisplayPalette
 import org.meshtastic.sdk.DisplayImage
@@ -59,15 +53,7 @@ private const val PIXELS_PER_PAGE = 8
  * recomposition.
  */
 @Composable
-internal fun MirrorFrameImage(frame: DisplayImage, palette: DisplayPalette?, modifier: Modifier = Modifier) {
-    // A palette only applies when the frame references it; otherwise render monochrome.
-    val activePalette = palette?.takeIf { frame.paletteSignature != 0 && it.signature == frame.paletteSignature }
-    // Rendered off the main thread: an 800x480 frame is tens of milliseconds. The last bitmap stays up meanwhile.
-    val dispatchers = remember { graphAccessor<FeatureSettingsCommonAccessors>().coroutineDispatchers }
-    val bitmap by
-        produceState<ImageBitmap?>(null, frame, activePalette) {
-            value = withContext(dispatchers.default) { renderFrame(frame, activePalette) }
-        }
+internal fun MirrorFrameImage(frame: DisplayImage, bitmap: ImageBitmap?, modifier: Modifier = Modifier) {
     val sizing =
         modifier
             .widthIn(max = MAX_CANVAS_WIDTH)
@@ -139,7 +125,7 @@ internal fun DisplayPalette.resolveRegions(): List<ResolvedRegion> = regions.map
     )
 }
 
-private fun renderFrame(frame: DisplayImage, palette: DisplayPalette?): ImageBitmap = when (frame.format) {
+internal fun renderFrame(frame: DisplayImage, palette: DisplayPalette?): ImageBitmap = when (frame.format) {
     DisplayFrame.Format.RGB565 -> renderRgb565Frame(frame)
     else -> renderMonoFrame(frame, palette)
 }

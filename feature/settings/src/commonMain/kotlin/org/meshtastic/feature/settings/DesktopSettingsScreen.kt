@@ -112,6 +112,7 @@ fun DesktopSettingsScreen(
     val databaseBackup = rememberDatabaseBackupActions()
     val profileTransfer = rememberDeviceProfileTransfer(radioConfigViewModel)
     val destNode by radioConfigViewModel.destNode.collectAsStateWithLifecycle()
+    val connectionIdentity by radioConfigViewModel.connectionIdentity.collectAsStateWithLifecycle()
     val localConfig by settingsViewModel.localConfig.collectAsStateWithLifecycle()
     val homoglyphEnabled by radioConfigViewModel.homoglyphEncodingEnabledFlow.collectAsStateWithLifecycle(false)
     val hiddenFeaturesUnlocked by settingsViewModel.hiddenFeaturesUnlocked.collectAsStateWithLifecycle()
@@ -173,6 +174,7 @@ fun DesktopSettingsScreen(
                 RadioConfigItemList(
                     state = state,
                     isManaged = localConfig.security?.is_managed ?: false,
+                    connectionIdentity = connectionIdentity,
                     isOtaCapable = isOtaCapable,
                     onRouteClick = { route ->
                         val navRoute =

@@ -35,7 +35,7 @@ import org.meshtastic.feature.map.kml.readKmlArchiveImages
 import org.meshtastic.feature.map.kml.readKmlDocument
 import org.meshtastic.feature.map.layers.LayerType
 import org.meshtastic.feature.map.layers.MapLayerItem
-import org.meshtastic.feature.map.layers.MapLayersManager
+import org.meshtastic.feature.map.layers.MapLayersViewModel
 import org.meshtastic.feature.map.layers.mapLayerFileSystem
 import org.meshtastic.feature.map.layers.mapLayersCacheDirectory
 import org.meshtastic.feature.map.layers.toLocalPath
@@ -48,7 +48,7 @@ import org.meshtastic.feature.map.layers.toLocalPath
  * appeared in the layers sheet, could be toggled on, and drew nothing at all.
  *
  * Common code because both MapLibre hosts need it: the F-Droid map and the desktop map render the same imported layers.
- * Reading goes through [MapLayersManager.readLayerBytes], which also covers network layers — the old Android-only
+ * Reading goes through [MapLayersViewModel.readLayerBytes], which also covers network layers — the old Android-only
  * version opened them through a ContentResolver, which cannot open `http`, so a network KML layer silently drew
  * nothing.
  *
@@ -57,7 +57,10 @@ import org.meshtastic.feature.map.layers.toLocalPath
  * given id-and-token cannot be stale, because a refresh changes the token and so changes the filename.
  */
 @Composable
-fun rememberRenderableLayers(manager: MapLayersManager, layers: List<MapLayerItem>): List<CustomLayer> {
+fun rememberRenderableLayers(
+    layers: List<MapLayerItem>,
+    readLayerBytes: suspend (MapLayerItem) -> ByteArray?,
+): List<CustomLayer> {
     val converted = remember { mutableStateMapOf<String, ConvertedKml>() }
     val icons = remember { mutableStateMapOf<String, Set<String>>() }
 
@@ -69,7 +72,7 @@ fun rememberRenderableLayers(manager: MapLayersManager, layers: List<MapLayerIte
         kmlLayers.forEach { layer ->
             val key = layer.conversionKey()
             if (!converted.containsKey(key)) {
-                convertKmlLayer(manager, layer)?.let { converted[key] = it }
+                convertKmlLayer(readLayerBytes, layer)?.let { converted[key] = it }
             }
         }
     }
@@ -152,7 +155,10 @@ internal data class ConvertedKml(
  * corner data into a sidecar the cache hit can read back — the GeoJSON cannot carry it, and reconverting on every
  * launch would defeat the cache. Null when nothing in the file was mappable at all.
  */
-private suspend fun convertKmlLayer(manager: MapLayersManager, layer: MapLayerItem): ConvertedKml? =
+private suspend fun convertKmlLayer(
+    readLayerBytes: suspend (MapLayerItem) -> ByteArray?,
+    layer: MapLayerItem,
+): ConvertedKml? =
     withContext(ioDispatcher) {
         safeCatching {
             val fs = mapLayerFileSystem()
@@ -177,7 +183,7 @@ private suspend fun convertKmlLayer(manager: MapLayersManager, layer: MapLayerIt
                 )
             }
 
-            val bytes = manager.readLayerBytes(layer) ?: return@safeCatching null
+            val bytes = readLayerBytes(layer) ?: return@safeCatching null
             val document = readKmlDocument(bytes) ?: return@safeCatching null
             val conversion = KmlToGeoJson.convertDocument(document)
             val overlays = resolveGroundOverlays(layer, bytes, conversion.groundOverlays, dir)
