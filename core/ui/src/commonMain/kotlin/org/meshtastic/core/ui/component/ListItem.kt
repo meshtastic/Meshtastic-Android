@@ -183,6 +183,7 @@ fun BasicListItem(
                     indication = LocalIndication.current,
                     enabled = enabled,
                     role = Role.Button,
+                    onLongClickLabel = onLongClickLabel,
                     onLongClick = onLongClick,
                     onClick = onClick,
                 )
