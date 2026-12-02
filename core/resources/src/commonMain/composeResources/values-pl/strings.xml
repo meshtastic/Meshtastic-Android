@@ -591,6 +591,7 @@
     <string name="request_host_metrics">Statystyki hosta</string>
     <string name="request_local_stats">Statystyki lokalne</string>
     <string name="request_metadata">Metadane</string>
+    <string name="request_position">Poproś o lokalizację</string>
     <string name="request_power_metrics">Metryki zasilania</string>
     <string name="request_telemetry">Żądanie telemetrii</string>
     <string name="resend">Ponów</string>

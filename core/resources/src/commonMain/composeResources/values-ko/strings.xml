@@ -415,6 +415,7 @@
     <string name="reply">답장</string>
     <string name="report">보고</string>
     <!-- REQUEST -->
+    <string name="request_position">위치 요청</string>
     <string name="resend">재전송</string>
     <string name="reset">초기화</string>
     <string name="reset_to_defaults">기본값으로 재설정</string>

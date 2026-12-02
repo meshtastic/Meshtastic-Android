@@ -944,6 +944,7 @@
     <string name="request_host_metrics">Begär värdens värden</string>
     <string name="request_local_stats">Lokal statistik</string>
     <string name="request_metadata">Metadata</string>
+    <string name="request_position">Begär plats</string>
     <string name="request_power_metrics">Strömdata</string>
     <string name="request_telemetry">Begär telemetri</string>
     <string name="requesting_from">Efterfrågar %1$s från %2$s</string>

@@ -1178,6 +1178,7 @@
     <string name="request_local_stats">Lokale Statistik</string>
     <string name="request_metadata">Metadaten</string>
     <string name="request_pax_metrics">Benutzerzählerdaten</string>
+    <string name="request_position">Standort anfordern</string>
     <string name="request_power_metrics">Energiedaten</string>
     <string name="request_telemetry">Telemetrie anfordern</string>
     <string name="requesting_from">%1$s von %2$s Anfordern</string>

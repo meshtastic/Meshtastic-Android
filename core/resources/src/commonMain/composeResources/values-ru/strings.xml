@@ -1968,6 +1968,7 @@
     <string name="request_local_stats">Локальная статистика</string>
     <string name="request_metadata">Метаданные</string>
     <string name="request_pax_metrics">Метрика прохожих</string>
+    <string name="request_position">Запросить позицию</string>
     <string name="request_power_metrics">Метрики мощности</string>
     <string name="request_telemetry">Запрос телеметрии</string>
     <string name="request_user_info">Запросить User Info</string>

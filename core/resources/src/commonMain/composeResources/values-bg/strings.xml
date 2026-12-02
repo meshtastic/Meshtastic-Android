@@ -1146,6 +1146,7 @@
     <string name="request_device_metrics">Метрики на устройството</string>
     <string name="request_environment_metrics">Показатели на околната среда</string>
     <string name="request_metadata">Метаданни</string>
+    <string name="request_position">Заявка за позиция</string>
     <string name="request_power_metrics">Показатели на мощност</string>
     <string name="request_telemetry">Заявка за телеметрия</string>
     <string name="requesting_from">Заявка за %1$s от %2$s</string>
