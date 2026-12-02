@@ -100,7 +100,8 @@ class SpatialShellViewModel(
                         isFavorite = it.isFavorite,
                         viaMqtt = it.viaMqtt,
                         hopsAway = it.hopsAway,
-                        signal = it.snr.takeIf { snr -> snr != Float.MAX_VALUE }?.let { snr -> signalOf(snr, preset) },
+                        signal =
+                        it.snr.takeIf { snr -> snr != Float.MAX_VALUE }?.let { snr -> signalOf(snr, preset) },
                         isInfrastructure = it.user.role in INFRASTRUCTURE_ROLES,
                         lastHeard = it.lastHeard,
                     )

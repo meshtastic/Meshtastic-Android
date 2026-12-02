@@ -158,64 +158,63 @@ internal data class ConvertedKml(
 private suspend fun convertKmlLayer(
     readLayerBytes: suspend (MapLayerItem) -> ByteArray?,
     layer: MapLayerItem,
-): ConvertedKml? =
-    withContext(ioDispatcher) {
-        safeCatching {
-            val fs = mapLayerFileSystem()
-            val dir = mapLayersCacheDirectory()
-            fs.createDirectories(dir)
-            val key = layer.conversionKey()
-            val target = dir / "$key.geojson"
-            val sidecar = dir / "$key.overlays"
+): ConvertedKml? = withContext(ioDispatcher) {
+    safeCatching {
+        val fs = mapLayerFileSystem()
+        val dir = mapLayersCacheDirectory()
+        fs.createDirectories(dir)
+        val key = layer.conversionKey()
+        val target = dir / "$key.geojson"
+        val sidecar = dir / "$key.overlays"
 
-            // Files already here were converted from this same layer at this same token, so they are still good —
-            // but only if every extracted image also survived: Android may clear individual cache files, and a
-            // sidecar pointing at deleted images would drape nothing until a manual refresh.
-            val cachedOverlays = readOverlaySidecar(sidecar)
-            val imagesIntact =
-                cachedOverlays?.all { (fs.metadataOrNull(it.imagePath.toLocalPath())?.size ?: 0L) > 0L } == true
-            if (imagesIntact && (fs.metadataOrNull(target)?.size ?: 0L) > 0L) {
-                val geoJson = fs.read(target) { readUtf8() }
-                return@safeCatching ConvertedKml(
-                    geoJsonUri = "$FILE_URI_PREFIX$target",
-                    groundOverlays = cachedOverlays,
-                    icons = trustedGeoJsonIconUrls(geoJson),
-                )
-            }
-
-            val bytes = readLayerBytes(layer) ?: return@safeCatching null
-            val document = readKmlDocument(bytes) ?: return@safeCatching null
-            val conversion = KmlToGeoJson.convertDocument(document)
-            val overlays = resolveGroundOverlays(layer, bytes, conversion.groundOverlays, dir)
-            val geoJsonWithLocalIcons =
-                rewritePackedIconUrls(
-                    layer = layer,
-                    bytes = bytes,
-                    geoJson = conversion.geoJson ?: EMPTY_FEATURE_COLLECTION,
-                    dir = dir,
-                )
-            if (conversion.geoJson == null && overlays.isEmpty()) {
-                Logger.withTag(TAG).w { "Nothing mappable in an imported KML layer" }
-                return@safeCatching null
-            }
-
-            // An overlay-only document still writes a (empty) collection: the layer keeps its uniform shape, and a
-            // real file is something MapLibre certainly fetches, where a data: URI is a gamble. Written beside the
-            // target and moved into place, so a conversion cut short by leaving the screen cannot leave a half-file
-            // that the cache check above would then trust.
-            val partial = dir / "${target.name}.part"
-            fs.write(partial) { writeUtf8(geoJsonWithLocalIcons) }
-            fs.atomicMove(partial, target)
-            writeOverlaySidecar(sidecar, overlays)
-            ConvertedKml(
+        // Files already here were converted from this same layer at this same token, so they are still good —
+        // but only if every extracted image also survived: Android may clear individual cache files, and a
+        // sidecar pointing at deleted images would drape nothing until a manual refresh.
+        val cachedOverlays = readOverlaySidecar(sidecar)
+        val imagesIntact =
+            cachedOverlays?.all { (fs.metadataOrNull(it.imagePath.toLocalPath())?.size ?: 0L) > 0L } == true
+        if (imagesIntact && (fs.metadataOrNull(target)?.size ?: 0L) > 0L) {
+            val geoJson = fs.read(target) { readUtf8() }
+            return@safeCatching ConvertedKml(
                 geoJsonUri = "$FILE_URI_PREFIX$target",
-                groundOverlays = overlays,
-                icons = trustedGeoJsonIconUrls(geoJsonWithLocalIcons),
+                groundOverlays = cachedOverlays,
+                icons = trustedGeoJsonIconUrls(geoJson),
             )
         }
-            .onFailure { Logger.withTag(TAG).w(it) { "Could not convert an imported KML layer" } }
-            .getOrNull()
+
+        val bytes = readLayerBytes(layer) ?: return@safeCatching null
+        val document = readKmlDocument(bytes) ?: return@safeCatching null
+        val conversion = KmlToGeoJson.convertDocument(document)
+        val overlays = resolveGroundOverlays(layer, bytes, conversion.groundOverlays, dir)
+        val geoJsonWithLocalIcons =
+            rewritePackedIconUrls(
+                layer = layer,
+                bytes = bytes,
+                geoJson = conversion.geoJson ?: EMPTY_FEATURE_COLLECTION,
+                dir = dir,
+            )
+        if (conversion.geoJson == null && overlays.isEmpty()) {
+            Logger.withTag(TAG).w { "Nothing mappable in an imported KML layer" }
+            return@safeCatching null
+        }
+
+        // An overlay-only document still writes a (empty) collection: the layer keeps its uniform shape, and a
+        // real file is something MapLibre certainly fetches, where a data: URI is a gamble. Written beside the
+        // target and moved into place, so a conversion cut short by leaving the screen cannot leave a half-file
+        // that the cache check above would then trust.
+        val partial = dir / "${target.name}.part"
+        fs.write(partial) { writeUtf8(geoJsonWithLocalIcons) }
+        fs.atomicMove(partial, target)
+        writeOverlaySidecar(sidecar, overlays)
+        ConvertedKml(
+            geoJsonUri = "$FILE_URI_PREFIX$target",
+            groundOverlays = overlays,
+            icons = trustedGeoJsonIconUrls(geoJsonWithLocalIcons),
+        )
     }
+        .onFailure { Logger.withTag(TAG).w(it) { "Could not convert an imported KML layer" } }
+        .getOrNull()
+}
 
 private fun rewritePackedIconUrls(layer: MapLayerItem, bytes: ByteArray, geoJson: String, dir: Path): String {
     val iconPaths = geoJsonIconUrls(geoJson)

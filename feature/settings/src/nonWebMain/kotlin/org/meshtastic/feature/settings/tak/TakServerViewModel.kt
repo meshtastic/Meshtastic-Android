@@ -91,8 +91,7 @@ class TakServerViewModel(
 
     fun setTakServerChannel(index: Int) = takPrefs.setTakServerChannel(index)
 
-    fun onPermissionResult(granted: Boolean) =
-        handleTakPermissionResult(granted, isTakServerEnabled.value, takPrefs)
+    fun onPermissionResult(granted: Boolean) = handleTakPermissionResult(granted, isTakServerEnabled.value, takPrefs)
 
     fun regenerateCertificates() {
         safeLaunch(tag = "TakServerViewModel") {

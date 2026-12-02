@@ -20,7 +20,9 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesTo
 import org.meshtastic.feature.settings.search.SettingsFieldFocus
 
-/** Graph reads that remain in composables; [settingsFieldFocus] is a collaborator provided through a CompositionLocal. */
+/**
+ * Graph reads that remain in composables; [settingsFieldFocus] is a collaborator provided through a CompositionLocal.
+ */
 @ContributesTo(AppScope::class)
 interface FeatureSettingsCommonAccessors {
     val settingsFieldFocus: SettingsFieldFocus

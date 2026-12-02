@@ -70,8 +70,9 @@ class DisplayMirrorViewModel(
         combine(frame, palette) { image, framePalette -> image to framePalette }
             .mapLatest { (image, framePalette) ->
                 image?.let {
-                    val activePalette =
-                        framePalette?.takeIf { p -> it.paletteSignature != 0 && p.signature == it.paletteSignature }
+                    val activePalette = framePalette?.takeIf { p ->
+                        it.paletteSignature != 0 && p.signature == it.paletteSignature
+                    }
                     withContext(dispatchers.default) { renderFrame(it, activePalette) }
                 }
             }

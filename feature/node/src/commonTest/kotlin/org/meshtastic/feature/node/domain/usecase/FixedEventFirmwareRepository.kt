@@ -28,6 +28,5 @@ class FixedEventFirmwareRepository(editions: Map<String, EventFirmwareEdition> =
 
     override suspend fun getEdition(editionName: String): EventFirmwareEdition? = known.value[editionName]
 
-    override fun observeEdition(editionName: String): Flow<EventFirmwareEdition?> =
-        known.map { it[editionName] }
+    override fun observeEdition(editionName: String): Flow<EventFirmwareEdition?> = known.map { it[editionName] }
 }

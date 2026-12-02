@@ -56,8 +56,7 @@ fun EntryProviderScope<NavKey>.docsEntries(backStack: NavBackStack<NavKey>) {
             pageId = route.pageId,
             backStack = backStack,
             chirpy = chirpy,
-            viewModel =
-            assistedMetroViewModel<DocsPageViewModel, DocsPageViewModel.Factory> { create(route.pageId) },
+            viewModel = assistedMetroViewModel<DocsPageViewModel, DocsPageViewModel.Factory> { create(route.pageId) },
         )
     }
 }

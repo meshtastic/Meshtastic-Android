@@ -38,8 +38,7 @@ import org.meshtastic.feature.docs.model.ModelReadiness
 @ViewModelKey
 @ContributesIntoMap(AppScope::class, binding<ViewModel>())
 @Inject
-class ChirpyViewModel(private val aiAssistant: AIDocAssistant, private val holder: ChirpySessionHolder) :
-    ViewModel() {
+class ChirpyViewModel(private val aiAssistant: AIDocAssistant, private val holder: ChirpySessionHolder) : ViewModel() {
 
     val modelReadiness: StateFlow<ModelReadiness> = aiAssistant.modelStatus
 
