@@ -384,7 +384,6 @@ debug_export_success
 debug_filter_add
 debug_filter_add_custom
 debug_filter_clear
-debug_filter_included
 debug_filter_preset_title
 debug_filters
 debug_log_settings
@@ -520,7 +519,6 @@ discovery_scan_summary
 discovery_session_detail
 discovery_shifting_to
 discovery_start_scan
-discovery_start_scan_disabled
 discovery_start_scan_reason_24ghz_unsupported
 discovery_start_scan_reason_no_presets
 discovery_start_scan_reason_not_connected
@@ -543,7 +541,6 @@ discovery_stat_packets_tx
 discovery_stat_preset_results
 discovery_stat_presets_scanned
 discovery_stat_rf_health
-discovery_stat_selected
 discovery_stat_sensor_pkts
 discovery_stat_session_overview
 discovery_stat_status
@@ -552,7 +549,6 @@ discovery_stat_total_dwell_time
 discovery_stat_total_messages
 discovery_stat_total_unique_nodes
 discovery_stat_unique_nodes
-discovery_stat_unselected
 discovery_stop_scan
 discovery_summary_not_available
 discovery_time_remaining
@@ -2110,7 +2106,6 @@ security_verified_contact_help
 select
 select_all
 selected
-selected_map_type
 send
 ### SERIAL ###
 serial
