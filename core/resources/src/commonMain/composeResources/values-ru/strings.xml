@@ -2381,7 +2381,6 @@
     <string name="unmonitored_or_infrastructure">Неконтролируемая или инфраструктура</string>
     <string name="unmute">Включить микрофон</string>
     <string name="unmute_selected">Вернуть звук выбранному</string>
-    <string name="unpin_selected">Открепить</string>
     <string name="unrecognized">Нераспознанный</string>
     <string name="unset">Не задано - 0</string>
     <string name="unsupported_device">Данное устройство не поддерживается</string>
