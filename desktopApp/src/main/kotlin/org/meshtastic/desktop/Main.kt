@@ -194,7 +194,8 @@ fun main(args: Array<String>) {
 
         // Windows each own a ViewModelStore; app-wide ViewModels outlive them, so they get a root store cleared
         // when application() leaves the composition.
-        CompositionLocalProvider(LocalViewModelStoreOwner provides rememberViewModelStoreOwner(parent = null)) {
+        val appViewModelStoreOwner = rememberViewModelStoreOwner(parent = null, savedStateRegistryOwner = null)
+        CompositionLocalProvider(LocalViewModelStoreOwner provides appViewModelStoreOwner) {
             MeshtasticDiRoot(appGraph.metroViewModelFactory) {
                 DesktopShell(args, accessors)
             }
