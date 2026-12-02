@@ -194,18 +194,21 @@ fun MeshtasticSearchBar(
     // Material docks the expanded bar on medium and larger windows and only goes full-screen on compact ones. The
     // pane directive is the width test the rest of the app already adapts on, so search agrees with the panes.
     val splitsHorizontally = calculatePaneScaffoldDirective(currentWindowAdaptiveInfoV2()).maxHorizontalPartitions > 1
+    // The expanded bar is its own window, so on a TV the actions beside the collapsed bar are out of D-pad reach there;
+    // repeat them as the first row of the results.
+    val content: @Composable ColumnScope.() -> Unit =
+        if (tvMode) {
+            {
+                Row(modifier = Modifier.align(Alignment.End), content = trailingActions)
+                expandedContent()
+            }
+        } else {
+            expandedContent
+        }
     if (splitsHorizontally) {
-        ExpandedDockedSearchBar(
-            state = searchBarState,
-            inputField = { inputField(expandedTag) },
-            content = expandedContent,
-        )
+        ExpandedDockedSearchBar(state = searchBarState, inputField = { inputField(expandedTag) }, content = content)
     } else {
-        ExpandedFullScreenSearchBar(
-            state = searchBarState,
-            inputField = { inputField(expandedTag) },
-            content = expandedContent,
-        )
+        ExpandedFullScreenSearchBar(state = searchBarState, inputField = { inputField(expandedTag) }, content = content)
     }
 }
 
