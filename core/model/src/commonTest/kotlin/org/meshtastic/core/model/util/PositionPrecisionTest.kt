@@ -108,7 +108,7 @@ class PositionPrecisionTest {
 
     @Test
     fun `each extra bit roughly halves the radius`() {
-        DEGRADED_PRECISION_BITS.zipWithNext { coarser, finer ->
+        for ((coarser, finer) in DEGRADED_PRECISION_BITS.zipWithNext()) {
             val ratio = precisionRadiusMetersOrNull(coarser)!! / precisionRadiusMetersOrNull(finer)!!
             assertEquals(2.0, ratio, absoluteTolerance = 0.001, message = "$coarser -> $finer halving broke")
         }

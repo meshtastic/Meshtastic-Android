@@ -50,7 +50,9 @@ fun saveJpegToPictures(context: Context, bitmap: Bitmap, title: String): Uri? {
     }
         .getOrDefault(false)
     // A row left pending would sit hidden in the gallery, so a failed write removes it.
-    if (!written) runCatching { resolver.delete(uri, null, null) }
+    if (!written) {
+        val _ = runCatching { resolver.delete(uri, null, null) }
+    }
     return uri.takeIf { written }
 }
 
