@@ -18,14 +18,12 @@ package org.meshtastic.web.di
 
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesTo
-import dev.zacsweers.metrox.viewmodel.MetroViewModelFactory
 import org.meshtastic.core.repository.UiPrefs
 import org.meshtastic.core.service.UnreadBadgeSync
 
 /** Graph entry points for the Web entry point and its composables. */
 @ContributesTo(AppScope::class)
 interface WebAppAccessors {
-    val viewModelFactory: MetroViewModelFactory
     val unreadBadgeSync: UnreadBadgeSync
     val uiPrefs: UiPrefs
 }

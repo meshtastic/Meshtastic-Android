@@ -126,6 +126,7 @@ class MainActivity : AppCompatActivity() {
 
     private val accessors: AndroidAppMainAccessors
         get() = graph
+
     private val usbRepository by lazy { accessors.usbRepository }
     private val mapLayersManager by lazy { accessors.mapLayersManager }
     private val launchOptions by lazy { accessors.launchOptions }

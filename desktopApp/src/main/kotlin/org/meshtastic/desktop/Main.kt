@@ -53,7 +53,8 @@ import androidx.compose.ui.window.isTraySupported
 import androidx.compose.ui.window.rememberTrayState
 import androidx.compose.ui.window.rememberWindowState
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.CreationExtras
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
+import androidx.lifecycle.viewmodel.compose.rememberViewModelStoreOwner
 import co.touchlab.kermit.Logger
 import coil3.ImageLoader
 import coil3.annotation.ExperimentalCoilApi
@@ -190,15 +191,13 @@ fun main(args: Array<String>) {
             }
         }
         LaunchedEffect(Unit) { publishExitApplication(::exitApplication) }
-        val uiViewModel = remember { accessors.viewModelFactory.create(UIViewModel::class, CreationExtras.Empty) }
 
-        MeshtasticDiRoot(appGraph.metroViewModelFactory) {
-            DeepLinkHandler(args, uiViewModel, accessors.launchOptions)
-            MeshServiceLifecycle()
-            DesktopMcpLifecycle()
-            // Desktop has no WorkManager, so the hourly mesh log cleanup lives as long as the application composition.
-            LaunchedEffect(Unit) { withContext(ioDispatcher) { accessors.meshLogCleanup.runHourly() } }
-            ThemeAndLocaleProvider(uiViewModel)
+        // Windows each own a ViewModelStore; app-wide ViewModels outlive them, so they get a root store cleared
+        // when application() leaves the composition.
+        CompositionLocalProvider(LocalViewModelStoreOwner provides rememberViewModelStoreOwner(parent = null)) {
+            MeshtasticDiRoot(appGraph.metroViewModelFactory) {
+                DesktopShell(args, accessors)
+            }
         }
     }
 
@@ -215,6 +214,21 @@ fun main(args: Array<String>) {
     // dispatchers, ktor pools, AWT stragglers) would otherwise keep the JVM alive after the last window closes,
     // turning "quit" into a hung background process.
     exitProcess(0)
+}
+
+@Suppress("ViewModelForwarding")
+@Composable
+private fun ApplicationScope.DesktopShell(
+    args: Array<String>,
+    accessors: DesktopAppAccessors,
+    uiViewModel: UIViewModel = metroViewModel(),
+) {
+    DeepLinkHandler(args, uiViewModel, accessors.launchOptions)
+    MeshServiceLifecycle()
+    DesktopMcpLifecycle()
+    // Desktop has no WorkManager, so the hourly mesh log cleanup lives as long as the application composition.
+    LaunchedEffect(Unit) { withContext(ioDispatcher) { accessors.meshLogCleanup.runHourly() } }
+    ThemeAndLocaleProvider(uiViewModel)
 }
 
 // ----- Deep link handling -----

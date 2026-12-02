@@ -27,9 +27,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.window.ComposeViewport
-import androidx.lifecycle.viewmodel.CreationExtras
 import co.touchlab.kermit.Logger
 import dev.zacsweers.metro.createGraph
+import dev.zacsweers.metrox.viewmodel.metroViewModel
 import org.meshtastic.appshell.MeshServiceLifecycle
 import org.meshtastic.core.common.di.AppGraphHolder
 import org.meshtastic.core.common.di.graphAccessor
@@ -139,12 +139,7 @@ private fun DatabaseGate(askedForDatabase: Boolean) {
                 val handoff = TabHandoff.honorReleaseRequests()
                 onDispose { handoff.stop() }
             }
-            val uiViewModel = remember {
-                graphAccessor<WebAppAccessors>().viewModelFactory.create(UIViewModel::class, CreationExtras.Empty)
-            }
-            MeshServiceLifecycle()
-            AppShellServices(uiViewModel)
-            ThemeAndContent(uiViewModel)
+            WebShell()
         }
 
         WebDatabaseAccess.Busy -> DatabaseBusy(alreadyAsked = askedForDatabase, onUseHere = TabHandoff::requestRelease)
@@ -153,6 +148,14 @@ private fun DatabaseGate(askedForDatabase: Boolean) {
 
         WebDatabaseAccess.Starting -> WebLoading()
     }
+}
+
+@Suppress("ViewModelForwarding")
+@Composable
+private fun WebShell(uiViewModel: UIViewModel = metroViewModel()) {
+    MeshServiceLifecycle()
+    AppShellServices(uiViewModel)
+    ThemeAndContent(uiViewModel)
 }
 
 /**

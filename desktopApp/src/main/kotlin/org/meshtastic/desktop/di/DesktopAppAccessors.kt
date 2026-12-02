@@ -18,7 +18,6 @@ package org.meshtastic.desktop.di
 
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesTo
-import dev.zacsweers.metrox.viewmodel.MetroViewModelFactory
 import io.ktor.client.HttpClient
 import org.meshtastic.core.common.BuildConfigProvider
 import org.meshtastic.core.common.state.LaunchOptions
@@ -42,7 +41,6 @@ import org.meshtastic.feature.messaging.translation.MessageTranslationService
 /** Graph entry points for the Desktop entry point, its composables and the debug MCP server. */
 @ContributesTo(AppScope::class)
 interface DesktopAppAccessors {
-    val viewModelFactory: MetroViewModelFactory
     val launchOptions: LaunchOptions
     val meshLogCleanup: MeshLogCleanup
     val nativeNotificationSender: NativeNotificationSender
