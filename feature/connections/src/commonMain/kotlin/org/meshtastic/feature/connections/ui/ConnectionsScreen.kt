@@ -17,6 +17,7 @@
 package org.meshtastic.feature.connections.ui
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -557,11 +558,16 @@ fun ConnectionsScreen(
             // A single Card shell hosts all three states; AnimatedContent animates the size between them and
             // `heightIn(min = CardMinHeight)` keeps a stable floor. No animateContentSize here: under the two-pane
             // scaffold's lookahead it stuck the card at an earlier, narrower width.
+            val motionScheme = MaterialTheme.motionScheme
             Card(modifier = Modifier.fillMaxWidth()) {
                 AnimatedContent(
                     targetState = uiState,
                     label = "connection_state",
-                    transitionSpec = { fadeIn() togetherWith fadeOut() },
+                    transitionSpec = {
+                        fadeIn(motionScheme.defaultEffectsSpec()) togetherWith
+                            fadeOut(motionScheme.fastEffectsSpec()) using
+                            SizeTransform { _, _ -> motionScheme.defaultSpatialSpec() }
+                    },
                     modifier = Modifier.fillMaxWidth(),
                 ) { state ->
                     Box(

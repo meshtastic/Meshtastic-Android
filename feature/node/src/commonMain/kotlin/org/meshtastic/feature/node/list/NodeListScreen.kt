@@ -367,7 +367,11 @@ fun NodeListScreen(
             LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
                 stickyHeader {
                     val animatedAlpha by
-                        animateFloatAsState(targetValue = if (!isScrollInProgress) 1.0f else 0f, label = "alpha")
+                        animateFloatAsState(
+                            targetValue = if (!isScrollInProgress) 1.0f else 0f,
+                            animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+                            label = "alpha",
+                        )
                     Column(
                         modifier =
                         Modifier.fillMaxWidth()

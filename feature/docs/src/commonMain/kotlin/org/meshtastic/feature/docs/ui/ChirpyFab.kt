@@ -17,13 +17,11 @@
 package org.meshtastic.feature.docs.ui
 
 import androidx.compose.animation.core.EaseInOutCubic
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
@@ -31,13 +29,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ProgressIndicatorDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -54,7 +52,6 @@ private const val PROGRESS_STROKE_WIDTH = 3
 private const val PULSE_SCALE_MIN = 0.96f
 private const val PULSE_SCALE_MAX = 1.04f
 private const val PULSE_DURATION_MS = 1800
-private const val SPIN_DURATION_MS = 1200
 private const val PERCENT_MULTIPLIER = 100
 
 /**
@@ -107,16 +104,6 @@ private fun AvailableFab(onClick: () -> Unit, modifier: Modifier = Modifier) {
 
 @Composable
 private fun CheckingFab(onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val infiniteTransition = rememberInfiniteTransition(label = "chirpySpin")
-    val rotation by
-        infiniteTransition.animateFloat(
-            initialValue = 0f,
-            targetValue = 360f,
-            animationSpec =
-            infiniteRepeatable(animation = tween(durationMillis = SPIN_DURATION_MS, easing = LinearEasing)),
-            label = "spinRotation",
-        )
-
     FloatingActionButton(
         onClick = onClick,
         modifier = modifier,
@@ -125,7 +112,7 @@ private fun CheckingFab(onClick: () -> Unit, modifier: Modifier = Modifier) {
     ) {
         Box(contentAlignment = Alignment.Center) {
             CircularProgressIndicator(
-                modifier = Modifier.size(FAB_PROGRESS_SIZE.dp).graphicsLayer { rotationZ = rotation },
+                modifier = Modifier.size(FAB_PROGRESS_SIZE.dp),
                 strokeWidth = PROGRESS_STROKE_WIDTH.dp,
                 color = MaterialTheme.colorScheme.tertiary,
                 strokeCap = StrokeCap.Round,
@@ -146,7 +133,7 @@ private fun DownloadingFab(readiness: ModelReadiness.Downloading, onClick: () ->
     val animatedProgress by
         animateFloatAsState(
             targetValue = targetProgress,
-            animationSpec = spring(dampingRatio = 0.8f, stiffness = 200f),
+            animationSpec = ProgressIndicatorDefaults.ProgressAnimationSpec,
             label = "downloadProgress",
         )
 

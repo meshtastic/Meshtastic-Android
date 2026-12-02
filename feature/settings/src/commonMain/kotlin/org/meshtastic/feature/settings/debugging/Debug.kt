@@ -202,6 +202,7 @@ fun DebugScreen(onNavigateUp: () -> Unit, viewModel: DebugViewModel) {
                     val animatedAlpha by
                         animateFloatAsState(
                             targetValue = if (!listState.isScrollInProgress) 1.0f else 0f,
+                            animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
                             label = "alpha",
                         )
                     DebugSearchStateWithViewModel(

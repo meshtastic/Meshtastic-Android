@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ProgressIndicatorDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -64,7 +65,12 @@ fun LoadingOverlay(state: ResponseState<*>, modifier: Modifier = Modifier) {
                 if (loading != null) {
                     val clampedProgress =
                         (loading.completed.toFloat() / loading.total.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
-                    val progress by animateFloatAsState(targetValue = clampedProgress, label = "loadingProgress")
+                    val progress by
+                        animateFloatAsState(
+                            targetValue = clampedProgress,
+                            animationSpec = ProgressIndicatorDefaults.ProgressAnimationSpec,
+                            label = "loadingProgress",
+                        )
 
                     Box(contentAlignment = Alignment.Center) {
                         CircularProgressIndicator(
