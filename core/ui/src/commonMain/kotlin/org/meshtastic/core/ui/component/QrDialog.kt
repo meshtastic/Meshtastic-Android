@@ -34,6 +34,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Text
 import androidx.compose.material3.TooltipAnchorPosition
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.rememberTooltipState
@@ -89,6 +90,7 @@ import org.meshtastic.core.ui.util.rememberShareText
 
 private const val QR_DISPLAY_SIZE = 320
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun QrDialog(
     title: String,
