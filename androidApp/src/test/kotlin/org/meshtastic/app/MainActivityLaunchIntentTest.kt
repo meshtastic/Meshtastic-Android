@@ -27,11 +27,6 @@ import android.provider.OpenableColumns
 import androidx.work.Configuration
 import androidx.work.testing.SynchronousExecutor
 import androidx.work.testing.WorkManagerTestInitHelper
-import dev.zacsweers.metro.AppScope
-import dev.zacsweers.metro.BindingContainer
-import dev.zacsweers.metro.Provides
-import dev.zacsweers.metro.SingleIn
-import dev.zacsweers.metro.createDynamicGraphFactory
 import kotlinx.coroutines.Dispatchers
 import org.junit.After
 import org.junit.runner.RunWith
@@ -104,12 +99,9 @@ class MainActivityLaunchIntentTest {
     }
 }
 
-/** Replaces the production dispatchers in the graph, so every class it builds runs IO work inline. */
-@BindingContainer
-internal object InlineIoBindings {
-    @Provides
-    @SingleIn(AppScope::class)
-    fun provideCoroutineDispatchers(): CoroutineDispatchers =
+/** The production graph with the dispatchers MainActivity reads run inline; everything else is the real binding. */
+private class InlineIoGraph(graph: AndroidAppGraph) : AndroidAppGraph by graph {
+    override val coroutineDispatchers =
         CoroutineDispatchers(io = Dispatchers.Unconfined, main = Dispatchers.Main, default = Dispatchers.Default)
 }
 
@@ -126,8 +118,7 @@ internal class InlineIoApplication : MeshUtilApplication() {
         super.onCreate()
     }
 
-    override fun createAppGraph(): AndroidAppGraph =
-        createDynamicGraphFactory<AndroidAppGraph.Factory>(InlineIoBindings).create(this)
+    override fun createAppGraph(): AndroidAppGraph = InlineIoGraph(super.createAppGraph())
 
     override fun startBackgroundInit() = Unit
 
