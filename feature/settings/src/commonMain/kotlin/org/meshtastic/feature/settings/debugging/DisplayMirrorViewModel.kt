@@ -16,23 +16,30 @@
  */
 package org.meshtastic.feature.settings.debugging
 
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.binding
 import dev.zacsweers.metrox.viewmodel.ViewModelKey
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.repository.AdminController
 import org.meshtastic.core.repository.ConnectionStateProvider
 import org.meshtastic.core.repository.DisplayMirrorManager
 import org.meshtastic.core.repository.NodeRepository
 import org.meshtastic.core.repository.RadioConfigRepository
+import org.meshtastic.core.ui.viewmodel.stateInWhileSubscribed
 import org.meshtastic.proto.DisplayInfo
 import org.meshtastic.proto.DisplayPalette
 import org.meshtastic.sdk.ConnectionState
@@ -46,11 +53,30 @@ class DisplayMirrorViewModel(
     nodeRepository: NodeRepository,
     private val adminController: AdminController,
     radioConfigRepository: RadioConfigRepository,
+    dispatchers: CoroutineDispatchers,
 ) : ViewModel() {
 
     val frame: StateFlow<DisplayImage?> = displayMirrorManager.frame
 
     val palette: StateFlow<DisplayPalette?> = displayMirrorManager.palette
+
+    /**
+     * The current frame as a 1:1 bitmap, rendered off the main thread (an 800x480 frame is tens of milliseconds); the
+     * last bitmap stays up while the next renders. A palette only applies when the frame references it, otherwise the
+     * frame renders monochrome.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val renderedFrame: StateFlow<ImageBitmap?> =
+        combine(frame, palette) { image, framePalette -> image to framePalette }
+            .mapLatest { (image, framePalette) ->
+                image?.let {
+                    val activePalette = framePalette?.takeIf { p ->
+                        it.paletteSignature != 0 && p.signature == it.paletteSignature
+                    }
+                    withContext(dispatchers.default) { renderFrame(it, activePalette) }
+                }
+            }
+            .stateInWhileSubscribed(initialValue = null)
 
     val connected: StateFlow<Boolean> =
         connectionStateProvider.connectionState

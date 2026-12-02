@@ -14,13 +14,14 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-package org.meshtastic.feature.node.di
+package org.meshtastic.core.ui.util
 
-import dev.zacsweers.metro.AppScope
-import dev.zacsweers.metro.ContributesTo
-import org.meshtastic.core.repository.EventFirmwareRepository
+import androidx.compose.runtime.compositionLocalOf
+import org.meshtastic.core.common.util.MeasurementSystem
 
-@ContributesTo(AppScope::class)
-interface FeatureNodeCommonAccessors {
-    val eventFirmwareRepository: EventFirmwareRepository
-}
+/**
+ * The user's display measurement system, provided once at the app root (see MeshtasticAppShell) so distance and
+ * elevation readouts need no graph lookup. Previews and tests that do not provide it render metric.
+ */
+@Suppress("CompositionLocalAllowlist")
+val LocalMeasurementSystem = compositionLocalOf { MeasurementSystem.METRIC }

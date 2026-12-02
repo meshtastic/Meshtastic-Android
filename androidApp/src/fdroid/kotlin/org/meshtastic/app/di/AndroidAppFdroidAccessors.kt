@@ -18,14 +18,12 @@ package org.meshtastic.app.di
 
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesTo
-import org.meshtastic.feature.map.layers.MapLayersManager
-import org.meshtastic.feature.map.tiles.CustomTileProviderRepository
+import org.meshtastic.feature.docs.translation.DocTranslationService
 import org.meshtastic.feature.messaging.translation.MessageTranslationService
 
-/** Bindings read by fdroid-flavor map composables, which the graph does not construct. */
+/** Bindings the fdroid flavor's binding-winner test reads. */
 @ContributesTo(AppScope::class)
 interface AndroidAppFdroidAccessors {
-    val customTileProviderRepository: CustomTileProviderRepository
-    val mapLayersManager: MapLayersManager
     val messageTranslationService: MessageTranslationService
+    val docTranslationService: DocTranslationService
 }

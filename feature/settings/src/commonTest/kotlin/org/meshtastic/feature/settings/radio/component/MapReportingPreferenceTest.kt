@@ -17,8 +17,6 @@
 package org.meshtastic.feature.settings.radio.component
 
 import androidx.compose.foundation.layout.Column
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onNodeWithText
@@ -110,17 +108,15 @@ class MapReportingPreferenceTest {
 
         setContent {
             AppTheme {
-                CompositionLocalProvider(LocalInspectionMode provides true) {
-                    oneHour = pluralStringResource(Res.plurals.plurals_hours, 1, 1)
-                    zeroSeconds = pluralStringResource(Res.plurals.plurals_seconds, 0, 0)
-                    Column {
-                        MapReportingPreference(
-                            mapReportingEnabled = true,
-                            shouldReportLocation = true,
-                            publishIntervalSecs = 0,
-                            enabled = true,
-                        )
-                    }
+                oneHour = pluralStringResource(Res.plurals.plurals_hours, 1, 1)
+                zeroSeconds = pluralStringResource(Res.plurals.plurals_seconds, 0, 0)
+                Column {
+                    MapReportingPreference(
+                        mapReportingEnabled = true,
+                        shouldReportLocation = true,
+                        publishIntervalSecs = 0,
+                        enabled = true,
+                    )
                 }
             }
         }
@@ -136,17 +132,15 @@ class MapReportingPreferenceTest {
 
         setContent {
             AppTheme {
-                CompositionLocalProvider(LocalInspectionMode provides true) {
-                    oneHour = pluralStringResource(Res.plurals.plurals_hours, 1, 1)
-                    sixtySeconds = pluralStringResource(Res.plurals.plurals_seconds, 60, 60)
-                    Column {
-                        MapReportingPreference(
-                            mapReportingEnabled = true,
-                            shouldReportLocation = true,
-                            publishIntervalSecs = 60,
-                            enabled = true,
-                        )
-                    }
+                oneHour = pluralStringResource(Res.plurals.plurals_hours, 1, 1)
+                sixtySeconds = pluralStringResource(Res.plurals.plurals_seconds, 60, 60)
+                Column {
+                    MapReportingPreference(
+                        mapReportingEnabled = true,
+                        shouldReportLocation = true,
+                        publishIntervalSecs = 60,
+                        enabled = true,
+                    )
                 }
             }
         }
@@ -161,16 +155,14 @@ class MapReportingPreferenceTest {
 
         setContent {
             AppTheme {
-                CompositionLocalProvider(LocalInspectionMode provides true) {
-                    customLabel = pluralStringResource(Res.plurals.plurals_seconds, 5400, 5400)
-                    Column {
-                        MapReportingPreference(
-                            mapReportingEnabled = true,
-                            shouldReportLocation = true,
-                            publishIntervalSecs = 5400,
-                            enabled = true,
-                        )
-                    }
+                customLabel = pluralStringResource(Res.plurals.plurals_seconds, 5400, 5400)
+                Column {
+                    MapReportingPreference(
+                        mapReportingEnabled = true,
+                        shouldReportLocation = true,
+                        publishIntervalSecs = 5400,
+                        enabled = true,
+                    )
                 }
             }
         }

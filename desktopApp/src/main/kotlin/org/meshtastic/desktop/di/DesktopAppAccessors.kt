@@ -28,14 +28,12 @@ import org.meshtastic.core.repository.RadioConfigRepository
 import org.meshtastic.core.repository.RadioController
 import org.meshtastic.core.repository.RadioInterfaceService
 import org.meshtastic.core.repository.ServiceRepository
-import org.meshtastic.core.repository.UiPrefs
 import org.meshtastic.core.repository.usecase.SendMessageUseCase
 import org.meshtastic.core.service.MeshLogCleanup
 import org.meshtastic.desktop.DesktopNotificationManager
 import org.meshtastic.desktop.data.DesktopPreferencesDataSource
 import org.meshtastic.desktop.notification.NativeNotificationSender
 import org.meshtastic.feature.docs.translation.DocTranslationService
-import org.meshtastic.feature.map.layers.MapLayersManager
 import org.meshtastic.feature.messaging.translation.MessageTranslationService
 
 /** Graph entry points for the Desktop entry point, its composables and the debug MCP server. */
@@ -44,12 +42,10 @@ interface DesktopAppAccessors {
     val launchOptions: LaunchOptions
     val meshLogCleanup: MeshLogCleanup
     val nativeNotificationSender: NativeNotificationSender
-    val uiPrefs: UiPrefs
     val desktopNotificationManager: DesktopNotificationManager
     val desktopPreferencesDataSource: DesktopPreferencesDataSource
     val buildConfigProvider: BuildConfigProvider
     val httpClient: HttpClient
-    val mapLayersManager: MapLayersManager
     val serviceRepository: ServiceRepository
     val radioController: RadioController
     val radioInterfaceService: RadioInterfaceService

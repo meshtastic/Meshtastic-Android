@@ -20,19 +20,9 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesTo
 import io.ktor.client.HttpClient
 import org.meshtastic.core.di.CoroutineDispatchers
-import org.meshtastic.core.repository.MapPrefs
-import org.meshtastic.core.repository.MapTileProviderPrefs
-import org.meshtastic.feature.map.layers.LayerOpacityStore
-import org.meshtastic.feature.map.layers.MapLayersManager
-import org.meshtastic.feature.map.tiles.CustomTileProviderRepository
 
 @ContributesTo(AppScope::class)
 interface FeatureMapMaplibreCommonAccessors {
-    val mapPrefs: MapPrefs
-    val mapTileProviderPrefs: MapTileProviderPrefs
-    val layerOpacityStore: LayerOpacityStore
-    val mapLayersManager: MapLayersManager
-    val customTileProviderRepository: CustomTileProviderRepository
     val httpClient: HttpClient
     val coroutineDispatchers: CoroutineDispatchers
 }

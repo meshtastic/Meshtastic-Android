@@ -172,7 +172,7 @@ The project uses **Metro** (Kotlin compiler plugin, applied through `meshtastic.
 - `@ContributesBinding`, `@ContributesTo` and `@ContributesIntoMap` register a class or binding container from any module; there are no per-module DI classes to include
 - Each app entry point (`androidApp`, `desktopApp`, `webApp`) declares one `@DependencyGraph(AppScope::class)` in a platform source set, and the graph picks up every contribution on its classpath
 - ViewModels are contributed with `@ViewModelKey` and built through `metrox-viewmodel`; `MeshtasticDiRoot` provides the factory at each composition root
-- Composables and Android framework classes (`Service`, `BroadcastReceiver`, Glance widgets) reach the graph through `graphAccessor<T>()`, where `T` is an `@ContributesTo(AppScope::class)` accessor interface declared in the same module and source set
+- Composables get dependencies through ViewModels. Android framework classes (`Service`, `BroadcastReceiver`, Glance widgets) and composition-root glue reach the graph through `graphAccessor<T>()`, where `T` is an `@ContributesTo(AppScope::class)` accessor interface declared in the same module and source set
 
 ## Radio Control
 

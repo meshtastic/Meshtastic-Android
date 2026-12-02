@@ -28,17 +28,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.jetbrains.compose.resources.stringResource
-import org.meshtastic.core.common.di.graphAccessor
-import org.meshtastic.core.common.util.MeasurementSystem
 import org.meshtastic.core.model.util.precisionRadiusMetersOrNull
 import org.meshtastic.core.model.util.toDistanceString
 import org.meshtastic.core.resources.Res
@@ -52,7 +47,7 @@ import org.meshtastic.core.resources.schema_mapreportsettings_should_report_loca
 import org.meshtastic.core.resources.schema_mqtt_map_reporting_enabled
 import org.meshtastic.core.resources.schema_mqtt_map_reporting_enabled_description
 import org.meshtastic.core.ui.component.SwitchPreference
-import org.meshtastic.feature.settings.di.FeatureSettingsCommonAccessors
+import org.meshtastic.core.ui.util.LocalMeasurementSystem
 import org.meshtastic.feature.settings.util.IntervalConfiguration
 import org.meshtastic.feature.settings.util.minIntValue
 import org.meshtastic.proto.ModuleConfig
@@ -127,19 +122,8 @@ fun MapReportingPreference(
                         steps = POSITION_PRECISION_MAX - POSITION_PRECISION_MIN - 1,
                     )
                     val precisionMeters = precisionRadiusMetersOrNull(positionPrecision)?.toInt()
-                    val unit =
-                        if (LocalInspectionMode.current) {
-                            // Previews and screenshot tests render with no DI graph; the value itself is
-                            // arbitrary there.
-                            MeasurementSystem.METRIC
-                        } else {
-                            remember { graphAccessor<FeatureSettingsCommonAccessors>().localeUnitsProvider }
-                                .measurementSystem
-                                .collectAsStateWithLifecycle()
-                                .value
-                        }
                     Text(
-                        text = "± ${precisionMeters?.toDistanceString(unit).orEmpty()}",
+                        text = "± ${precisionMeters?.toDistanceString(LocalMeasurementSystem.current).orEmpty()}",
                         modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
                         style = MaterialTheme.typography.bodyLarge,
                         overflow = TextOverflow.Companion.Ellipsis,

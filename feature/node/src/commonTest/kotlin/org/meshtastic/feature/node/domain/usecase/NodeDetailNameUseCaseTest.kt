@@ -58,6 +58,7 @@ class NodeDetailNameUseCaseTest {
             firmwareReleaseRepository = FakeFirmwareReleaseRepository(),
             nodeRequestActions = nodeRequestActions,
             localeUnitsProvider = FakeLocaleUnitsProvider(),
+            eventFirmwareRepository = FixedEventFirmwareRepository(),
         )
 
     private suspend fun nodeNameFor(longName: String, displayName: String): UiText {

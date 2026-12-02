@@ -85,7 +85,7 @@ class MyFeatureViewModel(private val nodeRepository: NodeRepository) : ViewModel
 class MyFeatureRepositoryImpl(...) : MyFeatureRepository
 ```
 
-A composable that needs a dependency without a ViewModel reads it through an accessor interface in the same module and source set (`graphAccessor<FeatureMyFeatureCommonAccessors>().nodeRepository`), declared with `@ContributesTo(AppScope::class)`.
+A composable gets its dependencies through a ViewModel: inject them into the ViewModel's constructor and take the ViewModel as a default parameter (`viewModel: MyFeatureViewModel = metroViewModel()`). It never reads the graph itself.
 
 ## Make the graphs see the module
 

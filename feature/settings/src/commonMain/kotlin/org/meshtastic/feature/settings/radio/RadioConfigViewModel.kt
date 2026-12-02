@@ -52,6 +52,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.compose.resources.StringResource
+import org.meshtastic.core.common.state.HiddenFeaturesUnlock
 import org.meshtastic.core.common.util.CommonUri
 import org.meshtastic.core.common.util.nowMillis
 import org.meshtastic.core.common.util.safeCatching
@@ -62,6 +63,7 @@ import org.meshtastic.core.domain.usecase.settings.ImportSecurityConfigUseCase
 import org.meshtastic.core.domain.usecase.settings.InstallProfileUseCase
 import org.meshtastic.core.model.Capabilities
 import org.meshtastic.core.model.HamName
+import org.meshtastic.core.model.MeshBeaconOffer
 import org.meshtastic.core.model.MqttConnectionState
 import org.meshtastic.core.model.MqttProbeStatus
 import org.meshtastic.core.model.MyNodeInfo
@@ -72,6 +74,7 @@ import org.meshtastic.core.model.getStringResFrom
 import org.meshtastic.core.model.util.MalformedMeshtasticUrlException
 import org.meshtastic.core.repository.AdminController
 import org.meshtastic.core.repository.AnalyticsPrefs
+import org.meshtastic.core.repository.ConnectionIdentity
 import org.meshtastic.core.repository.DeviceHardwareRepository
 import org.meshtastic.core.repository.FileService
 import org.meshtastic.core.repository.HomoglyphPrefs
@@ -80,7 +83,9 @@ import org.meshtastic.core.repository.LocationService
 import org.meshtastic.core.repository.LockdownCoordinator
 import org.meshtastic.core.repository.LockdownPassphraseStore
 import org.meshtastic.core.repository.MapConsentPrefs
+import org.meshtastic.core.repository.MeshBeaconRepository
 import org.meshtastic.core.repository.MqttManager
+import org.meshtastic.core.repository.NodeManager
 import org.meshtastic.core.repository.NodeRepository
 import org.meshtastic.core.repository.NodeRestartTracker
 import org.meshtastic.core.repository.PlatformAnalytics
@@ -197,7 +202,14 @@ open class RadioConfigViewModel(
     private val snackbarManager: SnackbarManager,
     private val nodeRestartTracker: NodeRestartTracker,
     private val analytics: PlatformAnalytics,
+    nodeManager: NodeManager,
+    meshBeaconRepository: MeshBeaconRepository,
+    hiddenFeaturesUnlock: HiddenFeaturesUnlock,
 ) : ViewModel() {
+
+    val connectionIdentity: StateFlow<ConnectionIdentity?> = nodeManager.connectionIdentity
+    val beaconOffers: StateFlow<List<MeshBeaconOffer>> = meshBeaconRepository.offers
+    val allowCustomDurations: StateFlow<Boolean> = hiddenFeaturesUnlock.unlocked
 
     @AssistedFactory
     @ManualViewModelAssistedFactoryKey

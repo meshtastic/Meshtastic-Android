@@ -22,20 +22,18 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.net.toFile
 import co.touchlab.kermit.Logger
+import dev.zacsweers.metrox.viewmodel.metroViewModel
 import kotlinx.coroutines.launch
-import org.meshtastic.app.di.AndroidAppFdroidAccessors
-import org.meshtastic.core.common.di.graphAccessor
 import org.meshtastic.core.common.util.safeCatching
 import org.meshtastic.feature.map.layers.getFileName
 import org.meshtastic.feature.map.maplibre.component.customRasterBasemaps
 import org.meshtastic.feature.map.maplibre.style.Basemap
+import org.meshtastic.feature.map.tiles.BasemapViewModel
 import org.meshtastic.feature.map.tiles.CustomTileProviderConfig
-import org.meshtastic.feature.map.tiles.CustomTileProviderRepository
 import java.io.File
 import kotlin.uuid.Uuid
 
@@ -62,10 +60,7 @@ internal fun androidTileArchivePath(localUri: String): String? {
  * hands back a `content://` URI into another app's provider.
  */
 @Composable
-internal fun rememberMbTilesImport(): () -> Unit {
-    val repository: CustomTileProviderRepository = remember {
-        graphAccessor<AndroidAppFdroidAccessors>().customTileProviderRepository
-    }
+internal fun rememberMbTilesImport(viewModel: BasemapViewModel = metroViewModel()): () -> Unit {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
 
@@ -77,7 +72,7 @@ internal fun rememberMbTilesImport(): () -> Unit {
                     val name = uri.getFileName(context)
                     val stored = importMbTiles(context, uri, "mbtiles_${Uuid.random()}.mbtiles")
                     if (stored != null) {
-                        repository.addCustomTileProvider(
+                        viewModel.addCustomTileProvider(
                             CustomTileProviderConfig(
                                 name = name.substringBeforeLast('.'),
                                 urlTemplate = "",

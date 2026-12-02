@@ -117,6 +117,7 @@ fun SettingsScreen(
     val isOtaCapable by settingsViewModel.isOtaCapable.collectAsStateWithLifecycle()
     val showFullMessageTimestamps by settingsViewModel.showFullMessageTimestamps.collectAsStateWithLifecycle()
     val destNode by viewModel.destNode.collectAsStateWithLifecycle()
+    val connectionIdentity by viewModel.connectionIdentity.collectAsStateWithLifecycle()
     val state by viewModel.radioConfigState.collectAsStateWithLifecycle()
 
     val databaseBackup = rememberDatabaseBackupActions()
@@ -240,6 +241,7 @@ fun SettingsScreen(
             RadioConfigItemList(
                 state = state,
                 isManaged = localConfig.security?.is_managed ?: false,
+                connectionIdentity = connectionIdentity,
                 isOtaCapable = isOtaCapable,
                 onRouteClick = { route ->
                     val navRoute =

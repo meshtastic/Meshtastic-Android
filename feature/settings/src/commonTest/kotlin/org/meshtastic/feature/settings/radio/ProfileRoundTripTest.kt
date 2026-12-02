@@ -36,6 +36,7 @@ import kotlinx.coroutines.test.setMain
 import okio.Buffer
 import okio.BufferedSink
 import okio.BufferedSource
+import org.meshtastic.core.common.state.HiddenFeaturesUnlock
 import org.meshtastic.core.common.util.CommonUri
 import org.meshtastic.core.domain.usecase.settings.AdminActionsUseCase
 import org.meshtastic.core.domain.usecase.settings.ExportProfileUseCase
@@ -50,12 +51,15 @@ import org.meshtastic.core.repository.HomoglyphPrefs
 import org.meshtastic.core.repository.LocationRepository
 import org.meshtastic.core.repository.LocationService
 import org.meshtastic.core.repository.MapConsentPrefs
+import org.meshtastic.core.repository.MeshBeaconRepository
 import org.meshtastic.core.repository.MqttManager
+import org.meshtastic.core.repository.NodeManager
 import org.meshtastic.core.repository.NodeRestartTracker
 import org.meshtastic.core.repository.RadioConfigRepository
 import org.meshtastic.core.repository.SecurityKeyBackupStore
 import org.meshtastic.core.repository.ServiceRepository
 import org.meshtastic.core.testing.FakeLockdownCoordinator
+import org.meshtastic.core.testing.FakeMeshBeaconPrefs
 import org.meshtastic.core.testing.FakeNodeRepository
 import org.meshtastic.core.ui.util.SnackbarManager
 import org.meshtastic.proto.ChannelSet
@@ -94,6 +98,8 @@ class ProfileRoundTripTest {
     private val adminActionsUseCase: AdminActionsUseCase = mock(MockMode.autofill)
     private val locationService: LocationService = mock(MockMode.autofill)
     private val mqttManager: MqttManager = mock(MockMode.autofill)
+    private val nodeManager: NodeManager = mock(MockMode.autofill)
+    private val meshBeaconRepository = MeshBeaconRepository(FakeMeshBeaconPrefs(), CoroutineScope(SupervisorJob()))
     private lateinit var fileService: InMemoryFileService
     private lateinit var viewModel: RadioConfigViewModel
 
@@ -110,6 +116,7 @@ class ProfileRoundTripTest {
         every { radioConfigRepository.fileManifestFlow } returns MutableStateFlow(emptyList())
         every { radioConfigRepository.loraRegionPresetMapFlow } returns MutableStateFlow(null)
 
+        every { nodeManager.connectionIdentity } returns MutableStateFlow(null)
         every { analyticsPrefs.analyticsAllowed } returns MutableStateFlow(false)
         every { homoglyphEncodingPrefs.homoglyphEncodingEnabled } returns MutableStateFlow(false)
 
@@ -143,6 +150,9 @@ class ProfileRoundTripTest {
                 securityKeyBackupStore = securityKeyBackupStore,
                 snackbarManager = snackbarManager,
                 nodeRestartTracker = nodeRestartTracker,
+                nodeManager = nodeManager,
+                meshBeaconRepository = meshBeaconRepository,
+                hiddenFeaturesUnlock = HiddenFeaturesUnlock(),
             )
     }
 

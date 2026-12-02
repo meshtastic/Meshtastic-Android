@@ -18,19 +18,12 @@ package org.meshtastic.feature.settings.di
 
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesTo
-import org.meshtastic.core.common.state.HiddenFeaturesUnlock
-import org.meshtastic.core.common.util.LocaleUnitsProvider
-import org.meshtastic.core.di.CoroutineDispatchers
-import org.meshtastic.core.repository.MeshBeaconRepository
-import org.meshtastic.core.repository.NodeManager
 import org.meshtastic.feature.settings.search.SettingsFieldFocus
 
+/**
+ * Graph reads that remain in composables; [settingsFieldFocus] is a collaborator provided through a CompositionLocal.
+ */
 @ContributesTo(AppScope::class)
 interface FeatureSettingsCommonAccessors {
-    val hiddenFeaturesUnlock: HiddenFeaturesUnlock
     val settingsFieldFocus: SettingsFieldFocus
-    val nodeManager: NodeManager
-    val meshBeaconRepository: MeshBeaconRepository
-    val coroutineDispatchers: CoroutineDispatchers
-    val localeUnitsProvider: LocaleUnitsProvider
 }

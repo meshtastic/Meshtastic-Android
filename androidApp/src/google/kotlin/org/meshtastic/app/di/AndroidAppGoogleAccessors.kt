@@ -20,20 +20,10 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesTo
 import org.meshtastic.app.ai.appfunctions.AppFunctionStateSync
 import org.meshtastic.app.ai.appfunctions.MeshtasticAppFunctions
-import org.meshtastic.core.common.util.LocaleUnitsProvider
-import org.meshtastic.core.di.CoroutineDispatchers
-import org.meshtastic.core.repository.NodeRepository
-import org.meshtastic.core.repository.RadioConfigRepository
-import org.meshtastic.core.repository.ServiceRepository
 
-/** Bindings read by google-flavor composables and Android services, which the graph does not construct. */
+/** Bindings read by google-flavor Android services, which the graph does not construct. */
 @ContributesTo(AppScope::class)
 interface AndroidAppGoogleAccessors {
-    val nodeRepository: NodeRepository
-    val radioConfigRepository: RadioConfigRepository
-    val localeUnitsProvider: LocaleUnitsProvider
-    val coroutineDispatchers: CoroutineDispatchers
-    val serviceRepository: ServiceRepository
     val meshtasticAppFunctions: MeshtasticAppFunctions
     val appFunctionStateSync: AppFunctionStateSync
 }

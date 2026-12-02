@@ -19,33 +19,10 @@ package org.meshtastic.app.xr
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
-import androidx.compose.runtime.remember
-import androidx.compose.ui.platform.LocalContext
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.withContext
-import org.meshtastic.app.di.AndroidAppGoogleAccessors
-import org.meshtastic.app.map.offline.pmtiles.OfflineBuildings
-import org.meshtastic.app.map.offline.pmtiles.OfflineRegionExtractor
-import org.meshtastic.app.map.offline.pmtiles.OfflineRegionStore
-import org.meshtastic.core.common.di.graphAccessor
-import org.meshtastic.core.common.util.MeasurementSystem
-import org.meshtastic.core.repository.RadioConfigRepository
-import org.meshtastic.core.ui.component.Quality
-import org.meshtastic.core.ui.component.determineSignalQuality
-import org.meshtastic.feature.map.terrain.spatial.LatLon
-import org.meshtastic.feature.map.terrain.spatial.SpatialNodeSnapshot
-import org.meshtastic.feature.map.terrain.spatial.SpatialSignal
+import dev.zacsweers.metrox.viewmodel.metroViewModel
 import org.meshtastic.feature.map.tiles.MapTileCatalogue
-import org.meshtastic.feature.xr.ContourUnits
 import org.meshtastic.feature.xr.SpatialShell
-import org.meshtastic.feature.xr.TerrainBuildingSource
 import org.meshtastic.feature.xr.TerrainImagery
-import org.meshtastic.feature.xr.TerrainRoute
-import org.meshtastic.proto.Config
-import java.io.File
 
 /** The 2D map's raster basemaps, satellite first: it reads best on a relief model. */
 private val terrainImagery: List<TerrainImagery> =
@@ -61,86 +38,18 @@ private val terrainImagery: List<TerrainImagery> =
             )
         }
 
-private val INFRASTRUCTURE_ROLES =
-    setOf(
-        Config.DeviceConfig.Role.ROUTER,
-        Config.DeviceConfig.Role.ROUTER_LATE,
-        Config.DeviceConfig.Role.REPEATER,
-        Config.DeviceConfig.Role.CLIENT_BASE,
-    )
-
-private fun presetOf(radioConfig: RadioConfigRepository): Flow<Config.LoRaConfig.ModemPreset?> =
-    radioConfig.localConfigFlow.map { it.lora?.modem_preset }.distinctUntilChanged()
-
-private fun signalOf(snr: Float, preset: Config.LoRaConfig.ModemPreset?): SpatialSignal =
-    when (determineSignalQuality(snr, preset)) {
-        Quality.GOOD -> SpatialSignal.GOOD
-        Quality.FAIR -> SpatialSignal.FAIR
-        Quality.BAD -> SpatialSignal.BAD
-        Quality.NONE -> SpatialSignal.NONE
-    }
-
 @Composable
-fun AppSpatialShell(content: @Composable () -> Unit) {
-    val accessors = remember { graphAccessor<AndroidAppGoogleAccessors>() }
-    val repository = accessors.nodeRepository
-    val nodes by repository.nodeDBbyNum.collectAsState()
-    val ours by repository.ourNodeInfo.collectAsState()
-    // The node list rates signal against the connected radio's preset, so the table does too.
-    val radioConfig = accessors.radioConfigRepository
-    val presetFlow = remember(radioConfig) { presetOf(radioConfig) }
-    val preset by presetFlow.collectAsState(initial = null)
-    // The app's own Units setting, as the 2D map's contours follow, not the device locale alone.
-    val unitsFlow = accessors.localeUnitsProvider.measurementSystem
-    val units by unitsFlow.collectAsState()
-    val snapshots =
-        remember(nodes, ours, preset) {
-            nodes.values
-                .filter { it.validPosition != null }
-                .map {
-                    SpatialNodeSnapshot(
-                        id = it.num.toLong(),
-                        coordinate = LatLon(it.latitude, it.longitude),
-                        isConnectedRadio = it.num == ours?.num,
-                        shortName = it.user.short_name,
-                        color = it.colors.second,
-                        isOnline = it.isOnline,
-                        isFavorite = it.isFavorite,
-                        viaMqtt = it.viaMqtt,
-                        hopsAway = it.hopsAway,
-                        signal = it.snr.takeIf { snr -> snr != Float.MAX_VALUE }?.let { snr -> signalOf(snr, preset) },
-                        isInfrastructure = it.user.role in INFRASTRUCTURE_ROLES,
-                        lastHeard = it.lastHeard,
-                    )
-                }
-        }
-    val dispatchers = accessors.coroutineDispatchers
-    val context = LocalContext.current
-    val buildings =
-        remember(context, dispatchers) {
-            // Made on first use: the store touches the disk, and this composes on phones too.
-            val store by lazy { OfflineRegionStore(File(context.filesDir, OfflineRegionStore.DIRECTORY)) }
-            TerrainBuildingSource(
-                attribution = OfflineRegionExtractor.ATTRIBUTION,
-                available = { withContext(dispatchers.io) { OfflineBuildings.available(store) } },
-                footprints = { bounds -> withContext(dispatchers.io) { OfflineBuildings.footprints(bounds, store) } },
-            )
-        }
-    // The screen that shows a trace route clears it, so the table keeps the last one that had a route.
-    val traced by accessors.serviceRepository.tracerouteResponse.collectAsState()
-    val route by
-        produceState<TerrainRoute?>(null, traced) {
-            traced
-                ?.takeIf { it.hasOverlay }
-                ?.let { value = TerrainRoute(it.forwardRoute.map(Int::toLong), it.returnRoute.map(Int::toLong)) }
-        }
+fun AppSpatialShell(viewModel: SpatialShellViewModel = metroViewModel(), content: @Composable () -> Unit) {
+    val snapshots by viewModel.snapshots.collectAsState()
+    val route by viewModel.route.collectAsState()
+    val contourUnits by viewModel.contourUnits.collectAsState()
     SpatialShell(
         nodes = snapshots,
         imagery = terrainImagery,
-        buildings = buildings,
+        buildings = viewModel.buildings,
         route = route,
-        contourUnits = if (units == MeasurementSystem.METRIC) ContourUnits.Metric else ContourUnits.Imperial,
-        buildDispatcher = dispatchers.default,
+        contourUnits = contourUnits,
+        buildDispatcher = viewModel.buildDispatcher,
         content = content,
     )
 }

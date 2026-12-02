@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import org.meshtastic.core.ble.BluetoothRepository
+import org.meshtastic.core.common.state.LaunchOptions
 import org.meshtastic.core.model.util.anonymize
 import org.meshtastic.core.network.repository.NetworkRepository
 import org.meshtastic.core.network.repository.UsbRepository
@@ -63,6 +64,7 @@ class AndroidScannerViewModel(
     private val usbRepository: UsbRepository,
     uiPrefs: UiPrefs,
     firmwareRecoveryDataSource: PendingFirmwareRecoverySource,
+    launchOptions: LaunchOptions,
     bleScanner: org.meshtastic.core.ble.BleScanner,
 ) : ScannerViewModel(
     serviceRepository,
@@ -75,6 +77,7 @@ class AndroidScannerViewModel(
     dispatchers,
     uiPrefs,
     firmwareRecoveryDataSource,
+    launchOptions,
     bleScanner,
     bluetoothSupported = bluetoothRepository.isSupported,
     usbSupported = usbRepository.isSupported,

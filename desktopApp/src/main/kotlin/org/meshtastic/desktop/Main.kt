@@ -22,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -238,7 +239,7 @@ private fun ApplicationScope.DesktopShell(
     DesktopMcpLifecycle()
     // Desktop has no WorkManager, so the hourly mesh log cleanup lives as long as the application composition.
     LaunchedEffect(Unit) { withContext(ioDispatcher) { accessors.meshLogCleanup.runHourly() } }
-    ThemeAndLocaleProvider(uiViewModel)
+    ThemeAndLocaleProvider(uiViewModel, accessors)
 }
 
 // ----- Deep link handling -----
@@ -284,14 +285,13 @@ private fun ApplicationScope.DeepLinkHandler(
 @Suppress("ViewModelForwarding")
 @Composable
 @OptIn(ExperimentalCoilApi::class)
-private fun ApplicationScope.ThemeAndLocaleProvider(uiViewModel: UIViewModel) {
+private fun ApplicationScope.ThemeAndLocaleProvider(uiViewModel: UIViewModel, accessors: DesktopAppAccessors) {
     val systemLocale = remember { Locale.getDefault() }
-    val uiPrefs = remember { graphAccessor<DesktopAppAccessors>().uiPrefs }
-    val themePref by uiPrefs.theme.collectAsState(initial = -1)
-    val localePref by uiPrefs.locale.collectAsState(initial = "")
+    val themePref by uiViewModel.theme.collectAsState()
+    val localePref by uiViewModel.locale.collectAsState()
     Locale.setDefault(resolveLocale(localePref, systemLocale))
 
-    MeshtasticDesktopApp(uiViewModel, isDarkTheme(themePref))
+    MeshtasticDesktopApp(uiViewModel, isDarkTheme(themePref), accessors)
 }
 
 // ----- Application chrome (tray, window, navigation) -----
@@ -300,7 +300,11 @@ private fun ApplicationScope.ThemeAndLocaleProvider(uiViewModel: UIViewModel) {
 @Suppress("ViewModelForwarding")
 @Composable
 @OptIn(ExperimentalCoilApi::class)
-private fun ApplicationScope.MeshtasticDesktopApp(uiViewModel: UIViewModel, isDarkTheme: Boolean) {
+private fun ApplicationScope.MeshtasticDesktopApp(
+    uiViewModel: UIViewModel,
+    isDarkTheme: Boolean,
+    accessors: DesktopAppAccessors,
+) {
     var isAppVisible by remember { mutableStateOf(true) }
     var isWindowReady by remember { mutableStateOf(false) }
     val trayState = rememberTrayState()
@@ -309,7 +313,6 @@ private fun ApplicationScope.MeshtasticDesktopApp(uiViewModel: UIViewModel, isDa
 
     val trayIcon = svgPainterResource(if (isSystemInDarkTheme()) TRAY_ICON_LIGHT else TRAY_ICON_DARK, density)
 
-    val accessors = remember { graphAccessor<DesktopAppAccessors>() }
     val notificationManager = accessors.desktopNotificationManager
     val desktopPrefs = accessors.desktopPreferencesDataSource
     val windowState = rememberWindowState()
@@ -319,7 +322,7 @@ private fun ApplicationScope.MeshtasticDesktopApp(uiViewModel: UIViewModel, isDa
     }
 
     val openUrl = rememberOpenUrl()
-    val updateInfo = rememberAvailableUpdate(notificationManager)
+    val updateInfo = rememberAvailableUpdate(notificationManager, accessors)
 
     WindowBoundsManager(desktopPrefs, windowState) { isWindowReady = true }
 
@@ -367,7 +370,14 @@ private fun ApplicationScope.MeshtasticDesktopApp(uiViewModel: UIViewModel, isDa
     if (isWindowReady) {
         // Hide via `visible` rather than dropping the Window from composition so the UI tree
         // (navigation backstack, scroll positions) survives a hide-to-tray round trip.
-        MeshtasticWindow(uiViewModel, isDarkTheme, appIcon, windowState, visible = isAppVisible) {
+        MeshtasticWindow(
+            uiViewModel,
+            isDarkTheme,
+            appIcon,
+            windowState,
+            visible = isAppVisible,
+            accessors = accessors,
+        ) {
             // Minimize to the tray on close — but only where the tray icon can actually be clicked
             // back. Where it cannot, there is nowhere to minimize to, so quit instead; otherwise the
             // process is stranded with no window, no reachable tray menu and no key handler either.
@@ -389,8 +399,10 @@ private fun ApplicationScope.MeshtasticDesktopApp(uiViewModel: UIViewModel, isDa
  * GitHub.
  */
 @Composable
-private fun rememberAvailableUpdate(notificationManager: DesktopNotificationManager): UpdateChecker.UpdateInfo? {
-    val accessors = remember { graphAccessor<DesktopAppAccessors>() }
+private fun rememberAvailableUpdate(
+    notificationManager: DesktopNotificationManager,
+    accessors: DesktopAppAccessors,
+): UpdateChecker.UpdateInfo? {
     val buildConfig = accessors.buildConfigProvider
     val httpClient = accessors.httpClient
     val updateInfo by
@@ -463,6 +475,7 @@ private fun ApplicationScope.MeshtasticWindow(
     appIcon: Painter,
     windowState: WindowState,
     visible: Boolean,
+    accessors: DesktopAppAccessors,
     onCloseRequest: () -> Unit,
 ) {
     val multiBackstack = rememberMultiBackstack(startDestination(uiViewModel.currentDeviceAddressFlow.value))
@@ -477,7 +490,7 @@ private fun ApplicationScope.MeshtasticWindow(
     ) {
         val eventEdition by uiViewModel.eventEdition.collectAsStateWithLifecycle()
 
-        CoilImageLoaderSetup()
+        CoilImageLoaderSetup(accessors)
         // Each window hands MapLibre its own GPU context; the map composites into Compose from there.
         ProvideMapPresentationHost(host = rememberAwtComposeMapPresentationHost(window)) {
             CompositionLocalProvider(
@@ -529,9 +542,9 @@ private fun ApplicationScope.MeshtasticWindow(
 
 /** Configures the Coil singleton [ImageLoader] with Ktor networking, SVG decoding, and caching. */
 @Composable
+@ReadOnlyComposable
 @OptIn(ExperimentalCoilApi::class)
-private fun CoilImageLoaderSetup() {
-    val accessors = remember { graphAccessor<DesktopAppAccessors>() }
+private fun CoilImageLoaderSetup(accessors: DesktopAppAccessors) {
     val httpClient = accessors.httpClient
     val buildConfigProvider = accessors.buildConfigProvider
 

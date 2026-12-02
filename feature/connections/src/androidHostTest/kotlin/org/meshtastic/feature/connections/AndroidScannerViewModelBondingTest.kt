@@ -83,6 +83,7 @@ class AndroidScannerViewModelBondingTest {
                 usbRepository = inertUsbRepository(),
                 uiPrefs = harness.uiPrefs,
                 firmwareRecoveryDataSource = harness.firmwareRecoveryDataSource,
+                launchOptions = harness.launchOptions,
                 bleScanner = harness.bleScanner,
             )
     }

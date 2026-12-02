@@ -23,22 +23,22 @@ import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.zacsweers.metrox.viewmodel.metroViewModel
 import org.maplibre.spatialk.geojson.Position
-import org.meshtastic.core.common.di.graphAccessor
-import org.meshtastic.desktop.di.DesktopAppAccessors
 import org.meshtastic.feature.coverage.RegionTerrain
 import org.meshtastic.feature.coverage.rememberCoverageEstimate
 import org.meshtastic.feature.map.SharedMapViewModel
 import org.meshtastic.feature.map.component.SitePlannerHost
 import org.meshtastic.feature.map.component.toSitePlannerParams
-import org.meshtastic.feature.map.layers.MapLayersManager
+import org.meshtastic.feature.map.layers.MapLayersViewModel
 import org.meshtastic.feature.map.maplibre.SitePlannerSession
 import org.meshtastic.feature.map.maplibre.terrain.OfflineTerrainRepository
 
 /** Runs the Site Planner for the desktop map; the estimate becomes a GeoJSON map layer and the map moves to it. */
 @Composable
-fun DesktopSitePlannerSlot(session: SitePlannerSession, sharedViewModel: SharedMapViewModel = metroViewModel()) {
-    val layersManager: MapLayersManager = remember { graphAccessor<DesktopAppAccessors>().mapLayersManager }
-
+fun DesktopSitePlannerSlot(
+    session: SitePlannerSession,
+    sharedViewModel: SharedMapViewModel = metroViewModel(),
+    layersViewModel: MapLayersViewModel = metroViewModel(),
+) {
     val ourNode by sharedViewModel.ourNodeInfo.collectAsStateWithLifecycle()
     val channelSet by sharedViewModel.channelSet.collectAsStateWithLifecycle()
     val nodes by sharedViewModel.nodes.collectAsStateWithLifecycle()
@@ -57,7 +57,7 @@ fun DesktopSitePlannerSlot(session: SitePlannerSession, sharedViewModel: SharedM
         estimate = rememberCoverageEstimate(offlineTerrain),
         onDismiss = session.onDismiss,
         onImport = { name, geoJson, latitude, longitude ->
-            layersManager.addGeoJsonLayer(name, geoJson)
+            layersViewModel.addGeoJsonLayer(name, geoJson)
             session.moveTo(Position(longitude = longitude, latitude = latitude))
         },
         onUseNodeLocation =

@@ -36,6 +36,7 @@ import org.meshtastic.core.model.decodeExcludedRoles
 import org.meshtastic.core.model.geofence.activeWaypointPackets
 import org.meshtastic.core.model.isFromLocal
 import org.meshtastic.core.network.repository.NetworkRepository
+import org.meshtastic.core.repository.MapCameraPosition
 import org.meshtastic.core.repository.MapFilterPrefs
 import org.meshtastic.core.repository.MapPrefs
 import org.meshtastic.core.repository.NodeRepository
@@ -100,6 +101,11 @@ open class BaseMapViewModel(
 
     val myNodeNum
         get() = myNodeInfo.value?.myNodeNum
+
+    /** The camera the user left the map on, once the stored value has loaded; null when nothing was stored. */
+    suspend fun awaitCameraPosition(): MapCameraPosition? = mapPrefs.awaitCameraPosition()
+
+    fun saveCameraPosition(position: MapCameraPosition) = mapPrefs.setCameraPosition(position)
 
     val myId = nodeRepository.myId
 

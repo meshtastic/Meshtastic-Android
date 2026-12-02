@@ -23,17 +23,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.jetbrains.compose.resources.stringResource
-import org.meshtastic.core.common.di.graphAccessor
-import org.meshtastic.core.common.util.MeasurementSystem
 import org.meshtastic.core.model.util.MAX_PUBLIC_KEY_PRECISION_BITS
 import org.meshtastic.core.model.util.onWirePrecisionBits
 import org.meshtastic.core.model.util.precisionRadiusMetersOrNull
@@ -42,8 +37,8 @@ import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.position_enabled
 import org.meshtastic.core.resources.precise_location
 import org.meshtastic.core.resources.precise_location_insecure_channel
-import org.meshtastic.core.ui.di.CoreUiCommonAccessors
 import org.meshtastic.core.ui.theme.AppTheme
+import org.meshtastic.core.ui.util.LocalMeasurementSystem
 import kotlin.math.roundToInt
 
 private const val POSITION_ENABLED = 32
@@ -64,14 +59,7 @@ fun PositionPrecisionPreference(
     // Firmware 2.8 caps a public key at this on the wire; the controls apply the same cap on every firmware.
     val shown = onWirePrecisionBits(value, usesPublicKey)
     val finest = if (usesPublicKey) MAX_PUBLIC_KEY_PRECISION_BITS else POSITION_PRECISION_MAX
-    val unit =
-        if (LocalInspectionMode.current) {
-            // Previews and screenshot tests render with no app graph; the value itself is arbitrary there.
-            MeasurementSystem.METRIC
-        } else {
-            val localeUnits = remember { graphAccessor<CoreUiCommonAccessors>().localeUnitsProvider }
-            localeUnits.measurementSystem.collectAsStateWithLifecycle().value
-        }
+    val unit = LocalMeasurementSystem.current
 
     Column(modifier = modifier) {
         SwitchPreference(

@@ -43,13 +43,10 @@ import androidx.navigationevent.compose.rememberNavigationEventState
 import dev.zacsweers.metrox.viewmodel.metroViewModel
 import kotlinx.coroutines.flow.filterNotNull
 import org.jetbrains.compose.resources.stringResource
-import org.meshtastic.core.common.di.graphAccessor
 import org.meshtastic.core.model.Capabilities
 import org.meshtastic.core.model.excludes
 import org.meshtastic.core.model.utf8Size
 import org.meshtastic.core.navigation.Route
-import org.meshtastic.core.repository.MeshBeaconRepository
-import org.meshtastic.core.repository.NodeManager
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.done
 import org.meshtastic.core.resources.next
@@ -61,7 +58,6 @@ import org.meshtastic.core.ui.component.MainAppBar
 import org.meshtastic.core.ui.component.OnboardingBottomBar
 import org.meshtastic.core.ui.qr.ScannedQrCodeDialog
 import org.meshtastic.core.ui.viewmodel.UIViewModel
-import org.meshtastic.feature.settings.di.FeatureSettingsCommonAccessors
 import org.meshtastic.feature.settings.navigation.ModuleRoute
 import org.meshtastic.feature.settings.radio.RadioConfigViewModel
 import org.meshtastic.feature.settings.radio.RebootBehavior
@@ -88,10 +84,6 @@ fun RadioSetupScreen(
     boundAddress: String?,
     onNavigate: (Route) -> Unit,
     modifier: Modifier = Modifier,
-    nodeManager: NodeManager = remember { graphAccessor<FeatureSettingsCommonAccessors>().nodeManager },
-    meshBeaconRepository: MeshBeaconRepository = remember {
-        graphAccessor<FeatureSettingsCommonAccessors>().meshBeaconRepository
-    },
     uiViewModel: UIViewModel = metroViewModel(),
 ) {
     val state by viewModel.radioConfigState.collectAsStateWithLifecycle()
@@ -99,8 +91,8 @@ fun RadioSetupScreen(
     // node number: a 2.8 radio renumbers itself on its first region set and must keep the setup open through it. Any
     // identity on another address closes it, and a setup opened with no radio bound closes on the first one.
     val currentOnDone by rememberUpdatedState(onDone)
-    LaunchedEffect(nodeManager, boundAddress) {
-        nodeManager.connectionIdentity.filterNotNull().collect { if (it.address != boundAddress) currentOnDone() }
+    LaunchedEffect(viewModel, boundAddress) {
+        viewModel.connectionIdentity.filterNotNull().collect { if (it.address != boundAddress) currentOnDone() }
     }
     val destNode by viewModel.destNode.collectAsStateWithLifecycle()
     val capabilities = remember(state.metadata?.firmware_version) { Capabilities(state.metadata?.firmware_version) }
@@ -134,7 +126,7 @@ fun RadioSetupScreen(
     val storedStatus = state.moduleConfig.statusmessage?.node_status ?: destNode?.nodeStatus.orEmpty()
     var statusInput by rememberSaveable(storedStatus) { mutableStateOf(storedStatus) }
     val beaconConfig = state.moduleConfig.mesh_beacon
-    val allOffers by meshBeaconRepository.offers.collectAsStateWithLifecycle()
+    val allOffers by viewModel.beaconOffers.collectAsStateWithLifecycle()
     val offers =
         remember(allOffers, state.radioConfig.lora, state.channelList) {
             setupBeaconOffers(allOffers, state.radioConfig.lora, state.channelList)
@@ -143,7 +135,7 @@ fun RadioSetupScreen(
     // A write goes out only while the bound radio is the one connected: a switch disconnects first, and the bridge
     // that reports the new radio connected can land before its identity does, so the transport flag alone is not
     // enough.
-    val identity by nodeManager.connectionIdentity.collectAsStateWithLifecycle()
+    val identity by viewModel.connectionIdentity.collectAsStateWithLifecycle()
     val canWrite = radioSetupCanWrite(state.connected, boundAddress, identity?.address)
 
     val responseState = state.responseState

@@ -18,16 +18,10 @@ package org.meshtastic.core.ui.di
 
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesTo
-import org.meshtastic.core.common.util.LocaleUnitsProvider
 import org.meshtastic.core.repository.FileService
-import org.meshtastic.core.repository.NodeRepository
-import org.meshtastic.core.repository.RadioConfigRepository
 
-/** Graph entry points for composables in :core:ui commonMain that have no ViewModel to hold their dependencies. */
+/** Graph entry point for the platform file-save bridge, which is composition-root glue with no ViewModel. */
 @ContributesTo(AppScope::class)
 interface CoreUiCommonAccessors {
     val fileService: FileService
-    val localeUnitsProvider: LocaleUnitsProvider
-    val nodeRepository: NodeRepository
-    val radioConfigRepository: RadioConfigRepository
 }
