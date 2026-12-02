@@ -39,13 +39,11 @@ import org.meshtastic.core.resources.delete
 import org.meshtastic.core.resources.export_gpx
 import org.meshtastic.core.resources.mesh_hud_open
 import org.meshtastic.core.resources.position_log
-import org.meshtastic.core.resources.request_position
 import org.meshtastic.core.ui.component.MeshtasticResourceDialog
 import org.meshtastic.core.ui.icon.CenterFocusStrong
 import org.meshtastic.core.ui.icon.Delete
 import org.meshtastic.core.ui.icon.FileDownload
 import org.meshtastic.core.ui.icon.MeshtasticIcons
-import org.meshtastic.core.ui.icon.Refresh
 import org.meshtastic.core.ui.util.LocalNodeTrackMapProvider
 import org.meshtastic.core.ui.util.rememberSaveFileLauncher
 
@@ -97,12 +95,7 @@ fun PositionLogScreen(
                 ClearPositionTrackButton(onConfirm = { viewModel.clearPosition() })
             }
             if (!state.isLocal) {
-                IconButton(onClick = { viewModel.requestPosition() }) {
-                    Icon(
-                        imageVector = MeshtasticIcons.Refresh,
-                        contentDescription = stringResource(Res.string.request_position),
-                    )
-                }
+                RequestPositionButton(onClick = { viewModel.requestPosition() })
             }
         },
         chartPart = { modifier, selectedX, _, onPointSelected ->

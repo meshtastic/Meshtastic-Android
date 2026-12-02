@@ -402,7 +402,7 @@ private fun composerKey(event: KeyEvent, actions: ComposerActions): Boolean {
 private val COMPOSER_KEYS = setOf(Key.DirectionUp, Key.DirectionDown, Key.Enter, Key.NumPadEnter)
 
 @Composable
-private fun ShellMenu(
+internal fun ShellMenu(
     inputMode: InputMode,
     onToggleLineMode: () -> Unit,
     onPaste: (String) -> Unit,

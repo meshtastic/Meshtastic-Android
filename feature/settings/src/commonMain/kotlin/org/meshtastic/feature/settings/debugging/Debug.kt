@@ -35,7 +35,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
@@ -71,7 +70,6 @@ import org.meshtastic.core.repository.MeshLogRetention
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.debug_clear
 import org.meshtastic.core.resources.debug_decoded_payload
-import org.meshtastic.core.resources.debug_log_settings
 import org.meshtastic.core.resources.debug_logs_export
 import org.meshtastic.core.resources.debug_logs_export_warning
 import org.meshtastic.core.resources.debug_panel
@@ -92,7 +90,6 @@ import org.meshtastic.core.ui.component.MeshtasticResourceDialog
 import org.meshtastic.core.ui.component.SwitchPreference
 import org.meshtastic.core.ui.icon.Delete
 import org.meshtastic.core.ui.icon.MeshtasticIcons
-import org.meshtastic.core.ui.icon.Settings
 import org.meshtastic.core.ui.theme.AnnotationColor
 import org.meshtastic.feature.settings.debugging.DebugViewModel.UiMeshLog
 
@@ -165,12 +162,7 @@ fun DebugScreen(onNavigateUp: () -> Unit, viewModel: DebugViewModel) {
                 actions = {
                     // The settings and delete actions apply to the Packets (MeshLog) list only.
                     if (selectedTab == 0) {
-                        IconToggleButton(checked = showSettings, onCheckedChange = { showSettings = it }) {
-                            Icon(
-                                imageVector = MeshtasticIcons.Settings,
-                                contentDescription = stringResource(Res.string.debug_log_settings),
-                            )
-                        }
+                        DebugSettingsToggle(checked = showSettings, onCheckedChange = { showSettings = it })
                         DebugMenuActions(deleteLogs = { viewModel.requestDeleteAllLogs() })
                     }
                 },

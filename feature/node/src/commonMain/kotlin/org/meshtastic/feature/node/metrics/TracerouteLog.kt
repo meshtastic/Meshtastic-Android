@@ -68,7 +68,6 @@ import org.meshtastic.core.model.getTracerouteResponse
 import org.meshtastic.core.model.tracerouteHopName
 import org.meshtastic.core.model.util.TimeConstants.MS_PER_SEC
 import org.meshtastic.core.resources.Res
-import org.meshtastic.core.resources.request_traceroute
 import org.meshtastic.core.resources.traceroute
 import org.meshtastic.core.resources.traceroute_diff
 import org.meshtastic.core.resources.traceroute_direct
@@ -91,7 +90,6 @@ import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.core.ui.icon.MessageEnroute
 import org.meshtastic.core.ui.icon.PersonOff
 import org.meshtastic.core.ui.icon.PersonSearch
-import org.meshtastic.core.ui.icon.Refresh
 import org.meshtastic.core.ui.icon.Route
 import org.meshtastic.core.ui.icon.Speed
 import org.meshtastic.core.ui.icon.Visibility
@@ -102,7 +100,6 @@ import org.meshtastic.core.ui.theme.StatusColors.StatusRed
 import org.meshtastic.core.ui.theme.StatusColors.StatusYellow
 import org.meshtastic.core.ui.util.LocalModemPreset
 import org.meshtastic.core.ui.util.annotateTraceroute
-import org.meshtastic.feature.node.component.CooldownIconButton
 import org.meshtastic.proto.Config.LoRaConfig.ModemPreset
 import org.meshtastic.proto.RouteDiscovery
 
@@ -181,15 +178,10 @@ fun TracerouteLogScreen(
         infoData = TRACEROUTE_INFO_DATA,
         extraActions = {
             if (!state.isLocal) {
-                CooldownIconButton(
+                RequestTracerouteButton(
                     onClick = { viewModel.requestTraceroute() },
                     cooldownTimestamp = lastTracerouteTime,
-                ) {
-                    Icon(
-                        imageVector = MeshtasticIcons.Refresh,
-                        contentDescription = stringResource(Res.string.request_traceroute),
-                    )
-                }
+                )
             }
         },
         controlPart = {

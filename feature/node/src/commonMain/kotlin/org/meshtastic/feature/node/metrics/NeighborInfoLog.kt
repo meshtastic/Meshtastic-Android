@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -40,20 +39,17 @@ import org.meshtastic.core.model.getNeighborInfoResponse
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.neighbor_info
 import org.meshtastic.core.resources.neighbor_info_received
-import org.meshtastic.core.resources.request_neighbor_info
 import org.meshtastic.core.resources.routing_error_no_response
 import org.meshtastic.core.resources.success
 import org.meshtastic.core.ui.icon.Groups
 import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.core.ui.icon.PersonOff
-import org.meshtastic.core.ui.icon.Refresh
 import org.meshtastic.core.ui.theme.StatusColors.StatusGreen
 import org.meshtastic.core.ui.theme.StatusColors.StatusOrange
 import org.meshtastic.core.ui.theme.StatusColors.StatusRed
 import org.meshtastic.core.ui.theme.StatusColors.StatusYellow
 import org.meshtastic.core.ui.util.LocalModemPreset
 import org.meshtastic.core.ui.util.annotateNeighborInfo
-import org.meshtastic.feature.node.component.CooldownIconButton
 import org.meshtastic.feature.node.model.NeighborInfoEntry
 import org.meshtastic.feature.node.model.neighborInfoEntries
 
@@ -95,15 +91,10 @@ fun NeighborInfoLogScreen(viewModel: MetricsViewModel, onNavigateUp: () -> Unit,
         infoData = NEIGHBOR_INFO_INFO_DATA,
         extraActions = {
             if (!state.isLocal && state.canRequestNeighborInfo) {
-                CooldownIconButton(
+                RequestNeighborInfoButton(
                     onClick = { viewModel.requestNeighborInfo() },
                     cooldownTimestamp = lastRequestNeighborsTime,
-                ) {
-                    Icon(
-                        imageVector = MeshtasticIcons.Refresh,
-                        contentDescription = stringResource(Res.string.request_neighbor_info),
-                    )
-                }
+                )
             }
         },
         controlPart = {

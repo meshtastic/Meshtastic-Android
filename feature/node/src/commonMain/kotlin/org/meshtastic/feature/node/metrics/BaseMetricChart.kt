@@ -76,14 +76,12 @@ import org.meshtastic.core.resources.collapse_chart
 import org.meshtastic.core.resources.expand_chart
 import org.meshtastic.core.resources.info
 import org.meshtastic.core.resources.logs
-import org.meshtastic.core.resources.request_telemetry
 import org.meshtastic.core.resources.save
 import org.meshtastic.core.ui.component.MainAppBar
 import org.meshtastic.core.ui.icon.BarChart
 import org.meshtastic.core.ui.icon.Info
 import org.meshtastic.core.ui.icon.List
 import org.meshtastic.core.ui.icon.MeshtasticIcons
-import org.meshtastic.core.ui.icon.Refresh
 import org.meshtastic.core.ui.icon.Save
 
 /** Minimum x-step (in seconds) to prevent the default GCD from producing a value of 1 with irregular timestamps. */
@@ -351,15 +349,10 @@ fun <T> BaseMetricScreen(
                         }
                     }
                     if (telemetryType != null) {
-                        IconButton(
+                        RequestTelemetryButton(
                             onClick = { onRequestTelemetry?.invoke() },
                             modifier = Modifier.testTag("refresh_button"),
-                        ) {
-                            Icon(
-                                imageVector = MeshtasticIcons.Refresh,
-                                contentDescription = stringResource(Res.string.request_telemetry),
-                            )
-                        }
+                        )
                     }
                 },
                 onClickChip = {},
