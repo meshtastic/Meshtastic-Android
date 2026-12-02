@@ -31,10 +31,14 @@ import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.core.content.IntentCompat
 import androidx.core.net.toUri
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
@@ -186,11 +190,17 @@ class MainActivity : AppCompatActivity() {
                         // once we've decided whether to show the intro or the main screen.
                         ReportDrawnWhen { true }
 
-                        if (appIntroCompleted || launchOptions.skipOnboarding) {
-                            AppSpatialShell { MainScreen() }
-                        } else {
-                            val introViewModel = metroViewModel<IntroViewModel>()
-                            AppIntroductionScreen(onDone = { model.onAppIntroCompleted() }, viewModel = introViewModel)
+                        // Shows test tags, such as each screen's `screen:` tag, to UI Automator as resource ids.
+                        Box(Modifier.semantics { testTagsAsResourceId = true }, propagateMinConstraints = true) {
+                            if (appIntroCompleted || launchOptions.skipOnboarding) {
+                                AppSpatialShell { MainScreen() }
+                            } else {
+                                val introViewModel = metroViewModel<IntroViewModel>()
+                                AppIntroductionScreen(
+                                    onDone = { model.onAppIntroCompleted() },
+                                    viewModel = introViewModel,
+                                )
+                            }
                         }
                     }
                 }

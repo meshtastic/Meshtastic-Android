@@ -42,6 +42,7 @@ sealed interface SettingsRoute : Route {
 - Group related routes under a `sealed interface`
 - Graph entry points implement both the route interface and `Graph`
 - Register each sealed interface in `MeshtasticNavSavedStateConfig` (`NavigationConfig.kt`); `NavigationConfigTest` round-trips an instance of every route through saved state
+- `MeshtasticNavDisplay` gives each destination's root the test tag `screen:` plus its route's `rumViewName()`, such as `screen:NodesRoute.Nodes`; Android shows test tags to UI Automator as resource ids, so `android layout --full` or `uiautomator dump` tells which screen is up (the tag is on a non-interactive node, which plain `android layout` leaves out)
 
 ## Deep link router
 
@@ -122,7 +123,7 @@ null for them, and the caller hands them to its import fallback.
 | `/firmware` | `FirmwareRoute.FirmwareGraph` | Firmware screen |
 | `/firmware/update` | `FirmwareRoute.FirmwareUpdate` | Firmware update flow |
 
-Demo Mode's addresses start with `m`. In a debug build, or in an Android release build once hidden features are unlocked, `/connections?address=m` connects to the demo mesh and `/connections?address=mshowcase` to the store-screenshot mesh, which the device picker never lists. `MockScenario` in `:core:data` holds both.
+Demo Mode's addresses start with `m`. In a debug build, or in an Android release build once hidden features are unlocked, `/connections?address=m` connects to the demo mesh and `/connections?address=mshowcase` to the store-screenshot mesh, which the device picker never lists. `MockScenario` in `:core:data` holds both. `/connections?address=r`, under the same gate, replays the capture a build bundles (`replayFrames()`), and opens the demo mesh in a build that bundles none.
 
 ### Backstack synthesis
 

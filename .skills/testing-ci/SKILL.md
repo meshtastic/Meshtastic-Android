@@ -107,11 +107,16 @@ Debug builds accept an intent extra to skip the intro flow, honored only on a la
 adb shell pm grant <pkg> android.permission.BLUETOOTH_SCAN
 adb shell pm grant <pkg> android.permission.BLUETOOTH_CONNECT
 adb shell pm grant <pkg> android.permission.ACCESS_FINE_LOCATION
+adb shell pm grant <pkg> android.permission.ACCESS_COARSE_LOCATION
 adb shell pm grant <pkg> android.permission.POST_NOTIFICATIONS   # API 33+
+adb shell pm grant <pkg> android.permission.CAMERA
+adb shell pm grant <pkg> android.permission.ACCESS_LOCAL_NETWORK # API 37+
 adb shell am start -n <pkg>/org.meshtastic.app.AutomationLauncher --ez skip_onboarding true
 ```
 
 Add `--ez skip_connect_confirm true` and a `/connections?address=` deep link to connect without the new-device trust dialog.
+
+`adb install -r -g <apk>` grants every runtime permission at install instead. Each destination's root carries the test tag `screen:<route>` (`screen:NodesRoute.Nodes`), shown to UI Automator as a resource id, so `android layout --full` or `uiautomator dump` names the screen that is up; plain `android layout` leaves out the non-interactive node that carries it.
 
 Use this whenever driving the app from a fresh install/uninstall (screenshot tests, UI automation, agent-driven exploration) instead of clicking through the intro screens.
 
