@@ -18,8 +18,10 @@ package org.meshtastic.feature.map.maplibre.layers
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import co.touchlab.kermit.Logger
 import kotlinx.coroutines.withContext
 import okio.Path
@@ -68,11 +70,12 @@ fun rememberRenderableLayers(
 
     // Keyed on the ids-plus-tokens rather than the list: a layer's visibility flicking on and off must not reconvert.
     val conversionKey = kmlLayers.joinToString(",") { it.conversionKey() }
+    val currentReadLayerBytes by rememberUpdatedState(readLayerBytes)
     LaunchedEffect(conversionKey) {
         kmlLayers.forEach { layer ->
             val key = layer.conversionKey()
             if (!converted.containsKey(key)) {
-                convertKmlLayer(readLayerBytes, layer)?.let { converted[key] = it }
+                convertKmlLayer(currentReadLayerBytes, layer)?.let { converted[key] = it }
             }
         }
     }

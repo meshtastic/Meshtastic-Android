@@ -369,7 +369,7 @@ private fun ApplicationScope.MeshtasticDesktopApp(
     if (isWindowReady) {
         // Hide via `visible` rather than dropping the Window from composition so the UI tree
         // (navigation backstack, scroll positions) survives a hide-to-tray round trip.
-        MeshtasticWindow(uiViewModel, isDarkTheme, appIcon, windowState, visible = isAppVisible) {
+        MeshtasticWindow(uiViewModel, isDarkTheme, appIcon, windowState, visible = isAppVisible, accessors = accessors) {
             // Minimize to the tray on close — but only where the tray icon can actually be clicked
             // back. Where it cannot, there is nowhere to minimize to, so quit instead; otherwise the
             // process is stranded with no window, no reachable tray menu and no key handler either.
@@ -467,6 +467,7 @@ private fun ApplicationScope.MeshtasticWindow(
     appIcon: Painter,
     windowState: WindowState,
     visible: Boolean,
+    accessors: DesktopAppAccessors,
     onCloseRequest: () -> Unit,
 ) {
     val multiBackstack = rememberMultiBackstack(startDestination(uiViewModel.currentDeviceAddressFlow.value))

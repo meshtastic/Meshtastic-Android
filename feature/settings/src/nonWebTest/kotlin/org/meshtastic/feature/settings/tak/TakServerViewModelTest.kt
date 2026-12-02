@@ -101,7 +101,10 @@ class TakServerViewModelTest {
             nodeRepository = FakeNodeRepository(),
             radioConfigRepository = FakeRadioConfigRepository(),
             testHarness =
-            TakMeshTestHarness(FakeBuildConfigProvider(), lazy<TAKMeshIntegration> { error("mesh self-test unused") }),
+            TakMeshTestHarness(
+                FakeBuildConfigProvider(),
+                lazy<TAKMeshIntegration> { error("mesh self-test unused") },
+            ),
         )
     }
 

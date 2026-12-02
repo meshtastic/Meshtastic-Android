@@ -53,7 +53,7 @@ class DisplayMirrorViewModel(
     nodeRepository: NodeRepository,
     private val adminController: AdminController,
     radioConfigRepository: RadioConfigRepository,
-    private val dispatchers: CoroutineDispatchers,
+    dispatchers: CoroutineDispatchers,
 ) : ViewModel() {
 
     val frame: StateFlow<DisplayImage?> = displayMirrorManager.frame
