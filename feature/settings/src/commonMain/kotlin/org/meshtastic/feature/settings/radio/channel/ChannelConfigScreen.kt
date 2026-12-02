@@ -70,6 +70,7 @@ import org.meshtastic.feature.settings.radio.channel.component.ChannelLegend
 import org.meshtastic.feature.settings.radio.channel.component.ChannelLegendDialog
 import org.meshtastic.feature.settings.radio.channel.component.ChannelPskEditState
 import org.meshtastic.feature.settings.radio.channel.component.EditChannelDialog
+import org.meshtastic.feature.settings.radio.channel.component.MoveDirection
 import org.meshtastic.feature.settings.radio.component.LoadingOverlay
 import org.meshtastic.feature.settings.radio.component.PacketResponseStateDialog
 import org.meshtastic.proto.ChannelSettings
@@ -145,6 +146,8 @@ private fun ChannelConfigScreen(
     }
 
     val listState = rememberLazyListState()
+    // The row a TV Move up/down just sent a channel to, and which way, so focus can follow it.
+    var pendingMoveFocus by remember { mutableStateOf<Pair<Int, MoveDirection>?>(null) }
     val dragDropState =
         rememberDragDropState(listState) { fromIndex, toIndex ->
             if (toIndex in settingsListInput.indices && fromIndex in settingsListInput.indices) {
@@ -259,6 +262,28 @@ private fun ChannelConfigScreen(
                                 pskEditStatesInput.removeAt(index)
                             },
                             sharesLocation = locationChannel == index,
+                            onMoveUp =
+                            if (index > 0) {
+                                {
+                                    settingsListInput.move(index, index - 1)
+                                    pskEditStatesInput.move(index, index - 1)
+                                    pendingMoveFocus = index - 1 to MoveDirection.Up
+                                }
+                            } else {
+                                null
+                            },
+                            onMoveDown =
+                            if (index < settingsListInput.lastIndex) {
+                                {
+                                    settingsListInput.move(index, index + 1)
+                                    pskEditStatesInput.move(index, index + 1)
+                                    pendingMoveFocus = index + 1 to MoveDirection.Down
+                                }
+                            } else {
+                                null
+                            },
+                            focusAfterMove = pendingMoveFocus?.takeIf { it.first == index }?.second,
+                            onFocusMove = { pendingMoveFocus = null },
                         )
                     }
                     item { Spacer(modifier = Modifier.weight(1f)) }

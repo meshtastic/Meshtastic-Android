@@ -58,6 +58,7 @@ fun ChannelItem(
     index: Int,
     title: String,
     enabled: Boolean,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit = {},
     selection: ChannelItemSelection? = null,
     supportingContent: (@Composable () -> Unit)? = null,
@@ -65,7 +66,7 @@ fun ChannelItem(
 ) {
     val fontColor = if (index == 0) MaterialTheme.colorScheme.primary else Color.Unspecified
     val colors = CardDefaults.cardColors()
-    val cardModifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)
+    val cardModifier = modifier.fillMaxWidth().padding(vertical = 2.dp)
     val body: @Composable () -> Unit = {
         Column(modifier = Modifier.padding(vertical = 4.dp, horizontal = 4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
