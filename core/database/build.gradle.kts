@@ -55,7 +55,7 @@ kotlin {
                 implementation(libs.androidx.sqlite.web)
                 implementation(libs.kotlinx.browser)
                 // The WebWorkerSQLiteDriver worker: sqlite-wasm over OPFS through the opfs-sahpool VFS.
-                implementation(npm("sqlite-wasm-worker", file("worker")))
+                npm("sqlite-wasm-worker", file("worker"))
             }
         }
         commonTest.dependencies { implementation(projects.core.testing) }

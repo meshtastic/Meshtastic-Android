@@ -79,7 +79,7 @@ kotlin {
             dependencies {
                 implementation(libs.kotlinx.browser)
                 // QR decoding where the browser has no BarcodeDetector for QR codes. Apache-2.0, no dependencies.
-                implementation(npm("jsqr", libs.versions.jsqr.get()))
+                npm("jsqr", libs.versions.jsqr.get())
             }
         }
 
