@@ -176,7 +176,7 @@ internal fun SignalSurveyContent(
             modifier =
             Modifier.testTag(SIGNAL_SURVEY_SWITCH_TAG)
                 .toggleable(value = state.recording, role = Role.Switch, onValueChange = actions.onRecordingChange),
-            headlineContent = { Text(stringResource(Res.string.signal_survey_record)) },
+            content = { Text(stringResource(Res.string.signal_survey_record)) },
             supportingContent = { Text(statusText(blocker, state.readingCount)) },
             trailingContent = { Switch(checked = state.recording, onCheckedChange = null) },
         )
@@ -184,7 +184,7 @@ internal fun SignalSurveyContent(
             modifier =
             Modifier.testTag(SIGNAL_SURVEY_HEATMAP_TAG)
                 .toggleable(value = state.heatmap, role = Role.Switch, onValueChange = actions.onHeatmapChange),
-            headlineContent = { Text(stringResource(Res.string.signal_survey_heatmap)) },
+            content = { Text(stringResource(Res.string.signal_survey_heatmap)) },
             trailingContent = { Switch(checked = state.heatmap, onCheckedChange = null) },
         )
         fixLabel(blocker)?.let { label ->
@@ -227,7 +227,7 @@ private fun SessionRow(
 ) {
     val count = item.session.readingCount
     ListItem(
-        headlineContent = { Text(DateFormatter.formatDateTimeShort(item.session.startedAtMillis)) },
+        content = { Text(DateFormatter.formatDateTimeShort(item.session.startedAtMillis)) },
         supportingContent = { Text(pluralStringResource(Res.plurals.signal_survey_readings, count, count)) },
         trailingContent = {
             Row(verticalAlignment = Alignment.CenterVertically) {

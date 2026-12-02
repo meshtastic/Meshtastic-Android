@@ -195,7 +195,7 @@ fun BasicListItem(
             ListItemDefaults.colors(
                 containerColor = if (focused) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
             ),
-            headlineContent = { Text(text = text, color = textColor) },
+            content = { Text(text = text, color = textColor) },
             supportingContent = supportingText?.let { { Text(text = it, color = supportingTextColor) } },
             leadingContent = leadingIcon.icon(leadingIconTint),
             trailingContent = trailingContent,

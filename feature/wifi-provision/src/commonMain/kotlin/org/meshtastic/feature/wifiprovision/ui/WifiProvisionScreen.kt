@@ -1079,7 +1079,7 @@ private fun ProvisionSuccessContent(ipAddress: String?, onDone: () -> Unit) {
 private fun ProvisionInfoItem(label: String, value: String, copyEnabled: Boolean = true) {
     ListItem(
         overlineContent = { Text(text = label, style = MaterialTheme.typography.labelLarge) },
-        headlineContent = { Text(text = value, style = MaterialTheme.typography.bodyLargeEmphasized) },
+        content = { Text(text = value, style = MaterialTheme.typography.bodyLargeEmphasized) },
         trailingContent = {
             if (copyEnabled) {
                 CopyIconButton(valueToCopy = value)

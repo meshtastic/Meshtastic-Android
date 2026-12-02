@@ -232,7 +232,7 @@ private fun SectionTitle(text: String) {
 @Composable
 private fun FilterToggle(label: String, checked: Boolean, onToggle: () -> Unit, icon: ImageVector? = null) {
     ListItem(
-        headlineContent = { Text(label) },
+        content = { Text(label) },
         modifier = Modifier.toggleable(value = checked, role = Role.Checkbox, onValueChange = { onToggle() }),
         leadingContent = icon?.let { { Icon(imageVector = it, contentDescription = null) } },
         trailingContent = {

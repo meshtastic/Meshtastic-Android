@@ -58,7 +58,7 @@ fun <T> SliderPreference(
 
     ListItem(
         modifier = modifier,
-        headlineContent = {
+        content = {
             Text(
                 modifier = Modifier.fillMaxWidth(),
                 textAlign = TextAlign.End,

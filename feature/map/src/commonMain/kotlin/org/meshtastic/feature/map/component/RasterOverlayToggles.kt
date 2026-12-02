@@ -52,7 +52,7 @@ fun RasterOverlayToggles(
         available.forEach { overlay ->
             val enabled = overlay.id in enabledIds
             ListItem(
-                headlineContent = { Text(text = stringResource(overlay.label)) },
+                content = { Text(text = stringResource(overlay.label)) },
                 modifier =
                 Modifier.toggleable(
                     value = enabled,

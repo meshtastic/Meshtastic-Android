@@ -258,7 +258,7 @@ private fun FeatureRow(node: Node, feature: TelemetricFeature, hasLogs: Boolean,
                     tint = MaterialTheme.colorScheme.primary,
                 )
             },
-            headlineContent = {
+            content = {
                 Text(
                     text = stringResource(feature.titleRes),
                     style = MaterialTheme.typography.bodyLargeEmphasized,
