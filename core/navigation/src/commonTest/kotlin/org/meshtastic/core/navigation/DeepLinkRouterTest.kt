@@ -370,6 +370,82 @@ class DeepLinkRouterTest {
 
     // endregion
 
+    // region unsigned and hex node numbers
+
+    @Test
+    fun `settings with unsigned destNum routes like its signed form`() {
+        val expected = listOf(SettingsRoute.Settings(destNum = -1375580201), SettingsRoute.LoRa)
+        assertEquals(expected, route("/settings/-1375580201/lora"))
+        assertEquals(expected, route("/settings/2919387095/lora"))
+    }
+
+    @Test
+    fun `nodes with unsigned destNum and sub-route routes like its signed form`() {
+        val expected =
+            listOf(
+                NodesRoute.Nodes,
+                NodesRoute.NodeDetail(destNum = -1027009674),
+                NodeDetailRoute.SignalMetrics(destNum = -1027009674),
+            )
+        assertEquals(expected, route("/nodes/-1027009674/signal"))
+        assertEquals(expected, route("/nodes/3267957622/signal"))
+    }
+
+    @Test
+    fun `nodes with bang hex destNum resolves to the signed node number`() {
+        assertEquals(
+            listOf(NodesRoute.Nodes, NodesRoute.NodeDetail(destNum = -1027009674)),
+            route("/nodes/!c2c91376"),
+        )
+    }
+
+    @Test
+    fun `nodes with unsigned destNum query param resolves to the signed node number`() {
+        assertEquals(
+            listOf(NodesRoute.Nodes, NodesRoute.NodeDetail(destNum = -1027009674)),
+            route("/nodes?destNum=3267957622"),
+        )
+    }
+
+    @Test
+    fun `nodes with bang hex destNum query param resolves to the signed node number`() {
+        assertEquals(
+            listOf(NodesRoute.Nodes, NodesRoute.NodeDetail(destNum = -1027009674)),
+            route("/nodes?destNum=!c2c91376"),
+        )
+    }
+
+    @Test
+    fun `nodes with bare hex destNum is not accepted`() {
+        assertEquals(listOf(NodesRoute.Nodes), route("/nodes/c2c91376"))
+    }
+
+    @Test
+    fun `nodes with destNum above uint32 max returns Nodes only`() {
+        assertEquals(listOf(NodesRoute.Nodes), route("/nodes/4294967296"))
+    }
+
+    @Test
+    fun `settings with bang hex destNum resolves to the signed node number`() {
+        assertEquals(
+            listOf(SettingsRoute.Settings(destNum = -1375580201), SettingsRoute.LoRa),
+            route("/settings/!ae024fd7/lora"),
+        )
+    }
+
+    @Test
+    fun `settings sub-route without destNum is unchanged`() {
+        assertEquals(listOf(SettingsRoute.Settings(destNum = null), SettingsRoute.LoRa), route("/settings/lora"))
+    }
+
+    @Test
+    fun `map with waypointId above Int max resolves to the signed id`() {
+        assertEquals(listOf(MapRoute.Map(waypointId = -1027009674)), route("/map/3267957622"))
+        assertEquals(listOf(MapRoute.Map(waypointId = -1027009674)), route("/map?waypointId=3267957622"))
+    }
+
+    // endregion
+
     // region settings
 
     @Test
