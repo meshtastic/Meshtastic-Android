@@ -60,6 +60,8 @@ import org.meshtastic.feature.docs.ai.AIDocAssistant
 import org.meshtastic.feature.docs.ai.KeywordFallbackAssistant
 import org.meshtastic.feature.docs.translation.DocTranslationService
 import org.meshtastic.feature.docs.translation.NoOpDocTranslator
+import org.meshtastic.feature.map.hud.CameraPoseProvider
+import org.meshtastic.feature.map.hud.PhonePressureProvider
 import org.meshtastic.feature.messaging.translation.MessageTranslationService
 import org.meshtastic.feature.messaging.translation.NoOpMessageTranslator
 import org.meshtastic.feature.node.compass.CompassHeadingProvider
@@ -69,8 +71,10 @@ import org.meshtastic.web.platform.WebLocationRepository
 import org.meshtastic.web.platform.WebLocationService
 import org.meshtastic.web.platform.WebMeshLocationManager
 import org.meshtastic.web.platform.WebPhoneLocationProvider
+import org.meshtastic.web.stub.NoopCameraPoseProvider
 import org.meshtastic.web.stub.NoopLocaleChangeNotifier
 import org.meshtastic.web.stub.NoopLockdownPassphraseStore
+import org.meshtastic.web.stub.NoopPhonePressureProvider
 import org.meshtastic.web.stub.NoopSecurityKeyBackupStore
 import org.meshtastic.web.stub.NoopServiceDiscovery
 
@@ -83,18 +87,26 @@ import org.meshtastic.web.stub.NoopServiceDiscovery
 @BindingContainer
 object WebStubsBindings {
 
-    @Provides @SingleIn(AppScope::class) fun providePlatformAnalytics(): PlatformAnalytics = NoopPlatformAnalytics()
+    @Provides
+    @SingleIn(AppScope::class)
+    fun providePlatformAnalytics(): PlatformAnalytics = NoopPlatformAnalytics()
 
-    @Provides @SingleIn(AppScope::class) fun provideAppWidgetUpdater(): AppWidgetUpdater = NoopAppWidgetUpdater()
+    @Provides
+    @SingleIn(AppScope::class)
+    fun provideAppWidgetUpdater(): AppWidgetUpdater = NoopAppWidgetUpdater()
 
     @Provides
     @SingleIn(AppScope::class)
     fun provideMeshLocationManager(locationRepository: LocationRepository): MeshLocationManager =
         WebMeshLocationManager(locationRepository)
 
-    @Provides @SingleIn(AppScope::class) fun provideLocationRepository(): LocationRepository = WebLocationRepository()
+    @Provides
+    @SingleIn(AppScope::class)
+    fun provideLocationRepository(): LocationRepository = WebLocationRepository()
 
-    @Provides @SingleIn(AppScope::class) fun provideLocationService(): LocationService = WebLocationService()
+    @Provides
+    @SingleIn(AppScope::class)
+    fun provideLocationService(): LocationService = WebLocationService()
 
     @Provides
     @SingleIn(AppScope::class)
@@ -108,7 +120,17 @@ object WebStubsBindings {
     @SingleIn(AppScope::class)
     fun provideMagneticFieldProvider(): MagneticFieldProvider = NoopMagneticFieldProvider()
 
-    @Provides @SingleIn(AppScope::class) fun provideServiceDiscovery(): ServiceDiscovery = NoopServiceDiscovery()
+    @Provides
+    @SingleIn(AppScope::class)
+    fun provideCameraPoseProvider(): CameraPoseProvider = NoopCameraPoseProvider()
+
+    @Provides
+    @SingleIn(AppScope::class)
+    fun providePhonePressureProvider(): PhonePressureProvider = NoopPhonePressureProvider()
+
+    @Provides
+    @SingleIn(AppScope::class)
+    fun provideServiceDiscovery(): ServiceDiscovery = NoopServiceDiscovery()
 
     @Provides
     @SingleIn(AppScope::class)
@@ -125,12 +147,18 @@ object WebStubsBindings {
     @SingleIn(AppScope::class)
     fun provideLockdownPassphraseStore(): LockdownPassphraseStore = NoopLockdownPassphraseStore()
 
-    @Provides @SingleIn(AppScope::class) fun provideFileService(): FileService = WebFileService()
+    @Provides
+    @SingleIn(AppScope::class)
+    fun provideFileService(): FileService = WebFileService()
 
-    @Provides @SingleIn(AppScope::class) fun provideLocalNetworkAccess(): LocalNetworkAccess = NoopLocalNetworkAccess()
+    @Provides
+    @SingleIn(AppScope::class)
+    fun provideLocalNetworkAccess(): LocalNetworkAccess = NoopLocalNetworkAccess()
 
     /** The stranded-bootloader recovery it feeds keeps its state in DataStore, which web lacks. */
-    @Provides @SingleIn(AppScope::class) fun provideLastBleNodeRecorder(): LastBleNodeRecorder = LastBleNodeRecorder {}
+    @Provides
+    @SingleIn(AppScope::class)
+    fun provideLastBleNodeRecorder(): LastBleNodeRecorder = LastBleNodeRecorder {}
 
     @Provides
     @SingleIn(AppScope::class)
@@ -140,7 +168,9 @@ object WebStubsBindings {
     @SingleIn(AppScope::class)
     fun provideDeviceAddressChangeHook(): DeviceAddressChangeHook = NoopDeviceAddressChangeHook()
 
-    @Provides @SingleIn(AppScope::class) fun provideReverseGeocoder(): ReverseGeocoder = NoopReverseGeocoder()
+    @Provides
+    @SingleIn(AppScope::class)
+    fun provideReverseGeocoder(): ReverseGeocoder = NoopReverseGeocoder()
 
     @Provides
     @SingleIn(AppScope::class)
@@ -151,7 +181,9 @@ object WebStubsBindings {
     @SingleIn(AppScope::class)
     fun provideMessageTranslationService(): MessageTranslationService = NoOpMessageTranslator()
 
-    @Provides @SingleIn(AppScope::class) fun provideDocTranslationService(): DocTranslationService = NoOpDocTranslator()
+    @Provides
+    @SingleIn(AppScope::class)
+    fun provideDocTranslationService(): DocTranslationService = NoOpDocTranslator()
 }
 
 /** No on-device model in a browser: Chirpy answers from keyword search, and docs show untranslated. */

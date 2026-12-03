@@ -17,6 +17,7 @@
 package org.meshtastic.web
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -48,6 +49,7 @@ import org.meshtastic.core.ui.viewmodel.UIViewModel
 import org.meshtastic.web.di.WebAppAccessors
 import org.meshtastic.web.di.WebAppGraph
 import org.meshtastic.web.lifecycle.TabHandoff
+import org.meshtastic.web.map.webMapProviders
 import org.meshtastic.web.navigation.WebIntroGate
 import org.meshtastic.web.navigation.isWebDeepLink
 import org.meshtastic.web.platform.NotificationClicks
@@ -197,8 +199,10 @@ private fun ThemeAndContent(uiViewModel: UIViewModel) {
     // Compose reads the language when it resolves a resource, not as state, so a new language recomposes from here.
     // The back stack is kept above it.
     key(languagePref) {
-        AppTheme(darkTheme = isDarkTheme(themePref)) {
-            WebIntroGate(uiViewModel) { WebMainScreen(uiViewModel, multiBackstack) }
+        CompositionLocalProvider(*webMapProviders()) {
+            AppTheme(darkTheme = isDarkTheme(themePref)) {
+                WebIntroGate(uiViewModel) { WebMainScreen(uiViewModel, multiBackstack) }
+            }
         }
     }
 }
