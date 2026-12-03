@@ -136,8 +136,8 @@ object DeepLinkRouter {
     private fun toSigned(value: String): String {
         val hex =
             when {
-                value.startsWith("!") -> value.drop(1)
-                value.startsWith("%21") -> value.drop(3)
+                value.startsWith("!") -> value.removePrefix("!")
+                value.startsWith("%21") -> value.removePrefix("%21")
                 else -> value
             }
         val isBangHex = hex != value && hex.length in 1..MAX_HEX_DIGITS && hex.all { it.isHexDigit() }
