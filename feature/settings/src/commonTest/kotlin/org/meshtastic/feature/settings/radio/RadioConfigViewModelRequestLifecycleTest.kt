@@ -666,4 +666,137 @@ class RadioConfigViewModelRequestLifecycleTest : RadioConfigViewModelTestBase() 
 
         assertTrue(readCancelled)
     }
+
+    // Catches: the next-channel read an answer starts carrying no owner, so leaving Channels mid-list strands it.
+    @Test
+    fun `leaving channels mid-list cancels the next channel read`() = runTest {
+        remoteViewModel()
+        everySuspend { adminController.getConfig(any(), any()) } calls { awaitCancellation() }
+        var channelCalls = 0
+        var nextChannelCancelled = false
+        // Answered after loadConfigRoute returns, as a radio's reply is.
+        val firstChannel = CompletableDeferred<AdminResult<Channel>>()
+        everySuspend { adminController.getChannel(any(), any()) } calls
+            {
+                if (channelCalls++ == 0) {
+                    firstChannel.await()
+                } else {
+                    try {
+                        awaitCancellation()
+                    } catch (e: CancellationException) {
+                        nextChannelCancelled = true
+                        throw e
+                    }
+                }
+            }
+
+        val reads = viewModel.loadConfigRoute(ConfigRoute.CHANNELS)
+        runCurrent()
+        firstChannel.complete(
+            AdminResult.Success(
+                Channel.Builder()
+                    .also { cb ->
+                        cb.index = 0
+                        cb.role = Channel.Role.PRIMARY
+                    }
+                    .build(),
+            ),
+        )
+        runCurrent()
+        assertEquals(2, channelCalls)
+        assertFalse(nextChannelCancelled)
+
+        viewModel.leaveConfigRoute(reads)
+        runCurrent()
+
+        assertTrue(nextChannelCancelled)
+        assertEquals(ResponseState.Empty, viewModel.radioConfigState.value.responseState)
+    }
+
+    private fun remoteViewModel() {
+        val localNode = Node(num = 100, user = User.Builder().also { wb -> wb.id = "!100" }.build())
+        val remoteNode = Node(num = 456, user = User.Builder().also { wb -> wb.id = "!456" }.build())
+        nodeRepository.setNodes(listOf(localNode, remoteNode))
+        nodeRepository.setMyNodeInfo(myNodeInfo(myNodeNum = 100))
+        viewModel = createViewModel(destNum = 456)
+    }
+
+    // Catches: leaving a config route strands the settings list disabled, because the unanswered read's Loading and
+    // later timeout Error are never dismissed.
+    @Test
+    fun `leaving a config route with an unanswered read resets to empty and stays empty past the timeout`() = runTest {
+        remoteViewModel()
+        everySuspend { adminController.getConfig(any(), any()) } calls { awaitCancellation() }
+
+        val reads = viewModel.loadConfigRoute(ConfigRoute.LORA)
+        runCurrent()
+        assertTrue(viewModel.radioConfigState.value.responseState is ResponseState.Loading)
+
+        viewModel.leaveConfigRoute(reads)
+
+        assertEquals(ResponseState.Empty, viewModel.radioConfigState.value.responseState)
+        advanceTimeBy(31_000)
+        runCurrent()
+        assertEquals(ResponseState.Empty, viewModel.radioConfigState.value.responseState)
+    }
+
+    // Catches: a superseded entry leaving cancels the re-opened entry's read instead of its own.
+    @Test
+    fun `leaving a superseded route entry cancels only its own read and the re-opened read still lands`() = runTest {
+        remoteViewModel()
+        val replies = listOf(CompletableDeferred<AdminResult<Config>>(), CompletableDeferred<AdminResult<Config>>())
+        val cancelledCalls = mutableListOf<Int>()
+        var issued = 0
+        everySuspend { adminController.getConfig(any(), any()) } calls
+            {
+                val call = issued++
+                try {
+                    replies[call].await()
+                } catch (e: CancellationException) {
+                    cancelledCalls += call
+                    throw e
+                }
+            }
+
+        val first = viewModel.loadConfigRoute(ConfigRoute.DEVICE)
+        runCurrent()
+        viewModel.loadConfigRoute(ConfigRoute.DEVICE)
+        runCurrent()
+        assertEquals(2, issued)
+        assertEquals(emptyList(), cancelledCalls)
+
+        viewModel.leaveConfigRoute(first)
+        runCurrent()
+
+        assertEquals(listOf(0), cancelledCalls)
+        assertTrue(viewModel.radioConfigState.value.responseState is ResponseState.Loading)
+
+        replies[1].complete(AdminResult.Success(Config.Builder().build()))
+        runCurrent()
+
+        assertFalse(viewModel.radioConfigState.value.responseState is ResponseState.Loading)
+    }
+
+    // Catches: an outgoing entry disposing after a re-opened one was refused wiping the fresh screen's Error.
+    @Test
+    fun `leaving a superseded route entry keeps the re-opened entry's error`() = runTest {
+        remoteViewModel()
+        var calls = 0
+        everySuspend { adminController.getConfig(any(), any()) } calls
+            {
+                if (calls++ == 0) awaitCancellation() else AdminResult.Failed(Routing.Error.MAX_RETRANSMIT)
+            }
+
+        val first = viewModel.loadConfigRoute(ConfigRoute.DEVICE)
+        runCurrent()
+        viewModel.loadConfigRoute(ConfigRoute.DEVICE)
+        runCurrent()
+        val failure = UiText.Resource(getStringResFrom(Routing.Error.MAX_RETRANSMIT.value))
+        assertEquals(ResponseState.Error(failure), viewModel.radioConfigState.value.responseState)
+
+        viewModel.leaveConfigRoute(first)
+        runCurrent()
+
+        assertEquals(ResponseState.Error(failure), viewModel.radioConfigState.value.responseState)
+    }
 }
