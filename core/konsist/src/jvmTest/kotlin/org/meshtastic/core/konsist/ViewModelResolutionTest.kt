@@ -18,6 +18,7 @@ package org.meshtastic.core.konsist
 
 import com.lemonappdev.konsist.api.Konsist
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
@@ -26,11 +27,6 @@ import kotlin.test.assertTrue
  * its type (type argument or declared type) so this rule can see it, and that type must not be an assisted ViewModel.
  */
 class ViewModelResolutionTest {
-
-    // Assembled so this file does not match its own rule.
-    private val plainCall = Regex("(?<![\\w.])" + "metro" + "ViewModel" + "(?=\\s*[(<])")
-    private val typeArgument = Regex("(?<![\\w.])" + "metro" + "ViewModel" + "\\s*<")
-    private val declaredType = Regex(":\\s*[A-Z][\\w.]*(<[^=]*>)?\\??\\s*=\\s*" + "metro" + "ViewModel")
 
     private val sourceFiles = Konsist.scopeFromProject().files.filterNot { it.isNestedAgentWorktree() }
 
@@ -43,27 +39,42 @@ class ViewModelResolutionTest {
             .map { it.name }
             .toSet()
 
-    private val plainCallLines = sourceFiles.flatMap { file ->
-        file.text.lines().withIndex().mapNotNull { (index, line) ->
-            val code = line.trim()
-            val isComment = code.startsWith("//") || code.startsWith("*") || code.startsWith("/*")
-            if (!isComment && plainCall.containsMatchIn(line)) Triple(file.scanPath, index + 1, line) else null
-        }
-    }
+    private val plainCalls = sourceFiles.flatMap { file -> plainCallsIn(file.text, file.scanPath) }
 
     @Test
     fun `the scan finds assisted ViewModels and plain calls`() {
         assertTrue(sourceFiles.isNotEmpty(), emptyScanMessage("project-wide scan"))
         assertTrue("RadioConfigViewModel" in assistedViewModels, "assisted ViewModels found: $assistedViewModels")
-        assertTrue(plainCallLines.size > 10, "expected many plain calls; found ${plainCallLines.size}")
+        assertTrue(plainCalls.size > 10, "expected many plain calls; found ${plainCalls.size}")
+    }
+
+    private val call = "metro" + "ViewModel"
+
+    @Test
+    fun `the scan reads a type argument wrapped across lines`() {
+        val calls = plainCallsIn("val vm =\n    $call<\n        RadioConfigViewModel\n    >()\n", "Wrapped.kt")
+        assertEquals(listOf("RadioConfigViewModel"), calls.map { it.type })
+        assertEquals(2, calls.single().line)
+    }
+
+    @Test
+    fun `a typed call does not name the type of another call on its line`() {
+        val calls = plainCallsIn("val a = $call<SettingsViewModel>(); consume($call())\n", "Two.kt")
+        assertEquals(listOf("SettingsViewModel", null), calls.map { it.type })
+    }
+
+    @Test
+    fun `the scan reads the declared type a call is assigned to`() {
+        val calls = plainCallsIn("val vm: SettingsViewModel = $call()\n", "Declared.kt")
+        assertEquals(listOf("SettingsViewModel"), calls.map { it.type })
     }
 
     @Test
     fun `plain calls do not resolve assisted ViewModels`() {
-        val offenders = plainCallLines.flatMap { (path, number, line) ->
+        val offenders = plainCalls.flatMap { call ->
             assistedViewModels
-                .filter { Regex("\\b${Regex.escape(it)}\\b").containsMatchIn(line) }
-                .map { "$path:$number: $it resolved with plain call: ${line.trim()}" }
+                .filter { name -> call.type?.let { Regex("\\b${Regex.escape(name)}\\b").containsMatchIn(it) } == true }
+                .map { "${call.path}:${call.line}: $it resolved with plain call: ${call.code}" }
         }
 
         assertTrue(
@@ -75,10 +86,7 @@ class ViewModelResolutionTest {
 
     @Test
     fun `plain calls name their ViewModel type`() {
-        val offenders =
-            plainCallLines
-                .filterNot { (_, _, line) -> typeArgument.containsMatchIn(line) || declaredType.containsMatchIn(line) }
-                .map { (path, number, line) -> "$path:$number: ${line.trim()}" }
+        val offenders = plainCalls.filter { it.type == null }.map { "${it.path}:${it.line}: ${it.code}" }
 
         assertTrue(
             offenders.isEmpty(),
@@ -86,4 +94,41 @@ class ViewModelResolutionTest {
                 offenders.joinToString("\n"),
         )
     }
+}
+
+internal data class PlainViewModelCall(val path: String, val line: Int, val type: String?, val code: String)
+
+// Assembled so this file does not match its own rule.
+private val plainCall = Regex("(?<![\\w.])" + "metro" + "ViewModel" + "(?=\\s*[(<])")
+private val declaredTypeBeforeCall = Regex(":\\s*([A-Z][\\w.]*(?:<[^=]*>)?)\\??\\s*=\\s*$")
+
+/** Every plain call in [text], each with its own type argument, or the declared type it is assigned to. */
+internal fun plainCallsIn(text: String, path: String): List<PlainViewModelCall> =
+    plainCall
+        .findAll(text)
+        .mapNotNull { match ->
+            val lineStart = text.lastIndexOf('\n', match.range.first) + 1
+            val lineEnd = text.indexOf('\n', match.range.first).let { if (it < 0) text.length else it }
+            val code = text.substring(lineStart, lineEnd).trim()
+            val isComment = code.startsWith("//") || code.startsWith("*") || code.startsWith("/*")
+            if (isComment) return@mapNotNull null
+            val type =
+                typeArgumentAt(text, match.range.last + 1)
+                    ?: declaredTypeBeforeCall.find(text.substring(lineStart, match.range.first))?.groupValues?.get(1)
+            PlainViewModelCall(path, text.substring(0, match.range.first).count { it == '\n' } + 1, type, code)
+        }
+        .toList()
+
+private fun typeArgumentAt(text: String, from: Int): String? {
+    var start = from
+    while (start < text.length && text[start].isWhitespace()) start++
+    if (start >= text.length || text[start] != '<') return null
+    var depth = 0
+    for (index in start until text.length) {
+        when (text[index]) {
+            '<' -> depth++
+            '>' -> if (--depth == 0) return text.substring(start + 1, index).trim()
+        }
+    }
+    return null
 }
