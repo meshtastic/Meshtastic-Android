@@ -61,17 +61,27 @@ sealed interface LabelSpec {
     /**
      * The connected radio as a connect label: the name tag's layout around [link], the meshtastic/design#177 connect
      * link. [linkWithoutPin] is set only when [link] carries the radio's fixed pairing PIN, which is in the QR alone
-     * and never printed as text.
+     * and never printed as text. The bottom row says how scanning connects: [network], the link's transport, with
+     * [pinWord] after it when the QR carries the PIN.
      */
     data class Connect(
         val content: NameTagContent,
         val link: String,
         val linkWithoutPin: String?,
         override val band: String,
+        val network: String,
+        val pinWord: String,
     ) : LabelSpec {
         /** This label, or the same without the PIN in its QR when [include] is false. */
         fun withPin(include: Boolean): Connect =
             if (include || linkWithoutPin == null) this else copy(link = linkWithoutPin, linkWithoutPin = null)
+
+        /** The bottom row, longest first: the node ID and how scanning connects, then how scanning connects alone. */
+        val footers: List<String>
+            get() {
+                val how = if (linkWithoutPin != null) "$network$RADIO_SEPARATOR$pinWord" else network
+                return listOf("${content.nodeId}$RADIO_SEPARATOR$how", how)
+            }
     }
 }
 
@@ -88,5 +98,8 @@ fun LabelSpec.layout(lengthDots: Int, measurer: LabelTextMeasurer, encoder: QrEn
             fitQr(sequenceOf(url), encoder)?.let { channelLabelLayout(content, it, lengthDots, band, measurer) }
 
         is LabelSpec.Connect ->
-            fitQr(sequenceOf(link), encoder)?.let { nameTagLayout(content, it, lengthDots, band, measurer) }
+            fitQr(sequenceOf(link), encoder)?.let {
+                // The band is what says scanning connects, so it stays on 30 mm labels too.
+                nameTagLayout(content, it, lengthDots, band, measurer, alwaysBand = true, footers = footers)
+            }
     }

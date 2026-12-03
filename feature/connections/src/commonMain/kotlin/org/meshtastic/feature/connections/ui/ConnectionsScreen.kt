@@ -488,6 +488,7 @@ fun ConnectionsScreen(
             address = selectedDevice,
             connectedAddress = connectionAddress,
             bluetooth = localConfig.bluetooth,
+            network = localConfig.network,
             nodeIsThisSession = activeNodeInfoReady,
             configIsThisSession = connectionState is ConnectionState.Connected,
         )

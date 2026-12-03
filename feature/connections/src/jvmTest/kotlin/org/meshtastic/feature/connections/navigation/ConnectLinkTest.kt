@@ -19,9 +19,11 @@ package org.meshtastic.feature.connections.navigation
 import org.meshtastic.core.model.Node
 import org.meshtastic.feature.connections.connectLink
 import org.meshtastic.feature.connections.fixedPairingPin
+import org.meshtastic.feature.connections.ui.components.ConnectLabelWords
 import org.meshtastic.feature.connections.ui.components.connectLabelSpec
 import org.meshtastic.proto.Config.BluetoothConfig
 import org.meshtastic.proto.Config.BluetoothConfig.PairingMode
+import org.meshtastic.proto.Config.NetworkConfig
 import org.meshtastic.proto.User
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -34,6 +36,41 @@ import kotlin.test.assertNull
  */
 class ConnectLinkTest {
     private val ble = "xAA:BB:CC:DD:EE:FF"
+    private val words = ConnectLabelWords("SCAN TO CONNECT", "Bluetooth", "Wi-Fi", "Ethernet", "PIN")
+
+    private fun network(wifi: Boolean, ethernet: Boolean) = NetworkConfig.Builder()
+        .also {
+            it.wifi_enabled = wifi
+            it.eth_enabled = ethernet
+        }
+        .build()
+
+    private fun networkOf(address: String, config: NetworkConfig?, configIsThisSession: Boolean = true) =
+        connectLabelSpec(
+            node,
+            address,
+            address,
+            null,
+            config,
+            words,
+            nodeIsThisSession = true,
+            configIsThisSession = configIsThisSession,
+        )
+            ?.network
+
+    // Characterization: labeltastic#41 names a BLE link Bluetooth and takes Wi-Fi or Ethernet for TCP from a CLI flag.
+    // The app reads the radio's network config instead: Ethernet only when it alone is on, and only once that config
+    // is this session's.
+    @Test
+    fun `a connect label names Bluetooth for BLE and Ethernet only for a wired radio's TCP link`() {
+        val tcp = "t192.168.1.20"
+        val wired = network(wifi = false, ethernet = true)
+
+        assertEquals("Bluetooth", networkOf(ble, wired))
+        assertEquals("Ethernet", networkOf(tcp, wired))
+        assertEquals("Wi-Fi", networkOf(tcp, network(wifi = true, ethernet = true)))
+        assertEquals("Wi-Fi", networkOf(tcp, wired, configIsThisSession = false))
+    }
 
     private fun bluetooth(mode: PairingMode, pin: Int) = BluetoothConfig.Builder()
         .also {
@@ -132,7 +169,8 @@ class ConnectLinkTest {
                 ble,
                 ble,
                 bluetooth(PairingMode.FIXED_PIN, 123456),
-                "SCAN TO CONNECT",
+                null,
+                words,
                 nodeIsThisSession = true,
                 configIsThisSession = true,
             )
@@ -142,7 +180,8 @@ class ConnectLinkTest {
                 ble,
                 ble,
                 bluetooth(PairingMode.RANDOM_PIN, 123456),
-                "SCAN TO CONNECT",
+                null,
+                words,
                 nodeIsThisSession = true,
                 configIsThisSession = true,
             )
@@ -167,7 +206,8 @@ class ConnectLinkTest {
                 "s/dev/ttyUSB0",
                 "s/dev/ttyUSB0",
                 bluetooth(PairingMode.FIXED_PIN, 123456),
-                "SCAN TO CONNECT",
+                null,
+                words,
                 nodeIsThisSession = true,
                 configIsThisSession = true,
             ),
@@ -183,7 +223,8 @@ class ConnectLinkTest {
                 ble,
                 ble,
                 bluetooth(PairingMode.FIXED_PIN, 123456),
-                "SCAN TO CONNECT",
+                null,
+                words,
                 nodeIsThisSession = false,
                 configIsThisSession = true,
             )
@@ -201,7 +242,8 @@ class ConnectLinkTest {
                 ble,
                 ble,
                 bluetooth(PairingMode.FIXED_PIN, 123456),
-                "SCAN TO CONNECT",
+                null,
+                words,
                 nodeIsThisSession = true,
                 configIsThisSession = false,
             )
@@ -222,7 +264,8 @@ class ConnectLinkTest {
                 ble,
                 "x11:22:33:44:55:66",
                 bluetooth(PairingMode.FIXED_PIN, 123456),
-                "SCAN TO CONNECT",
+                null,
+                words,
                 nodeIsThisSession = true,
                 configIsThisSession = true,
             )

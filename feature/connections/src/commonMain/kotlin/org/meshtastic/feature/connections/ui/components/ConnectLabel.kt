@@ -25,11 +25,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.stringResource
+import org.meshtastic.core.model.InterfaceId
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.NodeAddress
 import org.meshtastic.core.resources.Res
+import org.meshtastic.core.resources.bluetooth
 import org.meshtastic.core.resources.label_print_action
 import org.meshtastic.core.resources.label_print_band_connect
+import org.meshtastic.core.resources.label_print_ethernet
+import org.meshtastic.core.resources.label_print_pin
+import org.meshtastic.core.resources.label_print_wifi
 import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.core.ui.icon.Print
 import org.meshtastic.core.ui.label.LabelSpec
@@ -45,20 +50,23 @@ import org.meshtastic.proto.Config
  * handshake came from, or when [nodeIsThisSession] is false: until the radio has reported itself in this session,
  * [node] can be the previous radio's. Its QR carries the PIN only when [configIsThisSession], this session's config
  * stream having completed, and [bluetooth], the radio's own config, reports fixed PIN pairing with a PIN a connect link
- * accepts: until then [bluetooth] can still be the previous radio's.
+ * accepts: until then [bluetooth] can still be the previous radio's. A TCP label says Ethernet only when [network],
+ * from the same config, has Ethernet on and Wi-Fi off, and Wi-Fi otherwise.
  */
 internal fun connectLabelSpec(
     node: Node,
     address: String,
     connectedAddress: String?,
     bluetooth: Config.BluetoothConfig?,
-    band: String,
+    network: Config.NetworkConfig?,
+    words: ConnectLabelWords,
     nodeIsThisSession: Boolean,
     configIsThisSession: Boolean,
 ): LabelSpec.Connect? = connectLink(address)
     .takeIf { nodeIsThisSession && address == connectedAddress }
     ?.let { plain ->
         val link = connectLink(address, fixedPairingPin(bluetooth.takeIf { configIsThisSession })) ?: plain
+        val wired = configIsThisSession && network?.eth_enabled == true && !network.wifi_enabled
         LabelSpec.Connect(
             content =
             NameTagContent(
@@ -68,24 +76,48 @@ internal fun connectLabelSpec(
             ),
             link = link,
             linkWithoutPin = plain.takeIf { it != link },
-            band = band,
+            band = words.band,
+            network =
+            when {
+                address.firstOrNull()?.let(InterfaceId::forIdChar) == InterfaceId.BLUETOOTH -> words.bluetooth
+                wired -> words.ethernet
+                else -> words.wifi
+            },
+            pinWord = words.pin,
         )
     }
 
-/** [connectLabelSpec] where Print label is offered at all, with the band's words. */
+/** [connectLabelSpec] where Print label is offered at all, with its words. */
 @Composable
 internal fun rememberConnectLabel(
     node: Node,
     address: String,
     connectedAddress: String?,
     bluetooth: Config.BluetoothConfig?,
+    network: Config.NetworkConfig?,
     nodeIsThisSession: Boolean,
     configIsThisSession: Boolean,
     supported: Boolean = isLabelPrintSupported(),
 ): LabelSpec.Connect? {
-    val band = stringResource(Res.string.label_print_band_connect)
+    val words =
+        ConnectLabelWords(
+            band = stringResource(Res.string.label_print_band_connect),
+            bluetooth = stringResource(Res.string.bluetooth),
+            wifi = stringResource(Res.string.label_print_wifi),
+            ethernet = stringResource(Res.string.label_print_ethernet),
+            pin = stringResource(Res.string.label_print_pin),
+        )
     return if (supported) {
-        connectLabelSpec(node, address, connectedAddress, bluetooth, band, nodeIsThisSession, configIsThisSession)
+        connectLabelSpec(
+            node,
+            address,
+            connectedAddress,
+            bluetooth,
+            network,
+            words,
+            nodeIsThisSession,
+            configIsThisSession,
+        )
     } else {
         null
     }
@@ -99,3 +131,12 @@ internal fun ConnectLabelButton(onClick: () -> Unit, modifier: Modifier = Modifi
         Text(text = stringResource(Res.string.label_print_action), modifier = Modifier.padding(start = 8.dp))
     }
 }
+
+/** The words a connect label prints: its band, the name of each network it can connect over, and the PIN marker. */
+internal data class ConnectLabelWords(
+    val band: String,
+    val bluetooth: String,
+    val wifi: String,
+    val ethernet: String,
+    val pin: String,
+)

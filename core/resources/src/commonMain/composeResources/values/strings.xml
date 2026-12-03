@@ -1066,12 +1066,14 @@
     <string name="label_print_error_scan_busy">The phone is limiting Bluetooth searches. Try again in a moment.</string>
     <string name="label_print_error_unsupported">This printer doesn't support printing from Meshtastic.</string>
     <string name="label_print_error_wrong_roll">The printer rejected this label roll.</string>
+    <string name="label_print_ethernet">Ethernet</string>
     <string name="label_print_include_pin">Include the pairing PIN</string>
     <string name="label_print_length">Label length</string>
     <string name="label_print_length_mm">%1$d mm</string>
     <string name="label_print_name_tag_title">Print name tag</string>
     <string name="label_print_none_found">No printer found. Turn the printer on and search again.</string>
     <string name="label_print_permission">Meshtastic needs Bluetooth permission to find the printer.</string>
+    <string name="label_print_pin">PIN</string>
     <string name="label_print_pin_warning">This label's QR code carries the node's pairing PIN. Anyone who scans it can pair with the node.</string>
     <string name="label_print_preview_channel">Channel label preview for %1$s</string>
     <string name="label_print_preview_connect">Connect label preview for %1$s</string>
@@ -1087,6 +1089,7 @@
     <string name="label_print_search_again">Search again</string>
     <string name="label_print_searching">Searching… Turn the printer on and close the Niimbot app.</string>
     <string name="label_print_stock_hint">For 12 mm die-cut labels on a Niimbot D110.</string>
+    <string name="label_print_wifi">Wi-Fi</string>
     <string name="label_with_unit">%1$s (%2$s)</string>
     <string name="last_heard_filter_label">Filter by Last Heard time: %1$s</string>
     <string name="last_position_update">Last position update</string>

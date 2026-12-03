@@ -29,7 +29,7 @@ internal const val LABEL_END_DOTS = 3
 /** Text keeps this far from the top and bottom of 12 mm stock. The QR does not: it needs the whole head. */
 internal const val LABEL_EDGE_DOTS = 2
 
-/** Below this the text column is narrow (30 mm labels) and drops the band. */
+/** Below this the text column is narrow (30 mm labels) and drops the band, unless the label always carries it. */
 private const val NARROW_COLUMN_DOTS = 180
 private const val BAND_DOTS = 22
 private const val BAND_TEXT_SIZE = 21
@@ -80,12 +80,14 @@ private class LabelBuilder(
     quietDots: Int,
     bandText: String,
     val type: LabelTypesetter,
+    alwaysBand: Boolean = false,
 ) {
     val ops = mutableListOf<LabelOp>()
     val markWidth = (MARK_UNITS_WIDE / MARK_UNITS_TALL * MARK_DOTS).roundToInt()
     val x: Int
     val width: Int
     val narrow: Boolean
+    val banded: Boolean
     val top: Int
 
     /** Vertical center of the bottom row: the node ID, or what scanning a channel label does. */
@@ -97,8 +99,9 @@ private class LabelBuilder(
         x = LABEL_END_DOTS + side + 2 * quietDots + QR_GAP_DOTS
         width = length - x - LABEL_END_DOTS
         narrow = width < NARROW_COLUMN_DOTS
-        top = if (narrow) LABEL_EDGE_DOTS else LABEL_EDGE_DOTS + BAND_DOTS
-        if (!narrow) ops += LabelOp.Band(x, LABEL_EDGE_DOTS, width, BAND_DOTS, bandText, BAND_TEXT_SIZE)
+        banded = alwaysBand || !narrow
+        top = if (banded) LABEL_EDGE_DOTS + BAND_DOTS else LABEL_EDGE_DOTS
+        if (banded) ops += LabelOp.Band(x, LABEL_EDGE_DOTS, width, BAND_DOTS, bandText, BAND_TEXT_SIZE)
         ops += LabelOp.Mark(length - LABEL_END_DOTS, LABEL_HEAD_DOTS - LABEL_EDGE_DOTS, MARK_DOTS)
     }
 
@@ -109,6 +112,24 @@ private class LabelBuilder(
     fun text(fitted: FittedText, yCenter: Int) = text(fitted.text, yCenter, fitted.size)
 
     fun layout() = LabelLayout(length, LABEL_HEAD_DOTS, ops)
+
+    /** The name sizes for this column: a 30 mm column under a band gets smaller names than one without. */
+    val nameSizes: NameSizes
+        get() =
+            when {
+                !narrow -> WIDE_SIZES
+                banded -> NARROW_BANDED_SIZES
+                else -> NARROW_SIZES
+            }
+
+    /**
+     * The bottom row's text: the first of [footers] that fits [maxWidth] at [FOOTER_FIT_SIZE], else the last, which
+     * fit() shrinks or cuts; [nodeId] when there are none.
+     */
+    fun bottomRow(footers: List<String>, nodeId: String, maxWidth: Int): FittedText {
+        val text = footers.firstOrNull { type.width(it, FOOTER_FIT_SIZE) <= maxWidth } ?: footers.lastOrNull() ?: nodeId
+        return type.fit(text, maxWidth, NODE_ID_SIZE)
+    }
 
     companion object {
         const val BOTTOM_ROW_HALF = 9
@@ -140,6 +161,15 @@ private val NARROW_SIZES =
         alone = 30,
         aloneWrap = 24,
     )
+private val NARROW_BANDED_SIZES =
+    NameSizes(
+        big = Line(size = 26, y = 14),
+        long = Line(size = 18, y = 38),
+        wrappedBig = Line(size = 22, y = 11),
+        wrapped = Line(size = 13, y = 27),
+        alone = 24,
+        aloneWrap = 16,
+    )
 private val WIDE_SIZES =
     NameSizes(
         big = Line(size = 32, y = 15),
@@ -158,6 +188,9 @@ private const val LONG_WRAP_MIN = 11
 private const val ALONE_WRAP_BELOW = 15
 private const val ALONE_WRAP_MIN = 13
 private const val NODE_ID_SIZE = 16
+
+/** A footer is picked if it fits at this size, so the bottom row never shrinks past reading to show more. */
+private const val FOOTER_FIT_SIZE = 12
 private const val LINE_GAP = 2
 
 /** Height of the bottom row on a 30 mm label that carries the node ID, the emoji and the mark. */
@@ -175,6 +208,7 @@ private const val MARK_GAP = 6
 /**
  * Labeltastic's name tag (`render_compact`): the QR, a band over the names from 40 mm up, the node ID and the mark on
  * the bottom row. An emoji-only short name sits on the right like a pin and the long name becomes the big line.
+ * [alwaysBand] keeps the band on 30 mm too, and [footers], longest first, take the node ID's place on the bottom row.
  */
 internal fun nameTagLayout(
     content: NameTagContent,
@@ -182,8 +216,10 @@ internal fun nameTagLayout(
     lengthDots: Int,
     bandText: String,
     measurer: LabelTextMeasurer,
+    alwaysBand: Boolean = false,
+    footers: List<String> = emptyList(),
 ): LabelLayout {
-    val label = LabelBuilder(lengthDots, qr, NAME_TAG_QR_QUIET_DOTS, bandText, LabelTypesetter(measurer))
+    val label = LabelBuilder(lengthDots, qr, NAME_TAG_QR_QUIET_DOTS, bandText, LabelTypesetter(measurer), alwaysBand)
     val short = cleanLabelText(content.shortName)
     val long = cleanLabelText(content.longName).ifEmpty { "?" }
     val emojiOnly = short.isNotEmpty() && short.codePointList().all { isLabelEmoji(it) || it == ' '.code }
@@ -191,13 +227,12 @@ internal fun nameTagLayout(
     // A short name with nothing printable falls back to the end of the node ID.
     val letters = if (emojiOnly) "" else short.ifEmpty { content.nodeId.takeLast(FALLBACK_SHORT_LENGTH).uppercase() }
     if (flair.isNotEmpty() && label.narrow) {
-        label.narrowFlairTag(flair, long, content.nodeId)
+        label.narrowFlairTag(flair, long, content.nodeId, footers)
     } else {
         val textWidth = if (flair.isEmpty()) label.width else label.width - label.flair(flair) - FLAIR_TEXT_GAP
         if (letters.isEmpty()) label.longNameAlone(long, textWidth) else label.names(letters, long, textWidth)
         // The node ID is what people copy down, so it stays readable.
-        val id = label.type.fit(content.nodeId, label.width - label.markWidth - MARK_GAP, NODE_ID_SIZE)
-        label.text(id, label.bottomRowY)
+        label.text(label.bottomRow(footers, content.nodeId, label.width - label.markWidth - MARK_GAP), label.bottomRowY)
     }
     return label.layout()
 }
@@ -205,13 +240,13 @@ internal fun nameTagLayout(
 private const val FALLBACK_SHORT_LENGTH = 4
 
 /** 30 mm is too narrow to share: the long name takes the column, and the emoji sits between the ID and the mark. */
-private fun LabelBuilder.narrowFlairTag(flair: String, long: String, nodeId: String) {
+private fun LabelBuilder.narrowFlairTag(flair: String, long: String, nodeId: String, footers: List<String>) {
     val rowY = LABEL_HEAD_DOTS - LABEL_EDGE_DOTS - FLAIR_ROW_DOTS / 2
     // A dot under the row's height and a dot up: emoji reach below the baseline further than text does.
     val flairSize = FLAIR_ROW_DOTS - 2
     val flairX = length - LABEL_END_DOTS - markWidth - FLAIR_GAP - type.width(flair, flairSize).toInt()
     text(flair, rowY - 1, flairSize, x = flairX)
-    text(type.fit(nodeId, flairX - x - FLAIR_GAP, NODE_ID_SIZE), rowY)
+    text(bottomRow(footers, nodeId, flairX - x - FLAIR_GAP), rowY)
 
     val available = LABEL_HEAD_DOTS - LABEL_EDGE_DOTS - FLAIR_ROW_DOTS - LINE_GAP - top
     val wrapped =
@@ -239,7 +274,7 @@ private fun LabelBuilder.flair(flair: String): Int {
 }
 
 private fun LabelBuilder.names(letters: String, long: String, textWidth: Int) {
-    val sizes = if (narrow) NARROW_SIZES else WIDE_SIZES
+    val sizes = nameSizes
     val fitted = type.fit(long, textWidth, sizes.long.size)
     val wrapped =
         if (fitted.size < LONG_WRAP_BELOW) type.wrapTwo(long, textWidth, sizes.wrapped.size, LONG_WRAP_MIN) else null
@@ -256,7 +291,7 @@ private fun LabelBuilder.names(letters: String, long: String, textWidth: Int) {
 
 /** Nothing but emoji in the short name: the long name is the name people read, centered above the ID row. */
 private fun LabelBuilder.longNameAlone(long: String, textWidth: Int) {
-    val sizes = if (narrow) NARROW_SIZES else WIDE_SIZES
+    val sizes = nameSizes
     val fitted = type.fit(long, textWidth, sizes.alone)
     val wrapped =
         if (fitted.size < ALONE_WRAP_BELOW) type.wrapTwo(long, textWidth, sizes.aloneWrap, ALONE_WRAP_MIN) else null
