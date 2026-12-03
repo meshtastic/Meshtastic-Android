@@ -335,18 +335,20 @@ internal fun wasmPreloadLinks(loaders: Set<java.io.File>): String = loaders
     .distinct()
     .joinToString("\n") { """    <link rel="preload" as="fetch" type="application/wasm" crossorigin href="$it">""" }
 
+/** CommonJS-only npm packages the browser tests import by bare name, mapped to their bundle entry under the package. */
+private val COMMONJS_PACKAGES = mapOf("jsqr" to "dist/jsQR.js")
+
 /**
  * Adds a `"<package>/"` prefix entry for every installed npm package to KGP's test import map, which lists only each
- * package's main entry, so a subpath import such as `maplibre-compose/maplibre-gl/index.mjs` resolves.
+ * package's main entry, so a subpath import such as `maplibre-compose/maplibre-gl/index.mjs` resolves. The browser has
+ * no bundler, so each [COMMONJS_PACKAGES] entry is repointed at an ESM wrapper around its CommonJS bundle.
  */
 private fun Project.addImportMapPackagePrefixes() {
     val nodeModules = isolated.rootProject.projectDirectory.dir("build/wasm/node_modules").asFile
     tasks.withType<KotlinImportMapGenerateTask>().configureEach {
         doLast {
-            val packages =
-                nodeModules
-                    .listFiles()
-                    .orEmpty()
+            val entries =
+                (nodeModules.listFiles() ?: error("No npm packages at $nodeModules"))
                     .filter { !it.name.startsWith(".") }
                     .flatMap { entry ->
                         if (entry.name.startsWith("@")) {
@@ -355,14 +357,34 @@ private fun Project.addImportMapPackagePrefixes() {
                             listOf(entry.name)
                         }
                     }
-            val entries = packages.joinToString("") { "\n        \"$it/\": \"/build/wasm/node_modules/$it/\"," }
+                    .also { check(it.isNotEmpty()) { "No npm packages at $nodeModules" } }
+                    .joinToString("") { "\n        \"$it/\": \"/build/wasm/node_modules/$it/\"," }
+            val wrapped = COMMONJS_PACKAGES.mapValues { (name, entry) -> wrapCommonJsAsEsm(nodeModules, name, entry) }
             outputs.files.asFileTree
                 .filter { it.name == "importmap.json" || it.name == "importmap-loader.js" }
                 .forEach { file ->
-                    file.writeText(file.readText().replaceFirst("\"imports\": {", "\"imports\": {$entries"))
+                    var text = file.readText()
+                    check("\"imports\": {" in text) { "No imports block in $file" }
+                    text = text.replaceFirst("\"imports\": {", "\"imports\": {$entries")
+                    wrapped.forEach { (name, path) ->
+                        val entry = Regex("\"${Regex.escape(name)}\": \"[^\"]*\"")
+                        check(entry.containsMatchIn(text)) { "No \"$name\" import in $file" }
+                        text = text.replace(entry, "\"$name\": \"$path\"")
+                    }
+                    file.writeText(text)
                 }
         }
     }
+}
+
+/** Writes `<entry>.mjs` beside a CommonJS bundle, exporting its `module.exports` as the default; returns its URL. */
+private fun wrapCommonJsAsEsm(nodeModules: java.io.File, name: String, entry: String): String {
+    val source = nodeModules.resolve("$name/$entry")
+    check(source.isFile) { "Missing CommonJS bundle $source" }
+    val wrapper = source.resolveSibling(source.nameWithoutExtension + ".mjs")
+    val prologue = "const module = { exports: {} };\nconst exports = module.exports;\n"
+    wrapper.writeText(prologue + source.readText() + "\nexport default module.exports;\n")
+    return "/build/wasm/node_modules/$name/${entry.removeSuffix(".js")}.mjs"
 }
 
 /**
@@ -379,17 +401,16 @@ private fun Project.serveSqliteWorkerToBrowserTests() {
         .named { it == "wasmJsTestBundleAsEsm" }
         .configureEach {
             doLast {
-                if (!workerSource.isFile) return@doLast
+                check(workerSource.isFile) { "Missing sqlite worker $workerSource" }
                 val dir = target.get().asFile.apply { mkdirs() }
-                dir.resolve("worker.mjs")
-                    .writeText(
-                        workerSource
-                            .readText()
-                            .replace(
-                                "from \"@sqlite.org/sqlite-wasm\"",
-                                "from \"/build/wasm/node_modules/@sqlite.org/sqlite-wasm/dist/index.mjs\"",
-                            ),
+                val original = workerSource.readText()
+                val rewritten =
+                    original.replace(
+                        "from \"@sqlite.org/sqlite-wasm\"",
+                        "from \"/build/wasm/node_modules/@sqlite.org/sqlite-wasm/dist/index.mjs\"",
                     )
+                check(rewritten != original) { "No sqlite-wasm import to rewrite in $workerSource" }
+                dir.resolve("worker.mjs").writeText(rewritten)
                 dir.resolve("worker.js").writeText(SQLITE_WORKER_SHIM)
             }
         }
@@ -403,6 +424,6 @@ private val SQLITE_WORKER_SHIM =
     import("./worker.mjs").then(() => {
         self.removeEventListener("message", hold);
         for (const e of held) self.dispatchEvent(new MessageEvent("message", { data: e.data, ports: e.ports }));
-    });
+    }).catch((e) => { console.error("sqlite worker import failed", e); throw e; });
     """
         .trimIndent()
