@@ -669,6 +669,7 @@
     <string name="key_verification_request_title">Anfrage zur Schlüsselprüfung</string>
     <string name="key_verification_title">Schlüsselprüfung</string>
     <!-- LABEL -->
+    <string name="label_print_ethernet">Ethernet</string>
     <string name="label_print_print">Drucken</string>
     <string name="last_heard_filter_label">Filtern nach letztem Empfang: %1$s</string>
     <string name="last_position_update">Letzte Standortaktualisierung</string>
