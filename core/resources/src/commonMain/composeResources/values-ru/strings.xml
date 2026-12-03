@@ -53,6 +53,7 @@
     <string name="action_show_message_status">Показать статус сообщения</string>
     <string name="action_toggle_translation">Переключение между исходным и переведенным текстом</string>
     <string name="action_translate_message">Перевести сообщение</string>
+    <string name="action_view_original_message">Перейти к исходному сообщению</string>
     <string name="actions">Действия</string>
     <string name="adc_multiplier_override">Коэффициент переопределения ADC</string>
     <string name="adc_voltage">Напряжение АЦП</string>
@@ -247,7 +248,9 @@
     <string name="channel_import_name_conflict">На твоём радиоприемнике есть канал с таким названием и другим ключом</string>
     <string name="channel_import_position_approximate">Поделиться приблизительным местоположением</string>
     <string name="channel_import_position_precise">Поделиться точным местоположением</string>
+    <string name="channel_import_replace_description">Удаляет каналы на твоём приемнике и применяет приведённые ниже настройки каналов и LoRa.</string>
     <string name="channel_import_title">Импорт каналов</string>
+    <string name="channel_import_uplink">Пересылает сообщения этого канала в MQTT</string>
     <string name="channel_import_waiting_for_radio">Каналы твоего радиоприемника еще не загружены. Как только они будут загружены, ты сможешь выполнить импорт.</string>
     <string name="channel_invalid">Этот URL-адрес канала недействителен и не может быть использован</string>
     <string name="channel_name">Имя канала</string>
@@ -374,12 +377,14 @@
     <string name="connection_failure_bluetooth_or_location_unavailable">Службы Bluetooth или геолокации отключены.</string>
     <string name="connection_failure_bluetooth_unavailable">Bluetooth выкл.</string>
     <string name="connection_failure_link_lost">Соединение прервано.</string>
+    <string name="connection_failure_out_of_range">Радио не найдено. Убедись, что оно включено и находится в зоне действия.</string>
     <string name="connection_failure_unknown">Соединение не удалось.</string>
     <string name="connection_phase_connecting">Подключение к радиостанции</string>
     <string name="connection_phase_handshake_config">Загрузка конфигурации радио</string>
     <string name="connection_phase_handshake_nodes">Загрузка списка узлов</string>
     <string name="connection_retry_now">Повторная попытка (%1$d)</string>
     <string name="connection_status">Текущие подключения:</string>
+    <string name="connection_stopped_retrying">Прекратил попытки. Нажми «Подключиться», чтобы попробовать снова.</string>
     <string name="connections">Соединения</string>
     <string name="contact_draft_prefix">Черновик: %1$s</string>
     <string name="contact_muted_snackbar">Заглушен %1$s</string>
@@ -419,6 +424,7 @@
     <string name="debug_filter_clear">Очистить все фильтры</string>
     <string name="debug_filter_preset_title">Готовые фильтры</string>
     <string name="debug_filters">Фильтры</string>
+    <string name="debug_log_settings">Настройки журнала</string>
     <string name="debug_logcat_empty">Нет журналов приложения</string>
     <string name="debug_logcat_refresh">Обновить</string>
     <string name="debug_logs_export">Выгрузить логи</string>
@@ -515,6 +521,7 @@
     <string name="discard_changes">Отмена</string>
     <string name="disconnect">Отключиться</string>
     <string name="disconnected">Отключено</string>
+    <string name="disconnecting">Отключение...</string>
     <string name="discovered_network_devices">Найденные сетевые устройства</string>
     <!-- DISCOVERY -->
     <string name="discovery_analysing_results">Анализирую результаты</string>
@@ -676,7 +683,14 @@
     <string name="duplicated_public_key_title">Обнаружен дубликат открытого ключа</string>
     <!-- DURATION -->
     <string name="duration_ago">%1$s назад</string>
+    <string name="duration_custom_option">Пользовательский...</string>
     <string name="duration_days_short">%1$d д</string>
+    <string name="duration_error_invalid_number">Введи целое число между 0 и %1$d</string>
+    <string name="duration_hint_max">Максимум: %1$s</string>
+    <string name="duration_hint_min">Минимум: %1$s</string>
+    <string name="duration_hint_min_or_unset">Минимум: %1$s (или 0 для отключения)</string>
+    <string name="duration_hint_range">Допустимый диапазон: %1$s – %2$s</string>
+    <string name="duration_hint_range_or_unset">Допустимый диапазон: %1$s – %2$s (или 0 для отключения)</string>
     <string name="duration_hours_short">%1$dч</string>
     <string name="duration_minutes_short">%1$dм</string>
     <string name="duration_seconds_short">%1$dс</string>
@@ -886,6 +900,7 @@
     <string name="firmware_update_unknown_error">Неизвестная ошибка</string>
     <string name="firmware_update_unknown_hardware">Неизвестная модель оборудования: %1$d</string>
     <string name="firmware_update_unknown_release">Неизвестная внешняя версия</string>
+    <string name="firmware_update_unsupported_in_browser">В браузере обновления прошивки выполняются через USB для радиомодулей nRF52 и RP2040. Обновляйте через Bluetooth с Android или десктопного приложения, а радиомодули ESP32 прошивай через USB на flasher.meshtastic.org.</string>
     <string name="firmware_update_unsupported_transport">Обновления прошивки не поддерживаются через это соединение для данного устройства. Подключитесь другим способом (например, через Bluetooth), чтобы обновить.</string>
     <string name="firmware_update_unsupported_update_method">Локальные файлы прошивки для этого метода обновления не поддерживаются.</string>
     <string name="firmware_update_uploading">Загрузка прошивки...</string>
@@ -1018,7 +1033,17 @@
     <string name="key_verification_request_title">Запрос проверки ключа</string>
     <string name="key_verification_title">Проверка ключа</string>
     <!-- LABEL -->
+    <string name="label_print_error_wrong_roll">Принтер отклонил этот рулон с этикетками.</string>
+    <string name="label_print_ethernet">Ethernet</string>
+    <string name="label_print_include_pin">Включить PIN для сопряжения</string>
+    <string name="label_print_length">Длина этикетки</string>
+    <string name="label_print_length_mm">%1$d мм</string>
+    <string name="label_print_none_found">Принтер не найден. Включи принтер и повтори поиск.</string>
+    <string name="label_print_permission">Meshtastic требуется разрешение Bluetooth для поиска принтера.</string>
+    <string name="label_print_pin">PIN</string>
+    <string name="label_print_pin_warning">QR-код на этой этикетке содержит PIN-код для подключения ноды. Любой, кто его сканирует, может подключиться к ноде.</string>
     <string name="label_print_print">Печать</string>
+    <string name="label_print_print_another">Напечатать другую</string>
     <string name="label_with_unit">%1$s (%2$s)</string>
     <string name="last_heard_filter_label">Фильтр по времени последнего сообщения: %1$s</string>
     <string name="last_position_update">Обновление последнего местоположения</string>
