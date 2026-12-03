@@ -32,6 +32,7 @@ import org.meshtastic.core.resources.connection_failure_out_of_range
 import org.meshtastic.core.resources.connection_failure_pairing_failed
 import org.meshtastic.core.resources.connection_failure_pairing_required
 import org.meshtastic.core.resources.connection_failure_unknown
+import org.meshtastic.core.resources.connection_failure_unreachable
 import org.meshtastic.core.resources.connection_phase_connecting
 import org.meshtastic.core.resources.connection_phase_handshake_config
 import org.meshtastic.core.resources.connection_phase_handshake_nodes
@@ -132,12 +133,12 @@ fun ConnectionState.toConnectionStatusDetail(
         )
 }
 
-/** A Bluetooth failure names its cause; other links say only that the connect failed. */
+/** A Bluetooth failure names its cause; other links get transport-neutral text, not pairing advice. */
 private fun MeshtasticException.failureLabel(isBluetooth: Boolean, bluetoothNeedsLocation: Boolean): StringResource =
     when {
         this is MeshtasticException.HandshakeTimeout -> Res.string.connection_failure_unknown
         isBluetooth -> classifyBleFailure().kind.label(bluetoothNeedsLocation)
-        else -> Res.string.connection_failure_connect_failed
+        else -> Res.string.connection_failure_unreachable
     }
 
 private fun TransportFailureKind.label(bluetoothNeedsLocation: Boolean): StringResource = when (this) {

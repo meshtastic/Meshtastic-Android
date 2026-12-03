@@ -22,8 +22,8 @@ import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.connection_failed
 import org.meshtastic.core.resources.connection_failure_bluetooth_or_location_unavailable
 import org.meshtastic.core.resources.connection_failure_bluetooth_unavailable
-import org.meshtastic.core.resources.connection_failure_connect_failed
 import org.meshtastic.core.resources.connection_failure_out_of_range
+import org.meshtastic.core.resources.connection_failure_unreachable
 import org.meshtastic.core.resources.connection_phase_handshake_config
 import org.meshtastic.core.resources.connection_phase_handshake_nodes
 import org.meshtastic.core.resources.node_restarting
@@ -74,7 +74,7 @@ class ConnectionStatusDetailTest {
         val state = ConnectionState.Reconnecting(outOfRange, attempt = 1)
 
         assertEquals(
-            Res.string.connection_failure_connect_failed,
+            Res.string.connection_failure_unreachable,
             state.toConnectionStatusDetail(now, isBluetooth = false).failure,
         )
     }
