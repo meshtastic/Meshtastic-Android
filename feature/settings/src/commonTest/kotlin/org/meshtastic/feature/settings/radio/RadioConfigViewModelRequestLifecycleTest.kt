@@ -667,6 +667,52 @@ class RadioConfigViewModelRequestLifecycleTest : RadioConfigViewModelTestBase() 
         assertTrue(readCancelled)
     }
 
+    // Catches: the next-channel read an answer starts carrying no owner, so leaving Channels mid-list strands it.
+    @Test
+    fun `leaving channels mid-list cancels the next channel read`() = runTest {
+        remoteViewModel()
+        everySuspend { adminController.getConfig(any(), any()) } calls { awaitCancellation() }
+        var channelCalls = 0
+        var nextChannelCancelled = false
+        // Answered after loadConfigRoute returns, as a radio's reply is.
+        val firstChannel = CompletableDeferred<AdminResult<Channel>>()
+        everySuspend { adminController.getChannel(any(), any()) } calls
+            {
+                if (channelCalls++ == 0) {
+                    firstChannel.await()
+                } else {
+                    try {
+                        awaitCancellation()
+                    } catch (e: CancellationException) {
+                        nextChannelCancelled = true
+                        throw e
+                    }
+                }
+            }
+
+        val reads = viewModel.loadConfigRoute(ConfigRoute.CHANNELS)
+        runCurrent()
+        firstChannel.complete(
+            AdminResult.Success(
+                Channel.Builder()
+                    .also { cb ->
+                        cb.index = 0
+                        cb.role = Channel.Role.PRIMARY
+                    }
+                    .build(),
+            ),
+        )
+        runCurrent()
+        assertEquals(2, channelCalls)
+        assertFalse(nextChannelCancelled)
+
+        viewModel.leaveConfigRoute(reads)
+        runCurrent()
+
+        assertTrue(nextChannelCancelled)
+        assertEquals(ResponseState.Empty, viewModel.radioConfigState.value.responseState)
+    }
+
     private fun remoteViewModel() {
         val localNode = Node(num = 100, user = User.Builder().also { wb -> wb.id = "!100" }.build())
         val remoteNode = Node(num = 456, user = User.Builder().also { wb -> wb.id = "!456" }.build())

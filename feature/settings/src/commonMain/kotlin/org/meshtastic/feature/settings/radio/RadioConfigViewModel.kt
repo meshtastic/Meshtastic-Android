@@ -1483,7 +1483,14 @@ open class RadioConfigViewModel(
         destNum: Int,
     ) {
         val route = radioConfigState.value.route
-        apply(value, late)
+        // A read the answer starts (the next channel) belongs to the screen entry that issued this one.
+        val previousOwner = issuingOwner
+        issuingOwner = request.owner
+        try {
+            apply(value, late)
+        } finally {
+            issuingOwner = previousOwner
+        }
         if (late) {
             // A late answer satisfies its single-response route, including any retry of that route.
             retireReadRequestsForRoute(request.route)
