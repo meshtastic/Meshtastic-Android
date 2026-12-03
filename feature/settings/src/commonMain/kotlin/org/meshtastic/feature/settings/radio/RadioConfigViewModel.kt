@@ -334,6 +334,8 @@ open class RadioConfigViewModel(
         val route: String,
         /** Whether the link was up when the request was issued; with it down the app sends nothing. */
         val linkUpAtIssue: Boolean,
+        /** The config screen entry whose load issued this read, so leaving it retires only its own reads. */
+        val owner: ConfigRouteReads? = null,
     ) {
         var job: Job? = null
 
@@ -345,6 +347,12 @@ open class RadioConfigViewModel(
          */
         var unreachable = false
     }
+
+    /** Handle for the reads one [loadConfigRoute] call issued; pass it to [leaveConfigRoute] when that screen exits. */
+    class ConfigRouteReads internal constructor(internal val route: String)
+
+    /** Owner stamped on reads registered while a [loadConfigRoute] call is issuing them. */
+    private var issuingOwner: ConfigRouteReads? = null
 
     // Main-dispatcher confined, like the rest of the request state.
     private val pending = mutableListOf<PendingRequest>()
@@ -979,9 +987,25 @@ open class RadioConfigViewModel(
     }
 
     /** Refreshes a config route while keeping the connect-time local snapshot visible. */
-    fun loadConfigRoute(route: Enum<*>) {
-        if (destNum == null && serviceRepository.connectionState.value != ConnectionState.Connected) return
-        setResponseStateLoading(route = route, showOverlay = destNum != null)
+    fun loadConfigRoute(route: Enum<*>): ConfigRouteReads? {
+        if (destNum == null && serviceRepository.connectionState.value != ConnectionState.Connected) return null
+        val owner = ConfigRouteReads(route.name)
+        issuingOwner = owner
+        try {
+            setResponseStateLoading(route = route, showOverlay = destNum != null)
+        } finally {
+            issuingOwner = null
+        }
+        return owner
+    }
+
+    /**
+     * Releases the reads [owner] issued when its config screen is left, so a pending or timed-out read cannot leave the
+     * settings list disabled. Reads another entry issued for the same route, and any write, are untouched.
+     */
+    fun leaveConfigRoute(owner: ConfigRouteReads?) {
+        if (owner == null) return
+        retireReadRequestsForRoute(owner.route, owner)
     }
 
     fun setResponseStateLoading(route: Enum<*>) {
@@ -1222,7 +1246,14 @@ open class RadioConfigViewModel(
         // A read belongs to the route on screen when it is issued; the state update below may clear that route.
         val route = if (kind == RequestKind.READ) radioConfigState.value.route else ""
         val linkUp = serviceRepository.connectionState.value == ConnectionState.Connected
-        val request = PendingRequest(tag, kind, route, linkUpAtIssue = linkUp)
+        val request =
+            PendingRequest(
+                tag,
+                kind,
+                route,
+                linkUpAtIssue = linkUp,
+                owner = if (kind == RequestKind.READ) issuingOwner else null,
+            )
         pending += request
         radioConfigState.update { state ->
             if (state.responseState is ResponseState.Loading) {
@@ -1360,9 +1391,11 @@ open class RadioConfigViewModel(
     private fun hasPendingRequestRegistration(): Boolean =
         active.isEmpty() && radioConfigState.value.responseState is ResponseState.Loading
 
-    private fun retireReadRequestsForRoute(route: String) {
+    private fun retireReadRequestsForRoute(route: String, owner: ConfigRouteReads? = null) {
         if (route.isEmpty()) return
-        pending.filter { it.kind == RequestKind.READ && it.route == route }.forEach(::retire)
+        pending
+            .filter { it.kind == RequestKind.READ && it.route == route && (owner == null || it.owner === owner) }
+            .forEach(::retire)
         if (active.isEmpty()) {
             radioConfigState.update { state ->
                 val resolvedLateRead =

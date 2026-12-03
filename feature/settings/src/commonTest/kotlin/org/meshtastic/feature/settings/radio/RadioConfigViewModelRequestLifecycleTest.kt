@@ -666,4 +666,76 @@ class RadioConfigViewModelRequestLifecycleTest : RadioConfigViewModelTestBase() 
 
         assertTrue(readCancelled)
     }
+
+    private fun remoteViewModel() {
+        val localNode = Node(num = 100, user = User.Builder().also { wb -> wb.id = "!100" }.build())
+        val remoteNode = Node(num = 456, user = User.Builder().also { wb -> wb.id = "!456" }.build())
+        nodeRepository.setNodes(listOf(localNode, remoteNode))
+        nodeRepository.setMyNodeInfo(myNodeInfo(myNodeNum = 100))
+        viewModel = createViewModel(destNum = 456)
+    }
+
+    // Catches: leaving a config route strands the settings list disabled, because the unanswered read's Loading and
+    // later timeout Error are never dismissed.
+    @Test
+    fun `leaving a config route with an unanswered read resets to empty and stays empty past the timeout`() = runTest {
+        remoteViewModel()
+        everySuspend { adminController.getConfig(any(), any()) } calls { awaitCancellation() }
+
+        val reads = viewModel.loadConfigRoute(ConfigRoute.LORA)
+        runCurrent()
+        assertTrue(viewModel.radioConfigState.value.responseState is ResponseState.Loading)
+
+        viewModel.leaveConfigRoute(reads)
+
+        assertEquals(ResponseState.Empty, viewModel.radioConfigState.value.responseState)
+        advanceTimeBy(31_000)
+        runCurrent()
+        assertEquals(ResponseState.Empty, viewModel.radioConfigState.value.responseState)
+    }
+
+    // Catches: an outgoing entry disposing after a re-opened one loaded retiring the fresh screen's reads.
+    @Test
+    fun `leaving a superseded route entry keeps the re-opened entry's read pending`() = runTest {
+        remoteViewModel()
+        val reply = CompletableDeferred<AdminResult<Config>>()
+        everySuspend { adminController.getConfig(any(), any()) } calls { reply.await() }
+
+        val first = viewModel.loadConfigRoute(ConfigRoute.DEVICE)
+        runCurrent()
+        viewModel.loadConfigRoute(ConfigRoute.DEVICE)
+        runCurrent()
+        viewModel.leaveConfigRoute(first)
+        runCurrent()
+
+        assertTrue(viewModel.radioConfigState.value.responseState is ResponseState.Loading)
+
+        reply.complete(AdminResult.Success(Config.Builder().build()))
+        runCurrent()
+
+        assertFalse(viewModel.radioConfigState.value.responseState is ResponseState.Loading)
+    }
+
+    // Catches: leaving a route while a save is in flight resetting the state, hiding the write's progress and result.
+    @Test
+    fun `leaving a config route while a write is in flight leaves the write to settle`() = runTest {
+        remoteViewModel()
+        val saveReply = CompletableDeferred<AdminResult<Unit>>()
+        everySuspend { adminController.setConfig(any(), any()) } calls { saveReply.await() }
+        everySuspend { adminController.getConfig(any(), any()) } calls { awaitCancellation() }
+
+        val reads = viewModel.loadConfigRoute(ConfigRoute.DEVICE)
+        runCurrent()
+        viewModel.setConfig(Config.Builder().build())
+        runCurrent()
+        viewModel.leaveConfigRoute(reads)
+        runCurrent()
+
+        assertTrue(viewModel.radioConfigState.value.responseState is ResponseState.Loading)
+
+        saveReply.complete(AdminResult.Success(Unit))
+        runCurrent()
+
+        assertTrue(viewModel.radioConfigState.value.responseState is ResponseState.Success)
+    }
 }
