@@ -58,8 +58,9 @@ class ConnectLinkTest {
         )
             ?.network
 
-    // labeltastic#41 links.py: a BLE link connects over Bluetooth; a TCP link can't tell, so the radio's own network
-    // config decides, Wi-Fi unless only Ethernet is on, and Wi-Fi while that config may still be the last radio's.
+    // Characterization: labeltastic#41 names a BLE link Bluetooth and takes Wi-Fi or Ethernet for TCP from a CLI flag.
+    // The app reads the radio's network config instead: Ethernet only when it alone is on, and only once that config
+    // is this session's.
     @Test
     fun `a connect label names Bluetooth for BLE and Ethernet only for a wired radio's TCP link`() {
         val tcp = "t192.168.1.20"
