@@ -21,6 +21,7 @@ import org.meshtastic.proto.ChannelSettings
 import org.meshtastic.proto.Config.LoRaConfig
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 /** Every character is 0.6 of the font size wide and an emoji as wide as it is tall, so expected widths are sums. */
@@ -262,5 +263,55 @@ class LabelLayoutTest {
 
         assertEquals(ChannelLabelContent("LongFast", "US · Default channel", "Replaces channels"), content(""))
         assertEquals(ChannelLabelContent("Hiking", "US · LongFast", "Replaces channels"), content("Hiking"))
+    }
+
+    // Connect label expectations are what labeltastic's render_connect_compact at meshtastic/labeltastic#41 (b280d78a)
+    // draws for the same node, link and length with FixedWidthMeasurer's rule.
+    private val bleLink = "meshtastic://meshtastic/connections?address=xAA:BB:CC:DD:EE:FF"
+
+    private fun connectTag(content: NameTagContent, millimeters: Int, pin: Boolean = true) =
+        LabelSpec.Connect(content, "$bleLink&pin=123456", bleLink, "SCAN TO CONNECT", "Bluetooth", "PIN")
+            .withPin(pin)
+            .layout(labelLengthDots(millimeters), FixedWidthMeasurer) { QrModules(45, BooleanArray(45 * 45)) }
+            .let { assertNotNull(it) }
+
+    @Test
+    fun `a 30 mm connect label keeps its band with smaller names and says how it connects`() {
+        val layout = connectTag(wanderer, 30)
+
+        assertEquals(
+            listOf(LabelOp.Band(x = 103, y = 2, width = 130, height = 22, text = "SCAN TO CONNECT", size = 21)),
+            layout.ops.filterIsInstance<LabelOp.Band>(),
+        )
+        assertEquals(
+            listOf(
+                LabelOp.Text("WPG", x = 103, yCenter = 35, size = 22),
+                LabelOp.Text("Wandering Packet", x = 103, yCenter = 51, size = 13),
+                LabelOp.Text("Goblin", x = 103, yCenter = 64, size = 13),
+                LabelOp.Text("Bluetooth · PIN", x = 103, yCenter = 85, size = 9),
+            ),
+            layout.texts(),
+        )
+    }
+
+    @Test
+    fun `a connect label without the PIN puts the node ID beside the network where both fit`() {
+        assertEquals(
+            LabelOp.Text("!deadbeef · Bluetooth", x = 103, yCenter = 85, size = 13),
+            connectTag(wanderer, 40, pin = false).texts().last(),
+        )
+    }
+
+    @Test
+    fun `an emoji-only connect label on 30 mm says how it connects beside the pin`() {
+        assertEquals(
+            listOf(
+                LabelOp.Text("🐛", x = 174, yCenter = 82, size = 20),
+                LabelOp.Text("Bluetooth", x = 103, yCenter = 83, size = 12),
+                LabelOp.Text("Wandering", x = 103, yCenter = 38, size = 16),
+                LabelOp.Text("Packet Goblin", x = 103, yCenter = 56, size = 16),
+            ),
+            connectTag(pinned, 30, pin = false).texts(),
+        )
     }
 }

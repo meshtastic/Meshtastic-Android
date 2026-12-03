@@ -122,10 +122,11 @@ class LabelQrTest {
     fun `a connect label encodes its link and is the name tag's layout under its own band`() {
         val content = NameTagContent("WPG", "Wandering Packet Goblin", "!deadbeef")
         val link = "meshtastic://meshtastic/connections?address=xAA:BB:CC:DD:EE:FF&pin=123456"
-        val connect = LabelSpec.Connect(content, link, link.substringBefore("&pin"), "SCAN TO CONNECT")
+        val connect =
+            LabelSpec.Connect(content, link, link.substringBefore("&pin"), "SCAN TO CONNECT", "Bluetooth", "PIN")
         val encoded = mutableListOf<String>()
-        // A 45-module code, so the positions are the ones labeltastic's render_compact gives the same node on 40 mm
-        // (see LabelLayoutTest), with only the band's words changed.
+        // A 45-module code, so the positions are the ones labeltastic's render_connect_compact gives the same node on
+        // 40 mm (see LabelLayoutTest).
         val recording = QrEncoder { text ->
             encoded += text
             QrModules(45, BooleanArray(45 * 45))
@@ -140,7 +141,7 @@ class LabelQrTest {
                 LabelOp.Mark(right = 313, bottom = 94, height = 18),
                 LabelOp.Text("WPG", x = 103, yCenter = 39, size = 32),
                 LabelOp.Text("Wandering Packet Goblin", x = 103, yCenter = 64, size = 15),
-                LabelOp.Text("!deadbeef", x = 103, yCenter = 85, size = 16),
+                LabelOp.Text("Bluetooth · PIN", x = 103, yCenter = 85, size = 16),
             ),
             layout.ops.filterNot { it is LabelOp.Qr },
         )
@@ -150,9 +151,12 @@ class LabelQrTest {
     fun `a connect label printed without the PIN encodes the link that has none`() {
         val content = NameTagContent("WPG", "Wandering Packet Goblin", "!deadbeef")
         val plain = "meshtastic://meshtastic/connections?address=xAA:BB:CC:DD:EE:FF"
-        val connect = LabelSpec.Connect(content, "$plain&pin=123456", plain, "SCAN TO CONNECT")
+        val connect = LabelSpec.Connect(content, "$plain&pin=123456", plain, "SCAN TO CONNECT", "Bluetooth", "PIN")
 
         assertEquals(connect, connect.withPin(include = true))
-        assertEquals(LabelSpec.Connect(content, plain, null, "SCAN TO CONNECT"), connect.withPin(include = false))
+        assertEquals(
+            LabelSpec.Connect(content, plain, null, "SCAN TO CONNECT", "Bluetooth", "PIN"),
+            connect.withPin(include = false),
+        )
     }
 }

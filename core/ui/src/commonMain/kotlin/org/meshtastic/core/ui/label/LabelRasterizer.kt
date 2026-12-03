@@ -77,12 +77,13 @@ class RenderedLabel(val preview: ImageBitmap, val bitmap: LabelBitmap)
 
 /**
  * Draws a [LabelLayout] at one pixel per printer dot and thresholds it to one bit. Text is bold in [textFont]; emoji
- * come from [emojiFont], a one-color face, because color emoji threshold to blobs.
+ * come from [emojiFont], a one-color face, because color emoji threshold to blobs. Band words are bold in [bandFont].
  */
 class LabelRasterizer(
     private val textMeasurer: TextMeasurer,
     private val emojiFont: FontFamily,
     private val textFont: FontFamily = FontFamily.Default,
+    private val bandFont: FontFamily = textFont,
 ) : LabelTextMeasurer {
 
     override fun width(text: String, size: Int, emoji: Boolean): Float =
@@ -98,13 +99,19 @@ class LabelRasterizer(
         return bitmap?.let { RenderedLabel(preview(layout.width, layout.height, ink), it) }
     }
 
-    private fun measure(text: String, size: Int, emoji: Boolean, color: Color): TextLayoutResult = textMeasurer.measure(
+    private fun measure(
+        text: String,
+        size: Int,
+        emoji: Boolean,
+        color: Color,
+        font: FontFamily = if (emoji) emojiFont else textFont,
+    ): TextLayoutResult = textMeasurer.measure(
         text = text,
         style =
         TextStyle(
             color = color,
             fontSize = size.sp,
-            fontFamily = if (emoji) emojiFont else textFont,
+            fontFamily = font,
             fontWeight = if (emoji) FontWeight.Normal else FontWeight.Bold,
         ),
         softWrap = false,
@@ -171,7 +178,7 @@ class LabelRasterizer(
 
     private fun DrawScope.drawBand(op: LabelOp.Band) {
         drawRect(Color.Black, Offset(op.x.toFloat(), op.y.toFloat()), Size(op.width.toFloat(), op.height.toFloat()))
-        val measured = measure(op.text, op.size, emoji = false, color = Color.White)
+        val measured = measure(op.text, op.size, emoji = false, color = Color.White, font = bandFont)
         val textWidth = measured.getLineRight(0) - measured.getLineLeft(0)
         val squeeze = minOf(1f, (op.width - 2 * BAND_SIDE_DOTS) / maxOf(1f, textWidth))
         val left = op.x + (op.width - textWidth * squeeze) / 2f

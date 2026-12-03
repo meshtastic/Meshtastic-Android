@@ -16,4 +16,10 @@
  */
 package org.meshtastic.core.ui.label
 
+import android.graphics.Typeface
+import androidx.compose.ui.text.font.FontFamily
+
 internal actual val platformLabelPrintSupported: Boolean = true
+
+/** Roboto Condensed, which every Android release since 4.1 ships under this name. */
+internal actual fun labelBandFont(): FontFamily = FontFamily(Typeface.create("sans-serif-condensed", Typeface.NORMAL))

@@ -257,7 +257,8 @@ private val LabelPrintState.printLabel: StringResource
 private fun rememberRenderedLabel(spec: LabelSpec, lengthMm: Int): RenderedLabel? {
     val textMeasurer = rememberTextMeasurer()
     val emojiFont = FontFamily(Font(Res.font.NotoEmoji_Regular))
-    val rasterizer = remember(textMeasurer, emojiFont) { LabelRasterizer(textMeasurer, emojiFont) }
+    val rasterizer =
+        remember(textMeasurer, emojiFont) { LabelRasterizer(textMeasurer, emojiFont, bandFont = labelBandFont()) }
     return remember(spec, lengthMm, rasterizer) {
         spec.layout(labelLengthDots(lengthMm), rasterizer)?.let(rasterizer::render)
     }

@@ -100,6 +100,7 @@ class ConnectLabelUiTest {
                     address = ble,
                     connectedAddress = ble,
                     bluetooth = null,
+                    network = null,
                     nodeIsThisSession = true,
                     configIsThisSession = true,
                 )
@@ -119,6 +120,7 @@ class ConnectLabelUiTest {
                     address = ble,
                     connectedAddress = ble,
                     bluetooth = null,
+                    network = null,
                     nodeIsThisSession = true,
                     configIsThisSession = true,
                     supported = true,

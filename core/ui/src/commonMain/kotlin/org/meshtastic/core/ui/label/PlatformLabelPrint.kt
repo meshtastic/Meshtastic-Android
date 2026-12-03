@@ -17,10 +17,14 @@
 package org.meshtastic.core.ui.label
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.text.font.FontFamily
 import org.meshtastic.core.ui.util.isBluetoothSupported
 
 /** True where the app can reach a Niimbot label printer over Bluetooth LE, so share screens offer Print only there. */
 internal expect val platformLabelPrintSupported: Boolean
+
+/** The bold condensed face labeltastic's bands use, so the band's words stand tall instead of being squeezed. */
+internal expect fun labelBandFont(): FontFamily
 
 /** Whether to offer Print label here: only where the app can reach the printer and the device has Bluetooth LE. */
 @Composable
