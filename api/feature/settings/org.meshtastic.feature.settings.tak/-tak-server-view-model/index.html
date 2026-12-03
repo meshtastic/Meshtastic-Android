@@ -1,0 +1,578 @@
+<!doctype html>
+<html class="no-js" lang="en">
+<head>
+    <meta name="viewport" content="width=device-width, initial-scale=1" charset="UTF-8">
+    <title>TakServerViewModel</title>
+<link href="../../../../images/logo-icon.svg" rel="icon" type="image/svg"><script>var pathToRoot = "../../../../";</script>
+    <script>document.documentElement.classList.replace("no-js", "js");</script>
+    <script>const storage = localStorage.getItem("dokka-dark-mode")
+      if (storage == null) {
+        const osDarkSchemePreferred = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
+        if (osDarkSchemePreferred === true) {
+          document.getElementsByTagName("html")[0].classList.add("theme-dark")
+        }
+      } else {
+        const savedDarkMode = JSON.parse(storage)
+        if (savedDarkMode === true) {
+          document.getElementsByTagName("html")[0].classList.add("theme-dark")
+        }
+      }
+    </script>
+<script type="text/javascript" src="../../../../scripts/sourceset_dependencies.js" async></script>
+<link href="../../../../styles/style.css" rel="Stylesheet">
+<link href="../../../../styles/main.css" rel="Stylesheet">
+<link href="../../../../styles/prism.css" rel="Stylesheet">
+<link href="../../../../styles/logo-styles.css" rel="Stylesheet">
+<link href="../../../../ui-kit/ui-kit.min.css" rel="Stylesheet">
+<script type="text/javascript" src="../../../../scripts/safe-local-storage_blocking.js"></script>
+<script type="text/javascript" src="../../../../scripts/navigation-loader.js" async></script>
+<script type="text/javascript" src="../../../../scripts/platform-content-handler.js" async></script>
+<script type="text/javascript" src="../../../../scripts/main.js" defer></script>
+<script type="text/javascript" src="../../../../scripts/prism.js" async></script>
+<script type="text/javascript" src="../../../../ui-kit/ui-kit.min.js" defer></script></head>
+<body>
+<div class="root">
+    <header class="navigation theme-dark" id="navigation-wrapper" role="banner">
+<a class="library-name--link" href="../../../../index.html" tabindex="1">
+                    Meshtastic App
+            </a>        <button class="navigation-controls--btn navigation-controls--btn_toc ui-kit_mobile-only" id="toc-toggle" type="button">Toggle table of contents
+        </button>
+        <div class="navigation-controls--break ui-kit_mobile-only"></div>
+        <div class="library-version" id="library-version">
+        </div>
+        <div class="navigation-controls">
+        <ul class="filter-section filter-section_loading" id="filter-section" aria-label="Target filter">
+                <button class="platform-tag platform-selector common-like" data-active="" aria-pressed="true" data-filter=":feature:settings/nonWebMain">nonWeb</button>
+            <div class="dropdown filter-section--dropdown" data-role="dropdown" id="filter-section-dropdown">
+                <button class="button button_dropdown filter-section--dropdown-toggle" role="combobox" data-role="dropdown-toggle" aria-controls="platform-tags-listbox" aria-haspopup="listbox" aria-expanded="false" aria-label="Toggle source sets"></button>
+                <ul role="listbox" id="platform-tags-listbox" class="dropdown--list" data-role="dropdown-listbox" aria-label="Target filter">
+                    <div class="dropdown--header"><span>Target filter</span>
+                        <button class="button" data-role="dropdown-toggle" aria-label="Close target filter">
+                            <i class="ui-kit-icon ui-kit-icon_cross"></i>
+                        </button>
+                    </div>
+                        <li role="option" class="dropdown--option platform-selector-option common-like" tabindex="0">
+                            <label class="checkbox">
+                                <input type="checkbox" class="checkbox--input" id=":feature:settings/nonWebMain" data-filter=":feature:settings/nonWebMain">
+                                <span class="checkbox--icon"></span>
+                                nonWeb
+                            </label>
+                        </li>
+                </ul>
+                <div class="dropdown--overlay"></div>
+            </div>
+        </ul>
+            <button class="navigation-controls--btn navigation-controls--btn_theme" id="theme-toggle-button" type="button">Switch theme
+            </button>
+            <div class="navigation-controls--btn navigation-controls--btn_search" id="searchBar" role="button">Search in
+                API
+            </div>
+        </div>
+    </header>
+    <div id="container">
+        <nav id="leftColumn" class="sidebar" data-item-type="SECTION" data-item-config="{&quot;defaultSize&quot;: 280, &quot;minSize&quot;: 200, &quot;maxSize&quot;: 400}">
+            <a class="toc--skip-link" href="#main">Skip to content</a>
+            <div class="dropdown theme-dark_mobile" data-role="dropdown" id="toc-dropdown">
+                <ul role="listbox" id="toc-listbox" class="dropdown--list dropdown--list_toc-list" data-role="dropdown-listbox" aria-label="Table of contents">
+                    <div class="dropdown--header">
+                            <span>
+                                    Meshtastic App
+                            </span>
+                        <button class="button" data-role="dropdown-toggle" aria-label="Close table of contents">
+                            <i class="ui-kit-icon ui-kit-icon_cross"></i>
+                        </button>
+                    </div>
+                    <div class="sidebar--inner" id="sideMenu"></div>
+                </ul>
+                <div class="dropdown--overlay"></div>
+            </div>
+        </nav>
+        <div id="resizer" class="resizer" data-item-type="BAR"></div>
+        <div id="main" data-item-type="SECTION" role="main">
+<div class="main-content" data-page-type="classlike" id="content" pageids="feature-settings::org.meshtastic.feature.settings.tak/TakServerViewModel///PointingToDeclaration//1440831346">
+  <div class="breadcrumbs"><a href="../../index.html">feature-settings</a><span class="delimiter">/</span><a href="../index.html">org.meshtastic.feature.settings.tak</a><span class="delimiter">/</span><span class="current">TakServerViewModel</span></div>
+  <div class="cover ">
+    <h1 class="cover"><span>Tak</span><wbr><span>Server</span><wbr><span>View</span><wbr><span><span>Model</span></span></h1>
+    <div class="platform-hinted  with-platform-tabs" data-platform-hinted="data-platform-hinted">
+      <div class="platform-bookmarks-row" data-toggle-list="data-toggle-list"><button class="platform-bookmark" data-filterable-current=":feature:settings/nonWebMain" data-filterable-set=":feature:settings/nonWebMain" data-active="" data-toggle=":feature:settings/nonWebMain">nonWeb</button></div>
+<div class="content sourceset-dependent-content" data-active="" data-togglable=":feature:settings/nonWebMain"><div class="symbol monospace"><span class="token keyword">class </span><a href="index.html">TakServerViewModel</a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">takPrefs<span class="token operator">: </span><a href="../../../../core/repository/org.meshtastic.core.repository/-tak-prefs/index.html">TakPrefs</a><span class="token punctuation">, </span></span><span class="parameter ">takServerManager<span class="token operator">: </span><a href="../../../../core/takserver/org.meshtastic.core.takserver/-t-a-k-server-manager/index.html">TAKServerManager</a><span class="token punctuation">, </span></span><span class="parameter ">takCertificates<span class="token operator">: </span><a href="../../../../core/takserver/org.meshtastic.core.takserver/-tak-certificate-provider/index.html">TakCertificateProvider</a><span class="token punctuation">, </span></span><span class="parameter ">snackbarManager<span class="token operator">: </span><a href="../../../../core/ui/org.meshtastic.core.ui.util/-snackbar-manager/index.html">SnackbarManager</a><span class="token punctuation">, </span></span><span class="parameter ">nodeRepository<span class="token operator">: </span><a href="../../../../core/repository/org.meshtastic.core.repository/-node-repository/index.html">NodeRepository</a><span class="token punctuation">, </span></span><span class="parameter ">radioConfigRepository<span class="token operator">: </span><a href="../../../../core/repository/org.meshtastic.core.repository/-radio-config-repository/index.html">RadioConfigRepository</a><span class="token punctuation">, </span></span><span class="parameter ">testHarness<span class="token operator">: </span><a href="../-tak-mesh-test-harness/index.html">TakMeshTestHarness</a></span></span><span class="token punctuation">)</span> : <a href="https://developer.android.com/reference/kotlin/androidx/lifecycle/ViewModel.html">ViewModel</a><span class="source-link-wrapper"><span class="source-link" data-element-type="source-link">(<a href="https://github.com/meshtastic/Meshtastic-Android/blob/main/feature/settings/src/nonWebMain/kotlin/org/meshtastic/feature/settings/tak/TakServerViewModel.kt#L48">source</a>)</span></span></div><p class="paragraph">State and actions behind the Settings → Advanced TAK server screen.</p></div>    </div>
+  </div>
+  <div class="tabbedcontent">
+    <div class="tabs-section" tabs-section="tabs-section"><button class="section-tab" data-active="" data-togglable="CONSTRUCTOR,TYPE,PROPERTY,FUNCTION">Members</button></div>
+    <div class="tabs-section-body">
+      <div data-togglable="CONSTRUCTOR">
+        <h2 class="tableheader">Constructors</h2>
+        <div class="table"><a data-name="625948647%2FConstructors%2F1440831346" anchor-label="TakServerViewModel" id="625948647%2FConstructors%2F1440831346" data-filterable-set=":feature:settings/nonWebMain"></a>
+          <div class="table-row table-row_content" data-togglable="CONSTRUCTOR" data-filterable-current=":feature:settings/nonWebMain" data-filterable-set=":feature:settings/nonWebMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="-tak-server-view-model.html"><span>Tak</span><wbr><span>Server</span><wbr><span>View</span><wbr><span><span>Model</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="625948647%2FConstructors%2F1440831346"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted  with-platform-tabs" data-platform-hinted="data-platform-hinted">
+                    <div class="platform-bookmarks-row" data-toggle-list="data-toggle-list"><button class="platform-bookmark" data-filterable-current=":feature:settings/nonWebMain" data-filterable-set=":feature:settings/nonWebMain" data-active="" data-toggle=":feature:settings/nonWebMain">nonWeb</button></div>
+<div class="content sourceset-dependent-content" data-active="" data-togglable=":feature:settings/nonWebMain"><div class="symbol monospace"><span class="token keyword">constructor</span><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">takPrefs<span class="token operator">: </span><a href="../../../../core/repository/org.meshtastic.core.repository/-tak-prefs/index.html">TakPrefs</a><span class="token punctuation">, </span></span><span class="parameter ">takServerManager<span class="token operator">: </span><a href="../../../../core/takserver/org.meshtastic.core.takserver/-t-a-k-server-manager/index.html">TAKServerManager</a><span class="token punctuation">, </span></span><span class="parameter ">takCertificates<span class="token operator">: </span><a href="../../../../core/takserver/org.meshtastic.core.takserver/-tak-certificate-provider/index.html">TakCertificateProvider</a><span class="token punctuation">, </span></span><span class="parameter ">snackbarManager<span class="token operator">: </span><a href="../../../../core/ui/org.meshtastic.core.ui.util/-snackbar-manager/index.html">SnackbarManager</a><span class="token punctuation">, </span></span><span class="parameter ">nodeRepository<span class="token operator">: </span><a href="../../../../core/repository/org.meshtastic.core.repository/-node-repository/index.html">NodeRepository</a><span class="token punctuation">, </span></span><span class="parameter ">radioConfigRepository<span class="token operator">: </span><a href="../../../../core/repository/org.meshtastic.core.repository/-radio-config-repository/index.html">RadioConfigRepository</a><span class="token punctuation">, </span></span><span class="parameter ">testHarness<span class="token operator">: </span><a href="../-tak-mesh-test-harness/index.html">TakMeshTestHarness</a></span></span><span class="token punctuation">)</span></div></div>                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div data-togglable="PROPERTY">
+        <h2 class="tableheader">Properties</h2>
+        <div class="table"><a data-name="-525903673%2FProperties%2F1440831346" anchor-label="channelSet" id="-525903673%2FProperties%2F1440831346" data-filterable-set=":feature:settings/nonWebMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":feature:settings/nonWebMain" data-filterable-set=":feature:settings/nonWebMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="channel-set.html"><span>channel</span><wbr><span><span>Set</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-525903673%2FProperties%2F1440831346"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted  with-platform-tabs" data-platform-hinted="data-platform-hinted">
+                    <div class="platform-bookmarks-row" data-toggle-list="data-toggle-list"><button class="platform-bookmark" data-filterable-current=":feature:settings/nonWebMain" data-filterable-set=":feature:settings/nonWebMain" data-active="" data-toggle=":feature:settings/nonWebMain">nonWeb</button></div>
+<div class="content sourceset-dependent-content" data-active="" data-togglable=":feature:settings/nonWebMain"><div class="symbol monospace"><span class="token keyword">val </span><a href="channel-set.html">channelSet</a><span class="token operator">: </span><span data-unresolved-link="kotlinx.coroutines.flow/StateFlow///PointingToDeclaration/">StateFlow</span><span class="token operator">&lt;</span><span data-unresolved-link="org.meshtastic.proto/ChannelSet///PointingToDeclaration/">ChannelSet</span><span class="token operator">&gt;</span></div></div>                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="1922175267%2FProperties%2F1440831346" anchor-label="connectionCount" id="1922175267%2FProperties%2F1440831346" data-filterable-set=":feature:settings/nonWebMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":feature:settings/nonWebMain" data-filterable-set=":feature:settings/nonWebMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="connection-count.html"><span>connection</span><wbr><span><span>Count</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1922175267%2FProperties%2F1440831346"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted  with-platform-tabs" data-platform-hinted="data-platform-hinted">
+                    <div class="platform-bookmarks-row" data-toggle-list="data-toggle-list"><button class="platform-bookmark" data-filterable-current=":feature:settings/nonWebMain" data-filterable-set=":feature:settings/nonWebMain" data-active="" data-toggle=":feature:settings/nonWebMain">nonWeb</button></div>
+<div class="content sourceset-dependent-content" data-active="" data-togglable=":feature:settings/nonWebMain"><div class="symbol monospace"><span class="token keyword">val </span><a href="connection-count.html">connectionCount</a><span class="token operator">: </span><span data-unresolved-link="kotlinx.coroutines.flow/StateFlow///PointingToDeclaration/">StateFlow</span><span class="token operator">&lt;</span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-int/index.html">Int</a><span class="token operator">&gt;</span></div></div>                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="1094338344%2FProperties%2F1440831346" anchor-label="currentTestFixture" id="1094338344%2FProperties%2F1440831346" data-filterable-set=":feature:settings/nonWebMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":feature:settings/nonWebMain" data-filterable-set=":feature:settings/nonWebMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="current-test-fixture.html"><span>current</span><wbr><span>Test</span><wbr><span><span>Fixture</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1094338344%2FProperties%2F1440831346"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted  with-platform-tabs" data-platform-hinted="data-platform-hinted">
+                    <div class="platform-bookmarks-row" data-toggle-list="data-toggle-list"><button class="platform-bookmark" data-filterable-current=":feature:settings/nonWebMain" data-filterable-set=":feature:settings/nonWebMain" data-active="" data-toggle=":feature:settings/nonWebMain">nonWeb</button></div>
+<div class="content sourceset-dependent-content" data-active="" data-togglable=":feature:settings/nonWebMain"><div class="symbol monospace"><span class="token keyword">val </span><a href="current-test-fixture.html">currentTestFixture</a><span class="token operator">: </span><span data-unresolved-link="kotlinx.coroutines.flow/StateFlow///PointingToDeclaration/">StateFlow</span><span class="token operator">&lt;</span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token operator">?</span><span class="token operator">&gt;</span></div></div>                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="467708308%2FProperties%2F1440831346" anchor-label="hasStartError" id="467708308%2FProperties%2F1440831346" data-filterable-set=":feature:settings/nonWebMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":feature:settings/nonWebMain" data-filterable-set=":feature:settings/nonWebMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="has-start-error.html"><span>has</span><wbr><span>Start</span><wbr><span><span>Error</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="467708308%2FProperties%2F1440831346"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted  with-platform-tabs" data-platform-hinted="data-platform-hinted">
+                    <div class="platform-bookmarks-row" data-toggle-list="data-toggle-list"><button class="platform-bookmark" data-filterable-current=":feature:settings/nonWebMain" data-filterable-set=":feature:settings/nonWebMain" data-active="" data-toggle=":feature:settings/nonWebMain">nonWeb</button></div>
+<div class="content sourceset-dependent-content" data-active="" data-togglable=":feature:settings/nonWebMain"><div class="symbol monospace"><span class="token keyword">val </span><a href="has-start-error.html">hasStartError</a><span class="token operator">: </span><span data-unresolved-link="kotlinx.coroutines.flow/StateFlow///PointingToDeclaration/">StateFlow</span><span class="token operator">&lt;</span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-boolean/index.html">Boolean</a><span class="token operator">&gt;</span></div></div>                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-526186325%2FProperties%2F1440831346" anchor-label="isDebug" id="-526186325%2FProperties%2F1440831346" data-filterable-set=":feature:settings/nonWebMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":feature:settings/nonWebMain" data-filterable-set=":feature:settings/nonWebMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="is-debug.html"><span>is</span><wbr><span><span>Debug</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-526186325%2FProperties%2F1440831346"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted  with-platform-tabs" data-platform-hinted="data-platform-hinted">
+                    <div class="platform-bookmarks-row" data-toggle-list="data-toggle-list"><button class="platform-bookmark" data-filterable-current=":feature:settings/nonWebMain" data-filterable-set=":feature:settings/nonWebMain" data-active="" data-toggle=":feature:settings/nonWebMain">nonWeb</button></div>
+<div class="content sourceset-dependent-content" data-active="" data-togglable=":feature:settings/nonWebMain"><div class="symbol monospace"><span class="token keyword">val </span><a href="is-debug.html">isDebug</a><span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-boolean/index.html">Boolean</a></div></div>                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="1069323355%2FProperties%2F1440831346" anchor-label="isMeshToCotEnabled" id="1069323355%2FProperties%2F1440831346" data-filterable-set=":feature:settings/nonWebMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":feature:settings/nonWebMain" data-filterable-set=":feature:settings/nonWebMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="is-mesh-to-cot-enabled.html"><span>is</span><wbr><span>Mesh</span><wbr><span>To</span><wbr><span>Cot</span><wbr><span><span>Enabled</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1069323355%2FProperties%2F1440831346"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted  with-platform-tabs" data-platform-hinted="data-platform-hinted">
+                    <div class="platform-bookmarks-row" data-toggle-list="data-toggle-list"><button class="platform-bookmark" data-filterable-current=":feature:settings/nonWebMain" data-filterable-set=":feature:settings/nonWebMain" data-active="" data-toggle=":feature:settings/nonWebMain">nonWeb</button></div>
+<div class="content sourceset-dependent-content" data-active="" data-togglable=":feature:settings/nonWebMain"><div class="symbol monospace"><span class="token keyword">val </span><a href="is-mesh-to-cot-enabled.html">isMeshToCotEnabled</a><span class="token operator">: </span><span data-unresolved-link="kotlinx.coroutines.flow/StateFlow///PointingToDeclaration/">StateFlow</span><span class="token operator">&lt;</span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-boolean/index.html">Boolean</a><span class="token operator">&gt;</span></div></div>                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="1147012735%2FProperties%2F1440831346" anchor-label="isRunning" id="1147012735%2FProperties%2F1440831346" data-filterable-set=":feature:settings/nonWebMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":feature:settings/nonWebMain" data-filterable-set=":feature:settings/nonWebMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="is-running.html"><span>is</span><wbr><span><span>Running</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1147012735%2FProperties%2F1440831346"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted  with-platform-tabs" data-platform-hinted="data-platform-hinted">
+                    <div class="platform-bookmarks-row" data-toggle-list="data-toggle-list"><button class="platform-bookmark" data-filterable-current=":feature:settings/nonWebMain" data-filterable-set=":feature:settings/nonWebMain" data-active="" data-toggle=":feature:settings/nonWebMain">nonWeb</button></div>
+<div class="content sourceset-dependent-content" data-active="" data-togglable=":feature:settings/nonWebMain"><div class="symbol monospace"><span class="token keyword">val </span><a href="is-running.html">isRunning</a><span class="token operator">: </span><span data-unresolved-link="kotlinx.coroutines.flow/StateFlow///PointingToDeclaration/">StateFlow</span><span class="token operator">&lt;</span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-boolean/index.html">Boolean</a><span class="token operator">&gt;</span></div></div>                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="447163388%2FProperties%2F1440831346" anchor-label="isStarting" id="447163388%2FProperties%2F1440831346" data-filterable-set=":feature:settings/nonWebMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":feature:settings/nonWebMain" data-filterable-set=":feature:settings/nonWebMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="is-starting.html"><span>is</span><wbr><span><span>Starting</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="447163388%2FProperties%2F1440831346"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted  with-platform-tabs" data-platform-hinted="data-platform-hinted">
+                    <div class="platform-bookmarks-row" data-toggle-list="data-toggle-list"><button class="platform-bookmark" data-filterable-current=":feature:settings/nonWebMain" data-filterable-set=":feature:settings/nonWebMain" data-active="" data-toggle=":feature:settings/nonWebMain">nonWeb</button></div>
+<div class="content sourceset-dependent-content" data-active="" data-togglable=":feature:settings/nonWebMain"><div class="symbol monospace"><span class="token keyword">val </span><a href="is-starting.html">isStarting</a><span class="token operator">: </span><span data-unresolved-link="kotlinx.coroutines.flow/StateFlow///PointingToDeclaration/">StateFlow</span><span class="token operator">&lt;</span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-boolean/index.html">Boolean</a><span class="token operator">&gt;</span></div></div>                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="1835744816%2FProperties%2F1440831346" anchor-label="isSupported" id="1835744816%2FProperties%2F1440831346" data-filterable-set=":feature:settings/nonWebMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":feature:settings/nonWebMain" data-filterable-set=":feature:settings/nonWebMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="is-supported.html"><span>is</span><wbr><span><span>Supported</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1835744816%2FProperties%2F1440831346"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted  with-platform-tabs" data-platform-hinted="data-platform-hinted">
+                    <div class="platform-bookmarks-row" data-toggle-list="data-toggle-list"><button class="platform-bookmark" data-filterable-current=":feature:settings/nonWebMain" data-filterable-set=":feature:settings/nonWebMain" data-active="" data-toggle=":feature:settings/nonWebMain">nonWeb</button></div>
+<div class="content sourceset-dependent-content" data-active="" data-togglable=":feature:settings/nonWebMain"><div class="symbol monospace"><span class="token keyword">val </span><a href="is-supported.html">isSupported</a><span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-boolean/index.html">Boolean</a></div></div>                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="1090204092%2FProperties%2F1440831346" anchor-label="isTakServerEnabled" id="1090204092%2FProperties%2F1440831346" data-filterable-set=":feature:settings/nonWebMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":feature:settings/nonWebMain" data-filterable-set=":feature:settings/nonWebMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="is-tak-server-enabled.html"><span>is</span><wbr><span>Tak</span><wbr><span>Server</span><wbr><span><span>Enabled</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1090204092%2FProperties%2F1440831346"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted  with-platform-tabs" data-platform-hinted="data-platform-hinted">
+                    <div class="platform-bookmarks-row" data-toggle-list="data-toggle-list"><button class="platform-bookmark" data-filterable-current=":feature:settings/nonWebMain" data-filterable-set=":feature:settings/nonWebMain" data-active="" data-toggle=":feature:settings/nonWebMain">nonWeb</button></div>
+<div class="content sourceset-dependent-content" data-active="" data-togglable=":feature:settings/nonWebMain"><div class="symbol monospace"><span class="token keyword">val </span><a href="is-tak-server-enabled.html">isTakServerEnabled</a><span class="token operator">: </span><span data-unresolved-link="kotlinx.coroutines.flow/StateFlow///PointingToDeclaration/">StateFlow</span><span class="token operator">&lt;</span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-boolean/index.html">Boolean</a><span class="token operator">&gt;</span></div></div>                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-524235087%2FProperties%2F1440831346" anchor-label="isTestRunning" id="-524235087%2FProperties%2F1440831346" data-filterable-set=":feature:settings/nonWebMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":feature:settings/nonWebMain" data-filterable-set=":feature:settings/nonWebMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="is-test-running.html"><span>is</span><wbr><span>Test</span><wbr><span><span>Running</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-524235087%2FProperties%2F1440831346"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted  with-platform-tabs" data-platform-hinted="data-platform-hinted">
+                    <div class="platform-bookmarks-row" data-toggle-list="data-toggle-list"><button class="platform-bookmark" data-filterable-current=":feature:settings/nonWebMain" data-filterable-set=":feature:settings/nonWebMain" data-active="" data-toggle=":feature:settings/nonWebMain">nonWeb</button></div>
+<div class="content sourceset-dependent-content" data-active="" data-togglable=":feature:settings/nonWebMain"><div class="symbol monospace"><span class="token keyword">val </span><a href="is-test-running.html">isTestRunning</a><span class="token operator">: </span><span data-unresolved-link="kotlinx.coroutines.flow/StateFlow///PointingToDeclaration/">StateFlow</span><span class="token operator">&lt;</span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-boolean/index.html">Boolean</a><span class="token operator">&gt;</span></div></div>                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="1149390890%2FProperties%2F1440831346" anchor-label="myNodeInfo" id="1149390890%2FProperties%2F1440831346" data-filterable-set=":feature:settings/nonWebMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":feature:settings/nonWebMain" data-filterable-set=":feature:settings/nonWebMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="my-node-info.html"><span>my</span><wbr><span>Node</span><wbr><span><span>Info</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1149390890%2FProperties%2F1440831346"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted  with-platform-tabs" data-platform-hinted="data-platform-hinted">
+                    <div class="platform-bookmarks-row" data-toggle-list="data-toggle-list"><button class="platform-bookmark" data-filterable-current=":feature:settings/nonWebMain" data-filterable-set=":feature:settings/nonWebMain" data-active="" data-toggle=":feature:settings/nonWebMain">nonWeb</button></div>
+<div class="content sourceset-dependent-content" data-active="" data-togglable=":feature:settings/nonWebMain"><div class="symbol monospace"><span class="token keyword">val </span><a href="my-node-info.html">myNodeInfo</a><span class="token operator">: </span><span data-unresolved-link="kotlinx.coroutines.flow/StateFlow///PointingToDeclaration/">StateFlow</span><span class="token operator">&lt;</span><a href="../../../../core/model/org.meshtastic.core.model/-my-node-info/index.html">MyNodeInfo</a><span class="token operator">?</span><span class="token operator">&gt;</span></div></div>                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-183948095%2FProperties%2F1440831346" anchor-label="rejectedConnectionCount" id="-183948095%2FProperties%2F1440831346" data-filterable-set=":feature:settings/nonWebMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":feature:settings/nonWebMain" data-filterable-set=":feature:settings/nonWebMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="rejected-connection-count.html"><span>rejected</span><wbr><span>Connection</span><wbr><span><span>Count</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-183948095%2FProperties%2F1440831346"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted  with-platform-tabs" data-platform-hinted="data-platform-hinted">
+                    <div class="platform-bookmarks-row" data-toggle-list="data-toggle-list"><button class="platform-bookmark" data-filterable-current=":feature:settings/nonWebMain" data-filterable-set=":feature:settings/nonWebMain" data-active="" data-toggle=":feature:settings/nonWebMain">nonWeb</button></div>
+<div class="content sourceset-dependent-content" data-active="" data-togglable=":feature:settings/nonWebMain"><div class="symbol monospace"><span class="token keyword">val </span><a href="rejected-connection-count.html">rejectedConnectionCount</a><span class="token operator">: </span><span data-unresolved-link="kotlinx.coroutines.flow/StateFlow///PointingToDeclaration/">StateFlow</span><span class="token operator">&lt;</span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-int/index.html">Int</a><span class="token operator">&gt;</span></div></div>                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-436747644%2FProperties%2F1440831346" anchor-label="takServerChannel" id="-436747644%2FProperties%2F1440831346" data-filterable-set=":feature:settings/nonWebMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":feature:settings/nonWebMain" data-filterable-set=":feature:settings/nonWebMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="tak-server-channel.html"><span>tak</span><wbr><span>Server</span><wbr><span><span>Channel</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-436747644%2FProperties%2F1440831346"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted  with-platform-tabs" data-platform-hinted="data-platform-hinted">
+                    <div class="platform-bookmarks-row" data-toggle-list="data-toggle-list"><button class="platform-bookmark" data-filterable-current=":feature:settings/nonWebMain" data-filterable-set=":feature:settings/nonWebMain" data-active="" data-toggle=":feature:settings/nonWebMain">nonWeb</button></div>
+<div class="content sourceset-dependent-content" data-active="" data-togglable=":feature:settings/nonWebMain"><div class="symbol monospace"><span class="token keyword">val </span><a href="tak-server-channel.html">takServerChannel</a><span class="token operator">: </span><span data-unresolved-link="kotlinx.coroutines.flow/StateFlow///PointingToDeclaration/">StateFlow</span><span class="token operator">&lt;</span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-int/index.html">Int</a><span class="token operator">&gt;</span></div></div>                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-2041128496%2FProperties%2F1440831346" anchor-label="testResults" id="-2041128496%2FProperties%2F1440831346" data-filterable-set=":feature:settings/nonWebMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":feature:settings/nonWebMain" data-filterable-set=":feature:settings/nonWebMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="test-results.html"><span>test</span><wbr><span><span>Results</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-2041128496%2FProperties%2F1440831346"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted  with-platform-tabs" data-platform-hinted="data-platform-hinted">
+                    <div class="platform-bookmarks-row" data-toggle-list="data-toggle-list"><button class="platform-bookmark" data-filterable-current=":feature:settings/nonWebMain" data-filterable-set=":feature:settings/nonWebMain" data-active="" data-toggle=":feature:settings/nonWebMain">nonWeb</button></div>
+<div class="content sourceset-dependent-content" data-active="" data-togglable=":feature:settings/nonWebMain"><div class="symbol monospace"><span class="token keyword">val </span><a href="test-results.html">testResults</a><span class="token operator">: </span><span data-unresolved-link="kotlinx.coroutines.flow/StateFlow///PointingToDeclaration/">StateFlow</span><span class="token operator">&lt;</span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin.collections/-list/index.html">List</a><span class="token operator">&lt;</span><a href="../../../../core/takserver/org.meshtastic.core.takserver/-tak-test-result/index.html">TakTestResult</a><span class="token operator">&gt;</span><span class="token operator">&gt;</span></div></div>                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div data-togglable="FUNCTION">
+        <h2 class="tableheader">Functions</h2>
+        <div class="table"><a data-name="-462089743%2FFunctions%2F1440831346" anchor-label="addCloseable" id="-462089743%2FFunctions%2F1440831346" data-filterable-set=":feature:settings/nonWebMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":feature:settings/nonWebMain" data-filterable-set=":feature:settings/nonWebMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="index.html#2068605057%2FFunctions%2F1440831346"><span>add</span><wbr><span><span>Closeable</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-462089743%2FFunctions%2F1440831346"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted  with-platform-tabs" data-platform-hinted="data-platform-hinted">
+                    <div class="platform-bookmarks-row" data-toggle-list="data-toggle-list"><button class="platform-bookmark" data-filterable-current=":feature:settings/nonWebMain" data-filterable-set=":feature:settings/nonWebMain" data-active="" data-toggle=":feature:settings/nonWebMain">nonWeb</button></div>
+<div class="content sourceset-dependent-content" data-active="" data-togglable=":feature:settings/nonWebMain"><div class="symbol monospace"><span class="token keyword">expect </span><span class="token keyword">open </span><span class="token keyword">fun </span><a href="index.html#2068605057%2FFunctions%2F1440831346"><span class="token function">addCloseable</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">closeable<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-auto-closeable/index.html">AutoCloseable</a></span></span><span class="token punctuation">)</span></div><div class="symbol monospace"><span class="token keyword">expect </span><span class="token keyword">fun </span><a href="index.html#2093014716%2FFunctions%2F1440831346"><span class="token function">addCloseable</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">key<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token punctuation">, </span></span><span class="parameter ">closeable<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-auto-closeable/index.html">AutoCloseable</a></span></span><span class="token punctuation">)</span></div></div>                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="624174744%2FFunctions%2F1440831346" anchor-label="dataPackage" id="624174744%2FFunctions%2F1440831346" data-filterable-set=":feature:settings/nonWebMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":feature:settings/nonWebMain" data-filterable-set=":feature:settings/nonWebMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="data-package.html"><span>data</span><wbr><span><span>Package</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="624174744%2FFunctions%2F1440831346"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted  with-platform-tabs" data-platform-hinted="data-platform-hinted">
+                    <div class="platform-bookmarks-row" data-toggle-list="data-toggle-list"><button class="platform-bookmark" data-filterable-current=":feature:settings/nonWebMain" data-filterable-set=":feature:settings/nonWebMain" data-active="" data-toggle=":feature:settings/nonWebMain">nonWeb</button></div>
+<div class="content sourceset-dependent-content" data-active="" data-togglable=":feature:settings/nonWebMain"><div class="symbol monospace"><span class="token keyword">suspend </span><span class="token keyword">fun </span><a href="data-package.html"><span class="token function">dataPackage</span></a><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-byte-array/index.html">ByteArray</a><span class="token operator">?</span></div><div class="brief "><p class="paragraph">The data package zip, or null when this install's credentials are unavailable: the server only accepts this install's client certificate, so a package without them could never connect.</p></div></div>                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="1102255800%2FFunctions%2F1440831346" anchor-label="getCloseable" id="1102255800%2FFunctions%2F1440831346" data-filterable-set=":feature:settings/nonWebMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":feature:settings/nonWebMain" data-filterable-set=":feature:settings/nonWebMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="index.html#1102255800%2FFunctions%2F1440831346"><span>get</span><wbr><span><span>Closeable</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1102255800%2FFunctions%2F1440831346"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted  with-platform-tabs" data-platform-hinted="data-platform-hinted">
+                    <div class="platform-bookmarks-row" data-toggle-list="data-toggle-list"><button class="platform-bookmark" data-filterable-current=":feature:settings/nonWebMain" data-filterable-set=":feature:settings/nonWebMain" data-active="" data-toggle=":feature:settings/nonWebMain">nonWeb</button></div>
+<div class="content sourceset-dependent-content" data-active="" data-togglable=":feature:settings/nonWebMain"><div class="symbol monospace"><span class="token keyword">expect </span><span class="token keyword">fun </span><span class="token operator">&lt;</span><a href="index.html#1102255800%2FFunctions%2F1440831346">T</a><span class="token operator"> : </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-auto-closeable/index.html">AutoCloseable</a><span class="token operator">&gt; </span><a href="index.html#1102255800%2FFunctions%2F1440831346"><span class="token function">getCloseable</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">key<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a></span></span><span class="token punctuation">)</span><span class="token operator">: </span><a href="index.html#1102255800%2FFunctions%2F1440831346">T</a><span class="token operator">?</span></div></div>                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="75338267%2FFunctions%2F1440831346" anchor-label="onExportResult" id="75338267%2FFunctions%2F1440831346" data-filterable-set=":feature:settings/nonWebMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":feature:settings/nonWebMain" data-filterable-set=":feature:settings/nonWebMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="on-export-result.html"><span>on</span><wbr><span>Export</span><wbr><span><span>Result</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="75338267%2FFunctions%2F1440831346"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted  with-platform-tabs" data-platform-hinted="data-platform-hinted">
+                    <div class="platform-bookmarks-row" data-toggle-list="data-toggle-list"><button class="platform-bookmark" data-filterable-current=":feature:settings/nonWebMain" data-filterable-set=":feature:settings/nonWebMain" data-active="" data-toggle=":feature:settings/nonWebMain">nonWeb</button></div>
+<div class="content sourceset-dependent-content" data-active="" data-togglable=":feature:settings/nonWebMain"><div class="symbol monospace"><span class="token keyword">suspend </span><span class="token keyword">fun </span><a href="on-export-result.html"><span class="token function">onExportResult</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">exported<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-boolean/index.html">Boolean</a></span></span><span class="token punctuation">)</span></div></div>                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="1436420832%2FFunctions%2F1440831346" anchor-label="onPermissionResult" id="1436420832%2FFunctions%2F1440831346" data-filterable-set=":feature:settings/nonWebMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":feature:settings/nonWebMain" data-filterable-set=":feature:settings/nonWebMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="on-permission-result.html"><span>on</span><wbr><span>Permission</span><wbr><span><span>Result</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1436420832%2FFunctions%2F1440831346"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted  with-platform-tabs" data-platform-hinted="data-platform-hinted">
+                    <div class="platform-bookmarks-row" data-toggle-list="data-toggle-list"><button class="platform-bookmark" data-filterable-current=":feature:settings/nonWebMain" data-filterable-set=":feature:settings/nonWebMain" data-active="" data-toggle=":feature:settings/nonWebMain">nonWeb</button></div>
+<div class="content sourceset-dependent-content" data-active="" data-togglable=":feature:settings/nonWebMain"><div class="symbol monospace"><span class="token keyword">fun </span><a href="on-permission-result.html"><span class="token function">onPermissionResult</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">granted<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-boolean/index.html">Boolean</a></span></span><span class="token punctuation">)</span></div></div>                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="604426434%2FFunctions%2F1440831346" anchor-label="regenerateCertificates" id="604426434%2FFunctions%2F1440831346" data-filterable-set=":feature:settings/nonWebMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":feature:settings/nonWebMain" data-filterable-set=":feature:settings/nonWebMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="regenerate-certificates.html"><span>regenerate</span><wbr><span><span>Certificates</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="604426434%2FFunctions%2F1440831346"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted  with-platform-tabs" data-platform-hinted="data-platform-hinted">
+                    <div class="platform-bookmarks-row" data-toggle-list="data-toggle-list"><button class="platform-bookmark" data-filterable-current=":feature:settings/nonWebMain" data-filterable-set=":feature:settings/nonWebMain" data-active="" data-toggle=":feature:settings/nonWebMain">nonWeb</button></div>
+<div class="content sourceset-dependent-content" data-active="" data-togglable=":feature:settings/nonWebMain"><div class="symbol monospace"><span class="token keyword">fun </span><a href="regenerate-certificates.html"><span class="token function">regenerateCertificates</span></a><span class="token punctuation">(</span><span class="token punctuation">)</span></div></div>                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="1629833277%2FFunctions%2F1440831346" anchor-label="runMeshTests" id="1629833277%2FFunctions%2F1440831346" data-filterable-set=":feature:settings/nonWebMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":feature:settings/nonWebMain" data-filterable-set=":feature:settings/nonWebMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="run-mesh-tests.html"><span>run</span><wbr><span>Mesh</span><wbr><span><span>Tests</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1629833277%2FFunctions%2F1440831346"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted  with-platform-tabs" data-platform-hinted="data-platform-hinted">
+                    <div class="platform-bookmarks-row" data-toggle-list="data-toggle-list"><button class="platform-bookmark" data-filterable-current=":feature:settings/nonWebMain" data-filterable-set=":feature:settings/nonWebMain" data-active="" data-toggle=":feature:settings/nonWebMain">nonWeb</button></div>
+<div class="content sourceset-dependent-content" data-active="" data-togglable=":feature:settings/nonWebMain"><div class="symbol monospace"><span class="token keyword">fun </span><a href="run-mesh-tests.html"><span class="token function">runMeshTests</span></a><span class="token punctuation">(</span><span class="token punctuation">)</span></div></div>                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-1020034122%2FFunctions%2F1440831346" anchor-label="setMeshToCotEnabled" id="-1020034122%2FFunctions%2F1440831346" data-filterable-set=":feature:settings/nonWebMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":feature:settings/nonWebMain" data-filterable-set=":feature:settings/nonWebMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="set-mesh-to-cot-enabled.html"><span>set</span><wbr><span>Mesh</span><wbr><span>To</span><wbr><span>Cot</span><wbr><span><span>Enabled</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-1020034122%2FFunctions%2F1440831346"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted  with-platform-tabs" data-platform-hinted="data-platform-hinted">
+                    <div class="platform-bookmarks-row" data-toggle-list="data-toggle-list"><button class="platform-bookmark" data-filterable-current=":feature:settings/nonWebMain" data-filterable-set=":feature:settings/nonWebMain" data-active="" data-toggle=":feature:settings/nonWebMain">nonWeb</button></div>
+<div class="content sourceset-dependent-content" data-active="" data-togglable=":feature:settings/nonWebMain"><div class="symbol monospace"><span class="token keyword">fun </span><a href="set-mesh-to-cot-enabled.html"><span class="token function">setMeshToCotEnabled</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">enabled<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-boolean/index.html">Boolean</a></span></span><span class="token punctuation">)</span></div></div>                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-1536379474%2FFunctions%2F1440831346" anchor-label="setTakServerChannel" id="-1536379474%2FFunctions%2F1440831346" data-filterable-set=":feature:settings/nonWebMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":feature:settings/nonWebMain" data-filterable-set=":feature:settings/nonWebMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="set-tak-server-channel.html"><span>set</span><wbr><span>Tak</span><wbr><span>Server</span><wbr><span><span>Channel</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-1536379474%2FFunctions%2F1440831346"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted  with-platform-tabs" data-platform-hinted="data-platform-hinted">
+                    <div class="platform-bookmarks-row" data-toggle-list="data-toggle-list"><button class="platform-bookmark" data-filterable-current=":feature:settings/nonWebMain" data-filterable-set=":feature:settings/nonWebMain" data-active="" data-toggle=":feature:settings/nonWebMain">nonWeb</button></div>
+<div class="content sourceset-dependent-content" data-active="" data-togglable=":feature:settings/nonWebMain"><div class="symbol monospace"><span class="token keyword">fun </span><a href="set-tak-server-channel.html"><span class="token function">setTakServerChannel</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">index<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-int/index.html">Int</a></span></span><span class="token punctuation">)</span></div></div>                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="1547608919%2FFunctions%2F1440831346" anchor-label="setTakServerEnabled" id="1547608919%2FFunctions%2F1440831346" data-filterable-set=":feature:settings/nonWebMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":feature:settings/nonWebMain" data-filterable-set=":feature:settings/nonWebMain">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="set-tak-server-enabled.html"><span>set</span><wbr><span>Tak</span><wbr><span>Server</span><wbr><span><span>Enabled</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1547608919%2FFunctions%2F1440831346"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted  with-platform-tabs" data-platform-hinted="data-platform-hinted">
+                    <div class="platform-bookmarks-row" data-toggle-list="data-toggle-list"><button class="platform-bookmark" data-filterable-current=":feature:settings/nonWebMain" data-filterable-set=":feature:settings/nonWebMain" data-active="" data-toggle=":feature:settings/nonWebMain">nonWeb</button></div>
+<div class="content sourceset-dependent-content" data-active="" data-togglable=":feature:settings/nonWebMain"><div class="symbol monospace"><span class="token keyword">fun </span><a href="set-tak-server-enabled.html"><span class="token function">setTakServerEnabled</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">enabled<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-boolean/index.html">Boolean</a></span></span><span class="token punctuation">)</span></div></div>                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+    <div class="footer">
+        <div class="footer--container">
+            <a href="#content" id="go-to-top-link" class="footer--button footer--button_go-to-top"></a>
+            <div class="footer--content">
+                <div>
+                    <span>Generated by </span>
+                    <a class="footer--link footer--link_external" href="https://github.com/Kotlin/dokka">
+                        Dokka
+                    </a>
+                    <div>© 2026 Copyright</div>
+                </div>
+            </div>
+        </div>
+    </div>
+        </div>
+    </div>
+</div>
+</body>
+</html>

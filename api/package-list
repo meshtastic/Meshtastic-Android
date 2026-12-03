@@ -21,6 +21,7 @@ $dokka.location:org.meshtastic.core.service/TakCertificateStoreImpl/load/#/Point
 $dokka.location:org.meshtastic.core.service/TakCertificateStoreImpl/save/#org.meshtastic.core.repository.TakCertificateMaterial/PointingToDeclaration/core-service/org.meshtastic.core.service/[jvm]-tak-certificate-store-impl/save.html
 module:appShell
 org.meshtastic.appshell
+org.meshtastic.appshell.di
 module:core-ble
 org.meshtastic.core.ble
 org.meshtastic.core.ble.di
@@ -56,7 +57,6 @@ module:core-di
 org.meshtastic.core.di
 org.meshtastic.core.di.di
 module:core-domain
-org.meshtastic.core.domain.di
 org.meshtastic.core.domain.usecase.session
 org.meshtastic.core.domain.usecase.settings
 module:core-model
@@ -123,7 +123,6 @@ module:feature-connections
 org.meshtastic.feature.connections
 org.meshtastic.feature.connections.component
 org.meshtastic.feature.connections.data
-org.meshtastic.feature.connections.di
 org.meshtastic.feature.connections.domain.usecase
 org.meshtastic.feature.connections.model
 org.meshtastic.feature.connections.navigation
@@ -134,7 +133,6 @@ org.meshtastic.feature.coverage
 module:feature-discovery
 org.meshtastic.feature.discovery
 org.meshtastic.feature.discovery.ai
-org.meshtastic.feature.discovery.di
 org.meshtastic.feature.discovery.export
 org.meshtastic.feature.discovery.navigation
 org.meshtastic.feature.discovery.scan
@@ -143,21 +141,19 @@ org.meshtastic.feature.discovery.ui.component
 module:feature-docs
 org.meshtastic.feature.docs.ai
 org.meshtastic.feature.docs.data
-org.meshtastic.feature.docs.di
 org.meshtastic.feature.docs.model
 org.meshtastic.feature.docs.navigation
 org.meshtastic.feature.docs.translation
 org.meshtastic.feature.docs.ui
+org.meshtastic.feature.docs.viewmodel
 module:feature-firmware
 org.meshtastic.feature.firmware
-org.meshtastic.feature.firmware.di
 org.meshtastic.feature.firmware.game
 org.meshtastic.feature.firmware.navigation
 org.meshtastic.feature.firmware.ota
 org.meshtastic.feature.firmware.ota.dfu
 module:feature-intro
 org.meshtastic.feature.intro
-org.meshtastic.feature.intro.di
 module:feature-map
 org.meshtastic.feature.map
 org.meshtastic.feature.map.component
@@ -173,6 +169,7 @@ org.meshtastic.feature.map.tiles
 module:feature-map-maplibre
 org.meshtastic.feature.map.maplibre
 org.meshtastic.feature.map.maplibre.component
+org.meshtastic.feature.map.maplibre.di
 org.meshtastic.feature.map.maplibre.geojson
 org.meshtastic.feature.map.maplibre.layers
 org.meshtastic.feature.map.maplibre.style
@@ -183,7 +180,6 @@ org.meshtastic.feature.map.terrain.spatial
 module:feature-messaging
 org.meshtastic.feature.messaging
 org.meshtastic.feature.messaging.component
-org.meshtastic.feature.messaging.di
 org.meshtastic.feature.messaging.navigation
 org.meshtastic.feature.messaging.translation
 org.meshtastic.feature.messaging.ui.contact
@@ -192,7 +188,6 @@ module:feature-node
 org.meshtastic.feature.node.compass
 org.meshtastic.feature.node.component
 org.meshtastic.feature.node.detail
-org.meshtastic.feature.node.di
 org.meshtastic.feature.node.domain.usecase
 org.meshtastic.feature.node.list
 org.meshtastic.feature.node.metrics
@@ -219,10 +214,8 @@ org.meshtastic.feature.settings.tak
 org.meshtastic.feature.settings.util
 module:feature-widget
 org.meshtastic.feature.widget
-org.meshtastic.feature.widget.di
 module:feature-wifi-provision
 org.meshtastic.feature.wifiprovision
-org.meshtastic.feature.wifiprovision.di
 org.meshtastic.feature.wifiprovision.domain
 org.meshtastic.feature.wifiprovision.model
 org.meshtastic.feature.wifiprovision.navigation
