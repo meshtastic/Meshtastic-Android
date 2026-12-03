@@ -381,6 +381,7 @@
     <string name="connection_failure_pairing_failed">Pairing failed. The PIN shows on the radio's screen, or is the fixed PIN set in its Bluetooth config.</string>
     <string name="connection_failure_pairing_required">The radio needs pairing. When the system asks for a PIN, enter the one on the radio's screen, or its fixed PIN if one is set.</string>
     <string name="connection_failure_unknown">Connection failed.</string>
+    <string name="connection_failure_unreachable">Could not connect. Make sure the radio is on and reachable.</string>
     <string name="connection_phase_connecting">Connecting to the radio</string>
     <string name="connection_phase_handshake_config">Loading radio config</string>
     <string name="connection_phase_handshake_nodes">Loading node list</string>
