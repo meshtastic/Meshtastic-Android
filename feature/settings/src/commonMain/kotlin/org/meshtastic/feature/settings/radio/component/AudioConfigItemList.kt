@@ -21,12 +21,17 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.jetbrains.compose.resources.stringResource
+import org.meshtastic.core.model.Capabilities
+import org.meshtastic.core.model.schemaLabelRes
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.audio
+import org.meshtastic.core.resources.audio_bitrate_codec2_700
+import org.meshtastic.core.resources.audio_bitrate_codec2_700b
 import org.meshtastic.core.resources.audio_config
 import org.meshtastic.core.resources.schema_audio_bitrate
 import org.meshtastic.core.resources.schema_audio_bitrate_description
@@ -48,12 +53,41 @@ import org.meshtastic.feature.settings.radio.RebootBehavior
 import org.meshtastic.feature.settings.search.SettingsSearchCatalog
 import org.meshtastic.proto.ModuleConfig
 
+/**
+ * Bitrates to offer. The firmware's codec2 library has modes 3200, 2400, 1600, 1400, 1300, 1200, 700 and 700B; 700C and
+ * 450 need a newer build ([supportsNewModes]). The proto deprecates 700 and 700B, but older firmware still runs them.
+ * The current [selected] value always stays so the form never drops it.
+ */
+internal fun audioBitrateOptions(
+    supportsNewModes: Boolean,
+    selected: ModuleConfig.AudioConfig.Audio_Baud,
+): List<ModuleConfig.AudioConfig.Audio_Baud> = ModuleConfig.AudioConfig.Audio_Baud.entries.filter {
+    it.name != "UNRECOGNIZED" &&
+        (
+            it == selected ||
+                supportsNewModes ||
+                (
+                    it != ModuleConfig.AudioConfig.Audio_Baud.CODEC2_700C &&
+                        it != ModuleConfig.AudioConfig.Audio_Baud.CODEC2_450
+                    )
+            )
+}
+
+// The schema omits labels for the proto-deprecated 700 and 700B, so those two come from strings.xml.
+@Composable
+private fun audioBitrateLabel(baud: ModuleConfig.AudioConfig.Audio_Baud): String = when (baud) {
+    ModuleConfig.AudioConfig.Audio_Baud.CODEC2_700 -> stringResource(Res.string.audio_bitrate_codec2_700)
+    ModuleConfig.AudioConfig.Audio_Baud.CODEC2_700B -> stringResource(Res.string.audio_bitrate_codec2_700b)
+    else -> baud.schemaLabelRes()?.let { stringResource(it) } ?: baud.name
+}
+
 @Composable
 fun AudioConfigScreen(viewModel: RadioConfigViewModel, onBack: () -> Unit) {
     val state by viewModel.radioConfigState.collectAsStateWithLifecycle()
     val audioConfig = state.moduleConfig.audio ?: ModuleConfig.AudioConfig.Builder().build()
     val formState = rememberConfigState(initialValue = audioConfig)
     val focusManager = LocalFocusManager.current
+    val capabilities = remember(state.metadata?.firmware_version) { Capabilities(state.metadata?.firmware_version) }
 
     RadioConfigScreenList(
         rebootBehavior = RebootBehavior.ALWAYS,
@@ -94,11 +128,16 @@ fun AudioConfigScreen(viewModel: RadioConfigViewModel, onBack: () -> Unit) {
                         formState.value = formState.value.newBuilder().also { wb -> wb.ptt_pin = it }.build()
                     },
                 )
+                val bitrateItems =
+                    audioBitrateOptions(capabilities.supportsCodec2Modes700cAnd450, formState.value.bitrate).map {
+                        it to audioBitrateLabel(it)
+                    }
                 DropDownPreference(
                     title = stringResource(Res.string.schema_audio_bitrate),
                     modifier = Modifier.settingsField(Res.string.schema_audio_bitrate),
                     summary = stringResource(Res.string.schema_audio_bitrate_description),
                     enabled = state.connected,
+                    items = bitrateItems,
                     selectedItem = formState.value.bitrate,
                     onItemSelected = {
                         formState.value = formState.value.newBuilder().also { wb -> wb.bitrate = it }.build()

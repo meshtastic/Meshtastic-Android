@@ -139,6 +139,8 @@
     <string name="are_you_sure">Are you sure?</string>
     <string name="are_you_sure_change_default">Are you sure you want to change to the default channel?</string>
     <string name="audio">Audio</string>
+    <string name="audio_bitrate_codec2_700">700 bps</string>
+    <string name="audio_bitrate_codec2_700b">700 bps (700B)</string>
     <string name="audio_config">Audio Config</string>
     <string name="available_pins">Available pins</string>
     <string name="back">Back</string>

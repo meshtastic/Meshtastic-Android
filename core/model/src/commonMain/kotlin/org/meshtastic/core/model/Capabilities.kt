@@ -61,6 +61,9 @@ data class Capabilities(val firmwareVersion: String?, internal val forceEnableAl
      */
     val canPlayRingtone = atLeast(UNRELEASED)
 
+    /** Codec2 700C and 450 bitrates; gated to [UNRELEASED] until firmware#12522 ships the library that has them. */
+    val supportsCodec2Modes700cAnd450 = atLeast(UNRELEASED)
+
     /** Ability to send verified shared contacts. Supported since firmware v2.7.12. */
     val canSendVerifiedContacts = atLeast(V2_7_12)
 

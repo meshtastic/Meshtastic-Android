@@ -118,6 +118,8 @@ archived_channel_read_only
 are_you_sure
 are_you_sure_change_default
 audio
+audio_bitrate_codec2_700
+audio_bitrate_codec2_700b
 audio_config
 available_pins
 back
