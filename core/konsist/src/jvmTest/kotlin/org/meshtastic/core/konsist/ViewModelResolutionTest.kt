@@ -103,21 +103,20 @@ private val plainCall = Regex("(?<![\\w.])" + "metro" + "ViewModel" + "(?=\\s*[(
 private val declaredTypeBeforeCall = Regex(":\\s*([A-Z][\\w.]*(?:<[^=]*>)?)\\??\\s*=\\s*$")
 
 /** Every plain call in [text], each with its own type argument, or the declared type it is assigned to. */
-internal fun plainCallsIn(text: String, path: String): List<PlainViewModelCall> =
-    plainCall
-        .findAll(text)
-        .mapNotNull { match ->
-            val lineStart = text.lastIndexOf('\n', match.range.first) + 1
-            val lineEnd = text.indexOf('\n', match.range.first).let { if (it < 0) text.length else it }
-            val code = text.substring(lineStart, lineEnd).trim()
-            val isComment = code.startsWith("//") || code.startsWith("*") || code.startsWith("/*")
-            if (isComment) return@mapNotNull null
-            val type =
-                typeArgumentAt(text, match.range.last + 1)
-                    ?: declaredTypeBeforeCall.find(text.substring(lineStart, match.range.first))?.groupValues?.get(1)
-            PlainViewModelCall(path, text.substring(0, match.range.first).count { it == '\n' } + 1, type, code)
-        }
-        .toList()
+internal fun plainCallsIn(text: String, path: String): List<PlainViewModelCall> = plainCall
+    .findAll(text)
+    .mapNotNull { match ->
+        val lineStart = text.lastIndexOf('\n', match.range.first) + 1
+        val lineEnd = text.indexOf('\n', match.range.first).let { if (it < 0) text.length else it }
+        val code = text.substring(lineStart, lineEnd).trim()
+        val isComment = code.startsWith("//") || code.startsWith("*") || code.startsWith("/*")
+        if (isComment) return@mapNotNull null
+        val type =
+            typeArgumentAt(text, match.range.last + 1)
+                ?: declaredTypeBeforeCall.find(text.substring(lineStart, match.range.first))?.groupValues?.get(1)
+        PlainViewModelCall(path, text.substring(0, match.range.first).count { it == '\n' } + 1, type, code)
+    }
+    .toList()
 
 private fun typeArgumentAt(text: String, from: Int): String? {
     var start = from
