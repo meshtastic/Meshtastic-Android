@@ -20,15 +20,12 @@ import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
-import dev.zacsweers.metrox.viewmodel.metroViewModel
 import org.meshtastic.core.navigation.ChannelsRoute
-import org.meshtastic.feature.settings.radio.RadioConfigViewModel
 
 /** Navigation graph for for the top level ChannelScreen - [ChannelsRoute.Channels]. */
 fun EntryProviderScope<NavKey>.channelsGraph(backStack: NavBackStack<NavKey>) {
     entry<ChannelsRoute.Channels> {
         ChannelScreen(
-            radioConfigViewModel = metroViewModel<RadioConfigViewModel>(),
             onNavigate = { route -> backStack.add(route) },
             onNavigateUp = dropUnlessResumed { backStack.removeLastOrNull() },
         )
