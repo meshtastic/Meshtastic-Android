@@ -59,8 +59,8 @@ internal data class ConnectLabelWords(
  * handshake came from, or when [nodeIsThisSession] is false: until the radio has reported itself in this session,
  * [node] can be the previous radio's. Its QR carries the PIN only when [configIsThisSession], this session's config
  * stream having completed, and [bluetooth], the radio's own config, reports fixed PIN pairing with a PIN a connect link
- * accepts: until then [bluetooth] can still be the previous radio's. A TCP label says Ethernet only when [network], from
- * the same config, has Ethernet on and Wi-Fi off, and Wi-Fi otherwise.
+ * accepts: until then [bluetooth] can still be the previous radio's. A TCP label says Ethernet only when [network],
+ * from the same config, has Ethernet on and Wi-Fi off, and Wi-Fi otherwise.
  */
 internal fun connectLabelSpec(
     node: Node,
