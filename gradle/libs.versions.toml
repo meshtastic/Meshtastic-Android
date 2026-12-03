@@ -77,8 +77,6 @@ jetbrains-adaptive = "1.4.0-alpha01"
 # the pairing — and the canary test that guarded it — is gone. 7.0.0 is load-bearing again: the map's
 # cluster bubbles use DefaultClusterRenderer.showExactCount, which arrived with it.
 android-maps-utils = "7.0.1"
-# Pinned snapshot of main at 05fa1d6c, the first build on Compose 1.13; 0.20.0 links against 1.12's skiko.
-# Swap for the release that carries maplibre/maplibre-compose#1963.
 maplibre-compose = "0.21.0"
 maps-compose = "9.0.1"
 
