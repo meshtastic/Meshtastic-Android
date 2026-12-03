@@ -354,7 +354,7 @@ open class RadioConfigViewModel(
     /** Owner stamped on reads registered while a [loadConfigRoute] call is issuing them. */
     private var issuingOwner: ConfigRouteReads? = null
 
-    /** The newest entry's owner; only it may reset the response state on leave, so an outgoing entry keeps its error. */
+    /** The newest entry's owner: only it resets the response state on leave. */
     private var currentRouteOwner: ConfigRouteReads? = null
 
     // Main-dispatcher confined, like the rest of the request state.

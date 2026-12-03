@@ -694,8 +694,7 @@ class RadioConfigViewModelRequestLifecycleTest : RadioConfigViewModelTestBase() 
         assertEquals(ResponseState.Empty, viewModel.radioConfigState.value.responseState)
     }
 
-    // Catches: an outgoing entry disposing after a re-opened one loaded cancelling the re-opened entry's read instead of
-    // its own.
+    // Catches: a superseded entry leaving cancels the re-opened entry's read instead of its own.
     @Test
     fun `leaving a superseded route entry cancels only its own read and the re-opened read still lands`() = runTest {
         remoteViewModel()
