@@ -194,7 +194,7 @@ class ConnectionsLargeFontTest {
         val action =
             node.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action
                 ?: fail("no text layout on ${node.config.getOrNull(SemanticsProperties.Text)}")
-        action(results)
+        val _ = action(results)
         return results.single()
     }
 

@@ -781,7 +781,9 @@ class DiscoveryScanEngine(
         for (neighbor in ni.neighbors) {
             val neighborNum = neighbor.node_id.toLong()
             // Only a node not yet heard is added as mesh; one already heard directly keeps its type.
-            collectedNodes.getOrPut(neighborNum) { CollectedNodeData(nodeNum = neighborNum, neighborType = "mesh") }
+            if (neighborNum !in collectedNodes) {
+                collectedNodes[neighborNum] = CollectedNodeData(nodeNum = neighborNum, neighborType = "mesh")
+            }
         }
     }
 

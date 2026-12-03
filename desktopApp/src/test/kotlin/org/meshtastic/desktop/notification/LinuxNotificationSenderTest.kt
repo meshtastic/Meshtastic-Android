@@ -36,9 +36,7 @@ class LinuxNotificationSenderTest {
     fun `sender initializes without crashing`() {
         // Just verifying construction doesn't throw — isAvailable depends on the host having libnotify
         // This is a smoke test; the actual JNA call is validated by the availability check
-        @Suppress("ktlint:standard:backing-property-naming")
-        val available = sender.isAvailable
-        available.toString() // use the val to satisfy lint
+        val _ = sender.isAvailable
     }
 
     @Test

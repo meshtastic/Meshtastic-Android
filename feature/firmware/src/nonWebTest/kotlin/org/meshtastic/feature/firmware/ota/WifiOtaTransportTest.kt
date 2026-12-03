@@ -253,10 +253,10 @@ class WifiOtaTransportTest {
 
         suspend fun close() {
             if (acceptedConnection.isCompleted && !acceptedConnection.isCancelled) {
-                runCatching { acceptedConnection.await().close() }
+                val _ = runCatching { acceptedConnection.await().close() }
             }
-            runCatching { serverSocket.close() }
-            runCatching { selectorManager.close() }
+            val _ = runCatching { serverSocket.close() }
+            val _ = runCatching { selectorManager.close() }
             scope.cancel()
         }
 
@@ -294,7 +294,7 @@ class WifiOtaTransportTest {
         }
 
         suspend fun close() {
-            runCatching { socket.close() }
+            val _ = runCatching { socket.close() }
         }
     }
 

@@ -124,11 +124,11 @@ class SwipeableContactRowTest {
                 .config[SemanticsActions.CustomActions]
         assertEquals(2, actions.size, "the row should offer both swipe actions to accessibility services")
 
-        actions[0].action()
+        val _ = actions[0].action()
         waitForIdle()
         assertTrue(muted, "the first action should mute")
 
-        actions[1].action()
+        val _ = actions[1].action()
         waitForIdle()
         assertTrue(deleted, "the second action should delete")
     }

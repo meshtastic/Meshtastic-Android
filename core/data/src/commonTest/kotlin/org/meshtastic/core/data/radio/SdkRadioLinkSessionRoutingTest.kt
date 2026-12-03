@@ -423,7 +423,9 @@ class SdkRadioLinkSessionRoutingTest {
         val rig = Rig(this)
         val events = MutableSharedFlow<RadioSessionEvent>()
         val link = rig.link()
-        backgroundScope.launch(start = CoroutineStart.UNDISPATCHED) { runCatching { link.consume(events, rig.host) } }
+        backgroundScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            val _ = runCatching { link.consume(events, rig.host) }
+        }
         rig.host.closeFailure = IllegalStateException("close failed")
 
         send(events, lockdown(1), RadioSessionEvent.Ended(1))

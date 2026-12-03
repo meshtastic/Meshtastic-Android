@@ -171,7 +171,9 @@ class DatabaseManagerPendingRouteRecoveryJvmTest {
                 recreated.close()
             }
         } finally {
-            if (!firstClosed) runCatching { firstManager.close() }
+            if (!firstClosed) {
+                val _ = runCatching { firstManager.close() }
+            }
         }
     }
 

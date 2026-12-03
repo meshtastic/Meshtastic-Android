@@ -41,7 +41,9 @@ class TerrainCacheTest {
         val ownerFetch = owner.async { awaitCancellation() }
 
         // The owner starts the fetch, then a second caller joins it rather than starting its own.
-        val first = launch { runCatching { cache.getOrFetch(KEY) { ownerFetch } } }
+        val first = launch {
+            val _ = runCatching { cache.getOrFetch(KEY) { ownerFetch } }
+        }
         runCurrent()
         val second = async { cache.getOrFetch(KEY) { CompletableDeferred(tile) } }
         runCurrent()

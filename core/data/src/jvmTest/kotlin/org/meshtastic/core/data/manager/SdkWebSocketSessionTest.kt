@@ -72,7 +72,9 @@ class SdkWebSocketSessionTest {
             }
         val link = checkNotNull(links.open("wws://127.0.0.1:${peer.port}/api/v1/ws", scope))
         try {
-            scope.launch { runCatching { link.client.connect() } }
+            scope.launch {
+                val _ = runCatching { link.client.connect() }
+            }
             val state = withTimeout(20.seconds) { link.client.connection.first(end) }
             val cause =
                 when (state) {

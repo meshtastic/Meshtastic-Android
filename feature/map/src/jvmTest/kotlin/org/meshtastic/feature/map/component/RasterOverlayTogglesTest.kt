@@ -77,7 +77,9 @@ class RasterOverlayTogglesTest {
             )
         }
 
-        onNodeWithTag(layerOpacityTestTag(overlay.id)).performSemanticsAction(SemanticsActions.SetProgress) { it(0.8f) }
+        onNodeWithTag(layerOpacityTestTag(overlay.id)).performSemanticsAction(SemanticsActions.SetProgress) {
+            val _ = it(0.8f)
+        }
 
         runOnIdle { assertEquals(listOf(overlay.id to 0.8f), reported) }
     }

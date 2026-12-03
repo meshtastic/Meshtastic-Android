@@ -73,6 +73,7 @@ import org.meshtastic.core.resources.widget_telemetry_title
 import org.meshtastic.proto.AirQualityMetrics
 import org.meshtastic.proto.EnvironmentMetrics
 import org.meshtastic.proto.PowerMetrics
+import org.meshtastic.proto.Telemetry
 
 /**
  * One node's environment, air quality and power readings as tiles (meshtastic/design#179). It renders only what the app
@@ -101,7 +102,8 @@ class TelemetryWidget : GlanceAppWidget() {
             // Rows are tagged with the node they were read for, so another node's log never counts for this one.
             val logged by
                 remember(nodeNum) {
-                    nodeNum?.let { num -> dataSource.history(num).map { num to it } } ?: flowOf(null to emptyList())
+                    nodeNum?.let { num -> dataSource.history(num).map { num to it } }
+                        ?: flowOf<Pair<Int?, List<Telemetry>>>(null to emptyList())
                 }
                     .collectAsState(initialNode to initialHistory)
             val historyLoaded = logged.first == nodeNum
