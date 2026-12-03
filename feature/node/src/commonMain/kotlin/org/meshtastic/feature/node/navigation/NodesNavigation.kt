@@ -62,6 +62,7 @@ import org.meshtastic.core.ui.util.rememberMeshHudSupported
 import org.meshtastic.feature.node.compass.CompassViewModel
 import org.meshtastic.feature.node.detail.NodeDetailScreen
 import org.meshtastic.feature.node.detail.NodeDetailViewModel
+import org.meshtastic.feature.node.detail.NodeLiveUpdateViewModel
 import org.meshtastic.feature.node.metrics.AirQualityMetricsScreen
 import org.meshtastic.feature.node.metrics.DeviceMetricsScreen
 import org.meshtastic.feature.node.metrics.EnvironmentMetricsScreen
@@ -110,7 +111,7 @@ fun EntryProviderScope<NavKey>.nodeDetailGraph(backStack: NavBackStack<NavKey>) 
             viewModel = nodeDetailViewModel,
             compassViewModel = compassViewModel,
             openCompass = args.openCompass,
-            liveUpdateViewModel = metroViewModel(),
+            liveUpdateViewModel = metroViewModel<NodeLiveUpdateViewModel>(),
             navigateToMessages = { key -> backStack.add(ContactsRoute.Messages(key)) },
             onNavigate = { route -> backStack.navigateFromNodeDetail(route) },
             onNavigateUp = dropUnlessResumed { backStack.removeLastOrNull() },
