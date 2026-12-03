@@ -694,23 +694,39 @@ class RadioConfigViewModelRequestLifecycleTest : RadioConfigViewModelTestBase() 
         assertEquals(ResponseState.Empty, viewModel.radioConfigState.value.responseState)
     }
 
-    // Catches: an outgoing entry disposing after a re-opened one loaded retiring the fresh screen's reads.
+    // Catches: an outgoing entry disposing after a re-opened one loaded cancelling the re-opened entry's read instead of
+    // its own.
     @Test
-    fun `leaving a superseded route entry keeps the re-opened entry's read pending`() = runTest {
+    fun `leaving a superseded route entry cancels only its own read and the re-opened read still lands`() = runTest {
         remoteViewModel()
-        val reply = CompletableDeferred<AdminResult<Config>>()
-        everySuspend { adminController.getConfig(any(), any()) } calls { reply.await() }
+        val replies = listOf(CompletableDeferred<AdminResult<Config>>(), CompletableDeferred<AdminResult<Config>>())
+        val cancelledCalls = mutableListOf<Int>()
+        var issued = 0
+        everySuspend { adminController.getConfig(any(), any()) } calls
+            {
+                val call = issued++
+                try {
+                    replies[call].await()
+                } catch (e: CancellationException) {
+                    cancelledCalls += call
+                    throw e
+                }
+            }
 
         val first = viewModel.loadConfigRoute(ConfigRoute.DEVICE)
         runCurrent()
         viewModel.loadConfigRoute(ConfigRoute.DEVICE)
         runCurrent()
+        assertEquals(2, issued)
+        assertEquals(emptyList(), cancelledCalls)
+
         viewModel.leaveConfigRoute(first)
         runCurrent()
 
+        assertEquals(listOf(0), cancelledCalls)
         assertTrue(viewModel.radioConfigState.value.responseState is ResponseState.Loading)
 
-        reply.complete(AdminResult.Success(Config.Builder().build()))
+        replies[1].complete(AdminResult.Success(Config.Builder().build()))
         runCurrent()
 
         assertFalse(viewModel.radioConfigState.value.responseState is ResponseState.Loading)
