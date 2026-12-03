@@ -434,8 +434,32 @@ class DeepLinkRouterTest {
     }
 
     @Test
-    fun `settings sub-route without destNum is unchanged`() {
-        assertEquals(listOf(SettingsRoute.Settings(destNum = null), SettingsRoute.LoRa), route("/settings/lora"))
+    fun `nodes with percent-encoded bang hex destNum resolves to the signed node number`() {
+        assertEquals(
+            listOf(NodesRoute.Nodes, NodesRoute.NodeDetail(destNum = -1027009674)),
+            route("/nodes/%21c2c91376"),
+        )
+    }
+
+    @Test
+    fun `nodes with uppercase bang hex destNum resolves like lowercase`() {
+        assertEquals(
+            listOf(NodesRoute.Nodes, NodesRoute.NodeDetail(destNum = -1027009674)),
+            route("/nodes/!C2C91376"),
+        )
+    }
+
+    @Test
+    fun `nodes with bang and nine hex digits returns Nodes only`() {
+        assertEquals(listOf(NodesRoute.Nodes), route("/nodes/!1c2c91376"))
+    }
+
+    @Test
+    fun `settings with unsigned destNum and no page opens remote settings`() {
+        assertEquals(
+            listOf(SettingsRoute.Settings(destNum = -1375580201)),
+            route("/settings/2919387095"),
+        )
     }
 
     @Test

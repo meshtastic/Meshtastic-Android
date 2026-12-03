@@ -127,14 +127,19 @@ object DeepLinkRouter {
         val key = if (firstSegment == "map") "waypointId" else "destNum"
         if (firstSegment != "map" && firstSegment != "nodes" && firstSegment != "settings") return url
         val inPath =
-            Regex("^(.*?://[^/]+/$firstSegment/)([^/?#]+)", RegexOption.IGNORE_CASE).replace(url) {
+            Regex("^([^:/?#]+://[^/?#]+/$firstSegment/)([^/?#]+)", RegexOption.IGNORE_CASE).replace(url) {
                 it.groupValues[1] + toSigned(it.groupValues[2])
             }
         return Regex("([?&]$key=)([^&#]*)").replace(inPath) { it.groupValues[1] + toSigned(it.groupValues[2]) }
     }
 
     private fun toSigned(value: String): String {
-        val hex = value.removePrefix("!").removePrefix("%21")
+        val hex =
+            when {
+                value.startsWith("!") -> value.drop(1)
+                value.startsWith("%21") -> value.drop(3)
+                else -> value
+            }
         val isBangHex = hex != value && hex.length in 1..MAX_HEX_DIGITS && hex.all { it.isHexDigit() }
         val isUnsignedDecimal = value.isNotEmpty() && value.all { it in '0'..'9' }
         val signed =
