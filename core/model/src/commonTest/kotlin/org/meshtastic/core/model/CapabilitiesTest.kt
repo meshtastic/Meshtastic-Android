@@ -48,6 +48,12 @@ class CapabilitiesTest {
     }
 
     @Test
+    fun supportsCodec2Modes700cAnd450_waits_for_a_firmware_release() {
+        assertFalse(caps("3.0.0").supportsCodec2Modes700cAnd450)
+        assertTrue(Capabilities("2.8.2", forceEnableAll = true).supportsCodec2Modes700cAnd450)
+    }
+
+    @Test
     fun supportsHeardOnCurrentLora_requires_V2_8_1_even_with_forceEnableAll() {
         assertFalse(caps("2.8.0").supportsHeardOnCurrentLora)
         assertTrue(caps("2.8.1").supportsHeardOnCurrentLora)
