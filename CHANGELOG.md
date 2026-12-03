@@ -8,7 +8,62 @@ See [GitHub Releases](https://github.com/meshtastic/Meshtastic-Android/releases)
 <!-- UNRELEASED_START -->
 ## [Unreleased]
 
-*No changes yet.*
+### Internal (v2.8.6-internal.1)
+Changes since [`v2.8.5`](https://github.com/meshtastic/Meshtastic-Android/releases/tag/v2.8.5):
+
+#### 🏗️ Features
+* feat(share): print name tags and channel labels on a Niimbot label printer by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8298
+* feat(connections): warn when the connected node is in transparent mode by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8300
+* refactor: run the radio session on the Meshtastic SDK by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8224
+* feat(settings): support opt-in custom numeric duration entry by @tylerpieper in https://github.com/meshtastic/Meshtastic-Android/pull/8331
+* feat(firmware): offer nightly and Chirpy Hop without the hidden-features unlock by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8345
+* feat(tv): make the app usable on Google TV with a remote by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8368
+* feat(tv): open lists on their first row and send Back to the active tab by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8378
+* feat(ui): tag each screen for UI Automator by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8383
+* feat(web): render the MapLibre map on Kotlin/Wasm by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8385
+#### 🖥️ Desktop
+* fix(desktop): visible scrollbars on node details, settings and lists by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8317
+* refactor(di): read composable dependencies through ViewModels by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8379
+#### 🛠️ Fixes
+* fix(messaging): put channel-encrypted replies in same dm as pki by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8241
+* fix(docs): unbreak production Dokka and mark production releases latest by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8293
+* fix(service): blink the send light for every outbound packet by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8314
+* fix(app): close the gap between the keyboard and the message composer by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8320
+* fix(connections): steer web WebSocket entries to a port that can work by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8326
+* fix(settings): report admin outcomes the radio actually returned by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8332
+* fix(firmware): restore T-Impulse Plus to the hardware catalog by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8351
+* fix(firmware): treat a phone-side link loss mid-stream as a Legacy DFU drop by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8352
+* fix(ui): collapse the search bar before a result navigates by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8353
+* fix(ui): give the emphasized type styles their own weights by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8360
+* fix(map): convert the cluster count to text instead of asserting a string by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8365
+* fix(ui): give screen readers the names and state of icon buttons, switches and menus by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8363
+* fix(ui): make each interactive row and card one accessible target by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8370
+* fix(node): grow the stacked metric chart instead of snapping it by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8375
+* fix(node): wire the host metrics card's delete action by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8374
+* fix(ui): make channel cards one target and keep the pin label constant by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8377
+#### 📝 Other Changes
+* refactor(display): use the SDK display image in the mirror by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8312
+* refactor: drop the config handler, session status and TXT byte copies by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8313
+* refactor(app): let app bars draw under the status bar by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8321
+* refactor: use the SDK 0.5.0 frame codec and URL parsers by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8327
+* refactor: adopt SDK 0.6.0 profile sections and BLE scan quota by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8337
+* refactor(firmware): gather update engine timings into FirmwareUpdateTimings by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8336
+* refactor(firmware): give the update errors one root that carries nothingWritten by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8338
+* refactor(firmware): share the DFU link through DfuControlPointSession by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8340
+* refactor(firmware): split the DFU retry policy into a state value and transitions by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8349
+* refactor(firmware): obtain firmware images outside the BLE update handlers by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8355
+* refactor(firmware): report BLE update progress as typed events by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8356
+* refactor(firmware): reach the radio through a MeshLink in the BLE update handlers by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8358
+* refactor(firmware): run both nRF52 DFU jobs through one entry point by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8361
+* refactor(ui): use Material's type styles instead of hand-set weights and sizes by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8366
+* refactor(ui): drop arguments that restate Material's defaults by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8364
+* refactor(ui): move animations onto Material's motion scheme by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8372
+* refactor(ui): stop motion that runs without an operation by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8376
+* fix(ui): open sheets fully expanded under Material3 1.5 by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8387
+* docs(release): write the 2.8.6 what's new by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8388
+* feat(label): say how a connect label connects, and band it on 30 mm by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8389
+* fix(desktop): order release Deb and Rpm after the release app image by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8400
+* fix(channels): create RadioConfigViewModel through its assisted factory by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8401
 <!-- UNRELEASED_END -->
 
 <!-- RELEASED_START -->
