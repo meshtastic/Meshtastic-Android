@@ -219,8 +219,7 @@ internal fun nameTagLayout(
     alwaysBand: Boolean = false,
     footers: List<String> = emptyList(),
 ): LabelLayout {
-    val label =
-        LabelBuilder(lengthDots, qr, NAME_TAG_QR_QUIET_DOTS, bandText, LabelTypesetter(measurer), alwaysBand)
+    val label = LabelBuilder(lengthDots, qr, NAME_TAG_QR_QUIET_DOTS, bandText, LabelTypesetter(measurer), alwaysBand)
     val short = cleanLabelText(content.shortName)
     val long = cleanLabelText(content.longName).ifEmpty { "?" }
     val emojiOnly = short.isNotEmpty() && short.codePointList().all { isLabelEmoji(it) || it == ' '.code }

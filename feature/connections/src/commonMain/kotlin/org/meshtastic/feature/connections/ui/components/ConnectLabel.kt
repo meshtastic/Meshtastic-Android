@@ -44,15 +44,6 @@ import org.meshtastic.feature.connections.connectLink
 import org.meshtastic.feature.connections.fixedPairingPin
 import org.meshtastic.proto.Config
 
-/** The words a connect label prints: its band, the name of each network it can connect over, and the PIN marker. */
-internal data class ConnectLabelWords(
-    val band: String,
-    val bluetooth: String,
-    val wifi: String,
-    val ethernet: String,
-    val pin: String,
-)
-
 /**
  * The connect label for [node], the radio connected at [address], or null when that connection is not one to share (a
  * serial port, a demo transport), when [address], the selection, is not [connectedAddress], the radio this session's
@@ -140,3 +131,12 @@ internal fun ConnectLabelButton(onClick: () -> Unit, modifier: Modifier = Modifi
         Text(text = stringResource(Res.string.label_print_action), modifier = Modifier.padding(start = 8.dp))
     }
 }
+
+/** The words a connect label prints: its band, the name of each network it can connect over, and the PIN marker. */
+internal data class ConnectLabelWords(
+    val band: String,
+    val bluetooth: String,
+    val wifi: String,
+    val ethernet: String,
+    val pin: String,
+)

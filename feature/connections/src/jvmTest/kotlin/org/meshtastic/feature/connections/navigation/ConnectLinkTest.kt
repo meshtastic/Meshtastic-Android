@@ -55,7 +55,8 @@ class ConnectLinkTest {
             words,
             nodeIsThisSession = true,
             configIsThisSession = configIsThisSession,
-        )?.network
+        )
+            ?.network
 
     // labeltastic#41 links.py: a BLE link connects over Bluetooth; a TCP link can't tell, so the radio's own network
     // config decides, Wi-Fi unless only Ethernet is on, and Wi-Fi while that config may still be the last radio's.
