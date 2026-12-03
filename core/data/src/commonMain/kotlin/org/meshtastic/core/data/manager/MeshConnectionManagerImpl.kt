@@ -374,7 +374,8 @@ class MeshConnectionManagerImpl(
             }
         // An unanswered request retries like a refused one, within the same attempt cap.
         if (result !is AdminResult.Success) {
-            throw RadioRequestRejectedException("$operation: ${result::class.simpleName}")
+            Logger.d { "$operation answered $result" }
+            throw RadioRequestRejectedException(operation)
         }
     }
 
@@ -401,7 +402,9 @@ class MeshConnectionManagerImpl(
                     Logger.w(e) { "$label abandoned after $rejectionCount radio rejections" }
                 } else {
                     if (!rejectionLogged) {
-                        Logger.w { "$label rejected (${e.message}); waiting for the radio session to accept it" }
+                        Logger.w(e.suppressedExceptions.firstOrNull()) {
+                            "$label rejected; waiting for the radio session to accept it"
+                        }
                         rejectionLogged = true
                     } else {
                         Logger.d { "$label still waiting for the radio session to accept it" }
