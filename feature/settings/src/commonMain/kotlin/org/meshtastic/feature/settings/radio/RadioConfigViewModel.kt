@@ -354,6 +354,9 @@ open class RadioConfigViewModel(
     /** Owner stamped on reads registered while a [loadConfigRoute] call is issuing them. */
     private var issuingOwner: ConfigRouteReads? = null
 
+    /** The newest entry's owner; only it may reset the response state on leave, so an outgoing entry keeps its error. */
+    private var currentRouteOwner: ConfigRouteReads? = null
+
     // Main-dispatcher confined, like the rest of the request state.
     private val pending = mutableListOf<PendingRequest>()
 
@@ -991,6 +994,7 @@ open class RadioConfigViewModel(
         if (destNum == null && serviceRepository.connectionState.value != ConnectionState.Connected) return null
         val owner = ConfigRouteReads(route.name)
         issuingOwner = owner
+        currentRouteOwner = owner
         try {
             setResponseStateLoading(route = route, showOverlay = destNum != null)
         } finally {
@@ -1005,7 +1009,9 @@ open class RadioConfigViewModel(
      */
     fun leaveConfigRoute(owner: ConfigRouteReads?) {
         if (owner == null) return
-        retireReadRequestsForRoute(owner.route, owner)
+        val latest = owner === currentRouteOwner
+        if (latest) currentRouteOwner = null
+        retireReadRequestsForRoute(owner.route, owner, resetState = latest)
     }
 
     fun setResponseStateLoading(route: Enum<*>) {
@@ -1391,12 +1397,16 @@ open class RadioConfigViewModel(
     private fun hasPendingRequestRegistration(): Boolean =
         active.isEmpty() && radioConfigState.value.responseState is ResponseState.Loading
 
-    private fun retireReadRequestsForRoute(route: String, owner: ConfigRouteReads? = null) {
+    private fun retireReadRequestsForRoute(
+        route: String,
+        owner: ConfigRouteReads? = null,
+        resetState: Boolean = true,
+    ) {
         if (route.isEmpty()) return
         pending
             .filter { it.kind == RequestKind.READ && it.route == route && (owner == null || it.owner === owner) }
             .forEach(::retire)
-        if (active.isEmpty()) {
+        if (resetState && active.isEmpty()) {
             radioConfigState.update { state ->
                 val resolvedLateRead =
                     state.responseState is ResponseState.Loading || state.responseState is ResponseState.Error

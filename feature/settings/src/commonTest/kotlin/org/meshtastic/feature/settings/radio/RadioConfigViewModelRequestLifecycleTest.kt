@@ -716,26 +716,26 @@ class RadioConfigViewModelRequestLifecycleTest : RadioConfigViewModelTestBase() 
         assertFalse(viewModel.radioConfigState.value.responseState is ResponseState.Loading)
     }
 
-    // Catches: leaving a route while a save is in flight resetting the state, hiding the write's progress and result.
+    // Catches: an outgoing entry disposing after a re-opened one was refused wiping the fresh screen's Error.
     @Test
-    fun `leaving a config route while a write is in flight leaves the write to settle`() = runTest {
+    fun `leaving a superseded route entry keeps the re-opened entry's error`() = runTest {
         remoteViewModel()
-        val saveReply = CompletableDeferred<AdminResult<Unit>>()
-        everySuspend { adminController.setConfig(any(), any()) } calls { saveReply.await() }
-        everySuspend { adminController.getConfig(any(), any()) } calls { awaitCancellation() }
+        var calls = 0
+        everySuspend { adminController.getConfig(any(), any()) } calls
+            {
+                if (calls++ == 0) awaitCancellation() else AdminResult.Failed(Routing.Error.MAX_RETRANSMIT)
+            }
 
-        val reads = viewModel.loadConfigRoute(ConfigRoute.DEVICE)
+        val first = viewModel.loadConfigRoute(ConfigRoute.DEVICE)
         runCurrent()
-        viewModel.setConfig(Config.Builder().build())
+        viewModel.loadConfigRoute(ConfigRoute.DEVICE)
         runCurrent()
-        viewModel.leaveConfigRoute(reads)
+        val failure = UiText.Resource(getStringResFrom(Routing.Error.MAX_RETRANSMIT.value))
+        assertEquals(ResponseState.Error(failure), viewModel.radioConfigState.value.responseState)
+
+        viewModel.leaveConfigRoute(first)
         runCurrent()
 
-        assertTrue(viewModel.radioConfigState.value.responseState is ResponseState.Loading)
-
-        saveReply.complete(AdminResult.Success(Unit))
-        runCurrent()
-
-        assertTrue(viewModel.radioConfigState.value.responseState is ResponseState.Success)
+        assertEquals(ResponseState.Error(failure), viewModel.radioConfigState.value.responseState)
     }
 }
