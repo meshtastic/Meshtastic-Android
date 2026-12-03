@@ -208,9 +208,9 @@ class DeviceHardwareRepositoryImplTest {
 
         // The refresh is requested for another model, so the first one is re-read because the catalog changed.
         api.deviceHardware = { listOf(knownHardware, remoteOnlyHardware) }
-        repository.getDeviceHardwareByModel(hwModel = knownHardware.hwModel, forceRefresh = true).getOrThrow()
+        val _ = repository.getDeviceHardwareByModel(hwModel = knownHardware.hwModel, forceRefresh = true).getOrThrow()
         val afterRefresh = repository.getDeviceHardwareByModel(hwModel = remoteOnlyHardware.hwModel).getOrThrow()
-        repository.getDeviceHardwareByModel(hwModel = remoteOnlyHardware.hwModel).getOrThrow()
+        val _ = repository.getDeviceHardwareByModel(hwModel = remoteOnlyHardware.hwModel).getOrThrow()
 
         assertEquals(remoteOnlyHardware.displayName, afterRefresh?.displayName)
         assertEquals(3, quirks.snapshotCalls)
@@ -269,8 +269,8 @@ class DeviceHardwareRepositoryImplTest {
 
     @Test
     fun forceRefreshBypassesRecentSuccessfulCatalogRefresh() = runBlocking {
-        repository.getDeviceHardwareByModel(hwModel = 37).getOrThrow()
-        repository.getDeviceHardwareByModel(hwModel = 37, forceRefresh = true).getOrThrow()
+        val _ = repository.getDeviceHardwareByModel(hwModel = 37).getOrThrow()
+        val _ = repository.getDeviceHardwareByModel(hwModel = 37, forceRefresh = true).getOrThrow()
 
         assertEquals(2, api.deviceHardwareCalls)
         assertEquals(2, links.reconcileCalls)

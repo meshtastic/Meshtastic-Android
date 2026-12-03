@@ -72,6 +72,7 @@ import org.meshtastic.core.resources.widget_telemetry_not_found
 import org.meshtastic.core.resources.widget_telemetry_title
 import org.meshtastic.proto.AirQualityMetrics
 import org.meshtastic.proto.EnvironmentMetrics
+import org.meshtastic.proto.Telemetry
 import org.meshtastic.proto.PowerMetrics
 
 /**

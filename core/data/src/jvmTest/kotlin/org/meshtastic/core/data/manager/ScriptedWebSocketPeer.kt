@@ -53,7 +53,7 @@ internal class ScriptedWebSocketPeer(private val script: PeerScript) : AutoClose
     private val worker = Thread {
         while (!server.isClosed) {
             val client = runCatching { server.accept() }.getOrNull() ?: break
-            runCatching { client.use { serve(it) } }
+            val _ = runCatching { client.use { serve(it) } }
         }
     }
         .apply {
@@ -134,7 +134,7 @@ internal suspend fun transportEnd(url: String): TransportState.Error = withConte
     val transport = WebSocketTransport(url)
     try {
         withTimeout(10.seconds) {
-            runCatching { transport.connect() }
+            val _ = runCatching { transport.connect() }
             transport.state.first { it is TransportState.Error } as TransportState.Error
         }
     } finally {
