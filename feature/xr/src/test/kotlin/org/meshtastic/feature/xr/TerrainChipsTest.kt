@@ -50,6 +50,18 @@ class TerrainChipsTest {
     }
 
     @Test
+    fun `colocated chips keep their own node identity after priority sorting`() {
+        val top = Vec3(0f, 0.1f, 0.2f)
+        val first = marker(1)
+        val radio = marker(2) { copy(isConnectedRadio = true) }
+        val chips = terrainChips(listOf(NodeMarker(first.node, top), NodeMarker(radio.node, top)))
+
+        assertEquals(listOf(2L, 1L), chips.map { it.id })
+        assertEquals(listOf("N2", "N1"), chips.map { it.name })
+        assertEquals(chips[0].at, chips[1].at)
+    }
+
+    @Test
     fun `there are only so many chips`() {
         val chips = terrainChips(List(40) { marker(it + 1L) })
 

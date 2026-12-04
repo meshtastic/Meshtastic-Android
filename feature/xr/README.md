@@ -31,3 +31,11 @@ The orbiter's map button shows the mesh's ground as a turning table beside the a
 - Buttons are `XrTargetSize` (56 dp) and text is 14 sp or larger, per the Android XR [visual design guide](https://developer.android.com/design/ui/xr/guides/visual-design).
 - Create a material or model before the entities that use it, so a cancel while it loads leaves nothing in the scene.
 - Entities a user can point at carry a `contentDescription`.
+
+## View on your desk (Google flavor)
+
+The map's **View on your desk** button opens the terrain table over the camera on an ARCore-capable phone. Grant camera access, scan a textured horizontal surface, then tap it to place the table. Pinch to resize, drag one finger to rotate, or tap another surface to move it. Close returns to the map; denying camera access also returns to the map. If ARCore cannot start, the screen explains that AR is unavailable and remains closable.
+
+Tap two node labels to show a terrain profile, line of sight and first Fresnel zone. Long-press the rendered terrain to consider a 10 m relay and check visibility to the displayed nodes. The cards use the app's Units setting. Calculations assume 915 MHz, estimated antenna heights (2 m for clients, 10 m for infrastructure), and a 4/3 effective Earth radius. They exclude buildings, vegetation and RF interference; a clear terrain path does not guarantee radio reception. Missing elevation is shown as a flat-terrain warning.
+
+`TerrainLineOfSightTest` checks the physical profile, Fresnel radius, Earth curvature, verdict boundaries, ridge obstruction, relay visibility and terrain surface hit testing without Android or AR hardware. Placement and link display were checked by replaying a recorded ARCore session on an emulator; gestures, live tracking and Filament lifecycle still need device validation.
