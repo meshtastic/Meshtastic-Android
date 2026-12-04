@@ -8,7 +8,7 @@ See [GitHub Releases](https://github.com/meshtastic/Meshtastic-Android/releases)
 <!-- UNRELEASED_START -->
 ## [Unreleased]
 
-### Internal (v2.8.6-internal.1)
+### Internal (v2.8.6-internal.2)
 Changes since [`v2.8.5`](https://github.com/meshtastic/Meshtastic-Android/releases/tag/v2.8.5):
 
 #### 🏗️ Features
@@ -64,6 +64,14 @@ Changes since [`v2.8.5`](https://github.com/meshtastic/Meshtastic-Android/releas
 * feat(label): say how a connect label connects, and band it on 30 mm by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8389
 * fix(desktop): order release Deb and Rpm after the release app image by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8400
 * fix(channels): create RadioConfigViewModel through its assisted factory by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8401
+* fix(settings): hide the retired Canned Message enabled switch on 2.7+ firmware by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8404
+* fix(settings): hide Codec2 700C and 450 bitrates until firmware supports them by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8405
+* chore(data): name the telemetry result instead of logging a stack trace by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8408
+* fix(connections): neutral failure text for non-Bluetooth links by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8409
+* fix(navigation): accept unsigned and !hex node numbers in deep links by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8410
+* test(konsist): forbid plain metroViewModel for assisted ViewModels by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8406
+* fix(settings): release route reads when a config screen is left by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8411
+* build(web): run wasm browser tests on the Kotlin browser test DSL by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8403
 <!-- UNRELEASED_END -->
 
 <!-- RELEASED_START -->
