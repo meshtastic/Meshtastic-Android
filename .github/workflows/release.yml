@@ -677,6 +677,17 @@ jobs:
             fi
             (cd "$src" && zip -qr "$GITHUB_WORKSPACE/out/store-listing-screenshots-$flavor-${VERSION_CODE}.zip" .)
           done
+          # The Play-only TV set rides in the google zip as its own type: a failed TV capture
+          # leaves the phone shots alone, and the listing then goes up without TV screenshots.
+          src=shots/store-screenshots-google-tv
+          count=$(find "$src" -name '*.png' 2>/dev/null | wc -l)
+          if [ "$count" -eq 5 ]; then
+            (cd "$src" && zip -qr "$GITHUB_WORKSPACE/out/store-listing-screenshots-google-${VERSION_CODE}.zip" tvScreenshots)
+            echo "- google tv: captured from the tag" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::warning::google tv captured $count of 5 shots; the listing goes up without TV screenshots."
+            echo "- google tv: $count of 5 captured, none attached" >> "$GITHUB_STEP_SUMMARY"
+          fi
           src=shots/store-screenshots-desktop
           count=$(find "$src" -name 'meshtastic-desktop-*.png' 2>/dev/null | wc -l)
           if [ "$count" -ne 5 ]; then

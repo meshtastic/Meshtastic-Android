@@ -4,7 +4,10 @@ name: Store Screenshots
 # Mode's hidden showcase mesh. Android runs `:store-screenshots` once per flavor, each on
 # its own emulator: the google flavor feeds the Play listing, the fdroid flavor the fastlane
 # tree F-Droid and IzzyOnDroid read, each uploaded as `store-screenshots-<flavor>` laid
-# out as `images/<type>Screenshots/<n>_<name>.png`. Desktop runs the real app on a virtual
+# out as `images/<type>Screenshots/<n>_<name>.png`. The google flavor runs a second leg on
+# an Android TV image for the Play listing's `tvScreenshots`, uploaded as
+# `store-screenshots-google-tv`, because the app's TV mode keys off FEATURE_LEANBACK and a
+# phone image cannot show it. Desktop runs the real app on a virtual
 # display (`store-screenshots/capture-desktop.sh`) and uploads the five Flathub PNGs as
 # `store-screenshots-desktop`.
 #
@@ -45,7 +48,7 @@ concurrency:
 
 jobs:
   android:
-    name: Android (${{ matrix.flavor }})
+    name: Android (${{ matrix.label }})
     # Hosted x64 runners expose KVM; the emulator needs it.
     runs-on: ubuntu-26.04
     timeout-minutes: 35
@@ -56,8 +59,26 @@ jobs:
         include:
           - flavor: google
             variant: Google
+            label: google
+            form-factors: phone
+            api-level: 34
+            target: google_apis
+            profile: pixel_6
           - flavor: fdroid
             variant: Fdroid
+            label: fdroid
+            form-factors: phone
+            api-level: 34
+            target: google_apis
+            profile: pixel_6
+          # No api 34 x86_64 TV image exists; 36 is the first with one.
+          - flavor: google
+            variant: Google
+            label: google-tv
+            form-factors: tv
+            api-level: 36
+            target: android-tv
+            profile: tv_1080p
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -101,24 +122,24 @@ jobs:
       - name: Capture on the emulator
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
         with:
-          api-level: 34
-          target: google_apis
+          api-level: ${{ matrix.api-level }}
+          target: ${{ matrix.target }}
           arch: x86_64
-          profile: pixel_6
+          profile: ${{ matrix.profile }}
           cores: 4
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader -noaudio -no-boot-anim -camera-back none
-          script: store-screenshots/capture-android.sh ${{ matrix.flavor }} out
+          script: store-screenshots/capture-android.sh ${{ matrix.flavor }} out ${{ matrix.form-factors }}
 
       - name: Summarize the captures
         if: ${{ always() }}
         env:
-          FLAVOR: ${{ matrix.flavor }}
+          LABEL: ${{ matrix.label }}
         run: |
           {
-            echo "### Store screenshots (${FLAVOR})"
-            if [ -n "$(find "out/$FLAVOR" -name '*.png' 2>/dev/null)" ]; then
-              find "out/$FLAVOR" -name '*.png' | sort | sed "s|^out/$FLAVOR/|- |"
+            echo "### Store screenshots (${LABEL})"
+            if [ -n "$(find "out/$LABEL" -name '*.png' 2>/dev/null)" ]; then
+              find "out/$LABEL" -name '*.png' | sort | sed "s|^out/$LABEL/|- |"
             else
               echo "- none captured"
             fi
@@ -128,8 +149,8 @@ jobs:
         if: ${{ always() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: store-screenshots-${{ matrix.flavor }}
-          path: out/${{ matrix.flavor }}
+          name: store-screenshots-${{ matrix.label }}
+          path: out/${{ matrix.label }}
           if-no-files-found: warn
           retention-days: 7
 
@@ -138,8 +159,8 @@ jobs:
         if: ${{ failure() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: store-screenshots-test-results-${{ matrix.flavor }}
-          path: out/test-results/${{ matrix.flavor }}
+          name: store-screenshots-test-results-${{ matrix.label }}
+          path: out/test-results/${{ matrix.label }}
           if-no-files-found: warn
           retention-days: 7
 

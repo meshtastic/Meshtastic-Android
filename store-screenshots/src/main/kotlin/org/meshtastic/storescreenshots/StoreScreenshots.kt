@@ -44,6 +44,15 @@ class StoreScreenshots {
     private val appId = requireNotNull(arguments.getString("targetAppId")) { "targetAppId argument missing" }
     private val flavor = requireNotNull(arguments.getString("flavor")) { "flavor argument missing" }
 
+    // "phone" (the default) captures the three phone and tablet surfaces; "tv" captures the TV surface, which needs an
+    // Android TV image because the app's TV mode keys off FEATURE_LEANBACK.
+    private val formFactorGroup = arguments.getString("formFactors") ?: PHONE_GROUP
+    private val formFactors =
+        FormFactor.entries
+            .filter { it.group == formFactorGroup }
+            .also { require(it.isNotEmpty()) { "unknown formFactors $formFactorGroup" } }
+    private val isTv = formFactorGroup == TV_GROUP
+
     // Shared media storage: the one app directory the shell user can read, so [save] can copy out of it.
     @Suppress("DEPRECATION")
     private val mediaDir = InstrumentationRegistry.getInstrumentation().context.externalMediaDirs.first()
@@ -54,27 +63,31 @@ class StoreScreenshots {
         Configurator.getInstance().setWaitForIdleTimeout(0)
         prepareDevice()
         try {
-            FormFactor.entries.forEach { formFactor ->
+            formFactors.forEach { formFactor ->
                 shell("wm size ${formFactor.widthPx}x${formFactor.heightPx}")
                 shell("wm density ${formFactor.densityDpi}")
-                cleanStatusBar()
+                if (!isTv) cleanStatusBar()
                 connectToShowcase()
                 Shot.entries.forEach { shot -> capture(formFactor, shot) }
             }
         } finally {
             shell("wm size reset")
             shell("wm density reset")
-            demo("exit")
-            shell("pm enable $LAUNCHER")
+            if (!isTv) {
+                demo("exit")
+                shell("pm enable $LAUNCHER")
+            }
         }
     }
 
     /**
      * No system dialog over a stalled launcher on a cold, software-rendered emulator, and no launcher at all: on a
-     * large screen its taskbar would sit along the bottom of every shot.
+     * large screen its taskbar would sit along the bottom of every shot. A TV has neither the Pixel Launcher nor a
+     * SystemUI status bar, so only the dialog setting applies there.
      */
     private fun UiAutomatorTestScope.prepareDevice() {
         shell("settings put global hide_error_dialogs 1")
+        if (isTv) return
         shell("pm disable-user --user 0 $LAUNCHER")
         shell("settings put global sysui_demo_allowed 1")
         // SystemUI reads the setting asynchronously; a demo command sent before it has is dropped.
@@ -197,12 +210,21 @@ class StoreScreenshots {
 
     private fun AccessibilityNodeInfo.hasText(value: String) = text?.toString() == value
 
-    /** The three surfaces `fastlane supply` uploads, at the sizes the store asks for. */
+    /**
+     * The surfaces `fastlane supply` uploads, at the sizes the store asks for; the TV one is captured on its own image.
+     */
     @Suppress("detekt:MagicNumber")
-    private enum class FormFactor(val folder: String, val widthPx: Int, val heightPx: Int, val densityDpi: Int) {
+    private enum class FormFactor(
+        val folder: String,
+        val widthPx: Int,
+        val heightPx: Int,
+        val densityDpi: Int,
+        val group: String = PHONE_GROUP,
+    ) {
         Phone("phoneScreenshots", 1080, 1920, 400),
         SevenInch("sevenInchScreenshots", 1080, 1920, 288),
         TenInch("tenInchScreenshots", 2560, 1440, 320),
+        Tv("tvScreenshots", 1920, 1080, 320, TV_GROUP),
     }
 
     /** The five listing shots, named as fastlane lays them out. The map waits for its tiles before it settles. */
@@ -225,6 +247,10 @@ class StoreScreenshots {
 
     private companion object {
         const val TAG = "StoreScreenshots"
+
+        /** The `formFactors` instrumentation argument: the phone and tablet surfaces, or the TV one. */
+        const val PHONE_GROUP = "phone"
+        const val TV_GROUP = "tv"
 
         /** Where the captures are left for `adb pull`: a folder per flavor, laid out as fastlane's `images/`. */
         const val DEVICE_OUTPUT = "/data/local/tmp/store-screenshots"
