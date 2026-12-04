@@ -549,7 +549,8 @@ private fun CoilImageLoaderSetup(accessors: DesktopAppAccessors) {
     val buildConfigProvider = accessors.buildConfigProvider
 
     setSingletonImageLoaderFactory { context ->
-        val cacheDir = desktopDataDir() + "/image_cache_v3"
+        // Coil serves disk hits without revalidating; bump the suffix when served images change in place.
+        val cacheDir = desktopDataDir() + "/image_cache_v4"
         createOwnerOnlyDirectories(File(cacheDir))
         ImageLoader.Builder(context)
             .components {
@@ -559,9 +560,7 @@ private fun CoilImageLoaderSetup(accessors: DesktopAppAccessors) {
                         concurrentRequestStrategy = DeDupeConcurrentRequestStrategy(),
                     ),
                 )
-                // Render SVGs to a bitmap on Desktop to avoid Skiko vector rendering artifacts
-                // that show up as solid/black hardware images.
-                add(SvgDecoder.Factory(renderToBitmap = true))
+                add(SvgDecoder.Factory())
             }
             .memoryCache { MemoryCache.Builder().maxSizeBytes(MEMORY_CACHE_MAX_BYTES).build() }
             .diskCache { DiskCache.Builder().directory(cacheDir.toPath()).maxSizeBytes(DISK_CACHE_MAX_BYTES).build() }
