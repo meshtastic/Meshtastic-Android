@@ -18,6 +18,9 @@ package org.meshtastic.core.ui.component
 
 import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -27,6 +30,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
 import org.meshtastic.core.ui.util.LocalBarcodeScannerSupported
 import org.meshtastic.core.ui.util.LocalNfcScannerSupported
+import org.meshtastic.core.ui.util.LocalTvMode
 import org.meshtastic.proto.SharedContact
 import org.meshtastic.proto.User
 import kotlin.test.Test
@@ -192,5 +196,19 @@ class ImportFabUiTest {
 
         // Check if goddess is here
         onNodeWithText("Importing Suzume Goddess").assertIsDisplayed()
+    }
+
+    @Test
+    fun importFab_isHiddenOnTv_unlessAScreenKeepsIt() = runComposeUiTest {
+        var keep by mutableStateOf(false)
+        setContent {
+            CompositionLocalProvider(LocalTvMode provides true) {
+                MeshtasticImportFAB(onImport = {}, isContactContext = true, testTag = "import_fab", showOnTv = keep)
+            }
+        }
+
+        onNodeWithTag("import_fab").assertDoesNotExist()
+        keep = true
+        onNodeWithTag("import_fab").assertIsDisplayed()
     }
 }

@@ -137,15 +137,20 @@ class StoreScreenshots {
     }
 
     private fun UiAutomatorTestScope.capture(formFactor: FormFactor, shot: Shot) {
+        val path = shot.tvPath.takeIf { isTv } ?: shot.path
         if (shot.readFirst) {
             // A thread with unread messages opens at the first of them, behind a "new messages below" divider and a
-            // jump-to-latest pill. Opening it once marks it read; the capture then opens it at the latest message.
-            open(shot.path)
-            SystemClock.sleep(READ_WARM_UP_MS)
-            open(Shot.Nodes.path)
-            SystemClock.sleep(READ_WARM_UP_MS)
+            // jump-to-latest pill. Opening it marks read only what the pane shows, so the newest message stays unread
+            // while a short pane cannot show it; each further open credits the rest. The capture then opens it at the
+            // latest message.
+            repeat(if (isTv) TV_READ_WARM_UP_PASSES else 1) {
+                open(path)
+                SystemClock.sleep(READ_WARM_UP_MS)
+                open(Shot.Nodes.path)
+                SystemClock.sleep(READ_WARM_UP_MS)
+            }
         }
-        if (shot.waitsForMapDrawn) openAndAwaitMapDrawn(shot) else open(shot.path)
+        if (shot.waitsForMapDrawn) openAndAwaitMapDrawn(path) else open(path)
         SystemClock.sleep(shot.minimumWaitMs)
         val stable =
             waitForStableInActiveWindow(
@@ -167,16 +172,16 @@ class StoreScreenshots {
      * Waits for the map to log that its tiles are drawn: Google Maps' onMapLoaded, MapLibre's first idle. The stability
      * check after it still covers the camera settling on the mesh.
      */
-    private fun UiAutomatorTestScope.openAndAwaitMapDrawn(shot: Shot) {
+    private fun UiAutomatorTestScope.openAndAwaitMapDrawn(path: String) {
         // A time boundary, not a line count: logcat is a ring buffer and older matches rotate out.
         val since = System.currentTimeMillis().let { "%d.%03d".format(it / MILLIS_PER_SECOND, it % MILLIS_PER_SECOND) }
-        open(shot.path)
+        open(path)
         val deadline = SystemClock.uptimeMillis() + MAP_DRAWN_TIMEOUT_MS
         while (SystemClock.uptimeMillis() < deadline) {
             if (MAP_DRAWN_MESSAGE in shell("logcat -d -T $since -s $MAP_DRAWN_TAG")) return
             SystemClock.sleep(POLL_MS)
         }
-        Log.w(TAG, "${shot.fileName} never logged $MAP_DRAWN_TAG; capturing after the timeout")
+        Log.w(TAG, "$path never logged $MAP_DRAWN_TAG; capturing after the timeout")
     }
 
     /** Launches through the debug build's shell-only alias, the one launch the app honours the switches on. */
@@ -236,10 +241,14 @@ class StoreScreenshots {
         val stableIntervalMs: Long = 2_000,
         val readFirst: Boolean = false,
         val waitsForMapDrawn: Boolean = false,
+        /** Replaces [path] on the TV surface, where the two panes are wide enough to fill with a detail page. */
+        val tvPath: String? = null,
     ) {
         // The primary channel's contact key, raw: `am start` takes it literally and Uri.parse accepts the caret.
         Messages("1_messages", "messages/0^all", readFirst = true),
-        Nodes("2_nodes", "nodes"),
+
+        // The TV list-detail would leave its right pane empty at the bare list; Ridge Top is already shot 4.
+        Nodes("2_nodes", "nodes", tvPath = "nodes/$SUMMIT_SOLAR_NUM"),
         Map("3_map", "map", stableTimeoutMs = 120_000, stableIntervalMs = 8_000, waitsForMapDrawn = true),
         NodeDetail("4_node_detail", "nodes/$RIDGE_TOP_NUM"),
         Channels("5_channels", "channels"),
@@ -262,6 +271,9 @@ class StoreScreenshots {
         /** Ridge Top, the showcase's router with a full detail page. */
         const val RIDGE_TOP_NUM = 0xe1e22a35.toInt()
 
+        /** Summit Solar, a router with environment readings, for the TV nodes shot. */
+        const val SUMMIT_SOLAR_NUM = 0x13f09802
+
         const val TRUST_DIALOG_TITLE = "Connect to this device?"
         const val TRUST_DIALOG_CONFIRM = "Connect"
         const val ONBOARDING_START = "Get started"
@@ -272,6 +284,9 @@ class StoreScreenshots {
         const val DEMO_BURSTS = 2
 
         const val READ_WARM_UP_MS = 3_000L
+
+        // The thread opens VISIBLE_CONTEXT_COUNT - 1 messages short of the newest, so a second open clears the rest.
+        const val TV_READ_WARM_UP_PASSES = 2
 
         /** Logged by both flavors' maps (MapView.kt, MeshMap.kt) once the tiles are drawn. */
         const val MAP_DRAWN_TAG = "MapDrawn"
