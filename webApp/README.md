@@ -28,7 +28,7 @@ The production build runs Binaryen's `wasm-opt`, which takes several minutes. To
 
 ## Hosting
 
-The distribution directory is a static site: serve it from any web server. Each release attaches it as `meshtastic-web-<version>.zip`.
+The distribution directory is a static site: serve it from any web server that sends `.wasm` as `application/wasm`. Each release attaches it as `meshtastic-web-<version>.zip`, and again as `meshtastic-web-<version>.tar` for the meshtasticd packages: every file gzipped on its own, without the Brotli copies, the layout of meshtastic/web's `build.tar`. Unpack it with `tar -xf` then `gzip -dr`.
 
 The project hosts two copies on Vercel, deployed by `.github/actions/vercel-deploy` as prebuilt static output, so no Vercel build runs:
 
