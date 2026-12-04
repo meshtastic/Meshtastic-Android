@@ -41,3 +41,17 @@ fun Project.configureWasmToolingDownloads() {
         extensions.configure<BinaryenEnvSpec> { downloadBaseUrl.set(null as String?) }
     }
 }
+
+/**
+ * Deletes the npm bin links after the root wasm install. KGP 2.5's import map for the browser test DSL reads every
+ * `node_modules` entry as a package and fails on `.bin`, which maplibre-gl's dependencies create; nothing here runs
+ * them.
+ */
+fun Project.dropWasmNpmBinLinks() {
+    plugins.withType<WasmYarnPlugin> {
+        val binLinks = layout.buildDirectory.dir("wasm/node_modules/.bin")
+        tasks
+            .named { it == "kotlinWasmNpmInstall" }
+            .configureEach { doLast { binLinks.get().asFile.deleteRecursively() } }
+    }
+}

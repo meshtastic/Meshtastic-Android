@@ -78,6 +78,6 @@ kotlin {
     }
 }
 
-// The test bundle never reports to Karma: headless Chrome stays silent until the 300 s no-activity timeout, with no
-// test started. Its wasmJs tests compile, but nothing runs them until that is diagnosed.
+// Chrome rejects the test binary at instantiate ("CompileError ... call[0] expected type"), so no test starts. Its
+// wasmJs tests compile, but nothing runs them until that is diagnosed.
 meshtasticWeb.browserTests = false

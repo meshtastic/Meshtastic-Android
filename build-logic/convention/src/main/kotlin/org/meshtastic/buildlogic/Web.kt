@@ -42,6 +42,7 @@ import org.gradle.kotlin.dsl.named
 import org.gradle.kotlin.dsl.register
 import org.gradle.kotlin.dsl.withType
 import org.gradle.work.DisableCachingByDefault
+import org.jetbrains.kotlin.gradle.ExperimentalJsTestDsl
 import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
 import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
@@ -51,10 +52,12 @@ import org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType
 import org.jetbrains.kotlin.gradle.plugin.KotlinSourceSet
 import org.jetbrains.kotlin.gradle.targets.js.ir.KotlinJsIrCompilation
 import org.jetbrains.kotlin.gradle.targets.js.ir.KotlinJsIrLink
+import org.jetbrains.kotlin.gradle.targets.js.npm.tasks.KotlinImportMapGenerateTask
 import org.jetbrains.kotlin.gradle.targets.js.testing.KotlinJsTest
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompilationTask
 import java.time.Duration
 import javax.inject.Inject
+import kotlin.time.Duration.Companion.minutes
 
 /** The Gradle property that registers the wasmJs target and includes `:webApp`; `settings.gradle.kts` reads it too. */
 const val WEB_TARGET_PROPERTY = "meshtastic.web"
@@ -62,6 +65,14 @@ const val WEB_TARGET_PROPERTY = "meshtastic.web"
 private const val WASM_PARALLEL_LINKS = 2
 
 private val BROWSER_TEST_TIMEOUT: Duration = Duration.ofMinutes(12)
+
+// One budget for a module's whole browser run, not per test; Playwright's 30 s default cuts the larger modules short.
+private const val BROWSER_TEST_RUN_BUDGET_MINUTES = 5
+private const val PLAYWRIGHT_INSTALL_TASK = "kotlinInstallPlaywrightChromium"
+
+// Every web module links core:model.
+private const val SHARED_PLAYWRIGHT_INSTALL = ":core:model:$PLAYWRIGHT_INSTALL_TASK"
+private val BROWSER_TEST_RUN_BUDGET = BROWSER_TEST_RUN_BUDGET_MINUTES.minutes
 
 /** Whether this build registers the wasmJs target (`-Pmeshtastic.web=true`). */
 val Project.webTargetEnabled: Boolean
@@ -123,15 +134,15 @@ internal fun Project.configureKmpWebTarget() {
     kotlin.apply {
         if (webTargetEnabled) {
             wasmJs {
-                // browser() on every module :webApp reaches, or KGP's root npm resolver fails. Karma until Kotlin 2.5's
-                // Playwright test DSL (KT-87082): Node.js cannot run these tests, because nearly every module links
+                // browser() on every module :webApp reaches, or KGP's root npm resolver fails. Tests run in
+                // Playwright's
+                // Chromium (KT-87082): Node.js cannot run them, because nearly every module links
                 // Compose through core:model, and skiko's wasm loader works only in a browser.
                 browser {
-                    testTask {
-                        useKarma {
-                            useChromeHeadless()
-                            useConfigDirectory(isolated.rootProject.projectDirectory.dir("config/karma").asFile)
-                        }
+                    @OptIn(ExperimentalJsTestDsl::class)
+                    test {
+                        chromium()
+                        timeout.set(BROWSER_TEST_RUN_BUDGET)
                     }
                 }
             }
@@ -172,11 +183,18 @@ internal fun Project.configureKmpWebTarget() {
             .configureEach {
                 enabled = browserTests.get()
                 exclusions.get().forEach { filter.excludeTestsMatching(it) }
-                // Karma stops itself at ten minutes and closes Chrome (config/karma); this backstop fails the task for
-                // a Karma that cannot, before CI's job limit kills Gradle and keeps no build scan.
+                // Playwright stops a module's run at BROWSER_TEST_RUN_BUDGET; this backstop fails a run that hangs
+                // before the browser starts, before CI's job limit kills Gradle and keeps no build scan.
                 timeout.set(BROWSER_TEST_TIMEOUT)
+                dependsOn(SHARED_PLAYWRIGHT_INSTALL)
             }
+        // Each module registers a Playwright install into one shared browser directory, and a test task fingerprinting
+        // that directory while another module installs fails on the install's lock file, so one install serves them
+        // all.
+        tasks.named { it == PLAYWRIGHT_INSTALL_TASK }.configureEach { enabled = path == SHARED_PLAYWRIGHT_INSTALL }
         configureSkikoForWasmTests(kotlin)
+        addImportMapPackagePrefixes()
+        serveSqliteWorkerToBrowserTests()
 
         // Compose registers this on every wasmJs browser() library and fails it without binaries.executable().
         tasks.named { it == "checkComposeUiTestConfigurationForWasmJs" }.configureEach { enabled = false }
@@ -263,7 +281,7 @@ internal fun Project.configureWasmJsCompilations() {
     tasks.withType<KotlinJsIrLink>().configureEach {
         usesService(linkLimit)
         // A relink over a warm build/klib/cache mixes callable-reference classes between modules and emits wasm Chrome
-        // refuses to compile, which Karma reports only as a silent browser. Every development link starts cold.
+        // refuses to compile, which the test page reports only as a failed load. Every development link starts cold.
         incrementalWasm = false
     }
     extensions.configure<KotlinMultiplatformExtension> {
@@ -316,3 +334,96 @@ internal fun wasmPreloadLinks(loaders: Set<java.io.File>): String = loaders
     .flatMap { HASHED_WASM.findAll(it.readText()).map { match -> match.value } }
     .distinct()
     .joinToString("\n") { """    <link rel="preload" as="fetch" type="application/wasm" crossorigin href="$it">""" }
+
+/** CommonJS-only npm packages the browser tests import by bare name, mapped to their bundle entry under the package. */
+private val COMMONJS_PACKAGES = mapOf("jsqr" to "dist/jsQR.js")
+
+/**
+ * Adds a `"<package>/"` prefix entry for every installed npm package to KGP's test import map, which lists only each
+ * package's main entry, so a subpath import such as `maplibre-compose/maplibre-gl/index.mjs` resolves. The browser has
+ * no bundler, so each [COMMONJS_PACKAGES] entry is repointed at an ESM wrapper around its CommonJS bundle.
+ */
+private fun Project.addImportMapPackagePrefixes() {
+    val nodeModules = isolated.rootProject.projectDirectory.dir("build/wasm/node_modules").asFile
+    tasks.withType<KotlinImportMapGenerateTask>().configureEach {
+        doLast {
+            val entries =
+                (nodeModules.listFiles() ?: error("No npm packages at $nodeModules"))
+                    .filter { !it.name.startsWith(".") }
+                    .flatMap { entry ->
+                        if (entry.name.startsWith("@")) {
+                            entry.listFiles().orEmpty().map { "${entry.name}/${it.name}" }
+                        } else {
+                            listOf(entry.name)
+                        }
+                    }
+                    .also { check(it.isNotEmpty()) { "No npm packages at $nodeModules" } }
+                    .joinToString("") { "\n        \"$it/\": \"/build/wasm/node_modules/$it/\"," }
+            val wrapped = COMMONJS_PACKAGES.mapValues { (name, entry) -> wrapCommonJsAsEsm(nodeModules, name, entry) }
+            outputs.files.asFileTree
+                .filter { it.name == "importmap.json" || it.name == "importmap-loader.js" }
+                .forEach { file ->
+                    var text = file.readText()
+                    check("\"imports\": {" in text) { "No imports block in $file" }
+                    text = text.replaceFirst("\"imports\": {", "\"imports\": {$entries")
+                    wrapped.forEach { (name, path) ->
+                        val entry = Regex("\"${Regex.escape(name)}\": \"[^\"]*\"")
+                        check(entry.containsMatchIn(text)) { "No \"$name\" import in $file" }
+                        text = text.replace(entry, "\"$name\": \"$path\"")
+                    }
+                    file.writeText(text)
+                }
+        }
+    }
+}
+
+/** Writes `<entry>.mjs` beside a CommonJS bundle, exporting its `module.exports` as the default; returns its URL. */
+private fun wrapCommonJsAsEsm(nodeModules: java.io.File, name: String, entry: String): String {
+    val source = nodeModules.resolve("$name/$entry")
+    check(source.isFile) { "Missing CommonJS bundle $source" }
+    val wrapper = source.resolveSibling(source.nameWithoutExtension + ".mjs")
+    val prologue = "const module = { exports: {} };\nconst exports = module.exports;\n"
+    wrapper.writeText(prologue + source.readText() + "\nexport default module.exports;\n")
+    return "/build/wasm/node_modules/$name/${entry.removeSuffix(".js")}.mjs"
+}
+
+/**
+ * Puts the sqlite worker where the test glue's `new Worker(new URL("sqlite-wasm-worker/worker.js", import.meta.url))`
+ * looks for it. That worker is a classic script, which only webpack's bundling lets import, and a worker does not see
+ * the page's import map; so a classic shim holds messages until it has imported a copy whose bare import is an absolute
+ * path.
+ */
+private fun Project.serveSqliteWorkerToBrowserTests() {
+    val workerSource =
+        isolated.rootProject.projectDirectory.file("build/wasm/node_modules/sqlite-wasm-worker/worker.js").asFile
+    val target = layout.buildDirectory.dir("kotlin/wasmJsTestBundleAsEsm/kotlin/sqlite-wasm-worker")
+    tasks
+        .named { it == "wasmJsTestBundleAsEsm" }
+        .configureEach {
+            doLast {
+                check(workerSource.isFile) { "Missing sqlite worker $workerSource" }
+                val dir = target.get().asFile.apply { mkdirs() }
+                val original = workerSource.readText()
+                val rewritten =
+                    original.replace(
+                        "from \"@sqlite.org/sqlite-wasm\"",
+                        "from \"/build/wasm/node_modules/@sqlite.org/sqlite-wasm/dist/index.mjs\"",
+                    )
+                check(rewritten != original) { "No sqlite-wasm import to rewrite in $workerSource" }
+                dir.resolve("worker.mjs").writeText(rewritten)
+                dir.resolve("worker.js").writeText(SQLITE_WORKER_SHIM)
+            }
+        }
+}
+
+private val SQLITE_WORKER_SHIM =
+    """
+    const held = [];
+    const hold = (e) => { e.stopImmediatePropagation(); held.push(e); };
+    self.addEventListener("message", hold);
+    import("./worker.mjs").then(() => {
+        self.removeEventListener("message", hold);
+        for (const e of held) self.dispatchEvent(new MessageEvent("message", { data: e.data, ports: e.ports }));
+    }).catch((e) => { console.error("sqlite worker import failed", e); throw e; });
+    """
+        .trimIndent()

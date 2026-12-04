@@ -52,7 +52,7 @@ kotlin {
 // Gradle's KMP variant resolution follows `available-at` redirects in module
 
 // Compose UI tests that find no displayed node or cannot inject input in headless Chrome, or that read string
-// resources, which Karma does not serve.
+// resources, which the browser test page does not serve.
 meshtasticWeb.browserTestExclusions.addAll(
     "*MessageItemTest.*",
     "*ReactionDialogTest.*",
