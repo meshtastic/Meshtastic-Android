@@ -30,6 +30,7 @@ internal enum class LinkVerdict {
     Clear,
     Marginal,
     Blocked,
+    Unknown,
 }
 
 /**
@@ -61,12 +62,19 @@ internal class ProfileSample(val t: Double, val ground: Double, val line: Double
 }
 
 /** The ground between two antennas as a radio link sees it. */
-internal class LinkProfile(val distanceMeters: Double, val frequencyMHz: Double, val samples: List<ProfileSample>) {
+internal class LinkProfile(
+    val distanceMeters: Double,
+    val frequencyMHz: Double,
+    val samples: List<ProfileSample>,
+    val from: Vec3,
+    val to: Vec3,
+    val hasTerrain: Boolean,
+) {
     /** The tightest point between the ends: the antennas themselves always stand clear. */
     val worst: ProfileSample = samples.drop(1).dropLast(1).minByOrNull { it.fraction } ?: samples.first()
 
     val verdict: LinkVerdict
-        get() = worst.verdict
+        get() = if (hasTerrain) worst.verdict else LinkVerdict.Unknown
 }
 
 /**
@@ -108,29 +116,38 @@ internal fun linkProfile(
     val start = groundAt(0.0) + mastA
     val end = groundAt(1.0) + mastB
     val wavelength = SPEED_OF_LIGHT / (frequencyMHz * 1e6)
+    var hasTerrain = true
     val samples =
         (0..steps).map { i ->
             val t = i.toDouble() / steps
+            val here = frame.coordinate((pa.x + dx * t).toFloat(), (pa.z + dz * t).toFloat())
+            if (!geometry.covers(here)) hasTerrain = false
             val d1 = distance * t
             val d2 = distance - d1
             val bulge = d1 * d2 / (2 * EFFECTIVE_EARTH_RADIUS)
             val radius = if (distance > 0) sqrt(wavelength * d1 * d2 / distance) else 0.0
             ProfileSample(t, groundAt(t) + bulge, start + (end - start) * t, radius)
         }
-    return LinkProfile(distance, frequencyMHz, samples)
+    return LinkProfile(
+        distance,
+        frequencyMHz,
+        samples,
+        transform.position(a, start),
+        transform.position(b, end),
+        hasTerrain,
+    )
 }
 
-/**
- * The link on the table: a rod from one marker's top to the other's, each stretch in its verdict's color, so where the
- * ground gets in the way shows on the ground itself.
- */
-internal fun linkMeshData(from: Vec3, to: Vec3, profile: LinkProfile): TerrainMeshData {
+/** The analyzed antennas, in the same vertical transform as the ground; coincident endpoints need no model. */
+internal fun linkMeshData(profile: LinkProfile): TerrainMeshData? {
     val acc = MeshAccumulator()
-    acc.link(from, to, profile)
-    return acc.build()
+    acc.link(profile)
+    return acc.build().takeIf { it.vertexCount > 0 }
 }
 
-internal fun MeshAccumulator.link(from: Vec3, to: Vec3, profile: LinkProfile) {
+internal fun MeshAccumulator.link(profile: LinkProfile) {
+    val from = profile.from
+    val to = profile.to
     val acc = this
     val samples = profile.samples
     for (i in 0 until samples.size - 1) {
@@ -139,14 +156,14 @@ internal fun MeshAccumulator.link(from: Vec3, to: Vec3, profile: LinkProfile) {
         val p0 = Vec3(from.x + (to.x - from.x) * t0, from.y + (to.y - from.y) * t0, from.z + (to.z - from.z) * t0)
         val p1 = Vec3(from.x + (to.x - from.x) * t1, from.y + (to.y - from.y) * t1, from.z + (to.z - from.z) * t1)
         val worse = if (samples[i].fraction < samples[i + 1].fraction) samples[i] else samples[i + 1]
-        acc.rod(p0, p1, LINK_HALF, verdictColor(worse.verdict))
+        acc.rod(p0, p1, LINK_HALF, verdictColor(if (profile.hasTerrain) worse.verdict else LinkVerdict.Unknown))
     }
 }
 
 /** A relay that is only being considered: where it would stand, and what each node would make of it. */
 internal class RelayPlan(val foot: Vec3, val top: Vec3, val links: List<Pair<NodeMarker, LinkProfile>>) {
     val seen: Int
-        get() = links.count { it.second.verdict != LinkVerdict.Blocked }
+        get() = links.count { it.second.verdict == LinkVerdict.Clear || it.second.verdict == LinkVerdict.Marginal }
 }
 
 /**
@@ -162,7 +179,7 @@ internal fun relayPlan(
     mastOf: (NodeMarker) -> Double,
 ): RelayPlan {
     val foot = geometry.surfacePosition(at)
-    val top = Vec3(foot.x, foot.y + RELAY_HEIGHT, foot.z)
+    val top = geometry.transform.position(at, geometry.transform.altitude(foot.y) + mastMeters)
     val links = markers.map {
         it to linkProfile(geometry, at, it.node.coordinate, mastMeters, mastOf(it), frequencyMHz)
     }
@@ -175,7 +192,7 @@ internal fun relayMeshData(plan: RelayPlan): TerrainMeshData {
     val white = Rgb(0.96f, 0.97f, 1f)
     acc.rod(plan.foot, plan.top, RELAY_HALF, white)
     acc.sphere(plan.top.x, plan.top.y, plan.top.z, RELAY_HALF * 2.4f, white)
-    for ((marker, profile) in plan.links) acc.link(plan.top, marker.top, profile)
+    for ((_, profile) in plan.links) acc.link(profile)
     return acc.build()
 }
 
@@ -183,6 +200,25 @@ internal fun verdictColor(verdict: LinkVerdict): Rgb = when (verdict) {
     LinkVerdict.Clear -> Rgb(0.30f, 0.85f, 0.45f)
     LinkVerdict.Marginal -> Rgb(0.98f, 0.75f, 0.20f)
     LinkVerdict.Blocked -> Rgb(0.95f, 0.30f, 0.28f)
+    LinkVerdict.Unknown -> Rgb(0.65f, 0.68f, 0.72f)
+}
+
+/** Every corner contributing to the interpolated ground must have measured elevation, including at the ends. */
+private fun SpatialTerrainGeometry.covers(at: LatLon): Boolean {
+    val bounds = transform.frame.bounds
+    val u = (at.longitude - bounds.west) / (bounds.east - bounds.west)
+    val v = (bounds.north - at.latitude) / (bounds.north - bounds.south)
+    if (u !in 0.0..1.0 || v !in 0.0..1.0) return false
+    val x = u * (columns - 1)
+    val y = v * (rows - 1)
+    val left = x.toInt()
+    val top = y.toInt()
+    val right = kotlin.math.ceil(x).toInt().coerceAtMost(columns - 1)
+    val bottom = kotlin.math.ceil(y).toInt().coerceAtMost(rows - 1)
+    return covered[top * columns + left] &&
+        covered[top * columns + right] &&
+        covered[bottom * columns + left] &&
+        covered[bottom * columns + right]
 }
 
 /** The share of the first zone a link should keep free. */
@@ -194,6 +230,3 @@ private const val EFFECTIVE_EARTH_RADIUS = 6_371_000.0 * 4 / 3
 private const val PROFILE_SAMPLES = 96
 private const val LINK_HALF = 0.0022f
 private const val RELAY_HALF = 0.003f
-
-/** As tall as a marker's tower, in model units: a relay is a tower that is not there yet. */
-private const val RELAY_HEIGHT = 0.05f

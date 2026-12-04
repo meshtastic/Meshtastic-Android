@@ -19,6 +19,7 @@ package org.meshtastic.feature.xr
 import org.meshtastic.feature.map.terrain.spatial.LatLon
 import org.meshtastic.feature.map.terrain.spatial.SpatialTerrainGeometry
 import org.meshtastic.feature.map.terrain.spatial.Vec3
+import kotlin.math.abs
 
 /** Finds the nearest surface along a local-space segment. A ray below or outside the disk cannot drop a relay. */
 internal fun terrainHit(geometry: SpatialTerrainGeometry, near: Vec3, far: Vec3): LatLon? {
@@ -27,23 +28,27 @@ internal fun terrainHit(geometry: SpatialTerrainGeometry, near: Vec3, far: Vec3)
     fun vertex(index: Int): Vec3 =
         Vec3(positions[index * COMPONENTS], positions[index * COMPONENTS + 1], positions[index * COMPONENTS + 2])
     var nearest = Float.POSITIVE_INFINITY
+    var frontFacing = false
     for (triangle in 0 until geometry.surfaceTriangleCount) {
         val offset = triangle * COMPONENTS
         val a = vertex(geometry.indices[offset])
         val edge1 = vertex(geometry.indices[offset + 1]) - a
         val edge2 = vertex(geometry.indices[offset + 2]) - a
         val t = triangleHit(near, direction, a, edge1, edge2) ?: continue
-        if (t in 0f..1f && t < nearest) nearest = t
+        if (t in 0f..1f && t < nearest) {
+            nearest = t
+            frontFacing = edge1.dot(direction.cross(edge2)) > 0f
+        }
     }
-    if (!nearest.isFinite()) return null
+    if (!nearest.isFinite() || !frontFacing) return null
     return geometry.transform.coordinate(near.x + direction.x * nearest, near.z + direction.z * nearest)
 }
 
-/** Möller–Trumbore barycentric intersection, restricted to the top-facing side of the surface. */
+/** Möller–Trumbore barycentric intersection, accepting either side of the surface. */
 private fun triangleHit(near: Vec3, direction: Vec3, a: Vec3, edge1: Vec3, edge2: Vec3): Float? {
     val cross = direction.cross(edge2)
     val determinant = edge1.dot(cross)
-    if (determinant <= HIT_EPSILON) return null
+    if (abs(determinant) <= HIT_EPSILON) return null
     val fromA = near - a
     val u = fromA.dot(cross) / determinant
     val q = fromA.cross(edge1)

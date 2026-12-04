@@ -227,6 +227,7 @@ private fun rememberTableBuild(
             value = TableBuild.Empty
             return@produceState
         }
+        value = TableBuild.Loading
         val http = HttpClient()
         value =
             try {
@@ -289,7 +290,7 @@ private fun TableScene(
     val autoPlace = remember(context) { opensArTableAtLaunch(context) && Log.isLoggable("MeshArPlace", Log.DEBUG) }
     val link = remember(parts, picked, labels) { linkFor(parts, picked, labels) }
     val linkInstance =
-        remember(modelLoader, link) { link?.let { modelLoader.createModelInstance(ByteBuffer.wrap(it.glb)) } }
+        remember(modelLoader, link) { link?.glb?.let { modelLoader.createModelInstance(ByteBuffer.wrap(it)) } }
     DisposableEffect(linkInstance) { onDispose { linkInstance?.let { modelLoader.destroyModel(it.model) } } }
     // A long press on the ground stands a relay there that is only being considered, and checks it against every node.
     var relayAt by remember(parts) { mutableStateOf<LatLon?>(null) }
@@ -379,7 +380,7 @@ private fun TableScene(
             rememberOnGestureListener(
                 onSingleTapConfirmed = { event, _ ->
                     val frame = latestFrame?.takeIf { isTracking } ?: return@rememberOnGestureListener
-                    val chip = if (placed) chipAt(frame, chipNodes, event.x, event.y, viewport) else null
+                    val chip = if (placed) chipAt(frame, chipNodes, event.x, event.y, viewport, picked) else null
                     if (chip != null) {
                         picked = if (picked.size == 1 && picked[0] != chip) picked + chip else listOf(chip)
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -450,8 +451,8 @@ private fun TableScene(
                                         cameraPositionProvider = { cameraNode.worldPosition },
                                     )
                                 }
-                                if (link != null && linkInstance != null) {
-                                    ModelNode(modelInstance = linkInstance)
+                                if (link != null) {
+                                    linkInstance?.let { ModelNode(modelInstance = it) }
                                     BillboardNode(
                                         bitmap = link.panel,
                                         widthMeters = PANEL_WIDTH,
@@ -707,7 +708,7 @@ fun opensArTableAtLaunch(context: Context): Boolean =
     context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0 && Log.isLoggable("MeshArTable", Log.DEBUG)
 
 /** A link being checked: its rod on the ground, its side view over the middle. */
-private class TableLink(val glb: ByteArray, val panel: Bitmap, val above: Vec3)
+private class TableLink(val glb: ByteArray?, val panel: Bitmap, val above: Vec3)
 
 private fun linkFor(parts: TableParts, picked: List<Long>, labels: LinkPanelText): TableLink? {
     val markers = picked.mapNotNull(parts.markers::get)
@@ -715,7 +716,7 @@ private fun linkFor(parts: TableParts, picked: List<Long>, labels: LinkPanelText
     val (a, b) = markers
     val profile =
         linkProfile(parts.geometry, a.node.coordinate, b.node.coordinate, mastOf(a), mastOf(b), DEFAULT_FREQUENCY_MHZ)
-    val glb = terrainGlb(linkMeshData(a.top, b.top, profile), whitePng(), "image/png")
+    val glb = linkMeshData(profile)?.let { terrainGlb(it, whitePng(), "image/png") }
     val panel = LinkPanel.draw(a.node.shortName, b.node.shortName, profile, labels)
     val above = Vec3((a.top.x + b.top.x) / 2, max(a.top.y, b.top.y) + PANEL_LIFT, (a.top.z + b.top.z) / 2)
     return TableLink(glb, panel, above)
@@ -792,7 +793,14 @@ private fun defaultLink(parts: TableParts): List<Long> {
  * The chip under a tap, by where each chip is on screen this frame: a billboard is a few millimeters of quad, too thin
  * a target for a ray, so the nearest within a finger's reach wins.
  */
-private fun chipAt(frame: Frame, chips: Map<Long, Node>, x: Float, y: Float, viewport: IntSize): Long? {
+private fun chipAt(
+    frame: Frame,
+    chips: Map<Long, Node>,
+    x: Float,
+    y: Float,
+    viewport: IntSize,
+    picked: List<Long>,
+): Long? {
     if (viewport == IntSize.Zero) return null
     val view = FloatArray(16)
     val projection = FloatArray(16)
@@ -801,8 +809,7 @@ private fun chipAt(frame: Frame, chips: Map<Long, Node>, x: Float, y: Float, vie
     frame.camera.getProjectionMatrix(projection, 0, 0.05f, 100f)
     android.opengl.Matrix.multiplyMM(viewProjection, 0, projection, 0, view, 0)
     val clip = FloatArray(4)
-    var best: Long? = null
-    var bestDistance = TAP_REACH_PX * TAP_REACH_PX
+    val distances = mutableListOf<Pair<Long, Float>>()
     for ((id, node) in chips.filterValues { !it.isDestroyed && it.isVisible }) {
         val p = node.worldPosition
         android.opengl.Matrix.multiplyMV(clip, 0, viewProjection, 0, floatArrayOf(p.x, p.y, p.z, 1f), 0)
@@ -810,12 +817,9 @@ private fun chipAt(frame: Frame, chips: Map<Long, Node>, x: Float, y: Float, vie
         val sx = (clip[0] / clip[3] + 1f) / 2f * viewport.width
         val sy = (1f - clip[1] / clip[3]) / 2f * viewport.height
         val d = (sx - x) * (sx - x) + (sy - y) * (sy - y)
-        if (d < bestDistance) {
-            bestDistance = d
-            best = id
-        }
+        distances += id to d
     }
-    return best
+    return nearestChip(distances, picked, TAP_REACH_PX * TAP_REACH_PX)
 }
 
 /** `log.tag.MeshArLink DEBUG`, on top of the table hook, opens with a link already checked. */

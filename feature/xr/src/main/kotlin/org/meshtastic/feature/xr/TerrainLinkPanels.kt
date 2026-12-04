@@ -39,6 +39,7 @@ import org.meshtastic.core.resources.xr_link_clear
 import org.meshtastic.core.resources.xr_link_details
 import org.meshtastic.core.resources.xr_link_marginal
 import org.meshtastic.core.resources.xr_link_title
+import org.meshtastic.core.resources.xr_link_unknown
 import org.meshtastic.core.resources.xr_relay_details
 import org.meshtastic.core.resources.xr_relay_title
 import kotlin.math.max
@@ -72,6 +73,7 @@ internal fun linkPanelText(units: ContourUnits?): LinkPanelText = LinkPanelText(
         stringResource(Res.string.xr_link_clear),
         stringResource(Res.string.xr_link_marginal),
         stringResource(Res.string.xr_link_blocked),
+        stringResource(Res.string.xr_link_unknown),
     ),
     stringResource(Res.string.xr_link_title),
     stringResource(Res.string.xr_link_details),
@@ -125,7 +127,13 @@ internal object RelayPanel {
                 width - 320f,
                 name,
             )
-            canvas.drawText(labels.distance(profile.distanceMeters), width - 200f, y, sub)
+            val detail =
+                if (profile.hasTerrain) {
+                    labels.distance(profile.distanceMeters)
+                } else {
+                    labels.verdicts[LinkVerdict.Unknown.ordinal]
+                }
+            canvas.drawFittedText(detail, width - 220f, y, 184f, sub)
         }
         return bitmap
     }
@@ -187,6 +195,9 @@ internal object LinkPanel {
         val badgeWidth = badgeText.measureText(label) + 40f
         canvas.drawRoundRect(RectF(WIDTH - 36f - badgeWidth, 40f, WIDTH - 36f, 88f), 24f, 24f, badge)
         canvas.drawText(label, WIDTH - 16f - badgeWidth, 75f, badgeText)
+
+        // Synthetic fallback ground cannot support a profile chart or clearance verdict.
+        if (!profile.hasTerrain) return bitmap
 
         // The chart: meters up the side, the link along the bottom.
         val left = 36f

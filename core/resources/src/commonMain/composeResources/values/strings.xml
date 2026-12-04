@@ -2668,6 +2668,7 @@
     <string name="xr_link_details">%1$s · assumed %2$s MHz · estimated antenna heights</string>
     <string name="xr_link_marginal">Fresnel zone partly blocked</string>
     <string name="xr_link_title">%1$s → %2$s</string>
+    <string name="xr_link_unknown">Elevation unavailable</string>
     <string name="xr_relay_details">%1$s mast · assumed %2$s MHz · long-press to move</string>
     <string name="xr_relay_title">Relay here sees %1$d of %2$d</string>
     <string name="xr_table_gestures">Tap a surface to place. Pinch to resize, drag to turn. Tap two node labels to check a link; long-press the terrain to plan a relay.</string>

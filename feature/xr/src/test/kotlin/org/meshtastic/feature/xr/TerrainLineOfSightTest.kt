@@ -134,10 +134,79 @@ class TerrainLineOfSightTest {
         assertNull(terrainHit(terrain, Vec3(0f, -1f, 0f), Vec3(0f, 1f, 0f)))
     }
 
-    private fun ground(ridge: Float = 0f): SpatialTerrainGeometry {
+    @Test
+    fun `missing terrain is unknown and never visible but measured flat ground keeps verdicts`() {
+        val missing = ground(coverage = { _, _ -> false })
+        assertEquals(LinkVerdict.Unknown, linkProfile(missing, west, east, 10.0, 10.0, 915.0).verdict)
+        val node = SpatialNodeSnapshot(1, east)
+        val plan =
+            relayPlan(missing, listOf(NodeMarker(node, missing.surfacePosition(east))), west, 10.0, 915.0) { 10.0 }
+        assertEquals(0, plan.seen)
+        assertEquals(LinkVerdict.Unknown, plan.links.single().second.verdict)
+        assertEquals(LinkVerdict.Clear, linkProfile(ground(), west, east, 10.0, 10.0, 915.0).verdict)
+    }
+
+    @Test
+    fun `coverage checks the path and its endpoints without invalidating other links`() {
+        val missingMiddle = ground(coverage = { column, _ -> column != 2 })
+        assertEquals(LinkVerdict.Unknown, linkProfile(missingMiddle, west, east, 10.0, 10.0, 915.0).verdict)
+        val sameSide = LatLon(0.0, -0.004)
+        assertEquals(LinkVerdict.Clear, linkProfile(missingMiddle, west, sameSide, 10.0, 10.0, 915.0).verdict)
+        val missingEnd = ground(coverage = { column, _ -> column != 1 })
+        assertEquals(LinkVerdict.Unknown, linkProfile(missingEnd, west, sameSide, 10.0, 10.0, 915.0).verdict)
+        assertEquals(LinkVerdict.Unknown, linkProfile(missingEnd, west, west, 10.0, 10.0, 915.0).verdict)
+    }
+
+    @Test
+    fun `coincident antennas keep their profile but have no link mesh`() {
+        val profile = linkProfile(ground(), west, west, 2.0, 2.0, 915.0)
+        assertEquals(LinkVerdict.Clear, profile.verdict)
+        assertNull(linkMeshData(profile))
+        assertNotNull(linkMeshData(linkProfile(ground(), west, east, 2.0, 2.0, 915.0)))
+    }
+
+    @Test
+    fun `analysis rods use profile antennas and the terrain vertical transform`() {
+        val terrain = ground(ridge = 10f)
+        val profile = linkProfile(terrain, west, east, 2.0, 2.0, 915.0)
+        assertEquals(LinkVerdict.Blocked, profile.verdict)
+        assertEquals(terrain.transform.height(profile.samples.first().line), profile.from.y)
+        assertEquals(terrain.transform.height(profile.samples.last().line), profile.to.y)
+        val mesh = assertNotNull(linkMeshData(profile))
+        assertTrue(
+            mesh.positions.filterIndexed { i, _ -> i % 3 == 1 }.all { it < terrain.groundHeight(LatLon(0.0, 0.0)) },
+        )
+        val node = SpatialNodeSnapshot(1, east)
+        val plan = relayPlan(terrain, listOf(NodeMarker(node, terrain.surfacePosition(east))), west, 7.0, 915.0) { 2.0 }
+        assertEquals(terrain.transform.height(7.0), plan.top.y, 1e-6f)
+        assertEquals(plan.top, plan.links.single().second.from)
+        assertEquals(profile.to, plan.links.single().second.to)
+        assertTrue(relayMeshData(plan).vertexCount > 0)
+    }
+
+    @Test
+    fun `a nearer back face prevents a relay hitting the farther side of a valley`() {
+        val size = 5
+        val heights = FloatArray(size * size) { kotlin.math.abs(it % size - 2) * 100f }
+        val grid = SpatialHeightGrid(size, size, heights, BooleanArray(heights.size) { true }, 0f, 200f)
+        val frame = SpatialFrame(GeoBounds(south = -0.01, west = -0.01, north = 0.01, east = 0.01))
+        val terrain = SpatialTerrainGeometry(grid, SpatialModelTransform(frame, 0.0, 200.0, verticalExaggeration = 3.0))
+        assertNull(terrainHit(terrain, Vec3(-0.4f, 0.1f, 0f), Vec3(0.4f, 0.1f, 0f)))
+        assertNotNull(terrainHit(terrain, Vec3(0f, 0.1f, 0f), Vec3(0.4f, 0.1f, 0f)))
+    }
+
+    private fun ground(ridge: Float = 0f, coverage: (Int, Int) -> Boolean = { _, _ -> true }): SpatialTerrainGeometry {
         val size = 5
         val heights = FloatArray(size * size) { if (it % size == size / 2) ridge else 0f }
-        val grid = SpatialHeightGrid(size, size, heights, BooleanArray(size * size) { true }, 0f, ridge)
+        val grid =
+            SpatialHeightGrid(
+                size,
+                size,
+                heights,
+                BooleanArray(size * size) { coverage(it % size, it / size) },
+                0f,
+                ridge,
+            )
         val frame = SpatialFrame(GeoBounds(south = -0.01, west = -0.01, north = 0.01, east = 0.01))
         return SpatialTerrainGeometry(
             grid,

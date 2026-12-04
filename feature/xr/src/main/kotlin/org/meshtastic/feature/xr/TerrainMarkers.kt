@@ -49,6 +49,12 @@ internal class NodeMarker(val node: SpatialNodeSnapshot, val foot: Vec3) {
         }
 }
 
+/** On a tied tap, prefer an unpicked label so colocated nodes can form a link. */
+internal fun nearestChip(distances: List<Pair<Long, Float>>, picked: List<Long>, reachSquared: Float): Long? = distances
+    .filter { it.second < reachSquared }
+    .minWithOrNull(compareBy<Pair<Long, Float>> { it.second }.thenBy { it.first in picked })
+    ?.first
+
 /** The nodes inside [circle], standing on [geometry]'s ground. */
 internal fun nodeMarkers(
     geometry: SpatialTerrainGeometry,
