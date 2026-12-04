@@ -82,7 +82,7 @@ import org.meshtastic.proto.SharedContact
  * @param isContactContext Hint to customize UI strings for contact importing context.
  * @param importKind What is being imported, which picks the UI strings. Derived from [isContactContext] by default.
  * @param testTag Optional test tag for UI testing.
- * @param showOnTv Keeps the button on a TV, where it is hidden by default; for the one screen with no other way in.
+ * @param showOnTv Keeps the button on a TV, where it is hidden by default; for a screen with no other way in.
  * @param importDialog Composable to display the import dialog. Defaults to [SharedContactImportDialog].
  */
 @Suppress("LongMethod")

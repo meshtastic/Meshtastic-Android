@@ -233,6 +233,7 @@ fun ChannelScreen(
                         viewModel.requestChannelUrl(url) { scope.launch { showToast(Res.string.channel_invalid) } }
                     },
                     isContactContext = false,
+                    showOnTv = true,
                 )
             }
         },
