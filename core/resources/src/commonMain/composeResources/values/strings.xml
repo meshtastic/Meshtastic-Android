@@ -2660,14 +2660,25 @@
     <string name="write_nfc_success">Written to tag</string>
     <string name="write_nfc_text">Hold a writable NFC tag against the back of your phone.</string>
     <!-- XR -->
+    <string name="xr_ar_unavailable">AR is unavailable. Check that Google Play Services for AR is installed and the camera is available.</string>
     <string name="xr_full_space">Full Space</string>
     <string name="xr_home_space">Home Space</string>
+    <string name="xr_link_blocked">No line of sight</string>
+    <string name="xr_link_clear">Clear</string>
+    <string name="xr_link_details">%1$s · assumed %2$s MHz · estimated antenna heights</string>
+    <string name="xr_link_marginal">Fresnel zone partly blocked</string>
+    <string name="xr_link_title">%1$s → %2$s</string>
+    <string name="xr_link_unknown">Elevation unavailable</string>
+    <string name="xr_relay_details">%1$s mast · assumed %2$s MHz · long-press to move</string>
+    <string name="xr_relay_title">Relay here sees %1$d of %2$d</string>
+    <string name="xr_table_gestures">Tap a surface to place. Pinch to resize, drag to turn. Tap two node labels to check a link; long-press the terrain to plan a relay.</string>
     <string name="xr_terrain_buildings">Buildings</string>
     <string name="xr_terrain_empty">No nodes with a position yet, so there is no area to show.</string>
     <string name="xr_terrain_flat">No terrain data for this area, so the ground is flat.</string>
     <string name="xr_terrain_layer_elevation">Elevation</string>
     <string name="xr_terrain_loading">Building the terrain…</string>
     <string name="xr_terrain_map">3D map</string>
+    <string name="xr_terrain_on_desk">View on your desk</string>
     <string name="xr_terrain_unavailable">The terrain could not be loaded. Check the connection and try again.</string>
     <string name="xr_terrain_zoom">Zoom</string>
     <string name="you">You</string>
