@@ -510,7 +510,12 @@ fun ConnectionsScreen(
         },
         floatingActionButton = {
             onConnectCode?.let {
-                MeshtasticImportFAB(onImport = it, importKind = ImportKind.ConnectCode, testTag = "connect_code_fab")
+                MeshtasticImportFAB(
+                    onImport = it,
+                    importKind = ImportKind.ConnectCode,
+                    testTag = "connect_code_fab",
+                    showOnTv = true,
+                )
             }
         },
     ) { paddingValues ->

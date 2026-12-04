@@ -44,6 +44,15 @@ class StoreScreenshots {
     private val appId = requireNotNull(arguments.getString("targetAppId")) { "targetAppId argument missing" }
     private val flavor = requireNotNull(arguments.getString("flavor")) { "flavor argument missing" }
 
+    // "phone" (the default) captures the three phone and tablet surfaces; "tv" captures the TV surface, which needs an
+    // Android TV image because the app's TV mode keys off FEATURE_LEANBACK.
+    private val formFactorGroup = arguments.getString("formFactors") ?: PHONE_GROUP
+    private val formFactors =
+        FormFactor.entries
+            .filter { it.group == formFactorGroup }
+            .also { require(it.isNotEmpty()) { "unknown formFactors $formFactorGroup" } }
+    private val isTv = formFactorGroup == TV_GROUP
+
     // Shared media storage: the one app directory the shell user can read, so [save] can copy out of it.
     @Suppress("DEPRECATION")
     private val mediaDir = InstrumentationRegistry.getInstrumentation().context.externalMediaDirs.first()
@@ -54,27 +63,31 @@ class StoreScreenshots {
         Configurator.getInstance().setWaitForIdleTimeout(0)
         prepareDevice()
         try {
-            FormFactor.entries.forEach { formFactor ->
+            formFactors.forEach { formFactor ->
                 shell("wm size ${formFactor.widthPx}x${formFactor.heightPx}")
                 shell("wm density ${formFactor.densityDpi}")
-                cleanStatusBar()
+                if (!isTv) cleanStatusBar()
                 connectToShowcase()
                 Shot.entries.forEach { shot -> capture(formFactor, shot) }
             }
         } finally {
             shell("wm size reset")
             shell("wm density reset")
-            demo("exit")
-            shell("pm enable $LAUNCHER")
+            if (!isTv) {
+                demo("exit")
+                shell("pm enable $LAUNCHER")
+            }
         }
     }
 
     /**
      * No system dialog over a stalled launcher on a cold, software-rendered emulator, and no launcher at all: on a
-     * large screen its taskbar would sit along the bottom of every shot.
+     * large screen its taskbar would sit along the bottom of every shot. A TV has neither the Pixel Launcher nor a
+     * SystemUI status bar, so only the dialog setting applies there.
      */
     private fun UiAutomatorTestScope.prepareDevice() {
         shell("settings put global hide_error_dialogs 1")
+        if (isTv) return
         shell("pm disable-user --user 0 $LAUNCHER")
         shell("settings put global sysui_demo_allowed 1")
         // SystemUI reads the setting asynchronously; a demo command sent before it has is dropped.
@@ -124,15 +137,20 @@ class StoreScreenshots {
     }
 
     private fun UiAutomatorTestScope.capture(formFactor: FormFactor, shot: Shot) {
+        val path = shot.tvPath.takeIf { isTv } ?: shot.path
         if (shot.readFirst) {
             // A thread with unread messages opens at the first of them, behind a "new messages below" divider and a
-            // jump-to-latest pill. Opening it once marks it read; the capture then opens it at the latest message.
-            open(shot.path)
-            SystemClock.sleep(READ_WARM_UP_MS)
-            open(Shot.Nodes.path)
-            SystemClock.sleep(READ_WARM_UP_MS)
+            // jump-to-latest pill. Opening it marks read only what the pane shows, so the newest message stays unread
+            // while a short pane cannot show it; each further open credits the rest. The capture then opens it at the
+            // latest message.
+            repeat(if (isTv) TV_READ_WARM_UP_PASSES else 1) {
+                open(path)
+                SystemClock.sleep(READ_WARM_UP_MS)
+                open(Shot.Nodes.path)
+                SystemClock.sleep(READ_WARM_UP_MS)
+            }
         }
-        if (shot.waitsForMapDrawn) openAndAwaitMapDrawn(shot) else open(shot.path)
+        if (shot.waitsForMapDrawn) openAndAwaitMapDrawn(path) else open(path)
         SystemClock.sleep(shot.minimumWaitMs)
         val stable =
             waitForStableInActiveWindow(
@@ -154,16 +172,16 @@ class StoreScreenshots {
      * Waits for the map to log that its tiles are drawn: Google Maps' onMapLoaded, MapLibre's first idle. The stability
      * check after it still covers the camera settling on the mesh.
      */
-    private fun UiAutomatorTestScope.openAndAwaitMapDrawn(shot: Shot) {
+    private fun UiAutomatorTestScope.openAndAwaitMapDrawn(path: String) {
         // A time boundary, not a line count: logcat is a ring buffer and older matches rotate out.
         val since = System.currentTimeMillis().let { "%d.%03d".format(it / MILLIS_PER_SECOND, it % MILLIS_PER_SECOND) }
-        open(shot.path)
+        open(path)
         val deadline = SystemClock.uptimeMillis() + MAP_DRAWN_TIMEOUT_MS
         while (SystemClock.uptimeMillis() < deadline) {
             if (MAP_DRAWN_MESSAGE in shell("logcat -d -T $since -s $MAP_DRAWN_TAG")) return
             SystemClock.sleep(POLL_MS)
         }
-        Log.w(TAG, "${shot.fileName} never logged $MAP_DRAWN_TAG; capturing after the timeout")
+        Log.w(TAG, "$path never logged $MAP_DRAWN_TAG; capturing after the timeout")
     }
 
     /** Launches through the debug build's shell-only alias, the one launch the app honours the switches on. */
@@ -197,12 +215,21 @@ class StoreScreenshots {
 
     private fun AccessibilityNodeInfo.hasText(value: String) = text?.toString() == value
 
-    /** The three surfaces `fastlane supply` uploads, at the sizes the store asks for. */
+    /**
+     * The surfaces `fastlane supply` uploads, at the sizes the store asks for; the TV one is captured on its own image.
+     */
     @Suppress("detekt:MagicNumber")
-    private enum class FormFactor(val folder: String, val widthPx: Int, val heightPx: Int, val densityDpi: Int) {
+    private enum class FormFactor(
+        val folder: String,
+        val widthPx: Int,
+        val heightPx: Int,
+        val densityDpi: Int,
+        val group: String = PHONE_GROUP,
+    ) {
         Phone("phoneScreenshots", 1080, 1920, 400),
         SevenInch("sevenInchScreenshots", 1080, 1920, 288),
         TenInch("tenInchScreenshots", 2560, 1440, 320),
+        Tv("tvScreenshots", 1920, 1080, 320, TV_GROUP),
     }
 
     /** The five listing shots, named as fastlane lays them out. The map waits for its tiles before it settles. */
@@ -214,10 +241,14 @@ class StoreScreenshots {
         val stableIntervalMs: Long = 2_000,
         val readFirst: Boolean = false,
         val waitsForMapDrawn: Boolean = false,
+        /** Replaces [path] on the TV surface, where the two panes are wide enough to fill with a detail page. */
+        val tvPath: String? = null,
     ) {
         // The primary channel's contact key, raw: `am start` takes it literally and Uri.parse accepts the caret.
         Messages("1_messages", "messages/0^all", readFirst = true),
-        Nodes("2_nodes", "nodes"),
+
+        // The TV list-detail would leave its right pane empty at the bare list; Ridge Top is already shot 4.
+        Nodes("2_nodes", "nodes", tvPath = "nodes/$SUMMIT_SOLAR_NUM"),
         Map("3_map", "map", stableTimeoutMs = 120_000, stableIntervalMs = 8_000, waitsForMapDrawn = true),
         NodeDetail("4_node_detail", "nodes/$RIDGE_TOP_NUM"),
         Channels("5_channels", "channels"),
@@ -225,6 +256,10 @@ class StoreScreenshots {
 
     private companion object {
         const val TAG = "StoreScreenshots"
+
+        /** The `formFactors` instrumentation argument: the phone and tablet surfaces, or the TV one. */
+        const val PHONE_GROUP = "phone"
+        const val TV_GROUP = "tv"
 
         /** Where the captures are left for `adb pull`: a folder per flavor, laid out as fastlane's `images/`. */
         const val DEVICE_OUTPUT = "/data/local/tmp/store-screenshots"
@@ -236,6 +271,9 @@ class StoreScreenshots {
         /** Ridge Top, the showcase's router with a full detail page. */
         const val RIDGE_TOP_NUM = 0xe1e22a35.toInt()
 
+        /** Summit Solar, a router with environment readings, for the TV nodes shot. */
+        const val SUMMIT_SOLAR_NUM = 0x13f09802
+
         const val TRUST_DIALOG_TITLE = "Connect to this device?"
         const val TRUST_DIALOG_CONFIRM = "Connect"
         const val ONBOARDING_START = "Get started"
@@ -246,6 +284,9 @@ class StoreScreenshots {
         const val DEMO_BURSTS = 2
 
         const val READ_WARM_UP_MS = 3_000L
+
+        // The thread opens VISIBLE_CONTEXT_COUNT - 1 messages short of the newest, so a second open clears the rest.
+        const val TV_READ_WARM_UP_PASSES = 2
 
         /** Logged by both flavors' maps (MapView.kt, MeshMap.kt) once the tiles are drawn. */
         const val MAP_DRAWN_TAG = "MapDrawn"

@@ -98,9 +98,11 @@ adb pull /data/local/tmp/store-screenshots/fdroid/. fastlane/metadata/android/en
 | `phoneScreenshots/` | 1080×1920 @400 dpi | compact: bottom navigation bar | `fastlane supply` |
 | `sevenInchScreenshots/` | 1080×1920 @288 dpi | medium: navigation rail, one pane | `fastlane supply` |
 | `tenInchScreenshots/` | 2560×1440 @320 dpi | expanded: rail, list beside detail | `fastlane supply` |
+| `tvScreenshots/` | 1920×1080 @320 dpi | TV mode (D-pad), google flavor on an Android TV image only | `fastlane supply` |
+| `tvBanner.png` (committed, 1280×720) | 1280×720 | the launcher banner | `fastlane supply` |
 | `desktopApp/packaging/linux/screenshots/` | 1280×800 | expanded: rail, list beside detail | Flathub, through the release assets `metainfo.xml` names |
 
-`.github/workflows/store-screenshots.yml` runs both on hosted runners, each Android flavor in its own job on its own emulator through `store-screenshots/capture-android.sh` (google for the Play listing, fdroid for the committed tree), on every internal release, on demand, and on pull requests that touch the renderer or the showcase mesh. The release pipeline attaches the captures to the release, publishes the Play listing from them on production, and opens a self-merging PR that writes the fdroid and desktop sets back here (`RELEASE_PROCESS.md`).
+`.github/workflows/store-screenshots.yml` runs both on hosted runners, each Android flavor in its own job on its own emulator through `store-screenshots/capture-android.sh` (google for the Play listing, fdroid for the committed tree), plus a `google-tv` job on an Android TV image (`capture-android.sh google out tv`, the `formFactors` instrumentation argument) because TV mode keys off `FEATURE_LEANBACK`, on every internal release, on demand, and on pull requests that touch the renderer or the showcase mesh. The release pipeline attaches the captures to the release, publishes the Play listing from them on production, and opens a self-merging PR that writes the fdroid and desktop sets back here (`RELEASE_PROCESS.md`).
 
 ### Baseline Profile / startup performance
 
