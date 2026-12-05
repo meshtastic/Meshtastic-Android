@@ -70,13 +70,16 @@ import org.meshtastic.core.resources.firmware_update_no_device
 import org.meshtastic.core.resources.firmware_update_unknown_hardware
 import org.meshtastic.core.testing.FakeBluetoothRepository
 import org.meshtastic.core.testing.FakeNodeRepository
+import org.meshtastic.core.testing.FakeRadioConfigRepository
 import org.meshtastic.core.testing.FakeRadioController
 import org.meshtastic.core.testing.FakeUiPrefs
 import org.meshtastic.core.testing.TestDataFactory
 import org.meshtastic.feature.firmware.ota.UpdateEvent
 import org.meshtastic.feature.firmware.ota.UpdateFailure
 import org.meshtastic.feature.firmware.ota.dfu.DfuException
+import org.meshtastic.proto.Config
 import org.meshtastic.proto.DeviceMetadata
+import org.meshtastic.proto.LocalConfig
 import org.meshtastic.sdk.ConnectionState
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -112,6 +115,7 @@ class FirmwareUpdateViewModelTest {
     private val analytics: PlatformAnalytics = mock(MockMode.autofill)
     private val bluetoothRepository = FakeBluetoothRepository()
     private val radioOperationLock = RadioOperationLock()
+    private val radioConfigRepository = FakeRadioConfigRepository()
 
     private lateinit var viewModel: FirmwareUpdateViewModel
 
@@ -181,6 +185,7 @@ class FirmwareUpdateViewModelTest {
         bluetoothRepository,
         firmwareUpdateStatusRepository,
         FakeUiPrefs(),
+        radioConfigRepository,
     )
 
     private val firmwareUpdateStatusRepository = FirmwareUpdateStatusRepository()
@@ -1143,8 +1148,8 @@ class FirmwareUpdateViewModelTest {
         assertFalse(after.maintenance.showBootloaderUpgrade)
     }
 
-    @Test
-    fun `the BLE bootloader upgrade action hands the offered package to the manager`() = runTest {
+    /** A RAK4631 over BLE on bootloader 0.9.2, which the 2.6.0 BLE bootloader package covers. */
+    private fun useRak4631WithBleBootloaderPackage() {
         val hardware =
             DeviceHardware(
                 hwModel = 1,
@@ -1175,6 +1180,11 @@ class FirmwareUpdateViewModelTest {
             TestDataFactory.createTestNode(num = 123, userId = "!1234abcd")
                 .copy(metadata = DeviceMetadata.Builder().bootloader_version(0x000902).build()),
         )
+    }
+
+    @Test
+    fun `the BLE bootloader upgrade action hands the offered package to the manager`() = runTest {
+        useRak4631WithBleBootloaderPackage()
         // The radio runs the alpha while the Stable chip is selected: the upgrade must put the alpha back.
         val stable = FirmwareRelease(id = "v2.8.6.a1b2c3d", releaseType = FirmwareReleaseType.STABLE)
         val alpha = FirmwareRelease(id = "v2.8.7.e4f5a6b", releaseType = FirmwareReleaseType.ALPHA)
@@ -1207,6 +1217,47 @@ class FirmwareUpdateViewModelTest {
         assertEquals("wiscore_rak4631_board_bootloader-2.6.0_s140_6.1.1.zip", requested?.fileName)
         assertEquals(alpha, reinstalled)
         assertEquals(FirmwareReleaseType.ALPHA.name, recorded?.releaseType)
+    }
+
+    private fun pairing(mode: Config.BluetoothConfig.PairingMode) = radioConfigRepository.setLocalConfigDirect(
+        LocalConfig.Builder().bluetooth(Config.BluetoothConfig.Builder().enabled(true).mode(mode).build()).build(),
+    )
+
+    @Test
+    fun `an nRF52 paired with No PIN is offered no BLE update until PIN pairing is on`() = runTest {
+        useRak4631WithBleBootloaderPackage()
+        val stable = FirmwareRelease(id = "v2.8.6.a1b2c3d", releaseType = FirmwareReleaseType.STABLE)
+        every { firmwareReleaseRepository.stableRelease } returns flowOf(stable)
+        nodeRepository.setMyNodeInfo(
+            TestDataFactory.createMyNodeInfo(myNodeNum = 123, firmwareVersion = "2.8.6.a1b2c3d", pioEnv = "rak4631"),
+        )
+        pairing(Config.BluetoothConfig.PairingMode.NO_PIN)
+        viewModel = createViewModel()
+        advanceUntilIdle()
+
+        val blocked = assertIs<FirmwareUpdateState.Ready>(viewModel.state.value)
+        assertTrue(blocked.blePairingNeedsPin)
+        assertNull(blocked.bleBootloaderUpgrade)
+        viewModel.startUpdate()
+        advanceUntilIdle()
+        verifySuspend(VerifyMode.not) { firmwareUpdateManager.startUpdate(any(), any(), any(), any()) }
+
+        pairing(Config.BluetoothConfig.PairingMode.FIXED_PIN)
+        advanceUntilIdle()
+
+        val unblocked = assertIs<FirmwareUpdateState.Ready>(viewModel.state.value)
+        assertFalse(unblocked.blePairingNeedsPin)
+        assertNotNull(unblocked.bleBootloaderUpgrade)
+    }
+
+    @Test
+    fun `an ESP32 paired with No PIN still updates over BLE`() = runTest {
+        every { radioPrefs.devAddr } returns MutableStateFlow("x1234abcd")
+        pairing(Config.BluetoothConfig.PairingMode.NO_PIN)
+        viewModel = createViewModel()
+        advanceUntilIdle()
+
+        assertFalse(assertIs<FirmwareUpdateState.Ready>(viewModel.state.value).blePairingNeedsPin)
     }
 
     @Test

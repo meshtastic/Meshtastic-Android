@@ -66,6 +66,7 @@ import org.meshtastic.core.repository.MaintenanceUf2Repository
 import org.meshtastic.core.repository.NodeRepository
 import org.meshtastic.core.repository.NodeRestartTracker
 import org.meshtastic.core.repository.PlatformAnalytics
+import org.meshtastic.core.repository.RadioConfigRepository
 import org.meshtastic.core.repository.RadioController
 import org.meshtastic.core.repository.RadioPrefs
 import org.meshtastic.core.repository.UiPrefs
@@ -105,6 +106,7 @@ import org.meshtastic.core.resources.firmware_update_unknown_error
 import org.meshtastic.core.resources.firmware_update_unknown_hardware
 import org.meshtastic.core.resources.firmware_update_unsupported_update_method
 import org.meshtastic.core.resources.unknown
+import org.meshtastic.proto.Config
 import org.meshtastic.sdk.AdminResult
 import org.meshtastic.sdk.ConnectionState
 import kotlin.time.Duration.Companion.seconds
@@ -148,6 +150,7 @@ class FirmwareUpdateViewModel(
     private val bluetoothRepository: BluetoothRepository,
     private val firmwareUpdateStatusRepository: FirmwareUpdateStatusRepository,
     private val uiPrefs: UiPrefs,
+    private val radioConfigRepository: RadioConfigRepository,
 ) : ViewModel() {
 
     /** The USB maintenance sequence's hold on the radio. Spans several passes, so it cannot use `withOperation`. */
@@ -456,12 +459,23 @@ class FirmwareUpdateViewModel(
                     } else {
                         firmwareReleaseRepository.getReleaseFlow(type).catch { emit(null) }
                     }
+                // nRF52 firmware puts its DFU service behind MITM in every pairing mode, so a No PIN bond can't
+                // trigger a BLE update. An unset or unknown mode doesn't block.
+                val pairingNeedsPinFlow =
+                    if (offersBleBootloader) {
+                        radioConfigRepository.localConfigFlow
+                            .map { it.bluetooth?.mode == Config.BluetoothConfig.PairingMode.NO_PIN }
+                            .distinctUntilChanged()
+                    } else {
+                        flowOf(false)
+                    }
                 combine(
                     releaseFlow,
                     bootloaderVersionFlow,
                     otherChannel(FirmwareReleaseType.STABLE),
                     otherChannel(FirmwareReleaseType.ALPHA),
-                ) { release, bootloaderVersion, stable, alpha ->
+                    pairingNeedsPinFlow,
+                ) { release, bootloaderVersion, stable, alpha, pairingNeedsPin ->
                     fun channel(type: FirmwareReleaseType, other: FirmwareRelease?) =
                         if (type == selectedType) release else other
                     val reinstall =
@@ -471,9 +485,11 @@ class FirmwareUpdateViewModel(
                             alpha = channel(FirmwareReleaseType.ALPHA, alpha),
                             nightly = release.takeIf { selectedType == FirmwareReleaseType.NIGHTLY },
                         )
-                    Triple(release, bootloaderVersion, reinstall)
+                    ReleaseInputs(release, bootloaderVersion, reinstall, pairingNeedsPin)
                 }
-                    .collectLatest { (release, bootloaderVersion, reinstall) ->
+                    .collectLatest { inputs ->
+                        val (release, bootloaderVersion, reinstall) = inputs
+                        val pairingNeedsPin = inputs.blePairingNeedsPin
                         selectedRelease.value = release
                         val bootloader = bootloaderStatus(bootloaderVersion, maintenanceUf2Manifest)
 
@@ -538,7 +554,9 @@ class FirmwareUpdateViewModel(
                                     updateMethod = firmwareUpdateMethod,
                                     reinstall = reinstall,
                                     bootloader = bootloader,
-                                ),
+                                )
+                                    .takeUnless { pairingNeedsPin },
+                                blePairingNeedsPin = pairingNeedsPin,
                             )
                     }
             }
@@ -621,7 +639,9 @@ class FirmwareUpdateViewModel(
     }
 
     fun startUpdate(wipeDevice: Boolean = false) {
-        val currentState = state.value as? FirmwareUpdateState.Ready ?: return
+        val currentState =
+            (state.value as? FirmwareUpdateState.Ready)?.takeUnless { it.blePairingNeedsPin && !it.isRecovery }
+                ?: return
         val release = currentState.release ?: return
         // Every update starts from a clean slate: an opt-in from an earlier, failed attempt must not carry over.
         pendingFactoryResetAfterUpdate = false
@@ -1741,3 +1761,10 @@ sealed class FirmwareUpdateMethod(val description: StringResource) {
 
     data object Unknown : FirmwareUpdateMethod(Res.string.unknown)
 }
+
+private data class ReleaseInputs(
+    val release: FirmwareRelease?,
+    val bootloaderVersion: Int,
+    val reinstall: FirmwareRelease?,
+    val blePairingNeedsPin: Boolean,
+)

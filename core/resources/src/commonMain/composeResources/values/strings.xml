@@ -870,6 +870,8 @@
     <string name="firmware_update_method_usb">USB File Transfer</string>
     <string name="firmware_update_method_wifi">Wi-Fi OTA</string>
     <string name="firmware_update_missing_target">Firmware target information is unavailable for this device.</string>
+    <string name="firmware_update_needs_pin_text">This radio pairs with No PIN, and its Bluetooth update only works over a PIN-paired connection. Set Bluetooth pairing to Random PIN or Fixed PIN, pair again, then update.</string>
+    <string name="firmware_update_needs_pin_title">Turn on PIN pairing first</string>
     <string name="firmware_update_nightly">Nightly</string>
     <string name="firmware_update_no_device">No device connected</string>
     <string name="firmware_update_node_info_missing">Node user information is missing.</string>

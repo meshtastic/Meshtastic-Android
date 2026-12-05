@@ -63,6 +63,7 @@ import org.meshtastic.core.resources.UiText
 import org.meshtastic.core.resources.firmware_update_extracting
 import org.meshtastic.core.testing.FakeBluetoothRepository
 import org.meshtastic.core.testing.FakeNodeRepository
+import org.meshtastic.core.testing.FakeRadioConfigRepository
 import org.meshtastic.core.testing.FakeRadioController
 import org.meshtastic.core.testing.FakeUiPrefs
 import org.meshtastic.core.testing.TestDataFactory
@@ -185,6 +186,7 @@ class FirmwareUpdateViewModelFileTest {
         FakeBluetoothRepository(),
         firmwareUpdateStatusRepository,
         FakeUiPrefs(),
+        FakeRadioConfigRepository(),
     )
 
     private fun firmwareUri(fileName: String): CommonUri = CommonUri.parse("file:///downloads/$fileName")

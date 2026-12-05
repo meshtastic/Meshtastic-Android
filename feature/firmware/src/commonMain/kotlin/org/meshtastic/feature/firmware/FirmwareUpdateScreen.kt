@@ -134,6 +134,8 @@ import org.meshtastic.core.resources.firmware_update_keep_going
 import org.meshtastic.core.resources.firmware_update_latest
 import org.meshtastic.core.resources.firmware_update_local_file
 import org.meshtastic.core.resources.firmware_update_method_detail
+import org.meshtastic.core.resources.firmware_update_needs_pin_text
+import org.meshtastic.core.resources.firmware_update_needs_pin_title
 import org.meshtastic.core.resources.firmware_update_nightly
 import org.meshtastic.core.resources.firmware_update_rak4631_bootloader_hint
 import org.meshtastic.core.resources.firmware_update_release_notes
@@ -170,6 +172,7 @@ import org.meshtastic.core.resources.img_hw_unknown
 import org.meshtastic.core.resources.learn_more
 import org.meshtastic.core.resources.next
 import org.meshtastic.core.resources.okay
+import org.meshtastic.core.resources.open_bluetooth_settings
 import org.meshtastic.core.resources.save
 import org.meshtastic.core.resources.skip
 import org.meshtastic.core.resources.unknown
@@ -207,7 +210,12 @@ private const val OTAFIX_BOOTLOADER_URL =
 
 @Composable
 @Suppress("LongMethod")
-fun FirmwareUpdateScreen(onNavigateUp: () -> Unit, viewModel: FirmwareUpdateViewModel, modifier: Modifier = Modifier) {
+fun FirmwareUpdateScreen(
+    onNavigateUp: () -> Unit,
+    onOpenBluetoothSettings: () -> Unit,
+    viewModel: FirmwareUpdateViewModel,
+    modifier: Modifier = Modifier,
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val selectedReleaseType by viewModel.selectedReleaseType.collectAsStateWithLifecycle()
     val deviceHardware by viewModel.deviceHardware.collectAsStateWithLifecycle()
@@ -233,7 +241,7 @@ fun FirmwareUpdateScreen(onNavigateUp: () -> Unit, viewModel: FirmwareUpdateView
     }
 
     val actions =
-        remember(viewModel, onNavigateUp) {
+        remember(viewModel, onNavigateUp, onOpenBluetoothSettings) {
             FirmwareUpdateActions(
                 onReleaseTypeSelect = viewModel::setReleaseType,
                 onStartUpdate = viewModel::startUpdate,
@@ -258,6 +266,7 @@ fun FirmwareUpdateScreen(onNavigateUp: () -> Unit, viewModel: FirmwareUpdateView
                 onPlayChirpyHop = { showChirpyHop = true },
                 onDone = { onNavigateUp() },
                 onDismissBootloaderWarning = viewModel::dismissBootloaderWarningForCurrentDevice,
+                onOpenBluetoothSettings = onOpenBluetoothSettings,
             )
         }
 
@@ -568,6 +577,10 @@ private fun ReadyState(
         UnsupportedTransportState()
         return
     }
+    if (state.blePairingNeedsPin && !state.isRecovery) {
+        PinPairingRequiredState(onOpenBluetoothSettings = actions.onOpenBluetoothSettings)
+        return
+    }
 
     var showDisclaimer by remember { mutableStateOf(false) }
     // Deliberately not persisted anywhere: the wipe is an explicit per-update opt-in, never sticky.
@@ -675,6 +688,46 @@ private fun UnsupportedTransportState() {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
+    }
+}
+
+@Composable
+private fun PinPairingRequiredState(onOpenBluetoothSettings: () -> Unit) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Spacer(Modifier.height(16.dp))
+        Icon(
+            MeshtasticIcons.Warning,
+            contentDescription = null,
+            modifier = Modifier.size(48.dp),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(16.dp))
+        Text(
+            stringResource(Res.string.firmware_update_needs_pin_title),
+            style = MaterialTheme.typography.titleMedium,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            stringResource(Res.string.firmware_update_needs_pin_text),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(24.dp))
+        val largeHeight = ButtonDefaults.LargeContainerHeight
+        Button(
+            onClick = onOpenBluetoothSettings,
+            shapes = ButtonDefaults.shapesFor(largeHeight),
+            modifier = Modifier.fillMaxWidth().height(largeHeight),
+        ) {
+            Icon(MeshtasticIcons.Bluetooth, contentDescription = null)
+            Spacer(Modifier.width(8.dp))
+            Text(
+                stringResource(Res.string.open_bluetooth_settings),
+                style = ButtonDefaults.textStyleFor(largeHeight),
+            )
+        }
     }
 }
 

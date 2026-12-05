@@ -45,6 +45,7 @@ import org.meshtastic.core.repository.PlatformAnalytics
 import org.meshtastic.core.repository.RadioPrefs
 import org.meshtastic.core.testing.FakeBluetoothRepository
 import org.meshtastic.core.testing.FakeNodeRepository
+import org.meshtastic.core.testing.FakeRadioConfigRepository
 import org.meshtastic.core.testing.FakeRadioController
 import org.meshtastic.core.testing.FakeUiPrefs
 import org.meshtastic.core.testing.TestDataFactory
@@ -132,6 +133,7 @@ class FirmwareUpdateIntegrationTest {
         FakeBluetoothRepository(),
         FirmwareUpdateStatusRepository(),
         FakeUiPrefs(),
+        FakeRadioConfigRepository(),
     )
 
     @Test

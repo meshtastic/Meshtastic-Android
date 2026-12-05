@@ -70,6 +70,8 @@ sealed interface FirmwareUpdateState {
         val bootloader: BootloaderStatus? = null,
         /** The BLE bootloader upgrade offered; `null` when none is. */
         val bleBootloaderUpgrade: BleBootloaderOffer? = null,
+        /** An nRF52 over BLE whose pairing mode is No PIN: its DFU service refuses the bond, so nothing is offered. */
+        val blePairingNeedsPin: Boolean = false,
     ) : FirmwareUpdateState
 
     /** Firmware file is being downloaded from the release server. */
