@@ -84,7 +84,6 @@ import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.mikepenz.markdown.m3.Markdown
 import kotlinx.coroutines.delay
-import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.common.util.CommonUri
@@ -98,7 +97,7 @@ import org.meshtastic.core.resources.back
 import org.meshtastic.core.resources.cancel
 import org.meshtastic.core.resources.chirpy
 import org.meshtastic.core.resources.dont_show_again_for_device
-import org.meshtastic.core.resources.firmware_maintenance_ble_upgrade_text
+import org.meshtastic.core.resources.firmware_maintenance_ble_upgrade_reinstall_text
 import org.meshtastic.core.resources.firmware_maintenance_bootloader_available
 import org.meshtastic.core.resources.firmware_maintenance_bootloader_installed
 import org.meshtastic.core.resources.firmware_maintenance_bootloader_last_fault
@@ -609,12 +608,18 @@ private fun ReadyState(
         Spacer(Modifier.height(16.dp))
     }
 
-    if (state.bleBootloaderUpgrade != null && !state.isRecovery) {
+    val bleOffer = state.bleBootloaderUpgrade
+    if (bleOffer != null && !state.isRecovery) {
         BootloaderUpgradeCard(
             deviceName = device.displayName,
             latestBootloader = null,
             onBootloaderUpgrade = actions.onBleBootloaderUpgrade,
-            confirmText = Res.string.firmware_maintenance_ble_upgrade_text,
+            confirmMessage =
+            stringResource(
+                Res.string.firmware_maintenance_ble_upgrade_reinstall_text,
+                device.displayName,
+                bleOffer.reinstall.id.removePrefix("v"),
+            ),
         )
         Spacer(Modifier.height(16.dp))
     }
@@ -1038,7 +1043,7 @@ internal fun BootloaderUpgradeCard(
     deviceName: String,
     latestBootloader: String?,
     onBootloaderUpgrade: () -> Unit,
-    confirmText: StringResource = Res.string.firmware_maintenance_upgrade_confirm_text,
+    confirmMessage: String = stringResource(Res.string.firmware_maintenance_upgrade_confirm_text, deviceName),
 ) {
     var showUpgradeConfirmation by rememberSaveable { mutableStateOf(false) }
 
@@ -1046,7 +1051,7 @@ internal fun BootloaderUpgradeCard(
         MeshtasticDialog(
             onDismiss = { showUpgradeConfirmation = false },
             title = stringResource(Res.string.firmware_maintenance_upgrade_confirm_title),
-            message = stringResource(confirmText, deviceName),
+            message = confirmMessage,
             confirmText = stringResource(Res.string.firmware_maintenance_upgrade_bootloader_action),
             onConfirm = {
                 showUpgradeConfirmation = false

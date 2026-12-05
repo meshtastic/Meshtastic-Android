@@ -18,12 +18,17 @@ package org.meshtastic.feature.firmware
 
 import kotlinx.serialization.json.Json
 import org.meshtastic.core.model.DeviceHardware
+import org.meshtastic.core.model.FirmwareRelease
+import org.meshtastic.core.model.FirmwareReleaseType
 import org.meshtastic.core.model.MaintenanceUf2Manifest
 import org.meshtastic.core.model.OtafixBleDfuEntry
 import org.meshtastic.core.model.SoftDeviceVariant
+import org.meshtastic.feature.firmware.ota.UpdateFailure
 import org.meshtastic.feature.firmware.ota.dfu.BootloaderIdentity
 import org.meshtastic.feature.firmware.ota.dfu.DfuException
+import org.meshtastic.feature.firmware.ota.dfu.postSwapFailure
 import org.meshtastic.feature.firmware.ota.dfu.requireBootloaderMatches
+import org.meshtastic.feature.firmware.ota.dfu.requireBootloaderOutdated
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -45,8 +50,19 @@ class BleBootloaderUpgradeGateTest {
                         bleModel = "WisBlock RAK4631",
                         sha256 = "6241730ee6c376ea5907d7cd0a672455528129379baf72936ed395fe64446cbf",
                     ),
+                "rak_wismeshtag" to
+                    OtafixBleDfuEntry(
+                        otafixBoardSlug = "wismesh_tag",
+                        softDevice = "6.1.1",
+                        bleModel = "WisMesh Tag",
+                        sha256 = "fc6f41b43bf46cadcc69c6a98986e289b56d128e72bffea9dd6c11c240c8d3f4",
+                    ),
             ),
         )
+
+    private val stable = FirmwareRelease(id = "v2.8.6.a1b2c3d", releaseType = FirmwareReleaseType.STABLE)
+    private val alpha = FirmwareRelease(id = "v2.8.7.e4f5a6b", releaseType = FirmwareReleaseType.ALPHA)
+    private val nightly = FirmwareRelease(id = "v2.8.8.c7d8e9f", releaseType = FirmwareReleaseType.NIGHTLY)
 
     private val rak4631 =
         DeviceHardware(
@@ -62,12 +78,14 @@ class BleBootloaderUpgradeGateTest {
         bootloader: BootloaderStatus?,
         hardware: DeviceHardware = rak4631,
         method: FirmwareUpdateMethod = FirmwareUpdateMethod.Ble,
-        hasRelease: Boolean = true,
-    ) = bleBootloaderUpgradeFor(manifest, hardware, method, hasRelease, bootloader)
+        reinstall: FirmwareRelease? = stable,
+    ) = bleBootloaderUpgradeFor(manifest, hardware, method, reinstall, bootloader)
 
     @Test
     fun offersThePinnedPackageForAnOlderBootloader() {
-        val zip = assertNotNull(gate(BootloaderStatus(InstalledBootloader.Known(KotlinVersion(2, 5, 0)), latest)))
+        val offer = assertNotNull(gate(BootloaderStatus(InstalledBootloader.Known(KotlinVersion(2, 5, 0)), latest)))
+        assertEquals(stable, offer.reinstall)
+        val zip = offer.asset
         assertEquals("wiscore_rak4631_board_bootloader-2.6.0_s140_6.1.1.zip", zip.fileName)
         assertEquals("${manifest.otafixBase}/${zip.fileName}", zip.url)
         assertEquals("WisBlock RAK4631", zip.bleModel)
@@ -95,8 +113,9 @@ class BleBootloaderUpgradeGateTest {
     }
 
     @Test
-    fun hiddenWhenTheDeviceReportsNoBootloaderVersion() {
-        assertNull(gate(null))
+    fun offeredWhenTheDeviceReportsNoBootloaderVersion() {
+        // Firmware before the field reports none; the bootloader's own DIS version decides in DFU mode.
+        assertNotNull(gate(null))
     }
 
     @Test
@@ -114,7 +133,7 @@ class BleBootloaderUpgradeGateTest {
     fun hiddenOffBleWithoutAReleaseOrOffNrf52() {
         val older = BootloaderStatus(InstalledBootloader.OlderThanFirstNumbered, latest)
         assertNull(gate(older, method = FirmwareUpdateMethod.Usb))
-        assertNull(gate(older, hasRelease = false))
+        assertNull(gate(older, reinstall = null))
         assertNull(gate(older, hardware = rak4631.copy(architecture = "esp32-s3")))
     }
 
@@ -155,7 +174,10 @@ class BleBootloaderUpgradeGateTest {
                 """
                     .trimIndent(),
             )
-        assertEquals(manifest.otafixBleDfuByTarget, current.otafixBleDfuByTarget)
+        assertEquals(
+            mapOf("rak4631" to manifest.otafixBleDfuByTarget.getValue("rak4631")),
+            current.otafixBleDfuByTarget,
+        )
     }
 
     @Test
@@ -176,5 +198,68 @@ class BleBootloaderUpgradeGateTest {
                 requireBootloaderMatches(identity, zip)
             }
         }
+    }
+
+    @Test
+    fun aWisMeshTagPackageTakesTheStockRak4631BootloaderOnTheSameSoftDevice() {
+        val tag = assertNotNull(bootloaderDfuZipFor(manifest, "rak_wismeshtag", null))
+
+        requireBootloaderMatches(BootloaderIdentity("WisBlock RAK4631", "2.6.2 s140 6.1.1"), tag)
+        requireBootloaderMatches(BootloaderIdentity("WisMesh Tag", "2.6.2 s140 6.1.1"), tag)
+        assertFailsWith<DfuException.BootloaderMismatch> {
+            requireBootloaderMatches(BootloaderIdentity("WisBlock RAK4631", "2.6.2 s140 7.3.0"), tag)
+        }
+        assertFailsWith<DfuException.BootloaderMismatch> {
+            requireBootloaderMatches(BootloaderIdentity("T-Echo v1.0", "2.6.2 s140 6.1.1"), tag)
+        }
+    }
+
+    @Test
+    fun onlyTheBoardsOwnBuildAtThePackageVersionOrNewerIsAlreadyCurrent() {
+        val zip = assertNotNull(bootloaderDfuZipFor(manifest, "rak4631", null))
+        val tag = assertNotNull(bootloaderDfuZipFor(manifest, "rak_wismeshtag", null))
+
+        for (revision in listOf("2.6.0 s140 6.1.1", "2.6.1 s140 6.1.1")) {
+            assertFailsWith<DfuException.BootloaderAlreadyCurrent>(revision) {
+                requireBootloaderOutdated(BootloaderIdentity("WisBlock RAK4631", revision), zip)
+            }
+        }
+        requireBootloaderOutdated(BootloaderIdentity("WisBlock RAK4631", "0.9.2-OTAFIX2.5 s140 6.1.1"), zip)
+        requireBootloaderOutdated(BootloaderIdentity("WisBlock RAK4631", null), zip)
+        // A Tag on the stock RAK4631 build moves to its own build whatever the stock version.
+        requireBootloaderOutdated(BootloaderIdentity("WisBlock RAK4631", "2.6.0 s140 6.1.1"), tag)
+    }
+
+    @Test
+    fun afterTheSwapOnlyThePackagesOwnBuildAndVersionCountAsUpgraded() {
+        val tag = assertNotNull(bootloaderDfuZipFor(manifest, "rak_wismeshtag", null))
+
+        assertNull(postSwapFailure(BootloaderIdentity("WisMesh Tag", "2.6.0 s140 6.1.1"), tag))
+        assertEquals(
+            UpdateFailure.BootloaderNotUpgraded("2.5.0", "2.6.0"),
+            postSwapFailure(BootloaderIdentity("WisMesh Tag", "2.5.0 s140 6.1.1"), tag),
+        )
+        assertEquals(
+            UpdateFailure.BootloaderNotUpgraded("WisBlock RAK4631 2.6.0", "2.6.0"),
+            postSwapFailure(BootloaderIdentity("WisBlock RAK4631", "2.6.0 s140 6.1.1"), tag),
+        )
+        assertEquals(UpdateFailure.BootloaderUnverified, postSwapFailure(BootloaderIdentity("WisMesh Tag", null), tag))
+        assertEquals(UpdateFailure.BootloaderUnverified, postSwapFailure(null, tag))
+    }
+
+    @Test
+    fun reinstallsTheRunningReleaseWhenAChannelListsIt() {
+        assertEquals(alpha, bleBootloaderReinstall("2.8.7.e4f5a6b", stable, alpha, nightly = null))
+        assertEquals(nightly, bleBootloaderReinstall("2.8.8.c7d8e9f", stable, alpha, nightly))
+    }
+
+    @Test
+    fun otherwiseReinstallsTheNewestStableOrAlphaThatIsNotOlder() {
+        assertEquals(stable, bleBootloaderReinstall("2.8.5.0000000", stable, alpha, nightly))
+        assertEquals(stable, bleBootloaderReinstall("2.8.6.ffffff0", stable, alpha, nightly))
+        assertEquals(alpha, bleBootloaderReinstall("2.8.7.1234567", stable, alpha, nightly))
+        // Never a nightly the radio isn't running, and never older firmware than it runs.
+        assertNull(bleBootloaderReinstall("2.8.8.1234567", stable, alpha, nightly))
+        assertEquals(stable, bleBootloaderReinstall(null, stable, alpha, nightly))
     }
 }

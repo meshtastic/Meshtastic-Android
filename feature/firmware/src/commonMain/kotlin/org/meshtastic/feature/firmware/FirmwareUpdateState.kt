@@ -68,8 +68,8 @@ sealed interface FirmwareUpdateState {
         val maintenance: UsbMaintenanceGate = UsbMaintenanceGate(),
         /** The bootloader the connected device reports, on any transport; `null` when it reports none. */
         val bootloader: BootloaderStatus? = null,
-        /** The package a BLE bootloader upgrade would install; `null` when none is offered. */
-        val bleBootloaderUpgrade: BootloaderDfuZip? = null,
+        /** The BLE bootloader upgrade offered; `null` when none is. */
+        val bleBootloaderUpgrade: BleBootloaderOffer? = null,
     ) : FirmwareUpdateState
 
     /** Firmware file is being downloaded from the release server. */
@@ -98,8 +98,14 @@ sealed interface FirmwareUpdateState {
      *
      * @property nothingWritten True when the device was never written to and boots its application as before, so no
      *   recovery is owed.
+     * @property firmwareReinstalled True when the firmware was written back and only a bootloader check failed, so the
+     *   device is verified like a completed update before this error is shown.
      */
-    data class Error(val error: UiText, val nothingWritten: Boolean = false) : FirmwareUpdateState
+    data class Error(
+        val error: UiText,
+        val nothingWritten: Boolean = false,
+        val firmwareReinstalled: Boolean = false,
+    ) : FirmwareUpdateState
 
     /**
      * The firmware update completed and the device reconnected successfully.

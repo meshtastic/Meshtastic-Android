@@ -304,9 +304,7 @@ class SecureDfuTransport(
      * Call this before [close] when cancelling or recovering from an error so the device doesn't need a power cycle to
      * accept a fresh DFU session.
      */
-    override suspend fun abort() {
-        sendAbort()
-    }
+    override suspend fun abort(): Boolean = sendAbort()
 
     /** Writes ABORT to the control point; returns whether the write completed. */
     suspend fun sendAbort(): Boolean = safeCatching {

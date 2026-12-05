@@ -18,16 +18,19 @@ package org.meshtastic.feature.firmware
 
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.UiText
+import org.meshtastic.core.resources.firmware_update_bootloader_already_current
 import org.meshtastic.core.resources.firmware_update_bootloader_installing
 import org.meshtastic.core.resources.firmware_update_bootloader_mismatch
 import org.meshtastic.core.resources.firmware_update_bootloader_model_unknown
 import org.meshtastic.core.resources.firmware_update_bootloader_not_back
 import org.meshtastic.core.resources.firmware_update_bootloader_not_upgraded
 import org.meshtastic.core.resources.firmware_update_bootloader_uploading
+import org.meshtastic.core.resources.firmware_update_bootloader_version_unread
 import org.meshtastic.core.resources.firmware_update_connecting_attempt
 import org.meshtastic.core.resources.firmware_update_enabling_dfu
 import org.meshtastic.core.resources.firmware_update_erasing
 import org.meshtastic.core.resources.firmware_update_hash_rejected
+import org.meshtastic.core.resources.firmware_update_may_have_no_firmware
 import org.meshtastic.core.resources.firmware_update_ota_failed
 import org.meshtastic.core.resources.firmware_update_ota_unsupported_reason
 import org.meshtastic.core.resources.firmware_update_preparing_flash
@@ -117,6 +120,11 @@ internal fun UpdateEvent.Failed.toErrorState(): FirmwareUpdateState.Error {
             is UpdateFailure.BootloaderNotUpgraded ->
                 UiText.Resource(Res.string.firmware_update_bootloader_not_upgraded, f.installed, f.expected)
 
+            UpdateFailure.BootloaderUnverified -> UiText.Resource(Res.string.firmware_update_bootloader_version_unread)
+
+            is UpdateFailure.BootloaderAlreadyCurrent ->
+                UiText.Resource(Res.string.firmware_update_bootloader_already_current, f.installed)
+
             UpdateFailure.HashRejected -> UiText.Resource(Res.string.firmware_update_hash_rejected)
 
             is UpdateFailure.DeviceRefused ->
@@ -124,7 +132,13 @@ internal fun UpdateEvent.Failed.toErrorState(): FirmwareUpdateState.Error {
 
             is UpdateFailure.Other -> UiText.Resource(Res.string.firmware_update_ota_failed, f.message)
         }
-    return FirmwareUpdateState.Error(text, nothingWritten = nothingWritten)
+    // The swap timeout's own text already says where the device waits.
+    val mayHaveNoFirmware = writeStarted && !firmwareReinstalled && failure != UpdateFailure.BootloaderNotBack
+    return FirmwareUpdateState.Error(
+        if (mayHaveNoFirmware) UiText.Resource(Res.string.firmware_update_may_have_no_firmware, text) else text,
+        nothingWritten = nothingWritten,
+        firmwareReinstalled = firmwareReinstalled,
+    )
 }
 
 /** The error state a failure before the update started shows. */

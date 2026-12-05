@@ -623,9 +623,10 @@ class LegacyDfuRetryPolicyTest {
         override suspend fun transferFirmware(firmware: ByteArray, onProgress: suspend (Float) -> Unit): Result<Unit> =
             Result.success(Unit)
 
-        override suspend fun abort() {
+        override suspend fun abort(): Boolean {
             abortCalled = true
             abortAction()
+            return true
         }
 
         override suspend fun close() {

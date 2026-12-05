@@ -23,6 +23,7 @@ import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.UiText
 import org.meshtastic.core.resources.firmware_update_bootloader_mismatch
 import org.meshtastic.core.resources.firmware_update_bootloader_not_upgraded
+import org.meshtastic.core.resources.firmware_update_may_have_no_firmware
 import org.meshtastic.core.resources.firmware_update_ota_unsupported_reason
 import kotlin.math.roundToInt
 
@@ -74,6 +75,9 @@ private constructor(
 
     /** The user stopped the update or left the screen. */
     fun cancelled() = fail(KIND_CANCELLED, CLASS_CANCELLED, "")
+
+    /** Ends the attempt with nothing to do, such as a bootloader that is already current; not a failure. */
+    fun notNeeded(errorClass: String) = fail(KIND_NOT_NEEDED, errorClass, "")
 
     /** A fresh attempt with the same radio and release details, for a retry or a change of [method]. */
     fun next(method: FlashMethod = this.method): FlashAttempt {
@@ -159,16 +163,22 @@ internal fun DeviceHardware.factoryEraseMethod(): FlashMethod =
     if (isNrf52Arc) FlashMethod.NrfFactoryErase else FlashMethod.Rp2040FactoryErase
 
 /** The failing message's resource name: stable across releases and R8, unlike an exception's class name. */
-internal fun UiText.flashErrorClass(): String = (this as? UiText.Resource)?.res?.key ?: CLASS_UNKNOWN
+internal fun UiText.flashErrorClass(): String = (reported() as? UiText.Resource)?.res?.key ?: CLASS_UNKNOWN
 
 /**
  * Detail for the failures the radio itself explained during a transfer. Every other failure sends none: download, file
  * and drive errors can carry URLs, paths or content URIs.
  */
 internal fun UiText.flashErrorMessage(): String {
-    val resource = this as? UiText.Resource ?: return ""
+    val resource = reported() as? UiText.Resource ?: return ""
     return if (resource.res in TRANSFER_FAILURES) resource.args.joinToString(" ") else ""
 }
+
+/** The failure itself, without the "may have no firmware" note wrapped around it. */
+private fun UiText.reported(): UiText = (this as? UiText.Resource)
+    ?.takeIf { it.res == Res.string.firmware_update_may_have_no_firmware }
+    ?.args
+    ?.firstOrNull() as? UiText ?: this
 
 private val TRANSFER_FAILURES =
     setOf(
@@ -206,6 +216,7 @@ private const val KEY_PERCENT_DONE = "flash_percent_done"
 
 private const val KIND_FAILED = "flash_failed"
 private const val KIND_CANCELLED = "user_cancelled"
+private const val KIND_NOT_NEEDED = "not_needed"
 private const val CLASS_CANCELLED = "Cancelled"
 private const val CLASS_UNKNOWN = "Error"
 

@@ -472,15 +472,14 @@ internal constructor(
      * The RESET op remains a `WITH_RESPONSE` write (the bootloader is contractually allowed to act on it before the
      * GATT ACK lands, but we still request one so the link-layer queues it reliably), but we bound the wait with a
      * short timeout. A missing acknowledgement is ambiguous: the device may have accepted RESET and rebooted, become
-     * unresponsive, disconnected, or simply failed to receive or complete the write. We report the outcome
-     * (acknowledged, unacknowledged, or operational failure) without claiming the RESET landed. Operational Exceptions
-     * are best-effort and non-fatal; structured-concurrency cancellation and Error subtypes propagate. The caller
-     * (`SecureDfuHandler`) tears the connection down afterwards regardless.
+     * unresponsive, disconnected, or simply failed to receive or complete the write, so only a failed write returns
+     * false. Operational Exceptions are best-effort and non-fatal; structured-concurrency cancellation and Error
+     * subtypes propagate. The caller (`SecureDfuHandler`) tears the connection down afterwards regardless.
      *
      * Parent cancellation is preserved: a [CancellationException] that escapes `withTimeoutOrNull` is propagated.
      */
     @Suppress("SuspendFunSwallowedCancellation") // the cancellation is logged, then rethrown
-    override suspend fun abort() {
+    override suspend fun abort(): Boolean {
         val write =
             try {
                 withTimeoutOrNull(legacyTimings.resetWriteTimeout) {
@@ -491,13 +490,14 @@ internal constructor(
                 throw e
             } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
                 Logger.w(e) { "Legacy DFU: RESET write failed; disconnecting" }
-                return
+                return false
             }
         if (write != null) {
             Logger.i { "Legacy DFU: RESET write acknowledged; disconnecting" }
         } else {
             Logger.w { "Legacy DFU: RESET write unacknowledged within the timeout; disconnecting" }
         }
+        return true
     }
 
     override suspend fun close() {
