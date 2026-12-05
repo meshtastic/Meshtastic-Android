@@ -43,6 +43,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withContext
+import org.meshtastic.core.common.state.RadioOperation
 import org.meshtastic.core.common.state.RadioOperationLock
 import org.meshtastic.core.common.util.CommonUri
 import org.meshtastic.core.datastore.model.PendingFirmwareRecovery
@@ -110,6 +111,7 @@ class FirmwareUpdateViewModelTest {
     private val firmwareRetriever: FirmwareRetriever = mock(MockMode.autofill)
     private val analytics: PlatformAnalytics = mock(MockMode.autofill)
     private val bluetoothRepository = FakeBluetoothRepository()
+    private val radioOperationLock = RadioOperationLock()
 
     private lateinit var viewModel: FirmwareUpdateViewModel
 
@@ -172,7 +174,7 @@ class FirmwareUpdateViewModelTest {
         usbManager,
         fileHandler,
         firmwareRetriever,
-        RadioOperationLock(),
+        radioOperationLock,
         TestApplicationCoroutineScope(testDispatcher),
         analytics,
         NodeRestartTracker(TestApplicationCoroutineScope(testDispatcher)),
@@ -700,6 +702,20 @@ class FirmwareUpdateViewModelTest {
         assertEquals(2, runs, "the refused start never reached the manager")
         verifySuspend(mode = VerifyMode.exactly(1)) { firmwareRecoveryDataSource.clear() }
     }
+
+    @Test
+    fun `a screen opened while a stopped flash still holds the radio waits for it before offering anything`() =
+        runTest {
+            // Stop leaves the screen, so the next one can open while the old run is still resetting the bootloader.
+            val oldRun = radioOperationLock.acquire(RadioOperation.FirmwareUpdate)
+            viewModel = createViewModel()
+            advanceUntilIdle()
+            assertIs<FirmwareUpdateState.Processing>(viewModel.state.value)
+
+            radioOperationLock.release(oldRun)
+            advanceUntilIdle()
+            assertIs<FirmwareUpdateState.Ready>(viewModel.state.value)
+        }
 
     @Test
     fun `cancelling a download that persisted no record leaves another device's record alone`() = runTest {

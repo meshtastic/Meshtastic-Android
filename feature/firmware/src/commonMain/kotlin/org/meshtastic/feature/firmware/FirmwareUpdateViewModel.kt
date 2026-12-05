@@ -386,6 +386,18 @@ class FirmwareUpdateViewModel(
         }
     }
 
+    /**
+     * Holds the screen at "Stopping" while a cancelled flash still has the radio, as a BLE run resetting the bootloader
+     * does. Stop leaves the screen, so that run can belong to a view model already gone.
+     */
+    private suspend fun awaitFlashStopped() {
+        val flashing = { holders: Map<Long, RadioOperation> -> RadioOperation.FirmwareUpdate in holders.values }
+        if (!flashing(radioOperationLock.holders.value)) return
+        state.value =
+            FirmwareUpdateState.Processing(ProgressState(UiText.Resource(Res.string.firmware_update_stopping)))
+        radioOperationLock.holders.first { !flashing(it) }
+    }
+
     private fun FirmwareUpdateState.Error.isRawOtaFailure() =
         (error as? UiText.Resource)?.res == Res.string.firmware_update_ota_failed
 
@@ -405,6 +417,7 @@ class FirmwareUpdateViewModel(
         updateJob?.cancel()
         clearPendingLocalFirmwareFile()
         updateJob = viewModelScope.launch {
+            awaitFlashStopped()
             state.value = FirmwareUpdateState.Checking
             safeCatching {
                 val ourNode = nodeRepository.myNodeInfo.value
