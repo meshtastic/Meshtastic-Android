@@ -60,7 +60,10 @@ internal object OtafixBleDfuRowsSerializer : KSerializer<Map<String, OtafixBleDf
 
     override fun deserialize(decoder: Decoder): Map<String, OtafixBleDfuEntry> {
         val json = decoder as? JsonDecoder ?: return rows.deserialize(decoder)
-        return json.decodeJsonElement().jsonObject.entries
+        return json
+            .decodeJsonElement()
+            .jsonObject
+            .entries
             .mapNotNull { (target, row) ->
                 try {
                     target to json.json.decodeFromJsonElement(OtafixBleDfuEntry.serializer(), row)

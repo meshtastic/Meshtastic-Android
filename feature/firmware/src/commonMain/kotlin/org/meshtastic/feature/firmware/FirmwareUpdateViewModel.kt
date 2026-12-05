@@ -209,6 +209,12 @@ class FirmwareUpdateViewModel(
     /** True once the running update job persisted its own recovery record, so only it may retire one. */
     private var runPersistedRecord = false
 
+    /** Shown in place of Success once the device verifies: the firmware was put back, the bootloader check failed. */
+    private var errorOnceVerified: FirmwareUpdateState.Error? = null
+
+    /** The wait for a cancelled run to stop; a second cancel during it must not release the radio early. */
+    private var stopping: Job? = null
+
     /** Remaining legs of an in-flight USB maintenance sequence, head first. Empty outside a maintenance flow. */
     private var pendingUsbPasses: List<UsbFileSavePass> = emptyList()
 
@@ -339,6 +345,8 @@ class FirmwareUpdateViewModel(
     }
 
     fun cancelUpdate() {
+        if (stopping?.isActive == true) return
+        errorOnceVerified = null
         // First, so a handler that unwinds into Error as it is cancelled cannot report the cancel as a failure.
         flashAttempt?.cancelled()
         // Still downloading means the device never left its application, so no recovery record is owed.
@@ -369,7 +377,7 @@ class FirmwareUpdateViewModel(
         // A BLE DFU run cancelled in the bootloader sends a RESET first; nothing else may reach the radio until then.
         state.value =
             FirmwareUpdateState.Processing(ProgressState(UiText.Resource(Res.string.firmware_update_stopping)))
-        viewModelScope.launch {
+        stopping = viewModelScope.launch {
             running.join()
             if (updateJob == null) {
                 state.value = FirmwareUpdateState.Idle
@@ -699,6 +707,7 @@ class FirmwareUpdateViewModel(
         updateJob?.cancel()
         runStrandedBefore = strandedBefore
         runPersistedRecord = false
+        errorOnceVerified = null
         updateJob = viewModelScope.launch {
             val failed = FirmwareUpdateState.Error(UiText.Resource(Res.string.firmware_update_failed))
             try {
@@ -760,8 +769,9 @@ class FirmwareUpdateViewModel(
      * at [FirmwareUpdateState.VerificationFailed] with its record.
      */
     private suspend fun verifyThenShow(error: FirmwareUpdateState.Error) {
+        tempFirmwareFile = cleanupTemporaryFiles(fileHandler, tempFirmwareFile)
+        errorOnceVerified = error
         verifyUpdateResult(originalDeviceAddress)
-        if (state.value is FirmwareUpdateState.Success) state.value = error
     }
 
     private suspend fun retireRecoveryRecord() {
@@ -1568,7 +1578,9 @@ class FirmwareUpdateViewModel(
             pendingRecovery = null
             firmwareRecoveryDataSource.clear()
             val wiped = factoryResetAfterVerify && sendPostUpdateFactoryReset()
-            state.value = FirmwareUpdateState.Success(wasLowSpeedTransfer, deviceWasWiped = wiped, verified = true)
+            state.value =
+                errorOnceVerified?.also { errorOnceVerified = null }
+                    ?: FirmwareUpdateState.Success(wasLowSpeedTransfer, deviceWasWiped = wiped, verified = true)
         }
     }
 

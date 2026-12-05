@@ -471,6 +471,30 @@ class FirmwareUpdateViewModelTest {
     }
 
     @Test
+    fun `a failed bootloader check still shows when the device is verified on a retry`() = runTest {
+        advanceUntilIdle()
+        val notUpgraded =
+            FirmwareUpdateState.Error(UiText.DynamicString("bootloader not upgraded"), firmwareReinstalled = true)
+        everySuspend { firmwareUpdateManager.startUpdate(any(), any(), any(), any()) }
+            .calls {
+                @Suppress("UNCHECKED_CAST")
+                val updateState = it.args[3] as (FirmwareUpdateState) -> Unit
+                updateState(notUpgraded)
+                null
+            }
+        viewModel.startUpdate()
+        advanceUntilIdle()
+        assertIs<FirmwareUpdateState.VerificationFailed>(viewModel.state.value)
+
+        viewModel.retryVerification()
+        runCurrent()
+        radioController.setConnectionState(ConnectionState.Connected)
+        advanceUntilIdle()
+
+        assertEquals(notUpgraded, viewModel.state.value)
+    }
+
+    @Test
     fun `a bootloader that is already current is reported as not needed`() = runTest {
         val analytics = RecordingAnalytics()
         viewModel = createViewModel(analytics)
@@ -659,6 +683,10 @@ class FirmwareUpdateViewModelTest {
         runCurrent()
         // The cancelled run may still be resetting the bootloader, so nothing new may start yet.
         viewModel.startUpdate()
+        runCurrent()
+        assertIs<FirmwareUpdateState.Processing>(viewModel.state.value)
+        // Cancel is still on screen while stopping; pressing it again must not release the radio early.
+        viewModel.cancelUpdate()
         runCurrent()
         assertIs<FirmwareUpdateState.Processing>(viewModel.state.value)
 

@@ -176,6 +176,7 @@ class SecureDfuHandlerTest {
                 detectScanTimeout = 1.seconds,
                 sessionRetryDelay = Duration.ZERO,
                 resetPrimeRebootWait = Duration.ZERO,
+                cancelResetTimeout = 3.seconds,
             ),
         )
 
@@ -304,5 +305,36 @@ class SecureDfuHandlerTest {
         }
 
         assertEquals(listOf(LegacyDfuOpcode.RESET), connection.controlPointOpcodes())
+    }
+
+    @Test
+    fun `a cancel before detection still resets a Secure bootloader after the Legacy attempt runs out`() {
+        val connection = FakeBleConnection()
+        val detecting = CompletableDeferred<Unit>()
+        val scanner: BleScanner = mock(MockMode.autofill)
+        every { scanner.scan(any(), any(), any()) } calls
+            {
+                if (it.args[1] == SecureDfuUuids.SERVICE) {
+                    flowOf(FakeBleDevice(target))
+                } else {
+                    flow {
+                        detecting.complete(Unit)
+                        awaitCancellation()
+                    }
+                }
+            }
+
+        runBlocking {
+            val run = launch {
+                legacyHandler(scanner, connection).update(DfuJob.Application(images.application), target) {}
+            }
+            detecting.await()
+            run.cancelAndJoin()
+        }
+
+        assertTrue(
+            connection.service.writes.any { it.data.contentEquals(byteArrayOf(DfuOpcode.ABORT)) },
+            "the Secure RESET was written once the Legacy reset gave up",
+        )
     }
 }

@@ -396,6 +396,43 @@ private class DfuRun {
     var writeStarted = false
 }
 
+/** Connects [transport] and sends RESET, then closes it; false when it did not connect or the RESET write failed. */
+private suspend fun sendBootloaderReset(transport: DfuUploadTransport, protocol: DfuProtocolKind): Boolean {
+    try {
+        return transport
+            .connectToDfuMode()
+            .onFailure { Logger.w(it) { "DFU: reset connect via $protocol failed: ${it.message}" } }
+            .map { transport.abort() }
+            .getOrDefault(false)
+            .also { Logger.i { "DFU: RESET via $protocol sent=$it; disconnecting" } }
+    } finally {
+        withContext(NonCancellable) { transport.close() }
+    }
+}
+
+/**
+ * Resets a bootloader no session has connected to, giving each protocol [timeout]. Legacy is tried first unless
+ * detection saw Secure, then Secure unless detection saw Legacy.
+ */
+private suspend fun returnToApplication(
+    detection: BootloaderDetection?,
+    timeout: Duration,
+    reset: suspend (DfuProtocolKind) -> Boolean,
+) {
+    val protocols =
+        when (detection) {
+            BootloaderDetection.LegacyObserved -> listOf(DfuProtocolKind.LEGACY)
+
+            BootloaderDetection.SecureObserved -> listOf(DfuProtocolKind.SECURE)
+
+            BootloaderDetection.Unknown,
+            null,
+            -> listOf(DfuProtocolKind.LEGACY, DfuProtocolKind.SECURE)
+        }
+    Logger.i { "DFU: cancelled before a session connected; resetting the bootloader via $protocols" }
+    protocols.firstOrNull { withTimeoutOrNull(timeout) { reset(it) } == true }
+}
+
 private fun DfuUploadResult.throwOnFailure() {
     if (this is DfuUploadResult.Failure) throw error
 }
@@ -446,33 +483,16 @@ class SecureDfuHandler(
             // Before a session connects there is no cleanup to send the RESET, so a cancel would leave the device
             // waiting out its bootloader's own timeout.
             if (run.triggered && !run.bootloaderConnected) {
-                withContext(NonCancellable) { returnToApplication(target, run.detection) }
+                withContext(NonCancellable) {
+                    returnToApplication(run.detection, sessionTimings.cancelResetTimeout) {
+                        sendBootloaderReset(createTransport(it, target), it)
+                    }
+                }
             }
             throw e
         } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
             Logger.e(e) { if (job is DfuJob.BootloaderUpgrade) "Bootloader DFU: failed" else "DFU: update failed" }
             onEvent(e.toFailedEvent(writeStarted = run.writeStarted))
-        }
-    }
-
-    /**
-     * Resets a bootloader no session has connected to, within [DfuSessionTimings.cancelResetTimeout]. Legacy is tried
-     * first unless detection saw Secure, then Secure unless detection saw Legacy.
-     */
-    private suspend fun returnToApplication(target: String, detection: BootloaderDetection?) {
-        val protocols =
-            when (detection) {
-                BootloaderDetection.LegacyObserved -> listOf(DfuProtocolKind.LEGACY)
-
-                BootloaderDetection.SecureObserved -> listOf(DfuProtocolKind.SECURE)
-
-                BootloaderDetection.Unknown,
-                null,
-                -> listOf(DfuProtocolKind.LEGACY, DfuProtocolKind.SECURE)
-            }
-        Logger.i { "DFU: cancelled before a session connected; resetting the bootloader via $protocols" }
-        withTimeoutOrNull(sessionTimings.cancelResetTimeout) {
-            protocols.firstOrNull { sendBootloaderReset(it, target) }
         }
     }
 
@@ -752,24 +772,9 @@ class SecureDfuHandler(
     ): Boolean {
         var resetSent = false
         Logger.i { "DFU: reset-priming stale bootloader before retry" }
-        preStart.bounded { resetSent = sendBootloaderReset(protocol, target) }
+        preStart.bounded { resetSent = sendBootloaderReset(createTransport(protocol, target), protocol) }
         delay(sessionTimings.resetPrimeRebootWait)
         return resetSent
-    }
-
-    /** Connects a fresh transport and sends RESET; false when it did not connect or the RESET write failed. */
-    private suspend fun sendBootloaderReset(protocol: DfuProtocolKind, target: String): Boolean {
-        val transport = createTransport(protocol, target)
-        try {
-            return transport
-                .connectToDfuMode()
-                .onFailure { Logger.w(it) { "DFU: reset connect via $protocol failed: ${it.message}" } }
-                .map { transport.abort() }
-                .getOrDefault(false)
-                .also { Logger.i { "DFU: RESET via $protocol sent=$it; disconnecting" } }
-        } finally {
-            withContext(NonCancellable) { transport.close() }
-        }
     }
 
     /** A single connect + init-packet + firmware-upload session over a fresh transport; always cleans up. */

@@ -63,7 +63,8 @@ class MaintenanceUf2ManifestTest {
 
     @Test
     fun `BLE rows survive the cache encode and decode`() {
-        val manifest = MaintenanceUf2Manifest(otafixReleaseTag = "2.6.2", otafixBleDfuByTarget = mapOf("rak4631" to rak4631))
+        val manifest =
+            MaintenanceUf2Manifest(otafixReleaseTag = "2.6.2", otafixBleDfuByTarget = mapOf("rak4631" to rak4631))
 
         assertEquals(manifest, json.decodeFromString<MaintenanceUf2Manifest>(json.encodeToString(manifest)))
     }

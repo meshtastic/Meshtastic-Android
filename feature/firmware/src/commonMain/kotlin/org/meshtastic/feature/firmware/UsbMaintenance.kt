@@ -257,13 +257,13 @@ internal fun bleBootloaderReinstall(
     alpha: FirmwareRelease?,
     nightly: FirmwareRelease?,
 ): FirmwareRelease? {
-    listOfNotNull(stable, alpha, nightly)
-        .firstOrNull { running != null && it.reportedVersion() == running }
-        ?.let {
-            return it
+    val runningVersion = running?.let(::DeviceVersion)?.takeIf { it.isValid }
+    return listOfNotNull(stable, alpha, nightly).firstOrNull { running != null && it.reportedVersion() == running }
+        ?: if (runningVersion == null) {
+            stable
+        } else {
+            listOfNotNull(stable, alpha).firstOrNull { it.asDeviceVersion() >= runningVersion }
         }
-    val runningVersion = running?.let(::DeviceVersion)?.takeIf { it.isValid } ?: return stable
-    return listOfNotNull(stable, alpha).firstOrNull { it.asDeviceVersion() >= runningVersion }
 }
 
 /**
