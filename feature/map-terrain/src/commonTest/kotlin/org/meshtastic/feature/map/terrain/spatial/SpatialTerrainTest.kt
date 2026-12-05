@@ -142,6 +142,34 @@ class SpatialTerrainTest {
         assertEquals(0f, grid.baseElevation)
     }
 
+    private fun coveredGrid(size: Int, height: (column: Int, row: Int) -> Float) = SpatialHeightGrid(
+        size,
+        size,
+        FloatArray(size * size) { height(it % size, it / size) },
+        BooleanArray(size * size) { true },
+        0f,
+        0f,
+    )
+
+    @Test
+    fun `cleaned keeps a one-cell summit and a one-cell ridge`() {
+        val summit =
+            coveredGrid(9) { column, row -> if (column == 4 && row == 4) 400f else 100f }.cleaned(featherCells = 0)
+        assertEquals(400f, summit.heights[4 * 9 + 4])
+        assertEquals(400f, summit.maxElevation)
+
+        val ridge = coveredGrid(9) { column, _ -> if (column == 4) 250f else 100f }.cleaned(featherCells = 0)
+        for (row in 0 until 9) assertEquals(250f, ridge.heights[row * 9 + 4])
+    }
+
+    @Test
+    fun `cleaned flattens a spike on water`() {
+        val water =
+            coveredGrid(9) { column, row -> if (column == 4 && row == 4) 12f else 0.3f }.cleaned(featherCells = 0)
+        assertTrue(water.heights.all { it == 0f })
+        assertEquals(0f, water.maxElevation)
+    }
+
     @Test
     fun `median of nine ignores a spike`() {
         val window = floatArrayOf(5f, 5f, 5f, 5f, 900f, 5f, 5f, 5f, 5f)
