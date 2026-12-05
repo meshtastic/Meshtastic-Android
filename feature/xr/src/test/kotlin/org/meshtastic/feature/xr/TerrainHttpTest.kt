@@ -19,7 +19,10 @@ package org.meshtastic.feature.xr
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
+import io.ktor.client.plugins.HttpTimeout
 import io.ktor.http.HttpStatusCode
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -37,6 +40,29 @@ class TerrainHttpTest {
 
         val tile =
             HttpClient(engine) { terrainDefaults() }
+                .use { MapterhornElevationSource(it).elevationTile(z = 10, x = 163, y = 357) }
+
+        assertNull(tile)
+        assertEquals(2, requests)
+    }
+
+    @Test
+    fun `a timed out request is retried before the tile is read`() = runBlocking {
+        var requests = 0
+        val engine = MockEngine {
+            requests++
+            if (requests == 1) {
+                delay(5_000)
+            }
+            respond(content = "", status = HttpStatusCode.NotFound)
+        }
+
+        val tile =
+            HttpClient(engine) {
+                terrainDefaults()
+                // Only shortens the timeout; plugin order still comes from terrainDefaults().
+                install(HttpTimeout) { requestTimeoutMillis = 200 }
+            }
                 .use { MapterhornElevationSource(it).elevationTile(z = 10, x = 163, y = 357) }
 
         assertNull(tile)

@@ -32,10 +32,11 @@ internal fun terrainHttpClient(): HttpClient = HttpClient(OkHttp) { terrainDefau
 
 /** The shared timeouts and retry policy. */
 internal fun HttpClientConfig<*>.terrainDefaults() {
+    // HttpRequestRetry must be installed before HttpTimeout so timed-out requests are retried.
+    install(HttpRequestRetry) { configureDefaultRetry() }
     install(HttpTimeout) {
         requestTimeoutMillis = HttpClientDefaults.REQUEST_TIMEOUT_MS
         connectTimeoutMillis = HttpClientDefaults.TIMEOUT_MS
         socketTimeoutMillis = HttpClientDefaults.TIMEOUT_MS
     }
-    install(HttpRequestRetry) { configureDefaultRetry() }
 }
