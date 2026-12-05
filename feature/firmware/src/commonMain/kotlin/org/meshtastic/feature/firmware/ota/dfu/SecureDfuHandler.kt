@@ -430,7 +430,8 @@ private suspend fun returnToApplication(
             -> listOf(DfuProtocolKind.LEGACY, DfuProtocolKind.SECURE)
         }
     Logger.i { "DFU: cancelled before a session connected; resetting the bootloader via $protocols" }
-    protocols.firstOrNull { withTimeoutOrNull(timeout) { reset(it) } == true }
+    val resetVia = protocols.firstOrNull { withTimeoutOrNull(timeout) { reset(it) } == true }
+    Logger.i { "DFU: cancel reset ${resetVia?.let { "sent via $it" } ?: "not sent"}" }
 }
 
 private fun DfuUploadResult.throwOnFailure() {
