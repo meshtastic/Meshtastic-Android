@@ -94,12 +94,13 @@ fun HttpClientConfig<*>.installApiDefaults(json: Json, userAgent: String?, logRe
         url(HttpClientDefaults.API_BASE_URL)
         if (userAgent != null) header(HttpHeaders.UserAgent, userAgent)
     }
+    // Retry must be installed before HttpTimeout, or timeouts are never retried.
+    install(HttpRequestRetry) { configureDefaultRetry() }
     install(HttpTimeout) {
         requestTimeoutMillis = HttpClientDefaults.REQUEST_TIMEOUT_MS
         connectTimeoutMillis = HttpClientDefaults.TIMEOUT_MS
         socketTimeoutMillis = HttpClientDefaults.TIMEOUT_MS
     }
-    install(HttpRequestRetry) { configureDefaultRetry() }
     if (logRequests) {
         install(Logging) {
             logger = KermitHttpLogger

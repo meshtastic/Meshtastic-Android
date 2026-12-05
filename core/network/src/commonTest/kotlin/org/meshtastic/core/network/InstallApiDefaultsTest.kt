@@ -26,7 +26,11 @@ import io.ktor.client.plugins.pluginOrNull
 import io.ktor.client.request.HttpRequestData
 import io.ktor.client.request.get
 import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -66,6 +70,29 @@ class InstallApiDefaultsTest {
             assertNotNull(it.pluginOrNull(HttpTimeout))
             assertNotNull(it.pluginOrNull(HttpRequestRetry))
         }
+    }
+
+    @Test
+    fun aTimedOutRequestIsRetried() = runTest {
+        var attempts = 0
+        val client =
+            HttpClient(MockEngine) {
+                engine {
+                    addHandler {
+                        if (attempts++ == 0) delay(5_000)
+                        respond("{}")
+                    }
+                }
+                installApiDefaults(Json, userAgent = null, logRequests = false)
+                // Repeated install merges config and keeps the plugin's position; this only shortens the timeout.
+                install(HttpTimeout) { requestTimeoutMillis = 200 }
+            }
+
+        // Ktor's request timeout runs on real time, not the test scheduler.
+        val status = withContext(Dispatchers.Default) { client.use { it.get("resource/deviceHardware").status } }
+
+        assertEquals(HttpStatusCode.OK, status)
+        assertEquals(2, attempts)
     }
 
     @Test
