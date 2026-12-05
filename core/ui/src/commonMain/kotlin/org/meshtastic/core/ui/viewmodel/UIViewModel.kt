@@ -44,6 +44,7 @@ import org.jetbrains.compose.resources.StringResource
 import org.meshtastic.core.common.util.CommonUri
 import org.meshtastic.core.common.util.LocaleUnitsProvider
 import org.meshtastic.core.common.util.MeasurementSystem
+import org.meshtastic.core.model.ChannelOption
 import org.meshtastic.core.model.EventFirmwareEdition
 import org.meshtastic.core.model.MeshActivity
 import org.meshtastic.core.model.MyNodeInfo
@@ -52,6 +53,7 @@ import org.meshtastic.core.model.asDeviceVersion
 import org.meshtastic.core.model.evaluateTracerouteMapAvailability
 import org.meshtastic.core.model.noiseFloorOrNull
 import org.meshtastic.core.model.service.TracerouteResponse
+import org.meshtastic.core.model.snrLimit
 import org.meshtastic.core.model.util.MESHTASTIC_HOST
 import org.meshtastic.core.model.util.dispatchMeshtasticUri
 import org.meshtastic.core.model.util.isOtaStatusNotification
@@ -83,7 +85,6 @@ import org.meshtastic.core.ui.util.ComposableContent
 import org.meshtastic.core.ui.util.SnackbarManager
 import org.meshtastic.proto.ChannelSet
 import org.meshtastic.proto.ClientNotification
-import org.meshtastic.proto.Config.LoRaConfig.ModemPreset
 import org.meshtastic.proto.SharedContact
 import org.meshtastic.sdk.ConnectionState
 
@@ -169,12 +170,15 @@ class UIViewModel(
 
     val measurementSystem: StateFlow<MeasurementSystem> = localeUnitsProvider.measurementSystem
 
-    /** The connected device's active modem preset; distinct so it only changes when the preset itself does. */
-    val modemPreset: StateFlow<ModemPreset?> =
+    /**
+     * The connected device's demodulation floor, from its preset or, on custom LoRa settings, its own spreading factor;
+     * distinct so it only changes when the floor itself does, not on unrelated LoRa edits.
+     */
+    val snrLimit: StateFlow<Float> =
         radioConfigRepository.localConfigFlow
-            .map { it.lora?.modem_preset }
+            .map { it.lora.snrLimit }
             .distinctUntilChanged()
-            .stateInWhileSubscribed(initialValue = null)
+            .stateInWhileSubscribed(initialValue = ChannelOption.DEFAULT.snrLimit)
 
     /** The connected device's own noise floor in dBm, null until it reports one. */
     val noiseFloor: StateFlow<Int?> =

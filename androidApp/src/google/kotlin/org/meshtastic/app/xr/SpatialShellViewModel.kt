@@ -37,6 +37,7 @@ import org.meshtastic.app.map.offline.pmtiles.OfflineRegionStore
 import org.meshtastic.core.common.util.LocaleUnitsProvider
 import org.meshtastic.core.common.util.MeasurementSystem
 import org.meshtastic.core.di.CoroutineDispatchers
+import org.meshtastic.core.model.snrLimit
 import org.meshtastic.core.repository.NodeRepository
 import org.meshtastic.core.repository.RadioConfigRepository
 import org.meshtastic.core.repository.ServiceRepository
@@ -60,13 +61,12 @@ private val INFRASTRUCTURE_ROLES =
         Config.DeviceConfig.Role.CLIENT_BASE,
     )
 
-private fun signalOf(snr: Float, preset: Config.LoRaConfig.ModemPreset?): SpatialSignal =
-    when (determineSignalQuality(snr, preset)) {
-        Quality.GOOD -> SpatialSignal.GOOD
-        Quality.FAIR -> SpatialSignal.FAIR
-        Quality.BAD -> SpatialSignal.BAD
-        Quality.NONE -> SpatialSignal.NONE
-    }
+private fun signalOf(snr: Float, snrLimit: Float): SpatialSignal = when (determineSignalQuality(snr, snrLimit)) {
+    Quality.GOOD -> SpatialSignal.GOOD
+    Quality.FAIR -> SpatialSignal.FAIR
+    Quality.BAD -> SpatialSignal.BAD
+    Quality.NONE -> SpatialSignal.NONE
+}
 
 /** Feeds the spatial shell: positioned nodes, the last trace route, contour units and the offline building source. */
 @ViewModelKey
@@ -81,12 +81,12 @@ class SpatialShellViewModel(
     dispatchers: CoroutineDispatchers,
 ) : ViewModel() {
 
-    // The node list rates signal against the connected radio's preset, so the table does too.
-    private val preset: Flow<Config.LoRaConfig.ModemPreset?> =
-        radioConfigRepository.localConfigFlow.map { it.lora?.modem_preset }.distinctUntilChanged()
+    // The node list rates signal against the connected radio's demodulation floor, so the table does too.
+    private val snrLimit: Flow<Float> =
+        radioConfigRepository.localConfigFlow.map { it.lora.snrLimit }.distinctUntilChanged()
 
     val snapshots: StateFlow<List<SpatialNodeSnapshot>> =
-        combine(nodeRepository.nodeDBbyNum, nodeRepository.ourNodeInfo, preset) { nodes, ours, preset ->
+        combine(nodeRepository.nodeDBbyNum, nodeRepository.ourNodeInfo, snrLimit) { nodes, ours, snrLimit ->
             nodes.values
                 .filter { it.validPosition != null }
                 .map {
@@ -101,7 +101,7 @@ class SpatialShellViewModel(
                         viaMqtt = it.viaMqtt,
                         hopsAway = it.hopsAway,
                         signal =
-                        it.snr.takeIf { snr -> snr != Float.MAX_VALUE }?.let { snr -> signalOf(snr, preset) },
+                        it.snr.takeIf { snr -> snr != Float.MAX_VALUE }?.let { snr -> signalOf(snr, snrLimit) },
                         isInfrastructure = it.user.role in INFRASTRUCTURE_ROLES,
                         lastHeard = it.lastHeard,
                     )

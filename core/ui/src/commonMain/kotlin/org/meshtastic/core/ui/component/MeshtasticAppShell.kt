@@ -28,8 +28,8 @@ import org.meshtastic.core.navigation.NodeDetailRoute
 import org.meshtastic.core.navigation.NodesRoute
 import org.meshtastic.core.ui.util.LocalMeasurementSystem
 import org.meshtastic.core.ui.util.LocalMeshActivity
-import org.meshtastic.core.ui.util.LocalModemPreset
 import org.meshtastic.core.ui.util.LocalNoiseFloor
+import org.meshtastic.core.ui.util.LocalSnrLimit
 import org.meshtastic.core.ui.viewmodel.UIViewModel
 
 /**
@@ -67,9 +67,9 @@ fun MeshtasticAppShell(
         },
     )
 
-    // Provided once here so signal-quality rating is preset-relative (and blends in the noise floor, design#15) and
-    // units follow the locale across all screens without per-screen plumbing.
-    val modemPreset by uiViewModel.modemPreset.collectAsStateWithLifecycle()
+    // Provided once here so signal-quality rating is relative to the radio's demodulation floor (and blends in the
+    // noise floor, design#15) and units follow the locale across all screens without per-screen plumbing.
+    val snrLimit by uiViewModel.snrLimit.collectAsStateWithLifecycle()
     val noiseFloor by uiViewModel.noiseFloor.collectAsStateWithLifecycle()
     val measurementSystem by uiViewModel.measurementSystem.collectAsStateWithLifecycle()
 
@@ -77,7 +77,7 @@ fun MeshtasticAppShell(
         // Provide the activity FLOW (stable ref) — not a collected value — so it costs no recomposition; only the
         // local-node connection badge collects it, animating in the draw phase. See LocalMeshActivity.
         CompositionLocalProvider(
-            LocalModemPreset provides modemPreset,
+            LocalSnrLimit provides snrLimit,
             LocalNoiseFloor provides noiseFloor,
             LocalMeasurementSystem provides measurementSystem,
             LocalMeshActivity provides uiViewModel.meshActivity,

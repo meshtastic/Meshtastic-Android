@@ -38,8 +38,8 @@ import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.signal_quality
 import org.meshtastic.core.ui.component.preview.NodePreviewParameterProvider
 import org.meshtastic.core.ui.theme.AppTheme
-import org.meshtastic.core.ui.util.LocalModemPreset
 import org.meshtastic.core.ui.util.LocalNoiseFloor
+import org.meshtastic.core.ui.util.LocalSnrLimit
 
 /**
  * Renders the node's signal quality, or nothing when it has no SNR reading to rate.
@@ -56,7 +56,7 @@ fun SignalInfo(
     val snr = node.snrOrNull
     if (snr != null) {
         val rssi = node.rssiOrNull
-        val quality = determineSignalQuality(snr, LocalModemPreset.current, rssi, LocalNoiseFloor.current)
+        val quality = determineSignalQuality(snr, LocalSnrLimit.current, rssi, LocalNoiseFloor.current)
         val signalColor = quality.color.invoke()
         Row(
             modifier = modifier,

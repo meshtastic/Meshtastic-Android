@@ -78,7 +78,7 @@ import org.meshtastic.core.ui.icon.Notes
 import org.meshtastic.core.ui.icon.SignalOff
 import org.meshtastic.core.ui.theme.StatusColors.StatusGreen
 import org.meshtastic.core.ui.theme.StatusColors.StatusOrange
-import org.meshtastic.core.ui.util.LocalModemPreset
+import org.meshtastic.core.ui.util.LocalSnrLimit
 import org.meshtastic.sdk.ConnectionState
 
 private const val GRID_COLUMNS = 3
@@ -133,9 +133,9 @@ fun NodeItem(
     // plain lambda.
     val roleLabel = stringResource(thatNode.user.role.label)
     val a11yStrings = rememberNodeDescriptionStrings(hopsAway = thatNode.hopsAway)
-    val modemPreset = LocalModemPreset.current
+    val snrLimit = LocalSnrLimit.current
     val nodeDescription =
-        remember(thatNode, distance, a11yStrings, modemPreset, roleLabel) {
+        remember(thatNode, distance, a11yStrings, snrLimit, roleLabel) {
             buildNodeDescription(
                 name = originalLongName,
                 isOnline = thatNode.isOnline,
@@ -148,7 +148,7 @@ fun NodeItem(
                 snr = thatNode.snrOrNull,
                 viaMqtt = thatNode.viaMqtt,
                 strings = a11yStrings,
-                modemPreset = modemPreset,
+                snrLimit = snrLimit,
                 isUnknownUser = thatNode.isUnknownUser,
             )
         }
@@ -324,7 +324,7 @@ private fun NodeSignalRow(thatNode: Node, isThisNode: Boolean, contentColor: Col
                                 Snr(snr)
                                 Rssi(rssi)
                                 if (snr != null) {
-                                    val quality = determineSignalQuality(snr, LocalModemPreset.current)
+                                    val quality = determineSignalQuality(snr, LocalSnrLimit.current)
                                     IconInfo(
                                         icon = vectorResource(quality.icon),
                                         contentDescription = stringResource(Res.string.signal_quality),
