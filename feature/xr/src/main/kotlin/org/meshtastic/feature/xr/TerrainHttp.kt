@@ -17,7 +17,7 @@
 package org.meshtastic.feature.xr
 
 import io.ktor.client.HttpClient
-import io.ktor.client.engine.HttpClientEngine
+import io.ktor.client.HttpClientConfig
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.HttpRequestRetry
 import io.ktor.client.plugins.HttpTimeout
@@ -28,7 +28,10 @@ import org.meshtastic.core.network.configureDefaultRetry
  * The terrain tile client: the shared timeouts and retry policy, but its own instance so tile URLs, which place the
  * mesh, never reach the app client's logging or telemetry.
  */
-internal fun terrainHttpClient(engine: HttpClientEngine = OkHttp.create()): HttpClient = HttpClient(engine) {
+internal fun terrainHttpClient(): HttpClient = HttpClient(OkHttp) { terrainDefaults() }
+
+/** The shared timeouts and retry policy. */
+internal fun HttpClientConfig<*>.terrainDefaults() {
     install(HttpTimeout) {
         requestTimeoutMillis = HttpClientDefaults.REQUEST_TIMEOUT_MS
         connectTimeoutMillis = HttpClientDefaults.TIMEOUT_MS

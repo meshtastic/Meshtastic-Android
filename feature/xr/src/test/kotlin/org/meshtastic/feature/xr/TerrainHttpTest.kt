@@ -16,6 +16,7 @@
  */
 package org.meshtastic.feature.xr
 
+import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpStatusCode
@@ -35,7 +36,8 @@ class TerrainHttpTest {
         }
 
         val tile =
-            terrainHttpClient(engine).use { MapterhornElevationSource(it).elevationTile(z = 10, x = 163, y = 357) }
+            HttpClient(engine) { terrainDefaults() }
+                .use { MapterhornElevationSource(it).elevationTile(z = 10, x = 163, y = 357) }
 
         assertNull(tile)
         assertEquals(2, requests)

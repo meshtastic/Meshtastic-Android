@@ -129,9 +129,9 @@ class SpatialHeightGrid(
     }
 
     /**
-     * Sea clamp, flat water (a cell whose 3x3 median is in the water band flattens, so isolated water spikes vanish
-     * while land relief keeps its own height), then uncovered cells sit at the lowest covered height with a short
-     * feathered slope into it.
+     * Sea clamp, flat water (a cell whose 3x3 median is in the water band flattens, which removes isolated water
+     * spikes; every other cell keeps its own height), then uncovered cells sit at the lowest covered height with a
+     * short feathered slope into it.
      */
     fun cleaned(featherCells: Int = 6): SpatialHeightGrid {
         val count = columns * rows
