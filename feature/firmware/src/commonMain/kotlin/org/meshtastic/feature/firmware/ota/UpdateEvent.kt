@@ -109,6 +109,7 @@ internal fun Exception.toFailedEvent(writeStarted: Boolean = false): UpdateEvent
         is DfuException.BootloaderSwapTimeout -> UpdateFailure.BootloaderNotBack
         else -> UpdateFailure.Other(message.orEmpty())
     },
-    nothingWritten = (this as? FirmwareUpdateException)?.nothingWritten == true,
+    // A refusal on a retry can follow a transfer that already erased the application.
+    nothingWritten = !writeStarted && (this as? FirmwareUpdateException)?.nothingWritten == true,
     writeStarted = writeStarted,
 )

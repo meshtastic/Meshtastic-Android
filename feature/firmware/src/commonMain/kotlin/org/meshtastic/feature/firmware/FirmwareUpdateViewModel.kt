@@ -925,6 +925,7 @@ class FirmwareUpdateViewModel(
         // A maintenance run is a new flow: it owns no record, whatever an earlier run left in these flags.
         runStrandedBefore = false
         runPersistedRecord = false
+        errorOnceVerified = null
         bootloaderFault.value = null
 
         viewModelScope.launch {
