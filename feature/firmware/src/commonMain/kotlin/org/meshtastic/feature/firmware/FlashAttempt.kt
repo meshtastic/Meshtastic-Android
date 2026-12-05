@@ -75,9 +75,11 @@ private constructor(
     /** The user stopped the update or left the screen. */
     fun cancelled() = fail(KIND_CANCELLED, CLASS_CANCELLED, "")
 
-    /** A fresh attempt with the same radio, release and drive details, for a retry or a change of [method]. */
+    /** A fresh attempt with the same radio and release details, for a retry or a change of [method]. */
     fun next(method: FlashMethod = this.method): FlashAttempt {
         val carried = attributes.toMutableMap()
+        // The retry may target another drive, and a refused one is never read; its board id comes from its own read.
+        carried.remove(KEY_BOARD_ID)
         if (method != FlashMethod.NrfBootloader) carried.remove(KEY_BOOTLOADER_VERSION)
         // A different method writes a different image, or none of its own.
         if (method != this.method) carried.remove(KEY_UF2_FILE)

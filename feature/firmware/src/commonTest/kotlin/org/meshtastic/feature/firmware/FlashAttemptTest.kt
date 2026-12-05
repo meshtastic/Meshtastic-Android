@@ -128,7 +128,7 @@ class FlashAttemptTest {
     }
 
     @Test
-    fun `a retry is a new attempt that keeps the drive details`() {
+    fun `a retry is a new attempt that reads its drive again`() {
         val attempt = start(FlashMethod.NrfBootloader)
         attempt.addDetail(KEY_BOARD_ID, "nRF52840-Feather-revB")
         attempt.addDetail(KEY_BOOTLOADER_VERSION, "0.9.2-OTAFIX2.1")
@@ -138,9 +138,11 @@ class FlashAttemptTest {
         val retry = attempt.next(FlashMethod.Uf2)
         retry.succeeded()
 
-        assertEquals(2, analytics.named("flash_start").size)
+        val starts = analytics.actions.filter { it.first == "flash_start" }.map { it.second }
+        assertEquals(2, starts.size)
+        assertEquals(null, starts[1][KEY_BOARD_ID])
         val success = analytics.action("flash_success")
-        assertEquals("nRF52840-Feather-revB", success[KEY_BOARD_ID])
+        assertEquals(null, success[KEY_BOARD_ID])
         assertEquals(null, success[KEY_BOOTLOADER_VERSION])
         assertEquals(null, success[KEY_UF2_FILE])
     }
