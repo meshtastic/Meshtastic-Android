@@ -17,9 +17,12 @@
 package org.meshtastic.core.network
 
 import io.ktor.client.HttpClientConfig
+import io.ktor.client.network.sockets.ConnectTimeoutException
+import io.ktor.client.network.sockets.SocketTimeoutException
 import io.ktor.client.plugins.DefaultRequest
 import io.ktor.client.plugins.HttpRequestRetry
 import io.ktor.client.plugins.HttpRequestRetryConfig
+import io.ktor.client.plugins.HttpRequestTimeoutException
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.plugins.logging.LogLevel
@@ -27,6 +30,7 @@ import io.ktor.client.plugins.logging.Logging
 import io.ktor.client.request.header
 import io.ktor.http.HttpHeaders
 import io.ktor.serialization.kotlinx.json.json
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.Json
 
 /**
@@ -37,14 +41,17 @@ object HttpClientDefaults {
     const val TIMEOUT_MS = 30_000L
 
     /**
-     * Timeout in milliseconds for a whole request. Deliberately generous: the API has been measured taking 20-60s to
-     * serve `github/firmware/list` and `resource/deviceHardware`, and callers use stale-while-revalidate caching so
-     * nothing user-facing waits on this deadline.
+     * Timeout in milliseconds for a whole request, applied to each attempt. Deliberately generous: the API has been
+     * measured taking 20-60s to serve `github/firmware/list` and `resource/deviceHardware`, and callers use
+     * stale-while-revalidate caching so nothing user-facing waits on this deadline.
      */
     const val REQUEST_TIMEOUT_MS = 90_000L
 
     /** Maximum number of automatic retries on server errors (5xx) and transient connection/IO failures. */
     const val MAX_RETRIES = 3
+
+    /** Maximum number of retries after a timeout; each attempt waits out its own [REQUEST_TIMEOUT_MS]. */
+    const val MAX_TIMEOUT_RETRIES = 1
 
     /**
      * Base URL for the Meshtastic public API, installed via the `DefaultRequest` plugin.
@@ -112,12 +119,21 @@ fun HttpClientConfig<*>.installApiDefaults(json: Json, userAgent: String?, logRe
 /**
  * Shared [io.ktor.client.plugins.HttpRequestRetry] policy for every engine.
  *
- * Retries on 5xx server errors and on transient connection/IO failures (dropped sockets, DNS blips, read timeouts) —
- * the common failure mode on flaky cellular — with exponential backoff. [HttpClientDefaults.MAX_RETRIES] applies to
- * both rules.
+ * Retries 5xx server errors and transient connection/IO failures (dropped sockets, DNS blips) up to
+ * [HttpClientDefaults.MAX_RETRIES] times with exponential backoff; a timeout is retried
+ * [HttpClientDefaults.MAX_TIMEOUT_RETRIES] times.
  */
 fun HttpRequestRetryConfig.configureDefaultRetry() {
     retryOnServerErrors(maxRetries = HttpClientDefaults.MAX_RETRIES)
-    retryOnException(maxRetries = HttpClientDefaults.MAX_RETRIES, retryOnTimeout = true)
+    retryOnExceptionIf(maxRetries = HttpClientDefaults.MAX_RETRIES) { _, cause ->
+        when {
+            cause.isTimeout() -> retryCount <= HttpClientDefaults.MAX_TIMEOUT_RETRIES
+            cause is CancellationException -> false
+            else -> true
+        }
+    }
     exponentialDelay()
 }
+
+private fun Throwable.isTimeout(): Boolean = generateSequence(this) { it.cause }
+    .any { it is HttpRequestTimeoutException || it is ConnectTimeoutException || it is SocketTimeoutException }

@@ -20,6 +20,7 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.plugins.HttpRequestRetry
+import io.ktor.client.plugins.HttpRequestTimeoutException
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.logging.Logging
 import io.ktor.client.plugins.pluginOrNull
@@ -31,9 +32,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
+import kotlinx.io.IOException
 import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
@@ -86,6 +89,7 @@ class InstallApiDefaultsTest {
                 installApiDefaults(Json, userAgent = null, logRequests = false)
                 // Repeated install merges config and keeps the plugin's position; this only shortens the timeout.
                 install(HttpTimeout) { requestTimeoutMillis = 200 }
+                install(HttpRequestRetry) { delayMillis { 0 } }
             }
 
         // Ktor's request timeout runs on real time, not the test scheduler.
@@ -93,6 +97,52 @@ class InstallApiDefaultsTest {
 
         assertEquals(HttpStatusCode.OK, status)
         assertEquals(2, attempts)
+    }
+
+    @Test
+    fun aRequestThatKeepsTimingOutIsTriedTwice() = runTest {
+        var attempts = 0
+        val client =
+            HttpClient(MockEngine) {
+                engine {
+                    addHandler {
+                        attempts++
+                        delay(5_000)
+                        respond("{}")
+                    }
+                }
+                installApiDefaults(Json, userAgent = null, logRequests = false)
+                install(HttpTimeout) { requestTimeoutMillis = 200 }
+                install(HttpRequestRetry) { delayMillis { 0 } }
+            }
+
+        withContext(Dispatchers.Default) {
+            client.use { assertFailsWith<HttpRequestTimeoutException> { it.get("resource/deviceHardware") } }
+        }
+
+        assertEquals(2, attempts)
+    }
+
+    @Test
+    fun anIoErrorIsRetriedThreeTimes() = runTest {
+        var attempts = 0
+        val client =
+            HttpClient(MockEngine) {
+                engine {
+                    addHandler {
+                        attempts++
+                        throw IOException("reset")
+                    }
+                }
+                installApiDefaults(Json, userAgent = null, logRequests = false)
+                install(HttpRequestRetry) { delayMillis { 0 } }
+            }
+
+        withContext(Dispatchers.Default) {
+            client.use { assertFailsWith<IOException> { it.get("resource/deviceHardware") } }
+        }
+
+        assertEquals(1 + HttpClientDefaults.MAX_RETRIES, attempts)
     }
 
     @Test
