@@ -29,13 +29,13 @@ class TerrainHttpTest {
     fun `a transient server error is retried before the tile is read`() = runTest {
         val statuses = ArrayDeque(listOf(HttpStatusCode.ServiceUnavailable, HttpStatusCode.NotFound))
         var requests = 0
-        val engine =
-            MockEngine {
-                requests++
-                respond(content = "", status = statuses.removeFirst())
-            }
+        val engine = MockEngine {
+            requests++
+            respond(content = "", status = statuses.removeFirst())
+        }
 
-        val tile = terrainHttpClient(engine).use { MapterhornElevationSource(it).elevationTile(z = 10, x = 163, y = 357) }
+        val tile =
+            terrainHttpClient(engine).use { MapterhornElevationSource(it).elevationTile(z = 10, x = 163, y = 357) }
 
         assertNull(tile)
         assertEquals(2, requests)
