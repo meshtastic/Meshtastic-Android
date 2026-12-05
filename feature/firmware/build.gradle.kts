@@ -78,6 +78,8 @@ kotlin {
 // BLE update paths, which the browser gates off (bluetoothFirmwareUpdateSupported): a BLE radio gets no update method.
 meshtasticWeb.browserTestExclusions.addAll(
     "*FirmwareUpdateViewModelTest.startUpdate reports a firmware_update_start action with the release version",
+    "*FirmwareUpdateViewModelTest.a BLE update the radio confirms is reported as a device success",
+    "*FirmwareUpdateViewModelTest.cancelling a running update is reported as user_cancelled",
     "*FirmwareUpdateViewModelTest.an error that wrote nothing retires the recovery record",
     "*FirmwareUpdateViewModelTest.cancelling during the download retires the recovery record",
     "*FirmwareUpdateViewModelTest.a cancelled run that unwinds late leaves the replacement run alone",

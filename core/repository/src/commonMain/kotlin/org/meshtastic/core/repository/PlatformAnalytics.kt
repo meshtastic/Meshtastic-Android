@@ -64,6 +64,16 @@ interface PlatformAnalytics {
     }
 
     /**
+     * Sends a structured log line straight to the remote log backend, so its [attributes] can be queried alongside the
+     * same event from other clients. Unlike Kermit logging, nothing is added to or derived from the message.
+     *
+     * @param warning True to send at warning level, false for info.
+     */
+    fun trackLog(message: String, warning: Boolean, attributes: Map<String, Any>) {
+        // Default no-op for platforms that don't support remote logs (fdroid, desktop)
+    }
+
+    /**
      * Starts tracking a screen as a RUM view, aligned with the Meshtastic-Apple Datadog integration (which auto-tracks
      * SwiftUI views) so per-screen RUM data lines up across platforms.
      *

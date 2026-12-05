@@ -44,6 +44,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withContext
 import org.meshtastic.core.common.state.RadioOperationLock
+import org.meshtastic.core.common.util.CommonUri
 import org.meshtastic.core.datastore.model.PendingFirmwareRecovery
 import org.meshtastic.core.model.DeviceHardware
 import org.meshtastic.core.model.FirmwareRelease
@@ -156,7 +157,7 @@ class FirmwareUpdateViewModelTest {
         Dispatchers.resetMain()
     }
 
-    private fun createViewModel() = FirmwareUpdateViewModel(
+    private fun createViewModel(analytics: PlatformAnalytics = this.analytics) = FirmwareUpdateViewModel(
         firmwareReleaseRepository,
         deviceHardwareRepository,
         maintenanceUf2Repository,
@@ -256,6 +257,95 @@ class FirmwareUpdateViewModelTest {
                 ),
             )
         }
+    }
+
+    @Test
+    fun `a BLE update the radio confirms is reported as a device success`() = runTest {
+        every { radioPrefs.devAddr } returns MutableStateFlow("x1234abcd")
+        val recorded = RecordingAnalytics()
+        viewModel = createViewModel(recorded)
+        advanceUntilIdle()
+        everySuspend { firmwareUpdateManager.startUpdate(any(), any(), any(), any()) }
+            .calls {
+                @Suppress("UNCHECKED_CAST")
+                val updateState = it.args[3] as (FirmwareUpdateState) -> Unit
+                updateState(FirmwareUpdateState.Success())
+                null
+            }
+
+        viewModel.startUpdate()
+        advanceUntilIdle()
+
+        assertEquals(
+            listOf("flash_start", "flash_success"),
+            recorded.named("flash_start", "flash_success", "flash_error"),
+        )
+        assertEquals("esp32-ble", recorded.action("flash_success")["method"])
+        assertEquals("device", recorded.action("flash_success")["outcome_source"])
+    }
+
+    @Test
+    fun `cancelling a running update is reported as user_cancelled`() = runTest {
+        every { radioPrefs.devAddr } returns MutableStateFlow("x1234abcd")
+        val recorded = RecordingAnalytics()
+        viewModel = createViewModel(recorded)
+        advanceUntilIdle()
+        val parked = CompletableDeferred<Unit>()
+        everySuspend { firmwareUpdateManager.startUpdate(any(), any(), any(), any()) }
+            .calls {
+                @Suppress("UNCHECKED_CAST")
+                val updateState = it.args[3] as (FirmwareUpdateState) -> Unit
+                updateState(FirmwareUpdateState.Updating(ProgressState(progress = 0.5f)))
+                parked.await()
+                null
+            }
+
+        viewModel.startUpdate()
+        runCurrent()
+        viewModel.cancelUpdate()
+        advanceUntilIdle()
+
+        val error = recorded.action("flash_error")
+        assertEquals("user_cancelled", error["error_kind"])
+        assertEquals(50, error["flash_percent_done"])
+        assertEquals(emptyList(), recorded.named("flash_success"))
+    }
+
+    @Test
+    fun `a refused update drive fails the attempt and the next pick starts another`() = runTest {
+        val hardware = DeviceHardware(hwModel = 1, architecture = "nrf52", platformioTarget = "tbeam")
+        everySuspend { deviceHardwareRepository.getDeviceHardwareByModel(any(), any()) } returns
+            Result.success(hardware)
+        every { radioPrefs.devAddr } returns MutableStateFlow("s/dev/ttyUSB0")
+        everySuspend { fileHandler.isRemovableDestination(any()) } returns false
+        val recorded = RecordingAnalytics()
+        viewModel = createViewModel(recorded)
+        advanceUntilIdle()
+        val artifact = FirmwareArtifact(uri = CommonUri.parse("file:///tmp/firmware.uf2"), fileName = "firmware.uf2")
+        everySuspend { firmwareUpdateManager.startUpdate(any(), any(), any(), any()) }
+            .calls {
+                @Suppress("UNCHECKED_CAST")
+                val updateState = it.args[3] as (FirmwareUpdateState) -> Unit
+                updateState(FirmwareUpdateState.AwaitingFileSave(uf2Artifact = artifact, fileName = "firmware.uf2"))
+                artifact
+            }
+        viewModel.startUpdate()
+        advanceUntilIdle()
+
+        viewModel.writeToVolume(CommonUri.parse("content://downloads/tree"))
+        advanceUntilIdle()
+        viewModel.writeToVolume(CommonUri.parse("content://downloads/tree"))
+        advanceUntilIdle()
+
+        assertEquals(
+            listOf("flash_start", "flash_error", "flash_start", "flash_error"),
+            recorded.named("flash_start", "flash_error", "flash_success"),
+        )
+        val firstError = recorded.actions.first { it.first == "flash_error" }.second
+        assertEquals("uf2", firstError["method"])
+        assertEquals("flash_failed", firstError["error_kind"])
+        // The drive is a content URI: a refused write reports its class and never a message.
+        assertEquals("", firstError["error_message"])
     }
 
     @Test

@@ -237,6 +237,9 @@ class FirmwareUpdateViewModel(
      */
     private var pendingFactoryResetAfterUpdate = false
 
+    /** The update attempt being reported to analytics; finished once its first outcome is sent. */
+    private var flashAttempt: FlashAttempt? = null
+
     init {
         // Cleanup potential leftovers
         viewModelScope.launch {
@@ -251,6 +254,47 @@ class FirmwareUpdateViewModel(
                 .distinctUntilChanged()
                 .collect(firmwareUpdateStatusRepository::publishProgress)
         }
+        viewModelScope.launch { state.collect(::recordFlashOutcome) }
+    }
+
+    /** Success and failure follow from the state; cancels are reported where the user cancels. */
+    private fun recordFlashOutcome(state: FirmwareUpdateState) {
+        val attempt = flashAttempt ?: return
+        when (state) {
+            is FirmwareUpdateState.Updating -> attempt.recordProgress(state.progressState.progress)
+
+            // A transfer the radio confirmed, or a file the drive consumed; verification is a separate wait.
+            is FirmwareUpdateState.Success,
+            FirmwareUpdateState.Verifying,
+            -> attempt.succeeded()
+
+            is FirmwareUpdateState.Error ->
+                attempt.failed(state.error.flashErrorClass(), state.error.flashErrorMessage())
+
+            else -> Unit
+        }
+    }
+
+    private fun beginFlashAttempt(
+        ready: FirmwareUpdateState.Ready,
+        method: FlashMethod?,
+        releaseId: String?,
+        channel: FirmwareReleaseType = selectedReleaseType.value,
+        cleanInstall: Boolean = false,
+    ) {
+        flashAttempt?.cancelled()
+        flashAttempt = method?.let {
+            FlashAttempt.start(analytics, it, ready.deviceHardware, releaseId, channel, cleanInstall)
+        }
+    }
+
+    /**
+     * Opens a new attempt when the user retries a USB write whose last try was already reported as failed. A retry of
+     * the firmware pass after an erase or bootloader image landed only reinstalls the firmware, so it reports as `uf2`.
+     */
+    private fun retryFlashAttemptIfFinished(step: UsbFileSaveStep = UsbFileSaveStep.Firmware) {
+        val method = if (step == UsbFileSaveStep.Firmware) FlashMethod.Uf2 else null
+        flashAttempt = flashAttempt?.let { if (it.isFinished) it.next(method ?: it.method) else it }
     }
 
     @OptIn(DelicateCoroutinesApi::class)
@@ -263,6 +307,7 @@ class FirmwareUpdateViewModel(
         // leaked lock would permanently suppress the radio transport's auto-reconnect for the rest of the app
         // session — see startUsbMaintenance/advancePastPass. A no-op if no sequence was in flight.
         releaseMaintenanceLease()
+        flashAttempt?.cancelled()
         firmwareUpdateStatusRepository.publishProgress(null)
         // viewModelScope is already cancelled when onCleared() runs, so launch cleanup on the
         // application-wide scope (SupervisorJob + ioDispatcher). ATOMIC start + NonCancellable
@@ -287,6 +332,8 @@ class FirmwareUpdateViewModel(
     }
 
     fun cancelUpdate() {
+        // First, so a handler that unwinds into Error as it is cancelled cannot report the cancel as a failure.
+        flashAttempt?.cancelled()
         // Still downloading means the device never left its application, so no recovery record is owed.
         val retireRecord = !runStrandedBefore && runPersistedRecord && state.value is FirmwareUpdateState.Downloading
         updateJob?.cancel()
@@ -323,6 +370,7 @@ class FirmwareUpdateViewModel(
 
     @Suppress("LongMethod")
     fun checkForUpdates() {
+        flashAttempt?.cancelled()
         updateJob?.cancel()
         clearPendingLocalFirmwareFile()
         updateJob = viewModelScope.launch {
@@ -508,6 +556,16 @@ class FirmwareUpdateViewModel(
         pendingFactoryResetAfterUpdate = false
         bootloaderFault.value = null
         trackUpdateStart(currentState, release.id, wipeDevice)
+        val method =
+            when {
+                currentState.isRecovery -> FlashMethod.NrfDfu
+
+                wipeDevice && currentState.updateMethod is FirmwareUpdateMethod.Usb ->
+                    currentState.deviceHardware.factoryEraseMethod()
+
+                else -> currentState.flashMethod()
+            }
+        beginFlashAttempt(currentState, method, release.id, cleanInstall = wipeDevice)
         when {
             currentState.isRecovery -> startRecoveryUpdate(currentState, release)
 
@@ -536,6 +594,7 @@ class FirmwareUpdateViewModel(
         pendingFactoryResetAfterUpdate = false
         bootloaderFault.value = null
         trackUpdateStart(currentState, release.id, wipeDevice = false)
+        beginFlashAttempt(currentState, FlashMethod.NrfDfuBootloader, release.id)
         startNormalUpdate(currentState, release) {
             firmwareUpdateManager.upgradeBootloaderOverBle(
                 release = release,
@@ -717,7 +776,12 @@ class FirmwareUpdateViewModel(
     // Factory erase has no standalone entry point: it is reached through startUpdate(wipeDevice = true)
     // on the USB path, so a wipe always ends with this release installed.
 
-    fun startBootloaderUpgrade() = startUsbMaintenance(UsbMaintenanceRequest.BootloaderUpgrade)
+    fun startBootloaderUpgrade() {
+        val currentState = state.value as? FirmwareUpdateState.Ready ?: return
+        val release = currentState.release ?: return
+        beginFlashAttempt(currentState, FlashMethod.NrfBootloader, release.id)
+        startUsbMaintenance(UsbMaintenanceRequest.BootloaderUpgrade)
+    }
 
     @Suppress("ReturnCount") // preconditions; each missing one must abort before the device is rebooted
     private fun startUsbMaintenance(request: UsbMaintenanceRequest) {
@@ -810,6 +874,7 @@ class FirmwareUpdateViewModel(
         val artifact = currentState.uf2Artifact ?: return
         val hardware = deviceHardware.value ?: return
         val pass = UsbFileSavePass.Prepared(UsbFileSaveStep.Firmware, artifact, currentState.fileName ?: "firmware.uf2")
+        retryFlashAttemptIfFinished()
 
         // Tracked so cancelUpdate() stops the write; the hold is released only once it has.
         maintenanceWriteJob = viewModelScope.launch {
@@ -822,6 +887,7 @@ class FirmwareUpdateViewModel(
                         }
                     val failure = result.failureMessage()
                     if (failure != null) {
+                        flashAttempt?.failed(failure.flashErrorClass())
                         state.value = currentState.copy(retryMessage = failure)
                         return@withOperation
                     }
@@ -856,6 +922,7 @@ class FirmwareUpdateViewModel(
         val pass = pendingUsbPasses.firstOrNull() ?: return
         if (pass.step != currentState.step) return
         val hardware = maintenanceHardware ?: return
+        retryFlashAttemptIfFinished(pass.step)
 
         if (pass.step == UsbFileSaveStep.BootloaderUpgrade) {
             reviewBootloaderPass(pass, treeUri)
@@ -880,6 +947,11 @@ class FirmwareUpdateViewModel(
         if (state.value !is FirmwareUpdateState.ReviewingBootloader) return
         val pass = pendingUsbPasses.firstOrNull()?.takeIf { it.step == UsbFileSaveStep.BootloaderUpgrade } ?: return
         reviewedVolume = null
+        // The bootloader install is abandoned; what follows only reinstalls the firmware.
+        flashAttempt?.let {
+            it.cancelled()
+            flashAttempt = it.next(FlashMethod.Uf2)
+        }
         viewModelScope.launch { advancePastPass(pass, written = false) }
     }
 
@@ -891,6 +963,7 @@ class FirmwareUpdateViewModel(
                     is BootloaderReview.Refused -> reofferOrFail(pass, usbMaintenanceRefusalMessage(review.reason))
 
                     is BootloaderReview.Ready -> {
+                        flashAttempt?.addDetail(KEY_BOOTLOADER_VERSION, review.versions.available)
                         reviewedVolume = treeUri
                         state.value = FirmwareUpdateState.ReviewingBootloader(review.versions)
                     }
@@ -958,6 +1031,7 @@ class FirmwareUpdateViewModel(
     private fun reofferOrFail(pass: UsbFileSavePass, message: UiText) {
         if (destructiveWriteDone) {
             // Still mid-sequence — hold the lock, the user is being asked to retry this pass.
+            flashAttempt?.failed(message.flashErrorClass())
             state.value = pass.toAwaitingFileSave(retryMessage = message)
         } else {
             releaseMaintenanceLease()
@@ -975,8 +1049,15 @@ class FirmwareUpdateViewModel(
             withTimeoutOrNull(timeout) { usbManager.deviceDetachFlow().first() } != null
         },
         unblockCdc = { wait, hold -> usbManager.unblockCdcPort(portsBefore, wait, hold) },
-        onVolumeRead = ::latchBootloaderFault,
+        onVolumeRead = ::onUpdateVolumeRead,
+        onImageChosen = { flashAttempt?.addDetail(KEY_UF2_FILE, it.fileName) },
     )
+
+    private fun onUpdateVolumeRead(volume: MaintenanceVolume) {
+        flashAttempt?.addDetail(KEY_BOARD_ID, volume.boardId)
+        latchBootloaderFault(volume)
+        bootloaderFault.value?.let { flashAttempt?.addDetail(KEY_BOOTLOADER_FAULT, it.toString()) }
+    }
 
     private fun latchBootloaderFault(volume: MaintenanceVolume) {
         val fault = volume.lastFault ?: return
@@ -1262,6 +1343,7 @@ class FirmwareUpdateViewModel(
             return
         }
         trackUpdateStart(currentState, LOCAL_RELEASE_ID)
+        beginFlashAttempt(currentState, currentState.flashMethod(), releaseId = null, FirmwareReleaseType.LOCAL)
         originalDeviceAddress = radioPrefs.devAddr.value
         expectedFirmwareVersion = null
 
