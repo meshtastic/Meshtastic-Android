@@ -51,6 +51,7 @@ import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertSame
@@ -1032,7 +1033,7 @@ class LegacyDfuTransportTest {
     fun `acknowledged RESET completes after response`() = runTest {
         val env = createConnectedTransport()
 
-        env.transport.abort()
+        assertTrue(env.transport.abort(), "an acknowledged RESET reached the bootloader")
 
         // An acknowledged RESET means the write completed within the timeout; abort must return normally.
         val resetWrite = env.controlPointWrites().single { it.data.isNotEmpty() && it.data[0] == LegacyDfuOpcode.RESET }
@@ -1048,7 +1049,7 @@ class LegacyDfuTransportTest {
         // never completes; withTimeoutOrNull inside abort must return null and abort must return normally.
         val abortJob = async { env.transport.abort() }
         advanceUntilIdle()
-        abortJob.await()
+        assertTrue(abortJob.await(), "an unacknowledged RESET may still have arrived")
 
         // No RESET write should have been recorded on the delegate — the hang prevented the write from reaching
         // FakeBleService.write, so an "acknowledged" log would be a lie.
@@ -1088,7 +1089,7 @@ class LegacyDfuTransportTest {
         env.service.throwExceptionOnControlPointWrites = true
 
         // A RuntimeException from the control-point write is an operational Exception — abort must catch it
-        // (best-effort, non-fatal) and return normally without rethrowing.
-        env.transport.abort()
+        // (best-effort, non-fatal) and return normally without rethrowing. The failed write never reached it.
+        assertFalse(env.transport.abort(), "a failed RESET write is reported, not assumed to have landed")
     }
 }

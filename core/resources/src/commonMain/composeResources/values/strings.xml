@@ -786,7 +786,7 @@
     <string name="firmware_gate_message">This radio's firmware (%1$s) is older than the minimum this app supports (%2$s). Update the firmware to keep using the app. Latest stable firmware version: %3$s</string>
     <string name="firmware_gate_title">Firmware update required</string>
     <string name="firmware_gate_update">Update firmware</string>
-    <string name="firmware_maintenance_ble_upgrade_text">Upgrades the bootloader on %1$s over Bluetooth, then reinstalls the firmware. Takes about ten minutes. Unplug USB first: with a cable attached, the new bootloader waits on USB.</string>
+    <string name="firmware_maintenance_ble_upgrade_reinstall_text">Upgrades the bootloader on %1$s over Bluetooth, then reinstalls firmware %2$s. Takes about ten minutes. Unplug USB first: with a cable attached, the new bootloader waits on USB.</string>
     <string name="firmware_maintenance_bootloader_available">Latest: %1$s</string>
     <string name="firmware_maintenance_bootloader_installed">Installed: %1$s</string>
     <string name="firmware_maintenance_bootloader_last_fault">Bootloader reported a fault: %1$s</string>
@@ -809,7 +809,7 @@
     <string name="firmware_maintenance_wrong_destination">That location isn't the device's update drive, so nothing was written to the device. Select the removable drive that appears when the device is in update mode.</string>
     <string name="firmware_old">The radio firmware is too old to talk to this application. For more information on this see <a href="https://meshtastic.org/docs/getting-started/flashing-firmware">our Firmware Installation guide</a>.</string>
     <string name="firmware_recovery_banner">Finish updating %1$s</string>
-    <string name="firmware_recovery_ble_failed">Couldn't finish over Bluetooth. This stock bootloader can't resume an interrupted update. Connect it over USB and reflash it with a serial DFU tool such as adafruit-nrfutil.</string>
+    <string name="firmware_recovery_ble_usb">Couldn't finish over Bluetooth. Connect the device over USB and install the firmware on its drive, or with a serial DFU tool such as adafruit-nrfutil.</string>
     <string name="firmware_recovery_button">Resume firmware update</string>
     <string name="firmware_recovery_dismiss">Dismiss firmware recovery</string>
     <string name="firmware_recovery_explanation">This device is in bootloader mode from a firmware update that did not finish. Keep it nearby and it will be re-flashed to complete the update.</string>
@@ -819,6 +819,7 @@
     <string name="firmware_update_archive_missing_target">No firmware for %2$s (%3$s) was found in "%1$s".</string>
     <string name="firmware_update_available">Firmware update available</string>
     <string name="firmware_update_battery_low">Battery too low (%1$d%). Please charge your device before updating.</string>
+    <string name="firmware_update_bootloader_already_current">Bootloader %1$s is already up to date. Nothing was written.</string>
     <string name="firmware_update_bootloader_downloading">Downloading bootloader...</string>
     <string name="firmware_update_bootloader_installed">Bootloader: %1$s</string>
     <string name="firmware_update_bootloader_installing">Installing bootloader. This takes a few minutes.</string>
@@ -830,6 +831,7 @@
     <string name="firmware_update_bootloader_older_than">Bootloader: older than %1$s</string>
     <string name="firmware_update_bootloader_unverified">Bootloader package %1$s failed verification. Nothing was written.</string>
     <string name="firmware_update_bootloader_uploading">Uploading bootloader, step 1 of 2...</string>
+    <string name="firmware_update_bootloader_version_unread">Firmware reinstalled, but the bootloader didn't report its version, so the upgrade isn't confirmed.</string>
     <string name="firmware_update_checking">Checking for updates...</string>
     <string name="firmware_update_confirm_file_button">Start Flashing</string>
     <string name="firmware_update_confirm_file_message">Review the full selected filename before flashing. Flashing starts only after you confirm.</string>
@@ -862,11 +864,14 @@
     <string name="firmware_update_keep_going">Keep going</string>
     <string name="firmware_update_latest">Update To: %1$s</string>
     <string name="firmware_update_local_file">Local File</string>
+    <string name="firmware_update_may_have_no_firmware">%1$s The device may have no firmware until an update finishes. Try again, or update it over USB.</string>
     <string name="firmware_update_method_ble">BLE OTA</string>
     <string name="firmware_update_method_detail">Update via %1$s</string>
     <string name="firmware_update_method_usb">USB File Transfer</string>
     <string name="firmware_update_method_wifi">Wi-Fi OTA</string>
     <string name="firmware_update_missing_target">Firmware target information is unavailable for this device.</string>
+    <string name="firmware_update_needs_pin_text">This radio pairs with No PIN, and its Bluetooth update only works over a PIN-paired connection. Set Bluetooth pairing to Random PIN or Fixed PIN, pair again, then update.</string>
+    <string name="firmware_update_needs_pin_title">Turn on PIN pairing first</string>
     <string name="firmware_update_nightly">Nightly</string>
     <string name="firmware_update_no_device">No device connected</string>
     <string name="firmware_update_node_info_missing">Node user information is missing.</string>
@@ -899,6 +904,7 @@
     <string name="firmware_update_stop">Stop</string>
     <string name="firmware_update_stop_text">If the device is mid-update it stays in update mode until you finish or recover it.</string>
     <string name="firmware_update_stop_title">Stop update?</string>
+    <string name="firmware_update_stopping">Stopping the update...</string>
     <string name="firmware_update_success">Update Successful!</string>
     <string name="firmware_update_success_wiped">The device was reset to factory defaults and needs to be set up (and paired) again.</string>
     <string name="firmware_update_taking_a_while">This might take a minute...</string>

@@ -55,7 +55,17 @@ internal sealed interface UpdateEvent {
 
     data class Completed(val lowSpeed: Boolean) : UpdateEvent
 
-    data class Failed(val failure: UpdateFailure, val nothingWritten: Boolean = false) : UpdateEvent
+    /**
+     * @property writeStarted True once a firmware transfer began in this run, so the device may have no application.
+     * @property firmwareReinstalled True when the firmware was written back and only the bootloader check failed, so
+     *   the device should boot its firmware and is verified before the failure is shown.
+     */
+    data class Failed(
+        val failure: UpdateFailure,
+        val nothingWritten: Boolean = false,
+        val writeStarted: Boolean = false,
+        val firmwareReinstalled: Boolean = false,
+    ) : UpdateEvent
 }
 
 internal enum class UploadImage {
@@ -76,6 +86,12 @@ internal sealed interface UpdateFailure {
 
     data class BootloaderNotUpgraded(val installed: String, val expected: String) : UpdateFailure
 
+    /** The bootloader after the swap did not report a version, so the upgrade cannot be confirmed. */
+    data object BootloaderUnverified : UpdateFailure
+
+    /** The bootloader already runs this build at [installed], so nothing was written. */
+    data class BootloaderAlreadyCurrent(val installed: String) : UpdateFailure
+
     data object HashRejected : UpdateFailure
 
     /** The device refused OTA entry and said why. */
@@ -84,13 +100,16 @@ internal sealed interface UpdateFailure {
     data class Other(val message: String) : UpdateFailure
 }
 
-internal fun Exception.toFailedEvent(): UpdateEvent.Failed = UpdateEvent.Failed(
+internal fun Exception.toFailedEvent(writeStarted: Boolean = false): UpdateEvent.Failed = UpdateEvent.Failed(
     failure =
     when (this) {
         is DfuException.StartTimedOut -> UpdateFailure.StartTimedOut
         is DfuException.BootloaderMismatch -> UpdateFailure.BootloaderMismatch(reported.model, expectedModel)
+        is DfuException.BootloaderAlreadyCurrent -> UpdateFailure.BootloaderAlreadyCurrent(installed)
         is DfuException.BootloaderSwapTimeout -> UpdateFailure.BootloaderNotBack
         else -> UpdateFailure.Other(message.orEmpty())
     },
-    nothingWritten = (this as? FirmwareUpdateException)?.nothingWritten == true,
+    // A refusal on a retry can follow a transfer that already erased the application.
+    nothingWritten = !writeStarted && (this as? FirmwareUpdateException)?.nothingWritten == true,
+    writeStarted = writeStarted,
 )

@@ -97,6 +97,8 @@ class DfuSessionTimings(
     val sessionRetryDelay: Duration = 2.seconds,
     /** Wait after a reset-prime RESET for the bootloader to reboot and re-advertise a clean OTA session. */
     val resetPrimeRebootWait: Duration = 4.seconds,
+    /** Bound, per protocol, on the RESET a cancel sends to a bootloader no session has connected to yet. */
+    val cancelResetTimeout: Duration = 15.seconds,
     /** Bound on the bootloader's own SoftDevice and bootloader swap after ACTIVATE. */
     val bootloaderSwapTimeout: Duration = 6.minutes,
     /** The swap never finishes this fast, and scanning it out only spends the scan-start quota. */

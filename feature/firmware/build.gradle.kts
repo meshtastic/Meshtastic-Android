@@ -82,9 +82,11 @@ meshtasticWeb.browserTestExclusions.addAll(
     "*FirmwareUpdateViewModelTest.cancelling a running update is reported as user_cancelled",
     "*FirmwareUpdateViewModelTest.an error that wrote nothing retires the recovery record",
     "*FirmwareUpdateViewModelTest.cancelling during the download retires the recovery record",
-    "*FirmwareUpdateViewModelTest.a cancelled run that unwinds late leaves the replacement run alone",
+    "*FirmwareUpdateViewModelTest.a cancelled run that unwinds late holds off a new run until it has stopped",
     "*FirmwareUpdateViewModelTest.a Secure DFU refusal retires the recovery record",
     "*FirmwareUpdateViewModelTest.an unreadable package retires the recovery record",
     "*FirmwareUpdateViewModelTest.update method is BLE for BLE-prefixed address",
     "*FirmwareUpdateViewModelTest.the BLE bootloader upgrade action hands the offered package to the manager",
+    "*FirmwareUpdateViewModelTest.a bootloader that is already current is reported as not needed",
+    "*FirmwareUpdateViewModelTest.an nRF52 paired with No PIN is offered no BLE update until PIN pairing is on",
 )

@@ -32,6 +32,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -65,6 +66,7 @@ import org.meshtastic.core.repository.MaintenanceUf2Repository
 import org.meshtastic.core.repository.NodeRepository
 import org.meshtastic.core.repository.NodeRestartTracker
 import org.meshtastic.core.repository.PlatformAnalytics
+import org.meshtastic.core.repository.RadioConfigRepository
 import org.meshtastic.core.repository.RadioController
 import org.meshtastic.core.repository.RadioPrefs
 import org.meshtastic.core.repository.UiPrefs
@@ -77,9 +79,10 @@ import org.meshtastic.core.resources.UiText
 import org.meshtastic.core.resources.firmware_maintenance_cdc_unblock_failed
 import org.meshtastic.core.resources.firmware_maintenance_copy_failed
 import org.meshtastic.core.resources.firmware_maintenance_wrong_destination
-import org.meshtastic.core.resources.firmware_recovery_ble_failed
+import org.meshtastic.core.resources.firmware_recovery_ble_usb
 import org.meshtastic.core.resources.firmware_update_archive_missing_target
 import org.meshtastic.core.resources.firmware_update_battery_low
+import org.meshtastic.core.resources.firmware_update_bootloader_already_current
 import org.meshtastic.core.resources.firmware_update_context_changed
 import org.meshtastic.core.resources.firmware_update_copying
 import org.meshtastic.core.resources.firmware_update_extracting
@@ -98,10 +101,12 @@ import org.meshtastic.core.resources.firmware_update_requires_bin
 import org.meshtastic.core.resources.firmware_update_requires_ota_zip
 import org.meshtastic.core.resources.firmware_update_requires_uf2
 import org.meshtastic.core.resources.firmware_update_retrieval_failed
+import org.meshtastic.core.resources.firmware_update_stopping
 import org.meshtastic.core.resources.firmware_update_unknown_error
 import org.meshtastic.core.resources.firmware_update_unknown_hardware
 import org.meshtastic.core.resources.firmware_update_unsupported_update_method
 import org.meshtastic.core.resources.unknown
+import org.meshtastic.proto.Config
 import org.meshtastic.sdk.AdminResult
 import org.meshtastic.sdk.ConnectionState
 import kotlin.time.Duration.Companion.seconds
@@ -145,6 +150,7 @@ class FirmwareUpdateViewModel(
     private val bluetoothRepository: BluetoothRepository,
     private val firmwareUpdateStatusRepository: FirmwareUpdateStatusRepository,
     private val uiPrefs: UiPrefs,
+    private val radioConfigRepository: RadioConfigRepository,
 ) : ViewModel() {
 
     /** The USB maintenance sequence's hold on the radio. Spans several passes, so it cannot use `withOperation`. */
@@ -205,6 +211,12 @@ class FirmwareUpdateViewModel(
 
     /** True once the running update job persisted its own recovery record, so only it may retire one. */
     private var runPersistedRecord = false
+
+    /** Shown in place of Success once the device verifies: the firmware was put back, the bootloader check failed. */
+    private var errorOnceVerified: FirmwareUpdateState.Error? = null
+
+    /** The wait for a cancelled run to stop; a second cancel during it must not release the radio early. */
+    private var stopping: Job? = null
 
     /** Remaining legs of an in-flight USB maintenance sequence, head first. Empty outside a maintenance flow. */
     private var pendingUsbPasses: List<UsbFileSavePass> = emptyList()
@@ -269,7 +281,11 @@ class FirmwareUpdateViewModel(
             -> attempt.succeeded()
 
             is FirmwareUpdateState.Error ->
-                attempt.failed(state.error.flashErrorClass(), state.error.flashErrorMessage())
+                if ((state.error as? UiText.Resource)?.res == Res.string.firmware_update_bootloader_already_current) {
+                    attempt.notNeeded(state.error.flashErrorClass())
+                } else {
+                    attempt.failed(state.error.flashErrorClass(), state.error.flashErrorMessage())
+                }
 
             else -> Unit
         }
@@ -332,11 +348,16 @@ class FirmwareUpdateViewModel(
     }
 
     fun cancelUpdate() {
+        if (stopping?.isActive == true) return
+        errorOnceVerified = null
         // First, so a handler that unwinds into Error as it is cancelled cannot report the cancel as a failure.
         flashAttempt?.cancelled()
         // Still downloading means the device never left its application, so no recovery record is owed.
         val retireRecord = !runStrandedBefore && runPersistedRecord && state.value is FirmwareUpdateState.Downloading
+        val running = updateJob?.takeIf { !it.isCompleted }
         updateJob?.cancel()
+        // This function finishes the cancel, so the cancelled job leaves the shared state alone.
+        updateJob = null
         if (retireRecord) viewModelScope.launch { retireRecoveryRecord() }
         val write = maintenanceWriteJob
         if (write?.isActive == true) {
@@ -351,8 +372,33 @@ class FirmwareUpdateViewModel(
         }
         clearPendingLocalFirmwareFile()
         bootloaderFault.value = null
-        state.value = FirmwareUpdateState.Idle
-        checkForUpdates()
+        if (running == null) {
+            state.value = FirmwareUpdateState.Idle
+            checkForUpdates()
+            return
+        }
+        // A BLE DFU run cancelled in the bootloader sends a RESET first; nothing else may reach the radio until then.
+        state.value =
+            FirmwareUpdateState.Processing(ProgressState(UiText.Resource(Res.string.firmware_update_stopping)))
+        stopping = viewModelScope.launch {
+            running.join()
+            if (updateJob == null) {
+                state.value = FirmwareUpdateState.Idle
+                checkForUpdates()
+            }
+        }
+    }
+
+    /**
+     * Holds the screen at "Stopping" while a cancelled flash still has the radio, as a BLE run resetting the bootloader
+     * does. Stop leaves the screen, so that run can belong to a view model already gone.
+     */
+    private suspend fun awaitFlashStopped() {
+        val flashing = { holders: Map<Long, RadioOperation> -> RadioOperation.FirmwareUpdate in holders.values }
+        if (!flashing(radioOperationLock.holders.value)) return
+        state.value =
+            FirmwareUpdateState.Processing(ProgressState(UiText.Resource(Res.string.firmware_update_stopping)))
+        radioOperationLock.holders.first { !flashing(it) }
     }
 
     private fun FirmwareUpdateState.Error.isRawOtaFailure() =
@@ -374,6 +420,7 @@ class FirmwareUpdateViewModel(
         updateJob?.cancel()
         clearPendingLocalFirmwareFile()
         updateJob = viewModelScope.launch {
+            awaitFlashStopped()
             state.value = FirmwareUpdateState.Checking
             safeCatching {
                 val ourNode = nodeRepository.myNodeInfo.value
@@ -396,80 +443,122 @@ class FirmwareUpdateViewModel(
                 val bootloaderVersionFlow =
                     nodeRepository.ourNodeInfo.map { it?.metadata?.bootloader_version ?: 0 }.distinctUntilChanged()
 
+                val selectedType = selectedReleaseType.value
                 val releaseFlow =
-                    if (selectedReleaseType.value == FirmwareReleaseType.LOCAL) {
+                    if (selectedType == FirmwareReleaseType.LOCAL) {
                         flowOf(null)
                     } else {
-                        firmwareReleaseRepository.getReleaseFlow(selectedReleaseType.value)
+                        firmwareReleaseRepository.getReleaseFlow(selectedType)
                     }
-                releaseFlow.combine(bootloaderVersionFlow, ::Pair).collectLatest { (release, bootloaderVersion) ->
-                    selectedRelease.value = release
-                    val bootloader = bootloaderStatus(bootloaderVersion, maintenanceUf2Manifest)
-
-                    val dismissed = bootloaderWarningDataSource.isDismissed(address)
-                    val firmwareUpdateMethod =
-                        when {
-                            radioPrefs.isSerial() -> {
-                                // Serial OTA is not yet supported for ESP32 — only nRF52/RP2040 UF2.
-                                if (deviceHardware.isEsp32Arc) {
-                                    FirmwareUpdateMethod.Unknown
-                                } else {
-                                    FirmwareUpdateMethod.Usb
-                                }
-                            }
-
-                            // A saved BLE address restored onto hardware with no Bluetooth LE has no BLE path.
-                            radioPrefs.isBle() -> {
-                                if (bluetoothRepository.isSupported && bluetoothFirmwareUpdateSupported) {
-                                    FirmwareUpdateMethod.Ble
-                                } else {
-                                    FirmwareUpdateMethod.Unknown
-                                }
-                            }
-
-                            radioPrefs.isTcp() -> {
-                                // WiFi OTA is ESP32-only; nRF52/RP2040 have no TCP update path.
-                                if (deviceHardware.isEsp32Arc) {
-                                    FirmwareUpdateMethod.Wifi
-                                } else {
-                                    FirmwareUpdateMethod.Unknown
-                                }
-                            }
-
-                            else -> FirmwareUpdateMethod.Unknown
-                        }
-                    state.value =
-                        FirmwareUpdateState.Ready(
-                            release = release,
-                            deviceHardware = deviceHardware,
-                            address = address,
-                            showBootloaderWarning =
-                            deviceHardware.requiresBootloaderUpgradeForOta == true &&
-                                !dismissed &&
-                                radioPrefs.isBle() &&
-                                bootloader?.isCurrent != true,
-                            updateMethod = firmwareUpdateMethod,
-                            currentFirmwareVersion = ourNode.firmwareVersion,
-                            maintenance =
-                            usbMaintenanceGate(
-                                manifest = maintenanceUf2Manifest,
-                                hardware = deviceHardware,
-                                updateMethod = firmwareUpdateMethod,
-                                hasRelease = release != null,
-                                platformSupportsMaintenance = usbManager.supportsUf2Maintenance,
-                                bootloader = bootloader,
-                            ),
-                            bootloader = bootloader,
-                            bleBootloaderUpgrade =
-                            bleBootloaderUpgradeFor(
-                                manifest = maintenanceUf2Manifest,
-                                hardware = deviceHardware,
-                                updateMethod = firmwareUpdateMethod,
-                                hasRelease = release != null,
-                                bootloader = bootloader,
-                            ),
+                // A BLE bootloader upgrade puts back the running release from whichever channel lists it. The nightly
+                // flow is read only when selected: locked users never fetch from the nightly host.
+                val offersBleBootloader = deviceHardware.isNrf52Arc && radioPrefs.isBle()
+                fun otherChannel(type: FirmwareReleaseType): Flow<FirmwareRelease?> =
+                    if (!offersBleBootloader || type == selectedType) {
+                        flowOf(null)
+                    } else {
+                        firmwareReleaseRepository.getReleaseFlow(type).catch { emit(null) }
+                    }
+                // nRF52 firmware puts its DFU service behind MITM in every pairing mode, so a No PIN bond can't
+                // trigger a BLE update. An unset or unknown mode doesn't block.
+                val pairingNeedsPinFlow =
+                    if (offersBleBootloader) {
+                        radioConfigRepository.localConfigFlow
+                            .map { it.bluetooth?.mode == Config.BluetoothConfig.PairingMode.NO_PIN }
+                            .distinctUntilChanged()
+                    } else {
+                        flowOf(false)
+                    }
+                combine(
+                    releaseFlow,
+                    bootloaderVersionFlow,
+                    otherChannel(FirmwareReleaseType.STABLE),
+                    otherChannel(FirmwareReleaseType.ALPHA),
+                    pairingNeedsPinFlow,
+                ) { release, bootloaderVersion, stable, alpha, pairingNeedsPin ->
+                    fun channel(type: FirmwareReleaseType, other: FirmwareRelease?) =
+                        if (type == selectedType) release else other
+                    val reinstall =
+                        bleBootloaderReinstall(
+                            running = ourNode.firmwareVersion,
+                            stable = channel(FirmwareReleaseType.STABLE, stable),
+                            alpha = channel(FirmwareReleaseType.ALPHA, alpha),
+                            nightly = release.takeIf { selectedType == FirmwareReleaseType.NIGHTLY },
                         )
+                    ReleaseInputs(release, bootloaderVersion, reinstall, pairingNeedsPin)
                 }
+                    .collectLatest { inputs ->
+                        val (release, bootloaderVersion, reinstall) = inputs
+                        val pairingNeedsPin = inputs.blePairingNeedsPin
+                        selectedRelease.value = release
+                        val bootloader = bootloaderStatus(bootloaderVersion, maintenanceUf2Manifest)
+
+                        val dismissed = bootloaderWarningDataSource.isDismissed(address)
+                        val firmwareUpdateMethod =
+                            when {
+                                radioPrefs.isSerial() -> {
+                                    // Serial OTA is not yet supported for ESP32 — only nRF52/RP2040 UF2.
+                                    if (deviceHardware.isEsp32Arc) {
+                                        FirmwareUpdateMethod.Unknown
+                                    } else {
+                                        FirmwareUpdateMethod.Usb
+                                    }
+                                }
+
+                                // A saved BLE address restored onto hardware with no Bluetooth LE has no BLE path.
+                                radioPrefs.isBle() -> {
+                                    if (bluetoothRepository.isSupported && bluetoothFirmwareUpdateSupported) {
+                                        FirmwareUpdateMethod.Ble
+                                    } else {
+                                        FirmwareUpdateMethod.Unknown
+                                    }
+                                }
+
+                                radioPrefs.isTcp() -> {
+                                    // WiFi OTA is ESP32-only; nRF52/RP2040 have no TCP update path.
+                                    if (deviceHardware.isEsp32Arc) {
+                                        FirmwareUpdateMethod.Wifi
+                                    } else {
+                                        FirmwareUpdateMethod.Unknown
+                                    }
+                                }
+
+                                else -> FirmwareUpdateMethod.Unknown
+                            }
+                        state.value =
+                            FirmwareUpdateState.Ready(
+                                release = release,
+                                deviceHardware = deviceHardware,
+                                address = address,
+                                showBootloaderWarning =
+                                deviceHardware.requiresBootloaderUpgradeForOta == true &&
+                                    !dismissed &&
+                                    radioPrefs.isBle() &&
+                                    bootloader?.isCurrent != true,
+                                updateMethod = firmwareUpdateMethod,
+                                currentFirmwareVersion = ourNode.firmwareVersion,
+                                maintenance =
+                                usbMaintenanceGate(
+                                    manifest = maintenanceUf2Manifest,
+                                    hardware = deviceHardware,
+                                    updateMethod = firmwareUpdateMethod,
+                                    hasRelease = release != null,
+                                    platformSupportsMaintenance = usbManager.supportsUf2Maintenance,
+                                    bootloader = bootloader,
+                                ),
+                                bootloader = bootloader,
+                                bleBootloaderUpgrade =
+                                bleBootloaderUpgradeFor(
+                                    manifest = maintenanceUf2Manifest,
+                                    hardware = deviceHardware,
+                                    updateMethod = firmwareUpdateMethod,
+                                    reinstall = reinstall,
+                                    bootloader = bootloader,
+                                )
+                                    .takeUnless { pairingNeedsPin },
+                                blePairingNeedsPin = pairingNeedsPin,
+                            )
+                    }
             }
                 .onFailure { e ->
                     Logger.e(e) { "Error checking for updates" }
@@ -550,7 +639,7 @@ class FirmwareUpdateViewModel(
     }
 
     fun startUpdate(wipeDevice: Boolean = false) {
-        val currentState = state.value as? FirmwareUpdateState.Ready ?: return
+        val currentState = (state.value as? FirmwareUpdateState.Ready)?.takeUnless { it.blePairingNeedsPin } ?: return
         val release = currentState.release ?: return
         // Every update starts from a clean slate: an opt-in from an earlier, failed attempt must not carry over.
         pendingFactoryResetAfterUpdate = false
@@ -585,22 +674,21 @@ class FirmwareUpdateViewModel(
         }
     }
 
-    /** Upgrades the bootloader over BLE with the Ready state's package, then reinstalls the selected release. */
-    @Suppress("ReturnCount") // preconditions; each missing one must abort before the device is rebooted
+    /** Upgrades the bootloader over BLE with the Ready state's offer, then puts back the offer's release. */
     fun startBleBootloaderUpgrade() {
         val currentState = state.value as? FirmwareUpdateState.Ready ?: return
-        val release = currentState.release ?: return
-        val bootloader = currentState.bleBootloaderUpgrade ?: return
+        val offer = currentState.bleBootloaderUpgrade ?: return
+        val release = offer.reinstall
         pendingFactoryResetAfterUpdate = false
         bootloaderFault.value = null
         trackUpdateStart(currentState, release.id, wipeDevice = false)
-        beginFlashAttempt(currentState, FlashMethod.NrfDfuBootloader, release.id)
-        startNormalUpdate(currentState, release) {
+        beginFlashAttempt(currentState, FlashMethod.NrfDfuBootloader, release.id, channel = release.releaseType)
+        startNormalUpdate(currentState, release, recoveryChannel = release.releaseType) {
             firmwareUpdateManager.upgradeBootloaderOverBle(
                 release = release,
                 hardware = currentState.deviceHardware,
                 address = currentState.address,
-                bootloader = bootloader,
+                bootloader = offer.asset,
                 updateState = { state.value = it },
             )
         }
@@ -609,6 +697,7 @@ class FirmwareUpdateViewModel(
     private fun startNormalUpdate(
         currentState: FirmwareUpdateState.Ready,
         release: FirmwareRelease,
+        recoveryChannel: FirmwareReleaseType = selectedReleaseType.value,
         runUpdate: suspend () -> FirmwareArtifact? = {
             firmwareUpdateManager.startUpdate(
                 release = release,
@@ -625,7 +714,7 @@ class FirmwareUpdateViewModel(
             launchUpdateJob {
                 // Persist a recovery record before flashing so a stranded bootloader (interrupted upload, app closed,
                 // missed reconnect) can be re-flashed later while disconnected.
-                runPersistedRecord = maybeRecordRecovery(currentState)
+                runPersistedRecord = maybeRecordRecovery(currentState, recoveryChannel)
                 runUpdate()
             }
         }
@@ -649,6 +738,7 @@ class FirmwareUpdateViewModel(
         updateJob?.cancel()
         runStrandedBefore = strandedBefore
         runPersistedRecord = false
+        errorOnceVerified = null
         updateJob = viewModelScope.launch {
             val failed = FirmwareUpdateState.Error(UiText.Resource(Res.string.firmware_update_failed))
             try {
@@ -660,7 +750,8 @@ class FirmwareUpdateViewModel(
                     // The USB path pauses for the user to pick a save location; saveDfuFile() resumes it.
                     is FirmwareUpdateState.AwaitingFileSave -> Unit
 
-                    is FirmwareUpdateState.Error -> endFailed(finalState)
+                    is FirmwareUpdateState.Error ->
+                        if (finalState.firmwareReinstalled) verifyThenShow(finalState) else endFailed(finalState)
 
                     else -> {
                         Logger.w { "Firmware update returned without terminal state: $finalState" }
@@ -703,6 +794,17 @@ class FirmwareUpdateViewModel(
         originalDeviceAddress?.takeIf { it != radioPrefs.devAddr.value }?.let { radioController.setDeviceAddress(it) }
     }
 
+    /**
+     * The firmware was put back and only the bootloader check failed: verify the device like a completed update, which
+     * retires the recovery record and binds the radio again, then show [error]. A device that does not come back stays
+     * at [FirmwareUpdateState.VerificationFailed] with its record.
+     */
+    private suspend fun verifyThenShow(error: FirmwareUpdateState.Error) {
+        tempFirmwareFile = cleanupTemporaryFiles(fileHandler, tempFirmwareFile)
+        errorOnceVerified = error
+        verifyUpdateResult(originalDeviceAddress)
+    }
+
     private suspend fun retireRecoveryRecord() {
         pendingRecovery = null
         firmwareRecoveryDataSource.clear()
@@ -723,8 +825,10 @@ class FirmwareUpdateViewModel(
      *
      * @return True when a record was persisted.
      */
-    private suspend fun maybeRecordRecovery(state: FirmwareUpdateState.Ready): Boolean {
-        val type = selectedReleaseType.value
+    private suspend fun maybeRecordRecovery(
+        state: FirmwareUpdateState.Ready,
+        type: FirmwareReleaseType = selectedReleaseType.value,
+    ): Boolean {
         val recoverable =
             state.updateMethod is FirmwareUpdateMethod.Ble &&
                 !state.deviceHardware.isEsp32Arc &&
@@ -758,7 +862,7 @@ class FirmwareUpdateViewModel(
                 if (it.nothingWritten && !it.isRawOtaFailure()) {
                     it
                 } else {
-                    FirmwareUpdateState.Error(UiText.Resource(Res.string.firmware_recovery_ble_failed))
+                    FirmwareUpdateState.Error(UiText.Resource(Res.string.firmware_recovery_ble_usb))
                 }
             },
             strandedBefore = true,
@@ -821,6 +925,7 @@ class FirmwareUpdateViewModel(
         // A maintenance run is a new flow: it owns no record, whatever an earlier run left in these flags.
         runStrandedBefore = false
         runPersistedRecord = false
+        errorOnceVerified = null
         bootloaderFault.value = null
 
         viewModelScope.launch {
@@ -1163,7 +1268,8 @@ class FirmwareUpdateViewModel(
         val pendingArtifact = pendingLocalFirmwareArtifact
         pendingLocalFirmwareFile.value = null
         pendingLocalFirmwareArtifact = null
-        val currentState = state.value as? FirmwareUpdateState.Ready
+        // The pairing mode can turn No PIN while the confirmation is open.
+        val currentState = (state.value as? FirmwareUpdateState.Ready)?.takeUnless { it.blePairingNeedsPin }
         if (currentState != null) {
             val validation = validatePendingLocalFirmwareFile(pendingSelection, currentState)
             if (validation is LocalFirmwareFileValidation.Invalid) {
@@ -1505,7 +1611,9 @@ class FirmwareUpdateViewModel(
             pendingRecovery = null
             firmwareRecoveryDataSource.clear()
             val wiped = factoryResetAfterVerify && sendPostUpdateFactoryReset()
-            state.value = FirmwareUpdateState.Success(wasLowSpeedTransfer, deviceWasWiped = wiped, verified = true)
+            state.value =
+                errorOnceVerified?.also { errorOnceVerified = null }
+                    ?: FirmwareUpdateState.Success(wasLowSpeedTransfer, deviceWasWiped = wiped, verified = true)
         }
     }
 
@@ -1653,3 +1761,10 @@ sealed class FirmwareUpdateMethod(val description: StringResource) {
 
     data object Unknown : FirmwareUpdateMethod(Res.string.unknown)
 }
+
+private data class ReleaseInputs(
+    val release: FirmwareRelease?,
+    val bootloaderVersion: Int,
+    val reinstall: FirmwareRelease?,
+    val blePairingNeedsPin: Boolean,
+)
