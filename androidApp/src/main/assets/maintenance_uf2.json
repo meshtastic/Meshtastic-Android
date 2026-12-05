@@ -58,7 +58,13 @@
     },
     "WisBlock-RAK4631-Board": {
       "otafixBoardSlug": "wiscore_rak4631_board",
-      "sha256": "1b714899b3d1601f688eb8015bbc8a7f35f715223fbfc1ba1e21c620d2acc717"
+      "sha256": "1b714899b3d1601f688eb8015bbc8a7f35f715223fbfc1ba1e21c620d2acc717",
+      "targetOverrides": {
+        "rak_wismeshtag": {
+          "otafixBoardSlug": "wismesh_tag",
+          "sha256": "b6312ac6af3dd2c0a667c80f33b53c60a727bde069021cdb96b6c1bb1a74268d"
+        }
+      }
     },
     "WisMesh-Tag": {
       "otafixBoardSlug": "wismesh_tag",
