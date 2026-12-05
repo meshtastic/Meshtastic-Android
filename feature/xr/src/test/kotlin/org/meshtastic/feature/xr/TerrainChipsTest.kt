@@ -21,6 +21,7 @@ import org.meshtastic.feature.map.terrain.spatial.SpatialNodeSnapshot
 import org.meshtastic.feature.map.terrain.spatial.Vec3
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class TerrainChipsTest {
@@ -47,6 +48,28 @@ class TerrainChipsTest {
         assertEquals(markers[3].top.x, radio.at.x)
         assertEquals(markers[3].top.z, radio.at.z)
         assertTrue(radio.at.y > markers[3].top.y, "above the pin's ball")
+    }
+
+    @Test
+    fun `colocated chips keep their own node identity after priority sorting`() {
+        val top = Vec3(0f, 0.1f, 0.2f)
+        val first = marker(1)
+        val radio = marker(2) { copy(isConnectedRadio = true) }
+        val chips = terrainChips(listOf(NodeMarker(first.node, top), NodeMarker(radio.node, top)))
+
+        assertEquals(listOf(2L, 1L), chips.map { it.id })
+        assertEquals(listOf("N2", "N1"), chips.map { it.name })
+        assertEquals(chips[0].at, chips[1].at)
+    }
+
+    @Test
+    fun `tied taps pick the other label while closer labels and reach still win`() {
+        val tied = listOf(2L to 0f, 1L to 0f)
+        assertEquals(2L, nearestChip(tied, emptyList(), 100f))
+        assertEquals(1L, nearestChip(tied, listOf(2L), 100f))
+        assertEquals(2L, nearestChip(tied, listOf(1L), 100f))
+        assertEquals(2L, nearestChip(listOf(2L to 1f, 1L to 2f), listOf(2L), 100f))
+        assertNull(nearestChip(listOf(2L to 100f), emptyList(), 100f))
     }
 
     @Test
