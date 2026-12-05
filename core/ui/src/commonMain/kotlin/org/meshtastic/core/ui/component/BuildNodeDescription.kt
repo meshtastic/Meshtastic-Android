@@ -21,6 +21,7 @@ import androidx.compose.runtime.Immutable
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.common.util.DateFormatter
+import org.meshtastic.core.model.ChannelOption
 import org.meshtastic.core.model.util.TimeConstants
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.a11y_node_battery
@@ -36,7 +37,6 @@ import org.meshtastic.core.resources.node_incomplete
 import org.meshtastic.core.resources.now
 import org.meshtastic.core.resources.unknown
 import org.meshtastic.core.ui.util.formatAgo
-import org.meshtastic.proto.Config.LoRaConfig.ModemPreset
 
 private const val MAX_BATTERY_PERCENT = 100
 
@@ -89,7 +89,7 @@ internal fun buildNodeDescription(
     viaMqtt: Boolean,
     strings: NodeDescriptionStrings,
     lastHeardIsRelative: Boolean = true,
-    modemPreset: ModemPreset? = null,
+    snrLimit: Float = ChannelOption.DEFAULT.snrLimit,
     isUnknownUser: Boolean = false,
 ): String = buildString {
     append(name)
@@ -132,7 +132,7 @@ internal fun buildNodeDescription(
     // Rated from SNR alone: RSSI cannot indicate demodulability without the noise floor, and the old `rssi < 0` gate
     // suppressed the announcement for a genuine 0 dBm reading.
     if (hopsAway == 0 && !viaMqtt && snr != null) {
-        val quality = determineSignalQuality(snr, modemPreset)
+        val quality = determineSignalQuality(snr, snrLimit)
         append(", ")
         append(strings.signal.replace("%s", quality.name.lowercase()))
     }

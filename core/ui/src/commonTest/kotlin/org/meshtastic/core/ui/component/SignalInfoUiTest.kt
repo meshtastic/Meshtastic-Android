@@ -23,13 +23,14 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.v2.runComposeUiTest
 import org.meshtastic.core.common.util.MetricFormatter
 import org.meshtastic.core.model.Node
+import org.meshtastic.core.model.snrLimit
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.fair
 import org.meshtastic.core.resources.getString
 import org.meshtastic.core.resources.good
 import org.meshtastic.core.ui.theme.AppTheme
-import org.meshtastic.core.ui.util.LocalModemPreset
 import org.meshtastic.core.ui.util.LocalNoiseFloor
+import org.meshtastic.core.ui.util.LocalSnrLimit
 import org.meshtastic.proto.Config.LoRaConfig.ModemPreset
 import kotlin.test.Test
 
@@ -64,7 +65,7 @@ class SignalInfoUiTest {
     }
 
     private fun ComposeUiTest.setSignalInfo(snr: Float, rssi: Int, noiseFloor: Int?) = setContent {
-        CompositionLocalProvider(LocalModemPreset provides preset, LocalNoiseFloor provides noiseFloor) {
+        CompositionLocalProvider(LocalSnrLimit provides preset.snrLimit, LocalNoiseFloor provides noiseFloor) {
             AppTheme { SignalInfo(node = Node(num = 1, snr = snr, rssi = rssi, hopsAway = 0)) }
         }
     }

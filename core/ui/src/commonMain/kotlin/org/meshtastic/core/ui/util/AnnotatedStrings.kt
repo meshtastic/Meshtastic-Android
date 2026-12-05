@@ -24,7 +24,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import org.meshtastic.core.ui.component.Quality
 import org.meshtastic.core.ui.component.determineSignalQuality
-import org.meshtastic.proto.Config.LoRaConfig.ModemPreset
 
 /**
  * Converts a raw traceroute string into an [AnnotatedString] with SNR values highlighted according to their quality.
@@ -35,7 +34,7 @@ fun annotateTraceroute(
     statusYellow: Color,
     statusOrange: Color,
     statusRed: Color,
-    modemPreset: ModemPreset?,
+    snrLimit: Float,
 ): AnnotatedString {
     if (inString == null) return buildAnnotatedString { append("") }
 
@@ -49,8 +48,7 @@ fun annotateTraceroute(
                 val snrValue = snrMatch?.groupValues?.getOrNull(1)?.toFloatOrNull()
 
                 if (snrValue != null) {
-                    val snrColor =
-                        snrTierColor(snrValue, modemPreset, statusGreen, statusYellow, statusOrange, statusRed)
+                    val snrColor = snrTierColor(snrValue, snrLimit, statusGreen, statusYellow, statusOrange, statusRed)
                     withStyle(style = SpanStyle(color = snrColor, fontWeight = FontWeight.Bold)) { append(line) }
                 } else {
                     append(line)
@@ -71,7 +69,7 @@ fun annotateNeighborInfo(
     statusYellow: Color,
     statusOrange: Color,
     statusRed: Color,
-    modemPreset: ModemPreset?,
+    snrLimit: Float,
 ): AnnotatedString {
     if (inString == null) return buildAnnotatedString { append("") }
 
@@ -85,8 +83,7 @@ fun annotateNeighborInfo(
                 val snrValue = snrMatch?.groupValues?.getOrNull(1)?.toFloatOrNull()
 
                 if (snrValue != null) {
-                    val snrColor =
-                        snrTierColor(snrValue, modemPreset, statusGreen, statusYellow, statusOrange, statusRed)
+                    val snrColor = snrTierColor(snrValue, snrLimit, statusGreen, statusYellow, statusOrange, statusRed)
                     val snrPrefix = "(SNR: "
                     append(line.substring(0, line.indexOf(snrPrefix) + snrPrefix.length))
                     withStyle(style = SpanStyle(color = snrColor, fontWeight = FontWeight.Bold)) { append("$snrValue") }
@@ -103,12 +100,12 @@ fun annotateNeighborInfo(
 
 private fun snrTierColor(
     snr: Float,
-    modemPreset: ModemPreset?,
+    snrLimit: Float,
     statusGreen: Color,
     statusYellow: Color,
     statusOrange: Color,
     statusRed: Color,
-): Color = when (determineSignalQuality(snr, modemPreset)) {
+): Color = when (determineSignalQuality(snr, snrLimit)) {
     Quality.GOOD -> statusGreen
     Quality.FAIR -> statusYellow
     Quality.BAD -> statusOrange

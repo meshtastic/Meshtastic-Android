@@ -17,6 +17,7 @@
 package org.meshtastic.core.ui.util
 
 import androidx.compose.ui.graphics.Color
+import org.meshtastic.core.model.snrLimit
 import org.meshtastic.proto.Config.LoRaConfig.ModemPreset
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -27,9 +28,23 @@ class AnnotatedStringsTest {
     fun `traceroute colors the same SNR differently for different presets`() {
         val text = "Node A\n⇊ -15.0 dB\nNode B"
         val longTurbo =
-            annotateTraceroute(text, Color.Green, Color.Yellow, Color.Magenta, Color.Red, ModemPreset.LONG_TURBO)
+            annotateTraceroute(
+                text,
+                Color.Green,
+                Color.Yellow,
+                Color.Magenta,
+                Color.Red,
+                ModemPreset.LONG_TURBO.snrLimit,
+            )
         val shortFast =
-            annotateTraceroute(text, Color.Green, Color.Yellow, Color.Magenta, Color.Red, ModemPreset.SHORT_FAST)
+            annotateTraceroute(
+                text,
+                Color.Green,
+                Color.Yellow,
+                Color.Magenta,
+                Color.Red,
+                ModemPreset.SHORT_FAST.snrLimit,
+            )
 
         assertEquals(text, longTurbo.text)
         assertEquals(Color.Green, longTurbo.spanStyles.single().item.color)
@@ -40,9 +55,23 @@ class AnnotatedStringsTest {
     fun `neighbor info uses the preset and the lowest quality band`() {
         val text = "• Node B (SNR: -15.0)"
         val longTurbo =
-            annotateNeighborInfo(text, Color.Green, Color.Yellow, Color.Magenta, Color.Red, ModemPreset.LONG_TURBO)
+            annotateNeighborInfo(
+                text,
+                Color.Green,
+                Color.Yellow,
+                Color.Magenta,
+                Color.Red,
+                ModemPreset.LONG_TURBO.snrLimit,
+            )
         val shortFast =
-            annotateNeighborInfo(text, Color.Green, Color.Yellow, Color.Magenta, Color.Red, ModemPreset.SHORT_FAST)
+            annotateNeighborInfo(
+                text,
+                Color.Green,
+                Color.Yellow,
+                Color.Magenta,
+                Color.Red,
+                ModemPreset.SHORT_FAST.snrLimit,
+            )
         val belowFloor =
             annotateNeighborInfo(
                 "• Node B (SNR: -30.0)",
@@ -50,7 +79,7 @@ class AnnotatedStringsTest {
                 Color.Yellow,
                 Color.Magenta,
                 Color.Red,
-                ModemPreset.LONG_FAST,
+                ModemPreset.LONG_FAST.snrLimit,
             )
 
         assertEquals(text, longTurbo.text)
@@ -61,8 +90,24 @@ class AnnotatedStringsTest {
 
     @Test
     fun `unknown traceroute SNR remains unstyled while zero is a measurement`() {
-        val unknown = annotateTraceroute("⇊ ? dB", Color.Green, Color.Yellow, Color.Magenta, Color.Red, null)
-        val zero = annotateTraceroute("⇊ 0.0 dB", Color.Green, Color.Yellow, Color.Magenta, Color.Red, null)
+        val unknown =
+            annotateTraceroute(
+                "⇊ ? dB",
+                Color.Green,
+                Color.Yellow,
+                Color.Magenta,
+                Color.Red,
+                ModemPreset.LONG_FAST.snrLimit,
+            )
+        val zero =
+            annotateTraceroute(
+                "⇊ 0.0 dB",
+                Color.Green,
+                Color.Yellow,
+                Color.Magenta,
+                Color.Red,
+                ModemPreset.LONG_FAST.snrLimit,
+            )
 
         assertEquals("⇊ ? dB", unknown.text)
         assertTrue(unknown.spanStyles.isEmpty())
