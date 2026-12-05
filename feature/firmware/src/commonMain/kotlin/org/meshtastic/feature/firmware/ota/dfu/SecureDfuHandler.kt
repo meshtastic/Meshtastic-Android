@@ -22,7 +22,9 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.meshtastic.core.ble.BleConnectionFactory
@@ -481,19 +483,20 @@ class SecureDfuHandler(
                 }
             }
         } catch (e: CancellationException) {
+            throw e
+        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+            Logger.e(e) { if (job is DfuJob.BootloaderUpgrade) "Bootloader DFU: failed" else "DFU: update failed" }
+            onEvent(e.toFailedEvent(writeStarted = run.writeStarted))
+        } finally {
             // Before a session connects there is no cleanup to send the RESET, so a cancel would leave the device
             // waiting out its bootloader's own timeout.
-            if (run.triggered && !run.bootloaderConnected) {
+            if (!currentCoroutineContext().isActive && run.triggered && !run.bootloaderConnected) {
                 withContext(NonCancellable) {
                     returnToApplication(run.detection, sessionTimings.cancelResetTimeout) {
                         sendBootloaderReset(createTransport(it, target), it)
                     }
                 }
             }
-            throw e
-        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-            Logger.e(e) { if (job is DfuJob.BootloaderUpgrade) "Bootloader DFU: failed" else "DFU: update failed" }
-            onEvent(e.toFailedEvent(writeStarted = run.writeStarted))
         }
     }
 
