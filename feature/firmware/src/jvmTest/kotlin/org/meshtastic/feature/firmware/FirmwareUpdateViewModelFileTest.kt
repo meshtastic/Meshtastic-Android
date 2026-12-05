@@ -68,6 +68,8 @@ import org.meshtastic.core.testing.FakeRadioController
 import org.meshtastic.core.testing.FakeUiPrefs
 import org.meshtastic.core.testing.TestDataFactory
 import org.meshtastic.core.testing.runUntilSettled
+import org.meshtastic.proto.Config
+import org.meshtastic.proto.LocalConfig
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -100,6 +102,7 @@ class FirmwareUpdateViewModelFileTest {
     private val fileHandler: FirmwareFileHandler = mock(MockMode.autofill)
     private val firmwareRetriever: FirmwareRetriever = mock(MockMode.autofill)
     private val radioOperationLock = RadioOperationLock()
+    private val radioConfigRepository = FakeRadioConfigRepository()
     private val firmwareUpdateStatusRepository = FirmwareUpdateStatusRepository()
     private val analytics: PlatformAnalytics = mock(MockMode.autofill)
 
@@ -186,7 +189,7 @@ class FirmwareUpdateViewModelFileTest {
         FakeBluetoothRepository(),
         firmwareUpdateStatusRepository,
         FakeUiPrefs(),
-        FakeRadioConfigRepository(),
+        radioConfigRepository,
     )
 
     private fun firmwareUri(fileName: String): CommonUri = CommonUri.parse("file:///downloads/$fileName")
@@ -243,6 +246,26 @@ class FirmwareUpdateViewModelFileTest {
         advanceUntilIdle()
 
         assertIs<FirmwareUpdateState.Error>(viewModel.state.value)
+    }
+
+    @Test
+    fun `a local file confirmed after the pairing mode turned No PIN does not start`() = runTest {
+        viewModel = createViewModel()
+        advanceUntilIdle()
+        viewModel.prepareLocalFirmwareFile(firmwareUri("firmware-tbeam-2.8.0-ota.zip"))
+        advanceUntilIdle()
+
+        radioConfigRepository.setLocalConfigDirect(
+            LocalConfig.Builder()
+                .bluetooth(Config.BluetoothConfig.Builder().mode(Config.BluetoothConfig.PairingMode.NO_PIN).build())
+                .build(),
+        )
+        advanceUntilIdle()
+        viewModel.confirmLocalFirmwareFile()
+        advanceUntilIdle()
+
+        verify(exactly(0)) { analytics.trackAction("firmware_update_start", any()) }
+        assertTrue(assertIs<FirmwareUpdateState.Ready>(viewModel.state.value).blePairingNeedsPin)
     }
 
     @Test

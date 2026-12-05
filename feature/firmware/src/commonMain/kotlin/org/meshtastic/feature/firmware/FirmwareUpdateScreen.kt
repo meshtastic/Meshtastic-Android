@@ -577,7 +577,7 @@ private fun ReadyState(
         UnsupportedTransportState()
         return
     }
-    if (state.blePairingNeedsPin && !state.isRecovery) {
+    if (state.blePairingNeedsPin) {
         PinPairingRequiredState(onOpenBluetoothSettings = actions.onOpenBluetoothSettings)
         return
     }

@@ -639,9 +639,7 @@ class FirmwareUpdateViewModel(
     }
 
     fun startUpdate(wipeDevice: Boolean = false) {
-        val currentState =
-            (state.value as? FirmwareUpdateState.Ready)?.takeUnless { it.blePairingNeedsPin && !it.isRecovery }
-                ?: return
+        val currentState = (state.value as? FirmwareUpdateState.Ready)?.takeUnless { it.blePairingNeedsPin } ?: return
         val release = currentState.release ?: return
         // Every update starts from a clean slate: an opt-in from an earlier, failed attempt must not carry over.
         pendingFactoryResetAfterUpdate = false
@@ -1269,7 +1267,8 @@ class FirmwareUpdateViewModel(
         val pendingArtifact = pendingLocalFirmwareArtifact
         pendingLocalFirmwareFile.value = null
         pendingLocalFirmwareArtifact = null
-        val currentState = state.value as? FirmwareUpdateState.Ready
+        // The pairing mode can turn No PIN while the confirmation is open.
+        val currentState = (state.value as? FirmwareUpdateState.Ready)?.takeUnless { it.blePairingNeedsPin }
         if (currentState != null) {
             val validation = validatePendingLocalFirmwareFile(pendingSelection, currentState)
             if (validation is LocalFirmwareFileValidation.Invalid) {
