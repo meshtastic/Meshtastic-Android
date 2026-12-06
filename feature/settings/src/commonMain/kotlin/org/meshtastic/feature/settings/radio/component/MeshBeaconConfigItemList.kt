@@ -193,7 +193,14 @@ fun MeshBeaconConfigScreen(viewModel: RadioConfigViewModel, onBack: () -> Unit, 
         showConnectPrompt = state.connectPromptVisible,
         onDismissPacketResponse = viewModel::clearPacketResponse,
         onSave = {
-            val stamped = stampBeaconConfigForSave(it, meshBeaconConfig, radioLora, state.channelList)
+            val stamped =
+                stampBeaconConfigForSave(
+                    it,
+                    meshBeaconConfig,
+                    radioLora,
+                    state.channelList,
+                    capabilities.supportsJpAribSlotGrid,
+                )
             viewModel.setModuleConfig(ModuleConfig.Builder().also { wb -> wb.mesh_beacon = stamped }.build())
         },
     ) {
@@ -513,20 +520,21 @@ private fun BroadcastTargetRow(
                 DropDownItem<ModemPreset?>(it.value, it.label, it.icon, it.color, it.enabled, it.testTag)
             }
     val presetSummary = if (presetsGated) stringResource(Res.string.config_lora_modem_preset_licensed_summary) else null
+    val jpArib = capabilities.supportsJpAribSlotGrid
     DropDownPreference(
         title = stringResource(Res.string.mesh_beacon_on_preset),
         summary = presetSummary,
         items = nullablePresetItems,
         selectedItem = rowPreset,
         enabled = enabled,
-        onItemSelected = { sel -> onChange { selectBeaconTargetPreset(it, sel, currentPreset, region) } },
+        onItemSelected = { sel -> onChange { selectBeaconTargetPreset(it, sel, currentPreset, region, jpArib) } },
     )
     if (capabilities.supportsBeaconTargetFrequencySlot) {
-        val slotCount =
-            remember(region, rowPreset, currentPreset) { beaconTargetSlotCount(region, rowPreset ?: currentPreset) }
         BroadcastTargetSlotPreference(
             slot = target.frequency_slot,
-            slotCount = slotCount,
+            region = region,
+            effectivePreset = rowPreset ?: currentPreset,
+            jpAribGrid = jpArib,
             defaultLabel = defaultLabel,
             enabled = enabled,
             onSlotSelect = { sel -> onChange { it.newBuilder().also { wb -> wb.frequency_slot = sel }.build() } },
@@ -537,16 +545,20 @@ private fun BroadcastTargetRow(
 
 /**
  * A broadcast target's `frequency_slot`: "Default" leaves it unset so firmware derives the slot from the target's
- * channel name, and 1..[slotCount] pin it. A stored slot outside that range stays selected as a disabled item.
+ * channel name, and 1..slotCount pin it. A stored slot outside that range stays selected as a disabled item.
  */
 @Composable
 private fun BroadcastTargetSlotPreference(
     slot: Int?,
-    slotCount: Int,
+    region: RegionCode,
+    effectivePreset: ModemPreset,
+    jpAribGrid: Boolean,
     defaultLabel: String,
     enabled: Boolean,
     onSlotSelect: (Int?) -> Unit,
 ) {
+    val slotCount =
+        remember(region, effectivePreset, jpAribGrid) { beaconTargetSlotCount(region, effectivePreset, jpAribGrid) }
     val fallback = beaconTargetSlotFallback(slot, slotCount)
     val items =
         remember(slotCount, fallback, defaultLabel) {
