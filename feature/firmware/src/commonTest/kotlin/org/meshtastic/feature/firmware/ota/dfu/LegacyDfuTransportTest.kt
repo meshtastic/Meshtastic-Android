@@ -18,6 +18,7 @@
 
 package org.meshtastic.feature.firmware.ota.dfu
 
+import com.juul.kable.NotConnectedException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -50,6 +51,7 @@ import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertSame
@@ -467,7 +469,7 @@ class LegacyDfuTransportTest {
         /**
          * When `true`, the next `write()` to the Legacy Control Point characteristic suspends forever (via
          * [awaitCancellation]) instead of completing. Used to prove the bounded abort returns within
-         * [LegacyDfuTransport.RESET_WRITE_TIMEOUT] when the device never ACKs the RESET.
+         * `LegacyDfuTimings.resetWriteTimeout` when the device never ACKs the RESET.
          */
         var hangOnControlPointWrites: Boolean = false
 
@@ -724,9 +726,6 @@ class LegacyDfuTransportTest {
         override val device: BleDevice?
             get() = delegate.device
 
-        override val deviceFlow: StateFlow<BleDevice?>
-            get() = delegate.deviceFlow
-
         override val connectionState: StateFlow<BleConnectionState> =
             if (suppressDisconnectEmissions) {
                 DisconnectEmissionsSuppressedStateFlow(delegate.connectionState)
@@ -905,7 +904,7 @@ class LegacyDfuTransportTest {
         // First NORMAL PRN boundary = prnInterval (10) × default packet size (20B, MTU not negotiated) = byte 200.
         // The responder fires this hook synchronously after accounting the 10th packet write, so completing the
         // deferred proves the stream has written bytes 0..200 and is about to enter awaitPacketReceiptDuringStream —
-        // long before virtual time can reach the 30s COMMAND_TIMEOUT that would otherwise mask the tripwire path.
+        // long before virtual time can reach the 30s commandTimeout that would otherwise mask the tripwire path.
         val reachedPrnBoundary = CompletableDeferred<Unit>()
         env.responder.onFirmwarePacketWrite = { bytes -> if (bytes >= 200L) reachedPrnBoundary.complete(Unit) }
 
@@ -967,6 +966,24 @@ class LegacyDfuTransportTest {
         assertSame(writeFailure, error.cause)
     }
 
+    @Test
+    fun `a link loss that beats the disconnected state classifies as MidStreamDisconnect`() = runTest {
+        val env = createConnectedTransport()
+        env.responder.scheme = LegacyResponderScheme.HappyPath
+
+        // KableBleConnection.profile() throws this when its connection scope dies, before connectionState flips.
+        val linkLoss = NotConnectedException("Connection lost during BLE profile execution")
+        env.responder.onFirmwarePacketWrite = { bytes -> if (bytes >= 20L) throw linkLoss }
+
+        env.transport.transferInitPacket(ByteArray(14)).getOrThrow()
+        val result = env.transport.transferFirmware(ByteArray(200)) {}
+
+        val error = assertIs<LegacyDfuException.MidStreamDisconnect>(result.exceptionOrNull())
+        assertEquals(20, error.bytesSent)
+        assertEquals(-1, error.lastConfirmedBytes)
+        assertSame(linkLoss, error.cause)
+    }
+
     /**
      * When the link is still Connected, a failed write must NOT be reclassified as
      * [LegacyDfuException.MidStreamDisconnect] — the original exception must escape unchanged so the caller can react
@@ -1016,7 +1033,7 @@ class LegacyDfuTransportTest {
     fun `acknowledged RESET completes after response`() = runTest {
         val env = createConnectedTransport()
 
-        env.transport.abort()
+        assertTrue(env.transport.abort(), "an acknowledged RESET reached the bootloader")
 
         // An acknowledged RESET means the write completed within the timeout; abort must return normally.
         val resetWrite = env.controlPointWrites().single { it.data.isNotEmpty() && it.data[0] == LegacyDfuOpcode.RESET }
@@ -1024,15 +1041,15 @@ class LegacyDfuTransportTest {
     }
 
     @Test
-    fun `abort returns within RESET_WRITE_TIMEOUT when the RESET write hangs`() = runTest {
+    fun `abort returns within resetWriteTimeout when the RESET write hangs`() = runTest {
         val env = createConnectedTransport()
         env.service.hangOnControlPointWrites = true
 
-        // Run abort on the test dispatcher so virtual time advances past RESET_WRITE_TIMEOUT. The hanging write
+        // Run abort on the test dispatcher so virtual time advances past resetWriteTimeout. The hanging write
         // never completes; withTimeoutOrNull inside abort must return null and abort must return normally.
         val abortJob = async { env.transport.abort() }
         advanceUntilIdle()
-        abortJob.await()
+        assertTrue(abortJob.await(), "an unacknowledged RESET may still have arrived")
 
         // No RESET write should have been recorded on the delegate — the hang prevented the write from reaching
         // FakeBleService.write, so an "acknowledged" log would be a lie.
@@ -1072,7 +1089,7 @@ class LegacyDfuTransportTest {
         env.service.throwExceptionOnControlPointWrites = true
 
         // A RuntimeException from the control-point write is an operational Exception — abort must catch it
-        // (best-effort, non-fatal) and return normally without rethrowing.
-        env.transport.abort()
+        // (best-effort, non-fatal) and return normally without rethrowing. The failed write never reached it.
+        assertFalse(env.transport.abort(), "a failed RESET write is reported, not assumed to have landed")
     }
 }

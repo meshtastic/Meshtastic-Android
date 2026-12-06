@@ -21,6 +21,7 @@ package org.meshtastic.feature.firmware.ota.dfu
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import org.meshtastic.core.ble.NordicDfu
+import org.meshtastic.feature.firmware.ota.FirmwareUpdateException
 import kotlin.time.Duration
 import kotlin.uuid.Uuid
 
@@ -299,17 +300,26 @@ internal data class DfuManifestEntry(
 // Exceptions
 // ---------------------------------------------------------------------------
 
-/** Errors specific to the Nordic Secure DFU protocol. */
-sealed class DfuException(message: String, cause: Throwable? = null) : Exception(message, cause) {
+/** Errors from an nRF52 DFU run, Secure or Legacy, including the bootloader swap. */
+sealed class DfuException(message: String, cause: Throwable? = null) : FirmwareUpdateException(message, cause) {
     /** BLE connection to the DFU target could not be established or was lost. */
     class ConnectionFailed(message: String, cause: Throwable? = null) : DfuException(message, cause)
 
     /** The DFU zip package is malformed or missing required entries. */
-    class InvalidPackage(message: String, cause: Throwable? = null) : DfuException(message, cause)
+    class InvalidPackage(message: String, cause: Throwable? = null) : DfuException(message, cause) {
+        override val nothingWritten: Boolean
+            get() = true
+    }
 
     /** The bootloader in DFU mode speaks Secure DFU, so the Legacy-only bootloader package was not sent. */
     class BootloaderNotLegacy :
-        DfuException("Bootloader speaks Secure DFU; only Legacy DFU bootloaders take this package")
+        DfuException("Bootloader speaks Secure DFU; only Legacy DFU bootloaders take this package") {
+        override val nothingWritten: Boolean
+            get() = true
+    }
+
+    /** The bootloader did not re-advertise within the swap bound after activating a new SoftDevice and bootloader. */
+    class BootloaderSwapTimeout : DfuException("Bootloader did not re-advertise after the SoftDevice+bootloader swap")
 
     /** The device returned a DFU error response for a given opcode. */
     class ProtocolError(val opcode: Byte, val resultCode: Byte, val extendedError: Byte? = null) :
@@ -336,13 +346,35 @@ sealed class DfuException(message: String, cause: Throwable? = null) : Exception
     /** START was not accepted within the [PreStartBudget]; retrying longer could outlast the bootloader's idle boot. */
     class StartTimedOut(budget: Duration) : DfuException("START not accepted within $budget of entering DFU mode")
 
-    /** The bootloader in DFU mode is not the board or SoftDevice the package was built for. Nothing was written. */
+    /**
+     * The bootloader package was refused before anything was written, and a RESET sent to return the board to its
+     * application. [resetLanded] is false when that RESET write failed, so the board may still be in its bootloader.
+     */
+    sealed class BootloaderRefused(message: String, val resetLanded: Boolean) : DfuException(message) {
+        override val nothingWritten: Boolean
+            get() = resetLanded
+
+        /** This refusal, once its RESET write has failed. */
+        abstract fun afterFailedReset(): BootloaderRefused
+    }
+
+    /** The bootloader in DFU mode is not the board or SoftDevice the package was built for. */
     class BootloaderMismatch(
         val reported: BootloaderIdentity,
         val expectedModel: String,
         val expectedSoftDevice: String,
-    ) : DfuException(
+        resetLanded: Boolean = true,
+    ) : BootloaderRefused(
         "Bootloader reports model '${reported.model}' and '${reported.firmwareRevision}', " +
             "package is for '$expectedModel' with S140 $expectedSoftDevice",
-    )
+        resetLanded,
+    ) {
+        override fun afterFailedReset() = BootloaderMismatch(reported, expectedModel, expectedSoftDevice, false)
+    }
+
+    /** The bootloader already runs the package's own build at its version or newer. */
+    class BootloaderAlreadyCurrent(val installed: String, resetLanded: Boolean = true) :
+        BootloaderRefused("Bootloader already reports $installed", resetLanded) {
+        override fun afterFailedReset() = BootloaderAlreadyCurrent(installed, false)
+    }
 }

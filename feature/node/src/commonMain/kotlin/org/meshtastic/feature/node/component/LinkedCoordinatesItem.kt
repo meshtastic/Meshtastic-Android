@@ -16,15 +16,12 @@
  */
 package org.meshtastic.feature.node.component
 
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.Clipboard
 import androidx.compose.ui.platform.LocalClipboard
-import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import kotlinx.coroutines.launch
@@ -46,9 +43,12 @@ import org.meshtastic.core.ui.util.createClipEntry
 import org.meshtastic.core.ui.util.formatAgo
 import org.meshtastic.core.ui.util.rememberOpenMap
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun LinkedCoordinatesItem(node: Node, displayUnits: MeasurementSystem = MeasurementSystem.METRIC) {
+fun LinkedCoordinatesItem(
+    node: Node,
+    modifier: Modifier = Modifier,
+    displayUnits: MeasurementSystem = MeasurementSystem.METRIC,
+) {
     val clipboard: Clipboard = LocalClipboard.current
     val coroutineScope = rememberCoroutineScope()
     val openMap = rememberOpenMap()
@@ -64,22 +64,13 @@ fun LinkedCoordinatesItem(node: Node, displayUnits: MeasurementSystem = Measurem
     val copyLabel = stringResource(Res.string.copy)
 
     BasicListItem(
-        modifier =
-        Modifier.semantics {
-            role = Role.Button
-            customActions =
-                listOf(
-                    CustomAccessibilityAction(copyLabel) {
-                        coroutineScope.launch { clipboard.setClipEntry(createClipEntry(coordinates, copyLabel)) }
-                        true
-                    },
-                )
-        },
+        modifier = modifier.semantics { role = Role.Button },
         text = stringResource(Res.string.last_position_update),
         leadingIcon = MeshtasticIcons.LocationOn,
         supportingText = "$ago • $coordinates$elevationText",
         trailingContent = MeshtasticIcons.ChevronRight.icon(),
         onClick = { openMap(node.latitude, node.longitude, node.user.long_name) },
         onLongClick = { coroutineScope.launch { clipboard.setClipEntry(createClipEntry(coordinates, copyLabel)) } },
+        onLongClickLabel = copyLabel,
     )
 }

@@ -16,12 +16,10 @@
  */
 package org.meshtastic.feature.map.maplibre.component
 
-import org.maplibre.compose.offline.OfflineStorageState
-
 /**
  * Whether the offline sheet may start a download. [isReady] is whether the storage reported
- * [OfflineStorageState.Ready]: [OfflineStorageState.Failed] is terminal and `create` throws its cause, and while
- * [OfflineStorageState.Loading] the sheet shows progress in place of an answer it does not have yet.
+ * `OfflineStorageState.Ready`: `OfflineStorageState.Failed` is terminal and `create` throws its cause, and while
+ * `OfflineStorageState.Loading` the sheet shows progress in place of an answer it does not have yet.
  */
 internal fun canDownloadOfflinePack(isReady: Boolean, styleUrl: String?, estimate: Long): Boolean =
     isReady && styleUrl != null && estimate > 0L

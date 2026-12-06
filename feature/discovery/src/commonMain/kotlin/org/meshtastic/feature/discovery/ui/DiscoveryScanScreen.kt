@@ -34,6 +34,7 @@ import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenu
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
@@ -60,6 +61,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.zacsweers.metrox.viewmodel.metroViewModel
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.model.util.beaconJoinOption
 import org.meshtastic.core.model.util.toJoinChannelSet
@@ -84,7 +86,6 @@ import org.meshtastic.core.resources.discovery_scan_history
 import org.meshtastic.core.resources.discovery_scan_progress
 import org.meshtastic.core.resources.discovery_shifting_to
 import org.meshtastic.core.resources.discovery_start_scan
-import org.meshtastic.core.resources.discovery_start_scan_disabled
 import org.meshtastic.core.resources.discovery_start_scan_reason_24ghz_unsupported
 import org.meshtastic.core.resources.discovery_start_scan_reason_no_presets
 import org.meshtastic.core.resources.discovery_start_scan_reason_not_connected
@@ -113,14 +114,13 @@ private val DWELL_OPTIONS = listOf(1, 5, 15, 30, 45, 60, 90, 120, 180)
 
 /** Main scan screen for the Local Mesh Discovery feature. */
 @Suppress("LongMethod")
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DiscoveryScanScreen(
-    viewModel: DiscoveryViewModel,
     onNavigateUp: () -> Unit,
     onNavigateToSummary: (sessionId: Long) -> Unit,
     onNavigateToHistory: () -> Unit,
     modifier: Modifier = Modifier,
+    viewModel: DiscoveryViewModel = metroViewModel(),
     onJoinOffer: (ChannelSet) -> Unit = {},
 ) {
     val scanState by viewModel.scanState.collectAsStateWithLifecycle()
@@ -411,15 +411,8 @@ private fun ScanButton(
                 !hasPresetsSelected -> stringResource(Res.string.discovery_start_scan_reason_no_presets)
                 else -> ""
             }
-        val disabledDescription = stringResource(Res.string.discovery_start_scan_disabled, disabledReason)
-        val buttonModifier =
-            if (!isEnabled) {
-                Modifier.fillMaxWidth().semantics { contentDescription = disabledDescription }
-            } else {
-                Modifier.fillMaxWidth()
-            }
         Column(modifier = modifier) {
-            Button(onClick = onStart, enabled = isEnabled, modifier = buttonModifier) {
+            Button(onClick = onStart, enabled = isEnabled, modifier = Modifier.fillMaxWidth()) {
                 Icon(imageVector = MeshtasticIcons.PlayArrow, contentDescription = null)
                 Text(stringResource(Res.string.discovery_start_scan), modifier = Modifier.padding(start = 8.dp))
             }

@@ -61,9 +61,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/**
- * Covers design#140 behavior 10's presentation-time filtering and [DiscoveryViewModel.jpAribGrid] firmware gating.
- */
+/** Covers design#140 behavior 10's presentation-time filtering and [DiscoveryViewModel.jpAribGrid] firmware gating. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class DiscoveryViewModelTest {
 

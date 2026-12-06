@@ -25,6 +25,10 @@ import co.touchlab.kermit.Logger
 import com.hoho.android.usbserial.driver.UsbSerialDriver
 import com.hoho.android.usbserial.driver.UsbSerialPort
 import com.hoho.android.usbserial.driver.UsbSerialProber
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.Named
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -36,8 +40,6 @@ import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.koin.core.annotation.Named
-import org.koin.core.annotation.Single
 import org.meshtastic.core.common.di.PROCESS_LIFECYCLE
 import org.meshtastic.core.common.hasUsbHost
 import org.meshtastic.core.common.util.ignoreException
@@ -51,14 +53,15 @@ private const val DATA_BITS_8 = 8
 
 /** Repository responsible for maintaining and updating the state of USB connectivity. */
 @OptIn(ExperimentalCoroutinesApi::class)
-@Single
+@SingleIn(AppScope::class)
+@Inject
 class UsbRepository(
     private val application: Application,
     private val dispatchers: CoroutineDispatchers,
     @Named(PROCESS_LIFECYCLE) private val processLifecycle: Lifecycle,
     private val usbBroadcastReceiverLazy: Lazy<UsbBroadcastReceiver>,
     private val usbManagerLazy: Lazy<UsbManager?>,
-    private val usbSerialProberLazy: Lazy<UsbSerialProber>,
+    usbSerialProberLazy: Lazy<UsbSerialProber>,
 ) {
     /** False when the device cannot act as a USB host, so no USB serial transport can ever work (e.g. Android XR). */
     val isSupported: Boolean = application.hasUsbHost()
@@ -72,8 +75,8 @@ class UsbRepository(
                 // Key by a stable identity, NOT the raw deviceList key (the /dev/bus/usb/BBB/DDD path). Android
                 // reassigns that path on every re-enumeration — each reboot or replug bumps it (…/002 → …/008) — so a
                 // path-keyed map can't recognise the same physical node across a firmware-update reboot, and the
-                // auto-reconnect in SharedRadioInterfaceService (which matches the saved address against these keys)
-                // never re-arms. usbSerialStableKey() survives re-enumeration.
+                // link waiting for the saved address (which it matches against these keys) never finds it again.
+                // usbSerialStableKey() survives re-enumeration.
                 buildMap {
                     serialDevices.values.forEach { device ->
                         val driver = serialProber.probeDevice(device) ?: return@forEach
@@ -87,7 +90,7 @@ class UsbRepository(
         processLifecycle.coroutineScope.launch(dispatchers.default) {
             // Register the attach/detach receiver first so that events fired while we are
             // scanning the current device list are not dropped. The receiver resolution must
-            // happen off the construction thread to avoid a Koin cycle
+            // happen off the construction thread to avoid a construction cycle
             // (UsbRepository <-> UsbBroadcastReceiver).
             usbBroadcastReceiverLazy.value.let { receiver ->
                 application.registerReceiverCompat(receiver, receiver.intentFilter)
@@ -95,13 +98,6 @@ class UsbRepository(
             refreshStateInternal()
         }
     }
-
-    /**
-     * Creates a USB serial connection to the specified USB device. State changes and data arrival result in async
-     * callbacks on the supplied listener.
-     */
-    fun createSerialConnection(device: UsbSerialDriver, listener: SerialConnectionListener): SerialConnection =
-        SerialConnectionImpl(usbManagerLazy, device, listener)
 
     fun requestPermission(device: UsbDevice): Flow<Boolean> =
         usbManagerLazy.value?.requestPermission(application, device) ?: emptyFlow()
@@ -113,9 +109,9 @@ class UsbRepository(
      * Opens [driver]'s port, asserts DTR/RTS for [holdMillis], and closes it again.
      *
      * Exists because some firmware waits for a host before it will run: the nRF52 factory-erase image blocks in `while
-     * (!Serial)` before formatting, and `Serial` only becomes truthy once DTR is asserted. Deliberately does not go
-     * through [createSerialConnection], which welds the assertion to a `SerialInputOutputManager` reader thread and a
-     * mandatory listener — there is no Meshtastic protocol on the other end here, just a blocked `setup()`.
+     * (!Serial)` before formatting, and `Serial` only becomes truthy once DTR is asserted. Deliberately opens the port
+     * directly with no reader thread or listener: there is no Meshtastic protocol on the other end here, just a blocked
+     * `setup()`.
      *
      * @return true when the port was opened and DTR held; false if permission is missing or the port could not be
      *   opened.

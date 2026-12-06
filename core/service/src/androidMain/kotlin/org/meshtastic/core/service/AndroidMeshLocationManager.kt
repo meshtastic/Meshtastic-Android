@@ -19,20 +19,23 @@ package org.meshtastic.core.service
 import android.annotation.SuppressLint
 import android.app.Application
 import co.touchlab.kermit.Logger
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
-import org.koin.core.annotation.Single
 import org.meshtastic.core.common.hasLocationPermission
 import org.meshtastic.core.repository.LocationRepository
 import org.meshtastic.core.repository.MeshLocationManager
 import org.meshtastic.core.repository.RadioConfigRepository
 import org.meshtastic.proto.Position as ProtoPosition
 
-@Single
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 class AndroidMeshLocationManager(
     private val context: Application,
     private val locationRepository: LocationRepository,

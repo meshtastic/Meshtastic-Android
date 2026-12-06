@@ -462,7 +462,8 @@ jobs:
     secrets: inherit
 
   # The web app's static site, as one zip beside the installers: the production distribution, with a
-  # Brotli copy of each content-hashed module, for a node-headless host or any web server. The web
+  # Brotli copy of each content-hashed module, for a node-headless host or any web server, plus the
+  # same site as a tar of individually gzipped files for the meshtasticd packages. The web
   # target is opt-in and in Beta, so like the screenshots it runs soft: github-release does not gate
   # on it, and a failed web build loses neither the release nor its tag.
   release-web:
@@ -506,20 +507,31 @@ jobs:
           test -f "$dist/index.html"
           test -f "$dist/webApp.js"
           (cd "$dist" && zip -qr "$GITHUB_WORKSPACE/meshtastic-web-${VERSION_NAME}.zip" .)
-          ls -l meshtastic-web-*.zip
+          # The meshtasticd packages' layout (meshtastic/web's build.tar): every file gzipped on its
+          # own, since they unpack it with `gzip -dr`. The Brotli copies would only add size there.
+          gz="$RUNNER_TEMP/web-gz"
+          cp -R "$dist" "$gz"
+          find "$gz" -type f -name '*.br' -delete
+          gzip -9 -n -r "$gz"
+          tar -cf "$GITHUB_WORKSPACE/meshtastic-web-${VERSION_NAME}.tar" -C "$gz" .
+          ls -l meshtastic-web-*.zip meshtastic-web-*.tar
 
       - name: Upload the web distribution artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: web-dist
-          path: meshtastic-web-*.zip
+          path: |
+            meshtastic-web-*.zip
+            meshtastic-web-*.tar
           retention-days: 1
           if-no-files-found: error
 
       - name: Attest web distribution provenance
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4
         with:
-          subject-path: meshtastic-web-*.zip
+          subject-path: |
+            meshtastic-web-*.zip
+            meshtastic-web-*.tar
 
   # Play receives the bundle only after every leg has built: a failed leg makes the caller
   # delete the tag, and Play keeps any versionCode it has been sent.
@@ -540,7 +552,7 @@ jobs:
           path: ${{ runner.temp }}/google-aab
 
       - name: Set up Ruby
-        uses: ruby/setup-ruby@be3c7df29b3349ec6bcfc6b4792f1cf9f5237d18 # v1.343.0
+        uses: ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f # v1.345.0
         with:
           bundler-cache: true
 
@@ -622,7 +634,7 @@ jobs:
           cat release-notes.md
 
       - name: Create or Update GitHub Release
-        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3
+        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3
         with:
           tag_name: ${{ inputs.tag_name }}
           target_commitish: ${{ github.sha }}
@@ -677,6 +689,17 @@ jobs:
             fi
             (cd "$src" && zip -qr "$GITHUB_WORKSPACE/out/store-listing-screenshots-$flavor-${VERSION_CODE}.zip" .)
           done
+          # The Play-only TV set rides in the google zip as its own type: a failed TV capture
+          # leaves the phone shots alone, and the listing then goes up without TV screenshots.
+          src=shots/store-screenshots-google-tv
+          count=$(find "$src" -name '*.png' 2>/dev/null | wc -l)
+          if [ "$count" -eq 5 ]; then
+            (cd "$src" && zip -qr "$GITHUB_WORKSPACE/out/store-listing-screenshots-google-${VERSION_CODE}.zip" tvScreenshots)
+            echo "- google tv: captured from the tag" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::warning::google tv captured $count of 5 shots; the listing goes up without TV screenshots."
+            echo "- google tv: $count of 5 captured, none attached" >> "$GITHUB_STEP_SUMMARY"
+          fi
           src=shots/store-screenshots-desktop
           count=$(find "$src" -name 'meshtastic-desktop-*.png' 2>/dev/null | wc -l)
           if [ "$count" -ne 5 ]; then
@@ -716,4 +739,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           TAG: ${{ inputs.tag_name }}
-        run: gh release upload "$TAG" out/meshtastic-web-*.zip --clobber --repo "$REPO"
+        run: gh release upload "$TAG" out/meshtastic-web-*.zip out/meshtastic-web-*.tar --clobber --repo "$REPO"

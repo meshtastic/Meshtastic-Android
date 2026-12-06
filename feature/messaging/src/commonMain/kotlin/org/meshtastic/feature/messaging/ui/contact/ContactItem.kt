@@ -25,12 +25,10 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Card
@@ -42,11 +40,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.isSensitiveData
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.PreviewLightDark
@@ -59,6 +58,7 @@ import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.archived_channel
 import org.meshtastic.core.resources.contact_draft_prefix
 import org.meshtastic.core.resources.contact_pinned
+import org.meshtastic.core.resources.select
 import org.meshtastic.core.ui.component.SecurityIcon
 import org.meshtastic.core.ui.icon.History
 import org.meshtastic.core.ui.icon.Keep
@@ -78,6 +78,7 @@ fun ContactItem(
     onLongClick: () -> Unit = {},
     onNodeChipClick: () -> Unit = {},
     channels: ChannelSet? = null,
+    inSelectionMode: Boolean = false,
 ) = with(contact) {
     val isOutlined = !selected && !isActive
 
@@ -85,7 +86,12 @@ fun ContactItem(
         if (isOutlined) {
             CardDefaults.outlinedCardColors(containerColor = Color.Transparent)
         } else {
-            val containerColor = if (selected) Color.Gray else MaterialTheme.colorScheme.surfaceVariant
+            val containerColor =
+                if (selected) {
+                    MaterialTheme.colorScheme.secondaryContainer
+                } else {
+                    MaterialTheme.colorScheme.surfaceVariant
+                }
             CardDefaults.cardColors(containerColor = containerColor)
         }
 
@@ -96,14 +102,20 @@ fun ContactItem(
             null
         }
 
+    val shape = CardDefaults.shape
     Card(
         modifier =
         modifier
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .fillMaxWidth()
             .padding(horizontal = 8.dp, vertical = 4.dp)
-            .semantics { contentDescription = shortName },
-        shape = RoundedCornerShape(12.dp),
+            .clip(shape)
+            .combinedClickable(
+                onClick = onClick,
+                onLongClickLabel = stringResource(Res.string.select),
+                onLongClick = onLongClick,
+            )
+            .semantics { if (inSelectionMode) this.selected = selected },
+        shape = shape,
         colors = colors,
         border = border,
     ) {
@@ -127,13 +139,10 @@ private fun ContactHeader(
             AssistChipDefaults.assistChipColors(labelColor = Color(it.first), containerColor = Color(it.second))
         } ?: AssistChipDefaults.assistChipColors()
 
-    Row(modifier = modifier.padding(0.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
         AssistChip(
             onClick = onNodeChipClick,
-            modifier =
-            Modifier.width(IntrinsicSize.Min).heightIn(min = 32.dp).semantics {
-                contentDescription = contact.shortName
-            },
+            modifier = Modifier.width(IntrinsicSize.Min).semantics { contentDescription = contact.shortName },
             label = {
                 Text(
                     text = contact.shortName,
@@ -163,7 +172,6 @@ private fun ContactHeader(
         Text(
             modifier = Modifier.padding(start = 8.dp).weight(1f),
             style = MaterialTheme.typography.bodyLargeEmphasized,
-            fontWeight = FontWeight.Medium,
             overflow = TextOverflow.Ellipsis,
             maxLines = 1,
             text = contact.longName,

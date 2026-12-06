@@ -62,6 +62,8 @@ import org.meshtastic.core.resources.message_delivery_status
 import org.meshtastic.core.resources.more_reactions
 import org.meshtastic.core.resources.relayed_by
 import org.meshtastic.core.resources.reply
+import org.meshtastic.core.resources.security_channel_key_message
+import org.meshtastic.core.resources.security_channel_key_message_info
 import org.meshtastic.core.resources.security_signed_message_info
 import org.meshtastic.core.resources.security_signed_verified
 import org.meshtastic.core.resources.select
@@ -76,12 +78,14 @@ import org.meshtastic.core.ui.icon.Delete
 import org.meshtastic.core.ui.icon.History
 import org.meshtastic.core.ui.icon.HopCount
 import org.meshtastic.core.ui.icon.KeyOff
+import org.meshtastic.core.ui.icon.LockOpen
 import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.core.ui.icon.More
 import org.meshtastic.core.ui.icon.Reply
 import org.meshtastic.core.ui.icon.SelectAll
 import org.meshtastic.core.ui.icon.ShieldCheck
 import org.meshtastic.core.ui.icon.Translate
+import org.meshtastic.core.ui.theme.StatusColors.StatusYellow
 import org.meshtastic.proto.MeshPacket
 
 @Suppress("LongMethod")
@@ -102,6 +106,7 @@ fun MessageActionsContent(
     timestamp: String? = null,
     relay: String? = null,
     xeddsaSigned: Boolean = false,
+    channelKeyEncrypted: Boolean = false,
     ackProofStatus: Int = 0,
     translationRowState: TranslationRowState? = null,
     onTranslate: () -> Unit = {},
@@ -118,7 +123,7 @@ fun MessageActionsContent(
 
         if (xeddsaSigned) {
             ListItem(
-                headlineContent = { Text(stringResource(Res.string.security_signed_verified)) },
+                content = { Text(stringResource(Res.string.security_signed_verified)) },
                 supportingContent = { Text(stringResource(Res.string.security_signed_message_info)) },
                 leadingContent = {
                     Icon(
@@ -130,12 +135,26 @@ fun MessageActionsContent(
             )
         }
 
+        if (channelKeyEncrypted) {
+            ListItem(
+                content = { Text(stringResource(Res.string.security_channel_key_message)) },
+                supportingContent = { Text(stringResource(Res.string.security_channel_key_message_info)) },
+                leadingContent = {
+                    Icon(
+                        MeshtasticIcons.LockOpen,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.StatusYellow,
+                    )
+                },
+            )
+        }
+
         AckProofListItem(ackProofStatus)
 
         // The caller supplies the same compact or full timestamp shown in the conversation header.
         if (timestamp != null) {
             ListItem(
-                headlineContent = {
+                content = {
                     Text(
                         stringResource(
                             Res.string.device_metrics_label_value,
@@ -150,7 +169,7 @@ fun MessageActionsContent(
 
         if (relay != null) {
             ListItem(
-                headlineContent = { Text(stringResource(Res.string.relayed_by, relay)) },
+                content = { Text(stringResource(Res.string.relayed_by, relay)) },
                 leadingContent = { Icon(MeshtasticIcons.HopCount, contentDescription = null) },
             )
         }
@@ -161,7 +180,7 @@ fun MessageActionsContent(
             val statusText = statusString?.second?.let { stringResource(it) }
 
             ListItem(
-                headlineContent = {
+                content = {
                     Text(stringResource(Res.string.device_metrics_label_value, title, statusText.orEmpty()))
                 },
                 leadingContent = { MessageStatusIcon(status = status) },
@@ -177,8 +196,8 @@ fun MessageActionsContent(
         ReplyAction(canReply = canReply, onReply = onReply)
 
         ListItem(
-            headlineContent = { Text(stringResource(Res.string.copy)) },
-            leadingContent = { Icon(MeshtasticIcons.Copy, contentDescription = stringResource(Res.string.copy)) },
+            content = { Text(stringResource(Res.string.copy)) },
+            leadingContent = { Icon(MeshtasticIcons.Copy, contentDescription = null) },
             modifier =
             Modifier.clickable(
                 onClickLabel = stringResource(Res.string.action_copy_message),
@@ -200,8 +219,8 @@ fun MessageActionsContent(
                     else -> stringResource(Res.string.action_toggle_translation)
                 }
             ListItem(
-                headlineContent = { Text(headline) },
-                leadingContent = { Icon(MeshtasticIcons.Translate, contentDescription = headline) },
+                content = { Text(headline) },
+                leadingContent = { Icon(MeshtasticIcons.Translate, contentDescription = null) },
                 modifier =
                 Modifier.clickable(
                     onClickLabel = onClickLabel,
@@ -217,10 +236,8 @@ fun MessageActionsContent(
         }
 
         ListItem(
-            headlineContent = { Text(stringResource(Res.string.select)) },
-            leadingContent = {
-                Icon(MeshtasticIcons.SelectAll, contentDescription = stringResource(Res.string.select))
-            },
+            content = { Text(stringResource(Res.string.select)) },
+            leadingContent = { Icon(MeshtasticIcons.SelectAll, contentDescription = null) },
             modifier =
             Modifier.clickable(
                 onClickLabel = stringResource(Res.string.action_select_message),
@@ -230,8 +247,8 @@ fun MessageActionsContent(
         )
 
         ListItem(
-            headlineContent = { Text(stringResource(Res.string.delete)) },
-            leadingContent = { Icon(MeshtasticIcons.Delete, contentDescription = stringResource(Res.string.delete)) },
+            content = { Text(stringResource(Res.string.delete)) },
+            leadingContent = { Icon(MeshtasticIcons.Delete, contentDescription = null) },
             modifier =
             Modifier.clickable(
                 onClickLabel = stringResource(Res.string.action_delete_message),
@@ -263,7 +280,7 @@ private fun AckProofListItem(ackProofStatus: Int) {
             else -> MaterialTheme.colorScheme.primary
         }
     ListItem(
-        headlineContent = { Text(stringResource(headline)) },
+        content = { Text(stringResource(headline)) },
         supportingContent = { Text(stringResource(supporting)) },
         leadingContent = { Icon(icon, contentDescription = null, tint = tint) },
     )
@@ -342,8 +359,8 @@ internal fun QuickEmojiRow(
 private fun ReplyAction(canReply: Boolean, onReply: () -> Unit) {
     if (!canReply) return
     ListItem(
-        headlineContent = { Text(stringResource(Res.string.reply)) },
-        leadingContent = { Icon(MeshtasticIcons.Reply, contentDescription = stringResource(Res.string.reply)) },
+        content = { Text(stringResource(Res.string.reply)) },
+        leadingContent = { Icon(MeshtasticIcons.Reply, contentDescription = null) },
         modifier =
         Modifier.clickable(
             onClickLabel = stringResource(Res.string.action_send_reply),

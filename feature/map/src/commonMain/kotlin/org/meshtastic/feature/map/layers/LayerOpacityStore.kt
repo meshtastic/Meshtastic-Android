@@ -16,13 +16,15 @@
  */
 package org.meshtastic.feature.map.layers
 
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
-import org.koin.core.annotation.Single
 import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.repository.MapPrefs
 
@@ -33,7 +35,8 @@ import org.meshtastic.core.repository.MapPrefs
  * class knows nothing about them, but both need the same setting and both flavours read it. Keys are documented on
  * [MapPrefs.layerOpacity].
  */
-@Single
+@SingleIn(AppScope::class)
+@Inject
 class LayerOpacityStore(private val mapPrefs: MapPrefs, dispatchers: CoroutineDispatchers) {
 
     private val scope = CoroutineScope(SupervisorJob() + dispatchers.default)

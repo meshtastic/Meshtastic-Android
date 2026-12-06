@@ -31,12 +31,10 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.common.util.MetricFormatter
 import org.meshtastic.core.resources.Res
@@ -110,25 +108,21 @@ private fun Percents(level: Int?, contentColor: Color, unknownLabel: String, lev
             Icon(
                 modifier = Modifier.size(SIZE_ICON.dp),
                 imageVector = MeshtasticIcons.BatteryUnknown,
-                tint = contentColor.copy(alpha = 0.65f),
+                tint = secondaryContentColor(contentColor),
                 contentDescription = unknownLabel,
             )
         } else if (level > 100) {
             Icon(
                 modifier = Modifier.size(SIZE_ICON.dp).rotate(90f),
                 imageVector = MeshtasticIcons.PowerSupply,
-                tint = contentColor.copy(alpha = 0.65f),
+                tint = secondaryContentColor(contentColor),
                 contentDescription = levelString,
             )
 
             Text(
                 text = stringResource(Res.string.external_power_short),
-                color = contentColor.copy(alpha = 0.95f),
-                style =
-                MaterialTheme.typography.labelMedium.copy(
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 12.sp,
-                ),
+                color = contentColor,
+                style = MaterialTheme.typography.labelMediumEmphasized,
             )
         } else {
             // Map battery percentage to color
@@ -160,18 +154,14 @@ private fun Percents(level: Int?, contentColor: Color, unknownLabel: String, lev
                     )
                 },
                 imageVector = MeshtasticIcons.BatteryEmpty,
-                tint = contentColor.copy(alpha = 0.65f),
+                tint = secondaryContentColor(contentColor),
                 contentDescription = levelString,
             )
 
             Text(
                 text = levelString,
-                color = contentColor.copy(alpha = 0.95f),
-                style =
-                MaterialTheme.typography.labelMedium.copy(
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 12.sp,
-                ),
+                color = contentColor,
+                style = MaterialTheme.typography.labelMediumEmphasized,
             )
         }
     }
@@ -185,8 +175,8 @@ private fun Volts(voltage: Float?, contentColor: Color) {
         ?.let {
             Text(
                 text = MetricFormatter.voltage(it),
-                color = contentColor.copy(alpha = 0.8f),
-                style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp),
+                color = secondaryContentColor(contentColor),
+                style = MaterialTheme.typography.labelMedium,
             )
         }
 }

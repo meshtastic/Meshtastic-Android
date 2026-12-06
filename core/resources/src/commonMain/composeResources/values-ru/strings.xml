@@ -53,6 +53,7 @@
     <string name="action_show_message_status">Показать статус сообщения</string>
     <string name="action_toggle_translation">Переключение между исходным и переведенным текстом</string>
     <string name="action_translate_message">Перевести сообщение</string>
+    <string name="action_view_original_message">Перейти к исходному сообщению</string>
     <string name="actions">Действия</string>
     <string name="adc_multiplier_override">Коэффициент переопределения ADC</string>
     <string name="adc_voltage">Напряжение АЦП</string>
@@ -247,7 +248,9 @@
     <string name="channel_import_name_conflict">На твоём радиоприемнике есть канал с таким названием и другим ключом</string>
     <string name="channel_import_position_approximate">Поделиться приблизительным местоположением</string>
     <string name="channel_import_position_precise">Поделиться точным местоположением</string>
+    <string name="channel_import_replace_description">Удаляет каналы на твоём приемнике и применяет приведённые ниже настройки каналов и LoRa.</string>
     <string name="channel_import_title">Импорт каналов</string>
+    <string name="channel_import_uplink">Пересылает сообщения этого канала в MQTT</string>
     <string name="channel_import_waiting_for_radio">Каналы твоего радиоприемника еще не загружены. Как только они будут загружены, ты сможешь выполнить импорт.</string>
     <string name="channel_invalid">Этот URL-адрес канала недействителен и не может быть использован</string>
     <string name="channel_name">Имя канала</string>
@@ -370,19 +373,18 @@
     <string name="connected_sleeping">Подключен к ноде, но она спит</string>
     <string name="connecting">Подключение</string>
     <!-- CONNECTION -->
+    <string name="connection_failed">Соединение не удалось</string>
     <string name="connection_failure_bluetooth_or_location_unavailable">Службы Bluetooth или геолокации отключены.</string>
     <string name="connection_failure_bluetooth_unavailable">Bluetooth выкл.</string>
     <string name="connection_failure_link_lost">Соединение прервано.</string>
+    <string name="connection_failure_out_of_range">Радио не найдено. Убедись, что оно включено и находится в зоне действия.</string>
     <string name="connection_failure_unknown">Соединение не удалось.</string>
     <string name="connection_phase_connecting">Подключение к радиостанции</string>
-    <string name="connection_phase_discovering_services">Проверка радио</string>
-    <string name="connection_phase_finding_device">Поиск радио</string>
     <string name="connection_phase_handshake_config">Загрузка конфигурации радио</string>
     <string name="connection_phase_handshake_nodes">Загрузка списка узлов</string>
-    <string name="connection_phase_pairing">Сопряжение</string>
-    <string name="connection_phase_subscribing">Настройка соединения</string>
     <string name="connection_retry_now">Повторная попытка (%1$d)</string>
     <string name="connection_status">Текущие подключения:</string>
+    <string name="connection_stopped_retrying">Прекратил попытки. Нажми «Подключиться», чтобы попробовать снова.</string>
     <string name="connections">Соединения</string>
     <string name="contact_draft_prefix">Черновик: %1$s</string>
     <string name="contact_muted_snackbar">Заглушен %1$s</string>
@@ -420,9 +422,9 @@
     <string name="debug_filter_add">Добавить фильтр</string>
     <string name="debug_filter_add_custom">Добавить свой фильтр</string>
     <string name="debug_filter_clear">Очистить все фильтры</string>
-    <string name="debug_filter_included">Фильтр включен</string>
     <string name="debug_filter_preset_title">Готовые фильтры</string>
     <string name="debug_filters">Фильтры</string>
+    <string name="debug_log_settings">Настройки журнала</string>
     <string name="debug_logcat_empty">Нет журналов приложения</string>
     <string name="debug_logcat_refresh">Обновить</string>
     <string name="debug_logs_export">Выгрузить логи</string>
@@ -519,6 +521,7 @@
     <string name="discard_changes">Отмена</string>
     <string name="disconnect">Отключиться</string>
     <string name="disconnected">Отключено</string>
+    <string name="disconnecting">Отключение...</string>
     <string name="discovered_network_devices">Найденные сетевые устройства</string>
     <!-- DISCOVERY -->
     <string name="discovery_analysing_results">Анализирую результаты</string>
@@ -558,7 +561,6 @@
     <string name="discovery_session_detail">Детали сессии</string>
     <string name="discovery_shifting_to">Шифтинг to %1$s</string>
     <string name="discovery_start_scan">Начало сканирования</string>
-    <string name="discovery_start_scan_disabled">Кнопка начала сканирования отключена. %1$s</string>
     <string name="discovery_start_scan_reason_24ghz_unsupported">радиооборудование не поддерживает 2,4 ГГц</string>
     <string name="discovery_start_scan_reason_no_presets">пресеты не выбраны</string>
     <string name="discovery_start_scan_reason_not_connected">устройство не подключено</string>
@@ -581,7 +583,6 @@
     <string name="discovery_stat_preset_results">Результаты пресета</string>
     <string name="discovery_stat_presets_scanned">Предустановки просканированы</string>
     <string name="discovery_stat_rf_health">RF Health</string>
-    <string name="discovery_stat_selected">Выбрано</string>
     <string name="discovery_stat_sensor_pkts">Пакеты датчика</string>
     <string name="discovery_stat_session_overview">Обзор сессии</string>
     <string name="discovery_stat_status">Состояние</string>
@@ -590,7 +591,6 @@
     <string name="discovery_stat_total_messages">Всего сообщений</string>
     <string name="discovery_stat_total_unique_nodes">Всего уникальных нод</string>
     <string name="discovery_stat_unique_nodes">Уникальные ноды</string>
-    <string name="discovery_stat_unselected">Не выбрано</string>
     <string name="discovery_stop_scan">Остановить сканирование</string>
     <string name="discovery_summary_not_available">Анализ ИИ недоступен</string>
     <string name="discovery_time_remaining">Осталось %1$s</string>
@@ -683,10 +683,19 @@
     <string name="duplicated_public_key_title">Обнаружен дубликат открытого ключа</string>
     <!-- DURATION -->
     <string name="duration_ago">%1$s назад</string>
+    <string name="duration_custom_option">Пользовательский...</string>
     <string name="duration_days_short">%1$d д</string>
+    <string name="duration_error_invalid_number">Введи целое число между 0 и %1$d</string>
+    <string name="duration_hint_max">Максимум: %1$s</string>
+    <string name="duration_hint_min">Минимум: %1$s</string>
+    <string name="duration_hint_min_or_unset">Минимум: %1$s (или 0 для отключения)</string>
+    <string name="duration_hint_range">Допустимый диапазон: %1$s – %2$s</string>
+    <string name="duration_hint_range_or_unset">Допустимый диапазон: %1$s – %2$s (или 0 для отключения)</string>
     <string name="duration_hours_short">%1$dч</string>
     <string name="duration_minutes_short">%1$dм</string>
     <string name="duration_seconds_short">%1$dс</string>
+    <string name="duration_value_label_milliseconds">Миллисекунд</string>
+    <string name="duration_value_label_seconds">Секунд</string>
     <string name="dynamic">Динамический</string>
     <string name="easily_set_up_private_mesh_networks">Легко создать частные сети для защищённой и надежной связи в удаленных районах.</string>
     <string name="edit">Редактировать</string>
@@ -768,7 +777,6 @@
     <string name="firmware_gate_message">Прошивка радио (%1$s) старше минимальной поддерживаемой версии (%2$s). Обнови прошивку, чтобы продолжать использовать приложение. Последняя стабильная версия прошивки: %3$s</string>
     <string name="firmware_gate_title">Требуется обновление прошивки</string>
     <string name="firmware_gate_update">Обновление прошивки</string>
-    <string name="firmware_maintenance_ble_upgrade_text">Обновление загрузчика на %1$s через Bluetooth, а затем переустановка прошивки. Занимает около десяти минут. Сначала отсоедини USB: с подключенным кабелем, новый загрузчик ожидает в USB.</string>
     <string name="firmware_maintenance_bootloader_available">Последнее: %1$s</string>
     <string name="firmware_maintenance_bootloader_installed">Установлено: %1$s</string>
     <string name="firmware_maintenance_bootloader_last_fault">Загрузчик сообщил об ошибке: %1$s</string>
@@ -791,7 +799,6 @@
     <string name="firmware_maintenance_wrong_destination">Это расположение не является диском обновления устройства, поэтому на устройство ничего не записано. Выбери съёмный диск, который появляется, когда устройство находится в режиме обновления.</string>
     <string name="firmware_old">Прошивка радиостанции слишком стара для взаимодействия с данным приложением. Чтобы получить больше сведений, посетите <a href="https://meshtastic.org/docs/getting-started/flashing-firmware">наше руководство по установке прошивки</a>.</string>
     <string name="firmware_recovery_banner">Завершение обновления %1$s</string>
-    <string name="firmware_recovery_ble_failed">Не удалось завершить загрузку по Bluetooth. Этот стандартный загрузчик не может возобновить прерванное обновление. Подключи его через USB и перепрошей с помощью последовательного DFU, такого как adafruit-nrfutil.</string>
     <string name="firmware_recovery_button">Возобновить обновление прошивки</string>
     <string name="firmware_recovery_dismiss">Отменить восстановление прошивки</string>
     <string name="firmware_recovery_explanation">Это устройство находится в режиме загрузчика из-за того, что обновление прошивки не завершилось. Держи его рядом, и оно будет перепрошито для завершения обновления.</string>
@@ -891,6 +898,7 @@
     <string name="firmware_update_unknown_error">Неизвестная ошибка</string>
     <string name="firmware_update_unknown_hardware">Неизвестная модель оборудования: %1$d</string>
     <string name="firmware_update_unknown_release">Неизвестная внешняя версия</string>
+    <string name="firmware_update_unsupported_in_browser">В браузере обновления прошивки выполняются через USB для радиомодулей nRF52 и RP2040. Обновляйте через Bluetooth с Android или десктопного приложения, а радиомодули ESP32 прошивай через USB на flasher.meshtastic.org.</string>
     <string name="firmware_update_unsupported_transport">Обновления прошивки не поддерживаются через это соединение для данного устройства. Подключитесь другим способом (например, через Bluetooth), чтобы обновить.</string>
     <string name="firmware_update_unsupported_update_method">Локальные файлы прошивки для этого метода обновления не поддерживаются.</string>
     <string name="firmware_update_uploading">Загрузка прошивки...</string>
@@ -1022,6 +1030,18 @@
     <string name="key_verification_final_title">Проверка ключа завершена</string>
     <string name="key_verification_request_title">Запрос проверки ключа</string>
     <string name="key_verification_title">Проверка ключа</string>
+    <!-- LABEL -->
+    <string name="label_print_error_wrong_roll">Принтер отклонил этот рулон с этикетками.</string>
+    <string name="label_print_ethernet">Ethernet</string>
+    <string name="label_print_include_pin">Включить PIN для сопряжения</string>
+    <string name="label_print_length">Длина этикетки</string>
+    <string name="label_print_length_mm">%1$d мм</string>
+    <string name="label_print_none_found">Принтер не найден. Включи принтер и повтори поиск.</string>
+    <string name="label_print_permission">Meshtastic требуется разрешение Bluetooth для поиска принтера.</string>
+    <string name="label_print_pin">PIN</string>
+    <string name="label_print_pin_warning">QR-код на этой этикетке содержит PIN-код для подключения ноды. Любой, кто его сканирует, может подключиться к ноде.</string>
+    <string name="label_print_print">Печать</string>
+    <string name="label_print_print_another">Напечатать другую</string>
     <string name="label_with_unit">%1$s (%2$s)</string>
     <string name="last_heard_filter_label">Фильтр по времени последнего сообщения: %1$s</string>
     <string name="last_position_update">Обновление последнего местоположения</string>
@@ -1294,6 +1314,7 @@
     <string name="mesh_beacon_target_add">Добавить цель</string>
     <string name="mesh_beacon_target_channel_index">Канал</string>
     <string name="mesh_beacon_target_default">По умолчанию</string>
+    <string name="mesh_beacon_target_frequency_slot">Частотный слот</string>
     <string name="mesh_beacon_target_remove">Удалить цель</string>
     <string name="mesh_beacon_targets">Цели передачи</string>
     <string name="mesh_hud_camera_rationale">Разрешить доступ к камере для просмотра нод через камерой.</string>
@@ -1966,6 +1987,7 @@
     <string name="request_local_stats">Локальная статистика</string>
     <string name="request_metadata">Метаданные</string>
     <string name="request_pax_metrics">Метрика прохожих</string>
+    <string name="request_position">Запросить позицию</string>
     <string name="request_power_metrics">Метрики мощности</string>
     <string name="request_telemetry">Запрос телеметрии</string>
     <string name="request_user_info">Запросить User Info</string>
@@ -2088,7 +2110,6 @@
     <string name="select">Выбрать</string>
     <string name="select_all">Выбрать все</string>
     <string name="selected">Выбрано</string>
-    <string name="selected_map_type">Выбранный тип карты</string>
     <string name="send">Отправить</string>
     <!-- SERIAL -->
     <string name="serial">COM-порт</string>
@@ -2344,6 +2365,7 @@
     <string name="translation_not_required">Сообщение уже на вашем языке</string>
     <string name="transmit_disabled">Передача отключена</string>
     <string name="transmit_disabled_summary">Это устройство может принимать данные, но ничего не отправляет через LoRa.</string>
+    <!-- TRANSPARENT -->
     <!-- TRANSPORT -->
     <string name="transport">Транспорт</string>
     <string name="transport_api">API</string>
@@ -2382,7 +2404,6 @@
     <string name="unmonitored_or_infrastructure">Неконтролируемая или инфраструктура</string>
     <string name="unmute">Включить микрофон</string>
     <string name="unmute_selected">Вернуть звук выбранному</string>
-    <string name="unpin_selected">Открепить</string>
     <string name="unrecognized">Нераспознанный</string>
     <string name="unset">Не задано - 0</string>
     <string name="unsupported_device">Данное устройство не поддерживается</string>

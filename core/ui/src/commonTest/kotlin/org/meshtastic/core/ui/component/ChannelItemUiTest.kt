@@ -22,6 +22,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -107,5 +108,6 @@ class ChannelItemUiTest {
         onNodeWithText("3", useUnmergedTree = true).performClick()
 
         assertEquals(2, clicks)
+        onAllNodes(hasClickAction(), useUnmergedTree = true).assertCountEquals(1)
     }
 }

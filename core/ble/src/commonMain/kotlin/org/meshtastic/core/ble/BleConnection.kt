@@ -42,12 +42,6 @@ interface BleConnection {
     val device: BleDevice?
 
     /**
-     * A flow of the current device. [StateFlow] semantics: replays the latest value to new collectors and conflates
-     * rapid updates.
-     */
-    val deviceFlow: StateFlow<BleDevice?>
-
-    /**
      * A flow of [BleConnectionState] changes. [StateFlow] semantics ensure the latest state is always observable and
      * distinct-equals deduplication avoids spurious re-emissions.
      */
@@ -84,13 +78,6 @@ interface BleConnection {
     fun requestHighConnectionPriority(): Boolean = false
 
     /**
-     * Requests the platform to return to balanced BLE connection priority (default ~30–50 ms interval). Call after
-     * latency-sensitive operations (initial config drain, DFU) to reduce ongoing battery draw. Default implementation
-     * returns `false` for platforms that don't support it.
-     */
-    fun requestBalancedConnectionPriority(): Boolean = false
-
-    /**
      * Clears the platform's cached GATT service table for the connected peripheral, so the next discovery re-reads the
      * device instead of replaying the cache. Necessary when a device reboots into a different GATT profile (e.g., ESP32
      * OTA loader) on the same BLE MAC, and as recovery when a bonded device that was out of range for a long time
@@ -110,7 +97,18 @@ interface BleConnection {
      */
     val lastFailureCause: Throwable?
         get() = null
+
+    /**
+     * The GATT services discovered on the connected device, for a peripheral whose service UUID is not known ahead of
+     * time. Empty where the platform does not list them.
+     */
+    suspend fun discoveredServices(timeout: Duration = 30.seconds): List<BleServiceInfo> = emptyList()
 }
+
+/** A discovered GATT service and what its characteristics can do. */
+data class BleServiceInfo(val uuid: Uuid, val characteristics: List<BleCharacteristicInfo>)
+
+data class BleCharacteristicInfo(val uuid: Uuid, val notifies: Boolean, val writesWithoutResponse: Boolean)
 
 /** Represents a BLE service for commonMain. */
 interface BleService {

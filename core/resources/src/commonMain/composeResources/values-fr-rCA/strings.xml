@@ -265,6 +265,7 @@
     <string name="connected_sleeping">Connecté à la radio, mais en mode veille</string>
     <string name="connecting">Connexion en cours</string>
     <!-- CONNECTION -->
+    <string name="connection_failed">Échec de la connexion</string>
     <string name="connection_status">Connexions actuelles :</string>
     <string name="connections">Connexion</string>
     <string name="contact_muted_snackbar">Muet %1$s</string>
@@ -298,7 +299,6 @@
     <string name="debug_filter_add">Ajouter un filtre</string>
     <string name="debug_filter_add_custom">Ajouter un filtre personnalisé</string>
     <string name="debug_filter_clear">Supprimer tous les filtres</string>
-    <string name="debug_filter_included">Filtre inclus</string>
     <string name="debug_filter_preset_title">Filtres prédéfinis</string>
     <string name="debug_filters">Filtres</string>
     <string name="debug_logcat_empty">Aucun journal d'application à afficher</string>
@@ -411,7 +411,6 @@
     <string name="discovery_session_detail">Détails de la Session</string>
     <string name="discovery_shifting_to">Déplacement vers %1$s</string>
     <string name="discovery_start_scan">Démarrer l'analyse</string>
-    <string name="discovery_start_scan_disabled">Bouton de démarrage d'analyse désactivé. %1$s</string>
     <string name="discovery_start_scan_reason_24ghz_unsupported">le matériel radio ne supporte pas le 2.4 GHz</string>
     <string name="discovery_start_scan_reason_no_presets">Aucun préréglage sélectionné</string>
     <string name="discovery_start_scan_reason_not_connected">Appareil non connecté</string>
@@ -427,14 +426,12 @@
     <string name="discovery_stat_online_total_nodes">Nœuds en ligne / Total</string>
     <string name="discovery_stat_packets_rx">Paquets RX</string>
     <string name="discovery_stat_packets_tx">Paquets TX</string>
-    <string name="discovery_stat_selected">Sélectionné</string>
     <string name="discovery_stat_session_overview">Aperçu de la session</string>
     <string name="discovery_stat_status">Statut</string>
     <string name="discovery_stat_success_rate">Taux de réussite</string>
     <string name="discovery_stat_total_messages">Messages totaux</string>
     <string name="discovery_stat_total_unique_nodes">Total de nœuds uniques</string>
     <string name="discovery_stat_unique_nodes">Nœuds uniques</string>
-    <string name="discovery_stat_unselected">Non sélectionné</string>
     <string name="discovery_stop_scan">Arrêter le scan</string>
     <string name="discovery_summary_not_available">Analyse IA non disponible</string>
     <string name="discovery_time_remaining">%1$s restants</string>
@@ -470,6 +467,8 @@
     <string name="download">Télécharger</string>
     <string name="duplicated_public_key_title">Clé publique dupliquée détectée</string>
     <!-- DURATION -->
+    <string name="duration_value_label_milliseconds">Millisecondes</string>
+    <string name="duration_value_label_seconds">Secondes</string>
     <string name="dynamic">Dynamique</string>
     <string name="easily_set_up_private_mesh_networks">Installez facilement des réseaux de maillage privé pour une communication sûre et fiable dans les régions éloignées.</string>
     <string name="edit">Modifier</string>
@@ -690,6 +689,8 @@
     <string name="key_verification_final_title">Vérification de la clé terminée</string>
     <string name="key_verification_request_title">Requête de vérification de clé</string>
     <string name="key_verification_title">Vérification de la clé</string>
+    <!-- LABEL -->
+    <string name="label_print_print">Imprimer</string>
     <string name="last_heard_filter_label">Filtrer par la dernière écoute : %1$s</string>
     <string name="last_position_update">Dernière mise à jour de position</string>
     <string name="latest_alpha_firmware">Dernière version alpha</string>
@@ -833,6 +834,7 @@
     <string name="mesh_beacon_region_label">Région</string>
     <string name="mesh_beacon_target_channel_index">Canal</string>
     <string name="mesh_beacon_target_default">Par défaut</string>
+    <string name="mesh_beacon_target_frequency_slot">Emplacement de fréquence</string>
     <string name="mesh_map_location">Emplacement de la carte de maillage</string>
     <string name="mesh_map_location_description">Active le point de localisation bleu de votre téléphone sur la carte de maillage.</string>
     <!-- MESHTASTIC -->
@@ -1135,6 +1137,7 @@
     <string name="request_local_stats">Statistiques locales</string>
     <string name="request_metadata">Métadonnées</string>
     <string name="request_pax_metrics">Métriques de Pax</string>
+    <string name="request_position">Demander la position</string>
     <string name="request_power_metrics">Métriques d'alimentation</string>
     <string name="request_telemetry">Demander la télémétrie</string>
     <string name="requesting_from">Requête %1$s de %2$s</string>
@@ -1208,7 +1211,6 @@
     <string name="select">Sélectionner</string>
     <string name="select_all">Sélectionner tout</string>
     <string name="selected">Sélectionné</string>
-    <string name="selected_map_type">Type de carte sélectionné</string>
     <string name="send">Envoyer</string>
     <!-- SERIAL -->
     <string name="serial">Série</string>
@@ -1317,6 +1319,7 @@
     <string name="traffic_management_router_preserve_hops">Conserver les sauts du Routeur</string>
     <string name="traffic_management_unknown_packet_threshold">Seuil de paquets inconnu</string>
     <!-- TRANSLATION -->
+    <!-- TRANSPARENT -->
     <!-- TRANSPORT -->
     <string name="transport_ble">BLE</string>
     <string name="transport_lora">LoRa</string>

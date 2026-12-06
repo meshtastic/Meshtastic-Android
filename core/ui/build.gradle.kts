@@ -21,7 +21,7 @@ plugins {
     alias(libs.plugins.meshtastic.kmp.library.compose)
     alias(libs.plugins.meshtastic.kotlinx.serialization)
     alias(libs.plugins.meshtastic.kmp.jvm.android)
-    alias(libs.plugins.meshtastic.koin)
+    alias(libs.plugins.meshtastic.metro)
 }
 
 kotlin {
@@ -33,11 +33,13 @@ kotlin {
 
     sourceSets {
         commonMain.dependencies {
+            // The label print sheet drives a Niimbot printer through core:ble.
+            implementation(projects.core.ble)
             implementation(projects.core.common)
             implementation(projects.core.model)
             implementation(projects.core.navigation)
             implementation(libs.meshtastic.protobufs)
-            implementation(projects.core.repository)
+            api(projects.core.repository)
             implementation(projects.core.resources)
 
             implementation(libs.compose.multiplatform.animation)
@@ -50,7 +52,7 @@ kotlin {
             implementation(libs.jetbrains.markdown)
             implementation(libs.kermit)
             implementation(libs.kotlinx.serialization.json)
-            implementation(libs.koin.compose.viewmodel)
+            api(libs.metrox.viewmodel.compose)
             implementation(libs.qrcode.kotlin)
             implementation(libs.jetbrains.compose.material3.adaptive)
             implementation(libs.jetbrains.compose.material3.adaptive.layout)
@@ -77,7 +79,7 @@ kotlin {
             dependencies {
                 implementation(libs.kotlinx.browser)
                 // QR decoding where the browser has no BarcodeDetector for QR codes. Apache-2.0, no dependencies.
-                implementation(npm("jsqr", libs.versions.jsqr.get()))
+                npm("jsqr", libs.versions.jsqr.get())
             }
         }
 
@@ -95,7 +97,8 @@ kotlin {
 
 // These fail in headless Chrome. Some compute their expected text with the blocking getString(), which has no wasmJs
 // implementation; the others find no displayed node or cannot inject input. ScannedQrCodeDialogUiTest asserts on
-// rendered string resources, which Karma does not serve (404 on composeResources/.../strings.commonMain.cvr), and
+// rendered string resources, which the browser test page does not serve (404 on
+// composeResources/.../strings.commonMain.cvr), and
 // ScannedQrCodeViewModelTest asserts on a snackbar built from them.
 meshtasticWeb.browserTestExclusions.addAll(
     "*DropDownPreferenceUiTest.*",

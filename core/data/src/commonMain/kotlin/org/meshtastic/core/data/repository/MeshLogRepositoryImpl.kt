@@ -16,6 +16,9 @@
  */
 package org.meshtastic.core.data.repository
 
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.conflate
@@ -27,7 +30,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.yield
-import org.koin.core.annotation.Single
 import org.meshtastic.core.common.util.nowMillis
 import org.meshtastic.core.common.util.validSecondsOrNull
 import org.meshtastic.core.data.datasource.NodeInfoReadDataSource
@@ -61,7 +63,8 @@ import org.meshtastic.proto.Telemetry
  * telemetry and traceroute data.
  */
 @Suppress("TooManyFunctions")
-@Single
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 open class MeshLogRepositoryImpl(
     private val dbManager: DatabaseProvider,
     private val dispatchers: CoroutineDispatchers,
@@ -217,6 +220,19 @@ open class MeshLogRepositoryImpl(
         val myNodeNum = nodeInfoReadDataSource.myNodeInfoFlow().firstOrNull()?.myNodeNum
         val logId = if (nodeNum == myNodeNum) MeshLog.NODE_NUM_LOCAL else nodeNum
         dbManager.withDb { it.meshLogDao().deleteLogs(logId, portNum) }
+        Unit
+    }
+
+    /** Matches on the parsed value, so [telemetry] must come from [getTelemetryFrom] for the same [nodeNum]. */
+    override suspend fun deleteTelemetryLog(nodeNum: Int, telemetry: Telemetry) = withContext(dispatchers.io) {
+        val myNodeNum = nodeInfoReadDataSource.myNodeInfoFlow().firstOrNull()?.myNodeNum
+        val logId = if (nodeNum == myNodeNum) MeshLog.NODE_NUM_LOCAL else nodeNum
+        dbManager.withDb { selectedDb ->
+            val dao = selectedDb.meshLogDao()
+            dao.getLogsSnapshot(logId, PortNum.TELEMETRY_APP.value, DEFAULT_MAX_LOGS)
+                .firstOrNull { parseTelemetryLog(it.asExternalModel()) == telemetry }
+                ?.let { dao.deleteLog(it.uuid) }
+        }
         Unit
     }
 

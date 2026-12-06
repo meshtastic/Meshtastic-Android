@@ -50,7 +50,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.jetbrains.compose.resources.StringResource
@@ -165,11 +164,7 @@ fun RemoteContactsScreen(viewModel: RemoteContactsViewModel, onBack: () -> Unit,
 @Composable
 private fun TargetBanner(target: String, targetId: String, targetNode: Node?) {
     Card(
-        colors =
-        CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.secondaryContainer,
-            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-        ),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(
@@ -180,8 +175,7 @@ private fun TargetBanner(target: String, targetId: String, targetNode: Node?) {
                 targetNode?.let { NodeChip(node = it) }
                 Text(
                     text = stringResource(Res.string.remote_contacts_target, "$target ($targetId)"),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.titleSmallEmphasized,
                 )
             }
             val explainer =

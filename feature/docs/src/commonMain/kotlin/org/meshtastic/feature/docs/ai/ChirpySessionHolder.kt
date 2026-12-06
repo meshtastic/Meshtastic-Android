@@ -20,12 +20,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import co.touchlab.kermit.Logger
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
-import org.koin.core.annotation.Single
 import org.meshtastic.core.common.util.safeCatching
 import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.resources.chirpy_error_busy
@@ -49,7 +51,7 @@ import org.meshtastic.core.resources.Res as CoreRes
 /**
  * Global Chirpy conversation state shared across all docs panes.
  *
- * Registered as a Koin singleton so both the list and detail entries access the same conversation. Uses Compose
+ * Registered as an app-scoped singleton so both the list and detail entries access the same conversation. Uses Compose
  * snapshot state so reads trigger recomposition automatically.
  *
  * The holder also *runs* the requests, on its own scope. Callers must not launch them from a
@@ -59,7 +61,8 @@ import org.meshtastic.core.resources.Res as CoreRes
  * [AIDocAssistantSessionState.isLoading] would stay `true` forever in this singleton, permanently blocking the next
  * question. The session outlives any one pane, so the scope that fills it has to as well.
  */
-@Single
+@SingleIn(AppScope::class)
+@Inject
 class ChirpySessionHolder(private val aiAssistant: AIDocAssistant, dispatchers: CoroutineDispatchers) {
     var showSheet by mutableStateOf(false)
     var sessionState by mutableStateOf(AIDocAssistantSessionState())

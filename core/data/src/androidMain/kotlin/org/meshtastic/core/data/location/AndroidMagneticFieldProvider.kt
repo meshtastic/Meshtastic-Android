@@ -17,10 +17,13 @@
 package org.meshtastic.core.data.location
 
 import android.hardware.GeomagneticField
-import org.koin.core.annotation.Single
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
 import org.meshtastic.core.repository.MagneticFieldProvider
 
-@Single
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 class AndroidMagneticFieldProvider : MagneticFieldProvider {
     override fun getDeclination(latitude: Double, longitude: Double, altitude: Double, timeMillis: Long): Float {
         val geomagneticField = GeomagneticField(latitude.toFloat(), longitude.toFloat(), altitude.toFloat(), timeMillis)

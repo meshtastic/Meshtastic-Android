@@ -250,6 +250,7 @@
     <string name="connected_sleeping">Mit Funkgerät verbunden, aber es ist im Schlafmodus</string>
     <string name="connecting">Wird verbunden</string>
     <!-- CONNECTION -->
+    <string name="connection_failed">Verbindung fehlgeschlagen</string>
     <string name="connection_status">Aktuelle Verbindungen:</string>
     <string name="connections">Verbindung</string>
     <string name="contrast">Kontrast</string>
@@ -283,7 +284,6 @@
     <string name="debug_filter_add">Filter hinzufügen</string>
     <string name="debug_filter_add_custom">Benutzerdefinierten Filter hinzufügen</string>
     <string name="debug_filter_clear">Alle Filter löschen</string>
-    <string name="debug_filter_included">Filter enthält</string>
     <string name="debug_filter_preset_title">Voreingestellte Filter</string>
     <string name="debug_filters">Filter</string>
     <string name="debug_logcat_empty">Keine App logs zum Anzeigen</string>
@@ -397,14 +397,12 @@
     <string name="discovery_stat_preset_results">Voreinstellung Ergebnisse</string>
     <string name="discovery_stat_presets_scanned">Voreinstellungen gescannt</string>
     <string name="discovery_stat_rf_health">HF Gesundheit</string>
-    <string name="discovery_stat_selected">Ausgewählt</string>
     <string name="discovery_stat_session_overview">Sitzungsübersicht</string>
     <string name="discovery_stat_status">Status</string>
     <string name="discovery_stat_success_rate">Erfolgsrate</string>
     <string name="discovery_stat_total_messages">Nachrichten gesamt</string>
     <string name="discovery_stat_total_unique_nodes">Einzigartige Knoten gesamt</string>
     <string name="discovery_stat_unique_nodes">Einzigartige Knoten</string>
-    <string name="discovery_stat_unselected">Nicht ausgewählt</string>
     <string name="discovery_stop_scan">Scan stoppen</string>
     <string name="discovery_summary_not_available">KI Analyse nicht verfügbar</string>
     <string name="discovery_time_remaining">%1$s übrig</string>
@@ -466,6 +464,8 @@
     <string name="download">Herunterladen</string>
     <string name="duplicated_public_key_title">Doppelter öffentlicher Schlüssel erkannt</string>
     <!-- DURATION -->
+    <string name="duration_value_label_milliseconds">Millisekunden</string>
+    <string name="duration_value_label_seconds">Sekunden</string>
     <string name="dynamic">Dynamisch</string>
     <string name="easily_set_up_private_mesh_networks">Leicht einzurichtende, private Netznetze für sichere und zuverlässige Kommunikation in entlegenen Gebieten.</string>
     <string name="edit">Bearbeiten</string>
@@ -668,6 +668,9 @@
     <string name="key_verification_final_title">Schlüsselprüfung abgeschlossen</string>
     <string name="key_verification_request_title">Anfrage zur Schlüsselprüfung</string>
     <string name="key_verification_title">Schlüsselprüfung</string>
+    <!-- LABEL -->
+    <string name="label_print_ethernet">Ethernet</string>
+    <string name="label_print_print">Drucken</string>
     <string name="last_heard_filter_label">Filtern nach letztem Empfang: %1$s</string>
     <string name="last_position_update">Letzte Standortaktualisierung</string>
     <string name="latest_alpha_firmware">Neueste Alpha Version</string>
@@ -818,6 +821,7 @@
     <string name="mesh_beacon_target_add">Ziel hinzufügen</string>
     <string name="mesh_beacon_target_channel_index">Kanal</string>
     <string name="mesh_beacon_target_default">Standardwert</string>
+    <string name="mesh_beacon_target_frequency_slot">Frequenz Slot</string>
     <string name="mesh_beacon_target_remove">Ziel entfernen</string>
     <string name="mesh_hud_cardinal_east">E</string>
     <string name="mesh_hud_cardinal_north">N</string>
@@ -1172,6 +1176,7 @@
     <string name="request_local_stats">Lokale Statistik</string>
     <string name="request_metadata">Metadaten</string>
     <string name="request_pax_metrics">Benutzerzählerdaten</string>
+    <string name="request_position">Standort anfordern</string>
     <string name="request_power_metrics">Energiedaten</string>
     <string name="request_telemetry">Telemetrie anfordern</string>
     <string name="requesting_from">%1$s von %2$s Anfordern</string>
@@ -1253,7 +1258,6 @@
     <string name="select">Auswählen</string>
     <string name="select_all">Alle auswählen</string>
     <string name="selected">Ausgewählt</string>
-    <string name="selected_map_type">Ausgewählter Kartentyp</string>
     <string name="send">Senden</string>
     <!-- SERIAL -->
     <string name="serial">Seriell</string>
@@ -1398,6 +1402,7 @@
     <string name="translation_download_title">Übersetzungsmodell herunterladen?</string>
     <string name="translation_failed">Nachricht konnte nicht übersetzt werden</string>
     <string name="translation_not_required">Nachricht ist schon in deiner Sprache</string>
+    <!-- TRANSPARENT -->
     <!-- TRANSPORT -->
     <string name="transport">Transport</string>
     <string name="transport_api">API</string>

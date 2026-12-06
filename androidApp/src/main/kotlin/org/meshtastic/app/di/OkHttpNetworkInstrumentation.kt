@@ -21,12 +21,12 @@ import okhttp3.Interceptor
 
 /**
  * Flavor-provided OkHttp instrumentation applied to the shared Ktor [io.ktor.client.HttpClient] built in
- * [NetworkModule.provideHttpClient].
+ * [AndroidNetworkBindings.provideHttpClient].
  *
  * The Android Ktor engine lives in the shared `src/main` source set, so it is compiled into both the google and fdroid
- * flavors. This holder is the seam that keeps analytics out of fdroid: the google `FlavorModule` supplies Datadog's
+ * flavors. This holder is the seam that keeps analytics out of fdroid: the google `FlavorBindings` supplies Datadog's
  * `DatadogInterceptor` + `DatadogEventListener.Factory` (so RUM captures per-request DNS/connect/SSL/download timing
- * for first-party hosts), while the fdroid `FlavorModule` supplies [NONE], pulling in no Datadog artifact at all.
+ * for first-party hosts), while the fdroid `FlavorBindings` supplies [NONE], pulling in no Datadog artifact at all.
  */
 class OkHttpNetworkInstrumentation(
     val interceptors: List<Interceptor> = emptyList(),

@@ -16,7 +16,9 @@
  */
 package org.meshtastic.feature.discovery.scan
 
-import org.koin.core.annotation.Single
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import org.meshtastic.core.database.entity.DiscoveredNodeEntity
 import org.meshtastic.core.database.entity.DiscoveryPresetResultEntity
 
@@ -73,7 +75,8 @@ data class PresetRanking(
  *
  * If two presets still tie after all heuristics they are labelled as tied.
  */
-@Single
+@SingleIn(AppScope::class)
+@Inject
 class DiscoveryRankingEngine {
 
     /**

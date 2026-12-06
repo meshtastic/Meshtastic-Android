@@ -20,34 +20,11 @@ import org.meshtastic.core.repository.LockdownCoordinator
 import org.meshtastic.proto.LockdownStatus
 
 class FakeLockdownCoordinator : LockdownCoordinator {
-    var connectCalled = false
-    var disconnectCalled = false
-    var configCompleteCalled = false
-    var lastStatus: LockdownStatus? = null
-    var lastPassphrase: String? = null
-    var lastBoots: Int? = null
-    var lastHours: Int? = null
-    var lastMaxSessionSeconds: Int? = null
-    var lastDisable: Boolean = false
-    var submitAccepted: Boolean = true
-    var lockNowAccepted: Boolean = true
-    var lockNowCalled = false
+    override fun onConnect() = Unit
 
-    override fun onConnect() {
-        connectCalled = true
-    }
+    override fun onDisconnect() = Unit
 
-    override fun onDisconnect() {
-        disconnectCalled = true
-    }
-
-    override fun onConfigComplete() {
-        configCompleteCalled = true
-    }
-
-    override fun handleLockdownStatus(status: LockdownStatus) {
-        lastStatus = status
-    }
+    override fun handleLockdownStatus(status: LockdownStatus) = Unit
 
     override fun submitPassphrase(
         passphrase: String,
@@ -55,17 +32,7 @@ class FakeLockdownCoordinator : LockdownCoordinator {
         hours: Int,
         maxSessionSeconds: Int,
         disable: Boolean,
-    ): Boolean {
-        lastPassphrase = passphrase
-        lastBoots = boots
-        lastHours = hours
-        lastMaxSessionSeconds = maxSessionSeconds
-        lastDisable = disable
-        return submitAccepted
-    }
+    ): Boolean = true
 
-    override fun lockNow(): Boolean {
-        lockNowCalled = true
-        return lockNowAccepted
-    }
+    override fun lockNow(): Boolean = true
 }

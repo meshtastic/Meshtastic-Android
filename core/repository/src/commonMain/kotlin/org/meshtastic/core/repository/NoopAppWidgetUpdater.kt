@@ -18,7 +18,7 @@
 
 package org.meshtastic.core.repository
 
-/** [AppWidgetUpdater] for hosts with no widgets. Bind it per platform; it has no Koin binding of its own. */
+/** [AppWidgetUpdater] for hosts with no widgets. Bind it per platform; it has no binding of its own. */
 class NoopAppWidgetUpdater : AppWidgetUpdater {
     override suspend fun updateAll() {}
 }

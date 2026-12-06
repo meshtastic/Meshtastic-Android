@@ -23,11 +23,8 @@ import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.koin.core.context.startKoin
-import org.koin.core.context.stopKoin
-import org.koin.dsl.module
+import org.meshtastic.core.common.di.AppGraphHolder
 import org.meshtastic.core.repository.LiveUpdateMode
-import org.meshtastic.core.repository.LiveUpdatePrefs
 import org.meshtastic.core.testing.FakeLiveUpdatePrefs
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -41,12 +38,12 @@ class LiveUpdateStopReceiverTest {
 
     @Before
     fun setUp() {
-        startKoin { modules(module { single<LiveUpdatePrefs> { prefs } }) }
+        AppGraphHolder.graph = FakeCoreServiceAndroidAccessors(providedLiveUpdatePrefs = prefs)
     }
 
     @After
     fun tearDown() {
-        stopKoin()
+        AppGraphHolder.graph = null
     }
 
     @Test

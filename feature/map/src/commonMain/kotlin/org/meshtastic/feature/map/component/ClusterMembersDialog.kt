@@ -16,19 +16,18 @@
  */
 package org.meshtastic.feature.map.component
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.resources.Res
@@ -70,17 +69,12 @@ fun ClusterMembersDialog(
 @Composable
 private fun ClusterMemberRow(member: ClusterMemberEntry, onClick: () -> Unit) {
     ListItem(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
         leadingContent = member.node?.let { { NodeChip(node = it) } },
-        headlineContent = { Text(member.title) },
         supportingContent = { if (member.subtitle.isNotBlank()) Text(member.subtitle) },
-        modifier =
-        Modifier.fillMaxWidth()
-            // A member with only one line of text lands under the minimum touch target without this.
-            .heightIn(min = MIN_TOUCH_TARGET.dp)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 4.dp),
-    )
+        shapes = ListItemDefaults.shapes(shape = RectangleShape),
+    ) {
+        Text(member.title)
+    }
 }
-
-/** Material's minimum touch target, matching the 48dp the shared nav display uses. */
-private const val MIN_TOUCH_TARGET = 48

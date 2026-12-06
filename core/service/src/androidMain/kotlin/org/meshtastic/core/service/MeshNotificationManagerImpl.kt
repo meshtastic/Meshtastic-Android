@@ -31,6 +31,9 @@ import androidx.core.content.getSystemService
 import androidx.core.graphics.drawable.IconCompat
 import androidx.core.net.toUri
 import co.touchlab.kermit.Logger
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.delay
@@ -51,7 +54,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.compose.resources.StringResource
-import org.koin.core.annotation.Single
 import org.meshtastic.core.common.di.ServiceScope
 import org.meshtastic.core.common.state.RadioOperation
 import org.meshtastic.core.common.state.RadioOperationLock
@@ -63,7 +65,6 @@ import org.meshtastic.core.common.util.nowMillis
 import org.meshtastic.core.common.util.nowSeconds
 import org.meshtastic.core.common.util.safeCatching
 import org.meshtastic.core.model.Channel
-import org.meshtastic.core.model.ConnectionState
 import org.meshtastic.core.model.FirmwareUpdateNotice
 import org.meshtastic.core.model.MeshBeaconOffer
 import org.meshtastic.core.model.Message
@@ -89,8 +90,10 @@ import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.channel
 import org.meshtastic.core.resources.connected
 import org.meshtastic.core.resources.connecting
+import org.meshtastic.core.resources.connection_failed
 import org.meshtastic.core.resources.device_sleeping
 import org.meshtastic.core.resources.disconnected
+import org.meshtastic.core.resources.disconnecting
 import org.meshtastic.core.resources.discovery_scan_in_progress
 import org.meshtastic.core.resources.firmware_update_available
 import org.meshtastic.core.resources.firmware_update_in_progress
@@ -127,13 +130,17 @@ import org.meshtastic.core.resources.meshtastic_app_name
 import org.meshtastic.core.resources.no_local_stats
 import org.meshtastic.core.resources.notification_reaction_to
 import org.meshtastic.core.resources.powered
+import org.meshtastic.core.resources.reconnecting
 import org.meshtastic.core.resources.reply
+import org.meshtastic.core.resources.transparent_mode_banner_title
+import org.meshtastic.core.resources.transparent_mode_send_blocked
 import org.meshtastic.core.resources.unknown_username
 import org.meshtastic.core.resources.you
 import org.meshtastic.proto.ClientNotification
 import org.meshtastic.proto.DeviceMetrics
 import org.meshtastic.proto.LocalStats
 import org.meshtastic.proto.Telemetry
+import org.meshtastic.sdk.ConnectionState
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
@@ -149,7 +156,8 @@ import org.meshtastic.core.repository.Notification as MeshNotification
  */
 @Suppress("TooManyFunctions", "LongParameterList", "LargeClass")
 @OptIn(ExperimentalCoroutinesApi::class)
-@Single
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 class MeshNotificationManagerImpl(
     private val context: Context,
     private val packetRepository: Lazy<PacketRepository>,
@@ -525,11 +533,19 @@ class MeshNotificationManagerImpl(
                     is ConnectionState.Connected ->
                         getStringSuspend(Res.string.meshtastic_app_name) + ": " + getStringSuspend(Res.string.connected)
 
-                    is ConnectionState.Disconnected -> getStringSuspend(Res.string.disconnected)
+                    ConnectionState.Disconnected -> getStringSuspend(Res.string.disconnected)
 
-                    is ConnectionState.DeviceSleep -> getStringSuspend(Res.string.device_sleeping)
+                    ConnectionState.Disconnecting -> getStringSuspend(Res.string.disconnecting)
 
-                    is ConnectionState.Connecting -> getStringSuspend(Res.string.connecting)
+                    is ConnectionState.DeviceSleeping -> getStringSuspend(Res.string.device_sleeping)
+
+                    is ConnectionState.Connecting,
+                    is ConnectionState.Configuring,
+                    -> getStringSuspend(Res.string.connecting)
+
+                    is ConnectionState.Reconnecting -> getStringSuspend(Res.string.reconnecting)
+
+                    is ConnectionState.Failed -> getStringSuspend(Res.string.connection_failed)
                 }
 
         return snapshot.liveUpdate?.let { reading ->
@@ -724,6 +740,12 @@ class MeshNotificationManagerImpl(
         ensureChannels()
         notificationManager.notify(TAG_ALERT, contactKey.hashCode(), createAlertNotification(contactKey, name, alert))
     }
+
+    override suspend fun showTransparentModeSendBlocked(contactKey: String) = showAlertNotification(
+        contactKey,
+        getStringSuspend(Res.string.transparent_mode_banner_title),
+        getStringSuspend(Res.string.transparent_mode_send_blocked),
+    )
 
     override suspend fun showMeshBeaconNotification(offer: MeshBeaconOffer) {
         ensureChannels()

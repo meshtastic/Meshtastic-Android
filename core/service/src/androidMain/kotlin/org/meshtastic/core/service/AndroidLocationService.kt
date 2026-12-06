@@ -17,14 +17,17 @@
 package org.meshtastic.core.service
 
 import android.app.Application
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.firstOrNull
-import org.koin.core.annotation.Single
 import org.meshtastic.core.common.hasLocationPermission
 import org.meshtastic.core.repository.Location
 import org.meshtastic.core.repository.LocationRepository
 import org.meshtastic.core.repository.LocationService
 
-@Single
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 class AndroidLocationService(private val context: Application, private val locationRepository: LocationRepository) :
     LocationService {
 

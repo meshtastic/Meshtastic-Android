@@ -18,10 +18,14 @@ package org.meshtastic.feature.intro
 
 import androidx.lifecycle.ViewModel
 import androidx.navigation3.runtime.NavKey
-import org.koin.core.annotation.KoinViewModel
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesIntoMap
+import dev.zacsweers.metro.binding
+import dev.zacsweers.metrox.viewmodel.ViewModelKey
 
 /** ViewModel for the app introduction flow. */
-@KoinViewModel
+@ViewModelKey
+@ContributesIntoMap(AppScope::class, binding<ViewModel>())
 class IntroViewModel : ViewModel() {
 
     /**
@@ -37,6 +41,8 @@ class IntroViewModel : ViewModel() {
      * @param bluetoothSupported false on hardware with no Bluetooth LE, where the Bluetooth screen is skipped.
      * @param criticalAlertsConfigurable false where no notification channel can override Do Not Disturb, as in a
      *   browser, where the critical-alerts screen is skipped.
+     * @param tvMode true on a TV, which has no GPS to share and no notification or Do Not Disturb settings to send the
+     *   user to, so the flow ends after Bluetooth.
      */
     fun getNextKey(
         currentKey: NavKey,
@@ -44,12 +50,28 @@ class IntroViewModel : ViewModel() {
         bluetoothRequiresLocation: Boolean = false,
         bluetoothSupported: Boolean = true,
         criticalAlertsConfigurable: Boolean = true,
+        tvMode: Boolean = false,
     ): NavKey? = when (currentKey) {
-        is Welcome -> if (bluetoothSupported) Bluetooth else Location
-        is Bluetooth -> if (bluetoothRequiresLocation) Notifications else Location
+        is Welcome ->
+            when {
+                bluetoothSupported -> Bluetooth
+                tvMode -> null
+                else -> Location
+            }
+
+        is Bluetooth ->
+            when {
+                tvMode -> null
+                bluetoothRequiresLocation -> Notifications
+                else -> Location
+            }
+
         is Location -> Notifications
+
         is Notifications -> if (allPermissionsGranted && criticalAlertsConfigurable) CriticalAlerts else null
+
         is CriticalAlerts -> null
+
         else -> null
     }
 }

@@ -19,12 +19,15 @@ package org.meshtastic.app.map
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Modifier
-import org.koin.compose.viewmodel.koinViewModel
-import org.koin.core.annotation.Single
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
+import dev.zacsweers.metrox.viewmodel.assistedMetroViewModel
 import org.meshtastic.core.ui.util.MapViewProvider
 
 /** Google Maps implementation of [MapViewProvider]. */
-@Single
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 class GoogleMapViewProvider : MapViewProvider {
     @Composable
     override fun MapView(
@@ -33,7 +36,7 @@ class GoogleMapViewProvider : MapViewProvider {
         waypointId: Int?,
         sitePlannerNodeNum: Int?,
     ) {
-        val mapViewModel: MapViewModel = koinViewModel()
+        val mapViewModel: MapViewModel = assistedMetroViewModel()
         SideEffect(waypointId) { mapViewModel.setWaypointId(waypointId) }
         SideEffect(sitePlannerNodeNum) { mapViewModel.setSitePlannerNodeNum(sitePlannerNodeNum) }
         org.meshtastic.app.map.MapView(

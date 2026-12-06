@@ -16,9 +16,11 @@
  */
 package org.meshtastic.core.ble
 
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import org.koin.core.annotation.Single
 
 /**
  * [BluetoothRepository] for Web Bluetooth, reporting whether the browser exposes `navigator.bluetooth` at all.
@@ -34,7 +36,8 @@ import org.koin.core.annotation.Single
  * [refreshState] reports `hasPermissions = true` whenever the API is present at all, deferring the real per-connection
  * consent question to the picker itself rather than pre-empting it here.
  */
-@Single
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 class WebBluetoothRepository : BluetoothRepository {
     private val _state = MutableStateFlow(BluetoothState())
     override val state: StateFlow<BluetoothState> = _state

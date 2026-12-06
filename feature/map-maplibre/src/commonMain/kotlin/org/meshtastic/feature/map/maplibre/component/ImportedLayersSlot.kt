@@ -19,10 +19,9 @@ package org.meshtastic.feature.map.maplibre.component
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import org.koin.compose.koinInject
+import dev.zacsweers.metrox.viewmodel.metroViewModel
 import org.meshtastic.feature.map.component.CustomMapLayersSheet
-import org.meshtastic.feature.map.layers.LayerOpacityStore
-import org.meshtastic.feature.map.layers.MapLayersManager
+import org.meshtastic.feature.map.layers.MapLayersViewModel
 import org.meshtastic.feature.map.layers.rememberMapLayerPicker
 
 /**
@@ -32,21 +31,19 @@ import org.meshtastic.feature.map.layers.rememberMapLayerPicker
  * which is what makes "import a KML on desktop" the same feature rather than a port of one.
  */
 @Composable
-fun ImportedLayersSlot() {
-    val manager: MapLayersManager = koinInject()
-    val opacityStore: LayerOpacityStore = koinInject()
-    val layers by manager.mapLayers.collectAsStateWithLifecycle()
-    val opacity by opacityStore.opacity.collectAsStateWithLifecycle()
-    val picker = rememberMapLayerPicker(onPick = manager::addMapLayer)
+fun ImportedLayersSlot(viewModel: MapLayersViewModel = metroViewModel()) {
+    val layers by viewModel.mapLayers.collectAsStateWithLifecycle()
+    val opacity by viewModel.layerOpacity.collectAsStateWithLifecycle()
+    val picker = rememberMapLayerPicker(onPick = viewModel::addMapLayer)
 
     CustomMapLayersSheet(
         mapLayers = layers,
-        onToggleVisibility = manager::toggleLayerVisibility,
-        onRemoveLayer = manager::removeMapLayer,
+        onToggleVisibility = viewModel::toggleLayerVisibility,
+        onRemoveLayer = viewModel::removeMapLayer,
         onAddLayerClicked = picker::pick,
-        onRefreshLayer = manager::refreshMapLayer,
-        onAddNetworkLayer = manager::addNetworkMapLayer,
+        onRefreshLayer = viewModel::refreshMapLayer,
+        onAddNetworkLayer = viewModel::addNetworkMapLayer,
         opacity = opacity,
-        onOpacityChange = opacityStore::setOpacity,
+        onOpacityChange = viewModel::setOpacity,
     )
 }

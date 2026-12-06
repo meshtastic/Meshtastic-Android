@@ -40,7 +40,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
@@ -150,15 +149,15 @@ import org.meshtastic.proto.ChannelSet
  * @param unreadCount The number of unread messages to display as a badge.
  * @param newestUnreadSender Display name of whoever sent the newest unread message, or null when there is none.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BoxScope.ScrollToBottomFab(
     coroutineScope: CoroutineScope,
     listState: LazyListState,
     unreadCount: Int,
+    modifier: Modifier = Modifier,
     newestUnreadSender: String? = null,
 ) {
-    val modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp)
+    val fabModifier = modifier.align(Alignment.BottomEnd).padding(16.dp)
     val onClick: () -> Unit = { coroutineScope.launch { listState.animateScrollToItem(0) } }
     val icon =
         @Composable {
@@ -170,7 +169,7 @@ fun BoxScope.ScrollToBottomFab(
 
     if (unreadCount > 0 && newestUnreadSender != null) {
         ExtendedFloatingActionButton(
-            modifier = modifier,
+            modifier = fabModifier,
             onClick = onClick,
             icon = icon,
             text = {
@@ -187,7 +186,7 @@ fun BoxScope.ScrollToBottomFab(
             },
         )
     } else {
-        FloatingActionButton(modifier = modifier, onClick = onClick) {
+        FloatingActionButton(modifier = fabModifier, onClick = onClick) {
             if (unreadCount > 0) {
                 BadgedBox(badge = { Badge { Text(unreadCount.toString()) } }) { icon() }
             } else {
@@ -342,33 +341,34 @@ sealed class MessageMenuAction {
  * @param selectedCount The number of currently selected messages.
  * @param onAction Callback for when a menu action is triggered.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ActionModeTopBar(selectedCount: Int, onAction: (MessageMenuAction) -> Unit) = TopAppBar(
-    title = { Text(text = selectedCount.toString()) },
-    navigationIcon = {
-        IconButton(onClick = { onAction(MessageMenuAction.Dismiss) }) {
-            Icon(
-                imageVector = MeshtasticIcons.ArrowBack,
-                contentDescription = stringResource(Res.string.clear_selection),
-            )
-        }
-    },
-    actions = {
-        IconButton(onClick = { onAction(MessageMenuAction.ClipboardCopy) }) {
-            Icon(imageVector = MeshtasticIcons.Copy, contentDescription = stringResource(Res.string.copy))
-        }
-        IconButton(onClick = { onAction(MessageMenuAction.Delete) }) {
-            Icon(imageVector = MeshtasticIcons.Delete, contentDescription = stringResource(Res.string.delete))
-        }
-        IconButton(onClick = { onAction(MessageMenuAction.SelectAll) }) {
-            Icon(
-                imageVector = MeshtasticIcons.SelectAll,
-                contentDescription = stringResource(Res.string.select_all),
-            )
-        }
-    },
-)
+fun ActionModeTopBar(selectedCount: Int, onAction: (MessageMenuAction) -> Unit, modifier: Modifier = Modifier) =
+    TopAppBar(
+        modifier = modifier,
+        title = { Text(text = selectedCount.toString()) },
+        navigationIcon = {
+            IconButton(onClick = { onAction(MessageMenuAction.Dismiss) }) {
+                Icon(
+                    imageVector = MeshtasticIcons.ArrowBack,
+                    contentDescription = stringResource(Res.string.clear_selection),
+                )
+            }
+        },
+        actions = {
+            IconButton(onClick = { onAction(MessageMenuAction.ClipboardCopy) }) {
+                Icon(imageVector = MeshtasticIcons.Copy, contentDescription = stringResource(Res.string.copy))
+            }
+            IconButton(onClick = { onAction(MessageMenuAction.Delete) }) {
+                Icon(imageVector = MeshtasticIcons.Delete, contentDescription = stringResource(Res.string.delete))
+            }
+            IconButton(onClick = { onAction(MessageMenuAction.SelectAll) }) {
+                Icon(
+                    imageVector = MeshtasticIcons.SelectAll,
+                    contentDescription = stringResource(Res.string.select_all),
+                )
+            }
+        },
+    )
 
 // endregion
 
@@ -384,7 +384,6 @@ fun ActionModeTopBar(selectedCount: Int, onAction: (MessageMenuAction) -> Unit) 
  * @param channels The set of all channels, used for the [SecurityIcon].
  * @param channelIndexParam The specific channel index for the [SecurityIcon].
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MessageTopBar(
     title: String,
@@ -395,6 +394,7 @@ fun MessageTopBar(
     channelIndexParam: Int?,
     showQuickChat: Boolean,
     onToggleQuickChat: () -> Unit,
+    modifier: Modifier = Modifier,
     onNavigateToQuickChatOptions: () -> Unit = {},
     showFilterToggle: Boolean = true,
     filteringDisabled: Boolean = false,
@@ -405,6 +405,7 @@ fun MessageTopBar(
     onNavigateToFilterSettings: () -> Unit = {},
     onSearchClick: () -> Unit = {},
 ) = TopAppBar(
+    modifier = modifier,
     title = {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(text = title, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -533,7 +534,7 @@ private fun QuickChatToggleMenuItem(showQuickChat: Boolean, onDismiss: () -> Uni
         leadingIcon = {
             Icon(
                 imageVector = if (showQuickChat) MeshtasticIcons.Muted else MeshtasticIcons.Unmuted,
-                contentDescription = title,
+                contentDescription = null,
             )
         },
     )
@@ -548,7 +549,7 @@ private fun QuickChatOptionsMenuItem(onDismiss: () -> Unit, onNavigate: () -> Un
             onDismiss()
             onNavigate()
         },
-        leadingIcon = { Icon(imageVector = MeshtasticIcons.ChatBubbleOutline, contentDescription = title) },
+        leadingIcon = { Icon(imageVector = MeshtasticIcons.ChatBubbleOutline, contentDescription = null) },
     )
 }
 
@@ -564,7 +565,7 @@ private fun FilteredMessagesMenuItem(showFiltered: Boolean, count: Int, onDismis
         leadingIcon = {
             Icon(
                 imageVector = if (showFiltered) MeshtasticIcons.VisibilityOff else MeshtasticIcons.Visibility,
-                contentDescription = title,
+                contentDescription = null,
             )
         },
     )
@@ -585,7 +586,7 @@ private fun FilterToggleMenuItem(filteringDisabled: Boolean, onDismiss: () -> Un
         leadingIcon = {
             Icon(
                 imageVector = if (filteringDisabled) MeshtasticIcons.FilterList else MeshtasticIcons.FilterListOff,
-                contentDescription = title,
+                contentDescription = null,
             )
         },
     )
@@ -600,7 +601,7 @@ private fun FilterSettingsMenuItem(onDismiss: () -> Unit, onNavigate: () -> Unit
             onDismiss()
             onNavigate()
         },
-        leadingIcon = { Icon(imageVector = MeshtasticIcons.Settings, contentDescription = title) },
+        leadingIcon = { Icon(imageVector = MeshtasticIcons.Settings, contentDescription = null) },
     )
 }
 
@@ -782,17 +783,16 @@ fun String.limitBytes(maxBytes: Int): String {
  * This uses [TopAppBar] rather than [SearchBar] because we're filtering within an existing conversation (contextual
  * search), not performing primary app-level navigation search.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MessageSearchBar(
     query: String,
     onQueryChange: (String) -> Unit,
     onClose: () -> Unit,
     resultCount: Int,
+    modifier: Modifier = Modifier,
     currentIndex: Int = 0,
     onPrevious: () -> Unit = {},
     onNext: () -> Unit = {},
-    modifier: Modifier = Modifier,
 ) {
     TopAppBar(
         modifier = modifier,

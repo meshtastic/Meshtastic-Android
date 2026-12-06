@@ -79,6 +79,9 @@ interface MeshLogRepository {
     /** Deletes all logs associated with a specific [nodeNum] and [portNum]. */
     suspend fun deleteLogs(nodeNum: Int, portNum: Int)
 
+    /** Deletes the telemetry log for [nodeNum] that [getTelemetryFrom] emitted as [telemetry]. */
+    suspend fun deleteTelemetryLog(nodeNum: Int, telemetry: Telemetry)
+
     /** Deletes only local stats telemetry logs for [nodeNum], preserving other telemetry logs. */
     suspend fun deleteLocalStatsLogs(nodeNum: Int)
 

@@ -19,13 +19,16 @@ package org.meshtastic.core.datastore
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import co.touchlab.kermit.Logger
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
-import org.koin.core.annotation.Single
 import org.meshtastic.core.common.util.safeCatching
 import org.meshtastic.core.datastore.di.CorePreferencesDataStore
 
-@Single
+@SingleIn(AppScope::class)
+@Inject
 open class BootloaderWarningDataSource(private val dataStore: CorePreferencesDataStore) {
 
     private object PreferencesKeys {

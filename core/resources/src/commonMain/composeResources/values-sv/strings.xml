@@ -190,6 +190,7 @@
     <string name="connected_sleeping">Ansluten till radioenhet, men den är i sovläge</string>
     <string name="connecting">Ansluter</string>
     <!-- CONNECTION -->
+    <string name="connection_failed">Anslutningen misslyckades</string>
     <string name="connection_status">Aktuella anslutningar:</string>
     <string name="connections">Anslutning</string>
     <string name="contrast">Kontrast</string>
@@ -223,7 +224,6 @@
     <string name="debug_filter_add">Lägg till filter</string>
     <string name="debug_filter_add_custom">Lägg till anpassat filter</string>
     <string name="debug_filter_clear">Rensa alla filter</string>
-    <string name="debug_filter_included">Filtrera inkluderade</string>
     <string name="debug_filter_preset_title">Förinställda filter</string>
     <string name="debug_filters">Filter</string>
     <string name="debug_logcat_empty">Inga applikationsloggar finns att visa</string>
@@ -314,10 +314,8 @@
     <string name="discovery_stat_mesh">Meshnätverk</string>
     <string name="discovery_stat_messages">Meddelanden</string>
     <string name="discovery_stat_online_total_nodes">Online / Totala noder</string>
-    <string name="discovery_stat_selected">Vald</string>
     <string name="discovery_stat_status">Status</string>
     <string name="discovery_stat_unique_nodes">Unika noder</string>
-    <string name="discovery_stat_unselected">Ej vald</string>
     <string name="discovery_stop_scan">Stoppa sökning</string>
     <string name="discovery_time_remaining">%1$s återstår</string>
     <string name="discovery_view_map">Visa karta</string>
@@ -358,6 +356,8 @@
     <string name="download">Ladda ner</string>
     <string name="duplicated_public_key_title">Dubblett publik nyckel upptäckt</string>
     <!-- DURATION -->
+    <string name="duration_value_label_milliseconds">millisekunder</string>
+    <string name="duration_value_label_seconds">sekunder</string>
     <string name="dynamic">Dynamisk</string>
     <string name="easily_set_up_private_mesh_networks">Konfigurera enkelt privata nätverk för säker och tillförlitlig kommunikation i avlägsna områden.</string>
     <string name="edit">Ändra</string>
@@ -526,6 +526,8 @@
     <string name="ip_port">Port:</string>
     <string name="jump_to_latest_from">%1$s</string>
     <!-- KEY -->
+    <!-- LABEL -->
+    <string name="label_print_print">Skriv ut</string>
     <string name="last_heard_filter_label">Filtrera på senaste kontakt: %1$s</string>
     <string name="last_position_update">Senaste positionsuppdatering</string>
     <string name="latest_alpha_firmware">Senaste alfa</string>
@@ -939,6 +941,7 @@
     <string name="request_host_metrics">Begär värdens värden</string>
     <string name="request_local_stats">Lokal statistik</string>
     <string name="request_metadata">Metadata</string>
+    <string name="request_position">Begär plats</string>
     <string name="request_power_metrics">Strömdata</string>
     <string name="request_telemetry">Begär telemetri</string>
     <string name="requesting_from">Efterfrågar %1$s från %2$s</string>
@@ -1019,7 +1022,6 @@
     <string name="select">Välj</string>
     <string name="select_all">Välj alla</string>
     <string name="selected">Vald</string>
-    <string name="selected_map_type">Vald karttyp</string>
     <string name="send">Skicka</string>
     <!-- SERIAL -->
     <string name="serial">Seriell kommunikation</string>
@@ -1143,6 +1145,7 @@
     <string name="traffic_management_enabled">Modul aktiverad</string>
     <string name="translate">Översätt</string>
     <!-- TRANSLATION -->
+    <!-- TRANSPARENT -->
     <!-- TRANSPORT -->
     <string name="transport">Transport</string>
     <string name="transport_api">API</string>

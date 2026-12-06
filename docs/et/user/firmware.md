@@ -42,7 +42,7 @@ Kõige levinum värskendamisviis Androidi kasutajate seas:
 
 1. Ensure your node is connected via Bluetooth.
 2. Mine püsivara värskenduse lehele.
-3. Vali soovitud püsivara versioon.
+3. Pick **Stable**, **Alpha**, **Nightly** or **Local File**, then select the desired firmware version.
 4. Tap **Update via BLE OTA**. An **Update Warning** dialog lists the pre-flight checks — read it, then tap **I know what I'm doing.** to start. This dialog appears for every update method, including Wi-Fi OTA, USB, and a local firmware file.
 5. Wait for the update to complete. Do not disconnect during the update.
 

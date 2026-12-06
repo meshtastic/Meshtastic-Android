@@ -37,6 +37,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -156,7 +157,8 @@ private fun EventThemeToggleRow() {
     Row(
         modifier =
         Modifier.fillMaxWidth()
-            .toggleable(value = themeToggle.enabled, onValueChange = themeToggle.onChange, role = Role.Switch),
+            .toggleable(value = themeToggle.enabled, onValueChange = themeToggle.onChange, role = Role.Switch)
+            .minimumInteractiveComponentSize(),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -224,7 +226,11 @@ private fun InfoRow(icon: ImageVector, text: String, tint: Color) {
 @Composable
 private fun LinkRow(label: String, tint: Color, onClick: () -> Unit) {
     Row(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 4.dp),
+        modifier =
+        Modifier.fillMaxWidth()
+            .clickable(role = Role.Button, onClick = onClick)
+            .minimumInteractiveComponentSize()
+            .padding(vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

@@ -17,9 +17,11 @@
 package org.meshtastic.core.datastore
 
 import co.touchlab.kermit.Logger
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
-import org.koin.core.annotation.Single
 import org.meshtastic.core.datastore.di.CoreLocalStatsDataStore
 import org.meshtastic.proto.LocalStats
 
@@ -33,7 +35,8 @@ interface LocalStatsDataSource {
 }
 
 /** Implementation of [LocalStatsDataSource] using DataStore. */
-@Single
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 open class LocalStatsDataSourceImpl(private val localStatsStore: CoreLocalStatsDataStore) : LocalStatsDataSource {
     override val localStatsFlow: Flow<LocalStats> =
         localStatsStore.data.catch { exception ->

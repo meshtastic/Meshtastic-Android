@@ -31,7 +31,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -43,7 +42,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.jetbrains.compose.resources.stringResource
@@ -130,7 +128,6 @@ fun DiscoverySummaryScreen(
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 @Suppress("LongParameterList", "LongMethod")
 private fun DiscoverySummaryContent(
@@ -222,8 +219,7 @@ private fun SessionOverviewCard(session: DiscoverySessionEntity) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text(
                 text = stringResource(Res.string.discovery_stat_session_overview),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.titleMediumEmphasized,
             )
             Spacer(modifier = Modifier.height(8.dp))
 
@@ -270,8 +266,7 @@ private fun AiSummaryCard(
             ) {
                 Text(
                     text = stringResource(Res.string.discovery_stat_analysis),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.titleMediumEmphasized,
                 )
                 if (isGenerating) {
                     CircularProgressIndicator(modifier = Modifier.padding(4.dp), strokeWidth = 2.dp)
@@ -280,7 +275,6 @@ private fun AiSummaryCard(
                         Icon(
                             MeshtasticIcons.Refresh,
                             contentDescription = stringResource(Res.string.discovery_rerun_analysis),
-                            tint = MaterialTheme.colorScheme.onTertiaryContainer,
                         )
                     }
                 }
@@ -311,6 +305,6 @@ internal fun StatRow(label: String, value: String, modifier: Modifier = Modifier
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Text(text = value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+        Text(text = value, style = MaterialTheme.typography.bodyMediumEmphasized)
     }
 }

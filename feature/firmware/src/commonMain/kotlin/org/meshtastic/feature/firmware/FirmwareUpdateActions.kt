@@ -42,4 +42,6 @@ data class FirmwareUpdateActions(
     val onPlayChirpyHop: () -> Unit,
     val onDone: () -> Unit,
     val onDismissBootloaderWarning: () -> Unit,
+    /** Opens the radio's Bluetooth settings, where its pairing mode is changed. */
+    val onOpenBluetoothSettings: () -> Unit,
 )

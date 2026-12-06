@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
@@ -30,7 +31,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.common.util.MeasurementSystem
@@ -65,9 +70,9 @@ fun WaypointInfoDialog(
     alertsEnabled: Boolean,
     onToggleAlerts: (Boolean) -> Unit,
     onDismissRequest: () -> Unit,
+    modifier: Modifier = Modifier,
     onEdit: (() -> Unit)? = null,
     onDeleteForMe: (() -> Unit)? = null,
-    modifier: Modifier = Modifier,
 ) {
     // waypoint.icon is untrusted input; toCodePointString substitutes a fallback rather than throwing.
     val emoji = if (waypoint.icon == 0) PUSHPIN_CODE_POINT.toCodePointString() else waypoint.icon.toCodePointString()
@@ -75,7 +80,7 @@ fun WaypointInfoDialog(
 
     AlertDialog(
         onDismissRequest = onDismissRequest,
-        title = { Text(text = "$emoji  $title", fontWeight = FontWeight.Bold) },
+        title = { Text(text = "$emoji  $title", style = MaterialTheme.typography.headlineSmallEmphasized) },
         text = {
             Column(modifier = Modifier.fillMaxWidth()) {
                 if (waypoint.description.isNotBlank()) {
@@ -100,6 +105,11 @@ fun WaypointInfoDialog(
                 BasicListItem(
                     text = stringResource(Res.string.geofence_alerts_opt_in),
                     supportingText = stringResource(Res.string.geofence_alerts_opt_in_desc),
+                    modifier =
+                    Modifier.semantics {
+                        role = Role.Switch
+                        toggleableState = ToggleableState(alertsEnabled)
+                    },
                     trailingContent = { Switch(checked = alertsEnabled, onCheckedChange = null) },
                     onClick = { onToggleAlerts(!alertsEnabled) },
                 )
@@ -113,11 +123,12 @@ fun WaypointInfoDialog(
             {
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     if (onDeleteForMe != null) {
-                        TextButton(onClick = onDeleteForMe) {
-                            Text(
-                                text = stringResource(Res.string.delete_for_me),
-                                color = MaterialTheme.colorScheme.error,
-                            )
+                        TextButton(
+                            onClick = onDeleteForMe,
+                            colors =
+                            ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                        ) {
+                            Text(text = stringResource(Res.string.delete_for_me))
                         }
                     }
                     if (onEdit != null) {

@@ -36,6 +36,7 @@ import androidx.compose.ui.platform.WindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -130,7 +131,76 @@ class AdaptiveMetricLayoutTest {
         assertEquals(chart.bottom, list.top)
         assertEquals(parent.width, list.width)
     }
+
+    @Test
+    fun `split list pane collapses sideways at full height`() = runComposeUiTest {
+        val expanded = mutableStateOf(false)
+        setContent {
+            CompositionLocalProvider(
+                LocalDensity provides Density(0.5f),
+                LocalWindowInfo provides ResizableWindowInfo(IntSize(600, 400)),
+            ) {
+                MaterialTheme {
+                    AdaptiveMetricLayout(
+                        modifier = Modifier.size(1200.dp, 800.dp).testTag("parent"),
+                        isChartExpanded = expanded.value,
+                        chartPart = { modifier -> Box(modifier.testTag("chart")) },
+                        listPart = { modifier -> Box(modifier.testTag("list")) },
+                    )
+                }
+            }
+        }
+        val parent = onNodeWithTag("parent").fetchSemanticsNode().boundsInRoot
+
+        mainClock.autoAdvance = false
+        runOnIdle { expanded.value = true }
+        mainClock.advanceTimeBy(COLLAPSE_SAMPLE_MS)
+
+        val list = onNodeWithTag("list").fetchSemanticsNode().boundsInRoot
+        assertTrue(list.width > 0 && list.width < parent.width / 2, "list width ${list.width} mid-collapse")
+        assertEquals(parent.height, list.height)
+    }
+
+    @Test
+    fun `stacked chart grows into the list pane while it collapses`() = runComposeUiTest {
+        val expanded = mutableStateOf(false)
+        setContent {
+            CompositionLocalProvider(
+                LocalDensity provides Density(0.5f),
+                LocalWindowInfo provides ResizableWindowInfo(IntSize(180, 400)),
+            ) {
+                MaterialTheme {
+                    AdaptiveMetricLayout(
+                        modifier = Modifier.size(360.dp, 800.dp).testTag("parent"),
+                        isChartExpanded = expanded.value,
+                        chartPart = { modifier -> Box(modifier.testTag("chart")) },
+                        listPart = { modifier -> Box(modifier.testTag("list")) },
+                    )
+                }
+            }
+        }
+        val parent = onNodeWithTag("parent").fetchSemanticsNode().boundsInRoot
+
+        mainClock.autoAdvance = false
+        runOnIdle { expanded.value = true }
+        val chartFractions =
+            (1..STACKED_SAMPLES).mapNotNull {
+                mainClock.advanceTimeBy(STACKED_SAMPLE_STEP_MS)
+                val list = onAllNodesWithTag("list").fetchSemanticsNodes().firstOrNull()?.boundsInRoot
+                val chart = onNodeWithTag("chart").fetchSemanticsNode().boundsInRoot
+                list?.let {
+                    assertEquals(chart.bottom, it.top)
+                    chart.height / parent.height
+                }
+            }
+
+        assertTrue(chartFractions.any { it > 0.55f && it < 0.95f }, "chart fractions beside the list: $chartFractions")
+    }
 }
+
+private const val COLLAPSE_SAMPLE_MS = 100L
+private const val STACKED_SAMPLE_STEP_MS = 50L
+private const val STACKED_SAMPLES = 12
 
 private class ResizableWindowInfo(initial: IntSize) : WindowInfo {
     private val sizePx = mutableStateOf(initial)

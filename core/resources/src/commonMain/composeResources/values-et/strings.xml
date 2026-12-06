@@ -273,6 +273,7 @@
     <string name="connected_sleeping">Ühendatud raadioga, aga see on unerežiimis</string>
     <string name="connecting">Ühendan</string>
     <!-- CONNECTION -->
+    <string name="connection_failed">Ühendus ebaõnnestus</string>
     <string name="connection_status">Praegused ühendused:</string>
     <string name="connections">Ühendus</string>
     <string name="contact_draft_prefix">Mustand: %1$s</string>
@@ -310,7 +311,6 @@
     <string name="debug_filter_add">Lisa filter</string>
     <string name="debug_filter_add_custom">Lisa kohandatud filter</string>
     <string name="debug_filter_clear">Puhasta kõik filtrid</string>
-    <string name="debug_filter_included">Filter kaasa arvatud</string>
     <string name="debug_filter_preset_title">Eelseadistatud filtrid</string>
     <string name="debug_filters">Filtrid</string>
     <string name="debug_logcat_empty">Rakenduste logisid pole kuvada</string>
@@ -424,7 +424,6 @@
     <string name="discovery_session_detail">Seansi üksikasjad</string>
     <string name="discovery_shifting_to">Nihuta sihtkohta %1$s</string>
     <string name="discovery_start_scan">Alusta skaneerimine</string>
-    <string name="discovery_start_scan_disabled">Skaneerimise alustamise nupp on keelatud. %1$s</string>
     <string name="discovery_start_scan_reason_24ghz_unsupported">raadio riistvara ei toeta 2,4 GHz</string>
     <string name="discovery_start_scan_reason_no_presets">pole valitud eelseadistust</string>
     <string name="discovery_start_scan_reason_not_connected">seade pole ühendatud</string>
@@ -447,7 +446,6 @@
     <string name="discovery_stat_preset_results">Eelseadistatud tulemused</string>
     <string name="discovery_stat_presets_scanned">Eelseadistatud skaneeritud</string>
     <string name="discovery_stat_rf_health">RF tervis</string>
-    <string name="discovery_stat_selected">Valitud</string>
     <string name="discovery_stat_sensor_pkts">Andurite pakendid</string>
     <string name="discovery_stat_session_overview">Seansi ülevaade</string>
     <string name="discovery_stat_status">Olek</string>
@@ -456,7 +454,6 @@
     <string name="discovery_stat_total_messages">Sõnumite koguarv</string>
     <string name="discovery_stat_total_unique_nodes">Unikaalsete sõlmede arv</string>
     <string name="discovery_stat_unique_nodes">Unikaalsed sõlmed</string>
-    <string name="discovery_stat_unselected">Pole valitud</string>
     <string name="discovery_stop_scan">Peata skaneerimine</string>
     <string name="discovery_summary_not_available">TI analüüs pole saadaval</string>
     <string name="discovery_time_remaining">%1$s jäänud</string>
@@ -807,6 +804,7 @@
     <string name="key_verification_final_title">Võtme kontrollimine on lõpule viidud</string>
     <string name="key_verification_request_title">Võtme kinnitamise taotlus</string>
     <string name="key_verification_title">Võtme kontrollimine</string>
+    <!-- LABEL -->
     <string name="last_heard_filter_label">Filtreeri viimase kuulmise aja järgi: %1$s</string>
     <string name="last_position_update">Viimase asukoha värskendus</string>
     <string name="latest_alpha_firmware">Viimane alfa</string>
@@ -990,6 +988,7 @@
     <string name="mesh_beacon_target_add">Lisa sihtmärk</string>
     <string name="mesh_beacon_target_channel_index">Kanal</string>
     <string name="mesh_beacon_target_default">Vaikimisi</string>
+    <string name="mesh_beacon_target_frequency_slot">Sageduspesa</string>
     <string name="mesh_beacon_target_remove">Eemalda sihtmärk</string>
     <string name="mesh_beacon_targets">Levita sihtmärke</string>
     <string name="mesh_map_location">Meshtastic kaardi asukoht</string>
@@ -1495,7 +1494,6 @@
     <string name="select">Vali</string>
     <string name="select_all">Vali kõik</string>
     <string name="selected">Valitud</string>
-    <string name="selected_map_type">Vali kaardi tüüp</string>
     <string name="send">Saada</string>
     <!-- SERIAL -->
     <string name="serial">Jadaport</string>
@@ -1672,6 +1670,7 @@
     <string name="translation_failed">Sõnumit ei õnnestunud tõlkida</string>
     <string name="translation_model_download_failed">Tõlkemudeli allalaadimine ebaõnnestus</string>
     <string name="translation_not_required">Sõnum on juba teie keeles</string>
+    <!-- TRANSPARENT -->
     <!-- TRANSPORT -->
     <string name="transport">Transport</string>
     <string name="transport_api">API</string>
@@ -1705,7 +1704,6 @@
     <string name="unmonitored_or_infrastructure">Jälgimata või infrastruktuuripõhine</string>
     <string name="unmute">Eemalda vaigistus</string>
     <string name="unmute_selected">Lõpeta valitud vaigistus</string>
-    <string name="unpin_selected">Eemalda</string>
     <string name="unrecognized">Tundmatu</string>
     <string name="unset">Tühistatud - 0</string>
     <string name="updated">Uuendatud</string>

@@ -16,13 +16,16 @@
  */
 package org.meshtastic.core.domain.usecase.settings
 
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import okio.ByteString.Companion.decodeBase64
-import org.koin.core.annotation.Single
 import org.meshtastic.core.repository.StoredSecurityKeys
 import org.meshtastic.proto.Config
 
 /** Use case for restoring security configuration (public/private keys) from a [StoredSecurityKeys] backup. */
-@Single
+@SingleIn(AppScope::class)
+@Inject
 open class ImportSecurityConfigUseCase {
     /**
      * Decodes a key backup previously saved via [org.meshtastic.core.repository.SecurityKeyBackupStore] into a

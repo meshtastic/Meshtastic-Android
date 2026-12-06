@@ -96,6 +96,7 @@ fun RecoveryCard(
             tonalElevation = 2.dp,
             shape = MaterialTheme.shapes.medium,
             color = containerColor,
+            contentColor = contentColor,
             modifier = Modifier.fillMaxWidth(),
         ) {
             Row(
@@ -103,20 +104,11 @@ fun RecoveryCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Icon(imageVector = leadingIcon, contentDescription = null, tint = contentColor)
-                Text(
-                    text = message,
-                    color = contentColor,
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.weight(1f),
-                )
+                Icon(imageVector = leadingIcon, contentDescription = null)
+                Text(text = message, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                 if (onDismiss != null) {
                     IconButton(onClick = onDismiss) {
-                        Icon(
-                            imageVector = MeshtasticIcons.Close,
-                            contentDescription = dismissContentDescription,
-                            tint = contentColor,
-                        )
+                        Icon(imageVector = MeshtasticIcons.Close, contentDescription = dismissContentDescription)
                     }
                 }
             }

@@ -16,8 +16,6 @@
  */
 package org.meshtastic.core.ui.component
 
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
@@ -35,16 +33,13 @@ import kotlin.test.assertEquals
 class PositionPrecisionPreferenceUiTest {
     private val changes = mutableListOf<Int>()
 
-    // Inspection mode stands in for the Koin-provided units, as it does in previews.
     private fun ComposeUiTest.show(value: Int, usesPublicKey: Boolean) = setContent {
-        CompositionLocalProvider(LocalInspectionMode provides true) {
-            PositionPrecisionPreference(
-                value = value,
-                enabled = true,
-                onValueChanged = { changes += it },
-                usesPublicKey = usesPublicKey,
-            )
-        }
+        PositionPrecisionPreference(
+            value = value,
+            enabled = true,
+            onValueChanged = { changes += it },
+            usesPublicKey = usesPublicKey,
+        )
     }
 
     @Test

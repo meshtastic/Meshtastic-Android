@@ -61,8 +61,7 @@ import co.touchlab.kermit.Logger
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import org.jetbrains.compose.resources.stringResource
-import org.koin.core.component.KoinComponent
-import org.koin.core.component.inject
+import org.meshtastic.core.common.di.graphAccessor
 import org.meshtastic.core.common.util.MeasurementSystem
 import org.meshtastic.core.common.util.nowSeconds
 import org.meshtastic.core.navigation.DEEP_LINK_BASE_URI
@@ -74,19 +73,20 @@ import org.meshtastic.core.resources.widget_telemetry_title
 import org.meshtastic.proto.AirQualityMetrics
 import org.meshtastic.proto.EnvironmentMetrics
 import org.meshtastic.proto.PowerMetrics
+import org.meshtastic.proto.Telemetry
 
 /**
  * One node's environment, air quality and power readings as tiles (meshtastic/design#179). It renders only what the app
  * has stored, and sends nothing over the mesh.
  */
-class TelemetryWidget :
-    GlanceAppWidget(),
-    KoinComponent {
+class TelemetryWidget : GlanceAppWidget() {
 
     override val sizeMode: SizeMode = WidgetSizes.telemetrySizeMode
     override val previewSizeMode: PreviewSizeMode = WidgetSizes.telemetryPreviewSizeMode
 
-    private val dataSource: TelemetryWidgetDataSource by inject()
+    private val dataSource: TelemetryWidgetDataSource by lazy {
+        graphAccessor<FeatureWidgetMainAccessors>().telemetryWidgetDataSource
+    }
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val appWidgetId = GlanceAppWidgetManager(context).getAppWidgetId(id)
@@ -102,7 +102,8 @@ class TelemetryWidget :
             // Rows are tagged with the node they were read for, so another node's log never counts for this one.
             val logged by
                 remember(nodeNum) {
-                    nodeNum?.let { num -> dataSource.history(num).map { num to it } } ?: flowOf(null to emptyList())
+                    nodeNum?.let { num -> dataSource.history(num).map { num to it } }
+                        ?: flowOf<Pair<Int?, List<Telemetry>>>(null to emptyList())
                 }
                     .collectAsState(initialNode to initialHistory)
             val historyLoaded = logged.first == nodeNum

@@ -21,6 +21,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import org.meshtastic.core.ui.component.MeshtasticNavDisplay
+import org.meshtastic.core.ui.util.LocalTvMode
 import org.meshtastic.core.ui.util.PermissionUiState
 import org.meshtastic.core.ui.util.isBluetoothSupported
 import org.meshtastic.core.ui.util.rememberBluetoothPermissionState
@@ -53,6 +54,7 @@ fun AppIntroductionScreen(onDone: () -> Unit, viewModel: IntroViewModel) {
             criticalAlertsConfigurable = platform.settingsNavigator != null,
         )
     val backStack = rememberNavBackStack(IntroSavedStateConfig, Welcome)
+    val tvMode = LocalTvMode.current
 
     CompositionLocalProvider(
         LocalIntroPermissions provides permissions,
@@ -60,7 +62,10 @@ fun AppIntroductionScreen(onDone: () -> Unit, viewModel: IntroViewModel) {
     ) {
         MeshtasticNavDisplay(
             backStack = backStack,
-            entryProvider = entryProvider { introGraph(backStack = backStack, viewModel = viewModel, onDone = onDone) },
+            entryProvider =
+            entryProvider {
+                introGraph(backStack = backStack, viewModel = viewModel, onDone = onDone, tvMode = tvMode)
+            },
         )
     }
 }

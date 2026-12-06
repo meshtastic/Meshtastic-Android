@@ -31,7 +31,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.ProgressIndicatorDefaults
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberBottomSheetState
@@ -157,8 +156,6 @@ private fun HopBar(hop: Int, count: Int, maxCount: Int) {
         LinearProgressIndicator(
             progress = { if (maxCount > 0) count.toFloat() / maxCount else 0f },
             modifier = Modifier.weight(1f),
-            trackColor = ProgressIndicatorDefaults.linearTrackColor,
-            strokeCap = ProgressIndicatorDefaults.LinearStrokeCap,
         )
         Text(
             text = count.toString(),

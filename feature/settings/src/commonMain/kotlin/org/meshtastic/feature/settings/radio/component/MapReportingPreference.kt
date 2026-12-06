@@ -28,18 +28,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.jetbrains.compose.resources.stringResource
-import org.koin.compose.koinInject
-import org.meshtastic.core.common.util.LocaleUnitsProvider
-import org.meshtastic.core.common.util.MeasurementSystem
 import org.meshtastic.core.model.util.precisionRadiusMetersOrNull
 import org.meshtastic.core.model.util.toDistanceString
 import org.meshtastic.core.resources.Res
@@ -52,15 +46,18 @@ import org.meshtastic.core.resources.schema_mapreportsettings_publish_interval_s
 import org.meshtastic.core.resources.schema_mapreportsettings_should_report_location
 import org.meshtastic.core.resources.schema_mqtt_map_reporting_enabled
 import org.meshtastic.core.resources.schema_mqtt_map_reporting_enabled_description
-import org.meshtastic.core.ui.component.DropDownPreference
 import org.meshtastic.core.ui.component.SwitchPreference
-import org.meshtastic.feature.settings.util.FixedUpdateIntervals
+import org.meshtastic.core.ui.component.rememberHoistedSliderState
+import org.meshtastic.core.ui.util.LocalMeasurementSystem
 import org.meshtastic.feature.settings.util.IntervalConfiguration
-import org.meshtastic.feature.settings.util.toDisplayString
+import org.meshtastic.feature.settings.util.minIntValue
+import org.meshtastic.proto.ModuleConfig
+import org.meshtastic.proto.publish_interval_secs
 import kotlin.math.roundToInt
 
 private const val POSITION_PRECISION_MIN = 12
 private const val POSITION_PRECISION_MAX = 15
+private const val PUBLISH_INTERVAL_DEFAULT_SECS = 3600
 
 @Suppress("LongMethod")
 @Composable
@@ -71,7 +68,7 @@ fun MapReportingPreference(
     onShouldReportLocationChanged: (Boolean) -> Unit = {},
     positionPrecision: Int = 14,
     onPositionPrecisionChanged: (Int) -> Unit = {},
-    publishIntervalSecs: Int = 3600,
+    publishIntervalSecs: Int = PUBLISH_INTERVAL_DEFAULT_SECS,
     onPublishIntervalSecsChanged: (Int) -> Unit = {},
     enabled: Boolean,
 ) {
@@ -118,41 +115,40 @@ fun MapReportingPreference(
                 )
                 if (shouldReportLocation && mapReportingEnabled) {
                     Slider(
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                        value = positionPrecision.toFloat(),
+                        state =
+                        rememberHoistedSliderState(
+                            value = positionPrecision.toFloat(),
+                            steps = POSITION_PRECISION_MAX - POSITION_PRECISION_MIN - 1,
+                            valueRange = POSITION_PRECISION_MIN.toFloat()..POSITION_PRECISION_MAX.toFloat(),
+                        ),
                         onValueChange = { onPositionPrecisionChanged(it.roundToInt()) },
+                        modifier = Modifier.padding(horizontal = 16.dp),
                         enabled = enabled,
-                        valueRange = POSITION_PRECISION_MIN.toFloat()..POSITION_PRECISION_MAX.toFloat(),
-                        steps = POSITION_PRECISION_MAX - POSITION_PRECISION_MIN - 1,
                     )
                     val precisionMeters = precisionRadiusMetersOrNull(positionPrecision)?.toInt()
-                    val unit =
-                        if (LocalInspectionMode.current) {
-                            // Previews and screenshot tests render with no Koin application; the value itself is
-                            // arbitrary there.
-                            MeasurementSystem.METRIC
-                        } else {
-                            koinInject<LocaleUnitsProvider>().measurementSystem.collectAsStateWithLifecycle().value
-                        }
                     Text(
-                        text = "± ${precisionMeters?.toDistanceString(unit).orEmpty()}",
+                        text = "± ${precisionMeters?.toDistanceString(LocalMeasurementSystem.current).orEmpty()}",
                         modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
-                        fontSize = MaterialTheme.typography.bodyLarge.fontSize,
+                        style = MaterialTheme.typography.bodyLarge,
                         overflow = TextOverflow.Companion.Ellipsis,
                         maxLines = 1,
                     )
-                    val publishItems = remember { IntervalConfiguration.BROADCAST_MEDIUM.allowedIntervals }
-                    DropDownPreference(
+                    // Firmware treats 0 (or anything under 3600s) as the 3600s default
+                    val minPublishIntervalSecs =
+                        ModuleConfig.MapReportSettings.publish_interval_secs.minIntValue
+                            ?: PUBLISH_INTERVAL_DEFAULT_SECS
+                    val effectivePublishIntervalSecs = publishIntervalSecs.coerceAtLeast(minPublishIntervalSecs)
+                    IntervalPreference(
                         modifier =
                         Modifier.settingsField(Res.string.schema_mapreportsettings_publish_interval_secs)
                             .padding(bottom = 16.dp),
                         title = stringResource(Res.string.schema_mapreportsettings_publish_interval_secs),
                         summary = stringResource(Res.string.schema_mapreportsettings_publish_interval_secs_description),
-                        items = publishItems.map { it to it.toDisplayString() },
-                        selectedItem =
-                        FixedUpdateIntervals.fromValue(publishIntervalSecs.toLong()) ?: publishItems.first(),
+                        configuration = IntervalConfiguration.BROADCAST_MEDIUM,
+                        metadata = ModuleConfig.MapReportSettings.publish_interval_secs,
+                        selectedValue = effectivePublishIntervalSecs,
                         enabled = enabled,
-                        onItemSelected = { onPublishIntervalSecsChanged(it.value.toInt()) },
+                        onValueSelect = onPublishIntervalSecsChanged,
                     )
                 }
             }

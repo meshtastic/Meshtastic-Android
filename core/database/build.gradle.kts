@@ -20,7 +20,7 @@ plugins {
     alias(libs.plugins.meshtastic.kmp.web)
     alias(libs.plugins.meshtastic.android.room)
     alias(libs.plugins.meshtastic.kotlinx.serialization)
-    alias(libs.plugins.meshtastic.koin)
+    alias(libs.plugins.meshtastic.metro)
 }
 
 kotlin {
@@ -55,7 +55,7 @@ kotlin {
                 implementation(libs.androidx.sqlite.web)
                 implementation(libs.kotlinx.browser)
                 // The WebWorkerSQLiteDriver worker: sqlite-wasm over OPFS through the opfs-sahpool VFS.
-                implementation(npm("sqlite-wasm-worker", file("worker")))
+                npm("sqlite-wasm-worker", file("worker"))
             }
         }
         commonTest.dependencies { implementation(projects.core.testing) }

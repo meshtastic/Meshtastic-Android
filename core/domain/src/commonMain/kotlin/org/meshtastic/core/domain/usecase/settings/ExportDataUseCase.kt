@@ -16,10 +16,12 @@
  */
 package org.meshtastic.core.domain.usecase.settings
 
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import okio.BufferedSink
-import org.koin.core.annotation.Single
 import org.meshtastic.core.model.Position
 import org.meshtastic.core.model.util.positionToMeter
 import org.meshtastic.core.model.util.snrOrNull
@@ -31,9 +33,9 @@ import kotlin.time.Instant
 import org.meshtastic.proto.Position as ProtoPosition
 
 /** Use case for exporting persisted packet data to a CSV format. */
-@Single
-open class ExportDataUseCase
-constructor(
+@SingleIn(AppScope::class)
+@Inject
+open class ExportDataUseCase(
     private val nodeRepository: NodeRepository,
     private val meshLogRepository: MeshLogRepository,
 ) {

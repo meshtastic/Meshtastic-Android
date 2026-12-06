@@ -19,8 +19,8 @@ package org.meshtastic.feature.node.navigation
 import androidx.compose.runtime.Composable
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
+import dev.zacsweers.metrox.viewmodel.assistedMetroViewModel
 import kotlinx.coroutines.flow.Flow
-import org.koin.compose.viewmodel.koinViewModel
 import org.meshtastic.core.navigation.ContactsRoute
 import org.meshtastic.core.navigation.MapRoute
 import org.meshtastic.core.navigation.NodesRoute
@@ -36,7 +36,7 @@ fun AdaptiveNodeListScreen(
     onHandleDeepLink: (org.meshtastic.core.common.util.CommonUri, onInvalid: () -> Unit) -> Unit = { _, _ -> },
     onNavigateToConnections: () -> Unit = {},
 ) {
-    val nodeListViewModel: NodeListViewModel = koinViewModel()
+    val nodeListViewModel: NodeListViewModel = assistedMetroViewModel()
 
     NodeListScreen(
         viewModel = nodeListViewModel,

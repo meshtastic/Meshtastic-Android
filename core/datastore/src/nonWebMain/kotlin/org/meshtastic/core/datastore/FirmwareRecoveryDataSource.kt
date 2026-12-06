@@ -20,9 +20,11 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import co.touchlab.kermit.Logger
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
-import org.koin.core.annotation.Single
 import org.meshtastic.core.common.util.safeCatching
 import org.meshtastic.core.datastore.di.CorePreferencesDataStore
 import org.meshtastic.core.datastore.model.PendingFirmwareRecovery
@@ -32,7 +34,8 @@ import org.meshtastic.core.datastore.model.PendingFirmwareRecovery
  * bootloader mode, plus the last BLE node as a candidate for one. Only the most recent of each is retained (updates are
  * one-device-at-a-time in practice).
  */
-@Single
+@SingleIn(AppScope::class)
+@Inject
 open class FirmwareRecoveryDataSource(private val dataStore: CorePreferencesDataStore) {
 
     private object PreferencesKeys {

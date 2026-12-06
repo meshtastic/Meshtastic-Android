@@ -16,6 +16,8 @@
  */
 package org.meshtastic.feature.firmware.ota.dfu
 
+import org.meshtastic.feature.firmware.ota.toFailedEvent
+import org.meshtastic.feature.firmware.toErrorState
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -40,10 +42,16 @@ class DfuErrorStateTest {
     }
 
     @Test
+    fun `a refusal after an earlier transfer began keeps the recovery record`() {
+        val mismatch = DfuException.BootloaderMismatch(BootloaderIdentity(null, null), "model", "6.1.1")
+        assertFalse(mismatch.toFailedEvent(writeStarted = true).nothingWritten)
+    }
+
+    @Test
     fun `a failure after the board entered its bootloader keeps the recovery record`() {
         assertFalse(DfuException.TransferFailed("write failed").toErrorState().nothingWritten)
         assertFalse(DfuException.ConnectionFailed("link lost").toErrorState().nothingWritten)
         assertFalse(DfuException.StartTimedOut(kotlin.time.Duration.ZERO).toErrorState().nothingWritten)
-        assertFalse(BootloaderSwapTimeout().toErrorState().nothingWritten)
+        assertFalse(DfuException.BootloaderSwapTimeout().toErrorState().nothingWritten)
     }
 }

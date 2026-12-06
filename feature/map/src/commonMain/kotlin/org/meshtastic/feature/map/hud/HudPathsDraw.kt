@@ -82,12 +82,18 @@ private fun DrawScope.drawPolyline(
     dashed: Boolean,
 ) {
     val effect = if (dashed) PathEffect.dashPathEffect(Dashes) else null
-    directions.zipWithNext { a, b ->
-        val (ca, cb) = clipToNearPlane(a, b, pose) ?: return@zipWithNext
-        val pa = screen(ca, pose, focalPx) ?: return@zipWithNext
-        val pb = screen(cb, pose, focalPx) ?: return@zipWithNext
+    for ((a, b) in directions.zipWithNext()) {
+        val (pa, pb) = screenSegment(a, b, pose, focalPx) ?: continue
         drawLine(color, pa, pb, strokeWidth = width, cap = StrokeCap.Round, pathEffect = effect)
     }
+}
+
+/** The segment from [a] to [b] clipped at the near plane and projected, or null when none of it is drawable. */
+private fun DrawScope.screenSegment(a: Vec3, b: Vec3, pose: CameraPose, focalPx: Float): Pair<Offset, Offset>? {
+    val (ca, cb) = clipToNearPlane(a, b, pose) ?: return null
+    val pa = screen(ca, pose, focalPx)
+    val pb = screen(cb, pose, focalPx)
+    return if (pa != null && pb != null) pa to pb else null
 }
 
 /** A straight line from the bottom center of the view, where the viewer stands, to [far]. */

@@ -107,7 +107,7 @@ internal fun Context.restoreAppEntryPoints() {
         }
 }
 
-/** All MainActivity shows when the bundled SQLite can't load. Nothing here may touch Koin, which never started. */
+/** All MainActivity shows when the bundled SQLite can't load. Nothing here may touch the graph, which never started. */
 @Composable
 internal fun UnsupportedDeviceScreen() {
     AppTheme {

@@ -17,10 +17,13 @@
 package org.meshtastic.core.service
 
 import android.content.Context
-import org.koin.core.annotation.Single
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
 
 /** Starts [MeshService] for a newly selected device, since the foreground service owns the connection on Android. */
-@Single
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 class StartMeshServiceOnAddressChange(private val context: Context) : DeviceAddressChangeHook {
     override fun onDeviceAddressChanged() {
         MeshService.startService(context, ServiceStartTrigger.DeviceAddressChanged)

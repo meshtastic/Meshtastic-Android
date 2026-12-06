@@ -16,6 +16,9 @@
  */
 package org.meshtastic.feature.node.domain.usecase
 
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -25,7 +28,6 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.transformLatest
-import org.koin.core.annotation.Single
 import org.meshtastic.core.common.util.LocaleUnitsProvider
 import org.meshtastic.core.common.util.MeasurementSystem
 import org.meshtastic.core.common.util.TemperatureUnit
@@ -42,6 +44,7 @@ import org.meshtastic.core.model.util.isDirectSignal
 import org.meshtastic.core.repository.DeviceHardwareRepository
 import org.meshtastic.core.repository.DeviceLinkRepository
 import org.meshtastic.core.repository.DeviceModelRepository
+import org.meshtastic.core.repository.EventFirmwareRepository
 import org.meshtastic.core.repository.FirmwareReleaseRepository
 import org.meshtastic.core.repository.MeshLogRepository
 import org.meshtastic.core.repository.NodeRepository
@@ -63,9 +66,9 @@ import org.meshtastic.proto.MeshPacket
 import org.meshtastic.proto.PortNum
 import org.meshtastic.proto.Telemetry
 
-@Single(binds = [GetNodeDetailsUseCase::class])
-class CommonGetNodeDetailsUseCase
-constructor(
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
+class CommonGetNodeDetailsUseCase(
     private val nodeRepository: NodeRepository,
     private val meshLogRepository: MeshLogRepository,
     private val radioConfigRepository: RadioConfigRepository,
@@ -75,6 +78,7 @@ constructor(
     private val firmwareReleaseRepository: FirmwareReleaseRepository,
     private val nodeRequestActions: NodeRequestActions,
     private val localeUnitsProvider: LocaleUnitsProvider,
+    private val eventFirmwareRepository: EventFirmwareRepository,
 ) : GetNodeDetailsUseCase {
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -164,6 +168,16 @@ constructor(
                     .getMyNodeInfo()
                     .map { it?.firmware_edition }
                     .distinctUntilChanged()
+                    .flatMapLatest { edition ->
+                        if (edition == null) {
+                            flowOf(null)
+                        } else {
+                            eventFirmwareRepository
+                                .observeEdition(edition.name)
+                                .onStart { emit(null) }
+                                .map { EditionGroup(edition, it?.displayName ?: edition.name) }
+                        }
+                    }
                     .onStart { emit(null) },
                 // Placeholders keep the first UI emission from waiting on the firmware cache/refresh pipeline —
                 // real values land via re-emission once the repository produces them.
@@ -172,7 +186,14 @@ constructor(
                 nodeRequestActions.lastTracerouteTime,
                 nodeRequestActions.lastRequestNeighborTimes.map { it[nodeId] },
             ) { edition, stable, alpha, trTime, niTime ->
-                MetadataGroup(edition = edition, stable = stable, alpha = alpha, trTime = trTime, niTime = niTime)
+                MetadataGroup(
+                    edition = edition?.edition,
+                    editionName = edition?.displayName,
+                    stable = stable,
+                    alpha = alpha,
+                    trTime = trTime,
+                    niTime = niTime,
+                )
             }
 
         // 5. Requests History (we still query request logs by the target nodeId)
@@ -248,6 +269,7 @@ constructor(
                     neighborInfoRequests = niReqs,
                     neighborInfoResults = logs.niRes,
                     firmwareEdition = metadata.edition,
+                    firmwareEditionDisplayName = metadata.editionName,
                     latestStableFirmware = metadata.stable ?: FirmwareRelease(),
                     latestAlphaFirmware = metadata.alpha ?: FirmwareRelease(),
                 )
@@ -304,8 +326,11 @@ constructor(
 
     private data class IdentityGroup(val ourNode: Node?, val myInfo: MyNodeInfo?, val profile: DeviceProfile)
 
+    private data class EditionGroup(val edition: FirmwareEdition, val displayName: String)
+
     private data class MetadataGroup(
         val edition: FirmwareEdition?,
+        val editionName: String?,
         val stable: FirmwareRelease?,
         val alpha: FirmwareRelease?,
         val trTime: Long?,

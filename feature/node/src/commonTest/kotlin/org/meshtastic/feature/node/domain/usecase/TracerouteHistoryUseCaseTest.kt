@@ -81,6 +81,7 @@ class TracerouteHistoryUseCaseTest {
             firmwareReleaseRepository = FakeFirmwareReleaseRepository(),
             nodeRequestActions = nodeRequestActions,
             localeUnitsProvider = FakeLocaleUnitsProvider(),
+            eventFirmwareRepository = FixedEventFirmwareRepository(),
         )
 
     /** The first state for [nodeNum] whose logs have landed; earlier ones carry the flows' empty placeholders. */

@@ -64,6 +64,7 @@ class NeighborInfoRequestGateTest {
             firmwareReleaseRepository = FakeFirmwareReleaseRepository(),
             nodeRequestActions = nodeRequestActions,
             localeUnitsProvider = FakeLocaleUnitsProvider(),
+            eventFirmwareRepository = FixedEventFirmwareRepository(),
         )
 
     private fun radioNeighborInfo(enabled: Boolean) = radioConfigRepository.setDeviceProfile(

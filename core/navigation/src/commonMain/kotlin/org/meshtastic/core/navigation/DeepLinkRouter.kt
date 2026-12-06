@@ -43,7 +43,9 @@ private typealias DeepLinkArgs = Map<String, List<String>>
  *
  * Supports both legacy query-parameter URIs and modern RESTful path patterns:
  * - `/nodes` -> List of all nodes
- * - `/nodes/{destNum}` -> Node details
+ * - `/nodes/{destNum}` -> Node details. A node number is signed or unsigned decimal (`3267957622`) or `!` plus 1-8 hex
+ *   digits (`!c2c91376`), on `/nodes`, `/settings` and `?destNum=`; bare hex is not accepted. `/map/{waypointId}` and
+ *   `?waypointId=` take the same forms.
  * - `/nodes/{destNum}/{metric}` -> Specific node metric (e.g., `/nodes/1234/device-metrics`)
  * - `/nodes/{destNum}/mesh-view` -> Camera mesh view finding that node
  * - `/nodes/{destNum}/position/mesh-view` -> Camera mesh view of that node's position track
@@ -59,6 +61,9 @@ private typealias DeepLinkArgs = Map<String, List<String>>
  *   `address=n` disconnects instead of connecting. A BLE address may add `&pin={pin}`, the node's fixed pairing PIN.
  */
 object DeepLinkRouter {
+    private const val MAX_HEX_DIGITS = 8
+    private const val HEX_RADIX = 16
+
     /**
      * Canonical set of top-level path segments this router dispatches on. [route] refuses segments outside this set, so
      * a new pattern stays dead (and its feature tests fail) until its segment is added here. Every entry must also be
@@ -111,11 +116,44 @@ object DeepLinkRouter {
 
         // Patterns are written against DEEP_LINK_BASE_URI only; the matcher compares scheme and authority.
         val canonical = uri.buildUpon().scheme(baseScheme).encodedAuthority(baseAuthority).build()
-        val request = DeepLinkRequest(DeepLinkUri(canonical.toString()))
+        val request = DeepLinkRequest(DeepLinkUri(normalizeNumbers(canonical.toString(), firstSegment)))
         val backStack = matchers.firstNotNullOfOrNull { it.match(request) }?.backStack
         if (backStack == null) Logger.w { "No deep link pattern matches under /$firstSegment" }
         return backStack
     }
+
+    /** Rewrites an unsigned or `!hex` node number or waypoint id to the signed decimal the routes decode. */
+    private fun normalizeNumbers(url: String, firstSegment: String?): String {
+        val key = if (firstSegment == "map") "waypointId" else "destNum"
+        if (firstSegment != "map" && firstSegment != "nodes" && firstSegment != "settings") return url
+        val inPath =
+            Regex("^([^:/?#]+://[^/?#]+/$firstSegment/)([^/?#]+)", RegexOption.IGNORE_CASE).replace(url) {
+                it.groupValues[1] + toSigned(it.groupValues[2])
+            }
+        return Regex("([?&]$key=)([^&#]*)").replace(inPath) { it.groupValues[1] + toSigned(it.groupValues[2]) }
+    }
+
+    private fun toSigned(value: String): String {
+        val hex =
+            when {
+                value.startsWith("!") -> value.removePrefix("!")
+                value.startsWith("%21") -> value.removePrefix("%21")
+                else -> value
+            }
+        val isBangHex = hex != value && hex.length in 1..MAX_HEX_DIGITS && hex.all { it.isHexDigit() }
+        val isUnsignedDecimal = value.isNotEmpty() && value.all { it in '0'..'9' }
+        val signed =
+            if (isBangHex) {
+                hex.toUIntOrNull(HEX_RADIX)?.toInt()
+            } else if (isUnsignedDecimal && value.toIntOrNull() == null) {
+                value.toUIntOrNull()?.toInt()
+            } else {
+                null
+            }
+        return signed?.toString() ?: value
+    }
+
+    private fun Char.isHexDigit() = this in '0'..'9' || this in 'a'..'f' || this in 'A'..'F'
 
     /**
      * Ordered: the first pattern that matches wins, so a specific pattern precedes any fallback that also matches it. A

@@ -50,8 +50,6 @@ src/
 │   │       ├── DisconnectButton.kt
 │   │       ├── EventFirmwareCard.kt
 │   │       └── TransportSelector.kt
-│   └── di/
-│       └── FeatureConnectionsModule.kt
 ├── androidMain/kotlin/
 │   ├── AndroidScannerViewModel.kt   ← overrides bond/permission requests
 │   ├── model/AndroidUsbDeviceData.kt
@@ -105,7 +103,6 @@ val bleAutoScan: StateFlow<Boolean>
 val networkAutoScan: StateFlow<Boolean>
 
 // Connection
-val connectionProgressText: StateFlow<String?>
 val selectedAddressFlow: StateFlow<String?>
 val pendingRecovery: StateFlow<PendingFirmwareRecovery?>   // drives the firmware recovery banner
 
@@ -134,7 +131,7 @@ fun removeRecentAddress(address: String)
 // Registration (in androidApp / desktopApp nav graph)
 fun EntryProviderScope<NavKey>.connectionsGraph(backStack: NavBackStack<NavKey>) {
     // Registers ConnectionsRoute.Connections entry
-    // Injects ScannerViewModel via Koin
+    // Injects ScannerViewModel via Metro
 }
 ```
 

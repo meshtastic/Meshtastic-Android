@@ -16,13 +16,16 @@
  */
 package org.meshtastic.feature.discovery
 
-import org.koin.core.annotation.Single
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import org.meshtastic.core.common.util.NumberFormatter
 import org.meshtastic.core.database.entity.DiscoveryPresetResultEntity
 import org.meshtastic.core.database.entity.DiscoverySessionEntity
 import org.meshtastic.feature.discovery.ai.LoRaPresetReference
 
-@Single
+@SingleIn(AppScope::class)
+@Inject
 @Suppress("TooManyFunctions")
 class DiscoverySummaryGenerator {
 
@@ -159,8 +162,9 @@ class DiscoverySummaryGenerator {
     }
 
     private fun buildTrafficMixNote(results: List<DiscoveryPresetResultEntity>): String? {
-        val significantResults =
-            results.filter { it.messageCount + it.sensorPacketCount >= TRAFFIC_MIN_PACKET_THRESHOLD }
+        val significantResults = results.filter {
+            it.messageCount + it.sensorPacketCount >= TRAFFIC_MIN_PACKET_THRESHOLD
+        }
         val chatDominant = significantResults.filter { it.messageCount > it.sensorPacketCount }
         val sensorDominant = significantResults.filter { it.sensorPacketCount > it.messageCount }
         val parts = buildList {

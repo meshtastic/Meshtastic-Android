@@ -16,7 +16,6 @@
  */
 package org.meshtastic.feature.node.component
 
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -39,7 +38,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.Clipboard
 import androidx.compose.ui.platform.LocalClipboard
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -53,7 +51,6 @@ import org.meshtastic.core.resources.copy
 import org.meshtastic.core.ui.util.createClipEntry
 import org.meshtastic.core.ui.util.thenIf
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun InfoCard(
     text: String,
@@ -66,7 +63,6 @@ fun InfoCard(
 ) {
     val clipboard: Clipboard = LocalClipboard.current
     val coroutineScope = rememberCoroutineScope()
-    val shape = MaterialTheme.shapes.medium
     val copyLabel = stringResource(Res.string.copy)
     val contentDescriptionText = stringResource(Res.string.a11y_label_value, text, value)
 
@@ -74,15 +70,13 @@ fun InfoCard(
         modifier =
         modifier
             .defaultMinSize(minHeight = 48.dp)
-            .clip(shape)
+            .clip(CardDefaults.shape)
             .combinedClickable(
                 onLongClick = { coroutineScope.launch { clipboard.setClipEntry(createClipEntry(value, text)) } },
                 onLongClickLabel = copyLabel,
                 onClick = {},
-                role = Role.Button,
             )
             .semantics(mergeDescendants = true) { contentDescription = contentDescriptionText },
-        shape = shape,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
     ) {
         Row(

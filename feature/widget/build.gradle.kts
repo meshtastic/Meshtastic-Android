@@ -18,7 +18,7 @@
 plugins {
     alias(libs.plugins.meshtastic.android.library)
     alias(libs.plugins.meshtastic.android.library.compose)
-    alias(libs.plugins.meshtastic.koin)
+    alias(libs.plugins.meshtastic.metro)
 }
 
 android {
@@ -40,6 +40,7 @@ dependencies {
     implementation(projects.core.repository)
     implementation(projects.core.ui)
 
+    implementation(libs.metrox.viewmodel.compose)
     implementation(libs.compose.multiplatform.ui) // LocalConfiguration, LocalDensity
     implementation(libs.compose.multiplatform.foundation)
     implementation(libs.compose.multiplatform.material3)

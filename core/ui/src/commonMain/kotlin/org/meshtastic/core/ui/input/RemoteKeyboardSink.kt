@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.sp
  * end; the sentinel is there so a soft backspace has something to delete. Keys the session sends itself are taken in
  * the preview pass, before the field could move its caret or edit with them.
  */
+// TextFieldBuffer.changes is still experimental in Compose foundation.
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun RemoteKeyboardSink(focusRequester: FocusRequester, handler: RemoteKeyHandler, modifier: Modifier = Modifier) {

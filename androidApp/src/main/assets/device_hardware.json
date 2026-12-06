@@ -1742,7 +1742,7 @@
     "hwModelSlug": "SEEED_WIO_TRACKER_L1_PRO_1W",
     "platformioTarget": "seeed_wio_tracker_L1_Pro_1W",
     "architecture": "nrf52840",
-    "activelySupported": false,
+    "activelySupported": true,
     "supportLevel": 1,
     "displayName": "Seeed Wio Tracker L1 Pro 1W",
     "tags": [
@@ -1840,7 +1840,7 @@
     "hwModelSlug": "MESHPAGER_X2",
     "platformioTarget": "seeed_meshpager_x2",
     "architecture": "esp32-s3",
-    "activelySupported": false,
+    "activelySupported": true,
     "supportLevel": 1,
     "requiresDfu": true,
     "hasMui": true,
@@ -1848,6 +1848,9 @@
     "displayName": "Seeed MeshPager X2",
     "tags": [
       "Seeed"
+    ],
+    "images": [
+      "meshpager-x2.svg"
     ]
   },
   {
@@ -1876,6 +1879,49 @@
     ],
     "images": [
       "wismesh_pod.svg"
+    ],
+    "requiresDfu": true
+  },
+  {
+    "hwModel": 152,
+    "hwModelSlug": "HELTEC_MESH_POCKET_V2",
+    "platformioTarget": "heltec-mesh-pocket-v2",
+    "architecture": "nrf52840",
+    "activelySupported": false,
+    "supportLevel": 1,
+    "displayName": "Heltec MeshPocket V2",
+    "tags": [
+      "Heltec"
+    ],
+    "images": [
+      "heltec-mesh-pocket-v2.svg"
+    ],
+    "requiresDfu": true
+  },
+  {
+    "hwModel": 153,
+    "hwModelSlug": "MESHNOLOGY_W15",
+    "platformioTarget": "meshnology_w15",
+    "architecture": "esp32-s3",
+    "activelySupported": false,
+    "supportLevel": 1,
+    "displayName": "Meshnology W15",
+    "tags": [
+      "Meshnology"
+    ],
+    "requiresDfu": true,
+    "partitionScheme": "8MB"
+  },
+  {
+    "hwModel": 135,
+    "hwModelSlug": "T_IMPULSE_PLUS",
+    "platformioTarget": "t-impulse-plus",
+    "architecture": "nrf52840",
+    "activelySupported": false,
+    "supportLevel": 1,
+    "displayName": "LilyGo T-Impulse Plus",
+    "tags": [
+      "LilyGo"
     ],
     "requiresDfu": true
   }

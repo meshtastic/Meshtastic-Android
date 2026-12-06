@@ -55,11 +55,11 @@ fun NodeActionButton(
             if (icon != null) {
                 Icon(
                     imageVector = icon,
-                    contentDescription = title,
-                    modifier = Modifier.size(24.dp),
+                    contentDescription = null,
+                    modifier = Modifier.size(ButtonDefaults.iconSizeFor(mediumHeight)),
                     tint = iconTint ?: LocalContentColor.current,
                 )
-                Spacer(modifier = Modifier.width(8.dp))
+                Spacer(modifier = Modifier.width(ButtonDefaults.iconSpacingFor(mediumHeight)))
             }
             Text(text = title, style = ButtonDefaults.textStyleFor(mediumHeight), modifier = Modifier.weight(1f))
         }

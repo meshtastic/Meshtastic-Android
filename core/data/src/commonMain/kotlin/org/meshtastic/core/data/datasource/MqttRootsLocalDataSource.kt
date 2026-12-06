@@ -16,13 +16,16 @@
  */
 package org.meshtastic.core.data.datasource
 
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.withContext
-import org.koin.core.annotation.Single
 import org.meshtastic.core.database.DatabaseProvider
 import org.meshtastic.core.database.entity.MqttRootsCacheEntity
 import org.meshtastic.core.di.CoroutineDispatchers
 
-@Single
+@SingleIn(AppScope::class)
+@Inject
 class MqttRootsLocalDataSource(private val dbManager: DatabaseProvider, private val dispatchers: CoroutineDispatchers) {
     // Reads may use the direct accessor; writes go through withDb so they register with the cross-transport merge
     // drain barrier (see DatabaseProvider).

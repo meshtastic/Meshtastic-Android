@@ -89,7 +89,6 @@ import org.meshtastic.feature.docs.model.ModelReadiness
 import org.meshtastic.core.resources.Res as CoreRes
 
 /** Chirpy AI Assistant bottom sheet with chat UI. Hidden entirely when the assistant reports unsupported. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ChirpyAssistantSheet(
     state: AIDocAssistantSessionState,
@@ -197,7 +196,15 @@ private const val PERCENT_MULTIPLIER = 100
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ChirpyCheckingSheet(onDismiss: () -> Unit, modifier: Modifier = Modifier) {
-    ModalBottomSheet(onDismissRequest = onDismiss, modifier = modifier) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        modifier = modifier,
+        sheetState =
+        rememberBottomSheetState(
+            initialValue = SheetValue.Hidden,
+            enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+        ),
+    ) {
         Column(modifier = Modifier.fillMaxWidth().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             CircularProgressIndicator(modifier = Modifier.size(32.dp))
             Spacer(modifier = Modifier.height(16.dp))
@@ -313,11 +320,7 @@ private fun ChirpyChip(modifier: Modifier = Modifier) {
     Card(
         modifier = modifier.height(CHIRPY_CHIP_HEIGHT),
         shape = MaterialTheme.shapes.small,
-        colors =
-        CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-            contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
-        ),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -331,7 +334,7 @@ private fun ChirpyChip(modifier: Modifier = Modifier) {
             Spacer(modifier = Modifier.width(4.dp))
             Text(
                 text = stringResource(CoreRes.string.chirpy),
-                fontSize = MaterialTheme.typography.labelLarge.fontSize,
+                style = MaterialTheme.typography.labelLarge,
                 textAlign = TextAlign.Center,
                 maxLines = 1,
             )

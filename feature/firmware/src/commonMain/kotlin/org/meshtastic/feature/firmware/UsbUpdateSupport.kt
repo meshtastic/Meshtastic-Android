@@ -34,8 +34,10 @@ import org.meshtastic.core.resources.firmware_update_rebooting
 import org.meshtastic.core.resources.firmware_update_retrieval_failed
 import org.meshtastic.core.resources.firmware_update_usb_failed
 import org.meshtastic.feature.firmware.ota.downloadWithProgress
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 
-private const val USB_REBOOT_DELAY = 5000L
+private val USB_REBOOT_DELAY = 5.seconds
 
 /** Asks the node to reboot into its UF2 bootloader and gives the drive time to enumerate. */
 private suspend fun rebootToUf2Bootloader(
@@ -44,7 +46,7 @@ private suspend fun rebootToUf2Bootloader(
     updateState: (FirmwareUpdateState) -> Unit,
 ) {
     updateState(FirmwareUpdateState.Processing(ProgressState(UiText.Resource(Res.string.firmware_update_rebooting))))
-    radioController.rebootToDfu(nodeRepository.myNodeInfo.value?.myNodeNum ?: 0, radioController.generatePacketId())
+    radioController.rebootToDfu(nodeRepository.myNodeInfo.value?.myNodeNum ?: 0)
     delay(USB_REBOOT_DELAY)
 }
 
@@ -156,7 +158,7 @@ internal sealed interface UsbPassResult {
 }
 
 private const val DETACH_TIMEOUT_MS = 60_000L
-private const val POST_WRITE_SETTLE_MS = 1_500L
+private val POST_WRITE_SETTLE = 1_500.milliseconds
 private const val CDC_UNBLOCK_WAIT_MS = 15_000L
 private const val CDC_DTR_HOLD_MS = 2_000L
 
@@ -169,6 +171,7 @@ private const val CDC_DTR_HOLD_MS = 2_000L
  * @property unblockCdc Opens the erase firmware's CDC port with DTR asserted so it stops waiting and formats. Returns
  *   false when no port could be claimed.
  * @property onVolumeRead Called with what every accepted volume reports, before anything is written to it.
+ * @property onImageChosen Called with the maintenance image picked for the volume, before it is downloaded.
  */
 internal class UsbPassWriter(
     private val fileHandler: FirmwareFileHandler,
@@ -177,6 +180,7 @@ internal class UsbPassWriter(
     private val awaitDeviceDetach: suspend (Long) -> Boolean,
     private val unblockCdc: suspend (waitMillis: Long, holdMillis: Long) -> Boolean,
     private val onVolumeRead: (MaintenanceVolume) -> Unit = {},
+    private val onImageChosen: (MaintenanceUf2) -> Unit = {},
 ) {
 
     /**
@@ -229,7 +233,7 @@ internal class UsbPassWriter(
         val detached = awaitDeviceDetach(DETACH_TIMEOUT_MS)
         if (!detached) {
             Logger.d { "No detach observed for $fileName; falling back to the read-back check" }
-            delay(POST_WRITE_SETTLE_MS)
+            delay(POST_WRITE_SETTLE)
             if (fileHandler.isDestinationReadable(destination)) {
                 // Still readable means the bytes are sitting somewhere persistent, i.e. this was never a UF2 volume.
                 Logger.w { "$fileName is still readable after writing — it did not land on a bootloader volume" }
@@ -292,6 +296,7 @@ internal class UsbPassWriter(
                 is MaintenanceImageChoice.Refused -> ImageResolution.Failed(UsbPassResult.Refused(choice.reason))
 
                 is MaintenanceImageChoice.Resolved -> {
+                    onImageChosen(choice.asset)
                     val artifact =
                         downloadWithProgress(updateState) { onProgress ->
                             retrieveMaintenanceUf2(choice.asset, onProgress)

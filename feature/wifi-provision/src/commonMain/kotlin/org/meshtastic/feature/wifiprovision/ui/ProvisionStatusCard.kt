@@ -51,7 +51,6 @@ internal fun ProvisionStatusCard(provisionStatus: ProvisionStatus, isProvisionin
 
     Card(
         colors = CardDefaults.cardColors(containerColor = colors.first),
-        shape = MaterialTheme.shapes.medium,
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(

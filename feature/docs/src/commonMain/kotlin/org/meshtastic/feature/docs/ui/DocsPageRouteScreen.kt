@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -63,12 +62,13 @@ import org.meshtastic.feature.docs.model.TranslationSource
 
 /** Routes a page ID to the appropriate page renderer surface. */
 @Suppress("LongMethod", "LongParameterList")
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DocsPageRouteScreen(
     pageId: String,
     content: DocPageContent?,
     isLoading: Boolean,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
     translationSource: TranslationSource = TranslationSource.UNTRANSLATED,
     isNonEnglish: Boolean = false,
     isAiSupported: Boolean = false,
@@ -80,9 +80,7 @@ fun DocsPageRouteScreen(
     onChirpyDraftChange: (String) -> Unit = {},
     onChirpySubmit: () -> Unit = {},
     onChirpyNavigateToPage: (String) -> Unit = {},
-    onBack: () -> Unit,
     onNavigateToPage: (String) -> Unit = {},
-    modifier: Modifier = Modifier,
 ) {
     Scaffold(
         topBar = {

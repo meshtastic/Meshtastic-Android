@@ -18,8 +18,10 @@ package org.meshtastic.feature.map.maplibre.layers
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import co.touchlab.kermit.Logger
 import kotlinx.coroutines.withContext
 import okio.Path
@@ -35,7 +37,7 @@ import org.meshtastic.feature.map.kml.readKmlArchiveImages
 import org.meshtastic.feature.map.kml.readKmlDocument
 import org.meshtastic.feature.map.layers.LayerType
 import org.meshtastic.feature.map.layers.MapLayerItem
-import org.meshtastic.feature.map.layers.MapLayersManager
+import org.meshtastic.feature.map.layers.MapLayersViewModel
 import org.meshtastic.feature.map.layers.mapLayerFileSystem
 import org.meshtastic.feature.map.layers.mapLayersCacheDirectory
 import org.meshtastic.feature.map.layers.toLocalPath
@@ -48,7 +50,7 @@ import org.meshtastic.feature.map.layers.toLocalPath
  * appeared in the layers sheet, could be toggled on, and drew nothing at all.
  *
  * Common code because both MapLibre hosts need it: the F-Droid map and the desktop map render the same imported layers.
- * Reading goes through [MapLayersManager.readLayerBytes], which also covers network layers — the old Android-only
+ * Reading goes through [MapLayersViewModel.readLayerBytes], which also covers network layers — the old Android-only
  * version opened them through a ContentResolver, which cannot open `http`, so a network KML layer silently drew
  * nothing.
  *
@@ -57,7 +59,10 @@ import org.meshtastic.feature.map.layers.toLocalPath
  * given id-and-token cannot be stale, because a refresh changes the token and so changes the filename.
  */
 @Composable
-fun rememberRenderableLayers(manager: MapLayersManager, layers: List<MapLayerItem>): List<CustomLayer> {
+fun rememberRenderableLayers(
+    layers: List<MapLayerItem>,
+    readLayerBytes: suspend (MapLayerItem) -> ByteArray?,
+): List<CustomLayer> {
     val converted = remember { mutableStateMapOf<String, ConvertedKml>() }
     val icons = remember { mutableStateMapOf<String, Set<String>>() }
 
@@ -65,11 +70,12 @@ fun rememberRenderableLayers(manager: MapLayersManager, layers: List<MapLayerIte
 
     // Keyed on the ids-plus-tokens rather than the list: a layer's visibility flicking on and off must not reconvert.
     val conversionKey = kmlLayers.joinToString(",") { it.conversionKey() }
+    val currentReadLayerBytes by rememberUpdatedState(readLayerBytes)
     LaunchedEffect(conversionKey) {
         kmlLayers.forEach { layer ->
             val key = layer.conversionKey()
             if (!converted.containsKey(key)) {
-                convertKmlLayer(manager, layer)?.let { converted[key] = it }
+                convertKmlLayer(currentReadLayerBytes, layer)?.let { converted[key] = it }
             }
         }
     }
@@ -152,64 +158,66 @@ internal data class ConvertedKml(
  * corner data into a sidecar the cache hit can read back — the GeoJSON cannot carry it, and reconverting on every
  * launch would defeat the cache. Null when nothing in the file was mappable at all.
  */
-private suspend fun convertKmlLayer(manager: MapLayersManager, layer: MapLayerItem): ConvertedKml? =
-    withContext(ioDispatcher) {
-        safeCatching {
-            val fs = mapLayerFileSystem()
-            val dir = mapLayersCacheDirectory()
-            fs.createDirectories(dir)
-            val key = layer.conversionKey()
-            val target = dir / "$key.geojson"
-            val sidecar = dir / "$key.overlays"
+private suspend fun convertKmlLayer(
+    readLayerBytes: suspend (MapLayerItem) -> ByteArray?,
+    layer: MapLayerItem,
+): ConvertedKml? = withContext(ioDispatcher) {
+    safeCatching {
+        val fs = mapLayerFileSystem()
+        val dir = mapLayersCacheDirectory()
+        fs.createDirectories(dir)
+        val key = layer.conversionKey()
+        val target = dir / "$key.geojson"
+        val sidecar = dir / "$key.overlays"
 
-            // Files already here were converted from this same layer at this same token, so they are still good —
-            // but only if every extracted image also survived: Android may clear individual cache files, and a
-            // sidecar pointing at deleted images would drape nothing until a manual refresh.
-            val cachedOverlays = readOverlaySidecar(sidecar)
-            val imagesIntact =
-                cachedOverlays?.all { (fs.metadataOrNull(it.imagePath.toLocalPath())?.size ?: 0L) > 0L } == true
-            if (imagesIntact && (fs.metadataOrNull(target)?.size ?: 0L) > 0L) {
-                val geoJson = fs.read(target) { readUtf8() }
-                return@safeCatching ConvertedKml(
-                    geoJsonUri = "$FILE_URI_PREFIX$target",
-                    groundOverlays = cachedOverlays,
-                    icons = trustedGeoJsonIconUrls(geoJson),
-                )
-            }
-
-            val bytes = manager.readLayerBytes(layer) ?: return@safeCatching null
-            val document = readKmlDocument(bytes) ?: return@safeCatching null
-            val conversion = KmlToGeoJson.convertDocument(document)
-            val overlays = resolveGroundOverlays(layer, bytes, conversion.groundOverlays, dir)
-            val geoJsonWithLocalIcons =
-                rewritePackedIconUrls(
-                    layer = layer,
-                    bytes = bytes,
-                    geoJson = conversion.geoJson ?: EMPTY_FEATURE_COLLECTION,
-                    dir = dir,
-                )
-            if (conversion.geoJson == null && overlays.isEmpty()) {
-                Logger.withTag(TAG).w { "Nothing mappable in an imported KML layer" }
-                return@safeCatching null
-            }
-
-            // An overlay-only document still writes a (empty) collection: the layer keeps its uniform shape, and a
-            // real file is something MapLibre certainly fetches, where a data: URI is a gamble. Written beside the
-            // target and moved into place, so a conversion cut short by leaving the screen cannot leave a half-file
-            // that the cache check above would then trust.
-            val partial = dir / "${target.name}.part"
-            fs.write(partial) { writeUtf8(geoJsonWithLocalIcons) }
-            fs.atomicMove(partial, target)
-            writeOverlaySidecar(sidecar, overlays)
-            ConvertedKml(
+        // Files already here were converted from this same layer at this same token, so they are still good —
+        // but only if every extracted image also survived: Android may clear individual cache files, and a
+        // sidecar pointing at deleted images would drape nothing until a manual refresh.
+        val cachedOverlays = readOverlaySidecar(sidecar)
+        val imagesIntact =
+            cachedOverlays?.all { (fs.metadataOrNull(it.imagePath.toLocalPath())?.size ?: 0L) > 0L } == true
+        if (imagesIntact && (fs.metadataOrNull(target)?.size ?: 0L) > 0L) {
+            val geoJson = fs.read(target) { readUtf8() }
+            return@safeCatching ConvertedKml(
                 geoJsonUri = "$FILE_URI_PREFIX$target",
-                groundOverlays = overlays,
-                icons = trustedGeoJsonIconUrls(geoJsonWithLocalIcons),
+                groundOverlays = cachedOverlays,
+                icons = trustedGeoJsonIconUrls(geoJson),
             )
         }
-            .onFailure { Logger.withTag(TAG).w(it) { "Could not convert an imported KML layer" } }
-            .getOrNull()
+
+        val bytes = readLayerBytes(layer) ?: return@safeCatching null
+        val document = readKmlDocument(bytes) ?: return@safeCatching null
+        val conversion = KmlToGeoJson.convertDocument(document)
+        val overlays = resolveGroundOverlays(layer, bytes, conversion.groundOverlays, dir)
+        val geoJsonWithLocalIcons =
+            rewritePackedIconUrls(
+                layer = layer,
+                bytes = bytes,
+                geoJson = conversion.geoJson ?: EMPTY_FEATURE_COLLECTION,
+                dir = dir,
+            )
+        if (conversion.geoJson == null && overlays.isEmpty()) {
+            Logger.withTag(TAG).w { "Nothing mappable in an imported KML layer" }
+            return@safeCatching null
+        }
+
+        // An overlay-only document still writes a (empty) collection: the layer keeps its uniform shape, and a
+        // real file is something MapLibre certainly fetches, where a data: URI is a gamble. Written beside the
+        // target and moved into place, so a conversion cut short by leaving the screen cannot leave a half-file
+        // that the cache check above would then trust.
+        val partial = dir / "${target.name}.part"
+        fs.write(partial) { writeUtf8(geoJsonWithLocalIcons) }
+        fs.atomicMove(partial, target)
+        writeOverlaySidecar(sidecar, overlays)
+        ConvertedKml(
+            geoJsonUri = "$FILE_URI_PREFIX$target",
+            groundOverlays = overlays,
+            icons = trustedGeoJsonIconUrls(geoJsonWithLocalIcons),
+        )
     }
+        .onFailure { Logger.withTag(TAG).w(it) { "Could not convert an imported KML layer" } }
+        .getOrNull()
+}
 
 private fun rewritePackedIconUrls(layer: MapLayerItem, bytes: ByteArray, geoJson: String, dir: Path): String {
     val iconPaths = geoJsonIconUrls(geoJson)

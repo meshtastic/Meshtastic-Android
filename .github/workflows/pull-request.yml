@@ -82,7 +82,8 @@ jobs:
               - '.github/workflows/reusable-check.yml'
               - '.github/actions/gradle-setup/**'
             # The modules with a wasmJs target (meshtastic.kmp.web) and what shapes their web build. Only a PR
-            # builds the web target; the merge queue and main never do. check-changes-filter.py fails the PR
+            # checks the web target; the merge queue never builds it, and main builds it only to deploy
+            # the snapshot site (web-snapshot.yml). check-changes-filter.py fails the PR
             # when a module applying meshtastic.kmp.web is missing here.
             web:
               - 'webApp/**'
@@ -93,6 +94,9 @@ jobs:
               - 'feature/docs/**'
               - 'feature/firmware/**'
               - 'feature/intro/**'
+              - 'feature/map/**'
+              - 'feature/map-maplibre/**'
+              - 'feature/map-terrain/**'
               - 'feature/messaging/**'
               - 'feature/node/**'
               - 'feature/settings/**'
@@ -272,8 +276,8 @@ jobs:
     secrets: inherit
 
   # 2b. WEB: the wasmJs target is opt-in (-Pmeshtastic.web=true), so no other job compiles it. One job: the
-  # production executable link, where Kotlin/Wasm IR failures surface, and the wasmJs tests in headless Chrome
-  # (Karma finds the runner image's google-chrome).
+  # production executable link, where Kotlin/Wasm IR failures surface, and the wasmJs tests in Playwright's headless
+  # Chromium, which the Kotlin plugin installs on first run.
   # It never runs wasm-opt (wasmJsBrowserDistribution), which alone takes several minutes.
   web-check:
     name: Web Check

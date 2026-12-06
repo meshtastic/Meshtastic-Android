@@ -43,8 +43,6 @@ kotlin {
             implementation(libs.jetbrains.compose.material3.adaptive.navigation3)
         }
 
-        androidMain.dependencies { implementation(libs.androidx.work.runtime.ktx) }
-
         commonTest.dependencies { implementation(libs.compose.multiplatform.ui.test) }
 
         jvmTest.dependencies { implementation(compose.desktop.currentOs) }
@@ -53,10 +51,10 @@ kotlin {
 
 // Gradle's KMP variant resolution follows `available-at` redirects in module
 
-// Compose UI tests that find no displayed node, or cannot inject input, in headless Chrome.
+// Compose UI tests that find no displayed node or cannot inject input in headless Chrome, or that read string
+// resources, which the browser test page does not serve.
 meshtasticWeb.browserTestExclusions.addAll(
     "*MessageItemTest.*",
     "*ReactionDialogTest.*",
-    "*ContactsSelectionToolbarTest.selectingAPinnedConversationOffersUnpin",
-    "*ContactsSelectionToolbarTest.selectingAnUnmutedConversationOffersMute",
+    "*ContactsSelectionToolbarTest.*",
 )

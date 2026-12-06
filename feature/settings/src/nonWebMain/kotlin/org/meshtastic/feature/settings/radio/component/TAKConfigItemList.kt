@@ -29,7 +29,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -41,24 +40,19 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import kotlinx.coroutines.launch
+import dev.zacsweers.metrox.viewmodel.metroViewModel
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
-import org.koin.compose.koinInject
-import org.meshtastic.core.common.BuildConfigProvider
 import org.meshtastic.core.model.Capabilities
 import org.meshtastic.core.model.Channel
 import org.meshtastic.core.model.getColorFrom
-import org.meshtastic.core.repository.NodeRepository
-import org.meshtastic.core.repository.RadioConfigRepository
 import org.meshtastic.core.repository.TakPrefs
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.back
@@ -77,15 +71,12 @@ import org.meshtastic.core.resources.tak_server_client_rejected
 import org.meshtastic.core.resources.tak_server_enabled
 import org.meshtastic.core.resources.tak_server_enabled_desc
 import org.meshtastic.core.resources.tak_server_export_data_package_desc
-import org.meshtastic.core.resources.tak_server_export_failed
 import org.meshtastic.core.resources.tak_server_loading
 import org.meshtastic.core.resources.tak_server_mesh_to_cot
 import org.meshtastic.core.resources.tak_server_mesh_to_cot_desc
 import org.meshtastic.core.resources.tak_server_regenerate_certs
 import org.meshtastic.core.resources.tak_server_regenerate_certs_confirm
 import org.meshtastic.core.resources.tak_server_regenerate_certs_desc
-import org.meshtastic.core.resources.tak_server_regenerate_certs_done
-import org.meshtastic.core.resources.tak_server_regenerate_certs_failed
 import org.meshtastic.core.resources.tak_server_regenerate_certs_message
 import org.meshtastic.core.resources.tak_server_section
 import org.meshtastic.core.resources.tak_server_status
@@ -107,10 +98,6 @@ import org.meshtastic.core.resources.tak_server_test_results_v2
 import org.meshtastic.core.resources.tak_server_test_run
 import org.meshtastic.core.resources.tak_server_test_running
 import org.meshtastic.core.resources.tak_server_v1_fallback_notice
-import org.meshtastic.core.takserver.TAKDataPackageGenerator
-import org.meshtastic.core.takserver.TAKMeshIntegration
-import org.meshtastic.core.takserver.TAKServerManager
-import org.meshtastic.core.takserver.TakCertificateProvider
 import org.meshtastic.core.takserver.TakMeshTestRunner
 import org.meshtastic.core.takserver.TakProtocol
 import org.meshtastic.core.takserver.TakTestResult
@@ -124,15 +111,14 @@ import org.meshtastic.core.ui.icon.PlayArrow
 import org.meshtastic.core.ui.icon.Refresh
 import org.meshtastic.core.ui.icon.Share
 import org.meshtastic.core.ui.icon.Warning
-import org.meshtastic.core.ui.util.SnackbarManager
 import org.meshtastic.feature.settings.navigation.ModuleRoute
 import org.meshtastic.feature.settings.radio.RadioConfigViewModel
 import org.meshtastic.feature.settings.radio.RebootBehavior
 import org.meshtastic.feature.settings.radio.ResponseState
 import org.meshtastic.feature.settings.search.SettingsSearchCatalog
 import org.meshtastic.feature.settings.tak.TakPermissionHandler
+import org.meshtastic.feature.settings.tak.TakServerViewModel
 import org.meshtastic.feature.settings.tak.rememberDataPackageExporter
-import org.meshtastic.proto.ChannelSet
 import org.meshtastic.proto.MemberRole
 import org.meshtastic.proto.ModuleConfig
 import org.meshtastic.proto.Team
@@ -220,20 +206,12 @@ internal fun handleTakPermissionResult(granted: Boolean, isTakServerEnabled: Boo
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TakServerScreen(onBack: () -> Unit) {
-    val takPrefs: TakPrefs = koinInject()
-    val takServerManager: TAKServerManager = koinInject()
-    val takCertificates: TakCertificateProvider = koinInject()
-    val snackbarManager: SnackbarManager = koinInject()
-    val nodeRepository: NodeRepository = koinInject()
-    val radioConfigRepository: RadioConfigRepository = koinInject()
-    val isTakServerEnabled by takPrefs.isTakServerEnabled.collectAsStateWithLifecycle()
-    val isMeshToCotEnabled by takPrefs.isMeshToCotEnabled.collectAsStateWithLifecycle()
-    val takServerChannel by takPrefs.takServerChannel.collectAsStateWithLifecycle()
-    val channelSet by
-        radioConfigRepository.channelSetFlow.collectAsStateWithLifecycle(initialValue = ChannelSet.Builder().build())
+fun TakServerScreen(onBack: () -> Unit, viewModel: TakServerViewModel = metroViewModel()) {
+    val isTakServerEnabled by viewModel.isTakServerEnabled.collectAsStateWithLifecycle()
+    val isMeshToCotEnabled by viewModel.isMeshToCotEnabled.collectAsStateWithLifecycle()
+    val takServerChannel by viewModel.takServerChannel.collectAsStateWithLifecycle()
+    val channelSet by viewModel.channelSet.collectAsStateWithLifecycle()
     // Options come from the radio's configured channels; the persisted index is appended as a bare
     // number when it isn't among them (no radio connected yet, or the channel list shrank) so the
     // dropdown never renders an empty selection.
@@ -250,12 +228,12 @@ fun TakServerScreen(onBack: () -> Unit) {
                     options
                 }
             }
-    val isTakServerRunning by takServerManager.isRunning.collectAsStateWithLifecycle()
-    val isTakServerStarting by takServerManager.isStarting.collectAsStateWithLifecycle()
-    val takClientCount by takServerManager.connectionCount.collectAsStateWithLifecycle()
-    val takRejectedCount by takServerManager.rejectedConnectionCount.collectAsStateWithLifecycle()
-    val hasTakServerStartError by takServerManager.hasStartError.collectAsStateWithLifecycle()
-    val myNodeInfo by nodeRepository.myNodeInfo.collectAsStateWithLifecycle()
+    val isTakServerRunning by viewModel.isRunning.collectAsStateWithLifecycle()
+    val isTakServerStarting by viewModel.isStarting.collectAsStateWithLifecycle()
+    val takClientCount by viewModel.connectionCount.collectAsStateWithLifecycle()
+    val takRejectedCount by viewModel.rejectedConnectionCount.collectAsStateWithLifecycle()
+    val hasTakServerStartError by viewModel.hasStartError.collectAsStateWithLifecycle()
+    val myNodeInfo by viewModel.myNodeInfo.collectAsStateWithLifecycle()
     // The Mesh-to-CoT bridge falls back to a legacy protocol (PLI + basic chat only, no
     // markers/POIs) when the connected node's firmware predates the v2 TAK port — see
     // TAKMeshIntegration.useTakV2() for the same check on the actual bridging path.
@@ -266,26 +244,18 @@ fun TakServerScreen(onBack: () -> Unit) {
     val supportsTakV2 = myNodeInfo?.firmwareVersion?.let { Capabilities(it).supportsTakV2 } ?: true
     val takServerStatus =
         TakServerStatus.resolve(
-            isSupported = takServerManager.isSupported,
+            isSupported = viewModel.isSupported,
             isEnabled = isTakServerEnabled,
             isRunning = isTakServerRunning,
             isStarting = isTakServerStarting,
             clientCount = takClientCount,
             hasStartError = hasTakServerStartError,
         )
-    val exportFailedText = stringResource(Res.string.tak_server_export_failed)
-    val regenerateDoneText = stringResource(Res.string.tak_server_regenerate_certs_done)
-    val regenerateFailedText = stringResource(Res.string.tak_server_regenerate_certs_failed)
-    // A null credentials result makes the exporter report failure instead of writing a package that could never
-    // connect: the server only accepts this install's client certificate.
     val exportLauncher =
         rememberDataPackageExporter(
-            dataPackageProvider = {
-                takCertificates.dataPackageCredentials()?.let { TAKDataPackageGenerator.generateDataPackage(it) }
-            },
-            onResult = { exported -> if (!exported) snackbarManager.showSnackbar(exportFailedText) },
+            dataPackageProvider = { viewModel.dataPackage() },
+            onResult = { exported -> viewModel.onExportResult(exported) },
         )
-    val scope = rememberCoroutineScope()
     var showRegenerateDialog by remember { mutableStateOf(false) }
     if (showRegenerateDialog) {
         MeshtasticResourceDialog(
@@ -295,10 +265,7 @@ fun TakServerScreen(onBack: () -> Unit) {
             dismissTextRes = Res.string.cancel,
             onConfirm = {
                 showRegenerateDialog = false
-                scope.launch {
-                    val result = takCertificates.regenerate()
-                    snackbarManager.showSnackbar(if (result.isSuccess) regenerateDoneText else regenerateFailedText)
-                }
+                viewModel.regenerateCertificates()
             },
             onDismiss = { showRegenerateDialog = false },
         )
@@ -306,7 +273,7 @@ fun TakServerScreen(onBack: () -> Unit) {
 
     TakPermissionHandler(
         isTakServerEnabled = isTakServerEnabled,
-        onPermissionResult = { granted -> handleTakPermissionResult(granted, isTakServerEnabled, takPrefs) },
+        onPermissionResult = { granted -> viewModel.onPermissionResult(granted) },
     )
 
     Scaffold(
@@ -337,12 +304,12 @@ fun TakServerScreen(onBack: () -> Unit) {
         Column(modifier = Modifier.padding(padding).padding(horizontal = 16.dp)) {
             TakServerSection(
                 isTakServerEnabled = isTakServerEnabled,
-                onEnabledChange = { takPrefs.setTakServerEnabled(it) },
+                onEnabledChange = { viewModel.setTakServerEnabled(it) },
                 isMeshToCotEnabled = isMeshToCotEnabled,
-                onMeshToCotChange = { takPrefs.setMeshToCotEnabled(it) },
+                onMeshToCotChange = { viewModel.setMeshToCotEnabled(it) },
                 takServerChannel = takServerChannel,
                 channelOptions = channelOptions,
-                onChannelSelected = { takPrefs.setTakServerChannel(it) },
+                onChannelSelected = { viewModel.setTakServerChannel(it) },
                 status = takServerStatus,
                 clientCount = takClientCount,
                 rejectedCount = takRejectedCount,
@@ -581,23 +548,19 @@ private fun TakServerStatusRow(status: TakServerStatus, clientCount: Int) {
 // ── Debug-only TAK Mesh Test Card ────────────────────────────────────────────
 
 @Composable
-private fun TakMeshTestCard() {
-    val buildConfig: BuildConfigProvider = koinInject()
-    if (!buildConfig.isDebug) return
+private fun TakMeshTestCard(viewModel: TakServerViewModel = metroViewModel()) {
+    if (!viewModel.isDebug) return
 
-    val takMeshIntegration: TAKMeshIntegration = koinInject()
-    val testRunner = remember { TakMeshTestRunner(takMeshIntegration) }
-    val results by testRunner.results.collectAsStateWithLifecycle()
-    val isRunning by testRunner.isRunning.collectAsStateWithLifecycle()
-    val currentFixture by testRunner.currentFixture.collectAsStateWithLifecycle()
-    val scope = rememberCoroutineScope()
+    val results by viewModel.testResults.collectAsStateWithLifecycle()
+    val isRunning by viewModel.isTestRunning.collectAsStateWithLifecycle()
+    val currentFixture by viewModel.currentTestFixture.collectAsStateWithLifecycle()
 
     TakMeshTestCardContent(
         results = results,
         isRunning = isRunning,
         currentFixture = currentFixture,
         fixtureCount = TakMeshTestRunner.FIXTURE_NAMES.size,
-        onRunTests = { scope.launch { testRunner.runAll() } },
+        onRunTests = { viewModel.runMeshTests() },
     )
 }
 

@@ -26,12 +26,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.vectorResource
 import org.meshtastic.core.common.util.MetricFormatter
@@ -74,12 +72,7 @@ fun SignalInfo(
             Text(
                 text =
                 "${MetricFormatter.snr(snr)} · ${MetricFormatter.rssi(rssi)} · " + stringResource(quality.nameRes),
-                style =
-                MaterialTheme.typography.labelSmall.copy(
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 10.sp,
-                    letterSpacing = 0.sp,
-                ),
+                style = MaterialTheme.typography.labelSmallEmphasized,
                 color = signalColor,
                 maxLines = 1,
                 softWrap = false,

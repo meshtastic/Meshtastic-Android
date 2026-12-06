@@ -19,8 +19,6 @@ package org.meshtastic.appshell
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
-import org.meshtastic.core.navigation.MapRoute
+import org.meshtastic.feature.map.navigation.mapGraph as featureMapGraph
 
-internal actual fun EntryProviderScope<NavKey>.mapGraph(backStack: NavBackStack<NavKey>) {
-    entry<MapRoute.Map> {}
-}
+internal actual fun EntryProviderScope<NavKey>.mapGraph(backStack: NavBackStack<NavKey>) = featureMapGraph(backStack)

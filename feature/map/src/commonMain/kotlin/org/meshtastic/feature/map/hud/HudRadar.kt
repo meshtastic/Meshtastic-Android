@@ -111,7 +111,11 @@ internal fun NearbyRadar(
     route: HudRoute? = null,
     track: HudTrack? = null,
 ) {
-    val radarSize by animateDpAsState(if (expanded) ExpandedRadar else CompactRadar)
+    val radarSize by
+        animateDpAsState(
+            if (expanded) ExpandedRadar else CompactRadar,
+            MaterialTheme.motionScheme.defaultSpatialSpec(),
+        )
     val scaleM =
         remember(nearby, ownAccuracyM) {
             val farthest = nearby.maxOfOrNull { it.distanceM + it.radiusM } ?: 0.0

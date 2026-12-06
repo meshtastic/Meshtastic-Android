@@ -31,9 +31,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.zacsweers.metrox.viewmodel.metroViewModel
 import okio.ByteString.Companion.toByteString
 import org.jetbrains.compose.resources.stringResource
-import org.koin.compose.viewmodel.koinViewModel
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.util.compareUsers
 import org.meshtastic.core.model.util.userFieldsToString
@@ -56,7 +56,7 @@ import org.meshtastic.proto.User
 fun SharedContactImportDialog(
     sharedContact: SharedContact,
     onDismiss: () -> Unit,
-    viewModel: SharedContactViewModel = koinViewModel(),
+    viewModel: SharedContactViewModel = metroViewModel(),
 ) {
     val unfilteredNodes by viewModel.unfilteredNodes.collectAsStateWithLifecycle()
 

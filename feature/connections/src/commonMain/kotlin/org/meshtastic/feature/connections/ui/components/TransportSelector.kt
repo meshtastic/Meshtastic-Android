@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedButton
@@ -60,7 +59,6 @@ import org.meshtastic.core.ui.icon.Wifi
  * @param showUsb false on hardware with no USB host, unless Demo Mode needs the USB pane.
  * @param showNetwork false where the transport factory cannot open TCP, as in a browser.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TransportSelector(
     activeTransport: DeviceType,
@@ -145,7 +143,6 @@ internal const val TRANSPORT_ICON_TAG = "TransportIcon"
  * icon carries [label] as its content description and the check marks the selected one. The section header below names
  * the active pane, so nothing is lost visually.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SingleChoiceSegmentedButtonRowScope.TransportSegment(
     selected: Boolean,

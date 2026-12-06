@@ -14,64 +14,28 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-@file:Suppress("MagicNumber", "TooGenericExceptionCaught")
+@file:Suppress("MagicNumber")
 
 package org.meshtastic.core.model.util
 
-import okio.ByteString.Companion.decodeBase64
 import okio.ByteString.Companion.toByteString
 import org.meshtastic.core.common.util.CommonUri
 import org.meshtastic.core.model.Channel
-import org.meshtastic.core.model.channelNum
-import org.meshtastic.core.model.numChannels
 import org.meshtastic.proto.ChannelSet
 import org.meshtastic.proto.ChannelSettings
 import org.meshtastic.proto.Config.LoRaConfig
 import org.meshtastic.proto.Config.LoRaConfig.RegionCode
 import org.meshtastic.proto.MeshBeacon
 import org.meshtastic.proto.ModuleSettings
+import org.meshtastic.sdk.MeshtasticUrl
 
 /**
  * Return a [ChannelSet] that represents the ChannelSet encoded by the URL.
  *
  * @throws MalformedMeshtasticUrlException when not recognized as a valid Meshtastic URL
  */
-@Suppress("ThrowsCount")
 @Throws(MalformedMeshtasticUrlException::class)
-fun CommonUri.toChannelSet(): ChannelSet {
-    val h = host ?: ""
-    val isCorrectHost =
-        h.equals(MESHTASTIC_HOST, ignoreCase = true) || h.equals("www.$MESHTASTIC_HOST", ignoreCase = true)
-    val segments = pathSegments
-    val isCorrectPath = segments.any { it.equals("e", ignoreCase = true) }
-    val frag = fragment
-
-    if (frag.isNullOrBlank() || !isCorrectHost || !isCorrectPath) {
-        throw MalformedMeshtasticUrlException(
-            "Not a valid Meshtastic URL: host=$h, segmentCount=${segments.size}, hasFragment=${!frag.isNullOrBlank()}",
-        )
-    }
-
-    // Older versions of Meshtastic clients (Apple/web) included `?add=true` within the URL fragment.
-    // This gracefully handles those cases until the newer version are generally available/used.
-    val fragmentBase64 = frag.substringBefore('?').replace('-', '+').replace('_', '/')
-    val fragmentBytes =
-        fragmentBase64.decodeBase64() ?: throw MalformedMeshtasticUrlException("Invalid Base64 in URL fragment")
-    val url =
-        try {
-            ChannelSet.ADAPTER.decode(fragmentBytes)
-        } catch (e: Exception) {
-            throw MalformedMeshtasticUrlException("Failed to decode channel set: ${e::class.simpleName}", e)
-        }
-    val shouldAdd = frag.substringAfter('?', "").addParameter() ?: getBooleanQueryParameter("add", false)
-
-    return if (shouldAdd) url.newBuilder().also { wb -> wb.lora_config = null }.build() else url
-}
-
-private fun String.addParameter(): Boolean? = split('&')
-    .firstOrNull { it.substringBefore('=').equals("add", ignoreCase = true) }
-    ?.substringAfter('=', missingDelimiterValue = "true")
-    ?.equals("true", ignoreCase = true)
+fun CommonUri.toChannelSet(): ChannelSet = MeshtasticUrl.parseChannelSet(toString()).orThrow()
 
 /** @return A list of globally unique channel IDs usable with MQTT subscribe() */
 val ChannelSet.subscribeList: List<String>
@@ -170,19 +134,16 @@ fun MeshBeacon.beaconJoinOption(
     // offer_region == UNSET (0) means "not offered"; only a set, differing region forces a switch.
     val regionMatches = offer_region == RegionCode.UNSET || offer_region == lora.region
     if (!presetMatches || !regionMatches) return BeaconJoinOption.SWITCH
-    if (lora.numChannels(jpAribGrid) <= 0) return BeaconJoinOption.SWITCH
+    // Hash the *effective* names: an empty channel name resolves to its preset display name ("LongFast", …), which is
+    // what firmware hashes for the slot — comparing raw "" on both sides would misclassify an unnamed primary.
+    val currentSlot =
+        lora.resolveFrequencySlot(currentChannels.firstOrNull()?.name.orEmpty(), jpAribGrid = jpAribGrid)
+            ?: return BeaconJoinOption.SWITCH
     val advertisedSlot = advertisedFrequencySlot(lora, jpAribGrid)
     // Only an advertised slot makes a pinned radio comparable: our own channel_num describes where we sit, never
     // where the offered mesh sits, so without one there is nothing to compare a pin against.
     if (advertisedSlot == null && lora.channel_num != 0) return BeaconJoinOption.SWITCH
-    // Hash the *effective* names: an empty channel name resolves to its preset display name ("LongFast", …), which is
-    // what firmware hashes for the slot — comparing raw "" on both sides would misclassify an unnamed primary.
-    val currentSlot =
-        lora.channelNum(
-            Channel(currentChannels.firstOrNull() ?: ChannelSettings.Builder().build(), lora).name,
-            jpAribGrid,
-        )
-    val offeredSlot = advertisedSlot ?: lora.channelNum(Channel(offer, lora).name, jpAribGrid)
+    val offeredSlot = advertisedSlot ?: lora.resolveFrequencySlot(offer.name, jpAribGrid = jpAribGrid)
     return if (offeredSlot == currentSlot) BeaconJoinOption.ADD else BeaconJoinOption.SWITCH
 }
 
@@ -236,12 +197,30 @@ fun MeshBeacon.toJoinChannelSet(
             ChannelSet.Builder()
                 .also { wb ->
                     wb.settings = listOf(offerChannel)
-                    wb.lora_config = loraConfig.newBuilder().also { lb -> lb.channel_num = advertisedSlot ?: 0 }.build()
+                    wb.lora_config =
+                        loraConfig
+                            .newBuilder()
+                            .also { lb -> lb.channel_num = advertisedSlot ?: 0 }
+                            .build()
+                            .keepingTransparentModeOf(currentLora)
                 }
                 .build()
         }
 
         BeaconJoinOption.NONE -> null
+    }
+}
+
+/**
+ * This config with `transparent_mode` as [current] has it. A LoRa config built from defaults replaces the device's
+ * whole LoRa config, and transparent mode changes only when the user chooses to change it.
+ */
+fun LoRaConfig.keepingTransparentModeOf(current: LoRaConfig?): LoRaConfig {
+    val transparent = current?.transparent_mode == true
+    return if (transparent_mode == transparent) {
+        this
+    } else {
+        newBuilder().also { wb -> wb.transparent_mode = transparent }.build()
     }
 }
 

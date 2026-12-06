@@ -35,10 +35,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.resources.Res
@@ -245,13 +243,13 @@ fun HardwareInfo(
                 imageVector = MeshtasticIcons.HardwareModel,
                 contentDescription = stringResource(Res.string.hardware_model),
                 modifier = Modifier.size(SIZE_ICON.dp),
-                tint = contentColor.copy(alpha = 0.65f),
+                tint = secondaryContentColor(contentColor),
             )
         }
         Text(
             text = hwModel,
-            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-            color = contentColor.copy(alpha = 0.95f),
+            style = MaterialTheme.typography.labelSmallEmphasized,
+            color = contentColor,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -269,7 +267,6 @@ fun RoleInfo(
         icon = MeshtasticIcons.role(role),
         contentDescription = stringResource(Res.string.role),
         text = stringResource(role.label),
-        style = MaterialTheme.typography.labelSmall,
         contentColor = contentColor,
     )
 }
@@ -281,7 +278,6 @@ fun RoleInfo(role: String, modifier: Modifier = Modifier, contentColor: Color = 
         icon = MeshtasticIcons.Role,
         contentDescription = stringResource(Res.string.role),
         text = role,
-        style = MaterialTheme.typography.labelSmall,
         contentColor = contentColor,
     )
 }
@@ -293,7 +289,6 @@ fun NodeIdInfo(id: String, modifier: Modifier = Modifier, contentColor: Color = 
         icon = MeshtasticIcons.NodeId,
         contentDescription = stringResource(Res.string.node_id),
         text = id,
-        style = MaterialTheme.typography.labelSmall,
         contentColor = contentColor,
     )
 }
@@ -307,7 +302,7 @@ fun OverlayIconInfo(
     modifier: Modifier = Modifier,
     label: String? = null,
     text: String? = null,
-    style: TextStyle = MaterialTheme.typography.labelMedium,
+    style: TextStyle = MaterialTheme.typography.labelMediumEmphasized,
     contentColor: Color = MaterialTheme.colorScheme.onSurface,
 ) {
     Row(
@@ -319,7 +314,7 @@ fun OverlayIconInfo(
         Icon(
             imageVector = icon,
             contentDescription = contentDescription,
-            tint = contentColor.copy(alpha = 0.65f),
+            tint = secondaryContentColor(contentColor),
             modifier =
             Modifier.size(SIZE_ICON.dp).drawWithContent {
                 drawContent()
@@ -332,8 +327,8 @@ fun OverlayIconInfo(
         label?.let {
             Text(
                 text = it,
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, letterSpacing = 0.sp),
-                color = contentColor.copy(alpha = 0.55f),
+                style = MaterialTheme.typography.labelSmall,
+                color = secondaryContentColor(contentColor),
                 maxLines = 1,
                 overflow = TextOverflow.Clip,
                 softWrap = false,
@@ -342,8 +337,8 @@ fun OverlayIconInfo(
         text?.let {
             Text(
                 text = it,
-                style = style.copy(fontWeight = FontWeight.SemiBold, fontSize = 12.sp),
-                color = contentColor.copy(alpha = 0.95f),
+                style = style,
+                color = contentColor,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )

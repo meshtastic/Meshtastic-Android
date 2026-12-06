@@ -14,15 +14,12 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
-
 package org.meshtastic.core.ui.component
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.wrapContentWidth
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
@@ -43,7 +40,7 @@ import org.meshtastic.core.ui.theme.AppTheme
 fun RegularPreference(
     title: String,
     subtitle: String,
-    onClick: () -> Unit,
+    onClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     summary: String? = null,
@@ -66,38 +63,67 @@ fun RegularPreference(
 fun RegularPreference(
     title: String,
     subtitle: AnnotatedString,
-    onClick: () -> Unit,
+    onClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     summary: String? = null,
     trailingIcon: ImageVector? = null,
     dropdownMenu: @Composable () -> Unit = {},
 ) {
-    ListItem(
-        onClick = onClick,
-        modifier = modifier,
-        enabled = enabled,
-        shapes = ListItemDefaults.shapes(shape = RectangleShape),
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        trailingContent = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(text = subtitle, style = MaterialTheme.typography.bodyLarge)
-                if (trailingIcon != null) {
-                    Box {
-                        Icon(
-                            imageVector = trailingIcon,
-                            contentDescription = null,
-                            modifier = Modifier.padding(start = 8.dp).wrapContentWidth(Alignment.End),
-                        )
-                        dropdownMenu()
-                    }
+    val trailingContent: @Composable () -> Unit = {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(text = subtitle, style = MaterialTheme.typography.bodyLarge)
+            if (trailingIcon != null) {
+                Box {
+                    Icon(
+                        imageVector = trailingIcon,
+                        contentDescription = null,
+                        modifier = Modifier.padding(start = 8.dp).wrapContentWidth(Alignment.End),
+                    )
+                    dropdownMenu()
                 }
             }
-        },
-        supportingContent = summary?.let { { Text(text = it, style = MaterialTheme.typography.bodyMedium) } },
-        content = { Text(text = title, style = MaterialTheme.typography.bodyLarge) },
-    )
+        }
+    }
+    val supportingContent: (@Composable () -> Unit)? = summary?.let {
+        { Text(text = it, style = MaterialTheme.typography.bodyMedium) }
+    }
+    val headlineContent: @Composable () -> Unit = { Text(text = title, style = MaterialTheme.typography.bodyLarge) }
+    if (onClick != null) {
+        ListItem(
+            onClick = onClick,
+            modifier = modifier,
+            enabled = enabled,
+            shapes = ListItemDefaults.shapes(shape = RectangleShape),
+            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+            trailingContent = trailingContent,
+            supportingContent = supportingContent,
+            content = headlineContent,
+        )
+    } else {
+        // Read-only: no click semantics, so a screen reader does not announce a button that does nothing.
+        val disabledColor = MaterialTheme.colorScheme.onSurface.copy(alpha = DISABLED_ALPHA)
+        ListItem(
+            content = headlineContent,
+            modifier = modifier,
+            colors =
+            if (enabled) {
+                ListItemDefaults.colors(containerColor = Color.Transparent)
+            } else {
+                ListItemDefaults.colors(
+                    containerColor = Color.Transparent,
+                    contentColor = disabledColor,
+                    supportingContentColor = disabledColor,
+                    trailingContentColor = disabledColor,
+                )
+            },
+            trailingContent = trailingContent,
+            supportingContent = supportingContent,
+        )
+    }
 }
+
+private const val DISABLED_ALPHA = 0.38f
 
 @Preview(showBackground = true)
 @Composable

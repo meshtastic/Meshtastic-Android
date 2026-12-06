@@ -19,6 +19,9 @@ package org.meshtastic.feature.messaging.ui.contact
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -40,7 +43,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
-import org.meshtastic.core.model.ConnectionState
 import org.meshtastic.core.model.ContactKey
 import org.meshtastic.core.model.ContactSettings
 import org.meshtastic.core.repository.ConnectionStateProvider
@@ -51,6 +53,7 @@ import org.meshtastic.core.testing.TestDataFactory
 import org.meshtastic.core.ui.util.SnackbarManager
 import org.meshtastic.proto.ChannelSet
 import org.meshtastic.proto.ChannelSettings
+import org.meshtastic.sdk.ConnectionState
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -121,12 +124,24 @@ class ContactsSelectionToolbarTest {
     }
 
     @Test
-    fun selectingAPinnedConversationOffersUnpin() = runComposeUiTest {
+    fun selectingAPinnedConversationChecksThePinToggleAndUnpinsOnTap() = runComposeUiTest {
         showContacts(ContactSettings(contactKey = channelKey, pinned = true))
 
-        onNodeWithContentDescription("Unpin").performClick()
+        // The label stays "Pin" and the checked state carries pinned, so a screen reader never hears "Unpin, checked".
+        onNodeWithContentDescription("Pin").assertExists()
+        onNode(isToggleable()).assertIsOn().performClick()
         waitUntil { pinWrites.value.isNotEmpty() }
         assertEquals(listOf(false), pinWrites.value)
+    }
+
+    @Test
+    fun selectingAnUnpinnedConversationLeavesThePinToggleUncheckedAndPinsOnTap() = runComposeUiTest {
+        showContacts(ContactSettings(contactKey = channelKey, pinned = false))
+
+        onNodeWithContentDescription("Pin").assertExists()
+        onNode(isToggleable()).assertIsOff().performClick()
+        waitUntil { pinWrites.value.isNotEmpty() }
+        assertEquals(listOf(true), pinWrites.value)
     }
 
     @Test

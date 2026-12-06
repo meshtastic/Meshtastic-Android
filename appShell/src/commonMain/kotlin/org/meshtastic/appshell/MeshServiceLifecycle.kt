@@ -18,13 +18,15 @@ package org.meshtastic.appshell
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import org.koin.compose.koinInject
+import androidx.compose.runtime.remember
+import org.meshtastic.appshell.di.AppShellCommonAccessors
+import org.meshtastic.core.common.di.graphAccessor
 import org.meshtastic.core.service.MeshServiceOrchestrator
 
 /** Starts [MeshServiceOrchestrator] on composition and stops it on disposal, for a host with no platform service. */
 @Composable
 fun MeshServiceLifecycle() {
-    val orchestrator = koinInject<MeshServiceOrchestrator>()
+    val orchestrator = remember { graphAccessor<AppShellCommonAccessors>().meshServiceOrchestrator }
     DisposableEffect(Unit) {
         orchestrator.start()
         onDispose { orchestrator.stop() }

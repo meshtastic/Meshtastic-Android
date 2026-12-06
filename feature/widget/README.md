@@ -45,9 +45,7 @@ src/main/kotlin/org/meshtastic/feature/widget/
 ├── WidgetValues.kt                  ← stale-value color and battery text
 ├── AndroidAppWidgetUpdater.kt       ← implements AppWidgetUpdater (core:repository)
 ├── RefreshLocalStatsAction.kt       ← ActionCallback (refresh button)
-├── WidgetResourceEnvironment.kt     ← bridges Compose resources into Glance
-└── di/
-    └── FeatureWidgetModule.kt
+└── WidgetResourceEnvironment.kt     ← bridges Compose resources into Glance
 ```
 
 ## Node Tracker
@@ -132,7 +130,7 @@ Every field has a default in the source; the listing leaves them out. Until the 
 
 ### `LocalStatsWidgetStateProvider`
 
-Koin `@Single` that eagerly combines four reactive flows (`ConnectionStateProvider` is injected as the constructor param `connectionStateProvider`):
+`@SingleIn(AppScope::class)` class that eagerly combines four reactive flows (`ConnectionStateProvider` is injected as the constructor param `connectionStateProvider`):
 - `ConnectionStateProvider.connectionState`
 - `NodeRepository.nodeDBbyNum` (online/total counts)
 - `NodeRepository.localStats`
@@ -145,7 +143,7 @@ val state: StateFlow<LocalStatsWidgetUiState>
 ### `LocalStatsWidget`
 
 ```kotlin
-class LocalStatsWidget : GlanceAppWidget(), KoinComponent {
+class LocalStatsWidget : GlanceAppWidget() {
     override val sizeMode: SizeMode = WidgetSizes.sizeMode
 }
 ```
@@ -154,7 +152,7 @@ class LocalStatsWidget : GlanceAppWidget(), KoinComponent {
 
 Both widgets compose under `SizeMode.Responsive`: the launcher picks the breakpoint that fits the cell (three widths, 130, 200 and 320 dp, at five heights, 48, 90, 180, 260 and 350 dp, every combination, since a missing one would route a 4x3 cell to a two-row tier), and `WidgetSizes.cell` reads the cell's real bounds from the widget options as `AppWidgetManager` holds them now (Glance's own copy refreshes only on the launcher's options broadcast, which a resize does not always send) (min width by max height is the portrait cell, max width by min height the landscape one), taking the current orientation's cell when the breakpoint fits in it and the other's when it fits there, so the tall layouts count their reading lines from the height they really have. `SizeMode.Exact` would hand the real bounds over directly, but it composes only for the sizes the launcher reports, and a Pixel launcher that reported stale sizes after a resize showed the compact layout in a four-row cell. A stale option under `Responsive` costs slack, never the wrong layout, and the cell is capped at the next breakpoint in each direction, so the layout the launcher shows between a resize and the recomposition it triggers was counted for a cell of its own tier. Each threshold sits just under the smallest cell span it catches. On a Pixel 6a a 2x2 widget measures 179x202 dp in portrait and 394x107 dp in landscape; on the API 36 emulator's Pixel launcher 2x2 is 172x234 dp and a row is 117 dp. The picker preview has no cell to read, so `previewSizeMode` is a smaller `Responsive` set with two measured 2x2 cells added. Both providers set `targetCellWidth`/`targetCellHeight` to 2x2 and `minResizeHeight` to one row.
 
-Tapping the Local Stats widget opens the app. The refresh button fires `RefreshLocalStatsAction`, which asks the local node for fresh `LOCAL_STATS` and `DEVICE` telemetry through `CommandSender`; the new values then reach the widget through the state flow. A rejected or unanswerable request is logged and skipped.
+Tapping the Local Stats widget opens the app. The refresh button fires `RefreshLocalStatsAction`, which asks the local node for fresh `LOCAL_STATS` and `DEVICE` telemetry through `QueryController`, which sends both through the session's SDK `TelemetryApi`; the new values then reach the widget through the state flow. A rejected or unanswerable request is logged and skipped.
 
 Glance doesn't provide the Compose UI locals that Compose Multiplatform's `stringResource` reads, so `WidgetResourceEnvironment` bridges them into the widget's composition; every translated string in the widget depends on it. A composition failure shows the `widget_composition_error` layout through `onCompositionError` instead of crashing the app.
 
@@ -164,8 +162,11 @@ The mesh service holds a reference to `AppWidgetUpdater` (defined in `:core:repo
 
 ```kotlin
 // Simplified — the real update wraps each call in a try/catch
-@Single
-class AndroidAppWidgetUpdater(
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
+class AndroidAppWidgetUpdater
+@Inject
+constructor(
     private val context: Context,
     stateProvider: LocalStatsWidgetStateProvider,
     trackerDataSource: NodeTrackerWidgetDataSource,

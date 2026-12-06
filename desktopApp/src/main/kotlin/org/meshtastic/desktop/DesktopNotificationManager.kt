@@ -17,6 +17,9 @@
 package org.meshtastic.desktop
 
 import co.touchlab.kermit.Logger
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -40,9 +43,10 @@ import androidx.compose.ui.window.Notification as ComposeNotification
  * Native sends run on [Dispatchers.IO] within the suspending [dispatch] call, so the returned Boolean reflects the
  * resolved outcome (native success, or acceptance by the tray fallback) rather than an optimistic guess.
  *
- * Registered manually in `DesktopRuntimeModule` -- do **not** add `@Single` to avoid double-registration with the
- * `@ComponentScan("org.meshtastic.desktop")` in [DesktopDiModule][org.meshtastic.desktop.di.DesktopDiModule].
+ * Bound as [NotificationManager] by its own annotations; it is also injectable by its concrete type.
  */
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 class DesktopNotificationManager(
     private val prefs: NotificationPrefs,
     private val nativeSender: NativeNotificationSender,

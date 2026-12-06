@@ -21,8 +21,8 @@ import com.juul.kable.PeripheralBuilder
 import com.juul.kable.logs.Logging
 
 /**
- * Verbosity for Kable's internal BLE logging. Wraps [Logging.Level] so callers and the Koin DI graph don't leak Kable
- * types into modules that don't directly depend on Kable.
+ * Verbosity for Kable's internal BLE logging. Wraps [Logging.Level] so callers and the DI graph don't leak Kable types
+ * into modules that don't directly depend on Kable.
  */
 enum class BleLogLevel {
     /** Only failures (lowest noise; default in release builds). */

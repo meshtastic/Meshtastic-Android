@@ -19,6 +19,7 @@ package org.meshtastic.app
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.compose.setContent
+import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -31,9 +32,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.core.net.toUri
 import androidx.core.view.WindowCompat
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import org.koin.androidx.viewmodel.ext.android.viewModel
+import org.meshtastic.app.di.AndroidAppGraph
 import org.meshtastic.core.navigation.DEEP_LINK_BASE_URI
+import org.meshtastic.core.ui.di.MeshtasticDiRoot
 import org.meshtastic.core.ui.theme.AppTheme
 import org.meshtastic.core.ui.theme.MODE_DYNAMIC
 import org.meshtastic.core.ui.viewmodel.UIViewModel
@@ -53,8 +56,14 @@ import org.meshtastic.feature.messaging.MessageViewModel
  */
 class BubbleActivity : AppCompatActivity() {
 
-    private val model: UIViewModel by viewModel()
-    private val messageViewModel: MessageViewModel by viewModel()
+    override val defaultViewModelProviderFactory: ViewModelProvider.Factory
+        get() = graph.metroViewModelFactory
+
+    private val graph: AndroidAppGraph
+        get() = checkNotNull((application as MeshUtilApplication).graph) { "The app graph is not created" }
+
+    private val model: UIViewModel by viewModels()
+    private val messageViewModel: MessageViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -82,20 +91,22 @@ class BubbleActivity : AppCompatActivity() {
                     isAppearanceLightNavigationBars = !dark
                 }
             }
-            AppTheme(dynamicColor = theme == MODE_DYNAMIC, darkTheme = dark) {
-                // Edge to edge, only this padding keeps the composer clear of the keyboard and the navigation bar.
-                Box(Modifier.fillMaxSize().recalculateWindowInsets().safeDrawingPadding()) {
-                    MessageScreen(
-                        contactKey = contactKey,
-                        message = "",
-                        viewModel = messageViewModel,
-                        navigateToNodeDetails = { nodeNum -> openInApp("nodes/$nodeNum") },
-                        // Quick chat and message filters have no deep link of their own, so the full app opens on
-                        // this conversation, the screen those menu items live on.
-                        navigateToQuickChatOptions = { openInApp("messages/$contactKey") },
-                        navigateToFilterSettings = { openInApp("messages/$contactKey") },
-                        onNavigateBack = { finish() },
-                    )
+            MeshtasticDiRoot(graph.metroViewModelFactory) {
+                AppTheme(dynamicColor = theme == MODE_DYNAMIC, darkTheme = dark) {
+                    // Edge to edge, only this padding keeps the composer clear of the keyboard and the navigation bar.
+                    Box(Modifier.fillMaxSize().recalculateWindowInsets().safeDrawingPadding()) {
+                        MessageScreen(
+                            contactKey = contactKey,
+                            message = "",
+                            viewModel = messageViewModel,
+                            navigateToNodeDetails = { nodeNum -> openInApp("nodes/$nodeNum") },
+                            // Quick chat and message filters have no deep link of their own, so the full app opens on
+                            // this conversation, the screen those menu items live on.
+                            navigateToQuickChatOptions = { openInApp("messages/$contactKey") },
+                            navigateToFilterSettings = { openInApp("messages/$contactKey") },
+                            onNavigateBack = { finish() },
+                        )
+                    }
                 }
             }
         }

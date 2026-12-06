@@ -20,14 +20,16 @@ import okio.ByteString
 import okio.ByteString.Companion.toByteString
 import org.meshtastic.core.model.util.byteArrayOfInts
 import org.meshtastic.core.model.util.platformRandomBytes
-import org.meshtastic.core.model.util.xorHash
 import org.meshtastic.proto.ChannelSettings
 import org.meshtastic.proto.Config.LoRaConfig
 import org.meshtastic.proto.Config.LoRaConfig.ModemPreset
+import org.meshtastic.sdk.LoRaFrequencyPlan
+import org.meshtastic.sdk.effectivePsk
+import org.meshtastic.sdk.hash
 
 /**
  * @property jpAribGrid whether the radio this channel belongs to plans JP slots on the ARIB STD-T108 grid
- *   ([Capabilities.supportsJpAribSlotGrid]); it only changes [channelNum] and [radioFreq] for JP.
+ *   ([Capabilities.supportsJpAribSlotGrid]); it only changes [frequencyPlan] for JP.
  */
 data class Channel(
     val settings: ChannelSettings = default.settings,
@@ -56,11 +58,7 @@ data class Channel(
                 0x01,
             )
 
-        private val cleartextPSK = ByteString.EMPTY
         private val defaultPSK = byteArrayOfInts(1) // a shortstring code to indicate we need our default PSK
-
-        // Folded into the hash of an AEAD channel so it routes apart from a non-AEAD channel with the same name + PSK.
-        private const val AEAD_HASH_MARKER = 0xAE
 
         // The default channel that devices ship with
         val default =
@@ -107,11 +105,13 @@ data class Channel(
                 // human readable name.
                 //
                 // INTEROP-CRITICAL: these strings must byte-match the firmware, because the channel hash, channel
-                // number / radio frequency, and MQTT topic all derive from this name (see `hash`, `channelNum`).
+                // number / radio frequency, and MQTT topic all derive from this name (see `hash`, `frequencyPlan`).
                 // Source of truth: firmware DisplayFormatters::getModemPresetDisplayName(preset, useShortName=false).
                 // Two names are deliberately abbreviated (LONG_MODERATE -> "LongMod", VERY_LONG_SLOW -> "VLongSlow"),
-                // so do NOT auto-derive from the enum name. This `when` is intentionally exhaustive with no `else`: a
-                // new firmware preset SHOULD break the build here, forcing someone to copy its exact firmware name.
+                // so do NOT auto-derive from the enum name. "VLongSlow" is the name firmware used until it dropped the
+                // preset in 2.6.5; later firmware never hashes it, because it replaces the preset first. This `when` is
+                // intentionally exhaustive with no `else`: a new firmware preset SHOULD break the build here, forcing
+                // someone to copy its exact firmware name.
                 if (loraConfig.use_preset) {
                     when (loraConfig.modem_preset) {
                         ModemPreset.SHORT_TURBO -> "ShortTurbo"
@@ -138,38 +138,15 @@ data class Channel(
             }
 
     val psk: ByteString
-        get() =
-            if (settings.psk.size != 1) {
-                settings.psk // A standard PSK
-            } else {
-                // One of our special 1 byte PSKs, see mesh.proto for docs.
-                val pskIndex = settings.psk[0].toInt()
+        get() = settings.effectivePsk()
 
-                if (pskIndex == 0) {
-                    cleartextPSK
-                } else {
-                    // Treat an index of 1 as the old channelDefaultKey and work up from there
-                    val bytes = channelDefaultKey.copyOf()
-                    bytes[bytes.size - 1] = (0xff and (bytes[bytes.size - 1] + pskIndex - 1)).toByte()
-                    bytes.toByteString()
-                }
-            }
-
-    /**
-     * The (0 to 255) on-air hash, byte-identical to firmware Channels::generateHash: xor of name and PSK, then 0xAE
-     * folded in when use_aead is set. Identity (equals) stays name + PSK; the AEAD bit only moves the hash.
-     */
+    /** The on-air hash, hashed under [name] because firmware substitutes the preset name for an empty one. */
     val hash: Int
-        get() {
-            val base = xorHash(name.encodeToByteArray()) xor xorHash(psk.toByteArray())
-            return if (settings.use_aead) base xor AEAD_HASH_MARKER else base
-        }
+        get() = settings.newBuilder().also { wb -> wb.name = name }.build().hash()
 
-    val channelNum: Int
-        get() = loraConfig.channelNum(name, jpAribGrid)
-
-    val radioFreq: Float
-        get() = loraConfig.radioFreq(channelNum, jpAribGrid)
+    /** Slot count, slot and center frequency firmware derives for this primary channel. */
+    val frequencyPlan: LoRaFrequencyPlan
+        get() = loraConfig.frequencyPlan(settings.name, jpAribGrid)
 
     override fun equals(other: Any?): Boolean =
         (other is Channel) && psk.toByteArray() contentEquals other.psk.toByteArray() && name == other.name

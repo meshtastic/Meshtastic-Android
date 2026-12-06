@@ -16,6 +16,7 @@
  */
 package org.meshtastic.feature.settings.component
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -25,49 +26,53 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
 import org.meshtastic.core.ui.theme.AppTheme
 import kotlin.test.Test
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
 class AppVersionRowsTest {
 
     @Test
-    fun `five taps on the version row reveal Chirpy Hop below it`() = runComposeUiTest {
-        var unlocked by mutableStateOf(false)
+    fun `Chirpy Hop plays from below the version row without unlocking hidden features`() = runComposeUiTest {
         var played = false
         setContent {
             AppTheme {
-                AppVersionRows(
-                    hiddenFeaturesUnlocked = unlocked,
-                    appVersionName = "2.8.0",
-                    onUnlockHiddenFeatures = { unlocked = true },
-                    onPlayChirpyHop = { played = true },
-                )
+                Column {
+                    AppVersionRows(
+                        hiddenFeaturesUnlocked = false,
+                        appVersionName = "2.8.0",
+                        onUnlockHiddenFeatures = {},
+                        onPlayChirpyHop = { played = true },
+                    )
+                }
             }
         }
-        onNodeWithText("Chirpy Hop").assertDoesNotExist()
-
-        repeat(5) { onNodeWithText("2.8.0").performClick() }
 
         onNodeWithText("Chirpy Hop").performClick()
         assertTrue(played)
     }
 
     @Test
-    fun `four taps leave Chirpy Hop hidden`() = runComposeUiTest {
+    fun `the fifth quick tap on the version row unlocks hidden features`() = runComposeUiTest {
         var unlocked by mutableStateOf(false)
         setContent {
             AppTheme {
-                AppVersionRows(
-                    hiddenFeaturesUnlocked = unlocked,
-                    appVersionName = "2.8.0",
-                    onUnlockHiddenFeatures = { unlocked = true },
-                    onPlayChirpyHop = {},
-                )
+                // The rows overlap without a column, and Chirpy Hop would take the version row's taps.
+                Column {
+                    AppVersionRows(
+                        hiddenFeaturesUnlocked = unlocked,
+                        appVersionName = "2.8.0",
+                        onUnlockHiddenFeatures = { unlocked = true },
+                        onPlayChirpyHop = {},
+                    )
+                }
             }
         }
 
         repeat(4) { onNodeWithText("2.8.0").performClick() }
+        assertFalse(unlocked)
 
-        onNodeWithText("Chirpy Hop").assertDoesNotExist()
+        onNodeWithText("2.8.0").performClick()
+        assertTrue(unlocked)
     }
 }

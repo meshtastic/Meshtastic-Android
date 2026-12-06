@@ -17,80 +17,29 @@
 package org.meshtastic.core.repository
 
 import kotlinx.coroutines.flow.StateFlow
-import org.meshtastic.proto.DisplayFrame
 import org.meshtastic.proto.DisplayPalette
+import org.meshtastic.sdk.DisplayImage
 
 /**
- * Reassembles the chunked [DisplayFrame] stream from the connected device into complete framebuffer snapshots.
- *
- * The device streams its 1bpp framebuffer as `FromRadio.display_frame` chunks while display mirroring is enabled (see
- * `AdminMessage.set_display_mirror`). Chunks of one frame share a `frame_id`; a frame is complete when `offset +
- * data.size == total_size`.
+ * Holds the connected device's mirrored display while mirroring is enabled (see `AdminMessage.set_display_mirror`). The
+ * SDK reassembles, validates and composites the frames; this publishes its image for the UI.
  */
 interface DisplayMirrorManager {
-    /** Latest completely reassembled frame, or null before the first one arrives. */
-    val frame: StateFlow<MirrorFrame?>
+    /** Latest complete frame, or null before the first one arrives. */
+    val frame: StateFlow<DisplayImage?>
 
-    /** Latest completely reassembled color palette, or null when the device renders monochrome. */
-    val palette: StateFlow<MirrorPalette?>
+    /** Latest complete color palette, or null when the device renders monochrome. */
+    val palette: StateFlow<DisplayPalette?>
 
-    /** Routes an incoming display frame chunk from the device to the reassembly state machine. */
-    fun handleIncomingFrame(chunk: DisplayFrame)
+    /** Publishes the SDK's current display image. */
+    fun handleImage(image: DisplayImage)
 
-    /** Routes an incoming palette chunk from the device to the reassembly state machine. */
-    fun handleIncomingPalette(chunk: DisplayPalette)
+    /** Publishes a complete palette from the SDK. */
+    fun handlePalette(palette: DisplayPalette)
 
     /**
-     * Clears all held state — latest frame, latest palette, and partial reassembly buffers. Call when a session ends or
-     * a fresh mirror UI opens, so a previous device's final screen is never shown as if live.
+     * Clears the latest frame. Call when a session ends or a fresh mirror UI opens, so a previous device's final screen
+     * is never shown as if live. The palette outlives a reset because the device sends it once per connection.
      */
     fun reset()
-}
-
-/**
- * A complete color palette for [MirrorFrame]s whose `paletteSignature` matches [signature]: per-region RGB565 on/off
- * colors (later regions override earlier ones where they overlap) plus defaults for pixels outside all regions.
- */
-data class MirrorPalette(
-    val signature: Int,
-    val defaultOnColor: Int,
-    val defaultOffColor: Int,
-    val regions: List<DisplayPalette.ColorRegion>,
-)
-
-/** Pixel encodings a [MirrorFrame] can carry. */
-enum class MirrorFormat {
-    /** 1 bit per pixel, vertical LSB-first pages — byte index `x + (y / 8) * width`, bit index `y % 8`. */
-    MONO_VLSB,
-
-    /** 16 bits per pixel, little-endian RGB565, rows tightly packed. */
-    RGB565,
-}
-
-/** One complete device framebuffer snapshot in [format]. */
-data class MirrorFrame(
-    val width: Int,
-    val height: Int,
-    val frameId: Int,
-    val paletteSignature: Int,
-    val pixels: ByteArray,
-    val format: MirrorFormat = MirrorFormat.MONO_VLSB,
-) {
-    override fun equals(other: Any?): Boolean = other is MirrorFrame &&
-        other.width == width &&
-        other.height == height &&
-        other.frameId == frameId &&
-        other.paletteSignature == paletteSignature &&
-        other.format == format &&
-        other.pixels.contentEquals(pixels)
-
-    override fun hashCode(): Int {
-        var result = width
-        result = 31 * result + height
-        result = 31 * result + frameId
-        result = 31 * result + paletteSignature
-        result = 31 * result + format.ordinal
-        result = 31 * result + pixels.contentHashCode()
-        return result
-    }
 }

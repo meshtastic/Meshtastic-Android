@@ -16,35 +16,33 @@
  */
 package org.meshtastic.feature.firmware.ota.dfu
 
-import org.meshtastic.core.resources.UiText
-import org.meshtastic.feature.firmware.FirmwareUpdateState
+import org.meshtastic.feature.firmware.ota.UpdateEvent
+import org.meshtastic.feature.firmware.ota.UploadImage
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertIs
 
 class DfuUploadPhaseStateTest {
-    private val uploadMsg = UiText.DynamicString("Uploading firmware...")
-    private val hint = UiText.DynamicString("slow bootloader")
-
     @Test
-    fun `PREPARING is a Processing state rather than Uploading at zero`() {
-        val state = dfuUploadPhaseState(DfuUploadPhase.PREPARING, uploadMsg, hint)
-        assertIs<FirmwareUpdateState.Processing>(state)
+    fun `PREPARING is its own phase rather than Uploading at zero`() {
+        assertEquals(
+            UpdateEvent.PreparingFlash,
+            dfuUploadPhaseEvent(DfuUploadPhase.PREPARING, UploadImage.Bootloader, true),
+        )
     }
 
     @Test
-    fun `STARTED leaves the erase wait for Uploading at zero`() {
-        val state = dfuUploadPhaseState(DfuUploadPhase.STARTED, uploadMsg, hint)
-        assertIs<FirmwareUpdateState.Updating>(state)
-        assertEquals(0f, state.progressState.progress)
+    fun `STARTED leaves the erase wait for streaming at zero`() {
+        assertEquals(
+            UpdateEvent.Streaming(UploadImage.Bootloader, lowSpeed = true),
+            dfuUploadPhaseEvent(DfuUploadPhase.STARTED, UploadImage.Bootloader, true),
+        )
     }
 
     @Test
-    fun `STREAMING returns to Uploading at zero with the slow hint preserved`() {
-        val state = dfuUploadPhaseState(DfuUploadPhase.STREAMING, uploadMsg, hint)
-        assertIs<FirmwareUpdateState.Updating>(state)
-        assertEquals(uploadMsg, state.progressState.message)
-        assertEquals(0f, state.progressState.progress)
-        assertEquals(hint, state.progressState.hint)
+    fun `STREAMING returns to streaming with the image and slow flag kept`() {
+        assertEquals(
+            UpdateEvent.Streaming(UploadImage.ApplicationAfterBootloader, lowSpeed = true),
+            dfuUploadPhaseEvent(DfuUploadPhase.STREAMING, UploadImage.ApplicationAfterBootloader, true),
+        )
     }
 }

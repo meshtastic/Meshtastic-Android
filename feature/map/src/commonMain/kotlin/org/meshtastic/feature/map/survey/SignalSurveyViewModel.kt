@@ -18,6 +18,10 @@ package org.meshtastic.feature.map.survey
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesIntoMap
+import dev.zacsweers.metro.binding
+import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -27,7 +31,6 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import org.koin.core.annotation.KoinViewModel
 import org.meshtastic.core.model.SignalSurveySession
 import org.meshtastic.core.repository.NodeRepository
 import org.meshtastic.core.repository.SignalSurveyBlocker
@@ -48,7 +51,8 @@ data class SignalSurveyUiState(
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
-@KoinViewModel
+@ViewModelKey
+@ContributesIntoMap(AppScope::class, binding<ViewModel>())
 class SignalSurveyViewModel(
     private val repository: SignalSurveyRepository,
     private val visibility: SignalSurveyVisibility,

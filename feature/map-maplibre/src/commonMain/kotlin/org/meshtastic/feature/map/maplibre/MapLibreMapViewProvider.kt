@@ -33,9 +33,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.zacsweers.metrox.viewmodel.metroViewModel
 import kotlinx.coroutines.launch
-import org.koin.compose.koinInject
-import org.koin.compose.viewmodel.koinViewModel
 import org.maplibre.compose.camera.CameraAnimation
 import org.maplibre.compose.camera.CameraPosition
 import org.maplibre.compose.camera.CameraUpdate
@@ -59,7 +58,7 @@ import org.meshtastic.feature.map.component.MapEngineUnavailable
 import org.meshtastic.feature.map.component.MapFilterSheet
 import org.meshtastic.feature.map.component.OfflineStatusBanner
 import org.meshtastic.feature.map.component.mapFilterActions
-import org.meshtastic.feature.map.layers.LayerOpacityStore
+import org.meshtastic.feature.map.layers.MapLayersViewModel
 import org.meshtastic.feature.map.maplibre.component.BasemapButton
 import org.meshtastic.feature.map.maplibre.component.BasemapSelection
 import org.meshtastic.feature.map.maplibre.component.BoxAuthoringBar
@@ -82,8 +81,8 @@ import org.meshtastic.feature.map.survey.SignalSurveyViewModel
 /**
  * MapLibre implementation of [MapViewProvider], shared by the F-Droid flavor and the desktop app.
  *
- * Not a Koin `@Single`: the two call sites construct it directly, which keeps this module free of any assumption about
- * how the host app wires its graph.
+ * Not a DI binding: the two call sites construct it directly, which keeps this module free of any assumption about how
+ * the host app wires its graph.
  */
 class MapLibreMapViewProvider(
     /**
@@ -140,7 +139,7 @@ class MapLibreMapViewProvider(
         // Guarded here too, or the toolbar and zoom controls float over an empty screen driving a missing map.
         if (!LocalMapLibreRuntimeProbe.current()) return MapEngineUnavailable(modifier)
 
-        val viewModel: SharedMapViewModel = koinViewModel()
+        val viewModel: SharedMapViewModel = metroViewModel()
         // Both are null for the one frame before their stored value has been read from disk: the basemap preference
         // (see rememberBasemapSelection) and the remembered camera (see rememberRestoredCamera). The map must not
         // open on a default and then jump, nor frame the mesh over a view the user chose.
@@ -227,8 +226,7 @@ class MapLibreMapViewProvider(
  * level below the 256 px convention the survey's sizing uses.
  */
 @Composable
-private fun SurveyCellSizeFollowsZoom(mapState: MapState) {
-    val survey: SignalSurveyViewModel = koinViewModel()
+private fun SurveyCellSizeFollowsZoom(mapState: MapState, survey: SignalSurveyViewModel = metroViewModel()) {
     LaunchedEffect(mapState, survey) {
         snapshotFlow { mapState.cameraPosition }
             .collect { camera -> survey.setCamera(zoom = camera.zoom + 1, latitude = camera.center.latitude) }
@@ -245,9 +243,11 @@ private fun rememberMapScreenMapState(
     location: LocationControls,
     customLayers: List<CustomLayer>,
     navigateToNodeDetails: (Int) -> Unit,
+    viewModel: SharedMapViewModel = metroViewModel(),
+    survey: SignalSurveyViewModel = metroViewModel(),
+    layers: MapLayersViewModel = metroViewModel(),
 ): MapState {
-    val viewModel: SharedMapViewModel = koinViewModel()
-    val survey: SignalSurveyViewModel = koinViewModel()
+    val layerOpacity by layers.layerOpacity.collectAsStateWithLifecycle()
     val surveyCells by survey.cells.collectAsStateWithLifecycle()
     val surveyHeatPoints by survey.heatPoints.collectAsStateWithLifecycle()
     val surveyLinks by survey.selectedLinks.collectAsStateWithLifecycle()
@@ -263,7 +263,7 @@ private fun rememberMapScreenMapState(
         basemap = basemap,
         initialCameraPosition = restored.position ?: CameraPosition(),
         overlays = screen.overlays,
-        layerOpacity = koinInject<LayerOpacityStore>().opacity.collectAsStateWithLifecycle().value,
+        layerOpacity = layerOpacity,
         customLayers = customLayers,
         onClusterMembers = { screen.clusterMembers = it },
         onWaypointClick = { screen.infoWaypointId = it },
@@ -334,8 +334,12 @@ private fun BoxScope.BoxAuthoringSlot(editing: WaypointEditing, mapState: MapSta
  * chip the rest of the app draws, and stays null for a node the database no longer has.
  */
 @Composable
-private fun ClusterMembersSlot(members: List<ClusterMember>, onPick: (Int) -> Unit, onClear: () -> Unit) {
-    val viewModel: SharedMapViewModel = koinViewModel()
+private fun ClusterMembersSlot(
+    members: List<ClusterMember>,
+    onPick: (Int) -> Unit,
+    viewModel: SharedMapViewModel = metroViewModel(),
+    onClear: () -> Unit,
+) {
     val nodes by viewModel.nodes.collectAsStateWithLifecycle()
     val byNum = remember(nodes) { nodes.associateBy { it.num } }
 
@@ -402,11 +406,11 @@ private fun BoxScope.MapToolbar(
     layersSheetExtra: @Composable () -> Unit,
     offlineMapsSupported: Boolean,
     onSitePlannerClick: (() -> Unit)?,
+    filterViewModel: SharedMapViewModel = metroViewModel(),
 ) {
     var filterMenuExpanded by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     // Hoisted out of the dropdown slot: the button's badge needs the same state the sheet does.
-    val filterViewModel: SharedMapViewModel = koinViewModel()
     val filterState by filterViewModel.mapFilterStateFlow.collectAsStateWithLifecycle()
 
     MapControlsOverlay(
@@ -542,8 +546,7 @@ private const val AUTHORING_BAR_SIDE = 16
  * nothing ever rendered.
  */
 @Composable
-private fun DefaultWaypointEditor(request: WaypointEditRequest) {
-    val viewModel: SharedMapViewModel = koinViewModel()
+private fun DefaultWaypointEditor(request: WaypointEditRequest, viewModel: SharedMapViewModel = metroViewModel()) {
     val displayUnits by viewModel.displayUnits.collectAsStateWithLifecycle()
     EditWaypointDialog(
         waypoint = request.waypoint,

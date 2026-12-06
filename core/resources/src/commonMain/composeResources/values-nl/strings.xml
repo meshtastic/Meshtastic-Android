@@ -182,6 +182,7 @@
     <string name="ip_address">IP-adres:</string>
     <string name="ip_port">Poort:</string>
     <!-- KEY -->
+    <!-- LABEL -->
     <string name="latitude">Breedtegraad</string>
     <!-- LAYER -->
     <string name="legacy_admin_channel">Legacy Admin kanaal</string>
@@ -228,6 +229,7 @@
     <string name="mesh_beacon_region_label">Regio</string>
     <string name="mesh_beacon_target_channel_index">Kanaal</string>
     <string name="mesh_beacon_target_default">Standaard</string>
+    <string name="mesh_beacon_target_frequency_slot">Frequentie slot</string>
     <!-- MESHTASTIC -->
     <string name="meshtastic_alerts_notifications">Waarschuwingsmeldingen</string>
     <string name="meshtastic_low_battery_notifications">Batterij bijna leeg</string>
@@ -409,6 +411,7 @@
     <string name="traceroute_log">Traceroute</string>
     <!-- TRAFFIC -->
     <!-- TRANSLATION -->
+    <!-- TRANSPARENT -->
     <!-- TRANSPORT -->
     <string name="transport_lora">LoRa</string>
     <string name="transport_mqtt">MQTT</string>

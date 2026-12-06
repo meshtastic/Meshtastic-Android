@@ -18,6 +18,10 @@ package org.meshtastic.feature.node.component
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesIntoMap
+import dev.zacsweers.metro.binding
+import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -29,17 +33,16 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.koin.core.annotation.KoinViewModel
 import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.repository.AdminController
 import org.meshtastic.core.repository.DeviceModelRepository
 import org.meshtastic.core.repository.DisplayMirrorManager
-import org.meshtastic.core.repository.MirrorFrame
 import org.meshtastic.core.repository.NodeRepository
 import org.meshtastic.core.repository.RadioConfigRepository
 import org.meshtastic.core.resources.Res
 import org.meshtastic.feature.node.model.BananaForScale
 import org.meshtastic.feature.node.model.GlbBounds
+import org.meshtastic.sdk.DisplayImage
 import kotlin.time.Duration.Companion.seconds
 
 sealed interface DeviceModelState {
@@ -63,7 +66,8 @@ sealed interface DeviceModelState {
 }
 
 /** Fetches a device's GLB and the bounds the viewer frames it with; one model at a time, the last request wins. */
-@KoinViewModel
+@ViewModelKey
+@ContributesIntoMap(AppScope::class, binding<ViewModel>())
 class DeviceModelViewModel(
     private val repository: DeviceModelRepository,
     private val displayMirrorManager: DisplayMirrorManager,
@@ -76,7 +80,7 @@ class DeviceModelViewModel(
     val state: StateFlow<DeviceModelState> = _state.asStateFlow()
 
     /** The connected device's live screen while [setMirror] has it armed. */
-    val screenFrame: StateFlow<MirrorFrame?> = displayMirrorManager.frame
+    val screenFrame: StateFlow<DisplayImage?> = displayMirrorManager.frame
 
     /**
      * Only firmware that can stream the display reports one in its metadata, so without it arming the mirror would go

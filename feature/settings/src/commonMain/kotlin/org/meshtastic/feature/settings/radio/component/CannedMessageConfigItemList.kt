@@ -104,7 +104,8 @@ fun CannedMessageConfigScreen(viewModel: RadioConfigViewModel, onBack: () -> Uni
     ) {
         fieldItem(SettingsSearchCatalog.fieldKeys(ModuleRoute.CANNED_MESSAGE.route)) {
             TitledCard(title = stringResource(Res.string.canned_message_config)) {
-                if (capabilities.offers(ModuleConfig.CannedMessageConfig.enabled, isSet = formState.value.enabled)) {
+                // Firmware forces `enabled` true itself, so a set value says nothing about the user's intent.
+                if (capabilities.offers(ModuleConfig.CannedMessageConfig.enabled)) {
                     SwitchPreference(
                         title = stringResource(Res.string.canned_message_enabled),
                         checked = formState.value.enabled,

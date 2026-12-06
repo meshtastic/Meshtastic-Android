@@ -295,6 +295,7 @@
     <string name="connected_sleeping">Připojené k uspanému vysílači</string>
     <string name="connecting">Připojování</string>
     <!-- CONNECTION -->
+    <string name="connection_failed">Připojení se nezdařilo</string>
     <string name="connection_status">Aktuální připojení:</string>
     <string name="connections">Připojení</string>
     <string name="contact_muted_snackbar">Ztlumeno %1$s</string>
@@ -466,7 +467,6 @@
     <string name="discovery_stat_packets_tx">Odeslané pakety</string>
     <string name="discovery_stat_presets_scanned">Naskenované předvolby</string>
     <string name="discovery_stat_rf_health">Stav RF</string>
-    <string name="discovery_stat_selected">Vybrané</string>
     <string name="discovery_stat_sensor_pkts">Pakety senzorů</string>
     <string name="discovery_stat_session_overview">Přehled relace</string>
     <string name="discovery_stat_status">Stav</string>
@@ -475,7 +475,6 @@
     <string name="discovery_stat_total_messages">Celkový počet zpráv</string>
     <string name="discovery_stat_total_unique_nodes">Celkem jedinečných uzlů</string>
     <string name="discovery_stat_unique_nodes">Jedinečné uzly</string>
-    <string name="discovery_stat_unselected">Nevybráno</string>
     <string name="discovery_stop_scan">Zastavit vyhledávání</string>
     <string name="discovery_summary_not_available">Analýza pomocí AI není k dispozici</string>
     <string name="discovery_time_remaining">%1$s zbývá</string>
@@ -604,7 +603,6 @@
     <string name="firmware_event_ended_button">Aktualizovat firmware</string>
     <string name="firmware_gate_title">Vyžadována aktualizace firmwaru</string>
     <string name="firmware_gate_update">Aktualizovat firmware</string>
-    <string name="firmware_maintenance_ble_upgrade_text">Aktualizuje bootloader zařízení %1$s přes Bluetooth a poté znovu nainstaluje firmware. Trvá to přibližně deset minut. Nejprve odpojte USB kabel – pokud zůstane připojený, nový bootloader bude čekat na připojení přes USB.</string>
     <string name="firmware_maintenance_bootloader_available">Nejnovější: %1$s</string>
     <string name="firmware_maintenance_bootloader_installed">Instalováno: %1$s</string>
     <string name="firmware_maintenance_bootloader_last_fault">Bootloader oznámil chybu: %1$s</string>
@@ -627,7 +625,6 @@
     <string name="firmware_maintenance_wrong_destination">Toto umístění není aktualizační disk zařízení, takže do zařízení nebylo nic zapsáno. Vyberte vyměnitelný disk, který se zobrazí, když je zařízení v režimu aktualizace.</string>
     <string name="firmware_old">Firmware rádia je příliš starý na to, aby mohl komunikovat s touto aplikací. Více informací o tomto naleznete v <a href="https://meshtastic.org/docs/getting-started/flashing-firmware">naší firmware instalační příručce</a>.</string>
     <string name="firmware_recovery_banner">Dokončit aktualizaci %1$s</string>
-    <string name="firmware_recovery_ble_failed">Aktualizaci se nepodařilo dokončit přes Bluetooth. Původní bootloader nedokáže pokračovat v přerušené aktualizaci. Připojte zařízení přes USB a znovu nahrajte firmware pomocí sériového DFU nástroje, například adafruit-nrfutil.</string>
     <string name="firmware_recovery_button">Pokračovat v aktualizaci firmware</string>
     <string name="firmware_recovery_dismiss">Zrušit obnovení firmwaru</string>
     <string name="firmware_recovery_explanation">Toto zařízení je v režimu bootloaderu po nedokončené aktualizaci firmwaru. Nechte jej poblíž a firmware bude znovu nahrán, aby se aktualizace dokončila.</string>
@@ -838,6 +835,7 @@
     <string name="key_verification_final_title">Ověření klíče dokončeno</string>
     <string name="key_verification_request_title">Požadavek na ověření klíče</string>
     <string name="key_verification_title">Ověření klíče</string>
+    <!-- LABEL -->
     <string name="last_heard_filter_label">Filtrovat podle času posledního slyšení: %1$s</string>
     <string name="last_position_update">Poslední aktualizace pozice</string>
     <string name="latest_alpha_firmware">Poslední alfa</string>
@@ -1051,6 +1049,7 @@
     <string name="mesh_beacon_target_add">Přidat cíl</string>
     <string name="mesh_beacon_target_channel_index">Kanál</string>
     <string name="mesh_beacon_target_default">Výchozí</string>
+    <string name="mesh_beacon_target_frequency_slot">Frekvenční slot</string>
     <string name="mesh_beacon_target_remove">Odebrat cíl</string>
     <string name="mesh_beacon_targets">Cíle vysílání</string>
     <string name="mesh_hud_cardinal_east">V</string>
@@ -1752,6 +1751,7 @@
     <string name="translation_not_required">Zpráva je již ve vašem jazyce</string>
     <string name="transmit_disabled">Vysílání je vypnuté</string>
     <string name="transmit_disabled_summary">Toto zařízení může přijímat, ale přes LoRa nebude nic vysílat.</string>
+    <!-- TRANSPARENT -->
     <!-- TRANSPORT -->
     <string name="transport">Přenos</string>
     <string name="transport_api">API</string>

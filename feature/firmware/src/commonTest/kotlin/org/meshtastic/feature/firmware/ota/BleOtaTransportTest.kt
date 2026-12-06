@@ -535,7 +535,7 @@ class BleOtaTransportTest {
         val (transport) = createTransport(scanner, connection)
         connectTransport(transport, scanner, connection)
 
-        // Empty image: must fail right away rather than skipping the loop and waiting out VERIFICATION_TIMEOUT. No
+        // Empty image: must fail right away rather than skipping the loop and waiting out verificationTimeout. No
         // device response is buffered, so a regression (waiting for a response) would surface as a Timeout, not this.
         val result = transport.streamFirmware(ByteArray(0), 512) {}
 

@@ -17,19 +17,14 @@
 package org.meshtastic.core.model.util
 
 import okio.ByteString.Companion.encodeUtf8
-import org.meshtastic.core.model.MeshUser
 import org.meshtastic.core.model.NodeAddress
-import org.meshtastic.proto.Config
 import org.meshtastic.proto.Data
 import org.meshtastic.proto.EnvironmentMetrics
-import org.meshtastic.proto.HardwareModel
 import org.meshtastic.proto.MeshPacket
 import org.meshtastic.proto.PortNum
 import org.meshtastic.proto.Position
-import org.meshtastic.proto.User
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -150,42 +145,6 @@ class MeshDataMapperTest {
 
         assertNotNull(mapped)
         assertEquals(NodeAddress.PKC_CHANNEL_INDEX, mapped.channel)
-    }
-
-    @Test
-    fun meshUser_mapsProtoFields() {
-        val proto =
-            User.Builder()
-                .also { wb ->
-                    wb.id = "!cafebabe"
-                    wb.long_name = "Meshtastic User"
-                    wb.short_name = "MU"
-                    wb.hw_model = HardwareModel.TLORA_V2
-                    wb.is_licensed = true
-                    wb.role = Config.DeviceConfig.Role.ROUTER
-                }
-                .build()
-
-        val user = MeshUser(proto)
-
-        assertEquals("!cafebabe", user.id)
-        assertEquals("Meshtastic User", user.longName)
-        assertEquals("MU", user.shortName)
-        assertEquals(HardwareModel.TLORA_V2, user.hwModel)
-        assertTrue(user.isLicensed)
-        assertEquals(Config.DeviceConfig.Role.ROUTER.value, user.role)
-    }
-
-    @Test
-    fun meshUser_defaultsEmptyFieldsFromEmptyProto() {
-        val user = MeshUser(User.Builder().build())
-
-        assertEquals("", user.id)
-        assertEquals("", user.longName)
-        assertEquals("", user.shortName)
-        assertEquals(HardwareModel.UNSET, user.hwModel)
-        assertFalse(user.isLicensed)
-        assertEquals(0, user.role)
     }
 
     @Test

@@ -23,16 +23,15 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -42,6 +41,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
@@ -53,6 +53,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.datastore.preferences.core.Preferences
@@ -62,10 +63,10 @@ import androidx.glance.appwidget.state.updateAppWidgetState
 import androidx.glance.state.PreferencesGlanceStateDefinition
 import androidx.lifecycle.lifecycleScope
 import co.touchlab.kermit.Logger
+import dev.zacsweers.metrox.viewmodel.ViewModelGraph
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
-import org.koin.core.component.KoinComponent
-import org.koin.core.component.inject
+import org.meshtastic.core.common.di.graphAccessor
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.effectiveLongName
 import org.meshtastic.core.repository.UiPrefs
@@ -82,6 +83,7 @@ import org.meshtastic.core.resources.widget_telemetry_title
 import org.meshtastic.core.ui.component.EmptyState
 import org.meshtastic.core.ui.component.MeshtasticSearchBar
 import org.meshtastic.core.ui.component.NodeChip
+import org.meshtastic.core.ui.di.MeshtasticDiRoot
 import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.core.ui.icon.Nodes
 import org.meshtastic.core.ui.icon.Search
@@ -93,12 +95,12 @@ import org.meshtastic.core.ui.theme.MODE_DYNAMIC
  * or reconfigured, and the widget opens it when its node has gone. A new widget starts on our own node when it reports
  * telemetry, with every reading shown.
  */
-class TelemetryConfigActivity :
-    ComponentActivity(),
-    KoinComponent {
+class TelemetryConfigActivity : ComponentActivity() {
 
-    private val dataSource: TelemetryWidgetDataSource by inject()
-    private val uiPrefs: UiPrefs by inject()
+    private val dataSource: TelemetryWidgetDataSource by lazy {
+        graphAccessor<FeatureWidgetMainAccessors>().telemetryWidgetDataSource
+    }
+    private val uiPrefs: UiPrefs by lazy { graphAccessor<FeatureWidgetMainAccessors>().uiPrefs }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -131,11 +133,17 @@ class TelemetryConfigActivity :
                     isAppearanceLightNavigationBars = !dark
                 }
             }
-            AppTheme(dynamicColor = theme == MODE_DYNAMIC, darkTheme = dark) {
-                // One snapshot: a live list re-sorts under the user's finger on a busy mesh.
-                val setup by produceState<TelemetrySetup?>(null) { value = loadSetup(appWidgetId) }
-                setup?.let {
-                    TelemetryConfigScreen(it, dataSource, onSave = { node, hidden -> save(appWidgetId, node, hidden) })
+            MeshtasticDiRoot(graphAccessor<ViewModelGraph>().metroViewModelFactory) {
+                AppTheme(dynamicColor = theme == MODE_DYNAMIC, darkTheme = dark) {
+                    // One snapshot: a live list re-sorts under the user's finger on a busy mesh.
+                    val setup by produceState<TelemetrySetup?>(null) { value = loadSetup(appWidgetId) }
+                    setup?.let {
+                        TelemetryConfigScreen(
+                            it,
+                            dataSource,
+                            onSave = { node, hidden -> save(appWidgetId, node, hidden) },
+                        )
+                    }
                 }
             }
         }
@@ -187,7 +195,6 @@ internal data class TelemetrySetup(
     val seen: Set<TelemetryReading>,
 )
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun TelemetryConfigScreen(
     setup: TelemetrySetup,
@@ -223,7 +230,7 @@ internal fun TelemetryConfigScreen(
                         as? TelemetryWidgetState.Showing
                 ListItem(
                     leadingContent = { NodeChip(node = node) },
-                    headlineContent = { Text(node.effectiveLongName.ifEmpty { node.user.id }, maxLines = 1) },
+                    content = { Text(node.effectiveLongName.ifEmpty { node.user.id }, maxLines = 1) },
                     trailingContent = {
                         TextButton(onClick = { picking = true }) {
                             Text(stringResource(Res.string.widget_telemetry_change_node))
@@ -266,24 +273,19 @@ private fun ReadingList(
             val shown = reading.id !in hiddenIds
             ListItem(
                 modifier =
-                Modifier.clickable {
-                    onToggle(reading.id, !shown)
-                },
-                leadingContent = {
-                    Icon(
-                        painterResource(tile.icon),
-                        contentDescription = null,
-                        modifier = Modifier.size(24.dp),
-                    )
-                },
-                headlineContent = { Text(tile.label) },
+                Modifier.toggleable(
+                    value = shown,
+                    role = Role.Switch,
+                    onValueChange = { on -> onToggle(reading.id, on) },
+                ),
+                leadingContent = { Icon(painterResource(tile.icon), contentDescription = null) },
+                content = { Text(tile.label) },
                 supportingContent = { Text(tile.value ?: MISSING_VALUE) },
                 trailingContent = {
                     Switch(
                         checked = shown,
-                        onCheckedChange = { on ->
-                            onToggle(reading.id, on)
-                        },
+                        onCheckedChange = null,
+                        modifier = Modifier.minimumInteractiveComponentSize(),
                     )
                 },
             )

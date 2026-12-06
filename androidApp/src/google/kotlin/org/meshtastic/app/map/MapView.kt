@@ -48,8 +48,10 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -129,6 +131,8 @@ import com.google.maps.android.data.renderer.model.PointStyle
 import com.google.maps.android.data.renderer.model.PolygonStyle
 import com.google.maps.android.heatmaps.Gradient
 import com.google.maps.android.heatmaps.HeatmapTileProvider
+import dev.zacsweers.metrox.viewmodel.assistedMetroViewModel
+import dev.zacsweers.metrox.viewmodel.metroViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.currentCoroutineContext
@@ -143,7 +147,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
-import org.koin.compose.viewmodel.koinViewModel
 import org.meshtastic.app.map.component.CustomTileProviderManagerSheet
 import org.meshtastic.app.map.component.MapTypeDropdown
 import org.meshtastic.app.map.component.NodeClusterMarkers
@@ -203,6 +206,7 @@ import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.core.ui.theme.TracerouteColors
 import org.meshtastic.core.ui.util.ActiveWhileStarted
 import org.meshtastic.core.ui.util.KeepScreenOn
+import org.meshtastic.core.ui.util.LocalTvMode
 import org.meshtastic.core.ui.util.PermissionStatus
 import org.meshtastic.core.ui.util.formatAgo
 import org.meshtastic.core.ui.util.formatPositionTime
@@ -390,9 +394,10 @@ private const val COORDINATE_DECIMALS = 5
 @Composable
 fun MapView(
     modifier: Modifier = Modifier,
-    mapViewModel: MapViewModel = koinViewModel(),
+    mapViewModel: MapViewModel = assistedMetroViewModel(),
     navigateToNodeDetails: (Int) -> Unit = {},
     mode: GoogleMapMode = GoogleMapMode.Main,
+    survey: SignalSurveyViewModel = metroViewModel(),
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
@@ -461,7 +466,6 @@ fun MapView(
     var isMapLoaded by remember { mutableStateOf(false) }
 
     // --- Signal survey ---
-    val survey: SignalSurveyViewModel = koinViewModel()
     val surveyCells by survey.cells.collectAsStateWithLifecycle()
     val surveyHeatPoints by survey.heatPoints.collectAsStateWithLifecycle()
     val surveyColors = Quality.entries.associateWith { it.color() }
@@ -740,14 +744,16 @@ fun MapView(
     // --- Main UI ---
     val isMainMode = mode is GoogleMapMode.Main
 
-    Box(modifier = modifier) {
+    val dpadControl = rememberMapDpadControl(cameraPositionState)
+    Box(modifier = modifier.then(dpadControl.map)) {
         GoogleMap(
             mapColorScheme = mapColorScheme,
             modifier = Modifier.fillMaxSize().onSizeChanged { mapSize = it },
             cameraPositionState = cameraPositionState,
             uiSettings =
             MapUiSettings(
-                zoomControlsEnabled = true,
+                // On a TV the native zoom buttons would steal D-pad focus from the map's own pan mode.
+                zoomControlsEnabled = !LocalTvMode.current,
                 mapToolbarEnabled = isMainMode,
                 compassEnabled = false,
                 myLocationButtonEnabled = false,
@@ -1136,7 +1142,7 @@ fun MapView(
         if (mode is GoogleMapMode.Main) SignalSurveyCellInfo(modifier = Modifier.align(Alignment.BottomStart))
 
         MapControlsOverlay(
-            modifier = Modifier.align(Alignment.TopCenter).padding(top = 8.dp),
+            modifier = Modifier.align(Alignment.TopCenter).padding(top = 8.dp).then(dpadControl.overlay),
             onToggleFilterMenu = { mapFilterMenuExpanded = true },
             filtersActive = mode !is GoogleMapMode.NodeTrack && mapFilterState.isNarrowing,
             filterDropdownContent = {
@@ -1234,6 +1240,11 @@ fun MapView(
                 mapViewModel.clearOfflineDownloadState()
                 mapViewModel.clearTerrainDownloadState()
             },
+            sheetState =
+            rememberBottomSheetState(
+                initialValue = SheetValue.Hidden,
+                enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+            ),
         ) {
             // One scroll container for the whole sheet: the offline region list grows with every saved region, and
             // the layer toggles below it must stay reachable.
@@ -1367,7 +1378,14 @@ fun MapView(
         )
     }
     if (showCustomTileManagerSheet) {
-        ModalBottomSheet(onDismissRequest = { showCustomTileManagerSheet = false }) {
+        ModalBottomSheet(
+            onDismissRequest = { showCustomTileManagerSheet = false },
+            sheetState =
+            rememberBottomSheetState(
+                initialValue = SheetValue.Hidden,
+                enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+            ),
+        ) {
             CustomTileProviderManagerSheet(mapViewModel = mapViewModel)
         }
     }

@@ -16,10 +16,13 @@
  */
 package org.meshtastic.core.ble
 
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CoroutineScope
-import org.koin.core.annotation.Single
 
-@Single
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 class KableBleConnectionFactory(private val loggingConfig: BleLoggingConfig) : BleConnectionFactory {
     /**
      * Creates a new [KableBleConnection].
@@ -28,4 +31,7 @@ class KableBleConnectionFactory(private val loggingConfig: BleLoggingConfig) : B
      * using the device address, which provides more precise context than a factory-time tag.
      */
     override fun create(scope: CoroutineScope, tag: String): BleConnection = KableBleConnection(scope, loggingConfig)
+
+    override fun createAuxiliary(scope: CoroutineScope, tag: String): BleConnection =
+        KableBleConnection(scope, loggingConfig, tracksActiveConnection = false)
 }

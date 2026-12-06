@@ -17,7 +17,9 @@
 package org.meshtastic.core.service
 
 import co.touchlab.kermit.Logger
-import org.koin.core.annotation.Single
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
 import org.meshtastic.core.database.createOwnerOnlyDirectories
 import org.meshtastic.core.database.desktopDataDir
 import org.meshtastic.core.database.ensureOwnerOnlyFile
@@ -32,7 +34,8 @@ import javax.crypto.SecretKey
  * Each passphrase entry is an AES-256-GCM `.enc` file under `$MESHTASTIC_DATA_DIR/lockdown/` (default:
  * `~/.meshtastic/lockdown/`), keyed by a sanitized device address; see [DesktopKeystoreCipher] for the key handling.
  */
-@Single(binds = [LockdownPassphraseStore::class])
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 @Suppress("TooGenericExceptionCaught")
 class LockdownPassphraseStoreImpl(dataDir: File = File(desktopDataDir())) : LockdownPassphraseStore {
 

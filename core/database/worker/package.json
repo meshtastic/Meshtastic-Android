@@ -2,6 +2,7 @@
   "name": "sqlite-wasm-worker",
   "version": "0.0.0",
   "license": "GPL-3.0-or-later",
+  "main": "worker.js",
   "dependencies": {
     "@sqlite.org/sqlite-wasm": "^3.54.1-build1"
   }

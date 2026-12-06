@@ -17,7 +17,7 @@
 package org.meshtastic.feature.node.metrics.terminal
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,8 +32,9 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.KeyboardActionHandler
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Checkbox
@@ -42,11 +43,13 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -59,6 +62,8 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
@@ -66,15 +71,20 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -98,6 +108,7 @@ import org.meshtastic.core.resources.remote_shell_menu_text_smaller
 import org.meshtastic.core.resources.remote_shell_more_options
 import org.meshtastic.core.resources.remote_shell_reconnect
 import org.meshtastic.core.resources.remote_shell_send
+import org.meshtastic.core.resources.remote_shell_show_keyboard
 import org.meshtastic.core.resources.remote_shell_status_closed
 import org.meshtastic.core.resources.remote_shell_status_closing
 import org.meshtastic.core.resources.remote_shell_status_failed
@@ -105,6 +116,7 @@ import org.meshtastic.core.resources.remote_shell_status_not_connected
 import org.meshtastic.core.resources.remote_shell_status_opening
 import org.meshtastic.core.resources.remote_shell_subtitle_round_trip
 import org.meshtastic.core.ui.component.MainAppBar
+import org.meshtastic.core.ui.component.rememberSyncedTextFieldState
 import org.meshtastic.core.ui.icon.Add
 import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.core.ui.icon.More
@@ -221,7 +233,7 @@ fun RemoteShellScreen(viewModel: RemoteShellViewModel, onNavigateUp: () -> Unit,
                     screen = screen,
                     fontSizeSp = fontSize,
                     showCursor = inputMode == InputMode.CHARACTER,
-                    onTap = { if (inputMode == InputMode.CHARACTER) focusRequester.requestFocus() },
+                    onTap = if (inputMode == InputMode.CHARACTER) ({ focusRequester.requestFocus() }) else null,
                 )
                 if (inputMode == InputMode.CHARACTER) {
                     RemoteKeyboardSink(
@@ -290,9 +302,24 @@ fun RemoteShellScreen(viewModel: RemoteShellViewModel, onNavigateUp: () -> Unit,
 }
 
 @Composable
-private fun TerminalPane(screen: TerminalScreenState, fontSizeSp: Int, showCursor: Boolean, onTap: () -> Unit) {
+internal fun TerminalPane(screen: TerminalScreenState, fontSizeSp: Int, showCursor: Boolean, onTap: (() -> Unit)?) {
     val palette = TerminalPalette.from(MaterialTheme.colorScheme)
     val listState = rememberLazyListState()
+    val currentOnTap by rememberUpdatedState(onTap)
+    val showKeyboardLabel = stringResource(Res.string.remote_shell_show_keyboard)
+    // Not clickable: a clickable merges every line into one node, so a screen reader could not read the output.
+    val tapModifier =
+        if (onTap != null) {
+            Modifier.pointerInput(Unit) { detectTapGestures { currentOnTap?.invoke() } }
+                .semantics {
+                    onClick(label = showKeyboardLabel) {
+                        currentOnTap?.invoke()
+                        true
+                    }
+                }
+        } else {
+            Modifier
+        }
 
     // Follow new output only while the reader is at the bottom; scrolling up to read must not be yanked back.
     var follow by remember { mutableStateOf(true) }
@@ -306,7 +333,7 @@ private fun TerminalPane(screen: TerminalScreenState, fontSizeSp: Int, showCurso
     SelectionContainer {
         LazyColumn(
             state = listState,
-            modifier = Modifier.fillMaxSize().padding(TERMINAL_PADDING).clickable(onClick = onTap),
+            modifier = Modifier.fillMaxSize().padding(TERMINAL_PADDING).then(tapModifier),
         ) {
             val last = screen.lines.lastIndex
             itemsIndexed(screen.lines) { index, line ->
@@ -357,27 +384,60 @@ private fun CommandComposer(composer: String, history: List<String>, masked: Boo
             modifier = Modifier.fillMaxWidth().padding(horizontal = TERMINAL_PADDING),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            OutlinedTextField(
-                value = composer,
-                onValueChange = actions.onChange,
-                modifier = Modifier.weight(1f).onPreviewKeyEvent { event -> composerKey(event, actions) },
-                placeholder = { Text(stringResource(Res.string.remote_shell_command_hint)) },
-                textStyle = TextStyle(fontFamily = FontFamily.Monospace),
-                singleLine = true,
-                // At a password prompt the answer must not be readable, nor offered to the keyboard's suggestions.
-                visualTransformation = if (masked) PasswordVisualTransformation() else VisualTransformation.None,
-                keyboardOptions =
-                KeyboardOptions(
-                    autoCorrectEnabled = false,
-                    keyboardType = if (masked) KeyboardType.Password else KeyboardType.Text,
-                    imeAction = ImeAction.Send,
-                ),
-                keyboardActions = KeyboardActions(onSend = { actions.onSubmit() }),
-            )
+            ComposerField(composer, masked, actions, Modifier.weight(1f))
             IconButton(onClick = actions.onSubmit) {
                 Icon(MeshtasticIcons.Send, contentDescription = stringResource(Res.string.remote_shell_send))
             }
         }
+    }
+}
+
+/** The command line: a plain field, swapped for a secure one at a password prompt with focus carried across. */
+@Composable
+private fun ComposerField(composer: String, masked: Boolean, actions: ComposerActions, modifier: Modifier = Modifier) {
+    val state = rememberSyncedTextFieldState(composer, actions.onChange)
+    val focusRequester = remember { FocusRequester() }
+    var focused by remember { mutableStateOf(false) }
+    // Read while recomposing: the outgoing field reports losing focus before the effect runs.
+    val refocus = remember(masked) { focused }
+    DisposableEffect(masked) {
+        if (refocus) focusRequester.requestFocus()
+        onDispose {}
+    }
+
+    val fieldModifier =
+        modifier
+            .focusRequester(focusRequester)
+            .onFocusChanged { focused = it.isFocused }
+            .onPreviewKeyEvent { event -> composerKey(event, actions) }
+    val placeholder: @Composable () -> Unit = { Text(stringResource(Res.string.remote_shell_command_hint)) }
+    val textStyle = TextStyle(fontFamily = FontFamily.Monospace)
+    val onKeyboardAction = KeyboardActionHandler { actions.onSubmit() }
+    if (masked) {
+        // At a password prompt the answer must not be readable or copyable, nor offered to the keyboard's suggestions.
+        OutlinedSecureTextField(
+            state = state,
+            modifier = fieldModifier,
+            placeholder = placeholder,
+            textStyle = textStyle,
+            keyboardOptions =
+            KeyboardOptions(
+                autoCorrectEnabled = false,
+                keyboardType = KeyboardType.Password,
+                imeAction = ImeAction.Send,
+            ),
+            onKeyboardAction = onKeyboardAction,
+        )
+    } else {
+        OutlinedTextField(
+            state = state,
+            modifier = fieldModifier,
+            placeholder = placeholder,
+            textStyle = textStyle,
+            lineLimits = TextFieldLineLimits.SingleLine,
+            keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Send),
+            onKeyboardAction = onKeyboardAction,
+        )
     }
 }
 
@@ -397,7 +457,7 @@ private fun composerKey(event: KeyEvent, actions: ComposerActions): Boolean {
 private val COMPOSER_KEYS = setOf(Key.DirectionUp, Key.DirectionDown, Key.Enter, Key.NumPadEnter)
 
 @Composable
-private fun ShellMenu(
+internal fun ShellMenu(
     inputMode: InputMode,
     onToggleLineMode: () -> Unit,
     onPaste: (String) -> Unit,
@@ -413,6 +473,11 @@ private fun ShellMenu(
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             DropdownMenuItem(
                 text = { Text(stringResource(Res.string.remote_shell_menu_line_mode)) },
+                modifier =
+                Modifier.semantics {
+                    role = Role.Checkbox
+                    toggleableState = ToggleableState(inputMode == InputMode.LINE)
+                },
                 trailingIcon = { Checkbox(checked = inputMode == InputMode.LINE, onCheckedChange = null) },
                 onClick = {
                     onToggleLineMode()

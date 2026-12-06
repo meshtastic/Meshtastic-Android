@@ -18,16 +18,25 @@
 # Captures one flavor's store screenshots on the connected device from APKs already built
 # by `:androidApp:assemble<Flavor>Debug :store-screenshots:assemble<Flavor>Debug`.
 #
-#   capture-android.sh <google|fdroid> <output dir>
+#   capture-android.sh <google|fdroid> <output dir> [phone|tv]
 #
-# The PNGs land in <output dir>/<flavor>. The instrumentation output and the device logcat
-# land in <output dir>/test-results/<flavor>, since no Gradle connected task writes a report.
+# The PNGs land in <output dir>/<flavor>, or <output dir>/<flavor>-tv for the tv set, which
+# needs an Android TV emulator image. The instrumentation output and the device logcat land
+# in <output dir>/test-results/<name> for the same name, since no Gradle connected task
+# writes a report.
 set -euo pipefail
 
-FLAVOR=${1:?usage: capture-android.sh <google|fdroid> <output dir>}
-OUT=${2:?usage: capture-android.sh <google|fdroid> <output dir>}
-SHOTS="$OUT/$FLAVOR"
-RESULTS="$OUT/test-results/$FLAVOR"
+USAGE="usage: capture-android.sh <google|fdroid> <output dir> [phone|tv]"
+FLAVOR=${1:?$USAGE}
+OUT=${2:?$USAGE}
+FORM_FACTORS=${3:-phone}
+case "$FORM_FACTORS" in
+  phone) NAME=$FLAVOR ;;
+  tv) NAME=$FLAVOR-tv ;;
+  *) echo "::error::$USAGE"; exit 1 ;;
+esac
+SHOTS="$OUT/$NAME"
+RESULTS="$OUT/test-results/$NAME"
 DEVICE_OUTPUT=/data/local/tmp/store-screenshots/$FLAVOR
 mkdir -p "$SHOTS" "$RESULTS"
 
@@ -45,6 +54,7 @@ adb logcat -c || true
 adb shell am instrument -w -r \
   -e targetAppId "com.geeksville.mesh.$FLAVOR.debug" \
   -e flavor "$FLAVOR" \
+  -e formFactors "$FORM_FACTORS" \
   "$runner" | tr -d '\r' | tee "$RESULTS/instrument.txt"
 adb logcat -d > "$RESULTS/logcat.txt"
 

@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilterChip
@@ -39,6 +40,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
@@ -54,17 +56,16 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.zacsweers.metrox.viewmodel.metroViewModel
 import org.jetbrains.compose.resources.stringResource
-import org.koin.compose.viewmodel.koinViewModel
-import org.meshtastic.core.repository.MirrorFormat
-import org.meshtastic.core.repository.MirrorFrame
-import org.meshtastic.core.repository.MirrorPalette
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.mirror_active
 import org.meshtastic.core.resources.mirror_back
@@ -86,7 +87,9 @@ import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.core.ui.input.RemoteKey
 import org.meshtastic.core.ui.input.RemoteKeyHandler
 import org.meshtastic.core.ui.input.RemoteKeyboardSink
+import org.meshtastic.proto.DisplayFrame
 import org.meshtastic.proto.DisplayInfo
+import org.meshtastic.sdk.DisplayImage
 
 // M3 comfortable target for remote-control keys (48dp minimum + breathing room).
 private val DPAD_KEY_SIZE = 56.dp
@@ -103,19 +106,31 @@ private val SIDE_BY_SIDE_MIN_WIDTH = 760.dp
 
 /** Toggle, one-shot refresh, and the live frame's geometry. Split out to keep [DisplayMirrorContent] readable. */
 @Composable
-private fun MirrorHeaderRow(
+internal fun MirrorHeaderRow(
     mirroring: Boolean,
     active: Boolean,
-    frame: MirrorFrame?,
+    frame: DisplayImage?,
     onToggle: (Boolean) -> Unit,
     onRefresh: () -> Unit,
 ) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Switch(checked = mirroring, onCheckedChange = onToggle, enabled = active)
-        Text(
-            text = stringResource(if (mirroring) Res.string.mirror_active else Res.string.mirror_off),
-            style = MaterialTheme.typography.titleMedium,
-        )
+        Row(
+            modifier =
+            Modifier.toggleable(value = mirroring, enabled = active, role = Role.Switch, onValueChange = onToggle),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Switch(
+                checked = mirroring,
+                onCheckedChange = null,
+                enabled = active,
+                modifier = Modifier.minimumInteractiveComponentSize(),
+            )
+            Text(
+                text = stringResource(if (mirroring) Res.string.mirror_active else Res.string.mirror_off),
+                style = MaterialTheme.typography.titleMedium,
+            )
+        }
         OutlinedButton(onClick = onRefresh, enabled = active) { Text(stringResource(Res.string.refresh)) }
         if (frame != null) {
             Text(
@@ -128,9 +143,9 @@ private fun MirrorHeaderRow(
 
 /** Live view of the connected device's screen, with remote D-pad, keyboard, and touch control. */
 @Composable
-fun DisplayMirrorContent(modifier: Modifier = Modifier, viewModel: DisplayMirrorViewModel = koinViewModel()) {
+fun DisplayMirrorContent(modifier: Modifier = Modifier, viewModel: DisplayMirrorViewModel = metroViewModel()) {
     val frame by viewModel.frame.collectAsStateWithLifecycle()
-    val palette by viewModel.palette.collectAsStateWithLifecycle()
+    val renderedFrame by viewModel.renderedFrame.collectAsStateWithLifecycle()
     val mirroring by viewModel.mirroring.collectAsStateWithLifecycle()
     val connected by viewModel.connected.collectAsStateWithLifecycle()
     val displayInfo by viewModel.displayInfo.collectAsStateWithLifecycle()
@@ -184,10 +199,10 @@ fun DisplayMirrorContent(modifier: Modifier = Modifier, viewModel: DisplayMirror
             else ->
                 MirrorWithControls(
                     currentFrame,
-                    palette,
+                    renderedFrame,
                     enabled = active,
                     // MUI (the only RGB565 source) feeds taps to its own virtual pointer, touch panel or not
-                    hasTouch = displayInfo?.has_touch == true || currentFrame.format == MirrorFormat.RGB565,
+                    hasTouch = displayInfo?.has_touch == true || currentFrame.format == DisplayFrame.Format.RGB565,
                     onEvent = viewModel::sendKey,
                     onTouch = viewModel::sendTouch,
                     onChar = viewModel::sendChar,
@@ -200,8 +215,8 @@ fun DisplayMirrorContent(modifier: Modifier = Modifier, viewModel: DisplayMirror
 @Suppress("LongParameterList")
 @Composable
 private fun MirrorWithControls(
-    frame: MirrorFrame,
-    palette: MirrorPalette?,
+    frame: DisplayImage,
+    bitmap: ImageBitmap?,
     enabled: Boolean,
     hasTouch: Boolean,
     onEvent: (Int) -> Unit,
@@ -217,7 +232,7 @@ private fun MirrorWithControls(
             ) {
                 MirrorSurface(
                     frame,
-                    palette,
+                    bitmap,
                     enabled,
                     hasTouch,
                     onEvent,
@@ -233,7 +248,7 @@ private fun MirrorWithControls(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                MirrorSurface(frame, palette, enabled, hasTouch, onEvent, onTouch, onChar)
+                MirrorSurface(frame, bitmap, enabled, hasTouch, onEvent, onTouch, onChar)
                 DpadCluster(enabled = enabled, onEvent = onEvent)
             }
         }
@@ -249,8 +264,8 @@ private fun MirrorWithControls(
 @Composable
 @Suppress("LongParameterList")
 private fun MirrorSurface(
-    frame: MirrorFrame,
-    palette: MirrorPalette?,
+    frame: DisplayImage,
+    bitmap: ImageBitmap?,
     enabled: Boolean,
     hasTouch: Boolean,
     onEvent: (Int) -> Unit,
@@ -309,7 +324,7 @@ private fun MirrorSurface(
                 Modifier
             }
         Box(modifier = gestureModifier.border(width = 2.dp, color = if (focused) focusColor else Color.Transparent)) {
-            MirrorFrameImage(frame, palette)
+            MirrorFrameImage(frame, bitmap)
             RemoteKeyboardSink(
                 focusRequester = focusRequester,
                 handler = mirrorKeyHandler(onEvent, onChar),
@@ -422,7 +437,7 @@ private fun BackKey(enabled: Boolean, onBack: () -> Unit) {
                     MaterialTheme.colorScheme.surfaceVariant
                 },
             )
-            .combinedClickable(enabled = enabled) {
+            .combinedClickable(enabled = enabled, role = Role.Button) {
                 haptics.performHapticFeedback(HapticFeedbackType.VirtualKey)
                 onBack()
             },

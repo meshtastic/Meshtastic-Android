@@ -49,12 +49,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.zacsweers.metrox.viewmodel.metroViewModel
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
-import org.koin.compose.viewmodel.koinViewModel
 import org.meshtastic.core.common.util.DateFormatter
 import org.meshtastic.core.repository.SignalSurveyBlocker
 import org.meshtastic.core.resources.Res
@@ -95,7 +94,7 @@ private const val CSV_MIME_TYPE = "text/csv"
 
 /** The signal survey controls and session history, for a map's layers sheet. */
 @Composable
-fun SignalSurveySection(modifier: Modifier = Modifier, viewModel: SignalSurveyViewModel = koinViewModel()) {
+fun SignalSurveySection(modifier: Modifier = Modifier, viewModel: SignalSurveyViewModel = metroViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     var exportSessionId by rememberSaveable { mutableStateOf<Long?>(null) }
     var exportStartedAt by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -177,21 +176,16 @@ internal fun SignalSurveyContent(
             modifier =
             Modifier.testTag(SIGNAL_SURVEY_SWITCH_TAG)
                 .toggleable(value = state.recording, role = Role.Switch, onValueChange = actions.onRecordingChange),
-            headlineContent = { Text(stringResource(Res.string.signal_survey_record)) },
+            content = { Text(stringResource(Res.string.signal_survey_record)) },
             supportingContent = { Text(statusText(blocker, state.readingCount)) },
-            // The row is the switch; a second toggle inside it would be announced twice.
-            trailingContent = {
-                Switch(modifier = Modifier.clearAndSetSemantics {}, checked = state.recording, onCheckedChange = null)
-            },
+            trailingContent = { Switch(checked = state.recording, onCheckedChange = null) },
         )
         ListItem(
             modifier =
             Modifier.testTag(SIGNAL_SURVEY_HEATMAP_TAG)
                 .toggleable(value = state.heatmap, role = Role.Switch, onValueChange = actions.onHeatmapChange),
-            headlineContent = { Text(stringResource(Res.string.signal_survey_heatmap)) },
-            trailingContent = {
-                Switch(modifier = Modifier.clearAndSetSemantics {}, checked = state.heatmap, onCheckedChange = null)
-            },
+            content = { Text(stringResource(Res.string.signal_survey_heatmap)) },
+            trailingContent = { Switch(checked = state.heatmap, onCheckedChange = null) },
         )
         fixLabel(blocker)?.let { label ->
             Button(
@@ -233,7 +227,7 @@ private fun SessionRow(
 ) {
     val count = item.session.readingCount
     ListItem(
-        headlineContent = { Text(DateFormatter.formatDateTimeShort(item.session.startedAtMillis)) },
+        content = { Text(DateFormatter.formatDateTimeShort(item.session.startedAtMillis)) },
         supportingContent = { Text(pluralStringResource(Res.plurals.signal_survey_readings, count, count)) },
         trailingContent = {
             Row(verticalAlignment = Alignment.CenterVertically) {

@@ -44,7 +44,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.patrykandpatrick.vico.compose.cartesian.VicoScrollState
@@ -287,19 +286,19 @@ private fun LocalStatsActionButtons(
                 onClick = onClear,
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
             ) {
-                Icon(imageVector = MeshtasticIcons.Delete, contentDescription = stringResource(Res.string.clear))
+                Icon(imageVector = MeshtasticIcons.Delete, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
                 Text(text = stringResource(Res.string.clear), maxLines = 1)
             }
         }
         OutlinedButton(modifier = Modifier.weight(1f), onClick = onRequest) {
-            Icon(imageVector = MeshtasticIcons.Refresh, contentDescription = stringResource(Res.string.request))
+            Icon(imageVector = MeshtasticIcons.Refresh, contentDescription = null)
             Spacer(Modifier.width(8.dp))
             Text(text = stringResource(Res.string.request), maxLines = 1)
         }
         if (hasVisibleLocalStats) {
             OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = onSave) {
-                Icon(imageVector = MeshtasticIcons.Save, contentDescription = stringResource(Res.string.save))
+                Icon(imageVector = MeshtasticIcons.Save, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
                 Text(text = stringResource(Res.string.save), maxLines = 1)
             }
@@ -483,7 +482,6 @@ private fun LocalStatsCard(telemetry: Telemetry, isSelected: Boolean, onClick: (
                 Text(
                     text = DateFormatter.formatDateTime(time),
                     style = MaterialTheme.typography.titleMediumEmphasized,
-                    fontWeight = FontWeight.Bold,
                 )
 
                 Text(
@@ -493,8 +491,7 @@ private fun LocalStatsCard(telemetry: Telemetry, isSelected: Boolean, onClick: (
                     } else {
                         stringResource(Res.string.noise_floor_no_reading)
                     },
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold,
+                    style = MaterialTheme.typography.labelLargeEmphasized,
                     color = noiseFloorTextColor(noiseFloor),
                 )
             }
@@ -584,7 +581,6 @@ private fun SignalMetricsCard(meshPacket: MeshPacket, isSelected: Boolean, onCli
                         Text(
                             text = DateFormatter.formatDateTime(time),
                             style = MaterialTheme.typography.titleMediumEmphasized,
-                            fontWeight = FontWeight.Bold,
                         )
                     }
 

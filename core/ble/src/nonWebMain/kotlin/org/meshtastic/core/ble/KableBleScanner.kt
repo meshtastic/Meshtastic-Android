@@ -20,13 +20,17 @@ import com.juul.kable.Advertisement
 import com.juul.kable.Scanner
 import com.juul.kable.UnmetRequirementException
 import com.juul.kable.UnmetRequirementReason
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withTimeoutOrNull
-import org.koin.core.annotation.Single
+import org.meshtastic.sdk.transport.ble.BleScanQuota
+import org.meshtastic.sdk.transport.ble.BleScanQuotaExceededException
 import kotlin.time.Duration
 import kotlin.uuid.Uuid
 
@@ -66,13 +70,12 @@ internal fun resolveKableScanFilter(
 private fun Advertisement.toScanResult(): KableScanResult =
     KableScanResult(identifier = identifier.toString(), name = name, advertisement = this)
 
-@Single(binds = [BleScanner::class])
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 open class KableBleScanner(private val loggingConfig: BleLoggingConfig) : BleScanner {
-    private val scanStartLimiter = createBleScanStartLimiter()
-
     override val addressIsHardware: Boolean = bleAddressIsHardware
 
-    internal open suspend fun reserveScanStart() = scanStartLimiter.reserveStart()
+    internal open suspend fun <T> withScanQuota(scan: suspend () -> T): T = BleScanQuota.withScan(scan)
 
     internal open fun advertisements(filter: KableScanFilter): Flow<KableScanResult> {
         val scanner = Scanner {
@@ -87,9 +90,10 @@ open class KableBleScanner(private val loggingConfig: BleLoggingConfig) : BleSca
         return scanner.advertisements.map(Advertisement::toScanResult)
     }
 
-    // ThrowsCount: three deliberate rethrow paths, one per exception family Kable can surface here — cancellation
-    // (must propagate untouched), UnmetRequirementException (an IOException) and IllegalStateException. They have no
-    // common supertype below Exception, so merging them would mean catching Exception broadly instead.
+    // ThrowsCount: four deliberate rethrow paths, one per exception family that can surface here — cancellation
+    // (must propagate untouched), the SDK's scan quota refusal, and Kable's UnmetRequirementException (an IOException)
+    // and IllegalStateException. They have no common supertype below Exception, so merging them would mean catching
+    // Exception broadly instead.
     @Suppress("ThrowsCount")
     override fun scan(timeout: Duration, serviceUuid: Uuid?, address: String?): Flow<BleDevice> {
         val nativeFilter = resolveKableScanFilter(serviceUuid = serviceUuid, address = address)
@@ -98,24 +102,29 @@ open class KableBleScanner(private val loggingConfig: BleLoggingConfig) : BleSca
         // By wrapping it in a channelFlow with a timeout, we enforce the BleScanner contract cleanly.
         return channelFlow {
             withTimeoutOrNull(timeout) {
-                reserveScanStart()
                 try {
-                    // Re-check the address even when the native filter already covers it: callers such as
-                    // NymeaWifiService take the first emission without their own address check, so an unsupported
-                    // native address filter must never widen the scan to other devices.
-                    advertisements(nativeFilter)
-                        .filter { address == null || bleAddressesMatch(it.identifier, address) }
-                        .collect { advertisement ->
-                            send(
-                                MeshtasticBleDevice(
-                                    address = advertisement.identifier,
-                                    name = advertisement.name,
-                                    advertisement = advertisement.advertisement,
-                                ),
-                            )
-                        }
+                    // Kable's failures reach the quota unmapped: it reads their causes to skip recording a scan that
+                    // never reached the platform scanner.
+                    withScanQuota {
+                        // Re-check the address even when the native filter already covers it: callers such as
+                        // NymeaWifiService take the first emission without their own address check, so an
+                        // unsupported native address filter must never widen the scan to other devices.
+                        advertisements(nativeFilter)
+                            .filter { address == null || bleAddressesMatch(it.identifier, address) }
+                            .collect { advertisement ->
+                                send(
+                                    MeshtasticBleDevice(
+                                        address = advertisement.identifier,
+                                        name = advertisement.name,
+                                        advertisement = advertisement.advertisement,
+                                    ),
+                                )
+                            }
+                    }
                 } catch (ex: CancellationException) {
                     throw ex
+                } catch (ex: BleScanQuotaExceededException) {
+                    throw BleScanStartException(BleScanStartFailureReason.ScanningTooFrequently, ex, ex.retryAfter)
                 } catch (ex: UnmetRequirementException) {
                     // Kable models "Bluetooth is off" and "location services are off" as an IOException, so these
                     // never matched the IllegalStateException branch below and escaped raw to ViewModel-level

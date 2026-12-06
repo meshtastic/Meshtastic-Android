@@ -18,11 +18,13 @@ package org.meshtastic.feature.node.detail
 
 import androidx.compose.material3.Text
 import co.touchlab.kermit.Logger
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.pluralStringResource
-import org.koin.core.annotation.Single
 import org.meshtastic.core.common.util.handledLaunch
 import org.meshtastic.core.common.util.safeCatching
 import org.meshtastic.core.model.Node
@@ -30,9 +32,9 @@ import org.meshtastic.core.model.effectiveLongName
 import org.meshtastic.core.model.normalizeDisplayName
 import org.meshtastic.core.repository.LocalNodeUnavailableException
 import org.meshtastic.core.repository.NodeRepository
-import org.meshtastic.core.repository.PacketQueueRejectedException
 import org.meshtastic.core.repository.PlatformAnalytics
 import org.meshtastic.core.repository.RadioController
+import org.meshtastic.core.repository.RadioRequestRejectedException
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.UiText
 import org.meshtastic.core.resources.favorite
@@ -53,9 +55,9 @@ import org.meshtastic.core.ui.util.AlertManager
 import org.meshtastic.core.ui.util.SnackbarManager
 
 @Suppress("TooManyFunctions") // One method per node action.
-@Single
-open class NodeManagementActions
-constructor(
+@SingleIn(AppScope::class)
+@Inject
+open class NodeManagementActions(
     private val nodeRepository: NodeRepository,
     private val radioController: RadioController,
     private val alertManager: AlertManager,
@@ -86,8 +88,7 @@ constructor(
 
     open suspend fun removeNode(nodeNum: Int) {
         Logger.i { "Removing node '$nodeNum'" }
-        val packetId = radioController.generatePacketId()
-        radioController.removeByNodenum(packetId, nodeNum)
+        radioController.removeByNodenum(nodeNum)
         nodeRepository.deleteNode(nodeNum)
     }
 
@@ -162,10 +163,10 @@ constructor(
                     true
                 } catch (e: CancellationException) {
                     throw e
-                } catch (e: PacketQueueRejectedException) {
+                } catch (e: RadioRequestRejectedException) {
                     showNodeRequestFailure(
                         e,
-                        "Node management operation '$operation' rejected by outbound packet queue",
+                        "Node management operation '$operation' rejected by the radio session",
                         snackbarManager,
                         resolveUiText,
                     )

@@ -26,7 +26,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
@@ -41,7 +40,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.StringResource
@@ -260,11 +258,10 @@ private fun FeatureRow(node: Node, feature: TelemetricFeature, hasLogs: Boolean,
                     tint = MaterialTheme.colorScheme.primary,
                 )
             },
-            headlineContent = {
+            content = {
                 Text(
                     text = stringResource(feature.titleRes),
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.Medium,
+                    style = MaterialTheme.typography.bodyLargeEmphasized,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
             },
@@ -278,7 +275,6 @@ private fun FeatureRow(node: Node, feature: TelemetricFeature, hasLogs: Boolean,
                             state = rememberTooltipState(),
                         ) {
                             FilledTonalIconButton(
-                                colors = IconButtonDefaults.filledTonalIconButtonColors(),
                                 onClick = {
                                     feature.logsType?.let {
                                         onAction(NodeDetailAction.Navigate(it.routeFactory(node.num)))

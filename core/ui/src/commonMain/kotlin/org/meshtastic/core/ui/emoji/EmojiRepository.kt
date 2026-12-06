@@ -16,21 +16,19 @@
  */
 package org.meshtastic.core.ui.emoji
 
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import meshtasticandroid.core.ui.generated.resources.Res
-import org.koin.core.annotation.Single
 
 /** A single emoji entry with optional skin-tone support and search keywords. */
-internal data class Emoji(
-    val base: String,
-    val keywords: List<String> = emptyList(),
-    val supportsSkinTone: Boolean = false,
-)
+data class Emoji(val base: String, val keywords: List<String> = emptyList(), val supportsSkinTone: Boolean = false)
 
 /** A named category of emojis with an icon emoji for the tab. */
-internal data class EmojiCategory(val name: String, val icon: String, val emojis: List<Emoji>)
+data class EmojiCategory(val name: String, val icon: String, val emojis: List<Emoji>)
 
 /** Unicode skin tone modifiers (Fitzpatrick scale). */
 internal enum class SkinTone(val modifier: String, val label: String, val preview: String) {
@@ -76,8 +74,9 @@ private data class EmojiJson(
  * Data is loaded lazily on first access and cached for the lifetime of the app. The JSON resource contains Unicode 16.0
  * emoji data with CLDR-based keywords.
  */
-@Single
-internal class EmojiRepository {
+@SingleIn(AppScope::class)
+@Inject
+class EmojiRepository {
 
     private var cached: Pair<List<EmojiCategory>, List<Emoji>>? = null
 

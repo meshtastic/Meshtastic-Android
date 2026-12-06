@@ -21,8 +21,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import org.meshtastic.core.repository.MirrorFrame
 import org.meshtastic.core.ui.input.RemoteKey
+import org.meshtastic.sdk.DisplayImage
 
 // Firmware input_broker_event codes (src/input/InputBroker.h). USER_PRESS is
 // what physical touch drivers emit for a tap, with touch coordinates attached.
@@ -46,10 +46,10 @@ internal const val CHAR_BACKSPACE = 8
 internal const val CHAR_TAB = 9
 
 /** Scales a tap position on the scaled-up mirror image back to panel pixel coordinates. */
-internal fun Offset.toDeviceX(boxWidthPx: Int, frame: MirrorFrame): Int =
+internal fun Offset.toDeviceX(boxWidthPx: Int, frame: DisplayImage): Int =
     (x / boxWidthPx * frame.width).toInt().coerceIn(0, frame.width - 1)
 
-internal fun Offset.toDeviceY(boxHeightPx: Int, frame: MirrorFrame): Int =
+internal fun Offset.toDeviceY(boxHeightPx: Int, frame: DisplayImage): Int =
     (y / boxHeightPx * frame.height).toInt().coerceIn(0, frame.height - 1)
 
 /** The device navigation event for a key the mirror forwards; null for keys a device UI has no use for. */

@@ -16,6 +16,9 @@
  */
 package org.meshtastic.feature.widget
 
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -27,15 +30,15 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
-import org.koin.core.annotation.Single
 import org.meshtastic.core.common.util.nowMillis
-import org.meshtastic.core.model.ConnectionState
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.noiseFloorOrNull
 import org.meshtastic.core.model.util.onlineTimeThreshold
 import org.meshtastic.core.repository.ConnectionStateProvider
 import org.meshtastic.core.repository.NodeRepository
 import org.meshtastic.proto.LocalStats
+import org.meshtastic.sdk.ConnectionState
+import org.meshtastic.sdk.isInProgress
 
 data class LocalStatsWidgetUiState(
     val connectionState: ConnectionState = ConnectionState.Disconnected,
@@ -75,7 +78,8 @@ data class LocalStatsWidgetUiState(
     val updateTimeMillis: Long = 0,
 )
 
-@Single
+@SingleIn(AppScope::class)
+@Inject
 class LocalStatsWidgetStateProvider(nodeRepository: NodeRepository, connectionStateProvider: ConnectionStateProvider) {
     @Suppress("InjectDispatcher") // feature:widget does not depend on core:di, where CoroutineDispatchers lives
     private val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
@@ -126,7 +130,7 @@ class LocalStatsWidgetStateProvider(nodeRepository: NodeRepository, connectionSt
 
         return LocalStatsWidgetUiState(
             connectionState = connectionState,
-            isConnecting = connectionState is ConnectionState.Connecting,
+            isConnecting = connectionState.isInProgress,
             showContent = connectionState is ConnectionState.Connected,
             nodeShortName = localNode?.user?.short_name,
             nodeColors = localNode?.colors,

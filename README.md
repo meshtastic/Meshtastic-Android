@@ -49,8 +49,8 @@ What those two channels point at right now:
 
 | Channel | Currently | Released |
 |---|---|---|
-| **Latest release** | `v2.8.4` | 2026-11-04 |
-| **Open beta** | `v2.8.5-open.1` | 2026-11-25 |
+| **Latest release** | `v2.8.5` | 2026-11-27 |
+| **Open beta** | *none published right now* | — |
 
 <!-- END GENERATED STATUS -->
 
@@ -109,7 +109,7 @@ The app follows modern Android development practices, built on top of a shared K
 - **KMP Modules:** Business logic (`core:domain`), data sources (`core:data`, `core:database`, `core:datastore`), and communications (`core:network`, `core:ble`) are entirely platform-agnostic, targeting Android and Compose Desktop, plus the opt-in Kotlin/Wasm browser build (`-Pmeshtastic.web=true`).
 - **UI:** JetBrains Compose Multiplatform (Material 3) using Compose Multiplatform resources.
 - **State Management:** Unidirectional Data Flow (UDF) with ViewModels, Coroutines, and Flow.
-- **Dependency Injection:** Koin with Koin Annotations (K2 Compiler Plugin).
+- **Dependency Injection:** Metro (Kotlin compiler plugin) with `AppScope` aggregation and `metrox-viewmodel`.
 - **Navigation:** JetBrains Navigation 3 (Multiplatform routing with RESTful deep linking).
 - **Data Layer:** Repository pattern with Room KMP (local DB), DataStore (prefs), and Protobuf (device comms). Protobuf models are consumed from the upstream `org.meshtastic:protobufs` Maven artifact, pinned in `gradle/libs.versions.toml`.
 
@@ -122,15 +122,15 @@ Most modules have their own README with details on their responsibilities, API s
 
 | Module | Description |
 |---|---|
-| [androidApp](androidApp/README.md) | Android application host — activity, manifest, flavors, root Koin graph |
-| [desktopApp](desktopApp/README.md) | Compose Desktop host — window, transports, packaging |
+| [androidApp](androidApp/README.md) | Android application host — activity, manifest, flavors, root Metro graph |
+| [desktopApp](desktopApp/README.md) | Compose Desktop host — window, tray, notifications, packaging |
 | [webApp](webApp/README.md) | Kotlin/Wasm browser host, opt-in with `-Pmeshtastic.web=true`: building, running and hosting it |
 | [core/domain](core/domain/README.md) | Business-logic use cases (radio config, sessions, exports) |
-| [core/repository](core/repository/README.md) | Data & infrastructure contracts (RadioTransport, NodeRepository, ServiceRepository) |
+| [core/repository](core/repository/README.md) | Data & infrastructure contracts (RadioLinks, NodeRepository, ServiceRepository) |
 | [core/takserver](core/takserver/README.md) | Meshtastic ↔ TAK (ATAK/iTAK) bridge — CoT server & conversion |
-| [core/ble](core/ble/README.md) | Multiplatform BLE transport (Kable) |
-| [core/network](core/network/README.md) | Internet comms: firmware metadata, map tiles, radio transports |
-| [core/data](core/data/README.md) | Repository layer — orchestrates DB, network, and service data |
+| [core/ble](core/ble/README.md) | Multiplatform BLE scanning, bonding and connections (Kable) |
+| [core/network](core/network/README.md) | Internet comms: firmware metadata, device resources, MQTT, network discovery |
+| [core/data](core/data/README.md) | Repository layer — orchestrates DB, network, and service data; radio links to the SDK transports and the demo and replay radios |
 | [core/database](core/database/README.md) | Room KMP local persistence |
 | [core/datastore](core/datastore/README.md) | DataStore preferences |
 | [core/service](core/service/README.md) | Meshtastic Android service abstractions |
@@ -139,7 +139,7 @@ Most modules have their own README with details on their responsibilities, API s
 | [core/model](core/model/README.md) | Shared domain models |
 | [core/ui](core/ui/README.md) | Shared UI components |
 | [core/common](core/common/README.md) | Common utilities |
-| [core/di](core/di/README.md) | Koin DI modules |
+| [core/di](core/di/README.md) | Injectable `CoroutineDispatchers` and its Metro binding |
 | [core/testing](core/testing/README.md) | Shared test fakes & utilities |
 | [core/konsist](core/konsist/README.md) | Konsist architecture-rule tests (KMP boundary guards) |
 | [core/nfc](core/nfc/README.md) | NFC support |

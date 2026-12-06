@@ -24,6 +24,7 @@ import org.meshtastic.buildlogic.configureGraphTasks
 import org.meshtastic.buildlogic.configureKover
 import org.meshtastic.buildlogic.configureKoverAggregation
 import org.meshtastic.buildlogic.configureWasmToolingDownloads
+import org.meshtastic.buildlogic.dropWasmNpmBinLinks
 import org.meshtastic.buildlogic.requireIsolatedProjectsOffForWeb
 import javax.inject.Inject
 
@@ -54,6 +55,7 @@ abstract class RootConventionPlugin @Inject constructor(private val buildFeature
             registerKmpSmokeCompileTask()
             registerBuildLogicLintTasks()
             configureWasmToolingDownloads()
+            dropWasmNpmBinLinks()
         }
     }
 }

@@ -14,17 +14,17 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-@file:Suppress("TooManyFunctions", "SwallowedException", "TooGenericExceptionCaught")
+@file:Suppress("TooManyFunctions")
 
 package org.meshtastic.core.model.util
 
 import okio.ByteString
-import okio.ByteString.Companion.decodeBase64
 import okio.ByteString.Companion.toByteString
 import org.meshtastic.core.common.util.CommonUri
 import org.meshtastic.core.model.Node
 import org.meshtastic.proto.SharedContact
 import org.meshtastic.proto.User
+import org.meshtastic.sdk.MeshtasticUrl
 
 /**
  * The [SharedContact] to encode for [node].
@@ -65,46 +65,7 @@ fun Node.toSharedContact(isOwnContact: Boolean = false): SharedContact {
  * @throws MalformedMeshtasticUrlException when not recognized as a valid Meshtastic URL
  */
 @Throws(MalformedMeshtasticUrlException::class)
-fun CommonUri.toSharedContact(): SharedContact {
-    val data = sharedContactFragment().substringBefore('?')
-    return decodeSharedContactData(data)
-}
-
-/** The fragment of a shared-contact URL, after checking the host and path. */
-@Throws(MalformedMeshtasticUrlException::class)
-private fun CommonUri.sharedContactFragment(): String {
-    val h = host?.lowercase() ?: ""
-    val isCorrectHost = h == MESHTASTIC_HOST || h == "www.$MESHTASTIC_HOST"
-    val segments = pathSegments
-    val isCorrectPath = segments.any { it.equals("v", ignoreCase = true) }
-
-    val frag = fragment
-    if (frag.isNullOrBlank() || !isCorrectHost || !isCorrectPath) {
-        throw MalformedMeshtasticUrlException(
-            "Not a valid Meshtastic URL: host=$h, segmentCount=${segments.size}, hasFragment=${!frag.isNullOrBlank()}",
-        )
-    }
-    return frag
-}
-
-@Suppress("ThrowsCount")
-@Throws(MalformedMeshtasticUrlException::class)
-private fun decodeSharedContactData(data: String): SharedContact {
-    val decodedBytes =
-        try {
-            // We use a more lenient decoding for the input to handle variations from different clients
-            val sanitized = data.replace('-', '+').replace('_', '/')
-            sanitized.decodeBase64() ?: throw IllegalArgumentException("Invalid Base64 string")
-        } catch (e: IllegalArgumentException) {
-            throw MalformedMeshtasticUrlException("Failed to Base64 decode SharedContact data: ${e::class.simpleName}")
-        }
-
-    return try {
-        SharedContact.ADAPTER.decode(decodedBytes)
-    } catch (e: Exception) {
-        throw MalformedMeshtasticUrlException("Failed to proto decode SharedContact: ${e::class.simpleName}")
-    }
-}
+fun CommonUri.toSharedContact(): SharedContact = MeshtasticUrl.parseSharedContact(toString()).orThrow()
 
 /** Converts a [SharedContact] to its corresponding URI representation. */
 fun SharedContact.getSharedContactUrl(): CommonUri {

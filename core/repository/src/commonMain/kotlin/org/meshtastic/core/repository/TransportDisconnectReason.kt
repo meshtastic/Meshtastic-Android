@@ -18,14 +18,26 @@ package org.meshtastic.core.repository
 
 /** Machine-readable transport disconnect causes that need service/UI-specific handling. */
 enum class TransportDisconnectReason {
-    /** Android denied USB device access for the current connection attempt. */
-    UsbPermissionDenied,
-
     /** The radio gave its one WebSocket client slot to another client, WebSocket close code 4001. */
     ReplacedByAnotherClient,
 
     /** A WebSocket could not be opened: the host refused, timed out or did not resolve. */
     WebSocketConnectFailed,
+
+    /** A browser's WebSocket to port 4403 failed: that is firmware's raw TCP API, which never answers a WebSocket. */
+    WebSocketRawTcpPort,
+
+    /**
+     * A browser could not open a `wss://` WebSocket. The page can't see why; the radio's untrusted self-signed
+     * certificate is the usual cause.
+     */
+    WebSocketBrowserTlsFailed,
+
+    /**
+     * A browser could not open a `ws://` WebSocket from a secure page to another host, which the browser may block as
+     * mixed content or hold behind its local network access permission.
+     */
+    WebSocketBrowserInsecureBlocked,
 
     /** The server answered a WebSocket upgrade with something other than 101, such as a 403 or a 401. */
     WebSocketHandshakeRejected,
@@ -41,4 +53,19 @@ enum class TransportDisconnectReason {
 
     /** The WebSocket kept dropping right after opening without a close frame, the sign of two clients taking turns. */
     WebSocketSlotContested,
+
+    /**
+     * The SDK failed the session with a handshake timeout or a protocol error, so the radio waits for the user to
+     * connect.
+     */
+    HandshakeRecoveryExhausted,
+
+    /** The radio's firmware is older than the SDK supports, so the session was refused until the radio is updated. */
+    FirmwareTooOld,
+
+    /** The user declined Android's USB permission prompt, so the radio stays unreachable until it is re-attached. */
+    UsbPermissionDenied,
+
+    /** Linux refused to open the serial port's device node for this user, who lacks the group that owns it. */
+    SerialPermissionDenied,
 }

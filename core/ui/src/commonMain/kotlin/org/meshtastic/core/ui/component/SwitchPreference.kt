@@ -14,8 +14,6 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
-
 package org.meshtastic.core.ui.component
 
 import androidx.compose.animation.AnimatedContent
@@ -23,7 +21,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.CircularWavyProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.Switch
@@ -32,6 +29,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import org.meshtastic.core.ui.theme.AppTheme
@@ -53,7 +53,8 @@ fun SwitchPreference(
     ListItem(
         checked = checked,
         onCheckedChange = onCheckedChange,
-        modifier = padding?.let { Modifier.padding(it) } ?: modifier,
+        // Outermost, so it replaces the Checkbox role that the checked ListItem sets.
+        modifier = modifier.semantics { role = Role.Switch }.then(padding?.let { Modifier.padding(it) } ?: Modifier),
         enabled = enabled,
         shapes = ListItemDefaults.shapes(shape = RectangleShape),
         colors = currentColors,
@@ -66,11 +67,8 @@ fun SwitchPreference(
                 }
             }
         },
-        supportingContent = {
-            if (summary.isNotEmpty()) {
-                Text(text = summary)
-            }
-        },
+        // A present slot counts as a second line for the item's minimum height, even when it draws nothing.
+        supportingContent = summary.takeIf { it.isNotEmpty() }?.let { { Text(text = it) } },
         content = { Text(text = title) },
     )
 }

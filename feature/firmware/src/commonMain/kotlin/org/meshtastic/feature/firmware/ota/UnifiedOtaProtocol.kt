@@ -135,7 +135,7 @@ interface UnifiedOtaProtocol {
 }
 
 /** Exception thrown during OTA protocol operations. */
-sealed class OtaProtocolException(message: String, cause: Throwable? = null) : Exception(message, cause) {
+sealed class OtaProtocolException(message: String, cause: Throwable? = null) : FirmwareUpdateException(message, cause) {
     /** Transport-level connection to the device failed or was lost. */
     class ConnectionFailed(message: String, cause: Throwable? = null) : OtaProtocolException(message, cause)
 

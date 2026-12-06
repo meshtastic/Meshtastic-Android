@@ -17,7 +17,7 @@
 package org.meshtastic.core.network.mqtt
 
 import org.meshtastic.core.model.MqttRootsResponse
-import org.meshtastic.core.network.di.CoreNetworkModule
+import org.meshtastic.core.network.di.CoreNetworkBindings
 import org.meshtastic.core.network.mqtt.TopicSuggestion.Kind.COMMUNITY
 import org.meshtastic.core.repository.GeocodedPlace
 import kotlin.test.Test
@@ -26,7 +26,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class MqttRootDirectoryTest {
-    private val json = CoreNetworkModule().provideJson()
+    private val json = CoreNetworkBindings.provideJson()
 
     @Test
     fun apiShapeMapsToTheDirectory() {

@@ -18,7 +18,7 @@
 plugins {
     alias(libs.plugins.meshtastic.kmp.library)
     alias(libs.plugins.meshtastic.kmp.web)
-    alias(libs.plugins.meshtastic.koin)
+    alias(libs.plugins.meshtastic.metro)
 }
 
 kotlin {
@@ -28,11 +28,11 @@ kotlin {
         commonMain.dependencies {
             api(projects.core.model)
             api(libs.meshtastic.protobufs)
+            api(libs.meshtastic.sdk.core)
             implementation(projects.core.common)
             implementation(projects.core.database)
 
             implementation(libs.kotlinx.coroutines.core)
-            implementation(libs.kotlinx.atomicfu)
             implementation(libs.kermit)
             implementation(libs.androidx.paging.common)
         }

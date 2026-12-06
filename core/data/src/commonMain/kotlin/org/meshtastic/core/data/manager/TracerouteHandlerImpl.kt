@@ -17,9 +17,11 @@
 package org.meshtastic.core.data.manager
 
 import co.touchlab.kermit.Logger
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
-import org.koin.core.annotation.Single
 import org.meshtastic.core.common.di.ServiceScope
 import org.meshtastic.core.model.fullRouteDiscovery
 import org.meshtastic.core.model.getTracerouteResponse
@@ -41,7 +43,8 @@ import org.meshtastic.proto.MeshPacket
 import org.meshtastic.proto.PortNum
 import org.meshtastic.proto.RouteDiscovery
 
-@Single
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 class TracerouteHandlerImpl(
     private val serviceStateWriter: ServiceStateWriter,
     private val tracerouteSnapshotRepository: TracerouteSnapshotRepository,
@@ -89,7 +92,7 @@ class TracerouteHandlerImpl(
         radioInterfaceService.launchSessionWork(
             scope = scope,
             session = session,
-            onRejected = { Logger.d { "Dropped traceroute work from a retired transport session" } },
+            onRejected = { Logger.d { "Dropped traceroute work from a retired radio session" } },
         ) {
             val requestId = packet.decoded?.request_id ?: 0
 

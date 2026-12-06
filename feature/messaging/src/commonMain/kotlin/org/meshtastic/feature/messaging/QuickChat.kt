@@ -30,7 +30,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -42,6 +43,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -54,6 +56,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusEvent
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.jetbrains.compose.resources.stringResource
@@ -220,9 +223,22 @@ internal fun EditQuickChatDialog(
                         Res.string.quick_chat_append to MeshtasticIcons.Add
                     }
 
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    modifier =
+                    Modifier.toggleable(value = isInstant, role = Role.Switch) { checked ->
+                        actionInput =
+                            actionInput.copy(
+                                mode =
+                                when (checked) {
+                                    true -> QuickChatAction.Mode.Instant
+                                    false -> QuickChatAction.Mode.Append
+                                },
+                            )
+                    },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     if (isInstant) {
-                        Icon(imageVector = icon, contentDescription = stringResource(text))
+                        Icon(imageVector = icon, contentDescription = null)
                         Spacer(Modifier.width(12.dp))
                     }
 
@@ -230,16 +246,8 @@ internal fun EditQuickChatDialog(
 
                     Switch(
                         checked = isInstant,
-                        onCheckedChange = { checked ->
-                            actionInput =
-                                actionInput.copy(
-                                    mode =
-                                    when (checked) {
-                                        true -> QuickChatAction.Mode.Instant
-                                        false -> QuickChatAction.Mode.Append
-                                    },
-                                )
-                        },
+                        onCheckedChange = null,
+                        modifier = Modifier.minimumInteractiveComponentSize(),
                     )
                 }
 
@@ -251,8 +259,9 @@ internal fun EditQuickChatDialog(
                             onDelete(actionInput)
                             onDismiss()
                         },
+                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
                     ) {
-                        Text(text = stringResource(Res.string.delete), color = MaterialTheme.colorScheme.error)
+                        Text(text = stringResource(Res.string.delete))
                     }
                 }
             }
@@ -297,7 +306,7 @@ internal fun QuickChatItem(
     modifier: Modifier = Modifier,
     onEdit: (QuickChatAction) -> Unit = {},
 ) {
-    Card(modifier = modifier.fillMaxWidth().padding(8.dp), shape = RoundedCornerShape(12.dp)) {
+    Card(modifier = modifier.fillMaxWidth().padding(8.dp)) {
         ListItem(
             leadingContent = {
                 if (action.mode == QuickChatAction.Mode.Instant) {
@@ -307,7 +316,7 @@ internal fun QuickChatItem(
                     )
                 }
             },
-            headlineContent = { Text(text = action.name) },
+            content = { Text(text = action.name) },
             supportingContent = { Text(text = action.message) },
             trailingContent = {
                 Row(verticalAlignment = Alignment.CenterVertically) {

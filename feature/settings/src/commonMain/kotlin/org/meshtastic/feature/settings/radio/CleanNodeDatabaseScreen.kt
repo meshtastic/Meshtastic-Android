@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
@@ -31,11 +32,13 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.jetbrains.compose.resources.stringResource
@@ -49,6 +52,7 @@ import org.meshtastic.core.resources.clean_unknown_nodes
 import org.meshtastic.core.resources.nodes_queued_for_deletion
 import org.meshtastic.core.ui.component.MainAppBar
 import org.meshtastic.core.ui.component.NodeChip
+import org.meshtastic.core.ui.component.rememberHoistedSliderState
 
 /**
  * Composable screen for cleaning the node database. Allows users to specify criteria for deleting nodes. The list of
@@ -136,11 +140,9 @@ private fun DaysThresholdFilter(olderThanDays: Float, onlyUnknownNodes: Boolean,
             text = stringResource(Res.string.clean_nodes_older_than, olderThanDays.toInt()),
         )
         Slider(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-            value = olderThanDays,
+            state = rememberHoistedSliderState(olderThanDays, steps, valueRange),
             onValueChange = onDaysChanged,
-            valueRange = valueRange,
-            steps = steps,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
         )
     }
 }
@@ -153,10 +155,19 @@ private fun DaysThresholdFilter(olderThanDays: Float, onlyUnknownNodes: Boolean,
  */
 @Composable
 private fun UnknownNodesFilter(onlyUnknownNodes: Boolean, onCheckedChanged: (Boolean) -> Unit) {
-    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        modifier =
+        Modifier.fillMaxWidth()
+            .toggleable(value = onlyUnknownNodes, role = Role.Switch, onValueChange = onCheckedChanged),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Text(stringResource(Res.string.clean_unknown_nodes))
         Spacer(Modifier.weight(1f))
-        Switch(checked = onlyUnknownNodes, onCheckedChange = onCheckedChanged)
+        Switch(
+            checked = onlyUnknownNodes,
+            onCheckedChange = null,
+            modifier = Modifier.minimumInteractiveComponentSize(),
+        )
     }
 }
 

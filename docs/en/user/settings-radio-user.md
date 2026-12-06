@@ -2,7 +2,7 @@
 title: Settings — Radio & User
 parent: User Guide
 nav_order: 7
-last_updated: 2026-11-20
+last_updated: 2026-11-27
 description: Configure your node hardware, LoRa presets, user profile, position sharing, power management, and security.
 aliases:
   - settings
@@ -102,6 +102,7 @@ On **Settings → LoRa**. These settings decide where and how the node transmits
 | Spread Factor | Manual mode only: 5 to 12. Higher spreads further but slower. On SX127x (RF95) radios the firmware doesn't accept 5 or 6 and uses 11 instead | From preset |
 | Transmit Enabled | Turning this off makes the node receive-only | On |
 | Transmit Power | In dBm. 0 uses the highest power legal for the region, which suits most nodes | 0 (region max) |
+| Transparent Mode | Makes the node a raw LoRa modem for another program such as meshtasticd. The app asks you to confirm before turning it on, because messaging, positions, node updates and remote admin stop working from the app while it is on. You can change it only on the node you are connected to; a remote node that has it on shows it read-only, because remote admin does not reach a node in transparent mode. Firmware that does not support it ignores the setting, and the save says so. See [Transparent mode](connections#transparent-mode) | Off |
 | Use Preset | Turn it off to set **Spread Factor**, **Coding Rate** and **Bandwidth** by hand instead of taking them from the modem preset | On |
 
 The preset list is also filtered to what your region legally permits, so a preset allowed in one
@@ -166,7 +167,7 @@ On **Settings → Device configuration → Display**. These control the **node's
 | Setting | Description | Default |
 |---------|-------------|---------|
 | 12 Hour Clock | Show the node's clock as 12-hour rather than 24-hour | Off |
-| Always point north | Locks the compass rose north-up instead of rotating it with your heading. Independent of **Compass Orientation** — neither replaces the other | Off |
+| Always point north | Shown only for a node on firmware older than 2.7.1, or while the setting is still on. Firmware 2.7.1 and newer ignore it: the compass style is chosen on the node, in its **Compass** menu | Off |
 | Bold Heading | Draw the screen's heading text in bold | Off |
 | Carousel Interval | How often the node moves to its next screen on its own: **Unset** (never), or 15 seconds to 15 minutes | Unset |
 | Compass Orientation | Rotation offset for the compass rose: **0°**, **90°**, **180°** or **270°**, each with an **Inverted** variant | 0° |

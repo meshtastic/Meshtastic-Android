@@ -262,7 +262,7 @@ class MeshNotificationManagerImplRoutingTest {
         val manager = createManager(scope)
         val node = Node(num = 8)
         manager.beforeLowBatteryPost = { error("post failed") }
-        runCatching { manager.notifyLowBattery(node, isRemote = false) }
+        val _ = runCatching { manager.notifyLowBattery(node, isRemote = false) }
 
         manager.beforeLowBatteryPost = null
         manager.notifyLowBattery(node, isRemote = false)

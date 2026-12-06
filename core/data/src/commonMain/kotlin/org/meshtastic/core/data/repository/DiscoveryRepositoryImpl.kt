@@ -16,8 +16,10 @@
  */
 package org.meshtastic.core.data.repository
 
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.Flow
-import org.koin.core.annotation.Single
 import org.meshtastic.core.database.DatabaseConstants.SQLITE_MAX_BIND_PARAMETERS
 import org.meshtastic.core.database.dao.DiscoveryDao
 import org.meshtastic.core.database.entity.DiscoveredNodeEntity
@@ -26,10 +28,11 @@ import org.meshtastic.core.database.entity.DiscoverySessionEntity
 import org.meshtastic.core.repository.DiscoveryRepository
 
 /**
- * Backed by the Koin-provided [DiscoveryDao], which resolves the active database on every call, so readers follow a
- * device switch and writes register with the cross-transport merge barrier.
+ * Backed by the injected [DiscoveryDao], which resolves the active database on every call, so readers follow a device
+ * switch and writes register with the cross-transport merge barrier.
  */
-@Single
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 class DiscoveryRepositoryImpl(private val discoveryDao: DiscoveryDao) : DiscoveryRepository {
     override fun getAllSessions(): Flow<List<DiscoverySessionEntity>> = discoveryDao.getAllSessions()
 

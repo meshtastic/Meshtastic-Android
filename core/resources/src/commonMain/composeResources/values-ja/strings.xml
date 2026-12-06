@@ -257,6 +257,7 @@
     <string name="connected_sleeping">接続しましたが、Meshtasticデバイスはスリープ状態です。</string>
     <string name="connecting">接続中</string>
     <!-- CONNECTION -->
+    <string name="connection_failed">接続に失敗しました</string>
     <string name="connection_status">現在の接続：</string>
     <string name="connections">接続</string>
     <string name="contrast">コントラスト</string>
@@ -285,7 +286,6 @@
     <string name="debug_filter_add">フィルタ追加</string>
     <string name="debug_filter_add_custom">カスタムフィルタを追加</string>
     <string name="debug_filter_clear">すべてのフィルタをクリア</string>
-    <string name="debug_filter_included">フィルタを含む</string>
     <string name="debug_filter_preset_title">プリセットフィルタ</string>
     <string name="debug_filters">フィルタ</string>
     <string name="debug_logcat_empty">表示するアプリログがありません</string>
@@ -398,7 +398,6 @@
     <string name="discovery_session_detail">セッションの詳細</string>
     <string name="discovery_shifting_to">%1$s に切り替えています</string>
     <string name="discovery_start_scan">スキャン開始</string>
-    <string name="discovery_start_scan_disabled">スキャン開始ボタンは無効です。%1$s</string>
     <string name="discovery_start_scan_reason_24ghz_unsupported">無線ハードウェアが 2.4 GHz に対応していません</string>
     <string name="discovery_start_scan_reason_no_presets">プリセットが選択されていません</string>
     <string name="discovery_start_scan_reason_not_connected">デバイスが接続されていません</string>
@@ -421,7 +420,6 @@
     <string name="discovery_stat_preset_results">プリセット結果</string>
     <string name="discovery_stat_presets_scanned">スキャンしたプリセット数</string>
     <string name="discovery_stat_rf_health">RF 状態</string>
-    <string name="discovery_stat_selected">選択済み</string>
     <string name="discovery_stat_sensor_pkts">センサーパケット</string>
     <string name="discovery_stat_session_overview">セッションの概要</string>
     <string name="discovery_stat_status">ステータス</string>
@@ -430,7 +428,6 @@
     <string name="discovery_stat_total_messages">合計メッセージ数</string>
     <string name="discovery_stat_total_unique_nodes">合計ユニークノード数</string>
     <string name="discovery_stat_unique_nodes">ユニークノード数</string>
-    <string name="discovery_stat_unselected">未選択</string>
     <string name="discovery_stop_scan">スキャン停止</string>
     <string name="discovery_summary_not_available">AI 分析は利用できません</string>
     <string name="discovery_time_remaining">残り %1$s</string>
@@ -741,6 +738,7 @@
     <string name="key_verification_final_title">鍵の検証が完了しました</string>
     <string name="key_verification_request_title">鍵の検証リクエスト</string>
     <string name="key_verification_title">鍵の検証</string>
+    <!-- LABEL -->
     <string name="last_heard_filter_label">最後に受信した時間でフィルター: %1$s</string>
     <string name="last_position_update">最終位置更新</string>
     <string name="latest_alpha_firmware">最新のアルファ版</string>
@@ -905,6 +903,7 @@
     <string name="mesh_beacon_target_add">ターゲットを追加</string>
     <string name="mesh_beacon_target_channel_index">チャンネル</string>
     <string name="mesh_beacon_target_default">デフォルト</string>
+    <string name="mesh_beacon_target_frequency_slot">周波数スロット</string>
     <string name="mesh_beacon_target_remove">ターゲットを削除</string>
     <string name="mesh_beacon_targets">発信ターゲット</string>
     <string name="mesh_map_location">メッシュマップの位置情報</string>
@@ -1346,7 +1345,6 @@
     <string name="select">選択</string>
     <string name="select_all">すべてを選択</string>
     <string name="selected">選択済み</string>
-    <string name="selected_map_type">選択中のマップタイプ</string>
     <string name="send">送信</string>
     <!-- SERIAL -->
     <string name="serial">シリアル</string>
@@ -1499,6 +1497,7 @@
     <string name="translation_failed">メッセージを翻訳できません</string>
     <string name="translation_model_download_failed">翻訳モデルのダウンロードに失敗しました</string>
     <string name="translation_not_required">メッセージはすでにあなたの言語です</string>
+    <!-- TRANSPARENT -->
     <!-- TRANSPORT -->
     <string name="transport">接続方式</string>
     <string name="transport_api">API</string>

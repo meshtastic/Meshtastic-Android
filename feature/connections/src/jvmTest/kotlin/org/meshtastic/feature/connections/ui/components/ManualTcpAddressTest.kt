@@ -103,4 +103,21 @@ class ManualTcpAddressTest {
         assertNull(manualAddress("ws://host:70000/api/v1/ws", "4403"))
         assertNull(manualAddress("ws://user@host/api/v1/ws", "4403"))
     }
+
+    // The entries a meshtasticd user saved from app.meshtastic.org: 4403 is the raw TCP API and 9443 the TLS listener.
+    @Test
+    fun aWebSocketToTheRawTcpApiPortIsRefused() {
+        assertNull(manualAddress("wss://192.168.178.40:4403/api/v1/ws", ""))
+        assertNull(manualAddress("192.168.178.40", "4403", webSocketScheme = "wss"))
+    }
+
+    @Test
+    fun aPlainWebSocketToTheTlsPortIsRefused() {
+        assertNull(manualAddress("ws://192.168.178.40:9443/api/v1/ws", ""))
+    }
+
+    @Test
+    fun aBareHostOnPort80TakesWsFromASecurePage() {
+        assertEquals("wws://192.168.1.20/api/v1/ws", manualAddress("192.168.1.20", "80", webSocketScheme = "wss"))
+    }
 }

@@ -43,7 +43,10 @@ class SitePlannerLaunch(val initialParams: SitePlannerParams, private val select
 fun Node?.toSitePlannerParams(channelSet: ChannelSet?, radio: Node? = null): SitePlannerParams {
     val lora = channelSet?.lora_config
     val jpAribGrid = radio?.capabilities?.supportsJpAribSlotGrid == true
-    val freqMhz = channelSet?.primaryChannel?.copy(jpAribGrid = jpAribGrid)?.radioFreq?.toDouble()?.takeIf { it > 0.0 }
+    val freqMhz =
+        channelSet?.primaryChannel?.copy(jpAribGrid = jpAribGrid)?.frequencyPlan?.frequencyMHz?.toDouble()?.takeIf {
+            it > 0.0
+        }
     return SitePlannerParams(
         name = this?.effectiveLongName?.takeIf { it.isNotBlank() } ?: "Coverage",
         latitude = this?.latitude ?: 0.0,

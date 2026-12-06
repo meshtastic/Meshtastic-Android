@@ -16,12 +16,12 @@
  */
 package org.meshtastic.core.repository
 
-import org.meshtastic.core.model.ConnectionState
 import org.meshtastic.core.model.FirmwareUpdateNotice
 import org.meshtastic.core.model.MeshBeaconOffer
 import org.meshtastic.core.model.Node
 import org.meshtastic.proto.ClientNotification
 import org.meshtastic.proto.Telemetry
+import org.meshtastic.sdk.ConnectionState
 
 const val SERVICE_NOTIFY_ID = 101
 
@@ -66,6 +66,9 @@ interface MeshNotificationManager {
     )
 
     suspend fun showAlertNotification(contactKey: String, name: String, alert: String)
+
+    /** Tells the user a reply to [contactKey] was not sent because the connected node is in transparent mode. */
+    suspend fun showTransparentModeSendBlocked(contactKey: String) {}
 
     suspend fun showMeshBeaconNotification(offer: MeshBeaconOffer)
 

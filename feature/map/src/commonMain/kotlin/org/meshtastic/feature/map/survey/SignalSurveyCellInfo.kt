@@ -44,9 +44,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.zacsweers.metrox.viewmodel.metroViewModel
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
-import org.koin.compose.viewmodel.koinViewModel
 import org.meshtastic.core.common.util.DateFormatter
 import org.meshtastic.core.common.util.NumberFormatter
 import org.meshtastic.core.resources.Res
@@ -73,7 +73,7 @@ private const val LINKS_MAX_HEIGHT_DP = 120
  * there are drawn on the map behind it, and a scrim would hide them.
  */
 @Composable
-fun SignalSurveyCellInfo(modifier: Modifier = Modifier, viewModel: SignalSurveyViewModel = koinViewModel()) {
+fun SignalSurveyCellInfo(modifier: Modifier = Modifier, viewModel: SignalSurveyViewModel = metroViewModel()) {
     val selected by viewModel.selectedCell.collectAsStateWithLifecycle()
     val links by viewModel.selectedLinks.collectAsStateWithLifecycle()
     selected?.let { SignalSurveyCellCard(it, links, onDismiss = { viewModel.selectCell(null) }, modifier = modifier) }

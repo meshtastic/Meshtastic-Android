@@ -20,8 +20,13 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -52,10 +57,10 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.zacsweers.metrox.viewmodel.metroViewModel
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
-import org.koin.compose.viewmodel.koinViewModel
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.mesh_hud_camera_rationale
 import org.meshtastic.core.resources.mesh_hud_cardinal_east
@@ -134,7 +139,9 @@ fun MeshHudScreen(
     tracerouteLogUuid: String? = null,
     trackNodeNum: Int? = null,
     onEditWaypoint: ((Int) -> Unit)? = null,
-    viewModel: MeshHudViewModel = koinViewModel(),
+    viewModel: MeshHudViewModel = metroViewModel(),
+    survey: SignalSurveyViewModel = metroViewModel(),
+    mapViewModel: SharedMapViewModel = metroViewModel(),
 ) {
     LaunchedEffect(tracerouteDestNum, tracerouteRequestId, tracerouteLogUuid) {
         viewModel.showTraceroute(tracerouteDestNum, tracerouteRequestId, tracerouteLogUuid)
@@ -166,7 +173,6 @@ fun MeshHudScreen(
     // The survey is painted on the ground, and while one records the view says so, so a walk can be checked live.
     val surveyTiles by viewModel.surveyTiles.collectAsStateWithLifecycle()
     val surveyColors = Quality.entries.associateWith { it.color() }
-    val survey: SignalSurveyViewModel = koinViewModel()
     val surveyState by survey.state.collectAsStateWithLifecycle()
     val surveyLabel =
         if (surveyState.recording) {
@@ -378,9 +384,11 @@ fun MeshHudScreen(
             onOpenFilters = if (targets.ready && !targets.scoped) ({ showFilters = true }) else null,
             onCapture = rememberHudCapture(still, overlayLayer).takeIf { showCamera && cameraAvailable },
             modifier =
-            Modifier.align(Alignment.TopStart).onPlaced {
-                topBarBottomPx = (it.positionInParent().y + it.size.height).toInt()
-            },
+            Modifier.align(Alignment.TopStart)
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
+                .onPlaced {
+                    topBarBottomPx = (it.positionInParent().y + it.size.height).toInt()
+                },
         )
         HudBottomPanel(
             targets = targets,
@@ -422,7 +430,6 @@ fun MeshHudScreen(
 
     if (showFilters) {
         // The map's own filters and sheet, so the two views always agree on what they show.
-        val mapViewModel: SharedMapViewModel = koinViewModel()
         val filterState by mapViewModel.mapFilterStateFlow.collectAsStateWithLifecycle()
         MapFilterSheet(
             onDismissRequest = { showFilters = false },

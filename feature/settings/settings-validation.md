@@ -423,8 +423,13 @@ Channel editing is handled by `EditChannelDialog`.
 ## Interval Configurations
 
 Time-based fields use predefined interval sets from `IntervalConfiguration` (in
-`feature/settings/.../util/FixedUpdateIntervals.kt`). Each configuration context restricts the
-available choices to a specific subset of `FixedUpdateIntervals`.
+`feature/settings/.../util/FixedUpdateIntervals.kt`) rendered through `DurationPreference` /
+`IntervalPreference`. By default only the preset choices (plus any stored non-preset value, shown
+with its unit so it never renders blank) appear in the dropdown. When the user activates the 5-tap
+App Version hidden-features unlock (`HiddenFeaturesUnlock.unlocked`), each picker appends a
+`Custom…` option that opens a numeric dialog bounded by the field's schema `FieldMetadata`
+(`minIntValue` / `maxIntValue`, plus `0` when the field's preset list permits Unset/Disabled). Each
+configuration context restricts the preset choices to a specific subset of `FixedUpdateIntervals`.
 
 | Configuration | Range | Values (seconds) |
 |---------------|-------|------------------|
@@ -485,6 +490,17 @@ layer. Each component accepts validation parameters and rejects or flags invalid
 - Closed-set selection only — no free-form input.
 - Filters `UNRECOGNIZED` and deprecated enum entries, but keeps a deprecated value the node
   holds so the field never shows blank.
+
+### DurationPreference / IntervalPreference
+
+- Lives in `feature/settings/.../radio/component/`. Wraps `DropDownPreference` for time-based
+  fields (`IntervalConfiguration` in seconds or `FixedOutputDurations` in milliseconds).
+- Preserves any non-preset stored value in the dropdown so it never renders blank or gets
+  clobbered on open.
+- When `HiddenFeaturesUnlock.unlocked` is active (`LocalAllowCustomDurations`), appends a `Custom…`
+  option opening an input dialog validated by `DurationPolicy` against `FieldMetadata.minIntValue`
+  / `FieldMetadata.maxIntValue` (admitting `0` only when the field's presets include `0`). Out-of-
+  bounds or non-numeric input displays the allowed bounds and disables **Apply**.
 
 ### SwitchPreference
 

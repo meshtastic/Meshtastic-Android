@@ -43,7 +43,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -215,6 +214,7 @@ fun AirQualityMetricsScreen(viewModel: MetricsViewModel, onNavigateUp: () -> Uni
     var selectedMetrics by rememberSaveable { mutableStateOf(setOf(AirQuality.PM2_5, AirQuality.CO2)) }
 
     BaseMetricScreen(
+        modifier = modifier,
         onNavigateUp = onNavigateUp,
         telemetryType = TelemetryType.AIR_QUALITY,
         titleRes = Res.string.air_quality_metrics_log,
@@ -416,8 +416,7 @@ private fun AqiText(aqi: Int) {
             ?: aqi.toString()
     Text(
         text = "${stringResource(Res.string.aqi)}: $value",
-        style = MaterialTheme.typography.bodySmall,
-        fontWeight = FontWeight.Medium,
+        style = MaterialTheme.typography.bodySmallEmphasized,
         color = severity?.color() ?: MaterialTheme.colorScheme.onSurface,
     )
 }
@@ -437,8 +436,7 @@ private fun PmStatusText(flags: Int) {
     val isFault = faults.any { !it.isWarning }
     Text(
         text = "${stringResource(Res.string.pm_sensor_status)}: ${parts.joinToString()}",
-        style = MaterialTheme.typography.bodySmall,
-        fontWeight = FontWeight.Medium,
+        style = MaterialTheme.typography.bodySmallEmphasized,
         color = if (isFault) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
     )
 }
@@ -485,8 +483,7 @@ private fun AirQualityMetricsCard(
                         val severity = Co2Severity.fromPpm(co2)
                         Text(
                             text = "${stringResource(Res.string.co2)}: $co2 $ppmUnit",
-                            style = MaterialTheme.typography.bodySmall,
-                            fontWeight = FontWeight.Medium,
+                            style = MaterialTheme.typography.bodySmallEmphasized,
                             color = severity?.color ?: MaterialTheme.colorScheme.onSurface,
                         )
                     }

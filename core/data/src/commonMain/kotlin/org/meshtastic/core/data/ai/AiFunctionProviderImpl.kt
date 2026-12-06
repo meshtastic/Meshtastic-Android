@@ -16,11 +16,12 @@
  */
 package org.meshtastic.core.data.ai
 
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeout
-import org.koin.core.annotation.Single
-import org.meshtastic.core.model.ConnectionState
 import org.meshtastic.core.model.NodeAddress
 import org.meshtastic.core.model.effectiveLongName
 import org.meshtastic.core.model.util.TimeConstants
@@ -31,6 +32,7 @@ import org.meshtastic.core.repository.ServiceRepository
 import org.meshtastic.core.repository.usecase.SendMessageOutcome
 import org.meshtastic.core.repository.usecase.SendMessageUseCase
 import org.meshtastic.proto.Constants
+import org.meshtastic.sdk.ConnectionState
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 
@@ -39,7 +41,8 @@ import kotlin.time.Duration.Companion.seconds
  * use cases.
  */
 @Suppress("TooManyFunctions")
-@Single(binds = [AiFunctionProvider::class])
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 class AiFunctionProviderImpl(
     private val serviceRepository: ServiceRepository,
     private val nodeRepository: NodeRepository,
@@ -104,6 +107,12 @@ class AiFunctionProviderImpl(
                     SendMessageOutcome.Refused ->
                         SendMessageResult.InvalidArgument(
                             "That conversation is retired: its channel is no longer on the radio.",
+                        )
+
+                    SendMessageOutcome.TransparentMode ->
+                        SendMessageResult.NotConnected(
+                            "The connected node is in transparent mode, so it cannot send messages. " +
+                                "Turn transparent mode off in the app first.",
                         )
                 }
             } catch (e: CancellationException) {
@@ -534,7 +543,7 @@ class AiFunctionProviderImpl(
 
         /**
          * Protobuf framing a text message costs inside the `Data` envelope that
-         * [org.meshtastic.core.data.manager.CommandSenderImpl.sendData] size-checks:
+         * [org.meshtastic.core.data.manager.PacketHandlerImpl.sendData] size-checks:
          * * `portnum` tag + varint value: 2 bytes
          * * `payload` tag: 1 byte
          * * `payload` length varint: 2 bytes (any payload of 128 bytes or more)
@@ -545,7 +554,7 @@ class AiFunctionProviderImpl(
         /**
          * Largest text message (UTF-8 bytes, not characters) that survives the send path.
          *
-         * `Constants.DATA_PAYLOAD_LEN` is 233, and `CommandSenderImpl.sendData` applies it to the **whole encoded
+         * `Constants.DATA_PAYLOAD_LEN` is 233, and `PacketHandlerImpl.sendData` applies it to the **whole encoded
          * `Data` proto** via `Data.ADAPTER.isWithinSizeLimit`, not to the `payload` field alone — so the text budget is
          * 233 less [TEXT_DATA_ENVELOPE_BYTES]. Checking it here returns `InvalidArgument` before the send path runs, so
          * an over-long message is never written to history.
@@ -559,7 +568,11 @@ private val ConnectionState.name: String
     get() =
         when (this) {
             ConnectionState.Connected -> "CONNECTED"
-            ConnectionState.Connecting -> "CONNECTING"
+            is ConnectionState.Connecting -> "CONNECTING"
+            is ConnectionState.Configuring -> "CONFIGURING"
+            is ConnectionState.Reconnecting -> "RECONNECTING"
+            is ConnectionState.DeviceSleeping -> "DEVICE_SLEEP"
+            ConnectionState.Disconnecting -> "DISCONNECTING"
+            is ConnectionState.Failed -> "FAILED"
             ConnectionState.Disconnected -> "DISCONNECTED"
-            ConnectionState.DeviceSleep -> "DEVICE_SLEEP"
         }

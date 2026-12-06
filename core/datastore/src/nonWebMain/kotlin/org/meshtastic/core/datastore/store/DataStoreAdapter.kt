@@ -21,7 +21,7 @@ import kotlinx.coroutines.flow.Flow
 
 /**
  * Adapts a real `DataStore<T>` (android/jvm/iOS only — `androidx.datastore:datastore` has no wasmJs variant) to the
- * platform-neutral [Store]. Every `CoreDatastoreAndroidModule`/`DesktopPlatformModule` call site that used to hand a
+ * platform-neutral [Store]. Every `CoreDatastoreAndroidBindings`/desktop platform call site that used to hand a
  * `DataStore<T>` straight to an `asCoreXDataStore()` wrapper now inserts this adapter first:
  * `protoStore(...).asStore().asCoreXDataStore()`.
  */

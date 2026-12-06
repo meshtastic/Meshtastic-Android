@@ -17,10 +17,13 @@
 package org.meshtastic.core.service
 
 import android.content.Context
-import org.koin.core.annotation.Single
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
 import org.meshtastic.core.common.hasLocalNetworkPermission
 
-@Single
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 class AndroidLocalNetworkAccess(private val context: Context) : LocalNetworkAccess {
     override fun isGranted(): Boolean = context.hasLocalNetworkPermission()
 }

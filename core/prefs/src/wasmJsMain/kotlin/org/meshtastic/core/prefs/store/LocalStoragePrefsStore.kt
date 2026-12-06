@@ -25,8 +25,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
  * OPFS story) no Worker or npm dependency is needed here at all.
  *
  * Every domain's store gets its own [namespace] prefix on every localStorage key, matching the file-per-domain
- * isolation the real `DataStore<Preferences>` instances get on android/jvm/iOS (see CorePrefsAndroidModule /
- * DesktopPlatformModule's per-domain `fileName`).
+ * isolation the real `DataStore<Preferences>` instances get on android/jvm/iOS (see CorePrefsAndroidBindings /
+ * DesktopPreferencesDataStoreBindings' per-domain `fileName`).
  *
  * Reads are live: [LocalStorageSnapshot] holds no cached state, it re-reads `localStorage` on every
  * [PrefsSnapshot.get]/[PrefsSnapshot.contains] call. [revision] exists purely to give [data] a *new* emission after

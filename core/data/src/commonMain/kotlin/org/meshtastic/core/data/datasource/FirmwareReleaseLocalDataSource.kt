@@ -16,7 +16,9 @@
  */
 package org.meshtastic.core.data.datasource
 
-import org.koin.core.annotation.Single
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import org.meshtastic.core.database.DatabaseProvider
 import org.meshtastic.core.database.entity.FirmwareReleaseEntity
 import org.meshtastic.core.database.entity.asDeviceVersion
@@ -24,7 +26,8 @@ import org.meshtastic.core.database.entity.asEntity
 import org.meshtastic.core.model.FirmwareReleaseType
 import org.meshtastic.core.model.NetworkFirmwareRelease
 
-@Single
+@SingleIn(AppScope::class)
+@Inject
 class FirmwareReleaseLocalDataSource(private val dbManager: DatabaseProvider) {
     suspend fun deleteAllFirmwareReleases() {
         dbManager.withDb { it.firmwareReleaseDao().deleteAll() }

@@ -18,18 +18,18 @@ package org.meshtastic.feature.node.compass
 
 import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.ViewModel
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesIntoMap
+import dev.zacsweers.metro.binding
+import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.update
-import org.koin.core.annotation.KoinViewModel
 import org.meshtastic.core.common.util.MeasurementSystem
-import org.meshtastic.core.common.util.bearing
 import org.meshtastic.core.common.util.formatString
-import org.meshtastic.core.common.util.latLongToMeter
 import org.meshtastic.core.common.util.nowMillis
 import org.meshtastic.core.common.util.nowSeconds
 import org.meshtastic.core.di.CoroutineDispatchers
@@ -42,6 +42,7 @@ import org.meshtastic.core.repository.PhoneLocationProvider
 import org.meshtastic.core.repository.PhoneLocationState
 import org.meshtastic.core.ui.viewmodel.safeLaunch
 import org.meshtastic.proto.Position
+import org.meshtastic.sdk.PositionUtils
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.min
@@ -51,7 +52,8 @@ private const val FULL_CIRCLE_DEGREES = 360f
 private const val BEARING_FORMAT = "%.0f°"
 
 @Suppress("TooManyFunctions")
-@KoinViewModel
+@ViewModelKey
+@ContributesIntoMap(AppScope::class, binding<ViewModel>())
 class CompassViewModel(
     private val headingProvider: CompassHeadingProvider,
     private val phoneLocationProvider: PhoneLocationProvider,
@@ -59,8 +61,8 @@ class CompassViewModel(
     private val dispatchers: CoroutineDispatchers,
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(CompassUiState())
-    val uiState: StateFlow<CompassUiState> = _uiState.asStateFlow()
+    val uiState: StateFlow<CompassUiState>
+        field: MutableStateFlow<CompassUiState> = MutableStateFlow(CompassUiState())
 
     private var updatesJob: Job? = null
     private var targetPosition: Pair<Double, Double>? = null
@@ -76,7 +78,7 @@ class CompassViewModel(
         targetPositionTimeSec =
             node.position.timestamp.takeIf { it > 0 }?.toLong() ?: node.position.time.takeIf { it > 0 }?.toLong()
 
-        _uiState.update {
+        uiState.update {
             it.copy(
                 targetName = targetName,
                 targetColor = targetColor,
@@ -98,7 +100,7 @@ class CompassViewModel(
                     buildState(heading, location)
                 }
                     .flowOn(dispatchers.default)
-                    .collect { _uiState.value = it }
+                    .collect { uiState.value = it }
             }
     }
 
@@ -112,7 +114,7 @@ class CompassViewModel(
     }
 
     private fun buildState(headingState: HeadingState, locationState: PhoneLocationState): CompassUiState {
-        val current = _uiState.value
+        val current = uiState.value
         val warnings = buildWarnings(headingState, locationState)
         val target = targetPosition
 
@@ -157,7 +159,8 @@ class CompassViewModel(
         if (canUseLocation(locationState, target)) {
             val location = locationState.location ?: return null
             val activeTarget = target ?: return null
-            bearing(location.latitude, location.longitude, activeTarget.first, activeTarget.second).toFloat()
+            PositionUtils.bearing(location.latitude, location.longitude, activeTarget.first, activeTarget.second)
+                .toFloat()
         } else {
             null
         }
@@ -166,7 +169,8 @@ class CompassViewModel(
         if (canUseLocation(locationState, target)) {
             val location = locationState.location ?: return null
             val activeTarget = target ?: return null
-            latLongToMeter(location.latitude, location.longitude, activeTarget.first, activeTarget.second).toInt()
+            PositionUtils.distance(location.latitude, location.longitude, activeTarget.first, activeTarget.second)
+                .toInt()
         } else {
             null
         }

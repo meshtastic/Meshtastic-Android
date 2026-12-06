@@ -23,12 +23,15 @@ import android.content.IntentFilter
 import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbManager
 import co.touchlab.kermit.Logger
-import org.koin.core.annotation.Single
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import org.meshtastic.core.common.util.exceptionReporter
 import org.meshtastic.core.common.util.getParcelableExtraCompat
 
 /** A helper class to call onChanged when bluetooth is enabled or disabled or when permissions are changed. */
-@Single
+@SingleIn(AppScope::class)
+@Inject
 class UsbBroadcastReceiver(private val usbRepository: UsbRepository) : BroadcastReceiver() {
     // Can be used for registering
     internal val intentFilter

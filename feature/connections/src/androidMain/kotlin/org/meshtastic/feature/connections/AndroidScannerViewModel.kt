@@ -16,15 +16,20 @@
  */
 package org.meshtastic.feature.connections
 
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import co.touchlab.kermit.Logger
 import co.touchlab.kermit.Severity
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesIntoMap
+import dev.zacsweers.metro.binding
+import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
-import org.koin.core.annotation.KoinViewModel
 import org.meshtastic.core.ble.BluetoothRepository
+import org.meshtastic.core.common.state.LaunchOptions
 import org.meshtastic.core.model.util.anonymize
 import org.meshtastic.core.network.repository.NetworkRepository
 import org.meshtastic.core.network.repository.UsbRepository
@@ -43,7 +48,8 @@ import org.meshtastic.feature.connections.model.AndroidUsbDeviceData
 import org.meshtastic.feature.connections.model.DeviceListEntry
 import org.meshtastic.feature.connections.model.GetDiscoveredDevicesUseCase
 
-@KoinViewModel(binds = [ScannerViewModel::class])
+@ViewModelKey(ScannerViewModel::class)
+@ContributesIntoMap(AppScope::class, binding<ViewModel>())
 @Suppress("LongParameterList", "TooManyFunctions")
 class AndroidScannerViewModel(
     serviceRepository: ServiceRepository,
@@ -58,7 +64,8 @@ class AndroidScannerViewModel(
     private val usbRepository: UsbRepository,
     uiPrefs: UiPrefs,
     firmwareRecoveryDataSource: PendingFirmwareRecoverySource,
-    bleScanner: org.meshtastic.core.ble.BleScanner? = null,
+    launchOptions: LaunchOptions,
+    bleScanner: org.meshtastic.core.ble.BleScanner,
 ) : ScannerViewModel(
     serviceRepository,
     radioController,
@@ -70,6 +77,7 @@ class AndroidScannerViewModel(
     dispatchers,
     uiPrefs,
     firmwareRecoveryDataSource,
+    launchOptions,
     bleScanner,
     bluetoothSupported = bluetoothRepository.isSupported,
     usbSupported = usbRepository.isSupported,

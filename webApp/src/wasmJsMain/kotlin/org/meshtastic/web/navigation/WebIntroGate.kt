@@ -19,7 +19,7 @@ package org.meshtastic.web.navigation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import org.koin.compose.viewmodel.koinViewModel
+import dev.zacsweers.metrox.viewmodel.metroViewModel
 import org.meshtastic.core.ui.viewmodel.UIViewModel
 import org.meshtastic.feature.intro.AppIntroductionScreen
 import org.meshtastic.feature.intro.IntroViewModel
@@ -32,6 +32,6 @@ fun WebIntroGate(uiViewModel: UIViewModel, content: @Composable () -> Unit) {
     if (appIntroCompleted) {
         content()
     } else {
-        AppIntroductionScreen(onDone = uiViewModel::onAppIntroCompleted, viewModel = koinViewModel<IntroViewModel>())
+        AppIntroductionScreen(onDone = uiViewModel::onAppIntroCompleted, viewModel = metroViewModel<IntroViewModel>())
     }
 }

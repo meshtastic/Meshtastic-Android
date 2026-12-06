@@ -21,7 +21,7 @@ import org.meshtastic.core.common.log.expectedConditionLabel
 import org.meshtastic.core.model.util.MalformedMeshtasticUrlException
 import org.meshtastic.core.model.util.getChannelUrl
 import org.meshtastic.core.model.util.withOnWirePrecision
-import org.meshtastic.core.repository.PacketQueueRejectedException
+import org.meshtastic.core.repository.RadioRequestRejectedException
 import org.meshtastic.core.testing.FakeRadioConfigRepository
 import org.meshtastic.core.testing.FakeRadioController
 import org.meshtastic.core.testing.FakeRadioController.SettingsOperation
@@ -38,6 +38,7 @@ import org.meshtastic.proto.Config.PositionConfig
 import org.meshtastic.proto.Config.PowerConfig
 import org.meshtastic.proto.Config.SecurityConfig
 import org.meshtastic.proto.DeviceProfile
+import org.meshtastic.proto.ModuleConfig
 import org.meshtastic.proto.ModuleConfig.AmbientLightingConfig
 import org.meshtastic.proto.ModuleConfig.AudioConfig
 import org.meshtastic.proto.ModuleConfig.CannedMessageConfig
@@ -53,6 +54,7 @@ import org.meshtastic.proto.ModuleConfig.StatusMessageConfig
 import org.meshtastic.proto.ModuleConfig.StoreForwardConfig
 import org.meshtastic.proto.ModuleConfig.TAKConfig
 import org.meshtastic.proto.ModuleConfig.TelemetryConfig
+import org.meshtastic.proto.ModuleConfig.TrafficManagementConfig
 import org.meshtastic.proto.User
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -86,6 +88,81 @@ class InstallProfileUseCaseTest {
 
         assertTrue(radioController.editSettingsCalled)
     }
+
+    @Test
+    fun `invoke writes populated config and module sections in proto field order without LoRa or traffic_management`() =
+        runTest {
+            val device = DeviceConfig.Builder().also { wb -> wb.role = Config.DeviceConfig.Role.ROUTER }.build()
+            val position = PositionConfig.Builder().also { wb -> wb.position_broadcast_secs = 900 }.build()
+            val power = PowerConfig.Builder().also { wb -> wb.is_power_saving = true }.build()
+            val network = NetworkConfig.Builder().also { wb -> wb.wifi_enabled = true }.build()
+            val display = DisplayConfig.Builder().also { wb -> wb.screen_on_secs = 30 }.build()
+            val lora = LoRaConfig.Builder().also { wb -> wb.region = LoRaConfig.RegionCode.US }.build()
+            val bluetooth = BluetoothConfig.Builder().also { wb -> wb.enabled = true }.build()
+            val security = SecurityConfig.Builder().also { wb -> wb.is_managed = true }.build()
+            val mqtt = MQTTConfig.Builder().also { wb -> wb.enabled = true }.build()
+            val telemetry = TelemetryConfig.Builder().also { wb -> wb.device_update_interval = 1800 }.build()
+            val neighborInfo = NeighborInfoConfig.Builder().also { wb -> wb.enabled = true }.build()
+            val paxcounter = PaxcounterConfig.Builder().also { wb -> wb.enabled = true }.build()
+            val tak = TAKConfig.Builder().build()
+            val profile =
+                DeviceProfile.Builder()
+                    .also { wb ->
+                        wb.config =
+                            org.meshtastic.proto.LocalConfig.Builder()
+                                .also { wb ->
+                                    wb.security = security
+                                    wb.bluetooth = bluetooth
+                                    wb.lora = lora
+                                    wb.display = display
+                                    wb.network = network
+                                    wb.power = power
+                                    wb.position = position
+                                    wb.device = device
+                                }
+                                .build()
+                        wb.module_config =
+                            org.meshtastic.proto.LocalModuleConfig.Builder()
+                                .also { wb ->
+                                    wb.tak = tak
+                                    wb.traffic_management = TrafficManagementConfig.Builder().build()
+                                    wb.paxcounter = paxcounter
+                                    wb.neighbor_info = neighborInfo
+                                    wb.telemetry = telemetry
+                                    wb.mqtt = mqtt
+                                }
+                                .build()
+                    }
+                    .build()
+
+            // currentLoraConfig matches the profile's, so no trailing LoRa write is due either.
+            useCase(1234, profile, User.Builder().build(), currentLoraConfig = lora, isLocal = false)
+
+            assertEquals(
+                listOf(
+                    Config.Builder().also { wb -> wb.device = device }.build(),
+                    Config.Builder().also { wb -> wb.position = position }.build(),
+                    Config.Builder().also { wb -> wb.power = power }.build(),
+                    Config.Builder().also { wb -> wb.network = network }.build(),
+                    Config.Builder().also { wb -> wb.display = display }.build(),
+                    Config.Builder().also { wb -> wb.bluetooth = bluetooth }.build(),
+                    Config.Builder().also { wb -> wb.security = security }.build(),
+                )
+                    .map { FakeRadioController.ConfigWrite(destination = 1234, config = it) },
+                radioController.configWrites,
+            )
+            assertEquals(
+                listOf(
+                    ModuleConfig.Builder().also { wb -> wb.mqtt = mqtt }.build(),
+                    ModuleConfig.Builder().also { wb -> wb.telemetry = telemetry }.build(),
+                    ModuleConfig.Builder().also { wb -> wb.neighbor_info = neighborInfo }.build(),
+                    ModuleConfig.Builder().also { wb -> wb.paxcounter = paxcounter }.build(),
+                    ModuleConfig.Builder().also { wb -> wb.tak = tak }.build(),
+                )
+                    .map { FakeRadioController.ModuleConfigWrite(destination = 1234, config = it) },
+                radioController.moduleConfigWrites,
+            )
+        }
 
     @Test
     fun `invoke opens an edit session for a populated profile`() = runTest {
@@ -143,8 +220,37 @@ class InstallProfileUseCaseTest {
     }
 
     @Test
-    fun `fixed position queue rejection aborts profile installation after closing the edit transaction`() = runTest {
-        val rejection = PacketQueueRejectedException("Fixed position")
+    fun `invoke never installs traffic_management`() = runTest {
+        val tak = TAKConfig.Builder().build()
+        val profile =
+            DeviceProfile.Builder()
+                .also { wb ->
+                    wb.module_config =
+                        org.meshtastic.proto.LocalModuleConfig.Builder()
+                            .also { wb ->
+                                wb.traffic_management = TrafficManagementConfig.Builder().build()
+                                wb.tak = tak
+                            }
+                            .build()
+                }
+                .build()
+
+        useCase(1234, profile, User.Builder().build(), currentLoraConfig = null, isLocal = false)
+
+        assertEquals(
+            listOf(
+                FakeRadioController.ModuleConfigWrite(
+                    destination = 1234,
+                    config = ModuleConfig.Builder().also { wb -> wb.tak = tak }.build(),
+                ),
+            ),
+            radioController.moduleConfigWrites,
+        )
+    }
+
+    @Test
+    fun `fixed position rejection aborts profile installation after closing the edit transaction`() = runTest {
+        val rejection = RadioRequestRejectedException("Fixed position")
         radioController.onSetFixedPosition = { _, _ -> throw rejection }
         val profile =
             DeviceProfile.Builder()
@@ -160,7 +266,7 @@ class InstallProfileUseCaseTest {
                 .build()
 
         val failure =
-            assertFailsWith<PacketQueueRejectedException> {
+            assertFailsWith<RadioRequestRejectedException> {
                 useCase(
                     destNum = 1234,
                     profile = profile,

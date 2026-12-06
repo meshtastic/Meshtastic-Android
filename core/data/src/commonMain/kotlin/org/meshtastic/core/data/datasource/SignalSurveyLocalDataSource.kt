@@ -16,9 +16,11 @@
  */
 package org.meshtastic.core.data.datasource
 
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
-import org.koin.core.annotation.Single
 import org.meshtastic.core.database.DatabaseProvider
 import org.meshtastic.core.database.MeshtasticDatabase
 import org.meshtastic.core.database.entity.SignalSampleEntity
@@ -29,7 +31,8 @@ import org.meshtastic.core.di.CoroutineDispatchers
 /** A session tied to the database that opened it, so its writes never reach another radio's database. */
 class SurveySessionHandle internal constructor(val id: Long, internal val db: MeshtasticDatabase)
 
-@Single
+@SingleIn(AppScope::class)
+@Inject
 class SignalSurveyLocalDataSource(
     private val dbManager: DatabaseProvider,
     private val dispatchers: CoroutineDispatchers,

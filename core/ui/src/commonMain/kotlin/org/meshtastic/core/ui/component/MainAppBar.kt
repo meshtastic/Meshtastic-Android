@@ -22,8 +22,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -51,17 +49,16 @@ private const val EVENT_ACCENT_ALPHA = 0.12f
 /** Height of the event brand rule under the app bar. A hairline: brand presence without stealing vertical space. */
 private val EVENT_BRAND_RULE_HEIGHT = 3.dp
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun MainAppBar(
-    modifier: Modifier = Modifier,
     title: String,
-    subtitle: String? = null,
     ourNode: Node?,
     showNodeChip: Boolean,
     canNavigateUp: Boolean,
     onNavigateUp: () -> Unit,
     onClickChip: (Node) -> Unit,
+    modifier: Modifier = Modifier,
+    subtitle: String? = null,
     // Trailing slot: a @Composable content lambda, not an event handler (detekt LambdaParameterEventTrailing).
     actions: @Composable () -> Unit,
 ) {

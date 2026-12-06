@@ -27,21 +27,16 @@ import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.vectorResource
-import org.koin.compose.koinInject
 import org.meshtastic.core.model.DeviceVersion
 import org.meshtastic.core.model.FirmwareRelease
 import org.meshtastic.core.model.Node
-import org.meshtastic.core.model.SessionStatus
 import org.meshtastic.core.model.asDeviceVersion
 import org.meshtastic.core.model.effectiveLongName
-import org.meshtastic.core.repository.EventFirmwareRepository
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.administration
 import org.meshtastic.core.resources.connect_radio_for_remote_admin
@@ -72,6 +67,7 @@ import org.meshtastic.feature.node.model.MetricsState
 import org.meshtastic.feature.node.model.NodeDetailAction
 import org.meshtastic.proto.FirmwareEdition
 import org.meshtastic.proto.HardwareModel
+import org.meshtastic.sdk.AdminSessionStatus
 
 @Composable
 fun AdministrationSection(
@@ -79,7 +75,7 @@ fun AdministrationSection(
     metricsState: MetricsState,
     onAction: (NodeDetailAction) -> Unit,
     onFirmwareSelect: (FirmwareRelease) -> Unit,
-    sessionStatus: SessionStatus,
+    sessionStatus: AdminSessionStatus,
     isEnsuringSession: Boolean,
     modifier: Modifier = Modifier,
 ) {
@@ -156,15 +152,15 @@ fun AdministrationSection(
 @Composable
 private fun RemoteAdminListItem(
     nodeNum: Int,
-    sessionStatus: SessionStatus,
+    sessionStatus: AdminSessionStatus,
     isEnsuringSession: Boolean,
     onAction: (NodeDetailAction) -> Unit,
 ) {
     val supportingTextRes =
         when (sessionStatus) {
-            SessionStatus.NoSession -> Res.string.connect_radio_for_remote_admin
-            is SessionStatus.Active -> null
-            is SessionStatus.Stale -> Res.string.session_refresh_required
+            AdminSessionStatus.NoSession -> Res.string.connect_radio_for_remote_admin
+            is AdminSessionStatus.Active -> null
+            is AdminSessionStatus.Stale -> Res.string.session_refresh_required
         }
 
     Column {
@@ -193,22 +189,22 @@ private fun RemoteAdminListItem(
 @Composable
 private fun SessionChip(
     nodeNum: Int,
-    sessionStatus: SessionStatus,
+    sessionStatus: AdminSessionStatus,
     isEnsuringSession: Boolean,
     onAction: (NodeDetailAction) -> Unit,
 ) {
     val labelRes =
         when (sessionStatus) {
-            SessionStatus.NoSession -> return
-            is SessionStatus.Active -> Res.string.session_active
-            is SessionStatus.Stale -> Res.string.session_refresh_required
+            AdminSessionStatus.NoSession -> return
+            is AdminSessionStatus.Active -> Res.string.session_active
+            is AdminSessionStatus.Stale -> Res.string.session_refresh_required
         }
     AssistChip(
         onClick = { onAction(NodeDetailAction.OpenRemoteAdmin(nodeNum)) },
         label = { androidx.compose.material3.Text(stringResource(labelRes)) },
         enabled = !isEnsuringSession,
         colors =
-        if (sessionStatus is SessionStatus.Active) {
+        if (sessionStatus is AdminSessionStatus.Active) {
             AssistChipDefaults.assistChipColors(
                 labelColor = MaterialTheme.colorScheme.onPrimaryContainer,
                 containerColor = MaterialTheme.colorScheme.primaryContainer,
@@ -234,16 +230,10 @@ private fun FirmwareSection(
                         FirmwareEdition.VANILLA -> MeshtasticIcons.Icecream
                         else -> MeshtasticIcons.ForkLeft
                     }
-                val eventFirmwareRepository = koinInject<EventFirmwareRepository>()
-                val displayName by
-                    produceState(edition.name, edition) {
-                        value = eventFirmwareRepository.getEdition(edition.name)?.displayName ?: edition.name
-                    }
-
                 ListItem(
                     text = stringResource(Res.string.firmware_edition),
                     leadingIcon = icon,
-                    supportingText = displayName,
+                    supportingText = metricsState.firmwareEditionDisplayName ?: edition.name,
                     copyable = true,
                     trailingIcon = null,
                 )

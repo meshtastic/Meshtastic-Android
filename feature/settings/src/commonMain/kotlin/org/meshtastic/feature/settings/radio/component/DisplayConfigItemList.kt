@@ -62,10 +62,11 @@ import org.meshtastic.feature.settings.navigation.ConfigRoute
 import org.meshtastic.feature.settings.radio.RadioConfigViewModel
 import org.meshtastic.feature.settings.search.SettingsSearchCatalog
 import org.meshtastic.feature.settings.util.IntervalConfiguration
-import org.meshtastic.feature.settings.util.toDisplayString
 import org.meshtastic.proto.Config
+import org.meshtastic.proto.auto_screen_carousel_secs
 import org.meshtastic.proto.compass_north_top
 import org.meshtastic.proto.enable_message_bubbles
+import org.meshtastic.proto.screen_on_secs
 import org.meshtastic.proto.use_12h_clock
 import org.meshtastic.proto.use_long_node_name
 
@@ -195,38 +196,30 @@ fun DisplayConfigScreen(viewModel: RadioConfigViewModel, onBack: () -> Unit) {
         }
         fieldItem(displayKeys.second) {
             TitledCard(title = stringResource(Res.string.advanced)) {
-                val screenOnIntervals = remember { IntervalConfiguration.DISPLAY_SCREEN_ON.allowedIntervals }
-                val carouselIntervals = remember { IntervalConfiguration.DISPLAY_CAROUSEL.allowedIntervals }
-                DropDownPreference(
+                IntervalPreference(
                     title = stringResource(Res.string.schema_display_screen_on_secs),
                     modifier = Modifier.settingsField(Res.string.schema_display_screen_on_secs),
                     summary = stringResource(Res.string.schema_display_screen_on_secs_description),
                     enabled = state.connected,
-                    items = screenOnIntervals.map { it to it.toDisplayString() },
-                    selectedItem =
-                    screenOnIntervals.find { it.value == formState.value.screen_on_secs.toLong() }
-                        ?: screenOnIntervals.first(),
-                    onItemSelected = {
-                        formState.value =
-                            formState.value.newBuilder().also { wb -> wb.screen_on_secs = it.value.toInt() }.build()
+                    configuration = IntervalConfiguration.DISPLAY_SCREEN_ON,
+                    metadata = Config.DisplayConfig.screen_on_secs,
+                    selectedValue = formState.value.screen_on_secs,
+                    onValueSelect = {
+                        formState.value = formState.value.newBuilder().also { wb -> wb.screen_on_secs = it }.build()
                     },
                 )
                 HorizontalDivider()
-                DropDownPreference(
+                IntervalPreference(
                     title = stringResource(Res.string.schema_display_auto_screen_carousel_secs),
                     modifier = Modifier.settingsField(Res.string.schema_display_auto_screen_carousel_secs),
                     summary = stringResource(Res.string.schema_display_auto_screen_carousel_secs_description),
                     enabled = state.connected,
-                    items = carouselIntervals.map { it to it.toDisplayString() },
-                    selectedItem =
-                    carouselIntervals.find { it.value == formState.value.auto_screen_carousel_secs.toLong() }
-                        ?: carouselIntervals.first(),
-                    onItemSelected = {
+                    configuration = IntervalConfiguration.DISPLAY_CAROUSEL,
+                    metadata = Config.DisplayConfig.auto_screen_carousel_secs,
+                    selectedValue = formState.value.auto_screen_carousel_secs,
+                    onValueSelect = {
                         formState.value =
-                            formState.value
-                                .newBuilder()
-                                .also { wb -> wb.auto_screen_carousel_secs = it.value.toInt() }
-                                .build()
+                            formState.value.newBuilder().also { wb -> wb.auto_screen_carousel_secs = it }.build()
                     },
                 )
                 HorizontalDivider()

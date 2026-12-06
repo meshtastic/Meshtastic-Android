@@ -18,6 +18,13 @@ package org.meshtastic.feature.settings.radio
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Assisted
+import dev.zacsweers.metro.AssistedFactory
+import dev.zacsweers.metro.AssistedInject
+import dev.zacsweers.metro.ContributesIntoMap
+import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactory
+import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactoryKey
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -26,8 +33,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import org.koin.core.annotation.InjectedParam
-import org.koin.core.annotation.KoinViewModel
 import org.meshtastic.core.common.util.CommonUri
 import org.meshtastic.core.common.util.safeCatching
 import org.meshtastic.core.domain.usecase.session.EnsureRemoteAdminSessionUseCase
@@ -73,13 +78,20 @@ data class RemoteWriteResult(val nodeNum: Int?, val action: RemoteContactAction,
  * ignore, unignore and remove. Candidates come from the local node DB, since firmware has no admin request that lists a
  * remote node DB.
  */
-@KoinViewModel
+@AssistedInject
 class RemoteContactsViewModel(
-    @InjectedParam val destNum: Int,
+    @Assisted val destNum: Int,
     private val nodeRepository: NodeRepository,
     private val radioController: RadioController,
     private val ensureRemoteAdminSession: EnsureRemoteAdminSessionUseCase,
 ) : ViewModel() {
+
+    @AssistedFactory
+    @ManualViewModelAssistedFactoryKey
+    @ContributesIntoMap(AppScope::class)
+    fun interface Factory : ManualViewModelAssistedFactory {
+        fun create(destNum: Int): RemoteContactsViewModel
+    }
 
     private val _query = MutableStateFlow("")
     val query: StateFlow<String> = _query.asStateFlow()

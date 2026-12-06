@@ -28,6 +28,9 @@ import org.meshtastic.core.repository.LockdownPassphraseStore
 import org.meshtastic.core.repository.SecurityKeyBackupStore
 import org.meshtastic.core.repository.StoredPassphrase
 import org.meshtastic.core.repository.StoredSecurityKeys
+import org.meshtastic.feature.map.hud.CameraPoseProvider
+import org.meshtastic.feature.map.hud.CameraPoseState
+import org.meshtastic.feature.map.hud.PhonePressureProvider
 
 // No-op implementations for platform interfaces a browser has no counterpart for, shaped like desktop's stubs.
 
@@ -77,6 +80,14 @@ class NoopLockdownPassphraseStore : LockdownPassphraseStore {
 
 class NoopLocaleChangeNotifier : LocaleChangeNotifier {
     override val localeChanges: Flow<Unit> = emptyFlow()
+}
+
+class NoopCameraPoseProvider : CameraPoseProvider {
+    override fun poseUpdates(): Flow<CameraPoseState> = flowOf(CameraPoseState(hasSensor = false))
+}
+
+class NoopPhonePressureProvider : PhonePressureProvider {
+    override fun pressureUpdates(): Flow<Float> = emptyFlow()
 }
 
 // endregion

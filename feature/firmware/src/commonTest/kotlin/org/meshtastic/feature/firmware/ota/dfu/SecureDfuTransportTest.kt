@@ -109,6 +109,22 @@ class SecureDfuTransportTest {
     }
 
     @Test
+    fun `close disconnects the DFU link`() = runTest {
+        val connection = FakeBleConnection()
+        val transport =
+            SecureDfuTransport(
+                scanner = FakeBleScanner(),
+                connectionFactory = FakeBleConnectionFactory(connection),
+                address = address,
+                dispatcher = kotlinx.coroutines.Dispatchers.Unconfined,
+            )
+
+        transport.close()
+
+        assertEquals(1, connection.disconnectCalls)
+    }
+
+    @Test
     fun `connectToDfuMode succeeds using shared BleService observation`() = runTest {
         val scanner = FakeBleScanner()
         val connection = FakeBleConnection()
@@ -629,9 +645,6 @@ class SecureDfuTransportTest {
     ) : BleConnection {
         override val device: BleDevice?
             get() = delegate.device
-
-        override val deviceFlow: StateFlow<BleDevice?>
-            get() = delegate.deviceFlow
 
         override val connectionState: StateFlow<BleConnectionState>
             get() = delegate.connectionState

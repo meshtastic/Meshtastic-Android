@@ -16,13 +16,16 @@
  */
 package org.meshtastic.core.network
 
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.withContext
-import org.koin.core.annotation.Single
 import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.model.NetworkDeviceLink
 import org.meshtastic.core.network.service.ApiService
 
-@Single
+@SingleIn(AppScope::class)
+@Inject
 class DeviceLinksRemoteDataSource(private val apiService: ApiService, private val dispatchers: CoroutineDispatchers) {
     suspend fun getDeviceLinks(): List<NetworkDeviceLink> =
         withContext(dispatchers.io) { apiService.getDeviceLinks().links }

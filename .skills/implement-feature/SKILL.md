@@ -29,11 +29,11 @@ A step-by-step workflow for implementing a new feature in the Meshtastic-Android
 ### 4. Wire Navigation & DI
 - Define typed route objects in `core:navigation`.
 - Export the navigation graph as an extension function on `EntryProviderScope<NavKey>` in `commonMain` (e.g., `fun EntryProviderScope<NavKey>.myFeatureGraph()`).
-- Add the required DI bindings via Koin Annotations (`@Factory`, `@Single`, `@KoinViewModel`) in `commonMain`.
-- **CRITICAL:** Ensure the module is registered in the DI roots (`AppKoinModule.kt`, `DesktopKoinModule.kt`, and `WebKoinModule.kt` for a module with a web target), is a dependency of `:appShell`, and has its graph called from `sharedNavGraph` in `appShell`'s `MeshtasticMainScreen.kt`.
+- Add the required DI bindings via Metro annotations (`@Inject`, `@SingleIn(AppScope::class) @ContributesBinding(AppScope::class)`, `@ViewModelKey @ContributesIntoMap(AppScope::class, binding<ViewModel>())`) in `commonMain`.
+- **CRITICAL:** Ensure the module is a dependency of `:appShell` (and of `:webApp` for a module with a web target) so each host's `@DependencyGraph` aggregates its contributions, and has its graph called from `sharedNavGraph` in `appShell`'s `MeshtasticMainScreen.kt`.
 
 ### 5. Validate Platform Separation
-- If you need a platform-specific API (like camera or specific mapping SDK), define an interface in `commonMain`, implement it in the host shell, and inject it via `CompositionLocal` or Koin.
+- If you need a platform-specific API (like camera or specific mapping SDK), define an interface in `commonMain`, implement it in the host shell, and inject it via `CompositionLocal` or a contributed Metro binding.
 
 ### 6. Verify Locally
 - Run the baseline checks (see `testing-ci` skill):

@@ -17,15 +17,17 @@
 package org.meshtastic.feature.settings
 
 import androidx.lifecycle.ViewModel
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesIntoMap
+import dev.zacsweers.metro.binding
+import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import okio.BufferedSink
-import org.koin.core.annotation.KoinViewModel
 import org.meshtastic.core.common.BuildConfigProvider
 import org.meshtastic.core.common.database.DatabaseManager
 import org.meshtastic.core.common.state.HiddenFeaturesUnlock
@@ -35,7 +37,6 @@ import org.meshtastic.core.domain.usecase.settings.ExportDataUseCase
 import org.meshtastic.core.domain.usecase.settings.ExportNodeDatabaseUseCase
 import org.meshtastic.core.domain.usecase.settings.IsOtaCapableUseCase
 import org.meshtastic.core.domain.usecase.settings.SetMeshLogSettingsUseCase
-import org.meshtastic.core.model.ConnectionState
 import org.meshtastic.core.model.MyNodeInfo
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.NodeListDensity
@@ -49,13 +50,15 @@ import org.meshtastic.core.repository.UiPrefs
 import org.meshtastic.core.ui.viewmodel.safeLaunch
 import org.meshtastic.core.ui.viewmodel.stateInWhileSubscribed
 import org.meshtastic.proto.LocalConfig
+import org.meshtastic.sdk.ConnectionState
 
-@KoinViewModel
+@ViewModelKey
+@ContributesIntoMap(AppScope::class, binding<ViewModel>())
 @Suppress("LongParameterList", "TooManyFunctions")
 class SettingsViewModel(
     radioConfigRepository: RadioConfigRepository,
     private val radioController: RadioController,
-    private val nodeRepository: NodeRepository,
+    nodeRepository: NodeRepository,
     private val uiPrefs: UiPrefs,
     private val buildConfigProvider: BuildConfigProvider,
     private val databaseManager: DatabaseManager,
@@ -64,7 +67,7 @@ class SettingsViewModel(
     private val setMeshLogSettingsUseCase: SetMeshLogSettingsUseCase,
     private val exportDataUseCase: ExportDataUseCase,
     private val exportNodeDatabaseUseCase: ExportNodeDatabaseUseCase,
-    private val isOtaCapableUseCase: IsOtaCapableUseCase,
+    isOtaCapableUseCase: IsOtaCapableUseCase,
     private val fileService: FileService,
     private val hiddenFeaturesUnlock: HiddenFeaturesUnlock,
 ) : ViewModel() {
@@ -140,20 +143,20 @@ class SettingsViewModel(
     fun setNewWaypointsEnabled(enabled: Boolean) = notificationPrefs.setNewWaypointsEnabled(enabled)
 
     // MeshLog retention period (bounded by MeshLogPrefsImpl constants)
-    private val _meshLogRetentionDays = MutableStateFlow(meshLogPrefs.retentionDays.value)
-    val meshLogRetentionDays: StateFlow<Int> = _meshLogRetentionDays.asStateFlow()
+    val meshLogRetentionDays: StateFlow<Int>
+        field: MutableStateFlow<Int> = MutableStateFlow(meshLogPrefs.retentionDays.value)
 
-    private val _meshLogLoggingEnabled = MutableStateFlow(meshLogPrefs.loggingEnabled.value)
-    val meshLogLoggingEnabled: StateFlow<Boolean> = _meshLogLoggingEnabled.asStateFlow()
+    val meshLogLoggingEnabled: StateFlow<Boolean>
+        field: MutableStateFlow<Boolean> = MutableStateFlow(meshLogPrefs.loggingEnabled.value)
 
     fun setMeshLogRetentionDays(days: Int) {
         setMeshLogSettingsUseCase.setRetentionDays(days)
-        _meshLogRetentionDays.value = days.coerceIn(MeshLogPrefs.MIN_RETENTION_DAYS, MeshLogPrefs.MAX_RETENTION_DAYS)
+        meshLogRetentionDays.value = days.coerceIn(MeshLogPrefs.MIN_RETENTION_DAYS, MeshLogPrefs.MAX_RETENTION_DAYS)
     }
 
     fun setMeshLogLoggingEnabled(enabled: Boolean) {
         setMeshLogSettingsUseCase.setLoggingEnabled(enabled)
-        _meshLogLoggingEnabled.value = enabled
+        meshLogLoggingEnabled.value = enabled
     }
 
     fun setProvideLocation(value: Boolean) {

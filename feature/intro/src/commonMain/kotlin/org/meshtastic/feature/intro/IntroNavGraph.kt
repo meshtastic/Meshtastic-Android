@@ -28,6 +28,7 @@ internal fun EntryProviderScope<NavKey>.introGraph(
     backStack: NavBackStack<NavKey>,
     viewModel: IntroViewModel,
     onDone: () -> Unit,
+    tvMode: Boolean = false,
 ) {
     fun navigateToNext(current: NavKey, permissions: IntroPermissions, permissionsGranted: Boolean = true) {
         val next =
@@ -37,6 +38,7 @@ internal fun EntryProviderScope<NavKey>.introGraph(
                 bluetoothRequiresLocation = permissions.bluetoothRequiresLocation,
                 bluetoothSupported = permissions.bluetoothSupported,
                 criticalAlertsConfigurable = permissions.criticalAlertsConfigurable,
+                tvMode = tvMode,
             )
         if (next != null) {
             backStack.add(next)

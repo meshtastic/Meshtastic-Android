@@ -380,7 +380,7 @@ class DatabaseManagerShutdownTest : DatabaseManagerTestFixture() {
     fun flowPoolRecoveryResumesAfterTheRateWindowClears() = runTest(testDispatcher) {
         manager.switchActiveDatabase("addrA")
         repeat(MAX_FLOW_POOL_RECOVERIES_PER_WINDOW + 1) {
-            runCatching {
+            val _ = runCatching {
                 manager
                     .observeCurrentDb {
                         flow {

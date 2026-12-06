@@ -29,14 +29,4 @@ class CommonUtilsTest {
         assertEquals(-1, bytes[1]) // 0xFF as signed byte
         assertEquals(-128, bytes[2].toInt()) // 0x80 as signed byte
     }
-
-    @Test
-    fun testXorHash() {
-        val data = byteArrayOfInts(0x01, 0x02, 0x03)
-        assertEquals(0 xor 1 xor 2 xor 3, xorHash(data))
-
-        val data2 = byteArrayOfInts(0xFF, 0xFF)
-        assertEquals(0xFF xor 0xFF, xorHash(data2))
-        assertEquals(0, xorHash(data2))
-    }
 }

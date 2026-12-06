@@ -19,22 +19,22 @@ package org.meshtastic.feature.map.maplibre.component
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import kotlinx.coroutines.launch
+import dev.zacsweers.metrox.viewmodel.metroViewModel
 import org.jetbrains.compose.resources.stringResource
-import org.koin.compose.koinInject
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.manage_custom_tile_sources
 import org.meshtastic.feature.map.component.CustomTileProviderManager
-import org.meshtastic.feature.map.tiles.CustomTileProviderRepository
+import org.meshtastic.feature.map.tiles.BasemapViewModel
 
 /**
  * The basemap menu's entry for editing custom raster tile sources.
@@ -47,10 +47,12 @@ import org.meshtastic.feature.map.tiles.CustomTileProviderRepository
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun CustomTileSourcesMenuItem(modifier: Modifier = Modifier, onAddLocalMbTiles: (() -> Unit)? = null) {
-    val repository: CustomTileProviderRepository = koinInject()
-    val scope = rememberCoroutineScope()
-    val providers by repository.getCustomTileProviders().collectAsStateWithLifecycle(emptyList())
+fun CustomTileSourcesMenuItem(
+    modifier: Modifier = Modifier,
+    viewModel: BasemapViewModel = metroViewModel(),
+    onAddLocalMbTiles: (() -> Unit)? = null,
+) {
+    val providers by viewModel.customTileProviders.collectAsStateWithLifecycle()
 
     var sheetVisible by remember { mutableStateOf(false) }
 
@@ -61,12 +63,19 @@ fun CustomTileSourcesMenuItem(modifier: Modifier = Modifier, onAddLocalMbTiles: 
     )
 
     if (sheetVisible) {
-        ModalBottomSheet(onDismissRequest = { sheetVisible = false }) {
+        ModalBottomSheet(
+            onDismissRequest = { sheetVisible = false },
+            sheetState =
+            rememberBottomSheetState(
+                initialValue = SheetValue.Hidden,
+                enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+            ),
+        ) {
             CustomTileProviderManager(
                 providers = providers,
-                onAdd = { config -> scope.launch { repository.addCustomTileProvider(config) } },
-                onUpdate = { config -> scope.launch { repository.updateCustomTileProvider(config) } },
-                onDelete = { id -> scope.launch { repository.deleteCustomTileProvider(id) } },
+                onAdd = viewModel::addCustomTileProvider,
+                onUpdate = viewModel::updateCustomTileProvider,
+                onDelete = viewModel::deleteCustomTileProvider,
                 onAddLocalMbTiles = onAddLocalMbTiles,
             )
         }

@@ -18,8 +18,11 @@ package org.meshtastic.feature.firmware
 
 import org.meshtastic.core.common.util.CommonUri
 import org.meshtastic.core.model.DeviceHardware
+import org.meshtastic.core.model.DeviceVersion
+import org.meshtastic.core.model.FirmwareRelease
 import org.meshtastic.core.model.MaintenanceUf2Manifest
 import org.meshtastic.core.model.SoftDeviceVariant
+import org.meshtastic.core.model.asDeviceVersion
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.UiText
 import org.meshtastic.core.resources.firmware_maintenance_data_unavailable
@@ -219,21 +222,48 @@ internal fun usbMaintenanceGate(
     )
 }
 
+/** A BLE bootloader upgrade: the package it installs and the release it puts back, which the upgrade erases. */
+data class BleBootloaderOffer(val asset: BootloaderDfuZip, val reinstall: FirmwareRelease)
+
 /**
- * The package a BLE bootloader upgrade would install, or `null` when none is offered: only an nRF52 node on BLE, with a
- * release selected to reinstall, whose `DeviceMetadata.bootloader_version` reports a bootloader older than the latest.
- * A node that reports no version gets no BLE offer; USB still serves it.
+ * The BLE bootloader upgrade offered, or `null`: only an nRF52 node on BLE with a release to put back, whose
+ * `DeviceMetadata.bootloader_version` is older than the latest or not reported. Firmware that predates the field
+ * reports none; the bootloader's own version is then read in DFU mode, and nothing is written if it is current.
  */
 internal fun bleBootloaderUpgradeFor(
     manifest: MaintenanceUf2Manifest,
     hardware: DeviceHardware,
     updateMethod: FirmwareUpdateMethod,
-    hasRelease: Boolean,
+    reinstall: FirmwareRelease?,
     bootloader: BootloaderStatus?,
-): BootloaderDfuZip? {
-    val outdated = bootloader != null && bootloader.latest != null && !bootloader.isCurrent
-    if (updateMethod !is FirmwareUpdateMethod.Ble || !hardware.isNrf52Arc || !hasRelease || !outdated) return null
-    return bootloaderDfuZipFor(manifest, hardware.effectiveTarget, hardware.softDeviceVariant)
+): BleBootloaderOffer? {
+    val mayBeOutdated = bootloader == null || (bootloader.latest != null && !bootloader.isCurrent)
+    if (updateMethod !is FirmwareUpdateMethod.Ble || !hardware.isNrf52Arc || reinstall == null || !mayBeOutdated) {
+        return null
+    }
+    return bootloaderDfuZipFor(manifest, hardware.effectiveTarget, hardware.softDeviceVariant)?.let {
+        BleBootloaderOffer(it, reinstall)
+    }
+}
+
+/**
+ * The release a BLE bootloader upgrade puts back: the one the node runs when it is listed, else the newest stable that
+ * is not older, else the alpha when it is not older. A nightly only when it is the running build. `null` when none
+ * fits, so the node is never moved to older firmware.
+ */
+internal fun bleBootloaderReinstall(
+    running: String?,
+    stable: FirmwareRelease?,
+    alpha: FirmwareRelease?,
+    nightly: FirmwareRelease?,
+): FirmwareRelease? {
+    val runningVersion = running?.let(::DeviceVersion)?.takeIf { it.isValid }
+    return listOfNotNull(stable, alpha, nightly).firstOrNull { running != null && it.reportedVersion() == running }
+        ?: if (runningVersion == null) {
+            stable
+        } else {
+            listOfNotNull(stable, alpha).firstOrNull { it.asDeviceVersion() >= runningVersion }
+        }
 }
 
 /**

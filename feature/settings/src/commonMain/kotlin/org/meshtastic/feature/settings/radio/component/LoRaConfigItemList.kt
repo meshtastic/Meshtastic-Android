@@ -32,6 +32,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.zacsweers.metrox.viewmodel.metroViewModel
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.common.util.NumberFormatter
 import org.meshtastic.core.model.Capabilities
@@ -40,9 +41,9 @@ import org.meshtastic.core.model.ChannelOption
 import org.meshtastic.core.model.RegionInfo
 import org.meshtastic.core.model.RegionPresetConstraint
 import org.meshtastic.core.model.constraintFor
+import org.meshtastic.core.model.frequencyPlan
 import org.meshtastic.core.model.isLegalInRegionWithoutMap
 import org.meshtastic.core.model.normalizeCodingRateOverride
-import org.meshtastic.core.model.numChannels
 import org.meshtastic.core.model.presetForRegionChange
 import org.meshtastic.core.model.schemaLabelRes
 import org.meshtastic.core.resources.Res
@@ -93,6 +94,7 @@ import org.meshtastic.core.ui.component.SignedIntegerEditTextPreference
 import org.meshtastic.core.ui.component.SwitchPreference
 import org.meshtastic.core.ui.component.TitledCard
 import org.meshtastic.core.ui.util.formatFrequencyMhz
+import org.meshtastic.core.ui.viewmodel.TransparentModeViewModel
 import org.meshtastic.feature.settings.navigation.ConfigRoute
 import org.meshtastic.feature.settings.radio.RadioConfigViewModel
 import org.meshtastic.feature.settings.search.SettingsSearchCatalog
@@ -168,7 +170,11 @@ internal fun regionLabels(): Map<RegionCode, String> =
     RegionCode.entries.mapNotNull { region -> region.schemaLabelRes()?.let { region to stringResource(it) } }.toMap()
 
 @Composable
-fun LoRaConfigScreen(viewModel: RadioConfigViewModel, onBack: () -> Unit) {
+fun LoRaConfigScreen(
+    viewModel: RadioConfigViewModel,
+    onBack: () -> Unit,
+    transparentModeViewModel: TransparentModeViewModel = metroViewModel(),
+) {
     val state by viewModel.radioConfigState.collectAsStateWithLifecycle()
     val loraConfig = state.radioConfig.lora ?: Config.LoRaConfig.Builder().build()
     val primarySettings = state.channelList.getOrNull(0)
@@ -221,8 +227,13 @@ fun LoRaConfigScreen(viewModel: RadioConfigViewModel, onBack: () -> Unit) {
         showConnectPrompt = state.connectPromptVisible,
         onDismissPacketResponse = viewModel::clearPacketResponse,
         onSave = {
-            val config = Config.Builder().also { wb -> wb.lora = it.withCodingRateOverrideFor(capabilities) }.build()
-            viewModel.setConfig(config)
+            saveLora(
+                viewModel = viewModel,
+                transparentMode = transparentModeViewModel.asLoraSaveTransparentMode(),
+                isLocal = state.isLocal,
+                reported = loraConfig,
+                saved = it.withCodingRateOverrideFor(capabilities),
+            )
         },
     ) {
         fieldItem(cards[0]) {
@@ -426,7 +437,7 @@ fun LoRaConfigScreen(viewModel: RadioConfigViewModel, onBack: () -> Unit) {
                     if (isFocusedSlot || formState.value.channel_num != 0) {
                         formState.value.channel_num
                     } else {
-                        primaryChannel.channelNum
+                        primaryChannel.frequencyPlan.slot ?: 0
                     },
                     enabled = state.connected,
                     keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
@@ -459,7 +470,7 @@ fun LoRaConfigScreen(viewModel: RadioConfigViewModel, onBack: () -> Unit) {
                 HorizontalDivider()
                 FrequencyOverridePreference(
                     overrideFrequency = formState.value.override_frequency,
-                    autoFrequency = primaryChannel.radioFreq,
+                    autoFrequency = primaryChannel.frequencyPlan.frequencyMHz ?: 0f,
                     enabled = state.connected,
                     focusManager = focusManager,
                     onValueChange = {
@@ -492,6 +503,7 @@ fun LoRaConfigScreen(viewModel: RadioConfigViewModel, onBack: () -> Unit) {
                         containerColor = CardDefaults.cardColors().containerColor,
                     )
                 }
+                TransparentModeRow(isLocal = state.isLocal, connected = state.connected, formState = formState)
             }
         }
     }
@@ -562,7 +574,7 @@ internal fun Config.LoRaConfig.withCodingRateOverrideFor(capabilities: Capabilit
     if (capabilities.supportsCodingRateOverride) normalizeCodingRateOverride() else this
 
 internal fun Config.LoRaConfig.withChannelSlotFor(slot: Int, capabilities: Capabilities): Config.LoRaConfig =
-    if (slot in 0..numChannels(capabilities.supportsJpAribSlotGrid)) {
+    if (slot in 0..frequencyPlan(jpAribGrid = capabilities.supportsJpAribSlotGrid).numChannels) {
         newBuilder().also { wb -> wb.channel_num = slot }.build()
     } else {
         this

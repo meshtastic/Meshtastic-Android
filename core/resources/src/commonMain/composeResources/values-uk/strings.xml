@@ -181,6 +181,7 @@
     <string name="connected_sleeping">Підключено до радіомодуля, але він в режимі сну</string>
     <string name="connecting">Під’єднання</string>
     <!-- CONNECTION -->
+    <string name="connection_failed">З'єднання неможливе</string>
     <string name="connection_status">Поточні з'єднання:</string>
     <string name="connections">Підключення</string>
     <string name="contrast">Контраст</string>
@@ -210,7 +211,6 @@
     <string name="debug_filter_add">Додати фільтр</string>
     <string name="debug_filter_add_custom">Додати свій фільтр</string>
     <string name="debug_filter_clear">Очистити всі фільтри</string>
-    <string name="debug_filter_included">Фільтр включено</string>
     <string name="debug_filter_preset_title">Готові фільтри</string>
     <string name="debug_filters">Фільтри</string>
     <string name="debug_logcat_refresh">Оновити</string>
@@ -284,7 +284,6 @@
     <string name="discovery_stat_direct">Прямий</string>
     <string name="discovery_stat_messages">Повідомлення</string>
     <string name="discovery_stat_online_total_nodes">Онлайн / Всього вузлів</string>
-    <string name="discovery_stat_selected">Вибраний</string>
     <string name="discovery_stat_status">Статус</string>
     <string name="discovery_stop_scan">Зупинити сканування</string>
     <string name="discovery_time_remaining">%1$s залишилось</string>
@@ -321,6 +320,8 @@
     <string name="download">Завантажити</string>
     <string name="duplicated_public_key_title">Виявлено дублікат публічного ключа</string>
     <!-- DURATION -->
+    <string name="duration_value_label_milliseconds">Мілісекунди</string>
+    <string name="duration_value_label_seconds">Секунд</string>
     <string name="dynamic">Динамічна</string>
     <string name="easily_set_up_private_mesh_networks">Легко налаштовуйте приватні mesh-мережі для безпечного та надійного зв'язку у віддалених районах.</string>
     <string name="edit">Редагувати</string>
@@ -486,6 +487,8 @@
     <string name="key_verification_final_title">Перевірку ключа завершено</string>
     <string name="key_verification_request_title">Запит ключа верифікації</string>
     <string name="key_verification_title">Ключ верифікації</string>
+    <!-- LABEL -->
+    <string name="label_print_print">Видрукувати</string>
     <string name="last_heard_filter_label">Фільтрувати за часом останньої активності:%1$s</string>
     <string name="last_position_update">Останнє оновлення позиції</string>
     <string name="latest_alpha_firmware">Остання альфа</string>
@@ -600,6 +603,7 @@
     <string name="mesh_beacon_region_label">Регіон</string>
     <string name="mesh_beacon_target_channel_index">Канал</string>
     <string name="mesh_beacon_target_default">За замовчуванням</string>
+    <string name="mesh_beacon_target_frequency_slot">Слот</string>
     <!-- MESHTASTIC -->
     <string name="meshtastic">Meshtastic</string>
     <string name="meshtastic_alerts_notifications">Сповіщення про тривоги</string>
@@ -903,6 +907,7 @@
     <string name="request_local_stats">Локальна статистика</string>
     <string name="request_metadata">Метадані</string>
     <string name="request_pax_metrics">Показники Pax</string>
+    <string name="request_position">Запитати позицію</string>
     <string name="request_power_metrics">Показники живлення</string>
     <string name="request_telemetry">Запросити телеметрію</string>
     <string name="requesting_from">Запит %1$s з %2$s</string>
@@ -1070,6 +1075,7 @@
     <!-- TRAFFIC -->
     <string name="translate">Перекласти</string>
     <!-- TRANSLATION -->
+    <!-- TRANSPARENT -->
     <!-- TRANSPORT -->
     <string name="transport_api">API</string>
     <string name="transport_ble">BLE</string>

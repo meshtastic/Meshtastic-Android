@@ -21,7 +21,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -37,7 +36,6 @@ import org.meshtastic.core.resources.schema_paxcounter_paxcounter_update_interva
 import org.meshtastic.core.resources.schema_paxcounter_paxcounter_update_interval_description
 import org.meshtastic.core.resources.schema_paxcounter_wifi_threshold
 import org.meshtastic.core.resources.schema_paxcounter_wifi_threshold_description
-import org.meshtastic.core.ui.component.DropDownPreference
 import org.meshtastic.core.ui.component.SignedIntegerEditTextPreference
 import org.meshtastic.core.ui.component.SwitchPreference
 import org.meshtastic.core.ui.component.TitledCard
@@ -47,9 +45,9 @@ import org.meshtastic.feature.settings.radio.RebootBehavior
 import org.meshtastic.feature.settings.search.SettingsSearchCatalog
 import org.meshtastic.feature.settings.util.IntervalConfiguration
 import org.meshtastic.feature.settings.util.fieldTitle
-import org.meshtastic.feature.settings.util.toDisplayString
 import org.meshtastic.proto.ModuleConfig
 import org.meshtastic.proto.ble_threshold
+import org.meshtastic.proto.paxcounter_update_interval
 import org.meshtastic.proto.wifi_threshold
 
 @Composable
@@ -92,17 +90,16 @@ private fun PaxcounterSettings(formState: ConfigState<ModuleConfig.PaxcounterCon
             containerColor = CardDefaults.cardColors().containerColor,
         )
         HorizontalDivider()
-        val items = remember { IntervalConfiguration.PAX_COUNTER.allowedIntervals }
-        DropDownPreference(
+        IntervalPreference(
             title = stringResource(Res.string.schema_paxcounter_paxcounter_update_interval),
             modifier = Modifier.settingsField(Res.string.schema_paxcounter_paxcounter_update_interval),
             summary = stringResource(Res.string.schema_paxcounter_paxcounter_update_interval_description),
-            selectedItem = (formState.value.paxcounter_update_interval).toLong(),
+            selectedValue = formState.value.paxcounter_update_interval,
+            configuration = IntervalConfiguration.PAX_COUNTER,
+            metadata = ModuleConfig.PaxcounterConfig.paxcounter_update_interval,
             enabled = enabled,
-            items = items.map { it.value to it.toDisplayString() },
-            onItemSelected = {
-                formState.value =
-                    formState.value.newBuilder().also { wb -> wb.paxcounter_update_interval = it.toInt() }.build()
+            onValueSelect = {
+                formState.value = formState.value.newBuilder().also { wb -> wb.paxcounter_update_interval = it }.build()
             },
         )
         HorizontalDivider()

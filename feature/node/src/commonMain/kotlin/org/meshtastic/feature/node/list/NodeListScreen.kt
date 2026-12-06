@@ -17,7 +17,6 @@
 package org.meshtastic.feature.node.list
 
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
@@ -36,7 +35,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -63,7 +62,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
-import org.meshtastic.core.model.ConnectionState
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.NodeListDensity
 import org.meshtastic.core.model.excludes
@@ -89,6 +87,8 @@ import org.meshtastic.core.ui.component.NodeItem
 import org.meshtastic.core.ui.component.NodeItemCompact
 import org.meshtastic.core.ui.component.ScrollToTopEvent
 import org.meshtastic.core.ui.component.ShareContactDialog
+import org.meshtastic.core.ui.component.collapseThen
+import org.meshtastic.core.ui.component.rememberMeshtasticSearchBarState
 import org.meshtastic.core.ui.component.smartScrollToTop
 import org.meshtastic.core.ui.icon.BarChart
 import org.meshtastic.core.ui.icon.Info
@@ -97,7 +97,9 @@ import org.meshtastic.core.ui.icon.NoDevice
 import org.meshtastic.core.ui.icon.Nodes
 import org.meshtastic.core.ui.icon.SignalOff
 import org.meshtastic.core.ui.theme.StatusColors.StatusOrange
+import org.meshtastic.core.ui.util.LocalTvMode
 import org.meshtastic.core.ui.util.parseDeepLinkOrInvalid
+import org.meshtastic.core.ui.util.rememberTvListEntryFocus
 import org.meshtastic.feature.node.component.DisplayNameDialog
 import org.meshtastic.feature.node.component.LocalNodeContextMenu
 import org.meshtastic.feature.node.component.NodeContextMenu
@@ -107,6 +109,7 @@ import org.meshtastic.feature.node.component.NodeFilterToggles
 import org.meshtastic.feature.node.component.NodeHopHistogramSheet
 import org.meshtastic.feature.node.component.NodeListHelp
 import org.meshtastic.proto.ExcludedModules
+import org.meshtastic.sdk.ConnectionState
 
 internal fun ownNodeMenuItems(node: Node, ourNode: Node?, connectionState: ConnectionState): OwnNodeMenuItems {
     val connected = node.num == ourNode?.num && connectionState == ConnectionState.Connected
@@ -134,7 +137,7 @@ internal data class OwnNodeMenuItems(val updateStatus: Boolean, val editName: Bo
 }
 
 @Suppress("LongMethod", "CyclomaticComplexMethod")
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NodeListScreen(
     navigateToNodeDetails: (Int) -> Unit,
@@ -152,6 +155,9 @@ fun NodeListScreen(
 ) {
     val showToast = org.meshtastic.core.ui.util.rememberShowToastResource()
     val scope = rememberCoroutineScope()
+    // Rows also render in the search overlay, so anything that leaves the list collapses the bar first.
+    val searchBarState = rememberMeshtasticSearchBarState()
+    val leaveList: (() -> Unit) -> Unit = { action -> searchBarState.collapseThen(scope, action) }
     val state by viewModel.nodesUiState.collectAsStateWithLifecycle()
     val lastTracerouteTime by viewModel.lastTracerouteTime.collectAsStateWithLifecycle()
 
@@ -217,6 +223,9 @@ fun NodeListScreen(
 
     // One row renderer, used by the list itself and by the search bar's expanded results, so the two can never drift.
     // It stays a LazyItemScope lambda rather than a composable of its own because animateItem() needs that receiver.
+    // On a TV, the screen opens on its first node rather than the filter field in the list's sticky header.
+    val firstRowFocus = rememberTvListEntryFocus()
+    val firstNodeNum = nodes.firstOrNull()?.num
     val nodeRow: @Composable LazyItemScope.(Node) -> Unit = { node ->
         var expanded by remember { mutableStateOf(false) }
         var showDisplayNameDialog by remember { mutableStateOf(false) }
@@ -229,7 +238,11 @@ fun NodeListScreen(
             )
         }
 
-        Box(modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
+        Box(
+            modifier =
+            Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                .then(if (node.num == firstNodeNum) firstRowFocus else Modifier),
+        ) {
             val isThisNode = node.num == ourNode?.num
             val ownItems = ownNodeMenuItems(node, ourNode, connectionState)
             // Our own node only earns a long press while it has something to offer, or it opens an empty menu.
@@ -250,7 +263,7 @@ fun NodeListScreen(
                         thatNode = node,
                         distanceUnits = state.distanceUnits,
                         tempInFahrenheit = state.tempInFahrenheit,
-                        onClick = { navigateToNodeDetails(node.num) },
+                        onClick = { leaveList { navigateToNodeDetails(node.num) } },
                         onLongClick = longClick,
                         connectionState = connectionState,
                         deviceType = deviceType,
@@ -265,7 +278,7 @@ fun NodeListScreen(
                         thisNode = ourNode,
                         thatNode = node,
                         distanceUnits = state.distanceUnits,
-                        onClick = { navigateToNodeDetails(node.num) },
+                        onClick = { leaveList { navigateToNodeDetails(node.num) } },
                         onLongClick = longClick,
                         isActive = isActive,
                         showPower = showPower,
@@ -285,8 +298,8 @@ fun NodeListScreen(
                 LocalNodeContextMenu(
                     expanded = expanded && ownItems.any,
                     onDismiss = { expanded = false },
-                    onUpdateStatus = onEditStatusMessage.takeIf { ownItems.updateStatus },
-                    onEditName = onEditName.takeIf { ownItems.editName },
+                    onUpdateStatus = { leaveList(onEditStatusMessage) }.takeIf { ownItems.updateStatus },
+                    onEditName = { leaveList(onEditName) }.takeIf { ownItems.editName },
                     onShareContact = { showShareContact = true }.takeIf { ownItems.shareContact },
                 )
             } else {
@@ -298,15 +311,15 @@ fun NodeListScreen(
                     onMute = { viewModel.muteNode(node) },
                     onMessage = {
                         val route = viewModel.getDirectMessageRoute(node)
-                        navigateToMessages(route)
+                        leaveList { navigateToMessages(route) }
                     },
                     onTraceRoute = { viewModel.traceRoute(node) },
                     lastTracerouteTime = lastTracerouteTime,
                     onIgnore = { viewModel.ignoreNode(node) },
                     onRemove = { viewModel.removeNodes(listOf(node)) },
                     onDismiss = { expanded = false },
-                    onOpenMeshView = { navigateToMeshView(node.num) },
-                    onOpenCompass = { navigateToCompass(node.num) },
+                    onOpenMeshView = { leaveList { navigateToMeshView(node.num) } },
+                    onOpenCompass = { leaveList { navigateToCompass(node.num) } },
                     onSetDisplayName = { showDisplayNameDialog = true },
                 )
             }
@@ -359,11 +372,17 @@ fun NodeListScreen(
             )
         },
     ) { contentPadding ->
-        Box(modifier = Modifier.fillMaxSize().padding(contentPadding).focusable()) {
+        // On a TV this catch-all focus target would swallow the D-pad before it reaches a node row.
+        val listFocus = if (LocalTvMode.current) Modifier else Modifier.focusable()
+        Box(modifier = Modifier.fillMaxSize().padding(contentPadding).then(listFocus)) {
             LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
                 stickyHeader {
                     val animatedAlpha by
-                        animateFloatAsState(targetValue = if (!isScrollInProgress) 1.0f else 0f, label = "alpha")
+                        animateFloatAsState(
+                            targetValue = if (!isScrollInProgress) 1.0f else 0f,
+                            animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+                            label = "alpha",
+                        )
                     Column(
                         modifier =
                         Modifier.fillMaxWidth()
@@ -391,6 +410,7 @@ fun NodeListScreen(
                             currentSortOption = state.sort,
                             onSortSelect = viewModel::setSortOption,
                             modifier = Modifier.fillMaxWidth(),
+                            searchBarState = searchBarState,
                             searchResults = {
                                 // The full-screen expanded bar hides the sticky header's counts.
                                 LazyColumn(modifier = Modifier.fillMaxSize()) {
@@ -516,10 +536,7 @@ private fun UnheardNodesBanner(
 
     if (count == 0 || removing) return
 
-    Card(
-        modifier = modifier,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest),
-    ) {
+    Card(modifier = modifier) {
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Icon(

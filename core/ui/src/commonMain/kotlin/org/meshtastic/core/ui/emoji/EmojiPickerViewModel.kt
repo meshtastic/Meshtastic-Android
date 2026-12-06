@@ -19,16 +19,20 @@ package org.meshtastic.core.ui.emoji
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import co.touchlab.kermit.Logger
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesIntoMap
+import dev.zacsweers.metro.binding
+import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.MissingResourceException
-import org.koin.core.annotation.KoinViewModel
 import org.meshtastic.core.repository.CustomEmojiPrefs
 
-@KoinViewModel
-internal class EmojiPickerViewModel(
+@ViewModelKey
+@ContributesIntoMap(AppScope::class, binding<ViewModel>())
+class EmojiPickerViewModel(
     private val customEmojiPrefs: CustomEmojiPrefs,
     private val emojiRepository: EmojiRepository,
 ) : ViewModel() {

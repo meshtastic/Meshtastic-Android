@@ -20,8 +20,11 @@ import org.meshtastic.proto.Config
 import org.meshtastic.proto.FieldMetadata
 import org.meshtastic.proto.FieldMetadataRegistry
 import org.meshtastic.proto.ModuleConfig
+import org.meshtastic.proto.broadcast_interval_secs
 import org.meshtastic.proto.current
 import org.meshtastic.proto.hop_limit
+import org.meshtastic.proto.node_info_broadcast_secs
+import org.meshtastic.proto.publish_interval_secs
 import org.meshtastic.proto.red
 import org.meshtastic.proto.spread_factor
 import org.meshtastic.proto.tx_power
@@ -83,5 +86,26 @@ class FieldMetadataBoundsTest {
     @Test
     fun companionAccessor_isTheRegistryEntry() {
         assertEquals(FieldMetadataRegistry.get("meshtastic.Config.LoRaConfig", 8), Config.LoRaConfig.hop_limit)
+    }
+
+    @Test
+    fun oneSidedMinBounds_readFromRegistryForDurationFields() {
+        assertEquals(3600, Config.DeviceConfig.node_info_broadcast_secs.minIntValue)
+        assertNull(Config.DeviceConfig.node_info_broadcast_secs.maxIntValue)
+
+        assertEquals(3600, ModuleConfig.MapReportSettings.publish_interval_secs.minIntValue)
+        assertNull(ModuleConfig.MapReportSettings.publish_interval_secs.maxIntValue)
+
+        assertEquals(3600, ModuleConfig.MeshBeaconConfig.broadcast_interval_secs.minIntValue)
+        assertNull(ModuleConfig.MeshBeaconConfig.broadcast_interval_secs.maxIntValue)
+    }
+
+    @Test
+    fun oneSidedBounds_roundInwardAndHandleDomainLimits() {
+        assertEquals(2, FieldMetadata.Builder().min_value(1.5).build().minIntValue)
+        assertEquals(2, FieldMetadata.Builder().max_value(2.5).build().maxIntValue)
+        assertNull(FieldMetadata.Builder().min_value(1e18).build().minIntValue)
+        assertNull(FieldMetadata.Builder().max_value(-1e18).build().maxIntValue)
+        assertEquals(Int.MAX_VALUE, FieldMetadata.Builder().max_value(4294967295.0).build().maxIntValue)
     }
 }

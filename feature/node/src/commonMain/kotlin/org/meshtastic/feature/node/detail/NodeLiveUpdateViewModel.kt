@@ -17,13 +17,17 @@
 package org.meshtastic.feature.node.detail
 
 import androidx.lifecycle.ViewModel
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesIntoMap
+import dev.zacsweers.metro.binding
+import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import kotlinx.coroutines.flow.StateFlow
-import org.koin.core.annotation.KoinViewModel
 import org.meshtastic.core.repository.LiveUpdateMode
 import org.meshtastic.core.repository.LiveUpdatePrefs
 
 /** The node detail shortcut into the Live Update: track this node, or stop tracking it. */
-@KoinViewModel
+@ViewModelKey
+@ContributesIntoMap(AppScope::class, binding<ViewModel>())
 class NodeLiveUpdateViewModel(private val prefs: LiveUpdatePrefs) : ViewModel() {
     val mode: StateFlow<LiveUpdateMode> = prefs.mode
 

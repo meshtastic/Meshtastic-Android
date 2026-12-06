@@ -16,11 +16,13 @@
  */
 package org.meshtastic.core.network.repository
 
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
 import kotlinx.browser.window
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
-import org.koin.core.annotation.Single
 import org.w3c.dom.events.Event
 
 /**
@@ -29,7 +31,8 @@ import org.w3c.dom.events.Event
  *
  * Each listener is held in a `val` so `removeEventListener` receives the same reference `addEventListener` did.
  */
-@Single(binds = [NetworkMonitor::class])
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 class WebNetworkMonitor : NetworkMonitor {
     override val networkAvailable: Flow<Boolean> = callbackFlow {
         trySend(window.navigator.onLine)

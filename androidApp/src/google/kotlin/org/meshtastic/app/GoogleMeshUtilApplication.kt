@@ -17,8 +17,8 @@
 package org.meshtastic.app
 
 import kotlinx.coroutines.launch
-import org.koin.java.KoinJavaComponent.getKoin
-import org.meshtastic.app.ai.appfunctions.AppFunctionStateSync
+import org.meshtastic.app.di.AndroidAppGoogleAccessors
+import org.meshtastic.core.common.di.graphAccessor
 
 /** Google flavor Application subclass that starts the App Functions enabled-state sync. */
 class GoogleMeshUtilApplication : MeshUtilApplication() {
@@ -26,10 +26,9 @@ class GoogleMeshUtilApplication : MeshUtilApplication() {
     override fun onCreate() {
         super.onCreate()
         if (!isSupportedDevice) return
-        // Start the AppFunctions enabled-state sync. Resolved here (after startKoin has bound
-        // androidContext) rather than via createdAtStart so that Koin graphs built outside a
-        // running app — verification tests, previews — stay lazily constructible.
+        // Start the AppFunctions enabled-state sync. Resolved here once the graph exists, not at graph creation,
+        // so graphs built outside a running app stay lazily constructible.
         // Off-main: construction forces the AppFunctionsPrefs subgraph and fires AppSearch binder calls.
-        applicationScope.launch { getKoin().get<AppFunctionStateSync>() }
+        applicationScope.launch { graphAccessor<AndroidAppGoogleAccessors>().appFunctionStateSync }
     }
 }

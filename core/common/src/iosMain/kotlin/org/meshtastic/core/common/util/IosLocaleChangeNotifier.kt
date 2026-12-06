@@ -16,15 +16,18 @@
  */
 package org.meshtastic.core.common.util
 
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
-import org.koin.core.annotation.Single
 
 /**
  * Stubbed alongside the module's other iOS locale stubs. `NSCurrentLocaleDidChangeNotification` is where this belongs
  * once the iOS client reads real locale data.
  */
-@Single
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 class IosLocaleChangeNotifier : LocaleChangeNotifier {
     override val localeChanges: Flow<Unit> = emptyFlow()
 }

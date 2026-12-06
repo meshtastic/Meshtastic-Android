@@ -20,6 +20,9 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.SharingStarted
@@ -27,7 +30,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import org.koin.core.annotation.Single
 import org.meshtastic.core.datastore.di.CorePreferencesDataStore
 import org.meshtastic.core.di.CoroutineDispatchers
 
@@ -37,7 +39,8 @@ import org.meshtastic.core.di.CoroutineDispatchers
  * Backed by the `CorePreferencesDataStore` [DataStore] instance. Window bounds are written atomically via
  * [setWindowBounds] and exposed as [StateFlow] properties for composable consumption.
  */
-@Single
+@SingleIn(AppScope::class)
+@Inject
 class DesktopPreferencesDataSource(private val dataStore: CorePreferencesDataStore, dispatchers: CoroutineDispatchers) {
 
     private val scope = CoroutineScope(SupervisorJob() + dispatchers.io)

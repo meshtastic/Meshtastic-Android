@@ -26,12 +26,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.zacsweers.metrox.viewmodel.metroViewModel
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
-import org.koin.compose.viewmodel.koinViewModel
 import org.maplibre.compose.expressions.dsl.asNumber
 import org.maplibre.compose.expressions.dsl.const
 import org.maplibre.compose.expressions.dsl.feature
@@ -47,7 +47,6 @@ import org.maplibre.spatialk.geojson.Feature
 import org.maplibre.spatialk.geojson.FeatureCollection
 import org.maplibre.spatialk.geojson.LineString
 import org.maplibre.spatialk.geojson.Point
-import org.meshtastic.core.common.util.latLongToMeter
 import org.meshtastic.core.common.util.nowSeconds
 import org.meshtastic.core.model.Node
 import org.meshtastic.feature.map.LastHeardFilter
@@ -66,6 +65,7 @@ import org.meshtastic.feature.map.maplibre.style.Basemap
 import org.meshtastic.feature.map.maplibre.style.MapColors
 import org.meshtastic.feature.map.trackFadeAlpha
 import org.meshtastic.feature.map.trackRecency
+import org.meshtastic.sdk.PositionUtils
 import org.maplibre.spatialk.geojson.Position as GeoPosition
 import org.meshtastic.proto.Position as ProtoPosition
 
@@ -97,6 +97,7 @@ fun MapLibreNodeTrackMap(
     onPositionSelect: ((Int) -> Unit)? = null,
     showAttribution: Boolean = true,
     customBasemaps: @Composable () -> List<Basemap.Raster> = { customRasterBasemaps() },
+    viewModel: SharedMapViewModel = metroViewModel(),
 ) {
     // Oldest first, as the Google flavor sorts its own track. Everything downstream reads order as age: the gradient
     // runs from the start of the line, the fade runs from index 0, and the chip goes on the last point. The view model
@@ -108,7 +109,6 @@ fun MapLibreNodeTrackMap(
     // Null for the one frame before the preference has loaded from disk; see rememberBasemapSelection.
     val basemaps = rememberBasemapSelection(customBasemaps()) ?: return
 
-    val viewModel: SharedMapViewModel = koinViewModel()
     val filterState by viewModel.mapFilterStateFlow.collectAsStateWithLifecycle()
     val nodes by viewModel.nodes.collectAsStateWithLifecycle()
     val displayUnits by viewModel.displayUnits.collectAsStateWithLifecycle()
@@ -231,7 +231,7 @@ internal fun trackLineStops(points: List<GeoPosition>, recency: List<Float>): Li
     val along = DoubleArray(points.size)
     for (i in 1 until points.size) {
         val (a, b) = points[i - 1] to points[i]
-        along[i] = along[i - 1] + latLongToMeter(a.latitude, a.longitude, b.latitude, b.longitude)
+        along[i] = along[i - 1] + PositionUtils.distance(a.latitude, a.longitude, b.latitude, b.longitude)
     }
     val total = along.lastOrNull() ?: 0.0
     val stops = mutableListOf<Pair<Double, Float>>()

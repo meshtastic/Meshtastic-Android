@@ -24,28 +24,23 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import okio.ByteString.Companion.toByteString
 import org.meshtastic.core.model.Capabilities
 import org.meshtastic.core.model.DataPacket
 import org.meshtastic.core.model.NodeAddress
-import org.meshtastic.core.repository.CommandSender
-import org.meshtastic.core.repository.MeshConfigHandler
 import org.meshtastic.core.repository.NodeRepository
+import org.meshtastic.core.repository.PacketHandler
 import org.meshtastic.core.repository.ServiceRepository
 import org.meshtastic.core.repository.TakPrefs
 import org.meshtastic.core.repository.TakServerIntegration
 import org.meshtastic.core.takserver.TAKPacketConversion.toCoTMessage
 import org.meshtastic.core.takserver.TAKPacketConversion.toTAKPacket
 import org.meshtastic.core.takserver.TAKPacketV2Conversion.toTAKPacketV2
-import org.meshtastic.proto.MemberRole
 import org.meshtastic.proto.MeshPacket
 import org.meshtastic.proto.PortNum
 import org.meshtastic.proto.TAKPacket
-import org.meshtastic.proto.Team
 import kotlin.concurrent.Volatile
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
@@ -57,7 +52,7 @@ import kotlin.time.Duration.Companion.minutes
  * reporting both as the same opaque "failed".
  */
 internal sealed interface TakSendOutcome {
-    /** The CoT was successfully handed to [CommandSender.sendData] as [wireBytes] bytes. */
+    /** The CoT was successfully handed to [PacketHandler.sendData] as [wireBytes] bytes. */
     data class Sent(val wireBytes: Int) : TakSendOutcome
 
     /**
@@ -93,9 +88,8 @@ internal sealed interface TakSendOutcome {
 @Suppress("TooManyFunctions")
 class TAKMeshIntegration(
     private val takServerManager: TAKServerManager,
-    private val commandSender: CommandSender,
+    private val packetHandler: PacketHandler,
     private val serviceRepository: ServiceRepository,
-    private val meshConfigHandler: MeshConfigHandler,
     private val nodeRepository: NodeRepository,
     private val meshToCotBroadcaster: MeshToCotBroadcaster,
     private val takPrefs: TakPrefs,
@@ -111,10 +105,6 @@ class TAKMeshIntegration(
     // @Volatile only guarantees visibility of the reference itself — any in-place mutation
     // would bypass the visibility guarantee and must not be added.
     @Volatile private var jobs: List<Job> = emptyList()
-
-    @Volatile private var currentTeam: Team = Team.Unspecifed_Color
-
-    @Volatile private var currentRole: MemberRole = MemberRole.Unspecifed
 
     // Drops CoT the bridge has already injected within a short window — guards against the
     // same mesh message arriving via multiple LoRa relay paths or a retransmit. Touched only
@@ -161,17 +151,6 @@ class TAKMeshIntegration(
                             it.decoded?.portnum == PortNum.ATAK_PLUGIN_V2 || it.decoded?.portnum == PortNum.ATAK_PLUGIN
                         }
                         .collect { packet -> handleMeshPacket(packet) }
-                },
-
-                // Track TAK config changes
-                scope.launch {
-                    meshConfigHandler.moduleConfig
-                        .map { it.tak }
-                        .distinctUntilChanged()
-                        .collect { takConfig ->
-                            currentTeam = takConfig?.team ?: Team.Unspecifed_Color
-                            currentRole = takConfig?.role ?: MemberRole.Unspecifed
-                        }
                 },
             )
 
@@ -309,7 +288,7 @@ class TAKMeshIntegration(
                     dataType = PortNum.ATAK_PLUGIN_V2.value,
                     channel = takPrefs.takServerChannel.value,
                 )
-            commandSender.sendData(dataPacket)
+            packetHandler.sendData(dataPacket)
             Logger.d { "Sent V2 to mesh: ${cotMessage.type} (${wirePayload.size} bytes)" }
             TakSendOutcome.Sent(wirePayload.size)
         } catch (e: CancellationException) {
@@ -360,7 +339,7 @@ class TAKMeshIntegration(
                     dataType = PortNum.ATAK_PLUGIN.value,
                     channel = takPrefs.takServerChannel.value,
                 )
-            commandSender.sendData(dataPacket)
+            packetHandler.sendData(dataPacket)
             Logger.d { "Sent V1 to mesh: ${cotMessage.type} (${wirePayload.size} bytes)" }
             TakSendOutcome.Sent(wirePayload.size)
         } catch (e: CancellationException) {

@@ -49,8 +49,6 @@ import org.meshtastic.core.ble.MeshtasticBleConstants.OTA_WRITE_CHARACTERISTIC
 import org.meshtastic.core.common.util.safeCatching
 import kotlin.concurrent.Volatile
 import kotlin.time.Duration
-import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.Duration.Companion.seconds
 
 /** BLE transport implementation for ESP32 Unified OTA protocol using Kable. */
 class BleOtaTransport(
@@ -58,7 +56,9 @@ class BleOtaTransport(
     connectionFactory: BleConnectionFactory,
     private val address: String,
     dispatcher: CoroutineDispatcher,
+    private val timings: FirmwareUpdateTimings = FirmwareUpdateTimings(),
 ) : UnifiedOtaProtocol {
+    private val otaTimings = timings.bleOta
 
     private val transportScope = CoroutineScope(SupervisorJob() + dispatcher)
     private val bleConnection = connectionFactory.create(transportScope, "BLE OTA")
@@ -84,7 +84,12 @@ class BleOtaTransport(
         val targetAddresses = setOf(address, otaAddress)
         Logger.i { "BLE OTA: Will match target OTA device addresses" }
 
-        return scanForBleDevice(scanner = scanner, tag = "BLE OTA", serviceUuid = OTA_SERVICE_UUID) {
+        return scanForBleDevice(
+            scanner = scanner,
+            tag = "BLE OTA",
+            serviceUuid = OTA_SERVICE_UUID,
+            timings = timings.scan,
+        ) {
             it.address in targetAddresses
         }
     }
@@ -101,8 +106,8 @@ class BleOtaTransport(
         val connectResponseChannel = Channel<String>(Channel.UNLIMITED)
         responseChannel = connectResponseChannel
 
-        Logger.i { "BLE OTA: Waiting $REBOOT_DELAY for device to reboot into OTA mode..." }
-        delay(REBOOT_DELAY)
+        Logger.i { "BLE OTA: Waiting ${otaTimings.rebootDelay} for device to reboot into OTA mode..." }
+        delay(otaTimings.rebootDelay)
 
         Logger.i { "BLE OTA: Connecting to OTA device using Kable..." }
 
@@ -121,7 +126,7 @@ class BleOtaTransport(
                 .launchIn(transportScope)
 
         try {
-            val finalState = bleConnection.connectAndAwait(device, CONNECTION_TIMEOUT)
+            val finalState = bleConnection.connectAndAwait(device, otaTimings.connectionTimeout)
             if (finalState is BleConnectionState.Disconnected) {
                 Logger.w { "BLE OTA: Failed to connect to OTA device (state=$finalState)" }
                 throw OtaProtocolException.ConnectionFailed("Failed to connect to OTA device")
@@ -202,13 +207,13 @@ class BleOtaTransport(
                             .collect()
                     }
 
-                val confirmed = withTimeoutOrNull(SUBSCRIPTION_SETTLE) { notificationsReady.await() } != null
+                val confirmed = withTimeoutOrNull(otaTimings.subscriptionSettle) { notificationsReady.await() } != null
                 if (confirmed) {
                     Logger.i { "BLE OTA: TX notifications subscribed" }
                 } else {
                     Logger.w {
-                        "BLE OTA: TX notification subscription not confirmed after $SUBSCRIPTION_SETTLE; " +
-                            "continuing with bounded settle fallback"
+                        "BLE OTA: TX notification subscription not confirmed after ${otaTimings.subscriptionSettle}" +
+                            "; continuing with bounded settle fallback"
                     }
                 }
                 otaService = service
@@ -227,8 +232,8 @@ class BleOtaTransport(
             notificationJob = null
             otaService = null
             bleConnection.disconnect()
-            delay(CACHE_REFRESH_RECONNECT_DELAY)
-            val reconnectState = bleConnection.connectAndAwait(device, CONNECTION_TIMEOUT)
+            delay(otaTimings.cacheRefreshReconnectDelay)
+            val reconnectState = bleConnection.connectAndAwait(device, otaTimings.connectionTimeout)
             if (reconnectState is BleConnectionState.Disconnected) {
                 throw OtaProtocolException.ConnectionFailed("Failed to reconnect to OTA device after cache refresh")
             }
@@ -251,7 +256,7 @@ class BleOtaTransport(
         // the device's single OK — the same fragment-count bug PR #5915 removed from streamFirmware.
         var handshakeComplete = false
         while (!handshakeComplete) {
-            when (val parsed = OtaResponse.parse(waitForResponse(ERASING_TIMEOUT))) {
+            when (val parsed = OtaResponse.parse(waitForResponse(otaTimings.erasingTimeout))) {
                 is OtaResponse.Ok -> handshakeComplete = true
 
                 is OtaResponse.Erasing -> {
@@ -294,7 +299,7 @@ class BleOtaTransport(
         val totalBytes = data.size
         if (totalBytes == 0) {
             // Fail now: an empty image would otherwise skip the loop and then wait out the full
-            // VERIFICATION_TIMEOUT before failing.
+            // verificationTimeout before failing.
             throw OtaProtocolException.TransferFailed("Firmware is empty")
         }
         var sentBytes = 0
@@ -316,7 +321,7 @@ class BleOtaTransport(
                 throw OtaProtocolException.TransferFailed("Chunk produced $packetsSent writes, expected exactly one")
             }
 
-            when (val parsed = OtaResponse.parse(waitForResponse(ACK_TIMEOUT))) {
+            when (val parsed = OtaResponse.parse(waitForResponse(otaTimings.ackTimeout))) {
                 is OtaResponse.Ack -> Unit
 
                 is OtaResponse.Ok ->
@@ -341,7 +346,7 @@ class BleOtaTransport(
 
         // Every chunk was acknowledged with ACK but the terminal OK has not arrived (e.g. the device expected more
         // bytes than we sent) — wait for the device's final verification result rather than reporting success.
-        when (val parsed = OtaResponse.parse(waitForResponse(VERIFICATION_TIMEOUT))) {
+        when (val parsed = OtaResponse.parse(waitForResponse(otaTimings.verificationTimeout))) {
             is OtaResponse.Ok -> Unit
             is OtaResponse.Error -> throw transferException(parsed)
             else -> throw OtaProtocolException.TransferFailed("Expected OK after transfer, got: $parsed")
@@ -430,13 +435,6 @@ class BleOtaTransport(
     }
 
     companion object {
-        private val CONNECTION_TIMEOUT = 15.seconds
-        private val SUBSCRIPTION_SETTLE = 500.milliseconds
-        private val ERASING_TIMEOUT = 60.seconds
-        private val ACK_TIMEOUT = 10.seconds
-        private val VERIFICATION_TIMEOUT = 10.seconds
-        private val REBOOT_DELAY = 5.seconds
-        private val CACHE_REFRESH_RECONNECT_DELAY = 1.seconds
         const val RECOMMENDED_CHUNK_SIZE = 512
 
         /** Fallback write payload when the MTU has not been negotiated (23-byte ATT MTU minus the 3-byte header). */

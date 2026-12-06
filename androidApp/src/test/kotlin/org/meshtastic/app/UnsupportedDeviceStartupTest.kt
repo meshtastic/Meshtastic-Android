@@ -19,7 +19,7 @@ package org.meshtastic.app
 import android.content.pm.PackageManager
 import androidx.test.core.app.ApplicationProvider
 import org.junit.runner.RunWith
-import org.koin.core.context.GlobalContext
+import org.meshtastic.core.common.di.AppGraphHolder
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -35,9 +35,9 @@ class UnsupportedDeviceStartupTest {
     private val application = ApplicationProvider.getApplicationContext<MeshUtilApplication>()
 
     @Test
-    fun `a device that cannot load SQLite starts no Koin and stops every entry point`() {
+    fun `a device that cannot load SQLite creates no graph and stops every entry point`() {
         assertFalse(application.isSupportedDevice)
-        assertNull(GlobalContext.getOrNull())
+        assertNull(AppGraphHolder.graph)
         application.appEntryPoints().forEach {
             assertEquals(
                 PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
@@ -48,11 +48,11 @@ class UnsupportedDeviceStartupTest {
     }
 
     @Test
-    fun `MainActivity opens on an unsupported device without reaching Koin`() {
+    fun `MainActivity opens on an unsupported device without reaching the graph`() {
         val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
 
         assertFalse(activity.isFinishing)
-        assertNull(GlobalContext.getOrNull())
+        assertNull(AppGraphHolder.graph)
     }
 }
 

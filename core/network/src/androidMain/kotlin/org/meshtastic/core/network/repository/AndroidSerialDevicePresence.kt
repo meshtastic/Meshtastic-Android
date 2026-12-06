@@ -18,11 +18,13 @@ package org.meshtastic.core.network.repository
 
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.coroutineScope
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.Named
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
-import org.koin.core.annotation.Named
-import org.koin.core.annotation.Single
 import org.meshtastic.core.common.di.PROCESS_LIFECYCLE
 
 /**
@@ -31,7 +33,8 @@ import org.meshtastic.core.common.di.PROCESS_LIFECYCLE
  * Derives a [Set] of device keys (the map's keys) from the underlying [UsbRepository] flow so consumers do not depend
  * on the Android-only [android.hardware.usb.UsbDevice] / [com.hoho.android.usbserial.driver.UsbSerialDriver] types.
  */
-@Single
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 class AndroidSerialDevicePresence(usbRepository: UsbRepository, @Named(PROCESS_LIFECYCLE) processLifecycle: Lifecycle) :
     SerialDevicePresence {
     override val deviceKeys =

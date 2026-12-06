@@ -42,7 +42,7 @@ Android 使用者最常用的更新方式：
 
 1. Ensure your node is connected via Bluetooth.
 2. 前往韌體更新畫面。
-3. 選取所需的韌體版本。
+3. Pick **Stable**, **Alpha**, **Nightly** or **Local File**, then select the desired firmware version.
 4. Tap **Update via BLE OTA**. An **Update Warning** dialog lists the pre-flight checks — read it, then tap **I know what I'm doing.** to start. This dialog appears for every update method, including Wi-Fi OTA, USB, and a local firmware file.
 5. Wait for the update to complete. Do not disconnect during the update.
 

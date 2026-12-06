@@ -43,7 +43,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
@@ -53,7 +52,6 @@ import org.meshtastic.core.resources.debug_active_filters
 import org.meshtastic.core.resources.debug_filter_add
 import org.meshtastic.core.resources.debug_filter_add_custom
 import org.meshtastic.core.resources.debug_filter_clear
-import org.meshtastic.core.resources.debug_filter_included
 import org.meshtastic.core.resources.debug_filter_preset_title
 import org.meshtastic.core.resources.debug_filters
 import org.meshtastic.core.resources.filter_icon
@@ -117,19 +115,17 @@ fun DebugPresetFilters(
     onFilterTextsChange: (List<String>) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val availableFilters =
-        presetFilters.filter { filter ->
-            logs.any { log ->
-                log.logMessage.contains(filter, ignoreCase = true) ||
-                    log.messageType.contains(filter, ignoreCase = true) ||
-                    log.formattedReceivedDate.contains(filter, ignoreCase = true)
-            }
+    val availableFilters = presetFilters.filter { filter ->
+        logs.any { log ->
+            log.logMessage.contains(filter, ignoreCase = true) ||
+                log.messageType.contains(filter, ignoreCase = true) ||
+                log.formattedReceivedDate.contains(filter, ignoreCase = true)
         }
+    }
     Column(modifier = modifier) {
         Text(
             text = stringResource(Res.string.debug_filter_preset_title),
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.Bold,
+            style = MaterialTheme.typography.bodyMediumEmphasized,
             modifier = Modifier.padding(vertical = 4.dp),
         )
         FlowRow(
@@ -152,10 +148,7 @@ fun DebugPresetFilters(
                     label = { Text(filter) },
                     leadingIcon = {
                         if (filter in filterTexts) {
-                            Icon(
-                                imageVector = MeshtasticIcons.Check,
-                                contentDescription = stringResource(Res.string.debug_filter_included),
-                            )
+                            Icon(imageVector = MeshtasticIcons.Check, contentDescription = null)
                         }
                     },
                 )
@@ -183,11 +176,7 @@ fun DebugFilterBar(
         Box {
             TextButton(onClick = { showFilterMenu = !showFilterMenu }) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = stringResource(Res.string.debug_filters),
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Bold,
-                    )
+                    Text(text = stringResource(Res.string.debug_filters))
                     Icon(
                         imageVector =
                         if (filterTexts.isNotEmpty()) {
@@ -237,17 +226,13 @@ fun DebugActiveFilters(
     if (filterTexts.isNotEmpty()) {
         Column(modifier = modifier) {
             Row(
-                modifier =
-                Modifier.fillMaxWidth()
-                    .padding(vertical = 2.dp)
-                    .background(colorScheme.background.copy(alpha = 1.0f)),
+                modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp).background(colorScheme.background),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
                     text = stringResource(Res.string.debug_active_filters),
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.bodyMediumEmphasized,
                 )
                 TextButton(
                     onClick = {

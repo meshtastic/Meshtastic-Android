@@ -18,7 +18,9 @@ package org.meshtastic.core.service
 
 import android.app.Application
 import android.content.SharedPreferences
-import org.koin.core.annotation.Single
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
 import org.meshtastic.core.repository.SecurityKeyBackupStore
 import org.meshtastic.core.repository.StoredSecurityKeys
 
@@ -26,7 +28,8 @@ import org.meshtastic.core.repository.StoredSecurityKeys
  * Encrypted per-node storage for security key backups, in [openEncryptedPreferences] like
  * [LockdownPassphraseStoreImpl]. Keyed by node number, matching iOS's per-node Keychain entries.
  */
-@Single(binds = [SecurityKeyBackupStore::class])
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 class SecurityKeyBackupStoreImpl(app: Application) : SecurityKeyBackupStore {
 
     private val prefs: SharedPreferences? by lazy { openEncryptedPreferences(app, PREFS_FILE_NAME) }

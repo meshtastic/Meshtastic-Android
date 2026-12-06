@@ -41,11 +41,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.model.DeviceLink
@@ -88,9 +86,8 @@ fun DeviceLinksSection(links: List<DeviceLink>, modifier: Modifier = Modifier) {
             ) {
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.titleLarge,
+                    style = MaterialTheme.typography.titleLargeEmphasized,
                     color = colorScheme.primary,
-                    fontWeight = FontWeight.Bold,
                     modifier = Modifier.weight(1f).semantics { heading() },
                 )
                 Icon(
@@ -125,15 +122,14 @@ private fun DeviceLinkRow(link: DeviceLink) {
         modifier =
         Modifier.fillMaxWidth()
             .defaultMinSize(minHeight = 48.dp)
-            .clickable(role = Role.Button) { uriHandler.openUri(link.url) }
-            .padding(horizontal = 20.dp, vertical = 8.dp)
-            .semantics { contentDescription = "$openLabel: $label" },
+            .clickable(onClickLabel = openLabel, role = Role.Button) { uriHandler.openUri(link.url) }
+            .padding(horizontal = 20.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text = label,
-            style = if (prominent) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.bodyMedium,
-            fontWeight = if (prominent) FontWeight.SemiBold else FontWeight.Normal,
+            style =
+            if (prominent) MaterialTheme.typography.bodyLargeEmphasized else MaterialTheme.typography.bodyMedium,
             color = colorScheme.onSurface,
             modifier = Modifier.weight(1f),
         )

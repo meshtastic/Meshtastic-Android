@@ -18,7 +18,7 @@ package org.meshtastic.core.ui.util
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
-import org.meshtastic.core.repository.MirrorFrame
+import org.meshtastic.sdk.DisplayImage
 
 /** Null where there is no AR runtime at all: desktop and the fdroid flavor. */
 @Suppress("CompositionLocalAllowlist") // A host-provided capability, like the barcode and NFC providers.
@@ -43,7 +43,7 @@ interface DeviceModelArViewer {
         onDismiss: () -> Unit,
         screenMin: FloatArray?,
         screenMax: FloatArray?,
-        screenFrame: MirrorFrame?,
+        screenFrame: DisplayImage?,
         banana: ByteArray?,
         bananaShown: Boolean,
         onBananaShownChange: (Boolean) -> Unit,

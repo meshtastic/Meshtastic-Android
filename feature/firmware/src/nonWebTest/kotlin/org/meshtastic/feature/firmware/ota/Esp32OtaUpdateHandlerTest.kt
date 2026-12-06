@@ -17,26 +17,20 @@
 package org.meshtastic.feature.firmware.ota
 
 import dev.mokkery.MockMode
-import dev.mokkery.answering.returns
-import dev.mokkery.everySuspend
 import dev.mokkery.matcher.any
 import dev.mokkery.mock
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
-import org.meshtastic.core.common.util.CommonUri
 import org.meshtastic.core.di.CoroutineDispatchers
-import org.meshtastic.core.model.DeviceHardware
-import org.meshtastic.core.model.FirmwareRelease
 import org.meshtastic.core.repository.FirmwareUpdateStatusRepository
 import org.meshtastic.core.testing.FakeNodeRepository
 import org.meshtastic.core.testing.FakeRadioController
 import org.meshtastic.core.testing.TestDataFactory
-import org.meshtastic.feature.firmware.FirmwareArtifact
-import org.meshtastic.feature.firmware.FirmwareFileHandler
-import org.meshtastic.feature.firmware.FirmwareRetriever
 import org.meshtastic.feature.firmware.FirmwareUpdateState
+import org.meshtastic.feature.firmware.RadioMeshLink
+import org.meshtastic.feature.firmware.UpdateStateMapper
 import org.meshtastic.proto.ClientNotification
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -64,10 +58,7 @@ import kotlin.test.assertTrue
  */
 class Esp32OtaUpdateHandlerTest {
 
-    private val release = FirmwareRelease(id = "v1.0", title = "test")
-    private val hardware =
-        DeviceHardware(hwModelSlug = "HELTEC_V3", platformioTarget = "heltec-v3", architecture = "esp32-s3")
-    private val firmwareUri = CommonUri.parse("file:///tmp/firmware.bin")
+    private val firmware = byteArrayOf(1, 2, 3, 4)
 
     private val dispatchers =
         CoroutineDispatchers(
@@ -79,26 +70,16 @@ class Esp32OtaUpdateHandlerTest {
     private fun makeHandler(
         radioController: FakeRadioController,
         nodeRepository: FakeNodeRepository,
-        fileHandler: FirmwareFileHandler,
         firmwareUpdateStatusRepository: FirmwareUpdateStatusRepository,
         environment: TestEsp32OtaUpdateEnvironment,
     ): Esp32OtaUpdateHandler = Esp32OtaUpdateHandler(
-        firmwareRetriever = FirmwareRetriever(fileHandler),
-        firmwareFileHandler = fileHandler,
-        radioController = radioController,
-        nodeRepository = nodeRepository,
+        meshLink = RadioMeshLink(radioController, nodeRepository),
         firmwareUpdateStatusRepository = firmwareUpdateStatusRepository,
         environment = environment,
         bleScanner = mock(MockMode.autofill),
         bleConnectionFactory = mock(MockMode.autofill),
         dispatchers = dispatchers,
     )
-
-    private fun newFileHandler(): FirmwareFileHandler = mock(MockMode.autofill) {
-        everySuspend { readBytes(any()) } returns byteArrayOf(1, 2, 3, 4)
-        everySuspend { importFromUri(any()) } returns
-            FirmwareArtifact(uri = firmwareUri, fileName = "firmware.bin", isTemporary = false)
-    }
 
     private fun newNodeRepository(): FakeNodeRepository = FakeNodeRepository().apply {
         setMyNodeInfo(TestDataFactory.createMyNodeInfo(myNodeNum = 1, firmwareVersion = "1.0"))
@@ -114,7 +95,7 @@ class Esp32OtaUpdateHandlerTest {
         confirmationMessage: String? = BLE_CONFIRMATION,
         configure: TestEsp32OtaUpdateEnvironment.() -> Unit = {},
         runUpdate: suspend PreflightFixture.() -> Unit = {
-            handler.startUpdate(release, hardware, target, states::add, firmwareUri)
+            handler.startUpdate(firmware, target, UpdateStateMapper(states::add)::onEvent)
         },
         assertions: PreflightFixture.() -> Unit,
     ) = runBlocking {
@@ -126,7 +107,6 @@ class Esp32OtaUpdateHandlerTest {
             makeHandler(
                 radioController = radioController,
                 nodeRepository = nodeRepository,
-                fileHandler = newFileHandler(),
                 firmwareUpdateStatusRepository = firmwareUpdateStatusRepository,
                 environment = environment,
             )
@@ -138,7 +118,7 @@ class Esp32OtaUpdateHandlerTest {
         // makes the notification arrive after those steps on every dispatcher — no fixed-delay sibling coroutine
         // that can fire too early (or too late) under slower host timing.
         confirmationMessage?.let { msg ->
-            radioController.onRequestRebootOta = { _, _, _, _ ->
+            radioController.onRequestRebootOta = { _, _, _ ->
                 radioController.setClientNotification(
                     ClientNotification.Builder().also { wb -> wb.message = msg }.build(),
                 )
@@ -164,7 +144,7 @@ class Esp32OtaUpdateHandlerTest {
             // Bound the call: we only need to observe the preflight side effect. The post-preflight BLE transport
             // phase would otherwise burn ~30 s of real wall-clock time on retry/delay loops with mocked BLE deps.
             withTimeoutOrNull(3000L) {
-                handler.startUpdate(release, hardware, BLE_TARGET, states::add, firmwareUri)
+                handler.startUpdate(firmware, BLE_TARGET, UpdateStateMapper(states::add)::onEvent)
             }
         },
     ) {
@@ -436,7 +416,7 @@ class Esp32OtaUpdateHandlerTest {
         },
         runUpdate = {
             withTimeoutOrNull(3000L) {
-                handler.startUpdate(release, hardware, BLE_TARGET, states::add, firmwareUri)
+                handler.startUpdate(firmware, BLE_TARGET, UpdateStateMapper(states::add)::onEvent)
             }
         },
     ) {

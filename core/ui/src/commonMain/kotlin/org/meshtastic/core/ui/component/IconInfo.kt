@@ -23,21 +23,30 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import org.meshtastic.core.ui.icon.Elevation
 import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.core.ui.theme.AppTheme
 
 private const val SIZE_ICON = 14
+
+/** Labels and icons beside a value: onSurfaceVariant over onSurface, else [contentColor] itself, never faded. */
+@Composable
+@ReadOnlyComposable
+internal fun secondaryContentColor(contentColor: Color): Color =
+    if (contentColor == MaterialTheme.colorScheme.onSurface) {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    } else {
+        contentColor
+    }
 
 @Composable
 fun IconInfo(
@@ -46,7 +55,7 @@ fun IconInfo(
     modifier: Modifier = Modifier,
     label: String? = null,
     text: String? = null,
-    style: TextStyle = MaterialTheme.typography.labelMedium,
+    style: TextStyle = MaterialTheme.typography.labelMediumEmphasized,
     contentColor: Color = MaterialTheme.colorScheme.onSurface,
     content: @Composable () -> Unit = {},
 ) {
@@ -59,15 +68,15 @@ fun IconInfo(
             modifier = Modifier.size(SIZE_ICON.dp),
             imageVector = icon,
             contentDescription = contentDescription,
-            tint = contentColor.copy(alpha = 0.65f),
+            tint = secondaryContentColor(contentColor),
         )
         if (label != null || text != null) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                 label?.let {
                     Text(
                         text = it,
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, letterSpacing = 0.sp),
-                        color = contentColor.copy(alpha = 0.55f),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = secondaryContentColor(contentColor),
                         maxLines = 1,
                         overflow = TextOverflow.Clip,
                         softWrap = false,
@@ -76,8 +85,8 @@ fun IconInfo(
                 text?.let {
                     Text(
                         text = it,
-                        style = style.copy(fontWeight = FontWeight.SemiBold, fontSize = 12.sp),
-                        color = contentColor.copy(alpha = 0.95f),
+                        style = style,
+                        color = contentColor,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )

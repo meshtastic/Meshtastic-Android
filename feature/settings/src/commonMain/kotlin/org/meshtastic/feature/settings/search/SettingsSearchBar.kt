@@ -16,7 +16,6 @@
  */
 package org.meshtastic.feature.settings.search
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -27,13 +26,16 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -43,6 +45,8 @@ import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.settings_search_no_results
 import org.meshtastic.core.resources.settings_search_placeholder
 import org.meshtastic.core.ui.component.MeshtasticSearchBar
+import org.meshtastic.core.ui.component.collapseThen
+import org.meshtastic.core.ui.component.rememberMeshtasticSearchBarState
 
 /** Tag for the collapsed settings search field, so a test can target it rather than the expanded overlay's copy. */
 const val SETTINGS_SEARCH_BAR_INPUT_FIELD_TAG = "SettingsSearchBarInputField"
@@ -65,17 +69,23 @@ fun SettingsSearchBar(
 
     LaunchedEffect(includeAppLocal) { viewModel.setIncludeAppLocal(includeAppLocal) }
 
+    val scope = rememberCoroutineScope()
+    val searchBarState = rememberMeshtasticSearchBarState()
     MeshtasticSearchBar(
         query = query,
         onQueryChange = viewModel::setQuery,
         placeholder = stringResource(Res.string.settings_search_placeholder),
         modifier = modifier,
+        searchBarState = searchBarState,
         inputFieldTag = SETTINGS_SEARCH_BAR_INPUT_FIELD_TAG,
         expandedContent = {
             SettingsSearchResults(
                 results = results,
                 query = query,
-                onSelect = { entry -> onNavigate(viewModel.select(entry)) },
+                onSelect = { entry ->
+                    val route = viewModel.select(entry)
+                    searchBarState.collapseThen(scope) { onNavigate(route) }
+                },
             )
         },
     )
@@ -116,13 +126,16 @@ internal fun SettingsSearchResults(
 @Composable
 private fun SettingsSearchResult(entry: ResolvedSettingsEntry, onClick: () -> Unit) {
     ListItem(
-        headlineContent = { Text(entry.title) },
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
         supportingContent =
         entry.description?.let { description ->
             { Text(text = description, maxLines = 2, overflow = TextOverflow.Ellipsis) }
         },
         // The destination's name, so "Enabled" says which Enabled it is.
         overlineContent = { Text(entry.screenTitle) },
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
-    )
+        shapes = ListItemDefaults.shapes(shape = RectangleShape),
+    ) {
+        Text(entry.title)
+    }
 }

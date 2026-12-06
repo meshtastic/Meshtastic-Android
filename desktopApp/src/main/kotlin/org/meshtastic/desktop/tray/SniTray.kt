@@ -190,7 +190,7 @@ private constructor(
             }
                 .getOrElse { error ->
                     Logger.i(error) { "Could not export the StatusNotifierItem tray" }
-                    runCatching { connection?.close() }
+                    val _ = runCatching { connection?.close() }
                     onRegistrationChange(false)
                     null
                 }

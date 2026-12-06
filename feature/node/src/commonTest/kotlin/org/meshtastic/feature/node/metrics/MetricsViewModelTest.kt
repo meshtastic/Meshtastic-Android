@@ -555,6 +555,23 @@ class MetricsViewModelTest {
     }
 
     @Test
+    fun `deleteTelemetry deletes the entry for the route node and then the manually chosen node`() =
+        runTest(testDispatcher) {
+            val telemetry = Telemetry.Builder().also { wb -> wb.time = 1 }.build()
+            everySuspend { meshLogRepository.deleteTelemetryLog(any(), any()) } returns Unit
+
+            val vm = createViewModel()
+            vm.deleteTelemetry(telemetry)
+            runCurrent()
+            verifySuspend { meshLogRepository.deleteTelemetryLog(1234, telemetry) }
+
+            vm.setNodeId(5678)
+            vm.deleteTelemetry(telemetry)
+            runCurrent()
+            verifySuspend { meshLogRepository.deleteTelemetryLog(5678, telemetry) }
+        }
+
+    @Test
     fun `savePowerMetricsCSV writes correct data`() = runTest(testDispatcher) {
         val testTelemetry =
             Telemetry.Builder()

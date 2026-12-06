@@ -74,8 +74,8 @@ fun CustomTileProviderManager(
     onAdd: (CustomTileProviderConfig) -> Unit,
     onUpdate: (CustomTileProviderConfig) -> Unit,
     onDelete: (String) -> Unit,
-    onAddLocalMbTiles: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
+    onAddLocalMbTiles: (() -> Unit)? = null,
 ) {
     var editingConfig by remember { mutableStateOf<CustomTileProviderConfig?>(null) }
     var showEditDialog by remember { mutableStateOf(false) }
@@ -113,7 +113,7 @@ fun CustomTileProviderManager(
         } else {
             items(providers, key = { it.id }) { config ->
                 ListItem(
-                    headlineContent = { Text(config.name) },
+                    content = { Text(config.name) },
                     supportingContent = {
                         Text(
                             if (config.isLocal) {

@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -70,18 +71,17 @@ internal fun PositionInlineContent(
     val distance = ourNode?.distance(node)?.takeIf { it > 0 }?.toDistanceString(displayUnits)
 
     PositionMap(node, distance)
-    LinkedCoordinatesItem(node, displayUnits)
+    LinkedCoordinatesItem(node = node, displayUnits = displayUnits)
     Spacer(Modifier.height(8.dp))
     FilledTonalButton(
         onClick = { onAction(NodeDetailAction.OpenCompass(node, displayUnits)) },
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
     ) {
-        Icon(MeshtasticIcons.Compass, null, Modifier.size(18.dp))
+        Icon(MeshtasticIcons.Compass, null, Modifier.size(ButtonDefaults.IconSize))
         Spacer(Modifier.width(6.dp))
         Text(
             text = stringResource(Res.string.open_compass),
-            style = MaterialTheme.typography.labelLarge,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -93,11 +93,10 @@ internal fun PositionInlineContent(
             modifier = Modifier.fillMaxWidth(),
             shape = MaterialTheme.shapes.large,
         ) {
-            Icon(MeshtasticIcons.CenterFocusStrong, null, Modifier.size(18.dp))
+            Icon(MeshtasticIcons.CenterFocusStrong, null, Modifier.size(ButtonDefaults.IconSize))
             Spacer(Modifier.width(6.dp))
             Text(
                 text = stringResource(Res.string.mesh_hud_open),
-                style = MaterialTheme.typography.labelLarge,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -111,11 +110,10 @@ internal fun PositionInlineContent(
             modifier = Modifier.fillMaxWidth(),
             shape = MaterialTheme.shapes.large,
         ) {
-            Icon(MeshtasticIcons.CellTower, null, Modifier.size(18.dp))
+            Icon(MeshtasticIcons.CellTower, null, Modifier.size(ButtonDefaults.IconSize))
             Spacer(Modifier.width(6.dp))
             Text(
                 text = stringResource(Res.string.site_planner_estimate),
-                style = MaterialTheme.typography.labelLarge,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )

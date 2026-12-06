@@ -54,10 +54,12 @@ import com.google.firebase.analytics.analytics
 import com.google.firebase.crashlytics.crashlytics
 import com.google.firebase.crashlytics.setCustomKeys
 import com.google.firebase.initialize
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
 import io.opentelemetry.api.GlobalOpenTelemetry
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
-import org.koin.core.annotation.Single
 import org.meshtastic.app.BuildConfig
 import org.meshtastic.core.common.log.ErrorReportThrottle
 import org.meshtastic.core.common.log.shouldDowngradeForDatadog
@@ -74,7 +76,8 @@ import co.touchlab.kermit.Logger as KermitLogger
  * This implementation delays initialization of SDKs until user consent is granted to reduce tracking "noise" and
  * respect privacy-focused environments.
  */
-@Single
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 class GooglePlatformAnalytics(private val context: Context, private val analyticsPrefs: AnalyticsPrefs) :
     PlatformAnalytics {
 
@@ -328,6 +331,11 @@ class GooglePlatformAnalytics(private val context: Context, private val analytic
         GlobalRumMonitor.get().addAction(RumActionType.CUSTOM, name, attributes)
     }
 
+    override fun trackLog(message: String, warning: Boolean, attributes: Map<String, Any>) {
+        val logger = datadogLogger ?: return
+        logger.log(if (warning) android.util.Log.WARN else android.util.Log.INFO, message, null, attributes)
+    }
+
     override fun startScreenView(key: String, name: String) {
         if (!Datadog.isInitialized() || !GlobalRumMonitor.isRegistered()) return
         GlobalRumMonitor.get().startView(key = key, name = name)
@@ -412,12 +420,6 @@ class GooglePlatformAnalytics(private val context: Context, private val analytic
         }
     }
 
-    private fun String.extractSemanticVersion(): String {
-        val regex = "^(\\d+)(?:\\.(\\d+))?(?:\\.(\\d+))?$".toRegex()
-        val matchResult = regex.find(this)
-        return matchResult?.groupValues?.drop(1)?.filter { it.isNotEmpty() }?.joinToString(".") ?: this
-    }
-
     override fun track(event: String, vararg properties: DataPair) {
         if (!isFirebaseInitialized) return
         val bundle = Bundle()
@@ -473,6 +475,12 @@ private val loggingFramePrefixes: List<String> =
  *
  * Falls back to the untrimmed stack if the trim would leave nothing, since R8 may repackage these classes.
  */
+private fun String.extractSemanticVersion(): String {
+    val regex = "^(\\d+)(?:\\.(\\d+))?(?:\\.(\\d+))?$".toRegex()
+    val matchResult = regex.find(this)
+    return matchResult?.groupValues?.drop(1)?.filter { it.isNotEmpty() }?.joinToString(".") ?: this
+}
+
 private fun loggedException(message: String): Exception = Exception(message).apply {
     val callerFrames = stackTrace.dropWhile { frame -> loggingFramePrefixes.any { frame.className.startsWith(it) } }
     if (callerFrames.isNotEmpty()) stackTrace = callerFrames.toTypedArray()

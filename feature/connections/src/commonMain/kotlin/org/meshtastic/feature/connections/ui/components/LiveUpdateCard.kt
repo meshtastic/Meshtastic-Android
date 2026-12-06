@@ -34,8 +34,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -46,8 +48,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.zacsweers.metrox.viewmodel.metroViewModel
 import org.jetbrains.compose.resources.stringResource
-import org.koin.compose.viewmodel.koinViewModel
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.NodeAddress
 import org.meshtastic.core.model.effectiveLongName
@@ -88,10 +90,13 @@ import org.meshtastic.feature.connections.filterLiveUpdateCandidates
  * whatever the connection, so a running Live Update can always be stopped.
  */
 @Composable
-fun LiveUpdateSection(connected: Boolean, modifier: Modifier = Modifier) {
+fun LiveUpdateSection(
+    connected: Boolean,
+    modifier: Modifier = Modifier,
+    viewModel: LiveUpdateViewModel = metroViewModel(),
+) {
     val support = rememberLiveUpdateSupport()
     if (!support.available) return
-    val viewModel: LiveUpdateViewModel = koinViewModel()
     val mode by viewModel.mode.collectAsStateWithLifecycle()
     val trackedNode by viewModel.trackedNode.collectAsStateWithLifecycle()
     val candidates by viewModel.candidates.collectAsStateWithLifecycle()
@@ -221,7 +226,14 @@ fun LiveUpdateChooserSheet(
             LiveUpdateChoice.TrackNode -> selectedNum?.let { LiveUpdateMode.TrackNode(it) }
         }
 
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState =
+        rememberBottomSheetState(
+            initialValue = SheetValue.Hidden,
+            enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+        ),
+    ) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),

@@ -33,7 +33,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
-import org.koin.android.ext.android.inject
+import org.meshtastic.core.common.di.graphAccessor
 import org.meshtastic.core.common.hasLocationPermission
 import org.meshtastic.core.common.state.RadioOperationLock
 import org.meshtastic.core.common.util.isValidDeviceAddress
@@ -42,7 +42,9 @@ import org.meshtastic.core.model.util.anonymize
 import org.meshtastic.core.repository.MeshConnectionManager
 import org.meshtastic.core.repository.MeshNotificationManager
 import org.meshtastic.core.repository.RadioInterfaceService
-import org.meshtastic.core.repository.RadioTransportFactory
+import org.meshtastic.core.repository.RadioLinks
+import org.meshtastic.core.service.di.CoreServiceAndroidAccessors
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * Android foreground service that hosts the Meshtastic mesh radio connection.
@@ -53,25 +55,31 @@ import org.meshtastic.core.repository.RadioTransportFactory
 @Suppress("LargeClass")
 class MeshService : Service() {
 
-    private val radioInterfaceService: RadioInterfaceService by inject()
+    private val accessors: CoreServiceAndroidAccessors by lazy { graphAccessor<CoreServiceAndroidAccessors>() }
 
-    private val transportFactory: RadioTransportFactory by inject()
+    private val radioInterfaceService: RadioInterfaceService by lazy { accessors.radioInterfaceService }
 
-    private val connectionManager: MeshConnectionManager by inject()
+    private val radioLinks: RadioLinks by lazy { accessors.radioLinks }
 
-    private val notifications: MeshNotificationManager by inject()
+    private val connectionManager: MeshConnectionManager by lazy { accessors.meshConnectionManager }
+
+    private val notifications: MeshNotificationManager by lazy { accessors.meshNotificationManager }
 
     /** Android-typed accessor for the foreground service notification. */
     private val androidNotifications: MeshNotificationManagerImpl
         get() = notifications as MeshNotificationManagerImpl
 
-    private val orchestrator: MeshServiceOrchestrator by inject()
+    private val orchestrator: MeshServiceOrchestrator by lazy { accessors.meshServiceOrchestrator }
 
-    private val conversationShortcutPublisher: ConversationShortcutPublisher by inject()
+    private val conversationShortcutPublisher: ConversationShortcutPublisher by lazy {
+        accessors.conversationShortcutPublisher
+    }
 
-    private val radioOperationLock: RadioOperationLock by inject()
+    private val radioOperationLock: RadioOperationLock by lazy { accessors.radioOperationLock }
 
-    private val quickSettingsTileController: QuickSettingsTileController by inject()
+    private val quickSettingsTileController: QuickSettingsTileController by lazy {
+        accessors.quickSettingsTileController
+    }
 
     private var isServiceInitialized = false
 
@@ -111,7 +119,7 @@ class MeshService : Service() {
          * valid value before concluding that no device is genuinely selected. Covers cold-start DataStore load time;
          * only the initial null/blank value is treated as transient.
          */
-        private const val DEVICE_ADDRESS_SETTLE_MS = 5_000L
+        private val DEVICE_ADDRESS_SETTLE = 5.seconds
     }
 
     override fun onCreate() {
@@ -176,7 +184,7 @@ class MeshService : Service() {
         }
 
         val address = radioInterfaceService.getDeviceAddress()
-        if (isValidDeviceAddress(address) && transportFactory.isAddressValid(address)) {
+        if (isValidDeviceAddress(address) && radioLinks.isAddressValid(address)) {
             // Address is already loaded and valid — proceed normally.
             addressWaitJob?.cancel()
             addressWaitJob = null
@@ -207,10 +215,10 @@ class MeshService : Service() {
         addressWaitJob?.cancel()
         addressWaitJob = serviceScope.launch {
             val resolved =
-                withTimeoutOrNull(DEVICE_ADDRESS_SETTLE_MS) {
+                withTimeoutOrNull(DEVICE_ADDRESS_SETTLE) {
                     radioInterfaceService.currentDeviceAddressFlow.first(::isValidDeviceAddress)
                 }
-            when (serviceStayAliveDecision(resolved, radioOperationLock.isActive, transportFactory::isAddressValid)) {
+            when (serviceStayAliveDecision(resolved, radioOperationLock.isActive, radioLinks::isAddressValid)) {
                 ServiceStayAliveDecision.STAY_FOR_DEVICE -> {
                     Logger.i {
                         "MeshService: selected device resolved (${resolved.anonymize}) after address-flow wait"

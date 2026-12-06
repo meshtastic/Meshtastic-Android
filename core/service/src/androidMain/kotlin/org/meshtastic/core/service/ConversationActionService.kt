@@ -26,8 +26,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
-import org.koin.core.component.KoinComponent
-import org.koin.core.component.inject
+import org.meshtastic.core.common.di.graphAccessor
 import org.meshtastic.core.common.util.nowMillis
 import org.meshtastic.core.common.util.safeCatching
 import org.meshtastic.core.di.CoroutineDispatchers
@@ -36,6 +35,7 @@ import org.meshtastic.core.repository.PacketRepository
 import org.meshtastic.core.repository.RadioController
 import org.meshtastic.core.repository.usecase.SendMessageOutcome
 import org.meshtastic.core.repository.usecase.SendMessageUseCase
+import org.meshtastic.core.service.di.CoreServiceAndroidAccessors
 
 /**
  * Runs a conversation notification's reply, mark-as-read and thumbs-up actions, which open no UI.
@@ -45,15 +45,14 @@ import org.meshtastic.core.repository.usecase.SendMessageUseCase
  * cancels the conversation, which is the only feedback the phone, a watch or a car gets. A failed reply cancels it so
  * the reply field never hangs; a failed thumbs-up has nothing pending and leaves the conversation in the tray.
  */
-class ConversationActionService :
-    Service(),
-    KoinComponent {
+class ConversationActionService : Service() {
 
-    private val sendMessageUseCase: SendMessageUseCase by inject()
-    private val packetRepository: PacketRepository by inject()
-    private val radioController: RadioController by inject()
-    private val serviceNotifications: MeshNotificationManager by inject()
-    private val dispatchers: CoroutineDispatchers by inject()
+    private val accessors: CoreServiceAndroidAccessors by lazy { graphAccessor<CoreServiceAndroidAccessors>() }
+    private val sendMessageUseCase: SendMessageUseCase by lazy { accessors.sendMessageUseCase }
+    private val packetRepository: PacketRepository by lazy { accessors.packetRepository }
+    private val radioController: RadioController by lazy { accessors.radioController }
+    private val serviceNotifications: MeshNotificationManager by lazy { accessors.meshNotificationManager }
+    private val dispatchers: CoroutineDispatchers by lazy { accessors.coroutineDispatchers }
     private val scope by lazy { CoroutineScope(SupervisorJob() + dispatchers.io) }
 
     // stopSelf(startId) is a no-op unless startId is the newest start, so the service only stops once the last
@@ -114,26 +113,39 @@ class ConversationActionService :
         }
         try {
             // Send first so the reply is never lost to a notification failure.
-            if (sendMessageUseCase(message, contactKey) == SendMessageOutcome.Refused) {
-                Logger.w(tag = TAG) { "Reply refused: the conversation is retired" }
-                safeCatching { serviceNotifications.cancelMessageNotification(contactKey) }
-                return
-            }
-            // Replying reads the conversation; Android Auto keys dismissal off read state, not just cancel().
-            packetRepository.clearUnreadCount(contactKey, nowMillis)
-            // Re-post with the reply appended so the RemoteInput spinner resolves with visible feedback; fall back
-            // to dismissal so it never hangs.
-            safeCatching { serviceNotifications.refreshConversationAfterReply(contactKey) }
-                .onFailure {
-                    Logger.e(tag = TAG, throwable = it) { "Refresh after reply failed" }
+            when (sendMessageUseCase(message, contactKey)) {
+                SendMessageOutcome.Refused -> {
+                    Logger.w(tag = TAG) { "Reply refused: the conversation is retired" }
                     safeCatching { serviceNotifications.cancelMessageNotification(contactKey) }
                 }
+
+                SendMessageOutcome.TransparentMode -> {
+                    Logger.w(tag = TAG) { "Reply refused: the connected node is in transparent mode" }
+                    safeCatching { serviceNotifications.cancelMessageNotification(contactKey) }
+                    // The reply box is gone by now, so the reason needs a notification of its own.
+                    safeCatching { serviceNotifications.showTransparentModeSendBlocked(contactKey) }
+                }
+
+                is SendMessageOutcome.Queued -> showReplySent(contactKey)
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             Logger.e(tag = TAG, throwable = e) { "Reply send failed" }
             safeCatching { serviceNotifications.cancelMessageNotification(contactKey) }
         }
+    }
+
+    private suspend fun showReplySent(contactKey: String) {
+        // Replying reads the conversation; Android Auto keys dismissal off read state, not just cancel().
+        packetRepository.clearUnreadCount(contactKey, nowMillis)
+        // Re-post with the reply appended so the RemoteInput spinner resolves with visible feedback; fall back
+        // to dismissal so it never hangs.
+        safeCatching { serviceNotifications.refreshConversationAfterReply(contactKey) }
+            .onFailure {
+                Logger.e(tag = TAG, throwable = it) { "Refresh after reply failed" }
+                safeCatching { serviceNotifications.cancelMessageNotification(contactKey) }
+            }
     }
 
     @Suppress("TooGenericExceptionCaught")

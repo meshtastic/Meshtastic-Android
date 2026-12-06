@@ -25,7 +25,7 @@ plugins {
     alias(libs.plugins.compose.screenshot) apply false
     alias(libs.plugins.datadog) apply false
     alias(libs.plugins.devtools.ksp) apply false
-    alias(libs.plugins.koin.compiler) apply false
+    alias(libs.plugins.metro) apply false
     alias(libs.plugins.firebase.crashlytics) apply false
     alias(libs.plugins.google.services) apply false
     alias(libs.plugins.room) apply false

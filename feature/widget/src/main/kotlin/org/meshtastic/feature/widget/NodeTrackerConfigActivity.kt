@@ -23,7 +23,6 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -34,6 +33,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -47,6 +47,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
@@ -54,12 +55,11 @@ import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.state.updateAppWidgetState
 import androidx.lifecycle.lifecycleScope
 import co.touchlab.kermit.Logger
+import dev.zacsweers.metrox.viewmodel.ViewModelGraph
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
-import org.koin.core.component.KoinComponent
-import org.koin.core.component.inject
-import org.meshtastic.core.model.ConnectionState
+import org.meshtastic.core.common.di.graphAccessor
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.effectiveLongName
 import org.meshtastic.core.repository.ConnectionStateProvider
@@ -76,6 +76,7 @@ import org.meshtastic.core.resources.widget_node_tracker_choose
 import org.meshtastic.core.ui.component.EmptyState
 import org.meshtastic.core.ui.component.MeshtasticSearchBar
 import org.meshtastic.core.ui.component.NodeChip
+import org.meshtastic.core.ui.di.MeshtasticDiRoot
 import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.core.ui.icon.NoDevice
 import org.meshtastic.core.ui.icon.Nodes
@@ -83,18 +84,19 @@ import org.meshtastic.core.ui.icon.Search
 import org.meshtastic.core.ui.theme.AppTheme
 import org.meshtastic.core.ui.theme.MODE_DYNAMIC
 import org.meshtastic.core.ui.util.formatAgo
+import org.meshtastic.sdk.ConnectionState
 
 /**
  * Picks the node a [NodeTrackerWidget] instance tracks. The launcher opens it when the widget is placed or
  * reconfigured, and the widget opens it when its node has gone.
  */
-class NodeTrackerConfigActivity :
-    ComponentActivity(),
-    KoinComponent {
+class NodeTrackerConfigActivity : ComponentActivity() {
 
-    private val nodeRepository: NodeRepository by inject()
-    private val connectionStateProvider: ConnectionStateProvider by inject()
-    private val uiPrefs: UiPrefs by inject()
+    private val nodeRepository: NodeRepository by lazy { graphAccessor<FeatureWidgetMainAccessors>().nodeRepository }
+    private val connectionStateProvider: ConnectionStateProvider by lazy {
+        graphAccessor<FeatureWidgetMainAccessors>().connectionStateProvider
+    }
+    private val uiPrefs: UiPrefs by lazy { graphAccessor<FeatureWidgetMainAccessors>().uiPrefs }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -127,22 +129,25 @@ class NodeTrackerConfigActivity :
                     isAppearanceLightNavigationBars = !dark
                 }
             }
-            AppTheme(dynamicColor = theme == MODE_DYNAMIC, darkTheme = dark) {
-                // One snapshot: a live list re-sorts by last heard under the user's finger on a busy mesh. Read the DB
-                // directly, since the repository's flow opens on an empty map; an empty DB waits for its first nodes.
-                val nodes by
-                    produceState<Map<Int, Node>?>(null) {
-                        value = nodeRepository.getNodeDbSnapshot()
-                        if (value.isNullOrEmpty()) value = nodeRepository.nodeDBbyNum.first { it.isNotEmpty() }
-                    }
-                val ourNodeNum = nodeRepository.myNodeInfo.collectAsState().value?.myNodeNum
-                val connectionState by connectionStateProvider.connectionState.collectAsState()
-                NodeTrackerPicker(
-                    nodes = nodes?.values,
-                    ourNodeNum = ourNodeNum,
-                    connected = connectionState is ConnectionState.Connected,
-                    onPick = { node -> track(appWidgetId, node.num) },
-                )
+            MeshtasticDiRoot(graphAccessor<ViewModelGraph>().metroViewModelFactory) {
+                AppTheme(dynamicColor = theme == MODE_DYNAMIC, darkTheme = dark) {
+                    // One snapshot: a live list re-sorts by last heard under the user's finger on a busy mesh. Read
+                    // the DB directly, since the repository's flow opens on an empty map; an empty DB waits for its
+                    // first nodes.
+                    val nodes by
+                        produceState<Map<Int, Node>?>(null) {
+                            value = nodeRepository.getNodeDbSnapshot()
+                            if (value.isNullOrEmpty()) value = nodeRepository.nodeDBbyNum.first { it.isNotEmpty() }
+                        }
+                    val ourNodeNum = nodeRepository.myNodeInfo.collectAsState().value?.myNodeNum
+                    val connectionState by connectionStateProvider.connectionState.collectAsState()
+                    NodeTrackerPicker(
+                        nodes = nodes?.values,
+                        ourNodeNum = ourNodeNum,
+                        connected = connectionState is ConnectionState.Connected,
+                        onPick = { node -> track(appWidgetId, node.num) },
+                    )
+                }
             }
         }
     }
@@ -217,17 +222,17 @@ internal fun ColumnScope.CandidateList(nodes: List<Node>, onPick: (Node) -> Unit
     LazyColumn(modifier = Modifier.weight(1f)) {
         items(nodes, key = { it.num }) { node ->
             ListItem(
-                modifier = Modifier.clickable { onPick(node) },
+                onClick = { onPick(node) },
                 leadingContent = { NodeChip(node = node) },
-                headlineContent = {
-                    Text(
-                        node.effectiveLongName.ifEmpty { node.user.id },
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                },
                 supportingContent = { Text(formatAgo(node.lastHeard)) },
-            )
+                shapes = ListItemDefaults.shapes(shape = RectangleShape),
+            ) {
+                Text(
+                    node.effectiveLongName.ifEmpty { node.user.id },
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }

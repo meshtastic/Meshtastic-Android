@@ -17,6 +17,7 @@
 package org.meshtastic.feature.connections.ui
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -42,7 +43,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -64,16 +64,14 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.zacsweers.metrox.viewmodel.metroViewModel
 import org.jetbrains.compose.resources.ResourceEnvironment
 import org.jetbrains.compose.resources.rememberResourceEnvironment
 import org.jetbrains.compose.resources.stringResource
-import org.koin.compose.viewmodel.koinViewModel
-import org.meshtastic.core.model.ConnectionState
 import org.meshtastic.core.model.DeviceType
 import org.meshtastic.core.model.FirmwareUpdateDestination
 import org.meshtastic.core.model.FirmwareUpdateNotice
 import org.meshtastic.core.model.InterfaceId
-import org.meshtastic.core.model.TransportStatus
 import org.meshtastic.core.model.schemaLabelRes
 import org.meshtastic.core.model.service.LockdownState
 import org.meshtastic.core.navigation.FirmwareRoute
@@ -128,6 +126,7 @@ import org.meshtastic.core.ui.component.MeshtasticImportFAB
 import org.meshtastic.core.ui.component.PermissionRationaleDialog
 import org.meshtastic.core.ui.component.PermissionRecoveryCard
 import org.meshtastic.core.ui.component.RecoveryCard
+import org.meshtastic.core.ui.component.TransparentModeBanner
 import org.meshtastic.core.ui.component.isAdaptiveTwoPaneSplit
 import org.meshtastic.core.ui.icon.AppSettingsAlt
 import org.meshtastic.core.ui.icon.Bluetooth
@@ -136,6 +135,8 @@ import org.meshtastic.core.ui.icon.Language
 import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.core.ui.icon.NoDevice
 import org.meshtastic.core.ui.icon.SystemUpdate
+import org.meshtastic.core.ui.label.LabelPrintSheet
+import org.meshtastic.core.ui.label.LabelSpec
 import org.meshtastic.core.ui.util.LocalEventBranding
 import org.meshtastic.core.ui.util.PermissionGateAction
 import org.meshtastic.core.ui.util.PermissionStatus
@@ -151,8 +152,8 @@ import org.meshtastic.core.ui.util.rememberOpenBluetoothSettings
 import org.meshtastic.core.ui.util.rememberOpenLocationSettings
 import org.meshtastic.core.ui.util.rememberOpenWifiSettings
 import org.meshtastic.core.ui.util.shouldShowWifiUnavailableBanner
-import org.meshtastic.core.ui.viewmodel.ConnectionStatus
 import org.meshtastic.core.ui.viewmodel.ConnectionsViewModel
+import org.meshtastic.core.ui.viewmodel.TransparentModeViewModel
 import org.meshtastic.feature.connections.NO_DEVICE_SELECTED
 import org.meshtastic.feature.connections.ScannerViewModel
 import org.meshtastic.feature.connections.model.DeviceListEntry
@@ -165,7 +166,10 @@ import org.meshtastic.feature.connections.ui.components.LiveUpdateSection
 import org.meshtastic.feature.connections.ui.components.TransportSelector
 import org.meshtastic.feature.connections.ui.components.TransportUnsupportedCard
 import org.meshtastic.feature.connections.ui.components.loraSummary
+import org.meshtastic.feature.connections.ui.components.rememberConnectLabel
 import org.meshtastic.proto.Config
+import org.meshtastic.sdk.ConnectionState
+import org.meshtastic.sdk.isInProgress
 
 /**
  * Fixed minimum height for the "connected device" card at the top of the Connections screen. Shared across the three UI
@@ -256,20 +260,18 @@ internal fun ConfigurationWarningCards(
 }
 
 /** Composable screen for managing device connections (BLE, TCP, USB). It displays connection status. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Suppress("CyclomaticComplexMethod", "LongMethod", "MagicNumber", "ModifierMissing", "ComposableParamOrder")
 @Composable
 fun ConnectionsScreen(
-    connectionsViewModel: ConnectionsViewModel = koinViewModel(),
-    scanModel: ScannerViewModel = koinViewModel(),
+    connectionsViewModel: ConnectionsViewModel = metroViewModel(),
+    scanModel: ScannerViewModel = metroViewModel(),
+    transparentModeViewModel: TransparentModeViewModel = metroViewModel(),
     onClickNodeChip: (Int) -> Unit,
     onNavigateToNodeDetails: (Int) -> Unit,
     onConfigNavigate: (Route) -> Unit,
     onConnectCode: ((String) -> Unit)? = null,
 ) {
-    val connectionProgress by scanModel.connectionProgressText.collectAsStateWithLifecycle()
-    val transportStatus by scanModel.transportStatus.collectAsStateWithLifecycle()
-    val connectionStatus by connectionsViewModel.connectionStatus.collectAsStateWithLifecycle()
+    val restartExpected by connectionsViewModel.restartExpected.collectAsStateWithLifecycle()
     val connectionState by connectionsViewModel.connectionState.collectAsStateWithLifecycle()
     val ourNode by connectionsViewModel.ourNodeForDisplay.collectAsStateWithLifecycle()
     val firmwareUpdateNotice by connectionsViewModel.firmwareUpdateNotice.collectAsStateWithLifecycle()
@@ -280,6 +282,7 @@ fun ConnectionsScreen(
     val activeNodeInfoReady by connectionsViewModel.activeNodeInfoReady.collectAsStateWithLifecycle()
     val lockdownState by connectionsViewModel.lockdownState.collectAsStateWithLifecycle()
     val localConfig by connectionsViewModel.localConfig.collectAsStateWithLifecycle()
+    val transparentMode by transparentModeViewModel.state.collectAsStateWithLifecycle()
 
     val selectedDevice by scanModel.selectedNotNullFlow.collectAsStateWithLifecycle()
     val persistedDeviceName by scanModel.persistedDeviceName.collectAsStateWithLifecycle()
@@ -476,6 +479,23 @@ fun ConnectionsScreen(
             loraSummary = loraSummaryText,
         )
 
+    // The label is offered only for the radio this session's handshake came from, once the selection matches it. Once
+    // its sheet is open it keeps the label it was opened with and stays up whatever the radio's connection does: a
+    // radio that drops must not cut a print short.
+    val connectLabel = ourNode?.let {
+        rememberConnectLabel(
+            node = it,
+            address = selectedDevice,
+            connectedAddress = connectionAddress,
+            bluetooth = localConfig.bluetooth,
+            network = localConfig.network,
+            nodeIsThisSession = activeNodeInfoReady,
+            configIsThisSession = connectionState is ConnectionState.Connected,
+        )
+    }
+    var printingLabel by remember { mutableStateOf<LabelSpec.Connect?>(null) }
+    printingLabel?.let { LabelPrintSheet(spec = it, onDismiss = { printingLabel = null }) }
+
     Scaffold(
         topBar = {
             MainAppBar(
@@ -490,7 +510,12 @@ fun ConnectionsScreen(
         },
         floatingActionButton = {
             onConnectCode?.let {
-                MeshtasticImportFAB(onImport = it, importKind = ImportKind.ConnectCode, testTag = "connect_code_fab")
+                MeshtasticImportFAB(
+                    onImport = it,
+                    importKind = ImportKind.ConnectCode,
+                    testTag = "connect_code_fab",
+                    showOnTv = true,
+                )
             }
         },
     ) { paddingValues ->
@@ -499,7 +524,7 @@ fun ConnectionsScreen(
                 connectionState is ConnectionState.Connected && ourNode != null -> ConnectionUiState.CONNECTED_WITH_NODE
 
                 connectionState is ConnectionState.Connected ||
-                    connectionState == ConnectionState.Connecting ||
+                    connectionState.isInProgress ||
                     selectedDevice != NO_DEVICE_SELECTED -> ConnectionUiState.CONNECTING
 
                 else -> ConnectionUiState.NO_DEVICE
@@ -508,14 +533,13 @@ fun ConnectionsScreen(
             selectedDevice != InterfaceId.MOCK.id.toString() && selectedDevice != InterfaceId.REPLAY.id.toString()
         val isManaged = localConfig.security?.is_managed == true
 
-        // Gate on LockdownState rather than sessionAuthorized. Pre-2.8 firmware and newer builds that
-        // do not include runtime lockdown support never enter that authentication flow, while an
-        // explicit DISABLED state also leaves sessionAuthorized false. None, Disabled, and Unlocked do
+        // Gate on LockdownState: pre-2.8 firmware and builds without runtime lockdown support never
+        // enter the authentication flow. None, Disabled, and Unlocked do
         // not withhold config writes on lockdown grounds; AwaitingResponse stays non-actionable until
         // firmware reports the result. Managed mode is a separate client policy: match the existing
         // settings behavior and suppress warnings only when SecurityConfig explicitly marks the device
         // managed, so an incomplete first-run config stream does not hide the region warning.
-        // Node readiness binds the warnings to the active transport session. Stage 1 clears cached
+        // Node readiness binds the warnings to the active radio session. Stage 1 clears cached
         // config before accepting the fresh stream, while a cached node can survive a database switch;
         // do not attribute post-handshake config state to a node the new session has not identified.
         RadioSetupOfferEffect(
@@ -540,11 +564,16 @@ fun ConnectionsScreen(
             // A single Card shell hosts all three states; AnimatedContent animates the size between them and
             // `heightIn(min = CardMinHeight)` keeps a stable floor. No animateContentSize here: under the two-pane
             // scaffold's lookahead it stuck the card at an earlier, narrower width.
+            val motionScheme = MaterialTheme.motionScheme
             Card(modifier = Modifier.fillMaxWidth()) {
                 AnimatedContent(
                     targetState = uiState,
                     label = "connection_state",
-                    transitionSpec = { fadeIn() togetherWith fadeOut() },
+                    transitionSpec = {
+                        fadeIn(motionScheme.defaultEffectsSpec()) togetherWith
+                            fadeOut(motionScheme.fastEffectsSpec()) using
+                            SizeTransform { _, _ -> motionScheme.defaultSpatialSpec() }
+                    },
                     modifier = Modifier.fillMaxWidth(),
                 ) { state ->
                     Box(
@@ -561,6 +590,7 @@ fun ConnectionsScreen(
                                     onNavigateToNodeDetails = onNavigateToNodeDetails,
                                     onClickDisconnect = { scanModel.disconnect() },
                                     onClickLora = { onConfigNavigate(SettingsRoute.LoRa) },
+                                    onPrintLabel = connectLabel?.let { label -> { printingLabel = label } },
                                 )
 
                             ConnectionUiState.CONNECTING ->
@@ -572,10 +602,10 @@ fun ConnectionsScreen(
                                     recentTcpDevices = recentTcpDevices,
                                     usbDevices = usbDevices,
                                     virtualDevices = virtualDevices,
-                                    connectionStatus = connectionStatus,
-                                    connectionProgress = connectionProgress,
-                                    transportStatus = transportStatus,
+                                    connectionState = connectionState,
+                                    restartExpected = restartExpected,
                                     onClickDisconnect = { scanModel.disconnect() },
+                                    onClickConnect = { scanModel.connect() },
                                 )
 
                             else -> NoDeviceContent()
@@ -655,6 +685,10 @@ fun ConnectionsScreen(
                 onConfigNavigate = onConfigNavigate,
                 radioSetupAddress = connectionAddress,
             )
+
+            if (transparentMode.active) {
+                TransparentModeBanner(onClick = transparentModeViewModel::reopenNotice)
+            }
 
             LiveUpdateSection(connected = uiState == ConnectionUiState.CONNECTED_WITH_NODE)
 
@@ -993,9 +1027,11 @@ private fun ConnectedDeviceContent(
     onNavigateToNodeDetails: (Int) -> Unit,
     onClickDisconnect: () -> Unit,
     onClickLora: () -> Unit,
+    onPrintLabel: (() -> Unit)?,
 ) {
     ourNode?.let { node ->
         CurrentlyConnectedInfo(
+            onPrintLabel = onPrintLabel,
             node = node,
             text = text,
             onClickLora = onClickLora,
@@ -1016,10 +1052,10 @@ private fun ConnectingDeviceContent(
     recentTcpDevices: List<DeviceListEntry>,
     usbDevices: List<DeviceListEntry>,
     virtualDevices: List<DeviceListEntry>,
-    connectionStatus: ConnectionStatus,
-    connectionProgress: String?,
-    transportStatus: TransportStatus?,
+    connectionState: ConnectionState,
+    restartExpected: Boolean,
     onClickDisconnect: () -> Unit,
+    onClickConnect: () -> Unit,
 ) {
     val selectedEntry =
         bleDevices.find { it.fullAddress == selectedDevice }
@@ -1036,10 +1072,11 @@ private fun ConnectingDeviceContent(
     ConnectingDeviceInfo(
         deviceName = name,
         deviceAddress = address,
-        connectionStatus = connectionStatus,
-        connectionProgress = connectionProgress,
-        transportStatus = transportStatus,
+        connectionState = connectionState,
+        restartExpected = restartExpected,
+        isBluetooth = DeviceType.fromAddress(selectedDevice) == DeviceType.BLE,
         onClickDisconnect = onClickDisconnect,
+        onClickConnect = onClickConnect,
     )
 }
 

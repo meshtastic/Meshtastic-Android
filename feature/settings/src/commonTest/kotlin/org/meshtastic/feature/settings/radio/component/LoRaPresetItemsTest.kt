@@ -140,8 +140,9 @@ class LoRaPresetItemsTest {
                 }
                 .build()
         val primary = ChannelSettings.Builder().build()
-        val legacyFreq = Channel(primary, jpNarrowSlowSlot2, legacyCaps.supportsJpAribSlotGrid).radioFreq
-        val aribFreq = Channel(primary, jpNarrowSlowSlot2, aribCaps.supportsJpAribSlotGrid).radioFreq
+        val legacyFreq =
+            Channel(primary, jpNarrowSlowSlot2, legacyCaps.supportsJpAribSlotGrid).frequencyPlan.frequencyMHz!!
+        val aribFreq = Channel(primary, jpNarrowSlowSlot2, aribCaps.supportsJpAribSlotGrid).frequencyPlan.frequencyMHz!!
         assertEquals("920.594", formatFrequencyMhz(legacyFreq))
         assertEquals("920.800", formatFrequencyMhz(aribFreq))
     }

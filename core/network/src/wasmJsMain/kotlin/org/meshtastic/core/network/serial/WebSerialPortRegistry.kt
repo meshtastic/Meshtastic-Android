@@ -17,8 +17,10 @@
 package org.meshtastic.core.network.serial
 
 import co.touchlab.kermit.Logger
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CancellationException
-import org.koin.core.annotation.Single
 
 /**
  * Everything a caller outside `core:network` needs about a granted port — deliberately not the raw [JsSerialPort]
@@ -42,7 +44,8 @@ data class GrantedSerialPort(val id: String, val vendorId: Int, val productId: I
  * coroutine started directly inside a click (or similar) event handler, with no earlier suspension — Chrome enforces
  * "transient activation" the same way it does for Web Bluetooth's `requestDevice()`.
  */
-@Single
+@SingleIn(AppScope::class)
+@Inject
 class WebSerialPortRegistry {
     private val portsById = mutableMapOf<String, JsSerialPort>()
 
@@ -66,7 +69,7 @@ class WebSerialPortRegistry {
      * The port registered under [id], or `null` if unknown.
      *
      * `internal`, unlike [refreshGrantedPorts]/[requestNewPort]: [JsSerialPort] is `core:network`-only JS interop, so
-     * only a same-module transport (e.g. `WasmJsSerialTransport`) can use the raw handle this returns. Cross-module
+     * only a same-module transport (e.g. [WebSerialTransport]) can use the raw handle this returns. Cross-module
      * callers (e.g. `feature:connections`'s USB scanner) get everything they need from [GrantedSerialPort] instead.
      */
     internal fun get(id: String): JsSerialPort? = portsById[id]

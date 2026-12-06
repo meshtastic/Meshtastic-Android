@@ -17,8 +17,10 @@
 package org.meshtastic.core.service
 
 import co.touchlab.kermit.Logger
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.delay
-import org.koin.core.annotation.Single
 import org.meshtastic.core.common.util.safeCatching
 import org.meshtastic.core.repository.MeshLogPrefs
 import org.meshtastic.core.repository.MeshLogRepository
@@ -30,7 +32,8 @@ import kotlin.time.Duration.Companion.minutes
  * Prunes the mesh log to the persisted retention policy. Android runs [runOnce] from `MeshLogCleanupWorker` on
  * WorkManager's hourly schedule; desktop has no WorkManager and runs [runHourly] for as long as the app is open.
  */
-@Single
+@SingleIn(AppScope::class)
+@Inject
 class MeshLogCleanup(private val meshLogRepository: MeshLogRepository, private val meshLogPrefs: MeshLogPrefs) {
 
     /** One pass under the persisted policy. Failures propagate so each scheduler reports them its own way. */

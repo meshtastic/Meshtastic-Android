@@ -49,7 +49,7 @@ plugins {
     id("org.jetbrains.compose.hot-reload")
     alias(libs.plugins.meshtastic.detekt)
     alias(libs.plugins.meshtastic.spotless)
-    alias(libs.plugins.meshtastic.koin)
+    alias(libs.plugins.meshtastic.metro)
     alias(libs.plugins.meshtastic.kover)
     alias(libs.plugins.meshtastic.aboutlibraries)
     // Version-less because Mokkery is embedded in the convention-plugin classpath.
@@ -388,9 +388,11 @@ abstract class RewriteDebDependencyNames : Action<Task> {
 }
 
 tasks.withType<AbstractJPackageTask>().configureEach {
+    if (targetFormat == TargetFormat.Deb || targetFormat == TargetFormat.Rpm) {
+        // The CMP plugin reads the same variant's app image without declaring it, which Gradle 9.9 rejects.
+        dependsOn(if (name.contains("Release")) "packageReleaseAppImage" else "packageAppImage")
+    }
     if (targetFormat == TargetFormat.Deb) {
-        // The CMP plugin reads packageAppImage's output without declaring it, which Gradle 9.9 rejects.
-        dependsOn("packageAppImage")
         doLast(objects.newInstance<RewriteDebDependencyNames>())
     }
 }
@@ -463,9 +465,8 @@ dependencies {
     implementation(libs.jetbrains.lifecycle.viewmodel.compose)
     implementation(libs.jetbrains.lifecycle.runtime.compose)
 
-    // Koin DI
-    implementation(libs.koin.core)
-    implementation(libs.koin.compose.viewmodel)
+    // Metro DI
+    implementation(libs.metrox.viewmodel.compose)
 
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.kotlinx.coroutines.swing)
@@ -500,7 +501,6 @@ dependencies {
 
     testRuntimeOnly(libs.junit.vintage.engine)
     testImplementation(projects.core.testing)
-    testImplementation(libs.koin.test)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(kotlin("test"))
 }

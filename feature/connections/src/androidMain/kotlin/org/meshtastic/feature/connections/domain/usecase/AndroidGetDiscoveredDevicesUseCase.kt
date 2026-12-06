@@ -17,10 +17,12 @@
 package org.meshtastic.feature.connections.domain.usecase
 
 import android.hardware.usb.UsbManager
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
-import org.koin.core.annotation.Single
 import org.meshtastic.core.ble.BluetoothRepository
 import org.meshtastic.core.common.database.DatabaseManager
 import org.meshtastic.core.datastore.model.RecentAddress
@@ -41,7 +43,8 @@ import org.meshtastic.feature.connections.model.GetDiscoveredDevicesUseCase
 import org.meshtastic.feature.connections.model.getMeshtasticShortName
 
 @Suppress("LongParameterList")
-@Single(binds = [GetDiscoveredDevicesUseCase::class])
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 class AndroidGetDiscoveredDevicesUseCase(
     private val bluetoothRepository: BluetoothRepository,
     private val recentAddressesDataSource: RecentAddressesSource,
@@ -50,7 +53,7 @@ class AndroidGetDiscoveredDevicesUseCase(
     private val nodeManager: NodeManager,
     private val usbRepository: UsbRepository,
     private val radioInterfaceService: RadioInterfaceService,
-    private val usbManagerLazy: Lazy<UsbManager>,
+    private val usbManagerLazy: Lazy<UsbManager?>,
 ) : GetDiscoveredDevicesUseCase {
     @Suppress("LongMethod", "CyclomaticComplexMethod")
     override fun invoke(
@@ -88,7 +91,7 @@ class AndroidGetDiscoveredDevicesUseCase(
                             org.meshtastic.core.model.InterfaceId.SERIAL,
                             stableKey,
                         ),
-                        bonded = usbManagerLazy.value.hasPermission(d.device),
+                        bonded = usbManagerLazy.value?.hasPermission(d.device) == true,
                     )
                 }
             }

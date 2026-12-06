@@ -2,7 +2,6 @@
 <SmellBaseline>
   <ManuallySuppressedIssues/>
   <CurrentIssues>
-    <ID>ModifierMissing:WifiProvisionScreen.kt:@OptIn(ExperimentalMaterial3Api::class) @Suppress("LongMethod") @Composable fun WifiProvisionScreen</ID>
     <ID>PreviewPublic:WifiProvisionPreviews.kt:@PreviewLightDark @Composable fun ConfirmDevicePreview</ID>
     <ID>PreviewPublic:WifiProvisionPreviews.kt:@PreviewLightDark @Composable fun ConnectedFailedPreview</ID>
     <ID>PreviewPublic:WifiProvisionPreviews.kt:@PreviewLightDark @Composable fun ConnectedSuccessPreview</ID>

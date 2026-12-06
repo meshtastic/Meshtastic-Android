@@ -74,7 +74,7 @@ jobs:
           ref: ${{ inputs.tag_name }}
 
       - name: Set up Ruby
-        uses: ruby/setup-ruby@be3c7df29b3349ec6bcfc6b4792f1cf9f5237d18 # v1.343.0
+        uses: ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f # v1.345.0
         with:
           bundler-cache: true
 
@@ -231,11 +231,17 @@ jobs:
           PRERELEASE: ${{ inputs.channel != 'production' }}
         run: |
           CURRENT=$(gh release view "$FINAL_TAG" --json tagName --jq .tagName 2>/dev/null || echo "$TAG")
+          # Leaving prerelease does not move Latest, and desktop auto-update reads Latest.
+          LATEST=()
+          if [[ "$PRERELEASE" == "false" ]]; then
+            LATEST=(--latest)
+          fi
           gh release edit "$CURRENT" \
             --tag "$FINAL_TAG" \
             --title "$FINAL_TAG ($VERSION_CODE)" \
             --draft=false \
-            --prerelease="$PRERELEASE"
+            --prerelease="$PRERELEASE" \
+            "${LATEST[@]}"
 
       # The draft's notes were generated at the internal cut and cover only the
       # PRs since the previous published pre-release. A production release is
@@ -297,6 +303,17 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.final_tag }}
         run: gh workflow run msstore-publish.yml --ref main -f "tag=$TAG"
+
+      # web-stable.yml deploys the release's meshtastic-web-<version>.zip to app.meshtastic.org.
+      # It runs on main, the only ref its web-stable environment admits.
+      - name: Dispatch web deploy
+        id: web
+        if: ${{ inputs.channel == 'production' }}
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.final_tag }}
+        run: gh workflow run web-stable.yml --ref main -f "tag=$TAG"
 
       # Same suppression again: version-bump.yml opens the next patch line on main.
       - name: Dispatch version bump
@@ -474,6 +491,7 @@ jobs:
           SCHED: ${{ steps.sched.outcome }}
           WINGET: ${{ steps.winget.outcome }}
           MSSTORE: ${{ steps.msstore.outcome }}
+          WEB: ${{ steps.web.outcome }}
           BUMP: ${{ steps.bump.outcome }}
           STAMP: ${{ steps.stamp.outcome }}
           STAMP_PR: ${{ steps.stamp_pr.outputs.url }}
@@ -540,6 +558,7 @@ jobs:
               fi
               store_row "winget" "$WINGET" "$HAS_WINGET_TOKEN" WINGET_TOKEN
               store_row "Microsoft Store" "$MSSTORE" "$HAS_MSSTORE_PRODUCT_ID" MSSTORE_PRODUCT_ID
+              row "Web deploy to app.meshtastic.org dispatched" "$WEB"
               row "Version bump dispatched" "$BUMP"
               row "Post-Release Cleanup" "dispatched by Docs Release once /${TAG}/ is published"
               if [[ "$HAS_HOMEBREW_TAP_TOKEN" == "true" ]]; then

@@ -19,7 +19,6 @@
 package org.meshtastic.feature.node.metrics
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -38,7 +37,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ProgressIndicatorDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -47,7 +45,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.jetbrains.compose.resources.stringResource
@@ -58,6 +58,7 @@ import org.meshtastic.core.model.TelemetryType
 import org.meshtastic.core.model.effectiveLongName
 import org.meshtastic.core.model.util.TimeConstants.MS_PER_SEC
 import org.meshtastic.core.resources.Res
+import org.meshtastic.core.resources.delete
 import org.meshtastic.core.resources.disk_free_indexed
 import org.meshtastic.core.resources.formatDuration
 import org.meshtastic.core.resources.free_memory
@@ -72,10 +73,9 @@ import org.meshtastic.proto.Telemetry
  * Full-screen host metrics log with chart and card list, built on [BaseMetricScreen]. Shows load averages and free
  * memory over time with time-frame filtering, chart expand/collapse, and card-to-chart synchronisation.
  */
-@OptIn(ExperimentalFoundationApi::class)
 @Suppress("LongMethod")
 @Composable
-fun HostMetricsLogScreen(viewModel: MetricsViewModel, onNavigateUp: () -> Unit) {
+fun HostMetricsLogScreen(viewModel: MetricsViewModel, onNavigateUp: () -> Unit, modifier: Modifier = Modifier) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val timeFrame by viewModel.timeFrame.collectAsStateWithLifecycle()
     val availableTimeFrames by viewModel.availableTimeFrames.collectAsStateWithLifecycle()
@@ -85,6 +85,7 @@ fun HostMetricsLogScreen(viewModel: MetricsViewModel, onNavigateUp: () -> Unit) 
         remember(state.hostMetrics, threshold) { state.hostMetrics.filter { it.time.toLong() >= threshold } }
 
     BaseMetricScreen(
+        modifier = modifier,
         onNavigateUp = onNavigateUp,
         telemetryType = TelemetryType.HOST,
         titleRes = Res.string.host_metrics_log,
@@ -117,6 +118,7 @@ fun HostMetricsLogScreen(viewModel: MetricsViewModel, onNavigateUp: () -> Unit) 
                         telemetry = telemetry,
                         isSelected = telemetry.time.toDouble() == selectedX,
                         onClick = { onCardClick(telemetry.time.toDouble()) },
+                        onDelete = { viewModel.deleteTelemetry(telemetry) },
                     )
                 }
             }
@@ -125,9 +127,8 @@ fun HostMetricsLogScreen(viewModel: MetricsViewModel, onNavigateUp: () -> Unit) 
 }
 
 /** A selectable card summarising a single host metrics telemetry snapshot. */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun HostMetricsCard(telemetry: Telemetry, isSelected: Boolean, onClick: () -> Unit) {
+internal fun HostMetricsCard(telemetry: Telemetry, isSelected: Boolean, onClick: () -> Unit, onDelete: () -> Unit) {
     val hostMetrics = telemetry.host_metrics
     val time = DateFormatter.formatDateTime(telemetry.time.toLong() * MS_PER_SEC)
     var expanded by remember { mutableStateOf(false) }
@@ -137,7 +138,13 @@ private fun HostMetricsCard(telemetry: Telemetry, isSelected: Boolean, onClick: 
             modifier =
             Modifier.fillMaxWidth()
                 .padding(horizontal = 8.dp, vertical = 4.dp)
-                .combinedClickable(onClick = onClick, onLongClick = { expanded = true }),
+                .clip(CardDefaults.shape)
+                .combinedClickable(
+                    onClick = onClick,
+                    onLongClick = { expanded = true },
+                    onLongClickLabel = stringResource(Res.string.delete),
+                )
+                .semantics { selected = isSelected },
             border = if (isSelected) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
             colors =
             CardDefaults.cardColors(
@@ -151,7 +158,12 @@ private fun HostMetricsCard(telemetry: Telemetry, isSelected: Boolean, onClick: 
         ) {
             HostMetricsCardContent(time = time, hostMetrics = hostMetrics)
         }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) { DeleteItem { expanded = false } }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            DeleteItem {
+                onDelete()
+                expanded = false
+            }
+        }
     }
 }
 
@@ -159,7 +171,7 @@ private fun HostMetricsCard(telemetry: Telemetry, isSelected: Boolean, onClick: 
 @Composable
 internal fun HostMetricsCardContent(time: String, hostMetrics: org.meshtastic.proto.HostMetrics?) {
     Column(modifier = Modifier.padding(12.dp)) {
-        Text(text = time, style = MaterialTheme.typography.titleMediumEmphasized, fontWeight = FontWeight.Bold)
+        Text(text = time, style = MaterialTheme.typography.titleMediumEmphasized)
         Spacer(modifier = Modifier.height(8.dp))
 
         hostMetrics?.uptime_seconds?.let {
@@ -215,8 +227,6 @@ private fun LoadRow(label: String, value: Int, color: androidx.compose.ui.graphi
         progress = { (value / 10000.0f).coerceIn(0f, 1f) },
         modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
         color = color,
-        trackColor = ProgressIndicatorDefaults.linearTrackColor,
-        strokeCap = ProgressIndicatorDefaults.LinearStrokeCap,
     )
 }
 

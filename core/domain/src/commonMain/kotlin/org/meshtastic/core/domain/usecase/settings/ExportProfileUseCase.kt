@@ -16,12 +16,15 @@
  */
 package org.meshtastic.core.domain.usecase.settings
 
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import okio.BufferedSink
-import org.koin.core.annotation.Single
 import org.meshtastic.proto.DeviceProfile
 
 /** Use case for exporting a device profile to an output stream. */
-@Single
+@SingleIn(AppScope::class)
+@Inject
 open class ExportProfileUseCase {
     /**
      * Exports the provided [DeviceProfile] to the given [BufferedSink].

@@ -24,6 +24,7 @@ import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.VerticalDragHandle
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
@@ -36,7 +37,12 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavBackStack
@@ -51,6 +57,7 @@ import co.touchlab.kermit.Logger
 import org.meshtastic.core.navigation.MultiBackstack
 import org.meshtastic.core.navigation.rumViewName
 import org.meshtastic.core.repository.PlatformAnalytics
+import org.meshtastic.core.ui.util.LocalTvMode
 
 /**
  * Shared [NavDisplay] wrapper that configures the standard Meshtastic entry decorators, scene strategies, and
@@ -81,7 +88,7 @@ fun MeshtasticNavDisplay(
                     val keys = stack.toList()
                     val isActive = tab == activeTab
                     // Host providers close over the active stack, so a tab's entries are rebuilt when it activates.
-                    val entries = remember(keys, isActive) { keys.map(entryProvider) }
+                    val entries = remember(keys, isActive) { keys.map { screenTagged(entryProvider(it)) } }
                     rememberDecoratedNavEntries(entries, rememberMeshtasticEntryDecorators())
                 }
             }
@@ -99,6 +106,7 @@ fun MeshtasticNavDisplay(
     analytics: PlatformAnalytics? = null,
 ) {
     val decorators = rememberMeshtasticEntryDecorators()
+    val taggedProvider = remember(entryProvider) { { key: NavKey -> screenTagged(entryProvider(key)) } }
     MeshtasticNavDisplayHost(
         backStack = backStack,
         onBack =
@@ -111,15 +119,52 @@ fun MeshtasticNavDisplay(
         modifier = modifier,
         analytics = analytics,
     ) {
-        rememberDecoratedNavEntries(backStack, decorators, entryProvider)
+        rememberDecoratedNavEntries(backStack, decorators, taggedProvider)
     }
+}
+
+/**
+ * Test tag on every destination's root: `screen:` plus the route's [rumViewName], such as `screen:NodesRoute.Nodes`.
+ */
+private fun screenTag(key: NavKey): String = "screen:${key.rumViewName()}"
+
+// Lets UI tests and UI Automator (through testTagsAsResourceId on Android) tell which screen is showing. The Box passes
+// its constraints through unchanged, so a screen lays out as it would without it.
+private fun screenTagged(entry: NavEntry<NavKey>): NavEntry<NavKey> = NavEntry(navEntry = entry) { key: NavKey ->
+    Box(Modifier.testTag(screenTag(key)), propagateMinConstraints = true) { entry.Content() }
 }
 
 @Composable
 private fun rememberMeshtasticEntryDecorators(): List<NavEntryDecorator<NavKey>> {
     val saveableDecorator = rememberSaveableStateHolderNavEntryDecorator<NavKey>()
     val vmStoreDecorator = rememberViewModelStoreNavEntryDecorator<NavKey>()
-    return remember(saveableDecorator, vmStoreDecorator) { listOf(saveableDecorator, vmStoreDecorator) }
+    val tvMode = LocalTvMode.current
+    return remember(saveableDecorator, vmStoreDecorator, tvMode) {
+        listOfNotNull(saveableDecorator, vmStoreDecorator, TvEntryFocusDecorator.takeIf { tvMode })
+    }
+}
+
+/**
+ * On a TV, moves focus into a destination as it appears. Otherwise focus falls back to the first rail item, and the
+ * next Select a remote user presses navigates away from the screen they just opened.
+ */
+private val TvEntryFocusDecorator =
+    NavEntryDecorator<NavKey> { entry ->
+        val requester = remember { FocusRequester() }
+        val inside = remember { EntryHasFocus() }
+        // Not a focus target itself, so the request lands on the destination's first focusable child. A screen that
+        // has already placed focus itself (a list's first row) keeps it.
+        Box(modifier = Modifier.onFocusChanged { inside.value = it.hasFocus }.focusRequester(requester)) {
+            entry.Content()
+        }
+        LaunchedEffect(Unit) {
+            withFrameNanos {}
+            if (!inside.value) requester.requestFocus()
+        }
+    }
+
+private class EntryHasFocus {
+    var value = false
 }
 
 @OptIn(ExperimentalMaterial3AdaptiveApi::class, ExperimentalSharedTransitionApi::class)

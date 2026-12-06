@@ -26,9 +26,9 @@ import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonPrimitive
 import org.maplibre.compose.expressions.dsl.and
 import org.maplibre.compose.expressions.dsl.asNumber
-import org.maplibre.compose.expressions.dsl.asString
 import org.maplibre.compose.expressions.dsl.const
 import org.maplibre.compose.expressions.dsl.convertToColor
+import org.maplibre.compose.expressions.dsl.convertToString
 import org.maplibre.compose.expressions.dsl.feature
 import org.maplibre.compose.expressions.dsl.not
 import org.maplibre.compose.expressions.dsl.step
@@ -200,7 +200,8 @@ fun NodeLayers(
         id = "node-cluster-count",
         source = nodeSource,
         filter = feature.has("point_count"),
-        textField = feature["point_count_abbreviated"].asString(),
+        // MapLibre GL JS abbreviates counts under 1000 as numbers, so a `string` assertion blanks them on web.
+        textField = feature["point_count_abbreviated"].convertToString(),
         textColor = const(Color.White),
         textFont = const(listOf("Noto Sans Regular")),
     )

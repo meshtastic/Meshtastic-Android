@@ -17,12 +17,14 @@
 package org.meshtastic.core.data.repository
 
 import co.touchlab.kermit.Logger
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
 import kotlinx.atomicfu.atomic
 import kotlinx.atomicfu.update
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
-import org.koin.core.annotation.Single
 import org.meshtastic.core.common.util.nowMillis
 import org.meshtastic.core.common.util.safeCatching
 import org.meshtastic.core.data.datasource.BundledAssetReader
@@ -105,13 +107,14 @@ private class ResolvedHardwareCache {
     fun clear() = state.update { State(it.generation + 1, emptyMap()) }
 }
 
-@Single
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 class DeviceHardwareRepositoryImpl(
-    private val remoteDataSource: DeviceHardwareRemoteDataSource,
+    remoteDataSource: DeviceHardwareRemoteDataSource,
     private val localDataSource: DeviceHardwareLocalDataSource,
     private val assetReader: BundledAssetReader,
     private val json: Json,
-    private val deviceLinkRepository: DeviceLinkRepository,
+    deviceLinkRepository: DeviceLinkRepository,
     private val bootloaderOtaQuirksRepository: BootloaderOtaQuirksRepository,
     private val dispatchers: CoroutineDispatchers,
 ) : DeviceHardwareRepository {

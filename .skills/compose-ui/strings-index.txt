@@ -30,6 +30,7 @@ action_send_reply
 action_show_message_status
 action_toggle_translation
 action_translate_message
+action_view_original_message
 actions
 adc_multiplier_override
 adc_voltage
@@ -117,6 +118,8 @@ archived_channel_read_only
 are_you_sure
 are_you_sure_change_default
 audio
+audio_bitrate_codec2_700
+audio_bitrate_codec2_700b
 audio_config
 available_pins
 back
@@ -331,6 +334,7 @@ connected_device
 connected_sleeping
 connecting
 ### CONNECTION ###
+connection_failed
 connection_failure_bluetooth_or_location_unavailable
 connection_failure_bluetooth_unavailable
 connection_failure_connect_failed
@@ -340,16 +344,14 @@ connection_failure_out_of_range
 connection_failure_pairing_failed
 connection_failure_pairing_required
 connection_failure_unknown
+connection_failure_unreachable
 connection_phase_connecting
-connection_phase_discovering_services
-connection_phase_finding_device
 connection_phase_handshake_config
 connection_phase_handshake_nodes
-connection_phase_pairing
-connection_phase_subscribing
 connection_retry_in
 connection_retry_now
 connection_status
+connection_stopped_retrying
 connections
 contact_draft_prefix
 contact_muted_snackbar
@@ -385,9 +387,9 @@ debug_export_success
 debug_filter_add
 debug_filter_add_custom
 debug_filter_clear
-debug_filter_included
 debug_filter_preset_title
 debug_filters
+debug_log_settings
 debug_logcat_empty
 debug_logcat_refresh
 debug_logs_export
@@ -480,6 +482,7 @@ disabled
 discard_changes
 disconnect
 disconnected
+disconnecting
 discovered_network_devices
 ### DISCOVERY ###
 discovery_analysing_results
@@ -519,7 +522,6 @@ discovery_scan_summary
 discovery_session_detail
 discovery_shifting_to
 discovery_start_scan
-discovery_start_scan_disabled
 discovery_start_scan_reason_24ghz_unsupported
 discovery_start_scan_reason_no_presets
 discovery_start_scan_reason_not_connected
@@ -542,7 +544,6 @@ discovery_stat_packets_tx
 discovery_stat_preset_results
 discovery_stat_presets_scanned
 discovery_stat_rf_health
-discovery_stat_selected
 discovery_stat_sensor_pkts
 discovery_stat_session_overview
 discovery_stat_status
@@ -551,7 +552,6 @@ discovery_stat_total_dwell_time
 discovery_stat_total_messages
 discovery_stat_total_unique_nodes
 discovery_stat_unique_nodes
-discovery_stat_unselected
 discovery_stop_scan
 discovery_summary_not_available
 discovery_time_remaining
@@ -639,10 +639,19 @@ download_this_area
 duplicated_public_key_title
 ### DURATION ###
 duration_ago
+duration_custom_option
 duration_days_short
+duration_error_invalid_number
+duration_hint_max
+duration_hint_min
+duration_hint_min_or_unset
+duration_hint_range
+duration_hint_range_or_unset
 duration_hours_short
 duration_minutes_short
 duration_seconds_short
+duration_value_label_milliseconds
+duration_value_label_seconds
 dynamic
 easily_set_up_private_mesh_networks
 edit
@@ -726,7 +735,7 @@ firmware_event_ended_button
 firmware_gate_message
 firmware_gate_title
 firmware_gate_update
-firmware_maintenance_ble_upgrade_text
+firmware_maintenance_ble_upgrade_reinstall_text
 firmware_maintenance_bootloader_available
 firmware_maintenance_bootloader_installed
 firmware_maintenance_bootloader_last_fault
@@ -749,7 +758,7 @@ firmware_maintenance_upgrade_confirm_title
 firmware_maintenance_wrong_destination
 firmware_old
 firmware_recovery_banner
-firmware_recovery_ble_failed
+firmware_recovery_ble_usb
 firmware_recovery_button
 firmware_recovery_dismiss
 firmware_recovery_explanation
@@ -759,6 +768,7 @@ firmware_update_alpha
 firmware_update_archive_missing_target
 firmware_update_available
 firmware_update_battery_low
+firmware_update_bootloader_already_current
 firmware_update_bootloader_downloading
 firmware_update_bootloader_installed
 firmware_update_bootloader_installing
@@ -770,6 +780,7 @@ firmware_update_bootloader_not_upgraded
 firmware_update_bootloader_older_than
 firmware_update_bootloader_unverified
 firmware_update_bootloader_uploading
+firmware_update_bootloader_version_unread
 firmware_update_checking
 firmware_update_confirm_file_button
 firmware_update_confirm_file_message
@@ -802,11 +813,14 @@ firmware_update_keep_device_close
 firmware_update_keep_going
 firmware_update_latest
 firmware_update_local_file
+firmware_update_may_have_no_firmware
 firmware_update_method_ble
 firmware_update_method_detail
 firmware_update_method_usb
 firmware_update_method_wifi
 firmware_update_missing_target
+firmware_update_needs_pin_text
+firmware_update_needs_pin_title
 firmware_update_nightly
 firmware_update_no_device
 firmware_update_node_info_missing
@@ -839,6 +853,7 @@ firmware_update_starting_ota
 firmware_update_stop
 firmware_update_stop_text
 firmware_update_stop_title
+firmware_update_stopping
 firmware_update_success
 firmware_update_success_wiped
 firmware_update_taking_a_while
@@ -982,6 +997,54 @@ key_backup_saved
 key_verification_final_title
 key_verification_request_title
 key_verification_title
+### LABEL ###
+label_print_action
+label_print_adds_channels
+label_print_band_channel
+label_print_band_connect
+label_print_band_name_tag
+label_print_channel_title
+label_print_connect_title
+label_print_connecting
+label_print_default_channel
+label_print_error_bluetooth
+label_print_error_busy
+label_print_error_canceled
+label_print_error_cover_open
+label_print_error_head_hot
+label_print_error_labels_out
+label_print_error_low_battery
+label_print_error_no_labels
+label_print_error_no_response
+label_print_error_other
+label_print_error_rejected
+label_print_error_scan_busy
+label_print_error_unsupported
+label_print_error_wrong_roll
+label_print_ethernet
+label_print_include_pin
+label_print_length
+label_print_length_mm
+label_print_name_tag_title
+label_print_none_found
+label_print_permission
+label_print_pin
+label_print_pin_warning
+label_print_preview_channel
+label_print_preview_connect
+label_print_preview_name_tag
+label_print_print
+label_print_print_another
+label_print_printer
+label_print_printing
+label_print_qr_too_dense_channels
+label_print_qr_too_dense_connect
+label_print_qr_too_dense_contact
+label_print_replaces_channels
+label_print_search_again
+label_print_searching
+label_print_stock_hint
+label_print_wifi
 label_with_unit
 last_heard_filter_label
 last_position_update
@@ -1226,6 +1289,8 @@ mesh_beacon_channels_title
 mesh_beacon_interval
 mesh_beacon_interval_error
 mesh_beacon_invitations_title
+mesh_beacon_legacy_split
+mesh_beacon_legacy_split_summary
 mesh_beacon_listen
 mesh_beacon_listen_summary
 mesh_beacon_message_error
@@ -1252,6 +1317,7 @@ mesh_beacon_target
 mesh_beacon_target_add
 mesh_beacon_target_channel_index
 mesh_beacon_target_default
+mesh_beacon_target_frequency_slot
 mesh_beacon_target_remove
 mesh_beacon_targets
 mesh_hud_camera_rationale
@@ -1396,6 +1462,7 @@ mirror_hint_tap_touch
 mirror_key_down
 mirror_key_left
 mirror_key_ok
+mirror_key_ok_long_press
 mirror_key_right
 mirror_key_up
 mirror_keyboard
@@ -1409,6 +1476,8 @@ module_settings
 modules_already_unlocked
 modules_unlocked
 more_reactions
+move_down
+move_up
 mpwrd_os
 ### MQTT ###
 mqtt
@@ -1893,6 +1962,7 @@ remote_shell_reconnect
 remote_shell_send
 remote_shell_session_closed
 remote_shell_session_closed_reason
+remote_shell_show_keyboard
 remote_shell_status_closed
 remote_shell_status_closing
 remote_shell_status_failed
@@ -1921,9 +1991,12 @@ request_failed_from
 request_host_metrics
 request_local_stats
 request_metadata
+request_neighbor_info
 request_pax_metrics
+request_position
 request_power_metrics
 request_telemetry
+request_traceroute
 request_user_info
 requesting_from
 requesting_neighbor_info_from
@@ -2017,6 +2090,8 @@ security_ack_proof_no_key
 security_ack_proof_no_key_info
 security_ack_proof_verified
 security_ack_proof_verified_info
+security_channel_key_message
+security_channel_key_message_info
 security_icon_badge_warning_description
 security_icon_description
 security_icon_help_dismiss
@@ -2045,11 +2120,11 @@ security_verified_contact_help
 select
 select_all
 selected
-selected_map_type
 send
 ### SERIAL ###
 serial
 serial_config
+serial_permission_denied
 serial_port_chip
 serial_port_unknown
 serial_port_usb_ids
@@ -2276,6 +2351,24 @@ translation_model_download_failed
 translation_not_required
 transmit_disabled
 transmit_disabled_summary
+### TRANSPARENT ###
+transparent_mode_banner_summary
+transparent_mode_banner_title
+transparent_mode_enable_confirm
+transparent_mode_enable_title
+transparent_mode_enable_warning
+transparent_mode_leave_on
+transparent_mode_notice_message
+transparent_mode_notice_title
+transparent_mode_send_blocked
+transparent_mode_still_on
+transparent_mode_summary
+transparent_mode_turn_off
+transparent_mode_turn_on_unconfirmed
+transparent_mode_turned_off
+transparent_mode_turning_off
+transparent_mode_unconfirmed
+transparent_mode_unsupported
 ### TRANSPORT ###
 transport
 transport_api
@@ -2314,7 +2407,6 @@ unmessageable
 unmonitored_or_infrastructure
 unmute
 unmute_selected
-unpin_selected
 unrecognized
 unset
 unsupported_device
@@ -2366,11 +2458,17 @@ web_serial_unsupported
 web_transports_unsupported
 website
 ### WEBSOCKET ###
+websocket_browser_insecure_blocked
+websocket_browser_tls_failed
 websocket_connect_failed
 websocket_handshake_rejected
 websocket_message_too_big
+websocket_needs_tls_browser
+websocket_needs_tls_native
 websocket_not_supported
 websocket_port_in_url
+websocket_raw_tcp_port_browser
+websocket_raw_tcp_port_native
 websocket_replaced_by_another_client
 websocket_slot_contested
 websocket_tls_failed

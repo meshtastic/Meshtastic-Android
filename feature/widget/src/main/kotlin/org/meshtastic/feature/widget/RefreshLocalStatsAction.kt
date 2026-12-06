@@ -21,19 +21,18 @@ import androidx.glance.GlanceId
 import androidx.glance.action.ActionParameters
 import androidx.glance.appwidget.action.ActionCallback
 import co.touchlab.kermit.Logger
-import org.koin.core.component.KoinComponent
-import org.koin.core.component.inject
+import org.meshtastic.core.common.di.graphAccessor
 import org.meshtastic.core.model.TelemetryType
-import org.meshtastic.core.repository.CommandSender
 import org.meshtastic.core.repository.LocalNodeUnavailableException
 import org.meshtastic.core.repository.NodeManager
-import org.meshtastic.core.repository.PacketQueueRejectedException
+import org.meshtastic.core.repository.QueryController
+import org.meshtastic.core.repository.RadioRequestRejectedException
 
 internal suspend fun runTelemetryRequestBestEffort(type: TelemetryType, request: suspend () -> Unit) {
     try {
         request()
-    } catch (e: PacketQueueRejectedException) {
-        Logger.w(e) { "RefreshLocalStatsAction: $type request rejected by packet queue" }
+    } catch (e: RadioRequestRejectedException) {
+        Logger.w(e) { "RefreshLocalStatsAction: $type request rejected by the radio session" }
     } catch (e: LocalNodeUnavailableException) {
         Logger.w(e) { "RefreshLocalStatsAction: $type request skipped because the local node became unavailable" }
     }
@@ -49,12 +48,10 @@ internal suspend fun requestLocalStatsRefresh(
     }
 }
 
-class RefreshLocalStatsAction :
-    ActionCallback,
-    KoinComponent {
+class RefreshLocalStatsAction : ActionCallback {
 
-    private val commandSender: CommandSender by inject()
-    private val nodeManager: NodeManager by inject()
+    private val queryController: QueryController by lazy { graphAccessor<FeatureWidgetMainAccessors>().queryController }
+    private val nodeManager: NodeManager by lazy { graphAccessor<FeatureWidgetMainAccessors>().nodeManager }
 
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
         val myNodeNum = nodeManager.myNodeNum.value
@@ -64,7 +61,7 @@ class RefreshLocalStatsAction :
         }
 
         requestLocalStatsRefresh(myNodeNum) { nodeNum, type ->
-            commandSender.requestTelemetry(commandSender.generatePacketId(), nodeNum, type.ordinal)
+            queryController.requestTelemetry(nodeNum, type)
         }
     }
 }

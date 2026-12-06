@@ -20,6 +20,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
 import org.meshtastic.feature.map.BaseMapViewModel
@@ -42,8 +43,11 @@ class MapFilterSheetTest {
         excludedRoles = excludedRoles,
     )
 
-    private fun actions(onToggleRole: (Config.DeviceConfig.Role) -> Unit = {}) = MapFilterActions(
-        onToggleOnlyFavorites = {},
+    private fun actions(
+        onToggleOnlyFavorites: () -> Unit = {},
+        onToggleRole: (Config.DeviceConfig.Role) -> Unit = {},
+    ) = MapFilterActions(
+        onToggleOnlyFavorites = onToggleOnlyFavorites,
         onToggleShowWaypoints = {},
         onToggleShowPrecisionCircle = {},
         onSelectLastHeard = {},
@@ -82,6 +86,22 @@ class MapFilterSheetTest {
         onNodeWithTag(roleFilterChipTestTag(router)).performClick()
 
         runOnIdle { assertEquals(listOf(router), toggled) }
+    }
+
+    @Test
+    fun `tapping a filter label toggles that filter once`() = runComposeUiTest {
+        // The row is the target, not just the checkbox at its end.
+        var favoritesToggles = 0
+        setContent {
+            MapFilterSheetContent(
+                filterState = state(),
+                actions = actions(onToggleOnlyFavorites = { favoritesToggles++ }),
+            )
+        }
+
+        onNodeWithText("Only Favorites", useUnmergedTree = true).performClick()
+
+        runOnIdle { assertEquals(1, favoritesToggles) }
     }
 
     @Test

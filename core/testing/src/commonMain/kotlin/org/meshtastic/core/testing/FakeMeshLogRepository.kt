@@ -58,6 +58,7 @@ class FakeMeshLogRepository :
         lastDeletedOlderThan = null
         deleteAllCalled = false
         lastDeletedLocalStatsNodeNum = null
+        deletedTelemetryLogs.clear()
         deleteLogsOlderThanCalls = 0
         beforeDeleteLogsOlderThan = {}
     }
@@ -113,6 +114,12 @@ class FakeMeshLogRepository :
 
     override suspend fun deleteLogs(nodeNum: Int, portNum: Int) {
         logsFlow.value = logsFlow.value.filterNot { it.fromNum == nodeNum && it.portNum == portNum }
+    }
+
+    val deletedTelemetryLogs = mutableListOf<Pair<Int, Telemetry>>()
+
+    override suspend fun deleteTelemetryLog(nodeNum: Int, telemetry: Telemetry) {
+        deletedTelemetryLogs += nodeNum to telemetry
     }
 
     override suspend fun deleteLocalStatsLogs(nodeNum: Int) {

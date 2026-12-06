@@ -16,14 +16,11 @@
  */
 package org.meshtastic.feature.connections.ui.components
 
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
@@ -42,14 +39,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.rememberResourceEnvironment
-import org.meshtastic.core.model.ConnectionState
 import org.meshtastic.core.model.effectiveLongName
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.action_select_device
@@ -70,10 +65,12 @@ import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.core.ui.icon.Usb
 import org.meshtastic.core.ui.icon.Wifi
 import org.meshtastic.feature.connections.model.DeviceListEntry
+import org.meshtastic.sdk.ConnectionState
+import org.meshtastic.sdk.isInProgress
+import kotlin.time.Duration.Companion.seconds
 
-private const val RSSI_UPDATE_RATE_MS = 2000L
+private val RSSI_UPDATE_RATE = 2.seconds
 
-@OptIn(ExperimentalFoundationApi::class)
 @Suppress("LongMethod", "CyclomaticComplexMethod")
 @Composable
 fun DeviceListItem(
@@ -91,7 +88,7 @@ fun DeviceListItem(
     val currentRssi by rememberUpdatedState(rssi)
     LaunchedEffect(device.address) {
         while (true) {
-            delay(RSSI_UPDATE_RATE_MS)
+            delay(RSSI_UPDATE_RATE)
             displayedRssi = currentRssi
         }
     }
@@ -101,7 +98,7 @@ fun DeviceListItem(
             is DeviceListEntry.Ble ->
                 if (connectionState is ConnectionState.Connected) {
                     MeshtasticIcons.BluetoothConnected
-                } else if (connectionState is ConnectionState.Connecting) {
+                } else if (connectionState.isInProgress) {
                     MeshtasticIcons.BluetoothSearching
                 } else {
                     MeshtasticIcons.Bluetooth
@@ -143,19 +140,6 @@ fun DeviceListItem(
             value = getStringSuspend(resourceEnvironment, Res.string.remove)
         }
     val isSelected = connectionState is ConnectionState.Connected
-    val clickableModifier =
-        if (onDelete != null) {
-            Modifier.semantics { selected = isSelected }
-                .combinedClickable(
-                    onClickLabel = selectLabel,
-                    role = Role.RadioButton,
-                    onClick = onSelect,
-                    onLongClickLabel = removeLabel,
-                    onLongClick = onDelete,
-                )
-        } else {
-            Modifier.selectable(selected = isSelected, role = Role.RadioButton, onClick = onSelect)
-        }
 
     val iconTint =
         if (connectionState is ConnectionState.Connected) {
@@ -165,8 +149,14 @@ fun DeviceListItem(
         }
 
     ListItem(
-        modifier = modifier.fillMaxWidth().then(clickableModifier).padding(vertical = 4.dp),
-        headlineContent = { DeviceHeadline(device = device) },
+        selected = isSelected,
+        onClick = onSelect,
+        onLongClick = onDelete,
+        onLongClickLabel = if (onDelete != null) removeLabel else null,
+        modifier =
+        modifier.fillMaxWidth().padding(vertical = 4.dp).semantics {
+            onClick(label = selectLabel, action = null)
+        },
         leadingContent = {
             Icon(
                 imageVector = icon,
@@ -182,15 +172,25 @@ fun DeviceListItem(
                     Rssi(rssi = displayedRssi, label = rssiLabel.orEmpty())
                 }
 
-                if (connectionState is ConnectionState.Connecting) {
+                if (connectionState.isInProgress) {
                     CircularWavyProgressIndicator(modifier = Modifier.size(32.dp))
                 } else {
                     RadioButton(selected = connectionState is ConnectionState.Connected, onClick = null)
                 }
             }
         },
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-    )
+        colors =
+        ListItemDefaults.colors(
+            containerColor = Color.Transparent,
+            selectedContainerColor = Color.Transparent,
+            selectedContentColor = MaterialTheme.colorScheme.onSurface,
+            selectedLeadingContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            selectedTrailingContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            selectedSupportingContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        ),
+    ) {
+        DeviceHeadline(device = device)
+    }
 }
 
 /**

@@ -33,7 +33,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import org.meshtastic.core.model.effectiveLongName
 import org.meshtastic.core.repository.NodeRepository
@@ -44,6 +43,7 @@ import org.meshtastic.feature.docs.model.AIDocAssistantResult
 import org.meshtastic.feature.docs.model.DocPage
 import org.meshtastic.feature.docs.model.DocsAiError
 import org.meshtastic.feature.docs.model.ModelReadiness
+import kotlin.math.roundToInt
 
 /**
  * Gemini on-device AI assistant for the Google flavor.
@@ -81,10 +81,9 @@ class GeminiNanoDocAssistant(
             )
     }
 
-    private val _modelStatus = MutableStateFlow<ModelReadiness>(ModelReadiness.Checking)
-
     /** Exposes model download/readiness state for UI consumption. */
-    override val modelStatus: StateFlow<ModelReadiness> = _modelStatus.asStateFlow()
+    override val modelStatus: StateFlow<ModelReadiness>
+        field: MutableStateFlow<ModelReadiness> = MutableStateFlow(ModelReadiness.Checking)
 
     /** Conversation history stored as list of (Question, Answer) pairs. */
     private val history = mutableListOf<Pair<String, String>>()
@@ -92,21 +91,21 @@ class GeminiNanoDocAssistant(
     override suspend fun isSupported(): Boolean = try {
         val ext = onDeviceModel.onDeviceExtension
         if (ext == null) {
-            _modelStatus.value = ModelReadiness.Unavailable("On-device extension not available")
+            modelStatus.value = ModelReadiness.Unavailable("On-device extension not available")
             return false
         }
-        _modelStatus.value = ModelReadiness.Checking
+        modelStatus.value = ModelReadiness.Checking
         val status = ext.checkStatus()
         Logger.d(tag = TAG) { "On-device model status: $status" }
         when (status) {
             OnDeviceModelStatus.AVAILABLE -> {
                 warmUp(ext)
-                _modelStatus.value = ModelReadiness.Available
+                modelStatus.value = ModelReadiness.Available
                 true
             }
 
             OnDeviceModelStatus.DOWNLOADING -> {
-                _modelStatus.value = ModelReadiness.Downloading(bytesDownloaded = 0L, totalBytes = 0L)
+                modelStatus.value = ModelReadiness.Downloading(bytesDownloaded = 0L, totalBytes = 0L)
                 false
             }
 
@@ -118,12 +117,12 @@ class GeminiNanoDocAssistant(
                     when (downloadStatus) {
                         is DownloadStatus.DownloadStarted -> {
                             totalSize = downloadStatus.bytesToDownload
-                            _modelStatus.value = ModelReadiness.Downloading(0L, totalSize)
+                            modelStatus.value = ModelReadiness.Downloading(0L, totalSize)
                             Logger.d(tag = TAG) { "Download started: $totalSize bytes" }
                         }
 
                         is DownloadStatus.DownloadInProgress -> {
-                            _modelStatus.value =
+                            modelStatus.value =
                                 ModelReadiness.Downloading(downloadStatus.totalBytesDownloaded, totalSize)
                             Logger.d(tag = TAG) {
                                 "Download progress: ${downloadStatus.totalBytesDownloaded}/$totalSize"
@@ -133,12 +132,12 @@ class GeminiNanoDocAssistant(
                         is DownloadStatus.DownloadCompleted -> {
                             Logger.i(tag = TAG) { "Model download completed" }
                             warmUp(ext)
-                            _modelStatus.value = ModelReadiness.Available
+                            modelStatus.value = ModelReadiness.Available
                             downloadCompleted = true
                         }
 
                         is DownloadStatus.DownloadFailed -> {
-                            _modelStatus.value = ModelReadiness.Unavailable("Download failed")
+                            modelStatus.value = ModelReadiness.Unavailable("Download failed")
                             Logger.w(tag = TAG) { "Model download failed: $downloadStatus" }
                         }
                     }
@@ -147,7 +146,7 @@ class GeminiNanoDocAssistant(
             }
 
             else -> {
-                _modelStatus.value = ModelReadiness.Unavailable("Model unavailable on this device")
+                modelStatus.value = ModelReadiness.Unavailable("Model unavailable on this device")
                 false
             }
         }
@@ -155,7 +154,7 @@ class GeminiNanoDocAssistant(
         throw e
     } catch (e: Exception) {
         Logger.w(tag = TAG) { "isSupported() check failed: ${e.message}" }
-        _modelStatus.value = ModelReadiness.Unavailable(e.message)
+        modelStatus.value = ModelReadiness.Unavailable(e.message)
         false
     }
 
@@ -472,6 +471,13 @@ class GeminiNanoDocAssistant(
         val ourNode = nodeRepository.ourNodeInfo.value
         val nodeDb = nodeRepository.nodeDBbyNum.value
 
+        // roundToInt throws on NaN.
+        val channelUtilStr =
+            ourNode?.deviceMetrics?.channel_utilization?.takeUnless { it.isNaN() }?.let { "${it.roundToInt()}%" }
+                ?: "Unknown"
+        val airUtilStr =
+            ourNode?.deviceMetrics?.air_util_tx?.takeUnless { it.isNaN() }?.let { "${it.roundToInt()}%" } ?: "Unknown"
+
         val hardwareInfo =
             if (myNode != null) {
                 """
@@ -479,8 +485,8 @@ class GeminiNanoDocAssistant(
             |- Local Node Number: ${myNode.myNodeNum}
             |- GPS Capabilities: ${if (myNode.hasGPS) "Equipped/Active" else "No GPS"}
             |- WiFi Enabled: ${if (myNode.hasWifi) "Yes" else "No"}
-            |- Channel Utilization: ${myNode.channelUtilization}%
-            |- Airtime Tx: ${myNode.airUtilTx}%
+            |- Channel Utilization: $channelUtilStr
+            |- Airtime Tx: $airUtilStr
             """
                     .trimIndent()
             } else {

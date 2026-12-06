@@ -154,16 +154,13 @@ class ChannelConfigScreenTest {
         val aribChannel = primaryChannelForConfig(publicPrimary, jpNarrowSlowSlot2, Capabilities("2.8.3"))
         val unknownChannel = primaryChannelForConfig(publicPrimary, jpNarrowSlowSlot2, Capabilities("0.0.0"))
 
-        assertEquals(920.59375f, legacyChannel.radioFreq, 0.001f)
-        assertEquals(920.59375f, unknownChannel.radioFreq, 0.001f)
-        assertEquals(920.8f, aribChannel.radioFreq, 0.001f)
+        assertEquals(920.59375f, legacyChannel.frequencyPlan.frequencyMHz!!, 0.001f)
+        assertEquals(920.59375f, unknownChannel.frequencyPlan.frequencyMHz!!, 0.001f)
+        assertEquals(920.8f, aribChannel.frequencyPlan.frequencyMHz!!, 0.001f)
 
-        setContent {
-            AppTheme {
-                ChannelConfigHeader(frequency = aribChannel.radioFreq, slot = 2, isAutoSlot = false)
-            }
-        }
+        val aribFreq = aribChannel.frequencyPlan.frequencyMHz!!
+        setContent { AppTheme { ChannelConfigHeader(frequency = aribFreq, slot = 2, isAutoSlot = false) } }
 
-        onNodeWithText("${getString(Res.string.freq)}: ${aribChannel.radioFreq}MHz").assertIsDisplayed()
+        onNodeWithText("${getString(Res.string.freq)}: ${aribFreq}MHz").assertIsDisplayed()
     }
 }

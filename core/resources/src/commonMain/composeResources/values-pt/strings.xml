@@ -303,7 +303,6 @@
     <string name="debug_filter_add">Adicionar filtro</string>
     <string name="debug_filter_add_custom">Adicionar filtro personalizado</string>
     <string name="debug_filter_clear">Limpar todos os filtros</string>
-    <string name="debug_filter_included">Filtro incluído</string>
     <string name="debug_filters">Filtros</string>
     <string name="debug_logcat_empty">Não existem registos da aplicação para mostrar</string>
     <string name="debug_logcat_refresh">Atualizar</string>
@@ -406,7 +405,6 @@
     <string name="discovery_dwell_time">Tempo de escuta</string>
     <string name="discovery_shifting_to">A mudar para %1$s</string>
     <string name="discovery_start_scan">Iniciar pesquisa</string>
-    <string name="discovery_start_scan_disabled">Botão de iniciar pesquisa desativado. %1$s</string>
     <string name="discovery_start_scan_reason_24ghz_unsupported">o hardware do rádio não suporta 2,4 GHz</string>
     <string name="discovery_start_scan_reason_no_presets">nenhuma predefinição selecionada</string>
     <string name="discovery_start_scan_reason_not_connected">dispositivo não ligado</string>
@@ -420,7 +418,6 @@
     <string name="discovery_stat_total_messages">Total de mensagens</string>
     <string name="discovery_stat_total_unique_nodes">Total de nós únicos</string>
     <string name="discovery_stat_unique_nodes">Nós únicos</string>
-    <string name="discovery_stat_unselected">Não selecionado</string>
     <string name="discovery_stop_scan">Parar pesquisa</string>
     <string name="discovery_summary_not_available">Análise por IA indisponível</string>
     <string name="discovery_time_remaining">Faltam %1$s</string>
@@ -626,6 +623,7 @@
     <string name="ip_address">Endereço IP:</string>
     <string name="ip_port">Porta:</string>
     <!-- KEY -->
+    <!-- LABEL -->
     <string name="latitude">Latitude</string>
     <!-- LAYER -->
     <string name="legacy_admin_channel">Canal de administração antigo</string>
@@ -678,6 +676,7 @@
     <string name="mesh_beacon_region_label">Região</string>
     <string name="mesh_beacon_target_channel_index">Canal</string>
     <string name="mesh_beacon_target_default">Predefinição</string>
+    <string name="mesh_beacon_target_frequency_slot">Intervalo de frequência</string>
     <!-- MESHTASTIC -->
     <string name="meshtastic">Nome do nó de alternativo</string>
     <string name="meshtastic_alerts_notifications">Notificações de alerta</string>
@@ -889,6 +888,7 @@
     <string name="traceroute_log">Traçar rota</string>
     <!-- TRAFFIC -->
     <!-- TRANSLATION -->
+    <!-- TRANSPARENT -->
     <!-- TRANSPORT -->
     <string name="transport_lora">LoRa</string>
     <string name="transport_mqtt">MQTT</string>

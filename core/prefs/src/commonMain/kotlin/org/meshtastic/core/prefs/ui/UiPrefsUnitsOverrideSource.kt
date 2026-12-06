@@ -16,11 +16,13 @@
  */
 package org.meshtastic.core.prefs.ui
 
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
-import org.koin.core.annotation.Single
 import org.meshtastic.core.common.di.ApplicationCoroutineScope
 import org.meshtastic.core.common.util.UnitsOverride
 import org.meshtastic.core.common.util.UnitsOverrideSource
@@ -33,7 +35,8 @@ import org.meshtastic.core.repository.UiPrefs
  * modules depend on, so the provider cannot see [UiPrefs] itself. The eager collector runs in the application scope,
  * whose owner cancels it with the application — this class owns no scope of its own.
  */
-@Single
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 class UiPrefsUnitsOverrideSource(uiPrefs: UiPrefs, applicationCoroutineScope: ApplicationCoroutineScope) :
     UnitsOverrideSource {
 

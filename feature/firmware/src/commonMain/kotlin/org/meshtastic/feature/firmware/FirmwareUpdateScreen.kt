@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -43,7 +44,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.ElevatedCard
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearWavyProgressIndicator
@@ -56,6 +56,7 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -69,6 +70,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -82,7 +84,6 @@ import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.mikepenz.markdown.m3.Markdown
 import kotlinx.coroutines.delay
-import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.common.util.CommonUri
@@ -96,7 +97,7 @@ import org.meshtastic.core.resources.back
 import org.meshtastic.core.resources.cancel
 import org.meshtastic.core.resources.chirpy
 import org.meshtastic.core.resources.dont_show_again_for_device
-import org.meshtastic.core.resources.firmware_maintenance_ble_upgrade_text
+import org.meshtastic.core.resources.firmware_maintenance_ble_upgrade_reinstall_text
 import org.meshtastic.core.resources.firmware_maintenance_bootloader_available
 import org.meshtastic.core.resources.firmware_maintenance_bootloader_installed
 import org.meshtastic.core.resources.firmware_maintenance_bootloader_last_fault
@@ -133,6 +134,8 @@ import org.meshtastic.core.resources.firmware_update_keep_going
 import org.meshtastic.core.resources.firmware_update_latest
 import org.meshtastic.core.resources.firmware_update_local_file
 import org.meshtastic.core.resources.firmware_update_method_detail
+import org.meshtastic.core.resources.firmware_update_needs_pin_text
+import org.meshtastic.core.resources.firmware_update_needs_pin_title
 import org.meshtastic.core.resources.firmware_update_nightly
 import org.meshtastic.core.resources.firmware_update_rak4631_bootloader_hint
 import org.meshtastic.core.resources.firmware_update_release_notes
@@ -169,6 +172,7 @@ import org.meshtastic.core.resources.img_hw_unknown
 import org.meshtastic.core.resources.learn_more
 import org.meshtastic.core.resources.next
 import org.meshtastic.core.resources.okay
+import org.meshtastic.core.resources.open_bluetooth_settings
 import org.meshtastic.core.resources.save
 import org.meshtastic.core.resources.skip
 import org.meshtastic.core.resources.unknown
@@ -206,7 +210,12 @@ private const val OTAFIX_BOOTLOADER_URL =
 
 @Composable
 @Suppress("LongMethod")
-fun FirmwareUpdateScreen(onNavigateUp: () -> Unit, viewModel: FirmwareUpdateViewModel, modifier: Modifier = Modifier) {
+fun FirmwareUpdateScreen(
+    onNavigateUp: () -> Unit,
+    onOpenBluetoothSettings: () -> Unit,
+    viewModel: FirmwareUpdateViewModel,
+    modifier: Modifier = Modifier,
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val selectedReleaseType by viewModel.selectedReleaseType.collectAsStateWithLifecycle()
     val deviceHardware by viewModel.deviceHardware.collectAsStateWithLifecycle()
@@ -214,7 +223,6 @@ fun FirmwareUpdateScreen(onNavigateUp: () -> Unit, viewModel: FirmwareUpdateView
     val bootloaderFault by viewModel.bootloaderFault.collectAsStateWithLifecycle()
     val selectedRelease by viewModel.selectedRelease.collectAsStateWithLifecycle()
     val pendingLocalFirmwareFile by viewModel.pendingLocalFirmwareFile.collectAsStateWithLifecycle()
-    val nightlyUnlocked by viewModel.nightlyUnlocked.collectAsStateWithLifecycle()
 
     var showExitConfirmation by remember { mutableStateOf(false) }
     var showChirpyHop by rememberSaveable { mutableStateOf(false) }
@@ -233,7 +241,7 @@ fun FirmwareUpdateScreen(onNavigateUp: () -> Unit, viewModel: FirmwareUpdateView
     }
 
     val actions =
-        remember(viewModel, onNavigateUp) {
+        remember(viewModel, onNavigateUp, onOpenBluetoothSettings) {
             FirmwareUpdateActions(
                 onReleaseTypeSelect = viewModel::setReleaseType,
                 onStartUpdate = viewModel::startUpdate,
@@ -258,6 +266,7 @@ fun FirmwareUpdateScreen(onNavigateUp: () -> Unit, viewModel: FirmwareUpdateView
                 onPlayChirpyHop = { showChirpyHop = true },
                 onDone = { onNavigateUp() },
                 onDismissBootloaderWarning = viewModel::dismissBootloaderWarningForCurrentDevice,
+                onOpenBluetoothSettings = onOpenBluetoothSettings,
             )
         }
 
@@ -312,7 +321,6 @@ fun FirmwareUpdateScreen(onNavigateUp: () -> Unit, viewModel: FirmwareUpdateView
         onNavigateUp = onNavigateUp,
         state = state,
         selectedReleaseType = selectedReleaseType,
-        showNightly = nightlyUnlocked,
         actions = actions,
         deviceHardware = deviceHardware,
         currentVersion = currentVersion,
@@ -364,13 +372,11 @@ private fun LocalFirmwareFileConfirmationDialog(
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun FirmwareUpdateScaffold(
     onNavigateUp: () -> Unit,
     state: FirmwareUpdateState,
     selectedReleaseType: FirmwareReleaseType,
-    showNightly: Boolean,
     actions: FirmwareUpdateActions,
     deviceHardware: DeviceHardware?,
     currentVersion: String?,
@@ -412,7 +418,7 @@ private fun FirmwareUpdateScaffold(
                         (state as? FirmwareUpdateState.Ready)?.isRecovery != true
                 AnimatedVisibility(visible = showReleaseSelector) {
                     Column {
-                        ReleaseTypeSelector(selectedReleaseType, showNightly, actions.onReleaseTypeSelect)
+                        ReleaseTypeSelector(selectedReleaseType, actions.onReleaseTypeSelect)
                         Spacer(Modifier.height(16.dp))
                     }
                 }
@@ -571,6 +577,10 @@ private fun ReadyState(
         UnsupportedTransportState()
         return
     }
+    if (state.blePairingNeedsPin) {
+        PinPairingRequiredState(onOpenBluetoothSettings = actions.onOpenBluetoothSettings)
+        return
+    }
 
     var showDisclaimer by remember { mutableStateOf(false) }
     // Deliberately not persisted anywhere: the wipe is an explicit per-update opt-in, never sticky.
@@ -611,12 +621,18 @@ private fun ReadyState(
         Spacer(Modifier.height(16.dp))
     }
 
-    if (state.bleBootloaderUpgrade != null && !state.isRecovery) {
+    val bleOffer = state.bleBootloaderUpgrade
+    if (bleOffer != null && !state.isRecovery) {
         BootloaderUpgradeCard(
             deviceName = device.displayName,
             latestBootloader = null,
             onBootloaderUpgrade = actions.onBleBootloaderUpgrade,
-            confirmText = Res.string.firmware_maintenance_ble_upgrade_text,
+            confirmMessage =
+            stringResource(
+                Res.string.firmware_maintenance_ble_upgrade_reinstall_text,
+                device.displayName,
+                bleOffer.reinstall.id.removePrefix("v"),
+            ),
         )
         Spacer(Modifier.height(16.dp))
     }
@@ -672,6 +688,46 @@ private fun UnsupportedTransportState() {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
+    }
+}
+
+@Composable
+private fun PinPairingRequiredState(onOpenBluetoothSettings: () -> Unit) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Spacer(Modifier.height(16.dp))
+        Icon(
+            MeshtasticIcons.Warning,
+            contentDescription = null,
+            modifier = Modifier.size(48.dp),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(16.dp))
+        Text(
+            stringResource(Res.string.firmware_update_needs_pin_title),
+            style = MaterialTheme.typography.titleMedium,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            stringResource(Res.string.firmware_update_needs_pin_text),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(24.dp))
+        val largeHeight = ButtonDefaults.LargeContainerHeight
+        Button(
+            onClick = onOpenBluetoothSettings,
+            shapes = ButtonDefaults.shapesFor(largeHeight),
+            modifier = Modifier.fillMaxWidth().height(largeHeight),
+        ) {
+            Icon(MeshtasticIcons.Bluetooth, contentDescription = null)
+            Spacer(Modifier.width(8.dp))
+            Text(
+                stringResource(Res.string.open_bluetooth_settings),
+                style = ButtonDefaults.textStyleFor(largeHeight),
+            )
+        }
     }
 }
 
@@ -829,7 +885,16 @@ internal fun WipeDeviceToggle(
     val enabled = refusal == null
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                modifier =
+                Modifier.toggleable(
+                    value = wipeDevice && enabled,
+                    enabled = enabled,
+                    role = Role.Switch,
+                    onValueChange = onWipeDeviceChange,
+                ),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = stringResource(Res.string.firmware_update_wipe_label),
@@ -846,7 +911,12 @@ internal fun WipeDeviceToggle(
                     )
                 }
                 Spacer(Modifier.width(8.dp))
-                Switch(checked = wipeDevice && enabled, onCheckedChange = onWipeDeviceChange, enabled = enabled)
+                Switch(
+                    checked = wipeDevice && enabled,
+                    onCheckedChange = null,
+                    enabled = enabled,
+                    modifier = Modifier.minimumInteractiveComponentSize(),
+                )
             }
             refusal?.let {
                 Spacer(Modifier.height(4.dp))
@@ -933,10 +1003,7 @@ internal fun DeviceInfoCard(
 ) {
     val target = deviceHardware.hwModelSlug.ifEmpty { deviceHardware.platformioTarget }
 
-    ElevatedCard(
-        modifier = Modifier.fillMaxWidth().animateContentSize(),
-        colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-    ) {
+    ElevatedCard(modifier = Modifier.fillMaxWidth().animateContentSize()) {
         Column(modifier = Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -1029,7 +1096,7 @@ internal fun BootloaderUpgradeCard(
     deviceName: String,
     latestBootloader: String?,
     onBootloaderUpgrade: () -> Unit,
-    confirmText: StringResource = Res.string.firmware_maintenance_upgrade_confirm_text,
+    confirmMessage: String = stringResource(Res.string.firmware_maintenance_upgrade_confirm_text, deviceName),
 ) {
     var showUpgradeConfirmation by rememberSaveable { mutableStateOf(false) }
 
@@ -1037,7 +1104,7 @@ internal fun BootloaderUpgradeCard(
         MeshtasticDialog(
             onDismiss = { showUpgradeConfirmation = false },
             title = stringResource(Res.string.firmware_maintenance_upgrade_confirm_title),
-            message = stringResource(confirmText, deviceName),
+            message = confirmMessage,
             confirmText = stringResource(Res.string.firmware_maintenance_upgrade_bootloader_action),
             onConfirm = {
                 showUpgradeConfirmation = false
@@ -1155,19 +1222,11 @@ private fun BootloaderWarningCard(deviceHardware: DeviceHardware, onDismissForDe
 
     ElevatedCard(
         modifier = Modifier.fillMaxWidth().animateContentSize(),
-        colors =
-        CardDefaults.elevatedCardColors(
-            containerColor = MaterialTheme.colorScheme.errorContainer,
-            contentColor = MaterialTheme.colorScheme.onErrorContainer,
-        ),
+        colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    imageVector = MeshtasticIcons.Warning,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onErrorContainer,
-                )
+                Icon(imageVector = MeshtasticIcons.Warning, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
                 Text(
                     text =
@@ -1202,16 +1261,15 @@ private fun BootloaderWarningCard(deviceHardware: DeviceHardware, onDismissForDe
 @Composable
 private fun ReleaseTypeSelector(
     selectedReleaseType: FirmwareReleaseType,
-    showNightly: Boolean,
     onReleaseTypeSelect: (FirmwareReleaseType) -> Unit,
 ) {
-    val types = buildList {
-        add(FirmwareReleaseType.STABLE to Res.string.firmware_update_stable)
-        add(FirmwareReleaseType.ALPHA to Res.string.firmware_update_alpha)
-        // Hidden behind the hidden-features unlock, mirroring the web flasher's konami-gated nightly.
-        if (showNightly) add(FirmwareReleaseType.NIGHTLY to Res.string.firmware_update_nightly)
-        add(FirmwareReleaseType.LOCAL to Res.string.firmware_update_local_file)
-    }
+    val types =
+        listOf(
+            FirmwareReleaseType.STABLE to Res.string.firmware_update_stable,
+            FirmwareReleaseType.ALPHA to Res.string.firmware_update_alpha,
+            FirmwareReleaseType.NIGHTLY to Res.string.firmware_update_nightly,
+            FirmwareReleaseType.LOCAL to Res.string.firmware_update_local_file,
+        )
     SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
         types.forEachIndexed { index, (type, label) ->
             SegmentedButton(

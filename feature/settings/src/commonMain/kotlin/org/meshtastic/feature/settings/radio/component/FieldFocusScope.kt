@@ -175,19 +175,23 @@ internal class FieldKeyIndex {
     }
 
     fun recordItem(key: Any?) {
-        if (key != null) indices.getOrPut(key) { count }
+        if (key != null) recordFirst(key, count)
         count++
     }
 
     /** Records one item that several fields share, such as a card holding a screen's rows. */
     fun recordFields(keys: Collection<String>) {
-        keys.forEach { indices.getOrPut(it) { count } }
+        keys.forEach { recordFirst(it, count) }
         count++
     }
 
     fun recordItems(size: Int, key: ((Int) -> Any)?) {
-        if (key != null) repeat(size) { indices.getOrPut(key(it)) { count + it } }
+        if (key != null) repeat(size) { recordFirst(key(it), count + it) }
         count += size
+    }
+
+    private fun recordFirst(key: Any, index: Int) {
+        if (key !in indices) indices[key] = index
     }
 }
 
@@ -280,7 +284,6 @@ private fun Tinted(tint: () -> Color, content: @Composable () -> Unit) {
 }
 
 internal const val HIGHLIGHT_ALPHA = 0.24f
-internal const val HIGHLIGHT_FADE_MILLIS = 300
 internal const val HIGHLIGHT_HOLD_MILLIS = 1_800L
 
 /** How long the host waits for the named row to be placed before it skips centering. */

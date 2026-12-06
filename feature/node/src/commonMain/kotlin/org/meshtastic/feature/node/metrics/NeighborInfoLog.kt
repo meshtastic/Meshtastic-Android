@@ -16,15 +16,12 @@
  */
 package org.meshtastic.feature.node.metrics
 
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -39,6 +36,7 @@ import org.meshtastic.core.common.util.DateFormatter
 import org.meshtastic.core.model.effectiveLongName
 import org.meshtastic.core.model.getNeighborInfoResponse
 import org.meshtastic.core.resources.Res
+import org.meshtastic.core.resources.delete
 import org.meshtastic.core.resources.neighbor_info
 import org.meshtastic.core.resources.neighbor_info_received
 import org.meshtastic.core.resources.routing_error_no_response
@@ -46,14 +44,12 @@ import org.meshtastic.core.resources.success
 import org.meshtastic.core.ui.icon.Groups
 import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.core.ui.icon.PersonOff
-import org.meshtastic.core.ui.icon.Refresh
 import org.meshtastic.core.ui.theme.StatusColors.StatusGreen
 import org.meshtastic.core.ui.theme.StatusColors.StatusOrange
 import org.meshtastic.core.ui.theme.StatusColors.StatusRed
 import org.meshtastic.core.ui.theme.StatusColors.StatusYellow
 import org.meshtastic.core.ui.util.LocalModemPreset
 import org.meshtastic.core.ui.util.annotateNeighborInfo
-import org.meshtastic.feature.node.component.CooldownIconButton
 import org.meshtastic.feature.node.model.NeighborInfoEntry
 import org.meshtastic.feature.node.model.neighborInfoEntries
 
@@ -61,7 +57,6 @@ import org.meshtastic.feature.node.model.neighborInfoEntries
  * Neighbor-info log with chart and list, built on [BaseMetricScreen]: our requests with their replies, and neighbor
  * info the node sent on its own, newest first.
  */
-@OptIn(ExperimentalFoundationApi::class)
 @Suppress("LongMethod")
 @Composable
 fun NeighborInfoLogScreen(viewModel: MetricsViewModel, onNavigateUp: () -> Unit, modifier: Modifier = Modifier) {
@@ -96,12 +91,10 @@ fun NeighborInfoLogScreen(viewModel: MetricsViewModel, onNavigateUp: () -> Unit,
         infoData = NEIGHBOR_INFO_INFO_DATA,
         extraActions = {
             if (!state.isLocal && state.canRequestNeighborInfo) {
-                CooldownIconButton(
+                RequestNeighborInfoButton(
                     onClick = { viewModel.requestNeighborInfo() },
                     cooldownTimestamp = lastRequestNeighborsTime,
-                ) {
-                    Icon(imageVector = MeshtasticIcons.Refresh, contentDescription = null)
-                }
+                )
             }
         },
         controlPart = {
@@ -121,7 +114,7 @@ fun NeighborInfoLogScreen(viewModel: MetricsViewModel, onNavigateUp: () -> Unit,
                 modifier = chartModifier,
             )
         },
-        listPart = { listModifier, _, lazyListState, onCardClick ->
+        listPart = { listModifier, selectedX, lazyListState, onCardClick ->
             LazyColumn(modifier = listModifier.fillMaxSize(), state = lazyListState) {
                 items(entries, key = { it.log.uuid }) { entry ->
                     val report = entry.report
@@ -139,8 +132,10 @@ fun NeighborInfoLogScreen(viewModel: MetricsViewModel, onNavigateUp: () -> Unit,
                             icon = if (report != null) MeshtasticIcons.Groups else MeshtasticIcons.PersonOff,
                             text = "$time - $text",
                             contentDescription = header,
-                            modifier =
-                            Modifier.combinedClickable(onLongClick = { expanded = true }) {
+                            selected = entry.timeSeconds == selectedX,
+                            onLongClick = { expanded = true },
+                            onLongClickLabel = stringResource(Res.string.delete),
+                            onClick = {
                                 onCardClick(entry.timeSeconds)
                                 report
                                     ?.fromRadio

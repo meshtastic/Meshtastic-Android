@@ -48,7 +48,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -408,7 +407,6 @@ private fun PowerMetricsCard(
                     Text(
                         text = DateFormatter.formatDateTime(time),
                         style = MaterialTheme.typography.titleMediumEmphasized,
-                        fontWeight = FontWeight.Bold,
                     )
                 }
 
@@ -445,7 +443,7 @@ private const val CHANNELS_PER_ROW = 3
 private fun PowerChannelColumn(title: String, voltage: Float?, current: Float?) {
     val texts = powerChannelTexts(voltage, current)
     Column {
-        Text(text = title, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+        Text(text = title, style = MaterialTheme.typography.labelLargeEmphasized)
         texts.voltage?.let { MetricValueRow(color = PowerMetric.VOLTAGE.color, text = it) }
         texts.current?.let { MetricValueRow(color = PowerMetric.CURRENT.color, text = it) }
     }

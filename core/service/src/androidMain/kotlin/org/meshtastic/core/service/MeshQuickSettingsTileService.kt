@@ -27,26 +27,29 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
-import org.koin.core.component.KoinComponent
-import org.koin.core.component.inject
+import org.meshtastic.core.common.di.graphAccessor
 import org.meshtastic.core.navigation.DEEP_LINK_BASE_URI
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.connected
 import org.meshtastic.core.resources.connecting
+import org.meshtastic.core.resources.connection_failed
 import org.meshtastic.core.resources.device_sleeping
 import org.meshtastic.core.resources.disconnected
+import org.meshtastic.core.resources.disconnecting
 import org.meshtastic.core.resources.getStringSuspend
 import org.meshtastic.core.resources.no_device_selected
+import org.meshtastic.core.resources.reconnecting
+import org.meshtastic.core.service.di.CoreServiceAndroidAccessors
 
 /**
  * Quick Settings tile for the radio link: shows the connection and connects or disconnects the selected radio. An
  * active tile, so it listens only when [QuickSettingsTileController] asks the system to refresh it.
  */
-class MeshQuickSettingsTileService :
-    TileService(),
-    KoinComponent {
+class MeshQuickSettingsTileService : TileService() {
 
-    private val controller: QuickSettingsTileController by inject()
+    private val controller: QuickSettingsTileController by lazy {
+        graphAccessor<CoreServiceAndroidAccessors>().quickSettingsTileController
+    }
     private val scope: CoroutineScope = MainScope()
     private var listenJob: Job? = null
 
@@ -96,7 +99,10 @@ class MeshQuickSettingsTileService :
                     is QuickSettingsTileSubtitle.NodeName -> subtitle.shortName
                     QuickSettingsTileSubtitle.Connected -> getStringSuspend(Res.string.connected)
                     QuickSettingsTileSubtitle.Connecting -> getStringSuspend(Res.string.connecting)
+                    QuickSettingsTileSubtitle.Reconnecting -> getStringSuspend(Res.string.reconnecting)
                     QuickSettingsTileSubtitle.DeviceSleeping -> getStringSuspend(Res.string.device_sleeping)
+                    QuickSettingsTileSubtitle.Disconnecting -> getStringSuspend(Res.string.disconnecting)
+                    QuickSettingsTileSubtitle.Failed -> getStringSuspend(Res.string.connection_failed)
                     QuickSettingsTileSubtitle.Disconnected -> getStringSuspend(Res.string.disconnected)
                     QuickSettingsTileSubtitle.NoDeviceSelected -> getStringSuspend(Res.string.no_device_selected)
                 }

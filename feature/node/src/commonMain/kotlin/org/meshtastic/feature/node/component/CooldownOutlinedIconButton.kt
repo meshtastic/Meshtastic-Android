@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedIconButton
 import androidx.compose.material3.Text
@@ -134,7 +133,6 @@ private fun CooldownBaseButton(
         OutlinedIconButton(
             onClick = onClick,
             enabled = !isCoolingDown,
-            colors = IconButtonDefaults.outlinedIconButtonColors(),
             modifier = modifier,
             content = buttonContent,
         )
@@ -142,7 +140,6 @@ private fun CooldownBaseButton(
         IconButton(
             onClick = onClick,
             enabled = !isCoolingDown,
-            colors = IconButtonDefaults.iconButtonColors(),
             modifier = modifier,
             content = buttonContent,
         )

@@ -29,6 +29,10 @@ import androidx.room3.useReaderConnection
 import androidx.room3.useWriterConnection
 import androidx.sqlite.SQLiteException
 import co.touchlab.kermit.Logger
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
+import dev.zacsweers.metro.binding
 import kotlinx.atomicfu.atomic
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
@@ -71,7 +75,6 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import okio.IOException
 import okio.Path
-import org.koin.core.annotation.Single
 import org.meshtastic.core.common.util.Exceptions
 import org.meshtastic.core.common.util.normalizeAddress
 import org.meshtastic.core.common.util.nowMillis
@@ -122,7 +125,9 @@ internal fun pendingRouteDbNames(preferences: Preferences): Set<String> = prefer
     .toSet()
 
 /** Manages per-device Room database instances for node data, with LRU eviction. */
-@Single(binds = [DatabaseProvider::class, SharedDatabaseManager::class])
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class, binding = binding<DatabaseProvider>())
+@ContributesBinding(AppScope::class, binding = binding<SharedDatabaseManager>())
 @Suppress("TooManyFunctions", "LargeClass")
 @OptIn(ExperimentalCoroutinesApi::class)
 open class DatabaseManager(private val datastore: DatabaseDataStore, private val dispatchers: CoroutineDispatchers) :
@@ -1135,7 +1140,7 @@ open class DatabaseManager(private val datastore: DatabaseDataStore, private val
             }
         } catch (_: StaleAssociationException) {
             Logger.i {
-                "Aborted stale database association for ${anonymizeAddress(address)} after transport-session rollover"
+                "Aborted stale database association for ${anonymizeAddress(address)} after radio-session rollover"
             }
         }
     }

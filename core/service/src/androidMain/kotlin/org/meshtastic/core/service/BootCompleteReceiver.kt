@@ -35,8 +35,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.compose.resources.StringResource
-import org.koin.core.component.KoinComponent
-import org.koin.core.component.inject
+import org.meshtastic.core.common.di.graphAccessor
 import org.meshtastic.core.common.util.safeCatchingAll
 import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.repository.MeshNotificationManager
@@ -45,15 +44,15 @@ import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.boot_reconnect_blocked_message
 import org.meshtastic.core.resources.boot_reconnect_blocked_title
 import org.meshtastic.core.resources.getStringSuspend
+import org.meshtastic.core.service.di.CoreServiceAndroidAccessors
 
 /** This receiver starts the MeshService on boot if a device was previously connected. */
-class BootCompleteReceiver :
-    BroadcastReceiver(),
-    KoinComponent {
+class BootCompleteReceiver : BroadcastReceiver() {
 
-    private val meshPrefs: MeshPrefs by inject()
-    private val dispatchers: CoroutineDispatchers by inject()
-    private val serviceNotifications: MeshNotificationManager by inject()
+    private val accessors: CoreServiceAndroidAccessors by lazy { graphAccessor<CoreServiceAndroidAccessors>() }
+    private val meshPrefs: MeshPrefs by lazy { accessors.meshPrefs }
+    private val dispatchers: CoroutineDispatchers by lazy { accessors.coroutineDispatchers }
+    private val serviceNotifications: MeshNotificationManager by lazy { accessors.meshNotificationManager }
     private val scope by lazy { CoroutineScope(SupervisorJob() + dispatchers.default) }
 
     @Suppress("TooGenericExceptionCaught")

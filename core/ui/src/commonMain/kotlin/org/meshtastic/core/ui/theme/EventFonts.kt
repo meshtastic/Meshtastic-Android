@@ -50,8 +50,8 @@ data class EventTheme(
  * Resolves an edition's [EventFirmwareFonts] (Google Font *family names*, e.g. `Lato`) into loadable [FontFamily]s.
  *
  * The default binding returns `null` (no custom fonts). The **Google** flavor binds a downloadable-fonts
- * implementation; **F-Droid** keeps the null default (no Play font provider). Resolved via Koin and applied at the app
- * theme via [LocalEventTheme].
+ * implementation; **F-Droid** keeps the null default (no Play font provider). Resolved from the app graph and applied
+ * at the app theme via [LocalEventTheme].
  */
 fun interface EventFontResolver {
     fun resolve(fonts: EventFirmwareFonts?): EventFonts?
@@ -95,5 +95,20 @@ fun Typography.withEventFonts(fonts: EventFonts): Typography {
         labelLarge = labelLarge.family(b),
         labelMedium = labelMedium.family(b),
         labelSmall = labelSmall.family(b),
+        displayLargeEmphasized = displayLargeEmphasized.family(h),
+        displayMediumEmphasized = displayMediumEmphasized.family(h),
+        displaySmallEmphasized = displaySmallEmphasized.family(h),
+        headlineLargeEmphasized = headlineLargeEmphasized.family(h),
+        headlineMediumEmphasized = headlineMediumEmphasized.family(h),
+        headlineSmallEmphasized = headlineSmallEmphasized.family(h),
+        titleLargeEmphasized = titleLargeEmphasized.family(h),
+        titleMediumEmphasized = titleMediumEmphasized.family(h),
+        titleSmallEmphasized = titleSmallEmphasized.family(h),
+        bodyLargeEmphasized = bodyLargeEmphasized.family(b),
+        bodyMediumEmphasized = bodyMediumEmphasized.family(b),
+        bodySmallEmphasized = bodySmallEmphasized.family(b),
+        labelLargeEmphasized = labelLargeEmphasized.family(b),
+        labelMediumEmphasized = labelMediumEmphasized.family(b),
+        labelSmallEmphasized = labelSmallEmphasized.family(b),
     )
 }

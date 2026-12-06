@@ -42,7 +42,7 @@ Where the table has no method, the screen says firmware updates are not supporte
 
 1. Ensure your node is connected via Bluetooth.
 2. Перейдите на экран "Обновление прошивки".
-3. Выберите нужную версию прошивки.
+3. Pick **Stable**, **Alpha**, **Nightly** or **Local File**, then select the desired firmware version.
 4. Нажми **Обновление через BLE OTA**. An **Update Warning** dialog lists the pre-flight checks — read it, then tap **I know what I'm doing.** to start. This dialog appears for every update method, including Wi-Fi OTA, USB, and a local firmware file.
 5. Wait for the update to complete. Do not disconnect during the update.
 

@@ -19,6 +19,7 @@ package org.meshtastic.feature.docs.ui
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.SearchBarScrollBehavior
+import androidx.compose.material3.SearchBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import org.jetbrains.compose.resources.stringResource
@@ -27,6 +28,7 @@ import org.meshtastic.core.resources.doc_clear_search
 import org.meshtastic.core.resources.doc_search_placeholder
 import org.meshtastic.core.ui.component.MeshtasticSearchBar
 import org.meshtastic.core.ui.component.SEARCH_BAR_EXPANDED_TAG_SUFFIX
+import org.meshtastic.core.ui.component.rememberMeshtasticSearchBarState
 
 /**
  * Tag for the collapsed field; distinct from [DOCS_SEARCH_BAR_EXPANDED_INPUT_FIELD_TAG] so tests can target it alone.
@@ -44,6 +46,7 @@ fun DocsSearchBar(
     onQueryChange: (String) -> Unit,
     modifier: Modifier = Modifier,
     scrollBehavior: SearchBarScrollBehavior? = null,
+    searchBarState: SearchBarState = rememberMeshtasticSearchBarState(),
     expandedContent: @Composable ColumnScope.() -> Unit = {},
 ) {
     MeshtasticSearchBar(
@@ -51,6 +54,7 @@ fun DocsSearchBar(
         onQueryChange = onQueryChange,
         placeholder = stringResource(Res.string.doc_search_placeholder),
         modifier = modifier,
+        searchBarState = searchBarState,
         clearDescription = stringResource(Res.string.doc_clear_search),
         inputFieldTag = DOCS_SEARCH_BAR_INPUT_FIELD_TAG,
         scrollBehavior = scrollBehavior,

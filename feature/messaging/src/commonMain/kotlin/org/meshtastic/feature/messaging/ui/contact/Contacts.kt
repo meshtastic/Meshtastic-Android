@@ -19,6 +19,7 @@ package org.meshtastic.feature.messaging.ui.contact
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -29,10 +30,10 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
@@ -40,6 +41,7 @@ import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -79,7 +81,6 @@ import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.common.util.CommonUri
 import org.meshtastic.core.common.util.NumberFormatter
 import org.meshtastic.core.common.util.nowMillis
-import org.meshtastic.core.model.ConnectionState
 import org.meshtastic.core.model.Contact
 import org.meshtastic.core.model.ContactKey
 import org.meshtastic.core.model.ContactSettings
@@ -121,7 +122,6 @@ import org.meshtastic.core.resources.swipe_action_unmute
 import org.meshtastic.core.resources.undo
 import org.meshtastic.core.resources.unmute
 import org.meshtastic.core.resources.unmute_selected
-import org.meshtastic.core.resources.unpin_selected
 import org.meshtastic.core.ui.component.MainAppBar
 import org.meshtastic.core.ui.component.MeshtasticDialog
 import org.meshtastic.core.ui.component.MeshtasticImportFAB
@@ -142,7 +142,9 @@ import org.meshtastic.core.ui.icon.VolumeMute
 import org.meshtastic.core.ui.icon.VolumeUp
 import org.meshtastic.core.ui.util.parseDeepLinkOrInvalid
 import org.meshtastic.core.ui.util.rememberShowToastResource
+import org.meshtastic.core.ui.util.rememberTvListEntryFocus
 import org.meshtastic.proto.ChannelSet
+import org.meshtastic.sdk.ConnectionState
 import kotlin.time.Duration.Companion.days
 
 @Suppress("LongMethod", "CyclomaticComplexMethod", "LongParameterList")
@@ -408,7 +410,7 @@ private fun MuteNotificationsDialog(
         },
         dismissTextRes = Res.string.cancel,
         text = {
-            Column {
+            Column(modifier = Modifier.selectableGroup()) {
                 // Show current mute status
                 selectedContactKeys.forEach { contactKey ->
                     contactSettings[contactKey]?.let { settings ->
@@ -447,11 +449,19 @@ private fun MuteNotificationsDialog(
                     Row(
                         modifier =
                         Modifier.fillMaxWidth()
-                            .selectable(selected = isSelected, onClick = { selectedOptionIndex = index })
+                            .selectable(
+                                selected = isSelected,
+                                role = Role.RadioButton,
+                                onClick = { selectedOptionIndex = index },
+                            )
                             .padding(vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        RadioButton(selected = isSelected, onClick = { selectedOptionIndex = index })
+                        RadioButton(
+                            selected = isSelected,
+                            onClick = null,
+                            modifier = Modifier.minimumInteractiveComponentSize(),
+                        )
                         Text(text = text, modifier = Modifier.padding(start = 8.dp))
                     }
                 }
@@ -485,7 +495,6 @@ private fun DeleteConfirmationDialog(
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SelectionToolbar(
     selectedCount: Int,
@@ -524,17 +533,10 @@ private fun SelectionToolbar(
                     ),
                 )
             }
-            IconButton(onClick = onTogglePin) {
+            IconToggleButton(checked = isAllPinned, onCheckedChange = { onTogglePin() }) {
                 Icon(
                     imageVector = MeshtasticIcons.Keep,
-                    contentDescription =
-                    stringResource(if (isAllPinned) Res.string.unpin_selected else Res.string.pin_selected),
-                    tint =
-                    if (isAllPinned) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        LocalContentColor.current
-                    },
+                    contentDescription = stringResource(Res.string.pin_selected),
                 )
             }
             IconButton(onClick = onMarkUnread) {
@@ -585,12 +587,17 @@ private fun ContactListView(
     val channelsTitle = stringResource(Res.string.channels)
     val dmTitle = stringResource(Res.string.direct_messages)
 
+    // On a TV, the screen opens on the first contact rather than a top-bar action.
+    val firstRowFocus = rememberTvListEntryFocus()
+    val channelsCollapsed = ContactSection.CHANNELS.key in collapsedSections
+    val channelsLeadFocus = channelContacts.isNotEmpty() && !channelsCollapsed
     LazyColumn(state = listState, modifier = modifier.fillMaxSize()) {
         contactSection(
             section = ContactSection.CHANNELS,
             title = channelsTitle,
             sectionContacts = channelContacts,
-            collapsed = ContactSection.CHANNELS.key in collapsedSections,
+            collapsed = channelsCollapsed,
+            firstRowFocus = if (channelsLeadFocus) firstRowFocus else Modifier,
             onToggleCollapse = onToggleSectionCollapse,
             selectedList = selectedList,
             activeContactKey = activeContactKey,
@@ -608,6 +615,7 @@ private fun ContactListView(
             title = dmTitle,
             sectionContacts = dmContacts,
             collapsed = ContactSection.DIRECT_MESSAGES.key in collapsedSections,
+            firstRowFocus = if (channelsLeadFocus) Modifier else firstRowFocus,
             onToggleCollapse = onToggleSectionCollapse,
             selectedList = selectedList,
             activeContactKey = activeContactKey,
@@ -637,6 +645,7 @@ private fun LazyListScope.contactSection(
     onSwipeDelete: (Contact) -> Unit,
     channels: ChannelSet?,
     haptic: HapticFeedback,
+    firstRowFocus: Modifier = Modifier,
 ) {
     if (sectionContacts.isEmpty()) return
 
@@ -652,25 +661,28 @@ private fun LazyListScope.contactSection(
     if (!collapsed) {
         items(count = sectionContacts.size, key = { index -> sectionContacts[index].contactKey }) { index ->
             val contact = sectionContacts[index]
-            SwipeableContactRow(
-                contact = contact,
-                // Selection mode owns the row's gestures; a swipe there would fight multi-select.
-                enabled = selectedList.isEmpty(),
-                onMute = { onSwipeMute(contact) },
-                onDelete = { onSwipeDelete(contact) },
-            ) {
-                ContactItem(
+            Box(modifier = if (index == 0) firstRowFocus else Modifier) {
+                SwipeableContactRow(
                     contact = contact,
-                    selected = selectedList.contains(contact.contactKey),
-                    isActive = contact.contactKey == activeContactKey,
-                    onClick = { onClick(contact) },
-                    onLongClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        onLongClick(contact)
-                    },
-                    onNodeChipClick = { onNodeChipClick(contact) },
-                    channels = channels,
-                )
+                    // Selection mode owns the row's gestures; a swipe there would fight multi-select.
+                    enabled = selectedList.isEmpty(),
+                    onMute = { onSwipeMute(contact) },
+                    onDelete = { onSwipeDelete(contact) },
+                ) {
+                    ContactItem(
+                        contact = contact,
+                        selected = selectedList.contains(contact.contactKey),
+                        isActive = contact.contactKey == activeContactKey,
+                        onClick = { onClick(contact) },
+                        onLongClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            onLongClick(contact)
+                        },
+                        onNodeChipClick = { onNodeChipClick(contact) },
+                        channels = channels,
+                        inSelectionMode = selectedList.isNotEmpty(),
+                    )
+                }
             }
         }
     }
@@ -691,7 +703,6 @@ private fun LazyListScope.contactSection(
  * the conversation's packets with nothing to restore from, so it routes into the same confirmation dialog the selection
  * toolbar uses.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun SwipeableContactRow(
     contact: Contact,
@@ -771,7 +782,6 @@ internal fun SwipeableContactRow(
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SwipeBackground(direction: SwipeToDismissBoxValue, isMuted: Boolean) {
     val muting = direction == SwipeToDismissBoxValue.StartToEnd
@@ -821,6 +831,7 @@ private fun ContactSectionHeader(title: String, count: Int, collapsed: Boolean, 
             .background(MaterialTheme.colorScheme.surface)
             .clickable(role = Role.Button, onClick = onClick)
             .semantics { stateDescription = expandStateDescription }
+            .minimumInteractiveComponentSize()
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

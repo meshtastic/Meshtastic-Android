@@ -4,15 +4,15 @@
 
 **Targets:** Android · JVM (Desktop) · iOS
 
-The `:core:di` module holds `CoroutineDispatchers`, the injectable dispatcher set shared across all other modules, and the Koin module that provides it.
+The `:core:di` module holds `CoroutineDispatchers`, the injectable dispatcher set shared across all other modules, and the Metro binding container that provides it.
 
 ## Key Components
 
 ### 1. `CoroutineDispatchers.kt`
 A small data class wrapping the standard coroutine dispatchers (`io`, `main`, `default`), allowing injected classes to swap in test dispatchers instead of hard-coding `Dispatchers.*`.
 
-### 2. `di/CoreDiModule.kt`
-The Koin `@Module` for this module. Provides the `CoroutineDispatchers` singleton — `main`/`default` from `kotlinx.coroutines.Dispatchers`, `io` from `:core:common`'s platform-aware `ioDispatcher`.
+### 2. `di/CoreDiBindings.kt`
+The Metro `@BindingContainer` for this module. Provides the `CoroutineDispatchers` singleton — `main`/`default` from `kotlinx.coroutines.Dispatchers`, `io` from `:core:common`'s platform-aware `ioDispatcher`.
 
 
 ## Dependency Graph

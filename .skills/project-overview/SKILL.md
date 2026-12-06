@@ -17,8 +17,8 @@ Module directory, namespacing conventions, environment setup, and troubleshootin
 | Directory | Description |
 | :--- | :--- |
 | `appShell/` | `MeshtasticMainScreen` and `sharedNavGraph`: the one main screen the Android, desktop and web hosts show. A feature's graph is registered here. |
-| `androidApp/` | Main application module. Contains `MainActivity`, Koin DI modules, and app-level logic. Uses package `org.meshtastic.app`. |
-| `build-logic/` | Convention plugins for shared build configuration (e.g., `meshtastic.kmp.feature`, `meshtastic.kmp.library`, `meshtastic.kmp.jvm.android`, `meshtastic.koin`). |
+| `androidApp/` | Main application module. Contains `MainActivity`, the `AndroidAppGraph` DI root, and app-level logic. Uses package `org.meshtastic.app`. |
+| `build-logic/` | Convention plugins for shared build configuration (e.g., `meshtastic.kmp.feature`, `meshtastic.kmp.library`, `meshtastic.kmp.jvm.android`, `meshtastic.metro`). |
 | `config/` | Detekt static analysis rules (`config/detekt/detekt.yml`) and Spotless formatting config (`config/spotless/.editorconfig`). |
 | `docs/` | The user + developer documentation bundle, not agent docs. `docs/en/` is the English source (`user/`, `developer/`); `docs/<locale>/user/` are Crowdin translations; the rest is the Jekyll site scaffolding. Consumed three ways — in-app via `syncDocsToComposeResources`, GitHub Pages via `docs-deploy.yml`, and meshtastic.org via `scripts/sync-android-docs.js`. |
 | `core/model` | Domain models and common data structures. |
@@ -27,8 +27,8 @@ Module directory, namespacing conventions, environment setup, and troubleshootin
 | `core:datastore` | Multiplatform DataStore for preferences. |
 | `core:repository` | High-level domain interfaces (e.g., `NodeRepository`, `LocationRepository`). |
 | `core:domain` | Pure KMP business logic and UseCases. |
-| `core:data` | Core manager implementations and data orchestration. |
-| `core:network` | KMP networking layer using Ktor, MQTT abstractions, and shared transport (`StreamFrameCodec`, `TcpTransport`, `WebSocketRadioTransport`, `SerialTransport`, `BleRadioTransport`). |
+| `core:data` | Core manager implementations and data orchestration. Includes `BaseRadioLinks` and the platform `*RadioLinks`, which open the SDK's BLE, TCP, serial and WebSocket transports, and the demo radios (`MockRadioTransport`, `ReplayRadioTransport`) under `radio/sim`. |
+| `core:network` | KMP networking layer: Ktor HTTP clients, MQTT. |
 | `core:di` | Common DI qualifiers and dispatchers. |
 | `core:navigation` | Shared navigation keys/routes for Navigation 3 using `@Serializable sealed interface` hierarchies. `DeepLinkRouter` for typed backstack synthesis, and `MeshtasticNavSavedStateConfig` with `subclassesOfSealed()` for automatic polymorphic backstack persistence. |
 | `core:ui` | Shared Compose UI components (`MeshtasticAppShell`, `MeshtasticNavDisplay`, `MeshtasticNavigationSuite`, `AlertHost`, `SharedDialogs`, `PlaceholderScreen`, `MainAppBar`, dialogs, preferences) and platform abstractions. |
@@ -50,7 +50,7 @@ Module directory, namespacing conventions, environment setup, and troubleshootin
 | `feature/wifi-provision` | KMP WiFi provisioning via BLE (Nymea protocol). Uses `core:ble` Kable abstractions. |
 | `feature/firmware` | Fully KMP firmware update system: Unified OTA (BLE + WiFi), native Nordic Secure DFU protocol (pure KMP), USB/UF2 updates, and `FirmwareRetriever` with manifest-based resolution. Desktop is a first-class target. |
 | `webApp/` | Compose Multiplatform web (Kotlin/Wasm) application, opt-in with `-Pmeshtastic.web=true -Dorg.gradle.isolated-projects=false`. Web Bluetooth, Web Serial and WebSocket transports, OPFS database, PWA service worker (`webApp/README.md`). |
-| `desktopApp/` | Compose Desktop application. Thin host shell relying on feature modules for shared UI. Full Koin DI graph, TCP, Serial/USB, and BLE transports. Versioning via `config.properties` + `GitVersionValueSource`. A debug build serves a loopback MCP server on the radio layer when `MESHTASTIC_MCP_PORT` is set (`desktop/mcp/DesktopMcpServer.kt`). |
+| `desktopApp/` | Compose Desktop application. Thin host shell relying on feature modules for shared UI. Full Metro DI graph (`DesktopAppGraph`); its TCP, Serial/USB and BLE links come from `core:data`'s `DesktopRadioLinks`. Versioning via `config.properties` + `GitVersionValueSource`. A debug build serves a loopback MCP server on the radio layer when `MESHTASTIC_MCP_PORT` is set (`desktop/mcp/DesktopMcpServer.kt`). |
 
 ## Namespacing
 - **Standard:** Use the `org.meshtastic.*` namespace for all code.
@@ -91,4 +91,4 @@ Agents **MUST** perform these steps automatically at the start of every session 
 ## Troubleshooting
 - **Build Failures:** Check `gradle/libs.versions.toml` for dependency conflicts.
 - **Configuration Cache:** Add `-Dorg.gradle.isolated-projects=false --no-configuration-cache` if cache-related issues persist. Both flags are required: Isolated Projects (on by default here) implies the configuration cache, and Gradle 9.7+ fails the build if you disable the cache without also disabling Isolated Projects.
-- **Koin Injection Failures:** Verify the component is included in `AppKoinModule`.
+- **Metro Injection Failures:** Verify the class carries a `@Contributes*` annotation (or `@Inject`) and is not `internal`, and that its module is a dependency of the host.

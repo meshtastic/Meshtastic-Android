@@ -16,13 +16,12 @@
  */
 package org.meshtastic.core.ui.component
 
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -50,18 +49,16 @@ fun <T> SliderPreference(
     val valueRange = 0f..(items.size - 1).toFloat()
     val steps = (items.size - 2).coerceAtLeast(0)
 
-    // Spring-animated thumb position for expressive feel
     val animatedValue by
         animateFloatAsState(
             targetValue = selectedIndex.coerceIn(valueRange),
-            animationSpec =
-            spring(stiffness = Spring.StiffnessMediumLow, dampingRatio = Spring.DampingRatioMediumBouncy),
+            animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
             label = "sliderSpring",
         )
 
     ListItem(
         modifier = modifier,
-        headlineContent = {
+        content = {
             Text(
                 modifier = Modifier.fillMaxWidth(),
                 textAlign = TextAlign.End,
@@ -73,15 +70,13 @@ fun <T> SliderPreference(
             Column {
                 summary?.let { Text(text = it, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)) }
                 Slider(
-                    value = animatedValue,
+                    state = rememberHoistedSliderState(animatedValue, steps, valueRange),
                     onValueChange = {
                         val index = it.roundToInt()
                         if (index in items.indices) {
                             onValueChange(items[index].first)
                         }
                     },
-                    valueRange = valueRange,
-                    steps = steps,
                     enabled = enabled,
                 )
             }

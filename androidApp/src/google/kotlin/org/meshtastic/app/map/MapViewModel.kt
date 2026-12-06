@@ -20,7 +20,9 @@ import android.app.Application
 import android.net.Uri
 import androidx.core.net.toFile
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.CreationExtras
 import co.touchlab.kermit.Logger
 import com.google.android.gms.maps.model.CameraPosition
 import com.google.android.gms.maps.model.LatLng
@@ -28,6 +30,13 @@ import com.google.android.gms.maps.model.LatLngBounds
 import com.google.android.gms.maps.model.TileProvider
 import com.google.maps.android.compose.CameraPositionState
 import com.google.maps.android.compose.MapType
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Assisted
+import dev.zacsweers.metro.AssistedFactory
+import dev.zacsweers.metro.AssistedInject
+import dev.zacsweers.metro.ContributesIntoMap
+import dev.zacsweers.metrox.viewmodel.ViewModelAssistedFactory
+import dev.zacsweers.metrox.viewmodel.ViewModelAssistedFactoryKey
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
@@ -45,7 +54,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okio.FileSystem
 import okio.Path.Companion.toPath
-import org.koin.core.annotation.KoinViewModel
 import org.meshtastic.app.map.offline.pmtiles.OfflineDownloadState
 import org.meshtastic.app.map.offline.pmtiles.OfflineRegion
 import org.meshtastic.app.map.offline.pmtiles.OfflineRegionExtractor
@@ -121,7 +129,7 @@ enum class CameraInitialization {
 }
 
 @Suppress("TooManyFunctions", "LongParameterList")
-@KoinViewModel
+@AssistedInject
 class MapViewModel(
     private val application: Application,
     private val dispatchers: CoroutineDispatchers,
@@ -138,7 +146,7 @@ class MapViewModel(
     private val mapTileHttpClient: MapTileHttpClient,
     uiPrefs: UiPrefs,
     notificationPrefs: NotificationPrefs,
-    savedStateHandle: SavedStateHandle,
+    @Assisted savedStateHandle: SavedStateHandle,
     localeUnitsProvider: LocaleUnitsProvider,
     networkRepository: NetworkRepository,
 ) : BaseMapViewModel(
@@ -151,6 +159,15 @@ class MapViewModel(
     localeUnitsProvider,
     networkRepository,
 ) {
+
+    @AssistedFactory
+    @ViewModelAssistedFactoryKey(MapViewModel::class)
+    @ContributesIntoMap(AppScope::class)
+    fun interface Factory : ViewModelAssistedFactory {
+        override fun create(extras: CreationExtras): MapViewModel = create(extras.createSavedStateHandle())
+
+        fun create(savedStateHandle: SavedStateHandle): MapViewModel
+    }
 
     private val _selectedWaypointId = MutableStateFlow(savedStateHandle.get<Int>("waypointId"))
     val selectedWaypointId: StateFlow<Int?> = _selectedWaypointId.asStateFlow()

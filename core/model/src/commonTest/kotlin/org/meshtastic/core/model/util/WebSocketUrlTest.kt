@@ -102,4 +102,35 @@ class WebSocketUrlTest {
         listOf("", "ws://", "ws://:80/api/v1/ws", "ws://a b/", "http://host/api/v1/ws", "ws://host/#frag", "host")
             .forEach { assertNull(normalizeWebSocketUrl(it), "'$it' should be rejected") }
     }
+
+    // Ports from firmware: the API server listens on 4403, meshtasticd's TLS web server on 9443 (bin/config-dist.yaml),
+    // an ESP32's on 443 with plain HTTP on 80 (src/mesh/http/WebServer.cpp).
+    @Test
+    fun `port 4403 is the raw TCP API under either scheme`() {
+        assertEquals(WebSocketPortProblem.RawTcpApi, webSocketPortProblem("wss://192.168.178.40:4403/api/v1/ws"))
+        assertEquals(WebSocketPortProblem.RawTcpApi, webSocketPortProblem("ws://192.168.178.40:4403"))
+    }
+
+    @Test
+    fun `the scheme must match the listener on firmware's fixed ports`() {
+        assertEquals(WebSocketPortProblem.NeedsTls, webSocketPortProblem("ws://192.168.178.40:9443/api/v1/ws"))
+        assertEquals(WebSocketPortProblem.NeedsTls, webSocketPortProblem("ws://node.local:443"))
+        // meshtasticd may put its TLS Webserver.Port on 80.
+        assertNull(webSocketPortProblem("wss://node.local:80"))
+        assertNull(webSocketPortProblem("wss://192.168.178.40:9443/api/v1/ws"))
+        assertNull(webSocketPortProblem("ws://node.local"))
+        assertNull(webSocketPortProblem("wss://node.local"))
+        // meshtasticd's plain HTTPPort has no default, so any other port may be either listener.
+        assertNull(webSocketPortProblem("wss://192.168.178.40:9080/api/v1/ws"))
+        assertNull(webSocketPortProblem("ws://192.168.178.40:9080/api/v1/ws"))
+    }
+
+    @Test
+    fun `the certificate page is the wss endpoint's https origin`() {
+        assertEquals("https://192.168.178.40:9443", webSocketCertificatePage("wss://192.168.178.40:9443/api/v1/ws"))
+        assertEquals("https://[fd00::1]", webSocketCertificatePage("wss://[fd00::1]:443/api/v1/ws"))
+        // Browsers reject an IPv6 zone identifier in a page URL.
+        assertEquals("https://[fe80::1]:9443", webSocketCertificatePage("wss://[fe80::1%en0]:9443/api/v1/ws"))
+        assertNull(webSocketCertificatePage("ws://192.168.178.40:9080/api/v1/ws"))
+    }
 }

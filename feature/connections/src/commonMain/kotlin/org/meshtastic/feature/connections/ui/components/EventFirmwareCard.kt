@@ -16,7 +16,6 @@
  */
 package org.meshtastic.feature.connections.ui.components
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -37,6 +36,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.stringResource
@@ -70,9 +71,9 @@ private val PALETTE_STRIP_HEIGHT = 4.dp
 @Composable
 fun EventFirmwareCard(edition: EventFirmwareEdition, modifier: Modifier = Modifier) {
     var showSheet by remember { mutableStateOf(false) }
-    Card(modifier = modifier.fillMaxWidth()) {
+    Card(onClick = { showSheet = true }, modifier = modifier.fillMaxWidth().semantics { role = Role.Button }) {
         Row(
-            modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) { showSheet = true }.padding(16.dp),
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

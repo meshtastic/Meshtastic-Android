@@ -36,6 +36,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -50,6 +51,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.TimePickerDialog
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
@@ -121,7 +123,7 @@ import kotlin.time.Instant
  * triggered via [onBeginBoxAuthoring], which hands the current draft back to the flavor's map so the user can define
  * the bounding box there; the flavor re-opens this dialog with the drawn box applied.
  */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class)
 @Suppress("LongMethod", "CyclomaticComplexMethod", "MagicNumber")
 @Composable
 fun EditWaypointDialog(
@@ -216,67 +218,69 @@ fun EditWaypointDialog(
                     )
                     Spacer(modifier = Modifier.size(8.dp))
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        // Lock to our own node so we (and only we) can later edit or remove it; unlock clears the
+                        // owner. locked_to must be a real node number — a placeholder locks the waypoint to a
+                        // phantom node and blocks even the creator (see #6343). Disabled until our node number is
+                        // known, since without it we can't lock a waypoint to ourselves (the toggle would silently
+                        // stay unlocked).
+                        modifier =
+                        Modifier.fillMaxWidth().toggleable(
+                            value = waypointInput.isLocked,
+                            enabled = myNodeNum != null,
+                            role = Role.Switch,
+                        ) { locked ->
+                            waypointInput =
+                                waypointInput
+                                    .newBuilder()
+                                    .also { wb -> wb.locked_to = if (locked) myNodeNum ?: 0 else 0 }
+                                    .build()
+                        },
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Image(
-                                imageVector = MeshtasticIcons.Lock,
-                                contentDescription = stringResource(Res.string.locked),
-                            )
+                            Image(imageVector = MeshtasticIcons.Lock, contentDescription = null)
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(stringResource(Res.string.locked))
                         }
                         Switch(
                             checked = waypointInput.isLocked,
-                            // Lock to our own node so we (and only we) can later edit or remove it; unlock clears the
-                            // owner. locked_to must be a real node number — a placeholder locks the waypoint to a
-                            // phantom node and blocks even the creator (see #6343). Disabled until our node number is
-                            // known, since without it we can't lock a waypoint to ourselves (the toggle would silently
-                            // stay unlocked).
                             enabled = myNodeNum != null,
-                            onCheckedChange = { locked ->
-                                waypointInput =
-                                    waypointInput
-                                        .newBuilder()
-                                        .also { wb -> wb.locked_to = if (locked) myNodeNum ?: 0 else 0 }
-                                        .build()
-                            },
+                            onCheckedChange = null,
+                            modifier = Modifier.minimumInteractiveComponentSize(),
                         )
                     }
                     Spacer(modifier = Modifier.size(8.dp))
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier =
+                        Modifier.fillMaxWidth().toggleable(value = isExpiryEnabled, role = Role.Switch) { checked ->
+                            isExpiryEnabled = checked
+                            if (checked) {
+                                if (!waypointInput.expire.isExpirySet()) {
+                                    val default = waypointInput.expire.expiryInstantOrDefault()
+                                    waypointInput =
+                                        waypointInput
+                                            .newBuilder()
+                                            .also { wb -> wb.expire = default.epochSeconds.toInt() }
+                                            .build()
+                                }
+                            } else {
+                                waypointInput =
+                                    waypointInput.newBuilder().also { wb -> wb.expire = Int.MAX_VALUE }.build()
+                            }
+                        },
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Image(
-                                imageVector = MeshtasticIcons.CalendarMonth,
-                                contentDescription = stringResource(Res.string.expires),
-                            )
+                            Image(imageVector = MeshtasticIcons.CalendarMonth, contentDescription = null)
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(stringResource(Res.string.expires))
                         }
                         Switch(
                             checked = isExpiryEnabled,
-                            onCheckedChange = { checked ->
-                                isExpiryEnabled = checked
-                                if (checked) {
-                                    if (!waypointInput.expire.isExpirySet()) {
-                                        val default = waypointInput.expire.expiryInstantOrDefault()
-                                        waypointInput =
-                                            waypointInput
-                                                .newBuilder()
-                                                .also { wb -> wb.expire = default.epochSeconds.toInt() }
-                                                .build()
-                                    }
-                                } else {
-                                    waypointInput =
-                                        waypointInput.newBuilder().also { wb -> wb.expire = Int.MAX_VALUE }.build()
-                                }
-                            },
+                            onCheckedChange = null,
+                            modifier = Modifier.minimumInteractiveComponentSize(),
                         )
                     }
 
@@ -373,8 +377,12 @@ fun EditWaypointDialog(
                     horizontalArrangement = Arrangement.End,
                 ) {
                     if (waypoint.id != 0) {
-                        TextButton(onClick = { onDelete(waypointInput) }, modifier = Modifier.padding(end = 8.dp)) {
-                            Text(stringResource(Res.string.delete), color = MaterialTheme.colorScheme.error)
+                        TextButton(
+                            onClick = { onDelete(waypointInput) },
+                            modifier = Modifier.padding(end = 8.dp),
+                            colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                        ) {
+                            Text(stringResource(Res.string.delete))
                         }
                     }
                     Spacer(modifier = Modifier.weight(1f))
@@ -418,7 +426,7 @@ private fun GeofenceSection(
     Column(modifier = Modifier.fillMaxWidth()) {
         Text(
             text = stringResource(Res.string.geofence),
-            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+            style = MaterialTheme.typography.titleMediumEmphasized,
         )
         Spacer(modifier = Modifier.size(4.dp))
         Text(stringResource(Res.string.geofence_radius), style = MaterialTheme.typography.bodyMedium)
@@ -525,7 +533,9 @@ private fun GeofenceToggleRow(label: String, checked: Boolean, onCheckedChange: 
         // The whole row is one toggleable target so the label names the switch to a screen reader and the
         // tap target spans the row, not just the thumb.
         modifier =
-        Modifier.fillMaxWidth().toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange),
+        Modifier.fillMaxWidth()
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange)
+            .minimumInteractiveComponentSize(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
@@ -559,6 +569,7 @@ private fun Waypoint.normalizeGeofenceNotifications(): Waypoint = when {
  * The picker works in UTC-midnight milliseconds, so the value is converted through [TimeZone.UTC] on the way in and
  * out. Reading it back in the local zone would land on the previous day for anyone west of Greenwich.
  */
+// DatePickerDialog is still experimental in Material3.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ExpiryDatePickerDialog(initial: LocalDateTime, onPick: (LocalDate) -> Unit, onDismiss: () -> Unit) {
@@ -591,7 +602,6 @@ private fun ExpiryDatePickerDialog(initial: LocalDateTime, onPick: (LocalDate) -
  * `is24Hour` is left to [rememberTimePickerState], whose default resolves the platform's own clock preference — which
  * is what `android.text.format.DateFormat.is24HourFormat` used to supply here, and what made this Android-only.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ExpiryTimePickerDialog(initial: LocalDateTime, onPick: (Int, Int) -> Unit, onDismiss: () -> Unit) {
     val state = rememberTimePickerState(initialHour = initial.hour, initialMinute = initial.minute)

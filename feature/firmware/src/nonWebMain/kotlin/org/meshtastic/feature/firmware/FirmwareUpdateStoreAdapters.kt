@@ -16,13 +16,16 @@
  */
 package org.meshtastic.feature.firmware
 
-import org.koin.core.annotation.Single
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
 import org.meshtastic.core.datastore.BootloaderWarningDataSource
 import org.meshtastic.core.datastore.FirmwareRecoveryDataSource
 import org.meshtastic.core.datastore.model.PendingFirmwareRecovery
 
 /** Delegates to the Preferences-backed `BootloaderWarningDataSource`. */
-@Single
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 class BootloaderWarningSourceAdapter(private val delegate: BootloaderWarningDataSource) : BootloaderWarningSource {
     override suspend fun isDismissed(address: String): Boolean = delegate.isDismissed(address)
 
@@ -30,7 +33,8 @@ class BootloaderWarningSourceAdapter(private val delegate: BootloaderWarningData
 }
 
 /** Delegates to the Preferences-backed `FirmwareRecoveryDataSource`. */
-@Single
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
 class FirmwareRecoverySourceAdapter(private val delegate: FirmwareRecoveryDataSource) : FirmwareRecoverySource {
     override val pending = delegate.pending
 

@@ -35,6 +35,7 @@ import kotlinx.coroutines.test.TestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import org.meshtastic.core.ble.BleDevice
 import org.meshtastic.core.ble.BleScanner
+import org.meshtastic.core.common.state.LaunchOptions
 import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.network.repository.DiscoveredService
 import org.meshtastic.core.network.repository.NetworkRepository
@@ -71,6 +72,7 @@ class ScannerViewModelHarness(val testDispatcher: TestDispatcher = UnconfinedTes
     val radioController = FakeRadioController()
     val bluetoothRepository = FakeBluetoothRepository()
     val uiPrefs = FakeUiPrefs()
+    val launchOptions = LaunchOptions()
 
     val radioInterfaceService: RadioInterfaceService = mock(MockMode.autofill)
     val radioPrefs: RadioPrefs = mock(MockMode.autofill)
@@ -163,6 +165,7 @@ class ScannerViewModelHarness(val testDispatcher: TestDispatcher = UnconfinedTes
         dispatchers = dispatchers,
         uiPrefs = uiPrefs,
         firmwareRecoveryDataSource = firmwareRecoveryDataSource,
+        launchOptions = launchOptions,
         bleScanner = bleScanner,
         bluetoothSupported = bluetoothSupported,
         usbSupported = usbSupported,

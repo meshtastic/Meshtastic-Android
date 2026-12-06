@@ -18,7 +18,7 @@
 plugins {
     alias(libs.plugins.meshtastic.kmp.library)
     alias(libs.plugins.meshtastic.kmp.web)
-    alias(libs.plugins.meshtastic.koin)
+    alias(libs.plugins.meshtastic.metro)
 }
 
 kotlin {
@@ -31,9 +31,10 @@ kotlin {
             implementation(projects.core.di)
             implementation(projects.core.model)
 
-            implementation(libs.kable.core)
+            api(libs.kable.core)
             implementation(libs.kermit)
             implementation(libs.kotlinx.coroutines.core)
+            implementation(libs.meshtastic.sdk.transport.ble)
         }
 
         androidMain.dependencies {

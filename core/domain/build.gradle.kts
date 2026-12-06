@@ -18,7 +18,7 @@
 plugins {
     alias(libs.plugins.meshtastic.kmp.library)
     alias(libs.plugins.meshtastic.kmp.web)
-    alias(libs.plugins.meshtastic.koin)
+    alias(libs.plugins.meshtastic.metro)
     alias(libs.plugins.meshtastic.kotlinx.serialization)
 }
 
@@ -31,7 +31,6 @@ kotlin {
             implementation(projects.core.model)
             implementation(libs.meshtastic.protobufs)
             implementation(projects.core.common)
-            implementation(projects.core.resources)
 
             implementation(libs.kermit)
             implementation(libs.okio)

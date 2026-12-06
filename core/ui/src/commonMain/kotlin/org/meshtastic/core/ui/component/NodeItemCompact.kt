@@ -40,14 +40,11 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.pluralStringResource
@@ -167,13 +164,7 @@ fun NodeItemCompact(
         }
 
     Card(
-        modifier =
-        modifier.nodeCardGlow(lastHeard = thatNode.lastHeard, nodeColor = nodeColor).fillMaxWidth().semantics(
-            mergeDescendants = true,
-        ) {
-            contentDescription = nodeDescription
-            role = Role.Button
-        },
+        modifier = modifier.nodeCardGlow(lastHeard = thatNode.lastHeard, nodeColor = nodeColor).fillMaxWidth(),
         colors = cardColors,
         border = cardBorder,
     ) {
@@ -181,10 +172,12 @@ fun NodeItemCompact(
             modifier =
             Modifier.combinedClickable(
                 onClickLabel = stringResource(Res.string.node_list_click_label),
+                role = Role.Button,
                 onClick = onClick,
                 onLongClickLabel = stringResource(Res.string.node_list_long_click_label),
                 onLongClick = onLongClick,
             )
+                .semantics { contentDescription = nodeDescription }
                 .fillMaxWidth()
                 .padding(start = 12.dp, top = 2.dp, end = 12.dp, bottom = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -562,13 +555,13 @@ private fun HardwareModelInfo(hwModelName: String, deviceImageUrl: String?, cont
                 imageVector = MeshtasticIcons.HardwareModel,
                 contentDescription = hwModelName,
                 modifier = Modifier.size(COMPACT_ICON_SIZE_DP.dp),
-                tint = contentColor.copy(alpha = 0.65f),
+                tint = secondaryContentColor(contentColor),
             )
         }
         Text(
             text = hwModelName,
-            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold, fontSize = 12.sp),
-            color = contentColor.copy(alpha = 0.95f),
+            style = MaterialTheme.typography.labelMediumEmphasized,
+            color = contentColor,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )

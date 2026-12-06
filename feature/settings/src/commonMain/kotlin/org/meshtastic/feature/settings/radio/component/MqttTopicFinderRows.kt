@@ -35,18 +35,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
-import org.koin.compose.koinInject
-import org.meshtastic.core.common.util.LocaleUnitsProvider
-import org.meshtastic.core.common.util.MeasurementSystem
 import org.meshtastic.core.model.util.toDistanceString
 import org.meshtastic.core.network.mqtt.MqttRootTopic
 import org.meshtastic.core.network.mqtt.MqttTopicDiscovery
@@ -81,6 +78,7 @@ import org.meshtastic.core.resources.mqtt_topic_finder_nodes
 import org.meshtastic.core.resources.mqtt_topic_finder_use
 import org.meshtastic.core.ui.icon.Check
 import org.meshtastic.core.ui.icon.MeshtasticIcons
+import org.meshtastic.core.ui.util.LocalMeasurementSystem
 
 private const val MAX_CHANNELS_SHOWN = 3
 
@@ -94,13 +92,7 @@ internal fun subtitle(root: RankedRoot): String? {
             channels.take(MAX_CHANNELS_SHOWN).joinToString(", ") + if (channels.size > MAX_CHANNELS_SHOWN) "…" else ""
     }
     root.distanceMeters?.let { meters ->
-        val system =
-            if (LocalInspectionMode.current) {
-                // Previews and screenshot tests render with no Koin application.
-                MeasurementSystem.METRIC
-            } else {
-                koinInject<LocaleUnitsProvider>().measurementSystem.collectAsStateWithLifecycle().value
-            }
+        val system = LocalMeasurementSystem.current
         parts += stringResource(Res.string.mqtt_topic_finder_nearest, meters.toInt().toDistanceString(system))
     }
     return parts.takeIf { it.isNotEmpty() }?.joinToString(" · ")
@@ -116,7 +108,11 @@ internal fun TopicRow(
     onClick: () -> Unit,
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 8.dp),
+        modifier =
+        Modifier.fillMaxWidth()
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { selected = isCurrent }
+            .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -131,8 +127,7 @@ internal fun TopicRow(
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
                 text = if (activity?.truncated == true) "$count+" else "$count",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
+                style = MaterialTheme.typography.titleMediumEmphasized,
                 color =
                 if (count > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
             )

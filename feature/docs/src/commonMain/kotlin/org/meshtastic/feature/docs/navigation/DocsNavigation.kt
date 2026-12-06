@@ -21,9 +21,7 @@ import androidx.compose.material3.adaptive.navigation3.ListDetailSceneStrategy
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavBackStack
@@ -31,26 +29,17 @@ import androidx.navigation3.runtime.NavKey
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
-import kotlinx.coroutines.withContext
-import org.koin.compose.koinInject
+import dev.zacsweers.metrox.viewmodel.assistedMetroViewModel
+import dev.zacsweers.metrox.viewmodel.metroViewModel
 import org.meshtastic.core.common.util.currentLocaleCode
-import org.meshtastic.core.common.util.ioDispatcher
 import org.meshtastic.core.navigation.SettingsRoute
 import org.meshtastic.core.navigation.popUnlessRoot
-import org.meshtastic.feature.docs.ai.AIDocAssistant
-import org.meshtastic.feature.docs.ai.ChirpySessionHolder
-import org.meshtastic.feature.docs.data.DefaultDocBundleLoader
-import org.meshtastic.feature.docs.data.DocBundleLoader
-import org.meshtastic.feature.docs.data.KeywordSearchEngine
-import org.meshtastic.feature.docs.model.DocPage
-import org.meshtastic.feature.docs.model.DocPageContent
 import org.meshtastic.feature.docs.model.ModelReadiness
-import org.meshtastic.feature.docs.model.TranslationSource
-import org.meshtastic.feature.docs.model.loadedTranslationSource
-import org.meshtastic.feature.docs.translation.DocTranslationService
-import org.meshtastic.feature.docs.translation.TranslationResult
 import org.meshtastic.feature.docs.ui.DocsBrowserScreen
 import org.meshtastic.feature.docs.ui.DocsPageRouteScreen
+import org.meshtastic.feature.docs.viewmodel.ChirpyViewModel
+import org.meshtastic.feature.docs.viewmodel.DocsBrowserViewModel
+import org.meshtastic.feature.docs.viewmodel.DocsPageViewModel
 
 /** Registers docs navigation entries into the Settings navigation graph. */
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
@@ -63,7 +52,12 @@ fun EntryProviderScope<NavKey>.docsEntries(backStack: NavBackStack<NavKey>) {
 
     entry<SettingsRoute.HelpDocPage>(metadata = { ListDetailSceneStrategy.detailPane() }) { route ->
         val chirpy = rememberChirpyState(backStack = backStack, currentPageId = route.pageId, showFab = true)
-        DocsPageScreen(pageId = route.pageId, backStack = backStack, chirpy = chirpy)
+        DocsPageScreen(
+            pageId = route.pageId,
+            backStack = backStack,
+            chirpy = chirpy,
+            viewModel = assistedMetroViewModel<DocsPageViewModel, DocsPageViewModel.Factory> { create(route.pageId) },
+        )
     }
 }
 
@@ -88,28 +82,16 @@ private fun rememberChirpyState(
     backStack: NavBackStack<NavKey>,
     currentPageId: String?,
     showFab: Boolean,
+    viewModel: ChirpyViewModel = metroViewModel(),
 ): ChirpyUiState {
-    val aiAssistant = koinInject<AIDocAssistant>()
-    val holder = koinInject<ChirpySessionHolder>()
-
-    val modelReadiness by aiAssistant.modelStatus.collectAsStateWithLifecycle()
-    var isSupported by remember { mutableStateOf(false) }
-
-    // Trigger initial availability check and model download.
-    LaunchedEffect(Unit) { isSupported = aiAssistant.isSupported() }
-
-    // Show FAB for any non-Unavailable state so the expressive FAB can communicate progress.
-    LaunchedEffect(modelReadiness) {
-        if (modelReadiness !is ModelReadiness.Unavailable) {
-            isSupported = true
-        }
-    }
+    val modelReadiness by viewModel.modelReadiness.collectAsStateWithLifecycle()
+    val isSupported by viewModel.isSupported.collectAsStateWithLifecycle()
 
     // Auto-introduce Chirpy when the sheet first opens on a ready model. Only the trigger is scoped to this pane; the
     // request itself runs on the holder's scope, so an answer in flight survives the pane being disposed.
-    LaunchedEffect(holder.showSheet, modelReadiness) {
-        if (holder.showSheet && modelReadiness is ModelReadiness.Available) {
-            holder.introduce()
+    LaunchedEffect(viewModel.showSheet, modelReadiness) {
+        if (viewModel.showSheet && modelReadiness is ModelReadiness.Available) {
+            viewModel.introduce()
         }
     }
 
@@ -117,14 +99,14 @@ private fun rememberChirpyState(
         isSupported = isSupported,
         modelReadiness = modelReadiness,
         showFab = showFab,
-        showSheet = holder.showSheet,
-        sessionState = holder.sessionState,
-        onToggle = { holder.showSheet = !holder.showSheet },
-        onDismiss = { holder.showSheet = false },
-        onDraftChange = { holder.sessionState = holder.sessionState.copy(draftQuestion = it) },
-        onSubmit = { holder.submit(currentPageId) },
+        showSheet = viewModel.showSheet,
+        sessionState = viewModel.sessionState,
+        onToggle = viewModel::toggleSheet,
+        onDismiss = viewModel::dismissSheet,
+        onDraftChange = viewModel::onDraftChange,
+        onSubmit = { viewModel.submit(currentPageId) },
         onNavigateToPage = { pageId ->
-            holder.showSheet = false
+            viewModel.dismissSheet()
             backStack.add(SettingsRoute.HelpDocPage(pageId))
         },
     )
@@ -133,24 +115,14 @@ private fun rememberChirpyState(
 // ── Screen composables ──────────────────────────────────────────────────────────
 
 @Composable
-private fun DocsHelpScreen(backStack: NavBackStack<NavKey>, chirpy: ChirpyUiState) {
-    val bundleLoader = koinInject<DocBundleLoader>()
-    val searchEngine = koinInject<KeywordSearchEngine>()
-
-    var pages by remember { mutableStateOf<List<DocPage>>(emptyList()) }
-    var isLoading by remember { mutableStateOf(true) }
-    var searchQuery by remember { mutableStateOf("") }
-
-    LaunchedEffect(searchQuery) {
-        if (searchQuery.isBlank()) {
-            val bundle = bundleLoader.load()
-            pages = bundle.pages.sortedWith(compareBy({ it.section.toString() }, { it.navOrder }))
-        } else {
-            val results = searchEngine.search(searchQuery)
-            pages = results.map { it.page }
-        }
-        isLoading = false
-    }
+private fun DocsHelpScreen(
+    backStack: NavBackStack<NavKey>,
+    chirpy: ChirpyUiState,
+    viewModel: DocsBrowserViewModel = metroViewModel(),
+) {
+    val pages by viewModel.pages.collectAsStateWithLifecycle()
+    val isLoading by viewModel.isLoading.collectAsStateWithLifecycle()
+    val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
 
     val backHandlerState = rememberNavigationEventState(NavigationEventInfo.None)
     // Outranks NavDisplay's own handler and stays alive during the exit crossfade; gate and guard it so
@@ -165,7 +137,7 @@ private fun DocsHelpScreen(backStack: NavBackStack<NavKey>, chirpy: ChirpyUiStat
         pages = pages,
         isLoading = isLoading,
         searchQuery = searchQuery,
-        onSearchQueryChange = { searchQuery = it },
+        onSearchQueryChange = viewModel::onSearchQueryChange,
         onSelectPage = { pageId -> backStack.add(SettingsRoute.HelpDocPage(pageId)) },
         onBack = { backStack.popUnlessRoot() },
         isAiSupported = chirpy.isSupported,
@@ -181,69 +153,17 @@ private fun DocsHelpScreen(backStack: NavBackStack<NavKey>, chirpy: ChirpyUiStat
     )
 }
 
-@Suppress("LongMethod")
 @Composable
-private fun DocsPageScreen(pageId: String, backStack: NavBackStack<NavKey>, chirpy: ChirpyUiState) {
-    val bundleLoader = koinInject<DocBundleLoader>()
-    val translationService = koinInject<DocTranslationService>()
-
-    var content by remember { mutableStateOf<DocPageContent?>(null) }
-    var isLoading by remember { mutableStateOf(true) }
-    var translationSource by remember { mutableStateOf<TranslationSource>(TranslationSource.UNTRANSLATED) }
-
+private fun DocsPageScreen(
+    pageId: String,
+    backStack: NavBackStack<NavKey>,
+    chirpy: ChirpyUiState,
+    viewModel: DocsPageViewModel,
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
     val locale = currentLocaleCode()
 
-    LaunchedEffect(pageId, locale) {
-        isLoading = true
-        val loader = bundleLoader as? DefaultDocBundleLoader
-
-        // Try locale-aware loading: Crowdin bundle first, then English fallback
-        val (loaded, wasCrowdinLocalized) =
-            if (loader != null) {
-                withContext(ioDispatcher) { loader.readPageLocalized(pageId, locale) }
-            } else {
-                withContext(ioDispatcher) { bundleLoader.readPage(pageId) } to false
-            }
-
-        when {
-            // Crowdin provided a localized version — use it directly
-            wasCrowdinLocalized && loaded != null -> {
-                content = loaded
-                translationSource = loadedTranslationSource(wasCrowdinLocalized)
-                isLoading = false
-            }
-
-            // Non-English with no Crowdin — attempt ML Kit runtime translation
-            locale != "en" && loaded != null -> {
-                // Show English content immediately while translation runs
-                content = loaded
-                translationSource = loadedTranslationSource(wasCrowdinLocalized)
-                isLoading = false
-
-                val result =
-                    withContext(ioDispatcher) {
-                        translationService.translatePage(pageId, loaded.markdown ?: "", locale)
-                    }
-                when (result) {
-                    is TranslationResult.Success -> {
-                        content = loaded.copy(markdown = result.translatedMarkdown)
-                        translationSource = TranslationSource.ML_KIT
-                    }
-
-                    else -> {
-                        /* Keep English content already displayed */
-                    }
-                }
-            }
-
-            // English locale or load failure
-            else -> {
-                content = loaded
-                translationSource = loadedTranslationSource(wasCrowdinLocalized)
-                isLoading = false
-            }
-        }
-    }
+    LaunchedEffect(locale) { viewModel.load(locale) }
 
     val backHandlerState = rememberNavigationEventState(NavigationEventInfo.None)
     // Outranks NavDisplay's own handler and stays alive during the exit crossfade; gate and guard it so
@@ -256,9 +176,9 @@ private fun DocsPageScreen(pageId: String, backStack: NavBackStack<NavKey>, chir
 
     DocsPageRouteScreen(
         pageId = pageId,
-        content = content,
-        isLoading = isLoading,
-        translationSource = translationSource,
+        content = state.content,
+        isLoading = state.isLoading,
+        translationSource = state.translationSource,
         isNonEnglish = locale != "en",
         isAiSupported = chirpy.isSupported,
         modelReadiness = chirpy.modelReadiness,

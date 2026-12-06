@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
@@ -46,7 +45,6 @@ import org.meshtastic.feature.discovery.DiscoveryMapViewModel
  * Full-screen map showing all discovered nodes from a scan session. Delegates to the flavor-specific map implementation
  * via [LocalDiscoveryMapProvider].
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DiscoveryMapScreen(viewModel: DiscoveryMapViewModel, onNavigateUp: () -> Unit, modifier: Modifier = Modifier) {
     val session by viewModel.session.collectAsStateWithLifecycle()
@@ -74,28 +72,27 @@ fun DiscoveryMapScreen(viewModel: DiscoveryMapViewModel, onNavigateUp: () -> Uni
             return@Scaffold
         }
 
-        val mapNodes =
-            allNodes.mapNotNull { entity ->
-                val lat = entity.latitude ?: return@mapNotNull null
-                val lon = entity.longitude ?: return@mapNotNull null
-                if (lat == 0.0 && lon == 0.0) return@mapNotNull null
-                DiscoveryMapNode(
-                    latitude = lat,
-                    longitude = lon,
-                    shortName = entity.shortName,
-                    longName = entity.longName,
-                    neighborType =
-                    if (entity.neighborType == "direct") {
-                        DiscoveryNeighborType.DIRECT
-                    } else {
-                        DiscoveryNeighborType.MESH
-                    },
-                    snr = entity.snr,
-                    rssi = entity.rssi,
-                    messageCount = entity.messageCount,
-                    sensorPacketCount = entity.sensorPacketCount,
-                )
-            }
+        val mapNodes = allNodes.mapNotNull { entity ->
+            val lat = entity.latitude ?: return@mapNotNull null
+            val lon = entity.longitude ?: return@mapNotNull null
+            if (lat == 0.0 && lon == 0.0) return@mapNotNull null
+            DiscoveryMapNode(
+                latitude = lat,
+                longitude = lon,
+                shortName = entity.shortName,
+                longName = entity.longName,
+                neighborType =
+                if (entity.neighborType == "direct") {
+                    DiscoveryNeighborType.DIRECT
+                } else {
+                    DiscoveryNeighborType.MESH
+                },
+                snr = entity.snr,
+                rssi = entity.rssi,
+                messageCount = entity.messageCount,
+                sensorPacketCount = entity.sensorPacketCount,
+            )
+        }
 
         discoveryMap(
             currentSession.userLatitude,

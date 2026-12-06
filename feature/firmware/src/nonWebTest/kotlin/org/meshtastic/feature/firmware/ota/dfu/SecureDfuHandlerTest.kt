@@ -18,90 +18,55 @@ package org.meshtastic.feature.firmware.ota.dfu
 
 import dev.mokkery.MockMode
 import dev.mokkery.answering.calls
-import dev.mokkery.answering.returns
-import dev.mokkery.answering.throws
 import dev.mokkery.every
-import dev.mokkery.everySuspend
 import dev.mokkery.matcher.any
 import dev.mokkery.mock
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import org.meshtastic.core.ble.BleConnectionFactory
 import org.meshtastic.core.ble.BleScanner
-import org.meshtastic.core.common.util.CommonUri
 import org.meshtastic.core.di.CoroutineDispatchers
-import org.meshtastic.core.model.DeviceHardware
-import org.meshtastic.core.model.FirmwareRelease
 import org.meshtastic.core.model.SoftDeviceVariant
 import org.meshtastic.core.testing.FakeBleConnection
 import org.meshtastic.core.testing.FakeBleConnectionFactory
 import org.meshtastic.core.testing.FakeBleDevice
+import org.meshtastic.core.testing.FakeNodeRepository
 import org.meshtastic.core.testing.FakeRadioController
 import org.meshtastic.feature.firmware.BootloaderDfuZip
-import org.meshtastic.feature.firmware.FirmwareArtifact
-import org.meshtastic.feature.firmware.FirmwareFileHandler
-import org.meshtastic.feature.firmware.FirmwareRetriever
+import org.meshtastic.feature.firmware.BootloaderUpgradeImages
 import org.meshtastic.feature.firmware.FirmwareUpdateState
+import org.meshtastic.feature.firmware.RadioMeshLink
+import org.meshtastic.feature.firmware.UpdateStateMapper
+import org.meshtastic.feature.firmware.ota.BleScanTimings
+import org.meshtastic.feature.firmware.ota.DfuSessionTimings
+import org.meshtastic.feature.firmware.ota.FirmwareUpdateTimings
+import org.meshtastic.feature.firmware.ota.SecureDfuTimings
+import org.meshtastic.feature.firmware.ota.UpdateEvent
+import org.meshtastic.feature.firmware.ota.UpdateFailure
+import org.meshtastic.feature.firmware.toErrorState
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
-import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 
-/** A run that is refused before any write reports `nothingWritten`, so its recovery record is retired. */
+/** A bootloader upgrade refused before any write reports `nothingWritten`, so its recovery record is retired. */
 class SecureDfuHandlerTest {
 
-    private val release = FirmwareRelease(id = "v2.8.3", title = "test")
-    private val hardware = DeviceHardware(hwModelSlug = "TBEAM", platformioTarget = "tbeam", architecture = "nrf52840")
     private val dispatchers =
         CoroutineDispatchers(
             io = Dispatchers.Unconfined,
             main = Dispatchers.Unconfined,
             default = Dispatchers.Unconfined,
         )
-
-    private fun startWith(failure: Exception, radio: FakeRadioController): List<FirmwareUpdateState> {
-        val fileHandler: FirmwareFileHandler = mock(MockMode.autofill)
-        everySuspend { fileHandler.extractZipEntries(any()) } throws failure
-        val handler =
-            SecureDfuHandler(
-                firmwareRetriever = FirmwareRetriever(fileHandler),
-                firmwareFileHandler = fileHandler,
-                radioController = radio,
-                bleScanner = mock<BleScanner>(MockMode.autofill),
-                bleConnectionFactory = mock<BleConnectionFactory>(MockMode.autofill),
-                dispatchers = dispatchers,
-            )
-        val states = mutableListOf<FirmwareUpdateState>()
-        runBlocking {
-            handler.startUpdate(
-                release,
-                hardware,
-                "AA:BB:CC:DD:EE:FF",
-                states::add,
-                CommonUri.parse("file:///tmp/f.zip"),
-            )
-        }
-        return states
-    }
-
-    @Test
-    fun `an extraction that rejects the archive wrote nothing`() {
-        val radio = FakeRadioController()
-        val states = startWith(IllegalArgumentException("entry too large"), radio)
-        assertTrue(states.filterIsInstance<FirmwareUpdateState.Error>().single().nothingWritten)
-        assertNull(radio.lastSetDeviceAddress, "the device never left its application")
-    }
-
-    @Test
-    fun `an extraction that fails on a corrupt archive wrote nothing`() {
-        val radio = FakeRadioController()
-        val states = startWith(Exception("invalid entry"), radio)
-        assertTrue(states.filterIsInstance<FirmwareUpdateState.Error>().single().nothingWritten)
-        assertNull(radio.lastSetDeviceAddress, "the device never left its application")
-    }
 
     private fun upgradeAgainstSecureBootloader(
         resetConnects: Boolean,
@@ -113,8 +78,6 @@ class SecureDfuHandlerTest {
         val bootloaderManifest =
             """{"manifest":{"softdevice_bootloader":{"bin_file":"sd_bl.bin","dat_file":"sd_bl.dat",""" +
                 """"bl_size":4,"sd_size":6}}}"""
-        val appZip = FirmwareArtifact(uri = CommonUri.parse("file:///tmp/app.zip"), fileName = "app.zip")
-        val bootloaderZip = FirmwareArtifact(uri = CommonUri.parse("file:///tmp/bl.zip"), fileName = "bl.zip")
         val asset =
             BootloaderDfuZip(
                 url = "https://example.com/bl.zip",
@@ -124,27 +87,25 @@ class SecureDfuHandlerTest {
                 softDevice = SoftDeviceVariant.S140_6_1_1,
                 bleModel = "model",
             )
-        val fileHandler: FirmwareFileHandler = mock(MockMode.autofill)
-        everySuspend { fileHandler.extractZipEntries(any()) }
-            .calls {
-                val name = (it.args[0] as FirmwareArtifact).fileName
-                if (name == "app.zip") {
-                    mapOf(
-                        "manifest.json" to appManifest.encodeToByteArray(),
-                        "app.bin" to ByteArray(3),
-                        "app.dat" to ByteArray(2),
-                    )
-                } else {
+        val images =
+            BootloaderUpgradeImages(
+                bootloader =
+                parseBootloaderDfuZipEntries(
                     mapOf(
                         "manifest.json" to bootloaderManifest.encodeToByteArray(),
                         "sd_bl.bin" to ByteArray(10),
                         "sd_bl.dat" to ByteArray(14),
-                    )
-                }
-            }
-        val retriever: FirmwareRetriever = mock(MockMode.autofill)
-        everySuspend { retriever.retrieveOtaFirmware(any(), any(), any()) } returns appZip
-        everySuspend { retriever.retrieveBootloaderDfuZip(any(), any()) } returns bootloaderZip
+                    ),
+                ),
+                application =
+                parseDfuZipEntries(
+                    mapOf(
+                        "manifest.json" to appManifest.encodeToByteArray(),
+                        "app.bin" to ByteArray(3),
+                        "app.dat" to ByteArray(2),
+                    ),
+                ),
+            )
         // Only the Secure DFU service is advertised, so detection observes a Secure bootloader.
         val scanner: BleScanner = mock(MockMode.autofill)
         var secureScans = 0
@@ -155,16 +116,16 @@ class SecureDfuHandlerTest {
             }
         val handler =
             SecureDfuHandler(
-                firmwareRetriever = retriever,
-                firmwareFileHandler = fileHandler,
-                radioController = radio,
+                meshLink = RadioMeshLink(radio, FakeNodeRepository()),
                 bleScanner = scanner,
                 bleConnectionFactory = FakeBleConnectionFactory(connection),
                 dispatchers = dispatchers,
             )
         val states = mutableListOf<FirmwareUpdateState>()
 
-        runBlocking { handler.upgradeBootloader(release, hardware, target, asset, states::add) }
+        runBlocking {
+            handler.update(DfuJob.BootloaderUpgrade(images, asset), target, UpdateStateMapper(states::add)::onEvent)
+        }
         return states
     }
 
@@ -199,5 +160,181 @@ class SecureDfuHandlerTest {
         val states = upgradeAgainstSecureBootloader(resetConnects = false, radio = radio)
 
         assertFalse(states.filterIsInstance<FirmwareUpdateState.Error>().single().nothingWritten)
+    }
+
+    // ── Legacy bootloader (the only kind a bootloader upgrade writes to) ─────────────────────────────
+
+    private val fastTimings =
+        FirmwareUpdateTimings(
+            scan = BleScanTimings(retryCount = 1, retryDelay = Duration.ZERO, timeout = 1.seconds),
+            secureDfu = SecureDfuTimings(buttonlessResponseTimeout = 100.milliseconds),
+            dfuSession =
+            DfuSessionTimings(
+                gattReleaseDelay = Duration.ZERO,
+                rebootWait = Duration.ZERO,
+                connectRetryDelay = Duration.ZERO,
+                detectScanTimeout = 1.seconds,
+                sessionRetryDelay = Duration.ZERO,
+                resetPrimeRebootWait = Duration.ZERO,
+                cancelResetTimeout = 3.seconds,
+            ),
+        )
+
+    private val target = "AA:BB:CC:DD:EE:FF"
+
+    private val asset =
+        BootloaderDfuZip(
+            url = "https://example.com/bl.zip",
+            fileName = "bl.zip",
+            sha256 = "00",
+            version = "2.6.0",
+            softDevice = SoftDeviceVariant.S140_6_1_1,
+            bleModel = "WisBlock RAK4631",
+        )
+
+    private val images =
+        BootloaderUpgradeImages(
+            bootloader =
+            parseBootloaderDfuZipEntries(
+                mapOf(
+                    "manifest.json" to
+                        (
+                            """{"manifest":{"softdevice_bootloader":{"bin_file":"sd_bl.bin","dat_file":"sd_bl.dat",""" +
+                                """"bl_size":4,"sd_size":6}}}"""
+                            )
+                            .encodeToByteArray(),
+                    "sd_bl.bin" to ByteArray(10),
+                    "sd_bl.dat" to ByteArray(14),
+                ),
+            ),
+            application =
+            parseDfuZipEntries(
+                mapOf(
+                    "manifest.json" to
+                        """{"manifest":{"application":{"bin_file":"app.bin","dat_file":"app.dat"}}}"""
+                            .encodeToByteArray(),
+                    "app.bin" to ByteArray(3),
+                    "app.dat" to ByteArray(2),
+                ),
+            ),
+        )
+
+    private fun legacyHandler(scanner: BleScanner, connection: FakeBleConnection) = SecureDfuHandler(
+        meshLink = RadioMeshLink(FakeRadioController(), FakeNodeRepository()),
+        bleScanner = scanner,
+        bleConnectionFactory = FakeBleConnectionFactory(connection),
+        dispatchers = dispatchers,
+        timings = fastTimings,
+    )
+
+    private fun legacyBootloaderScanner(): BleScanner = mock<BleScanner>(MockMode.autofill).also { scanner ->
+        every { scanner.scan(any(), any(), any()) } calls
+            {
+                if (it.args[1] == LegacyDfuUuids.SERVICE) flowOf(FakeBleDevice(target)) else emptyFlow()
+            }
+    }
+
+    private fun upgradeAgainstLegacyBootloader(
+        model: String,
+        firmwareRevision: String,
+        connection: FakeBleConnection = FakeBleConnection(),
+    ): List<FirmwareUpdateState> {
+        connection.service.enqueueRead(MODEL_NUMBER_UUID, model.encodeToByteArray())
+        connection.service.enqueueRead(FIRMWARE_REVISION_UUID, firmwareRevision.encodeToByteArray())
+        val states = mutableListOf<FirmwareUpdateState>()
+        runBlocking {
+            legacyHandler(legacyBootloaderScanner(), connection)
+                .update(DfuJob.BootloaderUpgrade(images, asset), target, UpdateStateMapper(states::add)::onEvent)
+        }
+        return states
+    }
+
+    private fun FakeBleConnection.controlPointOpcodes(): List<Byte> =
+        service.writes.filter { it.characteristic.uuid == LegacyDfuUuids.CONTROL_POINT }.map { it.data.first() }
+
+    @Test
+    fun `a bootloader already on the package version is reset with nothing written`() {
+        val connection = FakeBleConnection()
+        val states = upgradeAgainstLegacyBootloader("WisBlock RAK4631", "2.6.0 s140 6.1.1", connection)
+
+        val error = states.filterIsInstance<FirmwareUpdateState.Error>().single()
+        assertEquals(
+            UpdateEvent.Failed(UpdateFailure.BootloaderAlreadyCurrent("2.6.0"), nothingWritten = true).toErrorState(),
+            error,
+        )
+        assertEquals(listOf(LegacyDfuOpcode.RESET), connection.controlPointOpcodes())
+    }
+
+    @Test
+    fun `a refused bootloader whose RESET write fails keeps its recovery record`() {
+        val connection = FakeBleConnection().apply { service.writeException = IllegalStateException("write failed") }
+        val states = upgradeAgainstLegacyBootloader("WisMesh Tag", "2.5.0 s140 6.1.1", connection)
+
+        val error = states.filterIsInstance<FirmwareUpdateState.Error>().single()
+        assertFalse(error.nothingWritten, "the board may still be in its bootloader: $error")
+    }
+
+    @Test
+    fun `a cancel before any bootloader session connects resets the bootloader`() {
+        val connection = FakeBleConnection()
+        val detecting = CompletableDeferred<Unit>()
+        var legacyScans = 0
+        val scanner: BleScanner = mock(MockMode.autofill)
+        every { scanner.scan(any(), any(), any()) } calls
+            {
+                when {
+                    it.args[1] != LegacyDfuUuids.SERVICE -> emptyFlow()
+
+                    // Detection never sees the bootloader, so the cancel lands before a session connects.
+                    legacyScans++ == 0 ->
+                        flow {
+                            detecting.complete(Unit)
+                            awaitCancellation()
+                        }
+
+                    else -> flowOf(FakeBleDevice(target))
+                }
+            }
+
+        runBlocking {
+            val run = launch {
+                legacyHandler(scanner, connection).update(DfuJob.Application(images.application), target) {}
+            }
+            detecting.await()
+            run.cancelAndJoin()
+        }
+
+        assertEquals(listOf(LegacyDfuOpcode.RESET), connection.controlPointOpcodes())
+    }
+
+    @Test
+    fun `a cancel before detection still resets a Secure bootloader after the Legacy attempt runs out`() {
+        val connection = FakeBleConnection()
+        val detecting = CompletableDeferred<Unit>()
+        val scanner: BleScanner = mock(MockMode.autofill)
+        every { scanner.scan(any(), any(), any()) } calls
+            {
+                if (it.args[1] == SecureDfuUuids.SERVICE) {
+                    flowOf(FakeBleDevice(target))
+                } else {
+                    flow {
+                        detecting.complete(Unit)
+                        awaitCancellation()
+                    }
+                }
+            }
+
+        runBlocking {
+            val run = launch {
+                legacyHandler(scanner, connection).update(DfuJob.Application(images.application), target) {}
+            }
+            detecting.await()
+            run.cancelAndJoin()
+        }
+
+        assertTrue(
+            connection.service.writes.any { it.data.contentEquals(byteArrayOf(DfuOpcode.ABORT)) },
+            "the Secure RESET was written once the Legacy reset gave up",
+        )
     }
 }

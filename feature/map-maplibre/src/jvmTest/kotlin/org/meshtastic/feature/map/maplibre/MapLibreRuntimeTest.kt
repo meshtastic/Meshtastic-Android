@@ -35,7 +35,7 @@ import kotlin.test.assertTrue
  * it says no.
  *
  * The guard is the first statement of [MapLibreMapViewProvider.MapView], and this test leans on that: nothing else in
- * this module's Koin graph is available here, so anything composed past the guard would fail with a Koin error rather
+ * this module's DI graph is available here, so anything composed past the guard would fail with a graph error rather
  * than the notice. A guard that drifts later in the function fails this test rather than passing it quietly.
  */
 @OptIn(ExperimentalTestApi::class)

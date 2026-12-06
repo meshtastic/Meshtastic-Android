@@ -17,6 +17,9 @@
 package org.meshtastic.core.data.manager
 
 import co.touchlab.kermit.Logger
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.currentCoroutineContext
@@ -24,7 +27,6 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
-import org.koin.core.annotation.Single
 import org.meshtastic.core.common.di.ServiceScope
 import org.meshtastic.core.common.util.nowSeconds
 import org.meshtastic.core.model.effectiveLongName
@@ -48,7 +50,9 @@ import org.meshtastic.core.resources.getStringSuspend
 import org.meshtastic.core.resources.unknown_username
 import org.meshtastic.proto.Position
 import org.meshtastic.proto.Waypoint
+import org.meshtastic.sdk.isExpired
 import kotlin.concurrent.Volatile
+import kotlin.time.Instant
 
 /**
  * Raises a LOCAL notification when another mesh node's reported position crosses a waypoint's geofence. Evaluation runs
@@ -65,7 +69,8 @@ import kotlin.concurrent.Volatile
  * Received positions are funnelled through a single ordered worker so that two positions for the same node can never be
  * evaluated out of order (which would corrupt the inside/outside baseline and fire a spurious or missed alert).
  */
-@Single
+@SingleIn(AppScope::class)
+@Inject
 class GeofenceMonitor(
     private val packetRepository: Lazy<PacketRepository>,
     private val nodeManager: NodeManager,
@@ -96,10 +101,8 @@ class GeofenceMonitor(
                 try {
                     if (sample.session == null) {
                         evaluate(sample.nodeNum, sample.lat, sample.lon)
-                    } else {
-                        radioInterfaceService.runWhileSessionActive(sample.session, "geofence evaluation") {
-                            evaluate(sample.nodeNum, sample.lat, sample.lon)
-                        }
+                    } else if (radioInterfaceService.isSessionActive(sample.session)) {
+                        withHandlerTimeout("geofence evaluation") { evaluate(sample.nodeNum, sample.lat, sample.lon) }
                     }
                 } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
                     if (e is CancellationException) currentCoroutineContext().ensureActive()
@@ -147,11 +150,11 @@ class GeofenceMonitor(
     }
 
     private suspend fun evaluate(nodeNum: Int, lat: Double, lon: Double) {
-        val now = nowSeconds
+        val now = Instant.fromEpochSeconds(nowSeconds)
         for (waypoint in activeGeofences) {
             // Re-check expiry per evaluation: the snapshot is only recomputed on a new waypoint emission, so a
             // waypoint that expired since the last emission must not keep firing.
-            if (waypoint.expire == 0 || waypoint.expire.toLong() > now) {
+            if (!waypoint.isExpired(now)) {
                 val geofence = waypoint.toGeofence() ?: continue
                 when (crossingStore.update(waypoint.id, nodeNum, geofence.contains(lat, lon))) {
                     GeofenceTransition.ENTERED -> if (waypoint.notify_on_enter) notifyCrossing(waypoint, nodeNum, true)

@@ -18,7 +18,7 @@
 plugins {
     alias(libs.plugins.meshtastic.kmp.library)
     alias(libs.plugins.meshtastic.kmp.web)
-    alias(libs.plugins.meshtastic.koin)
+    alias(libs.plugins.meshtastic.metro)
 }
 
 kotlin {
@@ -48,8 +48,6 @@ kotlin {
             implementation(libs.androidx.core.ktx)
             implementation(libs.androidx.work.runtime.ktx)
             implementation(libs.androidx.security.crypto)
-            implementation(libs.koin.android)
-            implementation(libs.koin.androidx.workmanager)
         }
 
         getByName("androidHostTest") {
@@ -60,8 +58,11 @@ kotlin {
             }
         }
 
+        jvmTest.dependencies { implementation(libs.androidx.datastore.preferences) }
+
         commonTest.dependencies {
             implementation(projects.core.testing)
+            implementation(libs.meshtastic.sdk.testing)
             // A mock of PacketRepository needs PagingData, which core:repository takes as implementation, on the wasmJs
             // test classpath; the Kotlin/Wasm IR serializer crashes on the unresolved type rather than reporting it.
             implementation(libs.androidx.paging.common)
