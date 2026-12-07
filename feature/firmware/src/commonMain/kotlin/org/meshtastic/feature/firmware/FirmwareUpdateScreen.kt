@@ -270,8 +270,11 @@ fun FirmwareUpdateScreen(
                         filePickerLauncher("*/*")
                     }
                 },
-                onSaveFile = { fileName ->
-                    if (viewModel.picksUsbVolume) volumePickerLauncher() else saveFileLauncher(fileName, UF2_MIME_TYPE)
+                onSaveFile =
+                if (viewModel.picksUsbVolume) {
+                    null
+                } else {
+                    { fileName -> saveFileLauncher(fileName, UF2_MIME_TYPE) }
                 },
                 onPickVolume = volumePickerLauncher,
                 onBootloaderUpgrade = viewModel::startBootloaderUpgrade,
@@ -1548,15 +1551,15 @@ private fun DetailsSection(text: String, expanded: Boolean, onExpandedChange: (B
 @Composable
 internal fun AwaitingFileSaveState(
     state: FirmwareUpdateState.AwaitingFileSave,
-    onSaveFile: (String) -> Unit,
+    onSaveFile: ((String) -> Unit)?,
     onPickVolume: () -> Unit,
 ) {
     // A maintenance pass has no artifact yet: the image is chosen from what the volume reports, so the user points at
-    // the drive and the app names the file.
+    // the drive and the app names the file. Where the platform picks drives (no onSaveFile), firmware does the same.
     val fileName = state.fileName
     UsbStepsLayout(title = stringResource(state.step.title()), retryMessage = state.retryMessage) {
         UpdateModeStep()
-        if (fileName != null) {
+        if (fileName != null && onSaveFile != null) {
             UsbStepCard(
                 number = 2,
                 title = stringResource(Res.string.firmware_usb_step_save),
