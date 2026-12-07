@@ -577,20 +577,13 @@ private fun TerrainEntities(
     // Keyed on whether there are buildings, not on which source: the caller may hand over a new one on any
     // recomposition.
     val current by rememberUpdatedState(layers)
-    LaunchedEffect(
-        stage,
-        circle,
-        layers.imagery,
-        layers.buildings != null,
-        layers.contours,
-        layers.route,
-        terrainRegions,
-    ) {
+    val regions by rememberUpdatedState(terrainRegions)
+    LaunchedEffect(stage, circle, layers.imagery, layers.buildings != null, layers.contours, layers.route) {
         val table = stage ?: return@LaunchedEffect
         statusChanged(TerrainStatus.Loading)
         val built =
             try {
-                withContext(buildDispatcher) { buildTerrain(circle, pinned, current, http, cache, terrainRegions) }
+                withContext(buildDispatcher) { buildTerrain(circle, pinned, current, http, cache, regions) }
             } catch (e: CancellationException) {
                 throw e
             } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {

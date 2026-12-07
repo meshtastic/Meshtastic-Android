@@ -49,6 +49,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -225,7 +226,8 @@ private fun rememberTableBuild(
 ): State<TableBuild> {
     // Taken once the first position arrives, as on Android XR: a node update must not restart the build.
     val full = remember(nodes.isNotEmpty()) { meshCircleOrNull(nodes) }
-    return produceState<TableBuild>(TableBuild.Loading, full, terrainRegions) {
+    val regions by rememberUpdatedState(terrainRegions)
+    return produceState<TableBuild>(TableBuild.Loading, full) {
         val circle = full
         if (circle == null) {
             value = TableBuild.Empty
@@ -245,7 +247,7 @@ private fun rememberTableBuild(
                             TerrainLayers(layers.imagery, raised, layers.contours, layers.route),
                             http,
                             TerrainCache(),
-                            terrainRegions,
+                            regions,
                         )
                     TableBuild.Ready(tableParts(terrain, nodeMarkers(terrain.geometry, nodes, shown)))
                 }
