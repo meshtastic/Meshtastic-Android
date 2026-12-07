@@ -167,7 +167,9 @@ class TerrainLineOfSightTest {
 
     @Test
     fun `a link of one verdict is drawn as one rod`() {
-        val profile = linkProfile(ground(), west, east, 2.0, 2.0, 915.0)
+        // Without elevation in the middle, every interval reads Unknown, so the whole link is one color.
+        val profile = linkProfile(ground(coverage = { column, _ -> column != 2 }), west, east, 2.0, 2.0, 915.0)
+        assertEquals(LinkVerdict.Unknown, profile.verdict)
         assertTrue(profile.samples.size > 2)
         val oneRod =
             MeshAccumulator().apply { rod(profile.from, profile.to, 0.01f, verdictColor(profile.verdict)) }.build()
