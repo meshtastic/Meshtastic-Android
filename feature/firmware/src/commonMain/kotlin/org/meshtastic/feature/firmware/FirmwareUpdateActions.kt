@@ -23,7 +23,8 @@ data class FirmwareUpdateActions(
     /** Starts the update; `true` means the user opted into wiping the device as part of it (default off in the UI). */
     val onStartUpdate: (Boolean) -> Unit,
     val onPickFile: () -> Unit,
-    val onSaveFile: (String) -> Unit,
+    /** Saves the update file through a file picker; null where the platform picks the whole drive instead. */
+    val onSaveFile: ((String) -> Unit)?,
     /** Pick the device's UF2 volume for a maintenance pass, which vets the drive before writing to it. */
     val onPickVolume: () -> Unit,
     val onBootloaderUpgrade: () -> Unit,

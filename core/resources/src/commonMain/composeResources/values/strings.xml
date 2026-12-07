@@ -798,7 +798,6 @@
     <string name="firmware_maintenance_data_unavailable">The erase image list isn't available right now. Check your connection and try again, or use the web flasher at flasher.meshtastic.org.</string>
     <string name="firmware_maintenance_no_release">Select a firmware version first, so the device can be reinstalled after erasing.</string>
     <string name="firmware_maintenance_not_a_bootloader_volume">That drive isn't the device's update drive. Select the drive that appears when the device is in update mode (it contains a file named INFO_UF2.TXT).</string>
-    <string name="firmware_maintenance_select_drive">Select the device's update drive</string>
     <string name="firmware_maintenance_softdevice_conflict">The device reports a different Bluetooth stack than expected, so erasing it isn't safe. Please report this along with your device model.</string>
     <string name="firmware_maintenance_unknown_board">This device's bootloader isn't one this app has an upgrade for.</string>
     <string name="firmware_maintenance_unknown_softdevice">This app can't confirm which Bluetooth stack this device uses, so erasing it isn't safe. Use the web flasher at flasher.meshtastic.org instead.</string>
@@ -809,7 +808,7 @@
     <string name="firmware_maintenance_wrong_destination">That location isn't the device's update drive, so nothing was written to the device. Select the removable drive that appears when the device is in update mode.</string>
     <string name="firmware_old">The radio firmware is too old to talk to this application. For more information on this see <a href="https://meshtastic.org/docs/getting-started/flashing-firmware">our Firmware Installation guide</a>.</string>
     <string name="firmware_recovery_banner">Finish updating %1$s</string>
-    <string name="firmware_recovery_ble_usb">Couldn't finish over Bluetooth. Connect the device over USB and install the firmware on its drive, or with a serial DFU tool such as adafruit-nrfutil.</string>
+    <string name="firmware_recovery_ble_usb">Couldn't finish over Bluetooth. Connect the radio over USB and save the firmware onto its drive, or install it with a serial update tool such as adafruit-nrfutil.</string>
     <string name="firmware_recovery_button">Resume firmware update</string>
     <string name="firmware_recovery_dismiss">Dismiss firmware recovery</string>
     <string name="firmware_recovery_explanation">This device is in bootloader mode from a firmware update that did not finish. Keep it nearby and it will be re-flashed to complete the update.</string>
@@ -843,7 +842,7 @@
     <string name="firmware_update_confirm_file_title">Confirm Firmware File</string>
     <string name="firmware_update_connecting_attempt">Connecting to device (attempt %1$d/%2$d)...</string>
     <string name="firmware_update_context_changed">Device connection changed while confirming. Please reselect the firmware file.</string>
-    <string name="firmware_update_copying">High-five! Wait, copying firmware...</string>
+    <string name="firmware_update_copying">Copying the file onto the radio</string>
     <string name="firmware_update_currently_installed">Currently Installed: %1$s</string>
     <string name="firmware_update_details">Details</string>
     <string name="firmware_update_device">Device: %1$s</string>
@@ -855,7 +854,7 @@
     <string name="firmware_update_extracting">Extracting firmware...</string>
     <string name="firmware_update_failed">Update failed</string>
     <string name="firmware_update_filename_unavailable">Could not read the selected file name. Choose a local firmware file with a visible filename.</string>
-    <string name="firmware_update_flashing">Flashing device, please wait...</string>
+    <string name="firmware_update_flashing">The radio is installing the file</string>
     <string name="firmware_update_hash_rejected">Firmware hash rejected. Device may require hash provisioning or bootloader update.</string>
     <string name="firmware_update_in_progress">Updating firmware…</string>
     <string name="firmware_update_interrupted">The update stopped before it finished. Details shows what the radio or the app reported.</string>
@@ -883,8 +882,8 @@
     <string name="firmware_update_ota_failed">OTA update failed: %1$s</string>
     <string name="firmware_update_ota_unsupported_reason">This device's OTA loader rejected the requested update method: %1$s</string>
     <string name="firmware_update_preparing_flash">Preparing device: erasing flash. This can take up to a minute...</string>
-    <string name="firmware_update_rak4631_bootloader_hint">Copying the RAK bootloader .zip to the drive won't work. Use the bootloader upgrade in this app, or a serial DFU tool such as adafruit-nrfutil.</string>
-    <string name="firmware_update_rebooting">Rebooting to DFU...</string>
+    <string name="firmware_update_rak4631_bootloader_hint">Copying the RAK bootloader .zip to the drive won't work. Use the bootloader upgrade in this app.</string>
+    <string name="firmware_update_rebooting">Restarting the radio into update mode</string>
     <string name="firmware_update_release_notes">Release Notes</string>
     <string name="firmware_update_requires_bin">%1$s requires a target-matching .bin file.</string>
     <string name="firmware_update_requires_ota_zip">%1$s requires a target-matching OTA .zip file.</string>
@@ -892,7 +891,6 @@
     <string name="firmware_update_restarts_note">Your radio will restart a few times and reconnect when it's done.</string>
     <string name="firmware_update_retrieval_failed">Could not retrieve firmware file.</string>
     <string name="firmware_update_retrying_upload">Device did not respond. Retrying upload (attempt %1$d/%2$d)...</string>
-    <string name="firmware_update_save_dfu_file">Please save the .uf2 file to your device's DFU drive.</string>
     <string name="firmware_update_searching_device">Searching for OTA device on the network...</string>
     <string name="firmware_update_select_file">Select Local File</string>
     <string name="firmware_update_slow_bootloader_hint">Updates are slow on this bootloader. The Meshtastic nRF52 Bootloader makes Bluetooth updates much faster.</string>
@@ -932,8 +930,6 @@
     <string name="firmware_update_uploading_after_bootloader">Uploading firmware, step 2 of 2...</string>
     <string name="firmware_update_usb_bootloader_warning">%1$s often ships with a bootloader that can't take Bluetooth updates. Upgrade the bootloader first.</string>
     <string name="firmware_update_usb_failed">USB Update failed</string>
-    <string name="firmware_update_usb_instruction_text">Your device has rebooted into DFU mode and should appear as a USB drive (e.g., RAK4631).\n\nWhen the file picker opens, please select the root of that drive to save the firmware file.</string>
-    <string name="firmware_update_usb_instruction_title">Select DFU USB Drive</string>
     <string name="firmware_update_validating">Validating firmware...</string>
     <string name="firmware_update_verification_failed">Verification timed out. Device did not reconnect in time.</string>
     <string name="firmware_update_waiting_reboot">Waiting for device to reboot into OTA mode...</string>
@@ -943,6 +939,26 @@
     <string name="firmware_update_wipe_confirm_warning">The radio will also be erased. All settings, channels and keys will be lost.</string>
     <string name="firmware_update_wipe_label">Erase device during update</string>
     <string name="firmware_update_wipe_usb_detail">Wipes the device's flash completely, then installs the selected firmware from scratch.</string>
+    <string name="firmware_usb_choose_drive">Choose drive</string>
+    <string name="firmware_usb_choose_drive_bootloader">Pick the radio's drive in the file picker. The app reads which board it is from the drive and never writes a bootloader for another board.</string>
+    <string name="firmware_usb_choose_drive_erase">Pick the radio's drive in the file picker. The erase starts as soon as you pick it, with the erase file that matches what the drive reports.</string>
+    <string name="firmware_usb_choose_drive_firmware">Pick the radio's drive in the file picker. The firmware is written as soon as you pick it.</string>
+    <string name="firmware_usb_drive_read">The app read the bootloader from the drive.</string>
+    <string name="firmware_usb_install_bootloader">Install bootloader</string>
+    <string name="firmware_usb_save_firmware">Save firmware</string>
+    <string name="firmware_usb_step_check_bootloader">Check the bootloader</string>
+    <string name="firmware_usb_step_choose_drive">Choose the radio's drive</string>
+    <string name="firmware_usb_step_done">Done</string>
+    <string name="firmware_usb_step_install_bootloader">Install the bootloader</string>
+    <string name="firmware_usb_step_install_bootloader_pending">You see the installed and latest versions before anything is written.</string>
+    <string name="firmware_usb_step_install_bootloader_text">Nothing is written until you tap Install bootloader. Skip reinstalls the firmware without it.</string>
+    <string name="firmware_usb_step_save">Save the firmware onto the radio</string>
+    <string name="firmware_usb_step_save_text">In the file picker, choose the radio's drive and save the file there. The radio installs it and restarts.</string>
+    <string name="firmware_usb_step_update_mode">Put the radio in update mode</string>
+    <string name="firmware_usb_step_update_mode_done">The app restarted the radio into update mode. It should show up as a USB drive, for example RAK4631.</string>
+    <string name="firmware_usb_title_bootloader">Update the bootloader</string>
+    <string name="firmware_usb_title_erase">Erase this radio</string>
+    <string name="firmware_usb_title_firmware">Update over USB</string>
     <string name="firmware_version">Firmware version: %1$s</string>
     <string name="fixed_position">Fixed Position</string>
     <string name="for_more_information_see_our_privacy_policy">For more information, see our privacy policy.</string>

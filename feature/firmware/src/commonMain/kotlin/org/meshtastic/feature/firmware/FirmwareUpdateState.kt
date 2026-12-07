@@ -172,8 +172,7 @@ sealed interface FirmwareUpdateState {
      *   pass: erase and bootloader images are chosen from what the mounted volume reports about itself, so the image
      *   cannot be known until the volume has been picked.
      * @property fileName Display name of [uf2Artifact], or `null` for the same reason.
-     * @property step Which leg of a multi-pass sequence this is. Also the recomposition key for the instruction dialog,
-     *   so each pass re-shows its own instructions.
+     * @property step Which leg of a multi-pass sequence this is, which sets the screen's title and steps.
      * @property retryMessage Set when a previous attempt at *this* pass failed. Once a destructive image has been
      *   written the flow never abandons the user on an error screen — it re-publishes the same pass with an
      *   explanation.
