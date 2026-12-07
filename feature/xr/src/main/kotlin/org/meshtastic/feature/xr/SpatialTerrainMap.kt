@@ -51,6 +51,7 @@ import androidx.compose.runtime.rememberCompositionContext
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -96,6 +97,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.common.di.graphAccessor
@@ -191,6 +193,7 @@ fun SpatialTerrainMap(
     val circle = SpatialZoom.circle(full, maxZoom.pow(committed.toDouble()), null)
     val motion = remember { SpatialWheelMotion() }
     var ground by remember { mutableStateOf<Ground?>(null) }
+    var nodeLayer by remember { mutableStateOf<NodeLayer?>(null) }
     val http = remember { terrainHttpClient() }
     val cache = remember(full) { TerrainCache() }
     var layerId by rememberSaveable { mutableStateOf(imagery.firstOrNull()?.id) }
@@ -211,18 +214,16 @@ fun SpatialTerrainMap(
         stage,
         session,
         circle,
-        nodes,
         TerrainLayers(layer, raised, contourUnits.takeIf { contoursShown }),
-        route,
         http,
         cache,
         terrainRegions,
-        motion,
         buildDispatcher,
         onGround = { ground = it },
         onStatus = { status = it },
     )
-    TableFrames(stage, ground, motion, nodes, demo)
+    NodeEntities(stage, session, ground, nodes, route, motion, buildDispatcher, onLayer = { nodeLayer = it })
+    TableFrames(stage, ground, nodeLayer, motion, nodes, demo)
 
     TableControls(stage, session) {
         MapControls(credits = listOfNotNull(layer?.attribution, raised?.attribution).distinct()) {
@@ -371,6 +372,7 @@ private class TableStage(
     }
 
     private var ground: (() -> Unit)? = null
+    private var nodes: (() -> Unit)? = null
 
     /** Set once the table is out of the scene: the frame loop can hold it a frame longer and must not turn it. */
     var isGone = false
@@ -399,12 +401,34 @@ private class TableStage(
         val remove = ground ?: return
         if (shown != null && shown !== remove) return
         ground = null
+        // The pins stand on this ground: they go before it does.
+        clearNodes()
         remove()
     }
 
-    /** The ground first: the native side aborts if the material goes while an entity still holds it. */
+    /**
+     * Puts a new node layer on the table, and takes the one it replaces off once the new one is there, so the table is
+     * never without. [remove] takes it off again.
+     */
+    fun showNodes(remove: () -> Unit): Any {
+        val replaced = nodes
+        nodes = remove
+        replaced?.invoke()
+        return remove
+    }
+
+    /** Takes the node layer off, [shown] alone when given: one that was replaced must not take off its successor. */
+    fun clearNodes(shown: Any? = null) {
+        val remove = nodes ?: return
+        if (shown != null && shown !== remove) return
+        nodes = null
+        remove()
+    }
+
+    /** The nodes first, then the ground: the native side aborts if the material goes while an entity still holds it. */
     fun dispose() {
         isGone = true
+        clearNodes()
         clear()
         destroy(hung.toList(), emptyList())
         hung.clear()
@@ -519,11 +543,14 @@ private fun TableControls(stage: TableStage?, session: Session, content: @Compos
 private fun TableFrames(
     stage: TableStage?,
     ground: Ground?,
+    nodeLayer: NodeLayer?,
     motion: SpatialWheelMotion,
     nodes: List<SpatialNodeSnapshot>,
     demo: Boolean,
 ) {
-    LaunchedEffect(stage, ground) {
+    // A new layer is handed over without restarting the loop, which would drop a frame of the wheel's coast.
+    val layer by rememberUpdatedState(nodeLayer)
+    LaunchedEffect(stage) {
         val table = stage ?: return@LaunchedEffect
         var last = 0L
         while (true) {
@@ -533,10 +560,10 @@ private fun TableFrames(
                 val turned = motion.step(dt)
                 if (turned && !table.isGone) {
                     table.wheel.setPose(Pose(Vector3.Zero, yawRotation(motion.shown)))
-                    ground?.faceFront(motion.shown)
+                    layer?.faceFront(motion.shown)
                 }
                 table.followRoot()
-                ground?.comets?.step(dt, demo)
+                layer?.comets?.step(dt, demo)
             }
         }
     }
@@ -545,7 +572,7 @@ private fun TableFrames(
     SideEffect {
         for (node in nodes) {
             val before = heard.put(node.id, node.lastHeard)
-            if (before != null && before != node.lastHeard) ground?.comets?.heard(node.id)
+            if (before != null && before != node.lastHeard) layer?.comets?.heard(node.id)
         }
     }
 }
@@ -556,34 +583,26 @@ private fun TerrainEntities(
     stage: TableStage?,
     session: Session,
     circle: SpatialCircle,
-    nodes: List<SpatialNodeSnapshot>,
     layers: TerrainLayers,
-    route: TerrainRoute?,
     http: HttpClient,
     cache: TerrainCache,
     terrainRegions: suspend () -> List<RegionTerrain>,
-    motion: SpatialWheelMotion,
     buildDispatcher: CoroutineDispatcher,
     onGround: (Ground?) -> Unit,
     onStatus: (TerrainStatus) -> Unit,
 ) {
     val groundChanged by rememberUpdatedState(onGround)
     val statusChanged by rememberUpdatedState(onStatus)
-    // Read when a build starts: a node update alone must not rebuild the map.
-    val pinned by rememberUpdatedState(nodes)
     // Keyed on whether there are buildings, not on which source: the caller may hand over a new one on any
     // recomposition.
     val current by rememberUpdatedState(layers)
     val regions by rememberUpdatedState(terrainRegions)
-    LaunchedEffect(stage, circle, layers.imagery, layers.buildings != null, layers.contours, route) {
+    LaunchedEffect(stage, circle, layers.imagery, layers.buildings != null, layers.contours) {
         val table = stage ?: return@LaunchedEffect
         statusChanged(TerrainStatus.Loading)
-        val (built, nodeLayers) =
+        val built =
             try {
-                withContext(buildDispatcher) {
-                    val ground = buildTerrain(circle, current, http, cache, regions)
-                    ground to nodeLayers(ground.geometry, pinned, circle, route)
-                }
+                withContext(buildDispatcher) { buildTerrain(circle, current, http, cache, regions) }
             } catch (e: CancellationException) {
                 throw e
             } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
@@ -592,37 +611,25 @@ private fun TerrainEntities(
                 statusChanged(TerrainStatus.Failed)
                 return@LaunchedEffect
             }
-        // The draped terrain is a model: SceneCore takes a run-time image only inside one. So is each chip.
+        // The draped terrain is a model: SceneCore takes a run-time image only inside one.
         val models = ArrayList<GltfModel>()
-        val chipModels = ArrayList<Pair<TerrainChip, GltfModel>>()
         var made = false
         try {
             built.image?.let { image ->
                 val glb = withContext(buildDispatcher) { terrainGlb(built.terrain, image, "image/jpeg") }
                 models += GltfModel.create(session, glb, "terrain")
             }
-            val quad = chipMeshData()
-            for (chip in nodeLayers.chips) {
-                val png = withContext(buildDispatcher) { ChipImage.draw(chip.name, chip.color) }
-                val glb = terrainGlb(quad, png, "image/png", cutout = true)
-                chipModels += chip to GltfModel.create(session, glb, "chip")
-            }
             made = true
         } finally {
             // A cancel part way leaves models with nothing to close them.
-            if (!made) {
-                models.forEach { it.close() }
-                chipModels.forEach { it.second.close() }
-            }
+            if (!made) models.forEach { it.close() }
         }
         // Nothing suspends from here to the hand-over: a cancel in between would leave entities with nothing to
         // dispose them.
-        val ground = createGround(session, table, built, nodeLayers, models, chipModels, motion.shown)
+        val ground = createGround(session, table, built, circle, models)
         val shown = table.show {
-            ground.retire()
             destroy(ground.entities, ground.meshes)
             models.forEach { it.close() }
-            chipModels.forEach { it.second.close() }
         }
         groundChanged(ground)
         statusChanged(if (built.flat) TerrainStatus.Flat else TerrainStatus.Ready)
@@ -635,11 +642,123 @@ private fun TerrainEntities(
     }
 }
 
+/**
+ * Puts the node layer for [ground] on [stage]'s wheel, and swaps it for a new one when what it shows has changed: right
+ * away the first time, later after [NODE_LAYER_SETTLE_MS] and a gap between comets, so a stream of updates is one
+ * redraw and no comet is cut short. The ground stays as it is.
+ */
+@Composable
+@Suppress("LongParameterList")
+private fun NodeEntities(
+    stage: TableStage?,
+    session: Session,
+    ground: Ground?,
+    nodes: List<SpatialNodeSnapshot>,
+    route: TerrainRoute?,
+    motion: SpatialWheelMotion,
+    buildDispatcher: CoroutineDispatcher,
+    onLayer: (NodeLayer?) -> Unit,
+) {
+    val layerChanged by rememberUpdatedState(onLayer)
+    val key = remember(nodes, ground?.circle) { ground?.let { nodeLayerKey(nodes, it.circle) }.orEmpty() }
+    // The latest of what is wanted, read again after each wait.
+    val wanted by rememberUpdatedState(Wanted(key, route))
+    LaunchedEffect(stage, ground) {
+        val table = stage ?: return@LaunchedEffect
+        val base = ground ?: return@LaunchedEffect
+        // Chip images by name and color, so a swap draws only the chips it did not have.
+        val chipGlbs = HashMap<Pair<String, Rgb>, ByteArray>()
+        var drawn: DrawnNodes? = null
+        try {
+            snapshotFlow { wanted }
+                .collect { first ->
+                    var target = first
+                    val before = drawn
+                    if (before != null) {
+                        if (!target.differsFrom(before, base.cellMeters)) return@collect
+                        delay(NODE_LAYER_SETTLE_MS)
+                        val comets = before.layer.comets
+                        var last = 0L
+                        val flying = { comets?.isFlying == true }
+                        awaitNoFlight(flying, comets?.longestFlight ?: 0.0) {
+                            val now = withFrameNanos { it }
+                            val dt = if (last == 0L) 0.0 else (now - last) / NANOS_PER_SECOND
+                            last = now
+                            dt
+                        }
+                        target = wanted
+                        if (!target.differsFrom(before, base.cellMeters)) return@collect
+                    }
+                    val wantedNow = target
+                    val layers =
+                        withContext(buildDispatcher) {
+                            nodeLayers(base.geometry, wantedNow.key, base.circle, wantedNow.route)
+                        }
+                    val chipModels = ArrayList<Pair<TerrainChip, GltfModel>>()
+                    var made = false
+                    try {
+                        val quad = chipMeshData()
+                        for (chip in layers.chips) {
+                            val glb =
+                                chipGlbs.getOrPut(chip.name to chip.color) {
+                                    val png = withContext(buildDispatcher) { ChipImage.draw(chip.name, chip.color) }
+                                    terrainGlb(quad, png, "image/png", cutout = true)
+                                }
+                            chipModels += chip to GltfModel.create(session, glb, "chip")
+                        }
+                        made = true
+                    } finally {
+                        // A cancel part way leaves models with nothing to close them.
+                        if (!made) chipModels.forEach { it.second.close() }
+                    }
+                    // Nothing suspends from here to the hand-over: a cancel in between would leave entities with
+                    // nothing to dispose them. The new layer is up before the old one comes off.
+                    val layer = createNodeLayer(session, table, layers, chipModels, motion.shown)
+                    val shown = table.showNodes {
+                        layer.retire()
+                        destroy(layer.entities, layer.meshes)
+                        chipModels.forEach { it.second.close() }
+                    }
+                    drawn = DrawnNodes(target.key, target.route, layer, shown)
+                    layerChanged(layer)
+                }
+        } finally {
+            layerChanged(null)
+            drawn?.let { table.clearNodes(it.shown) }
+        }
+    }
+}
+
+/** What the node layers are to show: the nodes in view, and the trace route over them. */
+private data class Wanted(val key: List<SpatialNodeSnapshot>, val route: TerrainRoute?) {
+    fun differsFrom(drawn: DrawnNodes, cellMeters: Double) =
+        route != drawn.route || layersStale(drawn.key, key, cellMeters)
+}
+
+/** The node layer on the table, what it was drawn from, and the token that takes it off again. */
+private class DrawnNodes(
+    val key: List<SpatialNodeSnapshot>,
+    val route: TerrainRoute?,
+    val layer: NodeLayer,
+    val shown: Any,
+)
+
 /** A chip's entity and where it stands on the wheel. */
 private class ChipEntity(val entity: Entity, val at: Vector3)
 
-/** What one build put on the wheel. */
+/** What one ground build put on the wheel. */
 private class Ground(
+    val entities: List<Entity>,
+    val meshes: List<CustomMesh>,
+    val geometry: SpatialTerrainGeometry,
+    val circle: SpatialCircle,
+) {
+    /** One cell of the ground grid in meters: a node moves the table only by more than this. */
+    val cellMeters: Double = cellMeters(geometry)
+}
+
+/** What one build of the nodes put on the wheel: pins, chips and comets. */
+private class NodeLayer(
     val entities: List<Entity>,
     val meshes: List<CustomMesh>,
     val comets: TerrainComets?,
@@ -665,10 +784,8 @@ private fun createGround(
     session: Session,
     table: TableStage,
     built: BuiltTerrain,
-    nodes: NodeLayers,
+    circle: SpatialCircle,
     models: List<GltfModel>,
-    chipModels: List<Pair<TerrainChip, GltfModel>>,
-    yaw: Float,
 ): Ground {
     val material = table.material
     val plain =
@@ -676,13 +793,25 @@ private fun createGround(
             built.terrain.takeIf { built.image == null },
             built.skirt,
             built.bezel,
-            nodes.mesh,
             built.buildings,
             built.contours,
         )
     val meshes = plain.map { createMesh(session, it) }
     val drawn = meshes.map { MeshEntity.create(session, it, listOf(material), 0, Pose.Identity, table.wheel) }
     val entities = drawn + models.map { GltfModelEntity.create(session, it, Pose.Identity, table.wheel) }
+    return Ground(entities, meshes, built.geometry, circle)
+}
+
+private fun createNodeLayer(
+    session: Session,
+    table: TableStage,
+    nodes: NodeLayers,
+    chipModels: List<Pair<TerrainChip, GltfModel>>,
+    yaw: Float,
+): NodeLayer {
+    val material = table.material
+    val meshes = listOfNotNull(nodes.mesh).map { createMesh(session, it) }
+    val drawn = meshes.map { MeshEntity.create(session, it, listOf(material), 0, Pose.Identity, table.wheel) }
     val against = yawRotation(-yaw)
     val chips = chipModels.map { (chip, model) ->
         val at = Vector3(chip.at.x, chip.at.y, chip.at.z)
@@ -690,8 +819,8 @@ private fun createGround(
     }
     // Nothing flies with animations turned off in the system settings.
     val comets = if (ValueAnimator.areAnimatorsEnabled()) createComets(session, nodes, table.wheel, material) else null
-    return Ground(
-        comets?.entities.orEmpty() + chips.map { it.entity } + entities,
+    return NodeLayer(
+        comets?.entities.orEmpty() + chips.map { it.entity } + drawn,
         meshes + comets?.meshes.orEmpty(),
         comets?.comets,
         chips,
@@ -1004,6 +1133,9 @@ private const val CONTROLS_LEAN_DEGREES = 35f
 private const val CONTROLS_TOP = -0.08f
 private const val CONTROLS_GAP = 0.05f
 private const val MAX_LINK_COMETS = 24
+
+/** How long a changed node layer waits for more changes before it is drawn again. */
+private const val NODE_LAYER_SETTLE_MS = 1_000L
 private const val TABLE_VOLUME_METERS = 0.8f
 private const val TABLE_GAP_METERS = 0.12f
 private const val DROP_FRACTION = 0.25f

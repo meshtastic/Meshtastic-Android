@@ -123,6 +123,14 @@ internal class TerrainComets(private val links: Map<Long, Comet>, private val ro
     private var demoNext = 0
     private var retired = false
 
+    /** Whether any comet is in the air. */
+    val isFlying: Boolean
+        get() = links.values.any { it.isFlying } || route.any { it.isFlying }
+
+    /** Seconds the longest of the comets takes to land. */
+    val longestFlight: Double =
+        (links.values.map { it.path.duration } + route.map { it.path.duration }).maxOrNull() ?: 0.0
+
     /**
      * Called before the comets' entities are taken out of the scene. The frame loop can still hold these comets for a
      * frame after that, and moving an entity that is gone is an error.
