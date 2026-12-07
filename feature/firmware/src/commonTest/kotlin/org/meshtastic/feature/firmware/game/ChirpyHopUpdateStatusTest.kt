@@ -16,7 +16,10 @@
  */
 package org.meshtastic.feature.firmware.game
 
+import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.UiText
+import org.meshtastic.core.resources.firmware_update_stage_sending
+import org.meshtastic.feature.firmware.FirmwareUpdateStage
 import org.meshtastic.feature.firmware.FirmwareUpdateState
 import org.meshtastic.feature.firmware.ProgressState
 import kotlin.test.Test
@@ -31,7 +34,14 @@ class ChirpyHopUpdateStatusTest {
     fun `an upload is playable and carries its progress`() {
         val status = FirmwareUpdateState.Updating(progress).toChirpyHopStatus()
 
-        assertEquals(ChirpyHopUpdateStatus(ChirpyHopUpdatePhase.Active, progress.message, 0.4f), status)
+        assertEquals(
+            ChirpyHopUpdateStatus(
+                ChirpyHopUpdatePhase.Active,
+                UiText.Resource(Res.string.firmware_update_stage_sending),
+                0.4f,
+            ),
+            status,
+        )
     }
 
     @Test
@@ -44,7 +54,7 @@ class ChirpyHopUpdateStatusTest {
 
     @Test
     fun `processing and verifying are playable with no percentage`() {
-        val processing = FirmwareUpdateState.Processing(progress).toChirpyHopStatus()
+        val processing = FirmwareUpdateState.Processing(progress, FirmwareUpdateStage.Preparing).toChirpyHopStatus()
         val verifying = FirmwareUpdateState.Verifying.toChirpyHopStatus()
 
         assertEquals(ChirpyHopUpdatePhase.Active, processing?.phase)
@@ -55,7 +65,10 @@ class ChirpyHopUpdateStatusTest {
 
     @Test
     fun `checking a picked file before confirmation is not an update`() {
-        assertNull(FirmwareUpdateState.Processing(progress, beforeConfirmation = true).toChirpyHopStatus())
+        assertNull(
+            FirmwareUpdateState.Processing(progress, FirmwareUpdateStage.CheckingFile, beforeConfirmation = true)
+                .toChirpyHopStatus(),
+        )
     }
 
     @Test

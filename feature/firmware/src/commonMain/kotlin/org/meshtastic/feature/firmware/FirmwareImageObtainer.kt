@@ -34,6 +34,7 @@ import org.meshtastic.core.resources.firmware_update_bootloader_unverified
 import org.meshtastic.core.resources.firmware_update_extracting
 import org.meshtastic.core.resources.firmware_update_not_found_in_release
 import org.meshtastic.core.resources.firmware_update_ota_failed
+import org.meshtastic.core.resources.firmware_update_retrieval_failed
 import org.meshtastic.core.resources.firmware_update_starting_dfu
 import org.meshtastic.feature.firmware.ota.dfu.DfuException
 import org.meshtastic.feature.firmware.ota.dfu.DfuZipPackage
@@ -73,6 +74,7 @@ class FirmwareImageObtainer(
                 updateState(
                     FirmwareUpdateState.Processing(
                         ProgressState(UiText.Resource(Res.string.firmware_update_starting_dfu)),
+                        FirmwareUpdateStage.Preparing,
                     ),
                 )
                 ObtainedImage(zip, parseDfuZipEntries(extractPackageEntries(zip)))
@@ -151,7 +153,10 @@ class FirmwareImageObtainer(
         } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
             Logger.e(e) { "ESP32 OTA: Unexpected error" }
             updateState(
-                FirmwareUpdateState.Error(UiText.Resource(Res.string.firmware_update_ota_failed, e.message.orEmpty())),
+                FirmwareUpdateState.Error(
+                    UiText.Resource(Res.string.firmware_update_retrieval_failed),
+                    details = UiText.Resource(Res.string.firmware_update_ota_failed, e.message.orEmpty()),
+                ),
             )
             ObtainedImage(artifact, null)
         }
@@ -183,6 +188,7 @@ class FirmwareImageObtainer(
         updateState(
             FirmwareUpdateState.Processing(
                 ProgressState(message = UiText.Resource(Res.string.firmware_update_extracting)),
+                FirmwareUpdateStage.Preparing,
             ),
         )
         firmwareFileHandler.importFromUri(firmwareUri)

@@ -20,7 +20,6 @@ package org.meshtastic.feature.firmware
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Arrangement.spacedBy
 import androidx.compose.foundation.layout.Box
@@ -59,8 +58,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.NonRestartableComposable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -70,7 +69,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.collapse
+import androidx.compose.ui.semantics.expand
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -83,7 +88,6 @@ import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.mikepenz.markdown.m3.Markdown
-import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.common.util.CommonUri
@@ -92,10 +96,8 @@ import org.meshtastic.core.model.FirmwareRelease
 import org.meshtastic.core.model.FirmwareReleaseType
 import org.meshtastic.core.model.heroImageFile
 import org.meshtastic.core.resources.Res
-import org.meshtastic.core.resources.UiText
 import org.meshtastic.core.resources.back
 import org.meshtastic.core.resources.cancel
-import org.meshtastic.core.resources.chirpy
 import org.meshtastic.core.resources.dont_show_again_for_device
 import org.meshtastic.core.resources.firmware_maintenance_ble_upgrade_reinstall_text
 import org.meshtastic.core.resources.firmware_maintenance_bootloader_available
@@ -110,36 +112,33 @@ import org.meshtastic.core.resources.firmware_maintenance_upgrade_confirm_text
 import org.meshtastic.core.resources.firmware_maintenance_upgrade_confirm_title
 import org.meshtastic.core.resources.firmware_recovery_button
 import org.meshtastic.core.resources.firmware_recovery_explanation
-import org.meshtastic.core.resources.firmware_update_almost_there
 import org.meshtastic.core.resources.firmware_update_alpha
 import org.meshtastic.core.resources.firmware_update_bootloader_installed
 import org.meshtastic.core.resources.firmware_update_bootloader_latest
 import org.meshtastic.core.resources.firmware_update_bootloader_older_than
 import org.meshtastic.core.resources.firmware_update_checking
+import org.meshtastic.core.resources.firmware_update_checklist_app_open
+import org.meshtastic.core.resources.firmware_update_checklist_ble
+import org.meshtastic.core.resources.firmware_update_checklist_power
+import org.meshtastic.core.resources.firmware_update_checklist_title
+import org.meshtastic.core.resources.firmware_update_checklist_usb
+import org.meshtastic.core.resources.firmware_update_checklist_wifi
 import org.meshtastic.core.resources.firmware_update_confirm_file_button
 import org.meshtastic.core.resources.firmware_update_confirm_file_message
 import org.meshtastic.core.resources.firmware_update_confirm_file_title
 import org.meshtastic.core.resources.firmware_update_currently_installed
+import org.meshtastic.core.resources.firmware_update_details
 import org.meshtastic.core.resources.firmware_update_device
-import org.meshtastic.core.resources.firmware_update_disclaimer_chirpy_says
-import org.meshtastic.core.resources.firmware_update_disclaimer_text
-import org.meshtastic.core.resources.firmware_update_disclaimer_title
-import org.meshtastic.core.resources.firmware_update_disconnect_warning
-import org.meshtastic.core.resources.firmware_update_do_not_close
 import org.meshtastic.core.resources.firmware_update_done
-import org.meshtastic.core.resources.firmware_update_error
-import org.meshtastic.core.resources.firmware_update_hang_tight
-import org.meshtastic.core.resources.firmware_update_keep_device_close
 import org.meshtastic.core.resources.firmware_update_keep_going
 import org.meshtastic.core.resources.firmware_update_latest
 import org.meshtastic.core.resources.firmware_update_local_file
-import org.meshtastic.core.resources.firmware_update_method_detail
 import org.meshtastic.core.resources.firmware_update_needs_pin_text
 import org.meshtastic.core.resources.firmware_update_needs_pin_title
 import org.meshtastic.core.resources.firmware_update_nightly
 import org.meshtastic.core.resources.firmware_update_rak4631_bootloader_hint
 import org.meshtastic.core.resources.firmware_update_release_notes
-import org.meshtastic.core.resources.firmware_update_retry
+import org.meshtastic.core.resources.firmware_update_restarts_note
 import org.meshtastic.core.resources.firmware_update_save_dfu_file
 import org.meshtastic.core.resources.firmware_update_select_file
 import org.meshtastic.core.resources.firmware_update_slow_bootloader_hint
@@ -148,26 +147,24 @@ import org.meshtastic.core.resources.firmware_update_stable
 import org.meshtastic.core.resources.firmware_update_stop
 import org.meshtastic.core.resources.firmware_update_stop_text
 import org.meshtastic.core.resources.firmware_update_stop_title
-import org.meshtastic.core.resources.firmware_update_success
 import org.meshtastic.core.resources.firmware_update_success_wiped
-import org.meshtastic.core.resources.firmware_update_taking_a_while
 import org.meshtastic.core.resources.firmware_update_target
 import org.meshtastic.core.resources.firmware_update_title
+import org.meshtastic.core.resources.firmware_update_try_again
 import org.meshtastic.core.resources.firmware_update_unknown_release
 import org.meshtastic.core.resources.firmware_update_unsupported_in_browser
 import org.meshtastic.core.resources.firmware_update_unsupported_transport
+import org.meshtastic.core.resources.firmware_update_update
 import org.meshtastic.core.resources.firmware_update_usb_bootloader_warning
 import org.meshtastic.core.resources.firmware_update_usb_instruction_text
 import org.meshtastic.core.resources.firmware_update_usb_instruction_title
 import org.meshtastic.core.resources.firmware_update_verification_failed
-import org.meshtastic.core.resources.firmware_update_verifying
-import org.meshtastic.core.resources.firmware_update_waiting_reconnect
 import org.meshtastic.core.resources.firmware_update_wipe_ble_detail
+import org.meshtastic.core.resources.firmware_update_wipe_confirm_button
+import org.meshtastic.core.resources.firmware_update_wipe_confirm_title
 import org.meshtastic.core.resources.firmware_update_wipe_confirm_warning
 import org.meshtastic.core.resources.firmware_update_wipe_label
 import org.meshtastic.core.resources.firmware_update_wipe_usb_detail
-import org.meshtastic.core.resources.i_know_what_i_m_doing
-import org.meshtastic.core.resources.img_chirpy
 import org.meshtastic.core.resources.img_hw_unknown
 import org.meshtastic.core.resources.learn_more
 import org.meshtastic.core.resources.next
@@ -179,9 +176,10 @@ import org.meshtastic.core.resources.unknown
 import org.meshtastic.core.ui.component.MeshtasticDialog
 import org.meshtastic.core.ui.icon.ArrowBack
 import org.meshtastic.core.ui.icon.Bluetooth
+import org.meshtastic.core.ui.icon.Check
 import org.meshtastic.core.ui.icon.CheckCircle
-import org.meshtastic.core.ui.icon.CloudDownload
-import org.meshtastic.core.ui.icon.Dangerous
+import org.meshtastic.core.ui.icon.ExpandLess
+import org.meshtastic.core.ui.icon.ExpandMore
 import org.meshtastic.core.ui.icon.Folder
 import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.core.ui.icon.Refresh
@@ -197,8 +195,6 @@ import org.meshtastic.feature.firmware.game.ChirpyHopDialog
 import org.meshtastic.feature.firmware.game.ChirpyHopPlayButton
 import org.meshtastic.feature.firmware.game.ChirpyHopUpdatePhase
 import org.meshtastic.feature.firmware.game.toChirpyHopStatus
-
-private const val CYCLE_DELAY_MS = 4500L
 
 /**
  * Flashing instructions for the OTAFIX 2.1 bootloader, which lifts the BLE DFU MTU cap (20-byte → 244-byte packets,
@@ -390,7 +386,10 @@ private fun FirmwareUpdateScaffold(
             CenterAlignedTopAppBar(
                 title = { Text(stringResource(Res.string.firmware_update_title)) },
                 navigationIcon = {
-                    IconButton(onClick = { onNavigateUp() }) {
+                    // The same gate as the back gesture: leaving mid-update asks first.
+                    IconButton(
+                        onClick = { if (shouldKeepFirmwareScreenOn(state)) actions.onCancel() else onNavigateUp() },
+                    ) {
                         Icon(MeshtasticIcons.ArrowBack, contentDescription = stringResource(Res.string.back))
                     }
                 },
@@ -477,6 +476,40 @@ private fun FirmwareUpdateContent(
     ) {
         val onPlayChirpyHop =
             actions.onPlayChirpyHop.takeIf { state.toChirpyHopStatus()?.phase == ChirpyHopUpdatePhase.Active }
+        // Held here so an opened Details stays open as the run moves on, and into the failure that ends it.
+        var detailsExpanded by rememberSaveable { mutableStateOf(false) }
+        val step = state.runningStep()
+        if (step != null) {
+            ProgressContent(
+                stage = step.stage,
+                progressState = step.progressState,
+                onCancel = actions.onCancel.takeIf { step.progressState != null && step.stage.isUpdateStep },
+                onPlayChirpyHop = onPlayChirpyHop,
+                determinate = step.determinate,
+                detailsExpanded = detailsExpanded,
+                onDetailsExpandedChange = { detailsExpanded = it },
+            )
+        } else {
+            OtherStateContent(
+                state = state,
+                selectedReleaseType = selectedReleaseType,
+                actions = actions,
+                detailsExpanded = detailsExpanded,
+                onDetailsExpandedChange = { detailsExpanded = it },
+            )
+        }
+    }
+}
+
+@Composable
+private fun OtherStateContent(
+    state: FirmwareUpdateState,
+    selectedReleaseType: FirmwareReleaseType,
+    actions: FirmwareUpdateActions,
+    detailsExpanded: Boolean,
+    onDetailsExpandedChange: (Boolean) -> Unit,
+) {
+    Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         when (state) {
             is FirmwareUpdateState.Idle,
             FirmwareUpdateState.Checking,
@@ -485,34 +518,22 @@ private fun FirmwareUpdateContent(
             is FirmwareUpdateState.Ready ->
                 ReadyState(state = state, selectedReleaseType = selectedReleaseType, actions = actions)
 
-            is FirmwareUpdateState.Downloading ->
-                ProgressContent(
-                    state.progressState,
-                    onCancel = actions.onCancel,
-                    onPlayChirpyHop = onPlayChirpyHop,
-                    isDownloading = true,
-                )
-
-            is FirmwareUpdateState.Processing ->
-                ProgressContent(state.progressState, onCancel = actions.onCancel, onPlayChirpyHop = onPlayChirpyHop)
-
-            is FirmwareUpdateState.Updating ->
-                ProgressContent(
-                    state.progressState,
-                    onCancel = actions.onCancel,
-                    onPlayChirpyHop = onPlayChirpyHop,
-                    isUpdating = true,
-                )
-
-            is FirmwareUpdateState.Verifying -> VerifyingState(onPlayChirpyHop = onPlayChirpyHop)
+            is FirmwareUpdateState.Downloading,
+            is FirmwareUpdateState.Processing,
+            is FirmwareUpdateState.Updating,
+            FirmwareUpdateState.Verifying,
+            -> Unit
 
             is FirmwareUpdateState.VerificationFailed ->
                 VerificationFailedState(onRetry = actions.onRetryVerification, onIgnore = actions.onDone)
 
-            is FirmwareUpdateState.Error -> ErrorState(error = state.error, onRetry = actions.onRetry)
-
-            // A handler reports Success before the app has reconnected; the update is not final until verified.
-            is FirmwareUpdateState.Success if !state.verified -> VerifyingState(onPlayChirpyHop = onPlayChirpyHop)
+            is FirmwareUpdateState.Error ->
+                ErrorState(
+                    state = state,
+                    onRetry = actions.onRetry,
+                    detailsExpanded = detailsExpanded,
+                    onDetailsExpandedChange = onDetailsExpandedChange,
+                )
 
             is FirmwareUpdateState.Success ->
                 SuccessState(
@@ -538,23 +559,44 @@ private fun FirmwareUpdateContent(
     }
 }
 
+private data class RunningStep(
+    val stage: FirmwareUpdateStage,
+    val progressState: ProgressState?,
+    val determinate: Boolean = false,
+)
+
+private fun FirmwareUpdateState.runningStep(): RunningStep? = when (this) {
+    is FirmwareUpdateState.Downloading ->
+        RunningStep(FirmwareUpdateStage.Preparing, progressState, determinate = true)
+
+    is FirmwareUpdateState.Processing -> RunningStep(stage, progressState)
+
+    is FirmwareUpdateState.Updating -> RunningStep(FirmwareUpdateStage.Sending, progressState, determinate = true)
+
+    FirmwareUpdateState.Verifying -> RunningStep(FirmwareUpdateStage.Restarting, null)
+
+    // A handler reports Success before the app has reconnected; the update is not final until verified.
+    is FirmwareUpdateState.Success -> if (verified) null else RunningStep(FirmwareUpdateStage.Restarting, null)
+
+    else -> null
+}
+
+/** Preparing, sending and restarting are the steps of a running update; stopping and file checks are not. */
+private val FirmwareUpdateStage.isUpdateStep: Boolean
+    get() =
+        this == FirmwareUpdateStage.Preparing ||
+            this == FirmwareUpdateStage.Sending ||
+            this == FirmwareUpdateStage.Restarting
+
 @Composable
+@NonRestartableComposable
 internal fun VerifyingState(onPlayChirpyHop: (() -> Unit)? = null) {
-    CircularWavyProgressIndicator(modifier = Modifier.size(64.dp))
-    Spacer(Modifier.height(24.dp))
-    Text(stringResource(Res.string.firmware_update_verifying), style = MaterialTheme.typography.titleMedium)
-    Spacer(Modifier.height(8.dp))
-    Text(
-        stringResource(Res.string.firmware_update_waiting_reconnect),
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    ProgressContent(
+        stage = FirmwareUpdateStage.Restarting,
+        progressState = null,
+        onCancel = null,
+        onPlayChirpyHop = onPlayChirpyHop,
     )
-    Spacer(Modifier.height(16.dp))
-    CyclingMessages()
-    if (onPlayChirpyHop != null) {
-        Spacer(Modifier.height(16.dp))
-        ChirpyHopPlayButton(onClick = onPlayChirpyHop)
-    }
 }
 
 @Composable
@@ -582,7 +624,7 @@ private fun ReadyState(
         return
     }
 
-    var showDisclaimer by remember { mutableStateOf(false) }
+    var showWipeConfirmation by remember { mutableStateOf(false) }
     // Deliberately not persisted anywhere: the wipe is an explicit per-update opt-in, never sticky.
     var wipeDevice by rememberSaveable { mutableStateOf(false) }
     val device = state.deviceHardware
@@ -590,19 +632,16 @@ private fun ReadyState(
 
     val wipeOffer = wipeOffer(state, selectedReleaseType)
     val wipeArmed = wipeOffer.offered && wipeDevice && wipeOffer.refusal == null
+    val start = {
+        if (selectedReleaseType == FirmwareReleaseType.LOCAL) actions.onPickFile() else actions.onStartUpdate(wipeArmed)
+    }
 
-    if (showDisclaimer) {
-        DisclaimerDialog(
-            updateMethod = state.updateMethod,
-            wipeDevice = wipeArmed,
-            onDismiss = { showDisclaimer = false },
+    if (showWipeConfirmation) {
+        WipeConfirmationDialog(
+            onDismiss = { showWipeConfirmation = false },
             onConfirm = {
-                showDisclaimer = false
-                if (selectedReleaseType == FirmwareReleaseType.LOCAL) {
-                    actions.onPickFile()
-                } else {
-                    actions.onStartUpdate(wipeArmed)
-                }
+                showWipeConfirmation = false
+                start()
             },
         )
     }
@@ -657,11 +696,13 @@ private fun ReadyState(
         Spacer(Modifier.height(16.dp))
     }
 
-    Spacer(Modifier.height(16.dp))
+    UpdateChecklist(updateMethod = state.updateMethod)
+
+    Spacer(Modifier.height(24.dp))
 
     ReadyActionButton(state, selectedReleaseType) {
         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-        showDisclaimer = true
+        if (wipeArmed) showWipeConfirmation = true else start()
     }
 }
 
@@ -731,60 +772,59 @@ private fun PinPairingRequiredState(onOpenBluetoothSettings: () -> Unit) {
     }
 }
 
+/** What has to stay true while the update runs; the second line depends on how the radio is connected. */
 @Composable
-internal fun DisclaimerDialog(
-    updateMethod: FirmwareUpdateMethod,
-    onDismiss: () -> Unit,
-    onConfirm: () -> Unit,
-    wipeDevice: Boolean = false,
-) {
-    MeshtasticDialog(
-        onDismiss = onDismiss,
-        title = stringResource(Res.string.firmware_update_disclaimer_title),
-        confirmText = stringResource(Res.string.i_know_what_i_m_doing),
-        onConfirm = onConfirm,
-        dismissText = stringResource(Res.string.cancel),
-        text = {
-            Column(modifier = Modifier.animateContentSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(stringResource(Res.string.firmware_update_disclaimer_text))
-                Spacer(modifier = Modifier.height(8.dp))
+internal fun UpdateChecklist(updateMethod: FirmwareUpdateMethod) {
+    val staysConnected =
+        when (updateMethod) {
+            FirmwareUpdateMethod.Ble -> Res.string.firmware_update_checklist_ble
+            FirmwareUpdateMethod.Wifi -> Res.string.firmware_update_checklist_wifi
+            FirmwareUpdateMethod.Usb -> Res.string.firmware_update_checklist_usb
+            FirmwareUpdateMethod.Unknown -> null
+        }
+    val items =
+        listOfNotNull(
+            Res.string.firmware_update_checklist_power,
+            staysConnected,
+            Res.string.firmware_update_checklist_app_open,
+        )
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = spacedBy(8.dp)) {
+            Text(
+                text = stringResource(Res.string.firmware_update_checklist_title),
+                modifier = Modifier.semantics { heading() },
+                style = MaterialTheme.typography.titleMedium,
+            )
+            items.forEach { item ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
-                        MeshtasticIcons.Warning,
+                        MeshtasticIcons.Check,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.size(16.dp),
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp),
                     )
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        stringResource(Res.string.firmware_update_disconnect_warning),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                }
-                if (wipeDevice) {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            MeshtasticIcons.Warning,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.size(16.dp),
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            stringResource(Res.string.firmware_update_wipe_confirm_warning),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.error,
-                        )
-                    }
-                }
-                if (updateMethod is FirmwareUpdateMethod.Ble) {
-                    Spacer(modifier = Modifier.height(12.dp))
-                    ChirpyCard()
+                    Spacer(Modifier.width(12.dp))
+                    Text(text = stringResource(item), style = MaterialTheme.typography.bodyMedium)
                 }
             }
-        },
+            Text(
+                text = stringResource(Res.string.firmware_update_restarts_note),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+internal fun WipeConfirmationDialog(onDismiss: () -> Unit, onConfirm: () -> Unit) {
+    MeshtasticDialog(
+        onDismiss = onDismiss,
+        title = stringResource(Res.string.firmware_update_wipe_confirm_title),
+        message = stringResource(Res.string.firmware_update_wipe_confirm_warning),
+        confirmText = stringResource(Res.string.firmware_update_wipe_confirm_button),
+        onConfirm = onConfirm,
+        dismissText = stringResource(Res.string.cancel),
     )
 }
 
@@ -826,10 +866,7 @@ private fun ReadyActionButton(
                     if (state.isRecovery) {
                         stringResource(Res.string.firmware_recovery_button)
                     } else {
-                        stringResource(
-                            resource = Res.string.firmware_update_method_detail,
-                            stringResource(state.updateMethod.description),
-                        )
+                        stringResource(Res.string.firmware_update_update)
                     },
                     style = ButtonDefaults.textStyleFor(largeHeight),
                 )
@@ -926,35 +963,6 @@ internal fun WipeDeviceToggle(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-        }
-    }
-}
-
-@Composable
-private fun ChirpyCard() {
-    Card(
-        modifier = Modifier.fillMaxWidth().padding(4.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-    ) {
-        Column(modifier = Modifier.fillMaxWidth().padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Row(
-                modifier = Modifier.padding(8.dp),
-                verticalAlignment = Alignment.Bottom,
-                horizontalArrangement = spacedBy(4.dp),
-            ) {
-                Text(text = "🪜", modifier = Modifier.size(48.dp), style = MaterialTheme.typography.headlineLarge)
-                Image(
-                    painter = painterResource(Res.drawable.img_chirpy),
-                    contentScale = ContentScale.Fit,
-                    contentDescription = stringResource(Res.string.chirpy),
-                    modifier = Modifier.size(48.dp),
-                )
-            }
-            Text(
-                text = stringResource(Res.string.firmware_update_disclaimer_chirpy_says),
-                style = MaterialTheme.typography.labelSmall,
-                textAlign = TextAlign.Center,
-            )
         }
     }
 }
@@ -1283,44 +1291,58 @@ private fun ReleaseTypeSelector(
     }
 }
 
+/**
+ * One step of a running update: the plain stage title and message over a bar, with the transport's own phase text kept
+ * under Details.
+ *
+ * @param determinate True where [ProgressState.progress] measures something (downloading, sending); waits get an
+ *   indeterminate bar, since a still bar reads as stalled.
+ */
 @Composable
-private fun ProgressContent(
-    progressState: ProgressState,
-    onCancel: () -> Unit,
+internal fun ProgressContent(
+    stage: FirmwareUpdateStage,
+    progressState: ProgressState?,
+    onCancel: (() -> Unit)?,
     onPlayChirpyHop: (() -> Unit)?,
-    isDownloading: Boolean = false,
-    isUpdating: Boolean = false,
+    determinate: Boolean = false,
+    detailsExpanded: Boolean = false,
+    onDetailsExpandedChange: (Boolean) -> Unit = {},
 ) {
     Column(
         modifier = Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Top,
     ) {
-        if (isDownloading) {
-            Icon(
-                MeshtasticIcons.CloudDownload,
-                contentDescription = null,
-                modifier = Modifier.size(48.dp),
-                tint = MaterialTheme.colorScheme.primary,
+        Text(
+            stage.title().asString(),
+            modifier =
+            Modifier.semantics {
+                heading()
+                liveRegion = LiveRegionMode.Polite
+            },
+            style = MaterialTheme.typography.titleLarge,
+            textAlign = TextAlign.Center,
+        )
+        stage.message()?.let { message ->
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = message.asString(),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
             )
-        } else if (isUpdating) {
-            CircularWavyProgressIndicator(progress = { progressState.progress }, modifier = Modifier.size(64.dp))
-        } else {
-            // Waits (reboot, bootloader swap) have no measure of progress; a full static ring read as stalled.
-            CircularWavyProgressIndicator(modifier = Modifier.size(64.dp))
         }
 
         Spacer(Modifier.height(24.dp))
+        val barModifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp)
+        if (determinate && progressState != null) {
+            LinearWavyProgressIndicator(progress = { progressState.progress }, modifier = barModifier)
+        } else {
+            LinearWavyProgressIndicator(modifier = barModifier)
+        }
 
-        Text(
-            progressState.message.asString(),
-            style = MaterialTheme.typography.titleMedium,
-            textAlign = TextAlign.Center,
-        )
-
-        val details = progressState.details
-        if (details != null) {
-            Spacer(Modifier.height(4.dp))
+        progressState?.details?.let { details ->
+            Spacer(Modifier.height(8.dp))
             Text(
                 text = details.asString(),
                 style = MaterialTheme.typography.bodySmall,
@@ -1329,8 +1351,7 @@ private fun ProgressContent(
             )
         }
 
-        val hint = progressState.hint
-        if (hint != null) {
+        progressState?.hint?.let { hint ->
             Spacer(Modifier.height(8.dp))
             Text(
                 text = hint.asString(),
@@ -1340,23 +1361,63 @@ private fun ProgressContent(
             )
         }
 
-        Spacer(Modifier.height(12.dp))
-
-        if (isDownloading || isUpdating) {
-            LinearWavyProgressIndicator(
-                progress = { progressState.progress },
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
-            )
+        // A stop or a file check has no transport behind it, so its phase text only repeats the title.
+        val phase = progressState?.message?.asString().orEmpty()
+        if (phase.isNotEmpty() && stage.isUpdateStep) {
+            Spacer(Modifier.height(8.dp))
+            DetailsSection(phase, expanded = detailsExpanded, onExpandedChange = onDetailsExpandedChange)
         }
 
-        Spacer(Modifier.height(16.dp))
-        CyclingMessages()
         if (onPlayChirpyHop != null) {
             Spacer(Modifier.height(16.dp))
             ChirpyHopPlayButton(onClick = onPlayChirpyHop)
         }
-        Spacer(Modifier.height(24.dp))
-        OutlinedButton(onClick = onCancel) { Text(stringResource(Res.string.cancel)) }
+        if (onCancel != null) {
+            Spacer(Modifier.height(24.dp))
+            OutlinedButton(onClick = onCancel) { Text(stringResource(Res.string.cancel)) }
+        }
+    }
+}
+
+/** Technical text most people never need, collapsed until asked for. */
+@Composable
+private fun DetailsSection(text: String, expanded: Boolean, onExpandedChange: (Boolean) -> Unit) {
+    Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        TextButton(
+            onClick = { onExpandedChange(!expanded) },
+            modifier =
+            Modifier.semantics {
+                if (expanded) {
+                    collapse {
+                        onExpandedChange(false)
+                        true
+                    }
+                } else {
+                    expand {
+                        onExpandedChange(true)
+                        true
+                    }
+                }
+            },
+        ) {
+            Text(stringResource(Res.string.firmware_update_details))
+            Spacer(Modifier.width(4.dp))
+            Icon(
+                if (expanded) MeshtasticIcons.ExpandLess else MeshtasticIcons.ExpandMore,
+                contentDescription = null,
+            )
+        }
+        AnimatedVisibility(visible = expanded) {
+            SelectionContainer {
+                Text(
+                    text = text,
+                    modifier = Modifier.fillMaxWidth(),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
+            }
+        }
     }
 }
 
@@ -1422,34 +1483,6 @@ internal fun AwaitingFileSaveState(
 }
 
 @Composable
-private fun CyclingMessages() {
-    val messages =
-        listOf(
-            stringResource(Res.string.firmware_update_hang_tight),
-            stringResource(Res.string.firmware_update_keep_device_close),
-            stringResource(Res.string.firmware_update_do_not_close),
-            stringResource(Res.string.firmware_update_almost_there),
-            stringResource(Res.string.firmware_update_taking_a_while),
-        )
-    var currentMessageIndex by remember { mutableIntStateOf(0) }
-
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(CYCLE_DELAY_MS)
-            currentMessageIndex = (currentMessageIndex + 1) % messages.size
-        }
-    }
-
-    Text(
-        messages[currentMessageIndex],
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        textAlign = TextAlign.Center,
-        modifier = Modifier.fillMaxWidth().height(48.dp),
-    )
-}
-
-@Composable
 private fun VerificationFailedState(onRetry: () -> Unit, onIgnore: () -> Unit) {
     Icon(
         MeshtasticIcons.Warning,
@@ -1469,32 +1502,48 @@ private fun VerificationFailedState(onRetry: () -> Unit, onIgnore: () -> Unit) {
         OutlinedButton(onClick = onRetry) {
             Icon(MeshtasticIcons.Refresh, contentDescription = null)
             Spacer(Modifier.width(8.dp))
-            Text(stringResource(Res.string.firmware_update_retry))
+            Text(stringResource(Res.string.firmware_update_try_again))
         }
         Button(onClick = onIgnore) { Text(stringResource(Res.string.firmware_update_done)) }
     }
 }
 
 @Composable
-internal fun ErrorState(error: UiText, onRetry: () -> Unit) {
+internal fun ErrorState(
+    state: FirmwareUpdateState.Error,
+    onRetry: () -> Unit,
+    detailsExpanded: Boolean = false,
+    onDetailsExpandedChange: (Boolean) -> Unit = {},
+) {
     Icon(
-        MeshtasticIcons.Dangerous,
+        MeshtasticIcons.Warning,
         contentDescription = null,
         modifier = Modifier.size(64.dp),
         tint = MaterialTheme.colorScheme.error,
     )
     Spacer(Modifier.height(24.dp))
     Text(
-        stringResource(Res.string.firmware_update_error, error.asString()),
-        color = MaterialTheme.colorScheme.error,
-        style = MaterialTheme.typography.bodyLarge,
+        FirmwareUpdateStage.Failed.title().asString(),
+        modifier = Modifier.semantics { heading() },
+        style = MaterialTheme.typography.titleLarge,
         textAlign = TextAlign.Center,
     )
+    Spacer(Modifier.height(8.dp))
+    Text(
+        state.error.asString(),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center,
+    )
+    state.details?.let { details ->
+        Spacer(Modifier.height(8.dp))
+        DetailsSection(details.asString(), expanded = detailsExpanded, onExpandedChange = onDetailsExpandedChange)
+    }
     Spacer(Modifier.height(32.dp))
-    OutlinedButton(onClick = onRetry) {
+    Button(onClick = onRetry) {
         Icon(MeshtasticIcons.Refresh, contentDescription = null)
         Spacer(Modifier.width(8.dp))
-        Text(stringResource(Res.string.firmware_update_retry))
+        Text(stringResource(Res.string.firmware_update_try_again))
     }
 }
 
@@ -1513,7 +1562,7 @@ internal fun SuccessState(wasLowSpeedTransfer: Boolean = false, deviceWasWiped: 
         )
         Spacer(Modifier.height(24.dp))
         Text(
-            stringResource(Res.string.firmware_update_success),
+            FirmwareUpdateStage.Done.title().asString(),
             color = MaterialTheme.colorScheme.primary,
             style = MaterialTheme.typography.headlineLarge,
             textAlign = TextAlign.Center,

@@ -162,6 +162,9 @@ internal fun FirmwareUpdateState.Ready.flashMethod(): FlashMethod? = when (updat
 internal fun DeviceHardware.factoryEraseMethod(): FlashMethod =
     if (isNrf52Arc) FlashMethod.NrfFactoryErase else FlashMethod.Rp2040FactoryErase
 
+/** The failure to report: the library's own text when the screen shows a plain message over it. */
+internal fun FirmwareUpdateState.Error.reportedFailure(): UiText = details ?: error
+
 /** The failing message's resource name: stable across releases and R8, unlike an exception's class name. */
 internal fun UiText.flashErrorClass(): String = (reported() as? UiText.Resource)?.res?.key ?: CLASS_UNKNOWN
 

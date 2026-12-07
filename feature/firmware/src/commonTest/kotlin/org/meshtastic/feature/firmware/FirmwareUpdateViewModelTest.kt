@@ -67,6 +67,7 @@ import org.meshtastic.core.resources.UiText
 import org.meshtastic.core.resources.firmware_recovery_ble_usb
 import org.meshtastic.core.resources.firmware_update_battery_low
 import org.meshtastic.core.resources.firmware_update_no_device
+import org.meshtastic.core.resources.firmware_update_stage_sending
 import org.meshtastic.core.resources.firmware_update_unknown_hardware
 import org.meshtastic.core.testing.FakeBluetoothRepository
 import org.meshtastic.core.testing.FakeNodeRepository
@@ -400,7 +401,10 @@ class FirmwareUpdateViewModelTest {
         viewModel.startUpdate()
         runCurrent()
 
-        assertEquals(FirmwareUpdateProgress(message, percent = 42), firmwareUpdateStatusRepository.progress.value)
+        assertEquals(
+            FirmwareUpdateProgress(UiText.Resource(Res.string.firmware_update_stage_sending), percent = 42),
+            firmwareUpdateStatusRepository.progress.value,
+        )
 
         transferring.complete(Unit)
         advanceUntilIdle()
@@ -518,6 +522,32 @@ class FirmwareUpdateViewModelTest {
         advanceUntilIdle()
 
         assertEquals("not_needed", analytics.action("flash_error")["error_kind"])
+    }
+
+    @Test
+    fun `a failure shown as the plain message still reports the library failure class`() = runTest {
+        // Wi-Fi, because the web app has no Bluetooth update and so would start no attempt to report.
+        everySuspend { deviceHardwareRepository.getDeviceHardwareByModel(any(), any()) } returns
+            Result.success(DeviceHardware(hwModel = 1, architecture = "esp32", platformioTarget = "tbeam"))
+        every { radioPrefs.devAddr } returns MutableStateFlow("t192.168.1.1")
+        val analytics = RecordingAnalytics()
+        viewModel = createViewModel(analytics)
+        advanceUntilIdle()
+        everySuspend { firmwareUpdateManager.startUpdate(any(), any(), any(), any()) }
+            .calls {
+                @Suppress("UNCHECKED_CAST")
+                val updateState = it.args[3] as (FirmwareUpdateState) -> Unit
+                updateState(UpdateEvent.Failed(UpdateFailure.Other("link lost"), writeStarted = true).toErrorState())
+                null
+            }
+
+        viewModel.startUpdate()
+        advanceUntilIdle()
+
+        val error = analytics.action("flash_error")
+        assertEquals("firmware_update_ota_failed", error["error_class"])
+        // A library message can carry addresses, so this class never sends one.
+        assertEquals("", error["error_message"])
     }
 
     @Test
