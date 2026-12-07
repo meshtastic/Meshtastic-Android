@@ -21,6 +21,7 @@ import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsBytes
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.isSuccess
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
@@ -49,7 +50,8 @@ internal class MapterhornTiles(
     /**
      * Raw Terrarium WebP for one tile, or null where the endpoint has no data (ocean, out of range). [fresh] skips the
      * stored copies and overwrites the cached one, for a stored tile that didn't decode. [networkAllowed] is asked once
-     * a download slot is free, and a false answer throws instead of requesting.
+     * a download slot is free, and a false answer throws instead of requesting. [onFailure] runs when the request
+     * fails, while it still holds its slot.
      */
     suspend fun bytes(
         zoom: Int,
@@ -57,11 +59,12 @@ internal class MapterhornTiles(
         y: Int,
         fresh: Boolean = false,
         networkAllowed: () -> Boolean = { true },
+        onFailure: () -> Unit = {},
     ): ByteArray? {
         val tile = TileIndex(zoom, x, y)
         val source = sourceFor(zoom)
         val stored = if (fresh) null else localBytes(zoom, x, y)
-        return stored ?: download(zoom, x, y, networkAllowed)?.also { writeLocal(source, tile, it) }
+        return stored ?: download(zoom, x, y, networkAllowed, onFailure)?.also { writeLocal(source, tile, it) }
     }
 
     /** Whether any downloaded region was downloaded for ground inside [tile]. */
@@ -93,16 +96,26 @@ internal class MapterhornTiles(
      * returned null would quietly turn a mountain into sea level, so it throws and the caller surfaces a failed
      * estimate instead.
      */
-    private suspend fun download(zoom: Int, x: Int, y: Int, networkAllowed: () -> Boolean): ByteArray? =
-        gate.withPermit {
-            if (!networkAllowed()) throw NetworkSkipped(zoom, x, y)
-            val response = http.get(MapterhornEndpoints.tileUrl(zoom, x, y))
-            when {
-                response.status.isSuccess() -> response.bodyAsBytes()
-                response.status == HttpStatusCode.NotFound -> null
-                else -> error("terrain tile $zoom/$x/$y: ${response.status}")
-            }
+    private suspend fun download(
+        zoom: Int,
+        x: Int,
+        y: Int,
+        networkAllowed: () -> Boolean,
+        onFailure: () -> Unit,
+    ): ByteArray? = gate.withPermit {
+        if (!networkAllowed()) throw NetworkSkipped(zoom, x, y)
+        // Reported before the permit is released, so the tile it lets through already sees the failure.
+        runCatching { request(zoom, x, y) }.onFailure { if (it !is CancellationException) onFailure() }.getOrThrow()
+    }
+
+    private suspend fun request(zoom: Int, x: Int, y: Int): ByteArray? {
+        val response = http.get(MapterhornEndpoints.tileUrl(zoom, x, y))
+        return when {
+            response.status.isSuccess() -> response.bodyAsBytes()
+            response.status == HttpStatusCode.NotFound -> null
+            else -> error("terrain tile $zoom/$x/$y: ${response.status}")
         }
+    }
 
     /** Okio is blocking, so file access goes to IO rather than stalling a compute thread. */
     private suspend fun readLocal(source: TerrainSource, tile: TileIndex): ByteArray? {

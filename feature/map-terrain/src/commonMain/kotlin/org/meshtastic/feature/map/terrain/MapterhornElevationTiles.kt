@@ -63,7 +63,7 @@ internal constructor(
         val standInPossible = tiles.regionCovers(TileIndex(zoom, x, y))
         val networkAllowed = { !(networkFailed && standInPossible) }
         return try {
-            fetchAndDecode(zoom, x, y, networkAllowed)?.let { Loaded(it, standIn = false) }
+            fetchAndDecode(zoom, x, y, networkAllowed) { networkFailed = true }?.let { Loaded(it, standIn = false) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -76,7 +76,9 @@ internal constructor(
     // gets its one download, and a real failure reports its own cause.
     private suspend fun downloadAfterSkip(e: Exception, zoom: Int, x: Int, y: Int): Loaded? {
         if (e !is NetworkSkipped) throw e
-        return fetchAndDecode(zoom, x, y) { true }?.let { Loaded(it, standIn = false) }
+        return fetchAndDecode(zoom, x, y, networkAllowed = { true }, onFailure = {})?.let {
+            Loaded(it, standIn = false)
+        }
     }
 
     // Stored or regional exact bytes first, since a stand-in is coarser than either.
@@ -87,10 +89,18 @@ internal constructor(
 
     // Null means the endpoint has no tile there, so it must never stand in for a failed decode: a corrupt stored
     // tile gets one fresh download, and bytes that still don't decode fail the estimate.
-    private suspend fun fetchAndDecode(zoom: Int, x: Int, y: Int, networkAllowed: () -> Boolean): ElevationTile? {
-        val stored = tiles.bytes(zoom, x, y, networkAllowed = networkAllowed) ?: return null
+    private suspend fun fetchAndDecode(
+        zoom: Int,
+        x: Int,
+        y: Int,
+        networkAllowed: () -> Boolean,
+        onFailure: () -> Unit,
+    ): ElevationTile? {
+        val stored = tiles.bytes(zoom, x, y, networkAllowed = networkAllowed, onFailure = onFailure) ?: return null
         return runCatching { decode(stored) }.getOrNull()
-            ?: tiles.bytes(zoom, x, y, fresh = true, networkAllowed = networkAllowed)?.let { decode(it) }
+            ?: tiles.bytes(zoom, x, y, fresh = true, networkAllowed = networkAllowed, onFailure = onFailure)?.let {
+                decode(it)
+            }
     }
 
     /**
