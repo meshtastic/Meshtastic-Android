@@ -28,35 +28,55 @@ import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 
 class TerrainFrequencyTest {
+    private fun lora(block: LoRaConfig.Builder.() -> Unit): LoRaConfig = LoRaConfig.Builder().apply(block).build()
+
+    private fun channels(vararg names: String): ChannelSet = ChannelSet.Builder()
+        .apply { settings = names.map { n -> ChannelSettings.Builder().apply { name = n }.build() } }
+        .build()
+
     @Test
     fun `the radio frequency override replaces the fallback`() {
-        val lora = LoRaConfig(region = RegionCode.EU_868, override_frequency = 869.5f)
+        val lora = lora {
+            region = RegionCode.EU_868
+            override_frequency = 869.5f
+        }
 
-        assertEquals(869.5, terrainFrequencyMHz(lora, ChannelSet()))
+        assertEquals(869.5, terrainFrequencyMHz(lora, channels()))
     }
 
     @Test
     fun `an unknown region falls back to 915 MHz`() {
-        assertEquals(915.0, terrainFrequencyMHz(LoRaConfig(), ChannelSet()))
+        assertEquals(DEFAULT_TERRAIN_FREQUENCY_MHZ, terrainFrequencyMHz(lora {}, channels()))
+    }
+
+    @Test
+    fun `no radio config yet falls back to 915 MHz`() {
+        assertEquals(DEFAULT_TERRAIN_FREQUENCY_MHZ, terrainFrequencyMHz(null, null))
     }
 
     @Test
     fun `the primary channel name determines the automatic frequency slot`() {
-        val lora = LoRaConfig(region = RegionCode.US, use_preset = true, modem_preset = ModemPreset.LONG_FAST)
-        val channels =
-            ChannelSet(settings = listOf(ChannelSettings(name = "HomeMesh"), ChannelSettings(name = "Other")))
+        val lora = lora {
+            region = RegionCode.US
+            use_preset = true
+            modem_preset = ModemPreset.LONG_FAST
+        }
         val expected = assertNotNull(LoRaFrequency.plan(lora, "HomeMesh").frequencyMHz).toDouble()
 
         assertNotEquals(LoRaFrequency.plan(lora, "").frequencyMHz?.toDouble(), expected)
-        assertEquals(expected, terrainFrequencyMHz(lora, channels))
+        assertEquals(expected, terrainFrequencyMHz(lora, channels("HomeMesh", "Other")))
     }
 
     @Test
     fun `a missing primary channel uses the default channel name`() {
-        val lora = LoRaConfig(region = RegionCode.EU_868, use_preset = true, modem_preset = ModemPreset.LONG_FAST)
+        val lora = lora {
+            region = RegionCode.EU_868
+            use_preset = true
+            modem_preset = ModemPreset.LONG_FAST
+        }
         val expected = assertNotNull(LoRaFrequency.plan(lora, "").frequencyMHz).toDouble()
 
-        assertNotEquals(915.0, expected)
-        assertEquals(expected, terrainFrequencyMHz(lora, ChannelSet()))
+        assertNotEquals(DEFAULT_TERRAIN_FREQUENCY_MHZ, expected)
+        assertEquals(expected, terrainFrequencyMHz(lora, channels()))
     }
 }

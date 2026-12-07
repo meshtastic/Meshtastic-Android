@@ -21,9 +21,11 @@ import org.meshtastic.proto.Config
 import org.meshtastic.sdk.LoRaFrequency
 
 /** The radio's center frequency, including the primary channel's name when the firmware hashes its slot. */
-fun terrainFrequencyMHz(lora: Config.LoRaConfig, channels: ChannelSet): Double =
-    LoRaFrequency.plan(lora, channels.settings.firstOrNull()?.name.orEmpty()).frequencyMHz?.toDouble()
-        ?: DEFAULT_TERRAIN_FREQUENCY_MHZ
+fun terrainFrequencyMHz(lora: Config.LoRaConfig?, channels: ChannelSet?): Double {
+    if (lora == null) return DEFAULT_TERRAIN_FREQUENCY_MHZ
+    val name = channels?.settings?.firstOrNull()?.name.orEmpty()
+    return LoRaFrequency.plan(lora, name).frequencyMHz?.toDouble() ?: DEFAULT_TERRAIN_FREQUENCY_MHZ
+}
 
 /** Used until the connected radio reports a frequency plan. */
 const val DEFAULT_TERRAIN_FREQUENCY_MHZ = 915.0
