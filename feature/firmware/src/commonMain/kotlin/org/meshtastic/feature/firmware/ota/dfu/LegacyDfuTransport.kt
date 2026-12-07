@@ -90,6 +90,9 @@ internal constructor(
         )
     private val bleConnection = session.connection
 
+    override val bootloaderFound: Boolean
+        get() = session.deviceFound
+
     /**
      * Stream progress captured by the disconnect-tripwire callback. The disconnect watcher runs in a child coroutine on
      * the caller's dispatcher, which is IO in production but may differ in tests. These fields provide visible

@@ -412,13 +412,17 @@ private class DfuRun {
     /** A session's connect failed for a reason other than finding no bootloader, such as a refused connection. */
     var connectFailedOtherwise = false
 
+    /** A session's scan found the bootloader, even if the start budget then cut its connect short. */
+    var sessionFoundBootloader = false
+
     /** Took the trigger, but no bootloader was seen in detection or by any session. */
     val neverInUpdateMode: Boolean
         get() =
             triggerAccepted &&
                 detection == BootloaderDetection.Unknown &&
                 !bootloaderConnected &&
-                !connectFailedOtherwise
+                !connectFailedOtherwise &&
+                !sessionFoundBootloader
 }
 
 /** Connects [transport] and sends RESET, then closes it; false when it did not connect or the RESET write failed. */
@@ -824,7 +828,11 @@ class SecureDfuHandler(
         var sessionFailure: Throwable? = null
         var cleanedUp = false
         try {
-            preStart.bounded { connectWithRetry(transport, protocol, run, onEvent) }
+            try {
+                preStart.bounded { connectWithRetry(transport, protocol, run, onEvent) }
+            } finally {
+                if (transport.bootloaderFound) run.sessionFoundBootloader = true
+            }
             protocolEngaged = true
             run.bootloaderConnected = true
             session.beforeUpload?.let { check -> preStart.bounded { check(transport) } }

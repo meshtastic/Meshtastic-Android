@@ -165,21 +165,23 @@ class SecureDfuHandlerTest {
 
     // ── Legacy bootloader (the only kind a bootloader upgrade writes to) ─────────────────────────────
 
-    private val fastTimings =
-        FirmwareUpdateTimings(
-            scan = BleScanTimings(retryCount = 1, retryDelay = Duration.ZERO, timeout = 1.seconds),
-            secureDfu = SecureDfuTimings(buttonlessResponseTimeout = 100.milliseconds),
-            dfuSession =
-            DfuSessionTimings(
-                gattReleaseDelay = Duration.ZERO,
-                rebootWait = Duration.ZERO,
-                connectRetryDelay = Duration.ZERO,
-                detectScanTimeout = 1.seconds,
-                sessionRetryDelay = Duration.ZERO,
-                resetPrimeRebootWait = Duration.ZERO,
-                cancelResetTimeout = 3.seconds,
-            ),
-        )
+    private val fastTimings = fastTimings()
+
+    private fun fastTimings(preStartBudget: Duration = DfuSessionTimings().preStartBudget) = FirmwareUpdateTimings(
+        scan = BleScanTimings(retryCount = 1, retryDelay = Duration.ZERO, timeout = 1.seconds),
+        secureDfu = SecureDfuTimings(buttonlessResponseTimeout = 100.milliseconds),
+        dfuSession =
+        DfuSessionTimings(
+            gattReleaseDelay = Duration.ZERO,
+            rebootWait = Duration.ZERO,
+            connectRetryDelay = Duration.ZERO,
+            detectScanTimeout = 1.seconds,
+            sessionRetryDelay = Duration.ZERO,
+            resetPrimeRebootWait = Duration.ZERO,
+            cancelResetTimeout = 3.seconds,
+            preStartBudget = preStartBudget,
+        ),
+    )
 
     private val target = "AA:BB:CC:DD:EE:FF"
 
@@ -220,12 +222,16 @@ class SecureDfuHandlerTest {
             ),
         )
 
-    private fun legacyHandler(scanner: BleScanner, connection: FakeBleConnection) = SecureDfuHandler(
+    private fun legacyHandler(
+        scanner: BleScanner,
+        connection: FakeBleConnection,
+        timings: FirmwareUpdateTimings = fastTimings,
+    ) = SecureDfuHandler(
         meshLink = RadioMeshLink(FakeRadioController(), FakeNodeRepository()),
         bleScanner = scanner,
         bleConnectionFactory = FakeBleConnectionFactory(connection),
         dispatchers = dispatchers,
-        timings = fastTimings,
+        timings = timings,
     )
 
     private fun legacyBootloaderScanner(): BleScanner = mock<BleScanner>(MockMode.autofill).also { scanner ->
@@ -275,10 +281,14 @@ class SecureDfuHandlerTest {
         assertFalse(error.nothingWritten, "the board may still be in its bootloader: $error")
     }
 
-    private fun applicationFailure(scanner: BleScanner, connection: FakeBleConnection): FirmwareUpdateState.Error {
+    private fun applicationFailure(
+        scanner: BleScanner,
+        connection: FakeBleConnection,
+        timings: FirmwareUpdateTimings = fastTimings,
+    ): FirmwareUpdateState.Error {
         val states = mutableListOf<FirmwareUpdateState>()
         runBlocking {
-            legacyHandler(scanner, connection)
+            legacyHandler(scanner, connection, timings)
                 .update(DfuJob.Application(images.application), target, UpdateStateMapper(states::add)::onEvent)
         }
         return states.filterIsInstance<FirmwareUpdateState.Error>().single()
@@ -332,6 +342,19 @@ class SecureDfuHandlerTest {
         connection.onDisconnect = { connection.connectException = IllegalStateException("connect refused") }
 
         assertFalse(applicationFailure(bootloaderOnlySessionsFind(), connection).notInUpdateMode)
+    }
+
+    @Test
+    fun `a bootloader a session found as the start budget ran out is not reported as not in update mode`() {
+        // The trigger subscribes; every later subscription, the session's, never settles, so the budget ends its
+        // connect.
+        val connection = FakeBleConnection()
+        connection.onDisconnect = {
+            connection.service.observeNeverSubscribeCharacteristics += LegacyDfuUuids.CONTROL_POINT
+        }
+        val timings = fastTimings(preStartBudget = 500.milliseconds)
+
+        assertFalse(applicationFailure(bootloaderOnlySessionsFind(), connection, timings).notInUpdateMode)
     }
 
     @Test
