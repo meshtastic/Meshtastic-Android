@@ -67,6 +67,7 @@ import coil3.memory.MemoryCache
 import coil3.network.DeDupeConcurrentRequestStrategy
 import coil3.network.ktor3.KtorNetworkFetcherFactory
 import coil3.request.crossfade
+import coil3.serviceLoaderEnabled
 import coil3.svg.SvgDecoder
 import coil3.util.DebugLogger
 import dev.zacsweers.metro.createGraph
@@ -552,6 +553,8 @@ private fun CoilImageLoaderSetup(accessors: DesktopAppAccessors) {
         val cacheDir = desktopDataDir() + "/image_cache_v3"
         createOwnerOnlyDirectories(File(cacheDir))
         ImageLoader.Builder(context)
+            // Every component is added below; release ProGuard strips the classes coil's service files name.
+            .serviceLoaderEnabled(false)
             .components {
                 add(
                     KtorNetworkFetcherFactory(
