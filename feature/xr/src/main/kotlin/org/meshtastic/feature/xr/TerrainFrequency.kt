@@ -24,7 +24,8 @@ import org.meshtastic.sdk.LoRaFrequency
 fun terrainFrequencyMHz(lora: Config.LoRaConfig?, channels: ChannelSet?): Double {
     if (lora == null) return DEFAULT_TERRAIN_FREQUENCY_MHZ
     val name = channels?.settings?.firstOrNull()?.name.orEmpty()
-    return LoRaFrequency.plan(lora, name).frequencyMHz?.toDouble() ?: DEFAULT_TERRAIN_FREQUENCY_MHZ
+    // A saved override is not range-checked by the firmware, so a non-positive one falls back too.
+    return LoRaFrequency.plan(lora, name).frequencyMHz?.toDouble()?.takeIf { it > 0.0 } ?: DEFAULT_TERRAIN_FREQUENCY_MHZ
 }
 
 /** Used until the connected radio reports a frequency plan. */

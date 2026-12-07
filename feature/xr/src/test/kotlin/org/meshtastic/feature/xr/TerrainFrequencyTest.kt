@@ -50,6 +50,16 @@ class TerrainFrequencyTest {
     }
 
     @Test
+    fun `a non-positive override falls back to 915 MHz`() {
+        val lora = lora {
+            region = RegionCode.EU_868
+            override_frequency = -1f
+        }
+
+        assertEquals(DEFAULT_TERRAIN_FREQUENCY_MHZ, terrainFrequencyMHz(lora, channels()))
+    }
+
+    @Test
     fun `no radio config yet falls back to 915 MHz`() {
         assertEquals(DEFAULT_TERRAIN_FREQUENCY_MHZ, terrainFrequencyMHz(null, null))
     }

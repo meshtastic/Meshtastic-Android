@@ -34,8 +34,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -51,6 +53,7 @@ import androidx.xr.compose.spatial.OrbiterPosition
 import androidx.xr.scenecore.scene
 import com.google.ar.core.ArCoreApk
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.xr_full_space
@@ -91,11 +94,8 @@ fun SpatialShell(
             onDispose {}
         }
     }
-    val tableAvailable =
-        remember(context, spatial) {
-            !spatial && !ArCoreApk.getInstance().checkAvailability(context).isUnsupported
-        }
-    var tableShown by rememberSaveable { mutableStateOf(tableAvailable && opensArTableAtLaunch(context)) }
+    val tableAvailable by rememberArTableAvailable(context, spatial)
+    var tableShown by rememberSaveable { mutableStateOf(opensArTableAtLaunch(context)) }
     Box(modifier.fillMaxSize()) {
         // Off XR, the map's toolbar opens the table on the camera through this.
         CompositionLocalProvider(LocalOpenDeskTable provides if (tableAvailable) ({ tableShown = true }) else null) {
@@ -147,6 +147,25 @@ fun SpatialShell(
         }
     }
 }
+
+/**
+ * Whether the table can stand on the camera: off Android XR, on a device ARCore does not rule out. Stays false while
+ * ARCore is still checking the device, and asks again until it knows.
+ */
+@Composable
+private fun rememberArTableAvailable(context: Context, spatial: Boolean): State<Boolean> =
+    produceState(initialValue = false, context, spatial) {
+        if (spatial) return@produceState
+        val arCore = ArCoreApk.getInstance()
+        var availability = arCore.checkAvailability(context)
+        while (availability.isTransient) {
+            delay(ARCORE_RECHECK_MILLIS)
+            availability = arCore.checkAvailability(context)
+        }
+        value = !availability.isUnsupported
+    }
+
+private const val ARCORE_RECHECK_MILLIS = 200L
 
 /** Keeps the AR session on screen when the phone turns, and restores the host's orientation on exit. */
 @Composable

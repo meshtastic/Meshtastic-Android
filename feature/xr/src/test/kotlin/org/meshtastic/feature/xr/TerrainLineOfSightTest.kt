@@ -166,6 +166,16 @@ class TerrainLineOfSightTest {
     }
 
     @Test
+    fun `a link of one verdict is drawn as one rod`() {
+        val profile = linkProfile(ground(), west, east, 2.0, 2.0, 915.0)
+        assertTrue(profile.samples.size > 2)
+        val oneRod =
+            MeshAccumulator().apply { rod(profile.from, profile.to, 0.01f, verdictColor(profile.verdict)) }.build()
+
+        assertEquals(oneRod.vertexCount, assertNotNull(linkMeshData(profile)).vertexCount)
+    }
+
+    @Test
     fun `analysis rods use profile antennas and the terrain vertical transform`() {
         val terrain = ground(ridge = 10f)
         val profile = linkProfile(terrain, west, east, 2.0, 2.0, 915.0)

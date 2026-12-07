@@ -153,13 +153,18 @@ internal fun MeshAccumulator.link(profile: LinkProfile) {
     val to = profile.to
     val acc = this
     val samples = profile.samples
-    for (i in 0 until samples.size - 1) {
-        val t0 = samples[i].t.toFloat()
-        val t1 = samples[i + 1].t.toFloat()
-        val p0 = Vec3(from.x + (to.x - from.x) * t0, from.y + (to.y - from.y) * t0, from.z + (to.z - from.z) * t0)
-        val p1 = Vec3(from.x + (to.x - from.x) * t1, from.y + (to.y - from.y) * t1, from.z + (to.z - from.z) * t1)
+    fun at(t: Float) = Vec3(from.x + (to.x - from.x) * t, from.y + (to.y - from.y) * t, from.z + (to.z - from.z) * t)
+    fun colorOf(i: Int): Rgb {
         val worse = if (samples[i].fraction < samples[i + 1].fraction) samples[i] else samples[i + 1]
-        acc.rod(p0, p1, LINK_HALF, verdictColor(if (profile.hasTerrain) worse.verdict else LinkVerdict.Unknown))
+        return verdictColor(if (profile.hasTerrain) worse.verdict else LinkVerdict.Unknown)
+    }
+    // The line is straight, so consecutive intervals of one color are drawn as one rod.
+    var start = 0
+    for (i in 0 until samples.size - 1) {
+        val color = colorOf(i)
+        if (i + 1 < samples.size - 1 && colorOf(i + 1) == color) continue
+        acc.rod(at(samples[start].t.toFloat()), at(samples[i + 1].t.toFloat()), LINK_HALF, color)
+        start = i + 1
     }
 }
 
