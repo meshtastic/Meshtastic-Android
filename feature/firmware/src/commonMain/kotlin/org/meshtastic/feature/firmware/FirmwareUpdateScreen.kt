@@ -450,7 +450,8 @@ private fun FirmwareUpdateScaffold(
                     currentFirmwareVersion = currentVersion,
                     selectedReleaseType = selectedReleaseType,
                     bootloader = (state as? FirmwareUpdateState.Ready)?.bootloader,
-                    showUpdateStatus = showReleaseSelector,
+                    // Only Ready's release is the selected channel's; a channel switch checks again first.
+                    showUpdateStatus = showReleaseSelector && state is FirmwareUpdateState.Ready,
                 )
                 Spacer(Modifier.height(16.dp))
                 AnimatedVisibility(visible = showReleaseSelector) {
