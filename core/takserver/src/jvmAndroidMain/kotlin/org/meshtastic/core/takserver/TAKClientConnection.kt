@@ -51,7 +51,7 @@ import kotlinx.coroutines.isActive as coroutineIsActive
  * Responsibilities:
  * - TAK protocol negotiation handshake (`t-x-takp-v` / `-q` / `-r`)
  * - Read loop that frames `<event>` elements off the stream via [CoTXmlFrameBuffer]
- * - Keepalive loop that emits a `t-x-d-d` event every [TAK_KEEPALIVE_INTERVAL_MS]
+ * - Keepalive loop that emits a `t-x-c-t-r` pong every [TAK_KEEPALIVE_INTERVAL_MS]
  * - Serializing writes under a mutex so interleaved broadcasts never corrupt the XML stream
  * - Lifecycle reporting up to [TAKServerJvm] via [onEvent] (`Connected`, `Disconnected`, `Error`, `ClientInfoUpdated`,
  *   `Message`)
@@ -152,17 +152,14 @@ internal class TAKClientConnection(
         while (connectionScope.coroutineIsActive && !closed && !socket.isClosed) {
             kotlinx.coroutines.delay(TAK_KEEPALIVE_INTERVAL_MS)
             if (closed) break
-            sendKeepalive()
+            sendPong()
         }
     }
 
-    private fun sendKeepalive() {
-        val now = Clock.System.now()
-        val stale = now + TAK_KEEPALIVE_INTERVAL_MS.milliseconds
-        sendXmlInternal(buildEventXml(uid = "takPong", type = "t-x-d-d", now = now, stale = stale, detail = ""))
-    }
-
-    /** Respond to ATAK's `t-x-c-t` ping with a pong to reset its RX timeout. */
+    /**
+     * Send a `t-x-c-t-r` pong, in reply to a client's `t-x-c-t` ping and unprompted as the keepalive. Clients consume
+     * it as link traffic; any other type is routed to their CoT importers.
+     */
     private fun sendPong() {
         val now = Clock.System.now()
         val stale = now + TAK_KEEPALIVE_INTERVAL_MS.milliseconds

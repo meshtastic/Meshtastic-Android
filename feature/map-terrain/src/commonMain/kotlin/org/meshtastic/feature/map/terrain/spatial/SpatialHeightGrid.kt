@@ -129,8 +129,9 @@ class SpatialHeightGrid(
     }
 
     /**
-     * Sea clamp, median-of-9 despike (the source data has isolated spikes on water), flat water, then uncovered cells
-     * sit at the lowest covered height with a short feathered slope into it.
+     * Sea clamp, flat water (a cell whose 3x3 median is in the water band flattens, which removes isolated water
+     * spikes; every other cell keeps its own height), then uncovered cells sit at the lowest covered height with a
+     * short feathered slope into it.
      */
     fun cleaned(featherCells: Int = 6): SpatialHeightGrid {
         val count = columns * rows
@@ -153,7 +154,7 @@ class SpatialHeightGrid(
                     }
                 }
                 val median = medianOfNine(window)
-                filtered[index] = if (median < 0.5f) 0f else median
+                filtered[index] = if (median < 0.5f) 0f else clamped[index]
             }
         }
 

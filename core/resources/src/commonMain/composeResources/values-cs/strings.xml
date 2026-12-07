@@ -603,7 +603,6 @@
     <string name="firmware_event_ended_button">Aktualizovat firmware</string>
     <string name="firmware_gate_title">Vyžadována aktualizace firmwaru</string>
     <string name="firmware_gate_update">Aktualizovat firmware</string>
-    <string name="firmware_maintenance_ble_upgrade_text">Aktualizuje bootloader zařízení %1$s přes Bluetooth a poté znovu nainstaluje firmware. Trvá to přibližně deset minut. Nejprve odpojte USB kabel – pokud zůstane připojený, nový bootloader bude čekat na připojení přes USB.</string>
     <string name="firmware_maintenance_bootloader_available">Nejnovější: %1$s</string>
     <string name="firmware_maintenance_bootloader_installed">Instalováno: %1$s</string>
     <string name="firmware_maintenance_bootloader_last_fault">Bootloader oznámil chybu: %1$s</string>
@@ -626,7 +625,6 @@
     <string name="firmware_maintenance_wrong_destination">Toto umístění není aktualizační disk zařízení, takže do zařízení nebylo nic zapsáno. Vyberte vyměnitelný disk, který se zobrazí, když je zařízení v režimu aktualizace.</string>
     <string name="firmware_old">Firmware rádia je příliš starý na to, aby mohl komunikovat s touto aplikací. Více informací o tomto naleznete v <a href="https://meshtastic.org/docs/getting-started/flashing-firmware">naší firmware instalační příručce</a>.</string>
     <string name="firmware_recovery_banner">Dokončit aktualizaci %1$s</string>
-    <string name="firmware_recovery_ble_failed">Aktualizaci se nepodařilo dokončit přes Bluetooth. Původní bootloader nedokáže pokračovat v přerušené aktualizaci. Připojte zařízení přes USB a znovu nahrajte firmware pomocí sériového DFU nástroje, například adafruit-nrfutil.</string>
     <string name="firmware_recovery_button">Pokračovat v aktualizaci firmware</string>
     <string name="firmware_recovery_dismiss">Zrušit obnovení firmwaru</string>
     <string name="firmware_recovery_explanation">Toto zařízení je v režimu bootloaderu po nedokončené aktualizaci firmwaru. Nechte jej poblíž a firmware bude znovu nahrán, aby se aktualizace dokončila.</string>

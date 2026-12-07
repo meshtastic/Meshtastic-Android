@@ -22,6 +22,7 @@ import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
 import dev.zacsweers.metrox.viewmodel.metroViewModel
 import org.meshtastic.core.navigation.FirmwareRoute
+import org.meshtastic.core.navigation.SettingsRoute
 import org.meshtastic.feature.firmware.FirmwareUpdateScreen
 import org.meshtastic.feature.firmware.FirmwareUpdateViewModel
 import org.meshtastic.feature.firmware.game.ChirpyHopScreen
@@ -32,12 +33,14 @@ fun EntryProviderScope<NavKey>.firmwareGraph(backStack: NavBackStack<NavKey>) {
     entry<FirmwareRoute.FirmwareGraph> {
         FirmwareUpdateScreen(
             onNavigateUp = dropUnlessResumed { backStack.removeLastOrNull() },
+            onOpenBluetoothSettings = dropUnlessResumed { backStack.add(SettingsRoute.Bluetooth) },
             viewModel = metroViewModel<FirmwareUpdateViewModel>(),
         )
     }
     entry<FirmwareRoute.FirmwareUpdate> {
         FirmwareUpdateScreen(
             onNavigateUp = dropUnlessResumed { backStack.removeLastOrNull() },
+            onOpenBluetoothSettings = dropUnlessResumed { backStack.add(SettingsRoute.Bluetooth) },
             viewModel = metroViewModel<FirmwareUpdateViewModel>(),
         )
     }

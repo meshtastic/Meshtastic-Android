@@ -29,6 +29,7 @@ android {
 dependencies {
     implementation(projects.core.model)
     implementation(projects.core.common)
+    implementation(projects.core.network)
     implementation(projects.core.repository)
     implementation(projects.core.resources)
     implementation(projects.core.ui)
@@ -54,6 +55,8 @@ dependencies {
     implementation("io.github.sceneview:arsceneview:${libs.versions.sceneview.get()}")
 
     testImplementation(kotlin("test-junit"))
+    testImplementation(libs.ktor.client.mock)
+    testImplementation(libs.kotlinx.coroutines.test)
     // configureTestOptions() turns on useJUnitPlatform(), so the vintage engine is what runs JUnit 4 tests.
     testRuntimeOnly(libs.junit.vintage.engine)
 }

@@ -34,6 +34,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -78,7 +79,7 @@ fun SpatialShell(
     val context = LocalContext.current
     val session = LocalSession.current
     val openAtLaunch = remember(context) { opensMapAtLaunch(context) }
-    var mapShown by remember { mutableStateOf(openAtLaunch) }
+    var mapShown by rememberSaveable { mutableStateOf(openAtLaunch) }
     if (openAtLaunch && session != null) {
         DisposableEffect(session) {
             session.scene.requestFullSpace()

@@ -194,7 +194,7 @@ fun SpatialTerrainMap(
     val circle = SpatialZoom.circle(full, maxZoom.pow(committed.toDouble()), null)
     val motion = remember { SpatialWheelMotion() }
     var ground by remember { mutableStateOf<Ground?>(null) }
-    val http = remember { HttpClient() }
+    val http = remember { terrainHttpClient() }
     val cache = remember(full) { TerrainCache() }
     var layerId by rememberSaveable { mutableStateOf(imagery.firstOrNull()?.id) }
     val layer = imagery.firstOrNull { it.id == layerId }

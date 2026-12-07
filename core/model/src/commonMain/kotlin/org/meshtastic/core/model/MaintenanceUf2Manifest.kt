@@ -16,8 +16,17 @@
  */
 package org.meshtastic.core.model
 
+import co.touchlab.kermit.Logger
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.MapSerializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.descriptors.SerialDescriptor
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
+import kotlinx.serialization.json.JsonDecoder
+import kotlinx.serialization.json.jsonObject
 
 /**
  * Pinned nRF52/RP2040 maintenance UF2 manifest — factory-erase and OTAFIX bootloader self-update images, keyed by
@@ -33,8 +42,39 @@ data class MaintenanceUf2Manifest(
     @SerialName("erase") val erase: MaintenanceUf2EraseSet? = null,
     @SerialName("otafixByBoardId") val otafixByBoardId: Map<String, OtafixAssetEntry> = emptyMap(),
     @SerialName("otafixSupportedTargets") val otafixSupportedTargets: List<String> = emptyList(),
-    @SerialName("otafixBleDfuByTarget") val otafixBleDfuByTarget: Map<String, OtafixBleDfuEntry> = emptyMap(),
+    @Serializable(with = OtafixBleDfuRowsSerializer::class)
+    @SerialName("otafixBleDfuByTarget")
+    val otafixBleDfuByTarget: Map<String, OtafixBleDfuEntry> = emptyMap(),
 )
+
+/**
+ * Decodes [MaintenanceUf2Manifest.otafixBleDfuByTarget] one row at a time and drops a row that does not decode, so one
+ * incomplete row costs that board its BLE package instead of costing the app the whole manifest.
+ */
+internal object OtafixBleDfuRowsSerializer : KSerializer<Map<String, OtafixBleDfuEntry>> {
+    private val rows = MapSerializer(String.serializer(), OtafixBleDfuEntry.serializer())
+
+    override val descriptor: SerialDescriptor = rows.descriptor
+
+    override fun serialize(encoder: Encoder, value: Map<String, OtafixBleDfuEntry>) = rows.serialize(encoder, value)
+
+    override fun deserialize(decoder: Decoder): Map<String, OtafixBleDfuEntry> {
+        val json = decoder as? JsonDecoder ?: return rows.deserialize(decoder)
+        return json
+            .decodeJsonElement()
+            .jsonObject
+            .entries
+            .mapNotNull { (target, row) ->
+                try {
+                    target to json.json.decodeFromJsonElement(OtafixBleDfuEntry.serializer(), row)
+                } catch (e: IllegalArgumentException) {
+                    Logger.w(e) { "MaintenanceUf2Manifest: dropping otafixBleDfuByTarget.$target" }
+                    null
+                }
+            }
+            .toMap()
+    }
+}
 
 /**
  * The legacy DFU SoftDevice+bootloader package a board takes over BLE, keyed in [MaintenanceUf2Manifest] by

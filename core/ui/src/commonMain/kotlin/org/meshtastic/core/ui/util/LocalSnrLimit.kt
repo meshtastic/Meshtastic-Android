@@ -17,13 +17,13 @@
 package org.meshtastic.core.ui.util
 
 import androidx.compose.runtime.compositionLocalOf
-import org.meshtastic.proto.Config.LoRaConfig.ModemPreset
+import org.meshtastic.core.model.ChannelOption
 
 /**
- * The connected device's active LoRa modem preset, provided once at the app root (see MeshtasticAppShell) so signal
- * quality can be rated relative to the preset's demodulation floor without threading it through every node/message
- * composable. Null — the default before a device connects, and in previews/tests — falls back to the LongFast limit in
- * `ModemPreset?.snrLimit`.
+ * The connected radio's demodulation floor in dB (`LoRaConfig?.snrLimit`: its preset's, or its own spreading factor's
+ * on custom LoRa settings), provided once at the app root (see MeshtasticAppShell) so signal quality can be rated
+ * against it without threading it through every node/message composable. Before a device connects, and in
+ * previews/tests, it is LongFast's.
  */
 @Suppress("CompositionLocalAllowlist")
-val LocalModemPreset = compositionLocalOf<ModemPreset?> { null }
+val LocalSnrLimit = compositionLocalOf { ChannelOption.DEFAULT.snrLimit }

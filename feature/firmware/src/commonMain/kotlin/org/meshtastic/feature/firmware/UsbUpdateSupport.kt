@@ -171,6 +171,7 @@ private const val CDC_DTR_HOLD_MS = 2_000L
  * @property unblockCdc Opens the erase firmware's CDC port with DTR asserted so it stops waiting and formats. Returns
  *   false when no port could be claimed.
  * @property onVolumeRead Called with what every accepted volume reports, before anything is written to it.
+ * @property onImageChosen Called with the maintenance image picked for the volume, before it is downloaded.
  */
 internal class UsbPassWriter(
     private val fileHandler: FirmwareFileHandler,
@@ -179,6 +180,7 @@ internal class UsbPassWriter(
     private val awaitDeviceDetach: suspend (Long) -> Boolean,
     private val unblockCdc: suspend (waitMillis: Long, holdMillis: Long) -> Boolean,
     private val onVolumeRead: (MaintenanceVolume) -> Unit = {},
+    private val onImageChosen: (MaintenanceUf2) -> Unit = {},
 ) {
 
     /**
@@ -294,6 +296,7 @@ internal class UsbPassWriter(
                 is MaintenanceImageChoice.Refused -> ImageResolution.Failed(UsbPassResult.Refused(choice.reason))
 
                 is MaintenanceImageChoice.Resolved -> {
+                    onImageChosen(choice.asset)
                     val artifact =
                         downloadWithProgress(updateState) { onProgress ->
                             retrieveMaintenanceUf2(choice.asset, onProgress)

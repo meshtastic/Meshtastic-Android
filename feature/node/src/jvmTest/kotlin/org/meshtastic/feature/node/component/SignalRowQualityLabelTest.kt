@@ -25,6 +25,7 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import org.jetbrains.compose.resources.StringResource
 import org.meshtastic.core.common.util.MetricFormatter
 import org.meshtastic.core.model.Node
+import org.meshtastic.core.model.snrLimit
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.bad
 import org.meshtastic.core.resources.fair
@@ -33,8 +34,8 @@ import org.meshtastic.core.resources.good
 import org.meshtastic.core.resources.none_quality
 import org.meshtastic.core.resources.snr
 import org.meshtastic.core.ui.theme.AppTheme
-import org.meshtastic.core.ui.util.LocalModemPreset
 import org.meshtastic.core.ui.util.LocalNoiseFloor
+import org.meshtastic.core.ui.util.LocalSnrLimit
 import org.meshtastic.proto.Config.LoRaConfig.ModemPreset
 import kotlin.test.Test
 
@@ -106,7 +107,7 @@ class SignalRowQualityLabelTest {
     }
 
     private fun ComposeUiTest.setNodeDetails(node: Node, noiseFloor: Int? = null) = setContent {
-        CompositionLocalProvider(LocalModemPreset provides preset, LocalNoiseFloor provides noiseFloor) {
+        CompositionLocalProvider(LocalSnrLimit provides preset.snrLimit, LocalNoiseFloor provides noiseFloor) {
             AppTheme { Surface { NodeDetailsSection(node = node) } }
         }
     }

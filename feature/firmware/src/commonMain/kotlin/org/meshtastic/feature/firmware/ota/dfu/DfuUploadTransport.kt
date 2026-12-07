@@ -57,8 +57,10 @@ interface DfuUploadTransport {
     /**
      * Best-effort abort. Operational transport exceptions are swallowed; structured-concurrency cancellation and Error
      * subtypes propagate.
+     *
+     * @return False when the abort write failed, so the device never got it. True when it may have arrived.
      */
-    suspend fun abort()
+    suspend fun abort(): Boolean
 
     /** Disconnect and release resources. */
     suspend fun close()

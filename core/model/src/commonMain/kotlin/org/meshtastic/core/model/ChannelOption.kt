@@ -35,6 +35,51 @@ val ModemPreset?.snrLimit: Float
     get() = (ChannelOption.from(this) ?: ChannelOption.DEFAULT).snrLimit
 
 /**
+ * The demodulation floor of the radio running this LoRa config: its preset's with `use_preset` on, else its own
+ * `spread_factor`'s ([effectiveSpreadingFactor]). A null config (none received yet) falls back to LongFast.
+ */
+val LoRaConfig?.snrLimit: Float
+    get() = snrLimitForSpreadingFactor(this?.effectiveSpreadingFactor ?: ChannelOption.DEFAULT.spreadingFactor)
+
+/**
+ * The spreading factor the radio uses with this config, as firmware's `applyModemConfig` picks it: the preset's with
+ * `use_preset` on (LongFast's for a preset it doesn't know), else `spread_factor` ([validSpreadingFactor]).
+ */
+val LoRaConfig.effectiveSpreadingFactor: Int
+    get() =
+        if (use_preset) {
+            (ChannelOption.from(modem_preset) ?: ChannelOption.DEFAULT).spreadingFactor
+        } else {
+            validSpreadingFactor(spread_factor)
+        }
+
+/**
+ * The SNR (in dB) a packet sent with [spreadingFactor] needs to be demodulated: -7.5 dB at SF7, 2.5 dB lower per step.
+ * Bandwidth does not move it: a narrower channel lets in less noise, which already raises the SNR the radio reports. A
+ * spreading factor firmware would not run counts as the one it runs instead ([validSpreadingFactor]).
+ */
+fun snrLimitForSpreadingFactor(spreadingFactor: Int): Float =
+    SNR_FLOOR_SF7_DB - SNR_FLOOR_PER_SF_DB * (validSpreadingFactor(spreadingFactor) - SNR_FLOOR_ANCHOR_SF)
+
+/** [spreadingFactor] as firmware runs it: 5 through 12, anything else as 11 (firmware's `clampSpreadFactor`). */
+private fun validSpreadingFactor(spreadingFactor: Int): Int =
+    if (spreadingFactor in MIN_SPREADING_FACTOR..MAX_SPREADING_FACTOR) spreadingFactor else DEFAULT_SPREADING_FACTOR
+
+/** SF7's demodulation floor, the anchor for [snrLimitForSpreadingFactor]. */
+private const val SNR_FLOOR_SF7_DB = -7.5f
+
+/** Each spreading-factor step doubles the symbol length, buying 2.5 dB of demodulation floor. */
+private const val SNR_FLOOR_PER_SF_DB = 2.5f
+
+/** The spreading factor [SNR_FLOOR_SF7_DB] describes. */
+private const val SNR_FLOOR_ANCHOR_SF = 7
+
+/** Firmware's spreading-factor range (`LORA_SF_MIN`, `LORA_SF_MAX`) and its fallback outside it (`LORA_SF_DEFAULT`). */
+private const val MIN_SPREADING_FACTOR = 5
+private const val MAX_SPREADING_FACTOR = 12
+private const val DEFAULT_SPREADING_FACTOR = 11
+
+/**
  * With `use_preset` on, keeps `coding_rate` only while it raises the preset's own coding rate, and stores 0 ("use the
  * preset's") otherwise, so a value firmware ignores never sits in the config looking like it applies. A manual config,
  * or a preset with no [ChannelOption], comes back unchanged.
@@ -387,10 +432,9 @@ enum class ChannelOption(
     TINY_SLOW(ModemPreset.TINY_SLOW, spreadingFactor = 8, codingRate = 6, minFirmware = FIRMWARE_2_8),
     ;
 
-    // Semtech demodulation floor: -7.5 dB at SF7, improving 2.5 dB per SF step.
-    // Bandwidth changes sensitivity in dBm, not this SNR threshold.
+    /** This preset's demodulation floor ([snrLimitForSpreadingFactor]). */
     val snrLimit: Float
-        get() = SNR_FLOOR_SF7_DB - SNR_FLOOR_PER_SF_DB * (spreadingFactor - MIN_SPREADING_FACTOR)
+        get() = snrLimitForSpreadingFactor(spreadingFactor)
 
     /**
      * The coding rates `coding_rate` can raise this preset to while `use_preset` is on. Firmware applies it over the
@@ -409,15 +453,6 @@ enum class ChannelOption(
     companion object {
         /** The most redundant LoRa coding rate, 4/8. */
         const val MAX_CODING_RATE = 8
-
-        /** SF7's demodulation floor, the anchor for [snrLimit]. */
-        private const val SNR_FLOOR_SF7_DB = -7.5f
-
-        /** Each spreading-factor step doubles the symbol length, buying 2.5 dB of demodulation floor. */
-        private const val SNR_FLOOR_PER_SF_DB = 2.5f
-
-        /** The lowest spreading factor any Meshtastic preset uses, and the anchor [SNR_FLOOR_SF7_DB] describes. */
-        private const val MIN_SPREADING_FACTOR = 7
 
         /** The default channel option for new configurations. */
         val DEFAULT = LONG_FAST

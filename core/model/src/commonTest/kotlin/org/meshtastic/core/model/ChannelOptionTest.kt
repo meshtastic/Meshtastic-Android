@@ -117,6 +117,47 @@ class ChannelOptionTest {
         assertEquals(manual, manual.normalizeCodingRateOverride())
     }
 
+    @Test
+    fun a_custom_config_rates_against_its_own_spreading_factor() {
+        assertEquals(-7.5f, customConfig(spreadFactor = 7).snrLimit)
+        assertEquals(-20f, customConfig(spreadFactor = 12).snrLimit)
+        assertEquals(-2.5f, customConfig(spreadFactor = 5).snrLimit)
+    }
+
+    @Test
+    fun a_spreading_factor_firmware_would_not_run_counts_as_eleven() {
+        assertEquals(11, customConfig(spreadFactor = 0).effectiveSpreadingFactor)
+        assertEquals(11, customConfig(spreadFactor = 13).effectiveSpreadingFactor)
+        assertEquals(ModemPreset.LONG_FAST.snrLimit, snrLimitForSpreadingFactor(4))
+    }
+
+    @Test
+    fun a_preset_config_ignores_a_leftover_spread_factor() {
+        val config =
+            presetConfig(ModemPreset.SHORT_FAST, codingRate = 0)
+                .newBuilder()
+                .also { wb -> wb.spread_factor = 12 }
+                .build()
+
+        assertEquals(7, config.effectiveSpreadingFactor)
+        assertEquals(ModemPreset.SHORT_FAST.snrLimit, config.snrLimit)
+    }
+
+    @Test
+    fun no_config_rates_against_long_fast() {
+        val none: LoRaConfig? = null
+
+        assertEquals(ModemPreset.LONG_FAST.snrLimit, none.snrLimit)
+    }
+
+    private fun customConfig(spreadFactor: Int) = LoRaConfig.Builder()
+        .also { wb ->
+            wb.use_preset = false
+            wb.modem_preset = ModemPreset.LONG_FAST
+            wb.spread_factor = spreadFactor
+        }
+        .build()
+
     private fun presetConfig(preset: ModemPreset, codingRate: Int) = LoRaConfig.Builder()
         .also { wb ->
             wb.use_preset = true
