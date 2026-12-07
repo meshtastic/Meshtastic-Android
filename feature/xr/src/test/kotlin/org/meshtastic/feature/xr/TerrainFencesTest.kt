@@ -56,10 +56,22 @@ class TerrainFencesTest {
         LatLon(from.latitude, from.longitude + meters / circle.metersPerDegreeLongitude)
 
     /**
-     * One rod is eight quads: the points of its vertices average to the middle of the rod, which is all a test needs.
+     * One rod is eight quads, each with two corners round the start and two round the end. A rod's four corners sum to
+     * nothing round either end, so the vertices average to the middle of the rod. Each side is drawn twice, the second
+     * time reversed: of the first, the first two vertices of a quad are round the start and the last two round the end.
      */
     private class Rod(val vertices: List<FloatArray>) {
         val middle = FloatArray(3) { axis -> vertices.sumOf { it[axis].toDouble() }.toFloat() / vertices.size }
+        val start = ends(0)
+        val end = ends(2)
+
+        private fun ends(first: Int) = FloatArray(3) { axis ->
+            // Four quads wound the first way: every other one, each twice round the end.
+            vertices
+                .filterIndexed { i, _ -> (i / 4) % 2 == 0 && (i % 4 == first || i % 4 == first + 1) }
+                .sumOf { it[axis].toDouble() }
+                .toFloat() / (vertices.size / 4)
+        }
     }
 
     private fun rods(mesh: TerrainMeshData?): List<Rod> {
@@ -155,7 +167,11 @@ class TerrainFencesTest {
 
         assertTrue(cut.isNotEmpty())
         assertTrue(cut.size < whole.size, "some of the ring is off the table")
-        assertTrue(cut.all { hypot(it.middle[0], it.middle[2]) <= 0.5f }, "every rod is on the disk")
+        // The table is a disk of radius 0.5 model units: both ends of every segment drawn are on it.
+        for (rod in cut) {
+            assertTrue(hypot(rod.start[0], rod.start[2]) <= 0.5f + 1e-4f, "a segment starts off the disk")
+            assertTrue(hypot(rod.end[0], rod.end[2]) <= 0.5f + 1e-4f, "a segment ends off the disk")
+        }
     }
 
     @Test

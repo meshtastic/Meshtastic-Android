@@ -26,6 +26,7 @@ import org.meshtastic.feature.map.terrain.spatial.SpatialTerrainGeometry
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
 
 class NodeLayersTest {
     private val circle = SpatialCircle(47.61, -122.33, 800.0)
@@ -46,14 +47,30 @@ class NodeLayersTest {
 
     @Test
     fun `a node stands on the ground at its own place and a pin is thirty millimeters tall`() {
-        val layers = nodeLayers(geometry, listOf(radio, heard), circle, null)
+        // Ground rising evenly from sea level at the west edge to 300 m at the east edge, in a 9 by 9 grid.
+        val size = 9
+        val top = 300f
+        val heights = FloatArray(size * size) { top * (it % size) / (size - 1) }
+        val transform = SpatialModelTransform(SpatialFrame(circle.bounds), 0.0, top.toDouble())
+        val sloped =
+            SpatialTerrainGeometry(
+                SpatialHeightGrid(size, size, heights, BooleanArray(size * size) { true }, 0f, top),
+                transform,
+            )
+
+        val layers = nodeLayers(sloped, listOf(radio, heard), circle, null)
 
         val foot = layers.markers.single { it.node.id == 2L }.foot
+        // 400 m east of the middle is three quarters of the way across: 225 m up.
+        val groundHeight = (225.0 * transform.verticalExaggeration * transform.scale).toFloat()
+        assertTrue(groundHeight > 0.01f, "the ground there is well above the table's base")
         assertEquals(400f / 1600f, foot.x, 1e-4f)
-        assertEquals(0f, foot.y, 1e-6f)
+        assertEquals(groundHeight, foot.y, 1e-4f)
         assertEquals(0f, foot.z, 1e-4f)
-        assertEquals(geometry.surfacePosition(heard.coordinate), foot)
         assertEquals(0.03f, layers.markers.single { it.node.id == 2L }.top.y - foot.y, 1e-6f)
+        // The radio in the middle is halfway up: 150 m.
+        val middleHeight = (150.0 * transform.verticalExaggeration * transform.scale).toFloat()
+        assertEquals(middleHeight, layers.markers.single { it.node.id == 1L }.foot.y, 1e-4f)
     }
 
     @Test
