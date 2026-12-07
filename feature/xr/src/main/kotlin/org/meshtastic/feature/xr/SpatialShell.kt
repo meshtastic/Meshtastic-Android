@@ -46,6 +46,7 @@ import androidx.xr.compose.platform.LocalSpatialCapabilities
 import androidx.xr.compose.spatial.Orbiter
 import androidx.xr.compose.spatial.OrbiterPosition
 import androidx.xr.scenecore.scene
+import com.google.ar.core.ArCoreApk
 import kotlinx.coroutines.CoroutineDispatcher
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.resources.Res
@@ -86,10 +87,11 @@ fun SpatialShell(
             onDispose {}
         }
     }
+    val arAvailable = remember(context) { !ArCoreApk.getInstance().checkAvailability(context).isUnsupported }
     var tableShown by remember { mutableStateOf(!spatial && opensArTableAtLaunch(context)) }
     Box(modifier.fillMaxSize()) {
         // Off XR, the map's toolbar opens the table on the camera through this.
-        CompositionLocalProvider(LocalOpenDeskTable provides if (spatial) null else ({ tableShown = true })) {
+        CompositionLocalProvider(LocalOpenDeskTable provides if (spatial || !arAvailable) null else ({ tableShown = true })) {
             content()
         }
         if (spatial) {
@@ -119,7 +121,7 @@ fun SpatialShell(
                 modifier = Modifier.align(Alignment.BottomStart).safeDrawingPadding().padding(16.dp),
             )
             // On a phone the same table stands on a real surface, through the camera.
-            if (tableShown) {
+            if (tableShown && arAvailable) {
                 val made =
                     if (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) debugNodes() else null
                 ArTerrainTable(
@@ -139,7 +141,7 @@ fun SpatialShell(
 
 /**
  * Opens the terrain table on the camera, for a phone's map toolbar: null on Android XR, where the orbiter's map button
- * opens it beside the panel, and outside [SpatialShell].
+ * opens it beside the panel, on unsupported ARCore devices, and outside [SpatialShell].
  */
 @Suppress("CompositionLocalAllowlist") // Platform capability, matching core:ui map providers.
 val LocalOpenDeskTable = staticCompositionLocalOf<(() -> Unit)?> { null }
