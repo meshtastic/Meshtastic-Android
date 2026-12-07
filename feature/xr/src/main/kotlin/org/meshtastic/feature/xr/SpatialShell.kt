@@ -16,7 +16,10 @@
  */
 package org.meshtastic.feature.xr
 
+import android.app.Activity
 import android.content.Context
+import android.content.ContextWrapper
+import android.content.pm.ActivityInfo
 import android.content.pm.ApplicationInfo
 import android.util.Log
 import androidx.compose.foundation.layout.Arrangement
@@ -92,7 +95,7 @@ fun SpatialShell(
     val tableAvailable = remember(context, spatial) {
         !spatial && !ArCoreApk.getInstance().checkAvailability(context).isUnsupported
     }
-    var tableShown by remember { mutableStateOf(tableAvailable && opensArTableAtLaunch(context)) }
+    var tableShown by rememberSaveable { mutableStateOf(tableAvailable && opensArTableAtLaunch(context)) }
     Box(modifier.fillMaxSize()) {
         // Off XR, the map's toolbar opens the table on the camera through this.
         CompositionLocalProvider(
@@ -128,6 +131,7 @@ fun SpatialShell(
             )
             // On a phone the same table stands on a real surface, through the camera.
             if (tableShown && arAvailable) {
+                LockOrientationWhileShown()
                 val made =
                     if (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) debugNodes() else null
                 ArTerrainTable(
@@ -143,6 +147,24 @@ fun SpatialShell(
             }
         }
     }
+}
+
+/** Keeps the AR session on screen when the phone turns, and restores the host's orientation on exit. */
+@Composable
+private fun LockOrientationWhileShown() {
+    val context = LocalContext.current
+    DisposableEffect(context) {
+        val activity = context.findActivity()
+        val previous = activity?.requestedOrientation
+        activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LOCKED
+        onDispose { if (activity != null && previous != null) activity.requestedOrientation = previous }
+    }
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }
 
 /**
