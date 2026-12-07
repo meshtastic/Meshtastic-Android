@@ -53,8 +53,14 @@ class MapterhornTiles(
     suspend fun bytes(zoom: Int, x: Int, y: Int, fresh: Boolean = false): ByteArray? {
         val tile = TileIndex(zoom, x, y)
         val source = sourceFor(zoom)
-        val stored = if (fresh) null else readLocal(source, tile) ?: offlineBytes(tile, tile)
+        val stored = if (fresh) null else localBytes(zoom, x, y)
         return stored ?: download(zoom, x, y)?.also { writeLocal(source, tile, it) }
+    }
+
+    /** The tile from local storage or a downloaded region, never the network. */
+    suspend fun localBytes(zoom: Int, x: Int, y: Int): ByteArray? {
+        val tile = TileIndex(zoom, x, y)
+        return readLocal(sourceFor(zoom), tile) ?: offlineBytes(tile, tile)
     }
 
     /**

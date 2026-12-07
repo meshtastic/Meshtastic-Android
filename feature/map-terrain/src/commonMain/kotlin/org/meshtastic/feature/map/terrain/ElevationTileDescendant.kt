@@ -22,7 +22,7 @@ package org.meshtastic.feature.map.terrain
  * Not resampled: a sampler scales its fractional position by the tile's own size, so a 128-pixel quarter reads the same
  * ground as a 512-pixel tile would, at the coarser spacing it actually has.
  */
-fun ElevationTile.descendant(levels: Int, x: Int, y: Int): ElevationTile {
+internal fun ElevationTile.descendant(levels: Int, x: Int, y: Int): ElevationTile {
     val n = 1 shl levels
     val w = (width / n).coerceAtLeast(1)
     val h = (height / n).coerceAtLeast(1)

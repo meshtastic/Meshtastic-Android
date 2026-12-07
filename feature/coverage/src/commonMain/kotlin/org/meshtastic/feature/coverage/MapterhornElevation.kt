@@ -17,7 +17,6 @@
 package org.meshtastic.feature.coverage
 
 import io.ktor.client.HttpClient
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
@@ -28,14 +27,11 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.meshtastic.feature.map.terrain.ElevationTile
 import org.meshtastic.feature.map.terrain.GeoBounds
+import org.meshtastic.feature.map.terrain.MapterhornElevationTiles
 import org.meshtastic.feature.map.terrain.MapterhornEndpoints
-import org.meshtastic.feature.map.terrain.MapterhornTiles
 import org.meshtastic.feature.map.terrain.RegionTerrain
 import org.meshtastic.feature.map.terrain.TerrainTileMath
 import org.meshtastic.feature.map.terrain.TerrainTileStore
-import org.meshtastic.feature.map.terrain.TileIndex
-import org.meshtastic.feature.map.terrain.decodeTerrariumTile
-import org.meshtastic.feature.map.terrain.descendant
 import kotlin.concurrent.Volatile
 import kotlin.math.PI
 import kotlin.math.cos
@@ -70,7 +66,7 @@ class MapterhornElevation(
     private val zoom = zoomFitting(zoom.coerceAtMost(MapterhornEndpoints.TILES_MAX_ZOOM), bounds)
 
     // Shared, and never closed here: a caller's client is theirs, and the shared one outlives us.
-    private val tiles = MapterhornTiles(http ?: SharedTerrain.http, store, offline)
+    private val tiles = MapterhornElevationTiles(http ?: SharedTerrain.http, store, offline)
 
     private val scope = CoroutineScope(SupervisorJob() + coverageComputeDispatcher)
 
@@ -150,42 +146,10 @@ class MapterhornElevation(
     private suspend fun awaitTile(key: Long, x: Int, y: Int): ElevationTile? =
         cache().getOrFetch(key) { scope.async { decode(x, y) } }
 
-    // Offline, or the endpoint failed: a region downloaded to a shallower zoom may still hold this ground.
-    @Suppress("TooGenericExceptionCaught") // whatever the fetch threw is rethrown when no region holds the ground
-    private suspend fun decode(x: Int, y: Int): ElevationTile? =
-        try {
-            fetchAndDecode(x, y)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            fromCoarserRegionTile(x, y) ?: throw e
-        }
-
-    // Null means the endpoint has no tile there, so it must never stand in for a failed decode: a corrupt cached
-    // tile gets one fresh download, and bytes that still don't decode fail the estimate.
-    private suspend fun fetchAndDecode(x: Int, y: Int): ElevationTile? {
-        val cached = tiles.bytes(zoom, x, y) ?: return null
-        return runCatching { decodeTerrariumTile(cached) }.getOrNull()
-            ?: tiles.bytes(zoom, x, y, fresh = true)?.let { decodeTerrariumTile(it) }
-    }
-
-    /**
-     * The nearest ancestor a downloaded region holds, cut down to this tile's quarter of it at each level. Stops at
-     * [MIN_ZOOM]: every region holds the planet's lowest zooms, so without a floor any site anywhere would estimate
-     * over terrain a few pixels wide instead of failing.
-     */
-    private suspend fun fromCoarserRegionTile(x: Int, y: Int): ElevationTile? {
-        for (levels in 1..(zoom - MIN_ZOOM)) {
-            val parent =
-                tiles.offlineBytes(TileIndex(zoom - levels, x shr levels, y shr levels), TileIndex(zoom, x, y))?.let {
-                    runCatching { decodeTerrariumTile(it) }.getOrNull()
-                }
-            if (parent != null) {
-                standInLock.withLock { standIns += tileKey(x, y) }
-                return parent.descendant(levels, x, y)
-            }
-        }
-        return null
+    private suspend fun decode(x: Int, y: Int): ElevationTile? {
+        val loaded = tiles.tile(zoom, x, y) ?: return null
+        if (loaded.standIn) standInLock.withLock { standIns += tileKey(x, y) }
+        return loaded.tile
     }
 
     /**
@@ -204,7 +168,7 @@ class MapterhornElevation(
 
     companion object {
         /** Below this one tile spans a continent; the guard never needs to go further. */
-        const val MIN_ZOOM = 6
+        const val MIN_ZOOM = MapterhornElevationTiles.MIN_ZOOM
 
         /**
          * ~37 m per pixel at mid latitudes, which matches the 50 m terrain profile step.
