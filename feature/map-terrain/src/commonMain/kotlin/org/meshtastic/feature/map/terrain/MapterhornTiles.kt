@@ -21,7 +21,6 @@ import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsBytes
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.isSuccess
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
@@ -78,18 +77,8 @@ class MapterhornTiles(
      * returned null would quietly turn a mountain into sea level, so it throws and the caller surfaces a failed
      * estimate instead.
      */
-    @Suppress("SuspendFunSwallowedCancellation") // the retry's delay() rethrows a cancellation the first get swallowed
     private suspend fun download(zoom: Int, x: Int, y: Int): ByteArray? = gate.withPermit {
-        val url = MapterhornEndpoints.tileUrl(zoom, x, y)
-        val response = runCatching {
-            http.get(url)
-        }
-            .getOrElse {
-                // One retry: a sweep asks for its whole disc at once, and losing an estimate to a single
-                // transient blip is worse than the second the retry costs.
-                delay(RETRY_DELAY_MS)
-                http.get(url)
-            }
+        val response = http.get(MapterhornEndpoints.tileUrl(zoom, x, y))
         when {
             response.status.isSuccess() -> response.bodyAsBytes()
             response.status == HttpStatusCode.NotFound -> null
@@ -119,8 +108,5 @@ class MapterhornTiles(
          * much of the round-trip latency we hide, not about sockets.
          */
         const val DEFAULT_CONCURRENCY = 24
-
-        /** Long enough for a momentary throttle to clear, short enough not to be felt. */
-        const val RETRY_DELAY_MS = 500L
     }
 }
