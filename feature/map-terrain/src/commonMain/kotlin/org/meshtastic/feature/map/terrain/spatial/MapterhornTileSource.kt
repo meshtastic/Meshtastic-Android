@@ -21,10 +21,25 @@ import org.meshtastic.feature.map.terrain.GeoBounds
 import org.meshtastic.feature.map.terrain.MapterhornElevationTiles
 import org.meshtastic.feature.map.terrain.TileIndex
 import org.meshtastic.feature.map.terrain.bounds
+import kotlin.concurrent.Volatile
 
-/** The spatial map's elevation source over Mapterhorn tiles: a missing tile is ocean, any other failure throws. */
+/**
+ * The spatial map's elevation source over Mapterhorn tiles: a missing tile is ocean, any other failure throws.
+ *
+ * [servedStandIn] says whether any tile it returned was a coarser region tile, so a caller can avoid keeping ground
+ * built from stand-ins once the exact tiles could be downloaded.
+ */
 class MapterhornTileSource(private val tiles: MapterhornElevationTiles) : ElevationTileSource {
-    override suspend fun elevationTile(z: Int, x: Int, y: Int): ElevationTile? = tiles.tile(z, x, y)?.tile
+    @Volatile private var standIn = false
+
+    val servedStandIn: Boolean
+        get() = standIn
+
+    override suspend fun elevationTile(z: Int, x: Int, y: Int): ElevationTile? {
+        val loaded = tiles.tile(z, x, y) ?: return null
+        if (loaded.standIn) standIn = true
+        return loaded.tile
+    }
 
     override suspend fun coverage(z: Int, x: Int, y: Int): GeoBounds = TileIndex(z, x, y).bounds()
 

@@ -63,6 +63,7 @@ import org.meshtastic.core.ui.icon.CloseFullscreen
 import org.meshtastic.core.ui.icon.Map
 import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.core.ui.icon.OpenInFull
+import org.meshtastic.feature.map.terrain.RegionTerrain
 import org.meshtastic.feature.map.terrain.spatial.LatLon
 import org.meshtastic.feature.map.terrain.spatial.SpatialNodeSnapshot
 import org.meshtastic.feature.map.terrain.spatial.SpatialSignal
@@ -79,6 +80,7 @@ fun SpatialShell(
     route: TerrainRoute?,
     contourUnits: ContourUnits,
     buildDispatcher: CoroutineDispatcher,
+    terrainRegions: suspend () -> List<RegionTerrain>,
     frequencyMHz: Double,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
@@ -120,6 +122,7 @@ fun SpatialShell(
                     if (made === CITY) CITY_ROUTE else route,
                     contourUnits,
                     buildDispatcher,
+                    terrainRegions,
                 )
             }
         } else {
@@ -139,6 +142,7 @@ fun SpatialShell(
                     if (made === CITY) CITY_ROUTE else route,
                     contourUnits,
                     buildDispatcher,
+                    terrainRegions,
                     frequencyMHz = frequencyMHz,
                     demo = made != null,
                     onDismiss = { tableShown = false },

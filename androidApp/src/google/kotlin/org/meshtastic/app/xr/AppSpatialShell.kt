@@ -51,6 +51,7 @@ fun AppSpatialShell(viewModel: SpatialShellViewModel = metroViewModel(), content
         route = route,
         contourUnits = contourUnits,
         buildDispatcher = viewModel.buildDispatcher,
+        terrainRegions = viewModel.terrainRegions,
         frequencyMHz = frequencyMHz,
         content = content,
     )
