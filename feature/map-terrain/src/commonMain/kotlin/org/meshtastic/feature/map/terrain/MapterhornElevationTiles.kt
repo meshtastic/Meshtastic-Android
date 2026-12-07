@@ -68,8 +68,15 @@ internal constructor(
             throw e
         } catch (e: Exception) {
             networkFailed = true
-            fromCoarserRegionTile(zoom, x, y) ?: throw e
+            fromCoarserRegionTile(zoom, x, y) ?: downloadAfterSkip(e, zoom, x, y)
         }
+    }
+
+    // A region's bounds can cover a tile it holds no readable ancestor for, so a skip with nothing to stand in still
+    // gets its one download, and a real failure reports its own cause.
+    private suspend fun downloadAfterSkip(e: Exception, zoom: Int, x: Int, y: Int): Loaded? {
+        if (e !is NetworkSkipped) throw e
+        return fetchAndDecode(zoom, x, y) { true }?.let { Loaded(it, standIn = false) }
     }
 
     // Stored or regional exact bytes first, since a stand-in is coarser than either.

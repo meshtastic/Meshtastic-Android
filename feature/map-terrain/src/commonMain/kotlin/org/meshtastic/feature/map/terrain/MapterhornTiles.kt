@@ -95,7 +95,7 @@ internal class MapterhornTiles(
      */
     private suspend fun download(zoom: Int, x: Int, y: Int, networkAllowed: () -> Boolean): ByteArray? =
         gate.withPermit {
-            check(networkAllowed()) { "terrain tile $zoom/$x/$y: network skipped after an earlier failure" }
+            if (!networkAllowed()) throw NetworkSkipped(zoom, x, y)
             val response = http.get(MapterhornEndpoints.tileUrl(zoom, x, y))
             when {
                 response.status.isSuccess() -> response.bodyAsBytes()
@@ -128,3 +128,7 @@ internal class MapterhornTiles(
         const val DEFAULT_CONCURRENCY = 24
     }
 }
+
+/** A download not attempted because [MapterhornTiles.bytes]'s caller had already seen the network fail. */
+internal class NetworkSkipped(zoom: Int, x: Int, y: Int) :
+    IllegalStateException("terrain tile $zoom/$x/$y: network skipped after an earlier failure")

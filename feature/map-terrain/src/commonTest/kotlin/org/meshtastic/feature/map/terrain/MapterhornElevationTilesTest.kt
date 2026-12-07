@@ -156,15 +156,15 @@ class MapterhornElevationTilesTest {
 
     @Test
     fun aTileQueuedBehindTheFailingDownloadTakesItsStandInWithoutRequesting() = runTest {
-        val sibling = TileIndex(child.zoom, child.x - 1, child.y)
-        val siblingLookedUp = CompletableDeferred<Unit>()
+        val queuedLookedUp = CompletableDeferred<Unit>()
         val firstRequest = CompletableDeferred<Unit>()
         val fail = CompletableDeferred<Unit>()
-        // Signals once the sibling, past the latch check at its start, looks for its exact tile in the region.
+        // Signals once the queued tile, past the latch check at its start, looks for its exact tile in the region.
+        // The failing tile lies outside the region, so only one coroutine ever touches this file system.
         val watched =
             object : ForwardingFileSystem(FakeFileSystem()) {
                 override fun onPathParameter(path: Path, functionName: String, parameterName: String): Path {
-                    if (path.segments.containsAll(listOf("13", "${sibling.x}"))) siblingLookedUp.complete(Unit)
+                    if (path.segments.containsAll(listOf("13", "${child.x}"))) queuedLookedUp.complete(Unit)
                     return path
                 }
             }
@@ -181,14 +181,28 @@ class MapterhornElevationTilesTest {
             )
         val tiles = elevationTiles(http, offline = listOf(RegionTerrain(region, parent.bounds())), concurrency = 1)
 
-        val first = async { tiles.tile(child.zoom, child.x, child.y) }
+        val failing = async { runCatching { tiles.tile(12, 100, 100) } }
         firstRequest.await()
-        val second = async { tiles.tile(sibling.zoom, sibling.x, sibling.y) }
-        siblingLookedUp.await()
+        val queued = async { tiles.tile(child.zoom, child.x, child.y) }
+        queuedLookedUp.await()
         fail.complete(Unit)
 
-        assertTrue(assertNotNull(first.await()).standIn)
-        assertTrue(assertNotNull(second.await()).standIn)
+        assertTrue(failing.await().isFailure)
+        assertTrue(assertNotNull(queued.await()).standIn)
         assertEquals(1, requests)
+    }
+
+    @Test
+    fun aLatchedTileInARegionWithNoAncestorStillGetsItsDownload() = runTest {
+        val http = client { count -> if (count == 1) error("offline") }
+        val empty = RegionTerrain(TerrainTileStore(FakeFileSystem(), "/region".toPath()), parent.bounds())
+        val tiles = elevationTiles(http, offline = listOf(empty))
+
+        assertFailsWith<IllegalStateException> { tiles.tile(12, 100, 100) }
+        val loaded = tiles.tile(child.zoom, child.x, child.y)
+
+        assertNotNull(loaded)
+        assertFalse(loaded.standIn)
+        assertEquals(2, requests)
     }
 }
