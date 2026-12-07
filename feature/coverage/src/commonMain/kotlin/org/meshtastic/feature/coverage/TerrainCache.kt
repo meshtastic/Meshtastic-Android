@@ -24,6 +24,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.meshtastic.feature.map.terrain.ElevationTile
+import org.meshtastic.feature.map.terrain.terrainDefaults
 import kotlin.concurrent.Volatile
 
 /**
@@ -171,5 +172,5 @@ internal object SharedTerrain {
      * Building one per estimate cost seconds (the engine brings up its own selector threads) for a client that is
      * stateless once connected. Never closed: it is shared, and an estimate that closed it would break the next one.
      */
-    val http: HttpClient by lazy { HttpClient() }
+    val http: HttpClient by lazy { HttpClient { terrainDefaults() } }
 }

@@ -31,6 +31,8 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
+import okio.FileSystem
+import okio.Path.Companion.toPath
 import org.meshtastic.app.map.offline.pmtiles.OfflineBuildings
 import org.meshtastic.app.map.offline.pmtiles.OfflineRegionExtractor
 import org.meshtastic.app.map.offline.pmtiles.OfflineRegionStore
@@ -44,6 +46,9 @@ import org.meshtastic.core.repository.ServiceRepository
 import org.meshtastic.core.ui.component.Quality
 import org.meshtastic.core.ui.component.determineSignalQuality
 import org.meshtastic.core.ui.viewmodel.stateInWhileSubscribed
+import org.meshtastic.feature.map.terrain.GeoBounds
+import org.meshtastic.feature.map.terrain.RegionTerrain
+import org.meshtastic.feature.map.terrain.TerrainTileStore
 import org.meshtastic.feature.map.terrain.spatial.LatLon
 import org.meshtastic.feature.map.terrain.spatial.SpatialNodeSnapshot
 import org.meshtastic.feature.map.terrain.spatial.SpatialSignal
@@ -150,4 +155,19 @@ class SpatialShellViewModel(
             available = { withContext(dispatchers.io) { OfflineBuildings.available(store) } },
             footprints = { bounds -> withContext(dispatchers.io) { OfflineBuildings.footprints(bounds, store) } },
         )
+
+    /** The downloaded regions' terrain, read when a terrain build starts. */
+    val terrainRegions: suspend () -> List<RegionTerrain> = {
+        withContext(dispatchers.io) {
+            store
+                .list()
+                .filter { it.hasTerrain }
+                .map { region ->
+                    RegionTerrain(
+                        store = TerrainTileStore(FileSystem.SYSTEM, store.terrainDir(region.id).absolutePath.toPath()),
+                        bounds = GeoBounds(region.southLat, region.westLon, region.northLat, region.eastLon),
+                    )
+                }
+        }
+    }
 }

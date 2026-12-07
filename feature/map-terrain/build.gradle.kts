@@ -41,13 +41,21 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             implementation(libs.kotlinx.coroutines.core)
+            // api: terrainDefaults() extends HttpClientConfig and MapterhornTiles takes an HttpClient.
+            api(libs.ktor.client.core)
+            implementation(projects.core.common)
+            implementation(projects.core.network)
             // Local terrain-tile storage is a plain file hierarchy, not SQLite: unlike the base offline layer's
             // Google-only archive (which can assume Android's SQLite), this module's storage must also work on
             // Desktop, and Okio's FileSystem is genuinely multiplatform where Android's SQLite APIs are not.
             implementation(libs.okio)
         }
 
-        commonTest.dependencies { implementation(libs.okio.fakefilesystem) }
+        commonTest.dependencies {
+            implementation(libs.okio.fakefilesystem)
+            implementation(libs.ktor.client.mock)
+            implementation(libs.kotlinx.coroutines.test)
+        }
 
         // ch.poole.geo.pmtiles:Reader is a plain Java library, so the tile fetcher wrapping it is shared by the
         // android and jvm targets. ElevationTile's decode still differs per platform (BitmapFactory vs Skia).

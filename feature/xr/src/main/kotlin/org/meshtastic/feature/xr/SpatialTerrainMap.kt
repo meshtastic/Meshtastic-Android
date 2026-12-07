@@ -112,7 +112,11 @@ import org.meshtastic.core.resources.xr_terrain_zoom
 import org.meshtastic.core.ui.component.rememberHoistedSliderState
 import org.meshtastic.core.ui.di.MeshtasticDiRoot
 import org.meshtastic.feature.map.terrain.GeoBounds
+import org.meshtastic.feature.map.terrain.MapterhornElevationTiles
 import org.meshtastic.feature.map.terrain.MapterhornEndpoints
+import org.meshtastic.feature.map.terrain.RegionTerrain
+import org.meshtastic.feature.map.terrain.mapterhornTileCache
+import org.meshtastic.feature.map.terrain.spatial.MapterhornTileSource
 import org.meshtastic.feature.map.terrain.spatial.SpatialCircle
 import org.meshtastic.feature.map.terrain.spatial.SpatialFrame
 import org.meshtastic.feature.map.terrain.spatial.SpatialHeightGrid
@@ -171,6 +175,7 @@ fun SpatialTerrainMap(
     route: TerrainRoute?,
     contourUnits: ContourUnits,
     buildDispatcher: CoroutineDispatcher,
+    terrainRegions: suspend () -> List<RegionTerrain>,
     modifier: Modifier = Modifier,
 ) {
     // Null until the source says it has some, so the chip is only offered when it does something.
@@ -183,10 +188,7 @@ fun SpatialTerrainMap(
     // Taken once the first position arrives: node updates after that must not move the circle, reset the zoom or
     // restart the build.
     val full = remember(nodes.isNotEmpty()) { SpatialMapArea.meshCircle(withLocalAnchor(nodes)) }
-    if (full == null) {
-        Notice(stringResource(Res.string.xr_terrain_empty), modifier)
-        return
-    }
+    if (full == null) return Notice(stringResource(Res.string.xr_terrain_empty), modifier)
     var slider by remember(full) { mutableFloatStateOf(0f) }
     var committed by remember(full) { mutableFloatStateOf(0f) }
     var status by remember(full) { mutableStateOf(TerrainStatus.Loading) }
@@ -218,6 +220,7 @@ fun SpatialTerrainMap(
         TerrainLayers(layer, raised, contourUnits.takeIf { contoursShown }, route),
         http,
         cache,
+        terrainRegions,
         motion,
         buildDispatcher,
         onGround = { ground = it },
@@ -561,6 +564,7 @@ private fun TerrainEntities(
     layers: TerrainLayers,
     http: HttpClient,
     cache: TerrainCache,
+    terrainRegions: suspend () -> List<RegionTerrain>,
     motion: SpatialWheelMotion,
     buildDispatcher: CoroutineDispatcher,
     onGround: (Ground?) -> Unit,
@@ -573,12 +577,13 @@ private fun TerrainEntities(
     // Keyed on whether there are buildings, not on which source: the caller may hand over a new one on any
     // recomposition.
     val current by rememberUpdatedState(layers)
+    val regions by rememberUpdatedState(terrainRegions)
     LaunchedEffect(stage, circle, layers.imagery, layers.buildings != null, layers.contours, layers.route) {
         val table = stage ?: return@LaunchedEffect
         statusChanged(TerrainStatus.Loading)
         val built =
             try {
-                withContext(buildDispatcher) { buildTerrain(circle, pinned, current, http, cache) }
+                withContext(buildDispatcher) { buildTerrain(circle, pinned, current, http, cache, regions) }
             } catch (e: CancellationException) {
                 throw e
             } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
@@ -891,6 +896,7 @@ internal suspend fun buildTerrain(
     layers: TerrainLayers,
     http: HttpClient,
     cache: TerrainCache,
+    terrainRegions: suspend () -> List<RegionTerrain>,
 ): BuiltTerrain = coroutineScope {
     val imagery = layers.imagery
     val buildings = layers.buildings
@@ -905,7 +911,14 @@ internal suspend fun buildTerrain(
                 async { terrainImage(frame.bounds, layer, http)?.also { cache.keep(circle, layer.id, it) } }
             }
     val footprints = buildings?.let { async { footprintsOrNone(it, frame.bounds) } }
-    val grid = cache.grid(circle) ?: sampleGround(frame, http).also { cache.keep(circle, it) }
+    val grid =
+        cache.grid(circle)
+            ?: run {
+                // Per build: the tiles' network-failed latch never resets, and the regions are read when needed.
+                val elevation =
+                    MapterhornTileSource(MapterhornElevationTiles(http, mapterhornTileCache(), terrainRegions()))
+                groundKeptUnlessStandIn(circle, cache, { elevation.servedStandIn }) { sampleGround(frame, elevation) }
+            }
     val relief = (grid.maxElevation - grid.baseElevation).toDouble()
     val transform =
         SpatialModelTransform(
@@ -942,8 +955,18 @@ private val TerrainMeshData?.triangleCount: Int
 /** A `log.tag.<tag> DEBUG` switch, read only where the map hook is on. */
 private fun debugSwitch(context: Context, tag: String) = opensMapAtLaunch(context) && Log.isLoggable(tag, Log.DEBUG)
 
-private suspend fun sampleGround(frame: SpatialFrame, http: HttpClient): SpatialHeightGrid {
-    val source = MapterhornElevationSource(http)
+/**
+ * The ground from [sample], kept in [cache] for [circle] unless it was built from region stand-ins, so the next build
+ * after the network is back downloads the exact tiles.
+ */
+internal suspend fun groundKeptUnlessStandIn(
+    circle: SpatialCircle,
+    cache: TerrainCache,
+    servedStandIn: () -> Boolean,
+    sample: suspend () -> SpatialHeightGrid,
+): SpatialHeightGrid = sample().also { if (!servedStandIn()) cache.keep(circle, it) }
+
+private suspend fun sampleGround(frame: SpatialFrame, source: MapterhornTileSource): SpatialHeightGrid {
     val plan =
         SpatialHeightGrid.plan(
             frame,

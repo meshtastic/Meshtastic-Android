@@ -49,6 +49,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -114,6 +115,7 @@ import org.meshtastic.core.resources.xr_terrain_loading
 import org.meshtastic.core.resources.xr_terrain_unavailable
 import org.meshtastic.core.ui.icon.Close
 import org.meshtastic.core.ui.icon.MeshtasticIcons
+import org.meshtastic.feature.map.terrain.RegionTerrain
 import org.meshtastic.feature.map.terrain.spatial.LatLon
 import org.meshtastic.feature.map.terrain.spatial.SpatialMapArea
 import org.meshtastic.feature.map.terrain.spatial.SpatialNodeSnapshot
@@ -141,6 +143,7 @@ fun ArTerrainTable(
     route: TerrainRoute?,
     contourUnits: ContourUnits?,
     buildDispatcher: CoroutineDispatcher,
+    terrainRegions: suspend () -> List<RegionTerrain>,
     frequencyMHz: Double,
     demo: Boolean,
     onDismiss: () -> Unit,
@@ -168,7 +171,8 @@ fun ArTerrainTable(
     var arFailed by remember { mutableStateOf(false) }
     val labels = linkPanelText(contourUnits)
     val layer = imagery.firstOrNull()
-    val built by rememberTableBuild(nodes, TerrainLayers(layer, buildings, contourUnits, route), buildDispatcher)
+    val layers = TerrainLayers(layer, buildings, contourUnits, route)
+    val built by rememberTableBuild(nodes, layers, buildDispatcher, terrainRegions)
     Box(
         modifier.fillMaxSize().background(Color.Black).pointerInput(Unit) {
             // Own the whole overlay, including when there is no AR view to handle the gesture.
@@ -218,9 +222,11 @@ private fun rememberTableBuild(
     nodes: List<SpatialNodeSnapshot>,
     layers: TerrainLayers,
     buildDispatcher: CoroutineDispatcher,
+    terrainRegions: suspend () -> List<RegionTerrain>,
 ): State<TableBuild> {
     // Taken once the first position arrives, as on Android XR: a node update must not restart the build.
     val full = remember(nodes.isNotEmpty()) { meshCircleOrNull(nodes) }
+    val regions by rememberUpdatedState(terrainRegions)
     return produceState<TableBuild>(TableBuild.Loading, full) {
         val circle = full
         if (circle == null) {
@@ -241,6 +247,7 @@ private fun rememberTableBuild(
                             TerrainLayers(layers.imagery, raised, layers.contours, layers.route),
                             http,
                             TerrainCache(),
+                            regions,
                         )
                     TableBuild.Ready(tableParts(terrain, nodeMarkers(terrain.geometry, nodes, shown)))
                 }

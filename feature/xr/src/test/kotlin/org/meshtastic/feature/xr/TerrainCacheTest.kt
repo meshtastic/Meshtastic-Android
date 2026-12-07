@@ -16,6 +16,7 @@
  */
 package org.meshtastic.feature.xr
 
+import kotlinx.coroutines.test.runTest
 import org.meshtastic.feature.map.terrain.spatial.SpatialCircle
 import org.meshtastic.feature.map.terrain.spatial.SpatialHeightGrid
 import kotlin.test.Test
@@ -50,5 +51,24 @@ class TerrainCacheTest {
         cache.keep(here, "osm", second)
         assertNull(cache.image(here, "esri"))
         assertSame(second, cache.image(here, "osm"))
+    }
+
+    @Test
+    fun `a ground built from stand-ins is not kept so the next build downloads the real tiles`() = runTest {
+        val cache = TerrainCache()
+
+        val built = groundKeptUnlessStandIn(here, cache, servedStandIn = { true }) { grid }
+
+        assertSame(grid, built)
+        assertNull(cache.grid(here))
+    }
+
+    @Test
+    fun `a ground built from exact tiles is kept for its circle`() = runTest {
+        val cache = TerrainCache()
+
+        groundKeptUnlessStandIn(here, cache, servedStandIn = { false }) { grid }
+
+        assertSame(grid, cache.grid(here))
     }
 }

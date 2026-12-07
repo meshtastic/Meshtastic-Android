@@ -14,14 +14,15 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-package org.meshtastic.feature.coverage
+package org.meshtastic.feature.map.terrain
 
 import okio.FileSystem
-import okio.Path
 import okio.Path.Companion.toPath
+import org.meshtastic.core.common.ContextServices
+import java.io.File
 
-/** Beside the desktop's offline terrain in `~/.meshtastic/terrain`. */
-internal actual fun coverageTerrainDirectory(): Path =
-    "${System.getProperty("user.home")}/.meshtastic/terrain/coverage".toPath()
-
-internal actual fun coverageFileSystem(): FileSystem = FileSystem.SYSTEM
+/** App-internal storage, so cached terrain is private to the app and removed with it. */
+actual fun mapterhornTileCache(): TerrainTileStore? = TerrainTileStore(
+    FileSystem.SYSTEM,
+    File(ContextServices.app.filesDir, "terrain/coverage").absolutePath.toPath(),
+)

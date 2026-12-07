@@ -14,22 +14,19 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-package org.meshtastic.feature.coverage
+package org.meshtastic.feature.map.terrain
 
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsBytes
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.isSuccess
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import kotlinx.io.IOException
 import org.meshtastic.core.common.util.ioDispatcher
-import org.meshtastic.feature.map.terrain.MapterhornEndpoints
-import org.meshtastic.feature.map.terrain.TerrainSource
-import org.meshtastic.feature.map.terrain.TerrainTileStore
-import org.meshtastic.feature.map.terrain.TileIndex
 
 /**
  * Terrarium tile bytes, from local storage if they are there and from Mapterhorn's XYZ endpoint if they are not.
@@ -53,13 +50,31 @@ internal class MapterhornTiles(
 
     /**
      * Raw Terrarium WebP for one tile, or null where the endpoint has no data (ocean, out of range). [fresh] skips the
-     * stored copies and overwrites the cached one, for a stored tile that didn't decode.
+     * stored copies and overwrites the cached one, for a stored tile that didn't decode. [networkAllowed] is asked once
+     * a download slot is free, and a false answer throws instead of requesting. [onFailure] runs when the request
+     * fails, while it still holds its slot.
      */
-    suspend fun bytes(zoom: Int, x: Int, y: Int, fresh: Boolean = false): ByteArray? {
+    suspend fun bytes(
+        zoom: Int,
+        x: Int,
+        y: Int,
+        fresh: Boolean = false,
+        networkAllowed: () -> Boolean = { true },
+        onFailure: () -> Unit = {},
+    ): ByteArray? {
         val tile = TileIndex(zoom, x, y)
         val source = sourceFor(zoom)
-        val stored = if (fresh) null else readLocal(source, tile) ?: offlineBytes(tile, tile)
-        return stored ?: download(zoom, x, y)?.also { writeLocal(source, tile, it) }
+        val stored = if (fresh) null else localBytes(zoom, x, y)
+        return stored ?: download(zoom, x, y, networkAllowed, onFailure)?.also { writeLocal(source, tile, it) }
+    }
+
+    /** Whether any downloaded region was downloaded for ground inside [tile]. */
+    fun regionCovers(tile: TileIndex): Boolean = offline.any { it.bounds.intersects(tile.bounds()) }
+
+    /** The tile from local storage or a downloaded region, never the network. */
+    suspend fun localBytes(zoom: Int, x: Int, y: Int): ByteArray? {
+        val tile = TileIndex(zoom, x, y)
+        return readLocal(sourceFor(zoom), tile) ?: offlineBytes(tile, tile)
     }
 
     /**
@@ -82,19 +97,31 @@ internal class MapterhornTiles(
      * returned null would quietly turn a mountain into sea level, so it throws and the caller surfaces a failed
      * estimate instead.
      */
-    @Suppress("SuspendFunSwallowedCancellation") // the retry's delay() rethrows a cancellation the first get swallowed
-    private suspend fun download(zoom: Int, x: Int, y: Int): ByteArray? = gate.withPermit {
-        val url = MapterhornEndpoints.tileUrl(zoom, x, y)
-        val response = runCatching {
-            http.get(url)
+    private suspend fun download(
+        zoom: Int,
+        x: Int,
+        y: Int,
+        networkAllowed: () -> Boolean,
+        onFailure: () -> Unit,
+    ): ByteArray? = gate.withPermit {
+        if (!networkAllowed()) throw NetworkSkipped(zoom, x, y)
+        // Reported before the permit is released, so the tile it lets through already sees the failure.
+        try {
+            request(zoom, x, y)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: IllegalStateException) {
+            onFailure()
+            throw e
+        } catch (e: IOException) {
+            onFailure()
+            throw e
         }
-            .getOrElse {
-                // One retry: a sweep asks for its whole disc at once, and losing an estimate to a single
-                // transient blip is worse than the second the retry costs.
-                delay(RETRY_DELAY_MS)
-                http.get(url)
-            }
-        when {
+    }
+
+    private suspend fun request(zoom: Int, x: Int, y: Int): ByteArray? {
+        val response = http.get(MapterhornEndpoints.tileUrl(zoom, x, y))
+        return when {
             response.status.isSuccess() -> response.bodyAsBytes()
             response.status == HttpStatusCode.NotFound -> null
             else -> error("terrain tile $zoom/$x/$y: ${response.status}")
@@ -123,8 +150,9 @@ internal class MapterhornTiles(
          * much of the round-trip latency we hide, not about sockets.
          */
         const val DEFAULT_CONCURRENCY = 24
-
-        /** Long enough for a momentary throttle to clear, short enough not to be felt. */
-        const val RETRY_DELAY_MS = 500L
     }
 }
+
+/** A download not attempted because [MapterhornTiles.bytes]'s caller had already seen the network fail. */
+internal class NetworkSkipped(zoom: Int, x: Int, y: Int) :
+    IllegalStateException("terrain tile $zoom/$x/$y: network skipped after an earlier failure")

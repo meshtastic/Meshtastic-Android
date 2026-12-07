@@ -14,7 +14,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-package org.meshtastic.feature.xr
+package org.meshtastic.feature.map.terrain.spatial
 
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
@@ -24,6 +24,8 @@ import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
+import org.meshtastic.feature.map.terrain.MapterhornElevationTiles
+import org.meshtastic.feature.map.terrain.terrainDefaults
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -40,7 +42,10 @@ class TerrainHttpTest {
 
         val tile =
             HttpClient(engine) { terrainDefaults() }
-                .use { MapterhornElevationSource(it).elevationTile(z = 10, x = 163, y = 357) }
+                .use {
+                    MapterhornTileSource(MapterhornElevationTiles(it, store = null))
+                        .elevationTile(z = 10, x = 163, y = 357)
+                }
 
         assertNull(tile)
         assertEquals(2, requests)
@@ -63,7 +68,10 @@ class TerrainHttpTest {
                 // Only shortens the timeout; plugin order still comes from terrainDefaults().
                 install(HttpTimeout) { requestTimeoutMillis = 200 }
             }
-                .use { MapterhornElevationSource(it).elevationTile(z = 10, x = 163, y = 357) }
+                .use {
+                    MapterhornTileSource(MapterhornElevationTiles(it, store = null))
+                        .elevationTile(z = 10, x = 163, y = 357)
+                }
 
         assertNull(tile)
         assertEquals(2, requests)
