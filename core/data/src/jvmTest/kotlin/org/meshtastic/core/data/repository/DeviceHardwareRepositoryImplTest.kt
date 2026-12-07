@@ -303,8 +303,11 @@ class DeviceHardwareRepositoryImplTest {
     )
 
     /** Rebuilds the repository around an nRF catalog so SoftDevice resolution can be exercised. */
-    private fun nrfRepository(vararg hardware: NetworkDeviceHardware): DeviceHardwareRepositoryImpl {
-        api = FakeApiService(deviceHardware = { hardware.toList() })
+    private fun nrfRepository(
+        vararg hardware: NetworkDeviceHardware,
+        remote: suspend () -> List<NetworkDeviceHardware> = { hardware.toList() },
+    ): DeviceHardwareRepositoryImpl {
+        api = FakeApiService(deviceHardware = remote)
         assetReader = bundledAssets(hardware.toList())
         return DeviceHardwareRepositoryImpl(
             remoteDataSource = DeviceHardwareRemoteDataSource(api, dispatchers),
@@ -333,6 +336,31 @@ class DeviceHardwareRepositoryImplTest {
             SoftDeviceVariant.S140_7_3_0,
             repo.getDeviceHardwareByModel(hwModel = 9, target = "rak4631_v2").getOrNull()?.softDeviceVariant,
         )
+    }
+
+    @Test
+    fun softDeviceResolvesFromTheExactCaseRowWhenTargetsDifferOnlyInCase() = runBlocking {
+        val repo = nrfRepository(nrfHardware(), nrfHardware(target = "RAK4631", softDevice = "7.3.0"))
+
+        assertEquals(
+            SoftDeviceVariant.S140_7_3_0,
+            repo.getDeviceHardwareByModel(hwModel = 9, target = "RAK4631").getOrNull()?.softDeviceVariant,
+        )
+        assertEquals(
+            SoftDeviceVariant.S140_6_1_1,
+            repo.getDeviceHardwareByModel(hwModel = 9, target = "rak4631").getOrNull()?.softDeviceVariant,
+        )
+    }
+
+    @Test
+    fun aCacheWrittenBeforeRowsCarriedASoftDeviceReseedsFromTheBundledCatalog() = runBlocking {
+        // An install upgraded past the 70→71 migration, offline: only the bundled catalog can supply the SoftDevice.
+        val repo = nrfRepository(nrfHardware(), remote = { error("offline") })
+        DeviceHardwareLocalDataSource(databaseProvider).insertAllDeviceHardware(listOf(nrfHardware(softDevice = null)))
+
+        val hardware = repo.getDeviceHardwareByModel(hwModel = 9, target = "rak4631").getOrNull()
+
+        assertEquals(SoftDeviceVariant.S140_6_1_1, hardware?.softDeviceVariant)
     }
 
     @Test

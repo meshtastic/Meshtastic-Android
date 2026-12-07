@@ -232,16 +232,20 @@ class DeviceHardwareRepositoryImpl(
             target?.let { listOfNotNull(localDataSource.getByTarget(it)) } ?: emptyList()
         }
 
-    /** Seeds the local DB from bundled JSON if completely empty. Returns false only when the seed attempt failed. */
-    private suspend fun ensureSeeded(): Boolean = localDataSource.hasAnyEntries() ||
-        safeCatching {
-            Logger.d { "DeviceHardwareRepository: seeding cache from bundled JSON" }
-            val jsonHardware =
-                assetReader.decode<List<NetworkDeviceHardware>>("device_hardware.json", json).orEmpty()
-            localDataSource.insertAllDeviceHardware(jsonHardware)
-        }
-            .onFailure { e -> Logger.w(e) { "DeviceHardwareRepository: failed to seed cache from bundled JSON" } }
-            .isSuccess
+    /**
+     * Seeds the local DB from bundled JSON when it is empty, or when it predates rows carrying a SoftDevice. Returns
+     * false only when the seed attempt failed.
+     */
+    private suspend fun ensureSeeded(): Boolean =
+        (localDataSource.hasAnyEntries() && !localDataSource.lacksSoftDevices()) ||
+            safeCatching {
+                Logger.d { "DeviceHardwareRepository: seeding cache from bundled JSON" }
+                val jsonHardware =
+                    assetReader.decode<List<NetworkDeviceHardware>>("device_hardware.json", json).orEmpty()
+                localDataSource.insertAllDeviceHardware(jsonHardware)
+            }
+                .onFailure { e -> Logger.w(e) { "DeviceHardwareRepository: failed to seed cache from bundled JSON" } }
+                .isSuccess
 
     /** Resolves entities into a [DeviceHardware] domain model with quirk application. */
     private suspend fun resolveHardware(
@@ -274,8 +278,13 @@ class DeviceHardwareRepositoryImpl(
         val modelRows = entities.filter { it.hwModel == hwModel }
         val softDevice =
             when {
+                // Exact case first, as disambiguate() picks, so the variant comes from the row the hardware does.
                 effectiveTarget != null ->
-                    modelRows.firstOrNull { it.platformioTarget.equals(effectiveTarget, ignoreCase = true) }?.softDevice
+                    (
+                        modelRows.find { it.platformioTarget == effectiveTarget }
+                            ?: modelRows.find { it.platformioTarget.equals(effectiveTarget, ignoreCase = true) }
+                        )
+                        ?.softDevice
 
                 // No reported target: hw.platformioTarget may be disambiguate()'s arbitrary firstOrNull() pick,
                 // so it must not select between rows. Resolve only when every row for this model agrees anyway;

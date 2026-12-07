@@ -827,11 +827,11 @@ class MeshtasticDatabaseMigrationTest {
 
     /**
      * 70→71 moves each board's SoftDevice onto its `device_hardware` row. A row cached before then has no
-     * `soft_device`, which refuses factory erase until the next online refresh, so the migration empties the table for
-     * the bundled catalog to reseed. The quirks cache loses only its SoftDevice column; its advisory rows stay.
+     * `soft_device`, so it is kept for lookups (desktop and web have no bundled catalog to reseed from) but marked
+     * stale so the next lookup refreshes it. The quirks cache loses only its SoftDevice column; its advisory rows stay.
      */
     @Test
-    fun softDeviceMoveClearsCachedHardwareAndKeepsTheQuirks() = runTest {
+    fun softDeviceMoveKeepsCachedHardwareAsStaleAndKeepsTheQuirks() = runTest {
         helper.createDatabase(SOFT_DEVICE_FROM_VERSION).use { connection ->
             connection.execSQL(
                 "INSERT INTO device_hardware (actively_supported, architecture, display_name, hwModel, " +
@@ -845,7 +845,9 @@ class MeshtasticDatabaseMigrationTest {
         }
 
         helper.runMigrationsAndValidate(SOFT_DEVICE_TO_VERSION, emptyList()).use { connection ->
-            assertTrue(queryColumn(connection, "SELECT platformio_target FROM device_hardware").isEmpty())
+            assertEquals(listOf("rak4631"), queryColumn(connection, "SELECT platformio_target FROM device_hardware"))
+            assertEquals(listOf("0"), queryColumn(connection, "SELECT last_updated FROM device_hardware"))
+            assertEquals(listOf(null), queryColumn(connection, "SELECT soft_device FROM device_hardware"))
             assertEquals(
                 listOf("[{\"hwModel\":9}]"),
                 queryColumn(connection, "SELECT devices_json FROM bootloader_ota_quirks_cache"),

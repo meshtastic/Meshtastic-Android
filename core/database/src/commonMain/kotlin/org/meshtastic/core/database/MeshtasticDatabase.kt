@@ -342,12 +342,12 @@ object AutoMigration69to70 : AutoMigrationSpec
 
 /**
  * Each nRF52840 board's SoftDevice moved from the quirks document onto its `device_hardware` row. Rows cached before
- * this have no `soft_device`, so they are cleared: the next lookup reseeds from the bundled catalog, which carries it,
- * instead of refusing factory erase until the next online refresh.
+ * this have no `soft_device`; they stay for lookups but are marked stale so the next one refreshes them, and Android
+ * reseeds them from its bundled catalog first (`DeviceHardwareRepositoryImpl.ensureSeeded`).
  */
 @DeleteColumn(tableName = "bootloader_ota_quirks_cache", columnName = "soft_device_variants_json")
 object AutoMigration70to71 : AutoMigrationSpec {
     override suspend fun onPostMigrate(connection: SQLiteConnection) {
-        connection.executeSQL("DELETE FROM `device_hardware`")
+        connection.executeSQL("UPDATE `device_hardware` SET `last_updated` = 0")
     }
 }

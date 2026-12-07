@@ -52,6 +52,8 @@ class DeviceHardwareLocalDataSource(private val dbManager: DatabaseProvider) {
 
     suspend fun hasAnyEntries(): Boolean = dbManager.withReadDb { it.deviceHardwareDao().count() > 0 }
 
+    suspend fun lacksSoftDevices(): Boolean = dbManager.withReadDb { it.deviceHardwareDao().lacksSoftDevices() }
+
     /** All known `platformioTarget` values — used to determine which msh.to links are vendor links. */
     suspend fun getAllTargets(): List<String> = dbManager.withReadDb { it.deviceHardwareDao().getAllTargets() }
 }
