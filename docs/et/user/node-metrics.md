@@ -1,7 +1,7 @@
 ---
 title: Sõlme mõõdikud
 nav_order: 5
-last_updated: 2026-11-20
+last_updated: 2026-12-03
 description: Telemeetria armatuurlauad iga võrgusõlme kohta – seadme tervis, keskkonnaandurid, õhu kvaliteet, signaali kvaliteet, võimsus, marsruut ja asukoha ajalugu.
 aliases:
   - meetriline
@@ -124,11 +124,11 @@ Radio signal quality information:
 
 ### Signal Quality Reference
 
-Signal quality is rated from **SNR relative to the active LoRa modem preset's demodulation floor**, not from fixed thresholds — a given SNR means different things on different presets (for example, −16 dB rates Good on Long Fast but None on Short Fast). When RSSI and a noise-floor reading are both available, the app also rates their difference against the preset limit and uses the worse rating. Otherwise, RSSI is display-only. In the table, _limit_ is the preset's SNR limit.
+Signal quality is rated from **SNR relative to your radio's demodulation floor** (its modem preset's, or its spreading factor's on custom LoRa settings), not from fixed thresholds — a given SNR means different things on different presets (for example, −16 dB rates Good on Long Fast but None on Short Fast). When RSSI and a noise-floor reading are both available, the app also rates their difference against the same limit and uses the worse rating. Otherwise, RSSI is display-only. In the table, _limit_ is that SNR limit.
 
 | Kvaliteet | Kriteerium                                |
 | --------- | ----------------------------------------- |
-| Hea       | SNR above the preset's limit              |
+| Hea       | SNR above the limit                       |
 | Rahuldav  | vähem kui 5,5 dB piirväärtusest allpool   |
 | Halb      | 5,5 dB kuni 7,5 dB piirväärtusest allpool |
 | Puudub    | üle 7,5 dB piirväärtusest allpool         |

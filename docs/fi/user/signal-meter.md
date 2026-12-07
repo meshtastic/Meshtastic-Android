@@ -1,7 +1,7 @@
 ---
 title: Kuinka Meshtastic-signaalimittari toimii
 nav_order: 15
-last_updated: 2026-10-21
+last_updated: 2026-12-02
 description: Miten signaalimittari arvioi signaalin laadun SNR-arvon perusteella suhteessa LoRa-modeemiesiasetukseen — hajaspektri, esiasetukset ja mitä palkit todellisuudessa tarkoittavat.
 aliases:
   - signaali
@@ -27,13 +27,13 @@ Joka kerta kun LoRa-radio vastaanottaa viestin, se raportoi kaksi mittausta:
 
 Tavalliset radiot, kuten FM tai WiFi, menettävät signaalin kohinaan, kun taustakohina on sitä voimakkaampi (negatiivinen SNR). LoRan hajaspektrimodulaatio mahdollistaa signaalin vastaanottamisen kohinasta myös silloin, kun kohina on signaalia voimakkaampi, joten negatiiviset SNR-arvot ovat Meshtasticissa tavallisia ja odotettuja — esimerkiksi −10 dB tarkoittaa, että signaali on 10 desibeliä taustakohinaa heikompi.
 
-Jokaisella modeemiesiasetuksella on SNR-raja: pienin SNR-arvo, jolla kyseinen esiasetus pystyy vielä purkamaan viestin. Hitaammat esiasetukset sietävät heikomman ja kohinaisemman signaalin (negatiivisempi raja, pidempi kantama); nopeammat esiasetukset tarvitsevat voimakkaamman signaalin (vähemmän negatiivinen raja, lyhyempi kantama).
+Jokaisella modeemiesiasetuksella on SNR-raja: pienin SNR-arvo, jolla kyseinen esiasetus pystyy vielä purkamaan viestin. Hitaammat esiasetukset sietävät heikomman ja kohinaisemman signaalin (negatiivisempi raja, pidempi kantama); nopeammat esiasetukset tarvitsevat voimakkaamman signaalin (vähemmän negatiivinen raja, lyhyempi kantama). The limit is set by the spreading factor alone, from −7.5 dB at SF7 to −20 dB at SF12. With custom LoRa settings (**Use modem preset** off), the limit is the one for the spreading factor you set.
 
 ## Signaalin laadun arviointi
 
-The app rates signal quality (None, Bad, Fair, or Good) from SNR relative to the active preset's SNR limit. When RSSI and a noise-floor reading are both available, it also rates the difference between them against that limit and uses the worse rating. Otherwise, it uses SNR alone.
+The app rates signal quality (None, Bad, Fair, or Good) from SNR relative to your radio's SNR limit: its preset's, or its spreading factor's on custom LoRa settings. When RSSI and a noise-floor reading are both available, it also rates the difference between them against that limit and uses the worse rating. Otherwise, it uses SNR alone.
 
-Koska arviointi suhteutetaan esiasetukseen, sama SNR saa eri arvioinnin eri esiasetuksilla. SNR −16 dB arvioidaan Hyväksi Long Fast -esiasetuksella (SNR-raja −17.5 dB), mutta Ei mitään -tasolle Short Fast -esiasetuksella (SNR-raja −7.5 dB). Jos `raja` tarkoittaa käytössä olevan esiasetuksen SNR-rajaa:
+Koska arviointi suhteutetaan esiasetukseen, sama SNR saa eri arvioinnin eri esiasetuksilla. SNR −16 dB arvioidaan Hyväksi Long Fast -esiasetuksella (SNR-raja −17.5 dB), mutta Ei mitään -tasolle Short Fast -esiasetuksella (SNR-raja −7.5 dB). Let `limit` be your radio's SNR limit:
 
 | Taso        | Palkit | Kriteerit                                                      | Merkitys                                                                                                              |
 | ----------- | ------ | -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
@@ -44,7 +44,7 @@ Koska arviointi suhteutetaan esiasetukseen, sama SNR saa eri arvioinnin eri esia
 
 The icon never goes blank, so count the bars carefully: a single bar means None, not a weak but usable link, and Good is a solid wedge rather than a set of bars. A gray three-bar icon labeled Unknown is a different state again — the packet carried no SNR measurement at all, which is not the same as measuring one and finding it too weak.
 
-> ℹ️ **Note:** Traceroute and neighbor-info SNR colors use the active preset's limits too. RSSI text has separate strength colors: green above −115 dBm, yellow above −120 dBm, orange above −126 dBm, and red at or below −126 dBm.
+> ℹ️ **Note:** Traceroute and neighbor-info SNR colors use the same limit. RSSI text has separate strength colors: green above −115 dBm, yellow above −120 dBm, orange above −126 dBm, and red at or below −126 dBm.
 
 ## Paikallisten häiriöiden tunnistaminen
 

@@ -1,7 +1,7 @@
 ---
 title: Radion mittarit
 nav_order: 5
-last_updated: 2026-11-20
+last_updated: 2026-12-03
 description: Telemetrianäkymät jokaiselle verkon radiolle — laitteen kunto, ympäristöanturit, ilmanlaatu, signaalin laatu, virta, reitinselvitys ja sijaintihistoria.
 aliases:
   - mittarit
@@ -124,14 +124,14 @@ Radiosignaalin laatutiedot:
 
 ### Signaalin laadun viitearvot
 
-Signal quality is rated from **SNR relative to the active LoRa modem preset's demodulation floor**, not from fixed thresholds — a given SNR means different things on different presets (for example, −16 dB rates Good on Long Fast but None on Short Fast). When RSSI and a noise-floor reading are both available, the app also rates their difference against the preset limit and uses the worse rating. Otherwise, RSSI is display-only. Taulukossa _raja_ tarkoittaa esiasetuksen SNR-rajaa.
+Signal quality is rated from **SNR relative to your radio's demodulation floor** (its modem preset's, or its spreading factor's on custom LoRa settings), not from fixed thresholds — a given SNR means different things on different presets (for example, −16 dB rates Good on Long Fast but None on Short Fast). When RSSI and a noise-floor reading are both available, the app also rates their difference against the same limit and uses the worse rating. Otherwise, RSSI is display-only. In the table, _limit_ is that SNR limit.
 
-| Laatu       | Kriteerit                          |
-| ----------- | ---------------------------------- |
-| Hyvä        | SNR esiasetuksen rajan yläpuolella |
-| Kohtalainen | alle 5,5 dB rajan alapuolella      |
-| Huono       | 5,5–7,5 dB rajan alapuolella       |
-| ei mitään   | yli 7,5 dB rajan alapuolella       |
+| Laatu       | Kriteerit                     |
+| ----------- | ----------------------------- |
+| Hyvä        | SNR above the limit           |
+| Kohtalainen | alle 5,5 dB rajan alapuolella |
+| Huono       | 5,5–7,5 dB rajan alapuolella  |
+| ei mitään   | yli 7,5 dB rajan alapuolella  |
 
 Katso [Signaalimittarin toiminta](signal-meter), jos haluat täydellisen selityksen.
 
