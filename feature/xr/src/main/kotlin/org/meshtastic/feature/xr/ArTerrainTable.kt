@@ -268,11 +268,11 @@ private fun rememberTableBuild(
                         )
                     val key = nodeLayerKey(nodes, shown)
                     val pinned = waypointKey(waypoints, shown)
-                    val layers = nodeLayers(terrain.geometry, key, shown, route)
+                    val live = nodeLayers(terrain.geometry, key, shown, route)
                     val pins = waypointLayer(terrain.geometry, pinned, shown)
                     TableBuild.Ready(
                         tableGround(terrain, shown),
-                        tableNodes(layers, pins, key, pinned, route, emptySet()),
+                        tableNodes(live, pins, key, pinned, route, emptySet()),
                     )
                 }
             } catch (e: CancellationException) {
