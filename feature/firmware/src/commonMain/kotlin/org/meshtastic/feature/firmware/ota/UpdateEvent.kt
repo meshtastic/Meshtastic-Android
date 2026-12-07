@@ -59,12 +59,15 @@ internal sealed interface UpdateEvent {
      * @property writeStarted True once a firmware transfer began in this run, so the device may have no application.
      * @property firmwareReinstalled True when the firmware was written back and only the bootloader check failed, so
      *   the device should boot its firmware and is verified before the failure is shown.
+     * @property notInUpdateMode True when the radio was asked to restart into update mode and no bootloader was ever
+     *   seen or connected, so it most likely restarted straight back into its firmware.
      */
     data class Failed(
         val failure: UpdateFailure,
         val nothingWritten: Boolean = false,
         val writeStarted: Boolean = false,
         val firmwareReinstalled: Boolean = false,
+        val notInUpdateMode: Boolean = false,
     ) : UpdateEvent
 }
 

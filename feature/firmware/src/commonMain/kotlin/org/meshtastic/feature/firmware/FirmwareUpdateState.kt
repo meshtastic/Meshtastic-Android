@@ -95,6 +95,11 @@ sealed interface FirmwareUpdateState {
         val bleBootloaderUpgrade: BleBootloaderOffer? = null,
         /** An nRF52 over BLE whose pairing mode is No PIN: its DFU service refuses the bond, so nothing is offered. */
         val blePairingNeedsPin: Boolean = false,
+        /**
+         * A Bluetooth update that never reaches update mode gets [Error.bootloaderAdvice]; see
+         * [bleBootloaderAdviceFor].
+         */
+        val bleBootloaderAdvice: Boolean = false,
     ) : FirmwareUpdateState
 
     /** Firmware file is being downloaded from the release server. */
@@ -132,6 +137,9 @@ sealed interface FirmwareUpdateState {
      * @property rawFailure True when the update failed with only the library's own text, so [error] is the plain
      *   message and that text is in [details].
      * @property details Technical text shown only when the person opens Details.
+     * @property notInUpdateMode True when the radio was asked to restart into update mode and never showed up in it.
+     * @property bootloaderAdvice True when the screen says the bootloader likely needs updating over USB. Set only by a
+     *   Bluetooth update whose [notInUpdateMode] radio has a bootloader that may predate 2.6.0.
      */
     data class Error(
         val error: UiText,
@@ -139,6 +147,8 @@ sealed interface FirmwareUpdateState {
         val firmwareReinstalled: Boolean = false,
         val rawFailure: Boolean = false,
         val details: UiText? = null,
+        val notInUpdateMode: Boolean = false,
+        val bootloaderAdvice: Boolean = false,
     ) : FirmwareUpdateState
 
     /**

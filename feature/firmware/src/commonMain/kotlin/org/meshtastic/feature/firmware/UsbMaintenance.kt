@@ -247,6 +247,21 @@ internal fun bleBootloaderUpgradeFor(
 }
 
 /**
+ * Whether a Bluetooth update that never reaches update mode should point at the bootloader: an nRF52 on BLE with a
+ * Meshtastic bootloader build for its board, whose bootloader may predate 2.6.0. The advice is to update it over USB,
+ * since a Bluetooth bootloader upgrade needs the same update mode.
+ */
+internal fun bleBootloaderAdviceFor(
+    manifest: MaintenanceUf2Manifest,
+    hardware: DeviceHardware,
+    updateMethod: FirmwareUpdateMethod,
+    bootloader: BootloaderStatus?,
+): Boolean = updateMethod is FirmwareUpdateMethod.Ble &&
+    hardware.isNrf52Arc &&
+    otafixSupportsTarget(manifest, hardware.effectiveTarget) &&
+    bootloader.mayPredateFirstNumbered()
+
+/**
  * The release a BLE bootloader upgrade puts back: the one the node runs when it is listed, else the newest stable that
  * is not older, else the alpha when it is not older. A nightly only when it is the running build. `null` when none
  * fits, so the node is never moved to older firmware.

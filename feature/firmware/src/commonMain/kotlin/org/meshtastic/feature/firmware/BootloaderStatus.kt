@@ -60,6 +60,19 @@ internal fun parsePlainBootloaderVersion(tag: String): KotlinVersion? = tag.take
     ?.takeIf { parts -> parts.all { it in 0..KotlinVersion.MAX_COMPONENT_VALUE } }
     ?.let { (major, minor, patch) -> KotlinVersion(major, minor, patch) }
 
+/**
+ * True when this bootloader may be older than [FIRST_NUMBERED_BOOTLOADER]: unreported (firmware before the field), the
+ * shared 0.9.2, or a lower version. Such bootloaders often restart straight back into the firmware when a Bluetooth
+ * update asks for update mode.
+ */
+internal fun BootloaderStatus?.mayPredateFirstNumbered(): Boolean = when (val installed = this?.installed) {
+    null,
+    InstalledBootloader.OlderThanFirstNumbered,
+    -> true
+
+    is InstalledBootloader.Known -> installed.version < FIRST_NUMBERED_BOOTLOADER
+}
+
 /** Null when the device reports no bootloader version, which leaves the screen as it was before the field existed. */
 internal fun bootloaderStatus(packed: Int, manifest: MaintenanceUf2Manifest): BootloaderStatus? =
     decodeBootloaderVersion(packed)?.let { installed ->

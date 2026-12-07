@@ -18,6 +18,7 @@ package org.meshtastic.feature.firmware.ota.dfu
 
 import dev.mokkery.MockMode
 import dev.mokkery.answering.calls
+import dev.mokkery.answering.returns
 import dev.mokkery.every
 import dev.mokkery.matcher.any
 import dev.mokkery.mock
@@ -272,6 +273,54 @@ class SecureDfuHandlerTest {
 
         val error = states.filterIsInstance<FirmwareUpdateState.Error>().single()
         assertFalse(error.nothingWritten, "the board may still be in its bootloader: $error")
+    }
+
+    private fun applicationFailure(scanner: BleScanner, connection: FakeBleConnection): FirmwareUpdateState.Error {
+        val states = mutableListOf<FirmwareUpdateState>()
+        runBlocking {
+            legacyHandler(scanner, connection)
+                .update(DfuJob.Application(images.application), target, UpdateStateMapper(states::add)::onEvent)
+        }
+        return states.filterIsInstance<FirmwareUpdateState.Error>().single()
+    }
+
+    @Test
+    fun `a radio that never shows up in update mode is reported as not in update mode`() {
+        val scanner: BleScanner = mock(MockMode.autofill)
+        every { scanner.scan(any(), any(), any()) } returns emptyFlow()
+
+        assertTrue(applicationFailure(scanner, FakeBleConnection()).notInUpdateMode)
+    }
+
+    @Test
+    fun `a radio out of reach before the trigger is not reported as not in update mode`() {
+        val scanner: BleScanner = mock(MockMode.autofill)
+        every { scanner.scan(any(), any(), any()) } returns emptyFlow()
+        val connection = FakeBleConnection().apply { connectException = IllegalStateException("out of range") }
+
+        assertFalse(applicationFailure(scanner, connection).notInUpdateMode)
+    }
+
+    @Test
+    fun `a bootloader that was seen but could not be connected is not reported as not in update mode`() {
+        // The trigger connects; every connect after it fails, so only detection saw the bootloader.
+        val connection = FakeBleConnection()
+        connection.onDisconnect = { connection.connectException = IllegalStateException("connect failed") }
+
+        assertFalse(applicationFailure(legacyBootloaderScanner(), connection).notInUpdateMode)
+    }
+
+    @Test
+    fun `a bootloader upgrade that never reaches update mode is not reported as not in update mode`() {
+        val scanner: BleScanner = mock(MockMode.autofill)
+        every { scanner.scan(any(), any(), any()) } returns emptyFlow()
+        val states = mutableListOf<FirmwareUpdateState>()
+        runBlocking {
+            legacyHandler(scanner, FakeBleConnection())
+                .update(DfuJob.BootloaderUpgrade(images, asset), target, UpdateStateMapper(states::add)::onEvent)
+        }
+
+        assertFalse(states.filterIsInstance<FirmwareUpdateState.Error>().single().notInUpdateMode)
     }
 
     @Test

@@ -194,6 +194,10 @@ When an update stops, the screen reads **The update didn't finish** with what to
 
 ![Firmware update error](../../assets/screenshots/firmware_error.png)
 
+### Your radio didn't go into update mode
+
+An nRF52 radio on a bootloader older than 2.6.0 often restarts straight back into its firmware when a Bluetooth update asks it to wait in update mode. When that happens on a radio whose bootloader is older than 2.6.0 or unreported, the screen says so. Connect the radio over USB, update its bootloader from **Firmware Updates**, then try the Bluetooth update again. **Learn more** opens the bootloader guide on meshtastic.org.
+
 ### Radio Won't Boot After Update
 
 A Bluetooth update that stops partway can leave the node waiting in bootloader mode. While the app is disconnected, the **Connect** tab then shows a **Finish updating** card naming the node. Tap **Resume firmware update** and keep the node nearby so the app can re-flash it, or dismiss the card if the update can't be finished from the phone.

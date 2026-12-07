@@ -32,8 +32,10 @@ import org.meshtastic.feature.firmware.ota.dfu.requireBootloaderOutdated
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class BleBootloaderUpgradeGateTest {
 
@@ -283,5 +285,38 @@ class BleBootloaderUpgradeGateTest {
         // Never a nightly the radio isn't running, and never older firmware than it runs.
         assertNull(bleBootloaderReinstall("2.8.8.1234567", stable, alpha, nightly))
         assertEquals(stable, bleBootloaderReinstall(null, stable, alpha, nightly))
+    }
+
+    // ── Advice when a Bluetooth update never reaches update mode ────────────────────────────────────
+
+    private fun advice(
+        installed: InstalledBootloader?,
+        hardware: DeviceHardware = rak4631,
+        method: FirmwareUpdateMethod = FirmwareUpdateMethod.Ble,
+    ) = bleBootloaderAdviceFor(
+        manifest.copy(otafixSupportedTargets = listOf("rak4631")),
+        hardware,
+        method,
+        installed?.let { BootloaderStatus(it, latest) },
+    )
+
+    private fun known(major: Int, minor: Int, patch: Int) =
+        InstalledBootloader.Known(KotlinVersion(major, minor, patch))
+
+    @Test
+    fun adviceCoversAnUnreportedBootloaderAndEveryOneBefore260() {
+        // meshtastic/design#186: advise when the bootloader is unreported or older than 2.6.0.
+        assertTrue(advice(null))
+        assertTrue(advice(InstalledBootloader.OlderThanFirstNumbered))
+        assertTrue(advice(known(2, 5, 9)))
+        assertFalse(advice(known(2, 6, 0)))
+        assertFalse(advice(known(2, 6, 1)))
+    }
+
+    @Test
+    fun adviceOnlyForAnNrf52OnBleWithABootloaderBuild() {
+        assertFalse(advice(null, method = FirmwareUpdateMethod.Usb))
+        assertFalse(advice(null, hardware = rak4631.copy(architecture = "esp32-s3")))
+        assertFalse(advice(null, hardware = rak4631.copy(platformioTarget = "t-echo")))
     }
 }

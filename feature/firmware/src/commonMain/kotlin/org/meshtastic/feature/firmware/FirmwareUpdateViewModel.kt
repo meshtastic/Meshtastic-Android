@@ -560,6 +560,13 @@ class FirmwareUpdateViewModel(
                                 )
                                     .takeUnless { pairingNeedsPin },
                                 blePairingNeedsPin = pairingNeedsPin,
+                                bleBootloaderAdvice =
+                                bleBootloaderAdviceFor(
+                                    manifest = maintenanceUf2Manifest,
+                                    hardware = deviceHardware,
+                                    updateMethod = firmwareUpdateMethod,
+                                    bootloader = bootloader,
+                                ),
                             )
                     }
             }
@@ -715,7 +722,9 @@ class FirmwareUpdateViewModel(
         expectedFirmwareVersion = release.reportedVersion()
         viewModelScope.launch {
             if (!checkBatteryLevel()) return@launch
-            launchUpdateJob {
+            launchUpdateJob(
+                mapError = { it.copy(bootloaderAdvice = it.notInUpdateMode && currentState.bleBootloaderAdvice) },
+            ) {
                 // Persist a recovery record before flashing so a stranded bootloader (interrupted upload, app closed,
                 // missed reconnect) can be re-flashed later while disconnected.
                 runPersistedRecord = maybeRecordRecovery(currentState, recoveryChannel)
