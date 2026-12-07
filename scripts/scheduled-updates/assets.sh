@@ -26,6 +26,10 @@ asset() {
       url=https://api.meshtastic.org/resource/deviceHardware
       fetching="device hardware data" api="hardware API" skipping="hardware update" subject="hardware list"
       compare=. write=""
+      # Each nrf52840 row's softDevice gates factory erase, so a catalog that drops the field fails closed.
+      guards='[.[] | select(.architecture == "nrf52840")] | if all(has("softDevice")) then map(select(.softDevice != null)) | length else 0 end'
+      guard_warning="Hardware API returned nrf52840 rows without softDevice. Skipping to protect the bundled seed."
+      guard_detail="nrf52840 rows missing softDevice from hardware API"
       ;;
     event_firmware)
       file=event_firmware.json
@@ -48,11 +52,11 @@ asset() {
       file=device_bootloader_ota_quirks.json
       url=https://api.meshtastic.org/resource/bootloaderOtaQuirks
       fetching="bootloader OTA quirks" api="bootloader quirks API" skipping="quirks update" subject="bootloader quirks"
-      compare=. write=.
-      # softDeviceVariants gates a destructive flash, so it fails closed.
-      guards='if (.softDeviceVariants | type) == "array" then (.softDeviceVariants | length) else 0 end'
-      guard_warning="Bootloader quirks API returned no softDeviceVariants. Skipping to protect the bundled seed."
-      guard_detail="empty softDeviceVariants from bootloader quirks API"
+      # softDeviceVariants is derived from the hardware catalog, where the app reads each board's SoftDevice.
+      compare='del(.softDeviceVariants)' write='del(.softDeviceVariants)'
+      guards='if (.devices | type) == "array" then (.devices | length) else 0 end'
+      guard_warning="Bootloader quirks API returned no devices. Skipping to protect the bundled seed."
+      guard_detail="empty devices from bootloader quirks API"
       ;;
     maintenance_uf2)
       file=maintenance_uf2.json

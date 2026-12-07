@@ -825,6 +825,36 @@ class MeshtasticDatabaseMigrationTest {
         }
     }
 
+    /**
+     * 70→71 moves each board's SoftDevice onto its `device_hardware` row. A row cached before then has no
+     * `soft_device`, so it is kept for lookups (desktop and web have no bundled catalog to reseed from) but marked
+     * stale so the next lookup refreshes it. The quirks cache loses only its SoftDevice column; its advisory rows stay.
+     */
+    @Test
+    fun softDeviceMoveKeepsCachedHardwareAsStaleAndKeepsTheQuirks() = runTest {
+        helper.createDatabase(SOFT_DEVICE_FROM_VERSION).use { connection ->
+            connection.execSQL(
+                "INSERT INTO device_hardware (actively_supported, architecture, display_name, hwModel, " +
+                    "hw_model_slug, last_updated, platformio_target) " +
+                    "VALUES (1, 'nrf52840', 'RAK4631', 9, 'RAK4631', 1, 'rak4631')",
+            )
+            connection.execSQL(
+                "INSERT INTO bootloader_ota_quirks_cache (id, devices_json, soft_device_variants_json) " +
+                    "VALUES (0, '[{\"hwModel\":9}]', '[{\"hwModel\":9,\"softDevice\":\"6.1.1\"}]')",
+            )
+        }
+
+        helper.runMigrationsAndValidate(SOFT_DEVICE_TO_VERSION, emptyList()).use { connection ->
+            assertEquals(listOf("rak4631"), queryColumn(connection, "SELECT platformio_target FROM device_hardware"))
+            assertEquals(listOf("0"), queryColumn(connection, "SELECT last_updated FROM device_hardware"))
+            assertEquals(listOf(null), queryColumn(connection, "SELECT soft_device FROM device_hardware"))
+            assertEquals(
+                listOf("[{\"hwModel\":9}]"),
+                queryColumn(connection, "SELECT devices_json FROM bootloader_ota_quirks_cache"),
+            )
+        }
+    }
+
     /** The `detail` column of `EXPLAIN QUERY PLAN` for [sql], one entry per plan step. */
     private fun queryPlan(connection: SQLiteConnection, sql: String): List<String> =
         connection.prepare("EXPLAIN QUERY PLAN $sql").use { statement ->
@@ -884,6 +914,8 @@ class MeshtasticDatabaseMigrationTest {
         const val SIGNAL_SAMPLE_TO_VERSION = 69
         const val MY_NODE_COLUMNS_FROM_VERSION = 69
         const val MY_NODE_COLUMNS_TO_VERSION = 70
+        const val SOFT_DEVICE_FROM_VERSION = 70
+        const val SOFT_DEVICE_TO_VERSION = 71
         const val QUERY_PLAN_DETAIL_COLUMN = 3
 
         /** Every hand-written migration, which a walk across 52→53, 63→64 or 67→68 must be given. */

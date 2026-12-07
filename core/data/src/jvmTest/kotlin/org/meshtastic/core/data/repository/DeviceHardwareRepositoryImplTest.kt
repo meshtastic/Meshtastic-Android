@@ -70,7 +70,7 @@ class DeviceHardwareRepositoryImplTest {
      * Mirrors the pre-migration `loadQuirksAsset()` behavior exactly: reads straight from the same bundled-asset fake
      * the hardware-catalog seed uses, fails open to an empty response on an absent or malformed asset. Real caching and
      * network-refresh behavior is covered separately in BootloaderOtaQuirksRepositoryImplTest; this fake exists so
-     * these tests can drive SoftDevice/quirk resolution through the bundled quirks asset alone.
+     * these tests can drive quirk resolution through the bundled quirks asset alone.
      */
     private class FakeBootloaderOtaQuirksRepository(
         private val assetReader: BundledAssetReader,
@@ -124,12 +124,9 @@ class DeviceHardwareRepositoryImplTest {
     private lateinit var quirks: FakeBootloaderOtaQuirksRepository
     private lateinit var repository: DeviceHardwareRepositoryImpl
 
-    /** An asset reader serving [hardware] as the bundled catalog and, when given, [quirks] as the raw quirks asset. */
-    private fun bundledAssets(hardware: List<NetworkDeviceHardware>, quirks: String? = null) =
-        FakeBundledAssetReader().apply {
-            put("device_hardware.json", hardware, json)
-            quirks?.let { put("device_bootloader_ota_quirks.json", it) }
-        }
+    /** An asset reader serving [hardware] as the bundled catalog. */
+    private fun bundledAssets(hardware: List<NetworkDeviceHardware>) =
+        FakeBundledAssetReader().apply { put("device_hardware.json", hardware, json) }
 
     @BeforeTest
     fun setup() {
@@ -294,33 +291,24 @@ class DeviceHardwareRepositoryImplTest {
 
     // ── SoftDevice variant resolution: fail-closed on every unresolvable case ──────────────────────
 
-    private val nrfHardware =
-        NetworkDeviceHardware(
-            hwModel = 9,
-            hwModelSlug = "RAK4631",
-            platformioTarget = "rak4631",
-            architecture = "nrf52840",
-            activelySupported = true,
-            displayName = "RAK4631",
-            images = listOf("rak4631.svg"),
-        )
+    private fun nrfHardware(target: String = "rak4631", softDevice: String? = "6.1.1") = NetworkDeviceHardware(
+        hwModel = 9,
+        hwModelSlug = "RAK4631",
+        platformioTarget = target,
+        architecture = "nrf52840",
+        activelySupported = true,
+        displayName = "RAK4631",
+        images = listOf("$target.svg"),
+        softDevice = softDevice,
+    )
 
-    private fun quirksAsset(hwModel: Int = 9, targets: String = "[\"rak4631\"]", softDevice: String? = "6.1.1") =
-        """
-        {
-          "devices": [],
-          "softDeviceVariants": [
-            { "hwModel": $hwModel, "hwModelSlug": "RAK4631", "platformioTargets": $targets
-              ${softDevice?.let { ", \"softDevice\": \"$it\"" } ?: ""} }
-          ]
-        }
-        """
-            .trimIndent()
-
-    /** Rebuilds the repository around an nRF fixture so SoftDevice resolution can be exercised. */
-    private fun nrfRepository(quirks: String?): DeviceHardwareRepositoryImpl {
-        api = FakeApiService(deviceHardware = { listOf(nrfHardware) })
-        assetReader = bundledAssets(listOf(nrfHardware), quirks)
+    /** Rebuilds the repository around an nRF catalog so SoftDevice resolution can be exercised. */
+    private fun nrfRepository(
+        vararg hardware: NetworkDeviceHardware,
+        remote: suspend () -> List<NetworkDeviceHardware> = { hardware.toList() },
+    ): DeviceHardwareRepositoryImpl {
+        api = FakeApiService(deviceHardware = remote)
+        assetReader = bundledAssets(hardware.toList())
         return DeviceHardwareRepositoryImpl(
             remoteDataSource = DeviceHardwareRemoteDataSource(api, dispatchers),
             localDataSource = DeviceHardwareLocalDataSource(databaseProvider),
@@ -332,9 +320,43 @@ class DeviceHardwareRepositoryImplTest {
         )
     }
 
+    /** Two rows for the same hwModel with different SoftDevices — the shape hwModel 94 actually has. */
+    private fun ambiguousRepository() =
+        nrfRepository(nrfHardware(), nrfHardware(target = "rak4631_v2", softDevice = "7.3.0"))
+
     @Test
-    fun softDeviceResolvesWhenModelAndTargetMatch() = runBlocking {
-        val repo = nrfRepository(quirksAsset())
+    fun softDeviceResolvesFromTheReportedTargetsRow() = runBlocking {
+        val repo = ambiguousRepository()
+
+        assertEquals(
+            SoftDeviceVariant.S140_6_1_1,
+            repo.getDeviceHardwareByModel(hwModel = 9, target = "rak4631").getOrNull()?.softDeviceVariant,
+        )
+        assertEquals(
+            SoftDeviceVariant.S140_7_3_0,
+            repo.getDeviceHardwareByModel(hwModel = 9, target = "rak4631_v2").getOrNull()?.softDeviceVariant,
+        )
+    }
+
+    @Test
+    fun softDeviceResolvesFromTheExactCaseRowWhenTargetsDifferOnlyInCase() = runBlocking {
+        val repo = nrfRepository(nrfHardware(), nrfHardware(target = "RAK4631", softDevice = "7.3.0"))
+
+        assertEquals(
+            SoftDeviceVariant.S140_7_3_0,
+            repo.getDeviceHardwareByModel(hwModel = 9, target = "RAK4631").getOrNull()?.softDeviceVariant,
+        )
+        assertEquals(
+            SoftDeviceVariant.S140_6_1_1,
+            repo.getDeviceHardwareByModel(hwModel = 9, target = "rak4631").getOrNull()?.softDeviceVariant,
+        )
+    }
+
+    @Test
+    fun aCacheWrittenBeforeRowsCarriedASoftDeviceReseedsFromTheBundledCatalog() = runBlocking {
+        // An install upgraded past the 70→71 migration, offline: only the bundled catalog can supply the SoftDevice.
+        val repo = nrfRepository(nrfHardware(), remote = { error("offline") })
+        DeviceHardwareLocalDataSource(databaseProvider).insertAllDeviceHardware(listOf(nrfHardware(softDevice = null)))
 
         val hardware = repo.getDeviceHardwareByModel(hwModel = 9, target = "rak4631").getOrNull()
 
@@ -342,61 +364,42 @@ class DeviceHardwareRepositoryImplTest {
     }
 
     @Test
-    fun softDeviceIsNullWhenTheAssetIsAbsent() = runBlocking {
-        val repo = nrfRepository(quirks = null)
+    fun softDeviceIsNullWhenTheRowCarriesNone() = runBlocking {
+        val repo = nrfRepository(nrfHardware(softDevice = null))
 
         val hardware = repo.getDeviceHardwareByModel(hwModel = 9, target = "rak4631").getOrNull()
 
         assertNotNull(hardware, "hardware lookup must still succeed — only the variant is unavailable")
-        assertEquals(null, hardware.softDeviceVariant, "an absent asset must not resolve a variant")
-    }
-
-    @Test
-    fun softDeviceIsNullWhenTheAssetIsMalformed() = runBlocking {
-        val repo = nrfRepository(quirks = "{ not json at all")
-
-        val hardware = repo.getDeviceHardwareByModel(hwModel = 9, target = "rak4631").getOrNull()
-
-        assertNotNull(hardware, "a malformed asset must not fail the hardware lookup")
         assertEquals(null, hardware.softDeviceVariant)
     }
 
     @Test
-    fun softDeviceIsNullWhenTheModelIsUnmapped() = runBlocking {
-        val repo = nrfRepository(quirksAsset(hwModel = 999))
+    fun softDeviceIsNullWhenTheReportedTargetIsNotInTheCatalog() = runBlocking {
+        // The dangerous case: hwModel matches but the device reports a build the catalog does not list. disambiguate()
+        // falls back to the model's first row for display; borrowing that row's SoftDevice would write an erase image
+        // into the wrong one.
+        val repo = nrfRepository(nrfHardware())
 
-        val hardware = repo.getDeviceHardwareByModel(hwModel = 9, target = "rak4631").getOrNull()
+        val hardware = repo.getDeviceHardwareByModel(hwModel = 9, target = "rak4631_some_other_build").getOrNull()
 
-        assertEquals(null, hardware?.softDeviceVariant, "an unmapped model must not borrow another row")
+        assertNotNull(hardware)
+        assertEquals(null, hardware.softDeviceVariant, "a target mismatch must refuse, not fall back")
     }
 
     @Test
-    fun softDeviceIsNullWhenTheReportedTargetIsNotInTheRow() = runBlocking {
-        // The dangerous case: hwModel matches but the device reports a build we have not verified. Borrowing the row's
-        // variant here is exactly what would write an erase image into a SoftDevice.
-        val repo = nrfRepository(quirksAsset(targets = "[\"rak4631_some_other_build\"]"))
+    fun softDeviceIsNullWhenOnlyAnotherModelsRowMatchesTheTarget() = runBlocking {
+        // An hwModel the catalog lacks falls back to a target-only lookup, which can return another model's row.
+        val repo = nrfRepository(nrfHardware())
 
-        val hardware = repo.getDeviceHardwareByModel(hwModel = 9, target = "rak4631").getOrNull()
+        val hardware = repo.getDeviceHardwareByModel(hwModel = 999, target = "rak4631").getOrNull()
 
-        assertEquals(null, hardware?.softDeviceVariant, "a target mismatch must refuse, not fall back")
+        assertNotNull(hardware)
+        assertEquals(null, hardware.softDeviceVariant, "another model's row must not lend its SoftDevice")
     }
-
-    /** Two rows for the same hwModel with different SoftDevices — the shape hwModel 94 actually has. */
-    private fun ambiguousQuirksAsset() =
-        """
-        {
-          "devices": [],
-          "softDeviceVariants": [
-            { "hwModel": 9, "hwModelSlug": "RAK4631", "platformioTargets": ["rak4631"], "softDevice": "6.1.1" },
-            { "hwModel": 9, "hwModelSlug": "RAK4631", "platformioTargets": ["rak4631_v2"], "softDevice": "7.3.0" }
-          ]
-        }
-        """
-            .trimIndent()
 
     @Test
     fun softDeviceResolvesWithoutAReportedTargetWhenTheModelIsUnambiguous() = runBlocking {
-        val repo = nrfRepository(quirksAsset())
+        val repo = nrfRepository(nrfHardware())
 
         val hardware = repo.getDeviceHardwareByModel(hwModel = 9, target = null).getOrNull()
 
@@ -407,7 +410,7 @@ class DeviceHardwareRepositoryImplTest {
     fun softDeviceIsNullWithoutAReportedTargetWhenTheModelHasMultipleVariants() = runBlocking {
         // Without a device-reported build target, platformioTarget may be disambiguate()'s arbitrary pick — it
         // must not choose between rows whose SoftDevices differ.
-        val repo = nrfRepository(ambiguousQuirksAsset())
+        val repo = ambiguousRepository()
 
         val hardware = repo.getDeviceHardwareByModel(hwModel = 9, target = null).getOrNull()
 
@@ -416,7 +419,7 @@ class DeviceHardwareRepositoryImplTest {
 
     @Test
     fun softDeviceTreatsABlankReportedTargetAsAbsent() = runBlocking {
-        val repo = nrfRepository(ambiguousQuirksAsset())
+        val repo = ambiguousRepository()
 
         val hardware = repo.getDeviceHardwareByModel(hwModel = 9, target = "").getOrNull()
 
@@ -425,7 +428,7 @@ class DeviceHardwareRepositoryImplTest {
 
     @Test
     fun softDeviceIsNullWhenTheValueIsUnrecognised() = runBlocking {
-        val repo = nrfRepository(quirksAsset(softDevice = "6.1.2"))
+        val repo = nrfRepository(nrfHardware(softDevice = "6.1.2"))
 
         val hardware = repo.getDeviceHardwareByModel(hwModel = 9, target = "rak4631").getOrNull()
 

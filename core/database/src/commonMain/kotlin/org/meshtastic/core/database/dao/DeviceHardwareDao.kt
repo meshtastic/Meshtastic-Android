@@ -51,6 +51,13 @@ interface DeviceHardwareDao {
     @Query("SELECT COUNT(*) FROM device_hardware")
     suspend fun count(): Int
 
+    /** True for a cache written before rows carried `soft_device`: nRF52840 rows exist and none has one. */
+    @Query(
+        "SELECT EXISTS(SELECT 1 FROM device_hardware WHERE architecture = 'nrf52840') " +
+            "AND NOT EXISTS(SELECT 1 FROM device_hardware WHERE soft_device IS NOT NULL)",
+    )
+    suspend fun lacksSoftDevices(): Boolean
+
     @Query("DELETE FROM device_hardware")
     suspend fun deleteAll()
 }

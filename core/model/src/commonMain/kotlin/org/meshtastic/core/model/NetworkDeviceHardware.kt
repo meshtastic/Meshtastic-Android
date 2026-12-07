@@ -38,6 +38,8 @@ data class NetworkDeviceHardware(
     @SerialName("partitionScheme") val partitionScheme: String? = null,
     @SerialName("platformioTarget") val platformioTarget: String = "",
     @SerialName("requiresDfu") val requiresDfu: Boolean? = null,
+    /** Wire value read by [SoftDeviceVariant.fromWire]; null on non-nRF52840 rows and on a deliberate refusal. */
+    @SerialName("softDevice") val softDevice: String? = null,
     @SerialName("supportLevel") val supportLevel: Int? = null,
     @SerialName("tags") val tags: List<String>? = null,
     @SerialName("variant") val variant: String? = null,
