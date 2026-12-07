@@ -151,13 +151,8 @@ internal class BuiltTerrain(
     /** The table's side, apart from [terrain] when an image is draped on it. */
     val skirt: TerrainMeshData?,
     val bezel: TerrainMeshData,
-    val markers: TerrainMeshData?,
     val buildings: TerrainMeshData?,
     val contours: TerrainMeshData?,
-    val chips: List<TerrainChip>,
-    /** Where a comet flies in from each node the radio hears, and along each way of the trace route. */
-    val links: Map<Long, CometPath>,
-    val routes: List<CometPath>,
     /** JPEG to drape over [terrain], null to draw it in its elevation colors. */
     val image: ByteArray?,
     val flat: Boolean,
@@ -217,7 +212,8 @@ fun SpatialTerrainMap(
         session,
         circle,
         nodes,
-        TerrainLayers(layer, raised, contourUnits.takeIf { contoursShown }, route),
+        TerrainLayers(layer, raised, contourUnits.takeIf { contoursShown }),
+        route,
         http,
         cache,
         terrainRegions,
@@ -562,6 +558,7 @@ private fun TerrainEntities(
     circle: SpatialCircle,
     nodes: List<SpatialNodeSnapshot>,
     layers: TerrainLayers,
+    route: TerrainRoute?,
     http: HttpClient,
     cache: TerrainCache,
     terrainRegions: suspend () -> List<RegionTerrain>,
@@ -578,12 +575,15 @@ private fun TerrainEntities(
     // recomposition.
     val current by rememberUpdatedState(layers)
     val regions by rememberUpdatedState(terrainRegions)
-    LaunchedEffect(stage, circle, layers.imagery, layers.buildings != null, layers.contours, layers.route) {
+    LaunchedEffect(stage, circle, layers.imagery, layers.buildings != null, layers.contours, route) {
         val table = stage ?: return@LaunchedEffect
         statusChanged(TerrainStatus.Loading)
-        val built =
+        val (built, nodeLayers) =
             try {
-                withContext(buildDispatcher) { buildTerrain(circle, pinned, current, http, cache, regions) }
+                withContext(buildDispatcher) {
+                    val ground = buildTerrain(circle, current, http, cache, regions)
+                    ground to nodeLayers(ground.geometry, pinned, circle, route)
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
@@ -602,7 +602,7 @@ private fun TerrainEntities(
                 models += GltfModel.create(session, glb, "terrain")
             }
             val quad = chipMeshData()
-            for (chip in built.chips) {
+            for (chip in nodeLayers.chips) {
                 val png = withContext(buildDispatcher) { ChipImage.draw(chip.name, chip.color) }
                 val glb = terrainGlb(quad, png, "image/png", cutout = true)
                 chipModels += chip to GltfModel.create(session, glb, "chip")
@@ -617,7 +617,7 @@ private fun TerrainEntities(
         }
         // Nothing suspends from here to the hand-over: a cancel in between would leave entities with nothing to
         // dispose them.
-        val ground = createGround(session, table, built, models, chipModels, motion.shown)
+        val ground = createGround(session, table, built, nodeLayers, models, chipModels, motion.shown)
         val shown = table.show {
             ground.retire()
             destroy(ground.entities, ground.meshes)
@@ -665,6 +665,7 @@ private fun createGround(
     session: Session,
     table: TableStage,
     built: BuiltTerrain,
+    nodes: NodeLayers,
     models: List<GltfModel>,
     chipModels: List<Pair<TerrainChip, GltfModel>>,
     yaw: Float,
@@ -675,7 +676,7 @@ private fun createGround(
             built.terrain.takeIf { built.image == null },
             built.skirt,
             built.bezel,
-            built.markers,
+            nodes.mesh,
             built.buildings,
             built.contours,
         )
@@ -688,7 +689,7 @@ private fun createGround(
         ChipEntity(GltfModelEntity.create(session, model, Pose(at, against), table.wheel), at)
     }
     // Nothing flies with animations turned off in the system settings.
-    val comets = if (ValueAnimator.areAnimatorsEnabled()) createComets(session, built, table.wheel, material) else null
+    val comets = if (ValueAnimator.areAnimatorsEnabled()) createComets(session, nodes, table.wheel, material) else null
     return Ground(
         comets?.entities.orEmpty() + chips.map { it.entity } + entities,
         meshes + comets?.meshes.orEmpty(),
@@ -783,7 +784,7 @@ private class CometEntities(val comets: TerrainComets, val entities: List<Entity
 /** A hidden comet on the wheel for each link, the first [MAX_LINK_COMETS] of them, and each way of the trace route. */
 private fun createComets(
     session: Session,
-    built: BuiltTerrain,
+    nodes: NodeLayers,
     wheel: Entity,
     material: KhronosUnlitMaterial,
 ): CometEntities {
@@ -796,8 +797,8 @@ private fun createComets(
         entities += entity
         return Comet(path, entity)
     }
-    val links = built.links.entries.take(MAX_LINK_COMETS).associate { it.key to comet(it.value) }
-    return CometEntities(TerrainComets(links, built.routes.map(::comet)), entities, meshes.values.toList())
+    val links = nodes.links.entries.take(MAX_LINK_COMETS).associate { it.key to comet(it.value) }
+    return CometEntities(TerrainComets(links, nodes.routes.map(::comet)), entities, meshes.values.toList())
 }
 
 /** A bar under the table's front edge, like a window's grab bar, in model units. */
@@ -882,17 +883,15 @@ private fun createMesh(session: Session, data: TerrainMeshData): CustomMesh {
         .build()
 }
 
-/** What to draw on the ground: the image over it, the buildings, the contour lines and a trace route. */
+/** What to draw on the ground: the image over it, the buildings and the contour lines. */
 internal class TerrainLayers(
     val imagery: TerrainImagery?,
     val buildings: TerrainBuildingSource?,
     val contours: ContourUnits?,
-    val route: TerrainRoute?,
 )
 
 internal suspend fun buildTerrain(
     circle: SpatialCircle,
-    nodes: List<SpatialNodeSnapshot>,
     layers: TerrainLayers,
     http: HttpClient,
     cache: TerrainCache,
@@ -929,7 +928,6 @@ internal suspend fun buildTerrain(
         )
     val geometry = SpatialTerrainGeometry(grid, transform)
     val image = kept ?: draped?.await()
-    val markers = nodeMarkers(geometry, nodes, circle)
     val lines = contours?.let { TerrainContours.meshData(geometry, it, onImage = image != null) }
     val raised = footprints?.await()?.let { TerrainBuildings.meshData(it, geometry) }
     Logger.d { "Terrain triangles: contours ${lines.triangleCount}, buildings ${raised.triangleCount}" }
@@ -938,12 +936,8 @@ internal suspend fun buildTerrain(
         terrain = terrainMeshData(geometry, grid.baseElevation.toDouble(), grid.maxElevation.toDouble(), image != null),
         skirt = if (image != null) skirtMeshData(geometry) else null,
         bezel = bezelMeshData(transform.diskRadius),
-        markers = markerMeshData(markers, layers.route),
         buildings = raised,
         contours = lines,
-        chips = terrainChips(markers),
-        links = linkPaths(markers),
-        routes = routePaths(markers, layers.route),
         image = image,
         flat = !grid.hasAnyTerrain,
     )

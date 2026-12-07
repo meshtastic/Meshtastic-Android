@@ -171,8 +171,8 @@ fun ArTerrainTable(
     var arFailed by remember { mutableStateOf(false) }
     val labels = linkPanelText(contourUnits)
     val layer = imagery.firstOrNull()
-    val layers = TerrainLayers(layer, buildings, contourUnits, route)
-    val built by rememberTableBuild(nodes, layers, buildDispatcher, terrainRegions)
+    val layers = TerrainLayers(layer, buildings, contourUnits)
+    val built by rememberTableBuild(nodes, layers, route, buildDispatcher, terrainRegions)
     Box(
         modifier.fillMaxSize().background(Color.Black).pointerInput(Unit) {
             // Own the whole overlay, including when there is no AR view to handle the gesture.
@@ -221,6 +221,7 @@ fun ArTerrainTable(
 private fun rememberTableBuild(
     nodes: List<SpatialNodeSnapshot>,
     layers: TerrainLayers,
+    route: TerrainRoute?,
     buildDispatcher: CoroutineDispatcher,
     terrainRegions: suspend () -> List<RegionTerrain>,
 ): State<TableBuild> {
@@ -243,13 +244,12 @@ private fun rememberTableBuild(
                     val terrain =
                         buildTerrain(
                             shown,
-                            nodes,
-                            TerrainLayers(layers.imagery, raised, layers.contours, layers.route),
+                            TerrainLayers(layers.imagery, raised, layers.contours),
                             http,
                             TerrainCache(),
                             regions,
                         )
-                    TableBuild.Ready(tableParts(terrain, nodeMarkers(terrain.geometry, nodes, shown)))
+                    TableBuild.Ready(tableParts(terrain, nodeLayers(terrain.geometry, nodes, shown, route)))
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -565,20 +565,20 @@ internal class TableParts(
     val markers: Map<Long, NodeMarker>,
 )
 
-internal fun tableParts(built: BuiltTerrain, markers: List<NodeMarker>): TableParts {
+internal fun tableParts(built: BuiltTerrain, nodes: NodeLayers): TableParts {
     val white = whitePng()
     val ground =
         built.image?.let { terrainGlb(built.terrain, it, "image/jpeg") }
             ?: terrainGlb(built.terrain, white, "image/png")
     val layers =
-        listOfNotNull(built.skirt, built.bezel, built.markers, built.buildings, built.contours).map {
+        listOfNotNull(built.skirt, built.bezel, nodes.mesh, built.buildings, built.contours).map {
             terrainGlb(it, white, "image/png")
         }
     val quad = chipMeshData()
     // Wider than on Android XR, where the table is an arm's length away: a phone looks at it from further off.
     val chipWidth = quad.positions[3] * 2 * PHONE_CHIP_SCALE
     val chips =
-        built.chips.map { chip ->
+        nodes.chips.map { chip ->
             val png = ChipImage.draw(chip.name, chip.color)
             ArChip(
                 chip.id,
@@ -586,7 +586,7 @@ internal fun tableParts(built: BuiltTerrain, markers: List<NodeMarker>): TablePa
                 floatArrayOf(chip.at.x, chip.at.y, chip.at.z),
             )
         }
-    val paths = built.links.values.take(MAX_LINK_COMETS) + built.routes
+    val paths = nodes.links.values.take(MAX_LINK_COMETS) + nodes.routes
     val cometModels =
         paths.map { it.color }.distinct().associateWith { terrainGlb(cometMeshData(it), white, "image/png") }
     return TableParts(
@@ -595,11 +595,11 @@ internal fun tableParts(built: BuiltTerrain, markers: List<NodeMarker>): TablePa
         chipWidth = chipWidth,
         chipLift = quad.positions[7] * (PHONE_CHIP_SCALE - 1),
         cometModels = cometModels,
-        links = built.links.entries.take(MAX_LINK_COMETS).associate { it.key to it.value },
-        routes = built.routes,
+        links = nodes.links.entries.take(MAX_LINK_COMETS).associate { it.key to it.value },
+        routes = nodes.routes,
         flat = built.flat,
         geometry = built.geometry,
-        markers = markers.associateBy { it.node.id },
+        markers = nodes.markers.associateBy { it.node.id },
     )
 }
 

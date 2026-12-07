@@ -55,6 +55,35 @@ internal fun nearestChip(distances: List<Pair<Long, Float>>, picked: List<Long>,
     .minWithOrNull(compareBy<Pair<Long, Float>> { it.second }.thenBy { it.first in picked })
     ?.first
 
+/**
+ * What the mesh's nodes put on the table, apart from the ground they stand on: a pin for each, its chip, the way a
+ * comet flies in from each one the radio hears and along each way of the trace route.
+ */
+internal class NodeLayers(
+    val markers: List<NodeMarker>,
+    val mesh: TerrainMeshData?,
+    val chips: List<TerrainChip>,
+    val links: Map<Long, CometPath>,
+    val routes: List<CometPath>,
+)
+
+/** The node layers for the nodes inside [circle], standing on [geometry]'s ground, with [route] over them. */
+internal fun nodeLayers(
+    geometry: SpatialTerrainGeometry,
+    nodes: List<SpatialNodeSnapshot>,
+    circle: SpatialCircle,
+    route: TerrainRoute?,
+): NodeLayers {
+    val markers = nodeMarkers(geometry, nodes, circle)
+    return NodeLayers(
+        markers = markers,
+        mesh = markerMeshData(markers, route),
+        chips = terrainChips(markers),
+        links = linkPaths(markers),
+        routes = routePaths(markers, route),
+    )
+}
+
 /** The nodes inside [circle], standing on [geometry]'s ground. */
 internal fun nodeMarkers(
     geometry: SpatialTerrainGeometry,
