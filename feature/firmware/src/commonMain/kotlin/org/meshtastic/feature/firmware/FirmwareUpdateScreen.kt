@@ -101,6 +101,7 @@ import org.meshtastic.core.model.FirmwareReleaseType
 import org.meshtastic.core.model.heroImageFile
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.UiText
+import org.meshtastic.core.resources.advanced
 import org.meshtastic.core.resources.back
 import org.meshtastic.core.resources.cancel
 import org.meshtastic.core.resources.dont_show_again_for_device
@@ -117,6 +118,7 @@ import org.meshtastic.core.resources.firmware_maintenance_upgrade_confirm_title
 import org.meshtastic.core.resources.firmware_recovery_button
 import org.meshtastic.core.resources.firmware_recovery_explanation
 import org.meshtastic.core.resources.firmware_update_alpha
+import org.meshtastic.core.resources.firmware_update_architecture
 import org.meshtastic.core.resources.firmware_update_bootloader_installed
 import org.meshtastic.core.resources.firmware_update_bootloader_latest
 import org.meshtastic.core.resources.firmware_update_bootloader_older_than
@@ -130,12 +132,10 @@ import org.meshtastic.core.resources.firmware_update_checklist_wifi
 import org.meshtastic.core.resources.firmware_update_confirm_file_button
 import org.meshtastic.core.resources.firmware_update_confirm_file_message
 import org.meshtastic.core.resources.firmware_update_confirm_file_title
-import org.meshtastic.core.resources.firmware_update_currently_installed
 import org.meshtastic.core.resources.firmware_update_details
 import org.meshtastic.core.resources.firmware_update_device
 import org.meshtastic.core.resources.firmware_update_done
 import org.meshtastic.core.resources.firmware_update_keep_going
-import org.meshtastic.core.resources.firmware_update_latest
 import org.meshtastic.core.resources.firmware_update_local_file
 import org.meshtastic.core.resources.firmware_update_needs_pin_text
 import org.meshtastic.core.resources.firmware_update_needs_pin_title
@@ -145,6 +145,7 @@ import org.meshtastic.core.resources.firmware_update_not_in_update_mode_title
 import org.meshtastic.core.resources.firmware_update_rak4631_bootloader_hint
 import org.meshtastic.core.resources.firmware_update_release_notes
 import org.meshtastic.core.resources.firmware_update_restarts_note
+import org.meshtastic.core.resources.firmware_update_running
 import org.meshtastic.core.resources.firmware_update_select_file
 import org.meshtastic.core.resources.firmware_update_slow_bootloader_hint
 import org.meshtastic.core.resources.firmware_update_source_local
@@ -156,12 +157,13 @@ import org.meshtastic.core.resources.firmware_update_success_wiped
 import org.meshtastic.core.resources.firmware_update_target
 import org.meshtastic.core.resources.firmware_update_title
 import org.meshtastic.core.resources.firmware_update_try_again
-import org.meshtastic.core.resources.firmware_update_unknown_release
 import org.meshtastic.core.resources.firmware_update_unsupported_in_browser
 import org.meshtastic.core.resources.firmware_update_unsupported_transport
+import org.meshtastic.core.resources.firmware_update_up_to_date
 import org.meshtastic.core.resources.firmware_update_update
 import org.meshtastic.core.resources.firmware_update_usb_bootloader_warning
 import org.meshtastic.core.resources.firmware_update_verification_failed
+import org.meshtastic.core.resources.firmware_update_version_available
 import org.meshtastic.core.resources.firmware_update_wipe_ble_detail
 import org.meshtastic.core.resources.firmware_update_wipe_confirm_button
 import org.meshtastic.core.resources.firmware_update_wipe_confirm_title
@@ -442,20 +444,21 @@ private fun FirmwareUpdateScaffold(
                             state is FirmwareUpdateState.Checking
                         ) &&
                         (state as? FirmwareUpdateState.Ready)?.isRecovery != true
-                AnimatedVisibility(visible = showReleaseSelector) {
-                    Column {
-                        ReleaseTypeSelector(selectedReleaseType, actions.onReleaseTypeSelect)
-                        Spacer(Modifier.height(16.dp))
-                    }
-                }
                 DeviceInfoCard(
                     deviceHardware = deviceHardware,
                     release = selectedRelease,
                     currentFirmwareVersion = currentVersion,
                     selectedReleaseType = selectedReleaseType,
                     bootloader = (state as? FirmwareUpdateState.Ready)?.bootloader,
+                    showUpdateStatus = showReleaseSelector,
                 )
                 Spacer(Modifier.height(16.dp))
+                AnimatedVisibility(visible = showReleaseSelector) {
+                    Column {
+                        ReleaseTypeSelector(selectedReleaseType, actions.onReleaseTypeSelect)
+                        Spacer(Modifier.height(16.dp))
+                    }
+                }
             }
 
             Box(contentAlignment = Alignment.TopCenter) {
@@ -1003,7 +1006,8 @@ private fun DeviceHardwareImage(deviceHardware: DeviceHardware, modifier: Modifi
     AsyncImage(
         model = ImageRequest.Builder(LocalPlatformContext.current).data(imageUrl).crossfade(true).build(),
         contentScale = ContentScale.Fit,
-        contentDescription = deviceHardware.displayName,
+        // The card names the radio right below the picture.
+        contentDescription = null,
         placeholder = fallbackPainter,
         error = fallbackPainter,
         fallback = fallbackPainter,
@@ -1035,53 +1039,103 @@ internal fun DeviceInfoCard(
     currentFirmwareVersion: String? = null,
     selectedReleaseType: FirmwareReleaseType = FirmwareReleaseType.STABLE,
     bootloader: BootloaderStatus? = null,
+    showUpdateStatus: Boolean = true,
 ) {
-    val target = deviceHardware.hwModelSlug.ifEmpty { deviceHardware.platformioTarget }
-
     ElevatedCard(modifier = Modifier.fillMaxWidth().animateContentSize()) {
-        Column(modifier = Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                DeviceHardwareImage(deviceHardware, Modifier.size(80.dp))
-
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            DeviceHardwareImage(deviceHardware, Modifier.size(96.dp))
+            Spacer(Modifier.height(12.dp))
+            Text(
+                text = deviceHardware.displayName,
+                modifier = Modifier.semantics { heading() },
+                style = MaterialTheme.typography.titleLarge,
+                textAlign = TextAlign.Center,
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text =
+                stringResource(
+                    Res.string.firmware_update_running,
+                    currentFirmwareVersion?.takeIf { it.isNotBlank() } ?: stringResource(Res.string.unknown),
+                ),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+            // The running version is read before an update and not after, so the status would go stale once one starts.
+            val status = radioUpdateStatus(currentFirmwareVersion, release, selectedReleaseType)
+            if (showUpdateStatus && status != null) {
+                Spacer(Modifier.height(4.dp))
                 Text(
-                    stringResource(Res.string.firmware_update_device, deviceHardware.displayName),
-                    style = MaterialTheme.typography.headlineSmall,
+                    text =
+                    when (status) {
+                        RadioUpdateStatus.UpToDate -> stringResource(Res.string.firmware_update_up_to_date)
+
+                        is RadioUpdateStatus.Available ->
+                            stringResource(Res.string.firmware_update_version_available, status.version)
+
+                        RadioUpdateStatus.LocalFile -> stringResource(Res.string.firmware_update_source_local)
+                    },
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.primary,
                     textAlign = TextAlign.Center,
                 )
             }
-            Spacer(Modifier.height(8.dp))
-            Text(
-                stringResource(Res.string.firmware_update_target, target),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(4.dp))
-            val currentVersionString =
-                stringResource(
-                    Res.string.firmware_update_currently_installed,
-                    currentFirmwareVersion?.takeIf { it.isNotBlank() }
-                        ?: stringResource(Res.string.firmware_update_unknown_release),
-                )
-            Text(modifier = Modifier.fillMaxWidth(), text = currentVersionString)
-            Spacer(Modifier.height(4.dp))
-            val (label, version) =
-                if (selectedReleaseType == FirmwareReleaseType.LOCAL) {
-                    stringResource(Res.string.firmware_update_source_local) to ""
-                } else {
-                    val releaseVersion = release?.title ?: stringResource(Res.string.firmware_update_unknown_release)
-                    stringResource(Res.string.firmware_update_latest, "") to releaseVersion
-                }
-            Text(
-                modifier = Modifier.fillMaxWidth(),
-                text = "$label$version",
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.primary,
-            )
             bootloader?.let { BootloaderVersionLines(it) }
+            AdvancedDetails(deviceHardware)
+        }
+    }
+}
+
+/** PlatformIO target and architecture, closed by default: support asks for them, nobody else needs them. */
+@Composable
+private fun AdvancedDetails(deviceHardware: DeviceHardware) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    Column(modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+        TextButton(
+            onClick = { expanded = !expanded },
+            modifier =
+            Modifier.align(Alignment.CenterHorizontally).semantics {
+                if (expanded) {
+                    collapse {
+                        expanded = false
+                        true
+                    }
+                } else {
+                    expand {
+                        expanded = true
+                        true
+                    }
+                }
+            },
+        ) {
+            Text(stringResource(Res.string.advanced))
+            Spacer(Modifier.width(4.dp))
+            Icon(
+                if (expanded) MeshtasticIcons.ExpandLess else MeshtasticIcons.ExpandMore,
+                contentDescription = null,
+            )
+        }
+        AnimatedVisibility(visible = expanded) {
+            SelectionContainer {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    listOf(
+                        Res.string.firmware_update_target to deviceHardware.platformioTarget,
+                        Res.string.firmware_update_architecture to deviceHardware.architecture,
+                    )
+                        .filter { (_, value) -> value.isNotBlank() }
+                        .forEach { (label, value) ->
+                            Text(
+                                text = stringResource(label, value),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                }
+            }
         }
     }
 }

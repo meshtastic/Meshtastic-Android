@@ -16,6 +16,8 @@
  */
 package org.meshtastic.feature.firmware
 
+import org.meshtastic.core.model.FirmwareRelease
+import org.meshtastic.core.model.FirmwareReleaseType
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.UiText
 import org.meshtastic.core.resources.firmware_update_stage_preparing
@@ -122,5 +124,49 @@ class FirmwareUpdateStateTest {
             FirmwareUpdateState.Success(verified = false).toUpdateProgress(),
         )
         assertEquals(null, FirmwareUpdateState.Success(verified = true).toUpdateProgress())
+    }
+
+    private val release = FirmwareRelease(id = "v2.7.15.567b8ea", title = "Meshtastic Firmware 2.7.15.567b8ea")
+
+    private fun status(current: String?, release: FirmwareRelease? = this.release) =
+        radioUpdateStatus(current, release, FirmwareReleaseType.STABLE)
+
+    @Test
+    fun `a radio behind the selected release is offered that version`() {
+        assertEquals(RadioUpdateStatus.Available("2.7.15"), status("2.7.14.d8b1b0e"))
+    }
+
+    @Test
+    fun `a radio on the same build or a newer version is up to date`() {
+        assertEquals(RadioUpdateStatus.UpToDate, status("2.7.15.567b8ea"))
+        assertEquals(RadioUpdateStatus.UpToDate, status("2.8.0.a1b2c3d"))
+    }
+
+    @Test
+    fun `a radio whose version has no build hash is up to date on that version`() {
+        assertEquals(RadioUpdateStatus.UpToDate, status("2.7.15"))
+    }
+
+    @Test
+    fun `another build of the same version is offered by its full id`() {
+        val nightly = FirmwareRelease(id = "v2.7.15.9f00d1e")
+        assertEquals(RadioUpdateStatus.Available("2.7.15.9f00d1e"), status("2.7.15.567b8ea", nightly))
+    }
+
+    @Test
+    fun `a radio whose firmware is unknown is still offered the release`() {
+        assertEquals(RadioUpdateStatus.Available("2.7.15"), status(null))
+    }
+
+    @Test
+    fun `a release id without a version falls back to its title`() {
+        val unparsed = FirmwareRelease(id = "nightly", title = "Nightly")
+        assertEquals(RadioUpdateStatus.Available("Nightly"), status("2.7.14", unparsed))
+    }
+
+    @Test
+    fun `a local file or a release still loading makes no version claim`() {
+        assertEquals(RadioUpdateStatus.LocalFile, radioUpdateStatus("2.7.14", null, FirmwareReleaseType.LOCAL))
+        assertEquals(null, status("2.7.14", release = null))
     }
 }

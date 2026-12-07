@@ -152,6 +152,27 @@ fun SendingStateSample(modifier: Modifier = Modifier) {
 }
 
 @Composable
+fun RadioCardSample(modifier: Modifier = Modifier) {
+    AppTheme {
+        Surface(modifier = modifier) {
+            Column(modifier = Modifier.padding(24.dp)) {
+                DeviceInfoCard(
+                    deviceHardware =
+                    DeviceHardware(
+                        hwModelSlug = "RAK4631",
+                        platformioTarget = "rak4631",
+                        displayName = "RAK4631",
+                        architecture = "nrf52840",
+                    ),
+                    release = FirmwareRelease(id = "v2.7.15.567b8ea", title = "Meshtastic Firmware 2.7.15.567b8ea"),
+                    currentFirmwareVersion = "2.7.14.d8b1b0e",
+                )
+            }
+        }
+    }
+}
+
+@Composable
 fun UsbFirmwareSaveSample(modifier: Modifier = Modifier) {
     AppTheme {
         Surface(modifier = modifier) {
@@ -209,7 +230,7 @@ private fun DeviceInfoCardPreviewContent(bootloader: BootloaderStatus?) {
                 DeviceInfoCard(
                     deviceHardware =
                     DeviceHardware(hwModelSlug = "RAK4631", platformioTarget = "rak4631", displayName = "RAK4631"),
-                    release = FirmwareRelease(title = "2.8.3"),
+                    release = FirmwareRelease(id = "v2.8.3.a1b2c3d", title = "2.8.3"),
                     currentFirmwareVersion = "2.8.3",
                     bootloader = bootloader,
                 )

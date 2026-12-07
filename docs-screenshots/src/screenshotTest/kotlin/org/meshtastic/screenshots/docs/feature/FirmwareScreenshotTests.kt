@@ -22,6 +22,7 @@ import com.android.tools.screenshot.PreviewTest
 import org.meshtastic.feature.firmware.BootloaderReviewSample
 import org.meshtastic.feature.firmware.CheckingStatePreview
 import org.meshtastic.feature.firmware.ErrorStatePreview
+import org.meshtastic.feature.firmware.RadioCardSample
 import org.meshtastic.feature.firmware.SendingStateSample
 import org.meshtastic.feature.firmware.SuccessStatePreview
 import org.meshtastic.feature.firmware.UpdateChecklistSample
@@ -82,4 +83,11 @@ fun ScreenshotFirmwareUsbSteps() {
 @Composable
 fun ScreenshotFirmwareBootloaderReview() {
     BootloaderReviewSample()
+}
+
+@PreviewTest
+@PreviewLightDark
+@Composable
+fun ScreenshotFirmwareRadioCard() {
+    RadioCardSample()
 }

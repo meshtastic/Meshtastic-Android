@@ -814,6 +814,7 @@
     <string name="firmware_recovery_explanation">This device is in bootloader mode from a firmware update that did not finish. Keep it nearby and it will be re-flashed to complete the update.</string>
     <string name="firmware_too_old">Firmware update required.</string>
     <string name="firmware_update_alpha">Alpha</string>
+    <string name="firmware_update_architecture">Architecture: %1$s</string>
     <string name="firmware_update_archive_missing_target">No firmware for %2$s (%3$s) was found in "%1$s".</string>
     <string name="firmware_update_available">Firmware update available</string>
     <string name="firmware_update_battery_low">Battery too low (%1$d%). Please charge your device before updating.</string>
@@ -843,7 +844,6 @@
     <string name="firmware_update_connecting_attempt">Connecting to device (attempt %1$d/%2$d)...</string>
     <string name="firmware_update_context_changed">Device connection changed while confirming. Please reselect the firmware file.</string>
     <string name="firmware_update_copying">Copying the file onto the radio</string>
-    <string name="firmware_update_currently_installed">Currently Installed: %1$s</string>
     <string name="firmware_update_details">Details</string>
     <string name="firmware_update_device">Device: %1$s</string>
     <string name="firmware_update_done">Done</string>
@@ -860,7 +860,6 @@
     <string name="firmware_update_interrupted">The update stopped before it finished. Details shows what the radio or the app reported.</string>
     <string name="firmware_update_invalid_local_file_detail">The selected file "%1$s" does not match %2$s (%3$s). Choose the firmware file for this target.</string>
     <string name="firmware_update_keep_going">Keep going</string>
-    <string name="firmware_update_latest">Update To: %1$s</string>
     <string name="firmware_update_local_file">Local File</string>
     <string name="firmware_update_may_have_no_firmware">%1$s The device may have no firmware until an update finishes. Try again, or update it over USB.</string>
     <string name="firmware_update_method_ble">BLE OTA</string>
@@ -891,6 +890,7 @@
     <string name="firmware_update_restarts_note">Your radio will restart a few times and reconnect when it's done.</string>
     <string name="firmware_update_retrieval_failed">Could not retrieve firmware file.</string>
     <string name="firmware_update_retrying_upload">Device did not respond. Retrying upload (attempt %1$d/%2$d)...</string>
+    <string name="firmware_update_running">Firmware %1$s</string>
     <string name="firmware_update_searching_device">Searching for OTA device on the network...</string>
     <string name="firmware_update_select_file">Select Local File</string>
     <string name="firmware_update_slow_bootloader_hint">Updates are slow on this bootloader. The Meshtastic nRF52 Bootloader makes Bluetooth updates much faster.</string>
@@ -921,10 +921,10 @@
     <string name="firmware_update_try_again">Try again</string>
     <string name="firmware_update_unknown_error">Unknown error</string>
     <string name="firmware_update_unknown_hardware">Unknown hardware model: %1$d</string>
-    <string name="firmware_update_unknown_release">Unknown remote release</string>
     <string name="firmware_update_unsupported_in_browser">In the browser, firmware updates run over USB for nRF52 and RP2040 radios. Update over Bluetooth from the Android or desktop app, and flash ESP32 radios over USB at flasher.meshtastic.org.</string>
     <string name="firmware_update_unsupported_transport">Firmware updates are not supported over this connection for this device. Connect a different way (e.g. Bluetooth) to update.</string>
     <string name="firmware_update_unsupported_update_method">Local firmware files are not supported for this update method.</string>
+    <string name="firmware_update_up_to_date">Up to date</string>
     <string name="firmware_update_update">Update</string>
     <string name="firmware_update_uploading">Uploading firmware...</string>
     <string name="firmware_update_uploading_after_bootloader">Uploading firmware, step 2 of 2...</string>
@@ -932,6 +932,7 @@
     <string name="firmware_update_usb_failed">USB Update failed</string>
     <string name="firmware_update_validating">Validating firmware...</string>
     <string name="firmware_update_verification_failed">Verification timed out. Device did not reconnect in time.</string>
+    <string name="firmware_update_version_available">Version %1$s is available</string>
     <string name="firmware_update_waiting_reboot">Waiting for device to reboot into OTA mode...</string>
     <string name="firmware_update_wipe_ble_detail">Factory-resets the device once the update is verified. All settings and Bluetooth pairing are removed.</string>
     <string name="firmware_update_wipe_confirm_button">Erase and update</string>
