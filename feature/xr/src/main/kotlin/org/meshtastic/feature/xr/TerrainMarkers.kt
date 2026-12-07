@@ -67,18 +67,22 @@ internal class NodeLayers(
     val routes: List<CometPath>,
 )
 
-/** The node layers for the nodes inside [circle], standing on [geometry]'s ground, with [route] over them. */
+/**
+ * The node layers for the nodes inside [circle], standing on [geometry]'s ground, with [route] over them. The nodes in
+ * [keep] have a chip even when they are past the cut.
+ */
 internal fun nodeLayers(
     geometry: SpatialTerrainGeometry,
     nodes: List<SpatialNodeSnapshot>,
     circle: SpatialCircle,
     route: TerrainRoute?,
+    keep: Set<Long> = emptySet(),
 ): NodeLayers {
     val markers = nodeMarkers(geometry, nodes, circle)
     return NodeLayers(
         markers = markers,
         mesh = markerMeshData(markers, route),
-        chips = terrainChips(markers),
+        chips = terrainChips(markers, keep),
         links = linkPaths(markers),
         routes = routePaths(markers, route),
     )
@@ -242,22 +246,24 @@ internal class TerrainChip(val id: Long, val name: String, val color: Rgb, val a
 
 /**
  * The 2D map's node chip for each marker that has a short name, the connected radio, favorites and towers first, at
- * most [MAX_CHIPS]. Each stands upright just above its pin. A chip is an entity of its own, so it can be turned to face
- * the front whichever way the wheel is.
+ * most [MAX_CHIPS], and then the named nodes in [keep] that are past that cut. Each stands upright just above its pin.
+ * A chip is an entity of its own, so it can be turned to face the front whichever way the wheel is.
  */
-internal fun terrainChips(markers: List<NodeMarker>): List<TerrainChip> = markers
-    .filter { it.node.shortName.isNotBlank() }
-    .sortedBy {
-        when {
-            it.node.isConnectedRadio -> 0
-            it.node.isFavorite -> 1
-            it.node.isInfrastructure -> 2
-            it.node.isOnline -> 3
-            else -> 4
-        }
-    }
-    .take(MAX_CHIPS)
-    .map {
+internal fun terrainChips(markers: List<NodeMarker>, keep: Set<Long> = emptySet()): List<TerrainChip> {
+    val named = markers.filter { it.node.shortName.isNotBlank() }
+    val cut =
+        named
+            .sortedBy {
+                when {
+                    it.node.isConnectedRadio -> 0
+                    it.node.isFavorite -> 1
+                    it.node.isInfrastructure -> 2
+                    it.node.isOnline -> 3
+                    else -> 4
+                }
+            }
+            .take(MAX_CHIPS)
+    return (cut + named.filter { it.node.id in keep && it !in cut }).map {
         TerrainChip(
             it.node.id,
             it.node.shortName,
@@ -265,6 +271,17 @@ internal fun terrainChips(markers: List<NodeMarker>): List<TerrainChip> = marker
             Vec3(it.top.x, it.top.y + CHIP_LIFT + CHIP_HALF_HEIGHT, it.top.z),
         )
     }
+}
+
+/** The named nodes among [picked] that have no chip by the usual cut: the ones [terrainChips] must be told to keep. */
+internal fun picksOutsideCut(picked: List<Long>, markers: List<NodeMarker>): Set<Long> {
+    val chipped = terrainChips(markers).map { it.id }.toSet()
+    val named = markers.filter { it.node.shortName.isNotBlank() }.map { it.node.id }.toSet()
+    return picked.filter { it in named && it !in chipped }.toSet()
+}
+
+/** The picks that still have a node on the table: one whose node left is dropped. */
+internal fun livePicks(picked: List<Long>, markerIds: Set<Long>): List<Long> = picked.filter { it in markerIds }
 
 /** One upright quad about its own middle, facing +z, with the whole of an image on it: every chip is this shape. */
 internal fun chipMeshData(): TerrainMeshData {

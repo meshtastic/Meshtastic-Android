@@ -1135,7 +1135,8 @@ private const val CONTROLS_GAP = 0.05f
 private const val MAX_LINK_COMETS = 24
 
 /** How long a changed node layer waits for more changes before it is drawn again. */
-private const val NODE_LAYER_SETTLE_MS = 1_000L
+internal const val NODE_LAYER_SETTLE_MS = 1_000L
+
 private const val TABLE_VOLUME_METERS = 0.8f
 private const val TABLE_GAP_METERS = 0.12f
 private const val DROP_FRACTION = 0.25f
