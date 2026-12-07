@@ -874,9 +874,8 @@
     <string name="firmware_update_not_found_in_release">Could not find firmware for %1$s in release.</string>
     <string name="firmware_update_not_in_update_mode_message">It never showed up in update mode. Bootloaders older than 2.6.0 often restart straight back into the firmware, so update the bootloader over USB, then try again.</string>
     <string name="firmware_update_not_in_update_mode_title">Your radio didn't go into update mode</string>
-    <string name="firmware_update_notification_android">%1$s is installed. Stable %2$s is available. Open Firmware Updates when you're ready.</string>
+    <string name="firmware_update_notification_android">%1$s is installed. Stable %2$s is available.</string>
     <string name="firmware_update_notification_flasher">%1$s is installed. Stable %2$s is available. Open Meshtastic Flasher to update this hardware.</string>
-    <string name="firmware_update_open">Open Firmware Updates</string>
     <string name="firmware_update_open_flasher">Open Meshtastic Flasher</string>
     <string name="firmware_update_ota_failed">OTA update failed: %1$s</string>
     <string name="firmware_update_ota_unsupported_reason">This device's OTA loader rejected the requested update method: %1$s</string>
