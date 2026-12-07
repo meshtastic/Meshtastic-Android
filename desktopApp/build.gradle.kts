@@ -212,6 +212,9 @@ compose.desktop {
             isEnabled.set(true)
             obfuscate.set(false) // Open-source project — obfuscation adds no value
             optimize.set(true)
+            // One jar keeps the Linux jpackage launcher's data under PIPE_BUF: JDK 25/26 launchers read it from a pipe
+            // with one unchecked read() and crash on a short read (JDK-8380085, fixed in JDK 27 only).
+            joinOutputJars.set(true)
             configurationFiles.from(
                 // Isolated Projects forbids reaching into the root project via rootProject.file().
                 isolated.rootProject.projectDirectory.file("config/proguard/shared-rules.pro").asFile,
