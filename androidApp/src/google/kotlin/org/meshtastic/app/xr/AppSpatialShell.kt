@@ -41,11 +41,13 @@ private val terrainImagery: List<TerrainImagery> =
 @Composable
 fun AppSpatialShell(viewModel: SpatialShellViewModel = metroViewModel(), content: @Composable () -> Unit) {
     val snapshots by viewModel.snapshots.collectAsState()
+    val waypoints by viewModel.waypoints.collectAsState()
     val route by viewModel.route.collectAsState()
     val contourUnits by viewModel.contourUnits.collectAsState()
     val frequencyMHz by viewModel.frequencyMHz.collectAsState()
     SpatialShell(
         nodes = snapshots,
+        waypoints = waypoints,
         imagery = terrainImagery,
         buildings = viewModel.buildings,
         route = route,

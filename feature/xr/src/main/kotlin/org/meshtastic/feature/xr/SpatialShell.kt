@@ -67,6 +67,7 @@ import org.meshtastic.feature.map.terrain.RegionTerrain
 import org.meshtastic.feature.map.terrain.spatial.LatLon
 import org.meshtastic.feature.map.terrain.spatial.SpatialNodeSnapshot
 import org.meshtastic.feature.map.terrain.spatial.SpatialSignal
+import org.meshtastic.feature.map.terrain.spatial.SpatialWaypointSnapshot
 
 /**
  * Hosts the app on Android XR. In Full Space the activity's window is the main panel, with an orbiter below it to go
@@ -75,6 +76,7 @@ import org.meshtastic.feature.map.terrain.spatial.SpatialSignal
 @Composable
 fun SpatialShell(
     nodes: List<SpatialNodeSnapshot>,
+    waypoints: List<SpatialWaypointSnapshot>,
     imagery: List<TerrainImagery>,
     buildings: TerrainBuildingSource?,
     route: TerrainRoute?,
@@ -117,6 +119,7 @@ fun SpatialShell(
                 val made = if (openAtLaunch) debugNodes() else null
                 SpatialTerrainMap(
                     made ?: nodes,
+                    waypoints,
                     imagery,
                     buildings,
                     if (made === CITY) CITY_ROUTE else route,
@@ -137,6 +140,7 @@ fun SpatialShell(
                     if (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) debugNodes() else null
                 ArTerrainTable(
                     made ?: nodes,
+                    waypoints,
                     imagery,
                     buildings,
                     if (made === CITY) CITY_ROUTE else route,

@@ -52,6 +52,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -102,8 +104,10 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.close
@@ -117,9 +121,11 @@ import org.meshtastic.core.ui.icon.Close
 import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.feature.map.terrain.RegionTerrain
 import org.meshtastic.feature.map.terrain.spatial.LatLon
+import org.meshtastic.feature.map.terrain.spatial.SpatialCircle
 import org.meshtastic.feature.map.terrain.spatial.SpatialMapArea
 import org.meshtastic.feature.map.terrain.spatial.SpatialNodeSnapshot
 import org.meshtastic.feature.map.terrain.spatial.SpatialTerrainGeometry
+import org.meshtastic.feature.map.terrain.spatial.SpatialWaypointSnapshot
 import org.meshtastic.feature.map.terrain.spatial.SpatialZoom
 import org.meshtastic.feature.map.terrain.spatial.Vec3
 import java.io.ByteArrayOutputStream
@@ -138,6 +144,7 @@ import kotlin.math.sqrt
 @Suppress("LongParameterList")
 fun ArTerrainTable(
     nodes: List<SpatialNodeSnapshot>,
+    waypoints: List<SpatialWaypointSnapshot>,
     imagery: List<TerrainImagery>,
     buildings: TerrainBuildingSource?,
     route: TerrainRoute?,
@@ -171,8 +178,8 @@ fun ArTerrainTable(
     var arFailed by remember { mutableStateOf(false) }
     val labels = linkPanelText(contourUnits)
     val layer = imagery.firstOrNull()
-    val layers = TerrainLayers(layer, buildings, contourUnits, route)
-    val built by rememberTableBuild(nodes, layers, buildDispatcher, terrainRegions)
+    val layers = TerrainLayers(layer, buildings, contourUnits)
+    val built by rememberTableBuild(nodes, waypoints, layers, route, buildDispatcher, terrainRegions)
     Box(
         modifier.fillMaxSize().background(Color.Black).pointerInput(Unit) {
             // Own the whole overlay, including when there is no AR view to handle the gesture.
@@ -181,22 +188,21 @@ fun ArTerrainTable(
             }
         },
     ) {
-        val parts = (built as? TableBuild.Ready)?.parts
-        if (cameraGranted && parts != null && !arFailed) {
-            TableScene(parts, nodes, frequencyMHz, demo, labels, buildDispatcher, onSessionFail = { arFailed = true })
+        val ready = built as? TableBuild.Ready
+        if (cameraGranted && ready != null && !arFailed) {
+            TableScene(
+                ready,
+                nodes,
+                waypoints,
+                route,
+                frequencyMHz,
+                demo,
+                labels,
+                buildDispatcher,
+                onSessionFail = { arFailed = true },
+            )
         }
-        val notice =
-            if (arFailed) {
-                Res.string.xr_ar_unavailable
-            } else {
-                when (val b = built) {
-                    TableBuild.Loading -> Res.string.xr_terrain_loading
-                    TableBuild.Empty -> Res.string.xr_terrain_empty
-                    TableBuild.Failed -> Res.string.xr_terrain_unavailable
-                    is TableBuild.Ready -> if (b.parts.flat) Res.string.xr_terrain_flat else null
-                }
-            }
-        notice?.let { Notice(stringResource(it), Modifier.align(Alignment.Center)) }
+        tableNotice(arFailed, built)?.let { Notice(stringResource(it), Modifier.align(Alignment.Center)) }
         FilledTonalIconButton(
             onClick = onDismiss,
             modifier = Modifier.align(Alignment.TopStart).safeDrawingPadding().padding(12.dp),
@@ -217,10 +223,22 @@ fun ArTerrainTable(
     }
 }
 
+/** What to say over the table, null when there is nothing to. */
+private fun tableNotice(arFailed: Boolean, built: TableBuild): StringResource? = when {
+    arFailed -> Res.string.xr_ar_unavailable
+    built == TableBuild.Loading -> Res.string.xr_terrain_loading
+    built == TableBuild.Empty -> Res.string.xr_terrain_empty
+    built == TableBuild.Failed -> Res.string.xr_terrain_unavailable
+    built is TableBuild.Ready && built.ground.flat -> Res.string.xr_terrain_flat
+    else -> null
+}
+
 @Composable
 private fun rememberTableBuild(
     nodes: List<SpatialNodeSnapshot>,
+    waypoints: List<SpatialWaypointSnapshot>,
     layers: TerrainLayers,
+    route: TerrainRoute?,
     buildDispatcher: CoroutineDispatcher,
     terrainRegions: suspend () -> List<RegionTerrain>,
 ): State<TableBuild> {
@@ -243,13 +261,19 @@ private fun rememberTableBuild(
                     val terrain =
                         buildTerrain(
                             shown,
-                            nodes,
-                            TerrainLayers(layers.imagery, raised, layers.contours, layers.route),
+                            TerrainLayers(layers.imagery, raised, layers.contours),
                             http,
                             TerrainCache(),
                             regions,
                         )
-                    TableBuild.Ready(tableParts(terrain, nodeMarkers(terrain.geometry, nodes, shown)))
+                    val key = nodeLayerKey(nodes, shown)
+                    val pinned = waypointKey(waypoints, shown)
+                    val live = nodeLayers(terrain.geometry, key, shown, route)
+                    val pins = waypointLayer(terrain.geometry, pinned, shown)
+                    TableBuild.Ready(
+                        tableGround(terrain, shown),
+                        tableNodes(live, pins, key, pinned, route, emptySet()),
+                    )
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -267,8 +291,10 @@ private fun rememberTableBuild(
 @Composable
 @Suppress("LongMethod", "CyclomaticComplexMethod")
 private fun TableScene(
-    parts: TableParts,
+    built: TableBuild.Ready,
     nodes: List<SpatialNodeSnapshot>,
+    waypoints: List<SpatialWaypointSnapshot>,
+    route: TerrainRoute?,
     frequencyMHz: Double,
     demo: Boolean,
     labels: LinkPanelText,
@@ -291,26 +317,34 @@ private fun TableScene(
     var surfaceFound by remember { mutableStateOf(false) }
     val placed = anchor != null
     val context = LocalContext.current
+    val ground = built.ground
     // Two chips tapped in turn make a link to check; a third starts a new one.
     var picked by
-        remember(parts) { mutableStateOf(if (picksLinkAtLaunch(context)) defaultLink(parts) else emptyList()) }
+        remember(ground) { mutableStateOf(if (picksLinkAtLaunch(context)) defaultLink(built.nodes) else emptyList()) }
+    val flightRef = remember { FlightRef() }
+    val parts by rememberLiveNodes(ground, built.nodes, nodes, waypoints, route, picked, flightRef, buildDispatcher)
+    val livePicked = remember(picked, parts) { livePicks(picked, parts.markers.keys) }
     val chipNodes = remember(parts) { HashMap<Long, Node>() }
     val autoPlace = remember(context) { opensArTableAtLaunch(context) && Log.isLoggable("MeshArPlace", Log.DEBUG) }
-    val link = remember(parts, picked, labels, frequencyMHz) { linkFor(parts, picked, labels, frequencyMHz) }
+    // Keyed on the two picked nodes as they are drawn, not on the whole layer: a refresh that leaves them alone leaves
+    // the panel alone.
+    val pickedNodes = livePicked.mapNotNull { parts.markers[it]?.node }
+    val link =
+        remember(ground, pickedNodes, labels, frequencyMHz) { linkFor(ground, parts, livePicked, labels, frequencyMHz) }
     val linkInstance =
         remember(modelLoader, link) { link?.glb?.let { modelLoader.createModelInstance(ByteBuffer.wrap(it)) } }
     DisposableEffect(linkInstance) { onDispose { linkInstance?.let { modelLoader.destroyModel(it.model) } } }
     // A long press on the ground stands a relay there that is only being considered, and checks it against every node.
-    var relayAt by remember(parts) { mutableStateOf<LatLon?>(null) }
-    var ground by remember { mutableStateOf<Node?>(null) }
+    var relayAt by remember(ground) { mutableStateOf<LatLon?>(null) }
+    var table by remember { mutableStateOf<Node?>(null) }
     val relayState =
-        remember(parts, relayAt, labels, buildDispatcher, frequencyMHz) { mutableStateOf<TableRelay?>(null) }
+        remember(ground, parts, relayAt, labels, buildDispatcher, frequencyMHz) { mutableStateOf<TableRelay?>(null) }
     LaunchedEffect(relayState) {
         val at = relayAt ?: return@LaunchedEffect
         var builtRelay: TableRelay? = null
         try {
             // Assign inside withContext so cancellation on return cannot orphan the bitmap.
-            withContext(buildDispatcher) { builtRelay = relayFor(parts, at, labels, frequencyMHz) }
+            withContext(buildDispatcher) { builtRelay = relayFor(ground, parts, at, labels, frequencyMHz) }
             relayState.value = builtRelay
             awaitCancellation()
         } finally {
@@ -324,10 +358,20 @@ private fun TableScene(
         remember(modelLoader, relay) { relay?.let { modelLoader.createModelInstance(ByteBuffer.wrap(it.glb)) } }
     DisposableEffect(relayInstance) { onDispose { relayInstance?.let { modelLoader.destroyModel(it.model) } } }
 
-    // Made once per build and destroyed with it: Filament owns these, not the garbage collector.
+    // Made once per build and destroyed with it: Filament owns these, not the garbage collector. The ground's own,
+    // and the node layer's, which a refresh replaces: the new ones are made before the old ones are destroyed.
     val instances =
-        remember(modelLoader, parts) { parts.models.map { modelLoader.createModelInstance(ByteBuffer.wrap(it)) } }
+        remember(modelLoader, ground) { ground.models.map { modelLoader.createModelInstance(ByteBuffer.wrap(it)) } }
+    val markerInstance =
+        remember(modelLoader, parts) { parts.marker?.let { modelLoader.createModelInstance(ByteBuffer.wrap(it)) } }
+    val waypointInstance =
+        remember(modelLoader, parts) {
+            parts.waypointModel?.let { modelLoader.createModelInstance(ByteBuffer.wrap(it)) }
+        }
+    val fenceInstance =
+        remember(modelLoader, parts) { parts.fenceModel?.let { modelLoader.createModelInstance(ByteBuffer.wrap(it)) } }
     val flight = remember(parts) { CometFlight(parts, demo) }
+    SideEffect { flightRef.flight = flight }
     // One instance per comet: an instance is one set of entities, so two comets cannot share it.
     val cometInstances =
         remember(modelLoader, flight) {
@@ -335,13 +379,16 @@ private fun TableScene(
                 modelLoader.createModelInstance(ByteBuffer.wrap(parts.cometModels.getValue(it.colorKey)))
             }
         }
-    DisposableEffect(instances, cometInstances) {
+    DisposableEffect(instances) { onDispose { instances.forEach { modelLoader.destroyModel(it.model) } } }
+    DisposableEffect(markerInstance, waypointInstance, fenceInstance, cometInstances) {
         onDispose {
-            instances.forEach { modelLoader.destroyModel(it.model) }
+            markerInstance?.let { modelLoader.destroyModel(it.model) }
+            waypointInstance?.let { modelLoader.destroyModel(it.model) }
+            fenceInstance?.let { modelLoader.destroyModel(it.model) }
             cometInstances.forEach { modelLoader.destroyModel(it.model) }
         }
     }
-    val heard = remember(parts) { HashMap<Long, Int>() }
+    val heard = remember(ground) { HashMap<Long, Int>() }
     SideEffect {
         for (node in nodes) {
             val before = heard.put(node.id, node.lastHeard)
@@ -389,9 +436,11 @@ private fun TableScene(
             rememberOnGestureListener(
                 onSingleTapConfirmed = { event, _ ->
                     val frame = latestFrame?.takeIf { isTracking } ?: return@rememberOnGestureListener
-                    val chip = if (placed) chipAt(frame, chipNodes, event.x, event.y, viewport, picked) else null
+                    val chip =
+                        if (placed) chipAt(frame, chipNodes, event.x, event.y, viewport, livePicked) else null
                     if (chip != null) {
-                        picked = if (picked.size == 1 && picked[0] != chip) picked + chip else listOf(chip)
+                        picked =
+                            if (livePicked.size == 1 && livePicked[0] != chip) livePicked + chip else listOf(chip)
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         return@rememberOnGestureListener
                     }
@@ -402,9 +451,9 @@ private fun TableScene(
                 },
                 onLongPress = { event, _ ->
                     val frame = latestFrame
-                    val table = ground
-                    if (isTracking && placed && frame != null && table != null) {
-                        groundAt(frame, table, parts.geometry, event.x, event.y, viewport)?.let {
+                    val node = table
+                    if (isTracking && placed && frame != null && node != null) {
+                        groundAt(frame, node, ground.geometry, event.x, event.y, viewport)?.let {
                             relayAt = it
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         }
@@ -439,17 +488,35 @@ private fun TableScene(
                         // The model is a unit square, so its scale is the table's width in meters. It is lifted by
                         // the depth of its skirt, so the plate stands on the surface rather than in it.
                         Node(rotation = Rotation(y = yawDegrees), scale = Scale(tableMeters)) {
-                            Node(position = Position(y = TABLE_LIFT), apply = { ground = this }) {
+                            Node(position = Position(y = TABLE_LIFT), apply = { table = this }) {
                                 instances.forEach { ModelNode(modelInstance = it) }
+                                markerInstance?.let { ModelNode(modelInstance = it) }
+                                waypointInstance?.let { ModelNode(modelInstance = it) }
+                                fenceInstance?.let { ModelNode(modelInstance = it) }
+                                // Display only: not in chipNodes or the markers, so no tap, link or relay reaches them.
+                                // Keyed on the layer too: a refresh makes new chips, whose nodes must be made anew so
+                                // `apply` runs and hands them to the new `chipNodes`.
+                                parts.waypointChips.forEach { chip ->
+                                    key(parts, chip.id) {
+                                        BillboardNode(
+                                            bitmap = chip.bitmap,
+                                            widthMeters = parts.chipWidth,
+                                            position = Position(chip.at[0], chip.at[1] + parts.chipLift, chip.at[2]),
+                                            cameraPositionProvider = { cameraNode.worldPosition },
+                                        )
+                                    }
+                                }
                                 parts.chips.forEach { chip ->
-                                    BillboardNode(
-                                        bitmap = chip.bitmap,
-                                        widthMeters = parts.chipWidth,
-                                        scale = Scale(if (chip.id in picked) PICKED_SCALE else 1f),
-                                        position = Position(chip.at[0], chip.at[1] + parts.chipLift, chip.at[2]),
-                                        cameraPositionProvider = { cameraNode.worldPosition },
-                                        apply = { chipNodes[chip.id] = this },
-                                    )
+                                    key(parts, chip.id) {
+                                        BillboardNode(
+                                            bitmap = chip.bitmap,
+                                            widthMeters = parts.chipWidth,
+                                            scale = Scale(if (chip.id in livePicked) PICKED_SCALE else 1f),
+                                            position = Position(chip.at[0], chip.at[1] + parts.chipLift, chip.at[2]),
+                                            cameraPositionProvider = { cameraNode.worldPosition },
+                                            apply = { chipNodes[chip.id] = this },
+                                        )
+                                    }
                                 }
                                 if (relay != null && relayInstance != null) {
                                     ModelNode(modelInstance = relayInstance)
@@ -541,44 +608,80 @@ private sealed interface TableBuild {
 
     data object Failed : TableBuild
 
-    class Ready(val parts: TableParts) : TableBuild
+    class Ready(val ground: TableGround, val nodes: TableNodes) : TableBuild
 }
 
 /** A node's name over its pin, drawn as the 2D map draws it. */
 internal class ArChip(val id: Long, val bitmap: Bitmap, val at: FloatArray)
 
 /**
- * Everything on the table as glTF, so any renderer that reads it can draw it: the ground with its image, and each
- * vertex-colored layer with a white one, which glTF multiplies away.
+ * The ground of the table as glTF, so any renderer that reads it can draw it: the terrain with its image, and each
+ * vertex-colored layer with a white one, which glTF multiplies away. It stands until the circle or the layers change.
  */
-@Suppress("LongParameterList") // Immutable transfer of the terrain build to the renderer.
-internal class TableParts(
+internal class TableGround(
     val models: List<ByteArray>,
+    val flat: Boolean,
+    val geometry: SpatialTerrainGeometry,
+    val circle: SpatialCircle,
+) {
+    /** One cell of the ground grid in meters: a node moves the table only by more than this. */
+    val cellMeters: Double = cellMeters(geometry)
+}
+
+/**
+ * What the nodes put on the table: their pin layer as glTF, their chips and comets. [key], [route] and [keep] are what
+ * it was drawn from, so a refresh can tell whether it has to be drawn again.
+ */
+@Suppress("LongParameterList") // Immutable transfer of the node build to the renderer.
+internal class TableNodes(
+    val marker: ByteArray?,
     val chips: List<ArChip>,
     val chipWidth: Float,
     val chipLift: Float,
     val cometModels: Map<Rgb, ByteArray>,
     val links: Map<Long, CometPath>,
     val routes: List<CometPath>,
-    val flat: Boolean,
-    val geometry: SpatialTerrainGeometry,
     val markers: Map<Long, NodeMarker>,
+    /** The waypoints' pin layer, and their chips, which are drawn apart from the nodes' and never picked. */
+    val waypointModel: ByteArray?,
+    val waypointChips: List<ArWaypointChip>,
+    /** The geofence outlines, never tappable. */
+    val fenceModel: ByteArray?,
+    val key: List<SpatialNodeSnapshot>,
+    val waypoints: List<SpatialWaypointSnapshot>,
+    val route: TerrainRoute?,
+    val keep: Set<Long>,
 )
 
-internal fun tableParts(built: BuiltTerrain, markers: List<NodeMarker>): TableParts {
+/** A waypoint's icon and name over its pin. */
+internal class ArWaypointChip(val id: Int, val bitmap: Bitmap, val at: FloatArray)
+
+internal fun tableGround(built: BuiltTerrain, circle: SpatialCircle): TableGround {
     val white = whitePng()
     val ground =
         built.image?.let { terrainGlb(built.terrain, it, "image/jpeg") }
             ?: terrainGlb(built.terrain, white, "image/png")
     val layers =
-        listOfNotNull(built.skirt, built.bezel, built.markers, built.buildings, built.contours).map {
+        listOfNotNull(built.skirt, built.bezel, built.buildings, built.contours).map {
             terrainGlb(it, white, "image/png")
         }
+    return TableGround(listOf(ground) + layers, built.flat, built.geometry, circle)
+}
+
+internal fun tableNodes(
+    nodes: NodeLayers,
+    pins: WaypointLayer,
+    key: List<SpatialNodeSnapshot>,
+    waypoints: List<SpatialWaypointSnapshot>,
+    route: TerrainRoute?,
+    keep: Set<Long>,
+): TableNodes {
+    val white = whitePng()
     val quad = chipMeshData()
     // Wider than on Android XR, where the table is an arm's length away: a phone looks at it from further off.
     val chipWidth = quad.positions[3] * 2 * PHONE_CHIP_SCALE
     val chips =
-        built.chips.map { chip ->
+        nodes.chips.map { chip ->
             val png = ChipImage.draw(chip.name, chip.color)
             ArChip(
                 chip.id,
@@ -586,21 +689,105 @@ internal fun tableParts(built: BuiltTerrain, markers: List<NodeMarker>): TablePa
                 floatArrayOf(chip.at.x, chip.at.y, chip.at.z),
             )
         }
-    val paths = built.links.values.take(MAX_LINK_COMETS) + built.routes
+    val paths = nodes.links.values.take(MAX_LINK_COMETS) + nodes.routes
     val cometModels =
         paths.map { it.color }.distinct().associateWith { terrainGlb(cometMeshData(it), white, "image/png") }
-    return TableParts(
-        models = listOf(ground) + layers,
+    return TableNodes(
+        marker = nodes.mesh?.let { terrainGlb(it, white, "image/png") },
         chips = chips,
         chipWidth = chipWidth,
         chipLift = quad.positions[7] * (PHONE_CHIP_SCALE - 1),
         cometModels = cometModels,
-        links = built.links.entries.take(MAX_LINK_COMETS).associate { it.key to it.value },
-        routes = built.routes,
-        flat = built.flat,
-        geometry = built.geometry,
-        markers = markers.associateBy { it.node.id },
+        links = nodes.links.entries.take(MAX_LINK_COMETS).associate { it.key to it.value },
+        routes = nodes.routes,
+        markers = nodes.markers.associateBy { it.node.id },
+        waypointModel = pins.mesh?.let { terrainGlb(it, white, "image/png") },
+        fenceModel = pins.fences?.let { terrainGlb(it, white, "image/png") },
+        waypointChips =
+        pins.chips.map { chip ->
+            val png = ChipImage.draw(chip.label, WAYPOINT_COLOR)
+            ArWaypointChip(
+                chip.id,
+                BitmapFactory.decodeByteArray(png, 0, png.size),
+                floatArrayOf(chip.at.x, chip.at.y, chip.at.z),
+            )
+        },
+        key = key,
+        waypoints = waypoints,
+        route = route,
+        keep = keep,
     )
+}
+
+/** The comet flight of the node layer on the table now, for a refresh to wait on. */
+private class FlightRef {
+    var flight: CometFlight? = null
+}
+
+/** What the node layer is to show: the nodes in view, the trace route over them, and the picks past the chip cut. */
+private data class WantedNodes(
+    val key: List<SpatialNodeSnapshot>,
+    val waypoints: List<SpatialWaypointSnapshot>,
+    val route: TerrainRoute?,
+    val picked: List<Long>,
+) {
+    fun differsFrom(drawn: TableNodes, keep: Set<Long>, cellMeters: Double) = route != drawn.route ||
+        keep != drawn.keep ||
+        waypoints != drawn.waypoints ||
+        layersStale(drawn.key, key, cellMeters)
+}
+
+/**
+ * The node layer of the table, [first] until what [nodes] and [route] say is drawn changes, then a new one: after
+ * [NODE_LAYER_SETTLE_MS] and a gap between comets, so a stream of updates is one redraw and no comet is cut short. A
+ * pick past the chip cut keeps its chip. The ground is not touched.
+ */
+@Composable
+@Suppress("LongParameterList")
+private fun rememberLiveNodes(
+    ground: TableGround,
+    first: TableNodes,
+    nodes: List<SpatialNodeSnapshot>,
+    waypoints: List<SpatialWaypointSnapshot>,
+    route: TerrainRoute?,
+    picked: List<Long>,
+    flightRef: FlightRef,
+    buildDispatcher: CoroutineDispatcher,
+): State<TableNodes> {
+    val key = remember(nodes, ground) { nodeLayerKey(nodes, ground.circle) }
+    val pinned = remember(waypoints, ground) { waypointKey(waypoints, ground.circle) }
+    // The latest of what is wanted, read again after each wait.
+    val wanted by rememberUpdatedState(WantedNodes(key, pinned, route, picked))
+    return produceState(first, ground, first) {
+        snapshotFlow { wanted }
+            .collect { latest ->
+                // Read from the markers the new layer draws: a pick it pushes past the cut keeps its chip.
+                val keepOf = { w: WantedNodes ->
+                    picksOutsideCut(w.picked, nodeMarkers(ground.geometry, w.key, ground.circle))
+                }
+                if (!latest.differsFrom(value, keepOf(latest), ground.cellMeters)) return@collect
+                delay(NODE_LAYER_SETTLE_MS)
+                val target = wanted
+                val keep = keepOf(target)
+                if (!target.differsFrom(value, keep, ground.cellMeters)) return@collect
+                val built =
+                    withContext(buildDispatcher) {
+                        val layers = nodeLayers(ground.geometry, target.key, ground.circle, target.route, keep)
+                        val pins = waypointLayer(ground.geometry, target.waypoints, ground.circle)
+                        tableNodes(layers, pins, target.key, target.waypoints, target.route, keep)
+                    }
+                // The last suspension before the swap, so a comet sent while the layer was built lands first.
+                val flight = flightRef.flight
+                var last = 0L
+                awaitNoFlight({ flight?.isFlying == true }, flight?.longestFlight ?: 0.0) {
+                    val now = withFrameNanos { it }
+                    val dt = if (last == 0L) 0.0 else (now - last) / NANOS_PER_SECOND
+                    last = now
+                    dt
+                }
+                value = built
+            }
+    }
 }
 
 /** One white pixel: the image a vertex-colored layer is drawn with, since [terrainGlb] always drapes one. */
@@ -649,11 +836,18 @@ private class ArComet(val path: CometPath) {
  * The comets of [TerrainComets], timed by ARCore's frames: one flies in along a node's link each time the radio hears
  * it, a trace route's pair take turns, and with [demo] each link sends one in turn, as for made-up nodes.
  */
-private class CometFlight(parts: TableParts, private val demo: Boolean) {
+private class CometFlight(parts: TableNodes, private val demo: Boolean) {
     private val enabled = ValueAnimator.areAnimatorsEnabled()
     private val links = parts.links.mapValues { ArComet(it.value) }
     private val route = parts.routes.map(::ArComet)
     val comets: List<ArComet> = if (enabled) links.values + route else emptyList()
+
+    /** Whether any comet is in the air. */
+    val isFlying: Boolean
+        get() = comets.any { it.isFlying }
+
+    /** Seconds the longest of the comets takes to land. */
+    val longestFlight: Double = comets.maxOfOrNull { it.path.duration } ?: 0.0
     private var last = 0L
     private var resting = 0.0
     private var next = 0
@@ -719,11 +913,17 @@ fun opensArTableAtLaunch(context: Context): Boolean =
 /** A link being checked: its rod on the ground, its side view over the middle. */
 private class TableLink(val glb: ByteArray?, val panel: Bitmap, val above: Vec3)
 
-private fun linkFor(parts: TableParts, picked: List<Long>, labels: LinkPanelText, frequencyMHz: Double): TableLink? {
+private fun linkFor(
+    ground: TableGround,
+    parts: TableNodes,
+    picked: List<Long>,
+    labels: LinkPanelText,
+    frequencyMHz: Double,
+): TableLink? {
     val markers = picked.mapNotNull(parts.markers::get)
     if (picked.size != 2 || markers.size != 2) return null
     val (a, b) = markers
-    val profile = linkProfile(parts.geometry, a.node.coordinate, b.node.coordinate, mastOf(a), mastOf(b), frequencyMHz)
+    val profile = linkProfile(ground.geometry, a.node.coordinate, b.node.coordinate, mastOf(a), mastOf(b), frequencyMHz)
     val glb = linkMeshData(profile)?.let { terrainGlb(it, whitePng(), "image/png") }
     val panel = LinkPanel.draw(a.node.shortName, b.node.shortName, profile, labels)
     val above = Vec3((a.top.x + b.top.x) / 2, max(a.top.y, b.top.y) + PANEL_LIFT, (a.top.z + b.top.z) / 2)
@@ -733,10 +933,16 @@ private fun linkFor(parts: TableParts, picked: List<Long>, labels: LinkPanelText
 /** A relay being considered: its mast and links, and its card above it. */
 private class TableRelay(val glb: ByteArray, val panel: Bitmap, val above: Vec3)
 
-private suspend fun relayFor(parts: TableParts, at: LatLon, labels: LinkPanelText, frequencyMHz: Double): TableRelay {
+private suspend fun relayFor(
+    ground: TableGround,
+    parts: TableNodes,
+    at: LatLon,
+    labels: LinkPanelText,
+    frequencyMHz: Double,
+): TableRelay {
     val context = currentCoroutineContext()
     val plan =
-        relayPlan(parts.geometry, parts.markers.values, at, RELAY_MAST_METERS, frequencyMHz) {
+        relayPlan(ground.geometry, parts.markers.values, at, RELAY_MAST_METERS, frequencyMHz) {
             context.ensureActive()
             mastOf(it)
         }
@@ -788,7 +994,7 @@ private fun groundAt(
 private fun mastOf(marker: NodeMarker): Double = if (marker.node.isInfrastructure) TOWER_MAST_METERS else MAST_METERS
 
 /** The connected radio and the node farthest from it: the link the debug switch below starts with. */
-private fun defaultLink(parts: TableParts): List<Long> {
+private fun defaultLink(parts: TableNodes): List<Long> {
     val own = parts.markers.values.firstOrNull { it.node.isConnectedRadio } ?: return emptyList()
     val far =
         parts.markers.values

@@ -80,6 +80,34 @@ class TerrainChipsTest {
     }
 
     @Test
+    fun `a picked node past the cut still gets a chip and one inside it gets no second`() {
+        val markers = List(40) { marker(it + 1L) }
+
+        val plain = terrainChips(markers)
+        assertTrue(40L !in plain.map { it.id }, "node 40 is past the cut of 18")
+        val kept = terrainChips(markers, keep = setOf(40L, 1L))
+
+        assertEquals(19, kept.size)
+        assertEquals(1, kept.count { it.id == 40L })
+        assertEquals(1, kept.count { it.id == 1L })
+        assertEquals(markers[39].top.x, kept.single { it.id == 40L }.at.x)
+    }
+
+    @Test
+    fun `picks past the cut are those with a name and no chip by the usual cut`() {
+        val markers = List(40) { marker(it + 1L) } + marker(41, name = "")
+
+        assertEquals(setOf(40L), picksOutsideCut(listOf(1L, 40L, 41L, 99L), markers))
+        assertTrue(picksOutsideCut(listOf(1L), markers).isEmpty(), "inside the cut needs no keeping")
+    }
+
+    @Test
+    fun `a pick whose node has left the table is dropped`() {
+        assertEquals(listOf(2L), livePicks(listOf(1L, 2L), setOf(2L, 3L)))
+        assertTrue(livePicks(listOf(1L), emptySet()).isEmpty())
+    }
+
+    @Test
     fun `a chip's quad stands upright about its middle and faces the front`() {
         val quad = chipMeshData()
 

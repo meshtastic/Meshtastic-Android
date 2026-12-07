@@ -57,6 +57,22 @@ data class SpatialNodeSnapshot(
         get() = !isConnectedRadio && hopsAway == 0 && !viaMqtt && isOnline
 }
 
+/**
+ * What the spatial map needs to know about one waypoint, which it only shows: never a node to link or relay to.
+ *
+ * @param icon the waypoint's emoji, as the 2D map shows it
+ * @param fenceRadiusMeters the radius of a circular geofence, null when it has none
+ * @param fenceBox the box of a rectangular geofence, null when it has none
+ */
+data class SpatialWaypointSnapshot(
+    val id: Int,
+    val coordinate: LatLon,
+    val name: String,
+    val icon: String,
+    val fenceRadiusMeters: Int? = null,
+    val fenceBox: GeoBounds? = null,
+)
+
 /** A downloaded offline map region, as the spatial map's coverage checks see it. */
 data class SpatialOfflineRegion(
     val id: String,
