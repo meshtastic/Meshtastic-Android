@@ -2575,14 +2575,25 @@ write_nfc_subtext
 write_nfc_success
 write_nfc_text
 ### XR ###
+xr_ar_unavailable
 xr_full_space
 xr_home_space
+xr_link_blocked
+xr_link_clear
+xr_link_details
+xr_link_marginal
+xr_link_title
+xr_link_unknown
+xr_relay_details
+xr_relay_title
+xr_table_gestures
 xr_terrain_buildings
 xr_terrain_empty
 xr_terrain_flat
 xr_terrain_layer_elevation
 xr_terrain_loading
 xr_terrain_map
+xr_terrain_on_desk
 xr_terrain_unavailable
 xr_terrain_zoom
 you

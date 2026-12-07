@@ -198,11 +198,13 @@ import org.meshtastic.core.resources.speed_mph
 import org.meshtastic.core.resources.timestamp
 import org.meshtastic.core.resources.track_point
 import org.meshtastic.core.resources.unknown
+import org.meshtastic.core.resources.xr_terrain_on_desk
 import org.meshtastic.core.ui.component.NodeChip
 import org.meshtastic.core.ui.component.Quality
 import org.meshtastic.core.ui.icon.Layers
 import org.meshtastic.core.ui.icon.Map
 import org.meshtastic.core.ui.icon.MeshtasticIcons
+import org.meshtastic.core.ui.icon.ViewInAr
 import org.meshtastic.core.ui.theme.TracerouteColors
 import org.meshtastic.core.ui.util.ActiveWhileStarted
 import org.meshtastic.core.ui.util.KeepScreenOn
@@ -260,6 +262,7 @@ import org.meshtastic.feature.map.trackFadeAlpha
 import org.meshtastic.feature.map.trackFadeLevel
 import org.meshtastic.feature.map.trackFadeLevelAlpha
 import org.meshtastic.feature.map.trackRecency
+import org.meshtastic.feature.xr.LocalOpenDeskTable
 import org.meshtastic.proto.BoundingBox
 import org.meshtastic.proto.Position
 import org.meshtastic.proto.Waypoint
@@ -1185,6 +1188,15 @@ fun MapView(
                     contentDescription = stringResource(Res.string.manage_map_layers),
                     onClick = { showLayersBottomSheet = true },
                 )
+                // The mesh's terrain as a table on a real surface, through ARCore: the main map only.
+                val openDeskTable = LocalOpenDeskTable.current
+                if (mode is GoogleMapMode.Main && openDeskTable != null) {
+                    MapButton(
+                        icon = MeshtasticIcons.ViewInAr,
+                        contentDescription = stringResource(Res.string.xr_terrain_on_desk),
+                        onClick = openDeskTable,
+                    )
+                }
             },
             // Hands params to the hosted Site Planner and imports the returned coverage.
             onSitePlannerClick = {

@@ -49,6 +49,12 @@ internal class NodeMarker(val node: SpatialNodeSnapshot, val foot: Vec3) {
         }
 }
 
+/** On a tied tap, prefer an unpicked label so colocated nodes can form a link. */
+internal fun nearestChip(distances: List<Pair<Long, Float>>, picked: List<Long>, reachSquared: Float): Long? = distances
+    .filter { it.second < reachSquared }
+    .minWithOrNull(compareBy<Pair<Long, Float>> { it.second }.thenBy { it.first in picked })
+    ?.first
+
 /** The nodes inside [circle], standing on [geometry]'s ground. */
 internal fun nodeMarkers(
     geometry: SpatialTerrainGeometry,
@@ -203,7 +209,7 @@ private fun rgb(hex: Int) = Rgb((hex shr 16 and 0xFF) / 255f, (hex shr 8 and 0xF
 private fun Int.toRgb() = Rgb(Color.red(this) / 255f, Color.green(this) / 255f, Color.blue(this) / 255f)
 
 /** A node chip: the node's short name and color, and where the middle of the chip stands above its pin. */
-internal class TerrainChip(val name: String, val color: Rgb, val at: Vec3)
+internal class TerrainChip(val id: Long, val name: String, val color: Rgb, val at: Vec3)
 
 /**
  * The 2D map's node chip for each marker that has a short name, the connected radio, favorites and towers first, at
@@ -223,7 +229,12 @@ internal fun terrainChips(markers: List<NodeMarker>): List<TerrainChip> = marker
     }
     .take(MAX_CHIPS)
     .map {
-        TerrainChip(it.node.shortName, it.color, Vec3(it.top.x, it.top.y + CHIP_LIFT + CHIP_HALF_HEIGHT, it.top.z))
+        TerrainChip(
+            it.node.id,
+            it.node.shortName,
+            it.color,
+            Vec3(it.top.x, it.top.y + CHIP_LIFT + CHIP_HALF_HEIGHT, it.top.z),
+        )
     }
 
 /** One upright quad about its own middle, facing +z, with the whole of an image on it: every chip is this shape. */

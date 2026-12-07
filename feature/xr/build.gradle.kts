@@ -27,6 +27,7 @@ android {
 }
 
 dependencies {
+    implementation(projects.core.model)
     implementation(projects.core.common)
     implementation(projects.core.network)
     implementation(projects.core.repository)
@@ -50,6 +51,8 @@ dependencies {
     implementation(libs.androidx.xr.compose)
     implementation(libs.androidx.xr.runtime)
     implementation(libs.androidx.xr.scenecore)
+    // The same table on phones: SceneView draws it in ARCore, on a surface the user taps.
+    implementation("io.github.sceneview:arsceneview:${libs.versions.sceneview.get()}")
 
     testImplementation(kotlin("test-junit"))
     testImplementation(libs.ktor.client.mock)

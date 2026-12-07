@@ -48,8 +48,10 @@ import org.meshtastic.feature.map.terrain.spatial.LatLon
 import org.meshtastic.feature.map.terrain.spatial.SpatialNodeSnapshot
 import org.meshtastic.feature.map.terrain.spatial.SpatialSignal
 import org.meshtastic.feature.xr.ContourUnits
+import org.meshtastic.feature.xr.DEFAULT_TERRAIN_FREQUENCY_MHZ
 import org.meshtastic.feature.xr.TerrainBuildingSource
 import org.meshtastic.feature.xr.TerrainRoute
+import org.meshtastic.feature.xr.terrainFrequencyMHz
 import org.meshtastic.proto.Config
 import java.io.File
 
@@ -84,6 +86,13 @@ class SpatialShellViewModel(
     // The node list rates signal against the connected radio's demodulation floor, so the table does too.
     private val snrLimit: Flow<Float> =
         radioConfigRepository.localConfigFlow.map { it.lora.snrLimit }.distinctUntilChanged()
+
+    val frequencyMHz: StateFlow<Double> =
+        combine(radioConfigRepository.localConfigFlow, radioConfigRepository.channelSetFlow) { config, channels ->
+            terrainFrequencyMHz(config.lora, channels)
+        }
+            .distinctUntilChanged()
+            .stateInWhileSubscribed(DEFAULT_TERRAIN_FREQUENCY_MHZ)
 
     val snapshots: StateFlow<List<SpatialNodeSnapshot>> =
         combine(nodeRepository.nodeDBbyNum, nodeRepository.ourNodeInfo, snrLimit) { nodes, ours, snrLimit ->

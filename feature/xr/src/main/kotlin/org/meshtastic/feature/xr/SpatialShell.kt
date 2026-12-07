@@ -16,7 +16,10 @@
  */
 package org.meshtastic.feature.xr
 
+import android.app.Activity
 import android.content.Context
+import android.content.ContextWrapper
+import android.content.pm.ActivityInfo
 import android.content.pm.ApplicationInfo
 import android.util.Log
 import androidx.compose.foundation.layout.Arrangement
@@ -29,12 +32,16 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -44,7 +51,9 @@ import androidx.xr.compose.platform.LocalSpatialCapabilities
 import androidx.xr.compose.spatial.Orbiter
 import androidx.xr.compose.spatial.OrbiterPosition
 import androidx.xr.scenecore.scene
+import com.google.ar.core.ArCoreApk
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.xr_full_space
@@ -70,6 +79,7 @@ fun SpatialShell(
     route: TerrainRoute?,
     contourUnits: ContourUnits,
     buildDispatcher: CoroutineDispatcher,
+    frequencyMHz: Double,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
@@ -84,8 +94,13 @@ fun SpatialShell(
             onDispose {}
         }
     }
+    val tableAvailable by rememberArTableAvailable(context, spatial)
+    var tableShown by rememberSaveable { mutableStateOf(opensArTableAtLaunch(context)) }
     Box(modifier.fillMaxSize()) {
-        content()
+        // Off XR, the map's toolbar opens the table on the camera through this.
+        CompositionLocalProvider(LocalOpenDeskTable provides if (tableAvailable) ({ tableShown = true }) else null) {
+            content()
+        }
         if (spatial) {
             // The main panel keeps its Home Space size; sizing it resizes the window and recreates the activity.
             Orbiter(position = OrbiterPosition.BottomCenter()) {
@@ -112,9 +127,70 @@ fun SpatialShell(
                 inFullSpace = false,
                 modifier = Modifier.align(Alignment.BottomStart).safeDrawingPadding().padding(16.dp),
             )
+            // On a phone the same table stands on a real surface, through the camera.
+            if (tableShown && tableAvailable) {
+                LockOrientationWhileShown()
+                val made =
+                    if (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) debugNodes() else null
+                ArTerrainTable(
+                    made ?: nodes,
+                    imagery,
+                    buildings,
+                    if (made === CITY) CITY_ROUTE else route,
+                    contourUnits,
+                    buildDispatcher,
+                    frequencyMHz = frequencyMHz,
+                    demo = made != null,
+                    onDismiss = { tableShown = false },
+                )
+            }
         }
     }
 }
+
+/**
+ * Whether the table can stand on the camera: off Android XR, on a device ARCore does not rule out. Stays false while
+ * ARCore is still checking the device, and asks again until it knows.
+ */
+@Composable
+private fun rememberArTableAvailable(context: Context, spatial: Boolean): State<Boolean> =
+    produceState(initialValue = false, context, spatial) {
+        if (spatial) return@produceState
+        val arCore = ArCoreApk.getInstance()
+        var availability = arCore.checkAvailability(context)
+        while (availability.isTransient) {
+            delay(ARCORE_RECHECK_MILLIS)
+            availability = arCore.checkAvailability(context)
+        }
+        value = !availability.isUnsupported
+    }
+
+private const val ARCORE_RECHECK_MILLIS = 200L
+
+/** Keeps the AR session on screen when the phone turns, and restores the host's orientation on exit. */
+@Composable
+private fun LockOrientationWhileShown() {
+    val context = LocalContext.current
+    DisposableEffect(context) {
+        val activity = context.findActivity()
+        val previous = activity?.requestedOrientation
+        activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LOCKED
+        onDispose { if (activity != null && previous != null) activity.requestedOrientation = previous }
+    }
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
+
+/**
+ * Opens the terrain table on the camera, for a phone's map toolbar: null on Android XR, where the orbiter's map button
+ * opens it beside the panel, on unsupported ARCore devices, and outside [SpatialShell].
+ */
+@Suppress("CompositionLocalAllowlist") // Platform capability, matching core:ui map providers.
+val LocalOpenDeskTable = staticCompositionLocalOf<(() -> Unit)?> { null }
 
 /** Draws nothing without an XR session, so phones and tablets never see it. */
 @Composable
@@ -140,7 +216,7 @@ internal fun opensMapAtLaunch(context: Context): Boolean =
     context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0 && Log.isLoggable("MeshXrMap", Log.DEBUG)
 
 /** Made-up nodes in place of the mesh, when one of the switches below is set on top of the map hook. */
-private fun debugNodes(): List<SpatialNodeSnapshot>? = when {
+internal fun debugNodes(): List<SpatialNodeSnapshot>? = when {
     Log.isLoggable("MeshXrPeaks", Log.DEBUG) -> PEAKS
     Log.isLoggable("MeshXrCity", Log.DEBUG) -> CITY
     else -> null
@@ -150,7 +226,7 @@ private val GOOD = SpatialSignal.GOOD
 private val BAD = SpatialSignal.BAD
 
 /** `log.tag.MeshXrCity DEBUG`: downtown Seattle, a circle small enough for a downloaded basemap's buildings. */
-private val CITY =
+internal val CITY =
     listOf(
         city(1, 47.6062, -122.3321, "DOWN", 0xFF7886EE).copy(isConnectedRadio = true),
         city(2, 47.6205, -122.3493, "NDL", 0xFFF2C14E).copy(hopsAway = 0, signal = GOOD),
@@ -163,7 +239,7 @@ private fun city(id: Long, latitude: Double, longitude: Double, name: String, co
     SpatialNodeSnapshot(id, LatLon(latitude, longitude), shortName = name, color = color.toInt())
 
 /** A trace route over [CITY]: out by way of NDL to CAPH, and straight back. */
-private val CITY_ROUTE = TerrainRoute(forward = listOf(1, 2, 4), back = listOf(4, 1))
+internal val CITY_ROUTE = TerrainRoute(forward = listOf(1, 2, 4), back = listOf(4, 1))
 
 /** `log.tag.MeshXrPeaks DEBUG`: around Mount Rainier, to check relief, towers and links on ground that has some. */
 private val PEAKS =
