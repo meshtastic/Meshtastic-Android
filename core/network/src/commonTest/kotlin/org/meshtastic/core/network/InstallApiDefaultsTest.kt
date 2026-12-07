@@ -100,6 +100,26 @@ class InstallApiDefaultsTest {
     }
 
     @Test
+    fun aRateLimitedRequestIsRetried() = runTest {
+        var attempts = 0
+        val client =
+            HttpClient(MockEngine) {
+                engine {
+                    addHandler {
+                        if (attempts++ == 0) respond("", HttpStatusCode.TooManyRequests) else respond("{}")
+                    }
+                }
+                installApiDefaults(Json, userAgent = null, logRequests = false)
+                install(HttpRequestRetry) { delayMillis { 0 } }
+            }
+
+        val status = client.use { it.get("resource/deviceHardware").status }
+
+        assertEquals(HttpStatusCode.OK, status)
+        assertEquals(2, attempts)
+    }
+
+    @Test
     fun aRequestThatKeepsTimingOutIsTriedTwice() = runTest {
         var attempts = 0
         val client =

@@ -29,6 +29,7 @@ import io.ktor.client.plugins.logging.LogLevel
 import io.ktor.client.plugins.logging.Logging
 import io.ktor.client.request.header
 import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.Json
@@ -47,10 +48,13 @@ object HttpClientDefaults {
      */
     const val REQUEST_TIMEOUT_MS = 90_000L
 
-    /** Maximum number of automatic retries on server errors (5xx) and transient connection/IO failures. */
+    /** Maximum number of automatic retries on server errors (5xx), rate limiting (429) and transient IO failures. */
     const val MAX_RETRIES = 3
 
-    /** Maximum number of retries after a timeout; each attempt waits out its own [REQUEST_TIMEOUT_MS]. */
+    /**
+     * A timeout is retried only while the request has failed fewer than this many times before, for any reason, so at
+     * most one more attempt than this waits out its own [REQUEST_TIMEOUT_MS].
+     */
     const val MAX_TIMEOUT_RETRIES = 1
 
     /**
@@ -119,12 +123,14 @@ fun HttpClientConfig<*>.installApiDefaults(json: Json, userAgent: String?, logRe
 /**
  * Shared [io.ktor.client.plugins.HttpRequestRetry] policy for every engine.
  *
- * Retries 5xx server errors and transient connection/IO failures (dropped sockets, DNS blips) up to
- * [HttpClientDefaults.MAX_RETRIES] times with exponential backoff; a timeout is retried
- * [HttpClientDefaults.MAX_TIMEOUT_RETRIES] times.
+ * Retries 5xx server errors, 429 rate limiting and transient connection/IO failures (dropped sockets, DNS blips) up to
+ * [HttpClientDefaults.MAX_RETRIES] times with exponential backoff, honoring `Retry-After`. A timeout is retried only
+ * within the first [HttpClientDefaults.MAX_TIMEOUT_RETRIES] attempts, because Ktor counts every kind of retry together.
  */
 fun HttpRequestRetryConfig.configureDefaultRetry() {
-    retryOnServerErrors(maxRetries = HttpClientDefaults.MAX_RETRIES)
+    retryIf(maxRetries = HttpClientDefaults.MAX_RETRIES) { _, response ->
+        response.status.value in SERVER_ERRORS || response.status == HttpStatusCode.TooManyRequests
+    }
     retryOnExceptionIf(maxRetries = HttpClientDefaults.MAX_RETRIES) { _, cause ->
         when {
             cause.isTimeout() -> retryCount <= HttpClientDefaults.MAX_TIMEOUT_RETRIES
@@ -134,6 +140,8 @@ fun HttpRequestRetryConfig.configureDefaultRetry() {
     }
     exponentialDelay()
 }
+
+private val SERVER_ERRORS = 500..599
 
 private fun Throwable.isTimeout(): Boolean = generateSequence(this) { it.cause }
     .any { it is HttpRequestTimeoutException || it is ConnectTimeoutException || it is SocketTimeoutException }
