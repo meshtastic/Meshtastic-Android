@@ -50,6 +50,8 @@ internal class WaypointLayer(
     val markers: List<WaypointMarker>,
     val mesh: TerrainMeshData?,
     val chips: List<WaypointChip>,
+    /** The waypoints' geofence outlines, draped on the ground. */
+    val fences: TerrainMeshData?,
 )
 
 /** The waypoint layer for the waypoints inside [circle], standing on [geometry]'s ground. */
@@ -59,7 +61,12 @@ internal fun waypointLayer(
     circle: SpatialCircle,
 ): WaypointLayer {
     val markers = waypointMarkers(geometry, waypoints, circle)
-    return WaypointLayer(markers, waypointMeshData(markers), waypointChips(markers))
+    return WaypointLayer(
+        markers,
+        waypointMeshData(markers),
+        waypointChips(markers),
+        fenceMeshData(geometry, waypoints, circle),
+    )
 }
 
 /** A stalk and a ball for each pin, shorter than a node's. Null with no waypoints in view. */

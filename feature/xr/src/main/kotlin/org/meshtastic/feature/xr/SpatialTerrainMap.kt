@@ -822,7 +822,7 @@ private fun createNodeLayer(
     yaw: Float,
 ): NodeLayer {
     val material = table.material
-    val meshes = listOfNotNull(nodes.mesh, waypoints.mesh).map { createMesh(session, it) }
+    val meshes = listOfNotNull(nodes.mesh, waypoints.mesh, waypoints.fences).map { createMesh(session, it) }
     val drawn = meshes.map { MeshEntity.create(session, it, listOf(material), 0, Pose.Identity, table.wheel) }
     val against = yawRotation(-yaw)
     val chips = chipModels.map { (chip, model) ->

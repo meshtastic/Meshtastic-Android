@@ -368,6 +368,8 @@ private fun TableScene(
         remember(modelLoader, parts) {
             parts.waypointModel?.let { modelLoader.createModelInstance(ByteBuffer.wrap(it)) }
         }
+    val fenceInstance =
+        remember(modelLoader, parts) { parts.fenceModel?.let { modelLoader.createModelInstance(ByteBuffer.wrap(it)) } }
     val flight = remember(parts) { CometFlight(parts, demo) }
     SideEffect { flightRef.flight = flight }
     // One instance per comet: an instance is one set of entities, so two comets cannot share it.
@@ -378,10 +380,11 @@ private fun TableScene(
             }
         }
     DisposableEffect(instances) { onDispose { instances.forEach { modelLoader.destroyModel(it.model) } } }
-    DisposableEffect(markerInstance, waypointInstance, cometInstances) {
+    DisposableEffect(markerInstance, waypointInstance, fenceInstance, cometInstances) {
         onDispose {
             markerInstance?.let { modelLoader.destroyModel(it.model) }
             waypointInstance?.let { modelLoader.destroyModel(it.model) }
+            fenceInstance?.let { modelLoader.destroyModel(it.model) }
             cometInstances.forEach { modelLoader.destroyModel(it.model) }
         }
     }
@@ -489,6 +492,7 @@ private fun TableScene(
                                 instances.forEach { ModelNode(modelInstance = it) }
                                 markerInstance?.let { ModelNode(modelInstance = it) }
                                 waypointInstance?.let { ModelNode(modelInstance = it) }
+                                fenceInstance?.let { ModelNode(modelInstance = it) }
                                 // Display only: not in chipNodes or the markers, so no tap, link or relay reaches them.
                                 parts.waypointChips.forEach { chip ->
                                     BillboardNode(
@@ -635,6 +639,8 @@ internal class TableNodes(
     /** The waypoints' pin layer, and their chips, which are drawn apart from the nodes' and never picked. */
     val waypointModel: ByteArray?,
     val waypointChips: List<ArWaypointChip>,
+    /** The geofence outlines, never tappable. */
+    val fenceModel: ByteArray?,
     val key: List<SpatialNodeSnapshot>,
     val waypoints: List<SpatialWaypointSnapshot>,
     val route: TerrainRoute?,
@@ -690,6 +696,7 @@ internal fun tableNodes(
         routes = nodes.routes,
         markers = nodes.markers.associateBy { it.node.id },
         waypointModel = pins.mesh?.let { terrainGlb(it, white, "image/png") },
+        fenceModel = pins.fences?.let { terrainGlb(it, white, "image/png") },
         waypointChips =
         pins.chips.map { chip ->
             val png = ChipImage.draw(chip.label, WAYPOINT_COLOR)
