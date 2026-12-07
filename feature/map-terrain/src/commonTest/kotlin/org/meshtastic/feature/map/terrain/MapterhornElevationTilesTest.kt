@@ -21,7 +21,11 @@ import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.engine.mock.respondError
 import io.ktor.http.HttpStatusCode
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runTest
+import okio.ForwardingFileSystem
+import okio.Path
 import okio.Path.Companion.toPath
 import okio.fakefilesystem.FakeFileSystem
 import kotlin.test.Test
@@ -56,6 +60,13 @@ class MapterhornElevationTilesTest {
         },
     )
 
+    private fun elevationTiles(
+        http: HttpClient,
+        store: TerrainTileStore? = null,
+        offline: List<RegionTerrain> = emptyList(),
+        concurrency: Int = 24,
+    ) = MapterhornElevationTiles(http, store, offline, decode, concurrency)
+
     private fun regionHoldingParent(): RegionTerrain {
         val store = TerrainTileStore(FakeFileSystem(), "/region".toPath())
         store.writeTile(TerrainSource.GLOBAL, parent, fetched)
@@ -67,8 +78,8 @@ class MapterhornElevationTilesTest {
         val store = TerrainTileStore(FakeFileSystem(), "/cache".toPath())
         val http = client()
 
-        MapterhornElevationTiles(http, store, decode = decode).tile(12, 655, 1430)
-        val second = MapterhornElevationTiles(http, store, decode = decode).tile(12, 655, 1430)
+        elevationTiles(http, store).tile(12, 655, 1430)
+        val second = elevationTiles(http, store).tile(12, 655, 1430)
 
         assertNotNull(second)
         assertEquals(1, requests)
@@ -79,7 +90,7 @@ class MapterhornElevationTilesTest {
         val store = TerrainTileStore(FakeFileSystem(), "/cache".toPath())
         val http = HttpClient(MockEngine { respondError(HttpStatusCode.NotFound) })
 
-        val tile = MapterhornElevationTiles(http, store, decode = decode).tile(12, 655, 1430)
+        val tile = elevationTiles(http, store).tile(12, 655, 1430)
 
         assertNull(tile)
         assertFalse(store.hasTile(TerrainSource.GLOBAL, parent))
@@ -90,7 +101,7 @@ class MapterhornElevationTilesTest {
         val http = HttpClient(MockEngine { respondError(HttpStatusCode.InternalServerError) })
 
         assertFailsWith<IllegalStateException> {
-            MapterhornElevationTiles(http, store = null, decode = decode).tile(12, 655, 1430)
+            elevationTiles(http).tile(12, 655, 1430)
         }
     }
 
@@ -99,7 +110,7 @@ class MapterhornElevationTilesTest {
         val http = client { error("connection reset") }
 
         assertFailsWith<IllegalStateException> {
-            MapterhornElevationTiles(http, store = null, decode = decode).tile(12, 655, 1430)
+            elevationTiles(http).tile(12, 655, 1430)
         }
         assertEquals(1, requests)
     }
@@ -109,7 +120,7 @@ class MapterhornElevationTilesTest {
         val store = TerrainTileStore(FakeFileSystem(), "/cache".toPath())
         store.writeTile(TerrainSource.GLOBAL, parent, corrupt)
 
-        val tile = MapterhornElevationTiles(client(), store, decode = decode).tile(12, 655, 1430)
+        val tile = elevationTiles(client(), store).tile(12, 655, 1430)
 
         assertNotNull(tile)
         assertEquals(1, requests)
@@ -120,9 +131,7 @@ class MapterhornElevationTilesTest {
     fun aRegionsCoarserTileStandsInWhenTheNetworkIsDown() = runTest {
         val http = client { error("offline") }
 
-        val loaded =
-            MapterhornElevationTiles(http, store = null, offline = listOf(regionHoldingParent()), decode = decode)
-                .tile(child.zoom, child.x, child.y)
+        val loaded = elevationTiles(http, offline = listOf(regionHoldingParent())).tile(child.zoom, child.x, child.y)
 
         assertNotNull(loaded)
         assertTrue(loaded.standIn)
@@ -133,8 +142,7 @@ class MapterhornElevationTilesTest {
     @Test
     fun afterANetworkFailureLaterTilesComeFromTheRegionWithoutAskingTheNetwork() = runTest {
         val http = client { count -> if (count == 1) error("offline") }
-        val tiles =
-            MapterhornElevationTiles(http, store = null, offline = listOf(regionHoldingParent()), decode = decode)
+        val tiles = elevationTiles(http, offline = listOf(regionHoldingParent()))
 
         // Far from the region, so nothing can stand in and the first failure surfaces.
         assertFailsWith<IllegalStateException> { tiles.tile(12, 100, 100) }
@@ -144,5 +152,43 @@ class MapterhornElevationTilesTest {
         assertNotNull(loaded)
         assertTrue(loaded.standIn)
         assertEquals(afterFailure, requests)
+    }
+
+    @Test
+    fun aTileQueuedBehindTheFailingDownloadTakesItsStandInWithoutRequesting() = runTest {
+        val sibling = TileIndex(child.zoom, child.x - 1, child.y)
+        val siblingLookedUp = CompletableDeferred<Unit>()
+        val firstRequest = CompletableDeferred<Unit>()
+        val fail = CompletableDeferred<Unit>()
+        // Signals once the sibling, past the latch check at its start, looks for its exact tile in the region.
+        val watched =
+            object : ForwardingFileSystem(FakeFileSystem()) {
+                override fun onPathParameter(path: Path, functionName: String, parameterName: String): Path {
+                    if (path.segments.containsAll(listOf("13", "${sibling.x}"))) siblingLookedUp.complete(Unit)
+                    return path
+                }
+            }
+        val region =
+            TerrainTileStore(watched, "/region".toPath()).apply { writeTile(TerrainSource.GLOBAL, parent, fetched) }
+        val http =
+            HttpClient(
+                MockEngine {
+                    requests++
+                    firstRequest.complete(Unit)
+                    fail.await()
+                    error("offline")
+                },
+            )
+        val tiles = elevationTiles(http, offline = listOf(RegionTerrain(region, parent.bounds())), concurrency = 1)
+
+        val first = async { tiles.tile(child.zoom, child.x, child.y) }
+        firstRequest.await()
+        val second = async { tiles.tile(sibling.zoom, sibling.x, sibling.y) }
+        siblingLookedUp.await()
+        fail.complete(Unit)
+
+        assertTrue(assertNotNull(first.await()).standIn)
+        assertTrue(assertNotNull(second.await()).standIn)
+        assertEquals(1, requests)
     }
 }

@@ -27,13 +27,21 @@ import kotlin.concurrent.Volatile
  * Network-preferred until a download fails. From then on this instance reads regions' stand-in tiles before trying the
  * network for any further tile, so an offline sweep doesn't pay a timeout per tile.
  */
-class MapterhornElevationTiles(
+class MapterhornElevationTiles
+internal constructor(
     http: HttpClient,
     store: TerrainTileStore?,
-    offline: List<RegionTerrain> = emptyList(),
-    internal val decode: (ByteArray) -> ElevationTile = ::decodeTerrariumTile,
+    offline: List<RegionTerrain>,
+    private val decode: (ByteArray) -> ElevationTile,
+    concurrency: Int,
 ) {
-    private val tiles = MapterhornTiles(http, store, offline)
+    constructor(
+        http: HttpClient,
+        store: TerrainTileStore?,
+        offline: List<RegionTerrain> = emptyList(),
+    ) : this(http, store, offline, ::decodeTerrariumTile, DEFAULT_CONCURRENCY)
+
+    private val tiles = MapterhornTiles(http, store, offline, concurrency)
 
     @Volatile private var networkFailed = false
 
@@ -51,8 +59,11 @@ class MapterhornElevationTiles(
                 return it
             }
         }
+        // Re-asked once a download slot frees: a tile queued before the first failure must not wait out the retries.
+        val standInPossible = tiles.regionCovers(TileIndex(zoom, x, y))
+        val networkAllowed = { !(networkFailed && standInPossible) }
         return try {
-            fetchAndDecode(zoom, x, y)?.let { Loaded(it, standIn = false) }
+            fetchAndDecode(zoom, x, y, networkAllowed)?.let { Loaded(it, standIn = false) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -69,9 +80,10 @@ class MapterhornElevationTiles(
 
     // Null means the endpoint has no tile there, so it must never stand in for a failed decode: a corrupt stored
     // tile gets one fresh download, and bytes that still don't decode fail the estimate.
-    private suspend fun fetchAndDecode(zoom: Int, x: Int, y: Int): ElevationTile? {
-        val stored = tiles.bytes(zoom, x, y) ?: return null
-        return runCatching { decode(stored) }.getOrNull() ?: tiles.bytes(zoom, x, y, fresh = true)?.let { decode(it) }
+    private suspend fun fetchAndDecode(zoom: Int, x: Int, y: Int, networkAllowed: () -> Boolean): ElevationTile? {
+        val stored = tiles.bytes(zoom, x, y, networkAllowed = networkAllowed) ?: return null
+        return runCatching { decode(stored) }.getOrNull()
+            ?: tiles.bytes(zoom, x, y, fresh = true, networkAllowed = networkAllowed)?.let { decode(it) }
     }
 
     /**
@@ -93,5 +105,7 @@ class MapterhornElevationTiles(
     companion object {
         /** Below this one tile spans a continent; the guard never needs to go further. */
         const val MIN_ZOOM = 6
+
+        private const val DEFAULT_CONCURRENCY = 24
     }
 }

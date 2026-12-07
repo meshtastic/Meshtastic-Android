@@ -38,7 +38,7 @@ import org.meshtastic.core.common.util.ioDispatcher
  * the same ground. [offline] are downloaded map regions' terrain, read after [store] and before the network but never
  * written: they belong to their regions.
  */
-class MapterhornTiles(
+internal class MapterhornTiles(
     private val http: HttpClient,
     private val store: TerrainTileStore?,
     private val offline: List<RegionTerrain> = emptyList(),
@@ -48,14 +48,24 @@ class MapterhornTiles(
 
     /**
      * Raw Terrarium WebP for one tile, or null where the endpoint has no data (ocean, out of range). [fresh] skips the
-     * stored copies and overwrites the cached one, for a stored tile that didn't decode.
+     * stored copies and overwrites the cached one, for a stored tile that didn't decode. [networkAllowed] is asked once
+     * a download slot is free, and a false answer throws instead of requesting.
      */
-    suspend fun bytes(zoom: Int, x: Int, y: Int, fresh: Boolean = false): ByteArray? {
+    suspend fun bytes(
+        zoom: Int,
+        x: Int,
+        y: Int,
+        fresh: Boolean = false,
+        networkAllowed: () -> Boolean = { true },
+    ): ByteArray? {
         val tile = TileIndex(zoom, x, y)
         val source = sourceFor(zoom)
         val stored = if (fresh) null else localBytes(zoom, x, y)
-        return stored ?: download(zoom, x, y)?.also { writeLocal(source, tile, it) }
+        return stored ?: download(zoom, x, y, networkAllowed)?.also { writeLocal(source, tile, it) }
     }
+
+    /** Whether any downloaded region was downloaded for ground inside [tile]. */
+    fun regionCovers(tile: TileIndex): Boolean = offline.any { it.bounds.intersects(tile.bounds()) }
 
     /** The tile from local storage or a downloaded region, never the network. */
     suspend fun localBytes(zoom: Int, x: Int, y: Int): ByteArray? {
@@ -83,14 +93,16 @@ class MapterhornTiles(
      * returned null would quietly turn a mountain into sea level, so it throws and the caller surfaces a failed
      * estimate instead.
      */
-    private suspend fun download(zoom: Int, x: Int, y: Int): ByteArray? = gate.withPermit {
-        val response = http.get(MapterhornEndpoints.tileUrl(zoom, x, y))
-        when {
-            response.status.isSuccess() -> response.bodyAsBytes()
-            response.status == HttpStatusCode.NotFound -> null
-            else -> error("terrain tile $zoom/$x/$y: ${response.status}")
+    private suspend fun download(zoom: Int, x: Int, y: Int, networkAllowed: () -> Boolean): ByteArray? =
+        gate.withPermit {
+            check(networkAllowed()) { "terrain tile $zoom/$x/$y: network skipped after an earlier failure" }
+            val response = http.get(MapterhornEndpoints.tileUrl(zoom, x, y))
+            when {
+                response.status.isSuccess() -> response.bodyAsBytes()
+                response.status == HttpStatusCode.NotFound -> null
+                else -> error("terrain tile $zoom/$x/$y: ${response.status}")
+            }
         }
-    }
 
     /** Okio is blocking, so file access goes to IO rather than stalling a compute thread. */
     private suspend fun readLocal(source: TerrainSource, tile: TileIndex): ByteArray? {
