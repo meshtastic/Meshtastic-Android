@@ -38,7 +38,6 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.vectorResource
 import org.meshtastic.core.common.util.MetricFormatter
-import org.meshtastic.core.model.snrLimit
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.bad
 import org.meshtastic.core.resources.fair
@@ -57,8 +56,7 @@ import org.meshtastic.core.ui.theme.StatusColors.StatusGreen
 import org.meshtastic.core.ui.theme.StatusColors.StatusOrange
 import org.meshtastic.core.ui.theme.StatusColors.StatusRed
 import org.meshtastic.core.ui.theme.StatusColors.StatusYellow
-import org.meshtastic.core.ui.util.LocalModemPreset
-import org.meshtastic.proto.Config.LoRaConfig.ModemPreset
+import org.meshtastic.core.ui.util.LocalSnrLimit
 
 // RSSI display bands match Apple's getRssiColor; quality needs SNR and a preset instead.
 const val RSSI_GOOD_THRESHOLD = -115
@@ -94,10 +92,10 @@ private const val SIZE_ICON_DP = 16
 fun LoraSignalIndicator(
     snr: Float?,
     modifier: Modifier = Modifier,
-    modemPreset: ModemPreset? = LocalModemPreset.current,
+    snrLimit: Float = LocalSnrLimit.current,
     contentColor: Color = MaterialTheme.colorScheme.onSurface,
 ) {
-    val quality = snr?.let { determineSignalQuality(it, modemPreset) }
+    val quality = snr?.let { determineSignalQuality(it, snrLimit) }
     Column(
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -119,9 +117,9 @@ fun LoraSignalIndicator(
 
 /** Renders nothing when [snr] is absent — 0 dB is a real reading, so it must not stand in for "no reading". */
 @Composable
-fun Snr(snr: Float?, modifier: Modifier = Modifier, modemPreset: ModemPreset? = LocalModemPreset.current) {
+fun Snr(snr: Float?, modifier: Modifier = Modifier, snrLimit: Float = LocalSnrLimit.current) {
     if (snr == null) return
-    val color: Color = determineSignalQuality(snr, modemPreset).color.invoke()
+    val color: Color = determineSignalQuality(snr, snrLimit).color.invoke()
 
     Text(
         modifier = modifier,
@@ -151,32 +149,29 @@ fun Rssi(rssi: Int?, modifier: Modifier = Modifier, label: String = stringResour
 }
 
 /**
- * Rates link quality from SNR relative to the active modem preset's demodulation floor ([ModemPreset.snrLimit]). A
- * given SNR means different things per preset — e.g. -15 dB is excellent on LongSlow (SF12) but unusable on ShortFast
- * (SF7) — so a fixed threshold mis-rates most presets.
+ * Rates link quality from SNR relative to the radio's demodulation floor, [snrLimit] (`LoRaConfig?.snrLimit`, set by
+ * its spreading factor). A given SNR means different things per spreading factor — e.g. -15 dB is excellent on LongSlow
+ * (SF12) but unusable on ShortFast (SF7) — so a fixed threshold mis-rates most presets.
  *
  * RSSI alone cannot indicate whether a signal is demodulable without knowing the noise floor, so it is ignored unless
  * both [rssi] and [noiseFloor] are known (design#15, android#6826): when both are present, `(rssi - noiseFloor)` is
- * rated against the same preset-relative bands as SNR and the *worse* of the two tiers wins — a strong SNR reading over
+ * rated against the same floor-relative bands as SNR and the *worse* of the two tiers wins — a strong SNR reading over
  * a noisy channel is still a bad link. With either missing, the rating is SNR-only, unchanged from #5446.
- *
- * A null/unknown [modemPreset] falls back to the LongFast default limit.
  *
  * Without a noise floor, fixed RSSI thresholds cannot account for the preset's bandwidth, so rating stays SNR-only.
  */
-fun determineSignalQuality(snr: Float, modemPreset: ModemPreset?, rssi: Int? = null, noiseFloor: Int? = null): Quality {
-    val limit = modemPreset.snrLimit
-    val snrMargin = snr - limit
+fun determineSignalQuality(snr: Float, snrLimit: Float, rssi: Int? = null, noiseFloor: Int? = null): Quality {
+    val snrMargin = snr - snrLimit
     val margin =
         if (rssi != null && noiseFloor != null) {
-            minOf(snrMargin, (rssi - noiseFloor) - limit)
+            minOf(snrMargin, (rssi - noiseFloor) - snrLimit)
         } else {
             snrMargin
         }
     return qualityForMargin(margin)
 }
 
-/** Classifies a demodulation-floor margin (dB above [ModemPreset.snrLimit]) into a [Quality] band. */
+/** Classifies a demodulation-floor margin (dB above the floor) into a [Quality] band. */
 private fun qualityForMargin(margin: Float): Quality = when {
     margin > 0f -> Quality.GOOD
     margin > -SNR_FAIR_OFFSET -> Quality.FAIR

@@ -105,8 +105,8 @@ import org.meshtastic.core.ui.icon.Rssi
 import org.meshtastic.core.ui.icon.Snr
 import org.meshtastic.core.ui.icon.role
 import org.meshtastic.core.ui.theme.StatusColors.StatusYellow
-import org.meshtastic.core.ui.util.LocalModemPreset
 import org.meshtastic.core.ui.util.LocalNoiseFloor
+import org.meshtastic.core.ui.util.LocalSnrLimit
 import org.meshtastic.core.ui.util.createClipEntry
 import org.meshtastic.core.ui.util.formatAgo
 import org.meshtastic.proto.MeshPacket.TransportMechanism
@@ -318,7 +318,7 @@ private fun SignalRow(node: Node) {
         val snr = node.snrOrNull
         val rssi = node.rssiOrNull
         if (snr != null) {
-            val quality = determineSignalQuality(snr, LocalModemPreset.current, rssi, LocalNoiseFloor.current)
+            val quality = determineSignalQuality(snr, LocalSnrLimit.current, rssi, LocalNoiseFloor.current)
             // Value-before-quality with " · " matches the node-list signal pill in SignalInfo.kt.
             InfoItem(
                 label = stringResource(Res.string.snr),
