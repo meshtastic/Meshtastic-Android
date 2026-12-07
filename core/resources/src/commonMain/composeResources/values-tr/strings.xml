@@ -189,7 +189,9 @@
     <string name="firmware_gate_title">Yazılım güncellemesi gerekli</string>
     <string name="firmware_old">Radyo yazılımı bu uygulamayla iletişim kurmak için çok eski. Bu konuda daha fazla bilgi için: <a href="https://meshtastic.org/docs/getting-started/flashing-firmware">Yazılım yükleme kılavuzumuza</a> bakın.</string>
     <string name="firmware_too_old">Yazılım güncellemesi gerekiyor.</string>
+    <string name="firmware_update_details">Detaylar</string>
     <string name="firmware_update_failed">Güncelleme başarısız</string>
+    <string name="firmware_update_update">Güncelle</string>
     <!-- FORMAT -->
     <string name="freq">Frekans</string>
     <string name="gas_resistance">Gaz Direnci</string>

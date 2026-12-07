@@ -151,7 +151,9 @@
     <string name="firmware_gate_title">Firmware-update vereist</string>
     <string name="firmware_old">De radio firmware is te oud om met deze applicatie te praten. Voor meer informatie over deze zaak, zie <a href="https://meshtastic.org/docs/getting-started/flashing-firmware">onze Firmware Installation gids</a>.</string>
     <string name="firmware_too_old">Firmware-update vereist.</string>
+    <string name="firmware_update_details">Details</string>
     <string name="firmware_update_failed">Bijwerken mislukt</string>
+    <string name="firmware_update_update">Bijwerken</string>
     <!-- FORMAT -->
     <string name="freq">Freq</string>
     <!-- GEOFENCE -->

@@ -1,7 +1,7 @@
 ---
 title: Обновления прошивки
 nav_order: 13
-last_updated: 2026-11-20
+last_updated: 2026-12-07
 description: Обновление встроенного ПО вашей ноды через Bluetooth, Wi-Fi или USB — процесс OTA, каналы обновления версий, предполетную проверку и восстановление.
 aliases:
   - firmware
@@ -24,7 +24,7 @@ aliases:
 
 ## Методы обновления
 
-The Firmware Update screen picks the method from how the node is connected, and its update button names it: **Update via BLE OTA**, **Update via Wi-Fi OTA**, or **Update via USB File Transfer**.
+The Firmware Update screen picks the method from how the node is connected. Its **Update** button carries the method's icon: Bluetooth, Wi-Fi or USB.
 
 | Соединения | nRF52                                   | ESP32                                   | RP2040                    |
 | ---------- | --------------------------------------- | --------------------------------------- | ------------------------- |
@@ -43,10 +43,15 @@ Where the table has no method, the screen says firmware updates are not supporte
 1. Ensure your node is connected via Bluetooth.
 2. Перейдите на экран "Обновление прошивки".
 3. Pick **Stable**, **Alpha**, **Nightly** or **Local File**, then select the desired firmware version.
-4. Нажми **Обновление через BLE OTA**. An **Update Warning** dialog lists the pre-flight checks — read it, then tap **I know what I'm doing.** to start. This dialog appears for every update method, including Wi-Fi OTA, USB, and a local firmware file.
-5. Wait for the update to complete. Do not disconnect during the update.
+4. Check the **Before you update** list above the button: the radio is charged or plugged in, your phone stays close to it, and the app stays open until it finishes. Over Wi-Fi the second line reads "Your phone and radio stay on the same network", over USB "The cable stays plugged in".
+5. Нажмите **Обновить**. The update starts right away. With **Erase device during update** on, **Erase and update?** asks first. For **Local File** the button reads **Select Local File** and opens the file picker.
+6. Wait for the update to complete. The screen names the step it is on: **Getting your radio ready**, **Sending firmware**, then **Restarting your radio**. While the app is talking to the radio, **Details** shows what it is doing at that moment.
 
-While the update downloads, processes, uploads or verifies, the screen stays on. The system back button or gesture during an update, including the bootloader review, asks **Stop update?** with **Stop** and **Keep going**. The arrow in the top bar leaves without asking. A node that is mid-update stays in update mode until you finish or recover it. You can also tap **Play Chirpy Hop** to play a short runner game: tap to jump, swipe down to crouch. The update's progress stays visible above the game, and back returns to the update screen. When the update finishes or fails, the game stops and offers **Back to update**. Your best score is kept on this device.
+![The checklist above the Update button](../../assets/screenshots/firmware_checklist.png)
+
+![Sending firmware, with the transfer's progress](../../assets/screenshots/firmware_sending.png)
+
+While the update downloads, processes, uploads or verifies, the screen stays on. During an update, including the bootloader review, the system back button or gesture and the arrow in the top bar ask **Stop update?** with **Stop** and **Keep going**. A node that is mid-update stays in update mode until you finish or recover it. You can also tap **Play Chirpy Hop** to play a short runner game: tap to jump, swipe down to crouch. The update's progress stays visible above the game, and back returns to the update screen. When the update finishes or fails, the game stops and offers **Back to update**. Your best score is kept on this device.
 
 ![Проверка обновлений прошивки](../../assets/screenshots/firmware_checking.png)
 
@@ -69,7 +74,7 @@ It is not offered for a local firmware file, during a recovery update, or over U
 
 1. Подключиться к ноде по сети (см. [Подключения](connections)).
 2. Открой экран "Обновление прошивки" и выбери версию.
-3. Нажми **Обновление через Wi-Fi OTA**. Держи ноду и телефон в одной сети в течение всего процесса передачи данных.
+3. Нажмите **Обновить**. Держи ноду и телефон в одной сети в течение всего процесса передачи данных.
 
 Wi-Fi OTA installs the ESP32 app image, a `.bin` file, rather than the `.uf2` a USB update uses. The app selects the right file from the release for you.
 
@@ -163,7 +168,7 @@ Version 2.6.0 and later of the Meshtastic nRF52 Bootloader does the following wh
 
 После записи прошивки приложение проверяет обновление и ждёт, пока устройство снова станет доступным:
 
-![Проверка обновления и ожидание переподключения устройства](../../assets/screenshots/firmware_verifying.png)
+![Restarting your radio while the app waits for it to reconnect](../../assets/screenshots/firmware_verifying.png)
 
 После успешного обновления:
 
@@ -184,7 +189,11 @@ Version 2.6.0 and later of the Meshtastic nRF52 Bootloader does the following wh
 - If it is still stuck after that, power-cycle the node.
 - Attempt the update again.
 
-The message **Verification timed out. Device did not reconnect in time.** means the image was written but the node did not come back within that window. **Retry** waits for the node again without writing anything, and **Done** leaves the screen. If the node still doesn't return, power-cycle it and check the version under **Currently Installed** before re-running the update.
+The message **Verification timed out. Device did not reconnect in time.** means the image was written but the node did not come back within that window. **Try again** waits for the node again without writing anything, and **Done** leaves the screen. If the node still doesn't return, power-cycle it and check the version under **Currently Installed** before re-running the update.
+
+### The update didn't finish
+
+When an update stops, the screen reads **The update didn't finish** with what to do next. Where the only explanation is a technical error, it says the update stopped before it finished, and **Details** shows that error. **Try again** checks the node again; when a Bluetooth update left it waiting in update mode, the screen offers the recovery update instead.
 
 ![Ошибка обновления прошивки](../../assets/screenshots/firmware_error.png)
 
