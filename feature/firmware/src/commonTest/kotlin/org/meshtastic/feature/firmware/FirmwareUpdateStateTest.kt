@@ -16,8 +16,11 @@
  */
 package org.meshtastic.feature.firmware
 
-import org.meshtastic.core.repository.FirmwareUpdateProgress
+import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.UiText
+import org.meshtastic.core.resources.firmware_update_stage_preparing
+import org.meshtastic.core.resources.firmware_update_stage_restarting
+import org.meshtastic.core.resources.firmware_update_stage_sending
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -64,22 +67,49 @@ class FirmwareUpdateStateTest {
     fun `writing and downloading report a percent the notification can show`() {
         val message = UiText.DynamicString("Writing")
 
-        assertEquals(
-            FirmwareUpdateProgress(message, percent = 42),
-            FirmwareUpdateState.Updating(ProgressState(message, 0.42f)).toUpdateProgress(),
-        )
+        assertEquals(42, FirmwareUpdateState.Updating(ProgressState(message, 0.42f)).toUpdateProgress()?.percent)
         assertEquals(100, FirmwareUpdateState.Downloading(ProgressState(message, 1.3f)).toUpdateProgress()?.percent)
+    }
+
+    @Test
+    fun `the notification names the plain step and never the transport phase`() {
+        val phase = UiText.DynamicString("Enabling DFU mode...")
+        fun title(state: FirmwareUpdateState) = state.toUpdateProgress()?.message
+
+        assertEquals(
+            UiText.Resource(Res.string.firmware_update_stage_preparing),
+            title(FirmwareUpdateState.Downloading(ProgressState(phase, 0.1f))),
+        )
+        assertEquals(
+            UiText.Resource(Res.string.firmware_update_stage_sending),
+            title(FirmwareUpdateState.Updating(ProgressState(phase, 0.5f))),
+        )
+        assertEquals(
+            UiText.Resource(Res.string.firmware_update_stage_restarting),
+            title(FirmwareUpdateState.Processing(ProgressState(phase), FirmwareUpdateStage.Restarting)),
+        )
+        assertEquals(UiText.Resource(Res.string.firmware_update_stage_restarting), title(FirmwareUpdateState.Verifying))
     }
 
     @Test
     fun `waits report no percent and states the user acts on report nothing`() {
         val message = UiText.DynamicString("Waiting for reboot")
 
-        assertEquals(null, FirmwareUpdateState.Processing(ProgressState(message, 0.9f)).toUpdateProgress()?.percent)
+        assertEquals(
+            null,
+            FirmwareUpdateState.Processing(ProgressState(message, 0.9f), FirmwareUpdateStage.Preparing)
+                .toUpdateProgress()
+                ?.percent,
+        )
         assertEquals(null, FirmwareUpdateState.Verifying.toUpdateProgress()?.percent)
         assertEquals(
             null,
-            FirmwareUpdateState.Processing(ProgressState(message), beforeConfirmation = true).toUpdateProgress(),
+            FirmwareUpdateState.Processing(
+                ProgressState(message),
+                FirmwareUpdateStage.CheckingFile,
+                beforeConfirmation = true,
+            )
+                .toUpdateProgress(),
         )
         assertEquals(null, FirmwareUpdateState.AwaitingFileSave(uf2Artifact = null, fileName = null).toUpdateProgress())
         assertEquals(null, FirmwareUpdateState.Idle.toUpdateProgress())

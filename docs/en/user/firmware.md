@@ -2,7 +2,7 @@
 title: Firmware Updates
 parent: User Guide
 nav_order: 13
-last_updated: 2026-11-20
+last_updated: 2026-12-07
 description: Update your node's firmware over Bluetooth, Wi-Fi, or USB — OTA process, version channels, pre-flight checks, and recovery.
 aliases:
   - firmware
@@ -25,7 +25,7 @@ The app also tells you when the connected node is behind the latest stable relea
 
 ## Update Methods
 
-The Firmware Update screen picks the method from how the node is connected, and its update button names it: **Update via BLE OTA**, **Update via Wi-Fi OTA**, or **Update via USB File Transfer**.
+The Firmware Update screen picks the method from how the node is connected. Its **Update** button carries the method's icon: Bluetooth, Wi-Fi or USB.
 
 | Connection | nRF52 | ESP32 | RP2040 |
 |---|---|---|---|
@@ -44,10 +44,15 @@ The most common update method for Android users:
 1. Ensure your node is connected via Bluetooth.
 2. Navigate to the Firmware Update screen.
 3. Pick **Stable**, **Alpha**, **Nightly** or **Local File**, then select the desired firmware version.
-4. Tap **Update via BLE OTA**. An **Update Warning** dialog lists the pre-flight checks — read it, then tap **I know what I'm doing.** to start. This dialog appears for every update method, including Wi-Fi OTA, USB, and a local firmware file.
-5. Wait for the update to complete. Do not disconnect during the update.
+4. Check the **Before you update** list above the button: the radio is charged or plugged in, your phone stays close to it, and the app stays open until it finishes. Over Wi-Fi the second line reads "Your phone and radio stay on the same network", over USB "The cable stays plugged in".
+5. Tap **Update**. The update starts right away. With **Erase device during update** on, **Erase and update?** asks first.
+6. Wait for the update to complete. The screen names the step it is on: **Getting your radio ready**, **Sending firmware**, then **Restarting your radio**. **Details** shows what the app is doing at that moment.
 
-While the update downloads, processes, uploads or verifies, the screen stays on. The system back button or gesture during an update, including the bootloader review, asks **Stop update?** with **Stop** and **Keep going**. The arrow in the top bar leaves without asking. A node that is mid-update stays in update mode until you finish or recover it. You can also tap **Play Chirpy Hop** to play a short runner game: tap to jump, swipe down to crouch. The update's progress stays visible above the game, and back returns to the update screen. When the update finishes or fails, the game stops and offers **Back to update**. Your best score is kept on this device.
+![The checklist above the Update button](../../assets/screenshots/firmware_checklist.png)
+
+![Sending firmware, with the transfer's progress](../../assets/screenshots/firmware_sending.png)
+
+While the update downloads, processes, uploads or verifies, the screen stays on. During an update, including the bootloader review, the system back button or gesture and the arrow in the top bar ask **Stop update?** with **Stop** and **Keep going**. A node that is mid-update stays in update mode until you finish or recover it. You can also tap **Play Chirpy Hop** to play a short runner game: tap to jump, swipe down to crouch. The update's progress stays visible above the game, and back returns to the update screen. When the update finishes or fails, the game stops and offers **Back to update**. Your best score is kept on this device.
 
 ![Firmware checking for updates](../../assets/screenshots/firmware_checking.png)
 
@@ -70,7 +75,7 @@ When an ESP32 node is connected over the network rather than Bluetooth, the app 
 
 1. Connect to the node over the network (see [Connections](connections)).
 2. Open the Firmware Update screen and pick a version.
-3. Tap **Update via Wi-Fi OTA**. Keep the node and phone on the same network for the whole transfer.
+3. Tap **Update**. Keep the node and phone on the same network for the whole transfer.
 
 Wi-Fi OTA installs the ESP32 app image, a `.bin` file, rather than the `.uf2` a USB update uses. The app selects the right file from the release for you.
 
@@ -181,7 +186,11 @@ If the update appears frozen:
 - If it is still stuck after that, power-cycle the node.
 - Attempt the update again.
 
-The message **Verification timed out. Device did not reconnect in time.** means the image was written but the node did not come back within that window. **Retry** waits for the node again without writing anything, and **Done** leaves the screen. If the node still doesn't return, power-cycle it and check the version under **Currently Installed** before re-running the update.
+The message **Verification timed out. Device did not reconnect in time.** means the image was written but the node did not come back within that window. **Try again** waits for the node again without writing anything, and **Done** leaves the screen. If the node still doesn't return, power-cycle it and check the version under **Currently Installed** before re-running the update.
+
+### The update didn't finish
+
+When an update stops, the screen reads **The update didn't finish** with what to do next. Where the transfer itself failed, it says something interrupted the update, and **Details** shows the error the radio or the transfer reported. **Try again** checks the node again; when a Bluetooth update left it waiting in update mode, the screen offers the recovery update instead.
 
 ![Firmware update error](../../assets/screenshots/firmware_error.png)
 

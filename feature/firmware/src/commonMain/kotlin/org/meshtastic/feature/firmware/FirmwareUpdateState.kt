@@ -21,7 +21,16 @@ import org.meshtastic.core.model.FirmwareRelease
 import org.meshtastic.core.repository.FirmwareUpdateProgress
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.UiText
-import org.meshtastic.core.resources.firmware_update_verifying
+import org.meshtastic.core.resources.firmware_update_stage_checking_file
+import org.meshtastic.core.resources.firmware_update_stage_done
+import org.meshtastic.core.resources.firmware_update_stage_failed
+import org.meshtastic.core.resources.firmware_update_stage_preparing
+import org.meshtastic.core.resources.firmware_update_stage_preparing_message
+import org.meshtastic.core.resources.firmware_update_stage_restarting
+import org.meshtastic.core.resources.firmware_update_stage_restarting_message
+import org.meshtastic.core.resources.firmware_update_stage_sending
+import org.meshtastic.core.resources.firmware_update_stage_sending_message
+import org.meshtastic.core.resources.firmware_update_stage_stopping
 import kotlin.math.roundToInt
 
 /**
@@ -38,6 +47,20 @@ data class ProgressState(
     val details: UiText? = null,
     val hint: UiText? = null,
 )
+
+/**
+ * The plain step of an update a person sees, whatever the transport. Transport phases stay in the Details section.
+ * [Stopping] and [CheckingFile] are the two waits that are not part of a running update.
+ */
+enum class FirmwareUpdateStage {
+    Preparing,
+    Sending,
+    Restarting,
+    Done,
+    Failed,
+    Stopping,
+    CheckingFile,
+}
 
 /** State machine for the firmware update flow, observed by [FirmwareUpdateScreen]. */
 sealed interface FirmwareUpdateState {
@@ -80,11 +103,15 @@ sealed interface FirmwareUpdateState {
     /**
      * Intermediate processing (e.g. extracting, preparing DFU).
      *
+     * @property stage Which plain step this wait belongs to; [ProgressState.message] is its transport detail.
      * @property beforeConfirmation True while a picked local file is checked before the user has confirmed any update,
      *   so nothing outside the screen reports it as a running update.
      */
-    data class Processing(val progressState: ProgressState, val beforeConfirmation: Boolean = false) :
-        FirmwareUpdateState
+    data class Processing(
+        val progressState: ProgressState,
+        val stage: FirmwareUpdateStage,
+        val beforeConfirmation: Boolean = false,
+    ) : FirmwareUpdateState
 
     /** Firmware is actively being written to the device. */
     data class Updating(val progressState: ProgressState) : FirmwareUpdateState
@@ -102,11 +129,16 @@ sealed interface FirmwareUpdateState {
      *   recovery is owed.
      * @property firmwareReinstalled True when the firmware was written back and only a bootloader check failed, so the
      *   device is verified like a completed update before this error is shown.
+     * @property rawFailure True when the transfer failed with no guided explanation, so [error] is the plain interrupted
+     *   message and the library's own text is in [details].
+     * @property details Technical text shown only when the person opens Details.
      */
     data class Error(
         val error: UiText,
         val nothingWritten: Boolean = false,
         val firmwareReinstalled: Boolean = false,
+        val rawFailure: Boolean = false,
+        val details: UiText? = null,
     ) : FirmwareUpdateState
 
     /**
@@ -150,25 +182,47 @@ sealed interface FirmwareUpdateState {
     data class ReviewingBootloader(val versions: BootloaderVersions) : FirmwareUpdateState
 }
 
+internal fun FirmwareUpdateStage.title(): UiText = UiText.Resource(
+    when (this) {
+        FirmwareUpdateStage.Preparing -> Res.string.firmware_update_stage_preparing
+        FirmwareUpdateStage.Sending -> Res.string.firmware_update_stage_sending
+        FirmwareUpdateStage.Restarting -> Res.string.firmware_update_stage_restarting
+        FirmwareUpdateStage.Done -> Res.string.firmware_update_stage_done
+        FirmwareUpdateStage.Failed -> Res.string.firmware_update_stage_failed
+        FirmwareUpdateStage.Stopping -> Res.string.firmware_update_stage_stopping
+        FirmwareUpdateStage.CheckingFile -> Res.string.firmware_update_stage_checking_file
+    },
+)
+
+/** What the person should know or do during this step, or null when the title says it all. */
+internal fun FirmwareUpdateStage.message(): UiText? = when (this) {
+    FirmwareUpdateStage.Preparing -> UiText.Resource(Res.string.firmware_update_stage_preparing_message)
+    FirmwareUpdateStage.Sending -> UiText.Resource(Res.string.firmware_update_stage_sending_message)
+    FirmwareUpdateStage.Restarting -> UiText.Resource(Res.string.firmware_update_stage_restarting_message)
+    FirmwareUpdateStage.Done -> null
+    FirmwareUpdateStage.Failed -> null
+    FirmwareUpdateStage.Stopping -> null
+    FirmwareUpdateStage.CheckingFile -> null
+}
+
 /**
  * The part of this state the foreground-service notification shows, or null when nothing is transferring. Determinate
  * exactly where the screen draws a determinate bar: downloading and writing, not the processing and verifying waits.
  */
 internal fun FirmwareUpdateState.toUpdateProgress(): FirmwareUpdateProgress? = when (this) {
-    is FirmwareUpdateState.Downloading -> FirmwareUpdateProgress(progressState.message, progressState.percent())
+    is FirmwareUpdateState.Downloading ->
+        FirmwareUpdateProgress(FirmwareUpdateStage.Preparing.title(), progressState.percent())
 
-    is FirmwareUpdateState.Updating -> FirmwareUpdateProgress(progressState.message, progressState.percent())
+    is FirmwareUpdateState.Updating -> FirmwareUpdateProgress(FirmwareUpdateStage.Sending.title(), progressState.percent())
 
-    is FirmwareUpdateState.Processing ->
-        if (beforeConfirmation) null else FirmwareUpdateProgress(progressState.message, percent = null)
+    is FirmwareUpdateState.Processing -> if (beforeConfirmation) null else FirmwareUpdateProgress(stage.title(), null)
 
-    FirmwareUpdateState.Verifying ->
-        FirmwareUpdateProgress(UiText.Resource(Res.string.firmware_update_verifying), percent = null)
+    FirmwareUpdateState.Verifying -> FirmwareUpdateProgress(FirmwareUpdateStage.Restarting.title(), percent = null)
 
     // A handler's unverified Success is the moment before Verifying; reporting nothing would blink the
     // notification.
     is FirmwareUpdateState.Success ->
-        if (verified) null else FirmwareUpdateProgress(UiText.Resource(Res.string.firmware_update_verifying), null)
+        if (verified) null else FirmwareUpdateProgress(FirmwareUpdateStage.Restarting.title(), percent = null)
 
     FirmwareUpdateState.Idle,
     FirmwareUpdateState.Checking,

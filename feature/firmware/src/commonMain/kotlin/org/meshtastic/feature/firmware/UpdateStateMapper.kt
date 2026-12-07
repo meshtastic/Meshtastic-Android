@@ -30,6 +30,7 @@ import org.meshtastic.core.resources.firmware_update_connecting_attempt
 import org.meshtastic.core.resources.firmware_update_enabling_dfu
 import org.meshtastic.core.resources.firmware_update_erasing
 import org.meshtastic.core.resources.firmware_update_hash_rejected
+import org.meshtastic.core.resources.firmware_update_interrupted
 import org.meshtastic.core.resources.firmware_update_may_have_no_firmware
 import org.meshtastic.core.resources.firmware_update_ota_failed
 import org.meshtastic.core.resources.firmware_update_ota_unsupported_reason
@@ -60,12 +61,22 @@ internal class UpdateStateMapper(private val updateState: (FirmwareUpdateState) 
     private var slowHint: UiText? = null
     private var throughput = ThroughputTracker()
 
+    // A phase never moves this back: a reconnect or retry after the first byte is still sending, not preparing.
+    // Only Streaming returns to Sending, when a bootloader upgrade sends the application after the bootloader restarts.
+    private var stage = FirmwareUpdateStage.Preparing
+
     fun onEvent(event: UpdateEvent) = updateState(toState(event))
 
     private fun toState(event: UpdateEvent): FirmwareUpdateState = when (event) {
-        is UpdateEvent.Phase -> FirmwareUpdateState.Processing(ProgressState(event.text()))
+        is UpdateEvent.Phase -> {
+            if (event == UpdateEvent.Validating || event == UpdateEvent.BootloaderInstalling) {
+                stage = FirmwareUpdateStage.Restarting
+            }
+            FirmwareUpdateState.Processing(ProgressState(event.text()), stage)
+        }
 
         is UpdateEvent.Streaming -> {
+            stage = FirmwareUpdateStage.Sending
             uploadMessage = event.image.message()
             slowHint =
                 if (event.lowSpeed) UiText.Resource(Res.string.firmware_update_slow_bootloader_hint) else null
@@ -106,7 +117,26 @@ private fun UploadImage.message(): UiText = when (this) {
 }
 
 internal fun UpdateEvent.Failed.toErrorState(): FirmwareUpdateState.Error {
-    val text =
+    // Library and loader text means nothing to most people: it goes to Details under a plain message.
+    val details =
+        when (val f = failure) {
+            is UpdateFailure.DeviceRefused -> UiText.Resource(Res.string.firmware_update_ota_unsupported_reason, f.reason)
+            is UpdateFailure.Other -> UiText.Resource(Res.string.firmware_update_ota_failed, f.message)
+            else -> null
+        }
+    val text = guidedText()
+    // The swap timeout's own text already says where the device waits.
+    val mayHaveNoFirmware = writeStarted && !firmwareReinstalled && failure != UpdateFailure.BootloaderNotBack
+    return FirmwareUpdateState.Error(
+        if (mayHaveNoFirmware) UiText.Resource(Res.string.firmware_update_may_have_no_firmware, text) else text,
+        nothingWritten = nothingWritten,
+        firmwareReinstalled = firmwareReinstalled,
+        rawFailure = failure is UpdateFailure.Other,
+        details = details,
+    )
+}
+
+private fun UpdateEvent.Failed.guidedText(): UiText =
         when (val f = failure) {
             UpdateFailure.StartTimedOut -> UiText.Resource(Res.string.firmware_update_start_timed_out)
 
@@ -127,19 +157,10 @@ internal fun UpdateEvent.Failed.toErrorState(): FirmwareUpdateState.Error {
 
             UpdateFailure.HashRejected -> UiText.Resource(Res.string.firmware_update_hash_rejected)
 
-            is UpdateFailure.DeviceRefused ->
-                UiText.Resource(Res.string.firmware_update_ota_unsupported_reason, f.reason)
-
-            is UpdateFailure.Other -> UiText.Resource(Res.string.firmware_update_ota_failed, f.message)
+            is UpdateFailure.DeviceRefused,
+            is UpdateFailure.Other,
+            -> UiText.Resource(Res.string.firmware_update_interrupted)
         }
-    // The swap timeout's own text already says where the device waits.
-    val mayHaveNoFirmware = writeStarted && !firmwareReinstalled && failure != UpdateFailure.BootloaderNotBack
-    return FirmwareUpdateState.Error(
-        if (mayHaveNoFirmware) UiText.Resource(Res.string.firmware_update_may_have_no_firmware, text) else text,
-        nothingWritten = nothingWritten,
-        firmwareReinstalled = firmwareReinstalled,
-    )
-}
 
 /** The error state a failure before the update started shows. */
 internal fun Exception.toErrorState(): FirmwareUpdateState.Error = toFailedEvent().toErrorState()

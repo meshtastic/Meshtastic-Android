@@ -29,6 +29,8 @@ import org.meshtastic.core.model.FirmwareRelease
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.UiText
 import org.meshtastic.core.resources.firmware_maintenance_wrong_destination
+import org.meshtastic.core.resources.firmware_update_interrupted
+import org.meshtastic.core.resources.firmware_update_uploading
 import org.meshtastic.core.ui.theme.AppTheme
 import org.meshtastic.feature.firmware.game.ChirpyHopContent
 import org.meshtastic.feature.firmware.game.ChirpyHopUpdatePhase
@@ -67,7 +69,15 @@ fun ErrorStatePreview() {
     AppTheme {
         Surface {
             Column(modifier = Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                ErrorState(error = UiText.DynamicString("Connection lost"), onRetry = {})
+                ErrorState(
+                    state =
+                    FirmwareUpdateState.Error(
+                        UiText.Resource(Res.string.firmware_update_interrupted),
+                        rawFailure = true,
+                        details = UiText.DynamicString("Connection lost"),
+                    ),
+                    onRetry = {},
+                )
             }
         }
     }
@@ -87,8 +97,35 @@ fun SuccessStatePreview() {
 
 @PreviewLightDark
 @Composable
-fun DisclaimerDialogPreview() {
-    AppTheme { Surface { DisclaimerDialog(updateMethod = FirmwareUpdateMethod.Ble, onDismiss = {}, onConfirm = {}) } }
+fun UpdateChecklistPreview() {
+    AppTheme {
+        Surface {
+            Column(modifier = Modifier.padding(24.dp)) { UpdateChecklist(updateMethod = FirmwareUpdateMethod.Ble) }
+        }
+    }
+}
+
+@PreviewLightDark
+@Composable
+fun SendingStatePreview() {
+    AppTheme {
+        Surface {
+            Column(modifier = Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                ProgressContent(
+                    stage = FirmwareUpdateStage.Sending,
+                    progressState =
+                    ProgressState(
+                        message = UiText.Resource(Res.string.firmware_update_uploading),
+                        progress = 0.42f,
+                        details = UiText.DynamicString("42% (12.6 kB/s, ETA: 41s)"),
+                    ),
+                    onCancel = {},
+                    onPlayChirpyHop = null,
+                    determinate = true,
+                )
+            }
+        }
+    }
 }
 
 @PreviewLightDark

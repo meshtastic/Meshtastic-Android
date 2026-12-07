@@ -521,6 +521,30 @@ class FirmwareUpdateViewModelTest {
     }
 
     @Test
+    fun `a failure shown as the plain message still reports the radio's own class and reason`() = runTest {
+        val analytics = RecordingAnalytics()
+        viewModel = createViewModel(analytics)
+        advanceUntilIdle()
+        everySuspend { firmwareUpdateManager.startUpdate(any(), any(), any(), any()) }
+            .calls {
+                @Suppress("UNCHECKED_CAST")
+                val updateState = it.args[3] as (FirmwareUpdateState) -> Unit
+                updateState(
+                    UpdateEvent.Failed(UpdateFailure.DeviceRefused("no ota partition"), writeStarted = true)
+                        .toErrorState(),
+                )
+                null
+            }
+
+        viewModel.startUpdate()
+        advanceUntilIdle()
+
+        val error = analytics.action("flash_error")
+        assertEquals("firmware_update_ota_unsupported_reason", error["error_class"])
+        assertEquals("no ota partition", error["error_message"])
+    }
+
+    @Test
     fun `retrying verification waits for the device again without flashing it again`() = runTest {
         advanceUntilIdle()
         var flashes = 0
