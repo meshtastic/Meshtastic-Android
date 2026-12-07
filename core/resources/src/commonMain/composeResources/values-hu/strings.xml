@@ -258,7 +258,9 @@
     <string name="firmware_gate_title">Firmware frissítés szükséges</string>
     <string name="firmware_old">A rádió firmware túl régi ahhoz, hogy a programmal kommunikálni tudjon. További tudnivalókat a <a href="https://meshtastic.org/docs/getting-started/flashing-firmware">firmware frissítés leírásában</a> talál, a Github-on.</string>
     <string name="firmware_too_old">Firmware frissítés szükséges.</string>
+    <string name="firmware_update_details">Részletek</string>
     <string name="firmware_update_failed">A frissítés sikertelen</string>
+    <string name="firmware_update_update">Frissítés</string>
     <string name="firmware_version">Firmware-verzió: %1$s</string>
     <string name="fixed_position">Rögzített pozíció</string>
     <string name="for_more_information_see_our_privacy_policy">További információért lásd az adatvédelmi irányelveinket.</string>

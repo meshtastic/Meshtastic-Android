@@ -176,7 +176,9 @@
     <string name="firmware_gate_title">펌웨어 업데이트 필요</string>
     <string name="firmware_old">이 장치의 펌웨어가 매우 오래되어 이 앱과 호환되지않습니다. 더 자세한 정보는 <a href="https://meshtastic.org/docs/getting-started/flashing-firmware">펌웨어 업데이트 가이드를</a> 참고해주세요.</string>
     <string name="firmware_too_old">펌웨어 업데이트가 필요합니다.</string>
+    <string name="firmware_update_details">세부 정보</string>
     <string name="firmware_update_failed">업데이트 실패</string>
+    <string name="firmware_update_update">업데이트</string>
     <!-- FORMAT -->
     <string name="freq">주파수</string>
     <string name="gas_resistance">가스 저항</string>
