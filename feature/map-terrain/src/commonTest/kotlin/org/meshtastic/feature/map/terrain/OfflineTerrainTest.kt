@@ -14,7 +14,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-package org.meshtastic.feature.coverage
+package org.meshtastic.feature.map.terrain
 
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
@@ -23,10 +23,6 @@ import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.test.runTest
 import okio.Path.Companion.toPath
 import okio.fakefilesystem.FakeFileSystem
-import org.meshtastic.feature.map.terrain.ElevationTile
-import org.meshtastic.feature.map.terrain.TerrainSource
-import org.meshtastic.feature.map.terrain.TerrainTileStore
-import org.meshtastic.feature.map.terrain.TileIndex
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals

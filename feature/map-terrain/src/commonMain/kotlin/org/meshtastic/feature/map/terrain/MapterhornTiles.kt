@@ -14,7 +14,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-package org.meshtastic.feature.coverage
+package org.meshtastic.feature.map.terrain
 
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
@@ -26,10 +26,6 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import org.meshtastic.core.common.util.ioDispatcher
-import org.meshtastic.feature.map.terrain.MapterhornEndpoints
-import org.meshtastic.feature.map.terrain.TerrainSource
-import org.meshtastic.feature.map.terrain.TerrainTileStore
-import org.meshtastic.feature.map.terrain.TileIndex
 
 /**
  * Terrarium tile bytes, from local storage if they are there and from Mapterhorn's XYZ endpoint if they are not.
@@ -43,7 +39,7 @@ import org.meshtastic.feature.map.terrain.TileIndex
  * the same ground. [offline] are downloaded map regions' terrain, read after [store] and before the network but never
  * written: they belong to their regions.
  */
-internal class MapterhornTiles(
+class MapterhornTiles(
     private val http: HttpClient,
     private val store: TerrainTileStore?,
     private val offline: List<RegionTerrain> = emptyList(),

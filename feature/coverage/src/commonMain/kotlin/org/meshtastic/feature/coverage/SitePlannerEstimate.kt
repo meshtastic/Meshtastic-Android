@@ -21,10 +21,10 @@ import androidx.compose.runtime.remember
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
-import okio.FileSystem
-import okio.Path
 import org.meshtastic.feature.map.component.SitePlannerParams
+import org.meshtastic.feature.map.terrain.RegionTerrain
 import org.meshtastic.feature.map.terrain.TerrainTileStore
+import org.meshtastic.feature.map.terrain.mapterhornTileCache
 import kotlin.math.log10
 
 /**
@@ -38,7 +38,7 @@ import kotlin.math.log10
  */
 suspend fun estimateCoverageGeoJson(
     params: SitePlannerParams,
-    store: TerrainTileStore,
+    store: TerrainTileStore?,
     dispatcher: CoroutineDispatcher,
     offlineTerrain: List<RegionTerrain> = emptyList(),
 ): String = withContext(dispatcher) {
@@ -65,21 +65,12 @@ suspend fun estimateCoverageGeoJson(
 @Composable
 fun rememberCoverageEstimate(offlineTerrain: List<RegionTerrain> = emptyList()): suspend (SitePlannerParams) -> String =
     remember(offlineTerrain) {
-        val store = TerrainTileStore(coverageFileSystem(), coverageTerrainDirectory())
+        val store = mapterhornTileCache()
         val estimate: suspend (SitePlannerParams) -> String = { params ->
             estimateCoverageGeoJson(params, store, coverageComputeDispatcher, offlineTerrain)
         }
         estimate
     }
-
-/**
- * Where coverage terrain is cached between launches. It's kept apart from downloaded offline map regions so a coverage
- * estimate never changes the size and tile count a region reports.
- */
-internal expect fun coverageTerrainDirectory(): Path
-
-/** The platform file system the terrain cache lives on; common okio has no `FileSystem.SYSTEM`. */
-internal expect fun coverageFileSystem(): FileSystem
 
 /** The planner form's transmitter as the coverage model's site. */
 internal fun SitePlannerParams.toSite(): Site = Site(

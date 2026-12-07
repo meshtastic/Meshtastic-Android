@@ -14,19 +14,11 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-package org.meshtastic.feature.coverage
+package org.meshtastic.feature.map.terrain
 
 import okio.FileSystem
-import okio.Path
 import okio.Path.Companion.toPath
-import platform.Foundation.NSDocumentDirectory
-import platform.Foundation.NSSearchPathForDirectoriesInDomains
-import platform.Foundation.NSUserDomainMask
 
-/** The app's Documents directory. Compiled for target validation; no iOS host calls it. */
-internal actual fun coverageTerrainDirectory(): Path {
-    val documents = NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, true).first() as String
-    return "$documents/terrain/coverage".toPath()
-}
-
-internal actual fun coverageFileSystem(): FileSystem = FileSystem.SYSTEM
+/** Beside the desktop's offline terrain in `~/.meshtastic/terrain`. */
+actual fun mapterhornTileCache(): TerrainTileStore? =
+    TerrainTileStore(FileSystem.SYSTEM, "${System.getProperty("user.home")}/.meshtastic/terrain/coverage".toPath())

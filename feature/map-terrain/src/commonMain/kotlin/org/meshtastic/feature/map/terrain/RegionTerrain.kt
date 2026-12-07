@@ -14,12 +14,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-package org.meshtastic.feature.coverage
-
-import org.meshtastic.feature.map.terrain.GeoBounds
-import org.meshtastic.feature.map.terrain.TerrainTileMath
-import org.meshtastic.feature.map.terrain.TerrainTileStore
-import org.meshtastic.feature.map.terrain.TileIndex
+package org.meshtastic.feature.map.terrain
 
 /** A downloaded map region's terrain: its tiles, and the ground it was downloaded for. */
 class RegionTerrain(val store: TerrainTileStore, val bounds: GeoBounds)

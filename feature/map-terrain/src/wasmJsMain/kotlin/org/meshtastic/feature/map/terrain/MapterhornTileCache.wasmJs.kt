@@ -14,16 +14,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-package org.meshtastic.feature.coverage
+package org.meshtastic.feature.map.terrain
 
-import okio.FileSystem
-import okio.Path
-import okio.Path.Companion.toPath
-import org.meshtastic.core.common.ContextServices
-import java.io.File
-
-/** App-internal storage, so cached terrain is private to the app and removed with it. */
-internal actual fun coverageTerrainDirectory(): Path =
-    File(ContextServices.app.filesDir, "terrain/coverage").absolutePath.toPath()
-
-internal actual fun coverageFileSystem(): FileSystem = FileSystem.SYSTEM
+/** The browser has no file system to cache tiles on. */
+actual fun mapterhornTileCache(): TerrainTileStore? = null

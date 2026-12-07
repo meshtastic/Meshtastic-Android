@@ -29,10 +29,13 @@ import kotlinx.coroutines.sync.withLock
 import org.meshtastic.feature.map.terrain.ElevationTile
 import org.meshtastic.feature.map.terrain.GeoBounds
 import org.meshtastic.feature.map.terrain.MapterhornEndpoints
+import org.meshtastic.feature.map.terrain.MapterhornTiles
+import org.meshtastic.feature.map.terrain.RegionTerrain
 import org.meshtastic.feature.map.terrain.TerrainTileMath
 import org.meshtastic.feature.map.terrain.TerrainTileStore
 import org.meshtastic.feature.map.terrain.TileIndex
 import org.meshtastic.feature.map.terrain.decodeTerrariumTile
+import org.meshtastic.feature.map.terrain.descendant
 import kotlin.concurrent.Volatile
 import kotlin.math.PI
 import kotlin.math.cos
@@ -216,21 +219,6 @@ class MapterhornElevation(
 
 /** The cache is keyed by endpoint, so a second terrain source wouldn't collide with this one. */
 private const val ARCHIVE = "tiles.mapterhorn.com"
-
-/**
- * The part of this tile that covers its descendant [levels] zooms down at tile [x], [y].
- *
- * Not resampled: a sampler scales its fractional position by the tile's own size, so a 128-pixel quarter reads the same
- * ground as a 512-pixel tile would, at the coarser spacing it actually has.
- */
-internal fun ElevationTile.descendant(levels: Int, x: Int, y: Int): ElevationTile {
-    val n = 1 shl levels
-    val w = (width / n).coerceAtLeast(1)
-    val h = (height / n).coerceAtLeast(1)
-    val left = (x and (n - 1)) * width / n
-    val top = (y and (n - 1)) * height / n
-    return ElevationTile(w, h, FloatArray(w * h) { i -> elevationAt(left + i % w, top + i / w) })
-}
 
 /** Pack a tile's coordinates into one cache key. */
 private fun tileKey(x: Int, y: Int): Long = (x.toLong() shl TILE_KEY_SHIFT) or y.toLong()
