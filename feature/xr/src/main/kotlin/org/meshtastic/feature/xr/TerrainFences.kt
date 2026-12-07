@@ -26,13 +26,16 @@ import kotlin.math.PI
 import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.hypot
+import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 /**
  * The geofences of [waypoints] as outlines draped on [geometry]'s ground, in the waypoint color, with no fill: a ring
  * for a radius and a rectangle for a box, each drawn on its own. A step is about one grid cell. Only the part of an
- * outline inside [circle] is drawn, segment by segment, so one that runs off the table is cut at its rim. A ring too
- * small to show is left out. Null when nothing is left to draw.
+ * outline inside [circle] is drawn, each segment clipped to it, so one that runs off the table is cut at its rim. A
+ * ring too small to show is left out. Null when nothing is left to draw.
  */
 internal fun fenceMeshData(
     geometry: SpatialTerrainGeometry,
@@ -44,13 +47,16 @@ internal fun fenceMeshData(
     val acc = MeshAccumulator()
     var segments = 0
     fun draw(loop: List<LatLon>) {
-        val points = loop.map { it to geometry.surfacePosition(it, FENCE_LIFT) }
-        for ((from, to) in points.zipWithNext()) {
+        for ((from, to) in loop.zipWithNext()) {
             if (segments >= MAX_FENCE_SEGMENTS) return
-            if (circle.contains(from.first) && circle.contains(to.first)) {
-                acc.rod(from.second, to.second, FENCE_HALF, WAYPOINT_COLOR)
-                segments++
-            }
+            val (start, end) = clipToCircle(from, to, circle) ?: continue
+            acc.rod(
+                geometry.surfacePosition(start, FENCE_LIFT),
+                geometry.surfacePosition(end, FENCE_LIFT),
+                FENCE_HALF,
+                WAYPOINT_COLOR,
+            )
+            segments++
         }
     }
     for (waypoint in waypoints) {
@@ -61,6 +67,33 @@ internal fun fenceMeshData(
         waypoint.fenceBox?.let { draw(boxLoop(frame, it, cell)) }
     }
     return acc.build().takeIf { it.vertexCount > 0 }
+}
+
+/**
+ * The part of the straight segment [from]-[to] inside [circle], in the flat-earth meters [SpatialCircle.contains]
+ * measures in, or null when none of it is. An end already inside is returned as it is.
+ */
+internal fun clipToCircle(from: LatLon, to: LatLon, circle: SpatialCircle): Pair<LatLon, LatLon>? {
+    val east = circle.metersPerDegreeLongitude
+    val north = SpatialFrame.METERS_PER_DEGREE_LATITUDE
+    val x = (from.longitude - circle.longitude) * east
+    val z = (from.latitude - circle.latitude) * north
+    val dx = (to.longitude - from.longitude) * east
+    val dz = (to.latitude - from.latitude) * north
+    // |(x, z) + t (dx, dz)| = r, as a t² + 2 halfB t + c = 0.
+    val a = dx * dx + dz * dz
+    val halfB = x * dx + z * dz
+    val c = x * x + z * z - circle.radiusMeters * circle.radiusMeters
+    val discriminant = halfB * halfB - a * c
+    if (a == 0.0 || discriminant < 0) return null
+    val root = sqrt(discriminant)
+    val enter = max(0.0, (-halfB - root) / a)
+    val leave = min(1.0, (-halfB + root) / a)
+    fun at(t: Double) = LatLon(
+        from.latitude + (to.latitude - from.latitude) * t,
+        from.longitude + (to.longitude - from.longitude) * t,
+    )
+    return if (enter < leave) (if (enter == 0.0) from else at(enter)) to (if (leave == 1.0) to else at(leave)) else null
 }
 
 /** A closed loop of points round [center] at [radius] meters, a step of about [cell] apart. */

@@ -761,11 +761,22 @@ private fun rememberLiveNodes(
     return produceState(first, ground, first) {
         snapshotFlow { wanted }
             .collect { latest ->
-                var target = latest
-                var drawn = value
-                val keepOf = { w: WantedNodes -> picksOutsideCut(w.picked, drawn.markers.values.toList()) }
-                if (!target.differsFrom(drawn, keepOf(target), ground.cellMeters)) return@collect
+                // Read from the markers the new layer draws: a pick it pushes past the cut keeps its chip.
+                val keepOf = { w: WantedNodes ->
+                    picksOutsideCut(w.picked, nodeMarkers(ground.geometry, w.key, ground.circle))
+                }
+                if (!latest.differsFrom(value, keepOf(latest), ground.cellMeters)) return@collect
                 delay(NODE_LAYER_SETTLE_MS)
+                val target = wanted
+                val keep = keepOf(target)
+                if (!target.differsFrom(value, keep, ground.cellMeters)) return@collect
+                val built =
+                    withContext(buildDispatcher) {
+                        val layers = nodeLayers(ground.geometry, target.key, ground.circle, target.route, keep)
+                        val pins = waypointLayer(ground.geometry, target.waypoints, ground.circle)
+                        tableNodes(layers, pins, target.key, target.waypoints, target.route, keep)
+                    }
+                // The last suspension before the swap, so a comet sent while the layer was built lands first.
                 val flight = flightRef.flight
                 var last = 0L
                 awaitNoFlight({ flight?.isFlying == true }, flight?.longestFlight ?: 0.0) {
@@ -774,16 +785,7 @@ private fun rememberLiveNodes(
                     last = now
                     dt
                 }
-                target = wanted
-                drawn = value
-                val keep = keepOf(target)
-                if (!target.differsFrom(drawn, keep, ground.cellMeters)) return@collect
-                value =
-                    withContext(buildDispatcher) {
-                        val layers = nodeLayers(ground.geometry, target.key, ground.circle, target.route, keep)
-                        val pins = waypointLayer(ground.geometry, target.waypoints, ground.circle)
-                        tableNodes(layers, pins, target.key, target.waypoints, target.route, keep)
-                    }
+                value = built
             }
     }
 }

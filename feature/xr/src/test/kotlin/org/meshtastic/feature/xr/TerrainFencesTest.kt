@@ -160,7 +160,7 @@ class TerrainFencesTest {
     }
 
     @Test
-    fun `a ring over the rim keeps only the segments inside it`() {
+    fun `a ring over the rim is cut at it`() {
         val whole = rods(fenceMeshData(flat, listOf(fence(radius = 300)), circle))
 
         val cut = rods(fenceMeshData(flat, listOf(fence(at = eastOf(centre, 700.0), radius = 300)), circle))
@@ -168,6 +168,23 @@ class TerrainFencesTest {
         assertTrue(cut.isNotEmpty())
         assertTrue(cut.size < whole.size, "some of the ring is off the table")
         // The table is a disk of radius 0.5 model units: both ends of every segment drawn are on it.
+        for (rod in cut) {
+            assertTrue(hypot(rod.start[0], rod.start[2]) <= 0.5f + 1e-4f, "a segment starts off the disk")
+            assertTrue(hypot(rod.end[0], rod.end[2]) <= 0.5f + 1e-4f, "a segment ends off the disk")
+        }
+        // The ring crosses the rim twice, and the segments crossing it are drawn up to it.
+        val ends = cut.flatMap { listOf(it.start, it.end) }
+        assertEquals(2, ends.count { kotlin.math.abs(hypot(it[0], it[2]) - 0.5f) < 1e-4f })
+    }
+
+    @Test
+    fun `a ring reaching half a meter onto the table is still drawn`() {
+        // 900.5 m out with a 101 m radius, its nearest point is 799.5 m from the centre of the 800 m table: one of its
+        // points is on the table and both segments either side of it run off.
+        val mesh = fenceMeshData(flat, listOf(fence(at = eastOf(centre, 900.5), radius = 101)), circle)
+
+        val cut = rods(mesh)
+        assertTrue(cut.isNotEmpty())
         for (rod in cut) {
             assertTrue(hypot(rod.start[0], rod.start[2]) <= 0.5f + 1e-4f, "a segment starts off the disk")
             assertTrue(hypot(rod.end[0], rod.end[2]) <= 0.5f + 1e-4f, "a segment ends off the disk")

@@ -681,15 +681,6 @@ private fun NodeEntities(
                     if (before != null) {
                         if (!target.differsFrom(before, base.cellMeters)) return@collect
                         delay(NODE_LAYER_SETTLE_MS)
-                        val comets = before.layer.comets
-                        var last = 0L
-                        val flying = { comets?.isFlying == true }
-                        awaitNoFlight(flying, comets?.longestFlight ?: 0.0) {
-                            val now = withFrameNanos { it }
-                            val dt = if (last == 0L) 0.0 else (now - last) / NANOS_PER_SECOND
-                            last = now
-                            dt
-                        }
                         target = wanted
                         if (!target.differsFrom(before, base.cellMeters)) return@collect
                     }
@@ -713,6 +704,15 @@ private fun NodeEntities(
                                     terrainGlb(quad, png, "image/png", cutout = true)
                                 }
                             chipModels += chip to GltfModel.create(session, glb, "chip")
+                        }
+                        // The last suspension before the hand-over, so a comet sent while the layer was made lands.
+                        val comets = before?.layer?.comets
+                        var last = 0L
+                        awaitNoFlight({ comets?.isFlying == true }, comets?.longestFlight ?: 0.0) {
+                            val now = withFrameNanos { it }
+                            val dt = if (last == 0L) 0.0 else (now - last) / NANOS_PER_SECOND
+                            last = now
+                            dt
                         }
                         made = true
                     } finally {
