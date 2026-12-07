@@ -40,6 +40,8 @@ data class DeviceHardwareEntity(
     @ColumnInfo(name = "partition_scheme") val partitionScheme: String? = null,
     @PrimaryKey @ColumnInfo(name = "platformio_target") val platformioTarget: String,
     @ColumnInfo(name = "requires_dfu") val requiresDfu: Boolean?,
+    /** Wire value; resolved into a variant only by `DeviceHardwareRepositoryImpl`, which enforces the target match. */
+    @ColumnInfo(name = "soft_device") val softDevice: String? = null,
     @ColumnInfo(name = "support_level") val supportLevel: Int?,
     val tags: List<String>?,
 )
@@ -58,6 +60,7 @@ fun NetworkDeviceHardware.asEntity() = DeviceHardwareEntity(
     partitionScheme = partitionScheme,
     platformioTarget = platformioTarget,
     requiresDfu = requiresDfu,
+    softDevice = softDevice,
     supportLevel = supportLevel,
     tags = tags,
 )
@@ -75,7 +78,8 @@ fun DeviceHardwareEntity.asExternalModel() = DeviceHardware(
     partitionScheme = partitionScheme,
     platformioTarget = platformioTarget,
     requiresDfu = requiresDfu,
-    // Quirk/overlay fields are applied at read time by DeviceHardwareRepositoryImpl and never persisted.
+    // Overlay fields are applied at read time by DeviceHardwareRepositoryImpl: the quirks come from another
+    // document, and the SoftDevice needs the device-reported target before it may resolve.
     requiresBootloaderUpgradeForOta = null,
     bootloaderInfoUrl = null,
     softDeviceVariant = null,

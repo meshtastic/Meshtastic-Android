@@ -83,9 +83,8 @@ interface ApiService {
     suspend fun getEventFirmware(): EventFirmwareResponse
 
     /**
-     * Fetches the nRF52 bootloader/OTA quirk catalog (advisory bootloader-upgrade flags and the SoftDevice-variant
-     * gating table) from the Meshtastic API. Decodes directly to the same model the bundled asset seed uses — the
-     * server serves this file verbatim, so there is nothing to transform.
+     * Fetches the nRF52 bootloader/OTA quirk catalog (advisory bootloader-upgrade flags) from the Meshtastic API.
+     * Decodes directly to the same model the bundled asset seed uses, so there is nothing to transform.
      */
     suspend fun getBootloaderOtaQuirks(): BootloaderOtaQuirksResponse
 

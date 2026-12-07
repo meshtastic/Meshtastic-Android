@@ -23,7 +23,6 @@ import org.meshtastic.core.data.datasource.BootloaderOtaQuirksLocalDataSource
 import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.model.BootloaderOtaQuirk
 import org.meshtastic.core.model.BootloaderOtaQuirksResponse
-import org.meshtastic.core.model.SoftDeviceVariantEntry
 import org.meshtastic.core.network.BootloaderOtaQuirksRemoteDataSource
 import org.meshtastic.core.testing.FakeDatabaseProvider
 import kotlin.test.AfterTest
@@ -51,9 +50,6 @@ class BootloaderOtaQuirksRepositoryImplTest {
     private fun quirk(hwModel: Int, requiresUpgrade: Boolean = true) =
         BootloaderOtaQuirk(hwModel = hwModel, requiresBootloaderUpgradeForOta = requiresUpgrade)
 
-    private fun variant(hwModel: Int, target: String, softDevice: String?) =
-        SoftDeviceVariantEntry(hwModel = hwModel, platformioTargets = listOf(target), softDevice = softDevice)
-
     @BeforeTest
     fun setup() {
         dbProvider = FakeDatabaseProvider()
@@ -74,19 +70,11 @@ class BootloaderOtaQuirksRepositoryImplTest {
 
     @Test
     fun getSnapshotSeedsFromBundledJsonWhenCacheIsEmpty() = runBlocking {
-        seed.put(
-            QUIRKS_ASSET,
-            BootloaderOtaQuirksResponse(
-                devices = listOf(quirk(hwModel = 9)),
-                softDeviceVariants = listOf(variant(hwModel = 9, target = "rak4631", softDevice = "6.1.1")),
-            ),
-            json,
-        )
+        seed.put(QUIRKS_ASSET, BootloaderOtaQuirksResponse(devices = listOf(quirk(hwModel = 9))), json)
 
         val snapshot = repository.getSnapshot()
 
         assertEquals(listOf(9), snapshot.devices.map { it.hwModel })
-        assertEquals(listOf(9), snapshot.softDeviceVariants.map { it.hwModel })
     }
 
     @Test
@@ -116,14 +104,12 @@ class BootloaderOtaQuirksRepositoryImplTest {
 
     @Test
     fun reconcileUpdatesCacheFromTheNetwork() = runBlocking {
-        api.bootloaderOtaQuirks = {
-            BootloaderOtaQuirksResponse(softDeviceVariants = listOf(variant(hwModel = 9, target = "rak4631", "7.3.0")))
-        }
+        api.bootloaderOtaQuirks = { BootloaderOtaQuirksResponse(devices = listOf(quirk(hwModel = 18))) }
         repository.reconcile()
 
         val snapshot = repository.getSnapshot()
 
-        assertEquals("7.3.0", snapshot.softDeviceVariants.single().softDevice)
+        assertEquals(listOf(18), snapshot.devices.map { it.hwModel })
     }
 
     @Test

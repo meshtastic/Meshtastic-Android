@@ -165,8 +165,9 @@ import org.meshtastic.core.database.entity.TracerouteNodePositionEntity
         // 67 -> 68 is the manual MIGRATION_67_68 (log indexes added in place), applied via configureCommon().
         AutoMigration(from = 68, to = 69),
         AutoMigration(from = 69, to = 70, spec = AutoMigration69to70::class),
+        AutoMigration(from = 70, to = 71, spec = AutoMigration70to71::class),
     ],
-    version = 70,
+    version = 71,
     exportSchema = true,
 )
 @androidx.room3.ConstructedBy(MeshtasticDatabaseConstructor::class)
@@ -338,3 +339,15 @@ object AutoMigration42to43 : AutoMigrationSpec
 @DeleteColumn(tableName = "my_node", columnName = "messageTimeoutMsec")
 @DeleteColumn(tableName = "my_node", columnName = "maxChannels")
 object AutoMigration69to70 : AutoMigrationSpec
+
+/**
+ * Each nRF52840 board's SoftDevice moved from the quirks document onto its `device_hardware` row. Rows cached before
+ * this have no `soft_device`, so they are cleared: the next lookup reseeds from the bundled catalog, which carries it,
+ * instead of refusing factory erase until the next online refresh.
+ */
+@DeleteColumn(tableName = "bootloader_ota_quirks_cache", columnName = "soft_device_variants_json")
+object AutoMigration70to71 : AutoMigrationSpec {
+    override suspend fun onPostMigrate(connection: SQLiteConnection) {
+        connection.executeSQL("DELETE FROM `device_hardware`")
+    }
+}

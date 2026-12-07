@@ -83,12 +83,11 @@ class BootloaderOtaQuirksRepositoryImpl(
     }
 
     /**
-     * Not locked itself — every caller already holds [writeMutex] for the duration of a write. An entirely empty
-     * response (no devices AND no softDeviceVariants) is ignored rather than stored, so a bad or transient response can
-     * never wipe an existing seed/cache back to nothing.
+     * Not locked itself — every caller already holds [writeMutex] for the duration of a write. An empty response is
+     * ignored rather than stored, so a bad or transient response can never wipe an existing seed/cache back to nothing.
      */
     private suspend fun store(response: BootloaderOtaQuirksResponse) {
-        if (response.devices.isEmpty() && response.softDeviceVariants.isEmpty()) {
+        if (response.devices.isEmpty()) {
             Logger.w { "BootloaderOtaQuirksRepository: empty response; leaving cache untouched" }
             return
         }

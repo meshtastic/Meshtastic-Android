@@ -39,7 +39,6 @@ import org.meshtastic.core.model.BootloaderOtaQuirk
 import org.meshtastic.core.model.DeviceHardware
 import org.meshtastic.core.model.NetworkDeviceHardware
 import org.meshtastic.core.model.SoftDeviceVariant
-import org.meshtastic.core.model.SoftDeviceVariantEntry
 import org.meshtastic.core.model.util.TimeConstants
 import org.meshtastic.core.network.DeviceHardwareRemoteDataSource
 import org.meshtastic.core.repository.BootloaderOtaQuirksRepository
@@ -253,41 +252,39 @@ class DeviceHardwareRepositoryImpl(
         val matched = disambiguate(entities, target)
         val snapshot = bootloaderOtaQuirksRepository.getSnapshot()
         val withQuirk = applyBootloaderQuirk(hwModel, matched?.asExternalModel(), snapshot.devices, target)
-        return applySoftDeviceVariant(hwModel, withQuirk, snapshot.softDeviceVariants, target)
+        return applySoftDeviceVariant(hwModel, withQuirk, entities, target)
     }
 
     /**
-     * Overlays the SoftDevice variant, requiring the reported target to be one this model is actually mapped for.
+     * Overlays the SoftDevice variant from the catalog row whose target the device reported.
      *
      * Deliberately stricter than [applyBootloaderQuirk] and deliberately not routed through [disambiguate]: both of
      * those fall back to "close enough" (`firstOrNull()`), which is right for an advisory warning and wrong here.
      * `hwModel` is not unique — hwModel 94 (`HELTEC_MESH_POCKET`) has two nRF52840 targets — and a plausible-but-wrong
-     * variant writes an erase image into the SoftDevice. Every unresolvable case (asset absent, asset malformed, model
-     * unmapped, reported target not in the row) therefore lands on `null`, and callers must refuse on `null`.
+     * variant writes an erase image into the SoftDevice. Every unresolvable case (row has no SoftDevice, reported
+     * target not in the catalog, value unrecognized) therefore lands on `null`, and callers must refuse on `null`.
      */
     private fun applySoftDeviceVariant(
         hwModel: Int,
         base: DeviceHardware?,
-        entries: List<SoftDeviceVariantEntry>,
+        entities: List<DeviceHardwareEntity>,
         reportedTarget: String?,
     ): DeviceHardware? = base?.let { hw ->
         val effectiveTarget = reportedTarget?.takeIf { it.isNotBlank() }
-        val modelEntries = entries.filter { it.hwModel == hwModel }
-        val matched =
+        val modelRows = entities.filter { it.hwModel == hwModel }
+        val softDevice =
             when {
                 effectiveTarget != null ->
-                    modelEntries.firstOrNull { entry ->
-                        entry.platformioTargets.any { it.equals(effectiveTarget, ignoreCase = true) }
-                    }
+                    modelRows.firstOrNull { it.platformioTarget.equals(effectiveTarget, ignoreCase = true) }?.softDevice
 
                 // No reported target: hw.platformioTarget may be disambiguate()'s arbitrary firstOrNull() pick,
                 // so it must not select between rows. Resolve only when every row for this model agrees anyway;
                 // a multi-variant model without a device-reported target stays unresolved (callers refuse on null).
-                modelEntries.map { it.softDevice }.distinct().size == 1 -> modelEntries.first()
+                modelRows.map { it.softDevice }.distinct().size == 1 -> modelRows.first().softDevice
 
                 else -> null
             }
-        hw.copy(softDeviceVariant = SoftDeviceVariant.fromWire(matched?.softDevice))
+        hw.copy(softDeviceVariant = SoftDeviceVariant.fromWire(softDevice))
     }
 
     private fun disambiguate(entities: List<DeviceHardwareEntity>, target: String?): DeviceHardwareEntity? =

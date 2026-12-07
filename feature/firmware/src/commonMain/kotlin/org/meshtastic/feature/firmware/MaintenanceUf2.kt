@@ -153,7 +153,7 @@ private val SAFE_DFU_ZIP_FILE_NAME = Regex("""[A-Za-z0-9._-]+\.zip""")
 
 /**
  * The SoftDevice+bootloader package [platformioTarget] takes over BLE, or `null` when [manifest] maps none, names an
- * unsafe file or an unknown SoftDevice, or disagrees with [mappedSoftDevice] (the bootloader-quirks hint). `null`
+ * unsafe file or an unknown SoftDevice, or disagrees with [mappedSoftDevice] (the hardware-catalog hint). `null`
  * refuses the upgrade; there is no default row.
  */
 @Suppress("ReturnCount")
@@ -401,9 +401,9 @@ internal sealed interface EraseImageResolution {
 /**
  * Picks the nRF erase image, preferring what the device reports over what [manifest]'s pre-flight hint predicted.
  *
- * The hint ([DeviceHardware.softDeviceVariant], itself derived from the bootloader-quirks catalog) decides whether the
- * action is offered before any drive is mounted. Once the drive is readable its own report wins, because it comes from
- * the MBR rather than from a hand-authored table. A disagreement refuses rather than picking a side.
+ * The hint ([DeviceHardware.softDeviceVariant], read from the hardware catalog) decides whether the action is offered
+ * before any drive is mounted. Once the drive is readable its own report wins, because it comes from the MBR rather
+ * than from a hand-authored table. A disagreement refuses rather than picking a side.
  */
 internal fun resolveNrfEraseImage(
     manifest: MaintenanceUf2Manifest,
