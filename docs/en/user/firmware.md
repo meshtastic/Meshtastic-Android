@@ -18,8 +18,10 @@ Keep your Meshtastic node up to date with the latest firmware for new features, 
 ## Checking for Updates
 
 1. Open **Settings** for the connected node and, under **Advanced**, tap **Firmware Update**. The entry appears only for OTA-capable nodes.
-2. The app checks for available firmware versions.
-3. Available updates show the version number and release notes.
+2. The screen opens with a card for your radio: its picture and name, the firmware it runs, and either **Up to date** or **Version X is available** for the selected release. **Advanced** on the card shows the PlatformIO target and architecture, for support.
+3. Below the card, pick a release channel. The selected release's notes sit under the **Update** button.
+
+![The radio card with an update available](../../assets/screenshots/firmware_radio_card.png)
 
 The app also tells you when the connected node is behind the latest stable release. The **Connect** tab shows a **Firmware update available** card naming the installed and the stable version, and a notification says the same once per node and release. Its button reads **Open Firmware Updates** when the app can update the node over the current connection, or **Open Meshtastic Flasher** when it can't.
 
@@ -177,7 +179,7 @@ Once the update succeeds:
 - The node reboots automatically
 - The Bluetooth connection re-establishes
 - Verify your settings are intact
-- Confirm the new version under **Currently Installed** on the Firmware Update screen — it's also shown on the node's detail page and the Connections screen
+- Confirm the new version on the radio card at the top of the Firmware Update screen — it's also shown on the node's detail page and the Connections screen
 
 ![Firmware update success](../../assets/screenshots/firmware_success.png)
 
@@ -190,7 +192,7 @@ If the update appears frozen:
 - If it is still stuck after that, power-cycle the node.
 - Attempt the update again.
 
-The message **Verification timed out. Device did not reconnect in time.** means the image was written but the node did not come back within that window. **Try again** waits for the node again without writing anything, and **Done** leaves the screen. If the node still doesn't return, power-cycle it and check the version under **Currently Installed** before re-running the update.
+The message **Verification timed out. Device did not reconnect in time.** means the image was written but the node did not come back within that window. **Try again** waits for the node again without writing anything, and **Done** leaves the screen. If the node still doesn't return, power-cycle it, then reopen the Firmware Update screen and check the version on the radio card before re-running the update.
 
 ### The update didn't finish
 

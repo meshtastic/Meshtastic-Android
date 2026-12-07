@@ -1622,6 +1622,7 @@ class FirmwareUpdateViewModel(
             state.value = FirmwareUpdateState.VerificationFailed
         } else {
             // Device is back and healthy — retire any recovery record (covers both normal and recovery updates).
+            nodeRepository.myNodeInfo.value?.firmwareVersion?.let { currentFirmwareVersion.value = it }
             pendingRecovery = null
             firmwareRecoveryDataSource.clear()
             val wiped = factoryResetAfterVerify && sendPostUpdateFactoryReset()
