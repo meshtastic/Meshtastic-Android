@@ -17,8 +17,13 @@
 package org.meshtastic.feature.xr
 
 import android.app.Activity
+import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapperWrapper
+import android.content.pm.ActivityInfo
 import android.content.pm.ActivityInfo
 import android.content.pm.ApplicationInfo
 import android.util.Log
@@ -91,7 +96,6 @@ fun SpatialShell(
             onDispose {}
         }
     }
-    val arAvailable = remember(context) { !ArCoreApk.getInstance().checkAvailability(context).isUnsupported }
     val tableAvailable = remember(context, spatial) {
         !spatial && !ArCoreApk.getInstance().checkAvailability(context).isUnsupported
     }
@@ -99,7 +103,7 @@ fun SpatialShell(
     Box(modifier.fillMaxSize()) {
         // Off XR, the map's toolbar opens the table on the camera through this.
         CompositionLocalProvider(
-            LocalOpenDeskTable provides if (spatial || !arAvailable) null else ({ tableShown = true }),
+            LocalOpenDeskTable provides if (tableAvailable) ({ tableShown = true }) else null,
         ) {
             content()
         }
@@ -150,6 +154,24 @@ fun SpatialShell(
 }
 
 /** Keeps the AR session on screen when the phone turns, and restores the host's orientation on exit. */
+@Composable
+private fun LockOrientationWhileShown() {
+    val context = LocalContext.current
+    DisposableEffect(context) {
+        val activity = context.findActivity()
+        val previous = activity?.requestedOrientation
+        activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LOCKED
+        onDispose { if (activity != null && previous != null) activity.requestedOrientation = previous }
+    }
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
+
+/** Keeps the AR session and its surface anchor alive when the phone turns; restores the host on dismissal. */
 @Composable
 private fun LockOrientationWhileShown() {
     val context = LocalContext.current
