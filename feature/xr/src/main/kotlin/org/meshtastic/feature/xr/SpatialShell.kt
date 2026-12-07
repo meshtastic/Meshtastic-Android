@@ -47,6 +47,7 @@ import androidx.xr.compose.spatial.Orbiter
 import androidx.xr.compose.spatial.OrbiterPosition
 import androidx.xr.scenecore.scene
 import com.google.ar.core.ArCoreApk
+import com.google.ar.core.ArCoreApk
 import kotlinx.coroutines.CoroutineDispatcher
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.resources.Res
@@ -88,10 +89,15 @@ fun SpatialShell(
         }
     }
     val arAvailable = remember(context) { !ArCoreApk.getInstance().checkAvailability(context).isUnsupported }
-    var tableShown by remember { mutableStateOf(!spatial && opensArTableAtLaunch(context)) }
+    val tableAvailable = remember(context, spatial) {
+        !spatial && !ArCoreApk.getInstance().checkAvailability(context).isUnsupported
+    }
+    var tableShown by remember { mutableStateOf(tableAvailable && opensArTableAtLaunch(context)) }
     Box(modifier.fillMaxSize()) {
         // Off XR, the map's toolbar opens the table on the camera through this.
-        CompositionLocalProvider(LocalOpenDeskTable provides if (spatial || !arAvailable) null else ({ tableShown = true })) {
+        CompositionLocalProvider(
+            LocalOpenDeskTable provides if (spatial || !arAvailable) null else ({ tableShown = true }),
+        ) {
             content()
         }
         if (spatial) {
