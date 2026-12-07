@@ -1,7 +1,7 @@
 ---
 title: Метрики ноды
 nav_order: 5
-last_updated: 2026-11-20
+last_updated: 2026-12-03
 description: Панели телеметрии для каждой ноды mesh-сети — состояние устройства, датчики окружающей среды, качество воздуха, качество сигнала, питание, трассировка и история местоположения.
 aliases:
   - metrics
@@ -124,11 +124,11 @@ On a node's detail screen the **IAQ** tile shows the value with its band label, 
 
 ### Оценка качества сигнала
 
-Signal quality is rated from **SNR relative to the active LoRa modem preset's demodulation floor**, not from fixed thresholds — a given SNR means different things on different presets (for example, −16 dB rates Good on Long Fast but None on Short Fast). When RSSI and a noise-floor reading are both available, the app also rates their difference against the preset limit and uses the worse rating. В противном случае RSSI отображается только на экране. In the table, _limit_ is the preset's SNR limit.
+Signal quality is rated from **SNR relative to your radio's demodulation floor** (its modem preset's, or its spreading factor's on custom LoRa settings), not from fixed thresholds — a given SNR means different things on different presets (for example, −16 dB rates Good on Long Fast but None on Short Fast). When RSSI and a noise-floor reading are both available, the app also rates their difference against the same limit and uses the worse rating. В противном случае RSSI отображается только на экране. In the table, _limit_ is that SNR limit.
 
 | Качество    | Критерии                         |
 | ----------- | -------------------------------- |
-| Хороший     | SNR выше предела пресета         |
+| Хороший     | SNR above the limit              |
 | Средний     | менее чем на 5,5 дБ ниже предела |
 | Плохой      | от 5,5 до 7,5 дБ ниже предела    |
 | Отсутствует | более чем на 7,5 дБ ниже предела |

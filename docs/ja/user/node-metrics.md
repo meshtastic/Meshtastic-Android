@@ -1,7 +1,7 @@
 ---
 title: ノードメトリクス
 nav_order: 5
-last_updated: 2026-11-20
+last_updated: 2026-12-03
 description: 各メッシュノードのテレメトリダッシュボード。デバイスの状態、環境センサー、大気質、信号品質、電力、ルート追跡、位置履歴を表示します。
 aliases:
   - metrics
@@ -124,11 +124,11 @@ See [Telemetry & Sensors](telemetry-and-sensors) for supported air-quality hardw
 
 ### 信号品質の目安
 
-Signal quality is rated from **SNR relative to the active LoRa modem preset's demodulation floor**, not from fixed thresholds — a given SNR means different things on different presets (for example, −16 dB rates Good on Long Fast but None on Short Fast). When RSSI and a noise-floor reading are both available, the app also rates their difference against the preset limit and uses the worse rating. Otherwise, RSSI is display-only. In the table, _limit_ is the preset's SNR limit.
+Signal quality is rated from **SNR relative to your radio's demodulation floor** (its modem preset's, or its spreading factor's on custom LoRa settings), not from fixed thresholds — a given SNR means different things on different presets (for example, −16 dB rates Good on Long Fast but None on Short Fast). When RSSI and a noise-floor reading are both available, the app also rates their difference against the same limit and uses the worse rating. Otherwise, RSSI is display-only. In the table, _limit_ is that SNR limit.
 
 | 品質 | 基準                                                    |
 | -- | ----------------------------------------------------- |
-| 良  | SNR がプリセットの限界を上回る                                     |
+| 良  | SNR above the limit                                   |
 | 普通 | 限界より 5.5 dB 未満低い                      |
 | 不良 | 限界より 5.5 dB〜7.5 dB 低い |
 | なし | 限界より 7.5 dB を超えて低い                    |
