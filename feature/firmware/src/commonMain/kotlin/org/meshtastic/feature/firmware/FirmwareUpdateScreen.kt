@@ -476,7 +476,8 @@ private fun FirmwareUpdateContent(
     ) {
         val onPlayChirpyHop =
             actions.onPlayChirpyHop.takeIf { state.toChirpyHopStatus()?.phase == ChirpyHopUpdatePhase.Active }
-        // Every running state shares this one call site, so an opened Details stays open as the run moves on.
+        // Held here so an opened Details stays open as the run moves on, and into the failure that ends it.
+        var detailsExpanded by rememberSaveable { mutableStateOf(false) }
         val step = state.runningStep()
         if (step != null) {
             ProgressContent(
@@ -485,9 +486,17 @@ private fun FirmwareUpdateContent(
                 onCancel = actions.onCancel.takeIf { step.progressState != null && step.stage.isUpdateStep },
                 onPlayChirpyHop = onPlayChirpyHop,
                 determinate = step.determinate,
+                detailsExpanded = detailsExpanded,
+                onDetailsExpandedChange = { detailsExpanded = it },
             )
         } else {
-            OtherStateContent(state = state, selectedReleaseType = selectedReleaseType, actions = actions)
+            OtherStateContent(
+                state = state,
+                selectedReleaseType = selectedReleaseType,
+                actions = actions,
+                detailsExpanded = detailsExpanded,
+                onDetailsExpandedChange = { detailsExpanded = it },
+            )
         }
     }
 }
@@ -497,6 +506,8 @@ private fun OtherStateContent(
     state: FirmwareUpdateState,
     selectedReleaseType: FirmwareReleaseType,
     actions: FirmwareUpdateActions,
+    detailsExpanded: Boolean,
+    onDetailsExpandedChange: (Boolean) -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         when (state) {
@@ -516,7 +527,13 @@ private fun OtherStateContent(
             is FirmwareUpdateState.VerificationFailed ->
                 VerificationFailedState(onRetry = actions.onRetryVerification, onIgnore = actions.onDone)
 
-            is FirmwareUpdateState.Error -> ErrorState(state = state, onRetry = actions.onRetry)
+            is FirmwareUpdateState.Error ->
+                ErrorState(
+                    state = state,
+                    onRetry = actions.onRetry,
+                    detailsExpanded = detailsExpanded,
+                    onDetailsExpandedChange = onDetailsExpandedChange,
+                )
 
             is FirmwareUpdateState.Success ->
                 SuccessState(
@@ -1288,6 +1305,8 @@ internal fun ProgressContent(
     onCancel: (() -> Unit)?,
     onPlayChirpyHop: (() -> Unit)?,
     determinate: Boolean = false,
+    detailsExpanded: Boolean = false,
+    onDetailsExpandedChange: (Boolean) -> Unit = {},
 ) {
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -1346,7 +1365,7 @@ internal fun ProgressContent(
         val phase = progressState?.message?.asString().orEmpty()
         if (phase.isNotEmpty() && stage.isUpdateStep) {
             Spacer(Modifier.height(8.dp))
-            DetailsSection(phase)
+            DetailsSection(phase, expanded = detailsExpanded, onExpandedChange = onDetailsExpandedChange)
         }
 
         if (onPlayChirpyHop != null) {
@@ -1362,21 +1381,20 @@ internal fun ProgressContent(
 
 /** Technical text most people never need, collapsed until asked for. */
 @Composable
-private fun DetailsSection(text: String) {
-    var expanded by rememberSaveable { mutableStateOf(false) }
+private fun DetailsSection(text: String, expanded: Boolean, onExpandedChange: (Boolean) -> Unit) {
     Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         TextButton(
-            onClick = { expanded = !expanded },
+            onClick = { onExpandedChange(!expanded) },
             modifier =
             Modifier.semantics {
                 if (expanded) {
                     collapse {
-                        expanded = false
+                        onExpandedChange(false)
                         true
                     }
                 } else {
                     expand {
-                        expanded = true
+                        onExpandedChange(true)
                         true
                     }
                 }
@@ -1491,7 +1509,12 @@ private fun VerificationFailedState(onRetry: () -> Unit, onIgnore: () -> Unit) {
 }
 
 @Composable
-internal fun ErrorState(state: FirmwareUpdateState.Error, onRetry: () -> Unit) {
+internal fun ErrorState(
+    state: FirmwareUpdateState.Error,
+    onRetry: () -> Unit,
+    detailsExpanded: Boolean = false,
+    onDetailsExpandedChange: (Boolean) -> Unit = {},
+) {
     Icon(
         MeshtasticIcons.Warning,
         contentDescription = null,
@@ -1514,7 +1537,7 @@ internal fun ErrorState(state: FirmwareUpdateState.Error, onRetry: () -> Unit) {
     )
     state.details?.let { details ->
         Spacer(Modifier.height(8.dp))
-        DetailsSection(details.asString())
+        DetailsSection(details.asString(), expanded = detailsExpanded, onExpandedChange = onDetailsExpandedChange)
     }
     Spacer(Modifier.height(32.dp))
     Button(onClick = onRetry) {
