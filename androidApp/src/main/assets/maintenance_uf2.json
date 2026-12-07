@@ -133,6 +133,7 @@
   },
   "otafixSupportedTargets": [
     "rak4631",
+    "rak_wismesh_pocket",
     "rak_wismeshtag",
     "t-echo",
     "heltec-mesh-node-t114",
@@ -153,6 +154,12 @@
   ],
   "otafixBleDfuByTarget": {
     "rak4631": {
+      "otafixBoardSlug": "wiscore_rak4631_board",
+      "softDevice": "6.1.1",
+      "bleModel": "WisBlock RAK4631",
+      "sha256": "70598a1e37422213740600dce215bd362565eb09d910d1f677b570480f014678"
+    },
+    "rak_wismesh_pocket": {
       "otafixBoardSlug": "wiscore_rak4631_board",
       "softDevice": "6.1.1",
       "bleModel": "WisBlock RAK4631",
