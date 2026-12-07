@@ -48,8 +48,10 @@ import org.meshtastic.feature.map.terrain.spatial.LatLon
 import org.meshtastic.feature.map.terrain.spatial.SpatialNodeSnapshot
 import org.meshtastic.feature.map.terrain.spatial.SpatialSignal
 import org.meshtastic.feature.xr.ContourUnits
+import org.meshtastic.feature.xr.DEFAULT_TERRAIN_FREQUENCY_MHZ
 import org.meshtastic.feature.xr.TerrainBuildingSource
 import org.meshtastic.feature.xr.TerrainRoute
+import org.meshtastic.feature.xr.terrainFrequencyMHz
 import org.meshtastic.proto.Config
 import java.io.File
 
@@ -61,12 +63,13 @@ private val INFRASTRUCTURE_ROLES =
         Config.DeviceConfig.Role.CLIENT_BASE,
     )
 
-private fun signalOf(snr: Float, snrLimit: Float): SpatialSignal = when (determineSignalQuality(snr, snrLimit)) {
-    Quality.GOOD -> SpatialSignal.GOOD
-    Quality.FAIR -> SpatialSignal.FAIR
-    Quality.BAD -> SpatialSignal.BAD
-    Quality.NONE -> SpatialSignal.NONE
-}
+private fun signalOf(snr: Float, snrLimit: Float): SpatialSignal =
+    when (determineSignalQuality(snr, snrLimit)) {
+        Quality.GOOD -> SpatialSignal.GOOD
+        Quality.FAIR -> SpatialSignal.FAIR
+        Quality.BAD -> SpatialSignal.BAD
+        Quality.NONE -> SpatialSignal.NONE
+    }
 
 /** Feeds the spatial shell: positioned nodes, the last trace route, contour units and the offline building source. */
 @ViewModelKey
@@ -85,28 +88,35 @@ class SpatialShellViewModel(
     private val snrLimit: Flow<Float> =
         radioConfigRepository.localConfigFlow.map { it.lora.snrLimit }.distinctUntilChanged()
 
+    val frequencyMHz: StateFlow<Double> =
+        combine(radioConfigRepository.localConfigFlow, radioConfigRepository.channelSetFlow) { config, channels ->
+                terrainFrequencyMHz(config.lora, channels)
+            }
+            .distinctUntilChanged()
+            .stateInWhileSubscribed(DEFAULT_TERRAIN_FREQUENCY_MHZ)
+
     val snapshots: StateFlow<List<SpatialNodeSnapshot>> =
         combine(nodeRepository.nodeDBbyNum, nodeRepository.ourNodeInfo, snrLimit) { nodes, ours, snrLimit ->
-            nodes.values
-                .filter { it.validPosition != null }
-                .map {
-                    SpatialNodeSnapshot(
-                        id = it.num.toLong(),
-                        coordinate = LatLon(it.latitude, it.longitude),
-                        isConnectedRadio = it.num == ours?.num,
-                        shortName = it.user.short_name,
-                        color = it.colors.second,
-                        isOnline = it.isOnline,
-                        isFavorite = it.isFavorite,
-                        viaMqtt = it.viaMqtt,
-                        hopsAway = it.hopsAway,
-                        signal =
-                        it.snr.takeIf { snr -> snr != Float.MAX_VALUE }?.let { snr -> signalOf(snr, snrLimit) },
-                        isInfrastructure = it.user.role in INFRASTRUCTURE_ROLES,
-                        lastHeard = it.lastHeard,
-                    )
-                }
-        }
+                nodes.values
+                    .filter { it.validPosition != null }
+                    .map {
+                        SpatialNodeSnapshot(
+                            id = it.num.toLong(),
+                            coordinate = LatLon(it.latitude, it.longitude),
+                            isConnectedRadio = it.num == ours?.num,
+                            shortName = it.user.short_name,
+                            color = it.colors.second,
+                            isOnline = it.isOnline,
+                            isFavorite = it.isFavorite,
+                            viaMqtt = it.viaMqtt,
+                            hopsAway = it.hopsAway,
+                            signal =
+                                it.snr.takeIf { snr -> snr != Float.MAX_VALUE }?.let { snr -> signalOf(snr, snrLimit) },
+                            isInfrastructure = it.user.role in INFRASTRUCTURE_ROLES,
+                            lastHeard = it.lastHeard,
+                        )
+                    }
+            }
             .stateInWhileSubscribed(emptyList())
 
     // The screen that shows a trace route clears it, so the table keeps the last one that had a route.
@@ -127,7 +137,7 @@ class SpatialShellViewModel(
                     ContourUnits.Metric
                 } else {
                     ContourUnits.Imperial
-                },
+                }
             )
 
     val buildDispatcher: CoroutineDispatcher = dispatchers.default

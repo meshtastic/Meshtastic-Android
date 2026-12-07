@@ -43,6 +43,7 @@ fun AppSpatialShell(viewModel: SpatialShellViewModel = metroViewModel(), content
     val snapshots by viewModel.snapshots.collectAsState()
     val route by viewModel.route.collectAsState()
     val contourUnits by viewModel.contourUnits.collectAsState()
+    val frequencyMHz by viewModel.frequencyMHz.collectAsState()
     SpatialShell(
         nodes = snapshots,
         imagery = terrainImagery,
@@ -50,6 +51,7 @@ fun AppSpatialShell(viewModel: SpatialShellViewModel = metroViewModel(), content
         route = route,
         contourUnits = contourUnits,
         buildDispatcher = viewModel.buildDispatcher,
+        frequencyMHz = frequencyMHz,
         content = content,
     )
 }

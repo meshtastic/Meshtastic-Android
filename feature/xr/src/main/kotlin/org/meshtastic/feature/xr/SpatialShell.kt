@@ -17,13 +17,8 @@
 package org.meshtastic.feature.xr
 
 import android.app.Activity
-import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
-import android.app.Activity
-import android.content.Context
-import android.content.ContextWrapperWrapper
-import android.content.pm.ActivityInfo
 import android.content.pm.ActivityInfo
 import android.content.pm.ApplicationInfo
 import android.util.Log
@@ -55,7 +50,6 @@ import androidx.xr.compose.spatial.Orbiter
 import androidx.xr.compose.spatial.OrbiterPosition
 import androidx.xr.scenecore.scene
 import com.google.ar.core.ArCoreApk
-import com.google.ar.core.ArCoreApk
 import kotlinx.coroutines.CoroutineDispatcher
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.resources.Res
@@ -82,6 +76,7 @@ fun SpatialShell(
     route: TerrainRoute?,
     contourUnits: ContourUnits,
     buildDispatcher: CoroutineDispatcher,
+    frequencyMHz: Double,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
@@ -96,15 +91,14 @@ fun SpatialShell(
             onDispose {}
         }
     }
-    val tableAvailable = remember(context, spatial) {
-        !spatial && !ArCoreApk.getInstance().checkAvailability(context).isUnsupported
-    }
+    val tableAvailable =
+        remember(context, spatial) {
+            !spatial && !ArCoreApk.getInstance().checkAvailability(context).isUnsupported
+        }
     var tableShown by rememberSaveable { mutableStateOf(tableAvailable && opensArTableAtLaunch(context)) }
     Box(modifier.fillMaxSize()) {
         // Off XR, the map's toolbar opens the table on the camera through this.
-        CompositionLocalProvider(
-            LocalOpenDeskTable provides if (tableAvailable) ({ tableShown = true }) else null,
-        ) {
+        CompositionLocalProvider(LocalOpenDeskTable provides if (tableAvailable) ({ tableShown = true }) else null) {
             content()
         }
         if (spatial) {
@@ -134,7 +128,7 @@ fun SpatialShell(
                 modifier = Modifier.align(Alignment.BottomStart).safeDrawingPadding().padding(16.dp),
             )
             // On a phone the same table stands on a real surface, through the camera.
-            if (tableShown && arAvailable) {
+            if (tableShown && tableAvailable) {
                 LockOrientationWhileShown()
                 val made =
                     if (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) debugNodes() else null
@@ -145,6 +139,7 @@ fun SpatialShell(
                     if (made === CITY) CITY_ROUTE else route,
                     contourUnits,
                     buildDispatcher,
+                    frequencyMHz = frequencyMHz,
                     demo = made != null,
                     onDismiss = { tableShown = false },
                 )
@@ -165,29 +160,12 @@ private fun LockOrientationWhileShown() {
     }
 }
 
-private tailrec fun Context.findActivity(): Activity? = when (this) {
-    is Activity -> this
-    is ContextWrapper -> baseContext.findActivity()
-    else -> null
-}
-
-/** Keeps the AR session and its surface anchor alive when the phone turns; restores the host on dismissal. */
-@Composable
-private fun LockOrientationWhileShown() {
-    val context = LocalContext.current
-    DisposableEffect(context) {
-        val activity = context.findActivity()
-        val previous = activity?.requestedOrientation
-        activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LOCKED
-        onDispose { if (activity != null && previous != null) activity.requestedOrientation = previous }
+private tailrec fun Context.findActivity(): Activity? =
+    when (this) {
+        is Activity -> this
+        is ContextWrapper -> baseContext.findActivity()
+        else -> null
     }
-}
-
-private tailrec fun Context.findActivity(): Activity? = when (this) {
-    is Activity -> this
-    is ContextWrapper -> baseContext.findActivity()
-    else -> null
-}
 
 /**
  * Opens the terrain table on the camera, for a phone's map toolbar: null on Android XR, where the orbiter's map button
@@ -220,11 +198,12 @@ internal fun opensMapAtLaunch(context: Context): Boolean =
     context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0 && Log.isLoggable("MeshXrMap", Log.DEBUG)
 
 /** Made-up nodes in place of the mesh, when one of the switches below is set on top of the map hook. */
-internal fun debugNodes(): List<SpatialNodeSnapshot>? = when {
-    Log.isLoggable("MeshXrPeaks", Log.DEBUG) -> PEAKS
-    Log.isLoggable("MeshXrCity", Log.DEBUG) -> CITY
-    else -> null
-}
+internal fun debugNodes(): List<SpatialNodeSnapshot>? =
+    when {
+        Log.isLoggable("MeshXrPeaks", Log.DEBUG) -> PEAKS
+        Log.isLoggable("MeshXrCity", Log.DEBUG) -> CITY
+        else -> null
+    }
 
 private val GOOD = SpatialSignal.GOOD
 private val BAD = SpatialSignal.BAD
