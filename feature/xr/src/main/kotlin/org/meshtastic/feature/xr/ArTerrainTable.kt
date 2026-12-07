@@ -97,7 +97,6 @@ import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberMaterialLoader
 import io.github.sceneview.rememberModelLoader
 import io.github.sceneview.rememberOnGestureListener
-import io.ktor.client.HttpClient
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.awaitCancellation
@@ -229,7 +228,7 @@ private fun rememberTableBuild(
             return@produceState
         }
         value = TableBuild.Loading
-        val http = HttpClient()
+        val http = terrainHttpClient()
         value =
             try {
                 withContext(buildDispatcher) {
