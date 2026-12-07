@@ -136,6 +136,8 @@ import org.meshtastic.core.resources.firmware_update_local_file
 import org.meshtastic.core.resources.firmware_update_needs_pin_text
 import org.meshtastic.core.resources.firmware_update_needs_pin_title
 import org.meshtastic.core.resources.firmware_update_nightly
+import org.meshtastic.core.resources.firmware_update_not_in_update_mode_message
+import org.meshtastic.core.resources.firmware_update_not_in_update_mode_title
 import org.meshtastic.core.resources.firmware_update_rak4631_bootloader_hint
 import org.meshtastic.core.resources.firmware_update_release_notes
 import org.meshtastic.core.resources.firmware_update_restarts_note
@@ -203,6 +205,9 @@ import org.meshtastic.feature.firmware.game.toChirpyHopStatus
  */
 private const val OTAFIX_BOOTLOADER_URL =
     "https://github.com/meshtastic/nRF52_Bootloader/blob/master/changelog.md#otafix-21"
+
+private const val BOOTLOADER_UPDATE_DOCS_URL =
+    "https://meshtastic.org/docs/getting-started/flashing-firmware/nrf52/update-nrf52-bootloader/"
 
 @Composable
 @Suppress("LongMethod")
@@ -1515,6 +1520,8 @@ internal fun ErrorState(
     detailsExpanded: Boolean = false,
     onDetailsExpandedChange: (Boolean) -> Unit = {},
 ) {
+    val openUrl = rememberOpenUrl()
+    val advice = state.bootloaderAdvice
     Icon(
         MeshtasticIcons.Warning,
         contentDescription = null,
@@ -1523,19 +1530,27 @@ internal fun ErrorState(
     )
     Spacer(Modifier.height(24.dp))
     Text(
-        FirmwareUpdateStage.Failed.title().asString(),
+        if (advice) {
+            stringResource(Res.string.firmware_update_not_in_update_mode_title)
+        } else {
+            FirmwareUpdateStage.Failed.title().asString()
+        },
         modifier = Modifier.semantics { heading() },
         style = MaterialTheme.typography.titleLarge,
         textAlign = TextAlign.Center,
     )
     Spacer(Modifier.height(8.dp))
     Text(
-        state.error.asString(),
+        if (advice) stringResource(Res.string.firmware_update_not_in_update_mode_message) else state.error.asString(),
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         textAlign = TextAlign.Center,
     )
-    state.details?.let { details ->
+    if (advice) {
+        TextButton(onClick = { openUrl(BOOTLOADER_UPDATE_DOCS_URL) }) { Text(stringResource(Res.string.learn_more)) }
+    }
+    // The advice replaces the failure's own text, which then moves under Details.
+    (if (advice) state.details ?: state.error else state.details)?.let { details ->
         Spacer(Modifier.height(8.dp))
         DetailsSection(details.asString(), expanded = detailsExpanded, onExpandedChange = onDetailsExpandedChange)
     }

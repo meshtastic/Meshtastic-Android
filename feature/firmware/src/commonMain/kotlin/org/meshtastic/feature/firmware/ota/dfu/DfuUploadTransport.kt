@@ -31,6 +31,13 @@ interface DfuUploadTransport {
     val isLowSpeedTransfer: Boolean
         get() = false
 
+    /**
+     * True once a [connectToDfuMode] scan found the device in DFU mode, even if the connect then failed or was
+     * cancelled.
+     */
+    val bootloaderFound: Boolean
+        get() = false
+
     /** Establish the GATT session with the device in DFU mode. */
     suspend fun connectToDfuMode(): Result<Unit>
 

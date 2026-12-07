@@ -56,6 +56,10 @@ internal class DfuControlPointSession(
     private val scope = CoroutineScope(SupervisorJob() + dispatcher)
     val connection: BleConnection = connectionFactory.create(scope, ids.connectionTag)
 
+    /** True once a [connect] scan found the device in DFU mode, even if that connect then failed or was cancelled. */
+    var deviceFound = false
+        private set
+
     /** Connects to the device in DFU mode and subscribes to the Control Point; see [connectToDfuControlPoint]. */
     suspend fun connect(
         onNotification: (ByteArray) -> Unit,
@@ -67,7 +71,7 @@ internal class DfuControlPointSession(
         serviceUuid = ids.serviceUuid,
         controlPoint = ids.controlPoint,
         logScope = scope,
-        scan = ::scan,
+        scan = { predicate -> scan(predicate)?.also { deviceFound = true } },
         onNotification = onNotification,
         notFoundHint = notFoundHint,
         timings = timings.dfu,
@@ -131,7 +135,10 @@ private suspend fun BleConnection.connectToDfuControlPoint(
     Logger.i { "$tag: Scanning for DFU mode device at $shown..." }
     val device =
         scan { it.address in targetAddresses }
-            ?: throw DfuException.ConnectionFailed("DFU mode device not found (tried $shown).$notFoundHint")
+            ?: throw DfuException.ConnectionFailed(
+                "DFU mode device not found (tried $shown).$notFoundHint",
+                deviceFound = false,
+            )
 
     Logger.i { "$tag: Found DFU mode device at ${device.address.anonymize()}, connecting..." }
     connectionState.onEach { Logger.d { "$tag: Connection state → $it" } }.launchIn(logScope)

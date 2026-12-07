@@ -18,6 +18,7 @@ package org.meshtastic.feature.firmware.ota.dfu
 
 import dev.mokkery.MockMode
 import dev.mokkery.answering.calls
+import dev.mokkery.answering.returns
 import dev.mokkery.every
 import dev.mokkery.matcher.any
 import dev.mokkery.mock
@@ -164,21 +165,23 @@ class SecureDfuHandlerTest {
 
     // ── Legacy bootloader (the only kind a bootloader upgrade writes to) ─────────────────────────────
 
-    private val fastTimings =
-        FirmwareUpdateTimings(
-            scan = BleScanTimings(retryCount = 1, retryDelay = Duration.ZERO, timeout = 1.seconds),
-            secureDfu = SecureDfuTimings(buttonlessResponseTimeout = 100.milliseconds),
-            dfuSession =
-            DfuSessionTimings(
-                gattReleaseDelay = Duration.ZERO,
-                rebootWait = Duration.ZERO,
-                connectRetryDelay = Duration.ZERO,
-                detectScanTimeout = 1.seconds,
-                sessionRetryDelay = Duration.ZERO,
-                resetPrimeRebootWait = Duration.ZERO,
-                cancelResetTimeout = 3.seconds,
-            ),
-        )
+    private val fastTimings = fastTimings()
+
+    private fun fastTimings(preStartBudget: Duration = DfuSessionTimings().preStartBudget) = FirmwareUpdateTimings(
+        scan = BleScanTimings(retryCount = 1, retryDelay = Duration.ZERO, timeout = 1.seconds),
+        secureDfu = SecureDfuTimings(buttonlessResponseTimeout = 100.milliseconds),
+        dfuSession =
+        DfuSessionTimings(
+            gattReleaseDelay = Duration.ZERO,
+            rebootWait = Duration.ZERO,
+            connectRetryDelay = Duration.ZERO,
+            detectScanTimeout = 1.seconds,
+            sessionRetryDelay = Duration.ZERO,
+            resetPrimeRebootWait = Duration.ZERO,
+            cancelResetTimeout = 3.seconds,
+            preStartBudget = preStartBudget,
+        ),
+    )
 
     private val target = "AA:BB:CC:DD:EE:FF"
 
@@ -219,12 +222,16 @@ class SecureDfuHandlerTest {
             ),
         )
 
-    private fun legacyHandler(scanner: BleScanner, connection: FakeBleConnection) = SecureDfuHandler(
+    private fun legacyHandler(
+        scanner: BleScanner,
+        connection: FakeBleConnection,
+        timings: FirmwareUpdateTimings = fastTimings,
+    ) = SecureDfuHandler(
         meshLink = RadioMeshLink(FakeRadioController(), FakeNodeRepository()),
         bleScanner = scanner,
         bleConnectionFactory = FakeBleConnectionFactory(connection),
         dispatchers = dispatchers,
-        timings = fastTimings,
+        timings = timings,
     )
 
     private fun legacyBootloaderScanner(): BleScanner = mock<BleScanner>(MockMode.autofill).also { scanner ->
@@ -272,6 +279,104 @@ class SecureDfuHandlerTest {
 
         val error = states.filterIsInstance<FirmwareUpdateState.Error>().single()
         assertFalse(error.nothingWritten, "the board may still be in its bootloader: $error")
+    }
+
+    private fun applicationFailure(
+        scanner: BleScanner,
+        connection: FakeBleConnection,
+        timings: FirmwareUpdateTimings = fastTimings,
+    ): FirmwareUpdateState.Error {
+        val states = mutableListOf<FirmwareUpdateState>()
+        runBlocking {
+            legacyHandler(scanner, connection, timings)
+                .update(DfuJob.Application(images.application), target, UpdateStateMapper(states::add)::onEvent)
+        }
+        return states.filterIsInstance<FirmwareUpdateState.Error>().single()
+    }
+
+    @Test
+    fun `a radio that never shows up in update mode is reported as not in update mode`() {
+        val scanner: BleScanner = mock(MockMode.autofill)
+        every { scanner.scan(any(), any(), any()) } returns emptyFlow()
+
+        assertTrue(applicationFailure(scanner, FakeBleConnection()).notInUpdateMode)
+    }
+
+    @Test
+    fun `a radio out of reach before the trigger is not reported as not in update mode`() {
+        val scanner: BleScanner = mock(MockMode.autofill)
+        every { scanner.scan(any(), any(), any()) } returns emptyFlow()
+        val connection = FakeBleConnection().apply { connectException = IllegalStateException("out of range") }
+
+        assertFalse(applicationFailure(scanner, connection).notInUpdateMode)
+    }
+
+    @Test
+    fun `a bootloader seen only while detecting is not reported as not in update mode`() {
+        assertFalse(applicationFailure(bootloaderOnlyDetectionSees(), FakeBleConnection()).notInUpdateMode)
+    }
+
+    /** Detection's one Legacy scan finds the bootloader; every later scan, a session's, finds nothing. */
+    private fun bootloaderOnlyDetectionSees(): BleScanner = mock<BleScanner>(MockMode.autofill).also { scanner ->
+        var legacyScans = 0
+        every { scanner.scan(any(), any(), any()) } calls
+            {
+                val found = it.args[1] == LegacyDfuUuids.SERVICE && legacyScans++ == 0
+                if (found) flowOf(FakeBleDevice(target)) else emptyFlow()
+            }
+    }
+
+    /** Detection's one Legacy scan finds nothing; every later Legacy scan, a session's, finds the bootloader. */
+    private fun bootloaderOnlySessionsFind(): BleScanner = mock<BleScanner>(MockMode.autofill).also { scanner ->
+        var legacyScans = 0
+        every { scanner.scan(any(), any(), any()) } calls
+            {
+                val found = it.args[1] == LegacyDfuUuids.SERVICE && legacyScans++ > 0
+                if (found) flowOf(FakeBleDevice(target)) else emptyFlow()
+            }
+    }
+
+    @Test
+    fun `a bootloader a session found but could not connect to is not reported as not in update mode`() {
+        val connection = FakeBleConnection()
+        connection.onDisconnect = { connection.connectException = IllegalStateException("connect refused") }
+
+        assertFalse(applicationFailure(bootloaderOnlySessionsFind(), connection).notInUpdateMode)
+    }
+
+    @Test
+    fun `a bootloader a session found as the start budget ran out is not reported as not in update mode`() {
+        // The trigger subscribes; every later subscription, the session's, never settles, so the budget ends its
+        // connect.
+        val connection = FakeBleConnection()
+        connection.onDisconnect = {
+            connection.service.observeNeverSubscribeCharacteristics += LegacyDfuUuids.CONTROL_POINT
+        }
+        val timings = fastTimings(preStartBudget = 500.milliseconds)
+
+        assertFalse(applicationFailure(bootloaderOnlySessionsFind(), connection, timings).notInUpdateMode)
+    }
+
+    @Test
+    fun `a bootloader a session connected to is not reported as not in update mode`() {
+        // The trigger's write lands; every write after it, the session's, fails once it has connected.
+        val connection = FakeBleConnection()
+        connection.onDisconnect = { connection.service.writeException = IllegalStateException("write failed") }
+
+        assertFalse(applicationFailure(bootloaderOnlySessionsFind(), connection).notInUpdateMode)
+    }
+
+    @Test
+    fun `a bootloader upgrade that never reaches update mode is not reported as not in update mode`() {
+        val scanner: BleScanner = mock(MockMode.autofill)
+        every { scanner.scan(any(), any(), any()) } returns emptyFlow()
+        val events = mutableListOf<UpdateEvent>()
+        runBlocking {
+            legacyHandler(scanner, FakeBleConnection())
+                .update(DfuJob.BootloaderUpgrade(images, asset), target, events::add)
+        }
+
+        assertFalse(events.filterIsInstance<UpdateEvent.Failed>().single().notInUpdateMode)
     }
 
     @Test

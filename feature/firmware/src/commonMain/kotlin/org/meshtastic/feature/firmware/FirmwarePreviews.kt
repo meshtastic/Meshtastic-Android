@@ -85,6 +85,28 @@ fun ErrorStatePreview() {
 
 @PreviewLightDark
 @Composable
+private fun BootloaderAdvicePreview() {
+    AppTheme {
+        Surface {
+            Column(modifier = Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                ErrorState(
+                    state =
+                    FirmwareUpdateState.Error(
+                        UiText.Resource(Res.string.firmware_update_interrupted),
+                        rawFailure = true,
+                        details = UiText.DynamicString("Device not found"),
+                        notInUpdateMode = true,
+                        bootloaderAdvice = true,
+                    ),
+                    onRetry = {},
+                )
+            }
+        }
+    }
+}
+
+@PreviewLightDark
+@Composable
 fun SuccessStatePreview() {
     AppTheme {
         Surface {

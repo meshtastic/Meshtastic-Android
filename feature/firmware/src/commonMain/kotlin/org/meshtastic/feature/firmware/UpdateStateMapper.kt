@@ -136,6 +136,7 @@ internal fun UpdateEvent.Failed.toErrorState(): FirmwareUpdateState.Error {
         firmwareReinstalled = firmwareReinstalled,
         rawFailure = failure is UpdateFailure.Other,
         details = details,
+        notInUpdateMode = notInUpdateMode,
     )
 }
 
