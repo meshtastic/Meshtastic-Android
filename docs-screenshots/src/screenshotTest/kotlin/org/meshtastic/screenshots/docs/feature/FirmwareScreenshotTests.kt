@@ -19,11 +19,13 @@ package org.meshtastic.screenshots.docs.feature
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import com.android.tools.screenshot.PreviewTest
+import org.meshtastic.feature.firmware.BootloaderReviewSample
 import org.meshtastic.feature.firmware.CheckingStatePreview
 import org.meshtastic.feature.firmware.ErrorStatePreview
 import org.meshtastic.feature.firmware.SendingStateSample
 import org.meshtastic.feature.firmware.SuccessStatePreview
 import org.meshtastic.feature.firmware.UpdateChecklistSample
+import org.meshtastic.feature.firmware.UsbFirmwareSaveSample
 import org.meshtastic.feature.firmware.VerifyingStatePreview
 
 @PreviewTest
@@ -66,4 +68,18 @@ fun ScreenshotFirmwareChecklist() {
 @Composable
 fun ScreenshotFirmwareSending() {
     SendingStateSample()
+}
+
+@PreviewTest
+@PreviewLightDark
+@Composable
+fun ScreenshotFirmwareUsbSteps() {
+    UsbFirmwareSaveSample()
+}
+
+@PreviewTest
+@PreviewLightDark
+@Composable
+fun ScreenshotFirmwareBootloaderReview() {
+    BootloaderReviewSample()
 }

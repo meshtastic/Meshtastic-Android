@@ -20,10 +20,12 @@ package org.meshtastic.feature.firmware
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Arrangement.spacedBy
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -34,6 +36,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -88,6 +91,7 @@ import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.mikepenz.markdown.m3.Markdown
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.common.util.CommonUri
@@ -96,6 +100,7 @@ import org.meshtastic.core.model.FirmwareRelease
 import org.meshtastic.core.model.FirmwareReleaseType
 import org.meshtastic.core.model.heroImageFile
 import org.meshtastic.core.resources.Res
+import org.meshtastic.core.resources.UiText
 import org.meshtastic.core.resources.back
 import org.meshtastic.core.resources.cancel
 import org.meshtastic.core.resources.dont_show_again_for_device
@@ -106,7 +111,6 @@ import org.meshtastic.core.resources.firmware_maintenance_bootloader_last_fault
 import org.meshtastic.core.resources.firmware_maintenance_bootloader_latest_hint
 import org.meshtastic.core.resources.firmware_maintenance_bootloader_up_to_date
 import org.meshtastic.core.resources.firmware_maintenance_bootloader_up_to_date_hint
-import org.meshtastic.core.resources.firmware_maintenance_select_drive
 import org.meshtastic.core.resources.firmware_maintenance_upgrade_bootloader_action
 import org.meshtastic.core.resources.firmware_maintenance_upgrade_confirm_text
 import org.meshtastic.core.resources.firmware_maintenance_upgrade_confirm_title
@@ -141,7 +145,6 @@ import org.meshtastic.core.resources.firmware_update_not_in_update_mode_title
 import org.meshtastic.core.resources.firmware_update_rak4631_bootloader_hint
 import org.meshtastic.core.resources.firmware_update_release_notes
 import org.meshtastic.core.resources.firmware_update_restarts_note
-import org.meshtastic.core.resources.firmware_update_save_dfu_file
 import org.meshtastic.core.resources.firmware_update_select_file
 import org.meshtastic.core.resources.firmware_update_slow_bootloader_hint
 import org.meshtastic.core.resources.firmware_update_source_local
@@ -158,8 +161,6 @@ import org.meshtastic.core.resources.firmware_update_unsupported_in_browser
 import org.meshtastic.core.resources.firmware_update_unsupported_transport
 import org.meshtastic.core.resources.firmware_update_update
 import org.meshtastic.core.resources.firmware_update_usb_bootloader_warning
-import org.meshtastic.core.resources.firmware_update_usb_instruction_text
-import org.meshtastic.core.resources.firmware_update_usb_instruction_title
 import org.meshtastic.core.resources.firmware_update_verification_failed
 import org.meshtastic.core.resources.firmware_update_wipe_ble_detail
 import org.meshtastic.core.resources.firmware_update_wipe_confirm_button
@@ -167,12 +168,30 @@ import org.meshtastic.core.resources.firmware_update_wipe_confirm_title
 import org.meshtastic.core.resources.firmware_update_wipe_confirm_warning
 import org.meshtastic.core.resources.firmware_update_wipe_label
 import org.meshtastic.core.resources.firmware_update_wipe_usb_detail
+import org.meshtastic.core.resources.firmware_usb_choose_drive
+import org.meshtastic.core.resources.firmware_usb_choose_drive_bootloader
+import org.meshtastic.core.resources.firmware_usb_choose_drive_erase
+import org.meshtastic.core.resources.firmware_usb_choose_drive_firmware
+import org.meshtastic.core.resources.firmware_usb_drive_read
+import org.meshtastic.core.resources.firmware_usb_install_bootloader
+import org.meshtastic.core.resources.firmware_usb_save_firmware
+import org.meshtastic.core.resources.firmware_usb_step_check_bootloader
+import org.meshtastic.core.resources.firmware_usb_step_choose_drive
+import org.meshtastic.core.resources.firmware_usb_step_done
+import org.meshtastic.core.resources.firmware_usb_step_install_bootloader
+import org.meshtastic.core.resources.firmware_usb_step_install_bootloader_pending
+import org.meshtastic.core.resources.firmware_usb_step_install_bootloader_text
+import org.meshtastic.core.resources.firmware_usb_step_save
+import org.meshtastic.core.resources.firmware_usb_step_save_text
+import org.meshtastic.core.resources.firmware_usb_step_update_mode
+import org.meshtastic.core.resources.firmware_usb_step_update_mode_done
+import org.meshtastic.core.resources.firmware_usb_title_bootloader
+import org.meshtastic.core.resources.firmware_usb_title_erase
+import org.meshtastic.core.resources.firmware_usb_title_firmware
 import org.meshtastic.core.resources.img_hw_unknown
 import org.meshtastic.core.resources.learn_more
 import org.meshtastic.core.resources.next
-import org.meshtastic.core.resources.okay
 import org.meshtastic.core.resources.open_bluetooth_settings
-import org.meshtastic.core.resources.save
 import org.meshtastic.core.resources.skip
 import org.meshtastic.core.resources.unknown
 import org.meshtastic.core.ui.component.MeshtasticDialog
@@ -1163,60 +1182,156 @@ internal fun BootloaderFaultLine(fault: BootloaderFault) {
  */
 @Composable
 internal fun BootloaderReviewState(versions: BootloaderVersions, onUpgrade: () -> Unit, onSkip: () -> Unit) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Icon(
-            if (versions.isCurrent) MeshtasticIcons.CheckCircle else MeshtasticIcons.Usb,
-            contentDescription = null,
-            modifier = Modifier.size(64.dp),
-            tint = MaterialTheme.colorScheme.primary,
+    val title =
+        if (versions.isCurrent) {
+            Res.string.firmware_maintenance_bootloader_up_to_date
+        } else {
+            UsbFileSaveStep.BootloaderUpgrade.title()
+        }
+    UsbStepsLayout(title = stringResource(title)) {
+        UpdateModeStep()
+        UsbStepCard(
+            number = 2,
+            title = stringResource(Res.string.firmware_usb_step_choose_drive),
+            text = stringResource(Res.string.firmware_usb_drive_read),
+            done = true,
         )
-        Spacer(Modifier.height(24.dp))
-        Text(
+        UsbStepCard(
+            number = 3,
+            done = versions.isCurrent,
+            title =
             stringResource(
                 if (versions.isCurrent) {
-                    Res.string.firmware_maintenance_bootloader_up_to_date
+                    Res.string.firmware_usb_step_check_bootloader
                 } else {
-                    Res.string.firmware_maintenance_upgrade_confirm_title
+                    Res.string.firmware_usb_step_install_bootloader
                 },
             ),
-            style = MaterialTheme.typography.titleMedium,
-            textAlign = TextAlign.Center,
-        )
-        Spacer(Modifier.height(16.dp))
-        Text(
+            text =
             stringResource(
-                Res.string.firmware_maintenance_bootloader_installed,
-                versions.installed ?: stringResource(Res.string.unknown),
+                if (versions.isCurrent) {
+                    Res.string.firmware_maintenance_bootloader_up_to_date_hint
+                } else {
+                    Res.string.firmware_usb_step_install_bootloader_text
+                },
             ),
-            style = MaterialTheme.typography.bodyMedium,
-            fontFamily = FontFamily.Monospace,
-            textAlign = TextAlign.Center,
-        )
-        Text(
-            stringResource(Res.string.firmware_maintenance_bootloader_available, versions.available),
-            style = MaterialTheme.typography.bodyMedium,
-            fontFamily = FontFamily.Monospace,
-            textAlign = TextAlign.Center,
-        )
-        Spacer(Modifier.height(24.dp))
-        if (versions.isCurrent) {
+        ) {
             Text(
-                stringResource(Res.string.firmware_maintenance_bootloader_up_to_date_hint),
+                stringResource(
+                    Res.string.firmware_maintenance_bootloader_installed,
+                    versions.installed ?: stringResource(Res.string.unknown),
+                ),
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
+                fontFamily = FontFamily.Monospace,
             )
-            Spacer(Modifier.height(16.dp))
-            Button(onClick = onSkip) { Text(stringResource(Res.string.next)) }
-        } else {
-            Row(horizontalArrangement = spacedBy(16.dp)) {
-                OutlinedButton(onClick = onSkip) { Text(stringResource(Res.string.skip)) }
-                Button(onClick = onUpgrade) {
-                    Text(stringResource(Res.string.firmware_maintenance_upgrade_bootloader_action))
+            Text(
+                stringResource(Res.string.firmware_maintenance_bootloader_available, versions.available),
+                style = MaterialTheme.typography.bodyMedium,
+                fontFamily = FontFamily.Monospace,
+            )
+            if (versions.isCurrent) {
+                Button(onClick = onSkip) { Text(stringResource(Res.string.next)) }
+            } else {
+                // Stacked: the step column is narrow, and a translated label must not squeeze the primary action.
+                Button(onClick = onUpgrade, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(Res.string.firmware_usb_install_bootloader))
+                }
+                OutlinedButton(onClick = onSkip, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(Res.string.skip))
                 }
             }
         }
     }
+}
+
+/** A USB pass: its title, a retry explanation when the last attempt at this pass failed, then its numbered steps. */
+@Composable
+private fun UsbStepsLayout(title: String, retryMessage: UiText? = null, steps: @Composable ColumnScope.() -> Unit) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = spacedBy(12.dp)) {
+        Icon(
+            MeshtasticIcons.Usb,
+            contentDescription = null,
+            modifier = Modifier.size(64.dp),
+            tint = MaterialTheme.colorScheme.primary,
+        )
+        Text(
+            title,
+            modifier = Modifier.semantics { heading() },
+            style = MaterialTheme.typography.titleLarge,
+            textAlign = TextAlign.Center,
+        )
+        retryMessage?.let {
+            Text(
+                it.asString(),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.error,
+                textAlign = TextAlign.Center,
+            )
+        }
+        steps()
+    }
+}
+
+/** One numbered step: a check once it is done, otherwise its number, and the action it needs, if any. */
+@Composable
+private fun UsbStepCard(
+    number: Int,
+    title: String,
+    text: String,
+    done: Boolean = false,
+    action: (@Composable ColumnScope.() -> Unit)? = null,
+) {
+    val colors = MaterialTheme.colorScheme
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Row(modifier = Modifier.padding(16.dp), horizontalArrangement = spacedBy(12.dp)) {
+            Box(
+                modifier =
+                Modifier.size(28.dp)
+                    .background(if (done) colors.primary else colors.secondaryContainer, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (done) {
+                    Icon(
+                        MeshtasticIcons.Check,
+                        contentDescription = stringResource(Res.string.firmware_usb_step_done),
+                        tint = colors.onPrimary,
+                        modifier = Modifier.size(18.dp),
+                    )
+                } else {
+                    Text("$number", style = MaterialTheme.typography.labelLarge, color = colors.onSecondaryContainer)
+                }
+            }
+            Column(modifier = Modifier.weight(1f), verticalArrangement = spacedBy(8.dp)) {
+                Text(title, modifier = Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+                Text(text, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+                action?.invoke(this)
+            }
+        }
+    }
+}
+
+/** The app restarts the radio into update mode before any USB pass asks for its drive. */
+@Composable
+private fun UpdateModeStep() {
+    UsbStepCard(
+        number = 1,
+        title = stringResource(Res.string.firmware_usb_step_update_mode),
+        text = stringResource(Res.string.firmware_usb_step_update_mode_done),
+        done = true,
+    )
+}
+
+private fun UsbFileSaveStep.title(): StringResource = when (this) {
+    UsbFileSaveStep.Firmware -> Res.string.firmware_usb_title_firmware
+    UsbFileSaveStep.FactoryErase -> Res.string.firmware_usb_title_erase
+    UsbFileSaveStep.BootloaderUpgrade -> Res.string.firmware_usb_title_bootloader
+}
+
+/** What picking the drive does on this pass; only a bootloader pass stops to show versions before writing. */
+private fun UsbFileSaveStep.chooseDriveText(): StringResource = when (this) {
+    UsbFileSaveStep.Firmware -> Res.string.firmware_usb_choose_drive_firmware
+    UsbFileSaveStep.FactoryErase -> Res.string.firmware_usb_choose_drive_erase
+    UsbFileSaveStep.BootloaderUpgrade -> Res.string.firmware_usb_choose_drive_bootloader
 }
 
 /**
@@ -1426,64 +1541,47 @@ private fun DetailsSection(text: String, expanded: Boolean, onExpandedChange: (B
     }
 }
 
+/**
+ * One USB pass as numbered steps. The radio is already in update mode, so the first step is done and the drive is the
+ * step the person acts on; a bootloader pass shows versions on its own third step before anything is written.
+ */
 @Composable
 internal fun AwaitingFileSaveState(
     state: FirmwareUpdateState.AwaitingFileSave,
     onSaveFile: (String) -> Unit,
     onPickVolume: () -> Unit,
 ) {
-    // Keyed on the step so each leg of a multi-pass sequence re-shows its own instructions. An unkeyed remember would
-    // leave the second pass with no dialog at all, since the branch stays in composition across the transition.
-    var showDialog by rememberSaveable(state.step) { mutableStateOf(true) }
-
     // A maintenance pass has no artifact yet: the image is chosen from what the volume reports, so the user points at
     // the drive and the app names the file.
     val fileName = state.fileName
-    val launchPicker = { if (fileName != null) onSaveFile(fileName) else onPickVolume() }
-
-    if (showDialog) {
-        MeshtasticDialog(
-            onDismiss = { /* No-op to force user to acknowledge */ },
-            title = stringResource(Res.string.firmware_update_usb_instruction_title),
-            confirmText = stringResource(Res.string.okay),
-            onConfirm = {
-                showDialog = false
-                launchPicker()
-            },
-            text = {
-                Text(
-                    if (fileName != null) {
-                        stringResource(Res.string.firmware_update_usb_instruction_text)
-                    } else {
-                        stringResource(Res.string.firmware_maintenance_select_drive)
-                    },
-                )
-            },
-            dismissable = false,
-        )
-    }
-
-    CircularWavyProgressIndicator(modifier = Modifier.size(64.dp))
-    Spacer(Modifier.height(24.dp))
-    Text(
-        stringResource(Res.string.firmware_update_save_dfu_file),
-        style = MaterialTheme.typography.titleMedium,
-        textAlign = TextAlign.Center,
-    )
-
-    state.retryMessage?.let { retry ->
-        Spacer(Modifier.height(12.dp))
-        Text(
-            text = retry.asString(),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.error,
-            textAlign = TextAlign.Center,
-        )
-    }
-
-    if (!showDialog) {
-        Spacer(Modifier.height(16.dp))
-        Button(onClick = launchPicker) { Text(stringResource(Res.string.save)) }
+    UsbStepsLayout(title = stringResource(state.step.title()), retryMessage = state.retryMessage) {
+        UpdateModeStep()
+        if (fileName != null) {
+            UsbStepCard(
+                number = 2,
+                title = stringResource(Res.string.firmware_usb_step_save),
+                text = stringResource(Res.string.firmware_usb_step_save_text),
+            ) {
+                Button(onClick = { onSaveFile(fileName) }) {
+                    Text(stringResource(Res.string.firmware_usb_save_firmware))
+                }
+            }
+        } else {
+            UsbStepCard(
+                number = 2,
+                title = stringResource(Res.string.firmware_usb_step_choose_drive),
+                text = stringResource(state.step.chooseDriveText()),
+            ) {
+                Button(onClick = onPickVolume) { Text(stringResource(Res.string.firmware_usb_choose_drive)) }
+            }
+        }
+        if (state.step == UsbFileSaveStep.BootloaderUpgrade) {
+            UsbStepCard(
+                number = 3,
+                title = stringResource(Res.string.firmware_usb_step_install_bootloader),
+                text = stringResource(Res.string.firmware_usb_step_install_bootloader_pending),
+            )
+        }
     }
 }
 

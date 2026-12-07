@@ -35,11 +35,8 @@ import org.meshtastic.core.resources.firmware_maintenance_unsupported_device
 import org.meshtastic.core.resources.firmware_maintenance_wrong_destination
 
 /**
- * Which leg of a multi-pass USB/UF2 sequence a file-save prompt belongs to.
- *
- * Also the recomposition key for the instruction dialog in `AwaitingFileSaveState`. Every sequence shipped today is
- * (FactoryErase | BootloaderUpgrade) → Firmware, so the key always changes between passes; a future sequence with two
- * consecutive identical steps would need a pass index added here.
+ * Which leg of a multi-pass USB/UF2 sequence a file-save prompt belongs to. Every sequence shipped today is
+ * (FactoryErase | BootloaderUpgrade) → Firmware.
  */
 enum class UsbFileSaveStep {
     /**

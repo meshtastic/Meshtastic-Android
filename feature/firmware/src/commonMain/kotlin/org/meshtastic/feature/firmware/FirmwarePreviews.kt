@@ -151,6 +151,40 @@ fun SendingStateSample(modifier: Modifier = Modifier) {
     }
 }
 
+@Composable
+fun UsbFirmwareSaveSample(modifier: Modifier = Modifier) {
+    AppTheme {
+        Surface(modifier = modifier) {
+            Column(modifier = Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                AwaitingFileSaveState(
+                    state =
+                    FirmwareUpdateState.AwaitingFileSave(
+                        uf2Artifact = null,
+                        fileName = "firmware-rak4631-2.7.15.uf2",
+                    ),
+                    onSaveFile = {},
+                    onPickVolume = {},
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun BootloaderReviewSample(modifier: Modifier = Modifier) {
+    AppTheme {
+        Surface(modifier = modifier) {
+            Column(modifier = Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                BootloaderReviewState(
+                    versions = BootloaderVersions(installed = "0.9.2-OTAFIX2.1", available = "2.6.1"),
+                    onUpgrade = {},
+                    onSkip = {},
+                )
+            }
+        }
+    }
+}
+
 @PreviewLightDark
 @Composable
 internal fun UsbMaintenanceCardPreview() {
@@ -292,6 +326,12 @@ internal fun AwaitingEraseFileSavePreview() {
             }
         }
     }
+}
+
+@PreviewLightDark
+@Composable
+private fun AwaitingFirmwareFileSavePreview() {
+    UsbFirmwareSaveSample()
 }
 
 @PreviewLightDark
