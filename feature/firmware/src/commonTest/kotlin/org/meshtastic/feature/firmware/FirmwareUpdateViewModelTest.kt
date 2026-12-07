@@ -551,7 +551,7 @@ class FirmwareUpdateViewModelTest {
     }
 
     /** An nRF52 on BLE with a Meshtastic bootloader build, whose firmware reports [packedBootloader] (0 for none). */
-    private fun TestScope.useBleNrf52WithBootloaderBuild(packedBootloader: Int) {
+    private fun TestScope.useBleNrf52WithBootloaderBuild(packedBootloader: Int, notInUpdateMode: Boolean = true) {
         val hardware = DeviceHardware(hwModel = 1, architecture = "nrf52", platformioTarget = "tbeam")
         everySuspend { deviceHardwareRepository.getDeviceHardwareByModel(any(), any()) } returns
             Result.success(hardware)
@@ -570,7 +570,8 @@ class FirmwareUpdateViewModelTest {
                 @Suppress("UNCHECKED_CAST")
                 val updateState = it.args[3] as (FirmwareUpdateState) -> Unit
                 updateState(
-                    UpdateEvent.Failed(UpdateFailure.Other("device not found"), notInUpdateMode = true).toErrorState(),
+                    UpdateEvent.Failed(UpdateFailure.Other("device not found"), notInUpdateMode = notInUpdateMode)
+                        .toErrorState(),
                 )
                 null
             }
@@ -583,7 +584,21 @@ class FirmwareUpdateViewModelTest {
         viewModel.startUpdate()
         advanceUntilIdle()
 
-        assertTrue(assertIs<FirmwareUpdateState.Error>(viewModel.state.value).bootloaderAdvice)
+        // The web app has no Bluetooth update, so it never gives Bluetooth advice.
+        assertEquals(
+            bluetoothFirmwareUpdateSupported,
+            assertIs<FirmwareUpdateState.Error>(viewModel.state.value).bootloaderAdvice,
+        )
+    }
+
+    @Test
+    fun `a radio on an outdated bootloader that failed for another reason gets no bootloader advice`() = runTest {
+        useBleNrf52WithBootloaderBuild(packedBootloader = 0x020509, notInUpdateMode = false)
+
+        viewModel.startUpdate()
+        advanceUntilIdle()
+
+        assertFalse(assertIs<FirmwareUpdateState.Error>(viewModel.state.value).bootloaderAdvice)
     }
 
     @Test

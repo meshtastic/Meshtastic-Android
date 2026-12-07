@@ -302,8 +302,13 @@ internal data class DfuManifestEntry(
 
 /** Errors from an nRF52 DFU run, Secure or Legacy, including the bootloader swap. */
 sealed class DfuException(message: String, cause: Throwable? = null) : FirmwareUpdateException(message, cause) {
-    /** BLE connection to the DFU target could not be established or was lost. */
-    class ConnectionFailed(message: String, cause: Throwable? = null) : DfuException(message, cause)
+    /**
+     * BLE connection to the DFU target could not be established or was lost.
+     *
+     * @property deviceFound False only when no scan found the target in DFU mode.
+     */
+    class ConnectionFailed(message: String, cause: Throwable? = null, val deviceFound: Boolean = true) :
+        DfuException(message, cause)
 
     /** The DFU zip package is malformed or missing required entries. */
     class InvalidPackage(message: String, cause: Throwable? = null) : DfuException(message, cause) {

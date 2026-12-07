@@ -722,9 +722,7 @@ class FirmwareUpdateViewModel(
         expectedFirmwareVersion = release.reportedVersion()
         viewModelScope.launch {
             if (!checkBatteryLevel()) return@launch
-            launchUpdateJob(
-                mapError = { it.copy(bootloaderAdvice = it.notInUpdateMode && currentState.bleBootloaderAdvice) },
-            ) {
+            launchUpdateJob(mapError = currentState::withBootloaderAdvice) {
                 // Persist a recovery record before flashing so a stranded bootloader (interrupted upload, app closed,
                 // missed reconnect) can be re-flashed later while disconnected.
                 runPersistedRecord = maybeRecordRecovery(currentState, recoveryChannel)
@@ -1474,7 +1472,7 @@ class FirmwareUpdateViewModel(
                 cleanupPendingLocalFirmwareArtifact(pendingArtifact)
                 return@launch
             }
-            launchUpdateJob {
+            launchUpdateJob(mapError = currentState::withBootloaderAdvice) {
                 // Owned before the handler runs, so a throw still cleans it up.
                 tempFirmwareFile = pendingArtifact
                 val updateArtifact =

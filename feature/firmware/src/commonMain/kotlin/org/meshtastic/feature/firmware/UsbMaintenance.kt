@@ -246,6 +246,11 @@ internal fun bleBootloaderUpgradeFor(
     }
 }
 
+/** [error] with the bootloader advice when this radio qualifies and the run never reached update mode. */
+internal fun FirmwareUpdateState.Ready.withBootloaderAdvice(
+    error: FirmwareUpdateState.Error,
+): FirmwareUpdateState.Error = error.copy(bootloaderAdvice = error.notInUpdateMode && bleBootloaderAdvice)
+
 /**
  * Whether a Bluetooth update that never reaches update mode should point at the bootloader: an nRF52 on BLE with a
  * Meshtastic bootloader build for its board, whose bootloader may predate 2.6.0. The advice is to update it over USB,

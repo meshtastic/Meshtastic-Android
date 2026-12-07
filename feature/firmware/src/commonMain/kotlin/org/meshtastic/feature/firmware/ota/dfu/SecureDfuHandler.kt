@@ -403,12 +403,22 @@ private class DfuRun {
     /** A firmware transfer began, so the device may be left without an application. */
     var writeStarted = false
 
-    /** The running firmware took the buttonless trigger, so the radio was reachable and asked to restart. */
+    /**
+     * The trigger reached the running firmware: it connected and nothing failed. A write that never ACKs counts, since
+     * a radio that reboots never sends the ACK, so a stale bond that blocked the write looks the same.
+     */
     var triggerAccepted = false
 
-    /** Took the trigger, but no bootloader was seen in detection or reached by any session. */
+    /** A session's connect failed for a reason other than finding no bootloader, such as a refused connection. */
+    var connectFailedOtherwise = false
+
+    /** Took the trigger, but no bootloader was seen in detection or by any session. */
     val neverInUpdateMode: Boolean
-        get() = triggerAccepted && detection == BootloaderDetection.Unknown && !bootloaderConnected
+        get() =
+            triggerAccepted &&
+                detection == BootloaderDetection.Unknown &&
+                !bootloaderConnected &&
+                !connectFailedOtherwise
 }
 
 /** Connects [transport] and sends RESET, then closes it; false when it did not connect or the RESET write failed. */
@@ -814,7 +824,7 @@ class SecureDfuHandler(
         var sessionFailure: Throwable? = null
         var cleanedUp = false
         try {
-            preStart.bounded { connectWithRetry(transport, protocol, onEvent) }
+            preStart.bounded { connectWithRetry(transport, protocol, run, onEvent) }
             protocolEngaged = true
             run.bootloaderConnected = true
             session.beforeUpload?.let { check -> preStart.bounded { check(transport) } }
@@ -876,6 +886,7 @@ class SecureDfuHandler(
     private suspend fun connectWithRetry(
         transport: DfuUploadTransport,
         protocol: DfuProtocolKind,
+        run: DfuRun,
         onEvent: (UpdateEvent) -> Unit,
     ) {
         val serviceUuid = protocol.serviceUuid()
@@ -891,6 +902,9 @@ class SecureDfuHandler(
                 transport.connectToDfuMode().onFailure {
                     Logger.w(it) {
                         "DFU: Connect attempt $attempt/$attempts via $protocol failed: ${it.message}"
+                    }
+                    if ((it as? DfuException.ConnectionFailed)?.deviceFound != false) {
+                        run.connectFailedOtherwise = true
                     }
                 }
             },

@@ -302,25 +302,58 @@ class SecureDfuHandlerTest {
     }
 
     @Test
-    fun `a bootloader that was seen but could not be connected is not reported as not in update mode`() {
-        // The trigger connects; every connect after it fails, so only detection saw the bootloader.
-        val connection = FakeBleConnection()
-        connection.onDisconnect = { connection.connectException = IllegalStateException("connect failed") }
+    fun `a bootloader seen only while detecting is not reported as not in update mode`() {
+        assertFalse(applicationFailure(bootloaderOnlyDetectionSees(), FakeBleConnection()).notInUpdateMode)
+    }
 
-        assertFalse(applicationFailure(legacyBootloaderScanner(), connection).notInUpdateMode)
+    /** Detection's one Legacy scan finds the bootloader; every later scan, a session's, finds nothing. */
+    private fun bootloaderOnlyDetectionSees(): BleScanner = mock<BleScanner>(MockMode.autofill).also { scanner ->
+        var legacyScans = 0
+        every { scanner.scan(any(), any(), any()) } calls
+            {
+                val found = it.args[1] == LegacyDfuUuids.SERVICE && legacyScans++ == 0
+                if (found) flowOf(FakeBleDevice(target)) else emptyFlow()
+            }
+    }
+
+    /** Detection's one Legacy scan finds nothing; every later Legacy scan, a session's, finds the bootloader. */
+    private fun bootloaderOnlySessionsFind(): BleScanner = mock<BleScanner>(MockMode.autofill).also { scanner ->
+        var legacyScans = 0
+        every { scanner.scan(any(), any(), any()) } calls
+            {
+                val found = it.args[1] == LegacyDfuUuids.SERVICE && legacyScans++ > 0
+                if (found) flowOf(FakeBleDevice(target)) else emptyFlow()
+            }
+    }
+
+    @Test
+    fun `a bootloader a session found but could not connect to is not reported as not in update mode`() {
+        val connection = FakeBleConnection()
+        connection.onDisconnect = { connection.connectException = IllegalStateException("connect refused") }
+
+        assertFalse(applicationFailure(bootloaderOnlySessionsFind(), connection).notInUpdateMode)
+    }
+
+    @Test
+    fun `a bootloader a session connected to is not reported as not in update mode`() {
+        // The trigger's write lands; every write after it, the session's, fails once it has connected.
+        val connection = FakeBleConnection()
+        connection.onDisconnect = { connection.service.writeException = IllegalStateException("write failed") }
+
+        assertFalse(applicationFailure(bootloaderOnlySessionsFind(), connection).notInUpdateMode)
     }
 
     @Test
     fun `a bootloader upgrade that never reaches update mode is not reported as not in update mode`() {
         val scanner: BleScanner = mock(MockMode.autofill)
         every { scanner.scan(any(), any(), any()) } returns emptyFlow()
-        val states = mutableListOf<FirmwareUpdateState>()
+        val events = mutableListOf<UpdateEvent>()
         runBlocking {
             legacyHandler(scanner, FakeBleConnection())
-                .update(DfuJob.BootloaderUpgrade(images, asset), target, UpdateStateMapper(states::add)::onEvent)
+                .update(DfuJob.BootloaderUpgrade(images, asset), target, events::add)
         }
 
-        assertFalse(states.filterIsInstance<FirmwareUpdateState.Error>().single().notInUpdateMode)
+        assertFalse(events.filterIsInstance<UpdateEvent.Failed>().single().notInUpdateMode)
     }
 
     @Test

@@ -131,7 +131,10 @@ private suspend fun BleConnection.connectToDfuControlPoint(
     Logger.i { "$tag: Scanning for DFU mode device at $shown..." }
     val device =
         scan { it.address in targetAddresses }
-            ?: throw DfuException.ConnectionFailed("DFU mode device not found (tried $shown).$notFoundHint")
+            ?: throw DfuException.ConnectionFailed(
+                "DFU mode device not found (tried $shown).$notFoundHint",
+                deviceFound = false,
+            )
 
     Logger.i { "$tag: Found DFU mode device at ${device.address.anonymize()}, connecting..." }
     connectionState.onEach { Logger.d { "$tag: Connection state → $it" } }.launchIn(logScope)
