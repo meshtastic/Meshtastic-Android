@@ -82,8 +82,8 @@ internal class LinkProfile(
  * checked against the ground plus the Earth's bulge (k = 4/3, the usual allowance for radio bending) and the first
  * Fresnel zone at [frequencyMHz].
  *
- * Elevation is sampled once per terrain grid cell (about 50 m on a 10 km table). A ridge narrower than one cell
- * can be missed, so a link may be reported as [LinkVerdict.Clear] even when that ridge obstructs it.
+ * Elevation is sampled once per terrain grid cell (about 50 m on a 10 km table). A ridge narrower than one cell can be
+ * missed, so a link may be reported as [LinkVerdict.Clear] even when that ridge obstructs it.
  */
 @Suppress("LongParameterList")
 internal fun linkProfile(

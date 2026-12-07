@@ -154,7 +154,7 @@ fun ArTerrainTable(
     val context = LocalContext.current
     var cameraGranted by remember {
         mutableStateOf(
-            ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+            ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED,
         )
     }
     val requestCamera =
@@ -175,7 +175,7 @@ fun ArTerrainTable(
             awaitPointerEventScope {
                 while (true) awaitPointerEvent().changes.forEach { it.consume() }
             }
-        }
+        },
     ) {
         val parts = (built as? TableBuild.Ready)?.parts
         if (cameraGranted && parts != null && !arFailed) {
@@ -379,42 +379,42 @@ private fun TableScene(
                 }
             },
             onGestureListener =
-                rememberOnGestureListener(
-                    onSingleTapConfirmed = { event, _ ->
-                        val frame = latestFrame?.takeIf { isTracking } ?: return@rememberOnGestureListener
-                        val chip = if (placed) chipAt(frame, chipNodes, event.x, event.y, viewport, picked) else null
-                        if (chip != null) {
-                            picked = if (picked.size == 1 && picked[0] != chip) picked + chip else listOf(chip)
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            return@rememberOnGestureListener
-                        }
-                        deskPlacementHit(frame, event.x, event.y)?.let { hit ->
-                            anchor = hit.createAnchor()
+            rememberOnGestureListener(
+                onSingleTapConfirmed = { event, _ ->
+                    val frame = latestFrame?.takeIf { isTracking } ?: return@rememberOnGestureListener
+                    val chip = if (placed) chipAt(frame, chipNodes, event.x, event.y, viewport, picked) else null
+                    if (chip != null) {
+                        picked = if (picked.size == 1 && picked[0] != chip) picked + chip else listOf(chip)
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        return@rememberOnGestureListener
+                    }
+                    deskPlacementHit(frame, event.x, event.y)?.let { hit ->
+                        anchor = hit.createAnchor()
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    }
+                },
+                onLongPress = { event, _ ->
+                    val frame = latestFrame
+                    val table = ground
+                    if (isTracking && placed && frame != null && table != null) {
+                        groundAt(frame, table, parts.geometry, event.x, event.y, viewport)?.let {
+                            relayAt = it
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         }
-                    },
-                    onLongPress = { event, _ ->
-                        val frame = latestFrame
-                        val table = ground
-                        if (isTracking && placed && frame != null && table != null) {
-                            groundAt(frame, table, parts.geometry, event.x, event.y, viewport)?.let {
-                                relayAt = it
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            }
-                        }
-                    },
-                    onScroll = { _, event, _, distance ->
-                        if (placed && isTracking && event.pointerCount == 1) {
-                            yawDegrees -= distance.x * YAW_DEGREES_PER_PX
-                        }
-                    },
-                    onScale = { detector, _, _ ->
-                        if (placed && isTracking) {
-                            tableMeters =
-                                (tableMeters * detector.scaleFactor).coerceIn(MIN_TABLE_METERS, MAX_TABLE_METERS)
-                        }
-                    },
-                ),
+                    }
+                },
+                onScroll = { _, event, _, distance ->
+                    if (placed && isTracking && event.pointerCount == 1) {
+                        yawDegrees -= distance.x * YAW_DEGREES_PER_PX
+                    }
+                },
+                onScale = { detector, _, _ ->
+                    if (placed && isTracking) {
+                        tableMeters =
+                            (tableMeters * detector.scaleFactor).coerceIn(MIN_TABLE_METERS, MAX_TABLE_METERS)
+                    }
+                },
+            ),
         ) {
             if (!placed && isTracking && viewport != IntSize.Zero) {
                 PlacementReticle(
@@ -484,12 +484,12 @@ private fun TableScene(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurface,
             modifier =
-                Modifier.align(Alignment.TopCenter)
-                    .safeDrawingPadding()
-                    .padding(start = 76.dp, end = 16.dp, top = 16.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.9f))
-                    .padding(8.dp),
+            Modifier.align(Alignment.TopCenter)
+                .safeDrawingPadding()
+                .padding(start = 76.dp, end = 16.dp, top = 16.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.9f))
+                .padding(8.dp),
         )
     }
 }
@@ -519,11 +519,11 @@ private fun Notice(text: String, modifier: Modifier = Modifier) {
         color = Color.White,
         textAlign = TextAlign.Center,
         modifier =
-            modifier
-                .padding(horizontal = 32.dp)
-                .clip(RoundedCornerShape(16.dp))
-                .background(Color.Black.copy(alpha = 0.6f))
-                .padding(horizontal = 20.dp, vertical = 16.dp),
+        modifier
+            .padding(horizontal = 32.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(Color.Black.copy(alpha = 0.6f))
+            .padding(horizontal = 20.dp, vertical = 16.dp),
     )
 }
 
@@ -712,12 +712,7 @@ fun opensArTableAtLaunch(context: Context): Boolean =
 /** A link being checked: its rod on the ground, its side view over the middle. */
 private class TableLink(val glb: ByteArray?, val panel: Bitmap, val above: Vec3)
 
-private fun linkFor(
-    parts: TableParts,
-    picked: List<Long>,
-    labels: LinkPanelText,
-    frequencyMHz: Double,
-): TableLink? {
+private fun linkFor(parts: TableParts, picked: List<Long>, labels: LinkPanelText, frequencyMHz: Double): TableLink? {
     val markers = picked.mapNotNull(parts.markers::get)
     if (picked.size != 2 || markers.size != 2) return null
     val (a, b) = markers
@@ -731,12 +726,7 @@ private fun linkFor(
 /** A relay being considered: its mast and links, and its card above it. */
 private class TableRelay(val glb: ByteArray, val panel: Bitmap, val above: Vec3)
 
-private suspend fun relayFor(
-    parts: TableParts,
-    at: LatLon,
-    labels: LinkPanelText,
-    frequencyMHz: Double,
-): TableRelay {
+private suspend fun relayFor(parts: TableParts, at: LatLon, labels: LinkPanelText, frequencyMHz: Double): TableRelay {
     val context = currentCoroutineContext()
     val plan =
         relayPlan(parts.geometry, parts.markers.values, at, RELAY_MAST_METERS, frequencyMHz) {

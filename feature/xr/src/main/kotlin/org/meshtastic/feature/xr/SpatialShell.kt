@@ -160,12 +160,11 @@ private fun LockOrientationWhileShown() {
     }
 }
 
-private tailrec fun Context.findActivity(): Activity? =
-    when (this) {
-        is Activity -> this
-        is ContextWrapper -> baseContext.findActivity()
-        else -> null
-    }
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
 
 /**
  * Opens the terrain table on the camera, for a phone's map toolbar: null on Android XR, where the orbiter's map button
@@ -198,12 +197,11 @@ internal fun opensMapAtLaunch(context: Context): Boolean =
     context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0 && Log.isLoggable("MeshXrMap", Log.DEBUG)
 
 /** Made-up nodes in place of the mesh, when one of the switches below is set on top of the map hook. */
-internal fun debugNodes(): List<SpatialNodeSnapshot>? =
-    when {
-        Log.isLoggable("MeshXrPeaks", Log.DEBUG) -> PEAKS
-        Log.isLoggable("MeshXrCity", Log.DEBUG) -> CITY
-        else -> null
-    }
+internal fun debugNodes(): List<SpatialNodeSnapshot>? = when {
+    Log.isLoggable("MeshXrPeaks", Log.DEBUG) -> PEAKS
+    Log.isLoggable("MeshXrCity", Log.DEBUG) -> CITY
+    else -> null
+}
 
 private val GOOD = SpatialSignal.GOOD
 private val BAD = SpatialSignal.BAD
