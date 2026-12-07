@@ -127,6 +127,7 @@ import org.meshtastic.feature.map.terrain.spatial.SpatialModelTransform
 import org.meshtastic.feature.map.terrain.spatial.SpatialNodeSnapshot
 import org.meshtastic.feature.map.terrain.spatial.SpatialTerrainGeometry
 import org.meshtastic.feature.map.terrain.spatial.SpatialVolumeFit
+import org.meshtastic.feature.map.terrain.spatial.SpatialWaypointSnapshot
 import org.meshtastic.feature.map.terrain.spatial.SpatialWheelDrag
 import org.meshtastic.feature.map.terrain.spatial.SpatialWheelLayout
 import org.meshtastic.feature.map.terrain.spatial.SpatialWheelMotion
@@ -167,6 +168,7 @@ internal class BuiltTerrain(
 @Composable
 fun SpatialTerrainMap(
     nodes: List<SpatialNodeSnapshot>,
+    waypoints: List<SpatialWaypointSnapshot>,
     imagery: List<TerrainImagery>,
     buildingSource: TerrainBuildingSource?,
     route: TerrainRoute?,
@@ -222,7 +224,7 @@ fun SpatialTerrainMap(
         onGround = { ground = it },
         onStatus = { status = it },
     )
-    NodeEntities(stage, session, ground, nodes, route, motion, buildDispatcher, onLayer = { nodeLayer = it })
+    NodeEntities(stage, session, ground, nodes, waypoints, route, motion, buildDispatcher, onLayer = { nodeLayer = it })
     TableFrames(stage, ground, nodeLayer, motion, nodes, demo)
 
     TableControls(stage, session) {
@@ -654,6 +656,7 @@ private fun NodeEntities(
     session: Session,
     ground: Ground?,
     nodes: List<SpatialNodeSnapshot>,
+    waypoints: List<SpatialWaypointSnapshot>,
     route: TerrainRoute?,
     motion: SpatialWheelMotion,
     buildDispatcher: CoroutineDispatcher,
@@ -661,8 +664,9 @@ private fun NodeEntities(
 ) {
     val layerChanged by rememberUpdatedState(onLayer)
     val key = remember(nodes, ground?.circle) { ground?.let { nodeLayerKey(nodes, it.circle) }.orEmpty() }
+    val pins = remember(waypoints, ground?.circle) { ground?.let { waypointKey(waypoints, it.circle) }.orEmpty() }
     // The latest of what is wanted, read again after each wait.
-    val wanted by rememberUpdatedState(Wanted(key, route))
+    val wanted by rememberUpdatedState(Wanted(key, pins, route))
     LaunchedEffect(stage, ground) {
         val table = stage ?: return@LaunchedEffect
         val base = ground ?: return@LaunchedEffect
@@ -690,18 +694,22 @@ private fun NodeEntities(
                         if (!target.differsFrom(before, base.cellMeters)) return@collect
                     }
                     val wantedNow = target
-                    val layers =
+                    val (layers, pins) =
                         withContext(buildDispatcher) {
-                            nodeLayers(base.geometry, wantedNow.key, base.circle, wantedNow.route)
+                            nodeLayers(base.geometry, wantedNow.key, base.circle, wantedNow.route) to
+                                waypointLayer(base.geometry, wantedNow.waypoints, base.circle)
                         }
-                    val chipModels = ArrayList<Pair<TerrainChip, GltfModel>>()
+                    val chipModels = ArrayList<Pair<ChipSpec, GltfModel>>()
                     var made = false
                     try {
+                        val specs =
+                            layers.chips.map { ChipSpec(it.name, it.color, it.at) } +
+                                pins.chips.map { ChipSpec(it.label, WAYPOINT_COLOR, it.at) }
                         val quad = chipMeshData()
-                        for (chip in layers.chips) {
+                        for (chip in specs) {
                             val glb =
-                                chipGlbs.getOrPut(chip.name to chip.color) {
-                                    val png = withContext(buildDispatcher) { ChipImage.draw(chip.name, chip.color) }
+                                chipGlbs.getOrPut(chip.label to chip.color) {
+                                    val png = withContext(buildDispatcher) { ChipImage.draw(chip.label, chip.color) }
                                     terrainGlb(quad, png, "image/png", cutout = true)
                                 }
                             chipModels += chip to GltfModel.create(session, glb, "chip")
@@ -713,13 +721,13 @@ private fun NodeEntities(
                     }
                     // Nothing suspends from here to the hand-over: a cancel in between would leave entities with
                     // nothing to dispose them. The new layer is up before the old one comes off.
-                    val layer = createNodeLayer(session, table, layers, chipModels, motion.shown)
+                    val layer = createNodeLayer(session, table, layers, pins, chipModels, motion.shown)
                     val shown = table.showNodes {
                         layer.retire()
                         destroy(layer.entities, layer.meshes)
                         chipModels.forEach { it.second.close() }
                     }
-                    drawn = DrawnNodes(target.key, target.route, layer, shown)
+                    drawn = DrawnNodes(target, layer, shown)
                     layerChanged(layer)
                 }
         } finally {
@@ -729,19 +737,22 @@ private fun NodeEntities(
     }
 }
 
-/** What the node layers are to show: the nodes in view, and the trace route over them. */
-private data class Wanted(val key: List<SpatialNodeSnapshot>, val route: TerrainRoute?) {
-    fun differsFrom(drawn: DrawnNodes, cellMeters: Double) =
-        route != drawn.route || layersStale(drawn.key, key, cellMeters)
+/** What the node layers are to show: the nodes and waypoints in view, and the trace route over the nodes. */
+private data class Wanted(
+    val key: List<SpatialNodeSnapshot>,
+    val waypoints: List<SpatialWaypointSnapshot>,
+    val route: TerrainRoute?,
+) {
+    fun differsFrom(drawn: DrawnNodes, cellMeters: Double) = route != drawn.wanted.route ||
+        waypoints != drawn.wanted.waypoints ||
+        layersStale(drawn.wanted.key, key, cellMeters)
 }
 
 /** The node layer on the table, what it was drawn from, and the token that takes it off again. */
-private class DrawnNodes(
-    val key: List<SpatialNodeSnapshot>,
-    val route: TerrainRoute?,
-    val layer: NodeLayer,
-    val shown: Any,
-)
+private class DrawnNodes(val wanted: Wanted, val layer: NodeLayer, val shown: Any)
+
+/** A chip to draw: its text and color, and where it stands on the wheel. */
+private class ChipSpec(val label: String, val color: Rgb, val at: Vec3)
 
 /** A chip's entity and where it stands on the wheel. */
 private class ChipEntity(val entity: Entity, val at: Vector3)
@@ -806,11 +817,12 @@ private fun createNodeLayer(
     session: Session,
     table: TableStage,
     nodes: NodeLayers,
-    chipModels: List<Pair<TerrainChip, GltfModel>>,
+    waypoints: WaypointLayer,
+    chipModels: List<Pair<ChipSpec, GltfModel>>,
     yaw: Float,
 ): NodeLayer {
     val material = table.material
-    val meshes = listOfNotNull(nodes.mesh).map { createMesh(session, it) }
+    val meshes = listOfNotNull(nodes.mesh, waypoints.mesh).map { createMesh(session, it) }
     val drawn = meshes.map { MeshEntity.create(session, it, listOf(material), 0, Pose.Identity, table.wheel) }
     val against = yawRotation(-yaw)
     val chips = chipModels.map { (chip, model) ->

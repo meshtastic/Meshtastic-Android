@@ -340,8 +340,8 @@ internal object ChipImage {
 }
 
 private const val PIN_HEIGHT = 0.03f
-private const val PIN_STALK = 0.0012f
-private const val PIN_RADIUS = 0.007f
+internal const val PIN_STALK = 0.0012f
+internal const val PIN_RADIUS = 0.007f
 private const val RADIO_BALL = 1.35f
 private const val TOWER_HEIGHT = 0.05f
 private const val TOWER_BASE = 0.0026f
@@ -357,13 +357,13 @@ private const val ROUTE_OUT_HALF_WIDTH = 0.0016f
 private const val ROUTE_BACK_HALF_WIDTH = 0.0013f
 private const val ROUTE_SHIFT = 0.003f
 private const val CHIP_HALF_WIDTH = 0.017f
-private const val CHIP_HALF_HEIGHT = CHIP_HALF_WIDTH * ChipImage.HEIGHT / ChipImage.WIDTH
+internal const val CHIP_HALF_HEIGHT = CHIP_HALF_WIDTH * ChipImage.HEIGHT / ChipImage.WIDTH
 
 /** The most chips on the table: each is an entity and an image of its own. */
 private const val MAX_CHIPS = 18
 
 /** Above the ball at the top of the pin, the connected radio's larger one included. */
-private const val CHIP_LIFT = 0.011f
+internal const val CHIP_LIFT = 0.011f
 
 /** The 2D map's trace route colors: orange out, blue back. */
 private val ROUTE_OUT = rgb(0xE86A00)

@@ -21,6 +21,7 @@ import org.meshtastic.feature.map.terrain.spatial.SpatialCircle
 import org.meshtastic.feature.map.terrain.spatial.SpatialFrame
 import org.meshtastic.feature.map.terrain.spatial.SpatialNodeSnapshot
 import org.meshtastic.feature.map.terrain.spatial.SpatialTerrainGeometry
+import org.meshtastic.feature.map.terrain.spatial.SpatialWaypointSnapshot
 import kotlin.math.cos
 import kotlin.math.sqrt
 
@@ -30,6 +31,12 @@ import kotlin.math.sqrt
  */
 internal fun nodeLayerKey(nodes: List<SpatialNodeSnapshot>, circle: SpatialCircle): List<SpatialNodeSnapshot> =
     nodes.filter { circle.contains(it.coordinate) }.map { it.copy(lastHeard = 0) }.sortedBy { it.id }
+
+/** The waypoints inside [circle] by id: what the waypoint layer is drawn from. */
+internal fun waypointKey(
+    waypoints: List<SpatialWaypointSnapshot>,
+    circle: SpatialCircle,
+): List<SpatialWaypointSnapshot> = waypoints.filter { circle.contains(it.coordinate) }.sortedBy { it.id }
 
 /** One cell of the ground grid in meters: the finest move the table can show. */
 internal fun cellMeters(geometry: SpatialTerrainGeometry): Double =
