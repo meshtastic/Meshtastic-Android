@@ -19,9 +19,9 @@ package org.meshtastic.feature.firmware.game
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.UiText
 import org.meshtastic.core.resources.firmware_update_failed
-import org.meshtastic.core.resources.firmware_update_success
-import org.meshtastic.core.resources.firmware_update_verifying
+import org.meshtastic.feature.firmware.FirmwareUpdateStage
 import org.meshtastic.feature.firmware.FirmwareUpdateState
+import org.meshtastic.feature.firmware.title
 
 enum class ChirpyHopUpdatePhase {
     Active,
@@ -38,39 +38,31 @@ data class ChirpyHopUpdateStatus(val phase: ChirpyHopUpdatePhase, val message: U
  */
 fun FirmwareUpdateState.toChirpyHopStatus(): ChirpyHopUpdateStatus? = when (this) {
     is FirmwareUpdateState.Downloading ->
-        ChirpyHopUpdateStatus(ChirpyHopUpdatePhase.Active, progressState.message, progressState.progress)
-
-    is FirmwareUpdateState.Updating ->
-        ChirpyHopUpdateStatus(ChirpyHopUpdatePhase.Active, progressState.message, progressState.progress)
-
-    is FirmwareUpdateState.Processing ->
-        if (beforeConfirmation) {
-            null
-        } else {
-            ChirpyHopUpdateStatus(ChirpyHopUpdatePhase.Active, progressState.message, null)
-        }
-
-    FirmwareUpdateState.Verifying ->
         ChirpyHopUpdateStatus(
             ChirpyHopUpdatePhase.Active,
-            UiText.Resource(Res.string.firmware_update_verifying),
-            null,
+            FirmwareUpdateStage.Preparing.title(),
+            progressState.progress,
         )
+
+    is FirmwareUpdateState.Updating ->
+        ChirpyHopUpdateStatus(
+            ChirpyHopUpdatePhase.Active,
+            FirmwareUpdateStage.Sending.title(),
+            progressState.progress,
+        )
+
+    is FirmwareUpdateState.Processing ->
+        if (beforeConfirmation) null else ChirpyHopUpdateStatus(ChirpyHopUpdatePhase.Active, stage.title(), null)
+
+    FirmwareUpdateState.Verifying ->
+        ChirpyHopUpdateStatus(ChirpyHopUpdatePhase.Active, FirmwareUpdateStage.Restarting.title(), null)
 
     // A transfer handler reports Success when the flash is done, before verification; only a verified one is final.
     is FirmwareUpdateState.Success ->
         if (verified) {
-            ChirpyHopUpdateStatus(
-                ChirpyHopUpdatePhase.Complete,
-                UiText.Resource(Res.string.firmware_update_success),
-                1f,
-            )
+            ChirpyHopUpdateStatus(ChirpyHopUpdatePhase.Complete, FirmwareUpdateStage.Done.title(), 1f)
         } else {
-            ChirpyHopUpdateStatus(
-                ChirpyHopUpdatePhase.Active,
-                UiText.Resource(Res.string.firmware_update_verifying),
-                null,
-            )
+            ChirpyHopUpdateStatus(ChirpyHopUpdatePhase.Active, FirmwareUpdateStage.Restarting.title(), null)
         }
 
     is FirmwareUpdateState.Error -> ChirpyHopUpdateStatus(ChirpyHopUpdatePhase.Failed, error, null)

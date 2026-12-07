@@ -89,22 +89,25 @@ class UpdateStateMapperTest {
     }
 
     @Test
-    fun `a bootloader upgrade restarts for the bootloader then sends the application again`() {
+    fun `a bootloader upgrade is still sending until the bootloader installs`() {
+        // The order SecureDfuHandler's bootloader upgrade emits.
         val stages =
             stagesOf(
                 UpdateEvent.Streaming(UploadImage.Bootloader, lowSpeed = true),
+                UpdateEvent.Validating,
                 UpdateEvent.BootloaderInstalling,
-                UpdateEvent.WaitingForReboot,
-                UpdateEvent.Streaming(UploadImage.ApplicationAfterBootloader, lowSpeed = true),
                 UpdateEvent.Connecting(1, 3),
+                UpdateEvent.StartingDfu,
+                UpdateEvent.Streaming(UploadImage.ApplicationAfterBootloader, lowSpeed = true),
                 UpdateEvent.Validating,
             )
 
         assertEquals(
             listOf(
-                FirmwareUpdateStage.Restarting,
-                FirmwareUpdateStage.Restarting,
                 FirmwareUpdateStage.Sending,
+                FirmwareUpdateStage.Restarting,
+                FirmwareUpdateStage.Restarting,
+                FirmwareUpdateStage.Restarting,
                 FirmwareUpdateStage.Restarting,
             ),
             stages,
@@ -122,24 +125,19 @@ class UpdateStateMapperTest {
     }
 
     @Test
-    fun `a loader refusal shows the plain message but is not a raw transfer failure`() {
-        val error = UpdateEvent.Failed(UpdateFailure.DeviceRefused("no ota partition")).toErrorState()
+    fun `failures that already explain themselves keep their own text and have no details`() {
+        val timedOut = UpdateEvent.Failed(UpdateFailure.StartTimedOut).toErrorState()
+        val refused = UpdateEvent.Failed(UpdateFailure.DeviceRefused("no ota partition")).toErrorState()
 
-        assertEquals(UiText.Resource(Res.string.firmware_update_interrupted), error.error)
+        assertEquals(UiText.Resource(Res.string.firmware_update_start_timed_out), timedOut.error)
         assertEquals(
             UiText.Resource(Res.string.firmware_update_ota_unsupported_reason, "no ota partition"),
-            error.details,
+            refused.error,
         )
-        assertFalse(error.rawFailure)
-    }
-
-    @Test
-    fun `a failure that already explains itself keeps its own text and has no details`() {
-        val error = UpdateEvent.Failed(UpdateFailure.StartTimedOut).toErrorState()
-
-        assertEquals(UiText.Resource(Res.string.firmware_update_start_timed_out), error.error)
-        assertNull(error.details)
-        assertFalse(error.rawFailure)
+        for (error in listOf(timedOut, refused)) {
+            assertNull(error.details)
+            assertFalse(error.rawFailure)
+        }
     }
 
     @Test

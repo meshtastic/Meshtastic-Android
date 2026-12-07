@@ -16,7 +16,9 @@
  */
 package org.meshtastic.feature.firmware.game
 
+import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.UiText
+import org.meshtastic.core.resources.firmware_update_stage_sending
 import org.meshtastic.feature.firmware.FirmwareUpdateStage
 import org.meshtastic.feature.firmware.FirmwareUpdateState
 import org.meshtastic.feature.firmware.ProgressState
@@ -32,7 +34,14 @@ class ChirpyHopUpdateStatusTest {
     fun `an upload is playable and carries its progress`() {
         val status = FirmwareUpdateState.Updating(progress).toChirpyHopStatus()
 
-        assertEquals(ChirpyHopUpdateStatus(ChirpyHopUpdatePhase.Active, progress.message, 0.4f), status)
+        assertEquals(
+            ChirpyHopUpdateStatus(
+                ChirpyHopUpdatePhase.Active,
+                UiText.Resource(Res.string.firmware_update_stage_sending),
+                0.4f,
+            ),
+            status,
+        )
     }
 
     @Test

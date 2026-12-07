@@ -21,9 +21,9 @@ import androidx.compose.ui.tooling.preview.PreviewLightDark
 import com.android.tools.screenshot.PreviewTest
 import org.meshtastic.feature.firmware.CheckingStatePreview
 import org.meshtastic.feature.firmware.ErrorStatePreview
-import org.meshtastic.feature.firmware.SendingStatePreview
+import org.meshtastic.feature.firmware.SendingStateSample
 import org.meshtastic.feature.firmware.SuccessStatePreview
-import org.meshtastic.feature.firmware.UpdateChecklistPreview
+import org.meshtastic.feature.firmware.UpdateChecklistSample
 import org.meshtastic.feature.firmware.VerifyingStatePreview
 
 @PreviewTest
@@ -58,12 +58,12 @@ fun ScreenshotFirmwareSuccess() {
 @PreviewLightDark
 @Composable
 fun ScreenshotFirmwareChecklist() {
-    UpdateChecklistPreview()
+    UpdateChecklistSample()
 }
 
 @PreviewTest
 @PreviewLightDark
 @Composable
 fun ScreenshotFirmwareSending() {
-    SendingStatePreview()
+    SendingStateSample()
 }

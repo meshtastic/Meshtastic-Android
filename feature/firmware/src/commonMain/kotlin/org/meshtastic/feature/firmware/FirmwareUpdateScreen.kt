@@ -68,7 +68,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.collapse
+import androidx.compose.ui.semantics.expand
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -110,10 +116,17 @@ import org.meshtastic.core.resources.firmware_update_bootloader_installed
 import org.meshtastic.core.resources.firmware_update_bootloader_latest
 import org.meshtastic.core.resources.firmware_update_bootloader_older_than
 import org.meshtastic.core.resources.firmware_update_checking
+import org.meshtastic.core.resources.firmware_update_checklist_app_open
+import org.meshtastic.core.resources.firmware_update_checklist_ble
+import org.meshtastic.core.resources.firmware_update_checklist_power
+import org.meshtastic.core.resources.firmware_update_checklist_title
+import org.meshtastic.core.resources.firmware_update_checklist_usb
+import org.meshtastic.core.resources.firmware_update_checklist_wifi
 import org.meshtastic.core.resources.firmware_update_confirm_file_button
 import org.meshtastic.core.resources.firmware_update_confirm_file_message
 import org.meshtastic.core.resources.firmware_update_confirm_file_title
 import org.meshtastic.core.resources.firmware_update_currently_installed
+import org.meshtastic.core.resources.firmware_update_details
 import org.meshtastic.core.resources.firmware_update_device
 import org.meshtastic.core.resources.firmware_update_done
 import org.meshtastic.core.resources.firmware_update_keep_going
@@ -124,6 +137,7 @@ import org.meshtastic.core.resources.firmware_update_needs_pin_title
 import org.meshtastic.core.resources.firmware_update_nightly
 import org.meshtastic.core.resources.firmware_update_rak4631_bootloader_hint
 import org.meshtastic.core.resources.firmware_update_release_notes
+import org.meshtastic.core.resources.firmware_update_restarts_note
 import org.meshtastic.core.resources.firmware_update_save_dfu_file
 import org.meshtastic.core.resources.firmware_update_select_file
 import org.meshtastic.core.resources.firmware_update_slow_bootloader_hint
@@ -135,14 +149,18 @@ import org.meshtastic.core.resources.firmware_update_stop_title
 import org.meshtastic.core.resources.firmware_update_success_wiped
 import org.meshtastic.core.resources.firmware_update_target
 import org.meshtastic.core.resources.firmware_update_title
+import org.meshtastic.core.resources.firmware_update_try_again
 import org.meshtastic.core.resources.firmware_update_unknown_release
 import org.meshtastic.core.resources.firmware_update_unsupported_in_browser
 import org.meshtastic.core.resources.firmware_update_unsupported_transport
+import org.meshtastic.core.resources.firmware_update_update
 import org.meshtastic.core.resources.firmware_update_usb_bootloader_warning
 import org.meshtastic.core.resources.firmware_update_usb_instruction_text
 import org.meshtastic.core.resources.firmware_update_usb_instruction_title
 import org.meshtastic.core.resources.firmware_update_verification_failed
 import org.meshtastic.core.resources.firmware_update_wipe_ble_detail
+import org.meshtastic.core.resources.firmware_update_wipe_confirm_button
+import org.meshtastic.core.resources.firmware_update_wipe_confirm_title
 import org.meshtastic.core.resources.firmware_update_wipe_confirm_warning
 import org.meshtastic.core.resources.firmware_update_wipe_label
 import org.meshtastic.core.resources.firmware_update_wipe_usb_detail
@@ -157,7 +175,10 @@ import org.meshtastic.core.resources.unknown
 import org.meshtastic.core.ui.component.MeshtasticDialog
 import org.meshtastic.core.ui.icon.ArrowBack
 import org.meshtastic.core.ui.icon.Bluetooth
+import org.meshtastic.core.ui.icon.Check
 import org.meshtastic.core.ui.icon.CheckCircle
+import org.meshtastic.core.ui.icon.ExpandLess
+import org.meshtastic.core.ui.icon.ExpandMore
 import org.meshtastic.core.ui.icon.Folder
 import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.core.ui.icon.Refresh
@@ -173,21 +194,6 @@ import org.meshtastic.feature.firmware.game.ChirpyHopDialog
 import org.meshtastic.feature.firmware.game.ChirpyHopPlayButton
 import org.meshtastic.feature.firmware.game.ChirpyHopUpdatePhase
 import org.meshtastic.feature.firmware.game.toChirpyHopStatus
-import org.meshtastic.core.resources.firmware_update_checklist_app_open
-import org.meshtastic.core.resources.firmware_update_checklist_ble
-import org.meshtastic.core.resources.firmware_update_checklist_power
-import org.meshtastic.core.resources.firmware_update_checklist_title
-import org.meshtastic.core.resources.firmware_update_checklist_usb
-import org.meshtastic.core.resources.firmware_update_checklist_wifi
-import org.meshtastic.core.resources.firmware_update_details
-import org.meshtastic.core.resources.firmware_update_restarts_note
-import org.meshtastic.core.resources.firmware_update_try_again
-import org.meshtastic.core.resources.firmware_update_update
-import org.meshtastic.core.resources.firmware_update_wipe_confirm_button
-import org.meshtastic.core.resources.firmware_update_wipe_confirm_title
-import org.meshtastic.core.ui.icon.Check
-import org.meshtastic.core.ui.icon.ExpandLess
-import org.meshtastic.core.ui.icon.ExpandMore
 
 /**
  * Flashing instructions for the OTAFIX 2.1 bootloader, which lifts the BLE DFU MTU cap (20-byte → 244-byte packets,
@@ -469,6 +475,29 @@ private fun FirmwareUpdateContent(
     ) {
         val onPlayChirpyHop =
             actions.onPlayChirpyHop.takeIf { state.toChirpyHopStatus()?.phase == ChirpyHopUpdatePhase.Active }
+        // Every running state shares this one call site, so an opened Details stays open as the run moves on.
+        val step = state.runningStep()
+        if (step != null) {
+            ProgressContent(
+                stage = step.stage,
+                progressState = step.progressState,
+                onCancel = actions.onCancel.takeIf { step.progressState != null && step.stage.isUpdateStep },
+                onPlayChirpyHop = onPlayChirpyHop,
+                determinate = step.determinate,
+            )
+        } else {
+            OtherStateContent(state = state, selectedReleaseType = selectedReleaseType, actions = actions)
+        }
+    }
+}
+
+@Composable
+private fun OtherStateContent(
+    state: FirmwareUpdateState,
+    selectedReleaseType: FirmwareReleaseType,
+    actions: FirmwareUpdateActions,
+) {
+    Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         when (state) {
             is FirmwareUpdateState.Idle,
             FirmwareUpdateState.Checking,
@@ -477,41 +506,16 @@ private fun FirmwareUpdateContent(
             is FirmwareUpdateState.Ready ->
                 ReadyState(state = state, selectedReleaseType = selectedReleaseType, actions = actions)
 
-            is FirmwareUpdateState.Downloading ->
-                ProgressContent(
-                    stage = FirmwareUpdateStage.Preparing,
-                    progressState = state.progressState,
-                    onCancel = actions.onCancel,
-                    onPlayChirpyHop = onPlayChirpyHop,
-                    determinate = true,
-                )
-
-            is FirmwareUpdateState.Processing ->
-                ProgressContent(
-                    stage = state.stage,
-                    progressState = state.progressState,
-                    onCancel = actions.onCancel,
-                    onPlayChirpyHop = onPlayChirpyHop,
-                )
-
-            is FirmwareUpdateState.Updating ->
-                ProgressContent(
-                    stage = FirmwareUpdateStage.Sending,
-                    progressState = state.progressState,
-                    onCancel = actions.onCancel,
-                    onPlayChirpyHop = onPlayChirpyHop,
-                    determinate = true,
-                )
-
-            is FirmwareUpdateState.Verifying -> VerifyingState(onPlayChirpyHop = onPlayChirpyHop)
+            is FirmwareUpdateState.Downloading,
+            is FirmwareUpdateState.Processing,
+            is FirmwareUpdateState.Updating,
+            FirmwareUpdateState.Verifying,
+            -> Unit
 
             is FirmwareUpdateState.VerificationFailed ->
                 VerificationFailedState(onRetry = actions.onRetryVerification, onIgnore = actions.onDone)
 
             is FirmwareUpdateState.Error -> ErrorState(state = state, onRetry = actions.onRetry)
-
-            // A handler reports Success before the app has reconnected; the update is not final until verified.
-            is FirmwareUpdateState.Success if !state.verified -> VerifyingState(onPlayChirpyHop = onPlayChirpyHop)
 
             is FirmwareUpdateState.Success ->
                 SuccessState(
@@ -536,6 +540,35 @@ private fun FirmwareUpdateContent(
         }
     }
 }
+
+private data class RunningStep(
+    val stage: FirmwareUpdateStage,
+    val progressState: ProgressState?,
+    val determinate: Boolean = false,
+)
+
+private fun FirmwareUpdateState.runningStep(): RunningStep? = when (this) {
+    is FirmwareUpdateState.Downloading ->
+        RunningStep(FirmwareUpdateStage.Preparing, progressState, determinate = true)
+
+    is FirmwareUpdateState.Processing -> RunningStep(stage, progressState)
+
+    is FirmwareUpdateState.Updating -> RunningStep(FirmwareUpdateStage.Sending, progressState, determinate = true)
+
+    FirmwareUpdateState.Verifying -> RunningStep(FirmwareUpdateStage.Restarting, null)
+
+    // A handler reports Success before the app has reconnected; the update is not final until verified.
+    is FirmwareUpdateState.Success -> if (verified) null else RunningStep(FirmwareUpdateStage.Restarting, null)
+
+    else -> null
+}
+
+/** Preparing, sending and restarting are the steps of a running update; stopping and file checks are not. */
+private val FirmwareUpdateStage.isUpdateStep: Boolean
+    get() =
+        this == FirmwareUpdateStage.Preparing ||
+            this == FirmwareUpdateStage.Sending ||
+            this == FirmwareUpdateStage.Restarting
 
 @Composable
 internal fun VerifyingState(onPlayChirpyHop: (() -> Unit)? = null) {
@@ -740,6 +773,7 @@ internal fun UpdateChecklist(updateMethod: FirmwareUpdateMethod) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = spacedBy(8.dp)) {
             Text(
                 text = stringResource(Res.string.firmware_update_checklist_title),
+                modifier = Modifier.semantics { heading() },
                 style = MaterialTheme.typography.titleMedium,
             )
             items.forEach { item ->
@@ -1258,7 +1292,16 @@ internal fun ProgressContent(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Top,
     ) {
-        Text(stage.title().asString(), style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
+        Text(
+            stage.title().asString(),
+            modifier =
+            Modifier.semantics {
+                heading()
+                liveRegion = LiveRegionMode.Polite
+            },
+            style = MaterialTheme.typography.titleLarge,
+            textAlign = TextAlign.Center,
+        )
         stage.message()?.let { message ->
             Spacer(Modifier.height(8.dp))
             Text(
@@ -1297,8 +1340,9 @@ internal fun ProgressContent(
             )
         }
 
+        // A stop or a file check has no transport behind it, so its phase text only repeats the title.
         val phase = progressState?.message?.asString().orEmpty()
-        if (phase.isNotEmpty()) {
+        if (phase.isNotEmpty() && stage.isUpdateStep) {
             Spacer(Modifier.height(8.dp))
             DetailsSection(phase)
         }
@@ -1319,7 +1363,23 @@ internal fun ProgressContent(
 private fun DetailsSection(text: String) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        TextButton(onClick = { expanded = !expanded }) {
+        TextButton(
+            onClick = { expanded = !expanded },
+            modifier =
+            Modifier.semantics {
+                if (expanded) {
+                    collapse {
+                        expanded = false
+                        true
+                    }
+                } else {
+                    expand {
+                        expanded = true
+                        true
+                    }
+                }
+            },
+        ) {
             Text(stringResource(Res.string.firmware_update_details))
             Spacer(Modifier.width(4.dp))
             Icon(
@@ -1439,6 +1499,7 @@ internal fun ErrorState(state: FirmwareUpdateState.Error, onRetry: () -> Unit) {
     Spacer(Modifier.height(24.dp))
     Text(
         FirmwareUpdateStage.Failed.title().asString(),
+        modifier = Modifier.semantics { heading() },
         style = MaterialTheme.typography.titleLarge,
         textAlign = TextAlign.Center,
     )

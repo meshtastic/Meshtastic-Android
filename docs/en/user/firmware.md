@@ -45,8 +45,8 @@ The most common update method for Android users:
 2. Navigate to the Firmware Update screen.
 3. Pick **Stable**, **Alpha**, **Nightly** or **Local File**, then select the desired firmware version.
 4. Check the **Before you update** list above the button: the radio is charged or plugged in, your phone stays close to it, and the app stays open until it finishes. Over Wi-Fi the second line reads "Your phone and radio stay on the same network", over USB "The cable stays plugged in".
-5. Tap **Update**. The update starts right away. With **Erase device during update** on, **Erase and update?** asks first.
-6. Wait for the update to complete. The screen names the step it is on: **Getting your radio ready**, **Sending firmware**, then **Restarting your radio**. **Details** shows what the app is doing at that moment.
+5. Tap **Update**. The update starts right away. With **Erase device during update** on, **Erase and update?** asks first. For **Local File** the button reads **Select Local File** and opens the file picker.
+6. Wait for the update to complete. The screen names the step it is on: **Getting your radio ready**, **Sending firmware**, then **Restarting your radio**. While the app is talking to the radio, **Details** shows what it is doing at that moment.
 
 ![The checklist above the Update button](../../assets/screenshots/firmware_checklist.png)
 
@@ -167,7 +167,7 @@ Before updating:
 
 After the firmware is written, the app verifies the update and waits for the device to come back online:
 
-![Verifying update and waiting for the device to reconnect](../../assets/screenshots/firmware_verifying.png)
+![Restarting your radio while the app waits for it to reconnect](../../assets/screenshots/firmware_verifying.png)
 
 Once the update succeeds:
 - The node reboots automatically
@@ -190,7 +190,7 @@ The message **Verification timed out. Device did not reconnect in time.** means 
 
 ### The update didn't finish
 
-When an update stops, the screen reads **The update didn't finish** with what to do next. Where the transfer itself failed, it says something interrupted the update, and **Details** shows the error the radio or the transfer reported. **Try again** checks the node again; when a Bluetooth update left it waiting in update mode, the screen offers the recovery update instead.
+When an update stops, the screen reads **The update didn't finish** with what to do next. Where the only explanation is a technical error, it says the update stopped before it finished, and **Details** shows that error. **Try again** checks the node again; when a Bluetooth update left it waiting in update mode, the screen offers the recovery update instead.
 
 ![Firmware update error](../../assets/screenshots/firmware_error.png)
 

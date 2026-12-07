@@ -16,7 +16,6 @@
     <ID>MultipleEmitters:FirmwareUpdateScreen.kt:@Composable internal fun AwaitingFileSaveState</ID>
     <ID>MultipleEmitters:FirmwareUpdateScreen.kt:@Composable private fun VerificationFailedState</ID>
     <ID>PreviewPublic:FirmwarePreviews.kt:@PreviewLightDark @Composable fun CheckingStatePreview</ID>
-    <ID>PreviewPublic:FirmwarePreviews.kt:@PreviewLightDark @Composable fun DisclaimerDialogPreview</ID>
     <ID>PreviewPublic:FirmwarePreviews.kt:@PreviewLightDark @Composable fun ErrorStatePreview</ID>
     <ID>PreviewPublic:FirmwarePreviews.kt:@PreviewLightDark @Composable fun SuccessStatePreview</ID>
     <ID>PreviewPublic:FirmwarePreviews.kt:@PreviewLightDark @Composable fun VerifyingStatePreview</ID>

@@ -858,7 +858,7 @@
     <string name="firmware_update_flashing">Flashing device, please wait...</string>
     <string name="firmware_update_hash_rejected">Firmware hash rejected. Device may require hash provisioning or bootloader update.</string>
     <string name="firmware_update_in_progress">Updating firmware…</string>
-    <string name="firmware_update_interrupted">Something interrupted the update. Check the connection to your radio and try again.</string>
+    <string name="firmware_update_interrupted">The update stopped before it finished. Details shows what the radio or the app reported.</string>
     <string name="firmware_update_invalid_local_file_detail">The selected file "%1$s" does not match %2$s (%3$s). Choose the firmware file for this target.</string>
     <string name="firmware_update_keep_going">Keep going</string>
     <string name="firmware_update_latest">Update To: %1$s</string>
@@ -913,7 +913,6 @@
     <string name="firmware_update_stop_text">If the device is mid-update it stays in update mode until you finish or recover it.</string>
     <string name="firmware_update_stop_title">Stop update?</string>
     <string name="firmware_update_stopping">Stopping the update...</string>
-    <string name="firmware_update_success">Update Successful!</string>
     <string name="firmware_update_success_wiped">The device was reset to factory defaults and needs to be set up (and paired) again.</string>
     <string name="firmware_update_target">Target: %1$s</string>
     <string name="firmware_update_title">Firmware Update</string>
@@ -935,7 +934,6 @@
     <string name="firmware_update_usb_instruction_title">Select DFU USB Drive</string>
     <string name="firmware_update_validating">Validating firmware...</string>
     <string name="firmware_update_verification_failed">Verification timed out. Device did not reconnect in time.</string>
-    <string name="firmware_update_verifying">Verifying update...</string>
     <string name="firmware_update_waiting_reboot">Waiting for device to reboot into OTA mode...</string>
     <string name="firmware_update_wipe_ble_detail">Factory-resets the device once the update is verified. All settings and Bluetooth pairing are removed.</string>
     <string name="firmware_update_wipe_confirm_button">Erase and update</string>

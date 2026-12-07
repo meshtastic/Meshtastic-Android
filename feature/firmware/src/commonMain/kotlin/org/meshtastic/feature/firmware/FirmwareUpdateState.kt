@@ -129,8 +129,8 @@ sealed interface FirmwareUpdateState {
      *   recovery is owed.
      * @property firmwareReinstalled True when the firmware was written back and only a bootloader check failed, so the
      *   device is verified like a completed update before this error is shown.
-     * @property rawFailure True when the transfer failed with no guided explanation, so [error] is the plain interrupted
-     *   message and the library's own text is in [details].
+     * @property rawFailure True when the update failed with only the library's own text, so [error] is the plain
+     *   message and that text is in [details].
      * @property details Technical text shown only when the person opens Details.
      */
     data class Error(
@@ -213,9 +213,11 @@ internal fun FirmwareUpdateState.toUpdateProgress(): FirmwareUpdateProgress? = w
     is FirmwareUpdateState.Downloading ->
         FirmwareUpdateProgress(FirmwareUpdateStage.Preparing.title(), progressState.percent())
 
-    is FirmwareUpdateState.Updating -> FirmwareUpdateProgress(FirmwareUpdateStage.Sending.title(), progressState.percent())
+    is FirmwareUpdateState.Updating ->
+        FirmwareUpdateProgress(FirmwareUpdateStage.Sending.title(), progressState.percent())
 
-    is FirmwareUpdateState.Processing -> if (beforeConfirmation) null else FirmwareUpdateProgress(stage.title(), null)
+    is FirmwareUpdateState.Processing ->
+        if (beforeConfirmation) null else FirmwareUpdateProgress(stage.title(), null)
 
     FirmwareUpdateState.Verifying -> FirmwareUpdateProgress(FirmwareUpdateStage.Restarting.title(), percent = null)
 

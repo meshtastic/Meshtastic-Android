@@ -67,6 +67,7 @@ import org.meshtastic.core.resources.UiText
 import org.meshtastic.core.resources.firmware_recovery_ble_usb
 import org.meshtastic.core.resources.firmware_update_battery_low
 import org.meshtastic.core.resources.firmware_update_no_device
+import org.meshtastic.core.resources.firmware_update_stage_sending
 import org.meshtastic.core.resources.firmware_update_unknown_hardware
 import org.meshtastic.core.testing.FakeBluetoothRepository
 import org.meshtastic.core.testing.FakeNodeRepository
@@ -400,7 +401,10 @@ class FirmwareUpdateViewModelTest {
         viewModel.startUpdate()
         runCurrent()
 
-        assertEquals(FirmwareUpdateProgress(message, percent = 42), firmwareUpdateStatusRepository.progress.value)
+        assertEquals(
+            FirmwareUpdateProgress(UiText.Resource(Res.string.firmware_update_stage_sending), percent = 42),
+            firmwareUpdateStatusRepository.progress.value,
+        )
 
         transferring.complete(Unit)
         advanceUntilIdle()
@@ -521,7 +525,7 @@ class FirmwareUpdateViewModelTest {
     }
 
     @Test
-    fun `a failure shown as the plain message still reports the radio's own class and reason`() = runTest {
+    fun `a failure shown as the plain message still reports the library failure class`() = runTest {
         val analytics = RecordingAnalytics()
         viewModel = createViewModel(analytics)
         advanceUntilIdle()
@@ -529,10 +533,7 @@ class FirmwareUpdateViewModelTest {
             .calls {
                 @Suppress("UNCHECKED_CAST")
                 val updateState = it.args[3] as (FirmwareUpdateState) -> Unit
-                updateState(
-                    UpdateEvent.Failed(UpdateFailure.DeviceRefused("no ota partition"), writeStarted = true)
-                        .toErrorState(),
-                )
+                updateState(UpdateEvent.Failed(UpdateFailure.Other("link lost"), writeStarted = true).toErrorState())
                 null
             }
 
@@ -540,8 +541,9 @@ class FirmwareUpdateViewModelTest {
         advanceUntilIdle()
 
         val error = analytics.action("flash_error")
-        assertEquals("firmware_update_ota_unsupported_reason", error["error_class"])
-        assertEquals("no ota partition", error["error_message"])
+        assertEquals("firmware_update_ota_failed", error["error_class"])
+        // A library message can carry addresses, so this class never sends one.
+        assertEquals("", error["error_message"])
     }
 
     @Test

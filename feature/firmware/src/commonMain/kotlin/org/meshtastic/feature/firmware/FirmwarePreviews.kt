@@ -95,21 +95,22 @@ fun SuccessStatePreview() {
     }
 }
 
-@PreviewLightDark
+// The two below are docs screenshot fixtures: the screenshot test carries the preview annotations, so they stay
+// reachable from docs-screenshots without being public previews.
+
 @Composable
-fun UpdateChecklistPreview() {
+fun UpdateChecklistSample(modifier: Modifier = Modifier) {
     AppTheme {
-        Surface {
+        Surface(modifier = modifier) {
             Column(modifier = Modifier.padding(24.dp)) { UpdateChecklist(updateMethod = FirmwareUpdateMethod.Ble) }
         }
     }
 }
 
-@PreviewLightDark
 @Composable
-fun SendingStatePreview() {
+fun SendingStateSample(modifier: Modifier = Modifier) {
     AppTheme {
-        Surface {
+        Surface(modifier = modifier) {
             Column(modifier = Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 ProgressContent(
                     stage = FirmwareUpdateStage.Sending,

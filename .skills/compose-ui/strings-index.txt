@@ -862,7 +862,6 @@ firmware_update_stop
 firmware_update_stop_text
 firmware_update_stop_title
 firmware_update_stopping
-firmware_update_success
 firmware_update_success_wiped
 firmware_update_target
 firmware_update_title
@@ -884,7 +883,6 @@ firmware_update_usb_instruction_text
 firmware_update_usb_instruction_title
 firmware_update_validating
 firmware_update_verification_failed
-firmware_update_verifying
 firmware_update_waiting_reboot
 firmware_update_wipe_ble_detail
 firmware_update_wipe_confirm_button
