@@ -23,7 +23,7 @@ Keep your Meshtastic node up to date with the latest firmware for new features, 
 
 ![The radio card with an update available](../../assets/screenshots/firmware_radio_card.png)
 
-The app also tells you when the connected node is behind the latest stable release. The **Connect** tab shows a **Firmware update available** card naming the installed and the stable version, and a notification says the same once per node and release. Its button reads **Open Firmware Updates** when the app can update the node over the current connection, or **Open Meshtastic Flasher** when it can't.
+The app also tells you when the connected node is behind the latest stable release. The **Connect** tab shows a **Firmware update available** card naming the installed and the stable version, and a notification says the same once per node and release. Its button reads **Update** when the app can update the node over the current connection, and opens the Firmware Update screen with the stable release selected. It reads **Open Meshtastic Flasher** when the app can't.
 
 ## Update Methods
 
