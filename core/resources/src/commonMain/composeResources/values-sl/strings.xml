@@ -322,5 +322,6 @@
     <!-- WIND -->
     <!-- WRITE -->
     <!-- XR -->
+    <string name="xr_link_clear">Počisti</string>
     <string name="you">Jaz</string>
 </resources>

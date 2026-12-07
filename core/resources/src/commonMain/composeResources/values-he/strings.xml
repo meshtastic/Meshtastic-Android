@@ -249,5 +249,6 @@
     <!-- WIND -->
     <!-- WRITE -->
     <!-- XR -->
+    <string name="xr_link_clear">נקה</string>
     <string name="you">אתה</string>
 </resources>

@@ -325,5 +325,6 @@
     <!-- WIND -->
     <!-- WRITE -->
     <!-- XR -->
+    <string name="xr_link_clear">Скінуць</string>
     <string name="you">Вы</string>
 </resources>

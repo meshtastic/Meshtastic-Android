@@ -312,5 +312,6 @@
     <!-- WIND -->
     <!-- WRITE -->
     <!-- XR -->
+    <string name="xr_link_clear">Glan</string>
     <string name="you">Tú</string>
 </resources>

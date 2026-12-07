@@ -231,5 +231,6 @@
     <!-- WIND -->
     <!-- WRITE -->
     <!-- XR -->
+    <string name="xr_link_clear">Hreinsa</string>
     <string name="you">Þú</string>
 </resources>

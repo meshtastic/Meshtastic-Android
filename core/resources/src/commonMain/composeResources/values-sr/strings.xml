@@ -509,5 +509,6 @@
     <string name="wind_speed">Брзина ветра</string>
     <!-- WRITE -->
     <!-- XR -->
+    <string name="xr_link_clear">Очисти</string>
     <string name="you">Ти</string>
 </resources>

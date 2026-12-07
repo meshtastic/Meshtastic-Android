@@ -489,5 +489,6 @@
     <string name="wind">Vietor</string>
     <!-- WRITE -->
     <!-- XR -->
+    <string name="xr_link_clear">Zmazať</string>
     <string name="you">Vy</string>
 </resources>

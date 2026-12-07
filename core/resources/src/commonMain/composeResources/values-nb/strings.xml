@@ -318,5 +318,6 @@
     <!-- WIND -->
     <!-- WRITE -->
     <!-- XR -->
+    <string name="xr_link_clear">Tøm</string>
     <string name="you">Deg</string>
 </resources>

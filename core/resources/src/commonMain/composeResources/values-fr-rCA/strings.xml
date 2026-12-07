@@ -549,8 +549,6 @@
     <string name="firmware_update_confirm_file_title">Confirmez le nom du micrologiciel</string>
     <string name="firmware_update_connecting_attempt">Connexion à l'appareil (tentative %1$d/%2$d)...</string>
     <string name="firmware_update_context_changed">La connexion de l'appareil a été modifiée durant la confirmation. Veuillez sélectionner à nouveau le micrologiciel.</string>
-    <string name="firmware_update_copying">Yeah ! Attendez, copie du firmware...</string>
-    <string name="firmware_update_currently_installed">Actuellement installé : %1$s</string>
     <string name="firmware_update_details">Détails</string>
     <string name="firmware_update_device">Appareil : %1$s</string>
     <string name="firmware_update_done">Terminé</string>
@@ -560,9 +558,7 @@
     <string name="firmware_update_extracting">Extraction du firmware...</string>
     <string name="firmware_update_failed">Échec de la mise à jour</string>
     <string name="firmware_update_filename_unavailable">Impossible de lire le nom du fichier sélectionné. Choisissez un micrologiciel local avec un nom de fichier visible.</string>
-    <string name="firmware_update_flashing">Flash de l'appareil, veuillez patienter...</string>
     <string name="firmware_update_hash_rejected">Intégrité (hash) du firmware rejetée. Veuillez réessayer ou mettre à jours l'appareil via USB.</string>
-    <string name="firmware_update_latest">Mettre à jour vers : %1$s</string>
     <string name="firmware_update_local_file">Fichier local</string>
     <string name="firmware_update_method_ble">Mise à jour via Bluetooth</string>
     <string name="firmware_update_method_usb">Transfert de fichier USB</string>
@@ -571,18 +567,14 @@
     <string name="firmware_update_no_device">Aucun appareil connecté</string>
     <string name="firmware_update_node_info_missing">Les informations de l'utilisateur du nœud sont manquantes.</string>
     <string name="firmware_update_not_found_in_release">Impossible de trouver le firmware pour %1$s dans cette version.</string>
-    <string name="firmware_update_notification_android">%1$s est installé. La version stable %2$s est disponible. Ouvrez le centre de mises à jour du microprogramme lorsque vous êtes prêt.</string>
     <string name="firmware_update_notification_flasher">%1$s est installé. La version stable %2$s est disponible. Ouvrez Meshtastic Flasher pour mettre à jour ce matériel.</string>
-    <string name="firmware_update_open">Ouvrir les mises à jour du micrologiciel</string>
     <string name="firmware_update_open_flasher">Ouvrir le Flasher Meshtastic</string>
     <string name="firmware_update_ota_failed">Échec de la mise à jour de l'OTA : %1$s</string>
     <string name="firmware_update_ota_unsupported_reason">Le chargeur OTA de ce périphérique a rejeté la méthode de mise à jour demandée : %1$s</string>
-    <string name="firmware_update_rebooting">Redémarrage en mode DFU...</string>
     <string name="firmware_update_release_notes">Notes de Version</string>
     <string name="firmware_update_requires_bin">%1$s nécessite un fichier .bin correspondant à la cible.</string>
     <string name="firmware_update_requires_uf2">%1$s nécessite un fichier .uf2 correspondant à la cible.</string>
     <string name="firmware_update_retrieval_failed">Impossible de récupérer le fichier firmware.</string>
-    <string name="firmware_update_save_dfu_file">Veuillez enregistrer le fichier .uf2 sur le lecteur DFU de votre appareil.</string>
     <string name="firmware_update_searching_device">Recherche de périphérique OTA sur le réseau...</string>
     <string name="firmware_update_select_file">Sélectionnez le fichier local</string>
     <string name="firmware_update_source_local">Source : Fichier local</string>
@@ -594,17 +586,15 @@
     <string name="firmware_update_transfer_percent">%1$d%</string>
     <string name="firmware_update_unknown_error">Une erreur inconnue s'est produite</string>
     <string name="firmware_update_unknown_hardware">Modèle de matériel inconnu : %1$d</string>
-    <string name="firmware_update_unknown_release">Version distante inconnue</string>
     <string name="firmware_update_unsupported_transport">Les mises à jour du microprogramme ne sont pas prises en charge par cette connexion pour cet appareil. Connectez une autre manière (par exemple Bluetooth) pour mettre à jour.</string>
     <string name="firmware_update_unsupported_update_method">Les fichiers du firmware local ne sont pas pris en charge pour cette méthode de mise à jour.</string>
     <string name="firmware_update_update">Mise à jour</string>
     <string name="firmware_update_uploading">Transfert du Firmware...</string>
     <string name="firmware_update_usb_failed">Échec de la mise à jour USB</string>
-    <string name="firmware_update_usb_instruction_text">Votre appareil a redémarré en mode DFU et devrait apparaître comme une clé USB (par exemple, RAK4631).\n\nLorsque le sélecteur de fichier s'ouvre, veuillez sélectionner la racine de ce lecteur pour enregistrer le fichier firmware.</string>
-    <string name="firmware_update_usb_instruction_title">Sélectionnez un lecteur USB DFU</string>
     <string name="firmware_update_validating">Validation du firmware...</string>
     <string name="firmware_update_verification_failed">La vérification a expiré. L'appareil ne s'est pas reconnecté à temps.</string>
     <string name="firmware_update_waiting_reboot">En attente du redémarrage de l'appareil en mode OTA...</string>
+    <string name="firmware_usb_step_done">Terminé</string>
     <string name="firmware_version">Version du firmware : %1$s</string>
     <string name="fixed_position">Position fixe</string>
     <string name="for_more_information_see_our_privacy_policy">Pour plus d'informations, consultez notre politique de confidentialité.</string>
@@ -1405,6 +1395,7 @@
     <string name="wind_speed">Vitesse du vent</string>
     <!-- WRITE -->
     <!-- XR -->
+    <string name="xr_link_clear">Effacer</string>
     <string name="xr_terrain_layer_elevation">Altitude</string>
     <string name="you">Vous</string>
     <string name="zoom_in">Zoom +</string>

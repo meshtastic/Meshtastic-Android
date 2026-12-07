@@ -414,7 +414,6 @@
     <string name="firmware_update_alpha">Alfa</string>
     <string name="firmware_update_checking">Söker efter uppdateringar...</string>
     <string name="firmware_update_connecting_attempt">Ansluter till enhet (försök %1$d/%2$d)...</string>
-    <string name="firmware_update_currently_installed">Installerad version: %1$s</string>
     <string name="firmware_update_details">Detaljer</string>
     <string name="firmware_update_device">Enhet: %1$s</string>
     <string name="firmware_update_done">Klart</string>
@@ -422,15 +421,12 @@
     <string name="firmware_update_erasing">Raderar...</string>
     <string name="firmware_update_extracting">Packar upp fast programvara...</string>
     <string name="firmware_update_failed">Uppdateringen misslyckades</string>
-    <string name="firmware_update_flashing">Intallerar enhetens fasta programvara, vänligen vänta...</string>
-    <string name="firmware_update_latest">Uppdatera till: %1$s</string>
     <string name="firmware_update_local_file">Lokal fil</string>
     <string name="firmware_update_method_ble">BLE OTA</string>
     <string name="firmware_update_method_usb">USB filöverföring</string>
     <string name="firmware_update_nightly">Nattlig</string>
     <string name="firmware_update_no_device">Ingen ansluten enhet</string>
     <string name="firmware_update_not_found_in_release">Kunde inte hitta fast programvara för %1$s i utgåvan.</string>
-    <string name="firmware_update_rebooting">Startar om till DFU...</string>
     <string name="firmware_update_release_notes">Versionsinformation</string>
     <string name="firmware_update_retrieval_failed">Kunde inte hämta den inbyggda programvaran.</string>
     <string name="firmware_update_select_file">Välj lokal fil</string>
@@ -444,6 +440,7 @@
     <string name="firmware_update_uploading">Laddar upp fast programvara...</string>
     <string name="firmware_update_usb_failed">USB-uppdateringen misslyckades</string>
     <string name="firmware_update_validating">Validerar fast programvara...</string>
+    <string name="firmware_usb_step_done">Klart</string>
     <string name="firmware_version">Fast programversion: %1$s</string>
     <string name="fixed_position">Fast plats</string>
     <string name="for_more_information_see_our_privacy_policy">För mer information, se vår integritetspolicy.</string>
@@ -1222,6 +1219,7 @@
     <string name="wind_speed">Vindhastighet</string>
     <!-- WRITE -->
     <!-- XR -->
+    <string name="xr_link_clear">Rensa</string>
     <string name="xr_terrain_layer_elevation">Höjd</string>
     <string name="you">Du</string>
     <string name="zoom_in">Zooma in</string>

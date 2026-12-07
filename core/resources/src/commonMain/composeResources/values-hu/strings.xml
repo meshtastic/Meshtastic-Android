@@ -786,5 +786,6 @@
     <string name="wind">Szél</string>
     <!-- WRITE -->
     <!-- XR -->
+    <string name="xr_link_clear">Töröl</string>
     <string name="you">Te</string>
 </resources>

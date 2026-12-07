@@ -319,5 +319,6 @@
     <!-- WIND -->
     <!-- WRITE -->
     <!-- XR -->
+    <string name="xr_link_clear">Išvalyti</string>
     <string name="you">Tu</string>
 </resources>

@@ -485,8 +485,6 @@ You can find detailed instructions and documentation on the official Meshtastic 
     <string name="firmware_update_battery_low">電量過低 (%1$d%%)，請在更新前為您的裝置充電。</string>
     <string name="firmware_update_checking">正在檢查更新……</string>
     <string name="firmware_update_connecting_attempt">正在連線至裝置(第 %1$d / %2$d次嘗試)⋯⋯</string>
-    <string name="firmware_update_copying">正在複製韌體⋯⋯記得要強調是史上最快喔！</string>
-    <string name="firmware_update_currently_installed">目前已安裝: %1$s</string>
     <string name="firmware_update_details">詳細資訊</string>
     <string name="firmware_update_device">裝置: %1$s</string>
     <string name="firmware_update_done">完成</string>
@@ -495,9 +493,7 @@ You can find detailed instructions and documentation on the official Meshtastic 
     <string name="firmware_update_erasing">正在清除⋯⋯</string>
     <string name="firmware_update_extracting">正在解壓縮韌體⋯⋯</string>
     <string name="firmware_update_failed">更新失敗</string>
-    <string name="firmware_update_flashing">刷入韌體中，請稍等⋯⋯</string>
     <string name="firmware_update_hash_rejected">韌體雜湊值遭拒。裝置可能需要雜湊值配置或開機載入程式更新。</string>
-    <string name="firmware_update_latest">更新至: %1$s</string>
     <string name="firmware_update_local_file">本機檔案</string>
     <string name="firmware_update_method_ble">BLE OTA</string>
     <string name="firmware_update_method_usb">USB 檔案傳輸</string>
@@ -505,10 +501,8 @@ You can find detailed instructions and documentation on the official Meshtastic 
     <string name="firmware_update_node_info_missing">缺少節點使用者資訊。</string>
     <string name="firmware_update_not_found_in_release">在發行版本中找不到 %1$s 的韌體。</string>
     <string name="firmware_update_ota_failed">OTA 更新失敗: %1$s</string>
-    <string name="firmware_update_rebooting">正在進入 DFU 模式⋯⋯</string>
     <string name="firmware_update_release_notes">版本說明</string>
     <string name="firmware_update_retrieval_failed">無法取得韌體檔案。</string>
-    <string name="firmware_update_save_dfu_file">請將 .uf2 檔案儲存至裝置的 DFU 磁碟機。</string>
     <string name="firmware_update_select_file">選擇本機檔案</string>
     <string name="firmware_update_source_local">來源：本機檔案</string>
     <string name="firmware_update_stable">穩定版</string>
@@ -520,15 +514,13 @@ You can find detailed instructions and documentation on the official Meshtastic 
     <string name="firmware_update_try_again">再試一次</string>
     <string name="firmware_update_unknown_error">未知錯誤</string>
     <string name="firmware_update_unknown_hardware">未知的硬體型號: %1$d</string>
-    <string name="firmware_update_unknown_release">無法識別的遠端版本</string>
     <string name="firmware_update_update">更新</string>
     <string name="firmware_update_uploading">正在上傳韌體⋯⋯</string>
     <string name="firmware_update_usb_failed">USB 更新失敗</string>
-    <string name="firmware_update_usb_instruction_text">您的裝置已重新啟動進入 DFU 模式，應該會顯示為 USB 磁碟機（例如：RAK4631）。\n\n當檔案管理器開啟時，請選擇該磁碟機的根目錄以儲存韌體檔案。</string>
-    <string name="firmware_update_usb_instruction_title">選擇 DFU USB 磁碟機</string>
     <string name="firmware_update_validating">正在驗證韌體⋯⋯</string>
     <string name="firmware_update_verification_failed">驗證逾時。裝置未能在時限內重新連線。</string>
     <string name="firmware_update_waiting_reboot">等待裝置重新啟動至 OTA 模式⋯⋯</string>
+    <string name="firmware_usb_step_done">完成</string>
     <string name="firmware_version">韌體版本：%1$s</string>
     <string name="fixed_position">固定位置</string>
     <string name="for_more_information_see_our_privacy_policy">如欲了解更多資訊，請查閱我們的隱私權政策。</string>
@@ -1379,6 +1371,7 @@ You can find detailed instructions and documentation on the official Meshtastic 
     <string name="wind_speed">風速</string>
     <!-- WRITE -->
     <!-- XR -->
+    <string name="xr_link_clear">清除</string>
     <string name="xr_terrain_layer_elevation">高度</string>
     <string name="you">你</string>
     <string name="zoom_in">放大</string>

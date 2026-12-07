@@ -280,5 +280,6 @@
     <!-- WIND -->
     <!-- WRITE -->
     <!-- XR -->
+    <string name="xr_link_clear">مسح</string>
     <string name="you">أنت</string>
 </resources>

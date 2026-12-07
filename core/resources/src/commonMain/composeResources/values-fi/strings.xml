@@ -615,7 +615,6 @@
     <string name="firmware_maintenance_data_unavailable">Laitteen tyhjennystiedostoja ei ole tällä hetkellä saatavilla. Tarkista yhteytesi ja yritä uudelleen tai käytä Web Flasheria osoitteessa flasher.meshtastic.org</string>
     <string name="firmware_maintenance_no_release">Valitse ensin laiteohjelmiston versio, jotta laite voidaan asentaa uudelleen tyhjentämisen jälkeen.</string>
     <string name="firmware_maintenance_not_a_bootloader_volume">Tämä asema ei ole laitteen päivitysasema. Valitse asema, joka näkyy, kun laite on päivitystilassa (se sisältää tiedoston nimeltä INFO_UF2.TXT).</string>
-    <string name="firmware_maintenance_select_drive">Valitse laitteen päivitysasema</string>
     <string name="firmware_maintenance_softdevice_conflict">Laite ilmoittaa käyttävänsä odotetusta poikkeavaa Bluetooth-pinoa, joten poistaminen ei ole turvallista. Ilmoita tästä yhdessä laitteen mallin kanssa.</string>
     <string name="firmware_maintenance_unknown_board">Tämän laitteen käynnistyslatainta ei voi päivittää tällä sovelluksella.</string>
     <string name="firmware_maintenance_unknown_softdevice">Tämä sovellus ei pysty varmistamaan, mitä Bluetooth-pinoa tämä laite käyttää, joten poistaminen ei ole turvallista. Käytä sen sijaan verkkopohjaista Flasheria osoitteessa flasher.meshtastic.org</string>
@@ -639,8 +638,6 @@
     <string name="firmware_update_confirm_file_title">Vahvista laiteohjelmistotiedosto</string>
     <string name="firmware_update_connecting_attempt">Yhdistetään laitteeseen (yritys %1$d/%2$d)...</string>
     <string name="firmware_update_context_changed">Laitteen yhteys muuttui vahvistuksen aikana. Valitse laiteohjelmistotiedosto uudelleen.</string>
-    <string name="firmware_update_copying">Ylävitonen! Odota, laiteohjelmistoa kopioidaan…</string>
-    <string name="firmware_update_currently_installed">Nyt asennettu: %1$s</string>
     <string name="firmware_update_details">Tiedot</string>
     <string name="firmware_update_device">Laite: %1$s</string>
     <string name="firmware_update_done">Valmis</string>
@@ -650,10 +647,8 @@
     <string name="firmware_update_extracting">Puretaan laiteohjainta...</string>
     <string name="firmware_update_failed">Päivitys epäonnistui</string>
     <string name="firmware_update_filename_unavailable">Valitun tiedoston nimeä ei voitu lukea. Valitse paikallinen laiteohjelmistotiedosto, jonka tiedostonimi on näkyvissä.</string>
-    <string name="firmware_update_flashing">Ohjelmoidaan laitetta. Odota...</string>
     <string name="firmware_update_hash_rejected">Laiteohjelmiston tarkistussumma hylättiin. Laite saattaa vaatia tiivisteen alustamisen tai käynnistyslataimen päivityksen.</string>
     <string name="firmware_update_invalid_local_file_detail">Valittu tiedosto "%1$s" ei vastaa kohdetta %2$s (%3$s). Valitse tälle kohteelle tarkoitettu laiteohjelmistotiedosto.</string>
-    <string name="firmware_update_latest">Päivitä versioon %1$s</string>
     <string name="firmware_update_local_file">Paikallinen tiedosto</string>
     <string name="firmware_update_method_ble">BLE OTA</string>
     <string name="firmware_update_method_usb">USB-tiedonsiirto</string>
@@ -663,21 +658,17 @@
     <string name="firmware_update_no_device">Ei laitetta kytkettynä</string>
     <string name="firmware_update_node_info_missing">Laitteen käyttäjätiedot puuttuvat.</string>
     <string name="firmware_update_not_found_in_release">Ei löytynyt firmwarea kohteelle %1$s julkaisusta.</string>
-    <string name="firmware_update_notification_android">%1$s on asennettu. Vakaa versio %2$s on saatavilla. Avaa laiteohjelmiston päivitykset, kun olet valmis päivittämään.</string>
     <string name="firmware_update_notification_flasher">%1$s on asennettu. Vakaa versio %2$s on saatavilla. Avaa Meshtastic Flasher päivittääksesi tämän laitteen laiteohjelmiston.</string>
-    <string name="firmware_update_open">Avaa laiteohjelmistopäivitykset</string>
     <string name="firmware_update_open_flasher">Avaa Meshtastic Flasher</string>
     <string name="firmware_update_ota_failed">OTA-päivitys epäonnistui: %1$s</string>
     <string name="firmware_update_ota_unsupported_reason">Tämän laitteen OTA-käynnistyslatain ei tue pyydettyä päivitystapaa: %1$s</string>
     <string name="firmware_update_preparing_flash">Valmistellaan laitetta: flash-muistia tyhjennetään. Tämä voi kestää jopa minuutin...</string>
-    <string name="firmware_update_rebooting">Käynnistetään DFU-tilaan...</string>
     <string name="firmware_update_release_notes">Julkaisutiedot</string>
     <string name="firmware_update_requires_bin">%1$s edellyttää kohteeseen sopivaa .bin-tiedostoa.</string>
     <string name="firmware_update_requires_ota_zip">%1$s edellyttää kohteeseen sopivaa OTA .zip-tiedostoa.</string>
     <string name="firmware_update_requires_uf2">%1$s edellyttää kohteeseen sopivaa .uf2-tiedostoa.</string>
     <string name="firmware_update_retrieval_failed">Laiteohjelmistotiedostoa ei voitu noutaa.</string>
     <string name="firmware_update_retrying_upload">Laite ei vastannut. Yritetään lähettää uudelleen (yritys %1$d/%2$d)...</string>
-    <string name="firmware_update_save_dfu_file">Tallenna .uf2-tiedosto laitteesi DFU-asemaan.</string>
     <string name="firmware_update_searching_device">Etsitään OTA-laitetta verkosta...</string>
     <string name="firmware_update_select_file">Valitse paikallinen tiedosto</string>
     <string name="firmware_update_source_local">Lähde: Paikallinen tiedosto</string>
@@ -691,21 +682,18 @@
     <string name="firmware_update_try_again">Yritä uudelleen</string>
     <string name="firmware_update_unknown_error">Tuntematon virhe</string>
     <string name="firmware_update_unknown_hardware">Tuntematon laitemalli: %1$d</string>
-    <string name="firmware_update_unknown_release">Tuntematon etäjulkaisu</string>
     <string name="firmware_update_unsupported_transport">Laiteohjelmiston päivityksiä ei tueta tällä yhteystavalla kyseiselle laitteelle. Muodosta yhteys toisella tavalla (esim. Bluetoothin kautta) päivittääksesi laitteen.</string>
     <string name="firmware_update_unsupported_update_method">Paikallisia laiteohjelmistotiedostoja ei tueta tällä päivitystavalla.</string>
     <string name="firmware_update_update">Päivitä</string>
     <string name="firmware_update_uploading">Lähetetään laiteohjelmistostoa...</string>
     <string name="firmware_update_usb_failed">USB-päivitys epäonnistui</string>
-    <string name="firmware_update_usb_instruction_text">Laitteesi on käynnistynyt uudelleen DFU-tilaan ja sen pitäisi näkyä USB-asemana (esim. RAK4631).
-\n\nKun tiedostonvalitsin avautuu, valitse kyseisen aseman juurihakemisto tallentaaksesi laiteohjelmistotiedoston.</string>
-    <string name="firmware_update_usb_instruction_title">Valitse DFU USB-asema</string>
     <string name="firmware_update_validating">Tarkistetaan laiteohjelmistoa...</string>
     <string name="firmware_update_verification_failed">Vahvistus aikakatkaistiin, sillä yhdistämisessä kesti liian kauan.</string>
     <string name="firmware_update_waiting_reboot">Odotetaan, että laite käynnistyy uudelleen OTA-tilassa...</string>
     <string name="firmware_update_wipe_ble_detail">Palauttaa laitteen tehdasasetuksiin, kun päivitys on varmistettu. Kaikki asetukset ja Bluetooth-pariliitokset poistetaan.</string>
     <string name="firmware_update_wipe_label">Tyhjennä laite päivityksen aikana</string>
     <string name="firmware_update_wipe_usb_detail">Tyhjentää laitteen flash-muistin kokonaan ja asentaa sen jälkeen valitun laiteohjelmiston alusta alkaen.</string>
+    <string name="firmware_usb_step_done">Valmis</string>
     <string name="firmware_version">Firmwaren versio: %1$s</string>
     <string name="fixed_position">Kiinteä sijainti</string>
     <string name="for_more_information_see_our_privacy_policy">Lisätietoja saat tietosuojakäytännöstämme.</string>
@@ -1841,6 +1829,7 @@
     <string name="write_nfc_success">Kirjoitettu tunnisteeseen</string>
     <string name="write_nfc_text">Pidä kirjoitettavaa NFC-tunnistetta puhelimesi takapuolta vasten.</string>
     <!-- XR -->
+    <string name="xr_link_clear">Tyhjennä</string>
     <string name="xr_terrain_layer_elevation">Korkeus</string>
     <string name="you">Sinä</string>
     <string name="zoom_in">Suurenna</string>

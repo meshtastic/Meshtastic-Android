@@ -572,8 +572,6 @@
     <string name="firmware_update_confirm_file_title">ファームウェアファイルの確認</string>
     <string name="firmware_update_connecting_attempt">デバイスに接続しています（試行 %1$d/%2$d）…</string>
     <string name="firmware_update_context_changed">確認中にデバイスの接続が変わりました。ファームウェアファイルを選び直してください。</string>
-    <string name="firmware_update_copying">ハイタッチ！…の前に、ファームウェアをコピーしています…</string>
-    <string name="firmware_update_currently_installed">現在インストール済み：%1$s</string>
     <string name="firmware_update_details">詳細</string>
     <string name="firmware_update_device">デバイス：%1$s</string>
     <string name="firmware_update_done">完了</string>
@@ -583,10 +581,8 @@
     <string name="firmware_update_extracting">ファームウェアを展開しています…</string>
     <string name="firmware_update_failed">更新失敗</string>
     <string name="firmware_update_filename_unavailable">選択したファイル名を読み取れませんでした。ファイル名が表示されるローカルのファームウェアファイルを選んでください。</string>
-    <string name="firmware_update_flashing">デバイスに書き込んでいます。お待ちください…</string>
     <string name="firmware_update_hash_rejected">ファームウェアのハッシュが拒否されました。デバイスにハッシュのプロビジョニングまたはブートローダーの更新が必要な可能性があります。</string>
     <string name="firmware_update_invalid_local_file_detail">選択したファイル「%1$s」は %2$s（%3$s）と一致しません。このターゲット用のファームウェアファイルを選んでください。</string>
-    <string name="firmware_update_latest">更新先：%1$s</string>
     <string name="firmware_update_local_file">ローカルファイル</string>
     <string name="firmware_update_method_ble">BLE OTA</string>
     <string name="firmware_update_method_usb">USB ファイル転送</string>
@@ -595,19 +591,15 @@
     <string name="firmware_update_no_device">デバイスが接続されていません</string>
     <string name="firmware_update_node_info_missing">ノードのユーザー情報がありません。</string>
     <string name="firmware_update_not_found_in_release">リリース内で %1$s のファームウェアが見つかりませんでした。</string>
-    <string name="firmware_update_notification_android">%1$s がインストールされています。安定版 %2$s が利用可能です。準備ができたら「ファームウェア更新」を開いてください。</string>
     <string name="firmware_update_notification_flasher">%1$s がインストールされています。安定版 %2$s が利用可能です。このハードウェアを更新するには Meshtastic Flasher を開いてください。</string>
-    <string name="firmware_update_open">ファームウェア更新を開く</string>
     <string name="firmware_update_open_flasher">Meshtastic Flasher を開く</string>
     <string name="firmware_update_ota_failed">OTA 更新に失敗しました：%1$s</string>
     <string name="firmware_update_ota_unsupported_reason">このデバイスの OTA ローダーが、要求された更新方法を拒否しました：%1$s</string>
-    <string name="firmware_update_rebooting">DFU モードへ再起動しています…</string>
     <string name="firmware_update_release_notes">リリースノート</string>
     <string name="firmware_update_requires_bin">%1$s には、ターゲットに一致する .bin ファイルが必要です。</string>
     <string name="firmware_update_requires_ota_zip">%1$s には、ターゲットに一致する OTA .zip ファイルが必要です。</string>
     <string name="firmware_update_requires_uf2">%1$s には、ターゲットに一致する .uf2 ファイルが必要です。</string>
     <string name="firmware_update_retrieval_failed">ファームウェアファイルを取得できませんでした。</string>
-    <string name="firmware_update_save_dfu_file">.uf2 ファイルをデバイスの DFU ドライブに保存してください。</string>
     <string name="firmware_update_searching_device">ネットワーク上で OTA デバイスを検索しています…</string>
     <string name="firmware_update_select_file">ローカルファイルを選択</string>
     <string name="firmware_update_source_local">ソース：ローカルファイル</string>
@@ -618,17 +610,15 @@
     <string name="firmware_update_title">ファームウェアの更新</string>
     <string name="firmware_update_unknown_error">不明なエラー</string>
     <string name="firmware_update_unknown_hardware">不明なハードウェアモデル：%1$d</string>
-    <string name="firmware_update_unknown_release">不明なリモートリリース</string>
     <string name="firmware_update_unsupported_transport">このデバイスでは、この接続方法でのファームウェア更新はサポートされていません。更新するには別の方法（例：Bluetooth）で接続してください。</string>
     <string name="firmware_update_unsupported_update_method">この更新方法では、ローカルのファームウェアファイルはサポートされていません。</string>
     <string name="firmware_update_update">アップデート</string>
     <string name="firmware_update_uploading">ファームウェアをアップロードしています…</string>
     <string name="firmware_update_usb_failed">USB 更新に失敗しました</string>
-    <string name="firmware_update_usb_instruction_text">デバイスが DFU モードで再起動し、USB ドライブとして表示されているはずです（例：RAK4631）。\n\nファイル選択画面が開いたら、そのドライブのルートを選択してファームウェアファイルを保存してください。</string>
-    <string name="firmware_update_usb_instruction_title">DFU USB ドライブを選択</string>
     <string name="firmware_update_validating">ファームウェアを検証しています…</string>
     <string name="firmware_update_verification_failed">検証がタイムアウトしました。デバイスが時間内に再接続しませんでした。</string>
     <string name="firmware_update_waiting_reboot">デバイスが OTA モードで再起動するのを待っています…</string>
+    <string name="firmware_usb_step_done">完了</string>
     <string name="firmware_version">ファームウェアバージョン：%1$s</string>
     <string name="fixed_position">固定位置</string>
     <string name="for_more_information_see_our_privacy_policy">詳細については、プライバシーポリシーをご覧ください。</string>
@@ -1593,5 +1583,6 @@
     <string name="write_nfc_success">タグに書き込みました</string>
     <string name="write_nfc_text">書き込み可能な NFC タグをスマートフォンの背面に近づけてください。</string>
     <!-- XR -->
+    <string name="xr_link_clear">削除</string>
     <string name="you">あなた</string>
 </resources>
