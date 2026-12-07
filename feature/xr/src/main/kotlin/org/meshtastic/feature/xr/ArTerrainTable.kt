@@ -494,23 +494,29 @@ private fun TableScene(
                                 waypointInstance?.let { ModelNode(modelInstance = it) }
                                 fenceInstance?.let { ModelNode(modelInstance = it) }
                                 // Display only: not in chipNodes or the markers, so no tap, link or relay reaches them.
+                                // Keyed on the layer too: a refresh makes new chips, whose nodes must be made anew so
+                                // `apply` runs and hands them to the new `chipNodes`.
                                 parts.waypointChips.forEach { chip ->
-                                    BillboardNode(
-                                        bitmap = chip.bitmap,
-                                        widthMeters = parts.chipWidth,
-                                        position = Position(chip.at[0], chip.at[1] + parts.chipLift, chip.at[2]),
-                                        cameraPositionProvider = { cameraNode.worldPosition },
-                                    )
+                                    key(parts, chip.id) {
+                                        BillboardNode(
+                                            bitmap = chip.bitmap,
+                                            widthMeters = parts.chipWidth,
+                                            position = Position(chip.at[0], chip.at[1] + parts.chipLift, chip.at[2]),
+                                            cameraPositionProvider = { cameraNode.worldPosition },
+                                        )
+                                    }
                                 }
                                 parts.chips.forEach { chip ->
-                                    BillboardNode(
-                                        bitmap = chip.bitmap,
-                                        widthMeters = parts.chipWidth,
-                                        scale = Scale(if (chip.id in livePicked) PICKED_SCALE else 1f),
-                                        position = Position(chip.at[0], chip.at[1] + parts.chipLift, chip.at[2]),
-                                        cameraPositionProvider = { cameraNode.worldPosition },
-                                        apply = { chipNodes[chip.id] = this },
-                                    )
+                                    key(parts, chip.id) {
+                                        BillboardNode(
+                                            bitmap = chip.bitmap,
+                                            widthMeters = parts.chipWidth,
+                                            scale = Scale(if (chip.id in livePicked) PICKED_SCALE else 1f),
+                                            position = Position(chip.at[0], chip.at[1] + parts.chipLift, chip.at[2]),
+                                            cameraPositionProvider = { cameraNode.worldPosition },
+                                            apply = { chipNodes[chip.id] = this },
+                                        )
+                                    }
                                 }
                                 if (relay != null && relayInstance != null) {
                                     ModelNode(modelInstance = relayInstance)
