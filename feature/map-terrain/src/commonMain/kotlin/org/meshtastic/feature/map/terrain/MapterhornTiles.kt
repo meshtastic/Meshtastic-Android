@@ -25,6 +25,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import kotlinx.io.IOException
 import org.meshtastic.core.common.util.ioDispatcher
 
 /**
@@ -105,7 +106,17 @@ internal class MapterhornTiles(
     ): ByteArray? = gate.withPermit {
         if (!networkAllowed()) throw NetworkSkipped(zoom, x, y)
         // Reported before the permit is released, so the tile it lets through already sees the failure.
-        runCatching { request(zoom, x, y) }.onFailure { if (it !is CancellationException) onFailure() }.getOrThrow()
+        try {
+            request(zoom, x, y)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: IllegalStateException) {
+            onFailure()
+            throw e
+        } catch (e: IOException) {
+            onFailure()
+            throw e
+        }
     }
 
     private suspend fun request(zoom: Int, x: Int, y: Int): ByteArray? {
