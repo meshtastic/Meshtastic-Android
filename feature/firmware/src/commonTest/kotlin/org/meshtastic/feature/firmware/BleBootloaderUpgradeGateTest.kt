@@ -57,6 +57,13 @@ class BleBootloaderUpgradeGateTest {
                         bleModel = "WisMesh Tag",
                         sha256 = "fc6f41b43bf46cadcc69c6a98986e289b56d128e72bffea9dd6c11c240c8d3f4",
                     ),
+                "seeed_solar_node" to
+                    OtafixBleDfuEntry(
+                        otafixBoardSlug = "sensecap_solar_p1",
+                        softDevice = "7.3.0",
+                        bleModel = "SenseCAP Solar Node P1",
+                        sha256 = "69836631226dfd494304834b46ae737520f240b03872faaa3b8e3eb7ed4906d7",
+                    ),
             ),
         )
 
@@ -211,6 +218,21 @@ class BleBootloaderUpgradeGateTest {
         }
         assertFailsWith<DfuException.BootloaderMismatch> {
             requireBootloaderMatches(BootloaderIdentity("T-Echo v1.0", "2.6.2 s140 6.1.1"), tag)
+        }
+    }
+
+    @Test
+    fun aSolarNodePackageTakesTheStockXiaoBootloaderOnTheSameSoftDevice() {
+        // BLEDIS_MODEL of nRF52_Bootloader's xiao_nrf52840_ble and sensecap_solar_p1 boards, both SoftDevice 7.3.0.
+        val solar = assertNotNull(bootloaderDfuZipFor(manifest, "seeed_solar_node", null))
+
+        requireBootloaderMatches(BootloaderIdentity("XIAO nRF52840", "0.9.2 s140 7.3.0"), solar)
+        requireBootloaderMatches(BootloaderIdentity("SenseCAP Solar Node P1", "2.6.2 s140 7.3.0"), solar)
+        assertFailsWith<DfuException.BootloaderMismatch> {
+            requireBootloaderMatches(BootloaderIdentity("XIAO nRF52840", "0.9.2 s140 6.1.1"), solar)
+        }
+        assertFailsWith<DfuException.BootloaderMismatch> {
+            requireBootloaderMatches(BootloaderIdentity("XIAO nRF52840 Sense", "0.9.2 s140 7.3.0"), solar)
         }
     }
 

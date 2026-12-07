@@ -307,9 +307,13 @@ internal data class UploadSessionOptions(
 /**
  * Other boards' `BLEDIS_MODEL`s a package also takes, keyed by its own: a board that ships with another board's
  * bootloader on the same module and SoftDevice. A WisMesh Tag comes with the RAK4631 bootloader, and only its
- * `rak_wismeshtag` firmware says it is a Tag.
+ * `rak_wismeshtag` firmware says it is a Tag; a SenseCAP Solar Node P1 comes with Seeed's XIAO nRF52840 bootloader.
  */
-internal val STOCK_BOOTLOADER_MODELS: Map<String, Set<String>> = mapOf("WisMesh Tag" to setOf("WisBlock RAK4631"))
+internal val STOCK_BOOTLOADER_MODELS: Map<String, Set<String>> =
+    mapOf(
+        "WisMesh Tag" to setOf("WisBlock RAK4631"),
+        "SenseCAP Solar Node P1" to setOf("XIAO nRF52840"),
+    )
 
 /**
  * Refuses [asset] unless the bootloader's DIS names the board's `BLEDIS_MODEL` (or the stock bootloader that board
