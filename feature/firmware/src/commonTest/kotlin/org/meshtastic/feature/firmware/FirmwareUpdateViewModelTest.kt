@@ -526,6 +526,10 @@ class FirmwareUpdateViewModelTest {
 
     @Test
     fun `a failure shown as the plain message still reports the library failure class`() = runTest {
+        // Wi-Fi, because the web app has no Bluetooth update and so would start no attempt to report.
+        everySuspend { deviceHardwareRepository.getDeviceHardwareByModel(any(), any()) } returns
+            Result.success(DeviceHardware(hwModel = 1, architecture = "esp32", platformioTarget = "tbeam"))
+        every { radioPrefs.devAddr } returns MutableStateFlow("t192.168.1.1")
         val analytics = RecordingAnalytics()
         viewModel = createViewModel(analytics)
         advanceUntilIdle()

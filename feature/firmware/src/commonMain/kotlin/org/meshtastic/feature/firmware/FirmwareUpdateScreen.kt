@@ -58,6 +58,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.NonRestartableComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -571,6 +572,7 @@ private val FirmwareUpdateStage.isUpdateStep: Boolean
             this == FirmwareUpdateStage.Restarting
 
 @Composable
+@NonRestartableComposable
 internal fun VerifyingState(onPlayChirpyHop: (() -> Unit)? = null) {
     ProgressContent(
         stage = FirmwareUpdateStage.Restarting,
