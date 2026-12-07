@@ -17,10 +17,12 @@ Keep your Meshtastic node up to date with the latest firmware for new features, 
 ## 檢查更新
 
 1. Open **Settings** for the connected node and, under **Advanced**, tap **Firmware Update**. The entry appears only for OTA-capable nodes.
-2. 應用程式將檢查可用的韌體版本。
-3. Available updates show the version number and release notes.
+2. The screen opens with a card for your radio: its picture and name, the firmware it runs, and either **Up to date** or **Version X is available** for the selected release. **Advanced** on the card shows the PlatformIO target and architecture, for support.
+3. Below the card, pick a release channel. The selected release's notes sit under the **Update** button.
 
-The app also tells you when the connected node is behind the latest stable release. The **Connect** tab shows a **Firmware update available** card naming the installed and the stable version, and a notification says the same once per node and release. Its button reads **Open Firmware Updates** when the app can update the node over the current connection, or **Open Meshtastic Flasher** when it can't.
+![The radio card with an update available](../../assets/screenshots/firmware_radio_card.png)
+
+The app also tells you when the connected node is behind the latest stable release. The **Connect** tab shows a **Firmware update available** card naming the installed and the stable version, and a notification says the same once per node and release. Its button reads **Update** when the app can update the node over the current connection, and opens the Firmware Update screen with the stable release selected. It reads **Open Meshtastic Flasher** when the app can't.
 
 ## 更新方式
 
@@ -80,7 +82,9 @@ Wi-Fi OTA installs the ESP32 app image, a `.bin` file, rather than the `.uf2` a 
 
 ### In-App USB Update
 
-When your nRF52 or RP2040 node is connected over **USB/serial** (rather than Bluetooth), the Firmware Update screen offers **USB File Transfer**. The app reboots the device into DFU mode, then prompts you to save the `.uf2` file to the device's DFU drive using the system file picker. This option appears only on a USB/serial connection. It is not available over Bluetooth, and ESP32 nodes have no USB update path in the app.
+When your nRF52 or RP2040 node is connected over **USB/serial** (rather than Bluetooth), the Firmware Update screen offers **USB File Transfer**. The app restarts the device into update mode, then shows **Update over USB** as numbered steps: the first, putting the radio in update mode, is already done, and **Choose drive** asks for the device's drive, then the app writes the `.uf2` file onto it. On desktop that step reads **Save firmware** and saves the file through a file picker. This option appears only on a USB/serial connection. It is not available over Bluetooth, and ESP32 nodes have no USB update path in the app.
+
+![Update over USB as numbered steps, as desktop shows them](../../assets/screenshots/firmware_usb_steps.png)
 
 The web app runs the same update over Web Serial: it reboots the node into DFU mode and saves the `.uf2` through the browser's save dialog; pick the node's DFU drive there. Where the browser has no save dialog the file arrives as a download instead, and the update finishes only once you copy it to that drive. It is the only update the web app offers; Bluetooth updates and ESP32 nodes need the Android or desktop app, or the [Web Flasher](https://flasher.meshtastic.org). The release list downloads only on sites the firmware host allows, so a self-hosted copy of the web app updates from a local file.
 
@@ -94,11 +98,13 @@ Both are Android-only. They depend on Android's update-drive checks, so the desk
 
 Select a firmware version before either one: the app hides both until a release is chosen, because the firmware is reinstalled after the device is wiped or the new bootloader is written.
 
-Both a USB erase and a bootloader upgrade write two files in turn, so you are asked to select the device's update drive twice: once for the erase or bootloader image, then again for the firmware.
+Both a USB erase and a bootloader upgrade write two files in turn, so you are asked to choose the device's update drive twice: once for the erase or bootloader image, then again for the firmware. Each pass shows its numbered steps. An erase starts as soon as you tap **Choose drive** and pick the drive; a bootloader upgrade first shows the installed and latest versions, and nothing is written until you tap **Install bootloader**. **Skip** reinstalls the firmware without it.
 
 The app reads `INFO_UF2.TXT` from the drive you select to confirm it really is the device's update drive and to identify the board before writing anything.
 
-For a bootloader upgrade, the app also reads the installed bootloader version from `INFO_UF2.TXT` and shows it next to the latest release before writing anything. When the running firmware doesn't report its bootloader, the installed version appears only once the device has restarted into update mode. If the two match, the bootloader is left as it is and the app moves straight on to reinstalling the firmware. Otherwise choose **Upgrade bootloader** to write it, or **Skip** to reinstall the firmware without changing it.
+For a bootloader upgrade, the app also reads the installed bootloader version from `INFO_UF2.TXT` and shows it next to the latest release before writing anything. When the running firmware doesn't report its bootloader, the installed version appears only once the device has restarted into update mode. If the two match, the bootloader is left as it is: tap **Next** to reinstall the firmware. Otherwise choose **Install bootloader** to write it, or **Skip** to reinstall the firmware without changing it.
+
+![The installed and latest bootloader before anything is written](../../assets/screenshots/firmware_bootloader_review.png)
 
 On nRF52 the app must already know which Bluetooth stack your device uses before it starts, because it can't read the bootloader until the device has rebooted. If it can't confirm the stack, it refuses to erase and points you at the [Web Flasher](https://flasher.meshtastic.org) instead. In the Web Flasher, choosing the wrong Bluetooth stack can leave the node recoverable only with a hardware programmer.
 
@@ -175,7 +181,7 @@ Once the update succeeds:
 - The node reboots automatically
 - The Bluetooth connection re-establishes
 - 確認您的設定完整無缺
-- Confirm the new version under **Currently Installed** on the Firmware Update screen — it's also shown on the node's detail page and the Connections screen
+- Confirm the new version on the radio card at the top of the Firmware Update screen — it's also shown on the node's detail page and the Connections screen
 
 ![Firmware update success](../../assets/screenshots/firmware_success.png)
 
@@ -189,7 +195,7 @@ Once the update succeeds:
 - If it is still stuck after that, power-cycle the node.
 - Attempt the update again.
 
-The message **Verification timed out. Device did not reconnect in time.** means the image was written but the node did not come back within that window. **Try again** waits for the node again without writing anything, and **Done** leaves the screen. If the node still doesn't return, power-cycle it and check the version under **Currently Installed** before re-running the update.
+The message **Verification timed out. Device did not reconnect in time.** means the image was written but the node did not come back within that window. **Try again** waits for the node again without writing anything, and **Done** leaves the screen. If the node still doesn't return, power-cycle it, then reopen the Firmware Update screen and check the version on the radio card before re-running the update.
 
 ### The update didn't finish
 
@@ -197,11 +203,15 @@ When an update stops, the screen reads **The update didn't finish** with what to
 
 ![Firmware update error](../../assets/screenshots/firmware_error.png)
 
+### Your radio didn't go into update mode
+
+An nRF52 radio on a bootloader older than 2.6.0 often restarts straight back into its firmware when a Bluetooth update asks it to wait in update mode. The screen says so when all of these hold: the radio took the Bluetooth update's restart request, no scan then found it in update mode, its bootloader is older than 2.6.0 or unreported, and the app has a newer bootloader for that board. Update the bootloader over USB, then try the Bluetooth update again: on Android, connect the radio to the app with a cable and tap **Upgrade bootloader** on **Firmware Updates**; from a computer, follow [Update the nRF52 bootloader](https://meshtastic.org/docs/getting-started/flashing-firmware/nrf52/update-nrf52-bootloader/), the guide **Learn more** opens. If the bootloader is already current, forget the radio in the phone's Bluetooth settings, pair it again and retry: a stale pairing can also keep it from going into update mode.
+
 ### Radio Won't Boot After Update
 
 A Bluetooth update that stops partway can leave the node waiting in bootloader mode. While the app is disconnected, the **Connect** tab then shows a **Finish updating** card naming the node. Tap **Resume firmware update** and keep the node nearby so the app can re-flash it, or dismiss the card if the update can't be finished from the phone.
 
-If the app told you the Bluetooth update could not be finished, follow the instruction it gave: connect the node to a computer over USB and re-flash it with the vendor's serial DFU tool, such as `adafruit-nrfutil`. A stock nRF bootloader cannot reliably complete an interrupted over-the-air update.
+If the app told you the Bluetooth update could not be finished, follow the instruction it gave: connect the node over USB and save the firmware onto its update drive. A serial DFU tool such as `adafruit-nrfutil` also works from a computer. A stock nRF bootloader cannot reliably complete an interrupted over-the-air update.
 
 On the Meshtastic nRF52 Bootloader 2.6.0 and later, a dropped Bluetooth update can start over, and where the node waits depends on its power:
 

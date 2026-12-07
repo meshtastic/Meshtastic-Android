@@ -307,5 +307,6 @@
     <!-- WIND -->
     <!-- WRITE -->
     <!-- XR -->
+    <string name="xr_link_clear">Καθαρό, Εκκαθάριση,</string>
     <string name="you">Εσύ</string>
 </resources>

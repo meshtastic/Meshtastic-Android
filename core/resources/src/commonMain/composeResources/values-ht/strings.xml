@@ -299,5 +299,6 @@
     <!-- WIND -->
     <!-- WRITE -->
     <!-- XR -->
+    <string name="xr_link_clear">Netwaye</string>
     <string name="you">Ou</string>
 </resources>

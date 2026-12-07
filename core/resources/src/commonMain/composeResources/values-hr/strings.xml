@@ -271,5 +271,6 @@
     <!-- WIND -->
     <!-- WRITE -->
     <!-- XR -->
+    <string name="xr_link_clear">Očisti</string>
     <string name="you">Vi</string>
 </resources>

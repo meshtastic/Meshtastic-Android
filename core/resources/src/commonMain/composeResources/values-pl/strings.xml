@@ -252,7 +252,6 @@
     <string name="firmware_update_alpha">Alpha</string>
     <string name="firmware_update_checking">Sprawdzanie aktualizacji...</string>
     <string name="firmware_update_connecting_attempt">Łączenie z urządzeniem (próba %1$d/%2$d)...</string>
-    <string name="firmware_update_currently_installed">Aktualnie zainstalowano: %1$s</string>
     <string name="firmware_update_details">Szczegóły</string>
     <string name="firmware_update_device">Urządzenie: %1$s</string>
     <string name="firmware_update_done">Wykonano</string>
@@ -274,6 +273,7 @@
     <string name="firmware_update_usb_failed">Aktualizacja przez USB nie powiodła się</string>
     <string name="firmware_update_verification_failed">Upłynął limit czasu weryfikacji. Urządzenie nie podłączyło się ponownie w czasie.</string>
     <string name="firmware_update_waiting_reboot">Oczekiwanie na ponowne uruchomienie urządzenia w trybie OTA...</string>
+    <string name="firmware_usb_step_done">Wykonano</string>
     <string name="firmware_version">Wersja oprogramowania: %1$s</string>
     <string name="fixed_position">Położenie stałe</string>
     <!-- FORMAT -->
@@ -749,6 +749,7 @@
     <string name="wind">Wiatr</string>
     <!-- WRITE -->
     <!-- XR -->
+    <string name="xr_link_clear">Czyść</string>
     <string name="xr_terrain_layer_elevation">Elewacja</string>
     <string name="you">Ty</string>
     <string name="zoom_in">Powiększ</string>

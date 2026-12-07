@@ -788,7 +788,6 @@
     <string name="firmware_maintenance_data_unavailable">Список образов для стирания сейчас недоступен. Проверь подключение и повтори попытку или используй веб-флешер на flasher.meshtastic.org.</string>
     <string name="firmware_maintenance_no_release">Сначала выбери версию прошивки, чтобы устройство можно было переустановить после стирания.</string>
     <string name="firmware_maintenance_not_a_bootloader_volume">Этот диск не является диском обновления устройства. Выберите диск, который появляется, когда устройство находится в режиме обновления (он содержит файл с именем INFO_UF2.TXT).</string>
-    <string name="firmware_maintenance_select_drive">Выберите диск обновления устройства</string>
     <string name="firmware_maintenance_softdevice_conflict">Устройство сообщает о другом стеке Bluetooth, чем ожидалось, поэтому его стирание небезопасно. Пожалуйста, сообщи об этом вместе с моделью твоего устройства.</string>
     <string name="firmware_maintenance_unknown_board">Загрузчик этого устройства не тот, для которого у этого приложения есть обновление.</string>
     <string name="firmware_maintenance_unknown_softdevice">Это приложение не может подтвердить, какой стек Bluetooth использует это устройство, поэтому его стирание небезопасно. Вместо этого используй веб-флешер на flasher.meshtastic.org.</string>
@@ -824,8 +823,6 @@
     <string name="firmware_update_confirm_file_title">Подтверждение файла прошивки</string>
     <string name="firmware_update_connecting_attempt">Подключение к устройству (попытка %1$d/%2$d)...</string>
     <string name="firmware_update_context_changed">Соединение с устройством изменено при подтверждении. Пожалуйста, выберете файл прошивки.</string>
-    <string name="firmware_update_copying">Дай пять! Подожди, идет копирование прошивки...</string>
-    <string name="firmware_update_currently_installed">Текущая версия: %1$s</string>
     <string name="firmware_update_details">Подробности</string>
     <string name="firmware_update_device">Устройство: %1$s</string>
     <string name="firmware_update_done">Готово</string>
@@ -836,12 +833,10 @@
     <string name="firmware_update_extracting">Извлечение прошивки...</string>
     <string name="firmware_update_failed">Ошибка обновления</string>
     <string name="firmware_update_filename_unavailable">Не удалось прочитать имя файла. Выберите локальный файл прошивки с видимым именем.</string>
-    <string name="firmware_update_flashing">Прошивка устройства, подождите...</string>
     <string name="firmware_update_hash_rejected">Хэш прошивки отклонен. Устройство может потребовать подготовки хэша или обновления загрузчика.</string>
     <string name="firmware_update_in_progress">Обновление прошивки…</string>
     <string name="firmware_update_invalid_local_file_detail">Выбранный файл "%1$s" не соответствует %2$s (%3$s). Выберите файл прошивки для этой цели.</string>
     <string name="firmware_update_keep_going">Продолжай</string>
-    <string name="firmware_update_latest">Обновить до: %1$s</string>
     <string name="firmware_update_local_file">Локальный файл</string>
     <string name="firmware_update_method_ble">BLE OTA (по воздуху)</string>
     <string name="firmware_update_method_usb">Передача файлов через USB</string>
@@ -851,22 +846,17 @@
     <string name="firmware_update_no_device">Нет подключенных устройств</string>
     <string name="firmware_update_node_info_missing">Отсутствует информация о пользователе ноды.</string>
     <string name="firmware_update_not_found_in_release">Не удалось найти в релизе прошивку для %1$s.</string>
-    <string name="firmware_update_notification_android">%1$s установлена. Стабильный выпуск %2$s доступен. Открой обновления прошивки, когда будешь готов.</string>
     <string name="firmware_update_notification_flasher">%1$s установлена. Стабильный выпуск %2$s доступен. Открой Meshtastic Flasher для обновления этого оборудования.</string>
-    <string name="firmware_update_open">Открыть обновления прошивки</string>
     <string name="firmware_update_open_flasher">Открыть флешер Meshtastic</string>
     <string name="firmware_update_ota_failed">Ошибка обновления OTA: %1$s</string>
     <string name="firmware_update_ota_unsupported_reason">OTA загрузчик этого устройства отклонил запрошенный метод обновления: %1$s</string>
     <string name="firmware_update_preparing_flash">Подготовка устройства: стирание флеш-памяти. Это может занять до минуты...</string>
-    <string name="firmware_update_rak4631_bootloader_hint">Скопировать файл RAK bootloader.zip на диск не получится. Воспользуйся обновлением загрузчика в этом приложении или программным обеспечением для последовательного DFU, таким как adafruit-nrfutil.</string>
-    <string name="firmware_update_rebooting">Перезагрузка в DFU...</string>
     <string name="firmware_update_release_notes">Список изменений</string>
     <string name="firmware_update_requires_bin">Для %1$s требуется файл .bin.</string>
     <string name="firmware_update_requires_ota_zip">Для %1$s требуется сжатый файл OTA .zip.</string>
     <string name="firmware_update_requires_uf2">Для %1$s требуется файл .uf2.</string>
     <string name="firmware_update_retrieval_failed">Не удалось получить файл прошивки.</string>
     <string name="firmware_update_retrying_upload">Устройство не ответило. Повторная попытка передачи (попытка %1$d/%2$d)...</string>
-    <string name="firmware_update_save_dfu_file">Пожалуйста, сохраните файл .uf2 на DFU-носитель вашего устройства.</string>
     <string name="firmware_update_searching_device">Поиск OTA устройства в сети...</string>
     <string name="firmware_update_select_file">Выберите локальный файл</string>
     <string name="firmware_update_slow_bootloader_hint">В этом загрузчике обновления выполняются медленно. Загрузчик Meshtastic nRF52 значительно ускоряет обновление по Bluetooth.</string>
@@ -886,7 +876,6 @@
     <string name="firmware_update_transfer_progress">%1$d% (%2$s/s, ETA: %3$ds)</string>
     <string name="firmware_update_unknown_error">Неизвестная ошибка</string>
     <string name="firmware_update_unknown_hardware">Неизвестная модель оборудования: %1$d</string>
-    <string name="firmware_update_unknown_release">Неизвестная внешняя версия</string>
     <string name="firmware_update_unsupported_in_browser">В браузере обновления прошивки выполняются через USB для радиомодулей nRF52 и RP2040. Обновляйте через Bluetooth с Android или десктопного приложения, а радиомодули ESP32 прошивай через USB на flasher.meshtastic.org.</string>
     <string name="firmware_update_unsupported_transport">Обновления прошивки не поддерживаются через это соединение для данного устройства. Подключитесь другим способом (например, через Bluetooth), чтобы обновить.</string>
     <string name="firmware_update_unsupported_update_method">Локальные файлы прошивки для этого метода обновления не поддерживаются.</string>
@@ -895,14 +884,13 @@
     <string name="firmware_update_uploading_after_bootloader">Загрузка прошивки, шаг 2 из 2...</string>
     <string name="firmware_update_usb_bootloader_warning">%1$s часто поставляется с загрузчиком, который не может получить Bluetooth-обновления. Сначала обнови загрузчик.</string>
     <string name="firmware_update_usb_failed">Ошибка обновления USB</string>
-    <string name="firmware_update_usb_instruction_text">Ваше устройство перезагрузилось в режим DFU и должно отображаться как USB-накопитель (например, RAK4631).\n\nКогда откроется окно выбора файлов, пожалуйста, выберите корневой каталог этого диска, чтобы сохранить файл прошивки.</string>
-    <string name="firmware_update_usb_instruction_title">Выберите DFU USB-диск</string>
     <string name="firmware_update_validating">Проверка прошивки...</string>
     <string name="firmware_update_verification_failed">Время проверки истекло. Устройство не подключилось вовремя.</string>
     <string name="firmware_update_waiting_reboot">Ожидание перезагрузки устройства в OTA режим...</string>
     <string name="firmware_update_wipe_ble_detail">После проверки обновления выполняется сброс устройства к заводским настройкам. Все настройки и сопряжения Bluetooth удаляются.</string>
     <string name="firmware_update_wipe_label">Очистить устройство при обновлении</string>
     <string name="firmware_update_wipe_usb_detail">Полностью стирает флэш-память устройства, а затем устанавливает выбранную прошивку с нуля.</string>
+    <string name="firmware_usb_step_done">Готово</string>
     <string name="firmware_version">Версия прошивки: %1$s</string>
     <string name="fixed_position">Фиксированная позиция</string>
     <string name="for_more_information_see_our_privacy_policy">Дополнительная информация доступна в нашей политике конфиденциальности.</string>
@@ -2521,6 +2509,8 @@
     <!-- XR -->
     <string name="xr_full_space">Полное пространство</string>
     <string name="xr_home_space">Домашнее пространство</string>
+    <string name="xr_link_clear">Очистить</string>
+    <string name="xr_link_title">%1$s → %2$s</string>
     <string name="xr_terrain_buildings">Здания</string>
     <string name="xr_terrain_empty">Нет нод с позицией, поэтому области для отображения нет.</string>
     <string name="xr_terrain_flat">Нет данных о местности для этой области, поэтому земля гладкая.</string>

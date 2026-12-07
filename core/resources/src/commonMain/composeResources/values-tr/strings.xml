@@ -552,5 +552,6 @@
     <string name="wind">Rüzgar</string>
     <!-- WRITE -->
     <!-- XR -->
+    <string name="xr_link_clear">Temizle</string>
     <string name="you">Siz</string>
 </resources>

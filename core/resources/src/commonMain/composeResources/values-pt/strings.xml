@@ -529,7 +529,6 @@
     <string name="firmware_maintenance_data_unavailable">A lista de imagens de limpeza não está disponível neste momento. Verifique a ligação e tente novamente ou utilize a ferramenta de instalação em flasher.meshtastic.org.</string>
     <string name="firmware_maintenance_no_release">Selecione primeiro uma versão do firmware para que este possa ser reinstalado após a limpeza.</string>
     <string name="firmware_maintenance_not_a_bootloader_volume">Essa unidade não é a unidade de atualização do dispositivo. Selecione a unidade que aparece quando o dispositivo está em modo de atualização (contém um ficheiro chamado INFO_UF2.TXT).</string>
-    <string name="firmware_maintenance_select_drive">Selecione a unidade de atualização do dispositivo</string>
     <string name="firmware_maintenance_softdevice_conflict">O dispositivo indica um stack Bluetooth diferente do esperada, pelo que não é seguro efetuar a limpeza. Comunique esta situação, indicando também o modelo do dispositivo.</string>
     <string name="firmware_maintenance_unknown_board">O bootloader deste dispositivo não tem uma atualização disponível nesta aplicação.</string>
     <string name="firmware_maintenance_unknown_softdevice">Esta aplicação não consegue confirmar qual o stack Bluetooth utilizado pelo dispositivo, pelo que não é seguro efetuar a limpeza. Utilize a ferramenta de instalação em flasher.meshtastic.org.</string>
@@ -555,19 +554,16 @@
     <string name="firmware_update_no_device">Nenhum dispositivo ligado</string>
     <string name="firmware_update_node_info_missing">As informações do utilizador do nó estão em falta.</string>
     <string name="firmware_update_not_found_in_release">Não foi possível encontrar firmware para %1$s nesta versão.</string>
-    <string name="firmware_update_open">Abrir atualizações de Firmware</string>
     <string name="firmware_update_open_flasher">Abrir Flasher Meshtastic</string>
     <string name="firmware_update_ota_failed">A atualização OTA falhou: %1$s</string>
     <string name="firmware_update_ota_unsupported_reason">O carregador OTA deste dispositivo rejeitou o método de atualização solicitado: %1$s</string>
     <string name="firmware_update_preparing_flash">A preparar o dispositivo: a apagar a memória flash. Este processo pode demorar até um minuto...</string>
-    <string name="firmware_update_rebooting">A reiniciar em modo DFU...</string>
     <string name="firmware_update_release_notes">Notas de lançamento</string>
     <string name="firmware_update_requires_bin">%1$s requer um ficheiro .bin compatível com o modelo de destino.</string>
     <string name="firmware_update_requires_ota_zip">%1$s requer um ficheiro OTA .zip compatível com o modelo de destino.</string>
     <string name="firmware_update_requires_uf2">%1$s requer um ficheiro .uf2 compatível com o modelo de destino.</string>
     <string name="firmware_update_retrieval_failed">Não foi possível obter o ficheiro de firmware.</string>
     <string name="firmware_update_retrying_upload">O dispositivo não respondeu. A tentar enviar novamente (tentativa %1$d/%2$d)...</string>
-    <string name="firmware_update_save_dfu_file">Guarde o ficheiro .uf2 na unidade DFU do seu dispositivo.</string>
     <string name="firmware_update_searching_device">A procurar um dispositivo OTA na rede...</string>
     <string name="firmware_update_select_file">Selecionar ficheiro local</string>
     <string name="firmware_update_source_local">Origem: ficheiro local</string>
@@ -584,6 +580,7 @@
     <string name="firmware_update_unknown_error">Erro desconhecido</string>
     <string name="firmware_update_unknown_hardware">Modelo de hardware desconhecido: %1$d</string>
     <string name="firmware_update_update">Atualizar</string>
+    <string name="firmware_usb_step_done">Feito</string>
     <string name="fixed_position">Posição fixa</string>
     <!-- FORMAT -->
     <string name="freq">Freq</string>
@@ -927,5 +924,6 @@
     <string name="wind">Vento</string>
     <!-- WRITE -->
     <!-- XR -->
+    <string name="xr_link_clear">Limpar</string>
     <string name="you">Você</string>
 </resources>
