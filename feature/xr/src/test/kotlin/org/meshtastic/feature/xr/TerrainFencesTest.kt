@@ -175,6 +175,24 @@ class TerrainFencesTest {
     }
 
     @Test
+    fun `a waypoint just outside the table still draws the part of its ring that crosses it`() {
+        val outside = fence(at = eastOf(centre, 900.0), radius = 300)
+        val far = fence(at = eastOf(centre, 5_000.0), radius = 300)
+
+        val wanted = waypointKey(listOf(outside, far.copy(id = 2)), circle)
+        val layer = waypointLayer(flat, wanted, circle)
+
+        assertEquals(listOf(1), wanted.map { it.id })
+        assertTrue(layer.markers.isEmpty(), "its pin is off the table")
+        val cut = rods(layer.fences)
+        assertTrue(cut.isNotEmpty())
+        for (rod in cut) {
+            assertTrue(hypot(rod.start[0], rod.start[2]) <= 0.5f + 1e-4f, "a segment starts off the disk")
+            assertTrue(hypot(rod.end[0], rod.end[2]) <= 0.5f + 1e-4f, "a segment ends off the disk")
+        }
+    }
+
+    @Test
     fun `a circle and a box on one waypoint are both drawn`() {
         val box = GeoBounds(south = 47.6095, west = -122.3305, north = 47.6105, east = -122.3295)
 

@@ -32,11 +32,27 @@ import kotlin.math.sqrt
 internal fun nodeLayerKey(nodes: List<SpatialNodeSnapshot>, circle: SpatialCircle): List<SpatialNodeSnapshot> =
     nodes.filter { circle.contains(it.coordinate) }.map { it.copy(lastHeard = 0) }.sortedBy { it.id }
 
-/** The waypoints inside [circle] by id: what the waypoint layer is drawn from. */
+/**
+ * The waypoints by id that the waypoint layer is drawn from: those inside [circle], whose pins and chips are drawn, and
+ * those outside it whose geofence reaches it, of which only the fence is.
+ */
 internal fun waypointKey(
     waypoints: List<SpatialWaypointSnapshot>,
     circle: SpatialCircle,
-): List<SpatialWaypointSnapshot> = waypoints.filter { circle.contains(it.coordinate) }.sortedBy { it.id }
+): List<SpatialWaypointSnapshot> =
+    waypoints.filter { circle.contains(it.coordinate) || fenceReaches(it, circle) }.sortedBy { it.id }
+
+/** Whether [waypoint]'s ring comes within [circle], or its box overlaps the square round it. */
+internal fun fenceReaches(waypoint: SpatialWaypointSnapshot, circle: SpatialCircle): Boolean {
+    val gap = circle.distanceMeters(waypoint.coordinate) - circle.radiusMeters
+    val ring = waypoint.fenceRadiusMeters?.let { gap <= it }
+    val box =
+        waypoint.fenceBox?.let {
+            val square = circle.bounds
+            it.south <= square.north && it.north >= square.south && it.west <= square.east && it.east >= square.west
+        }
+    return ring == true || box == true
+}
 
 /** One cell of the ground grid in meters: the finest move the table can show. */
 internal fun cellMeters(geometry: SpatialTerrainGeometry): Double =
