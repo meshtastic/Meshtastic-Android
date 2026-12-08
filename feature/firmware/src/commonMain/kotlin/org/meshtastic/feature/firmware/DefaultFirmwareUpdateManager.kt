@@ -117,7 +117,7 @@ class DefaultFirmwareUpdateManager(
         check(radioPrefs.isBle() && hardware.isNrf52Arc) { "BLE bootloader upgrade needs an nRF52 node on BLE" }
         val obtained = imageObtainer.nordicBootloaderUpgrade(release, hardware, bootloader, updateState)
         obtained.image?.let {
-            val job = DfuJob.BootloaderUpgrade(it, bootloader)
+            val job = DfuJob.BootloaderUpgrade(it, bootloader.toBootloaderTarget())
             secureDfuHandler.update(job, address, UpdateStateMapper(updateState)::onEvent)
         }
         obtained.artifact

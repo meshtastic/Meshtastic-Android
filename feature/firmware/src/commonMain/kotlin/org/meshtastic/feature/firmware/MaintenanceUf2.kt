@@ -23,6 +23,7 @@ import org.meshtastic.core.model.EraseImageEntry
 import org.meshtastic.core.model.MaintenanceUf2Manifest
 import org.meshtastic.core.model.SoftDeviceVariant
 import org.meshtastic.core.network.HttpClientDefaults
+import org.meshtastic.feature.firmware.ota.dfu.BootloaderTarget
 
 /**
  * A pinned, content-verified UF2 image used by a maintenance flow (factory erase, bootloader upgrade).
@@ -148,6 +149,26 @@ data class BootloaderDfuZip(
         require(SAFE_DFU_ZIP_FILE_NAME.matches(fileName)) { "Unsafe bootloader package filename: $fileName" }
     }
 }
+
+/** What the update engine checks the running bootloader against before it installs this package. */
+internal fun BootloaderDfuZip.toBootloaderTarget(): BootloaderTarget = BootloaderTarget(
+    bleModel = bleModel,
+    acceptedModels = STOCK_BOOTLOADER_MODELS[bleModel].orEmpty() + bleModel,
+    softDevice = softDevice.wireValue,
+    version = version,
+    plainVersion = parsePlainBootloaderVersion(version),
+)
+
+/**
+ * Other boards' `BLEDIS_MODEL`s a package also takes, keyed by its own: a board that ships with another board's
+ * bootloader on the same module and SoftDevice. A WisMesh Tag comes with the RAK4631 bootloader, and only its
+ * `rak_wismeshtag` firmware says it is a Tag; a SenseCAP Solar Node P1 comes with Seeed's XIAO nRF52840 bootloader.
+ */
+private val STOCK_BOOTLOADER_MODELS: Map<String, Set<String>> =
+    mapOf(
+        "WisMesh Tag" to setOf("WisBlock RAK4631"),
+        "SenseCAP Solar Node P1" to setOf("XIAO nRF52840"),
+    )
 
 private val SAFE_DFU_ZIP_FILE_NAME = Regex("""[A-Za-z0-9._-]+\.zip""")
 

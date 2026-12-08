@@ -37,6 +37,7 @@ import org.meshtastic.core.resources.firmware_update_ota_failed
 import org.meshtastic.core.resources.firmware_update_retrieval_failed
 import org.meshtastic.core.resources.firmware_update_starting_dfu
 import org.meshtastic.feature.firmware.di.FirmwareEngineLog
+import org.meshtastic.feature.firmware.ota.dfu.BootloaderUpgradeImages
 import org.meshtastic.feature.firmware.ota.dfu.DfuException
 import org.meshtastic.feature.firmware.ota.dfu.DfuZipPackage
 import org.meshtastic.feature.firmware.ota.dfu.parseBootloaderDfuZipEntries
@@ -46,9 +47,6 @@ import org.meshtastic.sdk.LogSink
 
 /** An image ready for an update handler, or null when obtaining it failed and the failure was reported. */
 internal class ObtainedImage<T : Any>(val artifact: FirmwareArtifact?, val image: T?)
-
-/** The two packages a BLE bootloader upgrade installs, in order: the bootloader, then the application again. */
-internal class BootloaderUpgradeImages(val bootloader: DfuZipPackage, val application: DfuZipPackage)
 
 /**
  * Downloads or imports a firmware image and unpacks it for the BLE update handlers, reporting progress and failures

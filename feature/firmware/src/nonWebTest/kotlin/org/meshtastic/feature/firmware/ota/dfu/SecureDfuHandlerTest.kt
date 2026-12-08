@@ -41,7 +41,7 @@ import org.meshtastic.core.testing.FakeBleDevice
 import org.meshtastic.core.testing.FakeNodeRepository
 import org.meshtastic.core.testing.FakeRadioController
 import org.meshtastic.feature.firmware.BootloaderDfuZip
-import org.meshtastic.feature.firmware.BootloaderUpgradeImages
+import org.meshtastic.feature.firmware.toBootloaderTarget
 import org.meshtastic.feature.firmware.FirmwareUpdateState
 import org.meshtastic.feature.firmware.RadioMeshLink
 import org.meshtastic.feature.firmware.UpdateStateMapper
@@ -129,7 +129,7 @@ class SecureDfuHandlerTest {
         val states = mutableListOf<FirmwareUpdateState>()
 
         runBlocking {
-            handler.update(DfuJob.BootloaderUpgrade(images, asset), target, UpdateStateMapper(states::add)::onEvent)
+            handler.update(DfuJob.BootloaderUpgrade(images, asset.toBootloaderTarget()), target, UpdateStateMapper(states::add)::onEvent)
         }
         return states
     }
@@ -257,7 +257,7 @@ class SecureDfuHandlerTest {
         val states = mutableListOf<FirmwareUpdateState>()
         runBlocking {
             legacyHandler(legacyBootloaderScanner(), connection)
-                .update(DfuJob.BootloaderUpgrade(images, asset), target, UpdateStateMapper(states::add)::onEvent)
+                .update(DfuJob.BootloaderUpgrade(images, asset.toBootloaderTarget()), target, UpdateStateMapper(states::add)::onEvent)
         }
         return states
     }
@@ -379,7 +379,7 @@ class SecureDfuHandlerTest {
         val events = mutableListOf<UpdateEvent>()
         runBlocking {
             legacyHandler(scanner, FakeBleConnection())
-                .update(DfuJob.BootloaderUpgrade(images, asset), target, events::add)
+                .update(DfuJob.BootloaderUpgrade(images, asset.toBootloaderTarget()), target, events::add)
         }
 
         assertFalse(events.filterIsInstance<UpdateEvent.Failed>().single().notInUpdateMode)

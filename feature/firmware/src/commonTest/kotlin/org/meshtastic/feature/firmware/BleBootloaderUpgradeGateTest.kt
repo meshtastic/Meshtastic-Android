@@ -193,7 +193,7 @@ class BleBootloaderUpgradeGateTest {
     fun identityMustNameTheBoardAndSoftDevice() {
         val zip = assertNotNull(bootloaderDfuZipFor(manifest, "rak4631", null))
 
-        requireBootloaderMatches(BootloaderIdentity("WisBlock RAK4631", "0.9.2-OTAFIX2.5 s140 6.1.1"), zip)
+        requireBootloaderMatches(BootloaderIdentity("WisBlock RAK4631", "0.9.2-OTAFIX2.5 s140 6.1.1"), zip.toBootloaderTarget())
 
         val refused =
             listOf(
@@ -204,7 +204,7 @@ class BleBootloaderUpgradeGateTest {
             )
         for (identity in refused) {
             assertFailsWith<DfuException.BootloaderMismatch>(identity.toString()) {
-                requireBootloaderMatches(identity, zip)
+                requireBootloaderMatches(identity, zip.toBootloaderTarget())
             }
         }
     }
@@ -213,13 +213,13 @@ class BleBootloaderUpgradeGateTest {
     fun aWisMeshTagPackageTakesTheStockRak4631BootloaderOnTheSameSoftDevice() {
         val tag = assertNotNull(bootloaderDfuZipFor(manifest, "rak_wismeshtag", null))
 
-        requireBootloaderMatches(BootloaderIdentity("WisBlock RAK4631", "2.6.2 s140 6.1.1"), tag)
-        requireBootloaderMatches(BootloaderIdentity("WisMesh Tag", "2.6.2 s140 6.1.1"), tag)
+        requireBootloaderMatches(BootloaderIdentity("WisBlock RAK4631", "2.6.2 s140 6.1.1"), tag.toBootloaderTarget())
+        requireBootloaderMatches(BootloaderIdentity("WisMesh Tag", "2.6.2 s140 6.1.1"), tag.toBootloaderTarget())
         assertFailsWith<DfuException.BootloaderMismatch> {
-            requireBootloaderMatches(BootloaderIdentity("WisBlock RAK4631", "2.6.2 s140 7.3.0"), tag)
+            requireBootloaderMatches(BootloaderIdentity("WisBlock RAK4631", "2.6.2 s140 7.3.0"), tag.toBootloaderTarget())
         }
         assertFailsWith<DfuException.BootloaderMismatch> {
-            requireBootloaderMatches(BootloaderIdentity("T-Echo v1.0", "2.6.2 s140 6.1.1"), tag)
+            requireBootloaderMatches(BootloaderIdentity("T-Echo v1.0", "2.6.2 s140 6.1.1"), tag.toBootloaderTarget())
         }
     }
 
@@ -228,13 +228,13 @@ class BleBootloaderUpgradeGateTest {
         // BLEDIS_MODEL of nRF52_Bootloader's xiao_nrf52840_ble and sensecap_solar_p1 boards, both SoftDevice 7.3.0.
         val solar = assertNotNull(bootloaderDfuZipFor(manifest, "seeed_solar_node", null))
 
-        requireBootloaderMatches(BootloaderIdentity("XIAO nRF52840", "0.9.2 s140 7.3.0"), solar)
-        requireBootloaderMatches(BootloaderIdentity("SenseCAP Solar Node P1", "2.6.2 s140 7.3.0"), solar)
+        requireBootloaderMatches(BootloaderIdentity("XIAO nRF52840", "0.9.2 s140 7.3.0"), solar.toBootloaderTarget())
+        requireBootloaderMatches(BootloaderIdentity("SenseCAP Solar Node P1", "2.6.2 s140 7.3.0"), solar.toBootloaderTarget())
         assertFailsWith<DfuException.BootloaderMismatch> {
-            requireBootloaderMatches(BootloaderIdentity("XIAO nRF52840", "0.9.2 s140 6.1.1"), solar)
+            requireBootloaderMatches(BootloaderIdentity("XIAO nRF52840", "0.9.2 s140 6.1.1"), solar.toBootloaderTarget())
         }
         assertFailsWith<DfuException.BootloaderMismatch> {
-            requireBootloaderMatches(BootloaderIdentity("XIAO nRF52840 Sense", "0.9.2 s140 7.3.0"), solar)
+            requireBootloaderMatches(BootloaderIdentity("XIAO nRF52840 Sense", "0.9.2 s140 7.3.0"), solar.toBootloaderTarget())
         }
     }
 
@@ -245,30 +245,30 @@ class BleBootloaderUpgradeGateTest {
 
         for (revision in listOf("2.6.0 s140 6.1.1", "2.6.1 s140 6.1.1")) {
             assertFailsWith<DfuException.BootloaderAlreadyCurrent>(revision) {
-                requireBootloaderOutdated(BootloaderIdentity("WisBlock RAK4631", revision), zip)
+                requireBootloaderOutdated(BootloaderIdentity("WisBlock RAK4631", revision), zip.toBootloaderTarget())
             }
         }
-        requireBootloaderOutdated(BootloaderIdentity("WisBlock RAK4631", "0.9.2-OTAFIX2.5 s140 6.1.1"), zip)
-        requireBootloaderOutdated(BootloaderIdentity("WisBlock RAK4631", null), zip)
+        requireBootloaderOutdated(BootloaderIdentity("WisBlock RAK4631", "0.9.2-OTAFIX2.5 s140 6.1.1"), zip.toBootloaderTarget())
+        requireBootloaderOutdated(BootloaderIdentity("WisBlock RAK4631", null), zip.toBootloaderTarget())
         // A Tag on the stock RAK4631 build moves to its own build whatever the stock version.
-        requireBootloaderOutdated(BootloaderIdentity("WisBlock RAK4631", "2.6.0 s140 6.1.1"), tag)
+        requireBootloaderOutdated(BootloaderIdentity("WisBlock RAK4631", "2.6.0 s140 6.1.1"), tag.toBootloaderTarget())
     }
 
     @Test
     fun afterTheSwapOnlyThePackagesOwnBuildAndVersionCountAsUpgraded() {
         val tag = assertNotNull(bootloaderDfuZipFor(manifest, "rak_wismeshtag", null))
 
-        assertNull(postSwapFailure(BootloaderIdentity("WisMesh Tag", "2.6.0 s140 6.1.1"), tag))
+        assertNull(postSwapFailure(BootloaderIdentity("WisMesh Tag", "2.6.0 s140 6.1.1"), tag.toBootloaderTarget()))
         assertEquals(
             UpdateFailure.BootloaderNotUpgraded("2.5.0", "2.6.0"),
-            postSwapFailure(BootloaderIdentity("WisMesh Tag", "2.5.0 s140 6.1.1"), tag),
+            postSwapFailure(BootloaderIdentity("WisMesh Tag", "2.5.0 s140 6.1.1"), tag.toBootloaderTarget()),
         )
         assertEquals(
             UpdateFailure.BootloaderNotUpgraded("WisBlock RAK4631 2.6.0", "2.6.0"),
-            postSwapFailure(BootloaderIdentity("WisBlock RAK4631", "2.6.0 s140 6.1.1"), tag),
+            postSwapFailure(BootloaderIdentity("WisBlock RAK4631", "2.6.0 s140 6.1.1"), tag.toBootloaderTarget()),
         )
-        assertEquals(UpdateFailure.BootloaderUnverified, postSwapFailure(BootloaderIdentity("WisMesh Tag", null), tag))
-        assertEquals(UpdateFailure.BootloaderUnverified, postSwapFailure(null, tag))
+        assertEquals(UpdateFailure.BootloaderUnverified, postSwapFailure(BootloaderIdentity("WisMesh Tag", null), tag.toBootloaderTarget()))
+        assertEquals(UpdateFailure.BootloaderUnverified, postSwapFailure(null, tag.toBootloaderTarget()))
     }
 
     @Test
