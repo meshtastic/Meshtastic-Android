@@ -20,6 +20,7 @@ import com.juul.kable.NotConnectedException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
@@ -31,6 +32,7 @@ import org.meshtastic.core.ble.BleWriteType
 import org.meshtastic.core.ble.DisconnectReason
 import org.meshtastic.core.testing.FakeBleConnection
 import org.meshtastic.core.testing.FakeBleConnectionFactory
+import org.meshtastic.core.testing.FakeBleDevice
 import org.meshtastic.core.testing.FakeBleScanner
 import org.meshtastic.feature.firmware.ota.link.FirmwareScanStartException
 import org.meshtastic.feature.firmware.ota.link.LinkFailureKind
@@ -101,5 +103,18 @@ class CoreBleFirmwareLinkTest {
             fake.service.writes.map { it.writeType },
         )
         assertEquals(LinkState.Disconnected("Timeout"), connection.currentState)
+    }
+
+    @Test
+    fun `connecting a scanned peripheral hands the connection the device the scanner produced`() = runTest {
+        val scanned = FakeBleDevice("34:B7:DA:62:18:C5")
+        val scanner = FakeBleScanner().apply { emitDevice(scanned) }
+        val fake = FakeBleConnection()
+        val link = CoreBleFirmwareLink(scanner, FakeBleConnectionFactory(fake))
+
+        val peripheral = link.scan(serviceUuid, 1.seconds).first()
+        link.open(CoroutineScope(Dispatchers.Unconfined), "t").connectAndAwait(peripheral, 1.seconds)
+
+        assertSame(scanned, fake.device)
     }
 }

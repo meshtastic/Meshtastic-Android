@@ -33,6 +33,7 @@ import org.meshtastic.feature.firmware.ota.Esp32OtaUpdateEnvironment
 import org.meshtastic.feature.firmware.ota.Esp32OtaUpdateHandler
 import org.meshtastic.feature.firmware.ota.MeshLink
 import org.meshtastic.feature.firmware.ota.dfu.SecureDfuHandler
+import org.meshtastic.feature.firmware.ota.link.FirmwareLink
 import org.meshtastic.sdk.LogLevel
 import org.meshtastic.sdk.LogSink
 
@@ -64,17 +65,21 @@ object FirmwareEngineBindings {
 
     @Provides
     @SingleIn(AppScope::class)
+    fun provideFirmwareLink(bleScanner: BleScanner, bleConnectionFactory: BleConnectionFactory): FirmwareLink =
+        CoreBleFirmwareLink(bleScanner, bleConnectionFactory)
+
+    @Provides
+    @SingleIn(AppScope::class)
     fun provideEsp32OtaUpdateHandler(
         meshLink: MeshLink,
         environment: Esp32OtaUpdateEnvironment,
-        bleScanner: BleScanner,
-        bleConnectionFactory: BleConnectionFactory,
+        link: FirmwareLink,
         dispatchers: CoroutineDispatchers,
         @FirmwareEngineLog log: LogSink,
     ): Esp32OtaUpdateHandler = Esp32OtaUpdateHandler(
         meshLink = meshLink,
         environment = environment,
-        link = CoreBleFirmwareLink(bleScanner, bleConnectionFactory),
+        link = link,
         ioDispatcher = ioDispatcher,
         defaultDispatcher = dispatchers.default,
         log = log,
@@ -84,13 +89,12 @@ object FirmwareEngineBindings {
     @SingleIn(AppScope::class)
     fun provideSecureDfuHandler(
         meshLink: MeshLink,
-        bleScanner: BleScanner,
-        bleConnectionFactory: BleConnectionFactory,
+        link: FirmwareLink,
         dispatchers: CoroutineDispatchers,
         @FirmwareEngineLog log: LogSink,
     ): SecureDfuHandler = SecureDfuHandler(
         meshLink = meshLink,
-        link = CoreBleFirmwareLink(bleScanner, bleConnectionFactory),
+        link = link,
         ioDispatcher = ioDispatcher,
         defaultDispatcher = dispatchers.default,
         log = log,

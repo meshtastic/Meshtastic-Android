@@ -75,6 +75,22 @@ class BleScanSupportTest {
         )
     }
 
+    @Test
+    fun `a CoreBluetooth identifier is kept whole and has no MAC plus one`() {
+        val uuid = "5B1D3C9E-0000-4A11-9F00-112233445566"
+
+        assertEquals(setOf(uuid), updateModeAddresses(uuid.lowercase()))
+        assertFalse(FakeLinkPeripheral("5B1D3C9E-0000-4A11-9F00-112233445567").isAtAny(updateModeAddresses(uuid)))
+    }
+
+    @Test
+    fun `a JSON-wrapped BlueZ path and a bare path both reduce to the same update-mode addresses`() {
+        val path = "/org/bluez/hci0/dev_34_B7_DA_62_18_C5"
+
+        assertEquals(setOf("34:B7:DA:62:18:C5", "34:B7:DA:62:18:C6"), updateModeAddresses(path))
+        assertEquals(updateModeAddresses(path), updateModeAddresses("""{"object_path":"$path"}"""))
+    }
+
     // ── scanForBleDevice ────────────────────────────────────────────────────
 
     private val testServiceUuid = Uuid.parse("00001801-0000-1000-8000-00805f9b34fb")
