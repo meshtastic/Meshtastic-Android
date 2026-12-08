@@ -16,10 +16,8 @@
  */
 package org.meshtastic.feature.firmware.ota.dfu
 
-import dev.zacsweers.metro.AppScope
-import dev.zacsweers.metro.Inject
-import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
@@ -30,9 +28,6 @@ import org.meshtastic.core.ble.BleConnectionFactory
 import org.meshtastic.core.ble.BleDevice
 import org.meshtastic.core.ble.BleScanStartException
 import org.meshtastic.core.ble.BleScanner
-import org.meshtastic.core.common.util.ioDispatcher
-import org.meshtastic.core.di.CoroutineDispatchers
-import org.meshtastic.feature.firmware.di.FirmwareEngineLog
 import org.meshtastic.feature.firmware.ota.BleScanTimings
 import org.meshtastic.feature.firmware.ota.DfuSessionTimings
 import org.meshtastic.feature.firmware.ota.FirmwareUpdateTimings
@@ -363,7 +358,7 @@ private suspend fun enterDfuMode(
     meshLink: MeshLink,
     bleScanner: BleScanner,
     bleConnectionFactory: BleConnectionFactory,
-    dispatchers: CoroutineDispatchers,
+    defaultDispatcher: CoroutineDispatcher,
     timings: FirmwareUpdateTimings,
     run: DfuRun,
     onEvent: (UpdateEvent) -> Unit,
@@ -372,7 +367,7 @@ private suspend fun enterDfuMode(
     meshLink.release()
     delay(timings.dfuSession.gattReleaseDelay)
     val triggerTransport =
-        SecureDfuTransport(bleScanner, bleConnectionFactory, target, dispatchers.default, log, timings)
+        SecureDfuTransport(bleScanner, bleConnectionFactory, target, defaultDispatcher, log, timings)
     try {
         triggerTransport
             .triggerButtonlessDfu()
@@ -473,14 +468,13 @@ private fun DfuUploadResult.throwOnFailure() {
  * DFU / Adafruit `BLEDfu` (service `1530`). After triggering the buttonless reboot it sniffs which DFU service the
  * bootloader exposes and dispatches to the matching [DfuUploadTransport] implementation.
  */
-@SingleIn(AppScope::class)
-@Inject
 class SecureDfuHandler(
     private val meshLink: MeshLink,
     private val bleScanner: BleScanner,
     private val bleConnectionFactory: BleConnectionFactory,
-    private val dispatchers: CoroutineDispatchers,
-    @FirmwareEngineLog private val log: LogSink,
+    private val ioDispatcher: CoroutineDispatcher,
+    private val defaultDispatcher: CoroutineDispatcher,
+    private val log: LogSink,
     private val timings: FirmwareUpdateTimings = FirmwareUpdateTimings(),
 ) {
     private val sessionTimings = timings.dfuSession
@@ -497,7 +491,7 @@ class SecureDfuHandler(
                         meshLink,
                         bleScanner,
                         bleConnectionFactory,
-                        dispatchers,
+                        defaultDispatcher,
                         timings,
                         run,
                         onEvent,
@@ -784,7 +778,7 @@ class SecureDfuHandler(
                 bleScanner,
                 bleConnectionFactory,
                 target,
-                dispatchers.default,
+                defaultDispatcher,
                 legacyProfile,
                 image,
                 log,
@@ -792,7 +786,7 @@ class SecureDfuHandler(
             )
 
         DfuProtocolKind.SECURE ->
-            SecureDfuTransport(bleScanner, bleConnectionFactory, target, dispatchers.default, log, timings)
+            SecureDfuTransport(bleScanner, bleConnectionFactory, target, defaultDispatcher, log, timings)
     }
 
     /**

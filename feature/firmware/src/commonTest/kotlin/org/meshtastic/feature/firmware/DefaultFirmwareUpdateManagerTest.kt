@@ -92,7 +92,8 @@ class DefaultFirmwareUpdateManagerTest {
             meshLink = RadioMeshLink(radioController, nodeRepository, firmwareUpdateStatusRepository),
             bleScanner = bleScanner,
             bleConnectionFactory = bleConnectionFactory,
-            dispatchers = dispatchers,
+            ioDispatcher = Dispatchers.Default,
+            defaultDispatcher = dispatchers.default,
             log = LogSink.Silent,
         )
 
@@ -106,10 +107,11 @@ class DefaultFirmwareUpdateManagerTest {
     private val esp32OtaHandler =
         Esp32OtaUpdateHandler(
             meshLink = RadioMeshLink(radioController, nodeRepository, firmwareUpdateStatusRepository),
-            environment = DefaultEsp32OtaUpdateEnvironment(LogSink.Silent),
+            environment = DefaultEsp32OtaUpdateEnvironment(LogSink.Silent, Dispatchers.Default),
             bleScanner = bleScanner,
             bleConnectionFactory = bleConnectionFactory,
-            dispatchers = dispatchers,
+            ioDispatcher = Dispatchers.Default,
+            defaultDispatcher = dispatchers.default,
             log = LogSink.Silent,
         )
 
@@ -341,10 +343,11 @@ class DefaultFirmwareUpdateManagerTest {
         val handler =
             Esp32OtaUpdateHandler(
                 meshLink = RadioMeshLink(radio, nodes, status),
-                environment = DefaultEsp32OtaUpdateEnvironment(LogSink.Silent),
+                environment = DefaultEsp32OtaUpdateEnvironment(LogSink.Silent, Dispatchers.Default),
                 bleScanner = bleScanner,
                 bleConnectionFactory = bleConnectionFactory,
-                dispatchers = dispatchers,
+                ioDispatcher = Dispatchers.Default,
+                defaultDispatcher = dispatchers.default,
                 log = LogSink.Silent,
             )
         val radioPrefs: RadioPrefs =

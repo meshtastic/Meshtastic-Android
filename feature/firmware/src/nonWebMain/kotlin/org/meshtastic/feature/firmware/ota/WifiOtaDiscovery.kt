@@ -20,10 +20,10 @@ import io.ktor.network.selector.SelectorManager
 import io.ktor.network.sockets.InetSocketAddress
 import io.ktor.network.sockets.SocketAddress
 import io.ktor.network.sockets.aSocket
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.io.readByteArray
-import org.meshtastic.core.common.util.ioDispatcher
 import org.meshtastic.sdk.LogSink
 
 private const val TAG = "WifiOtaDiscovery"
@@ -42,6 +42,7 @@ internal object WifiOtaDiscovery {
      */
     suspend fun discoverOtaDevice(
         log: LogSink,
+        ioDispatcher: CoroutineDispatcher,
         port: Int = WifiOtaTransport.DEFAULT_PORT,
         timeoutMs: Long = DEFAULT_TIMEOUT_MS,
     ): String? = withContext(ioDispatcher) {

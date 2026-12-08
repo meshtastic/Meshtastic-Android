@@ -123,7 +123,8 @@ class SecureDfuHandlerTest {
                 meshLink = RadioMeshLink(radio, FakeNodeRepository(), FirmwareUpdateStatusRepository()),
                 bleScanner = scanner,
                 bleConnectionFactory = FakeBleConnectionFactory(connection),
-                dispatchers = dispatchers,
+                ioDispatcher = Dispatchers.Default,
+                defaultDispatcher = dispatchers.default,
                 log = LogSink.Silent,
             )
         val states = mutableListOf<FirmwareUpdateState>()
@@ -235,7 +236,8 @@ class SecureDfuHandlerTest {
         meshLink = RadioMeshLink(FakeRadioController(), FakeNodeRepository(), FirmwareUpdateStatusRepository()),
         bleScanner = scanner,
         bleConnectionFactory = FakeBleConnectionFactory(connection),
-        dispatchers = dispatchers,
+        ioDispatcher = Dispatchers.Default,
+        defaultDispatcher = dispatchers.default,
         timings = timings,
         log = LogSink.Silent,
     )

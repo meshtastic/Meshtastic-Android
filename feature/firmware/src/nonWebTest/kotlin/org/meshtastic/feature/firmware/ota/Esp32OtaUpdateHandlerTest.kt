@@ -78,7 +78,8 @@ class Esp32OtaUpdateHandlerTest {
         environment = environment,
         bleScanner = mock(MockMode.autofill),
         bleConnectionFactory = mock(MockMode.autofill),
-        dispatchers = dispatchers,
+        ioDispatcher = Dispatchers.Default,
+        defaultDispatcher = dispatchers.default,
         log = LogSink.Silent,
     )
 
@@ -474,7 +475,7 @@ private class TestEsp32OtaUpdateEnvironment : Esp32OtaUpdateEnvironment {
         ?: BleOtaTransport(bleScanner, bleConnectionFactory, address, dispatcher, log = LogSink.Silent)
 
     override fun createWifiTransport(deviceIp: String): UnifiedOtaProtocol =
-        wifiTransportFactory?.invoke(deviceIp) ?: WifiOtaTransport(deviceIp, LogSink.Silent)
+        wifiTransportFactory?.invoke(deviceIp) ?: WifiOtaTransport(deviceIp, LogSink.Silent, Dispatchers.Default)
 
     override suspend fun discoverWifiOtaDevice(): String? = discoverWifiOtaDeviceBlock.invoke()
 }

@@ -23,6 +23,15 @@ import dev.zacsweers.metro.ContributesTo
 import dev.zacsweers.metro.Provides
 import dev.zacsweers.metro.Qualifier
 import dev.zacsweers.metro.SingleIn
+import org.meshtastic.core.ble.BleConnectionFactory
+import org.meshtastic.core.ble.BleScanner
+import org.meshtastic.core.common.util.ioDispatcher
+import org.meshtastic.core.di.CoroutineDispatchers
+import org.meshtastic.feature.firmware.ota.DefaultEsp32OtaUpdateEnvironment
+import org.meshtastic.feature.firmware.ota.Esp32OtaUpdateEnvironment
+import org.meshtastic.feature.firmware.ota.Esp32OtaUpdateHandler
+import org.meshtastic.feature.firmware.ota.MeshLink
+import org.meshtastic.feature.firmware.ota.dfu.SecureDfuHandler
 import org.meshtastic.sdk.LogLevel
 import org.meshtastic.sdk.LogSink
 
@@ -46,4 +55,45 @@ object FirmwareEngineBindings {
             LogLevel.NONE -> Unit
         }
     }
+
+    @Provides
+    @SingleIn(AppScope::class)
+    fun provideEsp32OtaUpdateEnvironment(@FirmwareEngineLog log: LogSink): Esp32OtaUpdateEnvironment =
+        DefaultEsp32OtaUpdateEnvironment(log, ioDispatcher)
+
+    @Provides
+    @SingleIn(AppScope::class)
+    fun provideEsp32OtaUpdateHandler(
+        meshLink: MeshLink,
+        environment: Esp32OtaUpdateEnvironment,
+        bleScanner: BleScanner,
+        bleConnectionFactory: BleConnectionFactory,
+        dispatchers: CoroutineDispatchers,
+        @FirmwareEngineLog log: LogSink,
+    ): Esp32OtaUpdateHandler = Esp32OtaUpdateHandler(
+        meshLink = meshLink,
+        environment = environment,
+        bleScanner = bleScanner,
+        bleConnectionFactory = bleConnectionFactory,
+        ioDispatcher = ioDispatcher,
+        defaultDispatcher = dispatchers.default,
+        log = log,
+    )
+
+    @Provides
+    @SingleIn(AppScope::class)
+    fun provideSecureDfuHandler(
+        meshLink: MeshLink,
+        bleScanner: BleScanner,
+        bleConnectionFactory: BleConnectionFactory,
+        dispatchers: CoroutineDispatchers,
+        @FirmwareEngineLog log: LogSink,
+    ): SecureDfuHandler = SecureDfuHandler(
+        meshLink = meshLink,
+        bleScanner = bleScanner,
+        bleConnectionFactory = bleConnectionFactory,
+        ioDispatcher = ioDispatcher,
+        defaultDispatcher = dispatchers.default,
+        log = log,
+    )
 }

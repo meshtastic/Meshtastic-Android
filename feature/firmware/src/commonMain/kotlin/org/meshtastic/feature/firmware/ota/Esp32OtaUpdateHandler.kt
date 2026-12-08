@@ -16,10 +16,6 @@
  */
 package org.meshtastic.feature.firmware.ota
 
-import dev.zacsweers.metro.AppScope
-import dev.zacsweers.metro.ContributesBinding
-import dev.zacsweers.metro.Inject
-import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.NonCancellable
@@ -28,10 +24,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.meshtastic.core.ble.BleConnectionFactory
 import org.meshtastic.core.ble.BleScanner
-import org.meshtastic.core.common.util.ioDispatcher
-import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.model.util.isOtaStatusNotification
-import org.meshtastic.feature.firmware.di.FirmwareEngineLog
 import org.meshtastic.sdk.LogSink
 
 private const val TAG = "Esp32OtaUpdateHandler"
@@ -73,10 +66,9 @@ interface Esp32OtaUpdateEnvironment {
     suspend fun discoverWifiOtaDevice(): String?
 }
 
-@SingleIn(AppScope::class)
-@ContributesBinding(AppScope::class)
 class DefaultEsp32OtaUpdateEnvironment(
-    @FirmwareEngineLog private val log: LogSink,
+    private val log: LogSink,
+    private val ioDispatcher: CoroutineDispatcher,
     private val timings: FirmwareUpdateTimings = FirmwareUpdateTimings(),
 ) : Esp32OtaUpdateEnvironment {
     override val otaPreflightTimeoutMs: Long = timings.esp32Ota.preflightTimeout.inWholeMilliseconds
@@ -96,9 +88,9 @@ class DefaultEsp32OtaUpdateEnvironment(
         dispatcher: CoroutineDispatcher,
     ): UnifiedOtaProtocol = BleOtaTransport(bleScanner, bleConnectionFactory, address, dispatcher, log, timings)
 
-    override fun createWifiTransport(deviceIp: String): UnifiedOtaProtocol = createWifiOtaTransport(deviceIp, log)
+    override fun createWifiTransport(deviceIp: String): UnifiedOtaProtocol = createWifiOtaTransport(deviceIp, log, ioDispatcher)
 
-    override suspend fun discoverWifiOtaDevice(): String? = discoverWifiOtaDeviceOnLan(log)
+    override suspend fun discoverWifiOtaDevice(): String? = discoverWifiOtaDeviceOnLan(log, ioDispatcher)
 }
 
 internal fun isBleMacAddress(target: String): Boolean = MAC_ADDRESS_REGEX.matches(target)
@@ -108,15 +100,14 @@ internal fun isBleMacAddress(target: String): Boolean = MAC_ADDRESS_REGEX.matche
  * [UnifiedOtaProtocol]. The caller obtains the firmware image.
  */
 @Suppress("TooManyFunctions", "LongParameterList")
-@SingleIn(AppScope::class)
-@Inject
 class Esp32OtaUpdateHandler(
     private val meshLink: MeshLink,
     private val environment: Esp32OtaUpdateEnvironment,
     private val bleScanner: BleScanner,
     private val bleConnectionFactory: BleConnectionFactory,
-    private val dispatchers: CoroutineDispatchers,
-    @FirmwareEngineLog private val log: LogSink,
+    private val ioDispatcher: CoroutineDispatcher,
+    private val defaultDispatcher: CoroutineDispatcher,
+    private val log: LogSink,
     private val timings: FirmwareUpdateTimings = FirmwareUpdateTimings(),
 ) {
 
@@ -133,7 +124,7 @@ class Esp32OtaUpdateHandler(
             firmware = firmware,
             onEvent = onEvent,
             transportFactory = {
-                environment.createBleTransport(bleScanner, bleConnectionFactory, address, dispatchers.default)
+                environment.createBleTransport(bleScanner, bleConnectionFactory, address, defaultDispatcher)
             },
             rebootMode = REBOOT_MODE_BLE,
             connectionAttempts = timings.esp32Ota.bleConnectAttempts,
