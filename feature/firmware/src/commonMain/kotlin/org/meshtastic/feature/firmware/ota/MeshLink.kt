@@ -29,6 +29,12 @@ interface MeshLink {
     /** Asks the radio to reboot into its OTA loader for [mode]. A radio whose node number is unknown is not asked. */
     suspend fun requestOtaReboot(mode: Int, hash: ByteArray?)
 
+    /**
+     * Runs [block] while the host routes the radio's OTA status notifications to the update, so they are not shown as
+     * ordinary notifications. The host stops routing when [block] ends, however it ends.
+     */
+    suspend fun <T> withOtaPreflight(block: suspend () -> T): T
+
     /** Drops the mesh connection without reconnecting, freeing the radio's BLE link for the update. */
     suspend fun release()
 }

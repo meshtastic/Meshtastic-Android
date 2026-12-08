@@ -34,6 +34,7 @@ import kotlinx.coroutines.runBlocking
 import org.meshtastic.core.ble.BleScanner
 import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.model.SoftDeviceVariant
+import org.meshtastic.core.repository.FirmwareUpdateStatusRepository
 import org.meshtastic.core.testing.FakeBleConnection
 import org.meshtastic.core.testing.FakeBleConnectionFactory
 import org.meshtastic.core.testing.FakeBleDevice
@@ -119,7 +120,7 @@ class SecureDfuHandlerTest {
             }
         val handler =
             SecureDfuHandler(
-                meshLink = RadioMeshLink(radio, FakeNodeRepository()),
+                meshLink = RadioMeshLink(radio, FakeNodeRepository(), FirmwareUpdateStatusRepository()),
                 bleScanner = scanner,
                 bleConnectionFactory = FakeBleConnectionFactory(connection),
                 dispatchers = dispatchers,
@@ -231,7 +232,7 @@ class SecureDfuHandlerTest {
         connection: FakeBleConnection,
         timings: FirmwareUpdateTimings = fastTimings,
     ) = SecureDfuHandler(
-        meshLink = RadioMeshLink(FakeRadioController(), FakeNodeRepository()),
+        meshLink = RadioMeshLink(FakeRadioController(), FakeNodeRepository(), FirmwareUpdateStatusRepository()),
         bleScanner = scanner,
         bleConnectionFactory = FakeBleConnectionFactory(connection),
         dispatchers = dispatchers,

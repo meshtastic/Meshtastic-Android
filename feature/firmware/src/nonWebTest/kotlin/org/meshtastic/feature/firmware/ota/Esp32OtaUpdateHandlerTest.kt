@@ -74,8 +74,7 @@ class Esp32OtaUpdateHandlerTest {
         firmwareUpdateStatusRepository: FirmwareUpdateStatusRepository,
         environment: TestEsp32OtaUpdateEnvironment,
     ): Esp32OtaUpdateHandler = Esp32OtaUpdateHandler(
-        meshLink = RadioMeshLink(radioController, nodeRepository),
-        firmwareUpdateStatusRepository = firmwareUpdateStatusRepository,
+        meshLink = RadioMeshLink(radioController, nodeRepository, firmwareUpdateStatusRepository),
         environment = environment,
         bleScanner = mock(MockMode.autofill),
         bleConnectionFactory = mock(MockMode.autofill),
@@ -131,8 +130,8 @@ class Esp32OtaUpdateHandlerTest {
 
         fixture.assertions()
         assertFalse(
-            firmwareUpdateStatusRepository.status.value.isOtaUpdateActive,
-            "Firmware update status must reset after the handler finishes or is cancelled",
+            firmwareUpdateStatusRepository.status.value.isAwaitingOtaStatus,
+            "OTA preflight status must reset after the handler finishes or is cancelled",
         )
     }
 

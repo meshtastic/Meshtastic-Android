@@ -17,11 +17,14 @@
 package org.meshtastic.feature.firmware
 
 import kotlinx.coroutines.test.runTest
+import org.meshtastic.core.repository.FirmwareUpdateStatusRepository
 import org.meshtastic.core.testing.FakeNodeRepository
 import org.meshtastic.core.testing.FakeRadioController
 import org.meshtastic.core.testing.TestDataFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class RadioMeshLinkTest {
@@ -37,15 +40,32 @@ class RadioMeshLinkTest {
     fun `an OTA request goes to the node the app is connected to`() = runTest {
         val nodes = FakeNodeRepository().apply { setMyNodeInfo(TestDataFactory.createMyNodeInfo(myNodeNum = 42)) }
 
-        RadioMeshLink(radio, nodes).requestOtaReboot(mode = 1, hash = null)
+        RadioMeshLink(radio, nodes, FirmwareUpdateStatusRepository()).requestOtaReboot(mode = 1, hash = null)
 
         assertEquals(listOf(42), requests)
     }
 
     @Test
     fun `an unknown node number sends no OTA request`() = runTest {
-        RadioMeshLink(radio, FakeNodeRepository()).requestOtaReboot(mode = 1, hash = null)
+        RadioMeshLink(radio, FakeNodeRepository(), FirmwareUpdateStatusRepository()).requestOtaReboot(mode = 1, hash = null)
 
         assertTrue(requests.isEmpty())
+    }
+
+    @Test
+    fun `OTA preflight flags the status while it runs and clears it when it throws`() = runTest {
+        val status = FirmwareUpdateStatusRepository()
+        val link = RadioMeshLink(radio, FakeNodeRepository(), status)
+        var during = false
+
+        assertFailsWith<IllegalStateException> {
+            link.withOtaPreflight {
+                during = status.status.value.isAwaitingOtaStatus
+                error("boom")
+            }
+        }
+
+        assertTrue(during)
+        assertFalse(status.status.value.isAwaitingOtaStatus)
     }
 }

@@ -20,6 +20,7 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.StateFlow
+import org.meshtastic.core.repository.FirmwareUpdateStatusRepository
 import org.meshtastic.core.repository.NodeRepository
 import org.meshtastic.core.repository.RadioController
 import org.meshtastic.feature.firmware.ota.MeshLink
@@ -28,8 +29,11 @@ import org.meshtastic.proto.ClientNotification
 /** [MeshLink] over the app's radio connection. */
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
-class RadioMeshLink(private val radioController: RadioController, private val nodeRepository: NodeRepository) :
-    MeshLink {
+class RadioMeshLink(
+    private val radioController: RadioController,
+    private val nodeRepository: NodeRepository,
+    private val firmwareUpdateStatusRepository: FirmwareUpdateStatusRepository,
+) : MeshLink {
     override val notifications: StateFlow<ClientNotification?>
         get() = radioController.clientNotification
 
@@ -38,6 +42,15 @@ class RadioMeshLink(private val radioController: RadioController, private val no
     override suspend fun requestOtaReboot(mode: Int, hash: ByteArray?) {
         val myNodeNum = nodeRepository.myNodeInfo.value?.myNodeNum ?: return
         radioController.requestRebootOta(myNodeNum, mode, hash)
+    }
+
+    override suspend fun <T> withOtaPreflight(block: suspend () -> T): T {
+        firmwareUpdateStatusRepository.beginOtaPreflight()
+        try {
+            return block()
+        } finally {
+            firmwareUpdateStatusRepository.finishOtaPreflight()
+        }
     }
 
     // "n" is the no-op interface: the service disconnects and does not reconnect.
