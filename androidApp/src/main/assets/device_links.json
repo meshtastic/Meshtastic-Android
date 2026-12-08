@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-01T17:25:17.000Z",
+  "generatedAt": "2026-12-08T04:21:38.000Z",
   "source": "https://msh.to/api/urls",
   "links": [
     {
@@ -4196,6 +4196,34 @@
       ],
       "hwModels": [
         152
+      ],
+      "marketplace": null,
+      "regions": null
+    },
+    {
+      "shortCode": "t-echo-card",
+      "url": "https://msh.to/t-echo-card",
+      "description": "T-Echo-Card",
+      "type": "vendor",
+      "targets": [
+        "t-echo-card"
+      ],
+      "hwModels": [
+        136
+      ],
+      "marketplace": null,
+      "regions": null
+    },
+    {
+      "shortCode": "t-impulse-plus",
+      "url": "https://msh.to/t-impulse-plus",
+      "description": "T-Impulse Plus",
+      "type": "vendor",
+      "targets": [
+        "t-impulse-plus"
+      ],
+      "hwModels": [
+        135
       ],
       "marketplace": null,
       "regions": null
