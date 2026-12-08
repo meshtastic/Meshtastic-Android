@@ -64,6 +64,8 @@ the tile store against Okio's `FakeFileSystem`, and the Mapterhorn tile client a
 ```mermaid
 graph TB
   :feature:map-terrain[map-terrain]:::kmp-feature
+  :feature:map-terrain -.-> :core:common
+  :feature:map-terrain -.-> :core:network
   :feature:map-terrain -.-> :core:testing
 
 classDef android-application fill:#CAFFBF,stroke:#000,stroke-width:2px,color:#000;
