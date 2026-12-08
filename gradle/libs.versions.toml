@@ -95,7 +95,7 @@ mcp-kotlin-sdk = "0.16.0"
 
 # Other
 aboutlibraries = "15.3.0"
-coil = "3.6.3"
+coil = "3.7.0"
 datadog-gradle = "1.32.0"
 dd-sdk-android = "3.16.0"
 detekt = "2.0.0-alpha.7"
