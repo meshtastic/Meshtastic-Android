@@ -26,9 +26,8 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import org.meshtastic.core.ble.BleConnectionFactory
-import org.meshtastic.core.ble.BleScanner
 import org.meshtastic.core.model.util.isOtaStatusNotification
+import org.meshtastic.feature.firmware.ota.link.FirmwareLink
 import org.meshtastic.proto.ClientNotification
 import org.meshtastic.sdk.LogSink
 
@@ -59,12 +58,7 @@ interface Esp32OtaUpdateEnvironment {
 
     suspend fun delay(milliseconds: Long)
 
-    fun createBleTransport(
-        bleScanner: BleScanner,
-        bleConnectionFactory: BleConnectionFactory,
-        address: String,
-        dispatcher: CoroutineDispatcher,
-    ): UnifiedOtaProtocol
+    fun createBleTransport(link: FirmwareLink, address: String, dispatcher: CoroutineDispatcher): UnifiedOtaProtocol
 
     fun createWifiTransport(deviceIp: String): UnifiedOtaProtocol
 
@@ -87,11 +81,10 @@ class DefaultEsp32OtaUpdateEnvironment(
     }
 
     override fun createBleTransport(
-        bleScanner: BleScanner,
-        bleConnectionFactory: BleConnectionFactory,
+        link: FirmwareLink,
         address: String,
         dispatcher: CoroutineDispatcher,
-    ): UnifiedOtaProtocol = BleOtaTransport(bleScanner, bleConnectionFactory, address, dispatcher, log, timings)
+    ): UnifiedOtaProtocol = BleOtaTransport(link, address, dispatcher, log, timings)
 
     override fun createWifiTransport(deviceIp: String): UnifiedOtaProtocol =
         createWifiOtaTransport(deviceIp, log, ioDispatcher)
@@ -109,8 +102,7 @@ internal fun isBleMacAddress(target: String): Boolean = MAC_ADDRESS_REGEX.matche
 class Esp32OtaUpdateHandler(
     private val meshLink: MeshLink,
     private val environment: Esp32OtaUpdateEnvironment,
-    private val bleScanner: BleScanner,
-    private val bleConnectionFactory: BleConnectionFactory,
+    private val link: FirmwareLink,
     private val ioDispatcher: CoroutineDispatcher,
     private val defaultDispatcher: CoroutineDispatcher,
     private val log: LogSink,
@@ -130,7 +122,7 @@ class Esp32OtaUpdateHandler(
             firmware = firmware,
             onEvent = onEvent,
             transportFactory = {
-                environment.createBleTransport(bleScanner, bleConnectionFactory, address, defaultDispatcher)
+                environment.createBleTransport(link, address, defaultDispatcher)
             },
             rebootMode = REBOOT_MODE_BLE,
             connectionAttempts = timings.esp32Ota.bleConnectAttempts,

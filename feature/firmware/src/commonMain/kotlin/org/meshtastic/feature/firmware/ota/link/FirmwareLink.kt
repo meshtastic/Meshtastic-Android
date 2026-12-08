@@ -125,12 +125,8 @@ enum class LinkFailureKind {
 }
 
 /** A scan the platform refused to start: a permission not granted, a radio switched off, or a scan-start quota. */
-class FirmwareScanStartException(
-    val reason: String,
-    val retryAfter: Duration?,
-    message: String?,
-    cause: Throwable?,
-) : IllegalStateException(message, cause)
+class FirmwareScanStartException(val reason: String, val retryAfter: Duration?, message: String?, cause: Throwable?) :
+    IllegalStateException(message, cause)
 
 const val UNKNOWN_DISCONNECT_REASON = "Unknown"
 

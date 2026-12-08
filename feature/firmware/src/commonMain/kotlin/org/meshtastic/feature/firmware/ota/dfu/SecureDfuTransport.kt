@@ -37,14 +37,12 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.withTimeout
-import org.meshtastic.core.ble.BleConnectionFactory
-import org.meshtastic.core.ble.BleScanner
-import org.meshtastic.core.ble.BleWriteType
-import org.meshtastic.core.ble.DEFAULT_BLE_WRITE_VALUE_LENGTH
-import org.meshtastic.core.ble.MeshtasticBleDevice
 import org.meshtastic.feature.firmware.ota.FirmwareUpdateTimings
 import org.meshtastic.feature.firmware.ota.d
 import org.meshtastic.feature.firmware.ota.i
+import org.meshtastic.feature.firmware.ota.link.DEFAULT_LINK_WRITE_LENGTH
+import org.meshtastic.feature.firmware.ota.link.FirmwareLink
+import org.meshtastic.feature.firmware.ota.link.LinkWriteType
 import org.meshtastic.feature.firmware.ota.otaCatching
 import org.meshtastic.feature.firmware.ota.receiveWithin
 import org.meshtastic.feature.firmware.ota.redacted
@@ -67,8 +65,7 @@ private const val TAG = "SecureDfuTransport"
  * 5. [close] — tear down the connection.
  */
 class SecureDfuTransport(
-    scanner: BleScanner,
-    connectionFactory: BleConnectionFactory,
+    link: FirmwareLink,
     private val address: String,
     dispatcher: CoroutineDispatcher,
     private val log: LogSink,
@@ -78,8 +75,7 @@ class SecureDfuTransport(
     private val secureTimings = timings.secureDfu
     private val session =
         DfuControlPointSession(
-            scanner = scanner,
-            connectionFactory = connectionFactory,
+            link = link,
             address = address,
             dispatcher = dispatcher,
             ids =
@@ -123,7 +119,7 @@ class SecureDfuTransport(
         // unreliable because the device may not have resumed advertising in the brief window after we released the
         // mesh-service GATT.
         log.i(TAG) { "DFU: Connecting to ${address.redacted()} to trigger buttonless DFU..." }
-        bleConnection.connectAndAwait(MeshtasticBleDevice(address), dfuTimings.connectTimeout)
+        bleConnection.connectAndAwait(address, dfuTimings.connectTimeout)
 
         // Try the Nordic Secure DFU service (FE59) first — used when the firmware is built with BLE_DFU_SECURE.
         // If it isn't exposed, fall back to the Legacy DFU service (1530) used by Meshtastic builds that rely on
@@ -208,7 +204,7 @@ class SecureDfuTransport(
         try {
             withTimeout(profileTimeout) {
                 bleConnection.profile(serviceUuid, timeout = profileTimeout) { service ->
-                    val char = service.characteristic(characteristicUuid)
+                    val char = characteristicUuid
 
                     val channel = Channel<ByteArray>(Channel.UNLIMITED)
                     val observeJob =
@@ -223,7 +219,7 @@ class SecureDfuTransport(
                     delay(dfuTimings.subscriptionSettle)
 
                     log.i(TAG) { "DFU: Writing $logLabel buttonless DFU trigger..." }
-                    service.write(char, payload, BleWriteType.WITH_RESPONSE)
+                    service.write(char, payload, LinkWriteType.WITH_RESPONSE)
 
                     awaitResponse?.invoke(this, channel)
 
@@ -491,7 +487,7 @@ class SecureDfuTransport(
      * 0 to disable PRN (used for init packets).
      */
     private suspend fun writePackets(data: ByteArray, from: Int, until: Int, prnInterval: Int) {
-        val mtu = bleConnection.maximumWriteValueLength(BleWriteType.WITHOUT_RESPONSE) ?: DEFAULT_BLE_WRITE_VALUE_LENGTH
+        val mtu = bleConnection.maximumWriteValueLength(LinkWriteType.WITHOUT_RESPONSE) ?: DEFAULT_LINK_WRITE_LENGTH
         var pos = from
 
         bleConnection.withDisconnectTripwire(
@@ -502,10 +498,10 @@ class SecureDfuTransport(
         ) {
             var packetsSincePrn = 0
             bleConnection.profile(SecureDfuUuids.SERVICE, timeout = dfuTimings.streamTimeout) { service ->
-                val packetChar = service.characteristic(SecureDfuUuids.PACKET)
+                val packetChar = SecureDfuUuids.PACKET
                 while (pos < until) {
                     val chunkEnd = minOf(pos + mtu, until)
-                    service.write(packetChar, data.copyOfRange(pos, chunkEnd), BleWriteType.WITHOUT_RESPONSE)
+                    service.write(packetChar, data.copyOfRange(pos, chunkEnd), LinkWriteType.WITHOUT_RESPONSE)
                     pos = chunkEnd
                     packetsSincePrn++
 

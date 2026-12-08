@@ -18,7 +18,7 @@
 
 package org.meshtastic.feature.firmware.ota.dfu
 
-import org.meshtastic.core.ble.BleConnectionState
+import org.meshtastic.feature.firmware.ota.link.LinkState
 import kotlin.uuid.Uuid
 
 // ---------------------------------------------------------------------------
@@ -319,8 +319,8 @@ sealed class LegacyDfuException(message: String, cause: Throwable? = null) : Dfu
      * PRN-confirmed checkpoint (the last byte the bootloader explicitly acknowledged); `-1` means no PRN was received
      * before the drop. Do not treat [bytesSent] as confirmed device progress.
      *
-     * [connectionState] is the typed [BleConnectionState] observed at the moment of the drop (always
-     * [BleConnectionState.Disconnected]); the message renders it via `toString()` only for human-readable logging.
+     * [connectionState] is the typed [LinkState] observed at the moment of the drop (always [LinkState.Disconnected]);
+     * the message renders it via `toString()` only for human-readable logging.
      *
      * The optional [cause] carries the underlying operational write exception when classification was triggered by a
      * failed BLE write on an already-disconnected link. Watcher-originated disconnects (where the state-flow watcher
@@ -334,7 +334,7 @@ sealed class LegacyDfuException(message: String, cause: Throwable? = null) : Dfu
     class MidStreamDisconnect(
         val bytesSent: Int,
         val totalBytes: Int,
-        val connectionState: BleConnectionState,
+        val connectionState: LinkState,
         val lastConfirmedBytes: Int,
         cause: Throwable? = null,
         val bootloaderVersion: KotlinVersion? = null,

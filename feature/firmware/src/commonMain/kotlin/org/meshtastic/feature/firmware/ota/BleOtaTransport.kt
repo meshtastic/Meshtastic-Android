@@ -35,26 +35,23 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
-import org.meshtastic.core.ble.BleCharacteristic
-import org.meshtastic.core.ble.BleConnectionFactory
-import org.meshtastic.core.ble.BleConnectionState
-import org.meshtastic.core.ble.BleDevice
-import org.meshtastic.core.ble.BleScanner
-import org.meshtastic.core.ble.BleService
-import org.meshtastic.core.ble.BleWriteType
-import org.meshtastic.core.ble.MeshtasticBleConstants.OTA_NOTIFY_CHARACTERISTIC
-import org.meshtastic.core.ble.MeshtasticBleConstants.OTA_SERVICE_UUID
-import org.meshtastic.core.ble.MeshtasticBleConstants.OTA_WRITE_CHARACTERISTIC
+import org.meshtastic.feature.firmware.ota.link.FirmwareLink
+import org.meshtastic.feature.firmware.ota.link.LinkPeripheral
+import org.meshtastic.feature.firmware.ota.link.LinkService
+import org.meshtastic.feature.firmware.ota.link.LinkState
+import org.meshtastic.feature.firmware.ota.link.LinkWriteType
 import org.meshtastic.sdk.LogSink
 import kotlin.concurrent.Volatile
 import kotlin.time.Duration
+import kotlin.uuid.Uuid
 
 private const val TAG = "BleOtaTransport"
 
+private fun characteristicLabel(characteristic: Uuid) = "BleCharacteristic(uuid=$characteristic)"
+
 /** BLE transport implementation for ESP32 Unified OTA protocol using Kable. */
 class BleOtaTransport(
-    private val scanner: BleScanner,
-    connectionFactory: BleConnectionFactory,
+    private val link: FirmwareLink,
     private val address: String,
     dispatcher: CoroutineDispatcher,
     private val log: LogSink,
@@ -63,12 +60,12 @@ class BleOtaTransport(
     private val otaTimings = timings.bleOta
 
     private val transportScope = CoroutineScope(SupervisorJob() + dispatcher)
-    private val bleConnection = connectionFactory.create(transportScope, "BLE OTA")
+    private val bleConnection = link.open(transportScope, "BLE OTA")
 
-    private val otaChar = BleCharacteristic(OTA_WRITE_CHARACTERISTIC)
-    private val txChar = BleCharacteristic(OTA_NOTIFY_CHARACTERISTIC)
+    private val otaChar = Esp32OtaUuids.WRITE_CHARACTERISTIC
+    private val txChar = Esp32OtaUuids.NOTIFY_CHARACTERISTIC
 
-    @Volatile private var otaService: BleService? = null
+    @Volatile private var otaService: LinkService? = null
 
     @Volatile private var responseChannel = Channel<String>(Channel.UNLIMITED)
 
@@ -81,19 +78,18 @@ class BleOtaTransport(
     @Volatile private var connectionStateJob: Job? = null
 
     /** Scan for the device by MAC address (or MAC+1 for OTA mode) with retries. */
-    private suspend fun scanForOtaDevice(): BleDevice? {
-        val otaAddress = calculateMacPlusOne(address)
-        val targetAddresses = setOf(address, otaAddress)
+    private suspend fun scanForOtaDevice(): LinkPeripheral? {
+        val targetAddresses = updateModeAddresses(address)
         log.i(TAG) { "BLE OTA: Will match target OTA device addresses" }
 
         return scanForBleDevice(
-            scanner = scanner,
+            link = link,
             log = log,
             tag = "BLE OTA",
-            serviceUuid = OTA_SERVICE_UUID,
+            serviceUuid = Esp32OtaUuids.SERVICE,
             timings = timings.scan,
         ) {
-            it.address in targetAddresses
+            it.isAtAny(targetAddresses)
         }
     }
 
@@ -124,13 +120,13 @@ class BleOtaTransport(
             bleConnection.connectionState
                 .onEach { state ->
                     log.d(TAG) { "BLE OTA: Connection state changed to $state" }
-                    isConnected = state is BleConnectionState.Connected
+                    isConnected = state is LinkState.Connected
                 }
                 .launchIn(transportScope)
 
         try {
             val finalState = bleConnection.connectAndAwait(device, otaTimings.connectionTimeout)
-            if (finalState is BleConnectionState.Disconnected) {
+            if (finalState is LinkState.Disconnected) {
                 log.w(TAG) { "BLE OTA: Failed to connect to OTA device (state=$finalState)" }
                 throw OtaProtocolException.ConnectionFailed("Failed to connect to OTA device")
             }
@@ -172,15 +168,15 @@ class BleOtaTransport(
 
     @Suppress("LongMethod")
     private suspend fun discoverAndPrepareOtaService(
-        device: BleDevice,
+        device: LinkPeripheral,
         connectResponseChannel: Channel<String>,
         cacheInvalidated: Boolean,
     ) {
         suspend fun prepareProfile() {
-            bleConnection.profile(OTA_SERVICE_UUID) { service ->
+            bleConnection.profile(Esp32OtaUuids.SERVICE) { service ->
                 service.requireOtaCharacteristics()
 
-                val maxLen = bleConnection.maximumWriteValueLength(BleWriteType.WITHOUT_RESPONSE)
+                val maxLen = bleConnection.maximumWriteValueLength(LinkWriteType.WITHOUT_RESPONSE)
                 log.i(TAG) { "BLE OTA: Service ready. Max write value length: $maxLen bytes" }
 
                 val notificationsReady = CompletableDeferred<Unit>()
@@ -237,7 +233,7 @@ class BleOtaTransport(
             bleConnection.disconnect()
             delay(otaTimings.cacheRefreshReconnectDelay)
             val reconnectState = bleConnection.connectAndAwait(device, otaTimings.connectionTimeout)
-            if (reconnectState is BleConnectionState.Disconnected) {
+            if (reconnectState is LinkState.Disconnected) {
                 throw OtaProtocolException.ConnectionFailed("Failed to reconnect to OTA device after cache refresh")
             }
             log.i(TAG) { "BLE OTA: Reconnected after cache refresh for OTA service rediscovery" }
@@ -307,7 +303,7 @@ class BleOtaTransport(
         }
         var sentBytes = 0
 
-        val writePayload = bleConnection.maximumWriteValueLength(BleWriteType.WITHOUT_RESPONSE) ?: SAFE_WRITE_PAYLOAD
+        val writePayload = bleConnection.maximumWriteValueLength(LinkWriteType.WITHOUT_RESPONSE) ?: SAFE_WRITE_PAYLOAD
         val effectiveChunkSize = minOf(chunkSize, writePayload).coerceAtLeast(1)
 
         while (sentBytes < totalBytes) {
@@ -319,7 +315,7 @@ class BleOtaTransport(
             val chunk = data.copyOfRange(sentBytes, sentBytes + currentChunkSize)
             val isLastChunk = sentBytes + currentChunkSize >= totalBytes
 
-            val packetsSent = writeData(chunk, BleWriteType.WITHOUT_RESPONSE)
+            val packetsSent = writeData(chunk, LinkWriteType.WITHOUT_RESPONSE)
             if (packetsSent != 1) {
                 throw OtaProtocolException.TransferFailed("Chunk produced $packetsSent writes, expected exactly one")
             }
@@ -380,10 +376,10 @@ class BleOtaTransport(
 
     private suspend fun sendCommand(command: OtaCommand): Int {
         val data = command.toString().encodeToByteArray()
-        return writeData(data, BleWriteType.WITH_RESPONSE)
+        return writeData(data, LinkWriteType.WITH_RESPONSE)
     }
 
-    private suspend fun writeData(data: ByteArray, writeType: BleWriteType): Int {
+    private suspend fun writeData(data: ByteArray, writeType: LinkWriteType): Int {
         val service = otaService ?: throw OtaProtocolException.TransferFailed("BLE OTA service is not ready")
         // takeIf { it > 0 }: a non-positive negotiated length would stall the loop (offset never advances); fall
         // back to a single whole-buffer write instead of looping forever.
@@ -412,13 +408,13 @@ class BleOtaTransport(
         OtaProtocolException.Timeout("Timeout waiting for response after $timeout")
     }
 
-    private fun BleService.requireOtaCharacteristics() {
+    private fun LinkService.requireOtaCharacteristics() {
         val missing = mutableListOf<String>()
         if (!hasCharacteristic(txChar)) {
-            missing.add("TX notify characteristic $txChar")
+            missing.add("TX notify characteristic ${characteristicLabel(txChar)}")
         }
         if (!hasCharacteristic(otaChar)) {
-            missing.add("OTA write characteristic $otaChar")
+            missing.add("OTA write characteristic ${characteristicLabel(otaChar)}")
         }
 
         if (missing.isNotEmpty()) {

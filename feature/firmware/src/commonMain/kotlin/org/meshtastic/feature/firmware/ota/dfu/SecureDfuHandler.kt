@@ -24,10 +24,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import org.meshtastic.core.ble.BleConnectionFactory
-import org.meshtastic.core.ble.BleDevice
-import org.meshtastic.core.ble.BleScanStartException
-import org.meshtastic.core.ble.BleScanner
 import org.meshtastic.feature.firmware.ota.BleScanTimings
 import org.meshtastic.feature.firmware.ota.DfuSessionTimings
 import org.meshtastic.feature.firmware.ota.FirmwareUpdateTimings
@@ -35,12 +31,16 @@ import org.meshtastic.feature.firmware.ota.MeshLink
 import org.meshtastic.feature.firmware.ota.UpdateEvent
 import org.meshtastic.feature.firmware.ota.UpdateFailure
 import org.meshtastic.feature.firmware.ota.UploadImage
-import org.meshtastic.feature.firmware.ota.calculateMacPlusOne
 import org.meshtastic.feature.firmware.ota.e
 import org.meshtastic.feature.firmware.ota.i
+import org.meshtastic.feature.firmware.ota.isAtAny
+import org.meshtastic.feature.firmware.ota.link.FirmwareLink
+import org.meshtastic.feature.firmware.ota.link.FirmwareScanStartException
+import org.meshtastic.feature.firmware.ota.link.LinkPeripheral
 import org.meshtastic.feature.firmware.ota.retryWithDelay
 import org.meshtastic.feature.firmware.ota.scanForBleDevice
 import org.meshtastic.feature.firmware.ota.toFailedEvent
+import org.meshtastic.feature.firmware.ota.updateModeAddresses
 import org.meshtastic.feature.firmware.ota.w
 import org.meshtastic.sdk.LogSink
 import kotlin.time.Duration
@@ -356,8 +356,7 @@ private suspend fun enterDfuMode(
     log: LogSink,
     target: String,
     meshLink: MeshLink,
-    bleScanner: BleScanner,
-    bleConnectionFactory: BleConnectionFactory,
+    link: FirmwareLink,
     defaultDispatcher: CoroutineDispatcher,
     timings: FirmwareUpdateTimings,
     run: DfuRun,
@@ -366,7 +365,7 @@ private suspend fun enterDfuMode(
     onEvent(UpdateEvent.EnablingDfu)
     meshLink.release()
     delay(timings.dfuSession.gattReleaseDelay)
-    val triggerTransport = SecureDfuTransport(bleScanner, bleConnectionFactory, target, defaultDispatcher, log, timings)
+    val triggerTransport = SecureDfuTransport(link, target, defaultDispatcher, log, timings)
     try {
         triggerTransport
             .triggerButtonlessDfu()
@@ -469,8 +468,7 @@ private fun DfuUploadResult.throwOnFailure() {
  */
 class SecureDfuHandler(
     private val meshLink: MeshLink,
-    private val bleScanner: BleScanner,
-    private val bleConnectionFactory: BleConnectionFactory,
+    private val link: FirmwareLink,
     private val ioDispatcher: CoroutineDispatcher,
     private val defaultDispatcher: CoroutineDispatcher,
     private val log: LogSink,
@@ -488,8 +486,7 @@ class SecureDfuHandler(
                         log,
                         target,
                         meshLink,
-                        bleScanner,
-                        bleConnectionFactory,
+                        link,
                         defaultDispatcher,
                         timings,
                         run,
@@ -637,7 +634,7 @@ class SecureDfuHandler(
      * SoftDevice and bootloader. It copies both images into place before it advertises again, which takes minutes.
      */
     private suspend fun awaitBootloaderAfterSwap(target: String): Boolean {
-        val targetAddresses = setOf(target, calculateMacPlusOne(target))
+        val targetAddresses = updateModeAddresses(target)
         val deadline = TimeSource.Monotonic.markNow() + sessionTimings.bootloaderSwapTimeout
         delay(sessionTimings.bootloaderSwapFirstScanDelay)
         while (deadline.hasNotPassedNow()) {
@@ -645,7 +642,7 @@ class SecureDfuHandler(
                 scanForBleDeviceTolerant(
                     tag = "Bootloader DFU swap",
                     serviceUuid = LegacyDfuUuids.SERVICE,
-                    predicate = { it.address in targetAddresses },
+                    predicate = { it.isAtAny(targetAddresses) },
                 )
             if (hit != null) return true
         }
@@ -667,8 +664,7 @@ class SecureDfuHandler(
      */
     private suspend fun detectBootloaderProtocol(target: String, onEvent: (UpdateEvent) -> Unit): BootloaderDetection {
         onEvent(UpdateEvent.WaitingForReboot)
-        val macPlusOne = calculateMacPlusOne(target)
-        val targetAddresses = setOf(target, macPlusOne)
+        val targetAddresses = updateModeAddresses(target)
         log.i(TAG) { "DFU: detect — predicate matches original MAC and MAC+1" }
 
         log.i(TAG) { "DFU: detect — scanning for Legacy DFU service (${LegacyDfuUuids.SERVICE})" }
@@ -676,7 +672,7 @@ class SecureDfuHandler(
             scanForBleDeviceTolerant(
                 tag = "DFU detect (legacy)",
                 serviceUuid = LegacyDfuUuids.SERVICE,
-                predicate = { it.address in targetAddresses },
+                predicate = { it.isAtAny(targetAddresses) },
             )
 
         if (legacyHit != null) {
@@ -691,7 +687,7 @@ class SecureDfuHandler(
             scanForBleDeviceTolerant(
                 tag = "DFU detect (secure)",
                 serviceUuid = SecureDfuUuids.SERVICE,
-                predicate = { it.address in targetAddresses },
+                predicate = { it.isAtAny(targetAddresses) },
             )
 
         val detection = if (secureHit != null) BootloaderDetection.SecureObserved else BootloaderDetection.Unknown
@@ -711,12 +707,12 @@ class SecureDfuHandler(
     private suspend fun scanForBleDeviceTolerant(
         tag: String,
         serviceUuid: Uuid,
-        predicate: (BleDevice) -> Boolean,
-    ): BleDevice? {
+        predicate: (LinkPeripheral) -> Boolean,
+    ): LinkPeripheral? {
         repeat(2) { pass ->
             try {
                 return scanForBleDevice(
-                    scanner = bleScanner,
+                    link = link,
                     log = log,
                     tag = tag,
                     serviceUuid = serviceUuid,
@@ -728,7 +724,7 @@ class SecureDfuHandler(
                     ),
                     predicate = predicate,
                 )
-            } catch (e: BleScanStartException) {
+            } catch (e: FirmwareScanStartException) {
                 log.w(TAG, e) { "$tag: scan could not start (${e.reason}), pass ${pass + 1}/2" }
                 if (pass == 0) delay(e.retryAfter ?: sessionTimings.detectScanTimeout)
             }
@@ -774,8 +770,7 @@ class SecureDfuHandler(
         // that does not pass an explicit profile (e.g. reset-prime, which is a control-point operation only).
         DfuProtocolKind.LEGACY ->
             LegacyDfuTransport(
-                bleScanner,
-                bleConnectionFactory,
+                link,
                 target,
                 defaultDispatcher,
                 legacyProfile,
@@ -784,8 +779,7 @@ class SecureDfuHandler(
                 timings,
             )
 
-        DfuProtocolKind.SECURE ->
-            SecureDfuTransport(bleScanner, bleConnectionFactory, target, defaultDispatcher, log, timings)
+        DfuProtocolKind.SECURE -> SecureDfuTransport(link, target, defaultDispatcher, log, timings)
     }
 
     /**

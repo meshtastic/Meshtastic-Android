@@ -105,7 +105,8 @@ internal class CoreBleLinkService(private val service: BleService) : LinkService
 
     override fun discoveredCharacteristicUuids(): List<Uuid> = service.discoveredCharacteristicUuids()
 
-    override fun observe(characteristic: Uuid): Flow<ByteArray> = service.observe(service.characteristic(characteristic))
+    override fun observe(characteristic: Uuid): Flow<ByteArray> =
+        service.observe(service.characteristic(characteristic))
 
     override fun observe(characteristic: Uuid, onSubscription: suspend () -> Unit): Flow<ByteArray> =
         service.observe(service.characteristic(characteristic), onSubscription)

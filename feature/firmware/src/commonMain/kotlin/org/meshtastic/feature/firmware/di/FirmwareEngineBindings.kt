@@ -27,6 +27,7 @@ import org.meshtastic.core.ble.BleConnectionFactory
 import org.meshtastic.core.ble.BleScanner
 import org.meshtastic.core.common.util.ioDispatcher
 import org.meshtastic.core.di.CoroutineDispatchers
+import org.meshtastic.feature.firmware.link.CoreBleFirmwareLink
 import org.meshtastic.feature.firmware.ota.DefaultEsp32OtaUpdateEnvironment
 import org.meshtastic.feature.firmware.ota.Esp32OtaUpdateEnvironment
 import org.meshtastic.feature.firmware.ota.Esp32OtaUpdateHandler
@@ -73,8 +74,7 @@ object FirmwareEngineBindings {
     ): Esp32OtaUpdateHandler = Esp32OtaUpdateHandler(
         meshLink = meshLink,
         environment = environment,
-        bleScanner = bleScanner,
-        bleConnectionFactory = bleConnectionFactory,
+        link = CoreBleFirmwareLink(bleScanner, bleConnectionFactory),
         ioDispatcher = ioDispatcher,
         defaultDispatcher = dispatchers.default,
         log = log,
@@ -90,8 +90,7 @@ object FirmwareEngineBindings {
         @FirmwareEngineLog log: LogSink,
     ): SecureDfuHandler = SecureDfuHandler(
         meshLink = meshLink,
-        bleScanner = bleScanner,
-        bleConnectionFactory = bleConnectionFactory,
+        link = CoreBleFirmwareLink(bleScanner, bleConnectionFactory),
         ioDispatcher = ioDispatcher,
         defaultDispatcher = dispatchers.default,
         log = log,
