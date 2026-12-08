@@ -16,9 +16,7 @@
  */
 package org.meshtastic.feature.firmware.ota
 
-import dev.mokkery.MockMode
 import dev.mokkery.matcher.any
-import dev.mokkery.mock
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -31,6 +29,8 @@ import org.meshtastic.core.testing.TestDataFactory
 import org.meshtastic.feature.firmware.FirmwareUpdateState
 import org.meshtastic.feature.firmware.RadioMeshLink
 import org.meshtastic.feature.firmware.UpdateStateMapper
+import org.meshtastic.feature.firmware.ota.link.FakeFirmwareLink
+import org.meshtastic.feature.firmware.ota.link.FirmwareLink
 import org.meshtastic.proto.ClientNotification
 import org.meshtastic.sdk.LogSink
 import kotlin.test.Test
@@ -76,8 +76,7 @@ class Esp32OtaUpdateHandlerTest {
     ): Esp32OtaUpdateHandler = Esp32OtaUpdateHandler(
         meshLink = RadioMeshLink(radioController, nodeRepository, firmwareUpdateStatusRepository),
         environment = environment,
-        bleScanner = mock(MockMode.autofill),
-        bleConnectionFactory = mock(MockMode.autofill),
+        link = FakeFirmwareLink(),
         ioDispatcher = Dispatchers.Default,
         defaultDispatcher = dispatchers.default,
         log = LogSink.Silent,
@@ -467,12 +466,11 @@ private class TestEsp32OtaUpdateEnvironment : Esp32OtaUpdateEnvironment {
     }
 
     override fun createBleTransport(
-        bleScanner: org.meshtastic.core.ble.BleScanner,
-        bleConnectionFactory: org.meshtastic.core.ble.BleConnectionFactory,
+        link: FirmwareLink,
         address: String,
         dispatcher: CoroutineDispatcher,
-    ): UnifiedOtaProtocol = bleTransportFactory?.invoke(address)
-        ?: BleOtaTransport(bleScanner, bleConnectionFactory, address, dispatcher, log = LogSink.Silent)
+    ): UnifiedOtaProtocol =
+        bleTransportFactory?.invoke(address) ?: BleOtaTransport(link, address, dispatcher, log = LogSink.Silent)
 
     override fun createWifiTransport(deviceIp: String): UnifiedOtaProtocol =
         wifiTransportFactory?.invoke(deviceIp) ?: WifiOtaTransport(deviceIp, LogSink.Silent, Dispatchers.Default)

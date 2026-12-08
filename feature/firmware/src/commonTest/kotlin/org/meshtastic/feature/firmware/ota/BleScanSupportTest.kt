@@ -17,12 +17,14 @@
 package org.meshtastic.feature.firmware.ota
 
 import kotlinx.coroutines.test.runTest
-import org.meshtastic.core.testing.FakeBleDevice
-import org.meshtastic.core.testing.FakeBleScanner
+import org.meshtastic.feature.firmware.ota.link.FakeFirmwareLink
+import org.meshtastic.feature.firmware.ota.link.FakeLinkPeripheral
 import org.meshtastic.sdk.LogSink
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
 
 class BleScanSupportTest {
@@ -57,19 +59,35 @@ class BleScanSupportTest {
         assertEquals(original, calculateMacPlusOne(original))
     }
 
+    // ── updateModeAddresses ─────────────────────────────────────────────────
+
+    @Test
+    fun `an update-mode device matches by MAC or MAC plus one whatever form the platform scans it as`() {
+        // 0xC5 + 1 = 0xC6; 0xFF + 1 wraps to 0x00. BlueZ scans a device as its object path, not its MAC.
+        val addresses = updateModeAddresses("34:b7:da:62:18:c5")
+
+        assertTrue(FakeLinkPeripheral("34:B7:DA:62:18:C5").isAtAny(addresses))
+        assertTrue(FakeLinkPeripheral("/org/bluez/hci0/dev_34_B7_DA_62_18_C6").isAtAny(addresses))
+        assertFalse(FakeLinkPeripheral("/org/bluez/hci0/dev_34_B7_DA_62_18_C7").isAtAny(addresses))
+        assertTrue(
+            FakeLinkPeripheral("/org/bluez/hci0/dev_34_B7_DA_62_18_00")
+                .isAtAny(updateModeAddresses("34:B7:DA:62:18:FF")),
+        )
+    }
+
     // ── scanForBleDevice ────────────────────────────────────────────────────
 
     private val testServiceUuid = Uuid.parse("00001801-0000-1000-8000-00805f9b34fb")
 
     @Test
     fun `scanForBleDevice returns matching device`() = runTest {
-        val scanner = FakeBleScanner()
-        val target = FakeBleDevice(address = "AA:BB:CC:DD:EE:FF", name = "Target")
-        scanner.emitDevice(target)
+        val link = FakeFirmwareLink()
+        val target = FakeLinkPeripheral(address = "AA:BB:CC:DD:EE:FF", name = "Target")
+        link.emitDevice(target)
 
         val result =
             scanForBleDevice(
-                scanner = scanner,
+                link = link,
                 tag = "test",
                 serviceUuid = testServiceUuid,
                 timings = BleScanTimings(retryCount = 1),
@@ -82,18 +100,18 @@ class BleScanSupportTest {
         assertEquals("AA:BB:CC:DD:EE:FF", result.address)
     }
 
-    // Note: FakeBleScanner's flow never completes, so we cannot test the "no match" / retry-exhaustion path
+    // Note: FakeFirmwareLink's flow never completes, so we cannot test the "no match" / retry-exhaustion path
     // without modifying the fake to respect the scan timeout. Positive match tests are sufficient for coverage.
 
     @Test
     fun `scanForBleDevice ignores non-matching devices`() = runTest {
-        val scanner = FakeBleScanner()
-        scanner.emitDevice(FakeBleDevice(address = "11:22:33:44:55:66"))
-        scanner.emitDevice(FakeBleDevice(address = "AA:BB:CC:DD:EE:FF"))
+        val link = FakeFirmwareLink()
+        link.emitDevice(FakeLinkPeripheral(address = "11:22:33:44:55:66"))
+        link.emitDevice(FakeLinkPeripheral(address = "AA:BB:CC:DD:EE:FF"))
 
         val result =
             scanForBleDevice(
-                scanner = scanner,
+                link = link,
                 tag = "test",
                 serviceUuid = testServiceUuid,
                 timings = BleScanTimings(retryCount = 1),

@@ -19,21 +19,20 @@ package org.meshtastic.feature.firmware.ota.dfu
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.test.runTest
-import org.meshtastic.core.ble.BleCharacteristic
-import org.meshtastic.core.ble.BleConnection
-import org.meshtastic.core.ble.BleConnectionFactory
-import org.meshtastic.core.ble.BleConnectionState
-import org.meshtastic.core.ble.BleDevice
-import org.meshtastic.core.ble.BleService
-import org.meshtastic.core.ble.BleWriteType
-import org.meshtastic.core.testing.FakeBleConnection
-import org.meshtastic.core.testing.FakeBleConnectionFactory
-import org.meshtastic.core.testing.FakeBleDevice
-import org.meshtastic.core.testing.FakeBleScanner
-import org.meshtastic.core.testing.FakeBleService
-import org.meshtastic.core.testing.FakeBleWrite
+import org.meshtastic.feature.firmware.ota.link.FakeFirmwareLink
+import org.meshtastic.feature.firmware.ota.link.FakeLinkConnection
+import org.meshtastic.feature.firmware.ota.link.FakeLinkPeripheral
+import org.meshtastic.feature.firmware.ota.link.FakeLinkService
+import org.meshtastic.feature.firmware.ota.link.FakeLinkWrite
+import org.meshtastic.feature.firmware.ota.link.FirmwareLink
+import org.meshtastic.feature.firmware.ota.link.LinkConnection
+import org.meshtastic.feature.firmware.ota.link.LinkFailureKind
+import org.meshtastic.feature.firmware.ota.link.LinkPeripheral
+import org.meshtastic.feature.firmware.ota.link.LinkService
+import org.meshtastic.feature.firmware.ota.link.LinkState
+import org.meshtastic.feature.firmware.ota.link.LinkWriteType
 import org.meshtastic.sdk.LogSink
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
@@ -41,6 +40,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlin.time.Duration
+import kotlin.uuid.Uuid
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SecureDfuTransportTest {
@@ -53,71 +53,68 @@ class SecureDfuTransportTest {
     // -----------------------------------------------------------------------
 
     @Test
-    fun `triggerButtonlessDfu writes reboot opcode through BleService`() = runTest {
-        val scanner = FakeBleScanner()
-        val connection = FakeBleConnection()
+    fun `triggerButtonlessDfu writes reboot opcode through LinkService`() = runTest {
+        val link = FakeFirmwareLink()
+        val connection = link.connection
         val transport =
             SecureDfuTransport(
-                scanner = scanner,
-                connectionFactory = FakeBleConnectionFactory(connection),
+                link = link,
                 address = address,
                 dispatcher = kotlinx.coroutines.Dispatchers.Unconfined,
                 log = LogSink.Silent,
             )
 
-        scanner.emitDevice(FakeBleDevice(address))
+        link.emitDevice(FakeLinkPeripheral(address))
 
         val result = transport.triggerButtonlessDfu()
 
         assertTrue(result.isSuccess)
         // Find the buttonless write (ignore any observation-triggered writes)
         val buttonlessWrites =
-            connection.service.writes.filter { it.characteristic.uuid == SecureDfuUuids.BUTTONLESS_NO_BONDS }
+            connection.service.writes.filter { it.characteristic == SecureDfuUuids.BUTTONLESS_NO_BONDS }
         assertEquals(1, buttonlessWrites.size, "Should have exactly one buttonless DFU write")
         val write = buttonlessWrites.single()
         assertContentEquals(byteArrayOf(0x01), write.data)
-        assertEquals(BleWriteType.WITH_RESPONSE, write.writeType)
+        assertEquals(LinkWriteType.WITH_RESPONSE, write.writeType)
         assertEquals(1, connection.disconnectCalls)
     }
 
     @Test
     fun `triggerButtonlessDfu falls back to legacy DFU service when secure FE59 is missing`() = runTest {
-        val scanner = FakeBleScanner()
-        val connection = FakeBleConnection().apply { missingServices += SecureDfuUuids.SERVICE }
+        val link = FakeFirmwareLink()
+        val connection = link.connection.apply { missingServices += SecureDfuUuids.SERVICE }
         val transport =
             SecureDfuTransport(
-                scanner = scanner,
-                connectionFactory = FakeBleConnectionFactory(connection),
+                link = link,
                 address = address,
                 dispatcher = kotlinx.coroutines.Dispatchers.Unconfined,
                 log = LogSink.Silent,
             )
 
-        scanner.emitDevice(FakeBleDevice(address))
+        link.emitDevice(FakeLinkPeripheral(address))
 
         val result = transport.triggerButtonlessDfu()
 
         assertTrue(result.isSuccess, "Legacy fallback should succeed when FE59 is absent")
         // No write should have hit the secure characteristic.
         assertTrue(
-            connection.service.writes.none { it.characteristic.uuid == SecureDfuUuids.BUTTONLESS_NO_BONDS },
+            connection.service.writes.none { it.characteristic == SecureDfuUuids.BUTTONLESS_NO_BONDS },
             "Should not write to secure buttonless characteristic when FE59 is missing",
         )
         // Exactly one write of 0x01 (START_DFU) should have hit the legacy control point.
-        val legacyWrites = connection.service.writes.filter { it.characteristic.uuid == LegacyDfuUuids.CONTROL_POINT }
+        val legacyWrites = connection.service.writes.filter { it.characteristic == LegacyDfuUuids.CONTROL_POINT }
         assertEquals(1, legacyWrites.size, "Should have exactly one legacy DFU trigger write")
         assertContentEquals(byteArrayOf(0x01, 0x04), legacyWrites.single().data)
-        assertEquals(BleWriteType.WITH_RESPONSE, legacyWrites.single().writeType)
+        assertEquals(LinkWriteType.WITH_RESPONSE, legacyWrites.single().writeType)
         assertEquals(1, connection.disconnectCalls)
     }
 
     @Test
     fun `close disconnects the DFU link`() = runTest {
-        val connection = FakeBleConnection()
+        val connection = FakeLinkConnection()
         val transport =
             SecureDfuTransport(
-                scanner = FakeBleScanner(),
-                connectionFactory = FakeBleConnectionFactory(connection),
+                link = FakeFirmwareLink(connection),
                 address = address,
                 dispatcher = kotlinx.coroutines.Dispatchers.Unconfined,
                 log = LogSink.Silent,
@@ -129,19 +126,18 @@ class SecureDfuTransportTest {
     }
 
     @Test
-    fun `connectToDfuMode succeeds using shared BleService observation`() = runTest {
-        val scanner = FakeBleScanner()
-        val connection = FakeBleConnection()
+    fun `connectToDfuMode succeeds using shared LinkService observation`() = runTest {
+        val link = FakeFirmwareLink()
+        val connection = link.connection
         val transport =
             SecureDfuTransport(
-                scanner = scanner,
-                connectionFactory = FakeBleConnectionFactory(connection),
+                link = link,
                 address = address,
                 dispatcher = kotlinx.coroutines.Dispatchers.Unconfined,
                 log = LogSink.Silent,
             )
 
-        scanner.emitDevice(FakeBleDevice(dfuAddress))
+        link.emitDevice(FakeLinkPeripheral(dfuAddress))
 
         val result = transport.connectToDfuMode()
 
@@ -153,12 +149,11 @@ class SecureDfuTransportTest {
     // -----------------------------------------------------------------------
 
     @Test
-    fun `abort writes ABORT opcode through BleService`() = runTest {
-        val connection = FakeBleConnection()
+    fun `abort writes ABORT opcode through LinkService`() = runTest {
+        val connection = FakeLinkConnection()
         val transport =
             SecureDfuTransport(
-                scanner = FakeBleScanner(),
-                connectionFactory = FakeBleConnectionFactory(connection),
+                link = FakeFirmwareLink(connection),
                 address = address,
                 dispatcher = kotlinx.coroutines.Dispatchers.Unconfined,
                 log = LogSink.Silent,
@@ -167,9 +162,9 @@ class SecureDfuTransportTest {
         transport.abort()
 
         val write = connection.service.writes.single()
-        assertEquals(SecureDfuUuids.CONTROL_POINT, write.characteristic.uuid)
+        assertEquals(SecureDfuUuids.CONTROL_POINT, write.characteristic)
         assertContentEquals(byteArrayOf(DfuOpcode.ABORT), write.data)
-        assertEquals(BleWriteType.WITH_RESPONSE, write.writeType)
+        assertEquals(LinkWriteType.WITH_RESPONSE, write.writeType)
     }
 
     // -----------------------------------------------------------------------
@@ -404,7 +399,7 @@ class SecureDfuTransportTest {
         val packetWrites = env.packetWrites()
         assertTrue(packetWrites.isNotEmpty(), "Should have written packet data")
         packetWrites.forEach { write ->
-            assertEquals(BleWriteType.WITHOUT_RESPONSE, write.writeType, "Packet data should use WITHOUT_RESPONSE")
+            assertEquals(LinkWriteType.WITHOUT_RESPONSE, write.writeType, "Packet data should use WITHOUT_RESPONSE")
         }
 
         // Reconstruct the written data
@@ -504,24 +499,24 @@ class SecureDfuTransportTest {
             service.firmwareData = responder.firmwareData
         }
 
-        fun controlPointWrites(): List<FakeBleWrite> =
-            service.delegate.writes.filter { it.characteristic.uuid == SecureDfuUuids.CONTROL_POINT }
+        fun controlPointWrites(): List<FakeLinkWrite> =
+            service.delegate.writes.filter { it.characteristic == SecureDfuUuids.CONTROL_POINT }
 
         fun controlPointOpcodes(): List<Byte> = controlPointWrites().map { it.data[0] }
 
-        fun packetWrites(): List<FakeBleWrite> =
-            service.delegate.writes.filter { it.characteristic.uuid == SecureDfuUuids.PACKET }
+        fun packetWrites(): List<FakeLinkWrite> =
+            service.delegate.writes.filter { it.characteristic == SecureDfuUuids.PACKET }
     }
 
     /**
-     * A [BleService] wrapper that delegates to [FakeBleService] but intercepts writes to CONTROL_POINT and immediately
-     * emits a DFU notification response. This solves the coroutine ordering problem where `sendCommand()` writes then
-     * suspends on `notificationChannel.receive()` — the response must be in the channel before the receive.
+     * A [LinkService] wrapper that delegates to [FakeLinkService] but intercepts writes to CONTROL_POINT and
+     * immediately emits a DFU notification response. This solves the coroutine ordering problem where `sendCommand()`
+     * writes then suspends on `notificationChannel.receive()` — the response must be in the channel before the receive.
      *
-     * Because [FakeBleConnection.profile] runs with [kotlinx.coroutines.Dispatchers.Unconfined], the notification
+     * Because [FakeLinkConnection.profile] runs with [kotlinx.coroutines.Dispatchers.Unconfined], the notification
      * emitted here propagates immediately through the observation flow into the transport's `notificationChannel`.
      */
-    private class AutoRespondingBleService(val delegate: FakeBleService) : BleService {
+    private class AutoRespondingBleService(val delegate: FakeLinkService) : LinkService {
         var responder: DfuResponder? = null
 
         /**
@@ -554,19 +549,21 @@ class SecureDfuTransportTest {
         /** The firmware data being transferred, for computing partial CRCs in PRN responses. */
         var firmwareData: ByteArray? = null
 
-        override fun hasCharacteristic(characteristic: BleCharacteristic) = delegate.hasCharacteristic(characteristic)
+        override fun hasCharacteristic(characteristic: Uuid) = delegate.hasCharacteristic(characteristic)
 
-        override fun observe(characteristic: BleCharacteristic): Flow<ByteArray> = delegate.observe(characteristic)
+        override fun observe(characteristic: Uuid): Flow<ByteArray> = delegate.observe(characteristic)
 
-        override suspend fun read(characteristic: BleCharacteristic): ByteArray = delegate.read(characteristic)
+        override suspend fun read(characteristic: Uuid): ByteArray = delegate.read(characteristic)
 
-        override fun preferredWriteType(characteristic: BleCharacteristic): BleWriteType =
-            delegate.preferredWriteType(characteristic)
+        override fun discoveredCharacteristicUuids(): List<Uuid> = delegate.discoveredCharacteristicUuids()
 
-        override suspend fun write(characteristic: BleCharacteristic, data: ByteArray, writeType: BleWriteType) {
+        override fun observe(characteristic: Uuid, onSubscription: suspend () -> Unit): Flow<ByteArray> =
+            delegate.observe(characteristic).onStart { onSubscription() }
+
+        override suspend fun write(characteristic: Uuid, data: ByteArray, writeType: LinkWriteType) {
             delegate.write(characteristic, data, writeType)
 
-            if (characteristic.uuid == SecureDfuUuids.PACKET) {
+            if (characteristic == SecureDfuUuids.PACKET) {
                 accumulatedPacketBytes += data.size
                 currentObjectBytesWritten += data.size
                 packetsSincePrn++
@@ -589,7 +586,7 @@ class SecureDfuTransportTest {
                 return
             }
 
-            if (characteristic.uuid == SecureDfuUuids.CONTROL_POINT && data.isNotEmpty()) {
+            if (characteristic == SecureDfuUuids.CONTROL_POINT && data.isNotEmpty()) {
                 val opcode = data[0]
 
                 // Capture the PRN interval from SET_PRN commands
@@ -641,35 +638,42 @@ class SecureDfuTransportTest {
     }
 
     /**
-     * A [BleConnection] wrapper that uses [AutoRespondingBleService] instead of the plain [FakeBleService], so writes
+     * A [LinkConnection] wrapper that uses [AutoRespondingBleService] instead of the plain [FakeLinkService], so writes
      * to CONTROL_POINT automatically trigger notification responses before the transport's `awaitNotification()`
      * suspends.
      */
     private class AutoRespondingBleConnection(
-        private val delegate: FakeBleConnection,
+        private val delegate: FakeLinkConnection,
         val autoService: AutoRespondingBleService,
-    ) : BleConnection {
-        override val device: BleDevice?
-            get() = delegate.device
+    ) : LinkConnection {
+        override val currentState: LinkState
+            get() = delegate.currentState
 
-        override val connectionState: StateFlow<BleConnectionState>
+        override val connectionState: Flow<LinkState>
             get() = delegate.connectionState
 
-        override suspend fun connect(device: BleDevice) = delegate.connect(device)
+        override suspend fun connectAndAwait(peripheral: LinkPeripheral, timeout: Duration) =
+            delegate.connectAndAwait(peripheral, timeout)
 
-        override suspend fun connectAndAwait(device: BleDevice, timeout: Duration) =
-            delegate.connectAndAwait(device, timeout)
+        override suspend fun connectAndAwait(address: String, timeout: Duration) =
+            delegate.connectAndAwait(address, timeout)
 
         override suspend fun disconnect() = delegate.disconnect()
 
         override suspend fun <T> profile(
             serviceUuid: kotlin.uuid.Uuid,
             timeout: Duration,
-            setup: suspend CoroutineScope.(BleService) -> T,
+            setup: suspend CoroutineScope.(LinkService) -> T,
         ): T = CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined).setup(autoService)
 
-        override fun maximumWriteValueLength(writeType: BleWriteType): Int? =
+        override fun maximumWriteValueLength(writeType: LinkWriteType): Int? =
             delegate.maximumWriteValueLength(writeType)
+
+        override fun requestHighConnectionPriority(): Boolean = delegate.requestHighConnectionPriority()
+
+        override fun invalidateServiceCache(): Boolean = delegate.invalidateServiceCache()
+
+        override fun classifyFailure(error: Throwable): LinkFailureKind = delegate.classifyFailure(error)
     }
 
     /**
@@ -720,26 +724,27 @@ class SecureDfuTransportTest {
      * DFU commands.
      */
     private suspend fun createConnectedTransport(mtu: Int? = null): TestEnv {
-        val scanner = FakeBleScanner()
-        val fakeConnection = FakeBleConnection()
+        val fakeConnection = FakeLinkConnection()
+        val link = FakeFirmwareLink(fakeConnection)
         fakeConnection.maxWriteValueLength = mtu
         val autoService = AutoRespondingBleService(fakeConnection.service)
         val autoConnection = AutoRespondingBleConnection(fakeConnection, autoService)
-        val factory =
-            object : BleConnectionFactory {
-                override fun create(scope: CoroutineScope, tag: String): BleConnection = autoConnection
+        val autoLink =
+            object : FirmwareLink {
+                override fun scan(serviceUuid: Uuid, timeout: Duration) = link.scan(serviceUuid, timeout)
+
+                override fun open(scope: CoroutineScope, tag: String): LinkConnection = autoConnection
             }
 
         val transport =
             SecureDfuTransport(
-                scanner = scanner,
-                connectionFactory = factory,
+                link = autoLink,
                 address = address,
                 dispatcher = kotlinx.coroutines.Dispatchers.Unconfined,
                 log = LogSink.Silent,
             )
 
-        scanner.emitDevice(FakeBleDevice(dfuAddress))
+        link.emitDevice(FakeLinkPeripheral(dfuAddress))
         val connectResult = transport.connectToDfuMode()
         assertTrue(connectResult.isSuccess, "connectToDfuMode failed: ${connectResult.exceptionOrNull()}")
 

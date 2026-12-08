@@ -17,7 +17,7 @@
 package org.meshtastic.feature.firmware.ota.dfu
 
 import kotlinx.coroutines.test.runTest
-import org.meshtastic.core.ble.BleConnectionState
+import org.meshtastic.feature.firmware.ota.link.LinkState
 import org.meshtastic.sdk.LogSink
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -62,7 +62,7 @@ class LegacyDfuRetryPolicyTest {
                                 LegacyDfuException.MidStreamDisconnect(
                                     20,
                                     200,
-                                    BleConnectionState.Disconnected(),
+                                    LinkState.Disconnected(),
                                     lastConfirmedBytes = -1,
                                 ),
                                 false,
@@ -113,7 +113,7 @@ class LegacyDfuRetryPolicyTest {
                                 LegacyDfuException.MidStreamDisconnect(
                                     20,
                                     200,
-                                    BleConnectionState.Disconnected(),
+                                    LinkState.Disconnected(),
                                     lastConfirmedBytes = -1,
                                 ),
                                 false,
@@ -315,7 +315,7 @@ class LegacyDfuRetryPolicyTest {
                             LegacyDfuException.MidStreamDisconnect(
                                 20,
                                 200,
-                                BleConnectionState.Disconnected(),
+                                LinkState.Disconnected(),
                                 lastConfirmedBytes = -1,
                             ),
                             false,
@@ -382,7 +382,7 @@ class LegacyDfuRetryPolicyTest {
                                 LegacyDfuException.MidStreamDisconnect(
                                     50,
                                     200,
-                                    BleConnectionState.Disconnected(),
+                                    LinkState.Disconnected(),
                                     lastConfirmedBytes = -1,
                                 ),
                                 false,
@@ -506,7 +506,7 @@ class LegacyDfuRetryPolicyTest {
                             LegacyDfuException.MidStreamDisconnect(
                                 50,
                                 200,
-                                BleConnectionState.Disconnected(),
+                                LinkState.Disconnected(),
                                 lastConfirmedBytes = -1,
                             ),
                             true,
@@ -549,7 +549,7 @@ class LegacyDfuRetryPolicyTest {
                                 LegacyDfuException.MidStreamDisconnect(
                                     50,
                                     200,
-                                    BleConnectionState.Disconnected(),
+                                    LinkState.Disconnected(),
                                     lastConfirmedBytes = -1,
                                 ),
                                 true,
@@ -692,7 +692,7 @@ class LegacyDfuRetryPolicyTest {
         LegacyDfuException.MidStreamDisconnect(
             20,
             200,
-            BleConnectionState.Disconnected(),
+            LinkState.Disconnected(),
             lastConfirmedBytes = -1,
             bootloaderVersion = version,
         ),
@@ -760,7 +760,7 @@ class LegacyDfuRetryPolicyTest {
             LegacyDfuException.MidStreamDisconnect(
                 20,
                 200,
-                BleConnectionState.Disconnected(),
+                LinkState.Disconnected(),
                 lastConfirmedBytes = -1,
             ),
         )

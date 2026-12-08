@@ -18,35 +18,33 @@
 
 package org.meshtastic.feature.firmware.ota.dfu
 
-import com.juul.kable.NotConnectedException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.ExperimentalForInheritanceCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.FlowCollector
-import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
-import org.meshtastic.core.ble.BleCharacteristic
-import org.meshtastic.core.ble.BleConnection
-import org.meshtastic.core.ble.BleConnectionFactory
-import org.meshtastic.core.ble.BleConnectionState
-import org.meshtastic.core.ble.BleDevice
-import org.meshtastic.core.ble.BleService
-import org.meshtastic.core.ble.BleWriteType
-import org.meshtastic.core.testing.FakeBleConnection
-import org.meshtastic.core.testing.FakeBleConnectionFactory
-import org.meshtastic.core.testing.FakeBleDevice
-import org.meshtastic.core.testing.FakeBleScanner
-import org.meshtastic.core.testing.FakeBleService
-import org.meshtastic.core.testing.FakeBleWrite
+import org.meshtastic.feature.firmware.ota.link.FakeFirmwareLink
+import org.meshtastic.feature.firmware.ota.link.FakeLinkConnection
+import org.meshtastic.feature.firmware.ota.link.FakeLinkLossException
+import org.meshtastic.feature.firmware.ota.link.FakeLinkPeripheral
+import org.meshtastic.feature.firmware.ota.link.FakeLinkService
+import org.meshtastic.feature.firmware.ota.link.FakeLinkWrite
+import org.meshtastic.feature.firmware.ota.link.FirmwareLink
+import org.meshtastic.feature.firmware.ota.link.LinkConnection
+import org.meshtastic.feature.firmware.ota.link.LinkFailureKind
+import org.meshtastic.feature.firmware.ota.link.LinkPeripheral
+import org.meshtastic.feature.firmware.ota.link.LinkService
+import org.meshtastic.feature.firmware.ota.link.LinkState
+import org.meshtastic.feature.firmware.ota.link.LinkWriteType
 import org.meshtastic.sdk.LogSink
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
@@ -58,6 +56,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlin.time.Duration
+import kotlin.uuid.Uuid
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class LegacyDfuTransportTest {
@@ -71,18 +70,17 @@ class LegacyDfuTransportTest {
 
     @Test
     fun `connectToDfuMode succeeds when bootloader exposes 1530 service`() = runTest {
-        val scanner = FakeBleScanner()
-        val connection = FakeBleConnection()
+        val link = FakeFirmwareLink()
+        val connection = link.connection
         val transport =
             LegacyDfuTransport(
-                scanner,
-                FakeBleConnectionFactory(connection),
+                link,
                 address,
                 Dispatchers.Unconfined,
                 log = LogSink.Silent,
             )
 
-        scanner.emitDevice(FakeBleDevice(dfuAddress))
+        link.emitDevice(FakeLinkPeripheral(dfuAddress))
 
         val result = transport.connectToDfuMode()
 
@@ -91,20 +89,19 @@ class LegacyDfuTransportTest {
 
     @Test
     fun `connectToDfuMode fails fast on unsupported old DFU Version lt 5`() = runTest {
-        val scanner = FakeBleScanner()
-        val connection = FakeBleConnection()
+        val link = FakeFirmwareLink()
+        val connection = link.connection
         // Pre-seed the version characteristic with a SDK 6 version (0x0004 LE).
         connection.service.enqueueRead(LEGACY_DFU_VERSION_UUID, byteArrayOf(0x04, 0x00))
         val transport =
             LegacyDfuTransport(
-                scanner,
-                FakeBleConnectionFactory(connection),
+                link,
                 address,
                 Dispatchers.Unconfined,
                 log = LogSink.Silent,
             )
 
-        scanner.emitDevice(FakeBleDevice(dfuAddress))
+        link.emitDevice(FakeLinkPeripheral(dfuAddress))
 
         val result = transport.connectToDfuMode()
 
@@ -114,19 +111,18 @@ class LegacyDfuTransportTest {
 
     @Test
     fun `connectToDfuMode accepts modern DFU Version 8`() = runTest {
-        val scanner = FakeBleScanner()
-        val connection = FakeBleConnection()
+        val link = FakeFirmwareLink()
+        val connection = link.connection
         connection.service.enqueueRead(LEGACY_DFU_VERSION_UUID, byteArrayOf(0x08, 0x00))
         val transport =
             LegacyDfuTransport(
-                scanner,
-                FakeBleConnectionFactory(connection),
+                link,
                 address,
                 Dispatchers.Unconfined,
                 log = LogSink.Silent,
             )
 
-        scanner.emitDevice(FakeBleDevice(dfuAddress))
+        link.emitDevice(FakeLinkPeripheral(dfuAddress))
 
         val result = transport.connectToDfuMode()
 
@@ -135,19 +131,18 @@ class LegacyDfuTransportTest {
 
     @Test
     fun `connectToDfuMode accepts missing DFU Version characteristic`() = runTest {
-        // Default FakeBleService.read returns empty bytes when nothing is enqueued — treated as "absent".
-        val scanner = FakeBleScanner()
-        val connection = FakeBleConnection()
+        // Default FakeLinkService.read returns empty bytes when nothing is enqueued — treated as "absent".
+        val link = FakeFirmwareLink()
+        val connection = link.connection
         val transport =
             LegacyDfuTransport(
-                scanner,
-                FakeBleConnectionFactory(connection),
+                link,
                 address,
                 Dispatchers.Unconfined,
                 log = LogSink.Silent,
             )
 
-        scanner.emitDevice(FakeBleDevice(dfuAddress))
+        link.emitDevice(FakeLinkPeripheral(dfuAddress))
 
         val result = transport.connectToDfuMode()
 
@@ -165,8 +160,7 @@ class LegacyDfuTransportTest {
     fun `transferInitPacket rejects oversized init packet looks like Secure-shaped dat`() = runTest {
         val transport =
             LegacyDfuTransport(
-                FakeBleScanner(),
-                FakeBleConnectionFactory(FakeBleConnection()),
+                FakeFirmwareLink(FakeLinkConnection()),
                 address,
                 Dispatchers.Unconfined,
                 log = LogSink.Silent,
@@ -183,8 +177,7 @@ class LegacyDfuTransportTest {
     fun `transferInitPacket accepts typical 14 byte legacy init`() = runTest {
         val transport =
             LegacyDfuTransport(
-                FakeBleScanner(),
-                FakeBleConnectionFactory(FakeBleConnection()),
+                FakeFirmwareLink(FakeLinkConnection()),
                 address,
                 Dispatchers.Unconfined,
                 log = LogSink.Silent,
@@ -254,7 +247,7 @@ class LegacyDfuTransportTest {
         assertEquals(1f, progress.last())
 
         // Packet writes use WITHOUT_RESPONSE.
-        env.packetWrites().forEach { assertEquals(BleWriteType.WITHOUT_RESPONSE, it.writeType) }
+        env.packetWrites().forEach { assertEquals(LinkWriteType.WITHOUT_RESPONSE, it.writeType) }
     }
 
     @Test
@@ -426,11 +419,10 @@ class LegacyDfuTransportTest {
 
     @Test
     fun `abort writes RESET opcode through control point`() = runTest {
-        val connection = FakeBleConnection()
+        val connection = FakeLinkConnection()
         val transport =
             LegacyDfuTransport(
-                FakeBleScanner(),
-                FakeBleConnectionFactory(connection),
+                FakeFirmwareLink(connection),
                 address,
                 Dispatchers.Unconfined,
                 log = LogSink.Silent,
@@ -439,9 +431,9 @@ class LegacyDfuTransportTest {
         transport.abort()
 
         val write = connection.service.writes.single()
-        assertEquals(LegacyDfuUuids.CONTROL_POINT, write.characteristic.uuid)
+        assertEquals(LegacyDfuUuids.CONTROL_POINT, write.characteristic)
         assertContentEquals(byteArrayOf(LegacyDfuOpcode.RESET), write.data)
-        assertEquals(BleWriteType.WITH_RESPONSE, write.writeType)
+        assertEquals(LinkWriteType.WITH_RESPONSE, write.writeType)
     }
 
     // -----------------------------------------------------------------------
@@ -451,15 +443,15 @@ class LegacyDfuTransportTest {
     private class TestEnv(
         val transport: LegacyDfuTransport,
         val service: AutoRespondingLegacyService,
-        val connection: FakeBleConnection,
+        val connection: FakeLinkConnection,
     ) {
         val responder = service.responder
 
-        fun controlPointWrites(): List<FakeBleWrite> =
-            service.delegate.writes.filter { it.characteristic.uuid == LegacyDfuUuids.CONTROL_POINT }
+        fun controlPointWrites(): List<FakeLinkWrite> =
+            service.delegate.writes.filter { it.characteristic == LegacyDfuUuids.CONTROL_POINT }
 
-        fun packetWrites(): List<FakeBleWrite> =
-            service.delegate.writes.filter { it.characteristic.uuid == LEGACY_DFU_PACKET_UUID }
+        fun packetWrites(): List<FakeLinkWrite> =
+            service.delegate.writes.filter { it.characteristic == LEGACY_DFU_PACKET_UUID }
     }
 
     private suspend fun createConnectedTransport(
@@ -470,24 +462,25 @@ class LegacyDfuTransportTest {
         image: DfuImage = DfuImage.Application,
         modelNumber: String? = null,
     ): TestEnv {
-        val scanner = FakeBleScanner()
-        val fakeConnection = FakeBleConnection().apply { maxWriteValueLength = mtu }
+        val fakeConnection = FakeLinkConnection().apply { maxWriteValueLength = mtu }
+        val scanLink = FakeFirmwareLink(fakeConnection)
         firmwareRevision?.let { fakeConnection.service.enqueueRead(FIRMWARE_REVISION_UUID, it.encodeToByteArray()) }
         modelNumber?.let { fakeConnection.service.enqueueRead(MODEL_NUMBER_UUID, it.encodeToByteArray()) }
         val autoService = AutoRespondingLegacyService(fakeConnection.service)
-        val factory =
-            object : BleConnectionFactory {
-                override fun create(scope: CoroutineScope, tag: String): BleConnection = AutoRespondingBleConnection(
+        val link =
+            object : FirmwareLink {
+                override fun scan(serviceUuid: Uuid, timeout: Duration) = scanLink.scan(serviceUuid, timeout)
+
+                override fun open(scope: CoroutineScope, tag: String): LinkConnection = AutoRespondingBleConnection(
                     delegate = fakeConnection,
                     autoService = autoService,
                     profileScope = scope,
                     suppressDisconnectEmissions = suppressDisconnectEmissions,
                 )
             }
-        val transport =
-            LegacyDfuTransport(scanner, factory, address, Dispatchers.Unconfined, profile, image, log = LogSink.Silent)
+        val transport = LegacyDfuTransport(link, address, Dispatchers.Unconfined, profile, image, log = LogSink.Silent)
 
-        scanner.emitDevice(FakeBleDevice(dfuAddress))
+        scanLink.emitDevice(FakeLinkPeripheral(dfuAddress))
         transport.connectToDfuMode().getOrThrow()
         return TestEnv(transport, autoService, fakeConnection)
     }
@@ -497,7 +490,7 @@ class LegacyDfuTransportTest {
      * synthesises the appropriate notification(s) on the control-point characteristic so the transport's pending
      * `awaitResponse` / `awaitPacketReceiptDuringStream` calls unblock.
      */
-    private class AutoRespondingLegacyService(val delegate: FakeBleService) : BleService {
+    private class AutoRespondingLegacyService(val delegate: FakeLinkService) : LinkService {
         val responder = LegacyResponder()
 
         /**
@@ -520,17 +513,19 @@ class LegacyDfuTransportTest {
          */
         var throwExceptionOnControlPointWrites: Boolean = false
 
-        override fun hasCharacteristic(characteristic: BleCharacteristic) = delegate.hasCharacteristic(characteristic)
+        override fun hasCharacteristic(characteristic: Uuid) = delegate.hasCharacteristic(characteristic)
 
-        override fun observe(characteristic: BleCharacteristic): Flow<ByteArray> = delegate.observe(characteristic)
+        override fun observe(characteristic: Uuid): Flow<ByteArray> = delegate.observe(characteristic)
 
-        override suspend fun read(characteristic: BleCharacteristic): ByteArray = delegate.read(characteristic)
+        override suspend fun read(characteristic: Uuid): ByteArray = delegate.read(characteristic)
 
-        override fun preferredWriteType(characteristic: BleCharacteristic): BleWriteType =
-            delegate.preferredWriteType(characteristic)
+        override fun discoveredCharacteristicUuids(): List<Uuid> = delegate.discoveredCharacteristicUuids()
 
-        override suspend fun write(characteristic: BleCharacteristic, data: ByteArray, writeType: BleWriteType) {
-            val isControlPoint = characteristic.uuid == LegacyDfuUuids.CONTROL_POINT
+        override fun observe(characteristic: Uuid, onSubscription: suspend () -> Unit): Flow<ByteArray> =
+            delegate.observe(characteristic).onStart { onSubscription() }
+
+        override suspend fun write(characteristic: Uuid, data: ByteArray, writeType: LinkWriteType) {
+            val isControlPoint = characteristic == LegacyDfuUuids.CONTROL_POINT
             if (throwErrorOnControlPointWrites && isControlPoint) {
                 throw AssertionError("Simulated assertion failure during control point write")
             }
@@ -541,7 +536,7 @@ class LegacyDfuTransportTest {
                 awaitCancellation()
             }
             delegate.write(characteristic, data, writeType)
-            val response = responder.onWrite(characteristic.uuid, data) ?: return
+            val response = responder.onWrite(characteristic, data) ?: return
             response.forEach { delegate.emitNotification(LegacyDfuUuids.CONTROL_POINT, it) }
         }
     }
@@ -727,61 +722,50 @@ class LegacyDfuTransportTest {
     }
 
     /**
-     * [StateFlow] wrapper that exposes the delegate's [value][StateFlow.value] but filters
-     * [BleConnectionState.Disconnected] emissions from collectors. Used by the write-throws-on-disconnect race tests:
-     * the outer stream tripwire's `connectionState.first { Disconnected }` watcher stays suspended (modelling the race
-     * where the write throws before the watcher processes the emission), while `bleConnection.connectionState.value`
-     * still reads as Disconnected for the write-catch classification.
+     * LinkConnection wrapper that swaps in the auto-responding service for `profile()` calls. With
+     * [suppressDisconnectEmissions] collectors never see [LinkState.Disconnected] while `currentState` still reads it,
+     * for the write-throws-on-disconnect race tests: the outer stream tripwire's `connectionState.first { Disconnected
+     * }` watcher stays suspended (the write throws before the watcher processes the emission), while the write-catch
+     * classification still reads Disconnected.
      */
-    @OptIn(ExperimentalForInheritanceCoroutinesApi::class)
-    private class DisconnectEmissionsSuppressedStateFlow(private val delegate: StateFlow<BleConnectionState>) :
-        StateFlow<BleConnectionState> {
-        override val value: BleConnectionState
-            get() = delegate.value
-
-        override val replayCache: List<BleConnectionState>
-            get() = delegate.replayCache
-
-        override suspend fun collect(collector: FlowCollector<BleConnectionState>): Nothing {
-            delegate.collect { state ->
-                if (state is BleConnectionState.Disconnected) return@collect
-                collector.emit(state)
-            }
-        }
-    }
-
-    /** BleConnection wrapper that swaps in the auto-responding service for `profile()` calls. */
     private class AutoRespondingBleConnection(
-        private val delegate: FakeBleConnection,
+        private val delegate: FakeLinkConnection,
         val autoService: AutoRespondingLegacyService,
         private val profileScope: CoroutineScope,
         suppressDisconnectEmissions: Boolean = false,
-    ) : BleConnection {
-        override val device: BleDevice?
-            get() = delegate.device
+    ) : LinkConnection {
+        override val currentState: LinkState
+            get() = delegate.currentState
 
-        override val connectionState: StateFlow<BleConnectionState> =
+        override val connectionState: Flow<LinkState> =
             if (suppressDisconnectEmissions) {
-                DisconnectEmissionsSuppressedStateFlow(delegate.connectionState)
+                delegate.connectionState.filter { it !is LinkState.Disconnected }
             } else {
                 delegate.connectionState
             }
 
-        override suspend fun connect(device: BleDevice) = delegate.connect(device)
+        override suspend fun connectAndAwait(peripheral: LinkPeripheral, timeout: Duration) =
+            delegate.connectAndAwait(peripheral, timeout)
 
-        override suspend fun connectAndAwait(device: BleDevice, timeout: Duration) =
-            delegate.connectAndAwait(device, timeout)
+        override suspend fun connectAndAwait(address: String, timeout: Duration) =
+            delegate.connectAndAwait(address, timeout)
 
         override suspend fun disconnect() = delegate.disconnect()
 
         override suspend fun <T> profile(
             serviceUuid: kotlin.uuid.Uuid,
             timeout: Duration,
-            setup: suspend CoroutineScope.(BleService) -> T,
+            setup: suspend CoroutineScope.(LinkService) -> T,
         ): T = profileScope.setup(autoService)
 
-        override fun maximumWriteValueLength(writeType: BleWriteType): Int? =
+        override fun maximumWriteValueLength(writeType: LinkWriteType): Int? =
             delegate.maximumWriteValueLength(writeType)
+
+        override fun requestHighConnectionPriority(): Boolean = delegate.requestHighConnectionPriority()
+
+        override fun invalidateServiceCache(): Boolean = delegate.invalidateServiceCache()
+
+        override fun classifyFailure(error: Throwable): LinkFailureKind = delegate.classifyFailure(error)
     }
 
     // -----------------------------------------------------------------------
@@ -893,7 +877,7 @@ class LegacyDfuTransportTest {
         assertEquals(200, error.totalBytes)
         // No PRN was received before the drop (first PRN would be at byte 200), so lastConfirmedBytes is -1.
         assertEquals(-1, error.lastConfirmedBytes)
-        assertIs<BleConnectionState.Disconnected>(error.connectionState)
+        assertIs<LinkState.Disconnected>(error.connectionState)
         assertNull(error.bootloaderVersion, "an empty DIS firmware revision leaves the version unknown")
     }
 
@@ -996,7 +980,7 @@ class LegacyDfuTransportTest {
         assertEquals(200, error.totalBytes)
         // No PRN was received before the drop (first PRN would be at byte 200), so lastConfirmedBytes is -1.
         assertEquals(-1, error.lastConfirmedBytes)
-        assertIs<BleConnectionState.Disconnected>(error.connectionState)
+        assertIs<LinkState.Disconnected>(error.connectionState)
         assertSame(writeFailure, error.cause)
     }
 
@@ -1006,7 +990,7 @@ class LegacyDfuTransportTest {
         env.responder.scheme = LegacyResponderScheme.HappyPath
 
         // KableBleConnection.profile() throws this when its connection scope dies, before connectionState flips.
-        val linkLoss = NotConnectedException("Connection lost during BLE profile execution")
+        val linkLoss = FakeLinkLossException("Connection lost during BLE profile execution")
         env.responder.onFirmwarePacketWrite = { bytes -> if (bytes >= 20L) throw linkLoss }
 
         env.transport.transferInitPacket(ByteArray(14)).getOrThrow()
@@ -1060,7 +1044,7 @@ class LegacyDfuTransportTest {
         env.transport.abort()
 
         val resetWrite = env.controlPointWrites().single { it.data.isNotEmpty() && it.data[0] == LegacyDfuOpcode.RESET }
-        assertEquals(BleWriteType.WITH_RESPONSE, resetWrite.writeType)
+        assertEquals(LinkWriteType.WITH_RESPONSE, resetWrite.writeType)
     }
 
     @Test
@@ -1086,7 +1070,7 @@ class LegacyDfuTransportTest {
         assertTrue(abortJob.await(), "an unacknowledged RESET may still have arrived")
 
         // No RESET write should have been recorded on the delegate — the hang prevented the write from reaching
-        // FakeBleService.write, so an "acknowledged" log would be a lie.
+        // FakeLinkService.write, so an "acknowledged" log would be a lie.
         val resetWrites =
             env.controlPointWrites().filter { it.data.isNotEmpty() && it.data[0] == LegacyDfuOpcode.RESET }
         assertTrue(resetWrites.isEmpty(), "RESET write should not have been recorded when the link hung")
