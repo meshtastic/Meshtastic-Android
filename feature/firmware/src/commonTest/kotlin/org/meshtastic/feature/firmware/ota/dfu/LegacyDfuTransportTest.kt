@@ -47,6 +47,7 @@ import org.meshtastic.core.testing.FakeBleDevice
 import org.meshtastic.core.testing.FakeBleScanner
 import org.meshtastic.core.testing.FakeBleService
 import org.meshtastic.core.testing.FakeBleWrite
+import org.meshtastic.sdk.LogSink
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -73,7 +74,13 @@ class LegacyDfuTransportTest {
         val scanner = FakeBleScanner()
         val connection = FakeBleConnection()
         val transport =
-            LegacyDfuTransport(scanner, FakeBleConnectionFactory(connection), address, Dispatchers.Unconfined)
+            LegacyDfuTransport(
+                scanner,
+                FakeBleConnectionFactory(connection),
+                address,
+                Dispatchers.Unconfined,
+                log = LogSink.Silent,
+            )
 
         scanner.emitDevice(FakeBleDevice(dfuAddress))
 
@@ -89,7 +96,13 @@ class LegacyDfuTransportTest {
         // Pre-seed the version characteristic with a SDK 6 version (0x0004 LE).
         connection.service.enqueueRead(LEGACY_DFU_VERSION_UUID, byteArrayOf(0x04, 0x00))
         val transport =
-            LegacyDfuTransport(scanner, FakeBleConnectionFactory(connection), address, Dispatchers.Unconfined)
+            LegacyDfuTransport(
+                scanner,
+                FakeBleConnectionFactory(connection),
+                address,
+                Dispatchers.Unconfined,
+                log = LogSink.Silent,
+            )
 
         scanner.emitDevice(FakeBleDevice(dfuAddress))
 
@@ -105,7 +118,13 @@ class LegacyDfuTransportTest {
         val connection = FakeBleConnection()
         connection.service.enqueueRead(LEGACY_DFU_VERSION_UUID, byteArrayOf(0x08, 0x00))
         val transport =
-            LegacyDfuTransport(scanner, FakeBleConnectionFactory(connection), address, Dispatchers.Unconfined)
+            LegacyDfuTransport(
+                scanner,
+                FakeBleConnectionFactory(connection),
+                address,
+                Dispatchers.Unconfined,
+                log = LogSink.Silent,
+            )
 
         scanner.emitDevice(FakeBleDevice(dfuAddress))
 
@@ -120,7 +139,13 @@ class LegacyDfuTransportTest {
         val scanner = FakeBleScanner()
         val connection = FakeBleConnection()
         val transport =
-            LegacyDfuTransport(scanner, FakeBleConnectionFactory(connection), address, Dispatchers.Unconfined)
+            LegacyDfuTransport(
+                scanner,
+                FakeBleConnectionFactory(connection),
+                address,
+                Dispatchers.Unconfined,
+                log = LogSink.Silent,
+            )
 
         scanner.emitDevice(FakeBleDevice(dfuAddress))
 
@@ -144,6 +169,7 @@ class LegacyDfuTransportTest {
                 FakeBleConnectionFactory(FakeBleConnection()),
                 address,
                 Dispatchers.Unconfined,
+                log = LogSink.Silent,
             )
         val oversized = ByteArray(LegacyDfuTransport.MAX_REASONABLE_LEGACY_INIT_SIZE + 1) { 0x42 }
 
@@ -161,6 +187,7 @@ class LegacyDfuTransportTest {
                 FakeBleConnectionFactory(FakeBleConnection()),
                 address,
                 Dispatchers.Unconfined,
+                log = LogSink.Silent,
             )
         val init = ByteArray(14) { it.toByte() }
 
@@ -401,7 +428,13 @@ class LegacyDfuTransportTest {
     fun `abort writes RESET opcode through control point`() = runTest {
         val connection = FakeBleConnection()
         val transport =
-            LegacyDfuTransport(FakeBleScanner(), FakeBleConnectionFactory(connection), address, Dispatchers.Unconfined)
+            LegacyDfuTransport(
+                FakeBleScanner(),
+                FakeBleConnectionFactory(connection),
+                address,
+                Dispatchers.Unconfined,
+                log = LogSink.Silent,
+            )
 
         transport.abort()
 
@@ -451,7 +484,8 @@ class LegacyDfuTransportTest {
                     suppressDisconnectEmissions = suppressDisconnectEmissions,
                 )
             }
-        val transport = LegacyDfuTransport(scanner, factory, address, Dispatchers.Unconfined, profile, image)
+        val transport =
+            LegacyDfuTransport(scanner, factory, address, Dispatchers.Unconfined, profile, image, log = LogSink.Silent)
 
         scanner.emitDevice(FakeBleDevice(dfuAddress))
         transport.connectToDfuMode().getOrThrow()

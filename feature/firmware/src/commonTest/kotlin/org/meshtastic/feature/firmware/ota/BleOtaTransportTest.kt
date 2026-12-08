@@ -25,6 +25,7 @@ import org.meshtastic.core.testing.FakeBleConnection
 import org.meshtastic.core.testing.FakeBleConnectionFactory
 import org.meshtastic.core.testing.FakeBleDevice
 import org.meshtastic.core.testing.FakeBleScanner
+import org.meshtastic.sdk.LogSink
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -53,6 +54,7 @@ class BleOtaTransportTest {
                 connectionFactory = FakeBleConnectionFactory(connection),
                 address = address,
                 dispatcher = kotlinx.coroutines.Dispatchers.Unconfined,
+                log = LogSink.Silent,
             )
         return Triple(transport, scanner, connection)
     }

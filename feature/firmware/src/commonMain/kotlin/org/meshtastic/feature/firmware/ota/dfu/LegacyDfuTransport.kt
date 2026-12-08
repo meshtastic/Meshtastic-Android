@@ -25,7 +25,6 @@
 
 package org.meshtastic.feature.firmware.ota.dfu
 
-import co.touchlab.kermit.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.TimeoutCancellationException
@@ -39,14 +38,20 @@ import org.meshtastic.core.ble.BleConnectionState
 import org.meshtastic.core.ble.BleScanner
 import org.meshtastic.core.ble.BleWriteType
 import org.meshtastic.core.ble.classifyBleFailure
-import org.meshtastic.core.common.util.safeCatching
 import org.meshtastic.core.model.TransportFailureKind
 import org.meshtastic.feature.firmware.ota.FirmwareUpdateTimings
+import org.meshtastic.feature.firmware.ota.d
+import org.meshtastic.feature.firmware.ota.i
+import org.meshtastic.feature.firmware.ota.otaCatching
+import org.meshtastic.feature.firmware.ota.w
 import org.meshtastic.feature.firmware.ota.withDisconnectTripwire
+import org.meshtastic.sdk.LogSink
 import kotlin.concurrent.Volatile
 import kotlin.time.Duration
 import kotlin.time.TimeSource
 import kotlin.uuid.Uuid
+
+private const val TAG = "LegacyDfuTransport"
 
 /**
  * Kable-based transport for the Nordic **Legacy DFU** protocol (Nordic SDK 11/12 / Adafruit `BLEDfu`).
@@ -69,6 +74,7 @@ internal constructor(
     dispatcher: CoroutineDispatcher,
     private val streamProfile: LegacyDfuStreamProfile = LegacyDfuStreamProfile.NORMAL,
     private val image: DfuImage = DfuImage.Application,
+    private val log: LogSink,
     timings: FirmwareUpdateTimings = FirmwareUpdateTimings(),
 ) : DfuUploadTransport {
     private val dfuTimings = timings.dfu
@@ -87,6 +93,7 @@ internal constructor(
                 logTag = "Legacy DFU",
             ),
             timings = timings,
+            log = log,
         )
     private val bleConnection = session.connection
 
@@ -127,17 +134,17 @@ internal constructor(
      *
      * Best-effort reads the optional DFU Version characteristic to gate against unsupported old (SDK ≤ 6) bootloaders.
      */
-    override suspend fun connectToDfuMode(): Result<Unit> = safeCatching {
+    override suspend fun connectToDfuMode(): Result<Unit> = otaCatching {
         val device =
             session.connect(
                 onNotification = { bytes ->
                     val parsed = LegacyDfuResponse.parse(bytes)
-                    Logger.d { "Legacy DFU: Notification → $parsed" }
+                    log.d(TAG) { "Legacy DFU: Notification → $parsed" }
                     notificationChannel.trySend(parsed)
                 },
             ) { service ->
                 // Best-effort DFU Version read — gate out unsupported old bootloaders (SDK ≤ 6).
-                val version = safeCatching {
+                val version = otaCatching {
                     service.read(service.characteristic(LEGACY_DFU_VERSION_UUID))
                 }
                     .map { bytes ->
@@ -145,7 +152,7 @@ internal constructor(
                     }
                     .getOrElse { -1 }
                 dfuVersion = version
-                Logger.i { "Legacy DFU: DFU Version characteristic = $version (-1 ⇒ absent / unreadable)" }
+                log.i(TAG) { "Legacy DFU: DFU Version characteristic = $version (-1 ⇒ absent / unreadable)" }
                 if (version in 1..MIN_SUPPORTED_DFU_VERSION - 1) {
                     throw LegacyDfuException.UnsupportedBootloader(version)
                 }
@@ -160,13 +167,13 @@ internal constructor(
 
     /**
      * Best-effort DIS read: a bootloader without DIS, or a read that stalls, leaves the version unknown. The outer
-     * [withTimeoutOrNull] is deliberate: a timeout inside `profile()` is a [CancellationException] that [safeCatching]
+     * [withTimeoutOrNull] is deliberate: a timeout inside `profile()` is a [CancellationException] that [otaCatching]
      * rethrows, which would surface as cancellation of the upload.
      */
     private suspend fun readBootloaderVersion() {
         val firmwareRevision = readDisString(FIRMWARE_REVISION_UUID)
         bootloaderVersion = firmwareRevision?.let(::parseBootloaderVersion)
-        Logger.i { "Legacy DFU: DIS firmware revision = '${firmwareRevision ?: "?"}' (version=$bootloaderVersion)" }
+        log.i(TAG) { "Legacy DFU: DIS firmware revision = '${firmwareRevision ?: "?"}' (version=$bootloaderVersion)" }
     }
 
     /** The bootloader's DIS Model Number and Firmware Revision. Valid after [connectToDfuMode]. */
@@ -176,12 +183,12 @@ internal constructor(
                 model = readDisString(MODEL_NUMBER_UUID),
                 firmwareRevision = readDisString(FIRMWARE_REVISION_UUID),
             )
-        Logger.i { "Legacy DFU: bootloader identity $identity" }
+        log.i(TAG) { "Legacy DFU: bootloader identity $identity" }
         return identity
     }
 
     private suspend fun readDisString(characteristic: Uuid): String? = withTimeoutOrNull(legacyTimings.disReadTimeout) {
-        safeCatching {
+        otaCatching {
             bleConnection.profile(DEVICE_INFORMATION_SERVICE_UUID) { service ->
                 service.read(service.characteristic(characteristic)).decodeToString().trimEnd('\u0000').trim()
             }
@@ -212,11 +219,11 @@ internal constructor(
      * [transferFirmware]'s START phase. **This method only writes START_DFU + brackets the init packet.** Any
      * outstanding image-size write happens at the start of [transferFirmware].
      */
-    override suspend fun transferInitPacket(initPacket: ByteArray): Result<Unit> = safeCatching {
+    override suspend fun transferInitPacket(initPacket: ByteArray): Result<Unit> = otaCatching {
         if (initPacket.size > MAX_REASONABLE_LEGACY_INIT_SIZE) {
             throw LegacyDfuException.InitPacketNotLegacy(initPacket.size)
         }
-        Logger.i { "Legacy DFU: Stashing init packet (${initPacket.size} bytes) for transfer in Phase 4." }
+        log.i(TAG) { "Legacy DFU: Stashing init packet (${initPacket.size} bytes) for transfer in Phase 4." }
         pendingInitPacket = initPacket
     }
 
@@ -252,11 +259,11 @@ internal constructor(
         firmware: ByteArray,
         onPhase: suspend (DfuUploadPhase) -> Unit,
         onProgress: suspend (Float) -> Unit,
-    ): Result<Unit> = safeCatching {
+    ): Result<Unit> = otaCatching {
         val initPacket =
             pendingInitPacket
                 ?: throw DfuException.TransferFailed("transferInitPacket must be called before transferFirmware")
-        Logger.i { "Legacy DFU: Starting upload (init=${initPacket.size}B, firmware=${firmware.size}B)..." }
+        log.i(TAG) { "Legacy DFU: Starting upload (init=${initPacket.size}B, firmware=${firmware.size}B)..." }
         // Only upload sessions need the version (it gates the retry after a drop); reset-prime connects skip it.
         readBootloaderVersion()
 
@@ -279,7 +286,7 @@ internal constructor(
         // Default Android intervals (~30-50 ms) starve the link during sustained DFU and trigger LSTO. Mirrors
         // Nordic LegacyDfuImpl.java requestConnectionPriority(CONNECTION_PRIORITY_HIGH).
         val highPriorityRequested = bleConnection.requestHighConnectionPriority()
-        Logger.i { "Legacy DFU: requestHighConnectionPriority -> $highPriorityRequested" }
+        log.i(TAG) { "Legacy DFU: requestHighConnectionPriority -> $highPriorityRequested" }
 
         // ── 3. PRN setup ────────────────────────────────────────────────────
         writeControlPoint(legacyPrnRequestPayload(streamProfile.prnIntervalPackets))
@@ -300,14 +307,14 @@ internal constructor(
 
         // ── 8. ACTIVATE_AND_RESET ──────────────────────────────────────────
         // The device may reset before the GATT write ACK lands; an ordinary disconnect/write Exception is expected
-        // because of that reset — safeCatching treats it as success. Structured cancellation and Error subtypes
+        // because of that reset — otaCatching treats it as success. Structured cancellation and Error subtypes
         // still propagate.
-        Logger.i { "Legacy DFU: Sending ACTIVATE_AND_RESET (disconnect during write is expected)" }
-        safeCatching { writeControlPoint(byteArrayOf(LegacyDfuOpcode.ACTIVATE_AND_RESET)) }
-            .onFailure { Logger.i(it) { "Legacy DFU: ACTIVATE write reported failure (expected on reset)" } }
+        log.i(TAG) { "Legacy DFU: Sending ACTIVATE_AND_RESET (disconnect during write is expected)" }
+        otaCatching { writeControlPoint(byteArrayOf(LegacyDfuOpcode.ACTIVATE_AND_RESET)) }
+            .onFailure { log.i(TAG, it) { "Legacy DFU: ACTIVATE write reported failure (expected on reset)" } }
 
         onProgress(1f)
-        Logger.i { "Legacy DFU: Upload complete, device rebooting into new firmware." }
+        log.i(TAG) { "Legacy DFU: Upload complete, device rebooting into new firmware." }
     }
 
     /**
@@ -358,7 +365,7 @@ internal constructor(
         streamOffset = 0
         streamLastPrnOffset = -1
         streamLastPrnLatencyMs = -1
-        Logger.i {
+        log.i(TAG) {
             "Legacy DFU: Streaming ${firmware.size} bytes with packet size $mtu " +
                 "(advertised='${dfuAdvertisedName ?: "?"}', dfuVersion=$dfuVersion, " +
                 "profile=$streamProfile, prnInterval=$prnInterval)"
@@ -366,7 +373,7 @@ internal constructor(
 
         bleConnection.withDisconnectTripwire(
             onDrop = { state ->
-                Logger.w {
+                log.w(TAG) {
                     "Legacy DFU: Link dropped mid-stream at host in-flight offset $streamOffset/${firmware.size} " +
                         "(state=$state, lastConfirmedPrn=$streamLastPrnOffset, lastPrnLatencyMs=$streamLastPrnLatencyMs)"
                 }
@@ -393,13 +400,13 @@ internal constructor(
                     try {
                         service.write(packetChar, chunk, BleWriteType.WITHOUT_RESPONSE)
                     } catch (e: CancellationException) {
-                        Logger.w(e) {
+                        log.w(TAG, e) {
                             "Legacy DFU: Write CANCELLED at offset $streamOffset/${firmware.size} cause=${e.cause}"
                         }
                         throw e
                     } catch (e: Exception) {
                         if (linkLossState(e) == null) {
-                            Logger.w(e) {
+                            log.w(TAG, e) {
                                 "Legacy DFU: Write FAILED for chunk ending at host in-flight offset $streamOffset/" +
                                     "${firmware.size}: ${e.message}"
                             }
@@ -410,12 +417,12 @@ internal constructor(
 
                     if (packetsSincePrn >= prnInterval && streamOffset < firmware.size) {
                         val awaitMark = TimeSource.Monotonic.markNow()
-                        Logger.d { "Legacy DFU: Awaiting PRN at offset $streamOffset" }
+                        log.d(TAG) { "Legacy DFU: Awaiting PRN at offset $streamOffset" }
                         val receipt =
                             try {
                                 awaitPacketReceiptDuringStream()
                             } catch (e: CancellationException) {
-                                Logger.w(e) {
+                                log.w(TAG, e) {
                                     "Legacy DFU: awaitPacketReceiptDuringStream CANCELLED at offset $streamOffset " +
                                         "cause=${e.cause}"
                                 }
@@ -423,12 +430,12 @@ internal constructor(
                             }
                         val latencyMs = awaitMark.elapsedNow().inWholeMilliseconds
                         if (latencyMs >= PRN_LATENCY_WARN_THRESHOLD_MS) {
-                            Logger.w {
+                            log.w(TAG) {
                                 "Legacy DFU: PRN receipt latency ${latencyMs}ms at offset $streamOffset " +
                                     "(>= ${PRN_LATENCY_WARN_THRESHOLD_MS}ms — possible bootloader backpressure or BLE scheduling delay)"
                             }
                         } else {
-                            Logger.d { "Legacy DFU: PRN receipt at offset $streamOffset latency=${latencyMs}ms" }
+                            log.d(TAG) { "Legacy DFU: PRN receipt at offset $streamOffset latency=${latencyMs}ms" }
                         }
                         val expected = streamOffset.toLong()
                         if (receipt.bytesReceived != expected) {
@@ -443,7 +450,7 @@ internal constructor(
                     }
                 }
             }
-            Logger.d { "Legacy DFU: Streamed $streamOffset/${firmware.size} bytes (lastPRN=$streamLastPrnOffset)" }
+            log.d(TAG) { "Legacy DFU: Streamed $streamOffset/${firmware.size} bytes (lastPRN=$streamLastPrnOffset)" }
         }
     }
 
@@ -489,16 +496,16 @@ internal constructor(
                     writeControlPoint(byteArrayOf(LegacyDfuOpcode.RESET))
                 }
             } catch (e: CancellationException) {
-                Logger.w(e) { "Legacy DFU: RESET write cancelled; disconnecting" }
+                log.w(TAG, e) { "Legacy DFU: RESET write cancelled; disconnecting" }
                 throw e
             } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-                Logger.w(e) { "Legacy DFU: RESET write failed; disconnecting" }
+                log.w(TAG, e) { "Legacy DFU: RESET write failed; disconnecting" }
                 return false
             }
         if (write != null) {
-            Logger.i { "Legacy DFU: RESET write acknowledged; disconnecting" }
+            log.i(TAG) { "Legacy DFU: RESET write acknowledged; disconnecting" }
         } else {
-            Logger.w { "Legacy DFU: RESET write unacknowledged within the timeout; disconnecting" }
+            log.w(TAG) { "Legacy DFU: RESET write unacknowledged within the timeout; disconnecting" }
         }
         return true
     }
@@ -605,7 +612,7 @@ internal constructor(
      */
     private fun handleStartResponse(response: LegacyDfuResponse) {
         if (response is LegacyDfuResponse.Failure && response.status == LegacyDfuStatus.INVALID_STATE) {
-            Logger.w { "Legacy DFU: START rejected with INVALID_STATE (stale session from an interrupted flash)" }
+            log.w(TAG) { "Legacy DFU: START rejected with INVALID_STATE (stale session from an interrupted flash)" }
             throw LegacyDfuException.StaleSessionReset()
         }
         requireSuccess(LegacyDfuOpcode.START_DFU, response)

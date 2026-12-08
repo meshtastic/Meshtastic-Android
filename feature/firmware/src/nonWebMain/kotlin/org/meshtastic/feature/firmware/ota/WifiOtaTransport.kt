@@ -16,7 +16,6 @@
  */
 package org.meshtastic.feature.firmware.ota
 
-import co.touchlab.kermit.Logger
 import io.ktor.network.selector.SelectorManager
 import io.ktor.network.sockets.InetSocketAddress
 import io.ktor.network.sockets.Socket
@@ -33,8 +32,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import org.meshtastic.core.common.util.ioDispatcher
-import org.meshtastic.core.common.util.safeCatching
-import org.meshtastic.core.model.util.anonymize
+import org.meshtastic.sdk.LogSink
+
+private const val TAG = "WifiOtaTransport"
 
 /**
  * WiFi/TCP transport implementation for ESP32 Unified OTA protocol.
@@ -47,7 +47,11 @@ import org.meshtastic.core.model.util.anonymize
  * - Supports larger chunk sizes (up to 1024 bytes)
  * - Generally faster transfer speeds
  */
-class WifiOtaTransport(private val deviceIpAddress: String, private val port: Int = DEFAULT_PORT) : UnifiedOtaProtocol {
+class WifiOtaTransport(
+    private val deviceIpAddress: String,
+    private val log: LogSink,
+    private val port: Int = DEFAULT_PORT,
+) : UnifiedOtaProtocol {
 
     private var selectorManager: SelectorManager? = null
     private var socket: Socket? = null
@@ -57,8 +61,8 @@ class WifiOtaTransport(private val deviceIpAddress: String, private val port: In
 
     /** Connect to the device via TCP using Ktor raw sockets. */
     override suspend fun connect(): Result<Unit> = withContext(ioDispatcher) {
-        safeCatching {
-            Logger.i { "WiFi OTA: Connecting to ${deviceIpAddress.anonymize()}:$port" }
+        otaCatching {
+            log.i(TAG) { "WiFi OTA: Connecting to ${deviceIpAddress.redacted()}:$port" }
 
             val selector = SelectorManager(ioDispatcher)
             selectorManager = selector
@@ -70,7 +74,7 @@ class WifiOtaTransport(private val deviceIpAddress: String, private val port: In
                     }
                 } catch (e: TimeoutCancellationException) {
                     throw OtaProtocolException.ConnectionFailed(
-                        "TCP connect to ${deviceIpAddress.anonymize()}:$port timed out after $CONNECTION_TIMEOUT_MS ms",
+                        "TCP connect to ${deviceIpAddress.redacted()}:$port timed out after $CONNECTION_TIMEOUT_MS ms",
                         e,
                     )
                 }
@@ -80,10 +84,10 @@ class WifiOtaTransport(private val deviceIpAddress: String, private val port: In
             readChannel = tcpSocket.openReadChannel()
             isConnected = true
 
-            Logger.i { "WiFi OTA: Connected successfully" }
+            log.i(TAG) { "WiFi OTA: Connected successfully" }
         }
             .onFailure { e ->
-                Logger.e(e) { "WiFi OTA: Connection failed" }
+                log.e(TAG, e) { "WiFi OTA: Connection failed" }
                 close()
             }
     }
@@ -92,7 +96,7 @@ class WifiOtaTransport(private val deviceIpAddress: String, private val port: In
         sizeBytes: Long,
         sha256Hash: String,
         onHandshakeStatus: suspend (OtaHandshakeStatus) -> Unit,
-    ): Result<Unit> = safeCatching {
+    ): Result<Unit> = otaCatching {
         val command = OtaCommand.StartOta(sizeBytes, sha256Hash)
         sendCommand(command)
 
@@ -103,7 +107,7 @@ class WifiOtaTransport(private val deviceIpAddress: String, private val port: In
                 is OtaResponse.Ok -> handshakeComplete = true
 
                 is OtaResponse.Erasing -> {
-                    Logger.i { "WiFi OTA: Device erasing flash..." }
+                    log.i(TAG) { "WiFi OTA: Device erasing flash..." }
                     onHandshakeStatus(OtaHandshakeStatus.Erasing)
                 }
 
@@ -115,7 +119,7 @@ class WifiOtaTransport(private val deviceIpAddress: String, private val port: In
                 }
 
                 else -> {
-                    Logger.w { "WiFi OTA: Unexpected handshake response: $response" }
+                    log.w(TAG) { "WiFi OTA: Unexpected handshake response: $response" }
                 }
             }
         }
@@ -127,7 +131,7 @@ class WifiOtaTransport(private val deviceIpAddress: String, private val port: In
         chunkSize: Int,
         onProgress: suspend (Float) -> Unit,
     ): Result<Unit> = withContext(ioDispatcher) {
-        safeCatching {
+        otaCatching {
             if (!isConnected) {
                 throw OtaProtocolException.TransferFailed("Not connected")
             }
@@ -152,7 +156,7 @@ class WifiOtaTransport(private val deviceIpAddress: String, private val port: In
                 delay(WRITE_DELAY_MS)
             }
 
-            Logger.i { "WiFi OTA: Firmware streaming complete ($sentBytes bytes)" }
+            log.i(TAG) { "WiFi OTA: Firmware streaming complete ($sentBytes bytes)" }
 
             // Wait for final verification response (loop until OK or Error)
             var finalHandshakeComplete = false
@@ -180,7 +184,7 @@ class WifiOtaTransport(private val deviceIpAddress: String, private val port: In
 
     override suspend fun close() {
         withContext(ioDispatcher) {
-            safeCatching {
+            otaCatching {
                 socket?.close()
                 selectorManager?.close()
             }
@@ -195,7 +199,7 @@ class WifiOtaTransport(private val deviceIpAddress: String, private val port: In
     private suspend fun sendCommand(command: OtaCommand) = withContext(ioDispatcher) {
         val wc = writeChannel ?: throw OtaProtocolException.ConnectionFailed("Not connected")
         val commandStr = command.toString()
-        Logger.d { "WiFi OTA: Sending command: ${commandStr.trim()}" }
+        log.d(TAG) { "WiFi OTA: Sending command: ${commandStr.trim()}" }
         wc.writeStringUtf8(commandStr)
         wc.flush()
     }
@@ -204,7 +208,7 @@ class WifiOtaTransport(private val deviceIpAddress: String, private val port: In
         withTimeout(timeoutMs) {
             val rc = readChannel ?: throw OtaProtocolException.ConnectionFailed("Not connected")
             val response = rc.readLine() ?: throw OtaProtocolException.ConnectionFailed("Connection closed")
-            Logger.d { "WiFi OTA: Received response: $response" }
+            log.d(TAG) { "WiFi OTA: Received response: $response" }
             response
         }
     } catch (e: TimeoutCancellationException) {

@@ -16,6 +16,7 @@
  */
 package org.meshtastic.feature.firmware.ota.dfu
 
+import org.meshtastic.sdk.LogSink
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -45,7 +46,7 @@ class DfuZipParserTest {
                 "app.dat" to byteArrayOf(0x04, 0x05),
             )
 
-        val packageResult = parseDfuZipEntries(entries)
+        val packageResult = parseDfuZipEntries(entries, LogSink.Silent)
 
         assertTrue(packageResult.firmware.contentEquals(byteArrayOf(0x01, 0x02, 0x03)))
         assertTrue(packageResult.initPacket.contentEquals(byteArrayOf(0x04, 0x05)))
@@ -77,7 +78,7 @@ class DfuZipParserTest {
                 "sd_bl.dat" to byteArrayOf(0x02),
             )
 
-        val ex = assertFailsWith<DfuException.InvalidPackage> { parseDfuZipEntries(entries) }
+        val ex = assertFailsWith<DfuException.InvalidPackage> { parseDfuZipEntries(entries, LogSink.Silent) }
         assertTrue(
             ex.message?.contains("no 'application' image") == true,
             "Rejection should name the missing application image, was: ${ex.message}",
@@ -102,7 +103,7 @@ class DfuZipParserTest {
 
         val entries = mapOf("manifest.json" to manifestJson.encodeToByteArray())
 
-        val ex = assertFailsWith<DfuException.InvalidPackage> { parseDfuZipEntries(entries) }
+        val ex = assertFailsWith<DfuException.InvalidPackage> { parseDfuZipEntries(entries, LogSink.Silent) }
         assertTrue(ex.message?.contains("no 'application' image") == true)
     }
 
@@ -110,7 +111,7 @@ class DfuZipParserTest {
     fun failsWhenManifestIsMissing() {
         val entries = mapOf("app.bin" to byteArrayOf(), "app.dat" to byteArrayOf())
 
-        val ex = assertFailsWith<DfuException.InvalidPackage> { parseDfuZipEntries(entries) }
+        val ex = assertFailsWith<DfuException.InvalidPackage> { parseDfuZipEntries(entries, LogSink.Silent) }
         assertEquals("manifest.json not found in DFU zip", ex.message)
     }
 
@@ -118,7 +119,7 @@ class DfuZipParserTest {
     fun failsWhenManifestIsInvalid() {
         val entries = mapOf("manifest.json" to "not json".encodeToByteArray())
 
-        val ex = assertFailsWith<DfuException.InvalidPackage> { parseDfuZipEntries(entries) }
+        val ex = assertFailsWith<DfuException.InvalidPackage> { parseDfuZipEntries(entries, LogSink.Silent) }
         assertTrue(ex.message?.startsWith("Failed to parse manifest.json") == true)
     }
 
@@ -134,7 +135,7 @@ class DfuZipParserTest {
 
         val entries = mapOf("manifest.json" to manifestJson.encodeToByteArray())
 
-        val ex = assertFailsWith<DfuException.InvalidPackage> { parseDfuZipEntries(entries) }
+        val ex = assertFailsWith<DfuException.InvalidPackage> { parseDfuZipEntries(entries, LogSink.Silent) }
         assertEquals("No firmware entry found in manifest.json", ex.message)
     }
 
@@ -155,7 +156,7 @@ class DfuZipParserTest {
 
         val entries = mapOf("manifest.json" to manifestJson.encodeToByteArray(), "app.bin" to byteArrayOf(0x01))
 
-        val ex = assertFailsWith<DfuException.InvalidPackage> { parseDfuZipEntries(entries) }
+        val ex = assertFailsWith<DfuException.InvalidPackage> { parseDfuZipEntries(entries, LogSink.Silent) }
         assertEquals("Init packet 'app.dat' not found in zip", ex.message)
     }
 
@@ -176,7 +177,7 @@ class DfuZipParserTest {
 
         val entries = mapOf("manifest.json" to manifestJson.encodeToByteArray(), "app.dat" to byteArrayOf(0x01))
 
-        val ex = assertFailsWith<DfuException.InvalidPackage> { parseDfuZipEntries(entries) }
+        val ex = assertFailsWith<DfuException.InvalidPackage> { parseDfuZipEntries(entries, LogSink.Silent) }
         assertEquals("Firmware 'app.bin' not found in zip", ex.message)
     }
 
@@ -204,7 +205,7 @@ class DfuZipParserTest {
                 "sd.dat" to byteArrayOf(0x05),
             )
 
-        val packageResult = parseDfuZipEntries(entries)
+        val packageResult = parseDfuZipEntries(entries, LogSink.Silent)
 
         assertTrue(packageResult.firmware.contentEquals(byteArrayOf(0x01, 0x02)))
         assertTrue(packageResult.initPacket.contentEquals(byteArrayOf(0x03)))
@@ -277,6 +278,6 @@ class DfuZipParserTest {
 
     @Test
     fun applicationParserStillRefusesTheBootloaderPackage() {
-        assertFailsWith<DfuException.InvalidPackage> { parseDfuZipEntries(sdBlEntries(sdBlManifest)) }
+        assertFailsWith<DfuException.InvalidPackage> { parseDfuZipEntries(sdBlEntries(sdBlManifest), LogSink.Silent) }
     }
 }

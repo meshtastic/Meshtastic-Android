@@ -18,6 +18,7 @@ package org.meshtastic.feature.firmware.ota.dfu
 
 import kotlinx.coroutines.test.runTest
 import org.meshtastic.core.ble.BleConnectionState
+import org.meshtastic.sdk.LogSink
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -60,6 +61,7 @@ class DfuRetryStateTest {
         var sessions = 0
         val outcome =
             runDfuRetryLoop(
+                log = LogSink.Silent,
                 protocol = DfuProtocolKind.LEGACY,
                 budget = DfuAttemptBudget(LEGACY_SESSION_ATTEMPTS, LEGACY_SESSION_ATTEMPTS),
                 maxStaleResets = MAX_LEGACY_STALE_RESETS,
