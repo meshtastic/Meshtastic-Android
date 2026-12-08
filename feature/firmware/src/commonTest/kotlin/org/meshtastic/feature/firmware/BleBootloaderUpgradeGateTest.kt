@@ -193,7 +193,10 @@ class BleBootloaderUpgradeGateTest {
     fun identityMustNameTheBoardAndSoftDevice() {
         val zip = assertNotNull(bootloaderDfuZipFor(manifest, "rak4631", null))
 
-        requireBootloaderMatches(BootloaderIdentity("WisBlock RAK4631", "0.9.2-OTAFIX2.5 s140 6.1.1"), zip.toBootloaderTarget())
+        requireBootloaderMatches(
+            BootloaderIdentity("WisBlock RAK4631", "0.9.2-OTAFIX2.5 s140 6.1.1"),
+            zip.toBootloaderTarget(),
+        )
 
         val refused =
             listOf(
@@ -216,7 +219,10 @@ class BleBootloaderUpgradeGateTest {
         requireBootloaderMatches(BootloaderIdentity("WisBlock RAK4631", "2.6.2 s140 6.1.1"), tag.toBootloaderTarget())
         requireBootloaderMatches(BootloaderIdentity("WisMesh Tag", "2.6.2 s140 6.1.1"), tag.toBootloaderTarget())
         assertFailsWith<DfuException.BootloaderMismatch> {
-            requireBootloaderMatches(BootloaderIdentity("WisBlock RAK4631", "2.6.2 s140 7.3.0"), tag.toBootloaderTarget())
+            requireBootloaderMatches(
+                BootloaderIdentity("WisBlock RAK4631", "2.6.2 s140 7.3.0"),
+                tag.toBootloaderTarget(),
+            )
         }
         assertFailsWith<DfuException.BootloaderMismatch> {
             requireBootloaderMatches(BootloaderIdentity("T-Echo v1.0", "2.6.2 s140 6.1.1"), tag.toBootloaderTarget())
@@ -229,12 +235,21 @@ class BleBootloaderUpgradeGateTest {
         val solar = assertNotNull(bootloaderDfuZipFor(manifest, "seeed_solar_node", null))
 
         requireBootloaderMatches(BootloaderIdentity("XIAO nRF52840", "0.9.2 s140 7.3.0"), solar.toBootloaderTarget())
-        requireBootloaderMatches(BootloaderIdentity("SenseCAP Solar Node P1", "2.6.2 s140 7.3.0"), solar.toBootloaderTarget())
+        requireBootloaderMatches(
+            BootloaderIdentity("SenseCAP Solar Node P1", "2.6.2 s140 7.3.0"),
+            solar.toBootloaderTarget(),
+        )
         assertFailsWith<DfuException.BootloaderMismatch> {
-            requireBootloaderMatches(BootloaderIdentity("XIAO nRF52840", "0.9.2 s140 6.1.1"), solar.toBootloaderTarget())
+            requireBootloaderMatches(
+                BootloaderIdentity("XIAO nRF52840", "0.9.2 s140 6.1.1"),
+                solar.toBootloaderTarget(),
+            )
         }
         assertFailsWith<DfuException.BootloaderMismatch> {
-            requireBootloaderMatches(BootloaderIdentity("XIAO nRF52840 Sense", "0.9.2 s140 7.3.0"), solar.toBootloaderTarget())
+            requireBootloaderMatches(
+                BootloaderIdentity("XIAO nRF52840 Sense", "0.9.2 s140 7.3.0"),
+                solar.toBootloaderTarget(),
+            )
         }
     }
 
@@ -248,7 +263,10 @@ class BleBootloaderUpgradeGateTest {
                 requireBootloaderOutdated(BootloaderIdentity("WisBlock RAK4631", revision), zip.toBootloaderTarget())
             }
         }
-        requireBootloaderOutdated(BootloaderIdentity("WisBlock RAK4631", "0.9.2-OTAFIX2.5 s140 6.1.1"), zip.toBootloaderTarget())
+        requireBootloaderOutdated(
+            BootloaderIdentity("WisBlock RAK4631", "0.9.2-OTAFIX2.5 s140 6.1.1"),
+            zip.toBootloaderTarget(),
+        )
         requireBootloaderOutdated(BootloaderIdentity("WisBlock RAK4631", null), zip.toBootloaderTarget())
         // A Tag on the stock RAK4631 build moves to its own build whatever the stock version.
         requireBootloaderOutdated(BootloaderIdentity("WisBlock RAK4631", "2.6.0 s140 6.1.1"), tag.toBootloaderTarget())
@@ -267,7 +285,10 @@ class BleBootloaderUpgradeGateTest {
             UpdateFailure.BootloaderNotUpgraded("WisBlock RAK4631 2.6.0", "2.6.0"),
             postSwapFailure(BootloaderIdentity("WisBlock RAK4631", "2.6.0 s140 6.1.1"), tag.toBootloaderTarget()),
         )
-        assertEquals(UpdateFailure.BootloaderUnverified, postSwapFailure(BootloaderIdentity("WisMesh Tag", null), tag.toBootloaderTarget()))
+        assertEquals(
+            UpdateFailure.BootloaderUnverified,
+            postSwapFailure(BootloaderIdentity("WisMesh Tag", null), tag.toBootloaderTarget()),
+        )
         assertEquals(UpdateFailure.BootloaderUnverified, postSwapFailure(null, tag.toBootloaderTarget()))
     }
 

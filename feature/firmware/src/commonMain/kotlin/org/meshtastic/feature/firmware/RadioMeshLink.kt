@@ -19,7 +19,10 @@ package org.meshtastic.feature.firmware
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
-import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.flow
+import org.meshtastic.core.model.util.isOtaStatusNotification
 import org.meshtastic.core.repository.FirmwareUpdateStatusRepository
 import org.meshtastic.core.repository.NodeRepository
 import org.meshtastic.core.repository.RadioController
@@ -34,10 +37,15 @@ class RadioMeshLink(
     private val nodeRepository: NodeRepository,
     private val firmwareUpdateStatusRepository: FirmwareUpdateStatusRepository,
 ) : MeshLink {
-    override val notifications: StateFlow<ClientNotification?>
-        get() = radioController.clientNotification
-
-    override fun clearNotification() = radioController.clearClientNotification()
+    // The source is a StateFlow, which conflates equal values: clearing on subscription keeps a retry's identical
+    // answer visible, and clearing a consumed OTA status keeps it from lingering as a notification.
+    override val notifications: Flow<ClientNotification> = flow {
+        radioController.clearClientNotification()
+        radioController.clientNotification.filterNotNull().collect {
+            emit(it)
+            if (it.isOtaStatusNotification()) radioController.clearClientNotification()
+        }
+    }
 
     override suspend fun requestOtaReboot(mode: Int, hash: ByteArray?) {
         val myNodeNum = nodeRepository.myNodeInfo.value?.myNodeNum ?: return

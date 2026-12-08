@@ -24,7 +24,6 @@ internal actual fun createWifiOtaTransport(
     deviceIp: String,
     log: LogSink,
     ioDispatcher: CoroutineDispatcher,
-): UnifiedOtaProtocol =
-    throw UnsupportedOperationException("A browser cannot open the TCP socket Wi-Fi OTA needs")
+): UnifiedOtaProtocol = throw UnsupportedOperationException("A browser cannot open the TCP socket Wi-Fi OTA needs")
 
 internal actual suspend fun discoverWifiOtaDeviceOnLan(log: LogSink, ioDispatcher: CoroutineDispatcher): String? = null

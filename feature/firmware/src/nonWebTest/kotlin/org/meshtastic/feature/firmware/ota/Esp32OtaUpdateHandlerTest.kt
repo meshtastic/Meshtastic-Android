@@ -53,9 +53,9 @@ import kotlin.test.assertTrue
  * - Silent firmware → legacy fallback disconnects the mesh transport and proceeds toward OTA connection attempts.
  *
  * The firmware response is published from inside [FakeRadioController.requestRebootOta] via a deterministic test hook
- * ([FakeRadioController.onRequestRebootOta]). The handler clears stale notifications and captures the baseline BEFORE
- * invoking `requestRebootOta` (see `performUpdate`), so the hook always fires after those steps — no fixed-delay
- * sibling coroutine that can race the handler under slower host timing.
+ * ([FakeRadioController.onRequestRebootOta]). The handler subscribes to notifications BEFORE invoking
+ * `requestRebootOta` (see `performUpdate`), so the hook always fires after that step — no fixed-delay sibling coroutine
+ * that can race the handler under slower host timing.
  */
 class Esp32OtaUpdateHandlerTest {
 
@@ -116,7 +116,7 @@ class Esp32OtaUpdateHandlerTest {
         val fixture = PreflightFixture(handler = handler, radioController = radioController, states = states)
 
         // Deterministically publish the simulated firmware confirmation from inside requestRebootOta, which the
-        // handler invokes AFTER clearing stale notifications and capturing the baseline (see performUpdate). This
+        // handler invokes AFTER subscribing to notifications (see performUpdate). This
         // makes the notification arrive after those steps on every dispatcher — no fixed-delay sibling coroutine
         // that can fire too early (or too late) under slower host timing.
         confirmationMessage?.let { msg ->

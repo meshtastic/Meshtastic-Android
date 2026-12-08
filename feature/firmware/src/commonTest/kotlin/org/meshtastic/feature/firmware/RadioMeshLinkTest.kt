@@ -16,11 +16,14 @@
  */
 package org.meshtastic.feature.firmware
 
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.meshtastic.core.repository.FirmwareUpdateStatusRepository
 import org.meshtastic.core.testing.FakeNodeRepository
 import org.meshtastic.core.testing.FakeRadioController
 import org.meshtastic.core.testing.TestDataFactory
+import org.meshtastic.proto.ClientNotification
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -47,7 +50,8 @@ class RadioMeshLinkTest {
 
     @Test
     fun `an unknown node number sends no OTA request`() = runTest {
-        RadioMeshLink(radio, FakeNodeRepository(), FirmwareUpdateStatusRepository()).requestOtaReboot(mode = 1, hash = null)
+        RadioMeshLink(radio, FakeNodeRepository(), FirmwareUpdateStatusRepository())
+            .requestOtaReboot(mode = 1, hash = null)
 
         assertTrue(requests.isEmpty())
     }
@@ -68,4 +72,20 @@ class RadioMeshLinkTest {
         assertTrue(during)
         assertFalse(status.status.value.isAwaitingOtaStatus)
     }
+
+    @Test
+    fun `a retry sees an answer identical to the one the previous attempt received`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val answer = ClientNotification.Builder().also { it.message = "Rebooting to BLE OTA" }.build()
+            val link = RadioMeshLink(radio, FakeNodeRepository(), FirmwareUpdateStatusRepository())
+            radio.setClientNotification(answer)
+            val received = mutableListOf<ClientNotification>()
+
+            val collecting = launch { link.notifications.collect { received += it } }
+            assertTrue(received.isEmpty(), "a notification held before subscribing is not an answer")
+            radio.setClientNotification(answer)
+
+            assertEquals(listOf(answer), received)
+            collecting.cancel()
+        }
 }

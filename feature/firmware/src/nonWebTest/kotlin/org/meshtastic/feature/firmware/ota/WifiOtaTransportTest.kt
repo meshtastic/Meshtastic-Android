@@ -51,7 +51,13 @@ class WifiOtaTransportTest {
     @Test
     fun `connect succeeds when TCP socket is established`() = runTest {
         val server = TestTcpOtaServer.start()
-        val transport = WifiOtaTransport(deviceIpAddress = LOCALHOST, port = server.port, log = LogSink.Silent, ioDispatcher = Dispatchers.Default)
+        val transport =
+            WifiOtaTransport(
+                deviceIpAddress = LOCALHOST,
+                port = server.port,
+                log = LogSink.Silent,
+                ioDispatcher = Dispatchers.Default,
+            )
 
         try {
             val result = transport.connect()
@@ -70,7 +76,13 @@ class WifiOtaTransportTest {
         val port = server.port
         server.close()
 
-        val transport = WifiOtaTransport(deviceIpAddress = LOCALHOST, port = port, log = LogSink.Silent, ioDispatcher = Dispatchers.Default)
+        val transport =
+            WifiOtaTransport(
+                deviceIpAddress = LOCALHOST,
+                port = port,
+                log = LogSink.Silent,
+                ioDispatcher = Dispatchers.Default,
+            )
         try {
             val result = transport.connect()
 
@@ -218,7 +230,13 @@ class WifiOtaTransportTest {
 
     private suspend fun createConnectedTransport(): Triple<WifiOtaTransport, TestTcpOtaServer, TestTcpOtaConnection> {
         val server = TestTcpOtaServer.start()
-        val transport = WifiOtaTransport(deviceIpAddress = LOCALHOST, port = server.port, log = LogSink.Silent, ioDispatcher = Dispatchers.Default)
+        val transport =
+            WifiOtaTransport(
+                deviceIpAddress = LOCALHOST,
+                port = server.port,
+                log = LogSink.Silent,
+                ioDispatcher = Dispatchers.Default,
+            )
         val result = transport.connect()
         assertTrue(result.isSuccess, "connect() must succeed: ${result.exceptionOrNull()}")
         return Triple(transport, server, server.awaitConnection())

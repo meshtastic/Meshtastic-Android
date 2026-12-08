@@ -366,8 +366,7 @@ private suspend fun enterDfuMode(
     onEvent(UpdateEvent.EnablingDfu)
     meshLink.release()
     delay(timings.dfuSession.gattReleaseDelay)
-    val triggerTransport =
-        SecureDfuTransport(bleScanner, bleConnectionFactory, target, defaultDispatcher, log, timings)
+    val triggerTransport = SecureDfuTransport(bleScanner, bleConnectionFactory, target, defaultDispatcher, log, timings)
     try {
         triggerTransport
             .triggerButtonlessDfu()
