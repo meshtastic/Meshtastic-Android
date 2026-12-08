@@ -141,6 +141,8 @@
     <string name="are_you_sure">Вы уверены?</string>
     <string name="are_you_sure_change_default">Вы уверены, что хотите перейти на канал по умолчанию?</string>
     <string name="audio">Звук</string>
+    <string name="audio_bitrate_codec2_700">700 bps</string>
+    <string name="audio_bitrate_codec2_700b">700 bps (700B)</string>
     <string name="audio_config">Настройка звука</string>
     <string name="available_pins">Доступные контакты</string>
     <string name="back">Назад</string>
@@ -376,6 +378,7 @@
     <string name="connection_failed">Соединение не удалось</string>
     <string name="connection_failure_bluetooth_or_location_unavailable">Службы Bluetooth или геолокации отключены.</string>
     <string name="connection_failure_bluetooth_unavailable">Bluetooth выкл.</string>
+    <string name="connection_failure_connect_failed">Не удалось подключиться. Радио может использоваться другим приложением или устройством, слишком далеко или со старым сопряжением.</string>
     <string name="connection_failure_link_lost">Соединение прервано.</string>
     <string name="connection_failure_out_of_range">Радио не найдено. Убедись, что оно включено и находится в зоне действия.</string>
     <string name="connection_failure_unknown">Соединение не удалось.</string>
