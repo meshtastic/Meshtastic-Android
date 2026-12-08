@@ -28,6 +28,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class RadioMeshLinkTest {
@@ -86,6 +87,22 @@ class RadioMeshLinkTest {
             radio.setClientNotification(answer)
 
             assertEquals(listOf(answer), received)
+            collecting.cancel()
+        }
+
+    @Test
+    fun `an OTA status notification is cleared from the radio once it is delivered`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val link = RadioMeshLink(radio, FakeNodeRepository(), FirmwareUpdateStatusRepository())
+            val received = mutableListOf<ClientNotification>()
+            val collecting = launch { link.notifications.collect { received += it } }
+
+            radio.setClientNotification(
+                ClientNotification.Builder().also { it.message = "Rebooting to BLE OTA" }.build(),
+            )
+
+            assertEquals(1, received.size)
+            assertNull(radio.clientNotification.value)
             collecting.cancel()
         }
 }

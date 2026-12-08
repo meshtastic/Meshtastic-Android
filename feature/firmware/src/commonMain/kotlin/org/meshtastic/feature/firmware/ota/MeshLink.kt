@@ -31,8 +31,8 @@ interface MeshLink {
     suspend fun requestOtaReboot(mode: Int, hash: ByteArray?)
 
     /**
-     * Runs [block] while the host routes the radio's OTA status notifications to the update, so they are not shown as
-     * ordinary notifications. The host stops routing when [block] ends, however it ends.
+     * Runs [block] while the host sends the radio's OTA status notifications to the update instead of the UI, and stops
+     * when [block] ends, however it ends.
      */
     suspend fun <T> withOtaPreflight(block: suspend () -> T): T
 

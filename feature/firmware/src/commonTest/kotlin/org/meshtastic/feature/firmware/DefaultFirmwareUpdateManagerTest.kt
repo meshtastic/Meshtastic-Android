@@ -17,6 +17,7 @@
 package org.meshtastic.feature.firmware
 
 import dev.mokkery.MockMode
+import dev.mokkery.answering.calls
 import dev.mokkery.answering.returns
 import dev.mokkery.answering.throws
 import dev.mokkery.every
@@ -25,6 +26,7 @@ import dev.mokkery.matcher.any
 import dev.mokkery.mock
 import dev.mokkery.verify.VerifyMode
 import dev.mokkery.verifySuspend
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
@@ -41,11 +43,9 @@ import org.meshtastic.core.repository.FirmwareUpdateStatusRepository
 import org.meshtastic.core.repository.NodeRepository
 import org.meshtastic.core.repository.RadioController
 import org.meshtastic.core.repository.RadioPrefs
-import org.meshtastic.core.testing.FakeNodeRepository
-import org.meshtastic.core.testing.FakeRadioController
-import org.meshtastic.core.testing.TestDataFactory
 import org.meshtastic.feature.firmware.ota.DefaultEsp32OtaUpdateEnvironment
 import org.meshtastic.feature.firmware.ota.Esp32OtaUpdateHandler
+import org.meshtastic.feature.firmware.ota.MeshLink
 import org.meshtastic.feature.firmware.ota.dfu.SecureDfuHandler
 import org.meshtastic.sdk.LogSink
 import kotlin.test.Test
@@ -328,21 +328,60 @@ class DefaultFirmwareUpdateManagerTest {
     }
 
     @Test
-    fun `an ESP32 update marks the OTA update active only while its handler runs`() = runTest {
+    fun `an ESP32 update is active in its handler and idle while the image is obtained`() = runTest {
         val status = FirmwareUpdateStatusRepository()
-        val radio = FakeRadioController()
-        val duringRequest = mutableListOf<Boolean>()
-        radio.onRequestRebootOta = { _, _, _ ->
-            duringRequest += status.status.value.isOtaUpdateActive
-            error("stop here")
-        }
-        val nodes = FakeNodeRepository().apply { setMyNodeInfo(TestDataFactory.createMyNodeInfo(myNodeNum = 1)) }
+        val whileObtaining = mutableListOf<Boolean>()
+        val atHandlerEntry = mutableListOf<FirmwareUpdateStatus>()
+        everySuspend { fileHandler.importFromUri(any()) } calls
+            {
+                whileObtaining += status.status.value.isOtaUpdateActive
+                FirmwareArtifact(uri = CommonUri.parse("file:///tmp/firmware.bin"), isTemporary = true)
+            }
+        everySuspend { fileHandler.readBytes(any()) } returns byteArrayOf(1, 2, 3)
+
+        esp32Manager(status) { atHandlerEntry += status.status.value }
+            .startUpdate(FirmwareRelease(), esp32Hardware, "AA:BB:CC:DD:EE:FF", {}, CommonUri.parse("content://f.bin"))
+
+        assertEquals(listOf(false), whileObtaining)
+        assertEquals(listOf(FirmwareUpdateStatus(isOtaUpdateActive = true)), atHandlerEntry)
+        assertEquals(FirmwareUpdateStatus(), status.status.value)
+    }
+
+    @Test
+    fun `a cancelled ESP32 update clears the OTA update flag`() = runTest {
+        val status = FirmwareUpdateStatusRepository()
         everySuspend { fileHandler.importFromUri(any()) } returns
             FirmwareArtifact(uri = CommonUri.parse("file:///tmp/firmware.bin"), isTemporary = true)
         everySuspend { fileHandler.readBytes(any()) } returns byteArrayOf(1, 2, 3)
+        val manager = esp32Manager(status) { throw CancellationException("cancelled") }
+
+        assertFailsWith<CancellationException> {
+            manager.startUpdate(
+                FirmwareRelease(),
+                esp32Hardware,
+                "AA:BB:CC:DD:EE:FF",
+                {},
+                CommonUri.parse("content://f.bin"),
+            )
+        }
+
+        assertEquals(FirmwareUpdateStatus(), status.status.value)
+    }
+
+    private fun esp32Manager(
+        status: FirmwareUpdateStatusRepository,
+        atPreflight: suspend () -> Unit,
+    ): DefaultFirmwareUpdateManager {
+        val link =
+            object : MeshLink by RadioMeshLink(radioController, nodeRepository, status) {
+                override suspend fun <T> withOtaPreflight(block: suspend () -> T): T {
+                    atPreflight()
+                    error("preflight stopped")
+                }
+            }
         val handler =
             Esp32OtaUpdateHandler(
-                meshLink = RadioMeshLink(radio, nodes, status),
+                meshLink = link,
                 environment = DefaultEsp32OtaUpdateEnvironment(LogSink.Silent, Dispatchers.Default),
                 bleScanner = bleScanner,
                 bleConnectionFactory = bleConnectionFactory,
@@ -352,26 +391,14 @@ class DefaultFirmwareUpdateManagerTest {
             )
         val radioPrefs: RadioPrefs =
             mock(MockMode.autofill) { every { devAddr } returns MutableStateFlow("xAA:BB:CC:DD:EE:FF") }
-        val manager =
-            DefaultFirmwareUpdateManager(
-                radioPrefs = radioPrefs,
-                secureDfuHandler = secureDfuHandler,
-                usbUpdateHandler = usbUpdateHandler,
-                esp32OtaUpdateHandler = handler,
-                imageObtainer = FirmwareImageObtainer(firmwareRetriever, fileHandler, LogSink.Silent),
-                radioOperationLock = RadioOperationLock(),
-                firmwareUpdateStatusRepository = status,
-            )
-
-        manager.startUpdate(
-            FirmwareRelease(),
-            esp32Hardware,
-            "AA:BB:CC:DD:EE:FF",
-            {},
-            CommonUri.parse("content://firmware.bin"),
+        return DefaultFirmwareUpdateManager(
+            radioPrefs = radioPrefs,
+            secureDfuHandler = secureDfuHandler,
+            usbUpdateHandler = usbUpdateHandler,
+            esp32OtaUpdateHandler = handler,
+            imageObtainer = FirmwareImageObtainer(firmwareRetriever, fileHandler, LogSink.Silent),
+            radioOperationLock = RadioOperationLock(),
+            firmwareUpdateStatusRepository = status,
         )
-
-        assertEquals(listOf(true), duringRequest)
-        assertEquals(FirmwareUpdateStatus(), status.status.value)
     }
 }
