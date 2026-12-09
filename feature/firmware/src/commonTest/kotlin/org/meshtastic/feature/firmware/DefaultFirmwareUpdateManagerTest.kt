@@ -28,6 +28,7 @@ import dev.mokkery.verify.VerifyMode
 import dev.mokkery.verifySuspend
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flow
@@ -49,6 +50,7 @@ import org.meshtastic.core.testing.FakeRadioController
 import org.meshtastic.proto.AdminMessage
 import org.meshtastic.sdk.LogSink
 import org.meshtastic.sdk.firmwareupdate.FirmwareImage
+import org.meshtastic.sdk.firmwareupdate.FirmwareUpdater
 import org.meshtastic.sdk.firmwareupdate.MeshLink
 import org.meshtastic.sdk.firmwareupdate.UpdateEvent
 import org.meshtastic.sdk.firmwareupdate.UpdateFailure
@@ -64,7 +66,7 @@ import kotlin.test.assertTrue
  * and architecture (ESP32 vs nRF52), `getTarget()` returns the address, and a package that cannot be obtained never
  * reaches the device.
  *
- * The SDK updater is a [FirmwareUpdateRunner] fake that reports the events a test hands it.
+ * The SDK updater is a [FirmwareUpdater] fake that reports the events a test hands it.
  */
 class DefaultFirmwareUpdateManagerTest {
 
@@ -100,14 +102,14 @@ class DefaultFirmwareUpdateManagerTest {
 
     private fun createManager(
         address: String?,
-        runner: FirmwareUpdateRunner = FirmwareUpdateRunner { _, _, _ -> emptyFlow() },
+        runner: FirmwareUpdater = fakeUpdater { _, _, _ -> emptyFlow() },
         status: FirmwareUpdateStatusRepository = firmwareUpdateStatusRepository,
         link: MeshLink = meshLink,
     ): DefaultFirmwareUpdateManager {
         val radioPrefs: RadioPrefs = mock(MockMode.autofill) { every { devAddr } returns MutableStateFlow(address) }
         return DefaultFirmwareUpdateManager(
             radioPrefs = radioPrefs,
-            updateRunner = runner,
+            updater = runner,
             meshLink = link,
             usbUpdateHandler = usbUpdateHandler,
             imageObtainer = FirmwareImageObtainer(firmwareRetriever, fileHandler, LogSink.Silent),
@@ -332,7 +334,7 @@ class DefaultFirmwareUpdateManagerTest {
                 FirmwareArtifact(uri = CommonUri.parse("file:///tmp/firmware.bin"), isTemporary = true)
             }
         everySuspend { fileHandler.readBytes(any()) } returns byteArrayOf(1, 2, 3)
-        val runner = FirmwareUpdateRunner { _, _, _ -> flow { whileUpdating += status.status.value } }
+        val runner = fakeUpdater { _, _, _ -> flow { whileUpdating += status.status.value } }
 
         createManager("xAA:BB:CC:DD:EE:FF", runner, status)
             .startUpdate(FirmwareRelease(), esp32Hardware, "AA:BB:CC:DD:EE:FF", {}, CommonUri.parse("content://f.bin"))
@@ -346,7 +348,7 @@ class DefaultFirmwareUpdateManagerTest {
     fun `a cancelled ESP32 update clears the OTA update flag`() = runTest {
         val status = FirmwareUpdateStatusRepository()
         importedEsp32Image(byteArrayOf(1, 2, 3))
-        val runner = FirmwareUpdateRunner { _, _, _ -> flow { throw CancellationException("cancelled") } }
+        val runner = fakeUpdater { _, _, _ -> flow { throw CancellationException("cancelled") } }
         val manager = createManager("xAA:BB:CC:DD:EE:FF", runner, status)
 
         assertFailsWith<CancellationException> {
@@ -367,7 +369,7 @@ class DefaultFirmwareUpdateManagerTest {
         val status = FirmwareUpdateStatusRepository()
         importedEsp32Image(byteArrayOf(1, 2, 3))
         var awaitingAfterRequest = false
-        val runner = FirmwareUpdateRunner { _, _, mesh ->
+        val runner = fakeUpdater { _, _, mesh ->
             flow {
                 mesh.requestOta(AdminMessage.OTAEvent.Builder().build())
                 awaitingAfterRequest = status.status.value.isAwaitingOtaStatus
@@ -398,7 +400,7 @@ class DefaultFirmwareUpdateManagerTest {
         importedEsp32Image(bytes)
         var received: FirmwareImage? = null
         var receivedAddress: String? = null
-        val runner = FirmwareUpdateRunner { image, address, _ ->
+        val runner = fakeUpdater { image, address, _ ->
             received = image
             receivedAddress = address
             flowOf(UpdateEvent.Completed(lowSpeed = false))
@@ -419,3 +421,9 @@ class DefaultFirmwareUpdateManagerTest {
         assertIs<FirmwareUpdateState.Success>(states.last())
     }
 }
+
+private fun fakeUpdater(block: (FirmwareImage, String, MeshLink) -> Flow<UpdateEvent>): FirmwareUpdater =
+    object : FirmwareUpdater {
+        override fun update(image: FirmwareImage, address: String, mesh: MeshLink): Flow<UpdateEvent> =
+            block(image, address, mesh)
+    }

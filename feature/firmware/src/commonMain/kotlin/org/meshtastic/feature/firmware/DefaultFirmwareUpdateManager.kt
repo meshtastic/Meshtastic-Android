@@ -30,6 +30,7 @@ import org.meshtastic.core.repository.isBle
 import org.meshtastic.core.repository.isSerial
 import org.meshtastic.core.repository.isTcp
 import org.meshtastic.sdk.firmwareupdate.FirmwareImage
+import org.meshtastic.sdk.firmwareupdate.FirmwareUpdater
 import org.meshtastic.sdk.firmwareupdate.MeshLink
 import org.meshtastic.sdk.firmwareupdate.UpdateEvent
 
@@ -45,14 +46,14 @@ internal enum class FirmwareUpdateRoute {
  * architecture.
  *
  * The BLE routes take a prepared [FirmwareImage] from [FirmwareImageObtainer], run it through the SDK's updater
- * ([FirmwareUpdateRunner]) and map its [UpdateEvent]s through an [UpdateStateMapper]; the returned artifact is the
+ * ([FirmwareUpdater]) and map its [UpdateEvent]s through an [UpdateStateMapper]; the returned artifact is the
  * downloaded file the caller deletes.
  */
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
 class DefaultFirmwareUpdateManager(
     private val radioPrefs: RadioPrefs,
-    private val updateRunner: FirmwareUpdateRunner,
+    private val updater: FirmwareUpdater,
     private val meshLink: MeshLink,
     private val usbUpdateHandler: UsbUpdateHandler,
     private val imageObtainer: FirmwareImageObtainer,
@@ -140,7 +141,7 @@ class DefaultFirmwareUpdateManager(
 
     private suspend fun runUpdate(image: FirmwareImage, address: String, updateState: (FirmwareUpdateState) -> Unit) {
         val mapper = UpdateStateMapper(updateState)
-        updateRunner.update(image, address, meshLink).collect(mapper::onEvent)
+        updater.update(image, address, meshLink).collect(mapper::onEvent)
     }
 
     internal fun route(hardware: DeviceHardware): FirmwareUpdateRoute = when {
