@@ -48,8 +48,8 @@ class DeviceListEntryTest {
 
     @Test
     fun tcp_entry_displays_host_and_port_unchanged() {
-        val entry = DeviceListEntry.Tcp(name = "n", fullAddress = "t192.168.1.20:4403")
+        val entry = DeviceListEntry.Tcp(name = "n", fullAddress = "tnode-1.local:4403")
 
-        assertEquals("192.168.1.20:4403", entry.displayAddress)
+        assertEquals("node-1.local:4403", entry.displayAddress)
     }
 }
