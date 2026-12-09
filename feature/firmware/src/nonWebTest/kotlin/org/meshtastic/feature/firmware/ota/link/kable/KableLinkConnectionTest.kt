@@ -18,6 +18,7 @@ package org.meshtastic.feature.firmware.ota.link.kable
 
 import com.juul.kable.Advertisement
 import com.juul.kable.NotConnectedException
+import com.juul.kable.WriteType
 import dev.mokkery.MockMode
 import dev.mokkery.mock
 import kotlinx.coroutines.awaitCancellation
@@ -28,6 +29,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.meshtastic.feature.firmware.ota.link.LinkState
+import org.meshtastic.feature.firmware.ota.link.LinkWriteType
 import org.meshtastic.sdk.LogSink
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -149,5 +151,20 @@ class KableLinkConnectionTest {
             org.meshtastic.feature.firmware.ota.link.LinkFailureKind.LinkLost,
             connection.classifyFailure(failure),
         )
+    }
+
+    @Test
+    fun `write types reach Kable as the engine stated them`() = runTest {
+        val peripheral = FakePeripheral()
+        val connection = connectionTo(peripheral)
+        connection.connectAndAwait(address, 5.seconds)
+        val characteristic = Uuid.parse("00001532-1212-EFDE-1523-785FEABCD123")
+
+        connection.profile(serviceUuid) { service ->
+            service.write(characteristic, byteArrayOf(1), LinkWriteType.WITHOUT_RESPONSE)
+            service.write(characteristic, byteArrayOf(2), LinkWriteType.WITH_RESPONSE)
+        }
+
+        assertEquals(listOf(WriteType.WithoutResponse, WriteType.WithResponse), peripheral.writes)
     }
 }

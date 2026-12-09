@@ -30,8 +30,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
-import org.meshtastic.core.ble.BleConnectionFactory
-import org.meshtastic.core.ble.BleScanner
 import org.meshtastic.core.common.state.RadioOperationLock
 import org.meshtastic.core.common.util.CommonUri
 import org.meshtastic.core.di.CoroutineDispatchers
@@ -43,11 +41,11 @@ import org.meshtastic.core.repository.FirmwareUpdateStatusRepository
 import org.meshtastic.core.repository.NodeRepository
 import org.meshtastic.core.repository.RadioController
 import org.meshtastic.core.repository.RadioPrefs
-import org.meshtastic.feature.firmware.link.CoreBleFirmwareLink
 import org.meshtastic.feature.firmware.ota.DefaultEsp32OtaUpdateEnvironment
 import org.meshtastic.feature.firmware.ota.Esp32OtaUpdateHandler
 import org.meshtastic.feature.firmware.ota.MeshLink
 import org.meshtastic.feature.firmware.ota.dfu.SecureDfuHandler
+import org.meshtastic.feature.firmware.ota.link.FakeFirmwareLink
 import org.meshtastic.sdk.LogSink
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -77,8 +75,6 @@ class DefaultFirmwareUpdateManagerTest {
     private val fileHandler: FirmwareFileHandler = mock(MockMode.autofill)
     private val radioController: RadioController = mock(MockMode.autofill)
     private val nodeRepository: NodeRepository = mock(MockMode.autofill)
-    private val bleScanner: BleScanner = mock(MockMode.autofill)
-    private val bleConnectionFactory: BleConnectionFactory = mock(MockMode.autofill)
     private val firmwareRetriever = FirmwareRetriever(fileHandler)
     private val firmwareUpdateStatusRepository = FirmwareUpdateStatusRepository()
     private val dispatchers =
@@ -91,7 +87,7 @@ class DefaultFirmwareUpdateManagerTest {
     private val secureDfuHandler =
         SecureDfuHandler(
             meshLink = RadioMeshLink(radioController, nodeRepository, firmwareUpdateStatusRepository),
-            link = CoreBleFirmwareLink(bleScanner, bleConnectionFactory),
+            link = FakeFirmwareLink(),
             ioDispatcher = Dispatchers.Default,
             defaultDispatcher = dispatchers.default,
             log = LogSink.Silent,
@@ -108,7 +104,7 @@ class DefaultFirmwareUpdateManagerTest {
         Esp32OtaUpdateHandler(
             meshLink = RadioMeshLink(radioController, nodeRepository, firmwareUpdateStatusRepository),
             environment = DefaultEsp32OtaUpdateEnvironment(LogSink.Silent, Dispatchers.Default),
-            link = CoreBleFirmwareLink(bleScanner, bleConnectionFactory),
+            link = FakeFirmwareLink(),
             ioDispatcher = Dispatchers.Default,
             defaultDispatcher = dispatchers.default,
             log = LogSink.Silent,
@@ -382,7 +378,7 @@ class DefaultFirmwareUpdateManagerTest {
             Esp32OtaUpdateHandler(
                 meshLink = link,
                 environment = DefaultEsp32OtaUpdateEnvironment(LogSink.Silent, Dispatchers.Default),
-                link = CoreBleFirmwareLink(bleScanner, bleConnectionFactory),
+                link = FakeFirmwareLink(),
                 ioDispatcher = Dispatchers.Default,
                 defaultDispatcher = dispatchers.default,
                 log = LogSink.Silent,

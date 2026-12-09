@@ -68,10 +68,6 @@ kotlin {
             implementation(libs.usb.serial.android)
         }
 
-        // Transport tests throw the link-loss exception KableBleConnection raises; :core:ble keeps Kable
-        // `implementation`.
-        commonTest.dependencies { implementation(libs.kable.core) }
-
         // performUsbUpdate resolves compose-resources strings, whose desktop implementation needs
         // the skiko-awt runtime to read the system theme.
         jvmTest.dependencies {

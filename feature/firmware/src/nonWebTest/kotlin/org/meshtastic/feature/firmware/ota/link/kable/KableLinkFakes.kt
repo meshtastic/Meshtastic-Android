@@ -72,7 +72,11 @@ internal class FakePeripheral(private var failConnects: Int = 0) : Peripheral {
 
     override suspend fun read(characteristic: Characteristic): ByteArray = ByteArray(0)
 
-    override suspend fun write(characteristic: Characteristic, data: ByteArray, writeType: WriteType) = Unit
+    val writes = mutableListOf<WriteType>()
+
+    override suspend fun write(characteristic: Characteristic, data: ByteArray, writeType: WriteType) {
+        writes += writeType
+    }
 
     override suspend fun read(descriptor: Descriptor): ByteArray = ByteArray(0)
 
