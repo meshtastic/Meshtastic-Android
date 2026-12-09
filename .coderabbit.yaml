@@ -1,64 +1,26 @@
 # yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
-# CodeRabbit config — see https://docs.coderabbit.ai/getting-started/yaml-configuration
-language: en-US
-
+inheritance: true
 reviews:
-  # chill = fewer nitpicks. CI already gates detekt/spotless/tests, and the
-  # maintainers are experienced — we want CodeRabbit for substance, not lint noise.
-  profile: chill
-  high_level_summary: true
-  poem: false
-  # Keep the walkthrough to the summary and the changed files. Skipped, rate-limited and
-  # completed reviews still show in the `CodeRabbit` check run.
-  review_status: false
-  sequence_diagrams: false
-  related_prs: false
-  related_issues: false
-  suggested_labels: false
-  suggested_reviewers: false
-  estimate_code_review_effort: false
-  in_progress_fortune: false
-  enable_prompt_for_ai_agents: false
-  # Don't burn reviews on WIP. This repo opens lots of draft PRs; review on "ready".
-  # Skip Renovate dependency updates — CI gates dependencies; we review for substance, not every bump.
   auto_review:
-    enabled: true
-    drafts: false
-    # Review each push incrementally. With this off, a push got no review at all and the
-    # only way to re-review was `@coderabbitai full review`, which re-reads the whole diff
-    # and surfaces new findings on unchanged lines every round.
-    auto_incremental_review: true
-    # Never pause on our own. The default (5) stops automatic review after five
-    # reviewed commits and says so only inside the pinned summary comment — the
-    # check still goes green — so a long PR silently stops being reviewed.
+    # The default pauses after 5 reviewed commits and only says so in the summary comment.
     auto_pause_after_reviewed_commits: 0
     ignore_usernames:
-      - renovate
-      - renovate[bot]
       - github-actions
-      - github-actions[bot]
-    # Workflow-authored PRs open under a maintainer's PAT (`.github/actions/bot-pr`),
-    # so only their titles identify them.
+    # Bot PRs open under a maintainer's PAT, so only their titles identify them.
     ignore_title_keywords:
       - "chore: Scheduled updates"
       - "docs: update CHANGELOG.md"
       - "docs: release CHANGELOG.md for v"
       - "chore(store): refresh the committed screenshots"
       - "chore: bump VERSION_NAME_BASE"
-  # Stop reviewing once a PR is closed.
-  abort_on_close: true
-
   path_filters:
-    # Generated / huge / non-source — don't review, just noise + token burn.
     - "!**/build/**"
     - "!**/*.png"
     - "!**/*.webp"
     - "!**/firmware_releases.json"
     - "!**/emoji-data.json"
     - "!**/flatpak-sources.json"
-    # Crowdin-managed translations — owned upstream, not hand-edited here.
-    # Fixes belong in Crowdin; a local edit is overwritten on the next sync.
-    # The character classes skip every locale but en / en-US.
+    # Crowdin owns translations; the character classes skip every locale but en / en-US.
     - "!**/values-*/strings.xml"
     - "!**/values-*/schema_strings.xml"
     - "!docs/[a-df-z]*/user/**"
@@ -67,12 +29,9 @@ reviews:
     - "!docs/e[a-mo-z]*/index.md"
     - "!fastlane/metadata/android/[a-df-z]*/**"
     - "!fastlane/metadata/android/e[a-mo-z]*/**"
-    # Spec Kit scaffolding — vendored tooling, not hand-maintained here.
     - "!.specify/**"
 
   path_instructions:
-    # Global review contract. Everything below this entry is area-specific detail;
-    # this is what "a finding" means in this repo at all.
     - path: "**"
       instructions: >-
         Report problems only. Every comment must name a concrete defect with evidence in the diff.
@@ -217,41 +176,16 @@ reviews:
         changes that alter variant/flavor wiring, drop a keep rule, or make a task's inputs/outputs
         untracked (which silently disables caching and up-to-date checks).
 
-  # Every CodeRabbit tool is enabled by default, so this block only ever needs to
-  # turn things OFF or configure them. detekt is off because CI owns it (Zero Lint
-  # Tolerance gate) and duplicate comments were the noise we removed. The scanners
-  # CI doesn't run — gitleaks, shellcheck, actionlint, zizmor, semgrep, trivy,
-  # presidio (PII), buf (protobuf) — are already on by default; don't re-list them.
+  # Tools are on by default; detekt is off because CI already gates it.
   tools:
     detekt:
       enabled: false
-    # Custom AST rules mechanically enforce the recurring defect classes that prose
-    # can't. See .coderabbit/ast-grep-rules/ and .skills/code-review/SKILL.md.
-    # essential_rules stays on (default) — these are additive.
     ast-grep:
       rule_dirs:
         - ".coderabbit/ast-grep-rules"
 
-  # Auto-generated docstrings/tests/autofix are noisy for a repo with strict
-  # human-authored KDoc and KMP-aware tests; leave finishing touches off.
-  finishing_touches:
-    docstrings:
-      enabled: false
-    unit_tests:
-      enabled: false
-
-  # No KDoc-coverage mandate in this repo; the default warning-at-80% check
-  # would nag every PR. PR titles are already linted by CI
-  # (.github/workflows/pull-request-target.yml), so no title check here either.
   pre_merge_checks:
-    docstrings:
-      mode: "off"
-    # Defect classes that survive review-by-prose because they are about what is
-    # ABSENT from a diff — a sibling call site left unfixed, a test that would still
-    # pass with the fix reverted, a regression nobody covered, a behaviour quietly
-    # dropped while code moved files. A per-file reviewer never sees these; a
-    # whole-PR check does. Warning, not error: all four are judgment calls and a
-    # false positive must not block a merge.
+    # Whole-PR checks for what a diff leaves out; warning, since each is a judgment call.
     custom_checks:
       - name: "Sibling call sites and presence semantics"
         mode: "warning"
@@ -350,29 +284,14 @@ reviews:
           good opportunity to fix during this refactor" so the author can decide on scope. Do not flag
           a move that the diff shows to be genuinely mechanical.
 
-chat:
-  # Answer only when tagged, so a plain reply on a thread does not draw a review of its own.
-  # Tag @coderabbitai on a decline whose reason should become a learning.
-  auto_reply: false
-
 knowledge_base:
-  # Learnings are how a confirmed finding stops recurring on the next PR. Pin the
-  # scope to this repo: the default `auto` already resolves to `local` for public
-  # repos, but being explicit keeps it from shifting if visibility ever changes.
+  # Pinned so the scope doesn't follow the repo's visibility.
   learnings:
     scope: local
-  # Feed CodeRabbit the same guidance human/AI contributors follow, including
-  # the repo-specific .skills/ modules and Copilot path instructions it
-  # wouldn't pick up by default.
+  # Added to CodeRabbit's default guideline files (AGENTS.md, CLAUDE.md, Copilot instructions).
   code_guidelines:
-    enabled: true
     filePatterns:
-      - "AGENTS.md"
-      - "CLAUDE.md"
       - ".skills/**/SKILL.md"
-      - ".github/copilot-instructions.md"
-      - ".github/instructions/*.instructions.md"
-  # Repos this app has a contract with. Flag only a change here that breaks or ignores one.
   linked_repositories:
     - repository: meshtastic/protobufs
       instructions: >-
