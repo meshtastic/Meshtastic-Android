@@ -16,6 +16,7 @@
  */
 package org.meshtastic.feature.connections.model
 
+import org.meshtastic.core.ble.addressOnlyBleDevice
 import org.meshtastic.core.model.InterfaceId
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -33,5 +34,22 @@ class DeviceListEntryTest {
         val entry = DeviceListEntry.Replay(name = "Test")
 
         assertEquals(InterfaceId.REPLAY.id.toString(), entry.fullAddress)
+    }
+
+    @Test
+    fun ble_entry_displays_colon_mac_for_bluez_path_but_connects_by_raw_identifier() {
+        val raw = """{"path":"/org/bluez/hci0/dev_ED_D2_65_9A_10_F7"}"""
+        val entry = DeviceListEntry.Ble(addressOnlyBleDevice(raw))
+
+        assertEquals("ED:D2:65:9A:10:F7", entry.displayAddress)
+        assertEquals("unnamed-ED:D2:65:9A:10:F7", entry.name)
+        assertEquals("x" + raw, entry.fullAddress)
+    }
+
+    @Test
+    fun tcp_entry_displays_host_and_port_unchanged() {
+        val entry = DeviceListEntry.Tcp(name = "n", fullAddress = "tnode-1.local:4403")
+
+        assertEquals("node-1.local:4403", entry.displayAddress)
     }
 }

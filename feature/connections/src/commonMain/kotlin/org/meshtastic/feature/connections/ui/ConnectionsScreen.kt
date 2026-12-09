@@ -1067,7 +1067,7 @@ private fun ConnectingDeviceContent(
     // Use the entry name if found in scan lists, otherwise fall back to the persisted name
     // from the last successful selection, and only show "Unknown Device" as a last resort.
     val name = selectedEntry?.name ?: persistedDeviceName ?: stringResource(Res.string.unknown_device)
-    val address = selectedEntry?.address ?: selectedDevice
+    val address = selectedEntry?.displayAddress ?: selectedDevice
 
     ConnectingDeviceInfo(
         deviceName = name,
