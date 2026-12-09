@@ -16,7 +16,6 @@
  */
 package org.meshtastic.feature.firmware.ota
 
-import co.touchlab.kermit.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
@@ -46,9 +45,11 @@ import org.meshtastic.core.ble.BleWriteType
 import org.meshtastic.core.ble.MeshtasticBleConstants.OTA_NOTIFY_CHARACTERISTIC
 import org.meshtastic.core.ble.MeshtasticBleConstants.OTA_SERVICE_UUID
 import org.meshtastic.core.ble.MeshtasticBleConstants.OTA_WRITE_CHARACTERISTIC
-import org.meshtastic.core.common.util.safeCatching
+import org.meshtastic.sdk.LogSink
 import kotlin.concurrent.Volatile
 import kotlin.time.Duration
+
+private const val TAG = "BleOtaTransport"
 
 /** BLE transport implementation for ESP32 Unified OTA protocol using Kable. */
 class BleOtaTransport(
@@ -56,6 +57,7 @@ class BleOtaTransport(
     connectionFactory: BleConnectionFactory,
     private val address: String,
     dispatcher: CoroutineDispatcher,
+    private val log: LogSink,
     private val timings: FirmwareUpdateTimings = FirmwareUpdateTimings(),
 ) : UnifiedOtaProtocol {
     private val otaTimings = timings.bleOta
@@ -82,10 +84,11 @@ class BleOtaTransport(
     private suspend fun scanForOtaDevice(): BleDevice? {
         val otaAddress = calculateMacPlusOne(address)
         val targetAddresses = setOf(address, otaAddress)
-        Logger.i { "BLE OTA: Will match target OTA device addresses" }
+        log.i(TAG) { "BLE OTA: Will match target OTA device addresses" }
 
         return scanForBleDevice(
             scanner = scanner,
+            log = log,
             tag = "BLE OTA",
             serviceUuid = OTA_SERVICE_UUID,
             timings = timings.scan,
@@ -95,7 +98,7 @@ class BleOtaTransport(
     }
 
     @Suppress("MagicNumber", "LongMethod")
-    override suspend fun connect(): Result<Unit> = safeCatching {
+    override suspend fun connect(): Result<Unit> = otaCatching {
         otaService = null
         notificationJob?.cancel()
         notificationJob = null
@@ -106,10 +109,10 @@ class BleOtaTransport(
         val connectResponseChannel = Channel<String>(Channel.UNLIMITED)
         responseChannel = connectResponseChannel
 
-        Logger.i { "BLE OTA: Waiting ${otaTimings.rebootDelay} for device to reboot into OTA mode..." }
+        log.i(TAG) { "BLE OTA: Waiting ${otaTimings.rebootDelay} for device to reboot into OTA mode..." }
         delay(otaTimings.rebootDelay)
 
-        Logger.i { "BLE OTA: Connecting to OTA device using Kable..." }
+        log.i(TAG) { "BLE OTA: Connecting to OTA device using Kable..." }
 
         val device =
             scanForOtaDevice()
@@ -120,7 +123,7 @@ class BleOtaTransport(
         connectionStateJob =
             bleConnection.connectionState
                 .onEach { state ->
-                    Logger.d { "BLE OTA: Connection state changed to $state" }
+                    log.d(TAG) { "BLE OTA: Connection state changed to $state" }
                     isConnected = state is BleConnectionState.Connected
                 }
                 .launchIn(transportScope)
@@ -128,31 +131,31 @@ class BleOtaTransport(
         try {
             val finalState = bleConnection.connectAndAwait(device, otaTimings.connectionTimeout)
             if (finalState is BleConnectionState.Disconnected) {
-                Logger.w { "BLE OTA: Failed to connect to OTA device (state=$finalState)" }
+                log.w(TAG) { "BLE OTA: Failed to connect to OTA device (state=$finalState)" }
                 throw OtaProtocolException.ConnectionFailed("Failed to connect to OTA device")
             }
         } catch (@Suppress("SwallowedException") e: kotlinx.coroutines.TimeoutCancellationException) {
             currentCoroutineContext().ensureActive()
-            Logger.w { "BLE OTA: Timed out waiting to connect to OTA device. Error: ${e.message}" }
+            log.w(TAG) { "BLE OTA: Timed out waiting to connect to OTA device. Error: ${e.message}" }
             throw OtaProtocolException.Timeout("Timed out connecting to OTA device")
         }
 
         val cacheInvalidated = bleConnection.invalidateServiceCache()
-        Logger.d { "BLE OTA: GATT cache invalidation requested: $cacheInvalidated" }
+        log.d(TAG) { "BLE OTA: GATT cache invalidation requested: $cacheInvalidated" }
         if (cacheInvalidated) {
-            Logger.i { "BLE OTA: Invalidated stale GATT service cache before OTA discovery" }
+            log.i(TAG) { "BLE OTA: Invalidated stale GATT service cache before OTA discovery" }
         } else {
-            Logger.d { "BLE OTA: GATT cache invalidation not available; proceeding with existing service cache" }
+            log.d(TAG) { "BLE OTA: GATT cache invalidation not available; proceeding with existing service cache" }
         }
 
-        Logger.i { "BLE OTA: Connected to OTA device, discovering services..." }
+        log.i(TAG) { "BLE OTA: Connected to OTA device, discovering services..." }
 
         try {
             discoverAndPrepareOtaService(device, connectResponseChannel, cacheInvalidated)
         } catch (e: TimeoutCancellationException) {
             otaService = null
             currentCoroutineContext().ensureActive()
-            Logger.w { "BLE OTA: Timed out waiting for OTA service discovery. Error: ${e.message}" }
+            log.w(TAG) { "BLE OTA: Timed out waiting for OTA service discovery. Error: ${e.message}" }
             throw OtaProtocolException.Timeout("Timed out waiting for BLE OTA service discovery")
         } catch (e: OtaProtocolException) {
             otaService = null
@@ -162,7 +165,7 @@ class BleOtaTransport(
             throw e
         } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
             otaService = null
-            Logger.w(e) { "BLE OTA: Failed to prepare OTA service" }
+            log.w(TAG, e) { "BLE OTA: Failed to prepare OTA service" }
             throw OtaProtocolException.ConnectionFailed("Failed to prepare BLE OTA service", e)
         }
     }
@@ -178,27 +181,27 @@ class BleOtaTransport(
                 service.requireOtaCharacteristics()
 
                 val maxLen = bleConnection.maximumWriteValueLength(BleWriteType.WITHOUT_RESPONSE)
-                Logger.i { "BLE OTA: Service ready. Max write value length: $maxLen bytes" }
+                log.i(TAG) { "BLE OTA: Service ready. Max write value length: $maxLen bytes" }
 
                 val notificationsReady = CompletableDeferred<Unit>()
                 notificationJob =
                     launch(start = CoroutineStart.UNDISPATCHED) {
                         service
                             .observe(txChar) {
-                                Logger.d { "BLE OTA: TX characteristic subscribed" }
+                                log.d(TAG) { "BLE OTA: TX characteristic subscribed" }
                                 notificationsReady.complete(Unit)
                             }
                             .onEach { notifyBytes ->
                                 try {
                                     val response = notifyBytes.decodeToString()
-                                    Logger.d { "BLE OTA: Received response: $response" }
+                                    log.d(TAG) { "BLE OTA: Received response: $response" }
                                     connectResponseChannel.trySend(response)
                                 } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-                                    Logger.e(e) { "BLE OTA: Failed to decode response bytes" }
+                                    log.e(TAG, e) { "BLE OTA: Failed to decode response bytes" }
                                 }
                             }
                             .catch { e ->
-                                Logger.e(e) { "BLE OTA: Error in TX characteristic notification flow" }
+                                log.e(TAG, e) { "BLE OTA: Error in TX characteristic notification flow" }
                                 if (!notificationsReady.isCompleted) {
                                     notificationsReady.completeExceptionally(e)
                                 }
@@ -209,15 +212,15 @@ class BleOtaTransport(
 
                 val confirmed = withTimeoutOrNull(otaTimings.subscriptionSettle) { notificationsReady.await() } != null
                 if (confirmed) {
-                    Logger.i { "BLE OTA: TX notifications subscribed" }
+                    log.i(TAG) { "BLE OTA: TX notifications subscribed" }
                 } else {
-                    Logger.w {
+                    log.w(TAG) {
                         "BLE OTA: TX notification subscription not confirmed after ${otaTimings.subscriptionSettle}" +
                             "; continuing with bounded settle fallback"
                     }
                 }
                 otaService = service
-                Logger.i { "BLE OTA: Service discovered and ready" }
+                log.i(TAG) { "BLE OTA: Service discovered and ready" }
             }
         }
 
@@ -225,7 +228,7 @@ class BleOtaTransport(
             prepareProfile()
         } catch (e: OtaProtocolException.ConnectionFailed) {
             if (!cacheInvalidated) throw e
-            Logger.i {
+            log.i(TAG) {
                 "BLE OTA: OTA characteristics missing after cache refresh; reconnecting to force service rediscovery"
             }
             notificationJob?.cancel()
@@ -237,7 +240,7 @@ class BleOtaTransport(
             if (reconnectState is BleConnectionState.Disconnected) {
                 throw OtaProtocolException.ConnectionFailed("Failed to reconnect to OTA device after cache refresh")
             }
-            Logger.i { "BLE OTA: Reconnected after cache refresh for OTA service rediscovery" }
+            log.i(TAG) { "BLE OTA: Reconnected after cache refresh for OTA service rediscovery" }
             prepareProfile()
         }
     }
@@ -246,7 +249,7 @@ class BleOtaTransport(
         sizeBytes: Long,
         sha256Hash: String,
         onHandshakeStatus: suspend (OtaHandshakeStatus) -> Unit,
-    ): Result<Unit> = safeCatching {
+    ): Result<Unit> = otaCatching {
         val command = OtaCommand.StartOta(sizeBytes, sha256Hash)
         sendCommand(command)
 
@@ -260,7 +263,7 @@ class BleOtaTransport(
                 is OtaResponse.Ok -> handshakeComplete = true
 
                 is OtaResponse.Erasing -> {
-                    Logger.i { "BLE OTA: Device erasing flash..." }
+                    log.i(TAG) { "BLE OTA: Device erasing flash..." }
                     onHandshakeStatus(OtaHandshakeStatus.Erasing)
                 }
 
@@ -271,7 +274,7 @@ class BleOtaTransport(
                     throw OtaProtocolException.CommandFailed(command, parsed)
                 }
 
-                else -> Logger.w { "BLE OTA: Unexpected handshake response: $parsed" }
+                else -> log.w(TAG) { "BLE OTA: Unexpected handshake response: $parsed" }
             }
         }
     }
@@ -295,7 +298,7 @@ class BleOtaTransport(
         data: ByteArray,
         chunkSize: Int,
         onProgress: suspend (Float) -> Unit,
-    ): Result<Unit> = safeCatching {
+    ): Result<Unit> = otaCatching {
         val totalBytes = data.size
         if (totalBytes == 0) {
             // Fail now: an empty image would otherwise skip the loop and then wait out the full
@@ -328,7 +331,7 @@ class BleOtaTransport(
                     if (isLastChunk) {
                         sentBytes += currentChunkSize
                         onProgress(1.0f)
-                        return@safeCatching Unit
+                        return@otaCatching Unit
                     } else {
                         // The device sends OK only once the full image is received; an OK before the final chunk
                         // means its size accounting disagrees with ours — fail closed rather than treat it as an ACK.

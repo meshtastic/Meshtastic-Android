@@ -38,6 +38,7 @@ kotlin {
             implementation(projects.core.network)
             implementation(projects.core.repository)
             implementation(libs.meshtastic.protobufs)
+            implementation(libs.meshtastic.sdk.core)
             implementation(projects.core.resources)
             implementation(projects.core.ui)
 

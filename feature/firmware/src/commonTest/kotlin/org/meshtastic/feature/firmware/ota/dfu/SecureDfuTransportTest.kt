@@ -34,6 +34,7 @@ import org.meshtastic.core.testing.FakeBleDevice
 import org.meshtastic.core.testing.FakeBleScanner
 import org.meshtastic.core.testing.FakeBleService
 import org.meshtastic.core.testing.FakeBleWrite
+import org.meshtastic.sdk.LogSink
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -61,6 +62,7 @@ class SecureDfuTransportTest {
                 connectionFactory = FakeBleConnectionFactory(connection),
                 address = address,
                 dispatcher = kotlinx.coroutines.Dispatchers.Unconfined,
+                log = LogSink.Silent,
             )
 
         scanner.emitDevice(FakeBleDevice(address))
@@ -88,6 +90,7 @@ class SecureDfuTransportTest {
                 connectionFactory = FakeBleConnectionFactory(connection),
                 address = address,
                 dispatcher = kotlinx.coroutines.Dispatchers.Unconfined,
+                log = LogSink.Silent,
             )
 
         scanner.emitDevice(FakeBleDevice(address))
@@ -117,6 +120,7 @@ class SecureDfuTransportTest {
                 connectionFactory = FakeBleConnectionFactory(connection),
                 address = address,
                 dispatcher = kotlinx.coroutines.Dispatchers.Unconfined,
+                log = LogSink.Silent,
             )
 
         transport.close()
@@ -134,6 +138,7 @@ class SecureDfuTransportTest {
                 connectionFactory = FakeBleConnectionFactory(connection),
                 address = address,
                 dispatcher = kotlinx.coroutines.Dispatchers.Unconfined,
+                log = LogSink.Silent,
             )
 
         scanner.emitDevice(FakeBleDevice(dfuAddress))
@@ -156,6 +161,7 @@ class SecureDfuTransportTest {
                 connectionFactory = FakeBleConnectionFactory(connection),
                 address = address,
                 dispatcher = kotlinx.coroutines.Dispatchers.Unconfined,
+                log = LogSink.Silent,
             )
 
         transport.abort()
@@ -730,6 +736,7 @@ class SecureDfuTransportTest {
                 connectionFactory = factory,
                 address = address,
                 dispatcher = kotlinx.coroutines.Dispatchers.Unconfined,
+                log = LogSink.Silent,
             )
 
         scanner.emitDevice(FakeBleDevice(dfuAddress))

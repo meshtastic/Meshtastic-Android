@@ -16,7 +16,11 @@
  */
 package org.meshtastic.feature.firmware.ota.dfu
 
-import co.touchlab.kermit.Logger
+import org.meshtastic.feature.firmware.ota.i
+import org.meshtastic.feature.firmware.ota.w
+import org.meshtastic.sdk.LogSink
+
+private const val TAG = "DfuRetryPolicy"
 
 /**
  * Where a bounded DFU upload run stands between sessions. [uploadAttempts] counts started uploads, with a stale-session
@@ -153,6 +157,7 @@ internal sealed interface DfuRetryStep {
  * a suppressed exception on the surfaced error so the underlying cause stays visible.
  */
 internal suspend fun runDfuRetryLoop(
+    log: LogSink,
     protocol: DfuProtocolKind,
     budget: DfuAttemptBudget,
     maxStaleResets: Int,
@@ -167,13 +172,15 @@ internal suspend fun runDfuRetryLoop(
         step =
             when (step) {
                 is DfuRetryStep.Upload -> {
-                    Logger.i {
+                    log.i(TAG) {
                         "DFU: upload attempt ${state.uploadAttempts}/${state.activeAttempts} " +
                             "($protocol, profile=${state.profile})"
                     }
                     when (val result = runUploadSession(state.profile)) {
                         DfuUploadResult.Success -> return result
-                        is DfuUploadResult.Failure -> state.afterFailure(result).also { logFailure(state, result, it) }
+
+                        is DfuUploadResult.Failure ->
+                            state.afterFailure(result).also { logFailure(log, state, result, it) }
                     }
                 }
 
@@ -185,7 +192,7 @@ internal suspend fun runDfuRetryLoop(
                 is DfuRetryStep.Retry -> {
                     onRetryScheduled(step.nextAttempt, step.totalAttempts)
                     if (step.resetPrime) {
-                        Logger.i {
+                        log.i(TAG) {
                             "DFU: bootloader predates $BOOTLOADER_RESTARTS_AFTER_DROP and keeps a dropped session; " +
                                 "reset-priming before the retry (${state.staleResets}/$maxStaleResets) ($protocol)"
                         }
@@ -206,11 +213,11 @@ internal suspend fun runDfuRetryLoop(
     }
 }
 
-private fun logFailure(before: DfuRetryState, result: DfuUploadResult.Failure, step: DfuRetryStep) {
+private fun logFailure(log: LogSink, before: DfuRetryState, result: DfuUploadResult.Failure, step: DfuRetryStep) {
     val after = step.state
     val protocol = after.protocol
     if (after.activeAttempts > before.activeAttempts) {
-        Logger.i {
+        log.i(TAG) {
             "DFU: protocol engaged; promoting upload budget " +
                 "(${after.budget.preEngagementAttempts} → ${after.budget.engagedAttempts}) ($protocol)"
         }
@@ -218,32 +225,32 @@ private fun logFailure(before: DfuRetryState, result: DfuUploadResult.Failure, s
     val error = result.error
     when {
         step is DfuRetryStep.GiveUp && step.staleExhausted ->
-            Logger.w {
+            log.w(TAG) {
                 "DFU: stale cleanup exhausted (${after.staleResets} > ${after.maxStaleResets}) — giving up on $protocol"
             }
 
         step is DfuRetryStep.StaleCleanup && after.firstMidStreamDrop != null ->
-            Logger.i {
+            log.i(TAG) {
                 "DFU: stale cleanup cycle ${after.staleResets}/${after.maxStaleResets} after mid-stream drop " +
                     "(expected) ($protocol)"
             }
 
         // The first session came up stale with no drop: the device was likely stranded in its bootloader already.
         step is DfuRetryStep.StaleCleanup ->
-            Logger.w {
+            log.w(TAG) {
                 "DFU: stale cleanup cycle ${after.staleResets}/${after.maxStaleResets} — unexpected initial stale " +
                     "session ($protocol)"
             }
 
         protocol == DfuProtocolKind.LEGACY && error is LegacyDfuException.MidStreamDisconnect ->
-            Logger.w(error) {
+            log.w(TAG, error) {
                 "DFU: mid-stream disconnect at host in-flight offset ${error.bytesSent}/${error.totalBytes} " +
                     "(state=${error.connectionState}); subsequent $protocol attempts will use " +
                     "${LegacyDfuStreamProfile.RECOVERY}"
             }
 
         else ->
-            Logger.w(error) {
+            log.w(TAG, error) {
                 "DFU: upload attempt ${before.uploadAttempts}/${after.activeAttempts} failed ($protocol): " +
                     "${error::class.simpleName}"
             }

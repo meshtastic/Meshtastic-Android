@@ -20,6 +20,7 @@ package org.meshtastic.feature.firmware.ota.dfu
 
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
+import org.meshtastic.sdk.LogSink
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -28,7 +29,7 @@ class DfuFallbackCoordinatorTest {
 
     @Test
     fun `LegacyObserved tries Legacy first`() = runTest {
-        val coordinator = DfuFallbackCoordinator(BootloaderDetection.LegacyObserved)
+        val coordinator = DfuFallbackCoordinator(BootloaderDetection.LegacyObserved, LogSink.Silent)
         val protocols = mutableListOf<DfuProtocolKind>()
         coordinator.execute { protocol, _ ->
             protocols.add(protocol)
@@ -39,7 +40,7 @@ class DfuFallbackCoordinatorTest {
 
     @Test
     fun `SecureObserved tries Secure first`() = runTest {
-        val coordinator = DfuFallbackCoordinator(BootloaderDetection.SecureObserved)
+        val coordinator = DfuFallbackCoordinator(BootloaderDetection.SecureObserved, LogSink.Silent)
         val protocols = mutableListOf<DfuProtocolKind>()
         coordinator.execute { protocol, _ ->
             protocols.add(protocol)
@@ -50,7 +51,7 @@ class DfuFallbackCoordinatorTest {
 
     @Test
     fun `Unknown tries Legacy first`() = runTest {
-        val coordinator = DfuFallbackCoordinator(BootloaderDetection.Unknown)
+        val coordinator = DfuFallbackCoordinator(BootloaderDetection.Unknown, LogSink.Silent)
         val protocols = mutableListOf<DfuProtocolKind>()
         coordinator.execute { protocol, _ ->
             protocols.add(protocol)
@@ -61,7 +62,7 @@ class DfuFallbackCoordinatorTest {
 
     @Test
     fun `Unknown falls back from Legacy to Secure on pre-engagement failure`() = runTest {
-        val coordinator = DfuFallbackCoordinator(BootloaderDetection.Unknown)
+        val coordinator = DfuFallbackCoordinator(BootloaderDetection.Unknown, LogSink.Silent)
         val protocols = mutableListOf<DfuProtocolKind>()
         val budgets = mutableListOf<DfuAttemptBudget>()
         assertFailsWith<RuntimeException> {
@@ -88,7 +89,7 @@ class DfuFallbackCoordinatorTest {
 
     @Test
     fun `protocolEngaged prevents fallback`() = runTest {
-        val coordinator = DfuFallbackCoordinator(BootloaderDetection.Unknown)
+        val coordinator = DfuFallbackCoordinator(BootloaderDetection.Unknown, LogSink.Silent)
         val protocols = mutableListOf<DfuProtocolKind>()
         assertFailsWith<RuntimeException> {
             coordinator.execute { protocol, _ ->
@@ -101,7 +102,7 @@ class DfuFallbackCoordinatorTest {
 
     @Test
     fun `LegacyObserved gives Legacy 3 upload attempts`() = runTest {
-        val coordinator = DfuFallbackCoordinator(BootloaderDetection.LegacyObserved)
+        val coordinator = DfuFallbackCoordinator(BootloaderDetection.LegacyObserved, LogSink.Silent)
         val budgets = mutableListOf<DfuAttemptBudget>()
         coordinator.execute { _, budget ->
             budgets.add(budget)
@@ -115,7 +116,7 @@ class DfuFallbackCoordinatorTest {
 
     @Test
     fun `LegacyObserved skips Secure fallback when Legacy never engages`() = runTest {
-        val coordinator = DfuFallbackCoordinator(BootloaderDetection.LegacyObserved)
+        val coordinator = DfuFallbackCoordinator(BootloaderDetection.LegacyObserved, LogSink.Silent)
         val protocols = mutableListOf<DfuProtocolKind>()
         assertFailsWith<RuntimeException> {
             coordinator.execute { protocol, _ ->
@@ -129,7 +130,7 @@ class DfuFallbackCoordinatorTest {
 
     @Test
     fun `LegacyObserved gives Secure fallback budget of 1 upload attempt after Legacy engages`() = runTest {
-        val coordinator = DfuFallbackCoordinator(BootloaderDetection.LegacyObserved)
+        val coordinator = DfuFallbackCoordinator(BootloaderDetection.LegacyObserved, LogSink.Silent)
         val budgets = mutableListOf<DfuAttemptBudget>()
         coordinator.execute { protocol, budget ->
             budgets.add(budget)
@@ -147,7 +148,7 @@ class DfuFallbackCoordinatorTest {
 
     @Test
     fun `Unknown gives Legacy primary a pre-engagement probe budget of 1 with engaged promotion to 3`() = runTest {
-        val coordinator = DfuFallbackCoordinator(BootloaderDetection.Unknown)
+        val coordinator = DfuFallbackCoordinator(BootloaderDetection.Unknown, LogSink.Silent)
         val budgets = mutableListOf<DfuAttemptBudget>()
         coordinator.execute { _, budget ->
             budgets.add(budget)
@@ -161,7 +162,7 @@ class DfuFallbackCoordinatorTest {
 
     @Test
     fun `SecureObserved skips Legacy fallback when Secure never engages`() = runTest {
-        val coordinator = DfuFallbackCoordinator(BootloaderDetection.SecureObserved)
+        val coordinator = DfuFallbackCoordinator(BootloaderDetection.SecureObserved, LogSink.Silent)
         val protocols = mutableListOf<DfuProtocolKind>()
         assertFailsWith<RuntimeException> {
             coordinator.execute { protocol, _ ->
@@ -175,7 +176,7 @@ class DfuFallbackCoordinatorTest {
 
     @Test
     fun `SecureObserved throws Secure error with Legacy suppressed when both fail`() = runTest {
-        val coordinator = DfuFallbackCoordinator(BootloaderDetection.SecureObserved)
+        val coordinator = DfuFallbackCoordinator(BootloaderDetection.SecureObserved, LogSink.Silent)
         val protocols = mutableListOf<DfuProtocolKind>()
         assertFailsWith<RuntimeException> {
             coordinator.execute { protocol, _ ->

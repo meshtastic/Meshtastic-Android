@@ -16,10 +16,14 @@
  */
 package org.meshtastic.feature.firmware.ota.dfu
 
-import co.touchlab.kermit.Logger
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonDecodingException
+import org.meshtastic.feature.firmware.ota.i
+import org.meshtastic.feature.firmware.ota.w
+import org.meshtastic.sdk.LogSink
+
+private const val TAG = "DfuZipParser"
 
 @OptIn(ExperimentalSerializationApi::class)
 private val json = Json {
@@ -36,7 +40,7 @@ private val json = Json {
  * @throws DfuException.InvalidPackage when the zip contents are invalid.
  */
 @Suppress("ThrowsCount")
-internal fun parseDfuZipEntries(entries: Map<String, ByteArray>): DfuZipPackage {
+internal fun parseDfuZipEntries(entries: Map<String, ByteArray>, log: LogSink): DfuZipPackage {
     val manifest = decodeDfuManifest(entries)
 
     // Require an application image rather than accepting whatever primaryEntry promotes. A bootloader- or
@@ -55,7 +59,7 @@ internal fun parseDfuZipEntries(entries: Map<String, ByteArray>): DfuZipPackage 
             ?: throw DfuException.InvalidPackage("No firmware entry found in manifest.json")
 
     if (manifest.manifest.imageCount > 1) {
-        Logger.w {
+        log.w(TAG) {
             "DFU: package declares ${manifest.manifest.imageCount} images; flashing only the primary " +
                 "(${entry.binFile}). Combined app+SoftDevice+bootloader packages are not supported."
         }
@@ -66,7 +70,7 @@ internal fun parseDfuZipEntries(entries: Map<String, ByteArray>): DfuZipPackage 
     val firmware =
         entries[entry.binFile] ?: throw DfuException.InvalidPackage("Firmware '${entry.binFile}' not found in zip")
 
-    Logger.i { "DFU: Extracted zip — init packet ${initPacket.size}B, firmware ${firmware.size}B" }
+    log.i(TAG) { "DFU: Extracted zip — init packet ${initPacket.size}B, firmware ${firmware.size}B" }
     return DfuZipPackage(initPacket = initPacket, firmware = firmware)
 }
 

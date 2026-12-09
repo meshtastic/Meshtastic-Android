@@ -16,6 +16,9 @@
  */
 package org.meshtastic.feature.firmware.ota
 
-internal actual fun createWifiOtaTransport(deviceIp: String): UnifiedOtaProtocol = WifiOtaTransport(deviceIp)
+import org.meshtastic.sdk.LogSink
 
-internal actual suspend fun discoverWifiOtaDeviceOnLan(): String? = WifiOtaDiscovery.discoverOtaDevice()
+internal actual fun createWifiOtaTransport(deviceIp: String, log: LogSink): UnifiedOtaProtocol =
+    WifiOtaTransport(deviceIp, log)
+
+internal actual suspend fun discoverWifiOtaDeviceOnLan(log: LogSink): String? = WifiOtaDiscovery.discoverOtaDevice(log)

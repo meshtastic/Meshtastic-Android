@@ -16,7 +16,6 @@
  */
 package org.meshtastic.feature.firmware.ota
 
-import co.touchlab.kermit.Logger
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
@@ -33,6 +32,10 @@ import org.meshtastic.core.common.util.ioDispatcher
 import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.model.util.isOtaStatusNotification
 import org.meshtastic.core.repository.FirmwareUpdateStatusRepository
+import org.meshtastic.feature.firmware.di.FirmwareEngineLog
+import org.meshtastic.sdk.LogSink
+
+private const val TAG = "Esp32OtaUpdateHandler"
 
 private const val REBOOT_MODE_BLE = 1
 private const val REBOOT_MODE_WIFI = 2
@@ -73,8 +76,10 @@ interface Esp32OtaUpdateEnvironment {
 
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
-class DefaultEsp32OtaUpdateEnvironment(private val timings: FirmwareUpdateTimings = FirmwareUpdateTimings()) :
-    Esp32OtaUpdateEnvironment {
+class DefaultEsp32OtaUpdateEnvironment(
+    @FirmwareEngineLog private val log: LogSink,
+    private val timings: FirmwareUpdateTimings = FirmwareUpdateTimings(),
+) : Esp32OtaUpdateEnvironment {
     override val otaPreflightTimeoutMs: Long = timings.esp32Ota.preflightTimeout.inWholeMilliseconds
     override val otaTransportRetryDelayMs: Long = timings.esp32Ota.transportRetryDelay.inWholeMilliseconds
     override val wifiOtaReadinessDelayMs: Long = timings.esp32Ota.wifiReadinessDelay.inWholeMilliseconds
@@ -90,11 +95,11 @@ class DefaultEsp32OtaUpdateEnvironment(private val timings: FirmwareUpdateTiming
         bleConnectionFactory: BleConnectionFactory,
         address: String,
         dispatcher: CoroutineDispatcher,
-    ): UnifiedOtaProtocol = BleOtaTransport(bleScanner, bleConnectionFactory, address, dispatcher, timings)
+    ): UnifiedOtaProtocol = BleOtaTransport(bleScanner, bleConnectionFactory, address, dispatcher, log, timings)
 
-    override fun createWifiTransport(deviceIp: String): UnifiedOtaProtocol = createWifiOtaTransport(deviceIp)
+    override fun createWifiTransport(deviceIp: String): UnifiedOtaProtocol = createWifiOtaTransport(deviceIp, log)
 
-    override suspend fun discoverWifiOtaDevice(): String? = discoverWifiOtaDeviceOnLan()
+    override suspend fun discoverWifiOtaDevice(): String? = discoverWifiOtaDeviceOnLan(log)
 }
 
 internal fun isBleMacAddress(target: String): Boolean = MAC_ADDRESS_REGEX.matches(target)
@@ -113,6 +118,7 @@ class Esp32OtaUpdateHandler(
     private val bleScanner: BleScanner,
     private val bleConnectionFactory: BleConnectionFactory,
     private val dispatchers: CoroutineDispatchers,
+    @FirmwareEngineLog private val log: LogSink,
     private val timings: FirmwareUpdateTimings = FirmwareUpdateTimings(),
 ) {
 
@@ -170,13 +176,13 @@ class Esp32OtaUpdateHandler(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: OtaProtocolException.HashRejected) {
-                Logger.e(e) { "ESP32 OTA: Hash rejected by device" }
+                log.e(TAG, e) { "ESP32 OTA: Hash rejected by device" }
                 onEvent(UpdateEvent.Failed(UpdateFailure.HashRejected))
             } catch (e: OtaProtocolException) {
-                Logger.e(e) { "ESP32 OTA: Protocol error" }
+                log.e(TAG, e) { "ESP32 OTA: Protocol error" }
                 onEvent(UpdateEvent.Failed(UpdateFailure.Other(e.message.orEmpty())))
             } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-                Logger.e(e) { "ESP32 OTA: Unexpected error" }
+                log.e(TAG, e) { "ESP32 OTA: Unexpected error" }
                 onEvent(UpdateEvent.Failed(UpdateFailure.Other(e.message.orEmpty())))
             }
         } finally {
@@ -196,7 +202,7 @@ class Esp32OtaUpdateHandler(
     ) {
         val sha256Bytes = FirmwareHashUtil.calculateSha256Bytes(firmwareBytes)
         val sha256Hash = FirmwareHashUtil.bytesToHex(sha256Bytes)
-        Logger.i { "ESP32 OTA: Firmware hash: $sha256Hash (${firmwareBytes.size} bytes)" }
+        log.i(TAG) { "ESP32 OTA: Firmware hash: $sha256Hash (${firmwareBytes.size} bytes)" }
 
         firmwareUpdateStatusRepository.beginOtaPreflight()
         try {
@@ -243,13 +249,13 @@ class Esp32OtaUpdateHandler(
     }
 
     private suspend fun triggerRebootOta(mode: Int, hash: ByteArray?) {
-        Logger.i { "ESP32 OTA: Triggering reboot OTA mode $mode with hash" }
+        log.i(TAG) { "ESP32 OTA: Triggering reboot OTA mode $mode with hash" }
         meshLink.requestOtaReboot(mode, hash)
     }
 
     /** Disconnect the mesh service BLE connection to free up the GATT for OTA. */
     private suspend fun disconnectMeshService() {
-        Logger.i { "ESP32 OTA: Disconnecting mesh service for OTA" }
+        log.i(TAG) { "ESP32 OTA: Disconnecting mesh service for OTA" }
         meshLink.release()
     }
 
@@ -285,10 +291,10 @@ class Esp32OtaUpdateHandler(
         val factory: () -> UnifiedOtaProtocol =
             if (discoveredIp != null) {
                 val discoveredFactory: () -> UnifiedOtaProtocol = { environment.createWifiTransport(discoveredIp) }
-                Logger.i { "ESP32 OTA: Using UDP-discovered OTA device for TCP transport" }
+                log.i(TAG) { "ESP32 OTA: Using UDP-discovered OTA device for TCP transport" }
                 discoveredFactory
             } else {
-                Logger.i { "ESP32 OTA: No UDP discovery broadcast received; falling back to configured device IP" }
+                log.i(TAG) { "ESP32 OTA: No UDP discovery broadcast received; falling back to configured device IP" }
                 transportFactory
             }
         // Only treat the readiness window as already-spent when discovery actually resolved a device — its bounded
@@ -299,7 +305,7 @@ class Esp32OtaUpdateHandler(
 
     private suspend fun waitForPostConfirmReadiness(rebootMode: Int, delayMs: Long, readinessAlreadyWaited: Boolean) {
         if (delayMs <= 0L || readinessAlreadyWaited) return
-        Logger.i { "ESP32 OTA: Waiting ${delayMs}ms for ${otaModeName(rebootMode)} OTA service" }
+        log.i(TAG) { "ESP32 OTA: Waiting ${delayMs}ms for ${otaModeName(rebootMode)} OTA service" }
         environment.delay(delayMs)
     }
 
@@ -342,7 +348,7 @@ class Esp32OtaUpdateHandler(
             closeFailedTransport(transport)
             throw error
         }
-        Logger.w(error) {
+        log.w(TAG, error) {
             "ESP32 OTA: ${otaModeName(rebootMode)} connection attempt failed; closing transport before retry"
         }
         closeFailedTransport(transport)
@@ -355,7 +361,7 @@ class Esp32OtaUpdateHandler(
             try {
                 transport.close()
             } catch (@Suppress("TooGenericExceptionCaught") e: Throwable) {
-                Logger.w(e) { "ESP32 OTA: Failed to close failed transport attempt" }
+                log.w(TAG, e) { "ESP32 OTA: Failed to close failed transport attempt" }
             }
         }
     }
@@ -416,7 +422,7 @@ class Esp32OtaUpdateHandler(
                 onProgress = { progress -> onEvent(UpdateEvent.Progress(progress, firmwareData.size)) },
             )
             .getOrThrow()
-        Logger.i { "ESP32 OTA: Firmware stream completed" }
+        log.i(TAG) { "ESP32 OTA: Firmware stream completed" }
 
         onEvent(UpdateEvent.Completed(lowSpeed = false))
     }
@@ -459,19 +465,19 @@ class Esp32OtaUpdateHandler(
     ): OtaPreflightResult =
         when (val preflight = awaitOtaConfirmation(environment.otaPreflightTimeoutMs, rebootMode, baselineMessage)) {
             is OtaPreflightResult.Confirmed -> {
-                Logger.i { "ESP32 OTA: Preflight confirmed; releasing mesh transport for OTA" }
+                log.i(TAG) { "ESP32 OTA: Preflight confirmed; releasing mesh transport for OTA" }
                 releaseMeshTransportForOta()
                 preflight
             }
 
             is OtaPreflightResult.Rejected -> {
-                Logger.w { "ESP32 OTA: Firmware rejected OTA entry (${preflight.message}); mesh transport preserved" }
+                log.w(TAG) { "ESP32 OTA: Firmware rejected OTA entry (${preflight.message}); mesh transport preserved" }
                 onEvent(UpdateEvent.Failed(UpdateFailure.DeviceRefused(preflight.message)))
                 preflight
             }
 
             is OtaPreflightResult.LegacyFallback -> {
-                Logger.w {
+                log.w(TAG) {
                     "ESP32 OTA: No firmware confirmation within ${environment.otaPreflightTimeoutMs}ms; " +
                         "using legacy OTA reconnect"
                 }
@@ -513,7 +519,7 @@ class Esp32OtaUpdateHandler(
             // mode — a wrong-mode confirmation would route the host to a transport the device did not enter.
             matched.message.startsWith(OTA_CONFIRM_PREFIX, ignoreCase = true) &&
                 matched.message.contains(modeName, ignoreCase = true) -> {
-                Logger.i { "ESP32 OTA: Firmware confirmed $modeName OTA entry: ${matched.message}" }
+                log.i(TAG) { "ESP32 OTA: Firmware confirmed $modeName OTA entry: ${matched.message}" }
                 OtaPreflightResult.Confirmed
             }
 

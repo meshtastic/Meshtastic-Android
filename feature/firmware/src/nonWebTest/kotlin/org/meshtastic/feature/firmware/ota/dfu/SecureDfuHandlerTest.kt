@@ -51,6 +51,7 @@ import org.meshtastic.feature.firmware.ota.SecureDfuTimings
 import org.meshtastic.feature.firmware.ota.UpdateEvent
 import org.meshtastic.feature.firmware.ota.UpdateFailure
 import org.meshtastic.feature.firmware.toErrorState
+import org.meshtastic.sdk.LogSink
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -105,6 +106,7 @@ class SecureDfuHandlerTest {
                         "app.bin" to ByteArray(3),
                         "app.dat" to ByteArray(2),
                     ),
+                    LogSink.Silent,
                 ),
             )
         // Only the Secure DFU service is advertised, so detection observes a Secure bootloader.
@@ -121,6 +123,7 @@ class SecureDfuHandlerTest {
                 bleScanner = scanner,
                 bleConnectionFactory = FakeBleConnectionFactory(connection),
                 dispatchers = dispatchers,
+                log = LogSink.Silent,
             )
         val states = mutableListOf<FirmwareUpdateState>()
 
@@ -219,6 +222,7 @@ class SecureDfuHandlerTest {
                     "app.bin" to ByteArray(3),
                     "app.dat" to ByteArray(2),
                 ),
+                LogSink.Silent,
             ),
         )
 
@@ -232,6 +236,7 @@ class SecureDfuHandlerTest {
         bleConnectionFactory = FakeBleConnectionFactory(connection),
         dispatchers = dispatchers,
         timings = timings,
+        log = LogSink.Silent,
     )
 
     private fun legacyBootloaderScanner(): BleScanner = mock<BleScanner>(MockMode.autofill).also { scanner ->

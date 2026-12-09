@@ -16,7 +16,6 @@
  */
 package org.meshtastic.feature.firmware.ota
 
-import co.touchlab.kermit.Logger
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
@@ -33,8 +32,10 @@ import org.meshtastic.core.ble.BleConnectionState
 import org.meshtastic.core.ble.BleDevice
 import org.meshtastic.core.ble.BleScanner
 import org.meshtastic.core.ble.NordicDfu
-import org.meshtastic.core.common.util.safeCatching
+import org.meshtastic.sdk.LogSink
 import kotlin.time.Duration
+
+private const val TAG = "BleScanSupport"
 
 /**
  * Increment the last byte of a BLE MAC address by one.
@@ -52,6 +53,7 @@ internal fun calculateMacPlusOne(macAddress: String): String = NordicDfu.bootloa
  */
 internal suspend fun scanForBleDevice(
     scanner: BleScanner,
+    log: LogSink,
     tag: String,
     serviceUuid: kotlin.uuid.Uuid,
     timings: BleScanTimings = BleScanTimings(),
@@ -59,22 +61,22 @@ internal suspend fun scanForBleDevice(
 ): BleDevice? {
     val retryCount = timings.retryCount
     repeat(retryCount) { attempt ->
-        Logger.d { "$tag: Scan attempt ${attempt + 1}/$retryCount" }
+        log.d(TAG) { "$tag: Scan attempt ${attempt + 1}/$retryCount" }
         val foundDevices = mutableSetOf<String>()
         val device =
             scanner
                 .scan(timeout = timings.timeout, serviceUuid = serviceUuid)
                 .onEach { d ->
                     if (foundDevices.add(d.address)) {
-                        Logger.d { "$tag: Scan found candidate device (name=${d.name})" }
+                        log.d(TAG) { "$tag: Scan found candidate device (name=${d.name})" }
                     }
                 }
                 .firstOrNull(predicate)
         if (device != null) {
-            Logger.i { "$tag: Found target device" }
+            log.i(TAG) { "$tag: Found target device" }
             return device
         }
-        Logger.w { "$tag: Target not in ${foundDevices.size} devices found" }
+        log.w(TAG) { "$tag: Target not in ${foundDevices.size} devices found" }
         if (attempt < retryCount - 1) delay(timings.retryDelay)
     }
     return null
@@ -114,7 +116,7 @@ internal suspend fun <T> BleConnection.withDisconnectTripwire(
         throw onDrop(state)
     }
     try {
-        safeCatching { block() }.getOrElse { throw onFailure(it) }
+        otaCatching { block() }.getOrElse { throw onFailure(it) }
     } finally {
         watcher.cancel()
     }

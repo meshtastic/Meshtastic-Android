@@ -19,6 +19,7 @@ package org.meshtastic.feature.firmware.ota
 import kotlinx.coroutines.test.runTest
 import org.meshtastic.core.testing.FakeBleDevice
 import org.meshtastic.core.testing.FakeBleScanner
+import org.meshtastic.sdk.LogSink
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -72,6 +73,7 @@ class BleScanSupportTest {
                 tag = "test",
                 serviceUuid = testServiceUuid,
                 timings = BleScanTimings(retryCount = 1),
+                log = LogSink.Silent,
             ) {
                 it.address == "AA:BB:CC:DD:EE:FF"
             }
@@ -95,6 +97,7 @@ class BleScanSupportTest {
                 tag = "test",
                 serviceUuid = testServiceUuid,
                 timings = BleScanTimings(retryCount = 1),
+                log = LogSink.Silent,
             ) {
                 it.address == "AA:BB:CC:DD:EE:FF"
             }

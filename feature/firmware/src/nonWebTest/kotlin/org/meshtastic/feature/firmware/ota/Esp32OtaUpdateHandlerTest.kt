@@ -32,6 +32,7 @@ import org.meshtastic.feature.firmware.FirmwareUpdateState
 import org.meshtastic.feature.firmware.RadioMeshLink
 import org.meshtastic.feature.firmware.UpdateStateMapper
 import org.meshtastic.proto.ClientNotification
+import org.meshtastic.sdk.LogSink
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -79,6 +80,7 @@ class Esp32OtaUpdateHandlerTest {
         bleScanner = mock(MockMode.autofill),
         bleConnectionFactory = mock(MockMode.autofill),
         dispatchers = dispatchers,
+        log = LogSink.Silent,
     )
 
     private fun newNodeRepository(): FakeNodeRepository = FakeNodeRepository().apply {
@@ -469,11 +471,11 @@ private class TestEsp32OtaUpdateEnvironment : Esp32OtaUpdateEnvironment {
         bleConnectionFactory: org.meshtastic.core.ble.BleConnectionFactory,
         address: String,
         dispatcher: CoroutineDispatcher,
-    ): UnifiedOtaProtocol =
-        bleTransportFactory?.invoke(address) ?: BleOtaTransport(bleScanner, bleConnectionFactory, address, dispatcher)
+    ): UnifiedOtaProtocol = bleTransportFactory?.invoke(address)
+        ?: BleOtaTransport(bleScanner, bleConnectionFactory, address, dispatcher, log = LogSink.Silent)
 
     override fun createWifiTransport(deviceIp: String): UnifiedOtaProtocol =
-        wifiTransportFactory?.invoke(deviceIp) ?: WifiOtaTransport(deviceIp)
+        wifiTransportFactory?.invoke(deviceIp) ?: WifiOtaTransport(deviceIp, LogSink.Silent)
 
     override suspend fun discoverWifiOtaDevice(): String? = discoverWifiOtaDeviceBlock.invoke()
 }

@@ -24,6 +24,7 @@ import org.meshtastic.core.model.FirmwareRelease
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.UiText
 import org.meshtastic.core.resources.firmware_update_transfer_percent
+import org.meshtastic.sdk.LogSink
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -59,7 +60,7 @@ class DownloadProgressDetailTest {
     fun `ESP32 download progress is a translated percentage`() = runTest {
         val states = mutableListOf<FirmwareUpdateState>()
 
-        FirmwareImageObtainer(retriever, fileHandler)
+        FirmwareImageObtainer(retriever, fileHandler, LogSink.Silent)
             .esp32(release, ESP32, firmwareUri = null, updateState = states::add)
 
         assertEquals(listOf(percentDetail(25)), states.downloadDetails())
@@ -69,7 +70,7 @@ class DownloadProgressDetailTest {
     fun `Nordic DFU download progress is a translated percentage`() = runTest {
         val states = mutableListOf<FirmwareUpdateState>()
 
-        FirmwareImageObtainer(retriever, fileHandler)
+        FirmwareImageObtainer(retriever, fileHandler, LogSink.Silent)
             .nordicDfu(release, NRF52, firmwareUri = null, updateState = states::add)
 
         assertEquals(listOf(percentDetail(25)), states.downloadDetails())

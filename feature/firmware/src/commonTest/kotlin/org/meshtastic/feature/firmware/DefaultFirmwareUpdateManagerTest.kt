@@ -43,6 +43,7 @@ import org.meshtastic.core.repository.RadioPrefs
 import org.meshtastic.feature.firmware.ota.DefaultEsp32OtaUpdateEnvironment
 import org.meshtastic.feature.firmware.ota.Esp32OtaUpdateHandler
 import org.meshtastic.feature.firmware.ota.dfu.SecureDfuHandler
+import org.meshtastic.sdk.LogSink
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -87,6 +88,7 @@ class DefaultFirmwareUpdateManagerTest {
             bleScanner = bleScanner,
             bleConnectionFactory = bleConnectionFactory,
             dispatchers = dispatchers,
+            log = LogSink.Silent,
         )
 
     private val usbUpdateHandler =
@@ -100,10 +102,11 @@ class DefaultFirmwareUpdateManagerTest {
         Esp32OtaUpdateHandler(
             meshLink = RadioMeshLink(radioController, nodeRepository),
             firmwareUpdateStatusRepository = FirmwareUpdateStatusRepository(),
-            environment = DefaultEsp32OtaUpdateEnvironment(),
+            environment = DefaultEsp32OtaUpdateEnvironment(LogSink.Silent),
             bleScanner = bleScanner,
             bleConnectionFactory = bleConnectionFactory,
             dispatchers = dispatchers,
+            log = LogSink.Silent,
         )
 
     private fun createManager(address: String?): DefaultFirmwareUpdateManager {
@@ -113,7 +116,7 @@ class DefaultFirmwareUpdateManagerTest {
             secureDfuHandler = secureDfuHandler,
             usbUpdateHandler = usbUpdateHandler,
             esp32OtaUpdateHandler = esp32OtaHandler,
-            imageObtainer = FirmwareImageObtainer(firmwareRetriever, fileHandler),
+            imageObtainer = FirmwareImageObtainer(firmwareRetriever, fileHandler, LogSink.Silent),
             radioOperationLock = RadioOperationLock(),
         )
     }
