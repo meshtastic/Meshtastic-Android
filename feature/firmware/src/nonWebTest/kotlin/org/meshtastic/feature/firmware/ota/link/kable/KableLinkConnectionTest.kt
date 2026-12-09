@@ -208,4 +208,13 @@ class KableLinkConnectionTest {
         runCurrent()
         assertTrue(setupRan)
     }
+
+    @Test
+    fun `a connect that outlasts its own timeout reports a timeout`() = runTest {
+        val connection = connectionTo(FakePeripheral(hangConnect = true))
+
+        val result = connection.connectAndAwait(address, 5.seconds)
+
+        assertEquals(LinkState.Disconnected("Timeout"), result)
+    }
 }

@@ -161,6 +161,14 @@ class KableFirmwareLinkScanTest {
     }
 
     @Test
+    fun `a scanner registration failure four causes deep is still a scan-start failure`() = runTest {
+        val root = IllegalStateException("Failed to start scan as app cannot be registered")
+        val deep = IllegalStateException("one", IllegalStateException("two", IllegalStateException("three", root)))
+
+        assertEquals("ApplicationRegistrationFailed", failureOf(deep).reason)
+    }
+
+    @Test
     fun `scanning too frequently is a scan-start failure`() = runTest {
         assertEquals(
             "ScanningTooFrequently",

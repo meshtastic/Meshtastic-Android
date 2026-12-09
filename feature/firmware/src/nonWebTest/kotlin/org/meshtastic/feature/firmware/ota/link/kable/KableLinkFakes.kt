@@ -29,6 +29,7 @@ import com.juul.kable.State
 import com.juul.kable.WriteType
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -40,6 +41,7 @@ import kotlin.time.Duration
 internal class FakePeripheral(
     private var failConnects: Int = 0,
     servicesDiscovered: Boolean = true,
+    private val hangConnect: Boolean = false,
     private val maxWriteLength: Int = 244,
 ) : Peripheral {
     override val scope = CoroutineScope(Job())
@@ -58,6 +60,7 @@ internal class FakePeripheral(
     override suspend fun connect(): CoroutineScope {
         connectCalls++
         onConnect()
+        if (hangConnect) awaitCancellation()
         if (failConnects > 0) {
             failConnects--
             throw IllegalStateException("connect failed")
