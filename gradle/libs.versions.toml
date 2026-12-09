@@ -122,7 +122,7 @@ meshtastic-protobufs = "2.8.3"
 
 # Gradle Plugins
 ccud = "2.8.0"
-develocity = "4.6.1"
+develocity = "4.6.2"
 
 
 [libraries]
