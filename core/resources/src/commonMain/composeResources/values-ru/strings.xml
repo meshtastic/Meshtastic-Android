@@ -262,6 +262,12 @@
         <item quantity="many">В твоём радиоприемнике доступны %2$d каналов. Сними флажок с %1$d каналов для создания комнаты. При снятии флажка с канала, уже включенного в твоём радиоприемнике, он будет удален.</item>
         <item quantity="other">В твоём радиоприемнике доступны %2$d каналов. Сними флажок с %1$d каналов для создания комнаты. При снятии флажка с канала, уже включенного в твоём радиоприемнике, он будет удален.</item>
     </plurals>
+    <plurals name="channel_slots_uncheck_new">
+        <item quantity="one">На твоём радиоприемнике доступен %2$d канал. Сними флажок с %1$d нового канала, чтобы освободить место.</item>
+        <item quantity="few">На твоём радиоприемнике доступны %2$d канала. Сними флажок с %1$d новых каналов, чтобы освободить место.</item>
+        <item quantity="many">На твоём радиоприемнике доступны %2$d каналов. Сними флажок с %1$d новых каналов, чтобы освободить место.</item>
+        <item quantity="other">На твоём радиоприемнике доступны %2$d каналов. Сними флажок с %1$d новых каналов, чтобы освободить место.</item>
+    </plurals>
     <string name="channel_slots_used">Используется %1$d слотов канала %2$d</string>
     <string name="channel_update_failed">Не удалось обновить каналы на твоём радио.</string>
     <string name="channel_url">URL канала</string>
@@ -379,12 +385,22 @@
     <string name="connection_failure_bluetooth_or_location_unavailable">Службы Bluetooth или геолокации отключены.</string>
     <string name="connection_failure_bluetooth_unavailable">Bluetooth выкл.</string>
     <string name="connection_failure_connect_failed">Не удалось подключиться. Радио может использоваться другим приложением или устройством, слишком далеко или со старым сопряжением.</string>
+    <string name="connection_failure_connection_rejected">Радиоприемник отключил соединение. Возможно, потребуется выполнить сопряжение: повтори попытку и введи PIN-код, когда попросят.</string>
     <string name="connection_failure_link_lost">Соединение прервано.</string>
     <string name="connection_failure_out_of_range">Радио не найдено. Убедись, что оно включено и находится в зоне действия.</string>
+    <string name="connection_failure_pairing_failed">Не удалось выполнить сопряжение. PIN-код отображается на экране радиоприемника или это фиксированный PIN-код, заданный в конфигурации Bluetooth.</string>
+    <string name="connection_failure_pairing_required">Радиоприемнику необходимо выполнить сопряжение. Когда система запросит PIN-код, введи его на экране радиоприемника или его фиксированный PIN-код, если он установлен.</string>
     <string name="connection_failure_unknown">Соединение не удалось.</string>
+    <string name="connection_failure_unreachable">Не удалось подключиться. Убедись, что радиоприемник включен и с ним можно связаться.</string>
     <string name="connection_phase_connecting">Подключение к радиостанции</string>
     <string name="connection_phase_handshake_config">Загрузка конфигурации радио</string>
     <string name="connection_phase_handshake_nodes">Загрузка списка узлов</string>
+    <plurals name="connection_retry_in">
+        <item quantity="one">Повторная попытка через %1$d секунду (каждые %2$d секунды)</item>
+        <item quantity="few">Повторная попытка через %1$d секунды (каждые %2$d секунды)</item>
+        <item quantity="many">Повторная попытка через %1$d секунд (каждые %2$d секунды)</item>
+        <item quantity="other">Повторная попытка через %1$d секунд (каждые %2$d секунды)</item>
+    </plurals>
     <string name="connection_retry_now">Повторная попытка (%1$d)</string>
     <string name="connection_status">Текущие подключения:</string>
     <string name="connection_stopped_retrying">Прекратил попытки. Нажми «Подключиться», чтобы попробовать снова.</string>
@@ -780,6 +796,7 @@
     <string name="firmware_gate_message">Прошивка радио (%1$s) старше минимальной поддерживаемой версии (%2$s). Обнови прошивку, чтобы продолжать использовать приложение. Последняя стабильная версия прошивки: %3$s</string>
     <string name="firmware_gate_title">Требуется обновление прошивки</string>
     <string name="firmware_gate_update">Обновление прошивки</string>
+    <string name="firmware_maintenance_ble_upgrade_reinstall_text">Обновление загрузчика на %1$s по Bluetooth, затем переустановка встроенного ПО %2$s. Это займет около десяти минут. Сначала отключи USB: при подключенном кабеле новый загрузчик будет ожидаться по USB.</string>
     <string name="firmware_maintenance_bootloader_available">Последнее: %1$s</string>
     <string name="firmware_maintenance_bootloader_installed">Установлено: %1$s</string>
     <string name="firmware_maintenance_bootloader_last_fault">Загрузчик сообщил об ошибке: %1$s</string>
@@ -806,9 +823,11 @@
     <string name="firmware_recovery_explanation">Это устройство находится в режиме загрузчика из-за того, что обновление прошивки не завершилось. Держи его рядом, и оно будет перепрошито для завершения обновления.</string>
     <string name="firmware_too_old">Требуется обновление прошивки.</string>
     <string name="firmware_update_alpha">Альфа</string>
+    <string name="firmware_update_architecture">Архитектура: %1$s</string>
     <string name="firmware_update_archive_missing_target">Прошивка для %2$s (%3$s) не найдена в разделе "%1$s".</string>
     <string name="firmware_update_available">Доступно обновление прошивки</string>
     <string name="firmware_update_battery_low">Слишком низкий заряд (%1$d%). Пожалуйста, зарядите устройство перед обновлением.</string>
+    <string name="firmware_update_bootloader_already_current">Загрузчик %1$s уже обновлен. Ничего не было записано.</string>
     <string name="firmware_update_bootloader_downloading">Загрузка загрузчика...</string>
     <string name="firmware_update_bootloader_installed">Загрузчик: %1$s</string>
     <string name="firmware_update_bootloader_installing">Установка загрузчика. Это займет несколько минут.</string>
@@ -821,6 +840,11 @@
     <string name="firmware_update_bootloader_unverified">Пакет загрузчика %1$s не удалось проверить. Ничего не было записано.</string>
     <string name="firmware_update_bootloader_uploading">Загрузка загрузчика, шаг 1 из 2...</string>
     <string name="firmware_update_checking">Проверка обновлений...</string>
+    <string name="firmware_update_checklist_app_open">Приложение остается открытым до завершения</string>
+    <string name="firmware_update_checklist_ble">Твой телефон остается рядом с радио</string>
+    <string name="firmware_update_checklist_power">Радио заряжено или подключено</string>
+    <string name="firmware_update_checklist_title">Перед обновлением</string>
+    <string name="firmware_update_checklist_usb">Кабель остается подключенным к сети</string>
     <string name="firmware_update_confirm_file_button">Начать прошивку</string>
     <string name="firmware_update_confirm_file_message">Проверь полное имя файла перед установкой. Прошивка начинается только после подтверждения.</string>
     <string name="firmware_update_confirm_file_title">Подтверждение файла прошивки</string>
@@ -860,12 +884,16 @@
     <string name="firmware_update_requires_uf2">Для %1$s требуется файл .uf2.</string>
     <string name="firmware_update_retrieval_failed">Не удалось получить файл прошивки.</string>
     <string name="firmware_update_retrying_upload">Устройство не ответило. Повторная попытка передачи (попытка %1$d/%2$d)...</string>
+    <string name="firmware_update_running">Прошивка %1$s</string>
     <string name="firmware_update_searching_device">Поиск OTA устройства в сети...</string>
     <string name="firmware_update_select_file">Выберите локальный файл</string>
     <string name="firmware_update_slow_bootloader_hint">В этом загрузчике обновления выполняются медленно. Загрузчик Meshtastic nRF52 значительно ускоряет обновление по Bluetooth.</string>
     <string name="firmware_update_source_local">Выберите локальный файл</string>
     <string name="firmware_update_stable">Стабильная</string>
+    <string name="firmware_update_stage_checking_file">Проверка файла</string>
     <string name="firmware_update_stage_done">Обновление завершено</string>
+    <string name="firmware_update_stage_restarting">Перезапуск радиоприемника</string>
+    <string name="firmware_update_stage_sending">Отправка прошивки</string>
     <string name="firmware_update_start_timed_out">Не удалось запустить обновление. Попробуй обновить снова.</string>
     <string name="firmware_update_starting_dfu">Запуск прошивки...</string>
     <string name="firmware_update_starting_ota">Запуск OTA обновления...</string>
@@ -877,11 +905,13 @@
     <string name="firmware_update_title">Обновление прошивки</string>
     <string name="firmware_update_transfer_percent">%1$d%</string>
     <string name="firmware_update_transfer_progress">%1$d% (%2$s/s, ETA: %3$ds)</string>
+    <string name="firmware_update_try_again">Повторить попытку</string>
     <string name="firmware_update_unknown_error">Неизвестная ошибка</string>
     <string name="firmware_update_unknown_hardware">Неизвестная модель оборудования: %1$d</string>
     <string name="firmware_update_unsupported_in_browser">В браузере обновления прошивки выполняются через USB для радиомодулей nRF52 и RP2040. Обновляйте через Bluetooth с Android или десктопного приложения, а радиомодули ESP32 прошивай через USB на flasher.meshtastic.org.</string>
     <string name="firmware_update_unsupported_transport">Обновления прошивки не поддерживаются через это соединение для данного устройства. Подключитесь другим способом (например, через Bluetooth), чтобы обновить.</string>
     <string name="firmware_update_unsupported_update_method">Локальные файлы прошивки для этого метода обновления не поддерживаются.</string>
+    <string name="firmware_update_up_to_date">Обновлений не найдено</string>
     <string name="firmware_update_update">Обновить</string>
     <string name="firmware_update_uploading">Загрузка прошивки...</string>
     <string name="firmware_update_uploading_after_bootloader">Загрузка прошивки, шаг 2 из 2...</string>
@@ -891,8 +921,11 @@
     <string name="firmware_update_verification_failed">Время проверки истекло. Устройство не подключилось вовремя.</string>
     <string name="firmware_update_waiting_reboot">Ожидание перезагрузки устройства в OTA режим...</string>
     <string name="firmware_update_wipe_ble_detail">После проверки обновления выполняется сброс устройства к заводским настройкам. Все настройки и сопряжения Bluetooth удаляются.</string>
+    <string name="firmware_update_wipe_confirm_button">Очистить и обновить</string>
+    <string name="firmware_update_wipe_confirm_title">Очистить и обновить?</string>
     <string name="firmware_update_wipe_label">Очистить устройство при обновлении</string>
     <string name="firmware_update_wipe_usb_detail">Полностью стирает флэш-память устройства, а затем устанавливает выбранную прошивку с нуля.</string>
+    <string name="firmware_usb_choose_drive">Выбрать диск</string>
     <string name="firmware_usb_step_done">Готово</string>
     <string name="firmware_version">Версия прошивки: %1$s</string>
     <string name="fixed_position">Фиксированная позиция</string>
