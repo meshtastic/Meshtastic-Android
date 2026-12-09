@@ -18,6 +18,7 @@ package org.meshtastic.feature.connections.model
 
 import org.meshtastic.core.ble.BleDevice
 import org.meshtastic.core.ble.MeshtasticBleConstants.BLE_NAME_PATTERN
+import org.meshtastic.core.ble.normalizeBleAddress
 import org.meshtastic.core.model.InterfaceId
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.util.anonymize
@@ -35,6 +36,10 @@ sealed class DeviceListEntry(
     val address: String
         get() = fullAddress.substring(1)
 
+    /** [address] as shown to the user; [fullAddress] stays the identifier the transport connects by. */
+    open val displayAddress: String
+        get() = address
+
     abstract fun copy(node: Node?): DeviceListEntry
 
     override fun toString(): String =
@@ -45,11 +50,14 @@ sealed class DeviceListEntry(
         override val bonded: Boolean = device.isBonded,
         override val node: Node? = null,
     ) : DeviceListEntry(
-        name = device.name ?: "unnamed-${device.address}",
+        name = device.name ?: "unnamed-${normalizeBleAddress(device.address)}",
         fullAddress = "${InterfaceId.BLUETOOTH.id}${device.address}",
         bonded = bonded,
         node = node,
     ) {
+        override val displayAddress: String
+            get() = normalizeBleAddress(address)
+
         override fun copy(node: Node?): Ble = copy(device = device, bonded = bonded, node = node)
     }
 
