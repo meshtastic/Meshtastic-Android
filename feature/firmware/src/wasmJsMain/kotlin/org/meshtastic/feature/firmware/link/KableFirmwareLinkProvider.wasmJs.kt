@@ -29,4 +29,4 @@ internal actual fun createAppFirmwareUpdater(
     ioDispatcher: CoroutineDispatcher,
     defaultDispatcher: CoroutineDispatcher,
     log: LogSink,
-): FirmwareUpdater = createUnavailableFirmwareUpdater(ioDispatcher, defaultDispatcher, log)
+): FirmwareUpdater = createUnavailableFirmwareUpdater(ioDispatcher, log)
