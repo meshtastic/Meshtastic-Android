@@ -17,8 +17,6 @@
 package org.meshtastic.feature.firmware.ota.link.kable
 
 import com.juul.kable.Advertisement
-import dev.mokkery.MockMode
-import dev.mokkery.mock
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
@@ -64,7 +62,7 @@ class KableFirmwareLinkScanTest {
 
     @Test
     fun `a scan result keeps the advertisement it was seen with`() = runTest {
-        val advertisement: Advertisement = mock(MockMode.autofill)
+        val advertisement: Advertisement = FakeAdvertisement()
         val link = link(flowOf(KableScanResult("AA:BB:CC:DD:EE:FF", "Meshtastic", advertisement)))
 
         val found: LinkPeripheral = link.scan(serviceUuid, 1.seconds).first()

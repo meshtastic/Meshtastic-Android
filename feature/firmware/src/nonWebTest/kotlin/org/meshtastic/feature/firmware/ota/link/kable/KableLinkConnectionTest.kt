@@ -19,8 +19,6 @@ package org.meshtastic.feature.firmware.ota.link.kable
 import com.juul.kable.Advertisement
 import com.juul.kable.NotConnectedException
 import com.juul.kable.WriteType
-import dev.mokkery.MockMode
-import dev.mokkery.mock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
@@ -72,7 +70,7 @@ class KableLinkConnectionTest {
 
     @Test
     fun `connecting a scanned peripheral builds the Kable peripheral from the advertisement that was seen`() = runTest {
-        val advertisement: Advertisement = mock(MockMode.autofill)
+        val advertisement: Advertisement = FakeAdvertisement()
         val connection = connectionTo(FakePeripheral())
 
         connection.connectAndAwait(scanned(advertisement), 5.seconds)
@@ -97,7 +95,7 @@ class KableLinkConnectionTest {
         val peripheral = FakePeripheral(failConnects = 1)
         val connection = connectionTo(peripheral)
 
-        val result = connection.connectAndAwait(scanned(mock(MockMode.autofill)), 30.seconds)
+        val result = connection.connectAndAwait(scanned(FakeAdvertisement()), 30.seconds)
 
         assertEquals(LinkState.Connected, result)
         assertEquals(2, peripheral.connectCalls)
@@ -108,7 +106,7 @@ class KableLinkConnectionTest {
     fun `a direct connect is attempted without autoConnect`() = runTest {
         val connection = connectionTo(FakePeripheral())
 
-        connection.connectAndAwait(scanned(mock(MockMode.autofill)), 30.seconds)
+        connection.connectAndAwait(scanned(FakeAdvertisement()), 30.seconds)
 
         assertEquals(listOf(false), autoConnectAtConnect)
     }
@@ -118,7 +116,7 @@ class KableLinkConnectionTest {
         val peripheral = FakePeripheral(failConnects = 2)
         val connection = connectionTo(peripheral)
 
-        val result = connection.connectAndAwait(scanned(mock(MockMode.autofill)), 30.seconds)
+        val result = connection.connectAndAwait(scanned(FakeAdvertisement()), 30.seconds)
 
         assertEquals(LinkState.Disconnected("ConnectionFailed"), result)
         assertEquals(LinkState.Disconnected("ConnectionFailed"), connection.currentState)
