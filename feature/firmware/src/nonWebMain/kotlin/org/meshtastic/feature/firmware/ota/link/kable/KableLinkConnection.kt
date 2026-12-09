@@ -292,7 +292,8 @@ internal class KableLinkService(private val peripheral: Peripheral, private val 
     override fun discoveredCharacteristicUuids(): List<Uuid> = peripheral.services.value
         ?.find { it.serviceUuid == serviceUuid }
         ?.characteristics
-        ?.map { it.characteristicUuid } ?: emptyList()
+        ?.map { it.characteristicUuid }
+        .orEmpty()
 
     override fun observe(characteristic: Uuid): Flow<ByteArray> =
         peripheral.observe(characteristicOf(serviceUuid, characteristic))
