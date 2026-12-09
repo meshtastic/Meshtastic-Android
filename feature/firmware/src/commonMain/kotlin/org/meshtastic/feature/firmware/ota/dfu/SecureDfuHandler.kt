@@ -16,10 +16,8 @@
  */
 package org.meshtastic.feature.firmware.ota.dfu
 
-import dev.zacsweers.metro.AppScope
-import dev.zacsweers.metro.Inject
-import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
@@ -30,10 +28,6 @@ import org.meshtastic.core.ble.BleConnectionFactory
 import org.meshtastic.core.ble.BleDevice
 import org.meshtastic.core.ble.BleScanStartException
 import org.meshtastic.core.ble.BleScanner
-import org.meshtastic.core.common.util.ioDispatcher
-import org.meshtastic.core.di.CoroutineDispatchers
-import org.meshtastic.feature.firmware.BootloaderDfuZip
-import org.meshtastic.feature.firmware.di.FirmwareEngineLog
 import org.meshtastic.feature.firmware.ota.BleScanTimings
 import org.meshtastic.feature.firmware.ota.DfuSessionTimings
 import org.meshtastic.feature.firmware.ota.FirmwareUpdateTimings
@@ -48,8 +42,6 @@ import org.meshtastic.feature.firmware.ota.retryWithDelay
 import org.meshtastic.feature.firmware.ota.scanForBleDevice
 import org.meshtastic.feature.firmware.ota.toFailedEvent
 import org.meshtastic.feature.firmware.ota.w
-import org.meshtastic.feature.firmware.parsePlainBootloaderVersion
-import org.meshtastic.feature.firmware.wireValue
 import org.meshtastic.sdk.LogSink
 import kotlin.time.Duration
 import kotlin.time.TimeSource
@@ -312,25 +304,13 @@ internal data class UploadSessionOptions(
 )
 
 /**
- * Other boards' `BLEDIS_MODEL`s a package also takes, keyed by its own: a board that ships with another board's
- * bootloader on the same module and SoftDevice. A WisMesh Tag comes with the RAK4631 bootloader, and only its
- * `rak_wismeshtag` firmware says it is a Tag; a SenseCAP Solar Node P1 comes with Seeed's XIAO nRF52840 bootloader.
- */
-internal val STOCK_BOOTLOADER_MODELS: Map<String, Set<String>> =
-    mapOf(
-        "WisMesh Tag" to setOf("WisBlock RAK4631"),
-        "SenseCAP Solar Node P1" to setOf("XIAO nRF52840"),
-    )
-
-/**
  * Refuses [asset] unless the bootloader's DIS names the board's `BLEDIS_MODEL` (or the stock bootloader that board
  * ships with) and the SoftDevice the package carries. A missing field refuses too: an app linked for the other
  * SoftDevice does not boot, and a bootloader for other hardware is recoverable only over SWD.
  */
-internal fun requireBootloaderMatches(identity: BootloaderIdentity, asset: BootloaderDfuZip) {
-    val expectedSoftDevice = asset.softDevice.wireValue
-    val acceptedModels = STOCK_BOOTLOADER_MODELS[asset.bleModel].orEmpty() + asset.bleModel
-    if (identity.model !in acceptedModels || identity.softDevice != expectedSoftDevice) {
+internal fun requireBootloaderMatches(identity: BootloaderIdentity, asset: BootloaderTarget) {
+    val expectedSoftDevice = asset.softDevice
+    if (identity.model !in asset.acceptedModels || identity.softDevice != expectedSoftDevice) {
         throw DfuException.BootloaderMismatch(identity, asset.bleModel, expectedSoftDevice)
     }
 }
@@ -339,9 +319,9 @@ internal fun requireBootloaderMatches(identity: BootloaderIdentity, asset: Bootl
  * Refuses [asset] when the bootloader already runs its own build at the package's version or newer. Another board's
  * stock build is never current, whatever its version.
  */
-internal fun requireBootloaderOutdated(identity: BootloaderIdentity, asset: BootloaderDfuZip) {
+internal fun requireBootloaderOutdated(identity: BootloaderIdentity, asset: BootloaderTarget) {
     val installed = identity.version ?: return
-    val packaged = parsePlainBootloaderVersion(asset.version) ?: return
+    val packaged = asset.plainVersion ?: return
     if (identity.model == asset.bleModel && installed >= packaged) {
         throw DfuException.BootloaderAlreadyCurrent(installed.toString())
     }
@@ -351,7 +331,7 @@ internal fun requireBootloaderOutdated(identity: BootloaderIdentity, asset: Boot
  * Why the bootloader [reported] after the swap does not count as [asset] installed, or null when it reports the
  * package's own build at the package's version.
  */
-internal fun postSwapFailure(reported: BootloaderIdentity?, asset: BootloaderDfuZip): UpdateFailure? {
+internal fun postSwapFailure(reported: BootloaderIdentity?, asset: BootloaderTarget): UpdateFailure? {
     val version = reported?.version
     val model = reported?.model
     return when {
@@ -378,7 +358,7 @@ private suspend fun enterDfuMode(
     meshLink: MeshLink,
     bleScanner: BleScanner,
     bleConnectionFactory: BleConnectionFactory,
-    dispatchers: CoroutineDispatchers,
+    defaultDispatcher: CoroutineDispatcher,
     timings: FirmwareUpdateTimings,
     run: DfuRun,
     onEvent: (UpdateEvent) -> Unit,
@@ -386,8 +366,7 @@ private suspend fun enterDfuMode(
     onEvent(UpdateEvent.EnablingDfu)
     meshLink.release()
     delay(timings.dfuSession.gattReleaseDelay)
-    val triggerTransport =
-        SecureDfuTransport(bleScanner, bleConnectionFactory, target, dispatchers.default, log, timings)
+    val triggerTransport = SecureDfuTransport(bleScanner, bleConnectionFactory, target, defaultDispatcher, log, timings)
     try {
         triggerTransport
             .triggerButtonlessDfu()
@@ -488,14 +467,13 @@ private fun DfuUploadResult.throwOnFailure() {
  * DFU / Adafruit `BLEDfu` (service `1530`). After triggering the buttonless reboot it sniffs which DFU service the
  * bootloader exposes and dispatches to the matching [DfuUploadTransport] implementation.
  */
-@SingleIn(AppScope::class)
-@Inject
 class SecureDfuHandler(
     private val meshLink: MeshLink,
     private val bleScanner: BleScanner,
     private val bleConnectionFactory: BleConnectionFactory,
-    private val dispatchers: CoroutineDispatchers,
-    @FirmwareEngineLog private val log: LogSink,
+    private val ioDispatcher: CoroutineDispatcher,
+    private val defaultDispatcher: CoroutineDispatcher,
+    private val log: LogSink,
     private val timings: FirmwareUpdateTimings = FirmwareUpdateTimings(),
 ) {
     private val sessionTimings = timings.dfuSession
@@ -512,7 +490,7 @@ class SecureDfuHandler(
                         meshLink,
                         bleScanner,
                         bleConnectionFactory,
-                        dispatchers,
+                        defaultDispatcher,
                         timings,
                         run,
                         onEvent,
@@ -610,8 +588,8 @@ class SecureDfuHandler(
             UploadSessionOptions(
                 beforeUpload = { transport ->
                     val identity = readIdentity(transport)
-                    requireBootloaderMatches(identity, job.asset)
-                    requireBootloaderOutdated(identity, job.asset)
+                    requireBootloaderMatches(identity, job.target)
+                    requireBootloaderOutdated(identity, job.target)
                 },
                 reportSuccess = false,
                 image = UploadImage.Bootloader,
@@ -646,7 +624,7 @@ class SecureDfuHandler(
 
         val reported = after
         log.i(TAG) { "Bootloader DFU: after upgrade the bootloader reports $reported" }
-        val failure = postSwapFailure(reported, job.asset)
+        val failure = postSwapFailure(reported, job.target)
         if (failure == null) {
             onEvent(UpdateEvent.Completed(lowSpeed))
         } else {
@@ -799,7 +777,7 @@ class SecureDfuHandler(
                 bleScanner,
                 bleConnectionFactory,
                 target,
-                dispatchers.default,
+                defaultDispatcher,
                 legacyProfile,
                 image,
                 log,
@@ -807,7 +785,7 @@ class SecureDfuHandler(
             )
 
         DfuProtocolKind.SECURE ->
-            SecureDfuTransport(bleScanner, bleConnectionFactory, target, dispatchers.default, log, timings)
+            SecureDfuTransport(bleScanner, bleConnectionFactory, target, defaultDispatcher, log, timings)
     }
 
     /**

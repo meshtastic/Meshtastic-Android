@@ -24,6 +24,7 @@ import org.meshtastic.core.common.state.RadioOperationLock
 import org.meshtastic.core.common.util.CommonUri
 import org.meshtastic.core.model.DeviceHardware
 import org.meshtastic.core.model.FirmwareRelease
+import org.meshtastic.core.repository.FirmwareUpdateStatusRepository
 import org.meshtastic.core.repository.RadioPrefs
 import org.meshtastic.core.repository.isBle
 import org.meshtastic.core.repository.isSerial
@@ -56,6 +57,7 @@ class DefaultFirmwareUpdateManager(
     private val esp32OtaUpdateHandler: Esp32OtaUpdateHandler,
     private val imageObtainer: FirmwareImageObtainer,
     private val radioOperationLock: RadioOperationLock,
+    private val firmwareUpdateStatusRepository: FirmwareUpdateStatusRepository,
 ) : FirmwareUpdateManager {
 
     override suspend fun startUpdate(
@@ -81,7 +83,12 @@ class DefaultFirmwareUpdateManager(
             FirmwareUpdateRoute.Esp32Ota -> {
                 val obtained = imageObtainer.esp32(release, hardware, firmwareUri, updateState)
                 obtained.image?.let {
-                    esp32OtaUpdateHandler.startUpdate(it, target, UpdateStateMapper(updateState)::onEvent)
+                    firmwareUpdateStatusRepository.beginOtaUpdate()
+                    try {
+                        esp32OtaUpdateHandler.startUpdate(it, target, UpdateStateMapper(updateState)::onEvent)
+                    } finally {
+                        firmwareUpdateStatusRepository.endOtaUpdate()
+                    }
                 }
                 obtained.artifact
             }
@@ -110,7 +117,7 @@ class DefaultFirmwareUpdateManager(
         check(radioPrefs.isBle() && hardware.isNrf52Arc) { "BLE bootloader upgrade needs an nRF52 node on BLE" }
         val obtained = imageObtainer.nordicBootloaderUpgrade(release, hardware, bootloader, updateState)
         obtained.image?.let {
-            val job = DfuJob.BootloaderUpgrade(it, bootloader)
+            val job = DfuJob.BootloaderUpgrade(it, bootloader.toBootloaderTarget())
             secureDfuHandler.update(job, address, UpdateStateMapper(updateState)::onEvent)
         }
         obtained.artifact

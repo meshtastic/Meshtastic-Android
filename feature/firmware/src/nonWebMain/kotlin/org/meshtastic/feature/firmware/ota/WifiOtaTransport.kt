@@ -27,11 +27,11 @@ import io.ktor.utils.io.ByteWriteChannel
 import io.ktor.utils.io.readLine
 import io.ktor.utils.io.writeFully
 import io.ktor.utils.io.writeStringUtf8
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
-import org.meshtastic.core.common.util.ioDispatcher
 import org.meshtastic.sdk.LogSink
 
 private const val TAG = "WifiOtaTransport"
@@ -50,6 +50,7 @@ private const val TAG = "WifiOtaTransport"
 class WifiOtaTransport(
     private val deviceIpAddress: String,
     private val log: LogSink,
+    private val ioDispatcher: CoroutineDispatcher,
     private val port: Int = DEFAULT_PORT,
 ) : UnifiedOtaProtocol {
 

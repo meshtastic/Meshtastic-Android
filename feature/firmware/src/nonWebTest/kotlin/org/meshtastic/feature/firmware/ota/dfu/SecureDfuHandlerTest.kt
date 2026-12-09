@@ -34,13 +34,13 @@ import kotlinx.coroutines.runBlocking
 import org.meshtastic.core.ble.BleScanner
 import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.model.SoftDeviceVariant
+import org.meshtastic.core.repository.FirmwareUpdateStatusRepository
 import org.meshtastic.core.testing.FakeBleConnection
 import org.meshtastic.core.testing.FakeBleConnectionFactory
 import org.meshtastic.core.testing.FakeBleDevice
 import org.meshtastic.core.testing.FakeNodeRepository
 import org.meshtastic.core.testing.FakeRadioController
 import org.meshtastic.feature.firmware.BootloaderDfuZip
-import org.meshtastic.feature.firmware.BootloaderUpgradeImages
 import org.meshtastic.feature.firmware.FirmwareUpdateState
 import org.meshtastic.feature.firmware.RadioMeshLink
 import org.meshtastic.feature.firmware.UpdateStateMapper
@@ -50,6 +50,7 @@ import org.meshtastic.feature.firmware.ota.FirmwareUpdateTimings
 import org.meshtastic.feature.firmware.ota.SecureDfuTimings
 import org.meshtastic.feature.firmware.ota.UpdateEvent
 import org.meshtastic.feature.firmware.ota.UpdateFailure
+import org.meshtastic.feature.firmware.toBootloaderTarget
 import org.meshtastic.feature.firmware.toErrorState
 import org.meshtastic.sdk.LogSink
 import kotlin.test.Test
@@ -119,16 +120,21 @@ class SecureDfuHandlerTest {
             }
         val handler =
             SecureDfuHandler(
-                meshLink = RadioMeshLink(radio, FakeNodeRepository()),
+                meshLink = RadioMeshLink(radio, FakeNodeRepository(), FirmwareUpdateStatusRepository()),
                 bleScanner = scanner,
                 bleConnectionFactory = FakeBleConnectionFactory(connection),
-                dispatchers = dispatchers,
+                ioDispatcher = Dispatchers.Default,
+                defaultDispatcher = dispatchers.default,
                 log = LogSink.Silent,
             )
         val states = mutableListOf<FirmwareUpdateState>()
 
         runBlocking {
-            handler.update(DfuJob.BootloaderUpgrade(images, asset), target, UpdateStateMapper(states::add)::onEvent)
+            handler.update(
+                DfuJob.BootloaderUpgrade(images, asset.toBootloaderTarget()),
+                target,
+                UpdateStateMapper(states::add)::onEvent,
+            )
         }
         return states
     }
@@ -231,10 +237,11 @@ class SecureDfuHandlerTest {
         connection: FakeBleConnection,
         timings: FirmwareUpdateTimings = fastTimings,
     ) = SecureDfuHandler(
-        meshLink = RadioMeshLink(FakeRadioController(), FakeNodeRepository()),
+        meshLink = RadioMeshLink(FakeRadioController(), FakeNodeRepository(), FirmwareUpdateStatusRepository()),
         bleScanner = scanner,
         bleConnectionFactory = FakeBleConnectionFactory(connection),
-        dispatchers = dispatchers,
+        ioDispatcher = Dispatchers.Default,
+        defaultDispatcher = dispatchers.default,
         timings = timings,
         log = LogSink.Silent,
     )
@@ -256,7 +263,11 @@ class SecureDfuHandlerTest {
         val states = mutableListOf<FirmwareUpdateState>()
         runBlocking {
             legacyHandler(legacyBootloaderScanner(), connection)
-                .update(DfuJob.BootloaderUpgrade(images, asset), target, UpdateStateMapper(states::add)::onEvent)
+                .update(
+                    DfuJob.BootloaderUpgrade(images, asset.toBootloaderTarget()),
+                    target,
+                    UpdateStateMapper(states::add)::onEvent,
+                )
         }
         return states
     }
@@ -378,7 +389,7 @@ class SecureDfuHandlerTest {
         val events = mutableListOf<UpdateEvent>()
         runBlocking {
             legacyHandler(scanner, FakeBleConnection())
-                .update(DfuJob.BootloaderUpgrade(images, asset), target, events::add)
+                .update(DfuJob.BootloaderUpgrade(images, asset.toBootloaderTarget()), target, events::add)
         }
 
         assertFalse(events.filterIsInstance<UpdateEvent.Failed>().single().notInUpdateMode)

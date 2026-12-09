@@ -16,8 +16,27 @@
  */
 package org.meshtastic.feature.firmware.ota.dfu
 
-import org.meshtastic.feature.firmware.BootloaderDfuZip
-import org.meshtastic.feature.firmware.BootloaderUpgradeImages
+/** The two packages a BLE bootloader upgrade installs, in order: the bootloader, then the application again. */
+internal class BootloaderUpgradeImages(val bootloader: DfuZipPackage, val application: DfuZipPackage)
+
+/**
+ * The bootloader a [DfuJob.BootloaderUpgrade] installs, and what the running bootloader must report before it is
+ * written.
+ *
+ * @property bleModel The board's own `BLEDIS_MODEL`.
+ * @property acceptedModels Every `BLEDIS_MODEL` the package may replace: [bleModel] and the stock bootloaders that
+ *   board ships with.
+ * @property softDevice The SoftDevice the package carries, as the bootloader's DIS reports it (e.g. `6.1.1`).
+ * @property version The package's release tag.
+ * @property plainVersion [version] as an ordered version, or null when the tag is not a plain `x.y.z`.
+ */
+internal class BootloaderTarget(
+    val bleModel: String,
+    val acceptedModels: Set<String>,
+    val softDevice: String,
+    val version: String,
+    val plainVersion: KotlinVersion?,
+)
 
 /** What one nRF52 DFU run installs. */
 internal sealed interface DfuJob {
@@ -25,5 +44,5 @@ internal sealed interface DfuJob {
     class Application(val pkg: DfuZipPackage) : DfuJob
 
     /** A new bootloader over Legacy DFU, then the application again, which staging the bootloader erased. */
-    class BootloaderUpgrade(val images: BootloaderUpgradeImages, val asset: BootloaderDfuZip) : DfuJob
+    class BootloaderUpgrade(val images: BootloaderUpgradeImages, val target: BootloaderTarget) : DfuJob
 }

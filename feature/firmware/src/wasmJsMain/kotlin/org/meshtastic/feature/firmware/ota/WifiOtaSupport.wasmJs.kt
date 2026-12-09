@@ -16,10 +16,14 @@
  */
 package org.meshtastic.feature.firmware.ota
 
+import kotlinx.coroutines.CoroutineDispatcher
 import org.meshtastic.sdk.LogSink
 
 // The web app offers no TCP radios, so FirmwareUpdateMethod.Wifi is never chosen there.
-internal actual fun createWifiOtaTransport(deviceIp: String, log: LogSink): UnifiedOtaProtocol =
-    throw UnsupportedOperationException("A browser cannot open the TCP socket Wi-Fi OTA needs")
+internal actual fun createWifiOtaTransport(
+    deviceIp: String,
+    log: LogSink,
+    ioDispatcher: CoroutineDispatcher,
+): UnifiedOtaProtocol = throw UnsupportedOperationException("A browser cannot open the TCP socket Wi-Fi OTA needs")
 
-internal actual suspend fun discoverWifiOtaDeviceOnLan(log: LogSink): String? = null
+internal actual suspend fun discoverWifiOtaDeviceOnLan(log: LogSink, ioDispatcher: CoroutineDispatcher): String? = null

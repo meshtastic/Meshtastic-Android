@@ -16,9 +16,14 @@
  */
 package org.meshtastic.feature.firmware.ota
 
+import kotlinx.coroutines.CoroutineDispatcher
 import org.meshtastic.sdk.LogSink
 
-internal actual fun createWifiOtaTransport(deviceIp: String, log: LogSink): UnifiedOtaProtocol =
-    WifiOtaTransport(deviceIp, log)
+internal actual fun createWifiOtaTransport(
+    deviceIp: String,
+    log: LogSink,
+    ioDispatcher: CoroutineDispatcher,
+): UnifiedOtaProtocol = WifiOtaTransport(deviceIp, log, ioDispatcher)
 
-internal actual suspend fun discoverWifiOtaDeviceOnLan(log: LogSink): String? = WifiOtaDiscovery.discoverOtaDevice(log)
+internal actual suspend fun discoverWifiOtaDeviceOnLan(log: LogSink, ioDispatcher: CoroutineDispatcher): String? =
+    WifiOtaDiscovery.discoverOtaDevice(log, ioDispatcher)
