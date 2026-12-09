@@ -26,15 +26,10 @@ import dev.zacsweers.metro.SingleIn
 import org.meshtastic.core.ble.BleLoggingConfig
 import org.meshtastic.core.common.util.ioDispatcher
 import org.meshtastic.core.di.CoroutineDispatchers
-import org.meshtastic.feature.firmware.link.createKableFirmwareLink
-import org.meshtastic.feature.firmware.ota.DefaultEsp32OtaUpdateEnvironment
-import org.meshtastic.feature.firmware.ota.Esp32OtaUpdateEnvironment
-import org.meshtastic.feature.firmware.ota.Esp32OtaUpdateHandler
-import org.meshtastic.feature.firmware.ota.MeshLink
-import org.meshtastic.feature.firmware.ota.dfu.SecureDfuHandler
-import org.meshtastic.feature.firmware.ota.link.FirmwareLink
+import org.meshtastic.feature.firmware.link.createAppFirmwareUpdater
 import org.meshtastic.sdk.LogLevel
 import org.meshtastic.sdk.LogSink
+import org.meshtastic.sdk.firmwareupdate.FirmwareUpdater
 
 /** Marks the [LogSink] the firmware update engine logs through, so it is never taken for the radio link's sink. */
 @Qualifier annotation class FirmwareEngineLog
@@ -59,43 +54,9 @@ object FirmwareEngineBindings {
 
     @Provides
     @SingleIn(AppScope::class)
-    fun provideEsp32OtaUpdateEnvironment(@FirmwareEngineLog log: LogSink): Esp32OtaUpdateEnvironment =
-        DefaultEsp32OtaUpdateEnvironment(log, ioDispatcher)
-
-    @Provides
-    @SingleIn(AppScope::class)
-    fun provideFirmwareLink(bleLogging: BleLoggingConfig, @FirmwareEngineLog log: LogSink): FirmwareLink =
-        createKableFirmwareLink(bleLogging, ioDispatcher, log)
-
-    @Provides
-    @SingleIn(AppScope::class)
-    fun provideEsp32OtaUpdateHandler(
-        meshLink: MeshLink,
-        environment: Esp32OtaUpdateEnvironment,
-        link: FirmwareLink,
+    fun provideFirmwareUpdater(
+        bleLogging: BleLoggingConfig,
         dispatchers: CoroutineDispatchers,
         @FirmwareEngineLog log: LogSink,
-    ): Esp32OtaUpdateHandler = Esp32OtaUpdateHandler(
-        meshLink = meshLink,
-        environment = environment,
-        link = link,
-        ioDispatcher = ioDispatcher,
-        defaultDispatcher = dispatchers.default,
-        log = log,
-    )
-
-    @Provides
-    @SingleIn(AppScope::class)
-    fun provideSecureDfuHandler(
-        meshLink: MeshLink,
-        link: FirmwareLink,
-        dispatchers: CoroutineDispatchers,
-        @FirmwareEngineLog log: LogSink,
-    ): SecureDfuHandler = SecureDfuHandler(
-        meshLink = meshLink,
-        link = link,
-        ioDispatcher = ioDispatcher,
-        defaultDispatcher = dispatchers.default,
-        log = log,
-    )
+    ): FirmwareUpdater = createAppFirmwareUpdater(bleLogging, ioDispatcher, dispatchers.default, log)
 }

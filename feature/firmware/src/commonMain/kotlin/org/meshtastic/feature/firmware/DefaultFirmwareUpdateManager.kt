@@ -29,10 +29,9 @@ import org.meshtastic.core.repository.RadioPrefs
 import org.meshtastic.core.repository.isBle
 import org.meshtastic.core.repository.isSerial
 import org.meshtastic.core.repository.isTcp
-import org.meshtastic.feature.firmware.ota.Esp32OtaUpdateHandler
-import org.meshtastic.feature.firmware.ota.UpdateEvent
-import org.meshtastic.feature.firmware.ota.dfu.DfuJob
-import org.meshtastic.feature.firmware.ota.dfu.SecureDfuHandler
+import org.meshtastic.sdk.firmwareupdate.FirmwareImage
+import org.meshtastic.sdk.firmwareupdate.MeshLink
+import org.meshtastic.sdk.firmwareupdate.UpdateEvent
 
 /** Which update path a connection and device architecture take. */
 internal enum class FirmwareUpdateRoute {
@@ -43,18 +42,19 @@ internal enum class FirmwareUpdateRoute {
 
 /**
  * Default [FirmwareUpdateManager] that routes to the correct handler based on the current connection type and device
- * architecture. All handlers are KMP-ready and work on Android, Desktop, and (future) iOS.
+ * architecture.
  *
- * The BLE handlers take a prepared image from [FirmwareImageObtainer] and report [UpdateEvent]s through an
- * [UpdateStateMapper]; the returned artifact is the downloaded file the caller deletes.
+ * The BLE routes take a prepared [FirmwareImage] from [FirmwareImageObtainer], run it through the SDK's updater
+ * ([FirmwareUpdateRunner]) and map its [UpdateEvent]s through an [UpdateStateMapper]; the returned artifact is the
+ * downloaded file the caller deletes.
  */
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
 class DefaultFirmwareUpdateManager(
     private val radioPrefs: RadioPrefs,
-    private val secureDfuHandler: SecureDfuHandler,
+    private val updateRunner: FirmwareUpdateRunner,
+    private val meshLink: MeshLink,
     private val usbUpdateHandler: UsbUpdateHandler,
-    private val esp32OtaUpdateHandler: Esp32OtaUpdateHandler,
     private val imageObtainer: FirmwareImageObtainer,
     private val radioOperationLock: RadioOperationLock,
     private val firmwareUpdateStatusRepository: FirmwareUpdateStatusRepository,
@@ -85,8 +85,10 @@ class DefaultFirmwareUpdateManager(
                 obtained.image?.let {
                     firmwareUpdateStatusRepository.beginOtaUpdate()
                     try {
-                        esp32OtaUpdateHandler.startUpdate(it, target, UpdateStateMapper(updateState)::onEvent)
+                        runUpdate(it, target, updateState)
                     } finally {
+                        // A radio that rejects the OTA request never reaches release(), which would end the
+                        // preflight.
                         firmwareUpdateStatusRepository.endOtaUpdate()
                     }
                 }
@@ -117,8 +119,7 @@ class DefaultFirmwareUpdateManager(
         check(radioPrefs.isBle() && hardware.isNrf52Arc) { "BLE bootloader upgrade needs an nRF52 node on BLE" }
         val obtained = imageObtainer.nordicBootloaderUpgrade(release, hardware, bootloader, updateState)
         obtained.image?.let {
-            val job = DfuJob.BootloaderUpgrade(it, bootloader.toBootloaderTarget())
-            secureDfuHandler.update(job, address, UpdateStateMapper(updateState)::onEvent)
+            runUpdate(it, address, updateState)
         }
         obtained.artifact
     }
@@ -132,9 +133,14 @@ class DefaultFirmwareUpdateManager(
     ): FirmwareArtifact? {
         val obtained = imageObtainer.nordicDfu(release, hardware, firmwareUri, updateState)
         obtained.image?.let {
-            secureDfuHandler.update(DfuJob.Application(it), target, UpdateStateMapper(updateState)::onEvent)
+            runUpdate(it, target, updateState)
         }
         return obtained.artifact
+    }
+
+    private suspend fun runUpdate(image: FirmwareImage, address: String, updateState: (FirmwareUpdateState) -> Unit) {
+        val mapper = UpdateStateMapper(updateState)
+        updateRunner.update(image, address, meshLink).collect(mapper::onEvent)
     }
 
     internal fun route(hardware: DeviceHardware): FirmwareUpdateRoute = when {

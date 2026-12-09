@@ -75,13 +75,13 @@ import org.meshtastic.core.testing.FakeRadioConfigRepository
 import org.meshtastic.core.testing.FakeRadioController
 import org.meshtastic.core.testing.FakeUiPrefs
 import org.meshtastic.core.testing.TestDataFactory
-import org.meshtastic.feature.firmware.ota.UpdateEvent
-import org.meshtastic.feature.firmware.ota.UpdateFailure
-import org.meshtastic.feature.firmware.ota.dfu.DfuException
 import org.meshtastic.proto.Config
 import org.meshtastic.proto.DeviceMetadata
 import org.meshtastic.proto.LocalConfig
 import org.meshtastic.sdk.ConnectionState
+import org.meshtastic.sdk.firmwareupdate.FirmwareImageException
+import org.meshtastic.sdk.firmwareupdate.UpdateEvent
+import org.meshtastic.sdk.firmwareupdate.UpdateFailure
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -882,13 +882,13 @@ class FirmwareUpdateViewModelTest {
         verifySuspend(mode = VerifyMode.not) { firmwareRecoveryDataSource.clear() }
     }
 
-    private fun TestScope.assertFailureRetiresRecord(failure: Exception) {
+    private fun TestScope.assertFailureRetiresRecord(failure: FirmwareUpdateState.Error) {
         useRecoverableBleNode()
         everySuspend { firmwareUpdateManager.startUpdate(any(), any(), any(), any()) }
             .calls {
                 @Suppress("UNCHECKED_CAST")
                 val updateState = it.args[3] as (FirmwareUpdateState) -> Unit
-                updateState(failure.toErrorState())
+                updateState(failure)
                 null
             }
 
@@ -901,12 +901,14 @@ class FirmwareUpdateViewModelTest {
 
     @Test
     fun `a Secure DFU refusal retires the recovery record`() = runTest {
-        assertFailureRetiresRecord(DfuException.BootloaderNotLegacy())
+        assertFailureRetiresRecord(
+            UpdateEvent.Failed(UpdateFailure.Other("not a legacy bootloader"), nothingWritten = true).toErrorState(),
+        )
     }
 
     @Test
     fun `an unreadable package retires the recovery record`() = runTest {
-        assertFailureRetiresRecord(DfuException.InvalidPackage("manifest.json not found"))
+        assertFailureRetiresRecord(FirmwareImageException("manifest.json not found").toErrorState())
     }
 
     @Test
@@ -926,7 +928,7 @@ class FirmwareUpdateViewModelTest {
             .calls {
                 @Suppress("UNCHECKED_CAST")
                 val updateState = it.args[3] as (FirmwareUpdateState) -> Unit
-                updateState(DfuException.InvalidPackage("manifest.json not found").toErrorState())
+                updateState(FirmwareImageException("manifest.json not found").toErrorState())
                 null
             }
         viewModel = createViewModel()

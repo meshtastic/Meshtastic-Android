@@ -23,6 +23,8 @@ import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
+import okio.ByteString
+import okio.ByteString.Companion.toByteString
 import org.meshtastic.core.common.util.CommonUri
 import org.meshtastic.core.common.util.ioDispatcher
 import org.meshtastic.core.model.DeviceHardware
@@ -37,12 +39,10 @@ import org.meshtastic.core.resources.firmware_update_ota_failed
 import org.meshtastic.core.resources.firmware_update_retrieval_failed
 import org.meshtastic.core.resources.firmware_update_starting_dfu
 import org.meshtastic.feature.firmware.di.FirmwareEngineLog
-import org.meshtastic.feature.firmware.ota.dfu.BootloaderUpgradeImages
-import org.meshtastic.feature.firmware.ota.dfu.DfuException
-import org.meshtastic.feature.firmware.ota.dfu.DfuZipPackage
-import org.meshtastic.feature.firmware.ota.dfu.parseBootloaderDfuZipEntries
-import org.meshtastic.feature.firmware.ota.dfu.parseDfuZipEntries
 import org.meshtastic.sdk.LogSink
+import org.meshtastic.sdk.firmwareupdate.FirmwareImage
+import org.meshtastic.sdk.firmwareupdate.FirmwareImageException
+import org.meshtastic.sdk.firmwareupdate.NordicBootloader
 
 /** An image ready for an update handler, or null when obtaining it failed and the failure was reported. */
 internal class ObtainedImage<T : Any>(val artifact: FirmwareArtifact?, val image: T?)
@@ -65,7 +65,7 @@ class FirmwareImageObtainer(
         hardware: DeviceHardware,
         firmwareUri: CommonUri?,
         updateState: (FirmwareUpdateState) -> Unit,
-    ): ObtainedImage<DfuZipPackage> {
+    ): ObtainedImage<FirmwareImage.NordicApplication> {
         var artifact: FirmwareArtifact? = null
         return try {
             withContext(ioDispatcher) {
@@ -77,7 +77,7 @@ class FirmwareImageObtainer(
                         FirmwareUpdateStage.Preparing,
                     ),
                 )
-                ObtainedImage(zip, parseDfuZipEntries(extractPackageEntries(zip), log))
+                ObtainedImage(zip, FirmwareImage.NordicApplication.fromZipEntries(extractPackageEntries(zip), log))
             }
         } catch (e: CancellationException) {
             throw e
@@ -94,14 +94,14 @@ class FirmwareImageObtainer(
         hardware: DeviceHardware,
         asset: BootloaderDfuZip,
         updateState: (FirmwareUpdateState) -> Unit,
-    ): ObtainedImage<BootloaderUpgradeImages> {
+    ): ObtainedImage<FirmwareImage.NordicBootloaderUpgrade> {
         var appZip: FirmwareArtifact? = null
         var bootloaderZip: FirmwareArtifact? = null
         return try {
             withContext(ioDispatcher) {
                 appZip = obtainDfuZip(release, hardware, null, updateState)
                 val appArtifact = appZip ?: return@withContext ObtainedImage(null, null)
-                val appPkg = parseDfuZipEntries(extractPackageEntries(appArtifact), log)
+                val appPkg = FirmwareImage.NordicApplication.fromZipEntries(extractPackageEntries(appArtifact), log)
 
                 bootloaderZip =
                     downloadWithProgress(
@@ -121,8 +121,11 @@ class FirmwareImageObtainer(
                             )
                             return@withContext ObtainedImage(appArtifact, null)
                         }
-                val bootloaderPkg = parseBootloaderDfuZipEntries(extractPackageEntries(bootloaderArtifact))
-                ObtainedImage(appArtifact, BootloaderUpgradeImages(bootloader = bootloaderPkg, application = appPkg))
+                val bootloaderPkg = NordicBootloader.fromZipEntries(extractPackageEntries(bootloaderArtifact))
+                ObtainedImage(
+                    appArtifact,
+                    FirmwareImage.NordicBootloaderUpgrade(appPkg, bootloaderPkg, asset.toBootloaderTarget()),
+                )
             }
         } catch (e: CancellationException) {
             throw e
@@ -140,13 +143,13 @@ class FirmwareImageObtainer(
         hardware: DeviceHardware,
         firmwareUri: CommonUri?,
         updateState: (FirmwareUpdateState) -> Unit,
-    ): ObtainedImage<ByteArray> {
+    ): ObtainedImage<FirmwareImage.Esp32> {
         var artifact: FirmwareArtifact? = null
         return try {
             withContext(ioDispatcher) {
                 artifact = obtainEsp32File(release, hardware, firmwareUri, updateState)
                 val file = artifact ?: return@withContext ObtainedImage(null, null)
-                ObtainedImage(file, firmwareFileHandler.readBytes(file))
+                ObtainedImage(file, FirmwareImage.Esp32(firmwareFileHandler.readBytes(file).toByteString()))
             }
         } catch (e: CancellationException) {
             throw e
@@ -209,12 +212,12 @@ class FirmwareImageObtainer(
         ),
     )
 
-    /** Unzips [artifact]; a size-limit or corrupt-archive failure surfaces as [DfuException.InvalidPackage]. */
-    private suspend fun extractPackageEntries(artifact: FirmwareArtifact): Map<String, ByteArray> = try {
-        firmwareFileHandler.extractZipEntries(artifact)
+    /** Unzips [artifact]; a size-limit or corrupt-archive failure surfaces as [FirmwareImageException]. */
+    private suspend fun extractPackageEntries(artifact: FirmwareArtifact): Map<String, ByteString> = try {
+        firmwareFileHandler.extractZipEntries(artifact).mapValues { it.value.toByteString() }
     } catch (e: CancellationException) {
         throw e
     } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-        throw DfuException.InvalidPackage("Could not read the DFU zip: ${e.message}", e)
+        throw FirmwareImageException("Could not read the DFU zip: ${e.message}", e)
     }
 }

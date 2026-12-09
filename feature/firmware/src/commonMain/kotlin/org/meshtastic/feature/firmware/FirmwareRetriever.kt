@@ -23,11 +23,13 @@ import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.json.Json
+import okio.ByteString.Companion.toByteString
 import org.meshtastic.core.model.DeviceHardware
 import org.meshtastic.core.model.FirmwareRelease
 import org.meshtastic.core.model.FirmwareReleaseType
 import org.meshtastic.core.network.HttpClientDefaults
-import org.meshtastic.feature.firmware.ota.FirmwareHashUtil
+import org.meshtastic.sdk.firmwareupdate.firmwareMd5Hex
+import org.meshtastic.sdk.firmwareupdate.firmwareSha256Hex
 
 private val KNOWN_ARCHS = setOf("esp32-s3", "esp32-c3", "esp32-c6", "nrf52840", "rp2040", "stm32", "esp32")
 
@@ -111,7 +113,7 @@ open class FirmwareRetriever(private val fileHandler: FirmwareFileHandler) {
             } ?: return null
 
         val bytes = fileHandler.readBytes(artifact)
-        val actualDigest = FirmwareHashUtil.bytesToHex(FirmwareHashUtil.calculateSha256Bytes(bytes))
+        val actualDigest = firmwareSha256Hex(bytes.toByteString())
         if (!actualDigest.equals(asset.sha256, ignoreCase = true)) {
             Logger.e {
                 "Maintenance image ${asset.fileName} digest mismatch (expected ${asset.sha256}, got $actualDigest)"
@@ -173,8 +175,7 @@ open class FirmwareRetriever(private val fileHandler: FirmwareFileHandler) {
                 Logger.w(e) { "Bootloader package download failed: ${asset.fileName}" }
                 null
             } ?: return null
-        val actualDigest =
-            FirmwareHashUtil.bytesToHex(FirmwareHashUtil.calculateSha256Bytes(fileHandler.readBytes(artifact)))
+        val actualDigest = firmwareSha256Hex(fileHandler.readBytes(artifact).toByteString())
         if (!actualDigest.equals(asset.sha256, ignoreCase = true)) {
             Logger.e { "Bootloader package ${asset.fileName} digest mismatch (expected ${asset.sha256})" }
             fileHandler.deleteFile(artifact)
@@ -327,7 +328,7 @@ open class FirmwareRetriever(private val fileHandler: FirmwareFileHandler) {
         val md5Ok =
             !sizeOk ||
                 entry.md5.isBlank() ||
-                FirmwareHashUtil.calculateMd5Hex(fileHandler.readBytes(artifact)).equals(entry.md5, ignoreCase = true)
+                firmwareMd5Hex(fileHandler.readBytes(artifact).toByteString()).equals(entry.md5, ignoreCase = true)
         if (!sizeOk || !md5Ok) {
             Logger.w {
                 "Manifest integrity check failed for ${entry.name} " +

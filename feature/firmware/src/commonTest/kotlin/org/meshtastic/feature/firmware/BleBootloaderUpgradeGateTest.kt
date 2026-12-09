@@ -23,15 +23,8 @@ import org.meshtastic.core.model.FirmwareReleaseType
 import org.meshtastic.core.model.MaintenanceUf2Manifest
 import org.meshtastic.core.model.OtafixBleDfuEntry
 import org.meshtastic.core.model.SoftDeviceVariant
-import org.meshtastic.feature.firmware.ota.UpdateFailure
-import org.meshtastic.feature.firmware.ota.dfu.BootloaderIdentity
-import org.meshtastic.feature.firmware.ota.dfu.DfuException
-import org.meshtastic.feature.firmware.ota.dfu.postSwapFailure
-import org.meshtastic.feature.firmware.ota.dfu.requireBootloaderMatches
-import org.meshtastic.feature.firmware.ota.dfu.requireBootloaderOutdated
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -190,106 +183,34 @@ class BleBootloaderUpgradeGateTest {
     }
 
     @Test
-    fun identityMustNameTheBoardAndSoftDevice() {
+    fun aPackageNamesItsBoardAndSoftDeviceAsTheBootloaderTarget() {
         val zip = assertNotNull(bootloaderDfuZipFor(manifest, "rak4631", null))
 
-        requireBootloaderMatches(
-            BootloaderIdentity("WisBlock RAK4631", "0.9.2-OTAFIX2.5 s140 6.1.1"),
-            zip.toBootloaderTarget(),
-        )
+        val target = zip.toBootloaderTarget()
 
-        val refused =
-            listOf(
-                BootloaderIdentity("WisMesh Tag", "2.6.0 s140 6.1.1"),
-                BootloaderIdentity("WisBlock RAK4631", "2.6.0 s140 7.3.0"),
-                BootloaderIdentity(null, "2.6.0 s140 6.1.1"),
-                BootloaderIdentity("WisBlock RAK4631", null),
-            )
-        for (identity in refused) {
-            assertFailsWith<DfuException.BootloaderMismatch>(identity.toString()) {
-                requireBootloaderMatches(identity, zip.toBootloaderTarget())
-            }
-        }
+        assertEquals("WisBlock RAK4631", target.bleModel)
+        assertEquals(setOf("WisBlock RAK4631"), target.acceptedModels)
+        assertEquals("6.1.1", target.softDevice)
+        assertEquals("2.6.0", target.version)
+        assertEquals(KotlinVersion(2, 6, 0), target.plainVersion)
     }
 
     @Test
     fun aWisMeshTagPackageTakesTheStockRak4631BootloaderOnTheSameSoftDevice() {
-        val tag = assertNotNull(bootloaderDfuZipFor(manifest, "rak_wismeshtag", null))
+        val tag = assertNotNull(bootloaderDfuZipFor(manifest, "rak_wismeshtag", null)).toBootloaderTarget()
 
-        requireBootloaderMatches(BootloaderIdentity("WisBlock RAK4631", "2.6.2 s140 6.1.1"), tag.toBootloaderTarget())
-        requireBootloaderMatches(BootloaderIdentity("WisMesh Tag", "2.6.2 s140 6.1.1"), tag.toBootloaderTarget())
-        assertFailsWith<DfuException.BootloaderMismatch> {
-            requireBootloaderMatches(
-                BootloaderIdentity("WisBlock RAK4631", "2.6.2 s140 7.3.0"),
-                tag.toBootloaderTarget(),
-            )
-        }
-        assertFailsWith<DfuException.BootloaderMismatch> {
-            requireBootloaderMatches(BootloaderIdentity("T-Echo v1.0", "2.6.2 s140 6.1.1"), tag.toBootloaderTarget())
-        }
+        assertEquals("WisMesh Tag", tag.bleModel)
+        assertEquals(setOf("WisBlock RAK4631", "WisMesh Tag"), tag.acceptedModels)
+        assertFalse("T-Echo v1.0" in tag.acceptedModels)
     }
 
     @Test
     fun aSolarNodePackageTakesTheStockXiaoBootloaderOnTheSameSoftDevice() {
         // BLEDIS_MODEL of nRF52_Bootloader's xiao_nrf52840_ble and sensecap_solar_p1 boards, both SoftDevice 7.3.0.
-        val solar = assertNotNull(bootloaderDfuZipFor(manifest, "seeed_solar_node", null))
+        val solar = assertNotNull(bootloaderDfuZipFor(manifest, "seeed_solar_node", null)).toBootloaderTarget()
 
-        requireBootloaderMatches(BootloaderIdentity("XIAO nRF52840", "0.9.2 s140 7.3.0"), solar.toBootloaderTarget())
-        requireBootloaderMatches(
-            BootloaderIdentity("SenseCAP Solar Node P1", "2.6.2 s140 7.3.0"),
-            solar.toBootloaderTarget(),
-        )
-        assertFailsWith<DfuException.BootloaderMismatch> {
-            requireBootloaderMatches(
-                BootloaderIdentity("XIAO nRF52840", "0.9.2 s140 6.1.1"),
-                solar.toBootloaderTarget(),
-            )
-        }
-        assertFailsWith<DfuException.BootloaderMismatch> {
-            requireBootloaderMatches(
-                BootloaderIdentity("XIAO nRF52840 Sense", "0.9.2 s140 7.3.0"),
-                solar.toBootloaderTarget(),
-            )
-        }
-    }
-
-    @Test
-    fun onlyTheBoardsOwnBuildAtThePackageVersionOrNewerIsAlreadyCurrent() {
-        val zip = assertNotNull(bootloaderDfuZipFor(manifest, "rak4631", null))
-        val tag = assertNotNull(bootloaderDfuZipFor(manifest, "rak_wismeshtag", null))
-
-        for (revision in listOf("2.6.0 s140 6.1.1", "2.6.1 s140 6.1.1")) {
-            assertFailsWith<DfuException.BootloaderAlreadyCurrent>(revision) {
-                requireBootloaderOutdated(BootloaderIdentity("WisBlock RAK4631", revision), zip.toBootloaderTarget())
-            }
-        }
-        requireBootloaderOutdated(
-            BootloaderIdentity("WisBlock RAK4631", "0.9.2-OTAFIX2.5 s140 6.1.1"),
-            zip.toBootloaderTarget(),
-        )
-        requireBootloaderOutdated(BootloaderIdentity("WisBlock RAK4631", null), zip.toBootloaderTarget())
-        // A Tag on the stock RAK4631 build moves to its own build whatever the stock version.
-        requireBootloaderOutdated(BootloaderIdentity("WisBlock RAK4631", "2.6.0 s140 6.1.1"), tag.toBootloaderTarget())
-    }
-
-    @Test
-    fun afterTheSwapOnlyThePackagesOwnBuildAndVersionCountAsUpgraded() {
-        val tag = assertNotNull(bootloaderDfuZipFor(manifest, "rak_wismeshtag", null))
-
-        assertNull(postSwapFailure(BootloaderIdentity("WisMesh Tag", "2.6.0 s140 6.1.1"), tag.toBootloaderTarget()))
-        assertEquals(
-            UpdateFailure.BootloaderNotUpgraded("2.5.0", "2.6.0"),
-            postSwapFailure(BootloaderIdentity("WisMesh Tag", "2.5.0 s140 6.1.1"), tag.toBootloaderTarget()),
-        )
-        assertEquals(
-            UpdateFailure.BootloaderNotUpgraded("WisBlock RAK4631 2.6.0", "2.6.0"),
-            postSwapFailure(BootloaderIdentity("WisBlock RAK4631", "2.6.0 s140 6.1.1"), tag.toBootloaderTarget()),
-        )
-        assertEquals(
-            UpdateFailure.BootloaderUnverified,
-            postSwapFailure(BootloaderIdentity("WisMesh Tag", null), tag.toBootloaderTarget()),
-        )
-        assertEquals(UpdateFailure.BootloaderUnverified, postSwapFailure(null, tag.toBootloaderTarget()))
+        assertEquals(setOf("XIAO nRF52840", "SenseCAP Solar Node P1"), solar.acceptedModels)
+        assertFalse("XIAO nRF52840 Sense" in solar.acceptedModels)
     }
 
     @Test

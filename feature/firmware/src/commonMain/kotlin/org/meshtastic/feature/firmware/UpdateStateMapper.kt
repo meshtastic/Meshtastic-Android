@@ -45,11 +45,10 @@ import org.meshtastic.core.resources.firmware_update_uploading
 import org.meshtastic.core.resources.firmware_update_uploading_after_bootloader
 import org.meshtastic.core.resources.firmware_update_validating
 import org.meshtastic.core.resources.firmware_update_waiting_reboot
-import org.meshtastic.feature.firmware.ota.ThroughputTracker
-import org.meshtastic.feature.firmware.ota.UpdateEvent
-import org.meshtastic.feature.firmware.ota.UpdateFailure
-import org.meshtastic.feature.firmware.ota.UploadImage
-import org.meshtastic.feature.firmware.ota.toFailedEvent
+import org.meshtastic.sdk.firmwareupdate.FirmwareImageException
+import org.meshtastic.sdk.firmwareupdate.UpdateEvent
+import org.meshtastic.sdk.firmwareupdate.UpdateFailure
+import org.meshtastic.sdk.firmwareupdate.UploadImage
 
 /**
  * Turns one update run's [UpdateEvent]s into the screen's [FirmwareUpdateState]s. It holds the run's upload text, slow
@@ -164,5 +163,7 @@ private fun UpdateEvent.Failed.guidedText(): UiText = when (val f = failure) {
     is UpdateFailure.Other -> UiText.Resource(Res.string.firmware_update_interrupted)
 }
 
-/** The error state a failure before the update started shows. */
-internal fun Exception.toErrorState(): FirmwareUpdateState.Error = toFailedEvent().toErrorState()
+/** The error state a failure before the update started shows; a package the update cannot use wrote nothing. */
+internal fun Exception.toErrorState(): FirmwareUpdateState.Error =
+    UpdateEvent.Failed(UpdateFailure.Other(message.orEmpty()), nothingWritten = this is FirmwareImageException)
+        .toErrorState()

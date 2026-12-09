@@ -19,7 +19,7 @@ package org.meshtastic.feature.firmware.link
 import org.meshtastic.core.ble.BleLoggingConfig
 import org.meshtastic.core.ble.BleScanStartException
 import org.meshtastic.core.ble.KableAppSetup
-import org.meshtastic.feature.firmware.ota.link.kable.ScanStartReason
+import org.meshtastic.sdk.firmwareupdate.link.kable.ScanStartReason
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -39,7 +39,7 @@ class AppKableLinkSetupTest {
 
     @Test
     fun `the scan-start cooldown reaches the core ble exception`() {
-        val cause = setup.scanStartCause(ScanStartReason.ScanningTooFrequently, RuntimeException("quota"), 7.seconds)
+        val cause = setup.scanStartCause(ScanStartReason.ScanningTooFrequently, RuntimeException("quota"), 7_000L)
 
         assertEquals(7.seconds, assertIs<BleScanStartException>(cause).retryAfter)
     }

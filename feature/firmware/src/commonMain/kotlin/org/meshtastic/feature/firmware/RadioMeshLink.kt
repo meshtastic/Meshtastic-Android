@@ -26,8 +26,10 @@ import org.meshtastic.core.model.util.isOtaStatusNotification
 import org.meshtastic.core.repository.FirmwareUpdateStatusRepository
 import org.meshtastic.core.repository.NodeRepository
 import org.meshtastic.core.repository.RadioController
-import org.meshtastic.feature.firmware.ota.MeshLink
+import org.meshtastic.proto.AdminMessage
 import org.meshtastic.proto.ClientNotification
+import org.meshtastic.sdk.AdminResult
+import org.meshtastic.sdk.firmwareupdate.MeshLink
 
 /** [MeshLink] over the app's radio connection. */
 @SingleIn(AppScope::class)
@@ -47,20 +49,23 @@ class RadioMeshLink(
         }
     }
 
-    override suspend fun requestOtaReboot(mode: Int, hash: ByteArray?) {
-        val myNodeNum = nodeRepository.myNodeInfo.value?.myNodeNum ?: return
-        radioController.requestRebootOta(myNodeNum, mode, hash)
-    }
-
-    override suspend fun <T> withOtaPreflight(block: suspend () -> T): T {
+    // Sent without waiting for the radio's answer, as the app always has: a rebooting radio may never acknowledge, so
+    // the firmware's notification decides. The status flag tells the app to route that notification to the update.
+    override suspend fun requestOta(event: AdminMessage.OTAEvent): AdminResult<Unit> {
         firmwareUpdateStatusRepository.beginOtaPreflight()
-        try {
-            return block()
-        } finally {
-            firmwareUpdateStatusRepository.finishOtaPreflight()
-        }
+        val myNodeNum = nodeRepository.myNodeInfo.value?.myNodeNum ?: return AdminResult.Success(Unit)
+        radioController.requestRebootOta(
+            myNodeNum,
+            event.reboot_ota_mode.value,
+            event.ota_hash.takeIf { it.size > 0 }?.toByteArray(),
+        )
+        return AdminResult.Success(Unit)
     }
 
-    // "n" is the no-op interface: the service disconnects and does not reconnect.
-    override suspend fun release() = radioController.setDeviceAddress("n")
+    // "n" is the no-op interface: the service disconnects and does not reconnect. The preflight ends here; a request
+    // the radio rejects never reaches this, so the manager ends it when the update flow completes.
+    override suspend fun release() {
+        firmwareUpdateStatusRepository.finishOtaPreflight()
+        radioController.setDeviceAddress("n")
+    }
 }
