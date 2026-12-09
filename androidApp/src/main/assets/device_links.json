@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-08T04:21:38.000Z",
+  "generatedAt": "2026-12-09T18:24:24.000Z",
   "source": "https://msh.to/api/urls",
   "links": [
     {
@@ -4224,6 +4224,20 @@
       ],
       "hwModels": [
         135
+      ],
+      "marketplace": null,
+      "regions": null
+    },
+    {
+      "shortCode": "thinknode_m8",
+      "url": "https://msh.to/thinknode_m8",
+      "description": "ThinkNode M8",
+      "type": "vendor",
+      "targets": [
+        "thinknode_m8"
+      ],
+      "hwModels": [
+        130
       ],
       "marketplace": null,
       "regions": null
