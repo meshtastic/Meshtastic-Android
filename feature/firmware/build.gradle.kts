@@ -52,7 +52,13 @@ kotlin {
         meshtasticWeb.wasmJsMain { dependencies { implementation(libs.kotlinx.browser) } }
 
         // Wi-Fi OTA opens a TCP socket and listens for a UDP broadcast, which a browser cannot.
-        getByName("nonWebMain").dependencies { implementation(libs.ktor.network) }
+        // The Kable link scans and connects directly; its scan-start quota is the SDK's process-wide one, the same
+        // object :core:ble spends from.
+        getByName("nonWebMain").dependencies {
+            implementation(libs.ktor.network)
+            implementation(libs.kable.core)
+            implementation(libs.meshtastic.sdk.transport.ble)
+        }
 
         androidMain.dependencies {
             implementation(libs.markdown.renderer.android)
