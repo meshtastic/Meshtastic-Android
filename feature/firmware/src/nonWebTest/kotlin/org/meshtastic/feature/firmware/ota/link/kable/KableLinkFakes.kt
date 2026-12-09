@@ -37,14 +37,18 @@ import kotlin.time.Duration
 
 /** A peripheral whose first [failConnects] connect calls throw; later ones leave it Connected. */
 @OptIn(ExperimentalKableApi::class)
-internal class FakePeripheral(private var failConnects: Int = 0) : Peripheral {
+internal class FakePeripheral(
+    private var failConnects: Int = 0,
+    servicesDiscovered: Boolean = true,
+    private val maxWriteLength: Int = 244,
+) : Peripheral {
     override val scope = CoroutineScope(Job())
     override val state = MutableStateFlow<State>(State.Disconnected())
     override val identifier: Identifier
         get() = error("not read")
 
     override val name: String? = null
-    override val services = MutableStateFlow<List<DiscoveredService>?>(emptyList())
+    override val services = MutableStateFlow<List<DiscoveredService>?>(if (servicesDiscovered) emptyList() else null)
     var connectCalls = 0
         private set
 
@@ -66,7 +70,7 @@ internal class FakePeripheral(private var failConnects: Int = 0) : Peripheral {
         state.value = State.Disconnected()
     }
 
-    override suspend fun maximumWriteValueLengthForType(writeType: WriteType): Int = 244
+    override suspend fun maximumWriteValueLengthForType(writeType: WriteType): Int = maxWriteLength
 
     override suspend fun rssi(): Int = 0
 

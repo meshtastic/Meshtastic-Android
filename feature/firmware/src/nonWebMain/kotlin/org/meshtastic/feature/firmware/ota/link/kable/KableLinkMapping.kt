@@ -83,7 +83,6 @@ private val KABLE_BLUETOOTH_UNSUPPORTED_MESSAGES =
     setOf(
         "Bluetooth not supported",
         "BluetoothManager is not a supported system service",
-        "Bluetooth LE is not supported on this device",
     )
 
 /**

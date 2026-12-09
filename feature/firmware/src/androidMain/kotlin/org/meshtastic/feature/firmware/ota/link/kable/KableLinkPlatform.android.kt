@@ -36,8 +36,12 @@ private const val ATT_HEADER_SIZE = 3
 // Reads the live MTU rather than [atConnect], since Android can renegotiate it after connect.
 internal actual fun Peripheral.negotiatedMaxWriteLength(atConnect: Int?): Int? {
     val mtu = (this as? AndroidPeripheral)?.mtu?.value ?: return null
-    return (mtu - ATT_HEADER_SIZE).coerceAtMost(MAX_ATTRIBUTE_LENGTH).takeIf { it > 0 }
+    return attPayloadLength(mtu)
 }
+
+/** The write payload an ATT [mtu] allows: the MTU less the ATT header, capped at the largest attribute value. */
+internal fun attPayloadLength(mtu: Int): Int? =
+    (mtu - ATT_HEADER_SIZE).coerceAtMost(MAX_ATTRIBUTE_LENGTH).takeIf { it > 0 }
 
 internal actual fun Peripheral.requestHighConnectionPriority(log: LogSink): Boolean {
     val androidPeripheral = this as? AndroidPeripheral ?: return false

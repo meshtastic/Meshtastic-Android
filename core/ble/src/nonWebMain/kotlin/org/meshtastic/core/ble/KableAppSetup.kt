@@ -49,12 +49,9 @@ class KableAppSetup(private val loggingConfig: BleLoggingConfig) {
         if (ActiveBleConnection.active?.peripheral === peripheral) ActiveBleConnection.active = null
     }
 
-    /**
-     * A [BleScanStartException] for the [BleScanStartFailureReason] named [reasonName], which reporting treats as
-     * expected.
-     */
-    fun scanStartFailure(reasonName: String, cause: Throwable, retryAfter: Duration?): Throwable =
-        BleScanStartException(BleScanStartFailureReason.valueOf(reasonName), cause, retryAfter)
+    /** A [BleScanStartException] for [reason], which reporting treats as expected. */
+    fun scanStartFailure(reason: BleScanStartFailureReason, cause: Throwable, retryAfter: Duration?): Throwable =
+        BleScanStartException(reason, cause, retryAfter)
 
     /** [error] as a [BluetoothUnsupportedException] when it is Kable's "no Bluetooth adapter" failure, else `null`. */
     fun bluetoothUnsupported(error: IllegalStateException): Throwable? = error.asBluetoothUnsupportedExceptionOrNull()

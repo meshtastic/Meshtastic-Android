@@ -21,12 +21,15 @@ import com.juul.kable.NotConnectedException
 import com.juul.kable.WriteType
 import dev.mokkery.MockMode
 import dev.mokkery.mock
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.meshtastic.feature.firmware.ota.link.LinkState
 import org.meshtastic.feature.firmware.ota.link.LinkWriteType
@@ -34,8 +37,10 @@ import org.meshtastic.sdk.LogSink
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertSame
+import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
 
@@ -46,10 +51,13 @@ class KableLinkConnectionTest {
     private val requests = mutableListOf<PeripheralRequest>()
     private val autoConnectAtConnect = mutableListOf<Boolean>()
 
-    private fun TestScope.connectionTo(peripheral: FakePeripheral): KableLinkConnection {
+    private fun TestScope.connectionTo(
+        peripheral: FakePeripheral,
+        scope: CoroutineScope = backgroundScope,
+    ): KableLinkConnection {
         peripheral.onConnect = { autoConnectAtConnect += requests.last().autoConnect() }
         return KableLinkConnection(
-            scope = backgroundScope,
+            scope = scope,
             setup = setup,
             ioDispatcher = UnconfinedTestDispatcher(testScheduler),
             log = LogSink.Silent,
@@ -166,5 +174,38 @@ class KableLinkConnectionTest {
         }
 
         assertEquals(listOf(WriteType.WithoutResponse, WriteType.WithResponse), peripheral.writes)
+    }
+
+    @Test
+    fun `disconnecting ends the state forwarding before the peripheral reports its own disconnect`() = runTest {
+        val peripheral = FakePeripheral()
+        val connection =
+            connectionTo(
+                peripheral,
+                CoroutineScope(backgroundScope.coroutineContext + UnconfinedTestDispatcher(testScheduler)),
+            )
+        connection.connectAndAwait(address, 5.seconds)
+        val seen = mutableListOf<LinkState>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { connection.connectionState.toList(seen) }
+
+        connection.disconnect()
+
+        assertEquals(listOf(LinkState.Connected, LinkState.Disconnected("LocalDisconnect")), seen)
+    }
+
+    @Test
+    fun `profile setup waits until the peripheral has discovered its services`() = runTest {
+        val peripheral = FakePeripheral(servicesDiscovered = false)
+        val connection = connectionTo(peripheral)
+        connection.connectAndAwait(address, 5.seconds)
+        var setupRan = false
+
+        backgroundScope.launch { connection.profile<Unit>(serviceUuid) { setupRan = true } }
+        runCurrent()
+        assertFalse(setupRan)
+
+        peripheral.services.value = emptyList()
+        runCurrent()
+        assertTrue(setupRan)
     }
 }

@@ -21,6 +21,7 @@ import com.juul.kable.PeripheralBuilder
 import com.juul.kable.ScannerBuilder
 import kotlinx.coroutines.CoroutineDispatcher
 import org.meshtastic.core.ble.BleLoggingConfig
+import org.meshtastic.core.ble.BleScanStartFailureReason
 import org.meshtastic.core.ble.KableAppSetup
 import org.meshtastic.feature.firmware.ota.link.FirmwareLink
 import org.meshtastic.feature.firmware.ota.link.kable.KableFirmwareLink
@@ -50,7 +51,15 @@ internal class AppKableLinkSetup(private val app: KableAppSetup) : KableLinkSetu
     override fun connectionClosed(peripheral: Peripheral) = app.connectionClosed(peripheral)
 
     override fun scanStartCause(reason: ScanStartReason, cause: Throwable, retryAfter: Duration?): Throwable =
-        app.scanStartFailure(reason.name, cause, retryAfter)
+        app.scanStartFailure(reason.toBleReason(), cause, retryAfter)
 
     override fun bluetoothUnsupported(error: IllegalStateException): Throwable? = app.bluetoothUnsupported(error)
+}
+
+internal fun ScanStartReason.toBleReason(): BleScanStartFailureReason = when (this) {
+    ScanStartReason.ApplicationRegistrationFailed -> BleScanStartFailureReason.ApplicationRegistrationFailed
+    ScanStartReason.MissingScanPermission -> BleScanStartFailureReason.MissingScanPermission
+    ScanStartReason.ScanningTooFrequently -> BleScanStartFailureReason.ScanningTooFrequently
+    ScanStartReason.BluetoothDisabled -> BleScanStartFailureReason.BluetoothDisabled
+    ScanStartReason.LocationServicesDisabled -> BleScanStartFailureReason.LocationServicesDisabled
 }
