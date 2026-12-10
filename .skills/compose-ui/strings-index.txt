@@ -1896,6 +1896,7 @@ radio_setup_beacons_settings
 radio_setup_beacons_waiting
 radio_setup_done_body
 radio_setup_done_headline
+radio_setup_edit_title
 radio_setup_intro_body
 radio_setup_intro_headline
 radio_setup_name_body

@@ -110,7 +110,7 @@ import org.meshtastic.core.resources.open_bluetooth_settings
 import org.meshtastic.core.resources.open_location_settings
 import org.meshtastic.core.resources.open_settings
 import org.meshtastic.core.resources.open_wifi_settings
-import org.meshtastic.core.resources.radio_setup_title
+import org.meshtastic.core.resources.radio_setup_edit_title
 import org.meshtastic.core.resources.rssi
 import org.meshtastic.core.resources.set_your_region
 import org.meshtastic.core.resources.transmit_disabled
@@ -221,6 +221,7 @@ internal fun ConfigurationWarningCards(
     isManaged: Boolean,
     isPhysicalDevice: Boolean,
     regionUnset: Boolean,
+    loraConfigArrived: Boolean,
     txDisabled: Boolean,
     onConfigNavigate: (Route) -> Unit,
     radioSetupAddress: String? = null,
@@ -236,11 +237,14 @@ internal fun ConfigurationWarningCards(
 
     // Emitted only when there is a card to show: an empty column would still take a gap in the caller's spacing.
     if (!showWarnings) return
+    // Our NodeInfo arrives before the config, so a missing LoRa config reads as UNSET, as the Settings row reads it.
+    val setupTitle =
+        if (regionUnset || !loraConfigArrived) Res.string.set_your_region else Res.string.radio_setup_edit_title
     Column(verticalArrangement = Arrangement.spacedBy(HeaderItemSpacing)) {
         Card(modifier = Modifier.fillMaxWidth()) {
             ListItem(
                 leadingIcon = MeshtasticIcons.Language,
-                text = stringResource(if (regionUnset) Res.string.set_your_region else Res.string.radio_setup_title),
+                text = stringResource(setupTitle),
                 onClick = { onConfigNavigate(SettingsRoute.RadioSetup(radioSetupAddress)) },
             )
         }
@@ -681,6 +685,7 @@ fun ConnectionsScreen(
                 isManaged = isManaged,
                 isPhysicalDevice = isPhysicalDevice,
                 regionUnset = regionUnset,
+                loraConfigArrived = localConfig.lora != null,
                 txDisabled = txDisabled,
                 onConfigNavigate = onConfigNavigate,
                 radioSetupAddress = connectionAddress,

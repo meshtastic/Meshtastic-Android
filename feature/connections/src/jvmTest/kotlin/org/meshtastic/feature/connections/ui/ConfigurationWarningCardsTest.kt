@@ -25,6 +25,7 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import org.meshtastic.core.model.service.LockdownState
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.getString
+import org.meshtastic.core.resources.radio_setup_edit_title
 import org.meshtastic.core.resources.set_your_region
 import org.meshtastic.core.resources.transmit_disabled
 import kotlin.test.Test
@@ -56,6 +57,33 @@ class ConfigurationWarningCardsTest {
 
         onNodeWithText(getString(Res.string.set_your_region)).assertDoesNotExist()
         onNodeWithText(getString(Res.string.transmit_disabled)).assertIsDisplayed()
+    }
+
+    @Test
+    fun `configured radio card offers to edit its settings`() = runComposeUiTest {
+        setWarningCards(
+            lockdownState = LockdownState.None,
+            isManaged = false,
+            regionUnset = false,
+            txDisabled = false,
+        )
+
+        onNodeWithText(getString(Res.string.radio_setup_edit_title)).assertIsDisplayed()
+        onNodeWithText(getString(Res.string.set_your_region)).assertDoesNotExist()
+    }
+
+    @Test
+    fun `a radio whose LoRa config has not arrived is not offered its settings to edit`() = runComposeUiTest {
+        setWarningCards(
+            lockdownState = LockdownState.None,
+            isManaged = false,
+            regionUnset = false,
+            txDisabled = false,
+            loraConfigArrived = false,
+        )
+
+        onNodeWithText(getString(Res.string.set_your_region)).assertIsDisplayed()
+        onNodeWithText(getString(Res.string.radio_setup_edit_title)).assertDoesNotExist()
     }
 
     @Test
@@ -111,6 +139,7 @@ class ConfigurationWarningCardsTest {
         txDisabled: Boolean,
         activeNodeInfoReady: Boolean = true,
         isPhysicalDevice: Boolean = true,
+        loraConfigArrived: Boolean = true,
     ) {
         setContent {
             MaterialTheme {
@@ -121,6 +150,7 @@ class ConfigurationWarningCardsTest {
                     isManaged = isManaged,
                     isPhysicalDevice = isPhysicalDevice,
                     regionUnset = regionUnset,
+                    loraConfigArrived = loraConfigArrived,
                     txDisabled = txDisabled,
                     onConfigNavigate = {},
                 )
