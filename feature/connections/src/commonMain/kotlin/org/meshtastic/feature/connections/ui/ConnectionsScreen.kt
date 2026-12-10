@@ -221,6 +221,7 @@ internal fun ConfigurationWarningCards(
     isManaged: Boolean,
     isPhysicalDevice: Boolean,
     regionUnset: Boolean,
+    loraConfigArrived: Boolean,
     txDisabled: Boolean,
     onConfigNavigate: (Route) -> Unit,
     radioSetupAddress: String? = null,
@@ -236,7 +237,9 @@ internal fun ConfigurationWarningCards(
 
     // Emitted only when there is a card to show: an empty column would still take a gap in the caller's spacing.
     if (!showWarnings) return
-    val setupTitle = if (regionUnset) Res.string.set_your_region else Res.string.radio_setup_edit_title
+    // Our NodeInfo arrives before the config, so a missing LoRa config reads as UNSET, as the Settings row reads it.
+    val setupTitle =
+        if (regionUnset || !loraConfigArrived) Res.string.set_your_region else Res.string.radio_setup_edit_title
     Column(verticalArrangement = Arrangement.spacedBy(HeaderItemSpacing)) {
         Card(modifier = Modifier.fillMaxWidth()) {
             ListItem(
@@ -682,6 +685,7 @@ fun ConnectionsScreen(
                 isManaged = isManaged,
                 isPhysicalDevice = isPhysicalDevice,
                 regionUnset = regionUnset,
+                loraConfigArrived = localConfig.lora != null,
                 txDisabled = txDisabled,
                 onConfigNavigate = onConfigNavigate,
                 radioSetupAddress = connectionAddress,

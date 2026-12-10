@@ -73,6 +73,20 @@ class ConfigurationWarningCardsTest {
     }
 
     @Test
+    fun `a radio whose LoRa config has not arrived is not offered its settings to edit`() = runComposeUiTest {
+        setWarningCards(
+            lockdownState = LockdownState.None,
+            isManaged = false,
+            regionUnset = false,
+            txDisabled = false,
+            loraConfigArrived = false,
+        )
+
+        onNodeWithText(getString(Res.string.set_your_region)).assertIsDisplayed()
+        onNodeWithText(getString(Res.string.radio_setup_edit_title)).assertDoesNotExist()
+    }
+
+    @Test
     fun `managed policy suppresses configuration warning cards even after lockdown unlock`() = runComposeUiTest {
         setWarningCards(lockdownState = LockdownState.Unlocked, isManaged = true, regionUnset = true, txDisabled = true)
 
@@ -125,6 +139,7 @@ class ConfigurationWarningCardsTest {
         txDisabled: Boolean,
         activeNodeInfoReady: Boolean = true,
         isPhysicalDevice: Boolean = true,
+        loraConfigArrived: Boolean = true,
     ) {
         setContent {
             MaterialTheme {
@@ -135,6 +150,7 @@ class ConfigurationWarningCardsTest {
                     isManaged = isManaged,
                     isPhysicalDevice = isPhysicalDevice,
                     regionUnset = regionUnset,
+                    loraConfigArrived = loraConfigArrived,
                     txDisabled = txDisabled,
                     onConfigNavigate = {},
                 )
