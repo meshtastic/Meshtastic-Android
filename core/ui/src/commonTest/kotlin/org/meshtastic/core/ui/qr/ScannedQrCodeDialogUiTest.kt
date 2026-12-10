@@ -18,6 +18,7 @@ package org.meshtastic.core.ui.qr
 
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.ComposeUiTestConfig
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
@@ -51,9 +52,13 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
 
 @OptIn(ExperimentalTestApi::class)
 class ScannedQrCodeDialogUiTest {
+    /** `runComposeUiTest` ends a test at 60s by default; a cold first run on a loaded CI runner needs more. */
+    private val testConfig = ComposeUiTestConfig(testTimeout = 110.seconds)
+
     private val radioButton = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton)
 
     private fun channel(name: String, key: Byte) = ChannelSettings.Builder()
@@ -119,7 +124,7 @@ class ScannedQrCodeDialogUiTest {
         onRadio.newBuilder().also { it.settings = onRadio.settings + channel("Team", 2) }.build()
 
     @Test
-    fun add_keeps_an_existing_secondary_on_a_radio_with_free_slots() = runComposeUiTest {
+    fun add_keeps_an_existing_secondary_on_a_radio_with_free_slots() = runComposeUiTest(testConfig) {
         val calls = Calls()
         show(incoming = channelsOnly(channel("Field", 5)), channels = radioWithSecondary, calls = calls)
 
@@ -131,7 +136,7 @@ class ScannedQrCodeDialogUiTest {
     }
 
     @Test
-    fun add_on_a_full_radio_warns_before_dropping_an_existing_channel_for_a_new_one() = runComposeUiTest {
+    fun add_on_a_full_radio_warns_before_dropping_an_existing_channel_for_a_new_one() = runComposeUiTest(testConfig) {
         val calls = Calls()
         show(
             incoming = channelsOnly(channel("Field", 5)),
@@ -151,34 +156,35 @@ class ScannedQrCodeDialogUiTest {
     }
 
     @Test
-    fun add_names_an_unnamed_incoming_channel_after_the_radio_preset_not_the_link_preset() = runComposeUiTest {
-        // Add keeps the radio's LoRa settings, so an unnamed channel takes the radio's preset name once added.
-        val unnamed = ChannelSettings.Builder().also { it.psk = ByteArray(32) { 9 }.toByteString() }.build()
-        val shortFastLink =
-            ChannelSet.Builder()
-                .also { wb ->
-                    wb.settings = listOf(unnamed)
-                    wb.lora_config = lora { modem_preset = LoRaConfig.ModemPreset.SHORT_FAST }
-                }
-                .build()
-        show(incoming = shortFastLink, calls = Calls())
+    fun add_names_an_unnamed_incoming_channel_after_the_radio_preset_not_the_link_preset() =
+        runComposeUiTest(testConfig) {
+            // Add keeps the radio's LoRa settings, so an unnamed channel takes the radio's preset name once added.
+            val unnamed = ChannelSettings.Builder().also { it.psk = ByteArray(32) { 9 }.toByteString() }.build()
+            val shortFastLink =
+                ChannelSet.Builder()
+                    .also { wb ->
+                        wb.settings = listOf(unnamed)
+                        wb.lora_config = lora { modem_preset = LoRaConfig.ModemPreset.SHORT_FAST }
+                    }
+                    .build()
+            show(incoming = shortFastLink, calls = Calls())
 
-        onNode(radioButton and hasText("Add")).performClick()
+            onNode(radioButton and hasText("Add")).performClick()
 
-        // The radio's own unnamed primary and the added channel are both LongFast on this radio.
-        onAllNodes(hasText("LongFast")).assertCountEquals(2)
-        onAllNodes(hasText("ShortFast")).assertCountEquals(0)
-    }
+            // The radio's own unnamed primary and the added channel are both LongFast on this radio.
+            onAllNodes(hasText("LongFast")).assertCountEquals(2)
+            onAllNodes(hasText("ShortFast")).assertCountEquals(0)
+        }
 
     @Test
-    fun add_flags_a_new_channel_named_like_one_on_the_radio() = runComposeUiTest {
+    fun add_flags_a_new_channel_named_like_one_on_the_radio() = runComposeUiTest(testConfig) {
         show(incoming = channelsOnly(channel("Team", 9)), channels = radioWithSecondary, calls = Calls())
 
         onNodeWithText("Your radio has a channel with this name and a different key").assertIsDisplayed()
     }
 
     @Test
-    fun the_confirm_button_names_the_selected_mode() = runComposeUiTest {
+    fun the_confirm_button_names_the_selected_mode() = runComposeUiTest(testConfig) {
         show(calls = Calls())
 
         onNodeWithText("Replace channels").assertIsDisplayed()
@@ -190,7 +196,7 @@ class ScannedQrCodeDialogUiTest {
     }
 
     @Test
-    fun choosing_a_mode_imports_nothing_and_leaves_the_dialog_open() = runComposeUiTest {
+    fun choosing_a_mode_imports_nothing_and_leaves_the_dialog_open() = runComposeUiTest(testConfig) {
         val calls = Calls()
         show(calls = calls)
 
@@ -202,7 +208,7 @@ class ScannedQrCodeDialogUiTest {
     }
 
     @Test
-    fun confirming_replace_imports_once_with_the_replacement_set() = runComposeUiTest {
+    fun confirming_replace_imports_once_with_the_replacement_set() = runComposeUiTest(testConfig) {
         val calls = Calls()
         show(calls = calls)
 
@@ -218,7 +224,7 @@ class ScannedQrCodeDialogUiTest {
     }
 
     @Test
-    fun confirming_add_imports_once_with_the_radio_channels_plus_the_new_one() = runComposeUiTest {
+    fun confirming_add_imports_once_with_the_radio_channels_plus_the_new_one() = runComposeUiTest(testConfig) {
         val calls = Calls()
         show(calls = calls)
 
@@ -235,7 +241,7 @@ class ScannedQrCodeDialogUiTest {
     @Test
     fun an_add_import_issues_no_lora_write_even_when_the_cached_lora_settings_disagree() {
         val calls = Calls()
-        runComposeUiTest {
+        runComposeUiTest(testConfig) {
             show(calls = calls)
             onNode(radioButton and hasText("Add")).performClick()
             onNodeWithText("Add channels").performClick()
@@ -258,7 +264,7 @@ class ScannedQrCodeDialogUiTest {
     }
 
     @Test
-    fun add_waits_for_the_radio_channels_before_it_can_import() = runComposeUiTest {
+    fun add_waits_for_the_radio_channels_before_it_can_import() = runComposeUiTest(testConfig) {
         val calls = Calls()
         show(incoming = channelsOnly(channel("Field", 5)), channels = ChannelSet.Builder().build(), calls = calls)
 
@@ -270,7 +276,7 @@ class ScannedQrCodeDialogUiTest {
     }
 
     @Test
-    fun replace_waits_for_the_radio_channels_before_it_can_import() = runComposeUiTest {
+    fun replace_waits_for_the_radio_channels_before_it_can_import() = runComposeUiTest(testConfig) {
         // Without the radio's LoRa config, Replace cannot keep its TX power and MQTT consent.
         val calls = Calls()
         show(channels = ChannelSet.Builder().build(), calls = calls)
@@ -283,7 +289,7 @@ class ScannedQrCodeDialogUiTest {
     }
 
     @Test
-    fun add_counts_slots_without_the_blank_and_duplicate_entries_the_write_drops() = runComposeUiTest {
+    fun add_counts_slots_without_the_blank_and_duplicate_entries_the_write_drops() = runComposeUiTest(testConfig) {
         val calls = Calls()
         val padded =
             onRadio
@@ -301,7 +307,7 @@ class ScannedQrCodeDialogUiTest {
     }
 
     @Test
-    fun the_mode_control_is_a_radio_group_that_follows_the_selection() = runComposeUiTest {
+    fun the_mode_control_is_a_radio_group_that_follows_the_selection() = runComposeUiTest(testConfig) {
         show(calls = Calls())
 
         onAllNodes(radioButton).assertCountEquals(2)
@@ -315,7 +321,7 @@ class ScannedQrCodeDialogUiTest {
     }
 
     @Test
-    fun the_mode_control_meets_the_minimum_touch_target() = runComposeUiTest {
+    fun the_mode_control_meets_the_minimum_touch_target() = runComposeUiTest(testConfig) {
         show(calls = Calls())
 
         onNode(radioButton and hasText("Replace")).assertHeightIsAtLeast(44.dp)
@@ -323,9 +329,12 @@ class ScannedQrCodeDialogUiTest {
     }
 
     @Test
-    fun a_link_without_lora_settings_offers_add_only() = runComposeUiTest {
+    fun a_link_without_lora_settings_offers_add_only() = runComposeUiTest(testConfig) {
         val calls = Calls()
-        show(incoming = ChannelSet.Builder().also { it.settings = listOf(channel("Field", 5)) }.build(), calls = calls)
+        show(
+            incoming = ChannelSet.Builder().also { it.settings = listOf(channel("Field", 5)) }.build(),
+            calls = calls,
+        )
 
         onNodeWithText("Add channels").assertIsDisplayed()
         onNode(radioButton and hasText("Replace")).performClick()
@@ -358,7 +367,7 @@ class ScannedQrCodeDialogUiTest {
             .build()
 
     @Test
-    fun the_title_and_actions_stay_on_screen_while_a_long_list_scrolls() = runComposeUiTest {
+    fun the_title_and_actions_stay_on_screen_while_a_long_list_scrolls() = runComposeUiTest(testConfig) {
         show(incoming = longLink, calls = Calls())
 
         onNodeWithText("Import channels").assertIsDisplayed()
@@ -368,7 +377,7 @@ class ScannedQrCodeDialogUiTest {
     }
 
     @Test
-    fun a_change_reads_as_one_statement_under_a_heading() = runComposeUiTest {
+    fun a_change_reads_as_one_statement_under_a_heading() = runComposeUiTest(testConfig) {
         show(calls = Calls())
 
         onNode(hasText("LoRa settings that change") and isHeading()).assertIsDisplayed()
@@ -376,7 +385,7 @@ class ScannedQrCodeDialogUiTest {
     }
 
     @Test
-    fun changes_to_sending_and_receiving_are_named_in_text() = runComposeUiTest {
+    fun changes_to_sending_and_receiving_are_named_in_text() = runComposeUiTest(testConfig) {
         show(
             incoming =
             ChannelSet.Builder()
@@ -393,27 +402,29 @@ class ScannedQrCodeDialogUiTest {
     }
 
     @Test
-    fun deselecting_the_primary_updates_the_location_sharing_of_a_channel_that_inherits_its_key() = runComposeUiTest {
-        // "Guest" has no key of its own: it takes the first written channel's key, and precision is capped only on a
-        // publicly decryptable one.
-        val team = channel("Team", 0).newBuilder().also { it.psk = ByteArray(32) { 3 }.toByteString() }.build()
-        val guest =
-            channel("Guest", 0)
-                .newBuilder()
-                .also {
-                    it.psk = ByteArray(0).toByteString()
-                    it.module_settings = ModuleSettings.Builder().also { m -> m.position_precision = 32 }.build()
-                }
-                .build()
-        val incoming = link.newBuilder().also { it.settings = listOf(channel("Plaza", 1), team, guest) }.build()
-        show(incoming = incoming, calls = Calls())
+    fun deselecting_the_primary_updates_the_location_sharing_of_a_channel_that_inherits_its_key() =
+        runComposeUiTest(testConfig) {
+            // "Guest" has no key of its own: it takes the first written channel's key, and precision is capped only on
+            // a
+            // publicly decryptable one.
+            val team = channel("Team", 0).newBuilder().also { it.psk = ByteArray(32) { 3 }.toByteString() }.build()
+            val guest =
+                channel("Guest", 0)
+                    .newBuilder()
+                    .also {
+                        it.psk = ByteArray(0).toByteString()
+                        it.module_settings = ModuleSettings.Builder().also { m -> m.position_precision = 32 }.build()
+                    }
+                    .build()
+            val incoming = link.newBuilder().also { it.settings = listOf(channel("Plaza", 1), team, guest) }.build()
+            show(incoming = incoming, calls = Calls())
 
-        onNode(hasText("Shares your approximate location")).assertExists()
-        onNode(hasText("Shares your precise location")).assertDoesNotExist()
+            onNode(hasText("Shares your approximate location")).assertExists()
+            onNode(hasText("Shares your precise location")).assertDoesNotExist()
 
-        onNode(hasText("Plaza")).performClick()
+            onNode(hasText("Plaza")).performClick()
 
-        onNode(hasText("Shares your precise location")).assertExists()
-        onNode(hasText("Shares your approximate location")).assertDoesNotExist()
-    }
+            onNode(hasText("Shares your precise location")).assertExists()
+            onNode(hasText("Shares your approximate location")).assertDoesNotExist()
+        }
 }
