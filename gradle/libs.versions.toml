@@ -112,11 +112,11 @@ spotless = "8.12.0"
 sceneview = "4.79.0"
 vico = "3.4.0-next.2"
 kable = "0.46.1"
-mqttastic = "0.9.1"
+mqttastic = "0.9.2"
 # Desktop-only: speaks StatusNotifierItem over D-Bus so the Linux tray icon is clickable (MIT).
 dbus-java = "5.2.2"
 qrcode-kotlin = "4.5.0"
-takpacket-sdk = "0.11.0"
+takpacket-sdk = "0.11.1"
 meshtastic-sdk = "0.8.0"
 meshtastic-protobufs = "2.8.3"
 
@@ -395,7 +395,7 @@ meshtastic-protobufs = { module = "org.meshtastic:protobufs", version.ref = "mes
 
 
 # SPIKE: unpublished; resolved from mavenLocal via -PuseMavenLocal.
-kp1812 = { module = "org.meshtastic:kp1812", version = "0.2.0" }
+kp1812 = { module = "org.meshtastic:kp1812", version = "0.2.1" }
 
 [bundles]
 # Datadog RUM/telemetry stack — always consumed together (androidApp google flavor)
