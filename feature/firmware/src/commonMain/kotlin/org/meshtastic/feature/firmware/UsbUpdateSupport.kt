@@ -33,7 +33,6 @@ import org.meshtastic.core.resources.firmware_update_flashing
 import org.meshtastic.core.resources.firmware_update_rebooting
 import org.meshtastic.core.resources.firmware_update_retrieval_failed
 import org.meshtastic.core.resources.firmware_update_usb_failed
-import org.meshtastic.feature.firmware.ota.downloadWithProgress
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 

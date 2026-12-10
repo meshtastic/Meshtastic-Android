@@ -14,10 +14,11 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-package org.meshtastic.feature.firmware.ota.dfu
+package org.meshtastic.feature.firmware
 
+import org.meshtastic.feature.firmware.ota.dfu.BootloaderIdentity
+import org.meshtastic.feature.firmware.ota.dfu.DfuException
 import org.meshtastic.feature.firmware.ota.toFailedEvent
-import org.meshtastic.feature.firmware.toErrorState
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue

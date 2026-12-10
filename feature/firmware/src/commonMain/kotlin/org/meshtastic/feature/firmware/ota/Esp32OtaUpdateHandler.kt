@@ -26,7 +26,6 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import org.meshtastic.core.model.util.isOtaStatusNotification
 import org.meshtastic.feature.firmware.ota.link.FirmwareLink
 import org.meshtastic.proto.ClientNotification
 import org.meshtastic.sdk.LogSink

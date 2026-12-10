@@ -14,7 +14,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-package org.meshtastic.feature.firmware.ota
+package org.meshtastic.feature.firmware
 
 import dev.mokkery.matcher.any
 import kotlinx.coroutines.CoroutineDispatcher
@@ -26,9 +26,13 @@ import org.meshtastic.core.repository.FirmwareUpdateStatusRepository
 import org.meshtastic.core.testing.FakeNodeRepository
 import org.meshtastic.core.testing.FakeRadioController
 import org.meshtastic.core.testing.TestDataFactory
-import org.meshtastic.feature.firmware.FirmwareUpdateState
-import org.meshtastic.feature.firmware.RadioMeshLink
-import org.meshtastic.feature.firmware.UpdateStateMapper
+import org.meshtastic.feature.firmware.ota.BleOtaTransport
+import org.meshtastic.feature.firmware.ota.Esp32OtaUpdateEnvironment
+import org.meshtastic.feature.firmware.ota.Esp32OtaUpdateHandler
+import org.meshtastic.feature.firmware.ota.OtaHandshakeStatus
+import org.meshtastic.feature.firmware.ota.OtaProtocolException
+import org.meshtastic.feature.firmware.ota.UnifiedOtaProtocol
+import org.meshtastic.feature.firmware.ota.WifiOtaTransport
 import org.meshtastic.feature.firmware.ota.link.FakeFirmwareLink
 import org.meshtastic.feature.firmware.ota.link.FirmwareLink
 import org.meshtastic.proto.ClientNotification

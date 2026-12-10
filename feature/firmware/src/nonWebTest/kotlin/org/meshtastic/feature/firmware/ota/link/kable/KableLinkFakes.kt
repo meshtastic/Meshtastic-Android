@@ -22,6 +22,7 @@ import com.juul.kable.Descriptor
 import com.juul.kable.DiscoveredService
 import com.juul.kable.ExperimentalKableApi
 import com.juul.kable.Identifier
+import com.juul.kable.ManufacturerData
 import com.juul.kable.Peripheral
 import com.juul.kable.PeripheralBuilder
 import com.juul.kable.ScannerBuilder
@@ -35,6 +36,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlin.time.Duration
+import kotlin.uuid.Uuid
 
 /** A peripheral whose first [failConnects] connect calls throw; later ones leave it Connected. */
 @OptIn(ExperimentalKableApi::class)
@@ -123,3 +125,21 @@ internal class HostScanFailure(val reason: ScanStartReason, cause: Throwable) :
 
 /** What the peripheral factory was asked for on one connect. */
 internal class PeripheralRequest(val address: String, val advertisement: Advertisement?, val autoConnect: () -> Boolean)
+
+/** An advertisement the link only passes through, so only its identity matters. */
+internal class FakeAdvertisement : Advertisement {
+    override val identifier: Identifier
+        get() = error("not read")
+
+    override val name: String? = null
+    override val peripheralName: String? = null
+    override val isConnectable: Boolean? = null
+    override val rssi: Int = 0
+    override val txPower: Int? = null
+    override val uuids: List<Uuid> = emptyList()
+    override val manufacturerData: ManufacturerData? = null
+
+    override fun serviceData(uuid: Uuid): ByteArray? = null
+
+    override fun manufacturerData(companyIdentifierCode: Int): ByteArray? = null
+}

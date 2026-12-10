@@ -14,7 +14,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-package org.meshtastic.feature.firmware.ota.dfu
+package org.meshtastic.feature.firmware
 
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -31,22 +31,28 @@ import org.meshtastic.core.model.SoftDeviceVariant
 import org.meshtastic.core.repository.FirmwareUpdateStatusRepository
 import org.meshtastic.core.testing.FakeNodeRepository
 import org.meshtastic.core.testing.FakeRadioController
-import org.meshtastic.feature.firmware.BootloaderDfuZip
-import org.meshtastic.feature.firmware.FirmwareUpdateState
-import org.meshtastic.feature.firmware.RadioMeshLink
-import org.meshtastic.feature.firmware.UpdateStateMapper
 import org.meshtastic.feature.firmware.ota.BleScanTimings
 import org.meshtastic.feature.firmware.ota.DfuSessionTimings
 import org.meshtastic.feature.firmware.ota.FirmwareUpdateTimings
 import org.meshtastic.feature.firmware.ota.SecureDfuTimings
 import org.meshtastic.feature.firmware.ota.UpdateEvent
 import org.meshtastic.feature.firmware.ota.UpdateFailure
+import org.meshtastic.feature.firmware.ota.dfu.BootloaderUpgradeImages
+import org.meshtastic.feature.firmware.ota.dfu.DfuException
+import org.meshtastic.feature.firmware.ota.dfu.DfuJob
+import org.meshtastic.feature.firmware.ota.dfu.DfuOpcode
+import org.meshtastic.feature.firmware.ota.dfu.FIRMWARE_REVISION_UUID
+import org.meshtastic.feature.firmware.ota.dfu.LegacyDfuOpcode
+import org.meshtastic.feature.firmware.ota.dfu.LegacyDfuUuids
+import org.meshtastic.feature.firmware.ota.dfu.MODEL_NUMBER_UUID
+import org.meshtastic.feature.firmware.ota.dfu.SecureDfuHandler
+import org.meshtastic.feature.firmware.ota.dfu.SecureDfuUuids
+import org.meshtastic.feature.firmware.ota.dfu.parseBootloaderDfuZipEntries
+import org.meshtastic.feature.firmware.ota.dfu.parseDfuZipEntries
 import org.meshtastic.feature.firmware.ota.link.FakeFirmwareLink
 import org.meshtastic.feature.firmware.ota.link.FakeLinkConnection
 import org.meshtastic.feature.firmware.ota.link.FakeLinkPeripheral
 import org.meshtastic.feature.firmware.ota.link.LinkPeripheral
-import org.meshtastic.feature.firmware.toBootloaderTarget
-import org.meshtastic.feature.firmware.toErrorState
 import org.meshtastic.sdk.LogSink
 import kotlin.test.Test
 import kotlin.test.assertEquals
