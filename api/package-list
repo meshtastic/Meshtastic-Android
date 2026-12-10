@@ -148,10 +148,9 @@ org.meshtastic.feature.docs.ui
 org.meshtastic.feature.docs.viewmodel
 module:feature-firmware
 org.meshtastic.feature.firmware
+org.meshtastic.feature.firmware.di
 org.meshtastic.feature.firmware.game
 org.meshtastic.feature.firmware.navigation
-org.meshtastic.feature.firmware.ota
-org.meshtastic.feature.firmware.ota.dfu
 module:feature-intro
 org.meshtastic.feature.intro
 module:feature-map
