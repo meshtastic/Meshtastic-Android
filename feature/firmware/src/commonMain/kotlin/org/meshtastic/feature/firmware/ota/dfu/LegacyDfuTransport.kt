@@ -33,15 +33,13 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
-import org.meshtastic.core.ble.BleConnectionFactory
-import org.meshtastic.core.ble.BleConnectionState
-import org.meshtastic.core.ble.BleScanner
-import org.meshtastic.core.ble.BleWriteType
-import org.meshtastic.core.ble.classifyBleFailure
-import org.meshtastic.core.model.TransportFailureKind
 import org.meshtastic.feature.firmware.ota.FirmwareUpdateTimings
 import org.meshtastic.feature.firmware.ota.d
 import org.meshtastic.feature.firmware.ota.i
+import org.meshtastic.feature.firmware.ota.link.FirmwareLink
+import org.meshtastic.feature.firmware.ota.link.LinkFailureKind
+import org.meshtastic.feature.firmware.ota.link.LinkState
+import org.meshtastic.feature.firmware.ota.link.LinkWriteType
 import org.meshtastic.feature.firmware.ota.otaCatching
 import org.meshtastic.feature.firmware.ota.w
 import org.meshtastic.feature.firmware.ota.withDisconnectTripwire
@@ -68,8 +66,7 @@ private const val TAG = "LegacyDfuTransport"
  */
 class LegacyDfuTransport
 internal constructor(
-    scanner: BleScanner,
-    connectionFactory: BleConnectionFactory,
+    link: FirmwareLink,
     address: String,
     dispatcher: CoroutineDispatcher,
     private val streamProfile: LegacyDfuStreamProfile = LegacyDfuStreamProfile.NORMAL,
@@ -81,8 +78,7 @@ internal constructor(
     private val legacyTimings = timings.legacyDfu
     private val session =
         DfuControlPointSession(
-            scanner = scanner,
-            connectionFactory = connectionFactory,
+            link = link,
             address = address,
             dispatcher = dispatcher,
             ids =
@@ -145,7 +141,7 @@ internal constructor(
             ) { service ->
                 // Best-effort DFU Version read — gate out unsupported old bootloaders (SDK ≤ 6).
                 val version = otaCatching {
-                    service.read(service.characteristic(LEGACY_DFU_VERSION_UUID))
+                    service.read(LEGACY_DFU_VERSION_UUID)
                 }
                     .map { bytes ->
                         if (bytes.size >= 2) (bytes[0].toInt() and 0xFF) or ((bytes[1].toInt() and 0xFF) shl 8) else -1
@@ -190,7 +186,7 @@ internal constructor(
     private suspend fun readDisString(characteristic: Uuid): String? = withTimeoutOrNull(legacyTimings.disReadTimeout) {
         otaCatching {
             bleConnection.profile(DEVICE_INFORMATION_SERVICE_UUID) { service ->
-                service.read(service.characteristic(characteristic)).decodeToString().trimEnd('\u0000').trim()
+                service.read(characteristic).decodeToString().trimEnd('\u0000').trim()
             }
         }
             .getOrNull()
@@ -337,7 +333,7 @@ internal constructor(
      */
     private fun computeStreamPacketSize(): Int {
         val negotiated =
-            bleConnection.maximumWriteValueLength(BleWriteType.WITHOUT_RESPONSE) ?: return LEGACY_DFU_PACKET_SIZE
+            bleConnection.maximumWriteValueLength(LinkWriteType.WITHOUT_RESPONSE) ?: return LEGACY_DFU_PACKET_SIZE
         val sized = negotiated.coerceIn(LEGACY_DFU_PACKET_SIZE, MAX_HIGH_MTU_PACKET_SIZE)
         return sized - (sized % DFU_PACKET_WORD_ALIGNMENT)
     }
@@ -387,7 +383,7 @@ internal constructor(
         ) {
             var packetsSincePrn = 0
             bleConnection.profile(LegacyDfuUuids.SERVICE, timeout = dfuTimings.streamTimeout) { service ->
-                val packetChar = service.characteristic(LEGACY_DFU_PACKET_UUID)
+                val packetChar = LEGACY_DFU_PACKET_UUID
                 while (streamOffset < firmware.size) {
                     val end = minOf(streamOffset + mtu, firmware.size)
                     // Publish the in-flight boundary BEFORE invoking service.write() so the disconnect watcher
@@ -398,7 +394,7 @@ internal constructor(
                     val chunk = firmware.copyOfRange(streamOffset, end)
                     streamOffset = end
                     try {
-                        service.write(packetChar, chunk, BleWriteType.WITHOUT_RESPONSE)
+                        service.write(packetChar, chunk, LinkWriteType.WITHOUT_RESPONSE)
                     } catch (e: CancellationException) {
                         log.w(TAG, e) {
                             "Legacy DFU: Write CANCELLED at offset $streamOffset/${firmware.size} cause=${e.cause}"
@@ -455,13 +451,11 @@ internal constructor(
     }
 
     /** Disconnected when the link is gone: the state says so, or [error] is a link loss it has not caught up with. */
-    private fun linkLossState(error: Throwable): BleConnectionState.Disconnected? =
-        bleConnection.connectionState.value as? BleConnectionState.Disconnected
-            ?: BleConnectionState.Disconnected().takeIf {
-                error.classifyBleFailure().kind == TransportFailureKind.LinkLost
-            }
+    private fun linkLossState(error: Throwable): LinkState.Disconnected? =
+        bleConnection.currentState as? LinkState.Disconnected
+            ?: LinkState.Disconnected().takeIf { bleConnection.classifyFailure(error) == LinkFailureKind.LinkLost }
 
-    private fun midStreamDrop(totalBytes: Int, state: BleConnectionState, cause: Throwable?) =
+    private fun midStreamDrop(totalBytes: Int, state: LinkState, cause: Throwable?) =
         LegacyDfuException.MidStreamDisconnect(
             bytesSent = streamOffset,
             totalBytes = totalBytes,
@@ -522,19 +516,19 @@ internal constructor(
 
     private suspend fun writePacket(payload: ByteArray) {
         bleConnection.profile(LegacyDfuUuids.SERVICE) { service ->
-            val packetChar = service.characteristic(LEGACY_DFU_PACKET_UUID)
-            service.write(packetChar, payload, BleWriteType.WITHOUT_RESPONSE)
+            val packetChar = LEGACY_DFU_PACKET_UUID
+            service.write(packetChar, payload, LinkWriteType.WITHOUT_RESPONSE)
         }
     }
 
     /** Write [data] to the Packet char in 20-byte chunks. Legacy DFU bootloaders cap packet size at 20 bytes. */
     private suspend fun writePacketChunked(data: ByteArray) {
         bleConnection.profile(LegacyDfuUuids.SERVICE) { service ->
-            val packetChar = service.characteristic(LEGACY_DFU_PACKET_UUID)
+            val packetChar = LEGACY_DFU_PACKET_UUID
             var pos = 0
             while (pos < data.size) {
                 val end = minOf(pos + LEGACY_DFU_PACKET_SIZE, data.size)
-                service.write(packetChar, data.copyOfRange(pos, end), BleWriteType.WITHOUT_RESPONSE)
+                service.write(packetChar, data.copyOfRange(pos, end), LinkWriteType.WITHOUT_RESPONSE)
                 pos = end
             }
         }
@@ -592,7 +586,7 @@ internal constructor(
     }
 
     /** Error for a link drop while awaiting a Control Point response — distinguishes a disconnect from a true stall. */
-    private fun handshakeDropError(state: BleConnectionState): Throwable = DfuException.ConnectionFailed(
+    private fun handshakeDropError(state: LinkState): Throwable = DfuException.ConnectionFailed(
         "BLE link dropped during DFU handshake (state=$state). The device disconnected before answering a Legacy DFU " +
             "command; some bootloader variants reboot to the app or drop the link in this state.",
     )

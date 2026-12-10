@@ -43,6 +43,7 @@ import org.meshtastic.core.repository.FirmwareUpdateStatusRepository
 import org.meshtastic.core.repository.NodeRepository
 import org.meshtastic.core.repository.RadioController
 import org.meshtastic.core.repository.RadioPrefs
+import org.meshtastic.feature.firmware.link.CoreBleFirmwareLink
 import org.meshtastic.feature.firmware.ota.DefaultEsp32OtaUpdateEnvironment
 import org.meshtastic.feature.firmware.ota.Esp32OtaUpdateHandler
 import org.meshtastic.feature.firmware.ota.MeshLink
@@ -90,8 +91,7 @@ class DefaultFirmwareUpdateManagerTest {
     private val secureDfuHandler =
         SecureDfuHandler(
             meshLink = RadioMeshLink(radioController, nodeRepository, firmwareUpdateStatusRepository),
-            bleScanner = bleScanner,
-            bleConnectionFactory = bleConnectionFactory,
+            link = CoreBleFirmwareLink(bleScanner, bleConnectionFactory),
             ioDispatcher = Dispatchers.Default,
             defaultDispatcher = dispatchers.default,
             log = LogSink.Silent,
@@ -108,8 +108,7 @@ class DefaultFirmwareUpdateManagerTest {
         Esp32OtaUpdateHandler(
             meshLink = RadioMeshLink(radioController, nodeRepository, firmwareUpdateStatusRepository),
             environment = DefaultEsp32OtaUpdateEnvironment(LogSink.Silent, Dispatchers.Default),
-            bleScanner = bleScanner,
-            bleConnectionFactory = bleConnectionFactory,
+            link = CoreBleFirmwareLink(bleScanner, bleConnectionFactory),
             ioDispatcher = Dispatchers.Default,
             defaultDispatcher = dispatchers.default,
             log = LogSink.Silent,
@@ -383,8 +382,7 @@ class DefaultFirmwareUpdateManagerTest {
             Esp32OtaUpdateHandler(
                 meshLink = link,
                 environment = DefaultEsp32OtaUpdateEnvironment(LogSink.Silent, Dispatchers.Default),
-                bleScanner = bleScanner,
-                bleConnectionFactory = bleConnectionFactory,
+                link = CoreBleFirmwareLink(bleScanner, bleConnectionFactory),
                 ioDispatcher = Dispatchers.Default,
                 defaultDispatcher = dispatchers.default,
                 log = LogSink.Silent,

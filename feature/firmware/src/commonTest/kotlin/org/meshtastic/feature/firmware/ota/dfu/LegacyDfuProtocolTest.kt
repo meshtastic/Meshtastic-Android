@@ -16,7 +16,7 @@
  */
 package org.meshtastic.feature.firmware.ota.dfu
 
-import org.meshtastic.core.ble.BleConnectionState
+import org.meshtastic.feature.firmware.ota.link.LinkState
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -142,7 +142,7 @@ class LegacyDfuProtocolTest {
     private fun dropOnBootloader(firmwareRevision: String) = LegacyDfuException.MidStreamDisconnect(
         20,
         200,
-        BleConnectionState.Disconnected(),
+        LinkState.Disconnected(),
         lastConfirmedBytes = -1,
         bootloaderVersion = parseBootloaderVersion(firmwareRevision),
     )

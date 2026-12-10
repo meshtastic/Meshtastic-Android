@@ -18,13 +18,10 @@ package org.meshtastic.feature.firmware.ota
 
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
-import org.meshtastic.core.ble.BleWriteType
-import org.meshtastic.core.ble.MeshtasticBleConstants.OTA_NOTIFY_CHARACTERISTIC
-import org.meshtastic.core.ble.MeshtasticBleConstants.OTA_WRITE_CHARACTERISTIC
-import org.meshtastic.core.testing.FakeBleConnection
-import org.meshtastic.core.testing.FakeBleConnectionFactory
-import org.meshtastic.core.testing.FakeBleDevice
-import org.meshtastic.core.testing.FakeBleScanner
+import org.meshtastic.feature.firmware.ota.link.FakeFirmwareLink
+import org.meshtastic.feature.firmware.ota.link.FakeLinkConnection
+import org.meshtastic.feature.firmware.ota.link.FakeLinkPeripheral
+import org.meshtastic.feature.firmware.ota.link.LinkWriteType
 import org.meshtastic.sdk.LogSink
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -37,26 +34,25 @@ class BleOtaTransportTest {
     private val address = "AA:BB:CC:DD:EE:FF"
 
     private fun createTransport(
-        scanner: FakeBleScanner = FakeBleScanner(),
-        connection: FakeBleConnection = FakeBleConnection(),
+        link: FakeFirmwareLink = FakeFirmwareLink(),
+        connection: FakeLinkConnection = link.connection,
         seedOtaCharacteristics: Boolean = true,
-    ): Triple<BleOtaTransport, FakeBleScanner, FakeBleConnection> {
+    ): Triple<BleOtaTransport, FakeFirmwareLink, FakeLinkConnection> {
         if (seedOtaCharacteristics) {
             // Seed at the choke point instead of every connect() site — the new
             // service.requireOtaCharacteristics() validation in BleOtaTransport.connect() rejects
             // services missing these, so default to present; negative tests opt out.
-            connection.service.addCharacteristic(OTA_NOTIFY_CHARACTERISTIC)
-            connection.service.addCharacteristic(OTA_WRITE_CHARACTERISTIC)
+            connection.service.addCharacteristic(Esp32OtaUuids.NOTIFY_CHARACTERISTIC)
+            connection.service.addCharacteristic(Esp32OtaUuids.WRITE_CHARACTERISTIC)
         }
         val transport =
             BleOtaTransport(
-                scanner = scanner,
-                connectionFactory = FakeBleConnectionFactory(connection),
+                link = link,
                 address = address,
                 dispatcher = kotlinx.coroutines.Dispatchers.Unconfined,
                 log = LogSink.Silent,
             )
-        return Triple(transport, scanner, connection)
+        return Triple(transport, link, connection)
     }
 
     /**
@@ -64,11 +60,11 @@ class BleOtaTransportTest {
      */
     private suspend fun connectTransport(
         transport: BleOtaTransport,
-        scanner: FakeBleScanner,
-        connection: FakeBleConnection,
+        link: FakeFirmwareLink,
+        connection: FakeLinkConnection,
     ) {
         connection.maxWriteValueLength = 512
-        scanner.emitDevice(FakeBleDevice(address))
+        link.emitDevice(FakeLinkPeripheral(address))
         val result = transport.connect()
         assertTrue(result.isSuccess, "connect() must succeed: ${result.exceptionOrNull()}")
     }
@@ -77,8 +73,8 @@ class BleOtaTransportTest {
      * Emit a text response on the OTA notify characteristic. Because the notification observer from [connect] runs on
      * [Dispatchers.Unconfined], the emission is delivered synchronously to [BleOtaTransport.responseChannel].
      */
-    private fun emitResponse(connection: FakeBleConnection, text: String) {
-        connection.service.emitNotification(OTA_NOTIFY_CHARACTERISTIC, text.encodeToByteArray())
+    private fun emitResponse(connection: FakeLinkConnection, text: String) {
+        connection.service.emitNotification(Esp32OtaUuids.NOTIFY_CHARACTERISTIC, text.encodeToByteArray())
     }
 
     // -----------------------------------------------------------------------
@@ -87,11 +83,11 @@ class BleOtaTransportTest {
 
     @Test
     fun `connect succeeds when device is found`() = runTest {
-        val scanner = FakeBleScanner()
-        val connection = FakeBleConnection()
-        val (transport) = createTransport(scanner, connection)
+        val link = FakeFirmwareLink()
+        val connection = link.connection
+        val (transport) = createTransport(link, connection)
 
-        scanner.emitDevice(FakeBleDevice(address))
+        link.emitDevice(FakeLinkPeripheral(address))
 
         val result = transport.connect()
 
@@ -100,12 +96,12 @@ class BleOtaTransportTest {
 
     @Test
     fun `connect succeeds when device advertises MAC plus one`() = runTest {
-        val scanner = FakeBleScanner()
-        val connection = FakeBleConnection()
-        val (transport) = createTransport(scanner, connection)
+        val link = FakeFirmwareLink()
+        val connection = link.connection
+        val (transport) = createTransport(link, connection)
 
         // MAC+1 of AA:BB:CC:DD:EE:FF wraps last byte: FF→00
-        scanner.emitDevice(FakeBleDevice("AA:BB:CC:DD:EE:00"))
+        link.emitDevice(FakeLinkPeripheral("AA:BB:CC:DD:EE:00"))
 
         val result = transport.connect()
 
@@ -114,12 +110,12 @@ class BleOtaTransportTest {
 
     @Test
     fun `connect fails when connectAndAwait returns Disconnected`() = runTest {
-        val scanner = FakeBleScanner()
-        val connection = FakeBleConnection()
+        val link = FakeFirmwareLink()
+        val connection = link.connection
         connection.failNextN = 1
-        val (transport) = createTransport(scanner, connection)
+        val (transport) = createTransport(link, connection)
 
-        scanner.emitDevice(FakeBleDevice(address))
+        link.emitDevice(FakeLinkPeripheral(address))
 
         val result = transport.connect()
 
@@ -129,9 +125,9 @@ class BleOtaTransportTest {
 
     @Test
     fun `connect fails when OTA characteristics are missing`() = runTest {
-        val (transport, scanner) = createTransport(seedOtaCharacteristics = false)
+        val (transport, link) = createTransport(seedOtaCharacteristics = false)
 
-        scanner.emitDevice(FakeBleDevice(address))
+        link.emitDevice(FakeLinkPeripheral(address))
 
         val result = transport.connect()
 
@@ -146,13 +142,14 @@ class BleOtaTransportTest {
 
     @Test
     fun `connect fails when notification observation fails before subscription`() = runTest {
-        val scanner = FakeBleScanner()
-        val connection = FakeBleConnection()
+        val link = FakeFirmwareLink()
+        val connection = link.connection
         val failure = IllegalStateException("observe failed before CCCD")
-        connection.service.observeBeforeSubscriptionExceptionByCharacteristic[OTA_NOTIFY_CHARACTERISTIC] = failure
-        val (transport) = createTransport(scanner, connection)
+        connection.service.observeBeforeSubscriptionExceptionByCharacteristic[Esp32OtaUuids.NOTIFY_CHARACTERISTIC] =
+            failure
+        val (transport) = createTransport(link, connection)
 
-        scanner.emitDevice(FakeBleDevice(address))
+        link.emitDevice(FakeLinkPeripheral(address))
 
         val result = transport.connect()
 
@@ -171,20 +168,20 @@ class BleOtaTransportTest {
      */
     @Test
     fun `connect reconnects once when cache refresh leaves stale OTA services`() = runTest {
-        val scanner = FakeBleScanner()
-        val connection = FakeBleConnection()
+        val link = FakeFirmwareLink()
+        val connection = link.connection
         // Seed no characteristics → first profile() rejects the service as missing OTA chars.
-        val (transport) = createTransport(scanner, connection, seedOtaCharacteristics = false)
+        val (transport) = createTransport(link, connection, seedOtaCharacteristics = false)
 
         // Cache invalidation succeeds, arming the single reconnect retry in discoverAndPrepareOtaService().
         connection.invalidateServiceCacheResult = true
         // The forced disconnect surfaces the OTA loader's real service table; seed it for the retry.
         connection.onDisconnect = {
-            connection.service.addCharacteristic(OTA_NOTIFY_CHARACTERISTIC)
-            connection.service.addCharacteristic(OTA_WRITE_CHARACTERISTIC)
+            connection.service.addCharacteristic(Esp32OtaUuids.NOTIFY_CHARACTERISTIC)
+            connection.service.addCharacteristic(Esp32OtaUuids.WRITE_CHARACTERISTIC)
         }
 
-        scanner.emitDevice(FakeBleDevice(address))
+        link.emitDevice(FakeLinkPeripheral(address))
 
         val result = transport.connect()
 
@@ -204,10 +201,10 @@ class BleOtaTransportTest {
 
     @Test
     fun `startOta sends command and succeeds on OK response`() = runTest {
-        val scanner = FakeBleScanner()
-        val connection = FakeBleConnection()
-        val (transport) = createTransport(scanner, connection)
-        connectTransport(transport, scanner, connection)
+        val link = FakeFirmwareLink()
+        val connection = link.connection
+        val (transport) = createTransport(link, connection)
+        connectTransport(transport, link, connection)
 
         // Pre-buffer "OK" response — the notification collector runs on Unconfined,
         // so it will synchronously push to responseChannel before startOta reads it.
@@ -218,7 +215,7 @@ class BleOtaTransportTest {
         assertTrue(result.isSuccess)
 
         // Verify command was written
-        val commandWrites = connection.service.writes.filter { it.writeType == BleWriteType.WITH_RESPONSE }
+        val commandWrites = connection.service.writes.filter { it.writeType == LinkWriteType.WITH_RESPONSE }
         assertTrue(commandWrites.isNotEmpty(), "Should have written at least one command packet")
         val commandText = commandWrites.map { it.data.decodeToString() }.joinToString("")
         assertTrue(commandText.contains("OTA 1024 abc123hash"), "Command should contain OTA start message")
@@ -226,10 +223,10 @@ class BleOtaTransportTest {
 
     @Test
     fun `startOta handles ERASING then OK sequence`() = runTest {
-        val scanner = FakeBleScanner()
-        val connection = FakeBleConnection()
-        val (transport) = createTransport(scanner, connection)
-        connectTransport(transport, scanner, connection)
+        val link = FakeFirmwareLink()
+        val connection = link.connection
+        val (transport) = createTransport(link, connection)
+        connectTransport(transport, link, connection)
 
         val handshakeStatuses = mutableListOf<OtaHandshakeStatus>()
 
@@ -246,10 +243,10 @@ class BleOtaTransportTest {
 
     @Test
     fun `startOta fails on Hash Rejected error`() = runTest {
-        val scanner = FakeBleScanner()
-        val connection = FakeBleConnection()
-        val (transport) = createTransport(scanner, connection)
-        connectTransport(transport, scanner, connection)
+        val link = FakeFirmwareLink()
+        val connection = link.connection
+        val (transport) = createTransport(link, connection)
+        connectTransport(transport, link, connection)
 
         emitResponse(connection, "ERR Hash Rejected")
 
@@ -261,10 +258,10 @@ class BleOtaTransportTest {
 
     @Test
     fun `startOta fails on generic error`() = runTest {
-        val scanner = FakeBleScanner()
-        val connection = FakeBleConnection()
-        val (transport) = createTransport(scanner, connection)
-        connectTransport(transport, scanner, connection)
+        val link = FakeFirmwareLink()
+        val connection = link.connection
+        val (transport) = createTransport(link, connection)
+        connectTransport(transport, link, connection)
 
         emitResponse(connection, "ERR Something went wrong")
 
@@ -280,10 +277,10 @@ class BleOtaTransportTest {
 
     @Test
     fun `streamFirmware sends data and succeeds with final OK`() = runTest {
-        val scanner = FakeBleScanner()
-        val connection = FakeBleConnection()
-        val (transport) = createTransport(scanner, connection)
-        connectTransport(transport, scanner, connection)
+        val link = FakeFirmwareLink()
+        val connection = link.connection
+        val (transport) = createTransport(link, connection)
+        connectTransport(transport, link, connection)
 
         // Complete OTA handshake
         emitResponse(connection, "OK")
@@ -305,10 +302,10 @@ class BleOtaTransportTest {
 
     @Test
     fun `streamFirmware handles multi-chunk transfer`() = runTest {
-        val scanner = FakeBleScanner()
-        val connection = FakeBleConnection()
-        val (transport) = createTransport(scanner, connection)
-        connectTransport(transport, scanner, connection)
+        val link = FakeFirmwareLink()
+        val connection = link.connection
+        val (transport) = createTransport(link, connection)
+        connectTransport(transport, link, connection)
 
         emitResponse(connection, "OK")
         transport.startOta(8L, "hash")
@@ -331,11 +328,11 @@ class BleOtaTransportTest {
 
     @Test
     fun `streamFirmware reuses discovered OTA service for chunk writes`() = runTest {
-        val scanner = FakeBleScanner()
-        val connection = FakeBleConnection()
-        val (transport) = createTransport(scanner, connection)
+        val link = FakeFirmwareLink()
+        val connection = link.connection
+        val (transport) = createTransport(link, connection)
         connection.maxWriteValueLength = 200
-        scanner.emitDevice(FakeBleDevice(address))
+        link.emitDevice(FakeLinkPeripheral(address))
         transport.connect().getOrThrow()
         val profileCallsAfterConnect = connection.profileCalls
 
@@ -359,10 +356,10 @@ class BleOtaTransportTest {
 
     @Test
     fun `streamFirmware fails on connection lost`() = runTest {
-        val scanner = FakeBleScanner()
-        val connection = FakeBleConnection()
-        val (transport) = createTransport(scanner, connection)
-        connectTransport(transport, scanner, connection)
+        val link = FakeFirmwareLink()
+        val connection = link.connection
+        val (transport) = createTransport(link, connection)
+        connectTransport(transport, link, connection)
 
         // Start OTA
         emitResponse(connection, "OK")
@@ -379,10 +376,10 @@ class BleOtaTransportTest {
 
     @Test
     fun `streamFirmware fails on Hash Mismatch error`() = runTest {
-        val scanner = FakeBleScanner()
-        val connection = FakeBleConnection()
-        val (transport) = createTransport(scanner, connection)
-        connectTransport(transport, scanner, connection)
+        val link = FakeFirmwareLink()
+        val connection = link.connection
+        val (transport) = createTransport(link, connection)
+        connectTransport(transport, link, connection)
 
         emitResponse(connection, "OK")
         transport.startOta(4L, "hash")
@@ -397,10 +394,10 @@ class BleOtaTransportTest {
 
     @Test
     fun `streamFirmware fails on generic transfer error`() = runTest {
-        val scanner = FakeBleScanner()
-        val connection = FakeBleConnection()
-        val (transport) = createTransport(scanner, connection)
-        connectTransport(transport, scanner, connection)
+        val link = FakeFirmwareLink()
+        val connection = link.connection
+        val (transport) = createTransport(link, connection)
+        connectTransport(transport, link, connection)
 
         emitResponse(connection, "OK")
         transport.startOta(4L, "hash")
@@ -415,12 +412,12 @@ class BleOtaTransportTest {
 
     @Test
     fun `streamFirmware clamps chunk to negotiated write payload and acks once per chunk`() = runTest {
-        val scanner = FakeBleScanner()
-        val connection = FakeBleConnection()
-        val (transport) = createTransport(scanner, connection)
+        val link = FakeFirmwareLink()
+        val connection = link.connection
+        val (transport) = createTransport(link, connection)
         // Negotiated payload (200) smaller than the requested chunk (512) — the real MTU-512 case is payload 509.
         connection.maxWriteValueLength = 200
-        scanner.emitDevice(FakeBleDevice(address))
+        link.emitDevice(FakeLinkPeripheral(address))
         transport.connect().getOrThrow()
 
         emitResponse(connection, "OK")
@@ -439,18 +436,18 @@ class BleOtaTransportTest {
         assertTrue(result.isSuccess, "streamFirmware failed: ${result.exceptionOrNull()}")
         assertEquals(1.0f, progress.last())
 
-        val dataWrites = connection.service.writes.filter { it.writeType == BleWriteType.WITHOUT_RESPONSE }
+        val dataWrites = connection.service.writes.filter { it.writeType == LinkWriteType.WITHOUT_RESPONSE }
         assertEquals(3, dataWrites.size, "expected exactly one write per 200-byte chunk")
         assertTrue(dataWrites.all { it.data.size <= 200 }, "no write may exceed the negotiated payload")
     }
 
     @Test
     fun `streamFirmware surfaces a final-chunk error instead of reporting success`() = runTest {
-        val scanner = FakeBleScanner()
-        val connection = FakeBleConnection()
-        val (transport) = createTransport(scanner, connection)
+        val link = FakeFirmwareLink()
+        val connection = link.connection
+        val (transport) = createTransport(link, connection)
         connection.maxWriteValueLength = 200
-        scanner.emitDevice(FakeBleDevice(address))
+        link.emitDevice(FakeLinkPeripheral(address))
         transport.connect().getOrThrow()
 
         emitResponse(connection, "OK")
@@ -469,10 +466,10 @@ class BleOtaTransportTest {
 
     @Test
     fun `streamFirmware succeeds when the last chunk is ACKed then a separate terminal OK arrives`() = runTest {
-        val scanner = FakeBleScanner()
-        val connection = FakeBleConnection()
-        val (transport) = createTransport(scanner, connection)
-        connectTransport(transport, scanner, connection)
+        val link = FakeFirmwareLink()
+        val connection = link.connection
+        val (transport) = createTransport(link, connection)
+        connectTransport(transport, link, connection)
 
         emitResponse(connection, "OK")
         transport.startOta(8L, "hash")
@@ -490,10 +487,10 @@ class BleOtaTransportTest {
 
     @Test
     fun `streamFirmware fails when a terminal error arrives after the last chunk is ACKed`() = runTest {
-        val scanner = FakeBleScanner()
-        val connection = FakeBleConnection()
-        val (transport) = createTransport(scanner, connection)
-        connectTransport(transport, scanner, connection)
+        val link = FakeFirmwareLink()
+        val connection = link.connection
+        val (transport) = createTransport(link, connection)
+        connectTransport(transport, link, connection)
 
         emitResponse(connection, "OK")
         transport.startOta(8L, "hash")
@@ -512,10 +509,10 @@ class BleOtaTransportTest {
 
     @Test
     fun `streamFirmware fails when a non-final chunk receives OK`() = runTest {
-        val scanner = FakeBleScanner()
-        val connection = FakeBleConnection()
-        val (transport) = createTransport(scanner, connection)
-        connectTransport(transport, scanner, connection)
+        val link = FakeFirmwareLink()
+        val connection = link.connection
+        val (transport) = createTransport(link, connection)
+        connectTransport(transport, link, connection)
 
         emitResponse(connection, "OK")
         transport.startOta(8L, "hash")
@@ -532,10 +529,10 @@ class BleOtaTransportTest {
 
     @Test
     fun `streamFirmware fails immediately on empty firmware`() = runTest {
-        val scanner = FakeBleScanner()
-        val connection = FakeBleConnection()
-        val (transport) = createTransport(scanner, connection)
-        connectTransport(transport, scanner, connection)
+        val link = FakeFirmwareLink()
+        val connection = link.connection
+        val (transport) = createTransport(link, connection)
+        connectTransport(transport, link, connection)
 
         // Empty image: must fail right away rather than skipping the loop and waiting out verificationTimeout. No
         // device response is buffered, so a regression (waiting for a response) would surface as a Timeout, not this.
@@ -551,11 +548,11 @@ class BleOtaTransportTest {
 
     @Test
     fun `close disconnects BLE connection`() = runTest {
-        val scanner = FakeBleScanner()
-        val connection = FakeBleConnection()
-        val (transport) = createTransport(scanner, connection)
+        val link = FakeFirmwareLink()
+        val connection = link.connection
+        val (transport) = createTransport(link, connection)
 
-        scanner.emitDevice(FakeBleDevice(address))
+        link.emitDevice(FakeLinkPeripheral(address))
         transport.connect()
 
         transport.close()
@@ -569,11 +566,11 @@ class BleOtaTransportTest {
 
     @Test
     fun `startOta splits command across MTU-sized packets`() = runTest {
-        val scanner = FakeBleScanner()
-        val connection = FakeBleConnection()
-        val (transport) = createTransport(scanner, connection)
+        val link = FakeFirmwareLink()
+        val connection = link.connection
+        val (transport) = createTransport(link, connection)
         connection.maxWriteValueLength = 10
-        scanner.emitDevice(FakeBleDevice(address))
+        link.emitDevice(FakeLinkPeripheral(address))
         transport.connect().getOrThrow()
 
         // "OTA 1024 abc123hash\n" is 21 bytes — with maxLen=10, needs 3 packets, so 3 OK responses
@@ -586,7 +583,7 @@ class BleOtaTransportTest {
         assertTrue(result.isSuccess, "startOta failed: ${result.exceptionOrNull()}")
 
         // Verify the command was split into multiple writes
-        val commandWrites = connection.service.writes.filter { it.writeType == BleWriteType.WITH_RESPONSE }
+        val commandWrites = connection.service.writes.filter { it.writeType == LinkWriteType.WITH_RESPONSE }
         assertTrue(
             commandWrites.size > 1,
             "Command should be split into multiple MTU-sized packets, got ${commandWrites.size}",

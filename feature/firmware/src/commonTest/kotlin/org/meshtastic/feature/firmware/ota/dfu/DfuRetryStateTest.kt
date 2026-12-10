@@ -17,7 +17,7 @@
 package org.meshtastic.feature.firmware.ota.dfu
 
 import kotlinx.coroutines.test.runTest
-import org.meshtastic.core.ble.BleConnectionState
+import org.meshtastic.feature.firmware.ota.link.LinkState
 import org.meshtastic.sdk.LogSink
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -28,7 +28,7 @@ import kotlin.test.assertTrue
 class DfuRetryStateTest {
 
     private fun drop() =
-        LegacyDfuException.MidStreamDisconnect(20, 200, BleConnectionState.Disconnected(), lastConfirmedBytes = -1)
+        LegacyDfuException.MidStreamDisconnect(20, 200, LinkState.Disconnected(), lastConfirmedBytes = -1)
 
     @Test
     fun `an engaged stale session promotes the budget before giving its attempt back`() {
