@@ -16,6 +16,7 @@
  */
 package org.meshtastic.feature.docs.ui
 
+import androidx.compose.ui.test.ComposeUiTestConfig
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
@@ -36,9 +37,12 @@ import org.meshtastic.feature.docs.model.DocSection
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
 
 @OptIn(ExperimentalTestApi::class)
 class DocsBrowserScreenTest {
+    /** `runComposeUiTest` ends a test at 60s by default; a cold first run on a loaded CI runner needs more. */
+    private val testConfig = ComposeUiTestConfig(testTimeout = 110.seconds)
 
     private fun samplePage(id: String = "connections", title: String = "Connections") = DocPage(
         id = id,
@@ -51,7 +55,7 @@ class DocsBrowserScreenTest {
     )
 
     @Test
-    fun loadingState_showsSpinner() = runComposeUiTest {
+    fun loadingState_showsSpinner() = runComposeUiTest(testConfig) {
         setContent {
             DocsBrowserScreen(
                 pages = emptyList(),
@@ -66,7 +70,7 @@ class DocsBrowserScreenTest {
     }
 
     @Test
-    fun emptyPages_noSearchQuery_showsNoDocsMessage() = runComposeUiTest {
+    fun emptyPages_noSearchQuery_showsNoDocsMessage() = runComposeUiTest(testConfig) {
         setContent {
             DocsBrowserScreen(
                 pages = emptyList(),
@@ -81,7 +85,7 @@ class DocsBrowserScreenTest {
     }
 
     @Test
-    fun emptyPages_withSearchQuery_showsNoResultsMessage() = runComposeUiTest {
+    fun emptyPages_withSearchQuery_showsNoResultsMessage() = runComposeUiTest(testConfig) {
         setContent {
             DocsBrowserScreen(
                 pages = emptyList(),
@@ -96,7 +100,7 @@ class DocsBrowserScreenTest {
     }
 
     @Test
-    fun pagesLoaded_showsTitles() = runComposeUiTest {
+    fun pagesLoaded_showsTitles() = runComposeUiTest(testConfig) {
         setContent {
             DocsBrowserScreen(
                 pages = listOf(samplePage(), samplePage(id = "mqtt", title = "MQTT")),
@@ -112,7 +116,7 @@ class DocsBrowserScreenTest {
     }
 
     @Test
-    fun pageItemClick_callsOnSelectPage() = runComposeUiTest {
+    fun pageItemClick_callsOnSelectPage() = runComposeUiTest(testConfig) {
         var selectedId: String? = null
         setContent {
             DocsBrowserScreen(
@@ -129,7 +133,7 @@ class DocsBrowserScreenTest {
     }
 
     @Test
-    fun backButton_callsOnBack() = runComposeUiTest {
+    fun backButton_callsOnBack() = runComposeUiTest(testConfig) {
         var backCalled = false
         setContent {
             DocsBrowserScreen(
@@ -146,7 +150,7 @@ class DocsBrowserScreenTest {
     }
 
     @Test
-    fun userGuideSection_showsSectionHeader() = runComposeUiTest {
+    fun userGuideSection_showsSectionHeader() = runComposeUiTest(testConfig) {
         setContent {
             DocsBrowserScreen(
                 pages = listOf(samplePage()),
@@ -161,7 +165,7 @@ class DocsBrowserScreenTest {
     }
 
     @Test
-    fun choosingASearchResultClosesTheOverlayAndOpensThePage() = runComposeUiTest {
+    fun choosingASearchResultClosesTheOverlayAndOpensThePage() = runComposeUiTest(testConfig) {
         var selected: String? = null
         setContent {
             DocsBrowserScreen(
@@ -178,7 +182,8 @@ class DocsBrowserScreenTest {
             onAllNodesWithTag(DOCS_SEARCH_BAR_EXPANDED_INPUT_FIELD_TAG).fetchSemanticsNodes().isNotEmpty()
         }
 
-        // The screen's own list renders the page too; the overlay's copy is the last one, as its window is added last.
+        // The screen's own list renders the page too; the overlay's copy is the last one, as its window is added
+        // last.
         onAllNodes(hasText("Connections") and hasClickAction() and !hasSetTextAction()).onLast().performClick()
         waitForIdle()
 

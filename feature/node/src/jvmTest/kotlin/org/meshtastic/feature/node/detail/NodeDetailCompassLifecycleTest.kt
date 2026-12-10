@@ -19,6 +19,7 @@ package org.meshtastic.feature.node.detail
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.ComposeUiTestConfig
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.onNodeWithText
@@ -72,6 +73,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.time.Duration.Companion.seconds
 
 @OptIn(ExperimentalCoroutinesApi::class, ExperimentalTestApi::class)
 class NodeDetailCompassLifecycleTest {
@@ -89,7 +91,7 @@ class NodeDetailCompassLifecycleTest {
     }
 
     @Test
-    fun compassSelectionFollowsScreenLifecycleAndDismissal() = runComposeUiTest {
+    fun compassSelectionFollowsScreenLifecycleAndDismissal() = runComposeUiTest(TEST_CONFIG) {
         val viewModelStore = ViewModelStore()
         try {
             val lifecycleOwner = TestLifecycleOwner(Lifecycle.State.STARTED)
@@ -228,5 +230,8 @@ class NodeDetailCompassLifecycleTest {
          * that pass. Budget for the slowest runner — a genuine regression still fails, just later.
          */
         const val SETTLE_TIMEOUT_MS = 30_000L
+
+        /** `runComposeUiTest` ends the whole test at 60s by default, less than the waits above can add up to. */
+        val TEST_CONFIG = ComposeUiTestConfig(testTimeout = 110.seconds)
     }
 }

@@ -17,6 +17,7 @@
 package org.meshtastic.feature.settings.radio.component
 
 import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ComposeUiTestConfig
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsEnabled
@@ -40,10 +41,13 @@ import org.meshtastic.proto.Config.BluetoothConfig.PairingMode
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.time.Duration.Companion.seconds
 
 /** Drives [BluetoothConfigContent] directly, so no [org.meshtastic.feature.settings.radio.RadioConfigViewModel]. */
 @OptIn(ExperimentalTestApi::class)
 class BluetoothConfigUiTest {
+    /** `runComposeUiTest` ends a test at 60s by default; a cold first run on a loaded CI runner needs more. */
+    private val testConfig = ComposeUiTestConfig(testTimeout = 110.seconds)
 
     private class Harness(val saved: MutableList<BluetoothConfig> = mutableListOf())
 
@@ -81,7 +85,7 @@ class BluetoothConfigUiTest {
     }
 
     @Test
-    fun `leading zero PINs disable Save in fixed PIN mode`() = runComposeUiTest {
+    fun `leading zero PINs disable Save in fixed PIN mode`() = runComposeUiTest(testConfig) {
         show(stored(PairingMode.FIXED_PIN, 123456), Harness())
         listOf("012345", "000000").forEach { pin ->
             enterPin(pin)
@@ -90,7 +94,7 @@ class BluetoothConfigUiTest {
     }
 
     @Test
-    fun `boundary PINs save the typed fixed_pin`() = runComposeUiTest {
+    fun `boundary PINs save the typed fixed_pin`() = runComposeUiTest(testConfig) {
         val harness = Harness()
         show(stored(PairingMode.FIXED_PIN, 123456), harness)
         enterPin("100000")
@@ -100,7 +104,7 @@ class BluetoothConfigUiTest {
     }
 
     @Test
-    fun `999999 saves as typed`() = runComposeUiTest {
+    fun `999999 saves as typed`() = runComposeUiTest(testConfig) {
         val harness = Harness()
         show(stored(PairingMode.FIXED_PIN, 123456), harness)
         enterPin("999999")
@@ -110,25 +114,26 @@ class BluetoothConfigUiTest {
     }
 
     @Test
-    fun `an edited invalid PIN disables Save outside fixed PIN mode too`() = runComposeUiTest {
+    fun `an edited invalid PIN disables Save outside fixed PIN mode too`() = runComposeUiTest(testConfig) {
         show(stored(PairingMode.RANDOM_PIN, 123456), Harness())
         enterPin("012345")
         onNodeWithText(getString(Res.string.save_and_restart)).assertIsNotEnabled()
     }
 
     @Test
-    fun `returning to an invalid stored PIN restores the form and clears the dirty state`() = runComposeUiTest {
-        val harness = Harness()
-        show(stored(PairingMode.RANDOM_PIN, 0), harness)
-        enterPin("123456")
-        onNodeWithText(getString(Res.string.save_and_restart)).assertIsEnabled()
-        enterPin("000000")
-        onAllNodesWithText(getString(Res.string.save_and_restart)).assertCountEquals(0)
-        assertNull(harness.saved.firstOrNull())
-    }
+    fun `returning to an invalid stored PIN restores the form and clears the dirty state`() =
+        runComposeUiTest(testConfig) {
+            val harness = Harness()
+            show(stored(PairingMode.RANDOM_PIN, 0), harness)
+            enterPin("123456")
+            onNodeWithText(getString(Res.string.save_and_restart)).assertIsEnabled()
+            enterPin("000000")
+            onAllNodesWithText(getString(Res.string.save_and_restart)).assertCountEquals(0)
+            assertNull(harness.saved.firstOrNull())
+        }
 
     @Test
-    fun `a valid draft survives save and restore and still saves`() = runComposeUiTest {
+    fun `a valid draft survives save and restore and still saves`() = runComposeUiTest(testConfig) {
         val harness = Harness()
         val saveRestore = SaveRestoreHarness()
         show(stored(PairingMode.FIXED_PIN, 123456), harness, saveRestore)
@@ -143,7 +148,7 @@ class BluetoothConfigUiTest {
     }
 
     @Test
-    fun `an invalid draft survives save and restore and keeps Save disabled`() = runComposeUiTest {
+    fun `an invalid draft survives save and restore and keeps Save disabled`() = runComposeUiTest(testConfig) {
         val saveRestore = SaveRestoreHarness()
         show(stored(PairingMode.FIXED_PIN, 123456), Harness(), saveRestore)
         enterPin("012345")
@@ -155,7 +160,7 @@ class BluetoothConfigUiTest {
     }
 
     @Test
-    fun `discard resets the field to the stored PIN`() = runComposeUiTest {
+    fun `discard resets the field to the stored PIN`() = runComposeUiTest(testConfig) {
         val harness = Harness()
         show(stored(PairingMode.FIXED_PIN, 123456), harness)
         enterPin("654321")
@@ -179,7 +184,7 @@ class BluetoothConfigUiTest {
     }
 
     @Test
-    fun `clicking a disabled Save with an invalid PIN saves nothing`() = runComposeUiTest {
+    fun `clicking a disabled Save with an invalid PIN saves nothing`() = runComposeUiTest(testConfig) {
         val harness = Harness()
         show(stored(PairingMode.FIXED_PIN, 123456), harness)
         enterPin("012345")
@@ -188,7 +193,7 @@ class BluetoothConfigUiTest {
     }
 
     @Test
-    fun `an unchanged invalid stored PIN blocks an unrelated save in fixed PIN mode`() = runComposeUiTest {
+    fun `an unchanged invalid stored PIN blocks an unrelated save in fixed PIN mode`() = runComposeUiTest(testConfig) {
         val harness = Harness()
         show(stored(PairingMode.FIXED_PIN, 0), harness)
         toggleBluetoothEnabled()
@@ -198,7 +203,7 @@ class BluetoothConfigUiTest {
     }
 
     @Test
-    fun `an unchanged invalid stored PIN is saved untouched outside fixed PIN mode`() = runComposeUiTest {
+    fun `an unchanged invalid stored PIN is saved untouched outside fixed PIN mode`() = runComposeUiTest(testConfig) {
         val harness = Harness()
         show(stored(PairingMode.RANDOM_PIN, 0), harness)
         toggleBluetoothEnabled()
@@ -208,7 +213,7 @@ class BluetoothConfigUiTest {
     }
 
     @Test
-    fun `an unrelated save after discard submits the stored PIN`() = runComposeUiTest {
+    fun `an unrelated save after discard submits the stored PIN`() = runComposeUiTest(testConfig) {
         val harness = Harness()
         show(stored(PairingMode.FIXED_PIN, 123456), harness)
         enterPin("654321")
@@ -220,7 +225,7 @@ class BluetoothConfigUiTest {
     }
 
     @Test
-    fun `an unrelated save after retyping the stored PIN submits the stored PIN`() = runComposeUiTest {
+    fun `an unrelated save after retyping the stored PIN submits the stored PIN`() = runComposeUiTest(testConfig) {
         val harness = Harness()
         show(stored(PairingMode.RANDOM_PIN, 0), harness)
         enterPin("123456")
