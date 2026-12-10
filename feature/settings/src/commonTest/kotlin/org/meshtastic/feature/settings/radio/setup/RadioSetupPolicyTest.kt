@@ -145,7 +145,7 @@ class RadioSetupPolicyTest {
 
     @Test
     fun `a factory fresh US radio moves to Long Turbo`() {
-        val edited = lora().withSetupRegion(RegionCode.US, usMap)
+        val edited = lora().withSetupRegion(RegionCode.US, usMap, stored = lora())
 
         assertEquals(RegionCode.US, edited.region)
         assertEquals(ModemPreset.LONG_TURBO, edited.modem_preset)
@@ -155,8 +155,27 @@ class RadioSetupPolicyTest {
     fun `custom modem settings survive a region change until a preset is picked`() {
         val custom = lora(preset = ModemPreset.MEDIUM_FAST, usePreset = false)
 
-        assertFalse(custom.withSetupRegion(RegionCode.EU_868, null).use_preset)
-        assertTrue(custom.withSetupPreset(ModemPreset.LONG_FAST).use_preset)
+        assertFalse(custom.withSetupRegion(RegionCode.EU_868, null, stored = custom).use_preset)
+        assertTrue(custom.withSetupPreset(ModemPreset.LONG_FAST, stored = custom).use_preset)
+    }
+
+    @Test
+    fun `a new setup preset goes back to the default slot and the radio preset brings its slot back`() {
+        val stored = lora(region = RegionCode.US).newBuilder().also { it.channel_num = 20 }.build()
+
+        val medFast = stored.withSetupPreset(ModemPreset.MEDIUM_FAST, stored)
+        assertEquals(0, medFast.channel_num)
+        assertEquals(20, medFast.withSetupPreset(ModemPreset.LONG_FAST, stored).channel_num)
+        assertEquals(20, stored.withSetupPreset(ModemPreset.LONG_FAST, stored).channel_num)
+    }
+
+    @Test
+    fun `a new setup region goes back to the default slot and the radio region brings its slot back`() {
+        val stored = lora(region = RegionCode.US).newBuilder().also { it.channel_num = 20 }.build()
+
+        val anz = stored.withSetupRegion(RegionCode.ANZ, null, stored)
+        assertEquals(0, anz.channel_num)
+        assertEquals(20, anz.withSetupRegion(RegionCode.US, null, stored).channel_num)
     }
 
     @Test
@@ -164,8 +183,8 @@ class RadioSetupPolicyTest {
         val stored = lora(region = RegionCode.US)
 
         assertFalse(loraSetupChanged(stored, stored))
-        assertTrue(loraSetupChanged(stored, stored.withSetupRegion(RegionCode.EU_868, null)))
-        assertTrue(loraSetupChanged(stored, stored.withSetupPreset(ModemPreset.SHORT_FAST)))
+        assertTrue(loraSetupChanged(stored, stored.withSetupRegion(RegionCode.EU_868, null, stored)))
+        assertTrue(loraSetupChanged(stored, stored.withSetupPreset(ModemPreset.SHORT_FAST, stored)))
         assertTrue(loraSetupChanged(stored, lora(region = RegionCode.US, usePreset = false)))
     }
 

@@ -135,7 +135,12 @@ internal fun IntroPage() {
 }
 
 @Composable
-internal fun RegionPage(loraForm: ConfigState<Config.LoRaConfig>, state: RadioConfigState, capabilities: Capabilities) {
+internal fun RegionPage(
+    loraForm: ConfigState<Config.LoRaConfig>,
+    storedLora: Config.LoRaConfig,
+    state: RadioConfigState,
+    capabilities: Capabilities,
+) {
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         val regionPresetMap = if (capabilities.supportsLoraRegionPresetMap) state.loraRegionPresetMap else null
         val suggested = remember { suggestedRegionForCountry(currentRegionCode()) }
@@ -144,7 +149,7 @@ internal fun RegionPage(loraForm: ConfigState<Config.LoRaConfig>, state: RadioCo
         var suggestionShown by rememberSaveable { mutableStateOf(false) }
         remember(loraForm) {
             if (loraForm.value.region == RegionCode.UNSET && suggested != null) {
-                loraForm.value = loraForm.value.withSetupRegion(suggested, regionPresetMap)
+                loraForm.value = loraForm.value.withSetupRegion(suggested, regionPresetMap, storedLora)
                 suggestionShown = true
             }
             true
@@ -163,7 +168,7 @@ internal fun RegionPage(loraForm: ConfigState<Config.LoRaConfig>, state: RadioCo
             selected = region,
             onSelect = { picked ->
                 suggestionShown = false
-                loraForm.value = loraForm.value.withSetupRegion(picked, regionPresetMap)
+                loraForm.value = loraForm.value.withSetupRegion(picked, regionPresetMap, storedLora)
             },
         )
         if (suggestionShown && region == suggested) {
@@ -185,7 +190,12 @@ internal fun setupConstraintFor(map: LoRaRegionPresetMap?, region: RegionCode): 
     region.takeIf { it != RegionCode.UNSET }?.let { map.constraintFor(it) }
 
 @Composable
-internal fun PresetPage(loraForm: ConfigState<Config.LoRaConfig>, state: RadioConfigState, capabilities: Capabilities) {
+internal fun PresetPage(
+    loraForm: ConfigState<Config.LoRaConfig>,
+    storedLora: Config.LoRaConfig,
+    state: RadioConfigState,
+    capabilities: Capabilities,
+) {
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         val regionPresetMap = if (capabilities.supportsLoraRegionPresetMap) state.loraRegionPresetMap else null
         val region = loraForm.value.region
@@ -222,7 +232,7 @@ internal fun PresetPage(loraForm: ConfigState<Config.LoRaConfig>, state: RadioCo
                 enabled = true,
                 items = items,
                 selectedItem = loraForm.value.modem_preset,
-                onItemSelected = { loraForm.value = loraForm.value.withSetupPreset(it) },
+                onItemSelected = { loraForm.value = loraForm.value.withSetupPreset(it, storedLora) },
                 summary =
                 if (presetsGated) stringResource(Res.string.config_lora_modem_preset_licensed_summary) else null,
             )

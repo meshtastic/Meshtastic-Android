@@ -25,6 +25,7 @@ import org.meshtastic.core.resources.radio_setup_edit_title
 import org.meshtastic.core.resources.radio_setup_title
 import org.meshtastic.feature.settings.radio.component.hasFlag
 import org.meshtastic.feature.settings.radio.component.withFlag
+import org.meshtastic.feature.settings.radio.component.withSlotAfter
 import org.meshtastic.proto.ChannelSettings
 import org.meshtastic.proto.Config
 import org.meshtastic.proto.Config.LoRaConfig.ModemPreset
@@ -60,9 +61,14 @@ internal const val RADIO_SETUP_BEACON_LIMIT = 5
 
 /**
  * The LoRa config the region page writes when [region] is chosen: the region, and the preset [presetForRegionChange]
- * picks for it. Custom modem settings (`use_preset` off) are kept until the user picks a preset.
+ * picks for it, with the slot [withSlotAfter] gives against the [stored] config. Custom modem settings (`use_preset`
+ * off) are kept until the user picks a preset.
  */
-internal fun Config.LoRaConfig.withSetupRegion(region: RegionCode, map: LoRaRegionPresetMap?): Config.LoRaConfig {
+internal fun Config.LoRaConfig.withSetupRegion(
+    region: RegionCode,
+    map: LoRaRegionPresetMap?,
+    stored: Config.LoRaConfig,
+): Config.LoRaConfig {
     val preset = map.presetForRegionChange(previousRegion = this.region, newRegion = region, current = modem_preset)
     return newBuilder()
         .also { wb ->
@@ -70,15 +76,18 @@ internal fun Config.LoRaConfig.withSetupRegion(region: RegionCode, map: LoRaRegi
             wb.modem_preset = preset
         }
         .build()
+        .withSlotAfter(before = this, radio = stored)
 }
 
 /** Choosing a preset also leaves custom modem settings behind. */
-internal fun Config.LoRaConfig.withSetupPreset(preset: ModemPreset): Config.LoRaConfig = newBuilder()
-    .also { wb ->
-        wb.modem_preset = preset
-        wb.use_preset = true
-    }
-    .build()
+internal fun Config.LoRaConfig.withSetupPreset(preset: ModemPreset, stored: Config.LoRaConfig): Config.LoRaConfig =
+    newBuilder()
+        .also { wb ->
+            wb.modem_preset = preset
+            wb.use_preset = true
+        }
+        .build()
+        .withSlotAfter(before = this, radio = stored)
 
 /** At most one LoRa write, and only when the region, the preset or the preset mode changed. */
 internal fun loraSetupChanged(stored: Config.LoRaConfig, edited: Config.LoRaConfig): Boolean =
