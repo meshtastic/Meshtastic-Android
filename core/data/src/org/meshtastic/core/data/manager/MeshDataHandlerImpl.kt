@@ -43,6 +43,7 @@ import org.meshtastic.core.model.isModifiableBy
 import org.meshtastic.core.model.source
 import org.meshtastic.core.model.textMentionsNode
 import org.meshtastic.core.model.util.MeshDataMapper
+import org.meshtastic.core.model.util.RANGE_TEST_PORT
 import org.meshtastic.core.model.util.decodeOrNull
 import org.meshtastic.core.model.util.isAlreadyJoined
 import org.meshtastic.core.model.util.isValidCodePoint
@@ -209,7 +210,7 @@ class MeshDataHandlerImpl(
             PortNum.PRIVATE_APP,
             -> {}
 
-            PortNum.RANGE_TEST_APP,
+            RANGE_TEST_PORT,
             PortNum.DETECTION_SENSOR_APP,
             -> {
                 handleRangeTest(dataPacket, myNodeNum, session)
