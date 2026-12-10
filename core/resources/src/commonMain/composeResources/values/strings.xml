@@ -1974,6 +1974,7 @@
     <string name="radio_setup_beacons_waiting">Waiting for the radio's beacon settings…</string>
     <string name="radio_setup_done_body">The radio transmits with these settings. Change them any time in Radio configuration.</string>
     <string name="radio_setup_done_headline">All set</string>
+    <string name="radio_setup_edit_title">Edit radio settings</string>
     <string name="radio_setup_intro_body">The radio needs a region before it can transmit. The next pages set the region, the modem preset and the name other people see.</string>
     <string name="radio_setup_intro_headline">Set up your radio</string>
     <string name="radio_setup_name_body">Other people see these names in their node lists and on their maps.</string>

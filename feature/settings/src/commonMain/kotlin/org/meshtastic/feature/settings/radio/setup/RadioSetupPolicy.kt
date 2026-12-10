@@ -16,9 +16,13 @@
  */
 package org.meshtastic.feature.settings.radio.setup
 
+import org.jetbrains.compose.resources.StringResource
 import org.meshtastic.core.model.MeshBeaconOffer
 import org.meshtastic.core.model.presetForRegionChange
 import org.meshtastic.core.model.util.isAlreadyJoined
+import org.meshtastic.core.resources.Res
+import org.meshtastic.core.resources.radio_setup_edit_title
+import org.meshtastic.core.resources.radio_setup_title
 import org.meshtastic.feature.settings.radio.component.hasFlag
 import org.meshtastic.feature.settings.radio.component.withFlag
 import org.meshtastic.proto.ChannelSettings
@@ -89,3 +93,13 @@ internal fun loraSetupChanged(stored: Config.LoRaConfig, edited: Config.LoRaConf
  */
 internal fun radioSetupCanWrite(connected: Boolean, boundAddress: String?, identityAddress: String?): Boolean =
     connected && boundAddress != null && identityAddress == boundAddress
+
+/**
+ * The setup row offers to edit once the radio has a region; an absent LoRa config reads as the proto default, UNSET.
+ */
+internal fun radioSetupRowTitle(region: RegionCode?): StringResource =
+    if (region == null || region == RegionCode.UNSET) {
+        Res.string.radio_setup_title
+    } else {
+        Res.string.radio_setup_edit_title
+    }
