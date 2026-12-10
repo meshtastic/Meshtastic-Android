@@ -23,11 +23,10 @@ import dev.zacsweers.metro.ContributesTo
 import dev.zacsweers.metro.Provides
 import dev.zacsweers.metro.Qualifier
 import dev.zacsweers.metro.SingleIn
-import org.meshtastic.core.ble.BleConnectionFactory
-import org.meshtastic.core.ble.BleScanner
+import org.meshtastic.core.ble.BleLoggingConfig
 import org.meshtastic.core.common.util.ioDispatcher
 import org.meshtastic.core.di.CoroutineDispatchers
-import org.meshtastic.feature.firmware.link.CoreBleFirmwareLink
+import org.meshtastic.feature.firmware.link.createKableFirmwareLink
 import org.meshtastic.feature.firmware.ota.DefaultEsp32OtaUpdateEnvironment
 import org.meshtastic.feature.firmware.ota.Esp32OtaUpdateEnvironment
 import org.meshtastic.feature.firmware.ota.Esp32OtaUpdateHandler
@@ -65,8 +64,8 @@ object FirmwareEngineBindings {
 
     @Provides
     @SingleIn(AppScope::class)
-    fun provideFirmwareLink(bleScanner: BleScanner, bleConnectionFactory: BleConnectionFactory): FirmwareLink =
-        CoreBleFirmwareLink(bleScanner, bleConnectionFactory)
+    fun provideFirmwareLink(bleLogging: BleLoggingConfig, @FirmwareEngineLog log: LogSink): FirmwareLink =
+        createKableFirmwareLink(bleLogging, ioDispatcher, log)
 
     @Provides
     @SingleIn(AppScope::class)
