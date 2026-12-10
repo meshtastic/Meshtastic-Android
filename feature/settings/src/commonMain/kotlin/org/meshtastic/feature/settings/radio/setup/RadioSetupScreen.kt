@@ -202,9 +202,9 @@ fun RadioSetupScreen(
                 when (step) {
                     RadioSetupStep.INTRO -> IntroPage()
 
-                    RadioSetupStep.REGION -> RegionPage(loraForm, state, capabilities)
+                    RadioSetupStep.REGION -> RegionPage(loraForm, storedLora, state, capabilities)
 
-                    RadioSetupStep.PRESET -> PresetPage(loraForm, state, capabilities)
+                    RadioSetupStep.PRESET -> PresetPage(loraForm, storedLora, state, capabilities)
 
                     RadioSetupStep.NAME ->
                         NamePage(
