@@ -39,6 +39,7 @@ kotlin {
             implementation(projects.core.repository)
             implementation(libs.meshtastic.protobufs)
             implementation(libs.meshtastic.sdk.core)
+            implementation(libs.meshtastic.sdk.firmware.update)
             implementation(projects.core.resources)
             implementation(projects.core.ui)
 
@@ -51,14 +52,8 @@ kotlin {
         // WebZipArchive inflates through DecompressionStream, which org.khronos.webgl's typed arrays carry.
         meshtasticWeb.wasmJsMain { dependencies { implementation(libs.kotlinx.browser) } }
 
-        // Wi-Fi OTA opens a TCP socket and listens for a UDP broadcast, which a browser cannot.
-        // The Kable link scans and connects directly; its scan-start quota is the SDK's process-wide one, the same
-        // object :core:ble spends from.
-        getByName("nonWebMain").dependencies {
-            implementation(libs.ktor.network)
-            implementation(libs.kable.core)
-            implementation(libs.meshtastic.sdk.transport.ble)
-        }
+        // The SDK's Kable link takes the app's Kable setup, whose types AppKableLinkSetup implements.
+        getByName("nonWebMain").dependencies { implementation(libs.kable.core) }
 
         androidMain.dependencies {
             implementation(libs.markdown.renderer.android)

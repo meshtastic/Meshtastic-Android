@@ -16,9 +16,9 @@
  */
 package org.meshtastic.feature.firmware
 
-import org.meshtastic.feature.firmware.ota.dfu.BootloaderIdentity
-import org.meshtastic.feature.firmware.ota.dfu.DfuException
-import org.meshtastic.feature.firmware.ota.toFailedEvent
+import org.meshtastic.sdk.firmwareupdate.FirmwareImageException
+import org.meshtastic.sdk.firmwareupdate.UpdateEvent
+import org.meshtastic.sdk.firmwareupdate.UpdateFailure
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -27,32 +27,18 @@ import kotlin.test.assertTrue
 class DfuErrorStateTest {
 
     @Test
-    fun `a Secure DFU refusal wrote nothing`() {
-        assertTrue(DfuException.BootloaderNotLegacy().toErrorState().nothingWritten)
+    fun `a package the update cannot use wrote nothing`() {
+        assertTrue(FirmwareImageException("manifest.json not found in DFU zip").toErrorState().nothingWritten)
     }
 
     @Test
-    fun `an unreadable package wrote nothing`() {
-        assertTrue(DfuException.InvalidPackage("manifest.json not found in DFU zip").toErrorState().nothingWritten)
+    fun `an unexpected failure before the update started keeps the recovery record`() {
+        assertFalse(IllegalStateException("disk full").toErrorState().nothingWritten)
     }
 
     @Test
-    fun `a bootloader mismatch wrote nothing`() {
-        val mismatch = DfuException.BootloaderMismatch(BootloaderIdentity(null, null), "model", "6.1.1")
-        assertTrue(mismatch.toErrorState().nothingWritten)
-    }
-
-    @Test
-    fun `a refusal after an earlier transfer began keeps the recovery record`() {
-        val mismatch = DfuException.BootloaderMismatch(BootloaderIdentity(null, null), "model", "6.1.1")
-        assertFalse(mismatch.toFailedEvent(writeStarted = true).nothingWritten)
-    }
-
-    @Test
-    fun `a failure after the board entered its bootloader keeps the recovery record`() {
-        assertFalse(DfuException.TransferFailed("write failed").toErrorState().nothingWritten)
-        assertFalse(DfuException.ConnectionFailed("link lost").toErrorState().nothingWritten)
-        assertFalse(DfuException.StartTimedOut(kotlin.time.Duration.ZERO).toErrorState().nothingWritten)
-        assertFalse(DfuException.BootloaderSwapTimeout().toErrorState().nothingWritten)
+    fun `the SDK's nothing-written flag reaches the screen state both ways`() {
+        assertTrue(UpdateEvent.Failed(UpdateFailure.StartTimedOut, nothingWritten = true).toErrorState().nothingWritten)
+        assertFalse(UpdateEvent.Failed(UpdateFailure.StartTimedOut).toErrorState().nothingWritten)
     }
 }

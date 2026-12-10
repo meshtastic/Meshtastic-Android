@@ -18,11 +18,13 @@ package org.meshtastic.feature.firmware
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
+import okio.ByteString.Companion.toByteString
 import org.meshtastic.core.common.util.CommonUri
 import org.meshtastic.core.model.DeviceHardware
 import org.meshtastic.core.model.FirmwareRelease
 import org.meshtastic.core.model.FirmwareReleaseType
-import org.meshtastic.feature.firmware.ota.FirmwareHashUtil
+import org.meshtastic.sdk.firmwareupdate.firmwareMd5Hex
+import org.meshtastic.sdk.firmwareupdate.firmwareSha256Hex
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -110,7 +112,7 @@ abstract class CommonFirmwareRetrieverTest {
         // path returned the artifact (rather than a filename-heuristic fallback that happens to share the name).
         val name = "firmware-heltec-v3-2.7.17-app0.bin"
         val payload = ByteArray(2048) { it.toByte() }
-        val md5 = FirmwareHashUtil.calculateMd5Hex(payload)
+        val md5 = firmwareMd5Hex(payload.toByteString())
         handler.textResponses["$RELEASE_BASE_URL/2.7.17/firmware-heltec-v3-2.7.17.mt.json"] =
             """{"files":[{"name":"$name","part_name":"app0","md5":"$md5","bytes":${payload.size}}]}"""
         handler.existingUrls.add("$RELEASE_BASE_URL/2.7.17/$name")
@@ -544,7 +546,7 @@ abstract class CommonFirmwareRetrieverTest {
     private fun maintenanceAsset(payload: ByteArray, expectedAddress: Long?) = MaintenanceUf2(
         url = "https://example.com/uf2/nrf_erase_test.uf2",
         fileName = "nrf_erase_test.uf2",
-        sha256 = FirmwareHashUtil.bytesToHex(FirmwareHashUtil.calculateSha256Bytes(payload)),
+        sha256 = firmwareSha256Hex(payload.toByteString()),
         expectedFirstTargetAddress = expectedAddress,
     )
 
@@ -639,7 +641,7 @@ abstract class CommonFirmwareRetrieverTest {
     private fun bootloaderEraseAsset(payload: ByteArray, expectedFamily: Long?) = MaintenanceUf2(
         url = "https://example.com/uf2/meshtastic_factory_erase.uf2",
         fileName = "meshtastic_factory_erase.uf2",
-        sha256 = FirmwareHashUtil.bytesToHex(FirmwareHashUtil.calculateSha256Bytes(payload)),
+        sha256 = firmwareSha256Hex(payload.toByteString()),
         expectedFamilyId = expectedFamily,
     )
 
@@ -651,7 +653,7 @@ abstract class CommonFirmwareRetrieverTest {
 
         assertEquals(
             "6ef3146505c40079ee9e7e692448e40a793dad636f55d1545063299d28908f0d",
-            FirmwareHashUtil.bytesToHex(FirmwareHashUtil.calculateSha256Bytes(block)),
+            firmwareSha256Hex(block.toByteString()),
         )
         assertEquals(meshFamily, uf2FamilyId(block))
         assertEquals(0L, uf2FirstTargetAddress(block), "targetAddr is 0 — the address check would reject this file")

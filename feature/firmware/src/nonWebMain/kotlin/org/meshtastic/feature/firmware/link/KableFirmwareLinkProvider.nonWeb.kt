@@ -23,18 +23,20 @@ import kotlinx.coroutines.CoroutineDispatcher
 import org.meshtastic.core.ble.BleLoggingConfig
 import org.meshtastic.core.ble.BleScanStartFailureReason
 import org.meshtastic.core.ble.KableAppSetup
-import org.meshtastic.feature.firmware.ota.link.FirmwareLink
-import org.meshtastic.feature.firmware.ota.link.kable.KableFirmwareLink
-import org.meshtastic.feature.firmware.ota.link.kable.KableLinkSetup
-import org.meshtastic.feature.firmware.ota.link.kable.ScanStartReason
 import org.meshtastic.sdk.LogSink
-import kotlin.time.Duration
+import org.meshtastic.sdk.firmwareupdate.FirmwareUpdater
+import org.meshtastic.sdk.firmwareupdate.createKableFirmwareUpdater
+import org.meshtastic.sdk.firmwareupdate.link.kable.KableLinkSetup
+import org.meshtastic.sdk.firmwareupdate.link.kable.ScanStartReason
+import kotlin.time.Duration.Companion.milliseconds
 
-internal actual fun createKableFirmwareLink(
+internal actual fun createAppFirmwareUpdater(
     bleLogging: BleLoggingConfig,
     ioDispatcher: CoroutineDispatcher,
+    defaultDispatcher: CoroutineDispatcher,
     log: LogSink,
-): FirmwareLink = KableFirmwareLink(AppKableLinkSetup(KableAppSetup(bleLogging)), ioDispatcher, log)
+): FirmwareUpdater =
+    createKableFirmwareUpdater(AppKableLinkSetup(KableAppSetup(bleLogging)), ioDispatcher, defaultDispatcher, log)
 
 /**
  * The app's [KableLinkSetup]: `core.ble`'s Kable setup, so the link shares its thread pool and active-connection
@@ -50,8 +52,8 @@ internal class AppKableLinkSetup(private val app: KableAppSetup) : KableLinkSetu
 
     override fun connectionClosed(peripheral: Peripheral) = app.connectionClosed(peripheral)
 
-    override fun scanStartCause(reason: ScanStartReason, cause: Throwable, retryAfter: Duration?): Throwable =
-        app.scanStartFailure(reason.toBleReason(), cause, retryAfter)
+    override fun scanStartCause(reason: ScanStartReason, cause: Throwable, retryAfterMillis: Long?): Throwable =
+        app.scanStartFailure(reason.toBleReason(), cause, retryAfterMillis?.milliseconds)
 
     override fun bluetoothUnsupported(error: IllegalStateException): Throwable? = app.bluetoothUnsupported(error)
 }

@@ -71,8 +71,6 @@ class CoroutineScopeConstructionTest {
             "feature/coverage/commonMain/MapterhornElevation.kt",
             "feature/discovery/commonMain/DiscoveryScanEngine.kt",
             "feature/docs/commonMain/ChirpySessionHolder.kt",
-            "feature/firmware/commonMain/BleOtaTransport.kt",
-            "feature/firmware/commonMain/DfuControlPointSession.kt",
             "feature/map-maplibre/commonMain/OfflineTerrainRepository.kt",
             "feature/map/commonMain/CustomTileProviderRepository.kt",
             "feature/map/commonMain/LayerOpacityStore.kt",

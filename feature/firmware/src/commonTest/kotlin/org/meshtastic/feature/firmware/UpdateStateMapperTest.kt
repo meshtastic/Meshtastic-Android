@@ -25,9 +25,9 @@ import org.meshtastic.core.resources.firmware_update_ota_failed
 import org.meshtastic.core.resources.firmware_update_ota_unsupported_reason
 import org.meshtastic.core.resources.firmware_update_slow_bootloader_hint
 import org.meshtastic.core.resources.firmware_update_start_timed_out
-import org.meshtastic.feature.firmware.ota.UpdateEvent
-import org.meshtastic.feature.firmware.ota.UpdateFailure
-import org.meshtastic.feature.firmware.ota.UploadImage
+import org.meshtastic.sdk.firmwareupdate.UpdateEvent
+import org.meshtastic.sdk.firmwareupdate.UpdateFailure
+import org.meshtastic.sdk.firmwareupdate.UploadImage
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -49,6 +49,17 @@ class UpdateStateMapperTest {
         assertEquals(UiText.Resource(Res.string.firmware_update_bootloader_uploading), progress.message)
         assertEquals(UiText.Resource(Res.string.firmware_update_slow_bootloader_hint), progress.hint)
         assertEquals(0.5f, progress.progress)
+    }
+
+    @Test
+    fun `a completed run reports whether it ran at the small packet size`() {
+        val states = mutableListOf<FirmwareUpdateState>()
+        val mapper = UpdateStateMapper(states::add)
+
+        mapper.onEvent(UpdateEvent.Completed(lowSpeed = true))
+        mapper.onEvent(UpdateEvent.Completed(lowSpeed = false))
+
+        assertEquals(listOf(true, false), states.map { assertIs<FirmwareUpdateState.Success>(it).wasLowSpeedTransfer })
     }
 
     private fun stagesOf(vararg events: UpdateEvent): List<FirmwareUpdateStage> {

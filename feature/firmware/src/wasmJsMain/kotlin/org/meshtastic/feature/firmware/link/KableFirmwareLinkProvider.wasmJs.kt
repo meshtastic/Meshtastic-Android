@@ -17,28 +17,16 @@
 package org.meshtastic.feature.firmware.link
 
 import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flow
 import org.meshtastic.core.ble.BleLoggingConfig
-import org.meshtastic.feature.firmware.ota.link.FirmwareLink
-import org.meshtastic.feature.firmware.ota.link.LinkConnection
-import org.meshtastic.feature.firmware.ota.link.LinkPeripheral
 import org.meshtastic.sdk.LogSink
-import kotlin.time.Duration
-import kotlin.uuid.Uuid
+import org.meshtastic.sdk.firmwareupdate.FirmwareUpdater
+import org.meshtastic.sdk.firmwareupdate.createUnavailableFirmwareUpdater
 
 // The browser has no Bluetooth firmware update (bluetoothFirmwareUpdateSupported is false), so nothing reaches this
-// link.
-internal actual fun createKableFirmwareLink(
+// updater.
+internal actual fun createAppFirmwareUpdater(
     bleLogging: BleLoggingConfig,
     ioDispatcher: CoroutineDispatcher,
+    defaultDispatcher: CoroutineDispatcher,
     log: LogSink,
-): FirmwareLink = object : FirmwareLink {
-    override fun scan(serviceUuid: Uuid, timeout: Duration): Flow<LinkPeripheral> = flow {
-        error("Bluetooth firmware update is not available in the browser")
-    }
-
-    override fun open(scope: CoroutineScope, tag: String): LinkConnection =
-        error("Bluetooth firmware update is not available in the browser")
-}
+): FirmwareUpdater = createUnavailableFirmwareUpdater(ioDispatcher, log)

@@ -19,14 +19,18 @@ package org.meshtastic.feature.firmware
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
+import okio.ByteString
+import okio.ByteString.Companion.toByteString
 import org.meshtastic.core.repository.FirmwareUpdateStatusRepository
 import org.meshtastic.core.testing.FakeNodeRepository
 import org.meshtastic.core.testing.FakeRadioController
 import org.meshtastic.core.testing.TestDataFactory
+import org.meshtastic.proto.AdminMessage
 import org.meshtastic.proto.ClientNotification
+import org.meshtastic.proto.OTAMode
+import org.meshtastic.sdk.AdminResult
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -40,38 +44,51 @@ class RadioMeshLinkTest {
         radio.onRequestRebootOta = { destNum, _, _ -> requests += destNum }
     }
 
+    private fun otaEvent(mode: OTAMode, hash: ByteString = ByteString.EMPTY) = AdminMessage.OTAEvent.Builder()
+        .also {
+            it.reboot_ota_mode = mode
+            it.ota_hash = hash
+        }
+        .build()
+
     @Test
-    fun `an OTA request goes to the node the app is connected to`() = runTest {
+    fun `an OTA request goes to the node the app is connected to with its mode and hash`() = runTest {
         val nodes = FakeNodeRepository().apply { setMyNodeInfo(TestDataFactory.createMyNodeInfo(myNodeNum = 42)) }
+        val sent = mutableListOf<Triple<Int, Int, List<Byte>?>>()
+        radio.onRequestRebootOta = { dest, mode, hash -> sent += Triple(dest, mode, hash?.toList()) }
+        val hash = byteArrayOf(1, 2, 3).toByteString()
 
-        RadioMeshLink(radio, nodes, FirmwareUpdateStatusRepository()).requestOtaReboot(mode = 1, hash = null)
+        val result =
+            RadioMeshLink(radio, nodes, FirmwareUpdateStatusRepository()).requestOta(otaEvent(OTAMode.OTA_WIFI, hash))
 
-        assertEquals(listOf(42), requests)
+        assertEquals(
+            listOf<Triple<Int, Int, List<Byte>?>>(Triple(42, OTAMode.OTA_WIFI.value, listOf<Byte>(1, 2, 3))),
+            sent,
+        )
+        assertEquals(AdminResult.Success(Unit), result)
     }
 
     @Test
     fun `an unknown node number sends no OTA request`() = runTest {
         RadioMeshLink(radio, FakeNodeRepository(), FirmwareUpdateStatusRepository())
-            .requestOtaReboot(mode = 1, hash = null)
+            .requestOta(otaEvent(OTAMode.OTA_BLE))
 
         assertTrue(requests.isEmpty())
     }
 
     @Test
-    fun `OTA preflight flags the status while it runs and clears it when it throws`() = runTest {
+    fun `an OTA request starts the preflight and releasing the radio ends it`() = runTest {
         val status = FirmwareUpdateStatusRepository()
         val link = RadioMeshLink(radio, FakeNodeRepository(), status)
-        var during = false
 
-        assertFailsWith<IllegalStateException> {
-            link.withOtaPreflight {
-                during = status.status.value.isAwaitingOtaStatus
-                error("boom")
-            }
-        }
+        link.requestOta(otaEvent(OTAMode.OTA_BLE))
+        val whileAwaiting = status.status.value
+        link.release()
 
-        assertTrue(during)
+        assertTrue(whileAwaiting.isAwaitingOtaStatus)
+        assertTrue(whileAwaiting.isOtaUpdateActive)
         assertFalse(status.status.value.isAwaitingOtaStatus)
+        assertTrue(status.status.value.isOtaUpdateActive)
     }
 
     @Test

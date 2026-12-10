@@ -18,15 +18,16 @@ package org.meshtastic.feature.firmware.link
 
 import kotlinx.coroutines.CoroutineDispatcher
 import org.meshtastic.core.ble.BleLoggingConfig
-import org.meshtastic.feature.firmware.ota.link.FirmwareLink
 import org.meshtastic.sdk.LogSink
+import org.meshtastic.sdk.firmwareupdate.FirmwareUpdater
 
 /**
- * The app's Bluetooth LE link for firmware updates: Kable where the platform has Bluetooth update, else a link that
- * refuses.
+ * The app's firmware updater: Bluetooth LE through Kable where the platform has Bluetooth update, else one whose
+ * updates all fail.
  */
-internal expect fun createKableFirmwareLink(
+internal expect fun createAppFirmwareUpdater(
     bleLogging: BleLoggingConfig,
     ioDispatcher: CoroutineDispatcher,
+    defaultDispatcher: CoroutineDispatcher,
     log: LogSink,
-): FirmwareLink
+): FirmwareUpdater

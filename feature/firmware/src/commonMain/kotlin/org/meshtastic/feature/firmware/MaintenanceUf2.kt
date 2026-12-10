@@ -23,7 +23,7 @@ import org.meshtastic.core.model.EraseImageEntry
 import org.meshtastic.core.model.MaintenanceUf2Manifest
 import org.meshtastic.core.model.SoftDeviceVariant
 import org.meshtastic.core.network.HttpClientDefaults
-import org.meshtastic.feature.firmware.ota.dfu.BootloaderTarget
+import org.meshtastic.sdk.firmwareupdate.dfu.BootloaderTarget
 
 /**
  * A pinned, content-verified UF2 image used by a maintenance flow (factory erase, bootloader upgrade).
