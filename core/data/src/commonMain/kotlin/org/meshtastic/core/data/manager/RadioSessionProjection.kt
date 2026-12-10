@@ -28,6 +28,7 @@ import org.meshtastic.core.common.util.nowSeconds
 import org.meshtastic.core.common.util.safeCatching
 import org.meshtastic.core.model.MeshLog
 import org.meshtastic.core.model.Node
+import org.meshtastic.core.model.util.RANGE_TEST_PORT
 import org.meshtastic.core.model.util.decodeOrNull
 import org.meshtastic.core.model.util.isLora
 import org.meshtastic.core.model.util.isNodeDbReplay
@@ -263,7 +264,7 @@ class RadioSessionProjection(
         // Range test packets go out with zero hops, so the sender is heard directly whatever hop_start says.
         val hopsAway =
             when {
-                decoded.portnum == PortNum.RANGE_TEST_APP -> 0
+                decoded.portnum == RANGE_TEST_PORT -> 0
                 viaMqtt -> HOPS_UNKNOWN
                 packet.hop_start == 0 && decoded.bitfield == null -> HOPS_UNKNOWN
                 packet.hop_limit > packet.hop_start -> HOPS_UNKNOWN

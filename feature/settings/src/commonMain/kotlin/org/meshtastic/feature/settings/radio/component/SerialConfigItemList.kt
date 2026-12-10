@@ -53,6 +53,7 @@ import org.meshtastic.feature.settings.radio.RadioConfigViewModel
 import org.meshtastic.feature.settings.radio.RebootBehavior
 import org.meshtastic.feature.settings.search.SettingsSearchCatalog
 import org.meshtastic.proto.ModuleConfig
+import org.meshtastic.proto.metadata
 
 @Composable
 fun SerialConfigScreen(viewModel: RadioConfigViewModel, onBack: () -> Unit) {
@@ -177,8 +178,11 @@ fun SerialConfigScreen(viewModel: RadioConfigViewModel, onBack: () -> Unit) {
     }
 }
 
-/** MODBUS is in the schema but no firmware release implements it, so it is offered only while the node holds it. */
+/**
+ * MODBUS and the modes the schema deprecates have no firmware implementation, so each is offered only while the node
+ * holds it.
+ */
 internal fun serialModeOptions(selected: ModuleConfig.SerialConfig.Serial_Mode) =
     ModuleConfig.SerialConfig.Serial_Mode.entries.filter {
-        it != ModuleConfig.SerialConfig.Serial_Mode.MODBUS || it == selected
+        it == selected || (it != ModuleConfig.SerialConfig.Serial_Mode.MODBUS && it.metadata?.deprecated != true)
     }

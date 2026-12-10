@@ -16,6 +16,7 @@
  */
 package org.meshtastic.feature.settings.radio
 
+import org.meshtastic.core.model.util.mergeRangeTest
 import org.meshtastic.proto.LocalModuleConfig
 import org.meshtastic.proto.ModuleConfig
 
@@ -26,7 +27,7 @@ internal fun LocalModuleConfig.mergedWith(config: ModuleConfig): LocalModuleConf
         wb.serial = config.serial ?: serial
         wb.external_notification = config.external_notification ?: external_notification
         wb.store_forward = config.store_forward ?: store_forward
-        wb.range_test = config.range_test ?: range_test
+        wb.mergeRangeTest(config, current = this@mergedWith)
         wb.telemetry = config.telemetry ?: telemetry
         wb.canned_message = config.canned_message ?: canned_message
         wb.audio = config.audio ?: audio

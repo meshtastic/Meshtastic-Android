@@ -20,6 +20,7 @@ import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.StringResource
 import org.meshtastic.core.model.Capabilities
 import org.meshtastic.core.model.excludes
+import org.meshtastic.core.model.util.RANGE_TEST_CONFIG_TYPE
 import org.meshtastic.core.navigation.Route
 import org.meshtastic.core.navigation.SettingsRoute
 import org.meshtastic.core.resources.Res
@@ -90,7 +91,7 @@ enum class ModuleRoute(
         Res.string.range_test,
         SettingsRoute.RangeTest,
         Res.drawable.ic_speed,
-        AdminMessage.ModuleConfigType.RANGETEST_CONFIG.value,
+        RANGE_TEST_CONFIG_TYPE.value,
     ),
     TELEMETRY(
         Res.string.telemetry,

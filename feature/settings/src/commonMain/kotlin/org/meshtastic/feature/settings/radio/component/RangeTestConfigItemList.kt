@@ -23,6 +23,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.jetbrains.compose.resources.stringResource
+import org.meshtastic.core.model.util.rangeTestModuleConfig
+import org.meshtastic.core.model.util.rangeTestOrDefault
+import org.meshtastic.core.model.util.rangeTestSenderMetadata
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.range_test
 import org.meshtastic.core.resources.range_test_config
@@ -39,13 +42,12 @@ import org.meshtastic.feature.settings.radio.RadioConfigViewModel
 import org.meshtastic.feature.settings.radio.RebootBehavior
 import org.meshtastic.feature.settings.search.SettingsSearchCatalog
 import org.meshtastic.feature.settings.util.IntervalConfiguration
-import org.meshtastic.proto.ModuleConfig
-import org.meshtastic.proto.sender
 
 @Composable
 fun RangeTestConfigScreen(viewModel: RadioConfigViewModel, onBack: () -> Unit) {
     val state by viewModel.radioConfigState.collectAsStateWithLifecycle()
-    val rangeTestConfig = state.moduleConfig.range_test ?: ModuleConfig.RangeTestConfig.Builder().build()
+
+    val rangeTestConfig = state.moduleConfig.rangeTestOrDefault()
     val formState = rememberConfigState(initialValue = rangeTestConfig)
 
     val isPublicPrimaryChannel = (state.channelList.firstOrNull()?.psk?.size ?: 0) < 2
@@ -63,8 +65,7 @@ fun RangeTestConfigScreen(viewModel: RadioConfigViewModel, onBack: () -> Unit) {
         onSave = {
             val safeConfig =
                 if (isPublicPrimaryChannel) it.newBuilder().also { wb -> wb.enabled = false }.build() else it
-            val config = ModuleConfig.Builder().also { wb -> wb.range_test = safeConfig }.build()
-            viewModel.setModuleConfig(config)
+            viewModel.setModuleConfig(rangeTestModuleConfig(safeConfig))
         },
     ) {
         fieldItem(SettingsSearchCatalog.fieldKeys(ModuleRoute.RANGE_TEST.route)) {
@@ -87,7 +88,7 @@ fun RangeTestConfigScreen(viewModel: RadioConfigViewModel, onBack: () -> Unit) {
                     summary = stringResource(Res.string.schema_rangetest_sender_description),
                     selectedValue = formState.value.sender,
                     configuration = IntervalConfiguration.RANGE_TEST_SENDER,
-                    metadata = ModuleConfig.RangeTestConfig.sender,
+                    metadata = rangeTestSenderMetadata,
                     enabled = canConfigure,
                     onValueSelect = {
                         formState.value = formState.value.newBuilder().also { wb -> wb.sender = it }.build()
