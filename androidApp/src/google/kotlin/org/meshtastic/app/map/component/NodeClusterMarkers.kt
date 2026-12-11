@@ -39,6 +39,8 @@ import com.google.maps.android.compose.clustering.Clustering
 import com.google.maps.android.compose.clustering.ClusteringMarkerProperties
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.app.map.model.NodeClusterItem
+import org.meshtastic.core.model.Node
+import org.meshtastic.core.model.NodeAddress
 import org.meshtastic.core.model.effectiveLongName
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.a11y_label_value
@@ -62,11 +64,15 @@ private fun markerDescription(item: NodeClusterItem): String = if (item.stackMem
     stringResource(
         Res.string.a11y_label_value,
         stringResource(Res.string.nodes_at_this_location),
-        item.stackMembers.joinToString { it.node.effectiveLongName },
+        item.stackMembers.joinToString { it.node.spokenName() },
     )
 } else {
-    item.node.effectiveLongName
+    item.node.spokenName()
 }
+
+/** A name TalkBack can always read: the long name, else the short name, else the node ID. */
+internal fun Node.spokenName(): String =
+    effectiveLongName.ifBlank { user.short_name }.ifBlank { NodeAddress.numToDefaultId(num) }
 
 /** A node's chip, with a Material 3 count badge when it stands for several nodes at one spot. */
 @Composable

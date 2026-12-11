@@ -23,6 +23,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.v2.runComposeUiTest
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.take
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.meshtastic.app.map.model.NodeClusterItem
@@ -37,7 +45,7 @@ import kotlin.test.assertTrue
 
 // A bare Application keeps MeshUtilApplication.onCreate out of this test: its fire-and-forget
 // applicationScope launches outlive the class and surface here as UncaughtExceptionsBeforeTest.
-@OptIn(ExperimentalTestApi::class)
+@OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = android.app.Application::class)
 class MapNodeClusterItemsTest {
@@ -109,6 +117,26 @@ class MapNodeClusterItemsTest {
         assertTrue(latestItems.last().stackMembers.isEmpty())
     }
 
+    @Test
+    fun `minute tick advances at the next minute boundary`() = runTest {
+        val startSeconds = FIXED_MINUTE * 60 + 30
+        val observedTicks = mutableListOf<Long>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            minuteTicks { startSeconds + testScheduler.currentTime / 1_000 }.take(2).toList(observedTicks)
+        }
+
+        runCurrent()
+        assertEquals(listOf(FIXED_MINUTE), observedTicks)
+
+        advanceTimeBy(29_999)
+        runCurrent()
+        assertEquals(listOf(FIXED_MINUTE), observedTicks)
+
+        advanceTimeBy(1)
+        runCurrent()
+        assertEquals(listOf(FIXED_MINUTE, FIXED_MINUTE + 1), observedTicks)
+    }
+
     private fun testNodes(count: Int): List<Node> = List(count) { index ->
         Node(
             num = index + 1,
@@ -135,5 +163,6 @@ class MapNodeClusterItemsTest {
     private companion object {
         const val NODE_COUNT = 2_000
         const val SIMULATED_CAMERA_FRAMES = 30
+        const val FIXED_MINUTE = 123L
     }
 }

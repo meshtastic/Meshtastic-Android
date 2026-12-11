@@ -136,8 +136,11 @@ import dev.zacsweers.metrox.viewmodel.metroViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
@@ -169,6 +172,7 @@ import org.meshtastic.core.model.isLocked
 import org.meshtastic.core.model.isModifiableBy
 import org.meshtastic.core.model.util.GeoConstants.DEG_D
 import org.meshtastic.core.model.util.GeoConstants.HEADING_DEG
+import org.meshtastic.core.model.util.TimeConstants
 import org.meshtastic.core.model.util.isValidCodePoint
 import org.meshtastic.core.model.util.kmhIn
 import org.meshtastic.core.model.util.metersIn
@@ -543,7 +547,13 @@ fun MapView(
     val displayableWaypoints = waypoints.values.mapNotNull { it.waypoint }
     val selectedWaypointId by mapViewModel.selectedWaypointId.collectAsStateWithLifecycle()
 
-    val filteredNodes = MapNodePolicy.visibleNodes(allNodes, mapFilterState, nowSeconds, ourNodeInfo?.num)
+    // Keyed on the minute so the last-heard filter drops nodes as they age out on an idle map.
+    val minuteTick = rememberMinuteTick()
+    val ourNodeNum = ourNodeInfo?.num
+    val filteredNodes =
+        remember(allNodes, mapFilterState, ourNodeNum, minuteTick) {
+            MapNodePolicy.visibleNodes(allNodes, mapFilterState, nowSeconds, ourNodeNum)
+        }
 
     val density = LocalDensity.current
     val layoutDirection = LocalLayoutDirection.current
@@ -1392,6 +1402,22 @@ fun MapView(
         ) {
             CustomTileProviderManagerSheet(mapViewModel = mapViewModel)
         }
+    }
+}
+
+@Composable
+private fun rememberMinuteTick(): Long {
+    val ticks = remember { minuteTicks() }
+    return ticks.collectAsStateWithLifecycle(initialValue = nowSeconds / TimeConstants.SECONDS_PER_MINUTE).value
+}
+
+internal fun minuteTicks(now: () -> Long = { nowSeconds }): Flow<Long> = flow {
+    while (true) {
+        val currentSeconds = now()
+        emit(currentSeconds / TimeConstants.SECONDS_PER_MINUTE)
+        val secondsUntilNextMinute =
+            TimeConstants.SECONDS_PER_MINUTE - currentSeconds.mod(TimeConstants.SECONDS_PER_MINUTE)
+        delay(secondsUntilNextMinute * TimeConstants.MS_PER_SEC)
     }
 }
 
