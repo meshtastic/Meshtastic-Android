@@ -1542,6 +1542,9 @@
     <string name="via_udp">via UDP</string>
     <string name="view_on_map">Visualizza sulla mappa</string>
     <string name="view_release">Visualizza Release</string>
+    <!-- VOC -->
+    <string name="voc_high">Alto</string>
+    <string name="voc_normal">Normale</string>
     <string name="voltage">Tensione</string>
     <string name="warning">Attenzione</string>
     <string name="waypoint_delete">Elimina waypoint?</string>

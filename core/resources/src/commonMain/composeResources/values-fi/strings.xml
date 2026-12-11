@@ -1764,6 +1764,9 @@
     <string name="via_udp">UDP-yhteyden kautta</string>
     <string name="view_on_map">Näytä kartalla</string>
     <string name="view_release">Näytä versio</string>
+    <!-- VOC -->
+    <string name="voc_high">Korkea</string>
+    <string name="voc_normal">Normaali</string>
     <string name="voltage">Jännite</string>
     <string name="warning">Varoitus</string>
     <string name="waypoint_delete">Poista reittipiste?</string>

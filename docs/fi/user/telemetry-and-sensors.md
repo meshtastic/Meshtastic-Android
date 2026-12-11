@@ -46,7 +46,7 @@ Tuetut ympäristöanturit:
 | -------- | -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | BME680   | Kaasuvastus ja IAQ                                 | Haihtuvat orgaaniset yhdisteet                                                                                                                                                                                             |
 | PMSA003I | PM1.0, PM2.5, PM10 | Katso [Ilmanlaatumittaukset](#air-quality-metrics)                                                                                                                                                                         |
-| SEN55    | PM, lämpötila, kosteus                             | Monianturi. NOx- ja VOC-indeksit tallennetaan ja sisällytetään CSV-vientiin, mutta niitä ei vielä näytetä kortteina tai kaavioina                                                                          |
+| SEN55    | PM, VOC, NOx, Temp, Humidity                       | Monianturi. Its VOC and NOx indexes show as cards and chart series                                                                                                                                         |
 | SEN6x    | PM, CO₂, Temp, Humidity                            | Its status register is always exported; when it reports a fault (fan, RH&T, gas, CO₂, HCHO or PM), the fault names appear as a Sensor Status card and on each Air Quality log entry |
 
 ### Maaperä
@@ -118,12 +118,14 @@ Nämä ovat nimellisiä arvoja, eivät tarkkoja aikatauluja. Ruuhkaisessa mesh-v
 
 Hiukkas- tai CO₂-antureilla varustetut radiot raportoivat ilmanlaatutietoja:
 
-| Metrijärjestelmä      | Yksikkö | Kuvaus                    |
-| --------------------- | ------- | ------------------------- |
-| PM1.0 | µg/m³   | Erittäin pienet hiukkaset |
-| PM2.5 | µg/m³   | Pienhiukkaset             |
-| PM10                  | µg/m³   | Karkeat hiukkaset         |
-| CO₂                   | ppm     | Hiilidioksidipitoisuus    |
+| Metrijärjestelmä      | Yksikkö | Kuvaus                                                             |
+| --------------------- | ------- | ------------------------------------------------------------------ |
+| PM1.0 | µg/m³   | Erittäin pienet hiukkaset                                          |
+| PM2.5 | µg/m³   | Pienhiukkaset                                                      |
+| PM10                  | µg/m³   | Karkeat hiukkaset                                                  |
+| VOC Index             | 1–500   | Volatile organic compounds, from a Sensirion SGP40, SGP41 or SEN5x |
+| NOx Index             | 1–500   | Nitrogen oxides, from a Sensirion SGP41 or SEN5x                   |
+| CO₂                   | ppm     | Hiilidioksidipitoisuus                                             |
 
 Myös CO₂ anturit, kuten SCD4x, ilmoittavat oman lämpötilansa ja ilmankosteutensa, jotka näytetään edellä olevien mittausten yhteydessä. PM2.5-historiasta sovellus laskee lisäksi **EPA NowCast AQI** -arvon.
 

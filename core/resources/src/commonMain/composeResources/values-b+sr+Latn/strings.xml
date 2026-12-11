@@ -489,6 +489,7 @@
     <string name="user">Корисник</string>
     <string name="user_config">Корисничка подешавања</string>
     <string name="via_mqtt">preko MQTT-a</string>
+    <!-- VOC -->
     <string name="voltage">Напон</string>
     <string name="waypoint_delete">Обрисати тачку путање?</string>
     <string name="waypoint_edit">Измените тачку путање</string>

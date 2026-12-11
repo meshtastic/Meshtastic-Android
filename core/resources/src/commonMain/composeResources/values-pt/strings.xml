@@ -906,6 +906,8 @@
     <string name="user_config">Configuração do Utilizador</string>
     <string name="user_id">ID do utilizador</string>
     <string name="via_mqtt">via MQTT</string>
+    <!-- VOC -->
+    <string name="voc_high">Alto</string>
     <string name="voltage">Voltagem</string>
     <string name="waypoint_delete">Apagar o ponto de referência?</string>
     <string name="waypoint_edit">Editar ponto de referência</string>

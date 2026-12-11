@@ -471,6 +471,7 @@
     <string name="user">Užívateľ</string>
     <string name="user_id">ID používateľa</string>
     <string name="via_mqtt">cez MQTT</string>
+    <!-- VOC -->
     <string name="voltage">Napätie</string>
     <string name="waypoint_delete">Vymazať cieľový bod?</string>
     <string name="waypoint_edit">Editovať cieľový bod</string>

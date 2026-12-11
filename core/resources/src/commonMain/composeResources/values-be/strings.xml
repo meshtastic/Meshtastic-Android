@@ -315,6 +315,8 @@
     <!-- USER -->
     <string name="user">Карыстальнік</string>
     <string name="via_mqtt">праз MQTT</string>
+    <!-- VOC -->
+    <string name="voc_normal">Звычайная</string>
     <!-- WEB -->
     <!-- WEBSOCKET -->
     <!-- WIDGET -->

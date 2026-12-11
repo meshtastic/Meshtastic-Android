@@ -270,6 +270,7 @@
     <!-- USER -->
     <string name="user">اسم المستخدم</string>
     <string name="via_mqtt">فقط شبكة MQTT</string>
+    <!-- VOC -->
     <string name="voltage">شدة التيار</string>
     <!-- WEB -->
     <!-- WEBSOCKET -->

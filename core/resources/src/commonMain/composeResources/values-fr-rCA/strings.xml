@@ -1349,6 +1349,9 @@
     <string name="via_udp">via UDP</string>
     <string name="view_on_map">Afficher sur la carte</string>
     <string name="view_release">Voir la version</string>
+    <!-- VOC -->
+    <string name="voc_high">Haut</string>
+    <string name="voc_normal">Normal</string>
     <string name="voltage">Tension</string>
     <string name="warning">Attention</string>
     <string name="waypoint_delete">Supprimer le repère ?</string>

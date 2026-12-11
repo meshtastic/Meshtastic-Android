@@ -71,7 +71,7 @@ BME680 **IAQ (качество воздуха в помещении)** пред�
 | 251–350                                    | Сильно загрязнённый      |
 | 351 и выше                                 | Чрезвычайно загрязненный |
 
-On a node's detail screen the **IAQ** tile shows the value with its band label, such as **120 (Lightly Polluted)**, in the band's color.
+On a node's detail screen the **IAQ** tile leads the environment readings. It shows the value with its band label, such as **120 (Lightly Polluted)**, in the band's color, with a gradient bar marking where the value falls on the scale. Tap it to open the legend.
 
 ![Легенда IAQ содержит семь диапазонов с их цветами](../../assets/screenshots/node-metrics_iaq_scale.png)
 
@@ -79,17 +79,21 @@ On a node's detail screen the **IAQ** tile shows the value with its band label, 
 
 ## Метрики качества воздуха
 
-Качество воздуха — это отдельный экран метрик для нод, оснащённых датчиком взвешенных частиц и/или CO₂. Этот **экран отделён от показателя IAQ датчика BME680**, отображаемого в разделе "Метрики окружающей среды" — IAQ представляет собой единый индекс, основанный на сопротивлении газа, тогда как экран качества воздуха показывает графики исходных измерений взвешенных частиц и CO₂.
+Air Quality is a dedicated metrics view for nodes equipped with a particulate-matter, gas index or CO₂ sensor. It is **separate from the BME680 IAQ reading** listed under Environment Metrics — IAQ is a single gas-resistance-derived index, while the Air Quality view charts the particulate, VOC, NOx and CO₂ measurements.
 
-| Метрическая           | Единица    | Описание                                                                                                                                                                                                                                                       |
-| --------------------- | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| PM1.0 | мкг/м³     | Взвешенные частицы размером до 1,0 микрона                                                                                                                                                                                                                     |
-| PM2.5 | мкг/м³     | Взвешенные частицы размером до 2,5 микрона                                                                                                                                                                                                                     |
-| PM10                  | мкг/м³     | Взвешенные частицы размером до 10 микронов                                                                                                                                                                                                                     |
-| AQI                   | Индекс EPA | EPA \*\* NowCast\*\* AQI, рассчитанный на основе последней истории ноды PM2.5, с цветовой маркировкой уровня опасности. Отображается рядом с PM2.5, как только накопится достаточно показаний. |
-| CO₂                   | ppm        | Концентрация углекислого газа                                                                                                                                                                                                                                  |
-| Температура CO₂       | °C / °F    | Температура, сообщаемая самим датчиком CO₂ (например, SCD4x)                                                                                                                                                                                |
-| Влажность CO₂         | %          | Относительная влажность, сообщаемая датчиком CO₂                                                                                                                                                                                                               |
+The indexes come first, then CO₂, then the raw particulate readings: AQI, VOC Index, NOx Index, CO₂, PM2.5, PM1.0, PM10.
+
+| Метрическая           | Единица    | Описание                                                                                                                                                                                                                                                                    |
+| --------------------- | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| AQI                   | Индекс EPA | EPA **NowCast** AQI computed from the node's recent PM2.5 history, with a color-coded severity label and a gradient bar. Shown once PM2.5 readings exist in 2 of the last 3 hours, including the last hour. |
+| VOC Index             | 1–500      | Sensirion VOC index (SGP40, SGP41, SEN5x): **Normal** up to 150, **Elevated** up to 300, **High** above, with a gradient bar                                                                                                             |
+| NOx Index             | 1–500      | Sensirion NOx index (SGP41, SEN5x), shown as a number                                                                                                                                                                                                    |
+| CO₂                   | ppm        | Концентрация углекислого газа                                                                                                                                                                                                                                               |
+| PM2.5 | мкг/м³     | Взвешенные частицы размером до 2,5 микрона                                                                                                                                                                                                                                  |
+| PM1.0 | мкг/м³     | Взвешенные частицы размером до 1,0 микрона                                                                                                                                                                                                                                  |
+| PM10                  | мкг/м³     | Взвешенные частицы размером до 10 микронов                                                                                                                                                                                                                                  |
+| Температура CO₂       | °C / °F    | Температура, сообщаемая самим датчиком CO₂ (например, SCD4x)                                                                                                                                                                                             |
+| Влажность CO₂         | %          | Относительная влажность, сообщаемая датчиком CO₂                                                                                                                                                                                                                            |
 
 Показания CO₂ окрашены по уровню опасности, чтобы качество воздуха можно было легко оценить с первого взгляда:
 
@@ -106,7 +110,8 @@ On a node's detail screen the **IAQ** tile shows the value with its band label, 
 Строка **Показатели качества воздуха** всегда отображается на экране детализации ноды; ее кнопка диаграммы появляется после того, как нода сообщает о телеметрии качества воздуха. В режиме просмотра качества воздуха ты можешь:
 
 - Выбрать **временной интервал** для графиков. Показатели концентрации твердых частиц масштабируются по одной оси, поэтому нулевые значения остаются видимыми, а CO₂ имеет свою собственную ось справа, поэтому они не могут быть сглажены.
-- Фильтровать с помощью **кнопок метрик** — отображаются только те метрики, по которым есть данные.
+- Фильтровать с помощью **кнопок метрик** — отображаются только те метрики, по которым есть данные. While the log has an AQI, the chart starts on the indexes and CO₂, and the particulate readings stay off the chart and out of the log entries that have an AQI. A chip you turn on or off stays that way the next time you open the view; the Environment chart's legend chips work the same way.
+- Tap the **AQI** or **VOC Index** tile on the node's detail screen to open its legend.
 - **Обновить / запросить** последнюю телеметрию о качестве воздуха.
 - **Экспортировать в CSV** для анализа в электронных таблицах.
 
