@@ -23,22 +23,22 @@ import kotlin.math.sqrt
 /** The diameter of the round die-cut label on 50 mm wide stock, which the sheet offers as a length. */
 internal const val ROUND_LABEL_MM = 50
 
-/** Ink keeps 2 mm inside the die cut, as a card keeps from the edges of its stock. */
-private const val ROUND_MARGIN_DOTS = 16
-private const val ROUND_CAP_DOTS = 84
+/** Ink keeps 1.25 mm inside the die cut. */
+private const val ROUND_MARGIN_DOTS = 10
+private const val ROUND_CAP_DOTS = 92
 private const val ROUND_BAND_ROW_DOTS = 40
 private const val ROUND_BAND_TEXT_SIZE = 24
 private const val ROUND_MIN_TEXT_SIZE = 12
 private const val ROUND_TITLE_SIZE = 40
-private const val ROUND_TITLE_Y = 110
-private const val ROUND_QR_TOP = 134
+private const val ROUND_TITLE_Y = 118
+private const val ROUND_QR_TOP = 142
 
 /** The square the QR is centered in, between the title and the two lines under it. */
 internal const val ROUND_QR_SIDE = 188
 private const val ROUND_MIDDLE_SIZE = 20
-private const val ROUND_MIDDLE_Y = 338
+private const val ROUND_MIDDLE_Y = 346
 private const val ROUND_BOTTOM_SIZE = 16
-private const val ROUND_BOTTOM_Y = 364
+private const val ROUND_BOTTOM_Y = 372
 
 /**
  * What every round label shares: a black cap across the top of the circle with the band's words low in it, where the

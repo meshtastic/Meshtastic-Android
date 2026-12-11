@@ -20,7 +20,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 /**
- * A 50 mm round label is a circle of 200 dots radius centered on a 384 x 396 canvas, and ink keeps 16 dots inside it.
+ * A 50 mm round label is a circle of 200 dots radius centered on a 384 x 396 canvas, and ink keeps 10 dots inside it.
  * No reference draws this label: positions are worked by hand from that circle with [FixedWidthMeasurer]'s rule.
  */
 class LabelRoundTest {
@@ -47,8 +47,8 @@ class LabelRoundTest {
         }
     }
 
-    // Characterization: the cap's words sit in its lower 40 dots, where the chord is 222 dots, and each line is
-    // centered: WPG is 72 wide at 40, the long name 202 at 16 in a 212 chord, the node ID 86 at 16.
+    // Characterization: the cap's words sit in its lower 40 dots, where the chord is 260 dots, and each line is
+    // centered: WPG is 72 wide at 40, the long name 202 at 16 in a 210 chord, the node ID 86 at 16.
     @Test
     fun `a round name tag centers the short name over the QR and the long name and node ID under it`() {
         val layout = roundNameLayout(wanderer, keyedQr, "HELLO MY NODE IS", FixedWidthMeasurer)
@@ -59,17 +59,17 @@ class LabelRoundTest {
                 height = 396,
                 ops =
                 listOf(
-                    LabelOp.Band(0, 0, 384, 44, "", size = 24, condensed = false),
-                    LabelOp.Band(0, 44, 384, 40, "HELLO MY NODE IS", size = 24, side = 81, condensed = false),
-                    LabelOp.Qr(keyedQr.modules, x = 102, y = 138, dotsPerModule = 4),
-                    LabelOp.Text("WPG", x = 156, yCenter = 110, size = 40),
-                    LabelOp.Text("Wandering Pack Goblin", x = 91, yCenter = 338, size = 16),
-                    LabelOp.Text("!deadbeef", x = 149, yCenter = 364, size = 16),
+                    LabelOp.Band(0, 0, 384, 52, "", size = 24, condensed = false),
+                    LabelOp.Band(0, 52, 384, 40, "HELLO MY NODE IS", size = 24, side = 62, condensed = false),
+                    LabelOp.Qr(keyedQr.modules, x = 102, y = 146, dotsPerModule = 4),
+                    LabelOp.Text("WPG", x = 156, yCenter = 118, size = 40),
+                    LabelOp.Text("Wandering Pack Goblin", x = 91, yCenter = 346, size = 16),
+                    LabelOp.Text("!deadbeef", x = 149, yCenter = 372, size = 16),
                 ),
                 headDots = 384,
                 acrossHead = true,
                 inkToEdge = true,
-                clipRadius = 184,
+                clipRadius = 190,
             ),
             layout,
         )
@@ -81,17 +81,17 @@ class LabelRoundTest {
         val name = roundNameLayout(NameTagContent(long, long, long), keyedQr, long, FixedWidthMeasurer)
         val channel = roundChannelLayout(ChannelLabelContent(long, long, long), keyedQr, long, FixedWidthMeasurer)
 
-        assertEquals(emptyList(), (name.reach() + channel.reach()).filter { it > 184 * 184 })
+        assertEquals(emptyList(), (name.reach() + channel.reach()).filter { it > 190 * 190 })
     }
 
-    // The bottom chord is 118 dots, 12 characters at the bottom line's size.
+    // The bottom chord is 108 dots, 11 characters at the bottom line's size.
     @Test
     fun `a connect label's bottom line is the longest footer that fits the circle there`() {
         val footers = listOf("!deadbeef · Bluetooth", "Bluetooth")
 
         val layout = roundNameLayout(wanderer, keyedQr, "SCAN TO CONNECT", FixedWidthMeasurer, footers)
 
-        assertEquals(LabelOp.Text("Bluetooth", x = 149, yCenter = 364, size = 16), layout.texts().last())
+        assertEquals(LabelOp.Text("Bluetooth", x = 149, yCenter = 372, size = 16), layout.texts().last())
     }
 
     @Test
@@ -102,9 +102,9 @@ class LabelRoundTest {
 
         assertEquals(
             listOf(
-                LabelOp.Text("LongFast", x = 96, yCenter = 110, size = 40),
-                LabelOp.Text("US · Default", x = 120, yCenter = 338, size = 20),
-                LabelOp.Text("Scan to add", x = 139, yCenter = 364, size = 16),
+                LabelOp.Text("LongFast", x = 96, yCenter = 118, size = 40),
+                LabelOp.Text("US · Default", x = 120, yCenter = 346, size = 20),
+                LabelOp.Text("Scan to add", x = 139, yCenter = 372, size = 16),
             ),
             layout.texts(),
         )
