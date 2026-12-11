@@ -155,6 +155,18 @@
       "automerge": false
     },
     {
+      "description": "The Compose Rules detekt ruleset is compiled against one detekt release and breaks on any other: on the older detekt its rules misfire across the whole codebase, and the newer detekt needs the ruleset release that supports it. Grouping puts both bumps on one branch, a major of one with a minor of the other included.",
+      "groupName": "detekt",
+      "separateMajorMinor": false,
+      "matchManagers": [
+        "gradle"
+      ],
+      "matchPackageNames": [
+        "/^dev\\.detekt([.:]|$)/",
+        "io.nlopez.compose.rules:detekt"
+      ]
+    },
+    {
       "description": "One weekly PR for everything the github-actions manager finds, since each .github-only PR runs the whole PR pipeline. Majors still get their own PR. Ruby stays out so the setup-ruby inputs move with .ruby-version. Vulnerability fixes are not held: Renovate forces an empty schedule and no group on them.",
       "matchManagers": [
         "github-actions"
