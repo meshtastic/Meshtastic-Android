@@ -328,6 +328,7 @@ class RadioSessionProjectionTest {
         assertEquals(-97, harness.nodeManager.nodeDBbyNodeNum.getValue(REMOTE).rssi)
     }
 
+    @Suppress("DEPRECATION") // Range Test's portnum is the subject
     @Test
     fun `range test and MQTT packets get the app's hop counts`() = runTest {
         val harness = Harness(backgroundScope)

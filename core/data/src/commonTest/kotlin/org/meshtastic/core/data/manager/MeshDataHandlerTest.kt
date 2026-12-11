@@ -1557,6 +1557,7 @@ class MeshDataHandlerTest {
 
     // --- Range test / detection sensor handling ---
 
+    @Suppress("DEPRECATION") // Range Test's portnum is the subject
     @Test
     fun `range test packet is remembered as text message type`() = testScope.runTest {
         val packet =

@@ -267,6 +267,7 @@ class SettingsViewModelTest {
         appPreferences.ui.shouldProvideNodeLocation(myNodeNum).value shouldBe false
     }
 
+    @Suppress("DEPRECATION") // a Range Test packet is the filtered-out row
     @Test
     fun `saveDataCsv writes filtered export via file service`() = runTest {
         val myNodeNum = 456

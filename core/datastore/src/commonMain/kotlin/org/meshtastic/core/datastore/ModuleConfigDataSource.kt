@@ -23,6 +23,8 @@ import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import org.meshtastic.core.datastore.di.CoreModuleConfigDataStore
+import org.meshtastic.core.model.util.mergeRangeTest
+import org.meshtastic.core.model.util.rangeTestOrNull
 import org.meshtastic.proto.LocalModuleConfig
 import org.meshtastic.proto.ModuleConfig
 
@@ -59,7 +61,8 @@ class ModuleConfigDataSource(private val moduleConfigStore: CoreModuleConfigData
             config.store_forward != null ->
                 current.newBuilder().also { wb -> wb.store_forward = config.store_forward }.build()
 
-            config.range_test != null -> current.newBuilder().also { wb -> wb.range_test = config.range_test }.build()
+            config.rangeTestOrNull != null ->
+                current.newBuilder().also { wb -> wb.mergeRangeTest(config, current) }.build()
 
             config.telemetry != null -> current.newBuilder().also { wb -> wb.telemetry = config.telemetry }.build()
 

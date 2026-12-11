@@ -23,6 +23,7 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import okio.BufferedSink
 import org.meshtastic.core.model.Position
+import org.meshtastic.core.model.util.RANGE_TEST_PORT
 import org.meshtastic.core.model.util.positionToMeter
 import org.meshtastic.core.model.util.snrOrNull
 import org.meshtastic.core.repository.MeshLogRepository
@@ -116,14 +117,9 @@ open class ExportDataUseCase(
                     val encrypted = proto.encrypted
                     val payload =
                         when {
-                            (decoded?.portnum?.value ?: 0) !in
-                                setOf(PortNum.TEXT_MESSAGE_APP.value, PortNum.RANGE_TEST_APP.value) ->
-                                "<${decoded?.portnum}>"
-
+                            (decoded?.portnum?.value ?: 0) !in TEXT_PAYLOAD_PORTS -> "<${decoded?.portnum}>"
                             decoded != null -> decoded.payload.utf8()
-
                             encrypted != null -> "${encrypted.size} encrypted bytes"
-
                             else -> ""
                         }
 
@@ -162,3 +158,5 @@ internal fun csvCell(value: Any?): String = "\"${value.toString().replace("\"", 
 /** Like [csvCell] for free text: a leading formula character gets a `'` prefix so spreadsheets open it as text. */
 internal fun csvTextCell(value: String): String =
     csvCell(if (value.firstOrNull() in FORMULA_TRIGGERS) "'$value" else value)
+
+private val TEXT_PAYLOAD_PORTS = setOf(PortNum.TEXT_MESSAGE_APP.value, RANGE_TEST_PORT.value)
