@@ -28,8 +28,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.launchIn
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -91,10 +91,15 @@ class LabelPrintViewModel(printerFactory: NiimbotPrinterFactory, private val pre
     val state: StateFlow<LabelPrintState> = _state.asStateFlow()
     val labelLengthMm: StateFlow<Int> = prefs.labelLengthMm
 
-    /** The model of the printer used last, which the label is laid out for. The D110 before one was picked. */
+    /**
+     * The model the label is laid out for: the printer being connected or in use, else the one used last, else the
+     * D110. The saved name is written in the background, so it may lag a printer that is already ready.
+     */
     val printerModel: StateFlow<NiimbotModel> =
-        prefs.printerName
-            .map { it.toModel() }
+        combine(_state, prefs.printerName) { state, saved ->
+            val current = state.printerName.takeIf { state.status in LINKED }
+            (current ?: saved).toModel()
+        }
             .stateIn(viewModelScope, SharingStarted.Eagerly, prefs.printerName.value.toModel())
 
     private var search: Job? = null
@@ -248,6 +253,9 @@ class LabelPrintViewModel(printerFactory: NiimbotPrinterFactory, private val pre
 }
 
 private fun String?.toModel(): NiimbotModel = NiimbotModel.ofName(this) ?: NiimbotModel.D110
+
+/** States in which [LabelPrintState.printerName] is the printer a print goes to. */
+private val LINKED = setOf(LabelPrinterStatus.CONNECTING, LabelPrinterStatus.READY, LabelPrinterStatus.PRINTING)
 
 internal fun Throwable.toLabelPrintError(): LabelPrintError = when (this) {
     is NiimbotException.PrinterFault -> LabelPrintError.Fault(NiimbotFault.of(code), code)

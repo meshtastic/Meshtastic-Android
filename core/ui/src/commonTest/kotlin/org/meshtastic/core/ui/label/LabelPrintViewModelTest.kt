@@ -77,6 +77,11 @@ internal class FakeLabelPrintPrefs : LabelPrintPrefs {
     }
 }
 
+/** Prefs whose printer name write has not landed yet. */
+private class SlowNamePrefs(private val prefs: FakeLabelPrintPrefs) : LabelPrintPrefs by prefs {
+    override fun setPrinterName(name: String?) = Unit
+}
+
 /** design#185 item 5 (remember and reconnect the printer) and item 6 (report printer errors in plain words). */
 @OptIn(ExperimentalCoroutinesApi::class)
 class LabelPrintViewModelTest {
@@ -152,6 +157,27 @@ class LabelPrintViewModelTest {
             first.stop()
             assertEquals(NiimbotModel.B1, viewModel().printerModel.value)
         }
+
+    // The saved name is written in the background on a device: here it never lands, and Print is already enabled.
+    @Test
+    fun `a B1 being connected is the model the label is laid out for before its name is saved`() = runTest(dispatcher) {
+        val b1 = FakeBleDevice("DD:DD:DD:DD:DD:DD", name = "B1-H123456789")
+        prefs.printerName.value = "D110-H123456789"
+        scanner.emitDevice(b1)
+        val viewModel =
+            LabelPrintViewModel(
+                NiimbotPrinterFactory(scanner, FakeBleConnectionFactory(connection)),
+                SlowNamePrefs(prefs),
+            )
+                .apply { start() }
+
+        viewModel.connect(b1)
+
+        assertEquals(
+            LabelPrinterStatus.READY to NiimbotModel.B1,
+            viewModel.state.value.status to viewModel.printerModel.value,
+        )
+    }
 
     @Test
     fun `a printer that drops out is looked for again`() = runTest(dispatcher) {

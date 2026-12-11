@@ -1119,9 +1119,9 @@
     <string name="label_print_print_another">Print another</string>
     <string name="label_print_printer">Printer</string>
     <string name="label_print_printing">Printing…</string>
-    <string name="label_print_qr_too_dense_channels">These channels make a QR code too dense for a 12 mm label. Share fewer channels to print one.</string>
-    <string name="label_print_qr_too_dense_connect">This connection makes a QR code too dense for a 12 mm label.</string>
-    <string name="label_print_qr_too_dense_contact">This contact makes a QR code too dense for a 12 mm label.</string>
+    <string name="label_print_qr_too_dense_channels">These channels make a QR code too dense to print on this label. Share fewer channels to print one.</string>
+    <string name="label_print_qr_too_dense_connect">This connection makes a QR code too dense to print on this label.</string>
+    <string name="label_print_qr_too_dense_contact">This contact makes a QR code too dense to print on this label.</string>
     <string name="label_print_replaces_channels">Replaces channels</string>
     <string name="label_print_search_again">Search again</string>
     <string name="label_print_searching">Searching… Turn the printer on and close the Niimbot app.</string>
