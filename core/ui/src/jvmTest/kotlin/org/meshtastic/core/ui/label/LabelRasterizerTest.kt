@@ -84,6 +84,7 @@ class LabelRasterizerTest {
                 ),
                 headDots = 384,
                 acrossHead = true,
+                inkToEdge = true,
             )
 
         val bitmap = assertNotNull(rasterizer.render(layout)).bitmap

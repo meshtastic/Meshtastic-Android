@@ -19,8 +19,11 @@ package org.meshtastic.core.ui.label
 import org.meshtastic.core.ble.niimbot.NiimbotModel
 import kotlin.math.roundToInt
 
-/** The card is laid out for 30 mm of feed on 50 mm wide stock. */
+/** The card labeltastic lays out: 30 mm of feed on 50 mm wide stock, read across the head. */
 internal const val CARD_LENGTH_MM = 30
+
+/** 80 mm of feed on the same stock: the card again, read along the feed and scaled to the head. */
+internal const val CARD_LONG_LENGTH_MM = 80
 private const val CARD_BAND_DOTS = 40
 private const val CARD_BAND_TEXT_SIZE = 24
 
@@ -35,9 +38,6 @@ private const val CARD_MIN_TEXT_SIZE = 12
 /** A card's QR has the room for 3 dots per module, so a dense code is refused rather than printed finer. */
 internal const val CARD_MIN_DOTS_PER_MODULE = 3
 
-/** The square the card's QR is centered in: everything under the band less 4 dots top and bottom. */
-internal val CARD_QR_SIDE = labelLengthDots(CARD_LENGTH_MM) - CARD_BAND_DOTS - 2 * CARD_QR_INSET_DOTS
-
 private const val CARD_SHORT_SIZE = 56
 private const val CARD_SHORT_SIZE_WITH_FOOTER = 48
 private const val CARD_SHORT_Y = 92
@@ -47,6 +47,7 @@ private const val CARD_LONG_WRAP_BELOW = 16
 private const val CARD_LONG_WRAP_SIZE = 20
 private const val CARD_LONG_WRAP_MIN = 13
 private const val CARD_LONG_WRAP_Y = 157
+private const val CARD_LINE_GAP = 2
 private const val CARD_NODE_ID_SIZE = 20
 private const val CARD_NODE_ID_Y = 208
 
@@ -65,51 +66,77 @@ private const val CARD_ACTION_SIZE = 18
 private const val CARD_ACTION_Y = 210
 
 /**
+ * A card's canvas in reading orientation. The measures above are the 30 mm card's, 236 dots tall; [dots] scales one to
+ * this card's height, so the 80 mm card is the same card 384 dots tall with the extra length in its text column.
+ */
+internal class CardSize private constructor(val width: Int, val height: Int, val acrossHead: Boolean) {
+    fun dots(base: Int): Int = (base * height + BASE_HEIGHT / 2) / BASE_HEIGHT
+
+    /** The square the QR is centered in: everything under the band less the inset top and bottom. */
+    val qrSide: Int
+        get() = height - dots(CARD_BAND_DOTS) - 2 * dots(CARD_QR_INSET_DOTS)
+
+    companion object {
+        private val BASE_HEIGHT = labelLengthDots(CARD_LENGTH_MM)
+
+        /** The card for labels [lengthMm] long: the 80 mm one from that length up, else the 30 mm one. */
+        fun of(lengthMm: Int): CardSize {
+            val head = NiimbotModel.B1.headDots
+            return if (lengthMm >= CARD_LONG_LENGTH_MM) {
+                CardSize(width = labelLengthDots(CARD_LONG_LENGTH_MM), height = head, acrossHead = false)
+            } else {
+                CardSize(width = head, height = BASE_HEIGHT, acrossHead = true)
+            }
+        }
+    }
+}
+
+/**
  * What every card shares, as labeltastic's `card_band` and `_card` place it: a black band across the top with the mark
  * in white at its left, the QR on the right under it, and a text column on the left.
  */
-private class CardBuilder(qr: FittedQr, bandText: String, val type: LabelTypesetter) {
+private class CardBuilder(val size: CardSize, qr: FittedQr, bandText: String, val type: LabelTypesetter) {
     val ops = mutableListOf<LabelOp>()
-    val x = CARD_MARGIN_DOTS
+    val x = size.dots(CARD_MARGIN_DOTS)
     val width: Int
 
     init {
-        val markWidth = (MARK_UNITS_WIDE / MARK_UNITS_TALL * CARD_MARK_DOTS).roundToInt()
+        val band = size.dots(CARD_BAND_DOTS)
+        val mark = size.dots(CARD_MARK_DOTS)
+        val markWidth = (MARK_UNITS_WIDE / MARK_UNITS_TALL * mark).roundToInt()
         ops +=
             LabelOp.Band(
                 x = 0,
                 y = 0,
-                width = HEAD_DOTS,
-                height = CARD_BAND_DOTS,
+                width = size.width,
+                height = band,
                 text = bandText,
-                size = CARD_BAND_TEXT_SIZE,
+                size = size.dots(CARD_BAND_TEXT_SIZE),
                 // The words are centered on the card and stay clear of the mark.
-                side = CARD_MARGIN_DOTS + markWidth + CARD_MARK_GAP_DOTS,
+                side = x + markWidth + size.dots(CARD_MARK_GAP_DOTS),
                 condensed = false,
             )
-        ops +=
-            LabelOp.Mark(
-                right = CARD_MARGIN_DOTS + markWidth,
-                bottom = (CARD_BAND_DOTS + CARD_MARK_DOTS) / 2,
-                height = CARD_MARK_DOTS,
-                white = true,
-            )
-        val box = HEAD_DOTS - CARD_MARGIN_DOTS - CARD_QR_SIDE
-        val inset = (CARD_QR_SIDE - qr.modules.size * qr.dotsPerModule) / 2
-        ops += LabelOp.Qr(qr.modules, box + inset, CARD_BAND_DOTS + CARD_QR_INSET_DOTS + inset, qr.dotsPerModule)
-        width = box - CARD_QR_GAP_DOTS - x
+        ops += LabelOp.Mark(right = x + markWidth, bottom = (band + mark) / 2, height = mark, white = true)
+        val box = size.width - x - size.qrSide
+        val inset = (size.qrSide - qr.modules.size * qr.dotsPerModule) / 2
+        ops += LabelOp.Qr(qr.modules, box + inset, band + size.dots(CARD_QR_INSET_DOTS) + inset, qr.dotsPerModule)
+        width = box - size.dots(CARD_QR_GAP_DOTS) - x
     }
 
-    fun line(text: String, size: Int, yCenter: Int, minSize: Int = CARD_MIN_TEXT_SIZE) {
-        val fitted = type.fit(text, width, size, minSize)
-        ops += LabelOp.Text(fitted.text, x, yCenter, fitted.size)
+    /** One line of the text column. [textSize], [yCenter] and [minSize] are the 30 mm card's. */
+    fun line(text: String, textSize: Int, yCenter: Int, minSize: Int = CARD_MIN_TEXT_SIZE) {
+        val fitted = type.fit(text, width, size.dots(textSize), size.dots(minSize))
+        ops += LabelOp.Text(fitted.text, x, size.dots(yCenter), fitted.size)
     }
 
-    fun layout() = LabelLayout(HEAD_DOTS, labelLengthDots(CARD_LENGTH_MM), ops, headDots = HEAD_DOTS, acrossHead = true)
-
-    private companion object {
-        val HEAD_DOTS = NiimbotModel.B1.headDots
-    }
+    fun layout() = LabelLayout(
+        width = size.width,
+        height = size.height,
+        ops = ops,
+        headDots = NiimbotModel.B1.headDots,
+        acrossHead = size.acrossHead,
+        inkToEdge = true,
+    )
 }
 
 /**
@@ -123,8 +150,9 @@ internal fun nameCardLayout(
     bandText: String,
     measurer: LabelTextMeasurer,
     footers: List<String> = emptyList(),
+    size: CardSize = CardSize.of(CARD_LENGTH_MM),
 ): LabelLayout {
-    val card = CardBuilder(qr, bandText, LabelTypesetter(measurer))
+    val card = CardBuilder(size, qr, bandText, LabelTypesetter(measurer))
     val short = cleanLabelText(content.shortName).ifEmpty { content.nodeId.takeLast(FALLBACK_SHORT_LENGTH).uppercase() }
     val long = cleanLabelText(content.longName).ifEmpty { "?" }
     val lift = if (footers.isEmpty()) 0 else CARD_FOOTER_LIFT
@@ -132,26 +160,28 @@ internal fun nameCardLayout(
     card.longName(long, lift)
     card.line(content.nodeId, CARD_NODE_ID_SIZE, CARD_NODE_ID_Y - lift)
     if (footers.isNotEmpty()) {
-        val footer = footers.firstOrNull { card.type.width(it, CARD_FOOTER_FIT_SIZE) <= card.width } ?: footers.last()
+        val fitSize = size.dots(CARD_FOOTER_FIT_SIZE)
+        val footer = footers.firstOrNull { card.type.width(it, fitSize) <= card.width } ?: footers.last()
         card.line(footer, CARD_FOOTER_SIZE, CARD_FOOTER_Y, CARD_FOOTER_MIN_SIZE)
     }
     return card.layout()
 }
 
 private fun CardBuilder.longName(long: String, lift: Int) {
-    val fitted = type.fit(long, width, CARD_LONG_SIZE, CARD_MIN_TEXT_SIZE)
+    val fitted = type.fit(long, width, size.dots(CARD_LONG_SIZE), size.dots(CARD_MIN_TEXT_SIZE))
     val wrapped =
-        if (fitted.size < CARD_LONG_WRAP_BELOW) {
-            type.wrapTwo(long, width, CARD_LONG_WRAP_SIZE, CARD_LONG_WRAP_MIN)
+        if (fitted.size < size.dots(CARD_LONG_WRAP_BELOW)) {
+            type.wrapTwo(long, width, size.dots(CARD_LONG_WRAP_SIZE), size.dots(CARD_LONG_WRAP_MIN))
         } else {
             null
         }
     if (wrapped != null) {
-        val half = (wrapped.size + 2) / 2
-        ops += LabelOp.Text(wrapped.lines[0], x, CARD_LONG_WRAP_Y - lift - half, wrapped.size)
-        ops += LabelOp.Text(wrapped.lines[1], x, CARD_LONG_WRAP_Y - lift + half, wrapped.size)
+        val middle = size.dots(CARD_LONG_WRAP_Y - lift)
+        val half = (wrapped.size + size.dots(CARD_LINE_GAP)) / 2
+        ops += LabelOp.Text(wrapped.lines[0], x, middle - half, wrapped.size)
+        ops += LabelOp.Text(wrapped.lines[1], x, middle + half, wrapped.size)
     } else {
-        ops += LabelOp.Text(fitted.text, x, CARD_LONG_Y - lift, fitted.size)
+        ops += LabelOp.Text(fitted.text, x, size.dots(CARD_LONG_Y - lift), fitted.size)
     }
 }
 
@@ -161,8 +191,9 @@ internal fun channelCardLayout(
     qr: FittedQr,
     bandText: String,
     measurer: LabelTextMeasurer,
+    size: CardSize = CardSize.of(CARD_LENGTH_MM),
 ): LabelLayout {
-    val card = CardBuilder(qr, bandText, LabelTypesetter(measurer))
+    val card = CardBuilder(size, qr, bandText, LabelTypesetter(measurer))
     card.line(cleanLabelText(content.title), CARD_TITLE_SIZE, CARD_TITLE_Y)
     card.line(cleanLabelText(content.radio), CARD_RADIO_SIZE, CARD_RADIO_Y)
     card.line(content.action, CARD_ACTION_SIZE, CARD_ACTION_Y)

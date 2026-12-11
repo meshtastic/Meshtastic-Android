@@ -17,7 +17,7 @@ Documentation for using the Meshtastic Android, Desktop and web app.
 Keep the last 5–8 entries and archive older ones by removing them.
 -->
 
-**December 2026** — [Nodes](user/nodes) — **Print label** also prints on a Niimbot B1, as a card on 50 × 30 mm labels.
+**December 2026** — [Nodes](user/nodes) — **Print label** also prints on a Niimbot B1, as a card on 50 mm wide labels 30 or 80 mm long.
 
 **December 2026** — [Node Metrics](user/node-metrics) — VOC and NOx index readings from Sensirion sensors show as cards and chart series, and the AQI, VOC and IAQ tiles draw the value on a gradient bar.
 

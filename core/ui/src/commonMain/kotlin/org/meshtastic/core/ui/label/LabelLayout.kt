@@ -77,7 +77,8 @@ sealed interface LabelOp {
 
 /**
  * A label in reading orientation. It is [width] dots along the feed and [height] across the head, and turns a quarter
- * to print, unless it reads [acrossHead]: then [width] runs across the head and it prints as drawn.
+ * to print, unless it reads [acrossHead]: then [width] runs across the head and it prints as drawn. Text and the mark
+ * are held inside the margins of 12 mm stock unless the layout keeps its own and draws [inkToEdge].
  */
 data class LabelLayout(
     val width: Int,
@@ -85,6 +86,7 @@ data class LabelLayout(
     val ops: List<LabelOp>,
     val headDots: Int = LABEL_HEAD_DOTS,
     val acrossHead: Boolean = false,
+    val inkToEdge: Boolean = false,
 )
 
 /** What a name tag shows for a node. */

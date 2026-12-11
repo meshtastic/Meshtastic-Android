@@ -125,8 +125,8 @@ class LabelRasterizer(
             drawRect(Color.White)
             layout.ops.filterIsInstance<LabelOp.Qr>().forEach { drawQr(it) }
             // Whatever a font does, text stays inside the margins of 12 mm stock. A card's band runs edge to edge.
-            val end = if (layout.acrossHead) 0 else LABEL_END_DOTS
-            val edge = if (layout.acrossHead) 0 else LABEL_EDGE_DOTS
+            val end = if (layout.inkToEdge) 0 else LABEL_END_DOTS
+            val edge = if (layout.inkToEdge) 0 else LABEL_EDGE_DOTS
             clipRect(
                 left = end.toFloat(),
                 top = edge.toFloat(),

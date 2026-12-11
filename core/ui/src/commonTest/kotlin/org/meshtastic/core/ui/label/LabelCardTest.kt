@@ -16,6 +16,7 @@
  */
 package org.meshtastic.core.ui.label
 
+import org.meshtastic.core.ble.niimbot.NiimbotModel
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -50,6 +51,50 @@ class LabelCardTest {
                 LabelOp.Text("!deadbeef", x = 16, yCenter = 208, size = 20),
             ),
             layout.ops,
+        )
+    }
+
+    // No reference draws this one: it is the 30 mm card with every measure scaled by 384/236 and rounded, on a canvas
+    // 636 dots long. The values are that rule worked by hand, so this pins the scaling and is not a port.
+    @Test
+    fun `an 80 mm card is the 30 mm card scaled to the head and read along the feed`() {
+        val qr = FittedQr("", QrModules(45, BooleanArray(45 * 45)), dotsPerModule = 6)
+
+        val layout = nameCardLayout(wanderer, qr, "HELLO MY NODE IS", FixedWidthMeasurer, size = CardSize.of(80))
+
+        assertEquals(
+            LabelLayout(
+                width = 636,
+                height = 384,
+                ops =
+                listOf(
+                    LabelOp.Band(0, 0, 636, 65, "HELLO MY NODE IS", size = 39, side = 127, condensed = false),
+                    LabelOp.Mark(right = 114, bottom = 55, height = 46, white = true),
+                    LabelOp.Qr(qr.modules, x = 322, y = 89, dotsPerModule = 6),
+                    LabelOp.Text("WPG", x = 26, yCenter = 150, size = 91),
+                    LabelOp.Text("Wandering", x = 26, yCenter = 237, size = 33),
+                    LabelOp.Text("Pack Goblin", x = 26, yCenter = 273, size = 33),
+                    LabelOp.Text("!deadbeef", x = 26, yCenter = 338, size = 33),
+                ),
+                headDots = 384,
+                acrossHead = false,
+                inkToEdge = true,
+            ),
+            layout,
+        )
+    }
+
+    // The length is remembered once for every printer, and a D110's 40 mm is not a B1 length nor a B1's 80 a D110's.
+    @Test
+    fun `a remembered length the printer does not print falls back to one it does`() {
+        assertEquals(
+            listOf(30, 80, 40, 30),
+            listOf(
+                NiimbotModel.B1.lengthOrDefault(40),
+                NiimbotModel.B1.lengthOrDefault(80),
+                NiimbotModel.D110.lengthOrDefault(80),
+                NiimbotModel.D110.lengthOrDefault(30),
+            ),
         )
     }
 

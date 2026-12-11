@@ -119,9 +119,6 @@ import org.meshtastic.core.ui.util.isBluetoothDisabled
 import org.meshtastic.core.ui.util.rememberBluetoothPermissionState
 import org.meshtastic.core.ui.util.rememberOpenBluetoothSettings
 
-/** Die-cut lengths offered for 12 mm stock, in millimeters. */
-private val LABEL_LENGTHS_MM = listOf(30, 40)
-
 /**
  * Prints [spec] on a Niimbot D110 or B1: a preview, the label length, the printer, and Print. The length and the
  * printer are remembered, the printer used last reconnects when it is seen, and the label is laid out for its model.
@@ -136,8 +133,9 @@ fun LabelPrintSheet(
     bluetoothOff: Boolean = isBluetoothDisabled(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val lengthMm by viewModel.labelLengthMm.collectAsStateWithLifecycle()
+    val storedLengthMm by viewModel.labelLengthMm.collectAsStateWithLifecycle()
     val model by viewModel.printerModel.collectAsStateWithLifecycle()
+    val lengthMm = model.lengthOrDefault(storedLengthMm)
     // A connect label can leave the pairing PIN out of its QR; the choice is made here, per print.
     var includePin by rememberSaveable { mutableStateOf(true) }
     val shown = if (spec is LabelSpec.Connect) spec.withPin(includePin) else spec
@@ -174,7 +172,7 @@ fun LabelPrintSheet(
             if (spec is LabelSpec.Connect && spec.linkWithoutPin != null) {
                 PinOption(included = includePin, onChange = { includePin = it })
             }
-            LabelStock(model, lengthMm, viewModel::setLabelLengthMm)
+            LabelLengthPicker(model, lengthMm, viewModel::setLabelLengthMm)
             SectionTitle(Res.string.label_print_printer)
             PrinterAccess(permission, bluetoothOff) {
                 PrinterSection(state, onConnect = viewModel::connect, onSearch = viewModel::start)
@@ -298,37 +296,29 @@ private fun LabelPreview(spec: LabelSpec, rendered: RenderedLabel?) {
     }
 }
 
-/** The stock the label is laid out for: a length to pick on the D110, and the one card the B1 prints. */
+/** The lengths [model] prints, with [lengthMm] picked, over the stock they are for. */
 @Composable
-private fun LabelStock(model: NiimbotModel, lengthMm: Int, onSelect: (Int) -> Unit) {
-    when (model) {
-        NiimbotModel.D110 -> LabelLengthPicker(lengthMm, onSelect)
-
-        NiimbotModel.B1 ->
-            Text(
-                text = stringResource(Res.string.label_print_stock_hint_b1),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-    }
-}
-
-@Composable
-private fun LabelLengthPicker(lengthMm: Int, onSelect: (Int) -> Unit) {
+private fun LabelLengthPicker(model: NiimbotModel, lengthMm: Int, onSelect: (Int) -> Unit) {
+    val lengths = model.labelLengthsMm
+    val hint =
+        when (model) {
+            NiimbotModel.D110 -> Res.string.label_print_stock_hint
+            NiimbotModel.B1 -> Res.string.label_print_stock_hint_b1
+        }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SectionTitle(Res.string.label_print_length)
         SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-            LABEL_LENGTHS_MM.forEachIndexed { index, length ->
+            lengths.forEachIndexed { index, length ->
                 SegmentedButton(
                     label = { Text(text = stringResource(Res.string.label_print_length_mm, length)) },
                     onClick = { onSelect(length) },
                     selected = lengthMm == length,
-                    shape = SegmentedButtonDefaults.itemShape(index, LABEL_LENGTHS_MM.size),
+                    shape = SegmentedButtonDefaults.itemShape(index, lengths.size),
                 )
             }
         }
         Text(
-            text = stringResource(Res.string.label_print_stock_hint),
+            text = stringResource(hint),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
