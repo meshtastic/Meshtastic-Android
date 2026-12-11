@@ -491,19 +491,26 @@ private fun AirQualityMetricsCard(
                 // Indexes and CO₂ lead; the raw readings follow. Present-and-zero is a valid clean-air reading, so
                 // only `?.` (absent field) hides a row.
                 Column {
-                    sample.aqi?.let { AqiText(it) }
-                    VocSeverity.displayIndex(aq.pm_voc_idx)?.let { VocText(it) }
-                    VocSeverity.displayIndex(aq.pm_nox_idx)?.let {
-                        Text("${stringResource(Res.string.nox_index)}: $it", style = MaterialTheme.typography.bodySmall)
-                    }
-                    aq.co2?.let { co2 ->
-                        val severity = Co2Severity.fromPpm(co2)
-                        Text(
-                            text = "${stringResource(Res.string.co2)}: $co2 $ppmUnit",
-                            style = MaterialTheme.typography.bodySmallEmphasized,
-                            color = severity?.color ?: MaterialTheme.colorScheme.onSurface,
-                        )
-                    }
+                    sample.aqi?.takeIf { showInLog(AirQuality.AQI) }?.let { AqiText(it) }
+                    VocSeverity.displayIndex(aq.pm_voc_idx)?.takeIf { showInLog(AirQuality.VOC) }?.let { VocText(it) }
+                    VocSeverity.displayIndex(aq.pm_nox_idx)
+                        ?.takeIf { showInLog(AirQuality.NOX) }
+                        ?.let {
+                            Text(
+                                "${stringResource(Res.string.nox_index)}: $it",
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        }
+                    aq.co2
+                        ?.takeIf { showInLog(AirQuality.CO2) }
+                        ?.let { co2 ->
+                            val severity = Co2Severity.fromPpm(co2)
+                            Text(
+                                text = "${stringResource(Res.string.co2)}: $co2 $ppmUnit",
+                                style = MaterialTheme.typography.bodySmallEmphasized,
+                                color = severity?.color ?: MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
                 }
                 Column {
                     listOfNotNull(

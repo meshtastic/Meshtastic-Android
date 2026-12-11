@@ -123,7 +123,7 @@ internal fun telemetryWidgetState(
             reading in reported &&
                 reading !in hidden &&
                 (reading != TelemetryReading.Aqi || snapshot.aqi != null) &&
-                (showRaw || !snapshot.isBehindIndex(reading))
+                (showRaw || !snapshot.isBehindIndex(reading, hidden))
         },
         updatedAt = updatedAt,
         isStale = isStale,

@@ -133,6 +133,21 @@ class TelemetryWidgetStateTest {
     }
 
     @Test
+    fun `hiding the AQI brings back the particulates it stood for`() {
+        val node = telemetryNode(airQuality = sensirion)
+        assertEquals(
+            listOf(
+                TelemetryReading.Voc,
+                TelemetryReading.Co2,
+                TelemetryReading.Pm1,
+                TelemetryReading.Pm25,
+                TelemetryReading.Pm10,
+            ),
+            showing(node, pmHistory(), hidden = setOf(TelemetryReading.Aqi)).readings,
+        )
+    }
+
+    @Test
     fun `once the AQI lapses its tile goes and the particulates return`() {
         val lapsed = pmHistory(hoursAgo = 13)
         val node = telemetryNode(airQuality = sensirion)

@@ -46,4 +46,10 @@ class VocSeverityTest {
         assertNull(VocSeverity.displayIndex(Float.POSITIVE_INFINITY))
         assertNull(VocSeverity.displayIndex(null))
     }
+
+    @Test
+    fun `a negative index is dropped and zero is kept`() {
+        assertNull(VocSeverity.displayIndex(-1f))
+        assertEquals(0, VocSeverity.displayIndex(0f))
+    }
 }

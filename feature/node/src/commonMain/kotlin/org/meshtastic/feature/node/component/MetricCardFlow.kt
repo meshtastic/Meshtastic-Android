@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -101,7 +102,10 @@ internal fun MetricCardFlow(
         groups.packed().forEach { group ->
             // IntrinsicSize.Max + fillMaxWidth keeps every card in a column the same width as the column's widest.
             Column(modifier = Modifier.width(IntrinsicSize.Max), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                group.forEach { metric -> MetricCard(metric = metric, valueColor = valueColor(metric)) }
+                // Keyed by label so a card's open legend stays with its metric when others come and go.
+                group.forEach { metric ->
+                    key(metric.label) { MetricCard(metric = metric, valueColor = valueColor(metric)) }
+                }
             }
         }
     }

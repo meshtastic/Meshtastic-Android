@@ -25,7 +25,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -152,12 +154,12 @@ fun IndexLegend(scale: IndexScale, modifier: Modifier = Modifier) {
 
 /** [scale]'s legend in a dialog. */
 @Composable
-fun IndexLegendDialog(scale: IndexScale, onDismiss: () -> Unit) {
+fun IndexLegendDialog(scale: IndexScale, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
     MeshtasticDialog(
         onDismiss = onDismiss,
         dismissText = stringResource(Res.string.close),
         title = stringResource(scale.title),
-        text = { IndexLegend(scale) },
+        text = { IndexLegend(scale, modifier.verticalScroll(rememberScrollState())) },
     )
 }
 

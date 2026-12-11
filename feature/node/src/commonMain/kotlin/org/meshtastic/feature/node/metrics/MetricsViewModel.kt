@@ -116,12 +116,20 @@ open class MetricsViewModel(
         fun create(destNum: Int): MetricsViewModel
     }
 
+    // Choices made here show at once; the stored copy catches up after its write, so quick taps never read a stale one.
+    private val recentChoices = MutableStateFlow<Map<String, Map<String, Boolean>>>(emptyMap())
+
     /** The user's shown and hidden series on [chart], by series id; see [shownSeries]. */
     fun chartSeriesChoices(chart: MetricsChart): Flow<Map<String, Boolean>> =
-        uiPrefs.chartSeriesChoices.map { it[chart.key].orEmpty() }.distinctUntilChanged()
+        combine(uiPrefs.chartSeriesChoices, recentChoices) { stored, recent ->
+            stored[chart.key].orEmpty() + recent[chart.key].orEmpty()
+        }
+            .distinctUntilChanged()
 
-    fun setChartSeriesChoice(chart: MetricsChart, series: String, shown: Boolean) =
+    fun setChartSeriesChoice(chart: MetricsChart, series: String, shown: Boolean) {
+        recentChoices.update { it + (chart.key to (it[chart.key].orEmpty() + (series to shown))) }
         uiPrefs.setChartSeriesChoice(chart.key, series, shown)
+    }
 
     private val nodeIdFromRoute: Int?
         get() = destNum

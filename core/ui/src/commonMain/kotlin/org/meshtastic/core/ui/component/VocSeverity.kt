@@ -55,8 +55,8 @@ enum class VocSeverity(
     companion object {
         private const val DARK_SURFACE_LUMINANCE = 0.5f
 
-        /** The index as the whole number shown, or null when the radio sent a non-finite value. */
-        fun displayIndex(index: Float?): Int? = index?.takeIf { it.isFinite() }?.roundToInt()
+        /** The index as the whole number shown, or null when the radio sent a non-finite or negative value. */
+        fun displayIndex(index: Float?): Int? = index?.takeIf { it.isFinite() && it >= 0f }?.roundToInt()
 
         /** The band for a [displayIndex] value, so the number shown and its band never disagree at an edge. */
         fun fromIndex(index: Int): VocSeverity = when {

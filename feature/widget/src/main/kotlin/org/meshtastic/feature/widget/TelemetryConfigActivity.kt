@@ -251,7 +251,7 @@ internal fun TelemetryConfigScreen(
                     stringResource(Res.string.widget_telemetry_readings_hint),
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                 )
-                if (state != null && state.readings.any(state.snapshot::isBehindIndex)) {
+                if (state != null && state.readings.any { state.snapshot.isBehindIndex(it) }) {
                     RawReadingsSwitch(checked = showRaw, onCheckedChange = { showRaw = it })
                 }
                 ReadingList(
@@ -302,7 +302,8 @@ private fun ReadingList(
         items(state.readings, key = { it.id }) { reading ->
             val tile = telemetryTile(reading, state)
             val shown = reading.id !in hiddenIds
-            val enabled = showRaw || !state.snapshot.isBehindIndex(reading)
+            val hidden = hiddenIds.mapNotNull(TelemetryReading::fromId).toSet()
+            val enabled = showRaw || !state.snapshot.isBehindIndex(reading, hidden)
             ListItem(
                 modifier =
                 Modifier.toggleable(

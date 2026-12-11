@@ -233,15 +233,15 @@ internal data class TelemetrySnapshot(
 
     /**
      * Whether [reading] is a raw reading an index here stands for: the particulates behind the AQI, and gas resistance
-     * behind the IAQ worked out from it. These start hidden while the index shows.
+     * behind the IAQ worked out from it. These start hidden while the index shows, unless the index is in [hidden].
      */
-    fun isBehindIndex(reading: TelemetryReading): Boolean = when (reading) {
+    fun isBehindIndex(reading: TelemetryReading, hidden: Set<TelemetryReading> = emptySet()): Boolean = when (reading) {
         TelemetryReading.Pm1,
         TelemetryReading.Pm25,
         TelemetryReading.Pm10,
-        -> aqi != null
+        -> aqi != null && TelemetryReading.Aqi !in hidden
 
-        TelemetryReading.GasResistance -> hasValue(TelemetryReading.Iaq)
+        TelemetryReading.GasResistance -> hasValue(TelemetryReading.Iaq) && TelemetryReading.Iaq !in hidden
 
         else -> false
     }
