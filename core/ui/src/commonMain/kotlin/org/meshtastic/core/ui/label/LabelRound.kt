@@ -36,9 +36,9 @@ private const val ROUND_QR_TOP = 142
 /** The square the QR is centered in, between the title and the two lines under it. */
 internal const val ROUND_QR_SIDE = 188
 private const val ROUND_MIDDLE_SIZE = 20
-private const val ROUND_MIDDLE_Y = 346
+private const val ROUND_MIDDLE_Y = 342
 private const val ROUND_BOTTOM_SIZE = 16
-private const val ROUND_BOTTOM_Y = 372
+private const val ROUND_BOTTOM_Y = 366
 
 /**
  * What every round label shares: a black cap across the top of the circle with the band's words low in it, where the
