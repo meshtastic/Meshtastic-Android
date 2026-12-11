@@ -101,13 +101,13 @@ import org.meshtastic.proto.AirQualityMetrics as AirQualityMetricsProto
  * single [Telemetry]. It is dimensionless, hence the empty [unit], as are the Sensirion [VOC] and [NOX] indexes.
  */
 internal enum class AirQuality(val labelRes: StringResource, val unit: String, val color: Color) {
-    PM1_0(Res.string.pm1_0, "µg/m³", Blue),
-    PM2_5(Res.string.pm2_5, "µg/m³", Cyan),
-    PM10(Res.string.pm10, "µg/m³", Green),
-    CO2(Res.string.co2, "ppm", Red),
     AQI(Res.string.aqi, "", Purple),
     VOC(Res.string.voc_index, "", Orange),
     NOX(Res.string.nox_index, "", Teal),
+    CO2(Res.string.co2, "ppm", Red),
+    PM2_5(Res.string.pm2_5, "µg/m³", Cyan),
+    PM1_0(Res.string.pm1_0, "µg/m³", Blue),
+    PM10(Res.string.pm10, "µg/m³", Green),
     ;
 
     /**
@@ -121,11 +121,18 @@ internal enum class AirQuality(val labelRes: StringResource, val unit: String, v
         val aq = telemetry.air_quality_metrics
         return when (this) {
             PM1_0 -> aq?.pm10_standard?.toFloat()
+
             PM2_5 -> aq?.pm25_standard?.toFloat()
+
             PM10 -> aq?.pm100_standard?.toFloat()
+
             CO2 -> aq?.co2?.toFloat()
-            AQI -> aqi?.toFloat() // derived, so it arrives alongside the sample rather than inside the telemetry.
+
+            AQI -> aqi?.toFloat()
+
+            // derived, so it arrives alongside the sample rather than inside the telemetry.
             VOC -> aq?.pm_voc_idx?.takeIf { it.isFinite() }
+
             NOX -> aq?.pm_nox_idx?.takeIf { it.isFinite() }
         }
     }
@@ -189,16 +196,6 @@ internal fun withNowCastAqi(telemetries: List<Telemetry>): List<AirQualitySample
     return ascending.mapIndexed { index, telemetry -> AirQualitySample(telemetry, aqiByIndex[index]) }
 }
 
-/**
- * The subset of [candidates] with at least one reading in [samples]. The chart only draws series that have data, so the
- * legend must use this rather than the raw selection — otherwise a default-selected series (PM2.5) shows a legend entry
- * on nodes that never report it (issue #5873). Internal so it can be unit-tested.
- */
-internal fun metricsWithData(candidates: List<AirQuality>, samples: List<AirQualitySample>): List<AirQuality> =
-    candidates.filter { metric ->
-        samples.any { metric.getValue(it) != null }
-    }
-
 private val LEGEND_DATA =
     AirQuality.entries.map { metric -> LegendData(nameRes = metric.labelRes, color = metric.color, isLine = true) }
 
@@ -220,7 +217,9 @@ fun AirQualityMetricsScreen(viewModel: MetricsViewModel, onNavigateUp: () -> Uni
     val exportLauncher = rememberSaveFileLauncher { uri -> viewModel.saveAirQualityMetricsCSV(uri, samples) }
 
     val availableMetrics = remember(samples) { metricsWithData(AirQuality.entries, samples) }
-    var selectedMetrics by rememberSaveable { mutableStateOf(setOf(AirQuality.PM2_5, AirQuality.CO2)) }
+    // Null until the user picks, so the default follows the data as it loads and is never saved.
+    var chosenMetrics by rememberSaveable { mutableStateOf<Set<AirQuality>?>(null) }
+    val selectedMetrics = chosenMetrics ?: defaultAirQualitySelection(availableMetrics)
 
     BaseMetricScreen(
         modifier = modifier,
@@ -250,7 +249,7 @@ fun AirQualityMetricsScreen(viewModel: MetricsViewModel, onNavigateUp: () -> Uni
                         FilterChip(
                             selected = metric in selectedMetrics,
                             onClick = {
-                                selectedMetrics =
+                                chosenMetrics =
                                     if (metric in selectedMetrics) {
                                         selectedMetrics - metric
                                     } else {
@@ -488,23 +487,14 @@ private fun AirQualityMetricsCard(
             val ugm3 = stringResource(Res.string.micrograms_per_cubic_meter)
             val ppmUnit = stringResource(Res.string.ppm)
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                // Indexes and CO₂ lead; the raw readings follow. Present-and-zero is a valid clean-air reading, so
+                // only `?.` (absent field) hides a row.
                 Column {
-                    // Present-and-zero is a valid clean-air reading; only `?.` (absent field) hides a row.
-                    listOfNotNull(
-                        aq.pm10_standard?.let { Res.string.pm1_0 to it },
-                        aq.pm25_standard?.let { Res.string.pm2_5 to it },
-                        aq.pm100_standard?.let { Res.string.pm10 to it },
-                    )
-                        .forEach { (label, value) ->
-                            Text("${stringResource(label)}: $value $ugm3", style = MaterialTheme.typography.bodySmall)
-                        }
                     sample.aqi?.let { AqiText(it) }
                     VocSeverity.displayIndex(aq.pm_voc_idx)?.let { VocText(it) }
                     VocSeverity.displayIndex(aq.pm_nox_idx)?.let {
                         Text("${stringResource(Res.string.nox_index)}: $it", style = MaterialTheme.typography.bodySmall)
                     }
-                }
-                Column {
                     aq.co2?.let { co2 ->
                         val severity = Co2Severity.fromPpm(co2)
                         Text(
@@ -513,8 +503,17 @@ private fun AirQualityMetricsCard(
                             color = severity?.color ?: MaterialTheme.colorScheme.onSurface,
                         )
                     }
-                    // SCD4x CO₂ sensors also report temperature/humidity (#5873); present-and-zero is valid, so only
-                    // `?.` (absent field) hides a row.
+                }
+                Column {
+                    listOfNotNull(
+                        aq.pm25_standard?.let { Res.string.pm2_5 to it },
+                        aq.pm10_standard?.let { Res.string.pm1_0 to it },
+                        aq.pm100_standard?.let { Res.string.pm10 to it },
+                    )
+                        .forEach { (label, value) ->
+                            Text("${stringResource(label)}: $value $ugm3", style = MaterialTheme.typography.bodySmall)
+                        }
+                    // SCD4x CO₂ sensors also report temperature/humidity (#5873).
                     aq.co2_temperature?.let {
                         Text(
                             "${stringResource(Res.string.co2_temperature)}: ${it.toTempString(isFahrenheit)}",
@@ -552,6 +551,8 @@ fun PreviewAirQualityCards() {
                                 wb.co2 = 620
                                 wb.co2_temperature = 21.5f
                                 wb.co2_humidity = 58f
+                                wb.pm_voc_idx = 96f
+                                wb.pm_nox_idx = 1f
                             }
                             .build()
                 }
@@ -566,6 +567,8 @@ fun PreviewAirQualityCards() {
                                 wb.pm25_standard = 14
                                 wb.pm100_standard = 19
                                 wb.co2 = 1450
+                                wb.pm_voc_idx = 182f
+                                wb.pm_nox_idx = 2f
                             }
                             .build()
                 }
@@ -580,6 +583,8 @@ fun PreviewAirQualityCards() {
                                 wb.pm25_standard = 25
                                 wb.pm100_standard = 33
                                 wb.co2 = 2300
+                                wb.pm_voc_idx = 324f
+                                wb.pm_nox_idx = 4f
                             }
                             .build()
                 }

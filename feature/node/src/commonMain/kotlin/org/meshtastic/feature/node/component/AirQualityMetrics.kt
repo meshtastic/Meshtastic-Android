@@ -57,10 +57,9 @@ import org.meshtastic.proto.Telemetry
 
 /** Computes the EPA NowCast AQI (value + severity) from [pm25History], or null if there isn't enough data yet. */
 private fun nowCastAqi(pm25History: List<Telemetry>): Pair<Int, PmAqiSeverity>? {
-    val readings =
-        pm25History.mapNotNull { telemetry ->
-            telemetry.air_quality_metrics?.pm25_standard?.let { telemetry.time.toLong() to it.toDouble() }
-        }
+    val readings = pm25History.mapNotNull { telemetry ->
+        telemetry.air_quality_metrics?.pm25_standard?.let { telemetry.time.toLong() to it.toDouble() }
+    }
     val nowCastPm25 = AirQualityIndex.computeNowCastPm25(readings, nowSeconds) ?: return null
     val aqiValue = AirQualityIndex.pm25ToAqi(nowCastPm25)
     return PmAqiSeverity.fromAqi(aqiValue)?.let { aqiValue to it }
@@ -79,20 +78,9 @@ private fun buildAirQualityCards(
     humidityIcon: ImageVector,
     isFahrenheit: Boolean,
 ): List<MetricGroup> = buildList {
-    // A present reading of 0 is a valid value (e.g. clean air at 0 µg/m³), so only the `?.` null-check (an
-    // absent metric) hides a card — matching the #5793 chart/CSV zero-suppression fix.
-    metrics.pm10_standard?.let { pm -> add(VectorMetricInfo(Res.string.pm1_0, "$pm $ugm3", icon).asGroup()) }
-    metrics.pm25_standard?.let { pm ->
-        add(
-            listOfNotNull(
-                VectorMetricInfo(Res.string.pm2_5, "$pm $ugm3", icon),
-                // AQI is derived from the raw PM2.5 reading, so it stacks directly under it — and is only shown when
-                // that raw reading is present.
-                aqiText?.let { VectorMetricInfo(Res.string.aqi, it, icon) },
-            ),
-        )
-    }
-    metrics.pm100_standard?.let { pm -> add(VectorMetricInfo(Res.string.pm10, "$pm $ugm3", icon).asGroup()) }
+    // Indexes lead, then CO₂, then the raw particulate readings. AQI is derived from PM2.5, so it shows only while
+    // that raw reading is present.
+    aqiText?.takeIf { metrics.pm25_standard != null }?.let { add(VectorMetricInfo(Res.string.aqi, it, icon).asGroup()) }
     add(
         listOfNotNull(
             vocText?.let { VectorMetricInfo(Res.string.voc_index, it, icon) },
@@ -113,6 +101,11 @@ private fun buildAirQualityCards(
             },
         ),
     )
+    // A present reading of 0 is a valid value (e.g. clean air at 0 µg/m³), so only the `?.` null-check (an
+    // absent metric) hides a card — matching the #5793 chart/CSV zero-suppression fix.
+    metrics.pm25_standard?.let { pm -> add(VectorMetricInfo(Res.string.pm2_5, "$pm $ugm3", icon).asGroup()) }
+    metrics.pm10_standard?.let { pm -> add(VectorMetricInfo(Res.string.pm1_0, "$pm $ugm3", icon).asGroup()) }
+    metrics.pm100_standard?.let { pm -> add(VectorMetricInfo(Res.string.pm10, "$pm $ugm3", icon).asGroup()) }
     // One card per fault: the info card has no wrapping, so a joined list would make one very wide card.
     statusValues.forEach { add(VectorMetricInfo(Res.string.pm_sensor_status, it, icon).asGroup()) }
 }
@@ -151,9 +144,9 @@ private fun metricValueColor(
 }
 
 /**
- * Displays air quality info cards for a node showing PM1.0, PM2.5, PM10, the VOC and NOx indexes and CO₂ values. A card is shown for each metric
- * the node actually reports; a present reading of 0 (e.g. clean air at 0 µg/m³) is a valid value and is shown — only
- * absent metrics are hidden. CO₂ and VOC value text is color-coded by severity.
+ * Displays air quality info cards for a node showing PM1.0, PM2.5, PM10, the VOC and NOx indexes and CO₂ values. A card
+ * is shown for each metric the node actually reports; a present reading of 0 (e.g. clean air at 0 µg/m³) is a valid
+ * value and is shown — only absent metrics are hidden. CO₂ and VOC value text is color-coded by severity.
  *
  * When [pm25History] has enough recent readings for an EPA NowCast (design#54), an additional AQI card is shown
  * alongside the raw PM2.5 card, color-coded by EPA severity category. Below that threshold, only the raw readings are
@@ -171,10 +164,9 @@ internal fun AirQualityInfoCards(
 
     val aqi = nowCastAqi(pm25History)
     // The category name always accompanies the value, so the AQI card never relies on color alone.
-    val aqiText =
-        aqi?.let { (value, severity) ->
-            stringResource(Res.string.aqi_value_with_severity, value, stringResource(severity.labelRes))
-        }
+    val aqiText = aqi?.let { (value, severity) ->
+        stringResource(Res.string.aqi_value_with_severity, value, stringResource(severity.labelRes))
+    }
     val vocIndex = VocSeverity.displayIndex(metrics.pm_voc_idx)
     val vocSeverity = vocIndex?.let(VocSeverity::fromIndex)
     val vocText =
@@ -190,7 +182,19 @@ internal fun AirQualityInfoCards(
     val tempIcon = MeshtasticIcons.Temperature
     val humidityIcon = MeshtasticIcons.Humidity
     val cards =
-        remember(metrics, aqiText, vocText, noxText, statusValues, ugm3, ppmUnit, icon, tempIcon, humidityIcon, isFahrenheit) {
+        remember(
+            metrics,
+            aqiText,
+            vocText,
+            noxText,
+            statusValues,
+            ugm3,
+            ppmUnit,
+            icon,
+            tempIcon,
+            humidityIcon,
+            isFahrenheit,
+        ) {
             buildAirQualityCards(
                 metrics,
                 aqiText,

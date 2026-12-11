@@ -85,6 +85,17 @@ import org.meshtastic.feature.node.model.VectorMetricInfo
 internal fun EnvironmentMetrics(node: Node, displayUnits: MeasurementSystem, isFahrenheit: Boolean = false) {
     val groups: List<MetricGroup> = buildList {
         with(node.environmentMetrics) {
+            iaq?.takeUnless { it == Int.MIN_VALUE }
+                ?.let { i ->
+                    // The band name always accompanies the value, so the tile never relies on color alone.
+                    val value =
+                        getIaq(i)?.let {
+                            stringResource(Res.string.aqi_value_with_severity, i, stringResource(it.label))
+                        } ?: i.toString()
+                    val card =
+                        VectorMetricInfo(label = Res.string.iaq, value = value, icon = MeshtasticIcons.AirQuality)
+                    add(card.asGroup())
+                }
             val temperatureCard =
                 temperature
                     ?.takeUnless { it.isNaN() }
@@ -157,17 +168,6 @@ internal fun EnvironmentMetrics(node: Node, displayUnits: MeasurementSystem, isF
                     },
                 ),
             )
-            iaq?.takeUnless { it == Int.MIN_VALUE }
-                ?.let { i ->
-                    // The band name always accompanies the value, so the tile never relies on color alone.
-                    val value =
-                        getIaq(i)?.let {
-                            stringResource(Res.string.aqi_value_with_severity, i, stringResource(it.label))
-                        } ?: i.toString()
-                    val card =
-                        VectorMetricInfo(label = Res.string.iaq, value = value, icon = MeshtasticIcons.AirQuality)
-                    add(card.asGroup())
-                }
             distance?.let { d ->
                 add(
                     VectorMetricInfo(
