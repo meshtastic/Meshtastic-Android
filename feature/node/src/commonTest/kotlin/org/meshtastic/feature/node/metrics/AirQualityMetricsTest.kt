@@ -112,6 +112,39 @@ class AirQualityMetricsTest {
         )
     }
 
+    @Test
+    fun `a node reporting only the VOC and NOx indexes offers both as chart series`() {
+        val indexesOnly =
+            listOf(
+                sample(
+                    AirQualityMetrics.Builder()
+                        .also { wb ->
+                            wb.pm_voc_idx = 120f
+                            wb.pm_nox_idx = 3f
+                        }
+                        .build(),
+                ),
+            )
+        assertEquals(listOf(AirQuality.VOC, AirQuality.NOX), metricsWithData(AirQuality.entries, indexesOnly))
+        assertEquals(120f, AirQuality.VOC.getValue(indexesOnly.single()))
+        assertEquals(3f, AirQuality.NOX.getValue(indexesOnly.single()))
+    }
+
+    @Test
+    fun `a non-finite VOC or NOx index is not plotted`() {
+        val t =
+            telemetry(
+                AirQualityMetrics.Builder()
+                    .also { wb ->
+                        wb.pm_voc_idx = Float.NaN
+                        wb.pm_nox_idx = Float.POSITIVE_INFINITY
+                    }
+                    .build(),
+            )
+        assertNull(AirQuality.VOC.getValue(t))
+        assertNull(AirQuality.NOX.getValue(t))
+    }
+
     // --- AQI series (issue #6381): derived from PM2.5 history, not carried by the telemetry proto ---
 
     @Test

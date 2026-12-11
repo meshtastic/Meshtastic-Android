@@ -70,20 +70,25 @@ import org.meshtastic.core.resources.co2
 import org.meshtastic.core.resources.co2_humidity
 import org.meshtastic.core.resources.co2_temperature
 import org.meshtastic.core.resources.micrograms_per_cubic_meter
+import org.meshtastic.core.resources.nox_index
 import org.meshtastic.core.resources.pm10
 import org.meshtastic.core.resources.pm1_0
 import org.meshtastic.core.resources.pm2_5
 import org.meshtastic.core.resources.pm_sensor_status
 import org.meshtastic.core.resources.pm_status_unknown_flags
 import org.meshtastic.core.resources.ppm
+import org.meshtastic.core.resources.voc_index
 import org.meshtastic.core.ui.component.Co2Severity
 import org.meshtastic.core.ui.component.PmAqiSeverity
+import org.meshtastic.core.ui.component.VocSeverity
 import org.meshtastic.core.ui.theme.AppTheme
 import org.meshtastic.core.ui.theme.GraphColors.Blue
 import org.meshtastic.core.ui.theme.GraphColors.Cyan
 import org.meshtastic.core.ui.theme.GraphColors.Green
+import org.meshtastic.core.ui.theme.GraphColors.Orange
 import org.meshtastic.core.ui.theme.GraphColors.Purple
 import org.meshtastic.core.ui.theme.GraphColors.Red
+import org.meshtastic.core.ui.theme.GraphColors.Teal
 import org.meshtastic.core.ui.util.rememberSaveFileLauncher
 import org.meshtastic.proto.Telemetry
 import org.meshtastic.proto.AirQualityMetrics as AirQualityMetricsProto
@@ -93,7 +98,7 @@ import org.meshtastic.proto.AirQualityMetrics as AirQualityMetricsProto
  *
  * [AQI] is the odd one out: the firmware's `AirQualityMetrics` telemetry carries no AQI field, so it is derived from
  * the PM2.5 history by [AirQualityIndex] and supplied per sample via [AirQualitySample.aqi] rather than read off a
- * single [Telemetry]. It is dimensionless, hence the empty [unit].
+ * single [Telemetry]. It is dimensionless, hence the empty [unit], as are the Sensirion [VOC] and [NOX] indexes.
  */
 internal enum class AirQuality(val labelRes: StringResource, val unit: String, val color: Color) {
     PM1_0(Res.string.pm1_0, "µg/m³", Blue),
@@ -101,6 +106,8 @@ internal enum class AirQuality(val labelRes: StringResource, val unit: String, v
     PM10(Res.string.pm10, "µg/m³", Green),
     CO2(Res.string.co2, "ppm", Red),
     AQI(Res.string.aqi, "", Purple),
+    VOC(Res.string.voc_index, "", Orange),
+    NOX(Res.string.nox_index, "", Teal),
     ;
 
     /**
@@ -118,6 +125,8 @@ internal enum class AirQuality(val labelRes: StringResource, val unit: String, v
             PM10 -> aq?.pm100_standard?.toFloat()
             CO2 -> aq?.co2?.toFloat()
             AQI -> aqi?.toFloat() // derived, so it arrives alongside the sample rather than inside the telemetry.
+            VOC -> aq?.pm_voc_idx?.takeIf { it.isFinite() }
+            NOX -> aq?.pm_nox_idx?.takeIf { it.isFinite() }
         }
     }
 
@@ -421,6 +430,19 @@ private fun AqiText(aqi: Int) {
     )
 }
 
+/** The VOC Index for one log row with its band name, so the band color is never the only signal. */
+@Composable
+private fun VocText(index: Int) {
+    val severity = VocSeverity.fromIndex(index)
+    Text(
+        text =
+        "${stringResource(Res.string.voc_index)}: " +
+            stringResource(Res.string.aqi_value_with_severity, index, stringResource(severity.labelRes)),
+        style = MaterialTheme.typography.bodySmallEmphasized,
+        color = severity.color(),
+    )
+}
+
 /**
  * The PM sensor's decoded status register. A register at 0 is a healthy sensor and is not listed here (the CSV and the
  * node DB export still carry it); a non-zero one names each fault it sets, plus any bits this build does not know.
@@ -477,6 +499,10 @@ private fun AirQualityMetricsCard(
                             Text("${stringResource(label)}: $value $ugm3", style = MaterialTheme.typography.bodySmall)
                         }
                     sample.aqi?.let { AqiText(it) }
+                    VocSeverity.displayIndex(aq.pm_voc_idx)?.let { VocText(it) }
+                    VocSeverity.displayIndex(aq.pm_nox_idx)?.let {
+                        Text("${stringResource(Res.string.nox_index)}: $it", style = MaterialTheme.typography.bodySmall)
+                    }
                 }
                 Column {
                     aq.co2?.let { co2 ->

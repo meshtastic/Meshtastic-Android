@@ -1732,6 +1732,7 @@ notifications_on_message_receipt
 notifications_turn_on
 notifications_turn_on_summary
 now
+nox_index
 ### OFFLINE ###
 offline_maps
 offline_maps_empty
@@ -2466,6 +2467,10 @@ via_mqtt
 via_udp
 view_on_map
 view_release
+voc_elevated
+voc_high
+voc_index
+voc_normal
 voltage
 warning
 water_ph

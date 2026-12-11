@@ -34,14 +34,17 @@ import org.meshtastic.core.resources.co2
 import org.meshtastic.core.resources.co2_humidity
 import org.meshtastic.core.resources.co2_temperature
 import org.meshtastic.core.resources.micrograms_per_cubic_meter
+import org.meshtastic.core.resources.nox_index
 import org.meshtastic.core.resources.pm10
 import org.meshtastic.core.resources.pm1_0
 import org.meshtastic.core.resources.pm2_5
 import org.meshtastic.core.resources.pm_sensor_status
 import org.meshtastic.core.resources.pm_status_unknown_flags
 import org.meshtastic.core.resources.ppm
+import org.meshtastic.core.resources.voc_index
 import org.meshtastic.core.ui.component.Co2Severity
 import org.meshtastic.core.ui.component.PmAqiSeverity
+import org.meshtastic.core.ui.component.VocSeverity
 import org.meshtastic.core.ui.icon.AirQuality
 import org.meshtastic.core.ui.icon.Humidity
 import org.meshtastic.core.ui.icon.MeshtasticIcons
@@ -66,6 +69,8 @@ private fun nowCastAqi(pm25History: List<Telemetry>): Pair<Int, PmAqiSeverity>? 
 private fun buildAirQualityCards(
     metrics: AirQualityMetrics,
     aqiText: String?,
+    vocText: String?,
+    noxText: String?,
     statusValues: List<String>,
     ugm3: String,
     ppmUnit: String,
@@ -88,6 +93,12 @@ private fun buildAirQualityCards(
         )
     }
     metrics.pm100_standard?.let { pm -> add(VectorMetricInfo(Res.string.pm10, "$pm $ugm3", icon).asGroup()) }
+    add(
+        listOfNotNull(
+            vocText?.let { VectorMetricInfo(Res.string.voc_index, it, icon) },
+            noxText?.let { VectorMetricInfo(Res.string.nox_index, it, icon) },
+        ),
+    )
     // The SCD4x CO₂ sensor also reports its own temperature/humidity (#5873) — surfaced here so a node can double as a
     // weather station without a separate BME sensor. All three come from that one sensor, so they share a column.
     // `?.` hides only genuinely-absent readings.
@@ -128,19 +139,21 @@ private fun metricValueColor(
     metric: MetricInfo,
     co2Color: Color?,
     aqiColor: Color?,
+    vocColor: Color?,
     faultColor: Color,
     faultValues: Set<String>,
 ): Color? = when (metric.label) {
     Res.string.co2 -> co2Color
     Res.string.aqi -> aqiColor
+    Res.string.voc_index -> vocColor
     Res.string.pm_sensor_status -> faultColor.takeIf { metric.value in faultValues }
     else -> null
 }
 
 /**
- * Displays air quality info cards for a node showing PM1.0, PM2.5, PM10 and CO₂ values. A card is shown for each metric
+ * Displays air quality info cards for a node showing PM1.0, PM2.5, PM10, the VOC and NOx indexes and CO₂ values. A card is shown for each metric
  * the node actually reports; a present reading of 0 (e.g. clean air at 0 µg/m³) is a valid value and is shown — only
- * absent metrics are hidden. CO₂ value text is color-coded by severity.
+ * absent metrics are hidden. CO₂ and VOC value text is color-coded by severity.
  *
  * When [pm25History] has enough recent readings for an EPA NowCast (design#54), an additional AQI card is shown
  * alongside the raw PM2.5 card, color-coded by EPA severity category. Below that threshold, only the raw readings are
@@ -162,16 +175,27 @@ internal fun AirQualityInfoCards(
         aqi?.let { (value, severity) ->
             stringResource(Res.string.aqi_value_with_severity, value, stringResource(severity.labelRes))
         }
+    val vocIndex = VocSeverity.displayIndex(metrics.pm_voc_idx)
+    val vocSeverity = vocIndex?.let(VocSeverity::fromIndex)
+    val vocText =
+        if (vocIndex != null && vocSeverity != null) {
+            stringResource(Res.string.aqi_value_with_severity, vocIndex, stringResource(vocSeverity.labelRes))
+        } else {
+            null
+        }
+    val noxText = VocSeverity.displayIndex(metrics.pm_nox_idx)?.toString()
     val status = pmStatusValues(metrics.pm_status_flags)
     val statusValues = status.keys.toList()
     val icon = MeshtasticIcons.AirQuality
     val tempIcon = MeshtasticIcons.Temperature
     val humidityIcon = MeshtasticIcons.Humidity
     val cards =
-        remember(metrics, aqiText, statusValues, ugm3, ppmUnit, icon, tempIcon, humidityIcon, isFahrenheit) {
+        remember(metrics, aqiText, vocText, noxText, statusValues, ugm3, ppmUnit, icon, tempIcon, humidityIcon, isFahrenheit) {
             buildAirQualityCards(
                 metrics,
                 aqiText,
+                vocText,
+                noxText,
                 statusValues,
                 ugm3,
                 ppmUnit,
@@ -186,11 +210,12 @@ internal fun AirQualityInfoCards(
 
     val co2Color = Co2Severity.fromPpm(metrics.co2 ?: 0)?.color
     val aqiColor = aqi?.second?.color()
+    val vocColor = vocSeverity?.color()
     val faultColor = MaterialTheme.colorScheme.error
     val faultValues = status.filterValues { it }.keys
 
     MetricCardFlow(
         groups = cards,
-        valueColor = { metric -> metricValueColor(metric, co2Color, aqiColor, faultColor, faultValues) },
+        valueColor = { metric -> metricValueColor(metric, co2Color, aqiColor, vocColor, faultColor, faultValues) },
     )
 }
