@@ -69,6 +69,18 @@ class UiPrefsImplTest {
     }
 
     @Test
+    fun `a chart series keeps only its latest choice apart from other charts`() = testScope.runTest {
+        prefs.setChartSeriesChoice("air-quality", "PM2_5", shown = true)
+        prefs.setChartSeriesChoice("air-quality", "PM2_5", shown = false)
+        prefs.setChartSeriesChoice("environment", "PM2_5", shown = true)
+
+        val choices = prefs.chartSeriesChoices.first { it.size == 2 }
+        assertEquals(mapOf("PM2_5" to false), choices["air-quality"])
+        assertEquals(mapOf("PM2_5" to true), choices["environment"])
+        assertEquals(2, dataStore.asPrefsStore().data.first()[UiPrefsImpl.KEY_CHART_SERIES_CHOICES]?.size)
+    }
+
+    @Test
     fun `explicit selected connection transport wins over legacy booleans`() = testScope.runTest {
         dataStore.asPrefsStore().edit {
             it[UiPrefsImpl.KEY_SELECTED_CONNECTION_TRANSPORT] = DeviceType.USB.name

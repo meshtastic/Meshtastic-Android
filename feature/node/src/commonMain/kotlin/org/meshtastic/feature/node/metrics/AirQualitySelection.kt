@@ -39,3 +39,12 @@ internal fun defaultAirQualitySelection(available: List<AirQuality>): Set<AirQua
         }
     return available.filter { it in preferred }.toSet().ifEmpty { available.toSet() }
 }
+
+/**
+ * Whether the log cards list [metric]: the user's choice for its chart line, else every reading but the particulates
+ * while the log has an AQI worked out from them.
+ */
+internal fun showInAirQualityLog(metric: AirQuality, choices: Map<String, Boolean>, hasAqi: Boolean): Boolean =
+    choices[metric.name] ?: !(hasAqi && metric in PARTICULATES)
+
+private val PARTICULATES = setOf(AirQuality.PM2_5, AirQuality.PM1_0, AirQuality.PM10)

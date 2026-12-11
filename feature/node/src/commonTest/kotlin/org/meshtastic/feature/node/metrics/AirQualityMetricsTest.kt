@@ -20,7 +20,9 @@ import org.meshtastic.proto.AirQualityMetrics
 import org.meshtastic.proto.Telemetry
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /**
  * Unit tests for the air-quality chart's value extraction ([AirQuality.getValue]).
@@ -140,6 +142,21 @@ class AirQualityMetricsTest {
     fun `without an AQI the log starts on PM2 5 and CO2`() {
         val available = listOf(AirQuality.CO2, AirQuality.PM2_5, AirQuality.PM1_0, AirQuality.PM10)
         assertEquals(setOf(AirQuality.CO2, AirQuality.PM2_5), defaultAirQualitySelection(available))
+    }
+
+    @Test
+    fun `a stored choice beats the default in both directions`() {
+        val available = listOf(AirQuality.AQI, AirQuality.CO2, AirQuality.PM2_5)
+        val defaults = defaultAirQualitySelection(available)
+        val choices = mapOf(AirQuality.PM2_5.name to true, AirQuality.CO2.name to false)
+        assertEquals(setOf(AirQuality.AQI, AirQuality.PM2_5), shownSeries(available, defaults, choices) { it.name })
+    }
+
+    @Test
+    fun `the log hides particulates behind an AQI unless the user shows them`() {
+        assertFalse(showInAirQualityLog(AirQuality.PM10, emptyMap(), hasAqi = true))
+        assertTrue(showInAirQualityLog(AirQuality.PM10, emptyMap(), hasAqi = false))
+        assertTrue(showInAirQualityLog(AirQuality.PM10, mapOf(AirQuality.PM10.name to true), hasAqi = true))
     }
 
     @Test

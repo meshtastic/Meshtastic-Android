@@ -34,6 +34,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -103,6 +104,9 @@ fun EnvironmentMetricsScreen(viewModel: MetricsViewModel, onNavigateUp: () -> Un
     val filteredTelemetries by viewModel.filteredEnvironmentMetrics.collectAsStateWithLifecycle()
     val timeFrame by viewModel.timeFrame.collectAsStateWithLifecycle()
     val availableTimeFrames by viewModel.availableTimeFrames.collectAsStateWithLifecycle()
+    val seriesChoices by
+        remember(viewModel) { viewModel.chartSeriesChoices(MetricsChart.Environment) }
+            .collectAsStateWithLifecycle(emptyMap())
 
     val exportLauncher = rememberSaveFileLauncher { uri ->
         viewModel.saveEnvironmentMetricsCSV(uri, filteredTelemetries)
@@ -138,6 +142,10 @@ fun EnvironmentMetricsScreen(viewModel: MetricsViewModel, onNavigateUp: () -> Un
                 vicoScrollState = vicoScrollState,
                 selectedX = selectedX,
                 onPointSelected = onPointSelected,
+                seriesChoices = seriesChoices,
+                onSeriesChoice = { metric, shown ->
+                    viewModel.setChartSeriesChoice(MetricsChart.Environment, metric.name, shown)
+                },
             )
         },
         listPart = { modifier, selectedX, lazyListState, onCardClick ->

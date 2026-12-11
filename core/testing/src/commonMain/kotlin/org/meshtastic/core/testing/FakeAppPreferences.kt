@@ -97,6 +97,12 @@ class FakeUiPrefs : UiPrefs {
         radioSetupOfferedNodes.update { it + nodeNum }
     }
 
+    override val chartSeriesChoices = MutableStateFlow<Map<String, Map<String, Boolean>>>(emptyMap())
+
+    override fun setChartSeriesChoice(chart: String, series: String, shown: Boolean) {
+        chartSeriesChoices.update { it + (chart to (it[chart].orEmpty() + (series to shown))) }
+    }
+
     override val theme = MutableStateFlow(0)
 
     override fun setTheme(value: Int) {

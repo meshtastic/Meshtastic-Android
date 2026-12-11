@@ -127,6 +127,21 @@ class UiPrefsImpl(private val dataStore: UiDataStore, dispatchers: CoroutineDisp
         scope.launch { dataStore.edit { it[KEY_SHOW_FULL_MESSAGE_TIMESTAMPS] = show } }
     }
 
+    override val chartSeriesChoices: StateFlow<Map<String, Map<String, Boolean>>> =
+        dataStore.data
+            .map { prefs -> parseChartSeriesChoices(prefs[KEY_CHART_SERIES_CHOICES].orEmpty()) }
+            .stateIn(scope, SharingStarted.Eagerly, emptyMap())
+
+    override fun setChartSeriesChoice(chart: String, series: String, shown: Boolean) {
+        val prefix = "$chart$CHART_SEPARATOR$series$CHOICE_SEPARATOR"
+        scope.launch {
+            dataStore.edit { prefs ->
+                val others = prefs[KEY_CHART_SERIES_CHOICES].orEmpty().filterNot { it.startsWith(prefix) }
+                prefs[KEY_CHART_SERIES_CHOICES] = others.toSet() + "$prefix${if (shown) SHOWN else HIDDEN}"
+            }
+        }
+    }
+
     override val radioSetupOfferedNodes: StateFlow<Set<Int>> =
         dataStore.data
             .map { prefs -> prefs[KEY_RADIO_SETUP_OFFERED].orEmpty().mapNotNull { it.toIntOrNull() }.toSet() }
@@ -363,6 +378,29 @@ class UiPrefsImpl(private val dataStore: UiDataStore, dispatchers: CoroutineDisp
         val KEY_SHOW_FULL_MESSAGE_TIMESTAMPS = booleanPrefsKey("show-full-message-timestamps")
         val KEY_EVENT_THEME_ENABLED = booleanPrefsKey("event-theme-enabled")
         val KEY_RADIO_SETUP_OFFERED = stringSetPrefsKey("radio-setup-offered-nodes")
+
+        // Each entry is "chart/series=1" (shown) or "chart/series=0" (hidden).
+        val KEY_CHART_SERIES_CHOICES = stringSetPrefsKey("chart-series-choices")
+        private const val CHART_SEPARATOR = '/'
+        private const val CHOICE_SEPARATOR = '='
+        private const val SHOWN = "1"
+        private const val HIDDEN = "0"
+
+        internal fun parseChartSeriesChoices(entries: Set<String>): Map<String, Map<String, Boolean>> = entries
+            .mapNotNull { entry ->
+                val key = entry.substringBeforeLast(CHOICE_SEPARATOR, missingDelimiterValue = "")
+                val chart = key.substringBefore(CHART_SEPARATOR, missingDelimiterValue = "")
+                val series = key.substringAfter(CHART_SEPARATOR, missingDelimiterValue = "")
+                val shown =
+                    when (entry.substringAfterLast(CHOICE_SEPARATOR)) {
+                        SHOWN -> true
+                        HIDDEN -> false
+                        else -> null
+                    }
+                if (chart.isEmpty() || series.isEmpty() || shown == null) null else Triple(chart, series, shown)
+            }
+            .groupBy({ it.first }, { it.second to it.third })
+            .mapValues { (_, choices) -> choices.toMap() }
 
         val KEY_APP_INTRO_COMPLETED = booleanPrefsKey("app_intro_completed")
         val KEY_THEME = intPrefsKey("theme")

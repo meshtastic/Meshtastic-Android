@@ -60,6 +60,7 @@ import org.meshtastic.core.repository.TracerouteSnapshotRepository
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.getString
 import org.meshtastic.core.resources.traceroute_showing_nodes
+import org.meshtastic.core.testing.FakeUiPrefs
 import org.meshtastic.core.ui.component.MeshtasticNavDisplay
 import org.meshtastic.core.ui.util.AlertManager
 import org.meshtastic.core.ui.util.LocalTracerouteMapProvider
@@ -161,6 +162,7 @@ class TracerouteMapRouteTest {
             alertManager = mock<AlertManager>(),
             getNodeDetailsUseCase = getNodeDetailsUseCase,
             fileService = mock<FileService>(),
+            uiPrefs = FakeUiPrefs(),
         )
     }
 

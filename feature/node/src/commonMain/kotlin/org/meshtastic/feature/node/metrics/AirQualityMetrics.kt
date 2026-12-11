@@ -37,10 +37,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.PreviewLightDark
@@ -217,9 +214,13 @@ fun AirQualityMetricsScreen(viewModel: MetricsViewModel, onNavigateUp: () -> Uni
     val exportLauncher = rememberSaveFileLauncher { uri -> viewModel.saveAirQualityMetricsCSV(uri, samples) }
 
     val availableMetrics = remember(samples) { metricsWithData(AirQuality.entries, samples) }
-    // Null until the user picks, so the default follows the data as it loads and is never saved.
-    var chosenMetrics by rememberSaveable { mutableStateOf<Set<AirQuality>?>(null) }
-    val selectedMetrics = chosenMetrics ?: defaultAirQualitySelection(availableMetrics)
+    // Only a toggled series is stored, so an untouched one keeps following the default as the data loads.
+    val choices by
+        remember(viewModel) { viewModel.chartSeriesChoices(MetricsChart.AirQuality) }
+            .collectAsStateWithLifecycle(emptyMap())
+    val selectedMetrics =
+        shownSeries(availableMetrics, defaultAirQualitySelection(availableMetrics), choices) { it.name }
+    val hasAqi = AirQuality.AQI in availableMetrics
 
     BaseMetricScreen(
         modifier = modifier,
@@ -249,12 +250,11 @@ fun AirQualityMetricsScreen(viewModel: MetricsViewModel, onNavigateUp: () -> Uni
                         FilterChip(
                             selected = metric in selectedMetrics,
                             onClick = {
-                                chosenMetrics =
-                                    if (metric in selectedMetrics) {
-                                        selectedMetrics - metric
-                                    } else {
-                                        selectedMetrics + metric
-                                    }
+                                viewModel.setChartSeriesChoice(
+                                    MetricsChart.AirQuality,
+                                    metric.name,
+                                    shown = metric !in selectedMetrics,
+                                )
                             },
                             label = { Text(stringResource(metric.labelRes)) },
                         )
@@ -281,6 +281,7 @@ fun AirQualityMetricsScreen(viewModel: MetricsViewModel, onNavigateUp: () -> Uni
                 ) { _, sample ->
                     AirQualityMetricsCard(
                         sample = sample,
+                        showInLog = { showInAirQualityLog(it, choices, hasAqi) },
                         isFahrenheit = state.isFahrenheit,
                         isSelected = sample.telemetry.time.toDouble() == selectedX,
                         onClick = { onCardClick(sample.telemetry.time.toDouble()) },
@@ -465,6 +466,7 @@ private fun PmStatusText(flags: Int) {
 @Composable
 private fun AirQualityMetricsCard(
     sample: AirQualitySample,
+    showInLog: (AirQuality) -> Boolean,
     isSelected: Boolean,
     onClick: () -> Unit,
     isFahrenheit: Boolean = false,
@@ -506,9 +508,9 @@ private fun AirQualityMetricsCard(
                 }
                 Column {
                     listOfNotNull(
-                        aq.pm25_standard?.let { Res.string.pm2_5 to it },
-                        aq.pm10_standard?.let { Res.string.pm1_0 to it },
-                        aq.pm100_standard?.let { Res.string.pm10 to it },
+                        aq.pm25_standard?.takeIf { showInLog(AirQuality.PM2_5) }?.let { Res.string.pm2_5 to it },
+                        aq.pm10_standard?.takeIf { showInLog(AirQuality.PM1_0) }?.let { Res.string.pm1_0 to it },
+                        aq.pm100_standard?.takeIf { showInLog(AirQuality.PM10) }?.let { Res.string.pm10 to it },
                     )
                         .forEach { (label, value) ->
                             Text("${stringResource(label)}: $value $ugm3", style = MaterialTheme.typography.bodySmall)
@@ -600,6 +602,7 @@ fun PreviewAirQualityCards() {
                 samples.forEachIndexed { index, sample ->
                     AirQualityMetricsCard(
                         sample = sample,
+                        showInLog = { true },
                         isSelected = false,
                         onClick = {},
                         timeTextOverride = timeTexts[index],
@@ -638,6 +641,7 @@ fun PreviewAirQualityCardsStatus() {
         Surface {
             AirQualityMetricsCard(
                 sample = withNowCastAqi(listOf(telemetry)).single(),
+                showInLog = { true },
                 isSelected = false,
                 onClick = {},
                 timeTextOverride = "2023-11-14 22:13",
