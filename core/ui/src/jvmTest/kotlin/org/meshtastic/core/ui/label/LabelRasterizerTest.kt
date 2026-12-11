@@ -16,6 +16,8 @@
  */
 package org.meshtastic.core.ui.label
 
+import androidx.compose.ui.InternalComposeUiApi
+import androidx.compose.ui.platform.registerSkikoComposeImplementation
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.createFontFamilyResolver
@@ -30,7 +32,13 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 
 /** Draws with the bundled emoji font and the desktop's default text font, as the app does on a device. */
+@OptIn(InternalComposeUiApi::class)
 class LabelRasterizerTest {
+    // Compose registers its text implementation when a scene starts, and nothing here starts one.
+    init {
+        registerSkikoComposeImplementation()
+    }
+
     private val emojiFont =
         FontFamily(Font(File("../resources/src/commonMain/composeResources/font/NotoEmoji-Regular.ttf")))
     private val rasterizer =
