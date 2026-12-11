@@ -19,19 +19,10 @@ package org.meshtastic.app.map
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.v2.runComposeUiTest
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.take
-import kotlinx.coroutines.flow.toList
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.test.advanceTimeBy
-import kotlinx.coroutines.test.runCurrent
-import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.meshtastic.app.map.model.NodeClusterItem
@@ -46,7 +37,7 @@ import kotlin.test.assertTrue
 
 // A bare Application keeps MeshUtilApplication.onCreate out of this test: its fire-and-forget
 // applicationScope launches outlive the class and surface here as UncaughtExceptionsBeforeTest.
-@OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
+@OptIn(ExperimentalTestApi::class)
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = android.app.Application::class)
 class MapNodeClusterItemsTest {
@@ -59,12 +50,7 @@ class MapNodeClusterItemsTest {
 
         setContent {
             val filteredNodes = nodes.filter { cameraFrame >= 0 }
-            val items =
-                rememberNodeClusterItems(
-                    nodes = filteredNodes,
-                    myNodeNum = null,
-                    relativeTimeBucket = FIXED_TIME_BUCKET,
-                )
+            val items = rememberNodeClusterItems(nodes = filteredNodes, myNodeNum = null)
             SideEffect { observedLists += items }
         }
         waitForIdle()
@@ -83,14 +69,12 @@ class MapNodeClusterItemsTest {
     }
 
     @Test
-    fun `node changes and minute rollover refresh cluster items`() = runComposeUiTest {
+    fun `node changes refresh cluster items`() = runComposeUiTest {
         var nodes by mutableStateOf(testNodes(count = 1))
-        var relativeTimeBucket by mutableLongStateOf(FIXED_TIME_BUCKET)
         var latestItems: List<NodeClusterItem> = emptyList()
 
         setContent {
-            val items =
-                rememberNodeClusterItems(nodes = nodes, myNodeNum = null, relativeTimeBucket = relativeTimeBucket)
+            val items = rememberNodeClusterItems(nodes = nodes, myNodeNum = null)
             SideEffect { latestItems = items }
         }
         waitForIdle()
@@ -103,11 +87,7 @@ class MapNodeClusterItemsTest {
         waitForIdle()
         val changedNodeItems = latestItems
         assertNotSame(initialItems, changedNodeItems)
-        assertTrue(changedNodeItems.single().title.startsWith("NEW "))
-
-        runOnIdle { relativeTimeBucket += 1 }
-        waitForIdle()
-        assertNotSame(changedNodeItems, latestItems)
+        assertEquals("NEW", changedNodeItems.single().title)
     }
 
     @Test
@@ -117,7 +97,7 @@ class MapNodeClusterItemsTest {
         var latestItems: List<NodeClusterItem> = emptyList()
 
         setContent {
-            val items = rememberNodeClusterItems(nodes = nodes, myNodeNum = 2, relativeTimeBucket = FIXED_TIME_BUCKET)
+            val items = rememberNodeClusterItems(nodes = nodes, myNodeNum = 2)
             SideEffect { latestItems = items }
         }
         waitForIdle()
@@ -127,26 +107,6 @@ class MapNodeClusterItemsTest {
         assertEquals(2, stack.node.num)
         assertEquals(listOf(1, 2, 3), stack.stackMembers.map { it.node.num })
         assertTrue(latestItems.last().stackMembers.isEmpty())
-    }
-
-    @Test
-    fun `relative time bucket advances at the next minute boundary`() = runTest {
-        val startSeconds = FIXED_TIME_BUCKET * 60 + 30
-        val observedBuckets = mutableListOf<Long>()
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
-            relativeTimeBuckets { startSeconds + testScheduler.currentTime / 1_000 }.take(2).toList(observedBuckets)
-        }
-
-        runCurrent()
-        assertEquals(listOf(FIXED_TIME_BUCKET), observedBuckets)
-
-        advanceTimeBy(29_999)
-        runCurrent()
-        assertEquals(listOf(FIXED_TIME_BUCKET), observedBuckets)
-
-        advanceTimeBy(1)
-        runCurrent()
-        assertEquals(listOf(FIXED_TIME_BUCKET, FIXED_TIME_BUCKET + 1), observedBuckets)
     }
 
     private fun testNodes(count: Int): List<Node> = List(count) { index ->
@@ -175,6 +135,5 @@ class MapNodeClusterItemsTest {
     private companion object {
         const val NODE_COUNT = 2_000
         const val SIMULATED_CAMERA_FRAMES = 30
-        const val FIXED_TIME_BUCKET = 123L
     }
 }

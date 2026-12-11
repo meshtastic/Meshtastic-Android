@@ -136,11 +136,8 @@ import dev.zacsweers.metrox.viewmodel.metroViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
@@ -172,7 +169,6 @@ import org.meshtastic.core.model.isLocked
 import org.meshtastic.core.model.isModifiableBy
 import org.meshtastic.core.model.util.GeoConstants.DEG_D
 import org.meshtastic.core.model.util.GeoConstants.HEADING_DEG
-import org.meshtastic.core.model.util.TimeConstants
 import org.meshtastic.core.model.util.isValidCodePoint
 import org.meshtastic.core.model.util.kmhIn
 import org.meshtastic.core.model.util.metersIn
@@ -575,12 +571,10 @@ fun MapView(
     }
 
     val myNodeNum = mapViewModel.myNodeNum
-    val relativeTimeBucket = rememberRelativeTimeBucket()
     val nodeClusterItems =
         rememberNodeClusterItems(
             nodes = if (mode is GoogleMapMode.Main) filteredNodes else emptyList(),
             myNodeNum = myNodeNum,
-            relativeTimeBucket = relativeTimeBucket,
         )
     val isConnected by mapViewModel.isConnected.collectAsStateWithLifecycle()
     val theme by mapViewModel.theme.collectAsStateWithLifecycle()
@@ -1366,6 +1360,8 @@ fun MapView(
         )
     }
     showClusterItemsDialog?.let { items ->
+        val unknownText = stringResource(Res.string.unknown)
+        val nowText = stringResource(Res.string.now)
         ClusterMembersDialog(
             members =
             items
@@ -1373,7 +1369,7 @@ fun MapView(
                 .map {
                     ClusterMemberEntry(
                         nodeNum = it.node.num,
-                        title = it.nodeTitle,
+                        title = "${it.nodeTitle} ${formatAgo(it.node.position.time, unknownText, nowText)}",
                         subtitle = it.nodeSnippet,
                         node = it.node,
                     )
@@ -1399,44 +1395,23 @@ fun MapView(
     }
 }
 
-@Composable
-private fun rememberRelativeTimeBucket(): Long {
-    val buckets = remember { relativeTimeBuckets() }
-    return buckets.collectAsStateWithLifecycle(initialValue = nowSeconds / TimeConstants.SECONDS_PER_MINUTE).value
-}
-
-internal fun relativeTimeBuckets(now: () -> Long = { nowSeconds }): Flow<Long> = flow {
-    while (true) {
-        val currentSeconds = now()
-        emit(currentSeconds / TimeConstants.SECONDS_PER_MINUTE)
-        val secondsUntilNextMinute =
-            TimeConstants.SECONDS_PER_MINUTE - currentSeconds.mod(TimeConstants.SECONDS_PER_MINUTE)
-        delay(secondsUntilNextMinute * TimeConstants.MS_PER_SEC)
-    }
-}
-
 /**
  * Materializes the native clustering model used by the Google map.
  *
  * Camera state invalidates [MapView] on every movement frame, and its filters produce a new-but-equal [List] each time.
  * Using that structural value as a key avoids rebuilding every [NodeClusterItem] (and its strings/[LatLng]) for
- * camera-only changes. [relativeTimeBucket] deliberately refreshes the relative marker titles once per minute.
+ * camera-only changes. Items carry nothing clock-derived, so the clusterer re-renders a marker only when its node
+ * changes; relative times are formatted where they are shown.
  */
 @Composable
-internal fun rememberNodeClusterItems(
-    nodes: List<Node>,
-    myNodeNum: Int?,
-    relativeTimeBucket: Long,
-): List<NodeClusterItem> {
-    val unknownText = stringResource(Res.string.unknown)
-    val nowText = stringResource(Res.string.now)
-    return remember(nodes, myNodeNum, relativeTimeBucket, unknownText, nowText) {
+internal fun rememberNodeClusterItems(nodes: List<Node>, myNodeNum: Int?): List<NodeClusterItem> =
+    remember(nodes, myNodeNum) {
         fun itemFor(node: Node): NodeClusterItem {
             val latLng = LatLng((node.position.latitude_i ?: 0) * DEG_D, (node.position.longitude_i ?: 0) * DEG_D)
             return NodeClusterItem(
                 node = node,
                 nodePosition = latLng,
-                nodeTitle = "${node.user.short_name} ${formatAgo(node.position.time, unknownText, nowText)}",
+                nodeTitle = node.user.short_name,
                 nodeSnippet = node.effectiveLongName,
                 myNodeNum = myNodeNum,
             )
@@ -1446,7 +1421,6 @@ internal fun rememberNodeClusterItems(
             itemFor(stack.top).copy(stackMembers = members)
         }
     }
-}
 
 // region --- Main Map Content ---
 
