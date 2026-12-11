@@ -76,8 +76,8 @@ import org.meshtastic.core.resources.pm_status_unknown_flags
 import org.meshtastic.core.resources.ppm
 import org.meshtastic.core.resources.voc_index
 import org.meshtastic.core.ui.component.Co2Severity
+import org.meshtastic.core.ui.component.GasIndex
 import org.meshtastic.core.ui.component.PmAqiSeverity
-import org.meshtastic.core.ui.component.VocSeverity
 import org.meshtastic.core.ui.theme.AppTheme
 import org.meshtastic.core.ui.theme.GraphColors.Blue
 import org.meshtastic.core.ui.theme.GraphColors.Cyan
@@ -429,13 +429,13 @@ private fun AqiText(aqi: Int) {
     )
 }
 
-/** The VOC Index for one log row with its band name, so the band color is never the only signal. */
+/** A VOC or NOx index for one log row with its band name, so the band color is never the only signal. */
 @Composable
-private fun VocText(index: Int) {
-    val severity = VocSeverity.fromIndex(index)
+private fun GasIndexText(label: StringResource, scale: GasIndex, index: Int) {
+    val severity = scale.severity(index)
     Text(
         text =
-        "${stringResource(Res.string.voc_index)}: " +
+        "${stringResource(label)}: " +
             stringResource(Res.string.aqi_value_with_severity, index, stringResource(severity.labelRes)),
         style = MaterialTheme.typography.bodySmallEmphasized,
         color = severity.color(),
@@ -492,15 +492,12 @@ private fun AirQualityMetricsCard(
                 // only `?.` (absent field) hides a row.
                 Column {
                     sample.aqi?.takeIf { showInLog(AirQuality.AQI) }?.let { AqiText(it) }
-                    VocSeverity.displayIndex(aq.pm_voc_idx)?.takeIf { showInLog(AirQuality.VOC) }?.let { VocText(it) }
-                    VocSeverity.displayIndex(aq.pm_nox_idx)
+                    GasIndex.displayIndex(aq.pm_voc_idx)
+                        ?.takeIf { showInLog(AirQuality.VOC) }
+                        ?.let { GasIndexText(Res.string.voc_index, GasIndex.VOC, it) }
+                    GasIndex.displayIndex(aq.pm_nox_idx)
                         ?.takeIf { showInLog(AirQuality.NOX) }
-                        ?.let {
-                            Text(
-                                "${stringResource(Res.string.nox_index)}: $it",
-                                style = MaterialTheme.typography.bodySmall,
-                            )
-                        }
+                        ?.let { GasIndexText(Res.string.nox_index, GasIndex.NOX, it) }
                     aq.co2
                         ?.takeIf { showInLog(AirQuality.CO2) }
                         ?.let { co2 ->
