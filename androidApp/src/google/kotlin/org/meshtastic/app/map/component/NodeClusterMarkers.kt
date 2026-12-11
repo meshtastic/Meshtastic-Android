@@ -37,7 +37,14 @@ import com.google.maps.android.compose.Circle
 import com.google.maps.android.compose.MapsComposeExperimentalApi
 import com.google.maps.android.compose.clustering.Clustering
 import com.google.maps.android.compose.clustering.ClusteringMarkerProperties
+import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.app.map.model.NodeClusterItem
+import org.meshtastic.core.model.Node
+import org.meshtastic.core.model.NodeAddress
+import org.meshtastic.core.model.effectiveLongName
+import org.meshtastic.core.resources.Res
+import org.meshtastic.core.resources.a11y_label_value
+import org.meshtastic.core.resources.nodes_at_this_location
 import org.meshtastic.feature.map.BaseMapViewModel
 import org.meshtastic.feature.map.stackBadgeLabel
 
@@ -50,6 +57,22 @@ private const val PRECISION_FILL_ALPHA = 0.15f
 // marker is padded by this much above and to the sides to keep the badge unclipped. Never below: the marker anchors on
 // its bottom edge, and bottom padding would lift every chip off its point.
 private val STACK_BADGE_INSET = 12.dp
+
+/** What TalkBack reads for a marker: the node's name, or every name at a spot that holds several. */
+@Composable
+private fun markerDescription(item: NodeClusterItem): String = if (item.stackMembers.size > 1) {
+    stringResource(
+        Res.string.a11y_label_value,
+        stringResource(Res.string.nodes_at_this_location),
+        item.stackMembers.joinToString { it.node.spokenName() },
+    )
+} else {
+    item.node.spokenName()
+}
+
+/** A name TalkBack can always read: the long name, else the short name, else the node ID. */
+internal fun Node.spokenName(): String =
+    effectiveLongName.ifBlank { user.short_name }.ifBlank { NodeAddress.numToDefaultId(num) }
 
 /** A node's chip, with a Material 3 count badge when it stands for several nodes at one spot. */
 @Composable
@@ -84,10 +107,12 @@ private const val VIEW_BASED_ALGORITHM_NODE_THRESHOLD = 1000
  * the library's default rendering, labeled with their exact count. Precision circles are drawn for every item,
  * clustered or not.
  *
- * Requires maps-compose >= 8.4.0: earlier versions composed cluster items into a detached `ComposeView` that carried no
- * lifecycle/saved-state owners, crashing under the Navigation 3 hierarchy (fixed upstream in
- * googlemaps/android-maps-compose#930, which this file previously worked around with a custom [DefaultClusterRenderer]
- * assigning pre-baked bitmaps).
+ * Requires maps-compose >= 10.0.0 for keyed incremental item diffing and per-marker content descriptions; 8.4.0 is the
+ * older floor, below which cluster items were composed into a detached `ComposeView` with no lifecycle/saved-state
+ * owners, crashing under the Navigation 3 hierarchy (googlemaps/android-maps-compose#930).
+ *
+ * Items must stay equal while their node is unchanged: any difference re-renders that marker's bitmap, so nothing
+ * clock-derived belongs in [NodeClusterItem].
  *
  * Below [VIEW_BASED_ALGORITHM_NODE_THRESHOLD] nodes, clusters with the default `NonHierarchicalDistanceBasedAlgorithm`
  * (pans smoother, and clustering the whole node set is cheap at this scale). Above it, switches to
@@ -132,8 +157,10 @@ fun NodeClusterMarkers(
             if (item.stackMembers.size > 1) onStackClick(item.stackMembers) else navigateToNodeDetails(item.node.num)
             true
         },
+        // Identity is the node number, so an update re-renders only the nodes that changed.
+        key = { it.node.num },
         clusterItemContent = { item ->
-            ClusteringMarkerProperties(zIndex = item.zIndex)
+            ClusteringMarkerProperties(zIndex = item.zIndex, contentDescription = markerDescription(item))
             StackedNodeChip(item)
         },
         onClusterManager = { clusterManager ->

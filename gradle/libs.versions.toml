@@ -78,7 +78,7 @@ jetbrains-adaptive = "1.4.0-alpha01"
 # cluster bubbles use DefaultClusterRenderer.showExactCount, which arrived with it.
 android-maps-utils = "8.0.0"
 maplibre-compose = "0.21.0"
-maps-compose = "9.0.1"
+maps-compose = "10.0.0"
 
 # ML Kit
 mlkit-barcode-scanning = "17.3.0"

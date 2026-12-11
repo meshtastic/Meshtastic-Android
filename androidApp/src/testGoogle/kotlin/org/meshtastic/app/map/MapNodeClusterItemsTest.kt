@@ -19,7 +19,6 @@ package org.meshtastic.app.map
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -59,12 +58,7 @@ class MapNodeClusterItemsTest {
 
         setContent {
             val filteredNodes = nodes.filter { cameraFrame >= 0 }
-            val items =
-                rememberNodeClusterItems(
-                    nodes = filteredNodes,
-                    myNodeNum = null,
-                    relativeTimeBucket = FIXED_TIME_BUCKET,
-                )
+            val items = rememberNodeClusterItems(nodes = filteredNodes, myNodeNum = null)
             SideEffect { observedLists += items }
         }
         waitForIdle()
@@ -83,14 +77,12 @@ class MapNodeClusterItemsTest {
     }
 
     @Test
-    fun `node changes and minute rollover refresh cluster items`() = runComposeUiTest {
+    fun `node changes refresh cluster items`() = runComposeUiTest {
         var nodes by mutableStateOf(testNodes(count = 1))
-        var relativeTimeBucket by mutableLongStateOf(FIXED_TIME_BUCKET)
         var latestItems: List<NodeClusterItem> = emptyList()
 
         setContent {
-            val items =
-                rememberNodeClusterItems(nodes = nodes, myNodeNum = null, relativeTimeBucket = relativeTimeBucket)
+            val items = rememberNodeClusterItems(nodes = nodes, myNodeNum = null)
             SideEffect { latestItems = items }
         }
         waitForIdle()
@@ -103,11 +95,7 @@ class MapNodeClusterItemsTest {
         waitForIdle()
         val changedNodeItems = latestItems
         assertNotSame(initialItems, changedNodeItems)
-        assertTrue(changedNodeItems.single().title.startsWith("NEW "))
-
-        runOnIdle { relativeTimeBucket += 1 }
-        waitForIdle()
-        assertNotSame(changedNodeItems, latestItems)
+        assertEquals("NEW", changedNodeItems.single().title)
     }
 
     @Test
@@ -117,7 +105,7 @@ class MapNodeClusterItemsTest {
         var latestItems: List<NodeClusterItem> = emptyList()
 
         setContent {
-            val items = rememberNodeClusterItems(nodes = nodes, myNodeNum = 2, relativeTimeBucket = FIXED_TIME_BUCKET)
+            val items = rememberNodeClusterItems(nodes = nodes, myNodeNum = 2)
             SideEffect { latestItems = items }
         }
         waitForIdle()
@@ -130,23 +118,23 @@ class MapNodeClusterItemsTest {
     }
 
     @Test
-    fun `relative time bucket advances at the next minute boundary`() = runTest {
-        val startSeconds = FIXED_TIME_BUCKET * 60 + 30
-        val observedBuckets = mutableListOf<Long>()
+    fun `minute tick advances at the next minute boundary`() = runTest {
+        val startSeconds = FIXED_MINUTE * 60 + 30
+        val observedTicks = mutableListOf<Long>()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
-            relativeTimeBuckets { startSeconds + testScheduler.currentTime / 1_000 }.take(2).toList(observedBuckets)
+            minuteTicks { startSeconds + testScheduler.currentTime / 1_000 }.take(2).toList(observedTicks)
         }
 
         runCurrent()
-        assertEquals(listOf(FIXED_TIME_BUCKET), observedBuckets)
+        assertEquals(listOf(FIXED_MINUTE), observedTicks)
 
         advanceTimeBy(29_999)
         runCurrent()
-        assertEquals(listOf(FIXED_TIME_BUCKET), observedBuckets)
+        assertEquals(listOf(FIXED_MINUTE), observedTicks)
 
         advanceTimeBy(1)
         runCurrent()
-        assertEquals(listOf(FIXED_TIME_BUCKET, FIXED_TIME_BUCKET + 1), observedBuckets)
+        assertEquals(listOf(FIXED_MINUTE, FIXED_MINUTE + 1), observedTicks)
     }
 
     private fun testNodes(count: Int): List<Node> = List(count) { index ->
@@ -175,6 +163,6 @@ class MapNodeClusterItemsTest {
     private companion object {
         const val NODE_COUNT = 2_000
         const val SIMULATED_CAMERA_FRAMES = 30
-        const val FIXED_TIME_BUCKET = 123L
+        const val FIXED_MINUTE = 123L
     }
 }
