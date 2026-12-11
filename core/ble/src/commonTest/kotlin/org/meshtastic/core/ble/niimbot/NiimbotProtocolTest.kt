@@ -253,6 +253,17 @@ class NiimbotProtocolTest {
         assertTrue(testScheduler.currentTime < 5_000, "gave up after ${testScheduler.currentTime} ms")
     }
 
+    // The B1's last reply to a print that worked, off the bench: 03 at byte 4 is not a fault, byte 6 is clear.
+    @Test
+    fun `a long print status without a fault reports its page and ends the print`() = runTest {
+        val printer =
+            ScriptedPrinter(ScriptedPrinter.statusData(2, 4)).apply { statusReply = "00016464031f00000003".unhex() }
+
+        NiimbotProtocol(printer).print(picture)
+
+        assertEquals("5555f30101f3aaaa", printer.sent.last { !it.startsWith("5555dc") })
+    }
+
     @Test
     fun `a connected printer that stops answering fails the print after a minute`() = runTest {
         val printer = ScriptedPrinter(ScriptedPrinter.statusData(2, 4)).apply { silentStatus = true }

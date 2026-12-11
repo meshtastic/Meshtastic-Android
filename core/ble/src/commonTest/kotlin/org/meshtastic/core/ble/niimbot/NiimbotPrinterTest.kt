@@ -106,6 +106,20 @@ class NiimbotPrinterTest {
         assertTrue("555501070001000000000007aaaa" in scripted.sent)
     }
 
+    // The sheet keeps one printer object and connects it to whichever printer is tapped.
+    @Test
+    fun `a printer connected to a B1 after a D110 prints the B1 way`() = runTest {
+        val scripted = ScriptedPrinter(statusData = null)
+        val printer =
+            NiimbotPrinter(FakeBleScanner(), FakeBleConnectionFactory(scriptedConnection(scripted)), backgroundScope)
+
+        printer.connect(FakeBleDevice("AA:BB:CC:DD:EE:01", name = "D110-H123456789"))
+        printer.connect(FakeBleDevice("AA:BB:CC:DD:EE:02", name = "B1-H123456789"))
+        printer.print(LabelBitmap(width = 384, height = 1))
+
+        assertTrue("555501070001000000000007aaaa" in scripted.sent)
+    }
+
     @Test
     fun `a negotiated link longer than 20 bytes carries each packet in writes up to that length`() = runTest {
         val scripted = ScriptedPrinter(ScriptedPrinter.statusData(3, 0))
