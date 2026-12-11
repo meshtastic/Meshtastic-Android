@@ -112,7 +112,7 @@ spotless = "8.12.0"
 sceneview = "4.79.0"
 vico = "3.4.0-next.2"
 kable = "0.46.1"
-mqttastic = "0.9.2"
+mqttastic = "0.10.0"
 # Desktop-only: speaks StatusNotifierItem over D-Bus so the Linux tray icon is clickable (MIT).
 dbus-java = "5.2.2"
 qrcode-kotlin = "4.5.0"
@@ -322,13 +322,11 @@ markdown-renderer-m3 = { module = "com.mikepenz:multiplatform-markdown-renderer-
 markdown-renderer-android = { module = "com.mikepenz:multiplatform-markdown-renderer-android", version.ref = "markdownRenderer" }
 
 kable-core = { module = "com.juul.kable:kable-core", version.ref = "kable" }
-# mqtt-client 0.4.0 split the monolith into a BOM + core + per-transport modules. The BOM pins the
-# versions, so core/transport stay versionless. Both transports are wired: transport-tcp (tcp://-/ssl://,
-# the default) and transport-ws (for user-entered ws://-/wss:// broker addresses).
-meshtastic-mqtt-client-bom = { module = "org.meshtastic:mqtt-client-bom", version.ref = "mqttastic" }
-meshtastic-mqtt-client-core = { module = "org.meshtastic:mqtt-client-core" }
-meshtastic-mqtt-client-transport-tcp = { module = "org.meshtastic:mqtt-client-transport-tcp" }
-meshtastic-mqtt-client-transport-ws = { module = "org.meshtastic:mqtt-client-transport-ws" }
+# One version.ref keeps core and both transports in step: transport-tcp (tcp://-/ssl://, the default)
+# and transport-ws (for user-entered ws://-/wss:// broker addresses).
+meshtastic-mqtt-client-core = { module = "org.meshtastic:mqtt-client-core", version.ref = "mqttastic" }
+meshtastic-mqtt-client-transport-tcp = { module = "org.meshtastic:mqtt-client-transport-tcp", version.ref = "mqttastic" }
+meshtastic-mqtt-client-transport-ws = { module = "org.meshtastic:mqtt-client-transport-ws", version.ref = "mqttastic" }
 
 okio = { module = "com.squareup.okio:okio", version.ref = "okio" }
 okio-fakefilesystem = { module = "com.squareup.okio:okio-fakefilesystem", version.ref = "okio" }
