@@ -47,7 +47,8 @@ class LabelRoundTest {
         }
     }
 
-    // Characterization: the cap's words sit in its lower 40 dots, where the chord is 260 dots, and each line is
+    // Characterization: the mark is 54 dots wide at 28 tall, centered in the cap, and the cap's words sit in its lower
+    // 40 dots, where the chord is 260 dots, and each line is
     // centered: WPG is 72 wide at 40, the long name 214 at 17 in a 222 chord, the node ID 86 at 16.
     @Test
     fun `a round name tag centers the short name over the QR and the long name and node ID under it`() {
@@ -60,6 +61,7 @@ class LabelRoundTest {
                 ops =
                 listOf(
                     LabelOp.Band(0, 0, 384, 52, "", size = 24, condensed = false),
+                    LabelOp.Mark(right = 219, bottom = 46, height = 28, white = true),
                     LabelOp.Band(0, 52, 384, 40, "HELLO MY NODE IS", size = 24, side = 62, condensed = false),
                     LabelOp.Qr(keyedQr.modules, x = 102, y = 146, dotsPerModule = 4),
                     LabelOp.Text("WPG", x = 156, yCenter = 118, size = 40),

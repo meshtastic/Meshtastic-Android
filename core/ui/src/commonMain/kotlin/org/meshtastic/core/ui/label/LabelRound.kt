@@ -28,6 +28,10 @@ private const val ROUND_MARGIN_DOTS = 10
 private const val ROUND_CAP_DOTS = 92
 private const val ROUND_BAND_ROW_DOTS = 40
 private const val ROUND_BAND_TEXT_SIZE = 24
+
+/** The mark rides in the cap over the band's words. */
+private const val ROUND_MARK_DOTS = 28
+private const val ROUND_MARK_TOP = 18
 private const val ROUND_MIN_TEXT_SIZE = 12
 private const val ROUND_TITLE_SIZE = 40
 private const val ROUND_TITLE_Y = 118
@@ -41,9 +45,9 @@ private const val ROUND_BOTTOM_SIZE = 16
 private const val ROUND_BOTTOM_Y = 366
 
 /**
- * What every round label shares: a black cap across the top of the circle with the band's words low in it, where the
- * circle is wide enough for them, and the QR in the middle. Each line of text is centered and fitted to the chord of
- * the circle at its height.
+ * What every round label shares: a black cap across the top of the circle with the mark and the band's words low in it,
+ * where the circle is wide enough for them, and the QR in the middle. Each line of text is centered and fitted to the
+ * chord of the circle at its height.
  */
 private class RoundBuilder(qr: FittedQr, bandText: String, val type: LabelTypesetter) {
     val ops = mutableListOf<LabelOp>()
@@ -55,6 +59,14 @@ private class RoundBuilder(qr: FittedQr, bandText: String, val type: LabelTypese
         val rowTop = ROUND_CAP_DOTS - ROUND_BAND_ROW_DOTS
         val room = room(rowTop + ROUND_BAND_ROW_DOTS / 2, ROUND_BAND_TEXT_SIZE)
         ops += LabelOp.Band(0, 0, width, rowTop, text = "", size = ROUND_BAND_TEXT_SIZE, condensed = false)
+        val markWidth = (MARK_UNITS_WIDE / MARK_UNITS_TALL * ROUND_MARK_DOTS).roundToInt()
+        ops +=
+            LabelOp.Mark(
+                right = (width + markWidth) / 2,
+                bottom = ROUND_MARK_TOP + ROUND_MARK_DOTS,
+                height = ROUND_MARK_DOTS,
+                white = true,
+            )
         ops +=
             LabelOp.Band(
                 x = 0,
