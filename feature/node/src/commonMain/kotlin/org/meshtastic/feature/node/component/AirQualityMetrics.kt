@@ -80,9 +80,9 @@ private fun buildAirQualityCards(
     isFahrenheit: Boolean,
 ): List<MetricGroup> = buildList {
     // Indexes lead, then CO₂, then the raw particulate readings. AQI is derived from PM2.5, so it shows only while
-    // that raw reading is present.
+    // that raw reading is present. Each index is its own group so the packing pairs AQI with VOC.
     aqiCard?.takeIf { metrics.pm25_standard != null }?.let { add(it.asGroup()) }
-    add(gasIndexCards)
+    gasIndexCards.forEach { add(it.asGroup()) }
     // The SCD4x CO₂ sensor also reports its own temperature/humidity (#5873) — surfaced here so a node can double as a
     // weather station without a separate BME sensor. All three come from that one sensor, so they share a column.
     // `?.` hides only genuinely-absent readings.

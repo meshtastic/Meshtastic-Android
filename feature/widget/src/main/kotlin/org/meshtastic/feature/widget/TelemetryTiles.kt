@@ -68,7 +68,7 @@ import org.meshtastic.core.resources.rainfall_1h
 import org.meshtastic.core.resources.soil_moisture
 import org.meshtastic.core.resources.soil_temperature
 import org.meshtastic.core.resources.temperature
-import org.meshtastic.core.resources.voc_index
+import org.meshtastic.core.resources.voc
 import org.meshtastic.core.resources.voltage
 import org.meshtastic.core.resources.weight
 import org.meshtastic.core.resources.widget_telemetry_dew
@@ -231,7 +231,7 @@ internal fun telemetryTile(reading: TelemetryReading, state: TelemetryWidgetStat
             val severity = index?.let { VocSeverity.fromIndex(it) }
             tile(
                 R.drawable.widget_ic_air,
-                Res.string.voc_index,
+                Res.string.voc,
                 index?.toString(),
                 detail = severity?.let { stringResource(it.labelRes) },
                 index = index?.let { TileIndex(it, IndexScale.Voc) },

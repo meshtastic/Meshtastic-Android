@@ -2468,6 +2468,8 @@ via_mqtt
 via_udp
 view_on_map
 view_release
+### VOC ###
+voc
 voc_elevated
 voc_high
 voc_index

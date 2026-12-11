@@ -2567,6 +2567,8 @@
     <string name="via_udp">via UDP</string>
     <string name="view_on_map">View on map</string>
     <string name="view_release">View Release</string>
+    <!-- VOC -->
+    <string name="voc">VOC</string>
     <string name="voc_elevated">Elevated</string>
     <string name="voc_high">High</string>
     <string name="voc_index">VOC Index</string>
