@@ -151,6 +151,14 @@ class TelemetryWidgetStateTest {
     }
 
     @Test
+    fun `the AQI lapses an hour after the newest reading, when the latest hour empties`() {
+        // EPA's NowCast needs a reading in the most recent hour; the newest here is a minute old.
+        assertEquals(NOW - 60 + 3_600, aqiLapse(pmHistory(), NOW))
+        // One reading is short of the 2 of 3 recent hours, so there is no AQI to lapse.
+        assertNull(aqiLapse(pmHistory().take(1), NOW))
+    }
+
+    @Test
     fun `the derived AQI is not stored with the last known readings`() {
         val node = telemetryNode(airQuality = sensirion)
         val state = showing(node, pmHistory())

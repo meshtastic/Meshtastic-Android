@@ -26,7 +26,9 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.dp
 import androidx.datastore.preferences.core.Preferences
 import androidx.glance.GlanceId
@@ -58,6 +60,7 @@ import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import androidx.glance.state.PreferencesGlanceStateDefinition
 import co.touchlab.kermit.Logger
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import org.jetbrains.compose.resources.stringResource
@@ -109,6 +112,16 @@ class TelemetryWidget : GlanceAppWidget() {
             val historyLoaded = logged.first == nodeNum
             val history = if (historyLoaded) logged.second else emptyList()
             val seen = prefs.readingSet(TELEMETRY_SEEN_KEY)
+            // Composition holds no clock: [now] moves when the AQI lapses, so a live session swaps its tiles too.
+            var now by remember { mutableLongStateOf(nowSeconds) }
+            val lapseAt = remember(history, now) { aqiLapse(history, now) }
+            LaunchedEffect(lapseAt) {
+                scheduleAqiLapseRefresh(context, appWidgetId, lapseAt)
+                if (lapseAt != null) {
+                    delay((lapseAt - nowSeconds).coerceAtLeast(0) * MILLIS_PER_SECOND)
+                    now = nowSeconds
+                }
+            }
             val state =
                 telemetryWidgetState(
                     nodeNum = nodeNum,
@@ -117,6 +130,7 @@ class TelemetryWidget : GlanceAppWidget() {
                     inputs = inputs,
                     history = history,
                     lastKnown = prefs.lastKnownTelemetry(),
+                    now = now,
                     showRaw = prefs[TELEMETRY_RAW_KEY] ?: false,
                 )
             val node = nodeNum?.let { inputs.nodes[it] }
@@ -274,3 +288,5 @@ internal fun createMockTelemetryState(now: Long = nowSeconds) = TelemetryWidgetS
     units = MeasurementSystem.METRIC,
     isFahrenheit = false,
 )
+
+private const val MILLIS_PER_SECOND = 1000L

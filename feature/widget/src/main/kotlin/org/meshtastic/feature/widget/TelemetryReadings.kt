@@ -62,6 +62,24 @@ internal fun nowCastAqi(history: List<Telemetry>, now: Long): Int? {
     return AirQualityIndex.computeNowCastPm25(readings, now)?.let(AirQualityIndex::pm25ToAqi)
 }
 
+/**
+ * When the AQI [nowCastAqi] shows at [now] stops meeting EPA's minimum-data rule if no new reading arrives, or null
+ * when there is no AQI to lapse. The rule buckets readings by whole hours before `now`, so it can only flip as some
+ * reading ages past an hour boundary.
+ */
+internal fun aqiLapse(history: List<Telemetry>, now: Long): Long? {
+    if (nowCastAqi(history, now) == null) return null
+    return history
+        .filter { it.air_quality_metrics?.pm25_standard != null }
+        .flatMap { row -> (1..NOWCAST_RECENT_HOURS).map { row.time.toLong() + it * SECONDS_PER_HOUR } }
+        .filter { it > now }
+        .sorted()
+        .firstOrNull { nowCastAqi(history, it) == null }
+}
+
+private const val NOWCAST_RECENT_HOURS = 3
+private const val SECONDS_PER_HOUR = 3600L
+
 /** Every reading any of [history]'s rows carries, so a reading the node has stopped sending keeps its tile. */
 internal fun everReported(history: List<Telemetry>): Set<TelemetryReading> = history
     .flatMap { row ->

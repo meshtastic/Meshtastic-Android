@@ -18,6 +18,7 @@ package org.meshtastic.feature.widget
 
 import android.annotation.SuppressLint
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
@@ -36,6 +37,7 @@ import androidx.glance.background
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.Column
+import androidx.glance.layout.ContentScale
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxHeight
@@ -213,9 +215,23 @@ private fun TileView(tile: TelemetryTile, compact: Boolean, modifier: GlanceModi
                     tile.detail?.let { SecondaryText(it) }
                 }
             }
+            tile.index
+                ?.takeIf { !compact }
+                ?.let { index ->
+                    val bar = remember(index) { indexBarBitmap(index.scale, index.value) }
+                    Spacer(GlanceModifier.height(2.dp))
+                    Image(
+                        provider = ImageProvider(bar),
+                        contentDescription = null,
+                        modifier = GlanceModifier.fillMaxWidth().height(INDEX_BAR_HEIGHT),
+                        contentScale = ContentScale.Fit,
+                    )
+                }
         }
     }
 }
+
+private val INDEX_BAR_HEIGHT = 8.dp
 
 @Composable
 private fun SecondaryText(text: String) {

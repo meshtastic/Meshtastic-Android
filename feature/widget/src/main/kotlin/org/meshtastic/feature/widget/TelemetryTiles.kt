@@ -75,6 +75,7 @@ import org.meshtastic.core.resources.widget_telemetry_dew
 import org.meshtastic.core.resources.widget_telemetry_gust
 import org.meshtastic.core.resources.wind
 import org.meshtastic.core.ui.component.Co2Severity
+import org.meshtastic.core.ui.component.IndexScale
 import org.meshtastic.core.ui.component.PmAqiSeverity
 import org.meshtastic.core.ui.component.VocSeverity
 import org.meshtastic.core.ui.component.getIaq
@@ -153,7 +154,7 @@ internal fun telemetryTile(reading: TelemetryReading, state: TelemetryWidgetStat
                 Res.string.iaq,
                 iaq?.toString(),
                 detail = level?.let { stringResource(it.label) },
-                band = level?.color,
+                index = iaq?.let { TileIndex(it, IndexScale.Iaq) },
             )
         }
 
@@ -221,8 +222,7 @@ internal fun telemetryTile(reading: TelemetryReading, state: TelemetryWidgetStat
                 Res.string.aqi,
                 aqi?.toString(),
                 detail = severity?.let { stringResource(it.labelRes) },
-                band = severity?.tones?.light,
-                bandNight = severity?.tones?.dark,
+                index = aqi?.let { TileIndex(it, IndexScale.Aqi) },
             )
         }
 
@@ -234,8 +234,7 @@ internal fun telemetryTile(reading: TelemetryReading, state: TelemetryWidgetStat
                 Res.string.voc_index,
                 index?.toString(),
                 detail = severity?.let { stringResource(it.labelRes) },
-                band = severity?.tones?.light,
-                bandNight = severity?.tones?.dark,
+                index = index?.let { TileIndex(it, IndexScale.Voc) },
             )
         }
 
@@ -283,6 +282,7 @@ private fun tile(
     detail: String? = null,
     band: Color? = null,
     bandNight: Color? = null,
+    index: TileIndex? = null,
 ) = TelemetryTile(
     icon = icon,
     label = stringResource(label),
@@ -290,6 +290,7 @@ private fun tile(
     detail = detail,
     band = band,
     bandNight = bandNight,
+    index = index,
 )
 
 private val CHANNEL_NAMES =
@@ -369,4 +370,8 @@ internal data class TelemetryTile(
     val detail: String? = null,
     val band: Color? = null,
     val bandNight: Color? = null,
+    val index: TileIndex? = null,
 )
+
+/** [value] on [scale], drawn as a gradient bar under the tile's line. */
+internal data class TileIndex(val value: Int, val scale: IndexScale)
