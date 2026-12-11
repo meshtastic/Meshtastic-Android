@@ -125,13 +125,7 @@ Extending the journey past cold start needs the harness to connect to a node, th
 
 `core:data`'s JVM tests drive the [meshtastic-sdk](https://github.com/meshtastic/meshtastic-sdk) session the app runs on every link. They replay the two-stage PhoneAPI handshake and use a loopback TCP peer to check the session stream, the Room snapshot, the NodeDB refresh and stale-session rejection. `SdkTcpRoomTest` can run its snapshot test against a real radio: set `MESHTASTIC_SDK_TCP_HOST` (and `MESHTASTIC_SDK_TCP_PORT`, 4403 by default) and add `--rerun --no-build-cache` so Gradle does not replay a cached result.
 
-To build against a local SDK checkout instead of the published artifacts, pass `-PmeshtasticSdkCheckout`; `settings.gradle.kts` then substitutes the checkout's modules for the `org.meshtastic:sdk-*` dependencies:
-
-```shell
-./gradlew :core:data:jvmTest :androidApp:assembleFdroidDebug \
-  -PmeshtasticSdkCheckout=/absolute/path/to/meshtastic-sdk \
-  -Dorg.gradle.isolated-projects=false --no-configuration-cache
-```
+To build against unreleased SDK code, dispatch the SDK's [`snapshot.yml`](https://github.com/meshtastic/meshtastic-sdk/blob/main/.github/workflows/snapshot.yml) on its branch and set `meshtastic-sdk` in `gradle/libs.versions.toml` to the `-SNAPSHOT` version it publishes; the build already reads Central's snapshot repository.
 
 ## Test organization
 
