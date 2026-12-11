@@ -54,6 +54,7 @@ advanced_title
 ### AIR ###
 air_quality
 air_quality_icon
+air_quality_index_aqi
 air_quality_metrics_log
 air_util_definition
 air_utilization

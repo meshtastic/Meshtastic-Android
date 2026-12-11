@@ -35,10 +35,16 @@ import kotlin.math.roundToInt
  */
 @Stable
 @Suppress("MagicNumber")
-enum class VocSeverity(@Stable val tones: AqiSeverityColors.Tones, @Stable val labelRes: StringResource) {
-    NORMAL(AqiSeverityColors.Good, Res.string.voc_normal),
-    ELEVATED(AqiSeverityColors.Moderate, Res.string.voc_elevated),
-    HIGH(AqiSeverityColors.Unhealthy, Res.string.voc_high),
+enum class VocSeverity(
+    @Stable val tones: AqiSeverityColors.Tones,
+    @Stable val labelRes: StringResource,
+    val range: IntRange,
+    /** Swatch and index bar color; text uses [tones]. */
+    val fill: Color,
+) {
+    NORMAL(AqiSeverityColors.Good, Res.string.voc_normal, 0..150, Color(0xFF00E400)),
+    ELEVATED(AqiSeverityColors.Moderate, Res.string.voc_elevated, 151..300, Color(0xFFFFFF00)),
+    HIGH(AqiSeverityColors.Unhealthy, Res.string.voc_high, 301..Int.MAX_VALUE, Color(0xFFFF0000)),
     ;
 
     fun colorFor(darkTheme: Boolean): Color = if (darkTheme) tones.dark else tones.light
@@ -54,8 +60,8 @@ enum class VocSeverity(@Stable val tones: AqiSeverityColors.Tones, @Stable val l
 
         /** The band for a [displayIndex] value, so the number shown and its band never disagree at an edge. */
         fun fromIndex(index: Int): VocSeverity = when {
-            index <= 150 -> NORMAL
-            index <= 300 -> ELEVATED
+            index <= NORMAL.range.last -> NORMAL
+            index <= ELEVATED.range.last -> ELEVATED
             else -> HIGH
         }
     }

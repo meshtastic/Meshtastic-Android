@@ -75,6 +75,7 @@
     <!-- AIR -->
     <string name="air_quality">Air Quality</string>
     <string name="air_quality_icon">Air quality icon</string>
+    <string name="air_quality_index_aqi">Air Quality Index (AQI)</string>
     <string name="air_quality_metrics_log">Air Quality Metrics Log</string>
     <string name="air_util_definition">Percent of airtime for transmission used within the last hour.</string>
     <string name="air_utilization">AirUtil</string>

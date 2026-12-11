@@ -43,6 +43,7 @@ import org.meshtastic.core.resources.pm_status_unknown_flags
 import org.meshtastic.core.resources.ppm
 import org.meshtastic.core.resources.voc_index
 import org.meshtastic.core.ui.component.Co2Severity
+import org.meshtastic.core.ui.component.IndexScale
 import org.meshtastic.core.ui.component.PmAqiSeverity
 import org.meshtastic.core.ui.component.VocSeverity
 import org.meshtastic.core.ui.icon.AirQuality
@@ -50,6 +51,7 @@ import org.meshtastic.core.ui.icon.Humidity
 import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.core.ui.icon.Temperature
 import org.meshtastic.feature.node.metrics.PmStatusFault
+import org.meshtastic.feature.node.model.IndexReading
 import org.meshtastic.feature.node.model.MetricInfo
 import org.meshtastic.feature.node.model.VectorMetricInfo
 import org.meshtastic.proto.AirQualityMetrics
@@ -67,9 +69,8 @@ private fun nowCastAqi(pm25History: List<Telemetry>): Pair<Int, PmAqiSeverity>? 
 
 private fun buildAirQualityCards(
     metrics: AirQualityMetrics,
-    aqiText: String?,
-    vocText: String?,
-    noxText: String?,
+    aqiCard: MetricInfo?,
+    gasIndexCards: MetricGroup,
     statusValues: List<String>,
     ugm3: String,
     ppmUnit: String,
@@ -80,13 +81,8 @@ private fun buildAirQualityCards(
 ): List<MetricGroup> = buildList {
     // Indexes lead, then CO₂, then the raw particulate readings. AQI is derived from PM2.5, so it shows only while
     // that raw reading is present.
-    aqiText?.takeIf { metrics.pm25_standard != null }?.let { add(VectorMetricInfo(Res.string.aqi, it, icon).asGroup()) }
-    add(
-        listOfNotNull(
-            vocText?.let { VectorMetricInfo(Res.string.voc_index, it, icon) },
-            noxText?.let { VectorMetricInfo(Res.string.nox_index, it, icon) },
-        ),
-    )
+    aqiCard?.takeIf { metrics.pm25_standard != null }?.let { add(it.asGroup()) }
+    add(gasIndexCards)
     // The SCD4x CO₂ sensor also reports its own temperature/humidity (#5873) — surfaced here so a node can double as a
     // weather station without a separate BME sensor. All three come from that one sensor, so they share a column.
     // `?.` hides only genuinely-absent readings.
@@ -164,29 +160,35 @@ internal fun AirQualityInfoCards(
 
     val aqi = nowCastAqi(pm25History)
     // The category name always accompanies the value, so the AQI card never relies on color alone.
-    val aqiText = aqi?.let { (value, severity) ->
-        stringResource(Res.string.aqi_value_with_severity, value, stringResource(severity.labelRes))
+    val icon = MeshtasticIcons.AirQuality
+    val aqiCard = aqi?.let { (value, severity) ->
+        val text = stringResource(Res.string.aqi_value_with_severity, value, stringResource(severity.labelRes))
+        VectorMetricInfo(Res.string.aqi, text, icon, index = IndexReading(value, IndexScale.Aqi))
     }
     val vocIndex = VocSeverity.displayIndex(metrics.pm_voc_idx)
     val vocSeverity = vocIndex?.let(VocSeverity::fromIndex)
-    val vocText =
+    val vocCard =
         if (vocIndex != null && vocSeverity != null) {
-            stringResource(Res.string.aqi_value_with_severity, vocIndex, stringResource(vocSeverity.labelRes))
+            val text =
+                stringResource(Res.string.aqi_value_with_severity, vocIndex, stringResource(vocSeverity.labelRes))
+            VectorMetricInfo(Res.string.voc_index, text, icon, index = IndexReading(vocIndex, IndexScale.Voc))
         } else {
             null
         }
-    val noxText = VocSeverity.displayIndex(metrics.pm_nox_idx)?.toString()
+    val noxCard =
+        VocSeverity.displayIndex(metrics.pm_nox_idx)?.let {
+            VectorMetricInfo(Res.string.nox_index, it.toString(), icon)
+        }
+    val gasIndexCards = listOfNotNull(vocCard, noxCard)
     val status = pmStatusValues(metrics.pm_status_flags)
     val statusValues = status.keys.toList()
-    val icon = MeshtasticIcons.AirQuality
     val tempIcon = MeshtasticIcons.Temperature
     val humidityIcon = MeshtasticIcons.Humidity
     val cards =
         remember(
             metrics,
-            aqiText,
-            vocText,
-            noxText,
+            aqiCard,
+            gasIndexCards,
             statusValues,
             ugm3,
             ppmUnit,
@@ -197,9 +199,8 @@ internal fun AirQualityInfoCards(
         ) {
             buildAirQualityCards(
                 metrics,
-                aqiText,
-                vocText,
-                noxText,
+                aqiCard,
+                gasIndexCards,
                 statusValues,
                 ugm3,
                 ppmUnit,
