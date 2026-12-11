@@ -55,6 +55,7 @@ import org.meshtastic.core.resources.uv_lux
 import org.meshtastic.core.resources.voltage
 import org.meshtastic.core.resources.weight
 import org.meshtastic.core.resources.wind
+import org.meshtastic.core.ui.component.IndexScale
 import org.meshtastic.core.ui.component.getIaq
 import org.meshtastic.core.ui.icon.AirQuality
 import org.meshtastic.core.ui.icon.Altitude
@@ -71,6 +72,7 @@ import org.meshtastic.core.ui.icon.Voltage
 import org.meshtastic.core.ui.icon.Weight
 import org.meshtastic.core.ui.icon.WindDirection
 import org.meshtastic.feature.node.model.DrawableMetricInfo
+import org.meshtastic.feature.node.model.IndexReading
 import org.meshtastic.feature.node.model.VectorMetricInfo
 
 /**
@@ -85,6 +87,22 @@ import org.meshtastic.feature.node.model.VectorMetricInfo
 internal fun EnvironmentMetrics(node: Node, displayUnits: MeasurementSystem, isFahrenheit: Boolean = false) {
     val groups: List<MetricGroup> = buildList {
         with(node.environmentMetrics) {
+            iaq?.takeUnless { it == Int.MIN_VALUE }
+                ?.let { i ->
+                    // The band name always accompanies the value, so the tile never relies on color alone.
+                    val value =
+                        getIaq(i)?.let {
+                            stringResource(Res.string.aqi_value_with_severity, i, stringResource(it.label))
+                        } ?: i.toString()
+                    val card =
+                        VectorMetricInfo(
+                            label = Res.string.iaq,
+                            value = value,
+                            icon = MeshtasticIcons.AirQuality,
+                            index = IndexReading(i, IndexScale.Iaq),
+                        )
+                    add(card.asGroup())
+                }
             val temperatureCard =
                 temperature
                     ?.takeUnless { it.isNaN() }
@@ -157,17 +175,6 @@ internal fun EnvironmentMetrics(node: Node, displayUnits: MeasurementSystem, isF
                     },
                 ),
             )
-            iaq?.takeUnless { it == Int.MIN_VALUE }
-                ?.let { i ->
-                    // The band name always accompanies the value, so the tile never relies on color alone.
-                    val value =
-                        getIaq(i)?.let {
-                            stringResource(Res.string.aqi_value_with_severity, i, stringResource(it.label))
-                        } ?: i.toString()
-                    val card =
-                        VectorMetricInfo(label = Res.string.iaq, value = value, icon = MeshtasticIcons.AirQuality)
-                    add(card.asGroup())
-                }
             distance?.let { d ->
                 add(
                     VectorMetricInfo(

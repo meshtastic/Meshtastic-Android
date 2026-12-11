@@ -267,6 +267,8 @@ fun AirQualityInfoCardsPreview() {
                     wb.co2 = 640
                     wb.co2_temperature = 22.1f
                     wb.co2_humidity = 44f
+                    wb.pm_voc_idx = 182f
+                    wb.pm_nox_idx = 3f
                 }
                 .build(),
         )

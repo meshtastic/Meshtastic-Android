@@ -54,6 +54,7 @@ advanced_title
 ### AIR ###
 air_quality
 air_quality_icon
+air_quality_index_aqi
 air_quality_metrics_log
 air_util_definition
 air_utilization
@@ -1732,6 +1733,7 @@ notifications_on_message_receipt
 notifications_turn_on
 notifications_turn_on_summary
 now
+nox_index
 ### OFFLINE ###
 offline_maps
 offline_maps_empty
@@ -2466,6 +2468,12 @@ via_mqtt
 via_udp
 view_on_map
 view_release
+### VOC ###
+voc
+voc_elevated
+voc_high
+voc_index
+voc_normal
 voltage
 warning
 water_ph
@@ -2522,6 +2530,8 @@ widget_telemetry_no_nodes_title
 widget_telemetry_no_readings
 widget_telemetry_not_found
 widget_telemetry_page
+widget_telemetry_raw_readings
+widget_telemetry_raw_readings_hint
 widget_telemetry_readings_hint
 widget_telemetry_stale
 widget_telemetry_title

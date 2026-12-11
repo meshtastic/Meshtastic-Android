@@ -42,6 +42,7 @@ import org.meshtastic.core.repository.MeshLogRepository
 import org.meshtastic.core.repository.NodeRepository
 import org.meshtastic.core.repository.TracerouteResponseProvider
 import org.meshtastic.core.repository.TracerouteSnapshotRepository
+import org.meshtastic.core.testing.FakeUiPrefs
 import org.meshtastic.feature.node.detail.NodeDetailUiState
 import org.meshtastic.feature.node.detail.NodeRequestActions
 import org.meshtastic.feature.node.domain.usecase.GetNodeDetailsUseCase
@@ -106,6 +107,7 @@ class MetricsViewModelTest {
         alertManager = alertManager,
         getNodeDetailsUseCase = getNodeDetailsUseCase,
         fileService = fileService,
+        uiPrefs = FakeUiPrefs(),
     )
 
     @AfterTest

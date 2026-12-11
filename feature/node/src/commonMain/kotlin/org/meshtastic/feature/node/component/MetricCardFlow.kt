@@ -21,15 +21,25 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.metric_channel_label
+import org.meshtastic.core.resources.show_iaq_legend
+import org.meshtastic.core.ui.component.IndexBar
+import org.meshtastic.core.ui.component.IndexLegendDialog
 import org.meshtastic.feature.node.model.DrawableMetricInfo
 import org.meshtastic.feature.node.model.MetricInfo
 import org.meshtastic.feature.node.model.VectorMetricInfo
@@ -92,7 +102,10 @@ internal fun MetricCardFlow(
         groups.packed().forEach { group ->
             // IntrinsicSize.Max + fillMaxWidth keeps every card in a column the same width as the column's widest.
             Column(modifier = Modifier.width(IntrinsicSize.Max), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                group.forEach { metric -> MetricCard(metric = metric, valueColor = valueColor(metric)) }
+                // Keyed by label so a card's open legend stays with its metric when others come and go.
+                group.forEach { metric ->
+                    key(metric.label) { MetricCard(metric = metric, valueColor = valueColor(metric)) }
+                }
             }
         }
     }
@@ -108,6 +121,8 @@ private fun MetricCard(metric: MetricInfo, valueColor: Color?) {
             }
             ?: stringResource(metric.label)
     val resolvedValueColor = valueColor ?: MaterialTheme.colorScheme.onSurface
+    val index = metric.index
+    var isLegendOpen by rememberSaveable { mutableStateOf(false) }
     when (metric) {
         is VectorMetricInfo ->
             InfoCard(
@@ -117,6 +132,18 @@ private fun MetricCard(metric: MetricInfo, valueColor: Color?) {
                 rotateIcon = metric.rotateIcon,
                 modifier = cardModifier,
                 valueColor = resolvedValueColor,
+                onClickLabel = index?.let { stringResource(Res.string.show_iaq_legend) },
+                onClick = { if (index != null) isLegendOpen = true },
+                footer =
+                index?.let {
+                    {
+                        IndexBar(
+                            it.value,
+                            it.scale,
+                            Modifier.widthIn(min = INDEX_BAR_MIN_WIDTH).padding(top = 4.dp),
+                        )
+                    }
+                },
             )
 
         is DrawableMetricInfo ->
@@ -129,4 +156,7 @@ private fun MetricCard(metric: MetricInfo, valueColor: Color?) {
                 valueColor = resolvedValueColor,
             )
     }
+    if (index != null && isLegendOpen) IndexLegendDialog(index.scale, onDismiss = { isLegendOpen = false })
 }
+
+private val INDEX_BAR_MIN_WIDTH = 96.dp

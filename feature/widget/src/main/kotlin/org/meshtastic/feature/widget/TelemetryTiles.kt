@@ -26,6 +26,7 @@ import org.meshtastic.core.common.util.MetricFormatter
 import org.meshtastic.core.common.util.NumberFormatter
 import org.meshtastic.core.model.util.UnitConversions.toTempString
 import org.meshtastic.core.resources.Res
+import org.meshtastic.core.resources.aqi
 import org.meshtastic.core.resources.cardinal_e
 import org.meshtastic.core.resources.cardinal_n
 import org.meshtastic.core.resources.cardinal_ne
@@ -67,12 +68,16 @@ import org.meshtastic.core.resources.rainfall_1h
 import org.meshtastic.core.resources.soil_moisture
 import org.meshtastic.core.resources.soil_temperature
 import org.meshtastic.core.resources.temperature
+import org.meshtastic.core.resources.voc
 import org.meshtastic.core.resources.voltage
 import org.meshtastic.core.resources.weight
 import org.meshtastic.core.resources.widget_telemetry_dew
 import org.meshtastic.core.resources.widget_telemetry_gust
 import org.meshtastic.core.resources.wind
 import org.meshtastic.core.ui.component.Co2Severity
+import org.meshtastic.core.ui.component.IndexScale
+import org.meshtastic.core.ui.component.PmAqiSeverity
+import org.meshtastic.core.ui.component.VocSeverity
 import org.meshtastic.core.ui.component.getIaq
 
 /** Shown in place of a value the node has stopped sending; the same mark the app uses for a missing temperature. */
@@ -149,7 +154,7 @@ internal fun telemetryTile(reading: TelemetryReading, state: TelemetryWidgetStat
                 Res.string.iaq,
                 iaq?.toString(),
                 detail = level?.let { stringResource(it.label) },
-                band = level?.color,
+                index = iaq?.let { TileIndex(it, IndexScale.Iaq) },
             )
         }
 
@@ -209,6 +214,30 @@ internal fun telemetryTile(reading: TelemetryReading, state: TelemetryWidgetStat
                 env?.weight.finite()?.let { MetricFormatter.weight(it, imperial) },
             )
 
+        TelemetryReading.Aqi -> {
+            val aqi = snapshot.aqi
+            val severity = aqi?.let { PmAqiSeverity.fromAqi(it) }
+            tile(
+                R.drawable.widget_ic_air,
+                Res.string.aqi,
+                aqi?.toString(),
+                detail = severity?.let { stringResource(it.labelRes) },
+                index = aqi?.let { TileIndex(it, IndexScale.Aqi) },
+            )
+        }
+
+        TelemetryReading.Voc -> {
+            val index = VocSeverity.displayIndex(aq?.pm_voc_idx)
+            val severity = index?.let { VocSeverity.fromIndex(it) }
+            tile(
+                R.drawable.widget_ic_air,
+                Res.string.voc,
+                index?.toString(),
+                detail = severity?.let { stringResource(it.labelRes) },
+                index = index?.let { TileIndex(it, IndexScale.Voc) },
+            )
+        }
+
         TelemetryReading.Pm1 -> tile(R.drawable.widget_ic_air, Res.string.pm1_0, aq?.pm10_standard?.let { "$it $ugm3" })
 
         TelemetryReading.Pm25 ->
@@ -252,7 +281,17 @@ private fun tile(
     value: String?,
     detail: String? = null,
     band: Color? = null,
-) = TelemetryTile(icon = icon, label = stringResource(label), value = value, detail = detail, band = band)
+    bandNight: Color? = null,
+    index: TileIndex? = null,
+) = TelemetryTile(
+    icon = icon,
+    label = stringResource(label),
+    value = value,
+    detail = detail,
+    band = band,
+    bandNight = bandNight,
+    index = index,
+)
 
 private val CHANNEL_NAMES =
     listOf(
@@ -321,7 +360,8 @@ internal fun splitUnit(value: String): Pair<String, String?> {
 
 /**
  * One tile as the widget draws it. [value] is null for a reading the node has stopped sending, which shows a dash.
- * [detail] is the tile's own second line, with a dot in [band] when the line names a band.
+ * [detail] is the tile's own second line, with a dot in [band] when the line names a band, or [bandNight] in a dark
+ * theme when the band has its own dark tone.
  */
 internal data class TelemetryTile(
     @DrawableRes val icon: Int,
@@ -329,4 +369,9 @@ internal data class TelemetryTile(
     val value: String?,
     val detail: String? = null,
     val band: Color? = null,
+    val bandNight: Color? = null,
+    val index: TileIndex? = null,
 )
+
+/** [value] on [scale], drawn as a gradient bar under the tile's line. */
+internal data class TileIndex(val value: Int, val scale: IndexScale)

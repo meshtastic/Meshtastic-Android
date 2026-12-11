@@ -17,6 +17,8 @@ Documentation for using the Meshtastic Android, Desktop and web app.
 Keep the last 5–8 entries and archive older ones by removing them.
 -->
 
+**December 2026** — [Node Metrics](user/node-metrics) — VOC and NOx index readings from Sensirion sensors show as cards and chart series, and the AQI, VOC and IAQ tiles draw the value on a gradient bar.
+
 **November 2026** — [Nodes](user/nodes) — **Share Contact** and **Share Channels** can print a name tag or a channel label on a Niimbot D110 label printer.
 
 **November 2026** — [Home Screen Widget](user/widget) — A Telemetry widget shows one node's environment, air quality and power readings as tiles.

@@ -78,6 +78,8 @@ import org.meshtastic.core.resources.widget_telemetry_change_node
 import org.meshtastic.core.resources.widget_telemetry_choose
 import org.meshtastic.core.resources.widget_telemetry_no_nodes_hint
 import org.meshtastic.core.resources.widget_telemetry_no_nodes_title
+import org.meshtastic.core.resources.widget_telemetry_raw_readings
+import org.meshtastic.core.resources.widget_telemetry_raw_readings_hint
 import org.meshtastic.core.resources.widget_telemetry_readings_hint
 import org.meshtastic.core.resources.widget_telemetry_title
 import org.meshtastic.core.ui.component.EmptyState
@@ -141,7 +143,7 @@ class TelemetryConfigActivity : ComponentActivity() {
                         TelemetryConfigScreen(
                             it,
                             dataSource,
-                            onSave = { node, hidden -> save(appWidgetId, node, hidden) },
+                            onSave = { node, hidden, showRaw -> save(appWidgetId, node, hidden, showRaw) },
                         )
                     }
                 }
@@ -167,15 +169,16 @@ class TelemetryConfigActivity : ComponentActivity() {
             initialNode = current ?: defaultTelemetryNode(inputs.nodes.values, inputs.ourNodeNum),
             initialHidden = if (current != null) prefs.readingSet(TELEMETRY_HIDDEN_KEY) else emptySet(),
             seen = if (current != null) prefs.readingSet(TELEMETRY_SEEN_KEY) else emptySet(),
+            initialShowRaw = current != null && prefs[TELEMETRY_RAW_KEY] == true,
         )
     }
 
-    private fun save(appWidgetId: Int, nodeNum: Int, hidden: Set<TelemetryReading>) {
+    private fun save(appWidgetId: Int, nodeNum: Int, hidden: Set<TelemetryReading>, showRaw: Boolean) {
         lifecycleScope.launch {
             try {
                 val glanceId = GlanceAppWidgetManager(this@TelemetryConfigActivity).getGlanceIdBy(appWidgetId)
                 updateAppWidgetState(this@TelemetryConfigActivity, glanceId) {
-                    it.storeTelemetrySettings(nodeNum, hidden)
+                    it.storeTelemetrySettings(nodeNum, hidden, showRaw)
                 }
                 TelemetryWidget().update(this@TelemetryConfigActivity, glanceId)
                 setResult(RESULT_OK, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId))
@@ -193,17 +196,19 @@ internal data class TelemetrySetup(
     val initialHidden: Set<TelemetryReading>,
     /** What the instance has seen its node report, so a reading it shows with a dash can be hidden too. */
     val seen: Set<TelemetryReading>,
+    val initialShowRaw: Boolean = false,
 )
 
 @Composable
 internal fun TelemetryConfigScreen(
     setup: TelemetrySetup,
     dataSource: TelemetryWidgetDataSource,
-    onSave: (nodeNum: Int, hidden: Set<TelemetryReading>) -> Unit,
+    onSave: (nodeNum: Int, hidden: Set<TelemetryReading>, showRaw: Boolean) -> Unit,
 ) {
     var nodeNum by rememberSaveable { mutableStateOf(setup.initialNode?.num) }
     var picking by rememberSaveable { mutableStateOf(false) }
     var hiddenIds by rememberSaveable { mutableStateOf(setup.initialHidden.map { it.id }.toSet()) }
+    var showRaw by rememberSaveable { mutableStateOf(setup.initialShowRaw) }
     val node = nodeNum?.let { setup.inputs.nodes[it] }
     Scaffold(topBar = { TopAppBar(title = { Text(stringResource(Res.string.widget_telemetry_title)) }) }) { padding ->
         Column(modifier = Modifier.fillMaxSize().padding(padding)) {
@@ -212,7 +217,10 @@ internal fun TelemetryConfigScreen(
                     nodes = setup.inputs.nodes.values,
                     ourNodeNum = setup.inputs.ourNodeNum,
                     onPick = { picked ->
-                        if (picked.num != nodeNum) hiddenIds = emptySet()
+                        if (picked.num != nodeNum) {
+                            hiddenIds = emptySet()
+                            showRaw = false
+                        }
                         nodeNum = picked.num
                         picking = false
                     },
@@ -226,6 +234,8 @@ internal fun TelemetryConfigScreen(
                         if (node.num == setup.initialNode?.num) setup.seen else emptySet(),
                         setup.inputs,
                         history,
+                        // Every reading is listed, so one behind an index can still be hidden for when raw shows.
+                        showRaw = true,
                     )
                         as? TelemetryWidgetState.Showing
                 ListItem(
@@ -241,14 +251,18 @@ internal fun TelemetryConfigScreen(
                     stringResource(Res.string.widget_telemetry_readings_hint),
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                 )
+                if (state != null && state.readings.any { state.snapshot.isBehindIndex(it) }) {
+                    RawReadingsSwitch(checked = showRaw, onCheckedChange = { showRaw = it })
+                }
                 ReadingList(
                     state = state,
+                    showRaw = showRaw,
                     hiddenIds = hiddenIds,
                     onToggle = { id, shown -> hiddenIds = if (shown) hiddenIds - id else hiddenIds + id },
                     modifier = Modifier.weight(1f),
                 )
                 Button(
-                    onClick = { onSave(node.num, hiddenIds.mapNotNull(TelemetryReading::fromId).toSet()) },
+                    onClick = { onSave(node.num, hiddenIds.mapNotNull(TelemetryReading::fromId).toSet(), showRaw) },
                     modifier = Modifier.fillMaxWidth().padding(16.dp),
                 ) {
                     Text(stringResource(Res.string.save))
@@ -258,10 +272,27 @@ internal fun TelemetryConfigScreen(
     }
 }
 
-/** Every reading the node has reported, each with a switch; off hides it from the widget. */
+/** Shows the raw readings an index stands for, which the widget otherwise leaves out while the index shows. */
+@Composable
+private fun RawReadingsSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    ListItem(
+        modifier = Modifier.toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange),
+        content = { Text(stringResource(Res.string.widget_telemetry_raw_readings)) },
+        supportingContent = { Text(stringResource(Res.string.widget_telemetry_raw_readings_hint)) },
+        trailingContent = {
+            Switch(checked = checked, onCheckedChange = null, modifier = Modifier.minimumInteractiveComponentSize())
+        },
+    )
+}
+
+/**
+ * Every reading the node has reported, each with a switch; off hides it from the widget. A reading an index stands for
+ * is disabled while raw readings are off, since the widget leaves it out either way.
+ */
 @Composable
 private fun ReadingList(
     state: TelemetryWidgetState.Showing?,
+    showRaw: Boolean,
     hiddenIds: Set<String>,
     onToggle: (id: String, shown: Boolean) -> Unit,
     modifier: Modifier = Modifier,
@@ -271,10 +302,13 @@ private fun ReadingList(
         items(state.readings, key = { it.id }) { reading ->
             val tile = telemetryTile(reading, state)
             val shown = reading.id !in hiddenIds
+            val hidden = hiddenIds.mapNotNull(TelemetryReading::fromId).toSet()
+            val enabled = showRaw || !state.snapshot.isBehindIndex(reading, hidden)
             ListItem(
                 modifier =
                 Modifier.toggleable(
                     value = shown,
+                    enabled = enabled,
                     role = Role.Switch,
                     onValueChange = { on -> onToggle(reading.id, on) },
                 ),
@@ -285,6 +319,7 @@ private fun ReadingList(
                     Switch(
                         checked = shown,
                         onCheckedChange = null,
+                        enabled = enabled,
                         modifier = Modifier.minimumInteractiveComponentSize(),
                     )
                 },

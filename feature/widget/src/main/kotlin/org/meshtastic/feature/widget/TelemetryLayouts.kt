@@ -18,6 +18,7 @@ package org.meshtastic.feature.widget
 
 import android.annotation.SuppressLint
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
@@ -36,6 +37,7 @@ import androidx.glance.background
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.Column
+import androidx.glance.layout.ContentScale
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxHeight
@@ -50,7 +52,6 @@ import androidx.glance.semantics.testTag
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
-import androidx.glance.unit.ColorProvider
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.widget_telemetry_next_page
@@ -59,6 +60,7 @@ import org.meshtastic.core.resources.widget_telemetry_page
 import org.meshtastic.core.resources.widget_telemetry_stale
 import org.meshtastic.core.resources.widget_telemetry_updated
 import org.meshtastic.core.ui.util.formatAgo
+import androidx.glance.color.ColorProvider as DayNightColorProvider
 
 /** Readings on one page of the grid. */
 internal const val TELEMETRY_PAGE_SIZE = 4
@@ -202,16 +204,34 @@ private fun TileView(tile: TelemetryTile, compact: Boolean, modifier: GlanceModi
                     tile.band?.let { band ->
                         Text(
                             text = "●",
-                            style = TextStyle(color = ColorProvider(band), fontSize = WidgetSizes.Type.footnote),
+                            style =
+                            TextStyle(
+                                color = DayNightColorProvider(day = band, night = tile.bandNight ?: band),
+                                fontSize = WidgetSizes.Type.footnote,
+                            ),
                         )
                         Spacer(GlanceModifier.width(3.dp))
                     }
                     tile.detail?.let { SecondaryText(it) }
                 }
             }
+            tile.index
+                ?.takeIf { !compact }
+                ?.let { index ->
+                    val bar = remember(index) { indexBarBitmap(index.scale, index.value) }
+                    Spacer(GlanceModifier.height(2.dp))
+                    Image(
+                        provider = ImageProvider(bar),
+                        contentDescription = null,
+                        modifier = GlanceModifier.fillMaxWidth().height(INDEX_BAR_HEIGHT),
+                        contentScale = ContentScale.Fit,
+                    )
+                }
         }
     }
 }
+
+private val INDEX_BAR_HEIGHT = 8.dp
 
 @Composable
 private fun SecondaryText(text: String) {

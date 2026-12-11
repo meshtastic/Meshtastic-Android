@@ -75,6 +75,7 @@
     <!-- AIR -->
     <string name="air_quality">Air Quality</string>
     <string name="air_quality_icon">Air quality icon</string>
+    <string name="air_quality_index_aqi">Air Quality Index (AQI)</string>
     <string name="air_quality_metrics_log">Air Quality Metrics Log</string>
     <string name="air_util_definition">Percent of airtime for transmission used within the last hour.</string>
     <string name="air_utilization">AirUtil</string>
@@ -1795,6 +1796,7 @@
     <string name="notifications_turn_on">Turn on notifications</string>
     <string name="notifications_turn_on_summary">The browser asks once. Without it, nothing below can alert you.</string>
     <string name="now">Now</string>
+    <string name="nox_index">NOx Index</string>
     <!-- OFFLINE -->
     <string name="offline_maps">Offline maps</string>
     <string name="offline_maps_empty">No areas downloaded yet</string>
@@ -2565,6 +2567,12 @@
     <string name="via_udp">via UDP</string>
     <string name="view_on_map">View on map</string>
     <string name="view_release">View Release</string>
+    <!-- VOC -->
+    <string name="voc">VOC</string>
+    <string name="voc_elevated">Elevated</string>
+    <string name="voc_high">High</string>
+    <string name="voc_index">VOC Index</string>
+    <string name="voc_normal">Normal</string>
     <string name="voltage">Voltage</string>
     <string name="warning">Warning</string>
     <string name="water_ph">Water pH</string>
@@ -2621,6 +2629,8 @@
     <string name="widget_telemetry_no_readings">No readings to show</string>
     <string name="widget_telemetry_not_found">No node chosen. Tap to choose one.</string>
     <string name="widget_telemetry_page">%1$d/%2$d</string>
+    <string name="widget_telemetry_raw_readings">Raw readings</string>
+    <string name="widget_telemetry_raw_readings_hint">Also show PM and gas resistance while the AQI or IAQ worked out from them shows.</string>
     <string name="widget_telemetry_readings_hint">The widget shows every reading the node reports. Turn off any you don't want.</string>
     <string name="widget_telemetry_stale">Over 2 hours old</string>
     <string name="widget_telemetry_title">Telemetry</string>

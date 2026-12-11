@@ -19,6 +19,7 @@ package org.meshtastic.feature.node.model
 import androidx.compose.ui.graphics.vector.ImageVector
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.StringResource
+import org.meshtastic.core.ui.component.IndexScale
 
 /** A single labelled reading rendered as one info card; the icon comes from either a vector or a drawable resource. */
 internal sealed interface MetricInfo {
@@ -32,7 +33,14 @@ internal sealed interface MetricInfo {
     /** Free text shown in place of the resolved [label], e.g. a user-chosen power channel name. */
     val customLabel: String?
         get() = null
+
+    /** A banded index reading, drawn on its scale's bar with a tap to open the scale's legend. */
+    val index: IndexReading?
+        get() = null
 }
+
+/** [value] on [scale], for a card that shows an index rather than a measurement. */
+internal data class IndexReading(val value: Int, val scale: IndexScale)
 
 internal data class VectorMetricInfo(
     override val label: StringResource,
@@ -41,6 +49,7 @@ internal data class VectorMetricInfo(
     override val rotateIcon: Float = 0f,
     override val channelNumber: Int? = null,
     override val customLabel: String? = null,
+    override val index: IndexReading? = null,
 ) : MetricInfo
 
 internal data class DrawableMetricInfo(

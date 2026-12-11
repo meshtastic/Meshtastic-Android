@@ -134,6 +134,14 @@ interface UiPrefs {
     /** Flips the stored value, not [showQuickChat]'s snapshot, which lags a pending write. */
     fun toggleShowQuickChat()
 
+    /**
+     * Metrics chart series the user turned on or off, by chart key then series id. A series with no entry shows its
+     * chart's default, so only choices are stored, never defaults.
+     */
+    val chartSeriesChoices: StateFlow<Map<String, Map<String, Boolean>>>
+
+    fun setChartSeriesChoice(chart: String, series: String, shown: Boolean)
+
     /** Whether conversation message headers and actions always show both the date and time. */
     val showFullMessageTimestamps: StateFlow<Boolean>
 

@@ -42,6 +42,7 @@ import org.meshtastic.core.repository.TracerouteResponseProvider
 import org.meshtastic.core.repository.TracerouteSnapshotRepository
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.traceroute
+import org.meshtastic.core.testing.FakeUiPrefs
 import org.meshtastic.core.ui.component.MeshtasticDialog
 import org.meshtastic.core.ui.theme.AppTheme
 import org.meshtastic.core.ui.util.AlertManager
@@ -113,6 +114,7 @@ class DetailDialogScrollTest {
                 alertManager = alertManager,
                 getNodeDetailsUseCase = getNodeDetailsUseCase,
                 fileService = fileService,
+                uiPrefs = FakeUiPrefs(),
             )
     }
 

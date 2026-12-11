@@ -32,9 +32,11 @@ import dev.zacsweers.metro.AssistedInject
 import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactory
 import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactoryKey
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
@@ -70,6 +72,7 @@ import org.meshtastic.core.repository.MeshLogRepository
 import org.meshtastic.core.repository.NodeRepository
 import org.meshtastic.core.repository.TracerouteResponseProvider
 import org.meshtastic.core.repository.TracerouteSnapshotRepository
+import org.meshtastic.core.repository.UiPrefs
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.okay
 import org.meshtastic.core.resources.traceroute
@@ -104,12 +107,28 @@ open class MetricsViewModel(
     private val alertManager: AlertManager,
     getNodeDetailsUseCase: GetNodeDetailsUseCase,
     private val fileService: FileService,
+    private val uiPrefs: UiPrefs,
 ) : ViewModel() {
     @AssistedFactory
     @ManualViewModelAssistedFactoryKey
     @ContributesIntoMap(AppScope::class)
     fun interface Factory : ManualViewModelAssistedFactory {
         fun create(destNum: Int): MetricsViewModel
+    }
+
+    // Choices made here show at once; the stored copy catches up after its write, so quick taps never read a stale one.
+    private val recentChoices = MutableStateFlow<Map<String, Map<String, Boolean>>>(emptyMap())
+
+    /** The user's shown and hidden series on [chart], by series id; see [shownSeries]. */
+    fun chartSeriesChoices(chart: MetricsChart): Flow<Map<String, Boolean>> =
+        combine(uiPrefs.chartSeriesChoices, recentChoices) { stored, recent ->
+            stored[chart.key].orEmpty() + recent[chart.key].orEmpty()
+        }
+            .distinctUntilChanged()
+
+    fun setChartSeriesChoice(chart: MetricsChart, series: String, shown: Boolean) {
+        recentChoices.update { it + (chart.key to (it[chart.key].orEmpty() + (series to shown))) }
+        uiPrefs.setChartSeriesChoice(chart.key, series, shown)
     }
 
     private val nodeIdFromRoute: Int?

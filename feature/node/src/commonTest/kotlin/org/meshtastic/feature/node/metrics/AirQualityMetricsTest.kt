@@ -20,7 +20,9 @@ import org.meshtastic.proto.AirQualityMetrics
 import org.meshtastic.proto.Telemetry
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /**
  * Unit tests for the air-quality chart's value extraction ([AirQuality.getValue]).
@@ -110,6 +112,71 @@ class AirQualityMetricsTest {
             listOf(AirQuality.PM2_5, AirQuality.CO2),
             metricsWithData(listOf(AirQuality.PM2_5, AirQuality.CO2), mixed),
         )
+    }
+
+    @Test
+    fun `a node reporting only the VOC and NOx indexes offers both as chart series`() {
+        val indexesOnly =
+            listOf(
+                sample(
+                    AirQualityMetrics.Builder()
+                        .also { wb ->
+                            wb.pm_voc_idx = 120f
+                            wb.pm_nox_idx = 3f
+                        }
+                        .build(),
+                ),
+            )
+        assertEquals(listOf(AirQuality.VOC, AirQuality.NOX), metricsWithData(AirQuality.entries, indexesOnly))
+        assertEquals(120f, AirQuality.VOC.getValue(indexesOnly.single()))
+        assertEquals(3f, AirQuality.NOX.getValue(indexesOnly.single()))
+    }
+
+    @Test
+    fun `with an AQI the log starts on the indexes and CO2 without the particulates`() {
+        val available = listOf(AirQuality.AQI, AirQuality.CO2, AirQuality.PM2_5, AirQuality.PM1_0, AirQuality.PM10)
+        assertEquals(setOf(AirQuality.AQI, AirQuality.CO2), defaultAirQualitySelection(available))
+    }
+
+    @Test
+    fun `without an AQI the log starts on PM2 5 and CO2`() {
+        val available = listOf(AirQuality.CO2, AirQuality.PM2_5, AirQuality.PM1_0, AirQuality.PM10)
+        assertEquals(setOf(AirQuality.CO2, AirQuality.PM2_5), defaultAirQualitySelection(available))
+    }
+
+    @Test
+    fun `a stored choice beats the default in both directions`() {
+        val available = listOf(AirQuality.AQI, AirQuality.CO2, AirQuality.PM2_5)
+        val defaults = defaultAirQualitySelection(available)
+        val choices = mapOf(AirQuality.PM2_5.name to true, AirQuality.CO2.name to false)
+        assertEquals(setOf(AirQuality.AQI, AirQuality.PM2_5), shownSeries(available, defaults, choices) { it.name })
+    }
+
+    @Test
+    fun `the log hides particulates behind an AQI unless the user shows them`() {
+        assertFalse(showInAirQualityLog(AirQuality.PM10, emptyMap(), hasAqi = true))
+        assertTrue(showInAirQualityLog(AirQuality.PM10, emptyMap(), hasAqi = false))
+        assertTrue(showInAirQualityLog(AirQuality.PM10, mapOf(AirQuality.PM10.name to true), hasAqi = true))
+    }
+
+    @Test
+    fun `a node with none of the preferred series still opens to a chart`() {
+        assertEquals(setOf(AirQuality.PM1_0), defaultAirQualitySelection(listOf(AirQuality.PM1_0)))
+    }
+
+    @Test
+    fun `a non-finite VOC or NOx index is not plotted`() {
+        val t =
+            telemetry(
+                AirQualityMetrics.Builder()
+                    .also { wb ->
+                        wb.pm_voc_idx = Float.NaN
+                        wb.pm_nox_idx = Float.POSITIVE_INFINITY
+                    }
+                    .build(),
+            )
+        assertNull(AirQuality.VOC.getValue(t))
+        assertNull(AirQuality.NOX.getValue(t))
     }
 
     // --- AQI series (issue #6381): derived from PM2.5 history, not carried by the telemetry proto ---

@@ -37,10 +37,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.PreviewLightDark
@@ -70,20 +67,25 @@ import org.meshtastic.core.resources.co2
 import org.meshtastic.core.resources.co2_humidity
 import org.meshtastic.core.resources.co2_temperature
 import org.meshtastic.core.resources.micrograms_per_cubic_meter
+import org.meshtastic.core.resources.nox_index
 import org.meshtastic.core.resources.pm10
 import org.meshtastic.core.resources.pm1_0
 import org.meshtastic.core.resources.pm2_5
 import org.meshtastic.core.resources.pm_sensor_status
 import org.meshtastic.core.resources.pm_status_unknown_flags
 import org.meshtastic.core.resources.ppm
+import org.meshtastic.core.resources.voc_index
 import org.meshtastic.core.ui.component.Co2Severity
 import org.meshtastic.core.ui.component.PmAqiSeverity
+import org.meshtastic.core.ui.component.VocSeverity
 import org.meshtastic.core.ui.theme.AppTheme
 import org.meshtastic.core.ui.theme.GraphColors.Blue
 import org.meshtastic.core.ui.theme.GraphColors.Cyan
 import org.meshtastic.core.ui.theme.GraphColors.Green
+import org.meshtastic.core.ui.theme.GraphColors.Orange
 import org.meshtastic.core.ui.theme.GraphColors.Purple
 import org.meshtastic.core.ui.theme.GraphColors.Red
+import org.meshtastic.core.ui.theme.GraphColors.Teal
 import org.meshtastic.core.ui.util.rememberSaveFileLauncher
 import org.meshtastic.proto.Telemetry
 import org.meshtastic.proto.AirQualityMetrics as AirQualityMetricsProto
@@ -93,14 +95,16 @@ import org.meshtastic.proto.AirQualityMetrics as AirQualityMetricsProto
  *
  * [AQI] is the odd one out: the firmware's `AirQualityMetrics` telemetry carries no AQI field, so it is derived from
  * the PM2.5 history by [AirQualityIndex] and supplied per sample via [AirQualitySample.aqi] rather than read off a
- * single [Telemetry]. It is dimensionless, hence the empty [unit].
+ * single [Telemetry]. It is dimensionless, hence the empty [unit], as are the Sensirion [VOC] and [NOX] indexes.
  */
 internal enum class AirQuality(val labelRes: StringResource, val unit: String, val color: Color) {
-    PM1_0(Res.string.pm1_0, "µg/m³", Blue),
-    PM2_5(Res.string.pm2_5, "µg/m³", Cyan),
-    PM10(Res.string.pm10, "µg/m³", Green),
-    CO2(Res.string.co2, "ppm", Red),
     AQI(Res.string.aqi, "", Purple),
+    VOC(Res.string.voc_index, "", Orange),
+    NOX(Res.string.nox_index, "", Teal),
+    CO2(Res.string.co2, "ppm", Red),
+    PM2_5(Res.string.pm2_5, "µg/m³", Cyan),
+    PM1_0(Res.string.pm1_0, "µg/m³", Blue),
+    PM10(Res.string.pm10, "µg/m³", Green),
     ;
 
     /**
@@ -114,10 +118,19 @@ internal enum class AirQuality(val labelRes: StringResource, val unit: String, v
         val aq = telemetry.air_quality_metrics
         return when (this) {
             PM1_0 -> aq?.pm10_standard?.toFloat()
+
             PM2_5 -> aq?.pm25_standard?.toFloat()
+
             PM10 -> aq?.pm100_standard?.toFloat()
+
             CO2 -> aq?.co2?.toFloat()
-            AQI -> aqi?.toFloat() // derived, so it arrives alongside the sample rather than inside the telemetry.
+
+            AQI -> aqi?.toFloat()
+
+            // derived, so it arrives alongside the sample rather than inside the telemetry.
+            VOC -> aq?.pm_voc_idx?.takeIf { it.isFinite() }
+
+            NOX -> aq?.pm_nox_idx?.takeIf { it.isFinite() }
         }
     }
 
@@ -180,16 +193,6 @@ internal fun withNowCastAqi(telemetries: List<Telemetry>): List<AirQualitySample
     return ascending.mapIndexed { index, telemetry -> AirQualitySample(telemetry, aqiByIndex[index]) }
 }
 
-/**
- * The subset of [candidates] with at least one reading in [samples]. The chart only draws series that have data, so the
- * legend must use this rather than the raw selection — otherwise a default-selected series (PM2.5) shows a legend entry
- * on nodes that never report it (issue #5873). Internal so it can be unit-tested.
- */
-internal fun metricsWithData(candidates: List<AirQuality>, samples: List<AirQualitySample>): List<AirQuality> =
-    candidates.filter { metric ->
-        samples.any { metric.getValue(it) != null }
-    }
-
 private val LEGEND_DATA =
     AirQuality.entries.map { metric -> LegendData(nameRes = metric.labelRes, color = metric.color, isLine = true) }
 
@@ -211,7 +214,12 @@ fun AirQualityMetricsScreen(viewModel: MetricsViewModel, onNavigateUp: () -> Uni
     val exportLauncher = rememberSaveFileLauncher { uri -> viewModel.saveAirQualityMetricsCSV(uri, samples) }
 
     val availableMetrics = remember(samples) { metricsWithData(AirQuality.entries, samples) }
-    var selectedMetrics by rememberSaveable { mutableStateOf(setOf(AirQuality.PM2_5, AirQuality.CO2)) }
+    // Only a toggled series is stored, so an untouched one keeps following the default as the data loads.
+    val choices by
+        remember(viewModel) { viewModel.chartSeriesChoices(MetricsChart.AirQuality) }
+            .collectAsStateWithLifecycle(emptyMap())
+    val selectedMetrics =
+        shownSeries(availableMetrics, defaultAirQualitySelection(availableMetrics), choices) { it.name }
 
     BaseMetricScreen(
         modifier = modifier,
@@ -241,12 +249,11 @@ fun AirQualityMetricsScreen(viewModel: MetricsViewModel, onNavigateUp: () -> Uni
                         FilterChip(
                             selected = metric in selectedMetrics,
                             onClick = {
-                                selectedMetrics =
-                                    if (metric in selectedMetrics) {
-                                        selectedMetrics - metric
-                                    } else {
-                                        selectedMetrics + metric
-                                    }
+                                viewModel.setChartSeriesChoice(
+                                    MetricsChart.AirQuality,
+                                    metric.name,
+                                    shown = metric !in selectedMetrics,
+                                )
                             },
                             label = { Text(stringResource(metric.labelRes)) },
                         )
@@ -273,6 +280,7 @@ fun AirQualityMetricsScreen(viewModel: MetricsViewModel, onNavigateUp: () -> Uni
                 ) { _, sample ->
                     AirQualityMetricsCard(
                         sample = sample,
+                        showInLog = { showInAirQualityLog(it, choices, hasAqi = sample.aqi != null) },
                         isFahrenheit = state.isFahrenheit,
                         isSelected = sample.telemetry.time.toDouble() == selectedX,
                         onClick = { onCardClick(sample.telemetry.time.toDouble()) },
@@ -421,6 +429,19 @@ private fun AqiText(aqi: Int) {
     )
 }
 
+/** The VOC Index for one log row with its band name, so the band color is never the only signal. */
+@Composable
+private fun VocText(index: Int) {
+    val severity = VocSeverity.fromIndex(index)
+    Text(
+        text =
+        "${stringResource(Res.string.voc_index)}: " +
+            stringResource(Res.string.aqi_value_with_severity, index, stringResource(severity.labelRes)),
+        style = MaterialTheme.typography.bodySmallEmphasized,
+        color = severity.color(),
+    )
+}
+
 /**
  * The PM sensor's decoded status register. A register at 0 is a healthy sensor and is not listed here (the CSV and the
  * node DB export still carry it); a non-zero one names each fault it sets, plus any bits this build does not know.
@@ -444,6 +465,7 @@ private fun PmStatusText(flags: Int) {
 @Composable
 private fun AirQualityMetricsCard(
     sample: AirQualitySample,
+    showInLog: (AirQuality) -> Boolean,
     isSelected: Boolean,
     onClick: () -> Unit,
     isFahrenheit: Boolean = false,
@@ -466,29 +488,40 @@ private fun AirQualityMetricsCard(
             val ugm3 = stringResource(Res.string.micrograms_per_cubic_meter)
             val ppmUnit = stringResource(Res.string.ppm)
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                // Indexes and CO₂ lead; the raw readings follow. Present-and-zero is a valid clean-air reading, so
+                // only `?.` (absent field) hides a row.
                 Column {
-                    // Present-and-zero is a valid clean-air reading; only `?.` (absent field) hides a row.
+                    sample.aqi?.takeIf { showInLog(AirQuality.AQI) }?.let { AqiText(it) }
+                    VocSeverity.displayIndex(aq.pm_voc_idx)?.takeIf { showInLog(AirQuality.VOC) }?.let { VocText(it) }
+                    VocSeverity.displayIndex(aq.pm_nox_idx)
+                        ?.takeIf { showInLog(AirQuality.NOX) }
+                        ?.let {
+                            Text(
+                                "${stringResource(Res.string.nox_index)}: $it",
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        }
+                    aq.co2
+                        ?.takeIf { showInLog(AirQuality.CO2) }
+                        ?.let { co2 ->
+                            val severity = Co2Severity.fromPpm(co2)
+                            Text(
+                                text = "${stringResource(Res.string.co2)}: $co2 $ppmUnit",
+                                style = MaterialTheme.typography.bodySmallEmphasized,
+                                color = severity?.color ?: MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                }
+                Column {
                     listOfNotNull(
-                        aq.pm10_standard?.let { Res.string.pm1_0 to it },
-                        aq.pm25_standard?.let { Res.string.pm2_5 to it },
-                        aq.pm100_standard?.let { Res.string.pm10 to it },
+                        aq.pm25_standard?.takeIf { showInLog(AirQuality.PM2_5) }?.let { Res.string.pm2_5 to it },
+                        aq.pm10_standard?.takeIf { showInLog(AirQuality.PM1_0) }?.let { Res.string.pm1_0 to it },
+                        aq.pm100_standard?.takeIf { showInLog(AirQuality.PM10) }?.let { Res.string.pm10 to it },
                     )
                         .forEach { (label, value) ->
                             Text("${stringResource(label)}: $value $ugm3", style = MaterialTheme.typography.bodySmall)
                         }
-                    sample.aqi?.let { AqiText(it) }
-                }
-                Column {
-                    aq.co2?.let { co2 ->
-                        val severity = Co2Severity.fromPpm(co2)
-                        Text(
-                            text = "${stringResource(Res.string.co2)}: $co2 $ppmUnit",
-                            style = MaterialTheme.typography.bodySmallEmphasized,
-                            color = severity?.color ?: MaterialTheme.colorScheme.onSurface,
-                        )
-                    }
-                    // SCD4x CO₂ sensors also report temperature/humidity (#5873); present-and-zero is valid, so only
-                    // `?.` (absent field) hides a row.
+                    // SCD4x CO₂ sensors also report temperature/humidity (#5873).
                     aq.co2_temperature?.let {
                         Text(
                             "${stringResource(Res.string.co2_temperature)}: ${it.toTempString(isFahrenheit)}",
@@ -526,6 +559,8 @@ fun PreviewAirQualityCards() {
                                 wb.co2 = 620
                                 wb.co2_temperature = 21.5f
                                 wb.co2_humidity = 58f
+                                wb.pm_voc_idx = 96f
+                                wb.pm_nox_idx = 1f
                             }
                             .build()
                 }
@@ -540,6 +575,8 @@ fun PreviewAirQualityCards() {
                                 wb.pm25_standard = 14
                                 wb.pm100_standard = 19
                                 wb.co2 = 1450
+                                wb.pm_voc_idx = 182f
+                                wb.pm_nox_idx = 2f
                             }
                             .build()
                 }
@@ -554,6 +591,8 @@ fun PreviewAirQualityCards() {
                                 wb.pm25_standard = 25
                                 wb.pm100_standard = 33
                                 wb.co2 = 2300
+                                wb.pm_voc_idx = 324f
+                                wb.pm_nox_idx = 4f
                             }
                             .build()
                 }
@@ -569,6 +608,7 @@ fun PreviewAirQualityCards() {
                 samples.forEachIndexed { index, sample ->
                     AirQualityMetricsCard(
                         sample = sample,
+                        showInLog = { true },
                         isSelected = false,
                         onClick = {},
                         timeTextOverride = timeTexts[index],
@@ -607,6 +647,7 @@ fun PreviewAirQualityCardsStatus() {
         Surface {
             AirQualityMetricsCard(
                 sample = withNowCastAqi(listOf(telemetry)).single(),
+                showInLog = { true },
                 isSelected = false,
                 onClick = {},
                 timeTextOverride = "2023-11-14 22:13",
