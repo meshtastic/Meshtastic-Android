@@ -437,6 +437,7 @@
     <string name="user_config">Gebruikersconfiguratie</string>
     <string name="user_id">Gebruiker ID</string>
     <string name="via_mqtt">via MQTT</string>
+    <!-- VOC -->
     <string name="voltage">Spanning</string>
     <string name="waypoint_delete">Waypoint verwijderen?</string>
     <string name="waypoint_edit">Wijzig waypoint</string>

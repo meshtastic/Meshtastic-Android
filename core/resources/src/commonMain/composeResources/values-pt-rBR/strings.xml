@@ -670,6 +670,8 @@
     <string name="uv_lux">Luz UV</string>
     <string name="via_mqtt">via MQTT</string>
     <string name="view_release">Ver Lançamento</string>
+    <!-- VOC -->
+    <string name="voc_normal">Normal</string>
     <string name="voltage">Voltagem</string>
     <string name="warning">Atenção</string>
     <string name="waypoint_delete">Excluir ponto de referência?</string>

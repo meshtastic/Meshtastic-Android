@@ -534,6 +534,7 @@
     <string name="user_id">Kullanıcı Kimliği</string>
     <string name="user_string">Kullanıcı Karakter Dizisi</string>
     <string name="via_mqtt">MQTT yoluyla</string>
+    <!-- VOC -->
     <string name="voltage">Voltaj</string>
     <string name="waypoint_delete">Yer işaretini sil?</string>
     <string name="waypoint_edit">Yer işareti düzenle</string>

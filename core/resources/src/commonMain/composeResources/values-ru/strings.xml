@@ -2446,6 +2446,9 @@
     <string name="via_udp">через UDP</string>
     <string name="view_on_map">Показать на карте</string>
     <string name="view_release">Просмотреть релиз</string>
+    <!-- VOC -->
+    <string name="voc_high">Высокий</string>
+    <string name="voc_normal">Обычный</string>
     <string name="voltage">Напряжение</string>
     <string name="warning">Предупреждение</string>
     <string name="water_ph">pH воды</string>

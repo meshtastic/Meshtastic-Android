@@ -769,6 +769,8 @@ Estos datos de ubicación pueden ser utilizados para fines como aparecer en un m
     <string name="uv_lux">Lux ultravioletas</string>
     <string name="via_mqtt">vía MQTT</string>
     <string name="view_on_map">Ver en el mapa</string>
+    <!-- VOC -->
+    <string name="voc_normal">Normal</string>
     <string name="voltage">Tensión</string>
     <string name="warning">Advertencia</string>
     <string name="waypoint_delete">¿Eliminar punto de referencia?</string>

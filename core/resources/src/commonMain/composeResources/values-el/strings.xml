@@ -292,6 +292,7 @@
     <!-- USER -->
     <string name="user">Χρήστης</string>
     <string name="via_mqtt">μέσω MQTT</string>
+    <!-- VOC -->
     <string name="voltage">Τάση</string>
     <string name="waypoint_delete">Διαγραφή σημείου πορείας;</string>
     <string name="waypoint_edit">Επεξεργασία σημείου διαδρομής</string>

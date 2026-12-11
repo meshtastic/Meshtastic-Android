@@ -46,7 +46,7 @@ Meshtastic のノードは、メッシュネットワーク全体でセンサー
 | -------- | -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | BME680   | ガス抵抗／IAQ                                           | 揮発性有機化合物                                                                                                                                                                                                                   |
 | PMSA003I | PM1.0, PM2.5, PM10 | See [Air Quality Metrics](#air-quality-metrics)                                                                                                                                                                            |
-| SEN55    | PM, Temp, Humidity                                 | Multi-sensor. Its NOx and VOC indices are recorded and included in a CSV export, but are not shown as cards or charts                                                                                      |
+| SEN55    | PM, VOC, NOx, Temp, Humidity                       | Multi-sensor. Its VOC and NOx indexes show as cards and chart series                                                                                                                                       |
 | SEN6x    | PM, CO₂, Temp, Humidity                            | Its status register is always exported; when it reports a fault (fan, RH&T, gas, CO₂, HCHO or PM), the fault names appear as a Sensor Status card and on each Air Quality log entry |
 
 ### Soil
@@ -120,12 +120,14 @@ hand-tune them for mesh size. Lengthen them deliberately only to save battery.
 
 粒子状物質センサーまたは CO₂ センサーを搭載したノードは、大気質データを報告します：
 
-| メートル法                 | 単位    | 説明       |
-| --------------------- | ----- | -------- |
-| PM1.0 | µg/m³ | 超微小粒子状物質 |
-| PM2.5 | µg/m³ | 微小粒子状物質  |
-| PM10                  | µg/m³ | 粗大粒子状物質  |
-| CO₂                   | ppm   | 二酸化炭素の濃度 |
+| メートル法                 | 単位    | 説明                                                                 |
+| --------------------- | ----- | ------------------------------------------------------------------ |
+| PM1.0 | µg/m³ | 超微小粒子状物質                                                           |
+| PM2.5 | µg/m³ | 微小粒子状物質                                                            |
+| PM10                  | µg/m³ | 粗大粒子状物質                                                            |
+| VOC Index             | 1–500 | Volatile organic compounds, from a Sensirion SGP40, SGP41 or SEN5x |
+| NOx Index             | 1–500 | Nitrogen oxides, from a Sensirion SGP41 or SEN5x                   |
+| CO₂                   | ppm   | 二酸化炭素の濃度                                                           |
 
 SCD4x などの CO₂ センサーは、自身の温度と湿度も報告し、上記の測定値とともに表示されます。アプリは、PM2.5 の履歴から **EPA NowCast AQI** の値も算出します。
 

@@ -1787,6 +1787,9 @@
     <string name="via_udp">přes UDP</string>
     <string name="view_on_map">Zobrazit na mapě</string>
     <string name="view_release">Zobrazit vydání</string>
+    <!-- VOC -->
+    <string name="voc_high">Vysoká</string>
+    <string name="voc_normal">Normální</string>
     <string name="voltage">Napětí</string>
     <string name="warning">Varování</string>
     <string name="waypoint_delete">Smazat waypoint?</string>

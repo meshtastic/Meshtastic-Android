@@ -71,7 +71,7 @@ The BME680 **IAQ (Indoor Air Quality)** index is a single 0–500+ value derived
 | 251–350    | Severely Polluted   |
 | 351 and up | Extremely Polluted  |
 
-On a node's detail screen the **IAQ** tile shows the value with its band label, such as **120 (Lightly Polluted)**, in the band's color.
+On a node's detail screen the **IAQ** tile leads the environment readings. It shows the value with its band label, such as **120 (Lightly Polluted)**, in the band's color, with a gradient bar marking where the value falls on the scale. Tap it to open the legend.
 
 ![IAQ legend listing the seven bands with their colors](../../assets/screenshots/node-metrics_iaq_scale.png)
 
@@ -79,17 +79,21 @@ On a node's detail screen the **IAQ** tile shows the value with its band label, 
 
 ## 大気質メトリクス
 
-大気質は、粒子状物質センサーや CO₂ センサーを搭載したノード向けの専用メトリクスビューです。これは、環境メトリクスに記載されている **BME680 の IAQ の測定値とは別のもの**です。IAQ はガス抵抗から算出される単一の指数であるのに対し、大気質ビューはその基となる粒子状物質と CO₂ の測定値をグラフ化します。
+Air Quality is a dedicated metrics view for nodes equipped with a particulate-matter, gas index or CO₂ sensor. It is **separate from the BME680 IAQ reading** listed under Environment Metrics — IAQ is a single gas-resistance-derived index, while the Air Quality view charts the particulate, VOC, NOx and CO₂ measurements.
 
-| メトリクス                 | 単位      | 説明                                                                                                                                                                                   |
-| --------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| PM1.0 | µg/m³   | 1.0 ミクロンまでの粒子状物質                                                                                                                                                     |
-| PM2.5 | µg/m³   | 2.5 ミクロンまでの粒子状物質                                                                                                                                                     |
-| PM10                  | µg/m³   | 10 ミクロンまでの粒子状物質                                                                                                                                                                      |
-| AQI                   | EPA 指数  | EPA **NowCast** AQI computed from the node's recent PM2.5 history, with a color-coded severity label. 十分な測定値が蓄積されると、PM2.5 の横に表示されます。 |
-| CO₂                   | ppm     | 二酸化炭素の濃度                                                                                                                                                                             |
-| CO₂ 温度                | °C / °F | CO₂ センサー自体が報告する温度（例：SCD4x）                                                                                                                                                           |
-| CO₂ 湿度                | %       | CO₂ センサーが報告する相対湿度                                                                                                                                                                    |
+The indexes come first, then CO₂, then the raw particulate readings: AQI, VOC Index, NOx Index, CO₂, PM2.5, PM1.0, PM10.
+
+| メトリクス                 | 単位      | 説明                                                                                                                                                                                                                                                                          |
+| --------------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| AQI                   | EPA 指数  | EPA **NowCast** AQI computed from the node's recent PM2.5 history, with a color-coded severity label and a gradient bar. Shown once PM2.5 readings exist in 2 of the last 3 hours, including the last hour. |
+| VOC Index             | 1–500   | Sensirion VOC index (SGP40, SGP41, SEN5x): **Normal** up to 150, **Elevated** up to 300, **High** above, with a gradient bar                                                                                                             |
+| NOx Index             | 1–500   | Sensirion NOx index (SGP41, SEN5x), shown as a number                                                                                                                                                                                                    |
+| CO₂                   | ppm     | 二酸化炭素の濃度                                                                                                                                                                                                                                                                    |
+| PM2.5 | µg/m³   | 2.5 ミクロンまでの粒子状物質                                                                                                                                                                                                                                            |
+| PM1.0 | µg/m³   | 1.0 ミクロンまでの粒子状物質                                                                                                                                                                                                                                            |
+| PM10                  | µg/m³   | 10 ミクロンまでの粒子状物質                                                                                                                                                                                                                                                             |
+| CO₂ 温度                | °C / °F | CO₂ センサー自体が報告する温度（例：SCD4x）                                                                                                                                                                                                                                                  |
+| CO₂ 湿度                | %       | CO₂ センサーが報告する相対湿度                                                                                                                                                                                                                                                           |
 
 CO₂ readings are color-coded by severity so you can read air quality at a glance:
 
@@ -106,7 +110,8 @@ CO₂ readings are color-coded by severity so you can read air quality at a glan
 The **Air-Quality Metrics** row is always listed on the node detail screen; its chart button appears once the node has reported air-quality telemetry. 大気質ビューでは、次のことができます：
 
 - グラフの**期間**を選択します。 Particulate readings share one axis scaled so zero readings stay visible, and CO₂ has its own axis on the right so it can't flatten them.
-- **メトリクスチップ**で絞り込みます。データがあるメトリクスのみが表示されます。
+- **メトリクスチップ**で絞り込みます。データがあるメトリクスのみが表示されます。 While the log has an AQI, the chart starts on the indexes and CO₂, and the particulate readings stay off the chart and out of the log entries that have an AQI. A chip you turn on or off stays that way the next time you open the view; the Environment chart's legend chips work the same way.
+- Tap the **AQI** or **VOC Index** tile on the node's detail screen to open its legend.
 - 最新の大気質テレメトリを**更新／要求**します。
 - 表計算ソフトで分析できるよう、**CSV にエクスポート**します。
 
