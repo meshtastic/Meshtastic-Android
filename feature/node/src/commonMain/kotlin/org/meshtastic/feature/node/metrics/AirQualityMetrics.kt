@@ -220,7 +220,6 @@ fun AirQualityMetricsScreen(viewModel: MetricsViewModel, onNavigateUp: () -> Uni
             .collectAsStateWithLifecycle(emptyMap())
     val selectedMetrics =
         shownSeries(availableMetrics, defaultAirQualitySelection(availableMetrics), choices) { it.name }
-    val hasAqi = AirQuality.AQI in availableMetrics
 
     BaseMetricScreen(
         modifier = modifier,
@@ -281,7 +280,7 @@ fun AirQualityMetricsScreen(viewModel: MetricsViewModel, onNavigateUp: () -> Uni
                 ) { _, sample ->
                     AirQualityMetricsCard(
                         sample = sample,
-                        showInLog = { showInAirQualityLog(it, choices, hasAqi) },
+                        showInLog = { showInAirQualityLog(it, choices, hasAqi = sample.aqi != null) },
                         isFahrenheit = state.isFahrenheit,
                         isSelected = sample.telemetry.time.toDouble() == selectedX,
                         onClick = { onCardClick(sample.telemetry.time.toDouble()) },

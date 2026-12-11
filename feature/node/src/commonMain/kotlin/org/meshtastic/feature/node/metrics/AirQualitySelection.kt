@@ -41,8 +41,8 @@ internal fun defaultAirQualitySelection(available: List<AirQuality>): Set<AirQua
 }
 
 /**
- * Whether the log cards list [metric]: the user's choice for its chart line, else every reading but the particulates
- * while the log has an AQI worked out from them.
+ * Whether a log card lists [metric]: the user's choice for its chart line, else every reading but the particulates
+ * while that card has an AQI worked out from them.
  */
 internal fun showInAirQualityLog(metric: AirQuality, choices: Map<String, Boolean>, hasAqi: Boolean): Boolean =
     choices[metric.name] ?: !(hasAqi && metric in PARTICULATES)

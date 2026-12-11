@@ -26,7 +26,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.dp
@@ -112,14 +112,15 @@ class TelemetryWidget : GlanceAppWidget() {
             val historyLoaded = logged.first == nodeNum
             val history = if (historyLoaded) logged.second else emptyList()
             val seen = prefs.readingSet(TELEMETRY_SEEN_KEY)
-            // Composition holds no clock: [now] moves when the AQI lapses, so a live session swaps its tiles too.
-            var now by remember { mutableLongStateOf(nowSeconds) }
-            val lapseAt = remember(history, now) { aqiLapse(history, now) }
+            // Nothing recomposes on the clock alone, so a live session bumps this when the AQI lapses.
+            var lapses by remember { mutableIntStateOf(0) }
+            val now = lapses.let { nowSeconds }
+            val lapseAt = aqiLapse(history, now)
             LaunchedEffect(lapseAt) {
                 scheduleAqiLapseRefresh(context, appWidgetId, lapseAt)
                 if (lapseAt != null) {
                     delay((lapseAt - nowSeconds).coerceAtLeast(0) * MILLIS_PER_SECOND)
-                    now = nowSeconds
+                    lapses++
                 }
             }
             val state =
