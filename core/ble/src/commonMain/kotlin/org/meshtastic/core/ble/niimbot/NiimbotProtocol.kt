@@ -188,6 +188,10 @@ class NiimbotProtocol(private val link: NiimbotLink) {
      */
     private suspend fun pagesPrinted(): Int = try {
         val data = transceive(NiimbotRequest.GET_PRINT_STATUS, ONE, STATUS_REPLY_OFFSET).data
+        // The long status carries a fault code, as niimbluelib reads it: a B1 with a flat battery answers 3 here.
+        if (data.size == STATUS_WITH_FAULT_SIZE && data.unsigned(STATUS_FAULT_INDEX) != 0) {
+            throw NiimbotException.PrinterFault(data.unsigned(STATUS_FAULT_INDEX))
+        }
         if (data.size >= 2) data.unsigned(0) shl BYTE_SHIFT or data.unsigned(1) else 0
     } catch (fault: NiimbotException.PrinterFault) {
         throw fault
@@ -287,6 +291,8 @@ class NiimbotProtocol(private val link: NiimbotLink) {
         /** Die-cut labels with gaps. */
         const val LABEL_TYPE_GAP: Byte = 1
         const val STATUS_REPLY_OFFSET = 16
+        const val STATUS_WITH_FAULT_SIZE = 10
+        const val STATUS_FAULT_INDEX = 6
         const val V4_PADDING = 7
         const val V3_PADDING = 5
         const val VERSION_3 = 3

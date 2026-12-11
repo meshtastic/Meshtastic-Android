@@ -41,6 +41,9 @@ internal class ScriptedPrinter(private val statusData: ByteArray? = null) : Niim
     /** When true the printer stays connected but never answers a print status poll. */
     var silentStatus = false
 
+    /** What the printer answers every print status poll with, instead of the page count. */
+    var statusReply: ByteArray? = null
+
     /** A request type at which the link goes away: notifications end before any reply. */
     var linkLostAt: Int? = null
 
@@ -71,7 +74,9 @@ internal class ScriptedPrinter(private val statusData: ByteArray? = null) : Niim
             0xA5 -> statusData?.let { received.trySend(NiimbotPacket(0xB5, it)) }
 
             0xA3 ->
-                if (!silentStatus) {
+                if (statusReply != null) {
+                    received.trySend(NiimbotPacket(0xB3, statusReply!!))
+                } else if (!silentStatus) {
                     val page = pages[minOf(polls++, pages.size - 1)]
                     received.trySend(NiimbotPacket(0xB3, byteArrayOf(0, page.toByte(), 100, 100)))
                 }
@@ -235,6 +240,19 @@ class NiimbotProtocolTest {
     }
 
     // The wait for the page is bounded to a minute of wall time, the writes and reply timeouts of its polls included.
+    // The reply a B1 with a flat battery gave every poll on the bench. niimbluelib's `parsePrintStatusResponse` reads
+    // byte 6 of a 10-byte status as the fault code, and 3 is its `LowBattery`.
+    @Test
+    fun `a print status that carries a fault ends the print with it instead of waiting for the page`() = runTest {
+        val printer =
+            ScriptedPrinter(ScriptedPrinter.statusData(2, 4)).apply { statusReply = "00000000031f03000000".unhex() }
+
+        val fault = assertFailsWith<NiimbotException.PrinterFault> { NiimbotProtocol(printer).print(picture) }
+
+        assertEquals(NiimbotFault.LOW_BATTERY, NiimbotFault.of(fault.code))
+        assertTrue(testScheduler.currentTime < 5_000, "gave up after ${testScheduler.currentTime} ms")
+    }
+
     @Test
     fun `a connected printer that stops answering fails the print after a minute`() = runTest {
         val printer = ScriptedPrinter(ScriptedPrinter.statusData(2, 4)).apply { silentStatus = true }
