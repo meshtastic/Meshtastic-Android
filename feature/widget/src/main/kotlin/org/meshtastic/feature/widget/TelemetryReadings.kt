@@ -17,6 +17,7 @@
 package org.meshtastic.feature.widget
 
 import org.meshtastic.core.model.Node
+import org.meshtastic.core.model.util.AirQualityIndex
 import org.meshtastic.core.model.util.UnitConversions
 import org.meshtastic.proto.AirQualityMetrics
 import org.meshtastic.proto.EnvironmentMetrics
@@ -50,6 +51,17 @@ internal fun telemetrySnapshot(node: Node, history: List<Telemetry>): TelemetryS
     return live.copy(time = if (times.any { it == null }) null else times.filterNotNull().maxOrNull())
 }
 
+/**
+ * The EPA NowCast AQI as of [now] from [history]'s PM2.5 readings, or null without enough recent hours for one. It is
+ * worked out from the log rather than sent, so it lapses on its own when the readings stop.
+ */
+internal fun nowCastAqi(history: List<Telemetry>, now: Long): Int? {
+    val readings = history.mapNotNull { row ->
+        row.air_quality_metrics?.pm25_standard?.let { row.time.toLong() to it.toDouble() }
+    }
+    return AirQualityIndex.computeNowCastPm25(readings, now)?.let(AirQualityIndex::pm25ToAqi)
+}
+
 /** Every reading any of [history]'s rows carries, so a reading the node has stopped sending keeps its tile. */
 internal fun everReported(history: List<Telemetry>): Set<TelemetryReading> = history
     .flatMap { row ->
@@ -58,8 +70,9 @@ internal fun everReported(history: List<Telemetry>): Set<TelemetryReading> = his
     .toSet()
 
 /**
- * A reading the Telemetry widget can show, in the order meshtastic/design#179 lists them. [id] is what an instance
- * stores in its hidden and seen sets, so it never changes once shipped.
+ * A reading the Telemetry widget can show, in widget order: meshtastic/design#179's groups, with each group's indexes
+ * ahead of the raw readings they stand for, as the Apple widget orders them. [id] is what an instance stores in its
+ * hidden and seen sets, so it never changes once shipped.
  */
 internal sealed class TelemetryReading(val id: String) {
     data object Temperature : TelemetryReading("temperature")
@@ -88,6 +101,11 @@ internal sealed class TelemetryReading(val id: String) {
 
     data object Weight : TelemetryReading("weight")
 
+    /** Worked out from the PM2.5 log by [nowCastAqi], not sent by the node. */
+    data object Aqi : TelemetryReading("aqi")
+
+    data object Voc : TelemetryReading("voc")
+
     data object Pm1 : TelemetryReading("pm1")
 
     data object Pm25 : TelemetryReading("pm25")
@@ -113,8 +131,8 @@ internal sealed class TelemetryReading(val id: String) {
                 Humidity,
                 Pressure,
                 DewPoint,
-                GasResistance,
                 Iaq,
+                GasResistance,
                 Lux,
                 Wind,
                 Rain,
@@ -124,7 +142,7 @@ internal sealed class TelemetryReading(val id: String) {
                 Weight,
             )
         }
-        val airQuality: List<TelemetryReading> by lazy { listOf(Pm1, Pm25, Pm10, Co2) }
+        val airQuality: List<TelemetryReading> by lazy { listOf(Aqi, Voc, Co2, Pm1, Pm25, Pm10) }
         val power: List<TelemetryReading> by lazy {
             (0 until POWER_CHANNELS).flatMap { listOf(PowerVoltage(it), PowerCurrent(it)) }
         }
@@ -147,12 +165,14 @@ private enum class TelemetryGroup(val readings: List<TelemetryReading>, val carr
 /**
  * A node's newest environment, air quality and power metrics. A missing value was not in the reading; a reported zero
  * stays zero. [time] is when the newest of the three arrived, in epoch seconds, or null when no stored log dates it.
+ * [aqi] is the current [nowCastAqi], or null when there is none.
  */
 internal data class TelemetrySnapshot(
     val environment: EnvironmentMetrics? = null,
     val airQuality: AirQualityMetrics? = null,
     val power: PowerMetrics? = null,
     val time: Int? = null,
+    val aqi: Int? = null,
 ) {
     /** The readings this snapshot has a value for, in widget order. */
     val reported: List<TelemetryReading>
@@ -182,6 +202,8 @@ internal data class TelemetrySnapshot(
             TelemetryReading.SoilMoisture -> env?.soil_moisture.present()
             TelemetryReading.Radiation -> env?.radiation.finite()
             TelemetryReading.Weight -> env?.weight.finite()
+            TelemetryReading.Aqi -> aqi
+            TelemetryReading.Voc -> aq?.pm_voc_idx.finite()
             TelemetryReading.Pm1 -> aq?.pm10_standard
             TelemetryReading.Pm25 -> aq?.pm25_standard
             TelemetryReading.Pm10 -> aq?.pm100_standard
@@ -189,6 +211,21 @@ internal data class TelemetrySnapshot(
             is TelemetryReading.PowerVoltage -> powerVoltage(reading.channel)
             is TelemetryReading.PowerCurrent -> powerCurrent(reading.channel)
         }
+    }
+
+    /**
+     * Whether [reading] is a raw reading an index here stands for: the particulates behind the AQI, and gas resistance
+     * behind the IAQ worked out from it. These start hidden while the index shows.
+     */
+    fun isBehindIndex(reading: TelemetryReading): Boolean = when (reading) {
+        TelemetryReading.Pm1,
+        TelemetryReading.Pm25,
+        TelemetryReading.Pm10,
+        -> aqi != null
+
+        TelemetryReading.GasResistance -> hasValue(TelemetryReading.Iaq)
+
+        else -> false
     }
 
     /** The dew point in °C, from the same temperature and humidity the tiles show. */

@@ -18,6 +18,7 @@ package org.meshtastic.feature.widget
 
 import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
@@ -54,9 +55,10 @@ internal sealed interface TelemetryWidgetState {
     data object NodeNotFound : TelemetryWidgetState
 
     /**
-     * [readings] are the tiles in order: every reading the node has reported, less the hidden ones. A reading with no
-     * value in [snapshot] is one the node has stopped sending and shows a dash. [updatedAt] is the newest reading's
-     * time in epoch seconds, null when no stored log dates it.
+     * [readings] are the tiles in order: every reading the node has reported, less the hidden ones and, unless the
+     * instance shows raw readings, those an index stands for. A reading with no value in [snapshot] is one the node has
+     * stopped sending and shows a dash; the AQI instead goes once it lapses. [updatedAt] is the newest reading's time
+     * in epoch seconds, null when no stored log dates it.
      */
     data class Showing(
         val nodeNum: Int,
@@ -91,6 +93,7 @@ internal fun telemetryWidgetState(
     history: List<Telemetry>,
     lastKnown: TelemetryLastKnown? = null,
     now: Long = nowSeconds,
+    showRaw: Boolean = false,
 ): TelemetryWidgetState {
     val node = nodeNum?.let { inputs.nodes[it] }
     val known =
@@ -103,7 +106,8 @@ internal fun telemetryWidgetState(
 
             else -> null
         } ?: return TelemetryWidgetState.NodeNotFound
-    val reported = seen + everReported(history) + known.snapshot.reported
+    val snapshot = known.snapshot.copy(aqi = nowCastAqi(history, now))
+    val reported = seen + everReported(history) + snapshot.reported
     val updatedAt = known.snapshot.time
     val threshold = now - STALE_AFTER.inWholeSeconds
     // Without a logged time the node's last heard is an upper bound: when even that is old, so is every reading.
@@ -113,8 +117,14 @@ internal fun telemetryWidgetState(
         shortName = known.shortName,
         colors = known.colors,
         channelLabels = known.channelLabels,
-        snapshot = known.snapshot,
-        readings = TelemetryReading.all.filter { it in reported && it !in hidden },
+        snapshot = snapshot,
+        readings =
+        TelemetryReading.all.filter { reading ->
+            reading in reported &&
+                reading !in hidden &&
+                (reading != TelemetryReading.Aqi || snapshot.aqi != null) &&
+                (showRaw || !snapshot.isBehindIndex(reading))
+        },
         updatedAt = updatedAt,
         isStale = isStale,
         units = inputs.units,
@@ -145,11 +155,16 @@ internal fun Node.telemetryKey(): List<Any> =
     listOf(environmentMetrics, airQualityMetrics, powerMetrics, powerChannelLabels, user.short_name, colors)
 
 /** Writes what the setup screen chose; a new node starts over on page one with nothing remembered from the old one. */
-internal fun MutablePreferences.storeTelemetrySettings(nodeNum: Int, hidden: Set<TelemetryReading>) {
+internal fun MutablePreferences.storeTelemetrySettings(
+    nodeNum: Int,
+    hidden: Set<TelemetryReading>,
+    showRaw: Boolean = false,
+) {
     // Readings remembered for another node would show as dashes on this one.
     if (this[TELEMETRY_NODE_NUM_KEY] != nodeNum) remove(TELEMETRY_SEEN_KEY)
     this[TELEMETRY_NODE_NUM_KEY] = nodeNum
     putReadingSet(TELEMETRY_HIDDEN_KEY, hidden)
+    this[TELEMETRY_RAW_KEY] = showRaw
     this[TELEMETRY_PAGE_KEY] = 0
 }
 
@@ -172,6 +187,7 @@ internal val TELEMETRY_NODE_NUM_KEY = intPreferencesKey("telemetry_node_num")
 internal val TELEMETRY_HIDDEN_KEY = stringSetPreferencesKey("telemetry_hidden")
 internal val TELEMETRY_SEEN_KEY = stringSetPreferencesKey("telemetry_seen")
 internal val TELEMETRY_PAGE_KEY = intPreferencesKey("telemetry_page")
+internal val TELEMETRY_RAW_KEY = booleanPreferencesKey("telemetry_show_raw")
 
 internal fun Preferences.readingSet(key: Preferences.Key<Set<String>>): Set<TelemetryReading> =
     this[key].orEmpty().mapNotNull(TelemetryReading::fromId).toSet()
@@ -196,7 +212,8 @@ internal data class TelemetryLastKnown(
             colors = node.colors,
             // No label at all reads back from Glance state as no list, so it is stored that way too.
             channelLabels = node.powerChannelLabels.takeIf { labels -> labels.any { it.isNotBlank() } }.orEmpty(),
-            snapshot = snapshot,
+            // The AQI is worked out from the log on every render, so it is not stored with the readings.
+            snapshot = snapshot.copy(aqi = null),
             lastHeard = node.lastHeard,
         )
     }

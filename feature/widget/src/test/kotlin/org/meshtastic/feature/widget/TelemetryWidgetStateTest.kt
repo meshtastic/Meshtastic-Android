@@ -21,6 +21,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -60,6 +61,102 @@ class TelemetryWidgetStateTest {
             ),
             showing(node).readings,
         )
+    }
+
+    // PM2.5 in the last two hours, enough for a NowCast AQI (EPA: 2 of the 3 most recent hours).
+    private fun pmHistory(hoursAgo: Long = 0) = listOf(
+        row(NOW - hoursAgo * 3_600 - 60, airQuality = airQuality { pm25_standard = 12 }),
+        row(NOW - hoursAgo * 3_600 - 3_700, airQuality = airQuality { pm25_standard = 12 }),
+    )
+
+    private val sensirion = airQuality {
+        pm10_standard = 8
+        pm25_standard = 12
+        pm100_standard = 15
+        co2 = 650
+        pm_voc_idx = 120f
+    }
+
+    @Test
+    fun `indexes lead their group ahead of the raw readings they stand for`() {
+        val node =
+            telemetryNode(
+                environment =
+                environment {
+                    gas_resistance = 50f
+                    iaq = 40
+                },
+                airQuality = sensirion,
+            )
+        val state =
+            assertIs<TelemetryWidgetState.Showing>(
+                telemetryWidgetState(
+                    node.num,
+                    emptySet(),
+                    emptySet(),
+                    inputsOf(node),
+                    pmHistory(),
+                    now = NOW,
+                    showRaw = true,
+                ),
+            )
+        assertEquals(
+            listOf(
+                TelemetryReading.Iaq,
+                TelemetryReading.GasResistance,
+                TelemetryReading.Aqi,
+                TelemetryReading.Voc,
+                TelemetryReading.Co2,
+                TelemetryReading.Pm1,
+                TelemetryReading.Pm25,
+                TelemetryReading.Pm10,
+            ),
+            state.readings,
+        )
+    }
+
+    @Test
+    fun `raw readings an index stands for start hidden behind it`() {
+        val node =
+            telemetryNode(
+                environment =
+                environment {
+                    gas_resistance = 50f
+                    iaq = 40
+                },
+                airQuality = sensirion,
+            )
+        assertEquals(
+            listOf(TelemetryReading.Iaq, TelemetryReading.Aqi, TelemetryReading.Voc, TelemetryReading.Co2),
+            showing(node, pmHistory()).readings,
+        )
+    }
+
+    @Test
+    fun `once the AQI lapses its tile goes and the particulates return`() {
+        val lapsed = pmHistory(hoursAgo = 13)
+        val node = telemetryNode(airQuality = sensirion)
+        val state = showing(node, lapsed, seen = setOf(TelemetryReading.Aqi))
+        assertNull(state.snapshot.aqi)
+        assertEquals(
+            listOf(
+                TelemetryReading.Voc,
+                TelemetryReading.Co2,
+                TelemetryReading.Pm1,
+                TelemetryReading.Pm25,
+                TelemetryReading.Pm10,
+            ),
+            state.readings,
+        )
+    }
+
+    @Test
+    fun `the derived AQI is not stored with the last known readings`() {
+        val node = telemetryNode(airQuality = sensirion)
+        val state = showing(node, pmHistory())
+        assertNotNull(state.snapshot.aqi)
+        // A stored copy that kept it would never equal what reads back, and the widget would rewrite it every render.
+        assertNull(TelemetryLastKnown.of(node, state.snapshot).snapshot.aqi)
     }
 
     @Test

@@ -2527,6 +2527,8 @@ widget_telemetry_no_nodes_title
 widget_telemetry_no_readings
 widget_telemetry_not_found
 widget_telemetry_page
+widget_telemetry_raw_readings
+widget_telemetry_raw_readings_hint
 widget_telemetry_readings_hint
 widget_telemetry_stale
 widget_telemetry_title

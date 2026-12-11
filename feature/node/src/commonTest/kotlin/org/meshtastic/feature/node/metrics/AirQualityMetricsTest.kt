@@ -131,6 +131,23 @@ class AirQualityMetricsTest {
     }
 
     @Test
+    fun `with an AQI the log starts on the indexes and CO2 without the particulates`() {
+        val available = listOf(AirQuality.AQI, AirQuality.CO2, AirQuality.PM2_5, AirQuality.PM1_0, AirQuality.PM10)
+        assertEquals(setOf(AirQuality.AQI, AirQuality.CO2), defaultAirQualitySelection(available))
+    }
+
+    @Test
+    fun `without an AQI the log starts on PM2 5 and CO2`() {
+        val available = listOf(AirQuality.CO2, AirQuality.PM2_5, AirQuality.PM1_0, AirQuality.PM10)
+        assertEquals(setOf(AirQuality.CO2, AirQuality.PM2_5), defaultAirQualitySelection(available))
+    }
+
+    @Test
+    fun `a node with none of the preferred series still opens to a chart`() {
+        assertEquals(setOf(AirQuality.PM1_0), defaultAirQualitySelection(listOf(AirQuality.PM1_0)))
+    }
+
+    @Test
     fun `a non-finite VOC or NOx index is not plotted`() {
         val t =
             telemetry(

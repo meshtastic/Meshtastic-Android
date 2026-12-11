@@ -50,7 +50,6 @@ import androidx.glance.semantics.testTag
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
-import androidx.glance.unit.ColorProvider
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.widget_telemetry_next_page
@@ -59,6 +58,7 @@ import org.meshtastic.core.resources.widget_telemetry_page
 import org.meshtastic.core.resources.widget_telemetry_stale
 import org.meshtastic.core.resources.widget_telemetry_updated
 import org.meshtastic.core.ui.util.formatAgo
+import androidx.glance.color.ColorProvider as DayNightColorProvider
 
 /** Readings on one page of the grid. */
 internal const val TELEMETRY_PAGE_SIZE = 4
@@ -202,7 +202,11 @@ private fun TileView(tile: TelemetryTile, compact: Boolean, modifier: GlanceModi
                     tile.band?.let { band ->
                         Text(
                             text = "●",
-                            style = TextStyle(color = ColorProvider(band), fontSize = WidgetSizes.Type.footnote),
+                            style =
+                            TextStyle(
+                                color = DayNightColorProvider(day = band, night = tile.bandNight ?: band),
+                                fontSize = WidgetSizes.Type.footnote,
+                            ),
                         )
                         Spacer(GlanceModifier.width(3.dp))
                     }

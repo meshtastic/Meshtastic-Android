@@ -117,6 +117,7 @@ class TelemetryWidget : GlanceAppWidget() {
                     inputs = inputs,
                     history = history,
                     lastKnown = prefs.lastKnownTelemetry(),
+                    showRaw = prefs[TELEMETRY_RAW_KEY] ?: false,
                 )
             val node = nodeNum?.let { inputs.nodes[it] }
             // Remember what was reported and what was shown, so a reading the node stops sending keeps its tile, with

@@ -2626,6 +2626,8 @@
     <string name="widget_telemetry_no_readings">No readings to show</string>
     <string name="widget_telemetry_not_found">No node chosen. Tap to choose one.</string>
     <string name="widget_telemetry_page">%1$d/%2$d</string>
+    <string name="widget_telemetry_raw_readings">Raw readings</string>
+    <string name="widget_telemetry_raw_readings_hint">Also show PM and gas resistance while the AQI or IAQ worked out from them shows.</string>
     <string name="widget_telemetry_readings_hint">The widget shows every reading the node reports. Turn off any you don't want.</string>
     <string name="widget_telemetry_stale">Over 2 hours old</string>
     <string name="widget_telemetry_title">Telemetry</string>
