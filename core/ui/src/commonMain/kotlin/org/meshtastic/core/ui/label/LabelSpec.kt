@@ -120,6 +120,7 @@ fun LabelSpec.cardLayout(
     lengthMm: Int = CARD_LENGTH_MM,
     encoder: QrEncoder = LabelQrEncoder,
 ): LabelLayout? {
+    if (lengthMm == ROUND_LABEL_MM) return roundLayout(measurer, encoder)
     val size = CardSize.of(lengthMm)
     return when (this) {
         is LabelSpec.NameTag ->
@@ -137,12 +138,29 @@ fun LabelSpec.cardLayout(
     }
 }
 
-/** Die-cut lengths along the feed that the sheet offers for this model, in millimeters. */
+private fun LabelSpec.roundLayout(measurer: LabelTextMeasurer, encoder: QrEncoder): LabelLayout? = when (this) {
+    is LabelSpec.NameTag ->
+        fitQr(contactQrPayloads(contact), encoder, ROUND_QR_SIDE, CARD_MIN_DOTS_PER_MODULE)?.let {
+            roundNameLayout(content, it, band, measurer)
+        }
+
+    is LabelSpec.Channels ->
+        fitQr(sequenceOf(url), encoder, ROUND_QR_SIDE)?.let { roundChannelLayout(content, it, band, measurer) }
+
+    is LabelSpec.Connect ->
+        fitQr(sequenceOf(link), encoder, ROUND_QR_SIDE, CARD_MIN_DOTS_PER_MODULE)?.let {
+            roundNameLayout(content, it, band, measurer, footers)
+        }
+}
+
+/**
+ * Die-cut lengths along the feed that the sheet offers for this model, in millimeters. A B1's 50 is the round label.
+ */
 val NiimbotModel.labelLengthsMm: List<Int>
     get() =
         when (this) {
             NiimbotModel.D110 -> D110_LENGTHS_MM
-            NiimbotModel.B1 -> listOf(CARD_LENGTH_MM, CARD_LONG_LENGTH_MM)
+            NiimbotModel.B1 -> listOf(CARD_LENGTH_MM, ROUND_LABEL_MM, CARD_LONG_LENGTH_MM)
         }
 
 private val D110_LENGTHS_MM = listOf(30, 40)

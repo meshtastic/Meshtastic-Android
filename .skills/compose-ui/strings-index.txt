@@ -1052,6 +1052,7 @@ label_print_ethernet
 label_print_include_pin
 label_print_length
 label_print_length_mm
+label_print_length_round
 label_print_name_tag_title
 label_print_none_found
 label_print_permission

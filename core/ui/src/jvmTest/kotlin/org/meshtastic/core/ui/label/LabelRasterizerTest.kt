@@ -96,6 +96,29 @@ class LabelRasterizerTest {
         assertEquals(emptyList(), (40 until 236).filter { y -> (0 until 384).any { x -> bitmap.isInk(x, y) } })
     }
 
+    // A round label's die cut is a circle, so a band drawn across the canvas prints only inside the layout's radius:
+    // 184 dots from the center at (192, 198) reaches up to row 14 on the center line.
+    @Test
+    fun `a round label prints its band only inside the circle`() {
+        val layout =
+            LabelLayout(
+                width = 384,
+                height = 396,
+                ops = listOf(LabelOp.Band(0, 0, 384, 84, text = "", size = 24, condensed = false)),
+                headDots = 384,
+                acrossHead = true,
+                inkToEdge = true,
+                clipRadius = 184,
+            )
+
+        val bitmap = assertNotNull(rasterizer.render(layout)).bitmap
+
+        assertEquals(
+            listOf(false, false, true, true, false, false),
+            listOf(0 to 0, 192 to 10, 192 to 18, 100 to 80, 20 to 80, 192 to 90).map { (x, y) -> bitmap.isInk(x, y) },
+        )
+    }
+
     // design#185 item 4 and item 7: whole dots per module, and the QR may use the full head height.
     @Test
     fun `a QR module prints as a square of whole dots and may reach the edge of the head`() {

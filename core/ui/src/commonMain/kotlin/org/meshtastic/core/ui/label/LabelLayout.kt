@@ -18,7 +18,7 @@ package org.meshtastic.core.ui.label
 
 import kotlin.math.roundToInt
 
-private const val DOTS_PER_MM = 8
+internal const val DOTS_PER_MM = 8
 
 /** Rows held back from a die-cut label's length so the raster never overruns the gap. */
 private const val DIE_SLACK_DOTS = 4
@@ -78,7 +78,8 @@ sealed interface LabelOp {
 /**
  * A label in reading orientation. It is [width] dots along the feed and [height] across the head, and turns a quarter
  * to print, unless it reads [acrossHead]: then [width] runs across the head and it prints as drawn. Text and the mark
- * are held inside the margins of 12 mm stock unless the layout keeps its own and draws [inkToEdge].
+ * are held inside the margins of 12 mm stock unless the layout keeps its own and draws [inkToEdge]. A round label
+ * prints nothing but the QR outside [clipRadius] of its center.
  */
 data class LabelLayout(
     val width: Int,
@@ -87,6 +88,7 @@ data class LabelLayout(
     val headDots: Int = LABEL_HEAD_DOTS,
     val acrossHead: Boolean = false,
     val inkToEdge: Boolean = false,
+    val clipRadius: Int? = null,
 )
 
 /** What a name tag shows for a node. */

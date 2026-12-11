@@ -92,6 +92,7 @@ import org.meshtastic.core.resources.label_print_error_wrong_roll
 import org.meshtastic.core.resources.label_print_include_pin
 import org.meshtastic.core.resources.label_print_length
 import org.meshtastic.core.resources.label_print_length_mm
+import org.meshtastic.core.resources.label_print_length_round
 import org.meshtastic.core.resources.label_print_name_tag_title
 import org.meshtastic.core.resources.label_print_none_found
 import org.meshtastic.core.resources.label_print_permission
@@ -310,7 +311,11 @@ private fun LabelLengthPicker(model: NiimbotModel, lengthMm: Int, onSelect: (Int
         SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
             lengths.forEachIndexed { index, length ->
                 SegmentedButton(
-                    label = { Text(text = stringResource(Res.string.label_print_length_mm, length)) },
+                    label = {
+                        val round = model == NiimbotModel.B1 && length == ROUND_LABEL_MM
+                        val name = if (round) Res.string.label_print_length_round else Res.string.label_print_length_mm
+                        Text(text = stringResource(name, length))
+                    },
                     onClick = { onSelect(length) },
                     selected = lengthMm == length,
                     shape = SegmentedButtonDefaults.itemShape(index, lengths.size),

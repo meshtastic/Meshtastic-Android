@@ -17,6 +17,7 @@
 package org.meshtastic.core.ui.label
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
@@ -24,6 +25,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.text.TextLayoutResult
@@ -133,12 +135,22 @@ class LabelRasterizer(
                 right = (layout.width - end).toFloat(),
                 bottom = (layout.height - edge).toFloat(),
             ) {
-                for (op in layout.ops) {
-                    when (op) {
-                        is LabelOp.Qr -> Unit
-                        is LabelOp.Band -> drawBand(op)
-                        is LabelOp.Text -> drawRuns(op)
-                        is LabelOp.Mark -> drawMark(op)
+                // A round label's die cut: nothing but the QR prints outside it.
+                val within = Path()
+                val radius = layout.clipRadius
+                if (radius == null) {
+                    within.addRect(Rect(Offset.Zero, size))
+                } else {
+                    within.addOval(Rect(Offset(layout.width / 2f, layout.height / 2f), radius.toFloat()))
+                }
+                clipPath(within) {
+                    for (op in layout.ops) {
+                        when (op) {
+                            is LabelOp.Qr -> Unit
+                            is LabelOp.Band -> drawBand(op)
+                            is LabelOp.Text -> drawRuns(op)
+                            is LabelOp.Mark -> drawMark(op)
+                        }
                     }
                 }
             }

@@ -1106,6 +1106,7 @@
     <string name="label_print_include_pin">Include the pairing PIN</string>
     <string name="label_print_length">Label length</string>
     <string name="label_print_length_mm">%1$d mm</string>
+    <string name="label_print_length_round">%1$d mm round</string>
     <string name="label_print_name_tag_title">Print name tag</string>
     <string name="label_print_none_found">No printer found. Turn the printer on and search again.</string>
     <string name="label_print_permission">Meshtastic needs Bluetooth permission to find the printer.</string>
