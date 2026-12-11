@@ -155,8 +155,9 @@
       "automerge": false
     },
     {
-      "description": "The Compose Rules detekt ruleset is compiled against one detekt release and breaks on any other: on the older detekt its rules misfire across the whole codebase, and the newer detekt needs the ruleset release that supports it. Grouping puts both bumps on one branch.",
+      "description": "The Compose Rules detekt ruleset is compiled against one detekt release and breaks on any other: on the older detekt its rules misfire across the whole codebase, and the newer detekt needs the ruleset release that supports it. Grouping puts both bumps on one branch, a major of one with a minor of the other included.",
       "groupName": "detekt",
+      "separateMajorMinor": false,
       "matchManagers": [
         "gradle"
       ],
