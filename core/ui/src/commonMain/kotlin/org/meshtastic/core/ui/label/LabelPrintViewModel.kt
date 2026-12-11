@@ -25,10 +25,13 @@ import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.meshtastic.core.ble.BleConnectionState
@@ -38,6 +41,7 @@ import org.meshtastic.core.ble.BleScanStartFailureReason
 import org.meshtastic.core.ble.niimbot.LabelBitmap
 import org.meshtastic.core.ble.niimbot.NiimbotException
 import org.meshtastic.core.ble.niimbot.NiimbotFault
+import org.meshtastic.core.ble.niimbot.NiimbotModel
 import org.meshtastic.core.ble.niimbot.NiimbotPrinterFactory
 import org.meshtastic.core.common.util.safeCatching
 import org.meshtastic.core.repository.LabelPrintPrefs
@@ -86,6 +90,12 @@ class LabelPrintViewModel(printerFactory: NiimbotPrinterFactory, private val pre
     private val _state = MutableStateFlow(LabelPrintState())
     val state: StateFlow<LabelPrintState> = _state.asStateFlow()
     val labelLengthMm: StateFlow<Int> = prefs.labelLengthMm
+
+    /** The model of the printer used last, which the label is laid out for. The D110 before one was picked. */
+    val printerModel: StateFlow<NiimbotModel> =
+        prefs.printerName
+            .map { it.toModel() }
+            .stateIn(viewModelScope, SharingStarted.Eagerly, prefs.printerName.value.toModel())
 
     private var search: Job? = null
 
@@ -173,6 +183,7 @@ class LabelPrintViewModel(printerFactory: NiimbotPrinterFactory, private val pre
             result
                 .onSuccess { _ ->
                     prefs.setPrinterAddress(device.address)
+                    prefs.setPrinterName(device.name)
                     _state.update { it.copy(status = LabelPrinterStatus.READY) }
                 }
                 .onFailure { failure ->
@@ -235,6 +246,8 @@ class LabelPrintViewModel(printerFactory: NiimbotPrinterFactory, private val pre
         }
     }
 }
+
+private fun String?.toModel(): NiimbotModel = NiimbotModel.ofName(this) ?: NiimbotModel.D110
 
 internal fun Throwable.toLabelPrintError(): LabelPrintError = when (this) {
     is NiimbotException.PrinterFault -> LabelPrintError.Fault(NiimbotFault.of(code), code)

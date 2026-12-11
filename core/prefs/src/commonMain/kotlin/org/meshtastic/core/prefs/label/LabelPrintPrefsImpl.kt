@@ -55,7 +55,17 @@ class LabelPrintPrefsImpl(private val dataStore: UiDataStore, private val scope:
         }
     }
 
+    override val printerName: StateFlow<String?> =
+        dataStore.data.map { it[KEY_PRINTER_NAME] }.stateIn(scope, SharingStarted.Eagerly, null)
+
+    override fun setPrinterName(name: String?) {
+        scope.launch {
+            dataStore.edit { if (name == null) it.remove(KEY_PRINTER_NAME) else it[KEY_PRINTER_NAME] = name }
+        }
+    }
+
     private companion object {
+        val KEY_PRINTER_NAME = stringPrefsKey("label-print-printer-name")
         val KEY_LENGTH_MM = intPrefsKey("label-print-length-mm")
         val KEY_PRINTER_ADDRESS = stringPrefsKey("label-print-printer-address")
     }

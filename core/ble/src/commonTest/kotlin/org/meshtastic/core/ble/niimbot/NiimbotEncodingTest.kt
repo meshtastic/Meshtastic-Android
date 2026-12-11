@@ -89,6 +89,38 @@ class NiimbotEncodingTest {
         assertEquals(listOf(4 to 0, 4 to 1, 3 to 3), inked)
     }
 
+    // niimprint's `_encode_image_counted` packs each third's count as an unsigned byte: 128 dots is 0x80.
+    @Test
+    fun `a black row across the B1's head counts 128 dots in each third`() {
+        val bitmap = LabelBitmap(width = 384, height = 1)
+        for (x in 0 until 384) bitmap.setInk(x, 0)
+
+        assertEquals(
+            listOf("555585360000808080" + "01" + "ff".repeat(48) + "32aaaa"),
+            NiimbotImageEncoder.packets(bitmap).map { it.toBytes().hex() },
+        )
+    }
+
+    @Test
+    fun `a picture drawn across the head prints as drawn and centers on the head`() {
+        val ink = setOf(0 to 0, 3 to 1)
+        val bitmap = LabelBitmap.acrossHead(width = 4, height = 2, headDots = 8) { x, y -> (x to y) in ink }!!
+
+        assertEquals(8 to 2, bitmap.width to bitmap.height)
+        val inked = (0 until 2).flatMap { y -> (0 until 8).filter { x -> bitmap.isInk(x, y) }.map { x -> x to y } }
+        assertEquals(listOf(2 to 0, 5 to 1), inked)
+        assertNull(LabelBitmap.acrossHead(width = 9, height = 2, headDots = 8) { _, _ -> false })
+    }
+
+    // Advertised names as Meshtastic-Apple's `LabelPrinterModel` reads them: a B18 is not a B1.
+    @Test
+    fun `a B1 is offered as a B1 and a B18 is not taken for one`() {
+        assertEquals(
+            listOf(NiimbotModel.B1, NiimbotModel.B1, NiimbotModel.D110, null, null),
+            listOf("B1-H123456789", "B1", "D110-H12345678", "B18-1234", null).map { NiimbotModel.ofName(it) },
+        )
+    }
+
     @Test
     fun `a picture taller than the head is refused`() {
         assertNull(LabelBitmap.fromReadingOrientation(width = 4, height = 9, headDots = 8) { _, _ -> false })

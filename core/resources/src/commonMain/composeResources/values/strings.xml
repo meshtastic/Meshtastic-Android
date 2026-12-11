@@ -1125,6 +1125,7 @@
     <string name="label_print_search_again">Search again</string>
     <string name="label_print_searching">Searching… Turn the printer on and close the Niimbot app.</string>
     <string name="label_print_stock_hint">For 12 mm die-cut labels on a Niimbot D110.</string>
+    <string name="label_print_stock_hint_b1">For 50 × 30 mm die-cut labels on a Niimbot B1.</string>
     <string name="label_print_wifi">Wi-Fi</string>
     <string name="label_with_unit">%1$s (%2$s)</string>
     <string name="last_heard_filter_label">Filter by Last Heard time: %1$s</string>

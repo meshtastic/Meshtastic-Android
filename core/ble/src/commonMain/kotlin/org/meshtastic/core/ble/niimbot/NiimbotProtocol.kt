@@ -109,10 +109,13 @@ interface NiimbotLink {
  */
 class NiimbotProtocol(private val link: NiimbotLink) {
 
-    /** Prints one copy of [bitmap] on die-cut labels. [density] is 1 to 3 on the D110. */
-    suspend fun print(bitmap: LabelBitmap, density: Int = DEFAULT_DENSITY) {
+    /**
+     * Prints one copy of [bitmap] on die-cut labels. [density] is 1 to 3 on the D110. [minimumVersion] is the sequence
+     * to use when the printer reports an older one.
+     */
+    suspend fun print(bitmap: LabelBitmap, density: Int = DEFAULT_DENSITY, minimumVersion: Int = 0) {
         attempt { transceive(NiimbotRequest.HEARTBEAT, ONE) }
-        val version = protocolVersion()
+        val version = maxOf(protocolVersion(), minimumVersion)
         if (version >= VERSION_3) attempt { transceive(NiimbotRequest.CONNECT, ONE) }
         transceive(NiimbotRequest.SET_LABEL_DENSITY, byteArrayOf(density.toByte()), STATUS_REPLY_OFFSET)
         transceive(NiimbotRequest.SET_LABEL_TYPE, byteArrayOf(LABEL_TYPE_GAP), STATUS_REPLY_OFFSET)

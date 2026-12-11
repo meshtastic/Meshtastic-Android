@@ -549,6 +549,11 @@ interface LabelPrintPrefs {
 
     fun setPrinterAddress(address: String?)
 
+    /** Advertised name of the printer used last, which says what model it is, or null before one was picked. */
+    val printerName: StateFlow<String?>
+
+    fun setPrinterName(name: String?)
+
     companion object {
         const val DEFAULT_LABEL_LENGTH_MM = 40
     }

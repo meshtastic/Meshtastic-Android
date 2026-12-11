@@ -16,6 +16,7 @@
  */
 package org.meshtastic.core.ui.label
 
+import org.meshtastic.core.ble.niimbot.NiimbotModel
 import org.meshtastic.proto.ChannelSet
 import org.meshtastic.proto.Config.LoRaConfig.RegionCode
 import org.meshtastic.proto.SharedContact
@@ -76,12 +77,17 @@ sealed interface LabelSpec {
         fun withPin(include: Boolean): Connect =
             if (include || linkWithoutPin == null) this else copy(link = linkWithoutPin, linkWithoutPin = null)
 
+        /** How scanning connects: the transport, and that the QR carries the PIN when it does. */
+        private val how: String
+            get() = if (linkWithoutPin != null) "$network$RADIO_SEPARATOR$pinWord" else network
+
         /** The bottom row, longest first: the node ID and how scanning connects, then how scanning connects alone. */
         val footers: List<String>
-            get() {
-                val how = if (linkWithoutPin != null) "$network$RADIO_SEPARATOR$pinWord" else network
-                return listOf("${content.nodeId}$RADIO_SEPARATOR$how", how)
-            }
+            get() = listOf("${content.nodeId}$RADIO_SEPARATOR$how", how)
+
+        /** The line under a card's node ID, which the card prints on a row of its own. */
+        val cardFooters: List<String>
+            get() = listOf(how)
     }
 }
 
@@ -103,3 +109,33 @@ fun LabelSpec.layout(lengthDots: Int, measurer: LabelTextMeasurer, encoder: QrEn
                 nameTagLayout(content, it, lengthDots, band, measurer, alwaysBand = true, footers = footers)
             }
     }
+
+/**
+ * The 50 x 30 mm card the B1 prints, or null when the QR is too dense for it. A contact's long name is cut in the QR
+ * before that, as on the D110's labels.
+ */
+fun LabelSpec.cardLayout(measurer: LabelTextMeasurer, encoder: QrEncoder = LabelQrEncoder): LabelLayout? = when (this) {
+    is LabelSpec.NameTag ->
+        fitQr(contactQrPayloads(contact), encoder, CARD_QR_SIDE, CARD_MIN_DOTS_PER_MODULE)?.let {
+            nameCardLayout(content, it, band, measurer)
+        }
+
+    is LabelSpec.Channels ->
+        fitQr(sequenceOf(url), encoder, CARD_QR_SIDE)?.let { channelCardLayout(content, it, band, measurer) }
+
+    is LabelSpec.Connect ->
+        fitQr(sequenceOf(link), encoder, CARD_QR_SIDE, CARD_MIN_DOTS_PER_MODULE)?.let {
+            nameCardLayout(content, it, band, measurer, cardFooters)
+        }
+}
+
+/** The label [model] prints: the D110's at [lengthMm] of feed, or the B1's card, which has one size. */
+fun LabelSpec.layout(
+    model: NiimbotModel,
+    lengthMm: Int,
+    measurer: LabelTextMeasurer,
+    encoder: QrEncoder = LabelQrEncoder,
+): LabelLayout? = when (model) {
+    NiimbotModel.D110 -> layout(labelLengthDots(lengthMm), measurer, encoder)
+    NiimbotModel.B1 -> cardLayout(measurer, encoder)
+}

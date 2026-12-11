@@ -69,6 +69,32 @@ class LabelRasterizerTest {
         assertEquals(2 to 93, inkedRows.first() to inkedRows.last(), "the text itself is drawn up to the margin")
     }
 
+    // labeltastic's `card_band`: black from edge to edge of the head, the mark in white inside it, and its `_card`
+    // canvas is already in printer orientation.
+    @Test
+    fun `a card prints as drawn with its band from edge to edge and the mark in white`() {
+        val layout =
+            LabelLayout(
+                width = 384,
+                height = 236,
+                ops =
+                listOf(
+                    LabelOp.Band(0, 0, 384, 40, text = "", size = 24, side = 78, condensed = false),
+                    LabelOp.Mark(right = 70, bottom = 34, height = 28, white = true),
+                ),
+                headDots = 384,
+                acrossHead = true,
+            )
+
+        val bitmap = assertNotNull(rasterizer.render(layout)).bitmap
+
+        assertEquals(384 to 236, bitmap.width to bitmap.height)
+        val white =
+            (0 until 40).flatMap { y -> (0 until 384).filterNot { x -> bitmap.isInk(x, y) }.map { x -> x to y } }
+        assertEquals(true, white.isNotEmpty() && white.all { (x, y) -> x in 16 until 70 && y in 6 until 34 })
+        assertEquals(emptyList(), (40 until 236).filter { y -> (0 until 384).any { x -> bitmap.isInk(x, y) } })
+    }
+
     // design#185 item 4 and item 7: whole dots per module, and the QR may use the full head height.
     @Test
     fun `a QR module prints as a square of whole dots and may reach the edge of the head`() {

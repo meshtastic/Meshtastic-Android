@@ -153,6 +153,19 @@ class NiimbotProtocolTest {
         )
     }
 
+    // labeltastic's B1 profile sets `min_protocol=3`: the B1 answers the legacy sequence and prints blank labels.
+    @Test
+    fun `a printer held to protocol v3 gets the v3 start and dimensions whatever it reports`() = runTest {
+        val printer = ScriptedPrinter(statusData = null)
+
+        NiimbotProtocol(printer).print(picture, minimumVersion = 3)
+
+        assertEquals(
+            listOf("5555c10101c1aaaa", "555501070001000000000007aaaa", "5555130600030060000177aaaa"),
+            printer.sent.filter { it.startsWith("5555c1") || it.startsWith("555501") || it.startsWith("555513") },
+        )
+    }
+
     // Pins the legacy sequence of Meshtastic-Apple's `NiimbotPrinter.printLabel`, which this code follows. Only the
     // five
     // packets before the rows match niimprint's `print_image`: niimprint then sends one 0x85 per row with zero counts

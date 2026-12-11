@@ -53,15 +53,19 @@ class FittedQr(val payload: String, val modules: QrModules, val dotsPerModule: I
  * The largest whole number of dots per module at which a code of [moduleCount] modules and its quiet zone fit [side],
  * or null when that is under [MIN_DOTS_PER_MODULE].
  */
-internal fun dotsPerModule(moduleCount: Int, side: Int = LABEL_HEAD_DOTS): Int? =
-    (side / (moduleCount + QUIET_ZONE_MODULES)).takeIf { it >= MIN_DOTS_PER_MODULE }
+internal fun dotsPerModule(moduleCount: Int, side: Int = LABEL_HEAD_DOTS, minDots: Int = MIN_DOTS_PER_MODULE): Int? =
+    (side / (moduleCount + QUIET_ZONE_MODULES)).takeIf { it >= minDots }
 
 /** The first of [payloads] whose code fits, or null when none does. Later payloads are only encoded when needed. */
-internal fun fitQr(payloads: Sequence<String>, encoder: QrEncoder, side: Int = LABEL_HEAD_DOTS): FittedQr? =
-    payloads.firstNotNullOfOrNull { payload ->
-        val modules = encoder.encode(payload)
-        dotsPerModule(modules.size, side)?.let { FittedQr(payload, modules, it) }
-    }
+internal fun fitQr(
+    payloads: Sequence<String>,
+    encoder: QrEncoder,
+    side: Int = LABEL_HEAD_DOTS,
+    minDots: Int = MIN_DOTS_PER_MODULE,
+): FittedQr? = payloads.firstNotNullOfOrNull { payload ->
+    val modules = encoder.encode(payload)
+    dotsPerModule(modules.size, side, minDots)?.let { FittedQr(payload, modules, it) }
+}
 
 /** Long name lengths, in UTF-8 bytes, tried in turn when a contact's code is too dense: first the whole name. */
 private val LONG_NAME_CUTS = listOf(null, 32, 24, 16)
