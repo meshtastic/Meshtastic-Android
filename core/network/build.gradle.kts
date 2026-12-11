@@ -36,13 +36,11 @@ kotlin {
             implementation(libs.meshtastic.protobufs)
 
             implementation(libs.okio)
-            // mqtt-client 0.4.0 splits into BOM + core + transport modules. `api` (not `implementation`)
-            // because :core:data and :desktopApp consume org.meshtastic.mqtt.* types transitively through
-            // this module. transport-ws (user-entered ws://-/wss://) publishes a real wasmJs variant and
-            // works on every target; transport-tcp (tcp://-/ssl://, the nonWeb default) does not -- see
-            // nonWebMain below. mqttTransportFactory() (MqttTransportSelection.kt) composes them per platform.
-            // No platform() on the KMP commonMain handler; reach the BOM through project.dependencies.
-            api(project.dependencies.platform(libs.meshtastic.mqtt.client.bom))
+            // `api` (not `implementation`) because :core:data and :desktopApp consume org.meshtastic.mqtt.*
+            // types transitively through this module. transport-ws (user-entered ws://-/wss://) publishes a
+            // real wasmJs variant and works on every target; transport-tcp (tcp://-/ssl://, the nonWeb
+            // default) does not -- see nonWebMain below. mqttTransportFactory() (MqttTransportSelection.kt)
+            // composes them per platform.
             api(libs.meshtastic.mqtt.client.core)
             api(libs.meshtastic.mqtt.client.transport.ws)
             implementation(libs.kotlinx.serialization.json)
