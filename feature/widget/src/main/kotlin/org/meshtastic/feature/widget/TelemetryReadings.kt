@@ -16,6 +16,7 @@
  */
 package org.meshtastic.feature.widget
 
+import kotlinx.datetime.TimeZone
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.util.AirQualityIndex
 import org.meshtastic.core.model.util.UnitConversions
@@ -55,26 +56,32 @@ internal fun telemetrySnapshot(node: Node, history: List<Telemetry>): TelemetryS
  * The EPA NowCast AQI as of [now] from [history]'s PM2.5 readings, or null without enough recent hours for one. It is
  * worked out from the log rather than sent, so it lapses on its own when the readings stop.
  */
-internal fun nowCastAqi(history: List<Telemetry>, now: Long): Int? {
+internal fun nowCastAqi(
+    history: List<Telemetry>,
+    now: Long,
+    timeZone: TimeZone = TimeZone.currentSystemDefault(),
+): Int? {
     val readings = history.mapNotNull { row ->
         row.air_quality_metrics?.pm25_standard?.let { row.time.toLong() to it.toDouble() }
     }
-    return AirQualityIndex.computeNowCastPm25(readings, now)?.let(AirQualityIndex::pm25ToAqi)
+    return AirQualityIndex.computeNowCastPm25(readings, now, timeZone)?.let(AirQualityIndex::pm25ToAqi)
 }
 
 /**
  * When the AQI [nowCastAqi] shows at [now] stops meeting EPA's minimum-data rule if no new reading arrives, or null
- * when there is no AQI to lapse. The rule buckets readings by whole hours before `now`, so it can only flip as some
- * reading ages past an hour boundary.
+ * when there is no AQI to lapse. The rule counts readings by clock hour, so it can only flip as a clock hour starts,
+ * and once [NOWCAST_RECENT_HOURS] have passed every recent hour is empty.
  */
-internal fun aqiLapse(history: List<Telemetry>, now: Long): Long? {
-    if (nowCastAqi(history, now) == null) return null
-    return history
-        .filter { it.air_quality_metrics?.pm25_standard != null }
-        .flatMap { row -> (1..NOWCAST_RECENT_HOURS).map { row.time.toLong() + it * SECONDS_PER_HOUR } }
-        .filter { it > now }
-        .sorted()
-        .firstOrNull { nowCastAqi(history, it) == null }
+internal fun aqiLapse(
+    history: List<Telemetry>,
+    now: Long,
+    timeZone: TimeZone = TimeZone.currentSystemDefault(),
+): Long? {
+    if (nowCastAqi(history, now, timeZone) == null) return null
+    val hour = AirQualityIndex.clockHourStart(now, timeZone)
+    return (1..NOWCAST_RECENT_HOURS)
+        .map { hour + it * SECONDS_PER_HOUR }
+        .firstOrNull { nowCastAqi(history, it, timeZone) == null }
 }
 
 private const val NOWCAST_RECENT_HOURS = 3

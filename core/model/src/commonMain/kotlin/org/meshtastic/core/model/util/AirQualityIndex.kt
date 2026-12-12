@@ -18,7 +18,10 @@
 
 package org.meshtastic.core.model.util
 
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.offsetAt
 import kotlin.math.pow
+import kotlin.time.Instant
 
 /**
  * EPA NowCast + AQI breakpoint math for PM2.5, per meshtastic/design#54.
@@ -37,18 +40,31 @@ object AirQualityIndex {
 
     private const val MIN_WEIGHT_FACTOR = 0.5
 
+    private const val HOUR = TimeConstants.SECONDS_PER_HOUR.toLong()
+
+    /** The start of the clock hour in [timeZone] holding [epochSeconds], the hours EPA averages readings over. */
+    fun clockHourStart(epochSeconds: Long, timeZone: TimeZone = TimeZone.currentSystemDefault()): Long {
+        val offset = timeZone.offsetAt(Instant.fromEpochSeconds(epochSeconds)).totalSeconds
+        return epochSeconds - (epochSeconds + offset).mod(HOUR)
+    }
+
     /**
      * Computes the NowCast PM2.5 concentration (µg/m³) from a node's PM2.5 [readings] (epoch-seconds to µg/m³ pairs),
-     * relative to [nowEpochSeconds]. Readings are binned into hourly buckets (0 = most recent hour) and averaged within
-     * each bucket. Returns null if there isn't enough history yet: at least [MIN_VALID_HOURS] of the
-     * [RECENT_WINDOW_HOURS] most recent hours must be populated — EPA's minimum-data rule, so stale data spread across
-     * the older end of the 12h window can't produce a value.
+     * relative to [nowEpochSeconds]. Readings are binned by clock hour in [timeZone] (0 = the hour holding
+     * [nowEpochSeconds]) and averaged within each hour, as EPA's hourly means are. Returns null if there isn't enough
+     * history yet: at least [MIN_VALID_HOURS] of the [RECENT_WINDOW_HOURS] most recent hours must be populated — EPA's
+     * minimum-data rule, so stale data spread across the older end of the 12h window can't produce a value.
      */
-    fun computeNowCastPm25(readings: List<Pair<Long, Double>>, nowEpochSeconds: Long): Double? {
+    fun computeNowCastPm25(
+        readings: List<Pair<Long, Double>>,
+        nowEpochSeconds: Long,
+        timeZone: TimeZone = TimeZone.currentSystemDefault(),
+    ): Double? {
         val sums = DoubleArray(NOWCAST_WINDOW_HOURS)
         val counts = IntArray(NOWCAST_WINDOW_HOURS)
+        val nowHour = clockHourStart(nowEpochSeconds, timeZone)
         for ((time, pm25) in readings) {
-            val hoursAgo = (nowEpochSeconds - time) / TimeConstants.SECONDS_PER_HOUR
+            val hoursAgo = (nowHour - clockHourStart(time, timeZone)) / HOUR
             if (hoursAgo in 0 until NOWCAST_WINDOW_HOURS) {
                 sums[hoursAgo.toInt()] += pm25
                 counts[hoursAgo.toInt()]++
@@ -85,14 +101,16 @@ object AirQualityIndex {
      * [readings] must be sorted ascending by epoch-second timestamp; a sliding window keeps this linear in the number
      * of readings per 12-hour window rather than quadratic over the whole time frame.
      */
-    fun nowCastAqiSeries(readings: List<Pair<Long, Double>>): List<Int?> {
-        val windowSeconds = NOWCAST_WINDOW_HOURS.toLong() * TimeConstants.SECONDS_PER_HOUR
+    fun nowCastAqiSeries(
+        readings: List<Pair<Long, Double>>,
+        timeZone: TimeZone = TimeZone.currentSystemDefault(),
+    ): List<Int?> {
         var start = 0
         return readings.mapIndexed { index, (time, _) ->
-            // Readings at or before this cutoff fall outside the point's own 12h window, so drop them from the front.
-            val cutoff = time - windowSeconds
-            while (readings[start].first <= cutoff) start++
-            computeNowCastPm25(readings.subList(start, index + 1), time)?.let(::pm25ToAqi)
+            // Readings before the oldest of the point's 12 clock hours fall outside its window, so drop them.
+            val oldest = clockHourStart(time, timeZone) - (NOWCAST_WINDOW_HOURS - 1) * HOUR
+            while (readings[start].first < oldest) start++
+            computeNowCastPm25(readings.subList(start, index + 1), time, timeZone)?.let(::pm25ToAqi)
         }
     }
 
