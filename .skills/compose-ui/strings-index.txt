@@ -923,6 +923,11 @@ free_memory
 free_memory_description
 freq
 frequency_value_mhz
+### GAS ###
+gas_index_high
+gas_index_moderate
+gas_index_normal
+gas_index_very_high
 gas_resistance
 generate_qr_code
 ### GEOFENCE ###
@@ -1735,6 +1740,7 @@ notifications_on_message_receipt
 notifications_turn_on
 notifications_turn_on_summary
 now
+nox
 nox_index
 ### OFFLINE ###
 offline_maps
@@ -2470,12 +2476,8 @@ via_mqtt
 via_udp
 view_on_map
 view_release
-### VOC ###
 voc
-voc_elevated
-voc_high
 voc_index
-voc_normal
 voltage
 warning
 water_ph

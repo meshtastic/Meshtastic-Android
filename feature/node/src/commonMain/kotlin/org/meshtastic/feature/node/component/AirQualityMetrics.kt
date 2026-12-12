@@ -21,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.common.util.NumberFormatter
 import org.meshtastic.core.common.util.nowSeconds
@@ -43,9 +44,9 @@ import org.meshtastic.core.resources.pm_status_unknown_flags
 import org.meshtastic.core.resources.ppm
 import org.meshtastic.core.resources.voc_index
 import org.meshtastic.core.ui.component.Co2Severity
+import org.meshtastic.core.ui.component.GasIndex
 import org.meshtastic.core.ui.component.IndexScale
 import org.meshtastic.core.ui.component.PmAqiSeverity
-import org.meshtastic.core.ui.component.VocSeverity
 import org.meshtastic.core.ui.icon.AirQuality
 import org.meshtastic.core.ui.icon.Humidity
 import org.meshtastic.core.ui.icon.MeshtasticIcons
@@ -129,20 +130,37 @@ private fun metricValueColor(
     co2Color: Color?,
     aqiColor: Color?,
     vocColor: Color?,
+    noxColor: Color?,
     faultColor: Color,
     faultValues: Set<String>,
 ): Color? = when (metric.label) {
     Res.string.co2 -> co2Color
     Res.string.aqi -> aqiColor
     Res.string.voc_index -> vocColor
+    Res.string.nox_index -> noxColor
     Res.string.pm_sensor_status -> faultColor.takeIf { metric.value in faultValues }
     else -> null
+}
+
+/** A VOC or NOx index card carrying its band name and index bar, or null when the node doesn't report [raw]. */
+@Composable
+private fun gasIndexCard(
+    label: StringResource,
+    raw: Float?,
+    gasIndex: GasIndex,
+    scale: IndexScale,
+    icon: ImageVector,
+): MetricInfo? {
+    val index = GasIndex.displayIndex(raw) ?: return null
+    val text =
+        stringResource(Res.string.aqi_value_with_severity, index, stringResource(gasIndex.severity(index).labelRes))
+    return VectorMetricInfo(label, text, icon, index = IndexReading(index, scale))
 }
 
 /**
  * Displays air quality info cards for a node showing PM1.0, PM2.5, PM10, the VOC and NOx indexes and CO₂ values. A card
  * is shown for each metric the node actually reports; a present reading of 0 (e.g. clean air at 0 µg/m³) is a valid
- * value and is shown — only absent metrics are hidden. CO₂ and VOC value text is color-coded by severity.
+ * value and is shown — only absent metrics are hidden. CO₂, VOC and NOx value text is color-coded by severity.
  *
  * When [pm25History] has enough recent readings for an EPA NowCast (design#54), an additional AQI card is shown
  * alongside the raw PM2.5 card, color-coded by EPA severity category. Below that threshold, only the raw readings are
@@ -165,20 +183,10 @@ internal fun AirQualityInfoCards(
         val text = stringResource(Res.string.aqi_value_with_severity, value, stringResource(severity.labelRes))
         VectorMetricInfo(Res.string.aqi, text, icon, index = IndexReading(value, IndexScale.Aqi))
     }
-    val vocIndex = VocSeverity.displayIndex(metrics.pm_voc_idx)
-    val vocSeverity = vocIndex?.let(VocSeverity::fromIndex)
-    val vocCard =
-        if (vocIndex != null && vocSeverity != null) {
-            val text =
-                stringResource(Res.string.aqi_value_with_severity, vocIndex, stringResource(vocSeverity.labelRes))
-            VectorMetricInfo(Res.string.voc_index, text, icon, index = IndexReading(vocIndex, IndexScale.Voc))
-        } else {
-            null
-        }
-    val noxCard =
-        VocSeverity.displayIndex(metrics.pm_nox_idx)?.let {
-            VectorMetricInfo(Res.string.nox_index, it.toString(), icon)
-        }
+    val vocSeverity = GasIndex.displayIndex(metrics.pm_voc_idx)?.let(GasIndex.VOC::severity)
+    val vocCard = gasIndexCard(Res.string.voc_index, metrics.pm_voc_idx, GasIndex.VOC, IndexScale.Voc, icon)
+    val noxSeverity = GasIndex.displayIndex(metrics.pm_nox_idx)?.let(GasIndex.NOX::severity)
+    val noxCard = gasIndexCard(Res.string.nox_index, metrics.pm_nox_idx, GasIndex.NOX, IndexScale.Nox, icon)
     val gasIndexCards = listOfNotNull(vocCard, noxCard)
     val status = pmStatusValues(metrics.pm_status_flags)
     val statusValues = status.keys.toList()
@@ -216,11 +224,14 @@ internal fun AirQualityInfoCards(
     val co2Color = Co2Severity.fromPpm(metrics.co2 ?: 0)?.color
     val aqiColor = aqi?.second?.color()
     val vocColor = vocSeverity?.color()
+    val noxColor = noxSeverity?.color()
     val faultColor = MaterialTheme.colorScheme.error
     val faultValues = status.filterValues { it }.keys
 
     MetricCardFlow(
         groups = cards,
-        valueColor = { metric -> metricValueColor(metric, co2Color, aqiColor, vocColor, faultColor, faultValues) },
+        valueColor = { metric ->
+            metricValueColor(metric, co2Color, aqiColor, vocColor, noxColor, faultColor, faultValues)
+        },
     )
 }

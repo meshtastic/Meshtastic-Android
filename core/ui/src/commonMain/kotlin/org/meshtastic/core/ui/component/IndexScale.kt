@@ -50,6 +50,7 @@ import org.meshtastic.core.resources.close
 import org.meshtastic.core.resources.iaq_level_range
 import org.meshtastic.core.resources.iaq_level_range_open
 import org.meshtastic.core.resources.indoor_air_quality_iaq
+import org.meshtastic.core.resources.nox_index
 import org.meshtastic.core.resources.voc_index
 
 /** One band of an [IndexScale]: its name, the index values it covers and the fill its bar segment and legend use. */
@@ -97,11 +98,14 @@ data class IndexScale(val title: StringResource, val bands: List<IndexBand>, val
                 org.meshtastic.core.ui.component.Iaq.entries.map { IndexBand(it.label, it.range, it.color) },
             )
 
-        val Voc =
-            IndexScale(
-                Res.string.voc_index,
-                VocSeverity.entries.map { IndexBand(it.labelRes, it.range, it.fill) },
-            )
+        val Voc = gasIndexScale(Res.string.voc_index, GasIndex.VOC)
+
+        val Nox = gasIndexScale(Res.string.nox_index, GasIndex.NOX)
+
+        private fun gasIndexScale(title: StringResource, index: GasIndex) = IndexScale(
+            title,
+            GasIndexSeverity.entries.map { IndexBand(it.labelRes, index.range(it), it.fill) },
+        )
     }
 }
 

@@ -56,6 +56,7 @@ import org.meshtastic.core.resources.humidity
 import org.meshtastic.core.resources.iaq
 import org.meshtastic.core.resources.lux
 import org.meshtastic.core.resources.micrograms_per_cubic_meter
+import org.meshtastic.core.resources.nox
 import org.meshtastic.core.resources.pm10
 import org.meshtastic.core.resources.pm1_0
 import org.meshtastic.core.resources.pm2_5
@@ -75,9 +76,9 @@ import org.meshtastic.core.resources.widget_telemetry_dew
 import org.meshtastic.core.resources.widget_telemetry_gust
 import org.meshtastic.core.resources.wind
 import org.meshtastic.core.ui.component.Co2Severity
+import org.meshtastic.core.ui.component.GasIndex
 import org.meshtastic.core.ui.component.IndexScale
 import org.meshtastic.core.ui.component.PmAqiSeverity
-import org.meshtastic.core.ui.component.VocSeverity
 import org.meshtastic.core.ui.component.getIaq
 
 /** Shown in place of a value the node has stopped sending; the same mark the app uses for a missing temperature. */
@@ -227,14 +228,26 @@ internal fun telemetryTile(reading: TelemetryReading, state: TelemetryWidgetStat
         }
 
         TelemetryReading.Voc -> {
-            val index = VocSeverity.displayIndex(aq?.pm_voc_idx)
-            val severity = index?.let { VocSeverity.fromIndex(it) }
+            val index = GasIndex.displayIndex(aq?.pm_voc_idx)
+            val severity = index?.let { GasIndex.VOC.severity(it) }
             tile(
                 R.drawable.widget_ic_air,
                 Res.string.voc,
                 index?.toString(),
                 detail = severity?.let { stringResource(it.labelRes) },
                 index = index?.let { TileIndex(it, IndexScale.Voc) },
+            )
+        }
+
+        TelemetryReading.Nox -> {
+            val index = GasIndex.displayIndex(aq?.pm_nox_idx)
+            val severity = index?.let { GasIndex.NOX.severity(it) }
+            tile(
+                R.drawable.widget_ic_air,
+                Res.string.nox,
+                index?.toString(),
+                detail = severity?.let { stringResource(it.labelRes) },
+                index = index?.let { TileIndex(it, IndexScale.Nox) },
             )
         }
 

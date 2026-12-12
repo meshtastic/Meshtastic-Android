@@ -75,6 +75,7 @@ class TelemetryWidgetStateTest {
         pm100_standard = 15
         co2 = 650
         pm_voc_idx = 120f
+        pm_nox_idx = 3f
     }
 
     @Test
@@ -106,9 +107,10 @@ class TelemetryWidgetStateTest {
                 TelemetryReading.GasResistance,
                 TelemetryReading.Aqi,
                 TelemetryReading.Voc,
+                TelemetryReading.Nox,
                 TelemetryReading.Co2,
-                TelemetryReading.Pm1,
                 TelemetryReading.Pm25,
+                TelemetryReading.Pm1,
                 TelemetryReading.Pm10,
             ),
             state.readings,
@@ -127,7 +129,13 @@ class TelemetryWidgetStateTest {
                 airQuality = sensirion,
             )
         assertEquals(
-            listOf(TelemetryReading.Iaq, TelemetryReading.Aqi, TelemetryReading.Voc, TelemetryReading.Co2),
+            listOf(
+                TelemetryReading.Iaq,
+                TelemetryReading.Aqi,
+                TelemetryReading.Voc,
+                TelemetryReading.Nox,
+                TelemetryReading.Co2,
+            ),
             showing(node, pmHistory()).readings,
         )
     }
@@ -138,9 +146,10 @@ class TelemetryWidgetStateTest {
         assertEquals(
             listOf(
                 TelemetryReading.Voc,
+                TelemetryReading.Nox,
                 TelemetryReading.Co2,
-                TelemetryReading.Pm1,
                 TelemetryReading.Pm25,
+                TelemetryReading.Pm1,
                 TelemetryReading.Pm10,
             ),
             showing(node, pmHistory(), hidden = setOf(TelemetryReading.Aqi)).readings,
@@ -156,9 +165,10 @@ class TelemetryWidgetStateTest {
         assertEquals(
             listOf(
                 TelemetryReading.Voc,
+                TelemetryReading.Nox,
                 TelemetryReading.Co2,
-                TelemetryReading.Pm1,
                 TelemetryReading.Pm25,
+                TelemetryReading.Pm1,
                 TelemetryReading.Pm10,
             ),
             state.readings,
@@ -166,9 +176,9 @@ class TelemetryWidgetStateTest {
     }
 
     @Test
-    fun `the AQI lapses an hour after the newest reading, when the latest hour empties`() {
-        // EPA's NowCast needs a reading in the most recent hour; the newest here is a minute old.
-        assertEquals(NOW - 60 + 3_600, aqiLapse(pmHistory(), NOW))
+    fun `the AQI lapses when only one of the three most recent hours still has a reading`() {
+        // design#53 rule 7: 2 of the 3 most recent hours. The older reading leaves them 3 hours after it was taken.
+        assertEquals(NOW - 3_700 + 3 * 3_600, aqiLapse(pmHistory(), NOW))
         // One reading is short of the 2 of 3 recent hours, so there is no AQI to lapse.
         assertNull(aqiLapse(pmHistory().take(1), NOW))
     }

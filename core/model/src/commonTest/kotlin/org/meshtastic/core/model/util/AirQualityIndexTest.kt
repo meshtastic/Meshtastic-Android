@@ -58,9 +58,18 @@ class AirQualityIndexTest {
     }
 
     @Test
-    fun computeNowCastPm25_returns_null_when_most_recent_hour_missing() {
-        // Only hour 1 (an hour ago) has data - EPA requires the most recent hour (c1) to be present.
-        val readings = listOf(NOW - SECONDS_PER_HOUR to 20.0)
+    fun computeNowCastPm25_reports_without_a_reading_in_the_most_recent_hour() {
+        // meshtastic/design#53 rule 7: 2 of the 3 most recent hours is enough, whichever two they are.
+        // c2=20 (1h ago), c3=10 (2h ago). weightFactor = 0.5, and each hour keeps its own weight:
+        // NowCast = (20*0.5 + 10*0.25) / (0.5 + 0.25)
+        val readings = listOf(NOW - SECONDS_PER_HOUR to 20.0, NOW - 2 * SECONDS_PER_HOUR to 10.0)
+        val result = AirQualityIndex.computeNowCastPm25(readings, NOW)
+        assertEquals(12.5 / 0.75, result!!, EPSILON)
+    }
+
+    @Test
+    fun computeNowCastPm25_returns_null_once_only_one_of_the_three_most_recent_hours_has_a_reading() {
+        val readings = listOf(NOW - 2 * SECONDS_PER_HOUR to 20.0, NOW - 3 * SECONDS_PER_HOUR to 20.0)
         assertNull(AirQualityIndex.computeNowCastPm25(readings, NOW))
     }
 
@@ -139,8 +148,8 @@ class AirQualityIndexTest {
 
     @Test
     fun nowCastAqiSeries_leaves_the_first_reading_null_because_one_hour_is_below_the_epa_minimum() {
-        // EPA needs the current hour plus at least one of the two hours before it, so the opening sample can never
-        // have an AQI - a point must never be plotted from insufficient history.
+        // EPA needs 2 of the 3 most recent hours, so the opening sample can never have an AQI - a point must never be
+        // plotted from insufficient history.
         val readings = listOf(NOW to 20.0, (NOW + SECONDS_PER_HOUR) to 20.0)
         assertEquals(listOf(null, AirQualityIndex.pm25ToAqi(20.0)), AirQualityIndex.nowCastAqiSeries(readings))
     }

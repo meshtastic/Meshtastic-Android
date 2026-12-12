@@ -974,6 +974,11 @@
     <string name="free_memory_description">Available system memory in bytes</string>
     <string name="freq">Freq</string>
     <string name="frequency_value_mhz">%1$s MHz</string>
+    <!-- GAS -->
+    <string name="gas_index_high">High</string>
+    <string name="gas_index_moderate">Moderate</string>
+    <string name="gas_index_normal">Normal</string>
+    <string name="gas_index_very_high">Very High</string>
     <string name="gas_resistance">Gas Resistance</string>
     <string name="generate_qr_code">Generate QR Code</string>
     <!-- GEOFENCE -->
@@ -1798,6 +1803,7 @@
     <string name="notifications_turn_on">Turn on notifications</string>
     <string name="notifications_turn_on_summary">The browser asks once. Without it, nothing below can alert you.</string>
     <string name="now">Now</string>
+    <string name="nox">NOx</string>
     <string name="nox_index">NOx Index</string>
     <!-- OFFLINE -->
     <string name="offline_maps">Offline maps</string>
@@ -2569,12 +2575,8 @@
     <string name="via_udp">via UDP</string>
     <string name="view_on_map">View on map</string>
     <string name="view_release">View Release</string>
-    <!-- VOC -->
     <string name="voc">VOC</string>
-    <string name="voc_elevated">Elevated</string>
-    <string name="voc_high">High</string>
     <string name="voc_index">VOC Index</string>
-    <string name="voc_normal">Normal</string>
     <string name="voltage">Voltage</string>
     <string name="warning">Warning</string>
     <string name="water_ph">Water pH</string>

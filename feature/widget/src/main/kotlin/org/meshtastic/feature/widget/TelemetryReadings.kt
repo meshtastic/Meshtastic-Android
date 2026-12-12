@@ -124,6 +124,8 @@ internal sealed class TelemetryReading(val id: String) {
 
     data object Voc : TelemetryReading("voc")
 
+    data object Nox : TelemetryReading("nox")
+
     data object Pm1 : TelemetryReading("pm1")
 
     data object Pm25 : TelemetryReading("pm25")
@@ -160,7 +162,7 @@ internal sealed class TelemetryReading(val id: String) {
                 Weight,
             )
         }
-        val airQuality: List<TelemetryReading> by lazy { listOf(Aqi, Voc, Co2, Pm1, Pm25, Pm10) }
+        val airQuality: List<TelemetryReading> by lazy { listOf(Aqi, Voc, Nox, Co2, Pm25, Pm1, Pm10) }
         val power: List<TelemetryReading> by lazy {
             (0 until POWER_CHANNELS).flatMap { listOf(PowerVoltage(it), PowerCurrent(it)) }
         }
@@ -222,6 +224,7 @@ internal data class TelemetrySnapshot(
             TelemetryReading.Weight -> env?.weight.finite()
             TelemetryReading.Aqi -> aqi
             TelemetryReading.Voc -> aq?.pm_voc_idx.finite()
+            TelemetryReading.Nox -> aq?.pm_nox_idx.finite()
             TelemetryReading.Pm1 -> aq?.pm10_standard
             TelemetryReading.Pm25 -> aq?.pm25_standard
             TelemetryReading.Pm10 -> aq?.pm100_standard
