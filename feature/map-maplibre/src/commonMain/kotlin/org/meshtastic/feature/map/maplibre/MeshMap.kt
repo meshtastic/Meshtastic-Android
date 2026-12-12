@@ -76,6 +76,7 @@ import org.meshtastic.feature.map.BaseMapViewModel
 import org.meshtastic.feature.map.MapNodePolicy
 import org.meshtastic.feature.map.component.MapEngineUnavailable
 import org.meshtastic.feature.map.component.MeshMapFitPadding
+import org.meshtastic.feature.map.maplibre.component.MapRenderFailed
 import org.meshtastic.feature.map.maplibre.component.MapRenderFailureOverlay
 import org.meshtastic.feature.map.maplibre.component.meshMapOrnaments
 import org.meshtastic.feature.map.maplibre.geojson.ClusterMember
@@ -255,6 +256,7 @@ fun MeshMap(
     // only: `rememberMapState` builds the native runtime itself, so a runtime that cannot come up at all has already
     // thrown by the time this is reached.
     if (!LocalMapLibreRuntimeProbe.current()) return MapEngineUnavailable(modifier)
+    MapRendererCheck.mismatch()?.let { return MapRenderFailed(MapRenderFailureCause.UnexpectedRenderer, it, modifier) }
 
     // The store-screenshot capture waits for this tag instead of a fixed delay.
     LaunchedEffect(mapState) {

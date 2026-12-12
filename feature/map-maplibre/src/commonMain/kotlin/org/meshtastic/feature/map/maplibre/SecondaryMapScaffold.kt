@@ -41,6 +41,7 @@ import org.maplibre.spatialk.geojson.BoundingBox
 import org.meshtastic.feature.map.component.MapEngineUnavailable
 import org.meshtastic.feature.map.maplibre.component.BasemapSelection
 import org.meshtastic.feature.map.maplibre.component.CollapsedAttributionOrnaments
+import org.meshtastic.feature.map.maplibre.component.MapRenderFailed
 import org.meshtastic.feature.map.maplibre.component.MapRenderFailureOverlay
 import org.meshtastic.feature.map.maplibre.component.MapZoom
 import org.meshtastic.feature.map.maplibre.component.SecondaryMapControls
@@ -107,6 +108,7 @@ internal fun SecondaryMapSurface(
     // Same guard as MeshMap, and in the same place: the style content is never composed without a presentation, so
     // it stops here too. Like MeshMap's, it covers the view and not the state.
     if (!LocalMapLibreRuntimeProbe.current()) return MapEngineUnavailable(modifier)
+    MapRendererCheck.mismatch()?.let { return MapRenderFailed(MapRenderFailureCause.UnexpectedRenderer, it, modifier) }
 
     val zoomRange = basemaps.current.zoomRange()
     Box(modifier = modifier) {

@@ -135,6 +135,7 @@ import org.meshtastic.feature.map.maplibre.MapLibreDiscoveryMap
 import org.meshtastic.feature.map.maplibre.MapLibreInlineMap
 import org.meshtastic.feature.map.maplibre.MapLibreNodeTrackMap
 import org.meshtastic.feature.map.maplibre.MapLibreTracerouteMapSlot
+import org.meshtastic.feature.map.maplibre.checkMapsAgainstRendererOf
 import java.awt.Desktop
 import java.io.File
 import java.util.Locale
@@ -492,6 +493,8 @@ private fun ApplicationScope.MeshtasticWindow(
         val eventEdition by uiViewModel.eventEdition.collectAsStateWithLifecycle()
 
         CoilImageLoaderSetup(accessors)
+        // Registered while composing, ahead of any map, so no map attaches to a renderer its host can't use.
+        remember(window) { checkMapsAgainstRendererOf(window) }
         // Each window hands MapLibre its own GPU context; the map composites into Compose from there.
         ProvideMapPresentationHost(host = rememberAwtComposeMapPresentationHost(window)) {
             CompositionLocalProvider(

@@ -63,14 +63,20 @@ internal fun BoxScope.MapRenderFailureOverlay(mapState: MapState) {
     val failure by MapRenderFailures.latest.collectAsStateWithLifecycle()
     failure
         ?.takeIf { it.serial > baseline }
-        ?.let { MapRenderFailed(it.error, Modifier.matchParentSize().background(MaterialTheme.colorScheme.surface)) }
+        ?.let {
+            MapRenderFailed(
+                cause = mapRenderFailureCause(it.error),
+                report = generateSequence(it.error) { e -> e.cause }.take(MAX_CAUSES_SHOWN).joinToString("\ncaused by "),
+                modifier = Modifier.matchParentSize().background(MaterialTheme.colorScheme.surface),
+            )
+        }
 }
 
 /** What stopped the map, with the one fix that usually helps and the raw error to paste into a report. */
 @Composable
-internal fun MapRenderFailed(error: Throwable, modifier: Modifier = Modifier) {
+internal fun MapRenderFailed(cause: MapRenderFailureCause, report: String, modifier: Modifier = Modifier) {
     val detail =
-        when (mapRenderFailureCause(error)) {
+        when (cause) {
             MapRenderFailureCause.UnexpectedRenderer -> Res.string.map_render_failed_renderer
             MapRenderFailureCause.NoMatchingVulkanDevice -> Res.string.map_render_failed_no_vulkan_device
             MapRenderFailureCause.VulkanImportUnsupported -> Res.string.map_render_failed_vulkan_import
@@ -103,7 +109,7 @@ internal fun MapRenderFailed(error: Throwable, modifier: Modifier = Modifier) {
         )
         SelectionContainer(modifier = Modifier.padding(top = 16.dp)) {
             Text(
-                text = generateSequence(error) { it.cause }.take(MAX_CAUSES_SHOWN).joinToString("\ncaused by ") { "$it" },
+                text = report,
                 style = MaterialTheme.typography.bodySmall,
                 fontFamily = FontFamily.Monospace,
                 textAlign = TextAlign.Center,
