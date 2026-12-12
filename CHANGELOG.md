@@ -8,7 +8,7 @@ See [GitHub Releases](https://github.com/meshtastic/Meshtastic-Android/releases)
 <!-- UNRELEASED_START -->
 ## [Unreleased]
 
-### Internal (v2.8.6-internal.2)
+### Internal (v2.8.6-internal.3)
 Changes since [`v2.8.5`](https://github.com/meshtastic/Meshtastic-Android/releases/tag/v2.8.5):
 
 #### 🏗️ Features
@@ -21,9 +21,17 @@ Changes since [`v2.8.5`](https://github.com/meshtastic/Meshtastic-Android/releas
 * feat(tv): open lists on their first row and send Back to the active tab by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8378
 * feat(ui): tag each screen for UI Automator by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8383
 * feat(web): render the MapLibre map on Kotlin/Wasm by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8385
+* feat(xr): keep the terrain table's nodes live and show waypoints with their geofences by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8453
+* feat(settings): show Edit radio settings once the radio has a region by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8486
+* feat(map): adopt maps-compose 10 keyed clustering and marker descriptions by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8499
+* feat(node): VOC and NOx index, index bars and saved chart choices by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8498
+* feat(label): print on the Niimbot B1 by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8506
+* feat(node): band the VOC and NOx indexes to design#53 by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8507
 #### 🖥️ Desktop
 * fix(desktop): visible scrollbars on node details, settings and lists by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8317
 * refactor(di): read composable dependencies through ViewModels by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8379
+* fix(desktop): refresh cached hardware images by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8421
+* refactor(map-terrain): share one Mapterhorn tile client between coverage and the terrain tables by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8452
 #### 🛠️ Fixes
 * fix(messaging): put channel-encrypted replies in same dm as pki by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8241
 * fix(docs): unbreak production Dokka and mark production releases latest by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8293
@@ -41,6 +49,10 @@ Changes since [`v2.8.5`](https://github.com/meshtastic/Meshtastic-Android/releas
 * fix(node): grow the stacked metric chart instead of snapping it by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8375
 * fix(node): wire the host metrics card's delete action by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8374
 * fix(ui): make channel cards one target and keep the pin label constant by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8377
+* fix(firmware): allow 2 minutes for post-update reconnect verification by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8477
+* fix(connections): show a normalized MAC for BLE device addresses by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8474
+* fix(settings): reset the frequency slot when the region, preset or bandwidth changes by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8483
+* fix(node): average NowCast PM2.5 by clock hour, as EPA does by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8512
 #### 📝 Other Changes
 * refactor(display): use the SDK display image in the mirror by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8312
 * refactor: drop the config handler, session status and TXT byte copies by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8313
@@ -72,6 +84,33 @@ Changes since [`v2.8.5`](https://github.com/meshtastic/Meshtastic-Android/releas
 * test(konsist): forbid plain metroViewModel for assisted ViewModels by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8406
 * fix(settings): release route reads when a config screen is left by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8411
 * build(web): run wasm browser tests on the Kotlin browser test DSL by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8403
+* feat(store): add Android TV listing screenshots and banner by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8413
+* ci(release): attach the web app as a gzipped tar for meshtasticd by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8418
+* feat(firmware): report updates with the web flasher's telemetry events by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8417
+* fix(xr): keep real summits in the terrain grid, add tile timeouts and retries by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8426
+* fix(firmware): close the nRF52 BLE bootloader upgrade gaps by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8427
+* fix(tak): send the keepalive as a t-x-c-t-r pong by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8437
+* build(desktop): ship the release app as one jar by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8438
+* fix(desktop): load device images in release builds by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8439
+* fix(network): retry timed-out and rate-limited API requests by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8436
+* fix(ui): derive SNR floor from active spreading factor by @joroses in https://github.com/meshtastic/Meshtastic-Android/pull/8398
+* fix(firmware): let a SenseCAP Solar Node P1 take its stock XIAO bootloader over BLE by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8448
+* feat(firmware): one plain update flow with stages, a checklist and details by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8440
+* feat(map): view the XR terrain table on phones, with line of sight and relay planning by @ThomasGorisse in https://github.com/meshtastic/Meshtastic-Android/pull/8419
+* refactor(firmware): read each board's SoftDevice from the hardware catalog by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8447
+* feat(firmware): advise a bootloader update when a radio never enters update mode by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8441
+* feat(firmware): show the USB update, bootloader update and erase as numbered steps by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8443
+* feat(firmware): open the firmware page with the radio card by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8444
+* feat(connections): label the firmware notice's button Update by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8445
+* refactor(firmware): log the update engine through an injected LogSink by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8462
+* refactor(firmware): cut the update engine's app dependencies by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8463
+* refactor(firmware): give the update engine its own BLE link interface by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8467
+* refactor(firmware): bind the update engine to its own Kable link by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8468
+* refactor(firmware): make the ota engine self-contained by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8469
+* refactor(firmware): run updates on the SDK firmware-update module by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8472
+
+## New Contributors
+* @joroses made their first contribution in https://github.com/meshtastic/Meshtastic-Android/pull/8398
 <!-- UNRELEASED_END -->
 
 <!-- RELEASED_START -->
