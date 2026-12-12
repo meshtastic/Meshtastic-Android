@@ -37,13 +37,12 @@ fun installMapLibreLogging(logger: Logger = Logger.withTag(MAP_LOG_TAG)) {
 internal const val MAP_LOG_TAG = "MapLibre"
 
 internal class KermitMapLogger(private val logger: Logger) : MapLogger {
-    override fun log(record: MapLogRecord) {
-        logger.log(
-            record.level.toSeverity(),
-            logger.tag,
-            record.throwable,
-            mapLogMessage(record.category, record.message),
-        )
+    override fun log(record: MapLogRecord) = log(record.level, record.category, record.message, record.throwable)
+
+    // Takes the record's fields because MapLogRecord's constructor is internal to the library.
+    internal fun log(level: MapLogLevel, category: String?, message: String, throwable: Throwable?) {
+        if (throwable != null && isMapSurfaceFailure(level, message)) MapRenderFailures.report(throwable)
+        logger.log(level.toSeverity(), logger.tag, throwable, mapLogMessage(category, message))
     }
 }
 
