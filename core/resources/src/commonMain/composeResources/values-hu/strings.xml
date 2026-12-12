@@ -266,6 +266,8 @@
     <string name="for_more_information_see_our_privacy_policy">További információért lásd az adatvédelmi irányelveinket.</string>
     <!-- FORMAT -->
     <string name="freq">Frekvencia</string>
+    <!-- GAS -->
+    <string name="gas_index_normal">Normál</string>
     <string name="gas_resistance">Gázellenállás</string>
     <!-- GEOFENCE -->
     <string name="get_started">Kezdjük el</string>
@@ -767,8 +769,6 @@
     <string name="via_mqtt">MQTT-n Keresztül</string>
     <string name="view_on_map">Megtekintés térképen</string>
     <string name="view_release">Kiadás megtekintése</string>
-    <!-- VOC -->
-    <string name="voc_normal">Normál</string>
     <string name="voltage">Feszültség</string>
     <string name="warning">Figyelmeztetés</string>
     <string name="waypoint_delete">Útpont törlés?</string>

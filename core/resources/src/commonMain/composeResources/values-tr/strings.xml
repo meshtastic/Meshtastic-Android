@@ -194,6 +194,7 @@
     <string name="firmware_update_update">Güncelle</string>
     <!-- FORMAT -->
     <string name="freq">Frekans</string>
+    <!-- GAS -->
     <string name="gas_resistance">Gaz Direnci</string>
     <string name="generate_qr_code">QR kod oluştur</string>
     <!-- GEOFENCE -->
@@ -534,7 +535,6 @@
     <string name="user_id">Kullanıcı Kimliği</string>
     <string name="user_string">Kullanıcı Karakter Dizisi</string>
     <string name="via_mqtt">MQTT yoluyla</string>
-    <!-- VOC -->
     <string name="voltage">Voltaj</string>
     <string name="waypoint_delete">Yer işaretini sil?</string>
     <string name="waypoint_edit">Yer işareti düzenle</string>

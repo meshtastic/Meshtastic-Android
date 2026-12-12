@@ -83,17 +83,17 @@ Air Quality is a dedicated metrics view for nodes equipped with a particulate-ma
 
 The indexes come first, then CO₂, then the raw particulate readings: AQI, VOC Index, NOx Index, CO₂, PM2.5, PM1.0, PM10.
 
-| Metric                | Unit      | Beskrivning                                                                                                                                                                                                                                                                 |
-| --------------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| AQI                   | EPA index | EPA **NowCast** AQI computed from the node's recent PM2.5 history, with a color-coded severity label and a gradient bar. Shown once PM2.5 readings exist in 2 of the last 3 hours, including the last hour. |
-| VOC Index             | 1–500     | Sensirion VOC index (SGP40, SGP41, SEN5x): **Normal** up to 150, **Elevated** up to 300, **High** above, with a gradient bar                                                                                                             |
-| NOx Index             | 1–500     | Sensirion NOx index (SGP41, SEN5x), shown as a number                                                                                                                                                                                                    |
-| CO₂                   | ppm       | Carbon dioxide concentration                                                                                                                                                                                                                                                |
-| PM2.5 | µg/m³     | Particulate matter up to 2.5 microns                                                                                                                                                                                                                        |
-| PM1.0 | µg/m³     | Particulate matter up to 1.0 micron                                                                                                                                                                                                                         |
-| PM10                  | µg/m³     | Particulate matter up to 10 microns                                                                                                                                                                                                                                         |
-| CO₂ temperature       | °C / °F   | Temperature reported by the CO₂ sensor itself (e.g. SCD4x)                                                                                                                                                               |
-| CO₂ humidity          | %         | Relative humidity reported by the CO₂ sensor                                                                                                                                                                                                                                |
+| Metric                | Unit      | Beskrivning                                                                                                                                                                                                                                         |
+| --------------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| AQI                   | EPA index | EPA **NowCast** AQI computed from the node's recent PM2.5 history, with a color-coded severity label and a gradient bar. Shown while PM2.5 readings exist in 2 of the last 3 hours. |
+| VOC Index             | 1–500     | Sensirion VOC index (SGP40, SGP41, SEN5x): **Normal** up to 100, **Moderate** up to 250, **High** up to 400, **Very High** above, with a gradient bar                                                            |
+| NOx Index             | 1–500     | Sensirion NOx index (SGP41, SEN5x): **Normal** up to 20, **Moderate** up to 150, **High** up to 300, **Very High** above, with a gradient bar                                                                    |
+| CO₂                   | ppm       | Carbon dioxide concentration                                                                                                                                                                                                                        |
+| PM2.5 | µg/m³     | Particulate matter up to 2.5 microns                                                                                                                                                                                                |
+| PM1.0 | µg/m³     | Particulate matter up to 1.0 micron                                                                                                                                                                                                 |
+| PM10                  | µg/m³     | Particulate matter up to 10 microns                                                                                                                                                                                                                 |
+| CO₂ temperature       | °C / °F   | Temperature reported by the CO₂ sensor itself (e.g. SCD4x)                                                                                                                                       |
+| CO₂ humidity          | %         | Relative humidity reported by the CO₂ sensor                                                                                                                                                                                                        |
 
 CO₂ readings are color-coded by severity so you can read air quality at a glance:
 
@@ -111,7 +111,7 @@ The **Air-Quality Metrics** row is always listed on the node detail screen; its 
 
 - Select a **time frame** for the charts. Particulate readings share one axis scaled so zero readings stay visible, and CO₂ has its own axis on the right so it can't flatten them.
 - Filter with **metric chips** — only metrics that have data are shown. While the log has an AQI, the chart starts on the indexes and CO₂, and the particulate readings stay off the chart and out of the log entries that have an AQI. A chip you turn on or off stays that way the next time you open the view; the Environment chart's legend chips work the same way.
-- Tap the **AQI** or **VOC Index** tile on the node's detail screen to open its legend.
+- Tap the **AQI**, **VOC Index** or **NOx Index** tile on the node's detail screen to open its legend.
 - **Refresh / request** the latest air-quality telemetry.
 - **Export to CSV** for analysis in a spreadsheet.
 

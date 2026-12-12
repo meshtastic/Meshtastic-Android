@@ -356,6 +356,8 @@
     <string name="for_more_information_see_our_privacy_policy">Pentru mai multe informații, consultați politica noastră de confidențialitate.</string>
     <!-- FORMAT -->
     <string name="freq">Frecvență</string>
+    <!-- GAS -->
+    <string name="gas_index_normal">Normal</string>
     <string name="gas_resistance">Rezistența la gaz</string>
     <string name="generate_qr_code">Generați codul QR</string>
     <!-- GEOFENCE -->
@@ -974,8 +976,6 @@
     <string name="uv_lux">LUX UV</string>
     <string name="via_mqtt">via MQTT</string>
     <string name="view_on_map">Vizualizați pe hartă</string>
-    <!-- VOC -->
-    <string name="voc_normal">Normal</string>
     <string name="voltage">Tensiune</string>
     <string name="warning">Avertizare</string>
     <string name="waypoint_delete">Şterge waypointul?</string>

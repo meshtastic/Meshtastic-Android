@@ -168,6 +168,7 @@
     <string name="firmware_update_failed">Aktualizácia zlyhala</string>
     <string name="fixed_position">Fixná Pozícia</string>
     <!-- FORMAT -->
+    <!-- GAS -->
     <!-- GEOFENCE -->
     <string name="good">Dobrý</string>
     <string name="gpio">GPIO</string>
@@ -471,7 +472,6 @@
     <string name="user">Užívateľ</string>
     <string name="user_id">ID používateľa</string>
     <string name="via_mqtt">cez MQTT</string>
-    <!-- VOC -->
     <string name="voltage">Napätie</string>
     <string name="waypoint_delete">Vymazať cieľový bod?</string>
     <string name="waypoint_edit">Editovať cieľový bod</string>

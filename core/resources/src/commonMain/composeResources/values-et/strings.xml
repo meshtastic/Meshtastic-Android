@@ -689,6 +689,10 @@
     <string name="format_strikethrough">Läbikriipsutus</string>
     <string name="free_memory_description">Saadaolev süsteemimälu baitides</string>
     <string name="freq">Sagedus</string>
+    <!-- GAS -->
+    <string name="gas_index_high">Kõrge</string>
+    <string name="gas_index_moderate">Mõõdukas</string>
+    <string name="gas_index_normal">Normaalne</string>
     <string name="gas_resistance">Gaasi surve</string>
     <string name="generate_qr_code">Genereeri QR kood</string>
     <!-- GEOFENCE -->
@@ -1707,9 +1711,6 @@
     <string name="via_udp">UDP kaudu</string>
     <string name="view_on_map">Vaata kaardil</string>
     <string name="view_release">Näita versioon</string>
-    <!-- VOC -->
-    <string name="voc_high">Kõrge</string>
-    <string name="voc_normal">Normaalne</string>
     <string name="voltage">Vool</string>
     <string name="warning">Hoiatus</string>
     <string name="waypoint_delete">Eemalda teekonnapunkt?</string>

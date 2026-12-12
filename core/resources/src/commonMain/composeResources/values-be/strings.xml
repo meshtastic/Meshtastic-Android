@@ -116,6 +116,8 @@
     <!-- FIRMWARE -->
     <string name="firmware">Прашыўка</string>
     <!-- FORMAT -->
+    <!-- GAS -->
+    <string name="gas_index_normal">Звычайная</string>
     <!-- GEOFENCE -->
     <string name="get_started">Пачаць</string>
     <string name="gpio">GPIO</string>
@@ -315,8 +317,6 @@
     <!-- USER -->
     <string name="user">Карыстальнік</string>
     <string name="via_mqtt">праз MQTT</string>
-    <!-- VOC -->
-    <string name="voc_normal">Звычайная</string>
     <!-- WEB -->
     <!-- WEBSOCKET -->
     <!-- WIDGET -->

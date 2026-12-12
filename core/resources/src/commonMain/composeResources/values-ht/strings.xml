@@ -103,6 +103,7 @@
     <string name="firmware_too_old">Nouvo mizajou mikwo lojisyèl obligatwa.</string>
     <string name="firmware_update_failed">Mizajou echwe</string>
     <!-- FORMAT -->
+    <!-- GAS -->
     <!-- GEOFENCE -->
     <string name="good">Bon</string>
     <string name="hops_away">Hops Lwen</string>
@@ -286,7 +287,6 @@
     <!-- URL -->
     <!-- USER -->
     <string name="via_mqtt">atravè MQTT</string>
-    <!-- VOC -->
     <string name="waypoint_delete">Efase pwen?</string>
     <string name="waypoint_edit">Modifye pwen</string>
     <string name="waypoint_new">Nouvo pwen</string>

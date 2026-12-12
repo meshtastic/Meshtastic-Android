@@ -156,6 +156,7 @@
     <string name="firmware_update_update">Bijwerken</string>
     <!-- FORMAT -->
     <string name="freq">Freq</string>
+    <!-- GAS -->
     <!-- GEOFENCE -->
     <string name="good">Goed</string>
     <string name="gpio_pin">GPIO pin</string>
@@ -437,7 +438,6 @@
     <string name="user_config">Gebruikersconfiguratie</string>
     <string name="user_id">Gebruiker ID</string>
     <string name="via_mqtt">via MQTT</string>
-    <!-- VOC -->
     <string name="voltage">Spanning</string>
     <string name="waypoint_delete">Waypoint verwijderen?</string>
     <string name="waypoint_edit">Wijzig waypoint</string>
