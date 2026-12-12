@@ -84,6 +84,8 @@ internal object OtafixBleDfuRowsSerializer : KSerializer<Map<String, OtafixBleDf
  * @property softDevice The SoftDevice the package carries, as [SoftDeviceVariant.fromWire] reads it. It must equal the
  *   installed one: an app linked for the other SoftDevice does not boot.
  * @property bleModel The bootloader's `BLEDIS_MODEL`, read back from DIS 0x2A24 in DFU mode.
+ * @property stockBleModels Other boards' `BLEDIS_MODEL`s this package may replace: the stock bootloader a board ships
+ *   with when that is another board's build on the same SoftDevice (a WisMesh Tag ships with the RAK4631's).
  * @property sha256 Digest of the release's `<otafixBoardSlug>_bootloader-<tag>_s140_<softDevice>.zip`.
  */
 @Serializable
@@ -91,6 +93,7 @@ data class OtafixBleDfuEntry(
     @SerialName("otafixBoardSlug") val otafixBoardSlug: String,
     @SerialName("softDevice") val softDevice: String,
     @SerialName("bleModel") val bleModel: String,
+    @SerialName("stockBleModels") val stockBleModels: List<String> = emptyList(),
     @SerialName("sha256") val sha256: String,
 )
 
