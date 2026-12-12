@@ -16,6 +16,7 @@
  */
 package org.meshtastic.core.model.util
 
+import org.meshtastic.core.model.frequencyPlan
 import org.meshtastic.proto.ChannelSettings
 import org.meshtastic.proto.Config.LoRaConfig
 import org.meshtastic.proto.MeshBeacon
@@ -32,9 +33,10 @@ import org.meshtastic.sdk.LoRaFrequency
  * to. A value outside [lora]'s slot count is unaddressable here, so it falls back to derivation rather than refusing
  * the join: that is the behaviour we had before the field existed, and the offer is advisory either way.
  */
-internal fun MeshBeacon.advertisedFrequencySlot(lora: LoRaConfig): Int? = offer_frequency_slot?.takeIf {
-    it in 1..LoRaFrequency.plan(lora, "").numChannels
-}
+internal fun MeshBeacon.advertisedFrequencySlot(lora: LoRaConfig, jpAribGrid: Boolean = false): Int? =
+    offer_frequency_slot?.takeIf {
+        it in 1..lora.frequencyPlan("", jpAribGrid).numChannels
+    }
 
 /**
  * The frequency slot to advertise alongside an outgoing offer, or `null` to leave the field unset.
@@ -49,18 +51,27 @@ fun beaconOfferFrequencySlot(
     offerChannel: ChannelSettings?,
     primaryChannel: ChannelSettings?,
     radioLora: LoRaConfig,
+    jpAribGrid: Boolean = false,
 ): Int? {
-    val actual = offerChannel?.let { radioLora.resolveFrequencySlot(primaryChannel?.name.orEmpty()) }
+    val actual = offerChannel?.let {
+        radioLora.resolveFrequencySlot(primaryChannel?.name.orEmpty(), jpAribGrid = jpAribGrid)
+    }
     // Derive the way a receiver must: off the offered channel's name with our own pin removed.
-    return actual?.takeIf { it != radioLora.resolveFrequencySlot(offerChannel.name, channelNum = 0) }
+    return actual?.takeIf {
+        it != radioLora.resolveFrequencySlot(offerChannel.name, channelNum = 0, jpAribGrid = jpAribGrid)
+    }
 }
 
 /**
  * The slot firmware's `resolveFrequencySlot` picks for [channelName], which ignores `override_frequency`; null when the
  * region has no slots.
  */
-internal fun LoRaConfig.resolveFrequencySlot(channelName: String, channelNum: Int = channel_num): Int? {
-    val plan = LoRaFrequency.plan(this, channelName)
+internal fun LoRaConfig.resolveFrequencySlot(
+    channelName: String,
+    channelNum: Int = channel_num,
+    jpAribGrid: Boolean = false,
+): Int? {
+    val plan = frequencyPlan(channelName, jpAribGrid)
     val hashed = LoRaFrequency.hashedChannelName(channelName, use_preset, modem_preset)
     return LoRaFrequency.resolveSlot(plan.region, plan.numChannels, hashed, channelNum)
 }
