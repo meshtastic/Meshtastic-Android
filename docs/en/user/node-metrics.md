@@ -86,7 +86,7 @@ The indexes come first, then CO₂, then the raw particulate readings: AQI, VOC 
 
 | Metric | Unit | Description |
 |--------|------|-------------|
-| AQI | EPA index | EPA **NowCast** AQI computed from the node's recent PM2.5 history, with a color-coded severity label and a gradient bar. Shown while PM2.5 readings exist in 2 of the last 3 hours. |
+| AQI | EPA index | EPA **NowCast** AQI computed from the node's recent PM2.5 history, with a color-coded severity label and a gradient bar. Readings are averaged per clock hour, as EPA does, and the AQI shows while 2 of the last 3 clock hours have a reading. |
 | VOC Index | 1–500 | Sensirion VOC index (SGP40, SGP41, SEN5x): **Normal** up to 100, **Moderate** up to 250, **High** up to 400, **Very High** above, with a gradient bar |
 | NOx Index | 1–500 | Sensirion NOx index (SGP41, SEN5x): **Normal** up to 20, **Moderate** up to 150, **High** up to 300, **Very High** above, with a gradient bar |
 | CO₂ | ppm | Carbon dioxide concentration |

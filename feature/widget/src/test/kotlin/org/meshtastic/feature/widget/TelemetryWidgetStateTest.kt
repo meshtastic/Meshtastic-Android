@@ -17,6 +17,7 @@
 package org.meshtastic.feature.widget
 
 import androidx.datastore.preferences.core.mutablePreferencesOf
+import kotlinx.datetime.TimeZone
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -176,11 +177,12 @@ class TelemetryWidgetStateTest {
     }
 
     @Test
-    fun `the AQI lapses when only one of the three most recent hours still has a reading`() {
-        // design#53 rule 7: 2 of the 3 most recent hours. The older reading leaves them 3 hours after it was taken.
-        assertEquals(NOW - 3_700 + 3 * 3_600, aqiLapse(pmHistory(), NOW))
+    fun `the AQI lapses when a clock hour starts with only one of the three most recent hours holding a reading`() {
+        // design#53 rule 7: 2 of the 3 most recent clock hours. NOW starts an hour, so the readings fill the two before
+        // it and the older one leaves the recent three when the next hour starts.
+        assertEquals(NOW + 3_600, aqiLapse(pmHistory(), NOW, TimeZone.UTC))
         // One reading is short of the 2 of 3 recent hours, so there is no AQI to lapse.
-        assertNull(aqiLapse(pmHistory().take(1), NOW))
+        assertNull(aqiLapse(pmHistory().take(1), NOW, TimeZone.UTC))
     }
 
     @Test
