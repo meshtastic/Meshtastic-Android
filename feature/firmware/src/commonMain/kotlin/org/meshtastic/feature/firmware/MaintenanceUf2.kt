@@ -144,6 +144,7 @@ data class BootloaderDfuZip(
     val version: String,
     val softDevice: SoftDeviceVariant,
     val bleModel: String,
+    val stockBleModels: Set<String> = emptySet(),
 ) {
     init {
         require(SAFE_DFU_ZIP_FILE_NAME.matches(fileName)) { "Unsafe bootloader package filename: $fileName" }
@@ -153,22 +154,11 @@ data class BootloaderDfuZip(
 /** What the update engine checks the running bootloader against before it installs this package. */
 internal fun BootloaderDfuZip.toBootloaderTarget(): BootloaderTarget = BootloaderTarget(
     bleModel = bleModel,
-    acceptedModels = STOCK_BOOTLOADER_MODELS[bleModel].orEmpty() + bleModel,
+    acceptedModels = stockBleModels + bleModel,
     softDevice = softDevice.wireValue,
     version = version,
     plainVersion = parsePlainBootloaderVersion(version),
 )
-
-/**
- * Other boards' `BLEDIS_MODEL`s a package also takes, keyed by its own: a board that ships with another board's
- * bootloader on the same module and SoftDevice. A WisMesh Tag comes with the RAK4631 bootloader, and only its
- * `rak_wismeshtag` firmware says it is a Tag; a SenseCAP Solar Node P1 comes with Seeed's XIAO nRF52840 bootloader.
- */
-private val STOCK_BOOTLOADER_MODELS: Map<String, Set<String>> =
-    mapOf(
-        "WisMesh Tag" to setOf("WisBlock RAK4631"),
-        "SenseCAP Solar Node P1" to setOf("XIAO nRF52840"),
-    )
 
 private val SAFE_DFU_ZIP_FILE_NAME = Regex("""[A-Za-z0-9._-]+\.zip""")
 
@@ -199,6 +189,7 @@ internal fun bootloaderDfuZipFor(
         version = manifest.otafixReleaseTag,
         softDevice = softDevice,
         bleModel = row.bleModel,
+        stockBleModels = row.stockBleModels.map(String::trim).filter(String::isNotEmpty).toSet(),
     )
 }
 
