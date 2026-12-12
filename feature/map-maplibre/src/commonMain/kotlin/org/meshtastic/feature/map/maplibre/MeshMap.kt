@@ -16,6 +16,8 @@
  */
 package org.meshtastic.feature.map.maplibre
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -74,6 +76,7 @@ import org.meshtastic.feature.map.BaseMapViewModel
 import org.meshtastic.feature.map.MapNodePolicy
 import org.meshtastic.feature.map.component.MapEngineUnavailable
 import org.meshtastic.feature.map.component.MeshMapFitPadding
+import org.meshtastic.feature.map.maplibre.component.MapRenderFailureOverlay
 import org.meshtastic.feature.map.maplibre.component.meshMapOrnaments
 import org.meshtastic.feature.map.maplibre.geojson.ClusterMember
 import org.meshtastic.feature.map.maplibre.geojson.rememberFeatureSource
@@ -263,35 +266,38 @@ fun MeshMap(
     val zoomRange = basemap.zoomRange()
     val credits = extraCredits.distinct()
     val ornaments = remember(credits) { meshMapOrnaments(credits) }
-    MaplibreMap(
-        modifier = modifier,
-        state = mapState,
-        // Honour what the source can actually serve, as the OSMdroid map did.
-        cameraConstraints =
-        CameraConstraints {
-            minZoom = zoomRange.start.toDouble()
-            maxZoom = zoomRange.endInclusive.toDouble()
-        },
-        interactions =
-        MapInteractions {
-            callbacks {
-                longClick {
-                    onEvent { event ->
-                        event.position?.let(onMapLongClick)
-                        ClickResult.Consume
+    Box(modifier = modifier) {
+        MaplibreMap(
+            modifier = Modifier.fillMaxSize(),
+            state = mapState,
+            // Honour what the source can actually serve, as the OSMdroid map did.
+            cameraConstraints =
+            CameraConstraints {
+                minZoom = zoomRange.start.toDouble()
+                maxZoom = zoomRange.endInclusive.toDouble()
+            },
+            interactions =
+            MapInteractions {
+                callbacks {
+                    longClick {
+                        onEvent { event ->
+                            event.position?.let(onMapLongClick)
+                            ClickResult.Consume
+                        }
+                    }
+                    // Pass, not Consume: a tap has to keep reaching the layers underneath or nothing is selectable.
+                    click {
+                        onEvent { event ->
+                            event.position?.let(onMapClick)
+                            ClickResult.Pass
+                        }
                     }
                 }
-                // Pass, not Consume: a tap has to keep reaching the layers underneath or nothing is selectable.
-                click {
-                    onEvent { event ->
-                        event.position?.let(onMapClick)
-                        ClickResult.Pass
-                    }
-                }
-            }
-        },
-        overlay = { include(ornaments) },
-    )
+            },
+            overlay = { include(ornaments) },
+        )
+        MapRenderFailureOverlay(mapState)
+    }
 }
 
 /** The node chips, clusters and precision circles — split out of [MeshMap] itself only to keep that function short. */

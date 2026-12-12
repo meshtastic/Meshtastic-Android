@@ -1353,6 +1353,11 @@
     <string name="map_overlay_weather_radar">Weather radar</string>
     <string name="map_purge_fail">SQL Cache purge failed, see logcat for details</string>
     <string name="map_purge_success">SQL Cache purged for %1$s</string>
+    <string name="map_render_failed">The map can't draw on this computer</string>
+    <string name="map_render_failed_no_direct3d">The map needs Direct3D 12, and the graphics driver gave the app a different renderer. Updating the graphics driver usually fixes this.</string>
+    <string name="map_render_failed_no_vulkan_device">The graphics card showing this window has no Vulkan driver the map can use. Update the graphics driver, or run the app on the dedicated graphics card if the computer has two.</string>
+    <string name="map_render_failed_other">The map renderer stopped with the error below. Include it when you report this.</string>
+    <string name="map_render_failed_vulkan_import">The Vulkan driver can't share its image with the app window. Updating the graphics driver usually fixes this.</string>
     <string name="map_reporting_consent_header">Consent to Share Unencrypted Node Data via MQTT</string>
     <string name="map_reporting_consent_text">By enabling this feature, you acknowledge and expressly consent to the transmission of your device’s real-time geographic location over the MQTT protocol without encryption. This location data may be used for purposes such as live map reporting, device tracking, and related telemetry functions.</string>
     <string name="map_select_download_region">Select download region</string>
