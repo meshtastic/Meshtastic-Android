@@ -255,7 +255,7 @@ fun MeshMap(
     // only: `rememberMapState` builds the native runtime itself, so a runtime that cannot come up at all has already
     // thrown by the time this is reached.
     val engineAvailable = LocalMapLibreRuntimeProbe.current()
-    val rendererMismatch = MapRendererCheck.mismatch()
+    val rendererMismatch = LocalMapRendererMismatch.current()
     if (!engineAvailable || rendererMismatch != null) return MapCannotDraw(engineAvailable, rendererMismatch, modifier)
 
     // The store-screenshot capture waits for this tag instead of a fixed delay.

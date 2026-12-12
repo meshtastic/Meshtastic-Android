@@ -138,7 +138,7 @@ class MapLibreMapViewProvider(
     ) {
         // Guarded here too, or the toolbar and zoom controls float over an empty screen driving a missing map.
         val engineAvailable = LocalMapLibreRuntimeProbe.current()
-        val rendererMismatch = MapRendererCheck.mismatch()
+        val rendererMismatch = LocalMapRendererMismatch.current()
         if (!engineAvailable || rendererMismatch != null) {
             return MapCannotDraw(engineAvailable, rendererMismatch, modifier)
         }

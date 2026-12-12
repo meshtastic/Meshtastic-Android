@@ -107,7 +107,7 @@ internal fun SecondaryMapSurface(
     // Same guard as MeshMap, and in the same place: the style content is never composed without a presentation, so
     // it stops here too. Like MeshMap's, it covers the view and not the state.
     val engineAvailable = LocalMapLibreRuntimeProbe.current()
-    val rendererMismatch = MapRendererCheck.mismatch()
+    val rendererMismatch = LocalMapRendererMismatch.current()
     if (!engineAvailable || rendererMismatch != null) return MapCannotDraw(engineAvailable, rendererMismatch, modifier)
 
     val zoomRange = basemaps.current.zoomRange()

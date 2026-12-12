@@ -16,10 +16,11 @@
  */
 package org.meshtastic.feature.map.maplibre
 
+import androidx.compose.runtime.staticCompositionLocalOf
+
 /**
  * Says why the app window's renderer can't host a map, or null when it can. A map consults it before attaching: a
  * surface that attached to the wrong renderer throws again when it leaves composition, which closes the window.
  */
-internal object MapRendererCheck {
-    var mismatch: () -> String? = { null }
-}
+@Suppress("CompositionLocalAllowlist")
+internal val LocalMapRendererMismatch = staticCompositionLocalOf<() -> String?> { { null } }
