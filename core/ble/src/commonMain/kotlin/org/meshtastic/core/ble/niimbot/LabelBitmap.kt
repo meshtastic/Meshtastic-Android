@@ -58,5 +58,21 @@ class LabelBitmap(val width: Int, val height: Int) {
             }
             return bitmap
         }
+
+        /**
+         * A picture drawn as it prints, its width across the head, centered when it is narrower than [headDots]. Null
+         * when it is wider than the head.
+         */
+        fun acrossHead(width: Int, height: Int, headDots: Int, isInk: (x: Int, y: Int) -> Boolean): LabelBitmap? {
+            if (width > headDots) return null
+            val bitmap = LabelBitmap(width = headDots, height = height)
+            val inset = (headDots - width) / 2
+            for (y in 0 until height) {
+                for (x in 0 until width) {
+                    if (isInk(x, y)) bitmap.setInk(x = inset + x, y = y)
+                }
+            }
+            return bitmap
+        }
     }
 }

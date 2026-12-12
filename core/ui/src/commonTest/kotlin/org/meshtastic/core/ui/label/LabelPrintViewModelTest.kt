@@ -41,6 +41,7 @@ import org.meshtastic.core.ble.BleScanner
 import org.meshtastic.core.ble.BleServiceInfo
 import org.meshtastic.core.ble.niimbot.LabelBitmap
 import org.meshtastic.core.ble.niimbot.NiimbotFault
+import org.meshtastic.core.ble.niimbot.NiimbotModel
 import org.meshtastic.core.ble.niimbot.NiimbotPacket
 import org.meshtastic.core.ble.niimbot.NiimbotPrinterFactory
 import org.meshtastic.core.repository.LabelPrintPrefs
@@ -68,6 +69,17 @@ internal class FakeLabelPrintPrefs : LabelPrintPrefs {
     override fun setPrinterAddress(address: String?) {
         printerAddress.value = address
     }
+
+    override val printerName = MutableStateFlow<String?>(null)
+
+    override fun setPrinterName(name: String?) {
+        printerName.value = name
+    }
+}
+
+/** Prefs whose printer name write has not landed yet. */
+private class SlowNamePrefs(private val prefs: FakeLabelPrintPrefs) : LabelPrintPrefs by prefs {
+    override fun setPrinterName(name: String?) = Unit
 }
 
 /** design#185 item 5 (remember and reconnect the printer) and item 6 (report printer errors in plain words). */
@@ -129,6 +141,42 @@ class LabelPrintViewModelTest {
 
         assertEquals(LabelPrinterStatus.READY, second.state.value.status)
         assertEquals("D110_M-MINE", second.state.value.printerName)
+    }
+
+    @Test
+    fun `a B1 once connected is the model labels are laid out for and stays so when the sheet reopens`() =
+        runTest(dispatcher) {
+            val b1 = FakeBleDevice("DD:DD:DD:DD:DD:DD", name = "B1-H123456789")
+            scanner.emitDevice(b1)
+            val first = viewModel().apply { start() }
+            val before = first.printerModel.value
+
+            first.connect(b1)
+
+            assertEquals(NiimbotModel.D110 to NiimbotModel.B1, before to first.printerModel.value)
+            first.stop()
+            assertEquals(NiimbotModel.B1, viewModel().printerModel.value)
+        }
+
+    // The saved name is written in the background on a device: here it never lands, and Print is already enabled.
+    @Test
+    fun `a B1 being connected is the model the label is laid out for before its name is saved`() = runTest(dispatcher) {
+        val b1 = FakeBleDevice("DD:DD:DD:DD:DD:DD", name = "B1-H123456789")
+        prefs.printerName.value = "D110-H123456789"
+        scanner.emitDevice(b1)
+        val viewModel =
+            LabelPrintViewModel(
+                NiimbotPrinterFactory(scanner, FakeBleConnectionFactory(connection)),
+                SlowNamePrefs(prefs),
+            )
+                .apply { start() }
+
+        viewModel.connect(b1)
+
+        assertEquals(
+            LabelPrinterStatus.READY to NiimbotModel.B1,
+            viewModel.state.value.status to viewModel.printerModel.value,
+        )
     }
 
     @Test

@@ -89,6 +89,18 @@ class LabelPrintPrefsImplTest {
         assertEquals(30 to "AA:BB:CC:DD:EE:FF", later.labelLengthMm.value to later.printerAddress.value)
     }
 
+    // The name says which model the printer is, so the label is laid out for it before it reconnects.
+    @Test
+    fun `the printer's name set is read back by a later instance`() = testScope.runTest {
+        prefs().setPrinterName("B1-H123456789")
+        advanceUntilIdle()
+
+        val later = prefs()
+        advanceUntilIdle()
+
+        assertEquals("B1-H123456789", later.printerName.value)
+    }
+
     @Test
     fun `forgetting the printer removes its stored address`() = testScope.runTest {
         val prefs = prefs()

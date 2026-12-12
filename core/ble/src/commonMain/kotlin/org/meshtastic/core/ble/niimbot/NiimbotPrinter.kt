@@ -51,10 +51,8 @@ import kotlin.uuid.Uuid
 /** The Bluetooth base UUID's tail: a service that ends with it is a standard one, never the print channel. */
 private const val STANDARD_UUID_SUFFIX = "-0000-1000-8000-00805f9b34fb"
 
-/** The label layouts are drawn for the D110's 96-dot head, so only that model is offered. */
-private const val PRINTER_NAME_PREFIX = "D110"
-
-fun isNiimbotPrinterName(name: String?): Boolean = name?.startsWith(PRINTER_NAME_PREFIX) == true
+/** Only the models the label layouts are drawn for are offered. */
+fun isNiimbotPrinterName(name: String?): Boolean = NiimbotModel.ofName(name) != null
 
 /** The service and characteristic the printer talks on. */
 data class NiimbotChannel(val service: Uuid, val characteristic: Uuid)
@@ -79,12 +77,13 @@ class NiimbotPrinterFactory(private val scanner: BleScanner, private val connect
 }
 
 /**
- * A Niimbot D110 label printer over Bluetooth LE, on a connection of its own: nothing here reads or changes the radio's
+ * A Niimbot label printer over Bluetooth LE, on a connection of its own: nothing here reads or changes the radio's
  * connection.
  */
 class NiimbotPrinter(private val scanner: BleScanner, connectionFactory: BleConnectionFactory, scope: CoroutineScope) {
     private val connection: BleConnection = connectionFactory.createAuxiliary(scope, TAG)
     private var link: NiimbotLink? = null
+    private var model: NiimbotModel? = null
 
     val connectionState: StateFlow<BleConnectionState>
         get() = connection.connectionState
@@ -110,6 +109,7 @@ class NiimbotPrinter(private val scanner: BleScanner, connectionFactory: BleConn
             if (opened == null) withContext(NonCancellable) { connection.disconnect() }
         }
         link = opened ?: throw NiimbotException.NoResponse(NiimbotRequest.CONNECT)
+        model = NiimbotModel.ofName(device.name)
     }
 
     private suspend fun openLink(device: BleDevice): NiimbotLink? {
@@ -124,7 +124,7 @@ class NiimbotPrinter(private val scanner: BleScanner, connectionFactory: BleConn
 
     suspend fun print(bitmap: LabelBitmap) {
         val open = link ?: throw NiimbotException.NoResponse(NiimbotRequest.CONNECT)
-        NiimbotProtocol(open).print(bitmap)
+        NiimbotProtocol(open).print(bitmap, minimumVersion = model?.minimumProtocolVersion ?: 0)
     }
 
     suspend fun disconnect() {

@@ -66,6 +66,7 @@ import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.ble.BleDevice
 import org.meshtastic.core.ble.BleScanStartFailureReason
 import org.meshtastic.core.ble.niimbot.NiimbotFault
+import org.meshtastic.core.ble.niimbot.NiimbotModel
 import org.meshtastic.core.resources.NotoEmoji_Regular
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.bluetooth_scan_location_services_disabled
@@ -91,6 +92,7 @@ import org.meshtastic.core.resources.label_print_error_wrong_roll
 import org.meshtastic.core.resources.label_print_include_pin
 import org.meshtastic.core.resources.label_print_length
 import org.meshtastic.core.resources.label_print_length_mm
+import org.meshtastic.core.resources.label_print_length_round
 import org.meshtastic.core.resources.label_print_name_tag_title
 import org.meshtastic.core.resources.label_print_none_found
 import org.meshtastic.core.resources.label_print_permission
@@ -108,6 +110,7 @@ import org.meshtastic.core.resources.label_print_qr_too_dense_contact
 import org.meshtastic.core.resources.label_print_search_again
 import org.meshtastic.core.resources.label_print_searching
 import org.meshtastic.core.resources.label_print_stock_hint
+import org.meshtastic.core.resources.label_print_stock_hint_b1
 import org.meshtastic.core.resources.open_settings
 import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.core.ui.icon.Print
@@ -117,12 +120,9 @@ import org.meshtastic.core.ui.util.isBluetoothDisabled
 import org.meshtastic.core.ui.util.rememberBluetoothPermissionState
 import org.meshtastic.core.ui.util.rememberOpenBluetoothSettings
 
-/** Die-cut lengths offered for 12 mm stock, in millimeters. */
-private val LABEL_LENGTHS_MM = listOf(30, 40)
-
 /**
- * Prints [spec] on a Niimbot D110: a preview, the label length, the printer, and Print. The length and the printer are
- * remembered, and the printer used last reconnects when it is seen.
+ * Prints [spec] on a Niimbot D110 or B1: a preview, the label length, the printer, and Print. The length and the
+ * printer are remembered, the printer used last reconnects when it is seen, and the label is laid out for its model.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -134,11 +134,13 @@ fun LabelPrintSheet(
     bluetoothOff: Boolean = isBluetoothDisabled(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val lengthMm by viewModel.labelLengthMm.collectAsStateWithLifecycle()
+    val storedLengthMm by viewModel.labelLengthMm.collectAsStateWithLifecycle()
+    val model by viewModel.printerModel.collectAsStateWithLifecycle()
+    val lengthMm = model.lengthOrDefault(storedLengthMm)
     // A connect label can leave the pairing PIN out of its QR; the choice is made here, per print.
     var includePin by rememberSaveable { mutableStateOf(true) }
     val shown = if (spec is LabelSpec.Connect) spec.withPin(includePin) else spec
-    val rendered = rememberRenderedLabel(shown, lengthMm)
+    val rendered = rememberRenderedLabel(shown, model, lengthMm)
 
     // The search runs while the sheet is up and Bluetooth can be used, and the connection ends with the sheet.
     DisposableEffect(viewModel, permission.isGranted, bluetoothOff) {
@@ -171,7 +173,7 @@ fun LabelPrintSheet(
             if (spec is LabelSpec.Connect && spec.linkWithoutPin != null) {
                 PinOption(included = includePin, onChange = { includePin = it })
             }
-            LabelLengthPicker(lengthMm, viewModel::setLabelLengthMm)
+            LabelLengthPicker(model, lengthMm, viewModel::setLabelLengthMm)
             SectionTitle(Res.string.label_print_printer)
             PrinterAccess(permission, bluetoothOff) {
                 PrinterSection(state, onConnect = viewModel::connect, onSearch = viewModel::start)
@@ -252,15 +254,15 @@ private val LabelPrintState.printLabel: StringResource
             else -> Res.string.label_print_print
         }
 
-/** The label for [lengthMm], or null when its QR is too dense to print. */
+/** The label [model] prints at [lengthMm], or null when its QR is too dense to print. */
 @Composable
-private fun rememberRenderedLabel(spec: LabelSpec, lengthMm: Int): RenderedLabel? {
+private fun rememberRenderedLabel(spec: LabelSpec, model: NiimbotModel, lengthMm: Int): RenderedLabel? {
     val textMeasurer = rememberTextMeasurer()
     val emojiFont = FontFamily(Font(Res.font.NotoEmoji_Regular))
     val rasterizer =
         remember(textMeasurer, emojiFont) { LabelRasterizer(textMeasurer, emojiFont, bandFont = labelBandFont()) }
-    return remember(spec, lengthMm, rasterizer) {
-        spec.layout(labelLengthDots(lengthMm), rasterizer)?.let(rasterizer::render)
+    return remember(spec, model, lengthMm, rasterizer) {
+        spec.layout(model, lengthMm, rasterizer)?.let(rasterizer::render)
     }
 }
 
@@ -295,22 +297,33 @@ private fun LabelPreview(spec: LabelSpec, rendered: RenderedLabel?) {
     }
 }
 
+/** The lengths [model] prints, with [lengthMm] picked, over the stock they are for. */
 @Composable
-private fun LabelLengthPicker(lengthMm: Int, onSelect: (Int) -> Unit) {
+private fun LabelLengthPicker(model: NiimbotModel, lengthMm: Int, onSelect: (Int) -> Unit) {
+    val lengths = model.labelLengthsMm
+    val hint =
+        when (model) {
+            NiimbotModel.D110 -> Res.string.label_print_stock_hint
+            NiimbotModel.B1 -> Res.string.label_print_stock_hint_b1
+        }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SectionTitle(Res.string.label_print_length)
         SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-            LABEL_LENGTHS_MM.forEachIndexed { index, length ->
+            lengths.forEachIndexed { index, length ->
                 SegmentedButton(
-                    label = { Text(text = stringResource(Res.string.label_print_length_mm, length)) },
+                    label = {
+                        val round = model == NiimbotModel.B1 && length == ROUND_LABEL_MM
+                        val name = if (round) Res.string.label_print_length_round else Res.string.label_print_length_mm
+                        Text(text = stringResource(name, length))
+                    },
                     onClick = { onSelect(length) },
                     selected = lengthMm == length,
-                    shape = SegmentedButtonDefaults.itemShape(index, LABEL_LENGTHS_MM.size),
+                    shape = SegmentedButtonDefaults.itemShape(index, lengths.size),
                 )
             }
         }
         Text(
-            text = stringResource(Res.string.label_print_stock_hint),
+            text = stringResource(hint),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

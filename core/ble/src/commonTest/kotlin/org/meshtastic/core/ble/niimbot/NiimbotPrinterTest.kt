@@ -93,6 +93,33 @@ class NiimbotPrinterTest {
         assertEquals("5555dc0101dcaaaa", scripted.sent.last())
     }
 
+    // labeltastic's B1 profile: `min_protocol=3`, whatever version the printer reports.
+    @Test
+    fun `a printer that advertises as a B1 gets the v3 start though it reports no version`() = runTest {
+        val scripted = ScriptedPrinter(statusData = null)
+        val printer =
+            NiimbotPrinter(FakeBleScanner(), FakeBleConnectionFactory(scriptedConnection(scripted)), backgroundScope)
+
+        printer.connect(FakeBleDevice("AA:BB:CC:DD:EE:FF", name = "B1-H123456789"))
+        printer.print(LabelBitmap(width = 384, height = 1))
+
+        assertTrue("555501070001000000000007aaaa" in scripted.sent)
+    }
+
+    // The sheet keeps one printer object and connects it to whichever printer is tapped.
+    @Test
+    fun `a printer connected to a B1 after a D110 prints the B1 way`() = runTest {
+        val scripted = ScriptedPrinter(statusData = null)
+        val printer =
+            NiimbotPrinter(FakeBleScanner(), FakeBleConnectionFactory(scriptedConnection(scripted)), backgroundScope)
+
+        printer.connect(FakeBleDevice("AA:BB:CC:DD:EE:01", name = "D110-H123456789"))
+        printer.connect(FakeBleDevice("AA:BB:CC:DD:EE:02", name = "B1-H123456789"))
+        printer.print(LabelBitmap(width = 384, height = 1))
+
+        assertTrue("555501070001000000000007aaaa" in scripted.sent)
+    }
+
     @Test
     fun `a negotiated link longer than 20 bytes carries each packet in writes up to that length`() = runTest {
         val scripted = ScriptedPrinter(ScriptedPrinter.statusData(3, 0))

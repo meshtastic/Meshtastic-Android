@@ -1052,6 +1052,7 @@ label_print_ethernet
 label_print_include_pin
 label_print_length
 label_print_length_mm
+label_print_length_round
 label_print_name_tag_title
 label_print_none_found
 label_print_permission
@@ -1071,6 +1072,7 @@ label_print_replaces_channels
 label_print_search_again
 label_print_searching
 label_print_stock_hint
+label_print_stock_hint_b1
 label_print_wifi
 label_with_unit
 last_heard_filter_label

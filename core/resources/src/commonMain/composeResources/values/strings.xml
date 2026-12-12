@@ -1106,6 +1106,7 @@
     <string name="label_print_include_pin">Include the pairing PIN</string>
     <string name="label_print_length">Label length</string>
     <string name="label_print_length_mm">%1$d mm</string>
+    <string name="label_print_length_round">%1$d mm round</string>
     <string name="label_print_name_tag_title">Print name tag</string>
     <string name="label_print_none_found">No printer found. Turn the printer on and search again.</string>
     <string name="label_print_permission">Meshtastic needs Bluetooth permission to find the printer.</string>
@@ -1118,13 +1119,14 @@
     <string name="label_print_print_another">Print another</string>
     <string name="label_print_printer">Printer</string>
     <string name="label_print_printing">Printing…</string>
-    <string name="label_print_qr_too_dense_channels">These channels make a QR code too dense for a 12 mm label. Share fewer channels to print one.</string>
-    <string name="label_print_qr_too_dense_connect">This connection makes a QR code too dense for a 12 mm label.</string>
-    <string name="label_print_qr_too_dense_contact">This contact makes a QR code too dense for a 12 mm label.</string>
+    <string name="label_print_qr_too_dense_channels">These channels make a QR code too dense to print on this label. Share fewer channels to print one.</string>
+    <string name="label_print_qr_too_dense_connect">This connection makes a QR code too dense to print on this label.</string>
+    <string name="label_print_qr_too_dense_contact">This contact makes a QR code too dense to print on this label.</string>
     <string name="label_print_replaces_channels">Replaces channels</string>
     <string name="label_print_search_again">Search again</string>
     <string name="label_print_searching">Searching… Turn the printer on and close the Niimbot app.</string>
     <string name="label_print_stock_hint">For 12 mm die-cut labels on a Niimbot D110.</string>
+    <string name="label_print_stock_hint_b1">For 50 mm wide die-cut labels on a Niimbot B1.</string>
     <string name="label_print_wifi">Wi-Fi</string>
     <string name="label_with_unit">%1$s (%2$s)</string>
     <string name="last_heard_filter_label">Filter by Last Heard time: %1$s</string>

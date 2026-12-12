@@ -17,6 +17,7 @@
 package org.meshtastic.core.ui.label
 
 import okio.ByteString.Companion.toByteString
+import org.meshtastic.core.ble.niimbot.NiimbotModel
 import org.meshtastic.core.common.util.CommonUri
 import org.meshtastic.core.model.util.getChannelUrl
 import org.meshtastic.core.model.util.toSharedContact
@@ -145,6 +146,30 @@ class LabelQrTest {
             ),
             layout.ops.filterNot { it is LabelOp.Qr },
         )
+    }
+
+    // labeltastic's `render_card` gives the code the 188 dots under the band: (45 + 2) modules x 4 dots fit, x 5 don't.
+    @Test
+    fun `a keyed contact prints on the B1 as the one-size card with 4 dots per module`() {
+        val layout = assertNotNull(nameTag("Wandering Packet Goblin").layout(NiimbotModel.B1, 40, FixedWidthMeasurer))
+
+        val qr = layout.ops.filterIsInstance<LabelOp.Qr>().single()
+        assertEquals(listOf(384, 236, 45, 4), listOf(layout.width, layout.height, qr.modules.size, qr.dotsPerModule))
+    }
+
+    // labeltastic asks 3 dots per module of a card's contact and connect codes (`min_module_px=3`) and 2 of a channel
+    // code. 300 bytes need version 11, 61 modules: (61 + 2) x 3 is one dot more than the 188 there are.
+    @Test
+    fun `a link too dense for 3 dots per module is refused on a connect card and printed at 2 on a channel card`() {
+        val link = "meshtastic://meshtastic/connections?address=t" + "a".repeat(255)
+        val content = NameTagContent("WPG", "Wandering Packet Goblin", "!deadbeef")
+        val connect = LabelSpec.Connect(content, link, null, "SCAN TO CONNECT", "Network", "PIN")
+        val channels = LabelSpec.Channels(ChannelLabelContent("Hiking", "US", "Adds 1 channel"), link, "JOIN MY MESH")
+
+        assertEquals(300, link.length)
+        assertNull(connect.cardLayout(FixedWidthMeasurer))
+        val qr = assertNotNull(channels.cardLayout(FixedWidthMeasurer)).ops.filterIsInstance<LabelOp.Qr>().single()
+        assertEquals(61 to 2, qr.modules.size to qr.dotsPerModule)
     }
 
     @Test

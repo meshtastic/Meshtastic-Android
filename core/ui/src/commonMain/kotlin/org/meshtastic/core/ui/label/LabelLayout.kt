@@ -18,7 +18,7 @@ package org.meshtastic.core.ui.label
 
 import kotlin.math.roundToInt
 
-private const val DOTS_PER_MM = 8
+internal const val DOTS_PER_MM = 8
 
 /** Rows held back from a die-cut label's length so the raster never overruns the gap. */
 private const val DIE_SLACK_DOTS = 4
@@ -34,6 +34,9 @@ private const val NARROW_COLUMN_DOTS = 180
 private const val BAND_DOTS = 22
 private const val BAND_TEXT_SIZE = 21
 private const val MARK_DOTS = 18
+
+/** Black kept on each side of a band's text, unless the band asks for more. */
+internal const val BAND_SIDE_DOTS = 4
 
 /** White kept on each side of a name tag's QR, which labeltastic leaves when it crops the code to its width. */
 private const val NAME_TAG_QR_QUIET_DOTS = 2
@@ -52,17 +55,41 @@ sealed interface LabelOp {
     data class Qr(val modules: QrModules, val x: Int, val y: Int, val dotsPerModule: Int) : LabelOp
 
     /** A black band with white text as tall as it allows, squeezed sideways rather than shrunk when too wide. */
-    data class Band(val x: Int, val y: Int, val width: Int, val height: Int, val text: String, val size: Int) : LabelOp
+    data class Band(
+        val x: Int,
+        val y: Int,
+        val width: Int,
+        val height: Int,
+        val text: String,
+        val size: Int,
+        /** Black kept on each side of the text. */
+        val side: Int = BAND_SIDE_DOTS,
+        /** Whether the text is set in the condensed band face rather than the text face. */
+        val condensed: Boolean = true,
+    ) : LabelOp
 
     /** Text starting at [x] with its vertical middle at [yCenter]. */
     data class Text(val text: String, val x: Int, val yCenter: Int, val size: Int) : LabelOp
 
     /** The M-PWRD mark's Ms, [height] dots tall, with its right and bottom edges at the given dots. */
-    data class Mark(val right: Int, val bottom: Int, val height: Int) : LabelOp
+    data class Mark(val right: Int, val bottom: Int, val height: Int, val white: Boolean = false) : LabelOp
 }
 
-/** A label in reading orientation: [width] dots along the feed, [height] across the head. */
-data class LabelLayout(val width: Int, val height: Int, val ops: List<LabelOp>)
+/**
+ * A label in reading orientation. It is [width] dots along the feed and [height] across the head, and turns a quarter
+ * to print, unless it reads [acrossHead]: then [width] runs across the head and it prints as drawn. Text and the mark
+ * are held inside the margins of 12 mm stock unless the layout keeps its own and draws [inkToEdge]. A round label
+ * prints nothing but the QR outside [clipRadius] of its center.
+ */
+data class LabelLayout(
+    val width: Int,
+    val height: Int,
+    val ops: List<LabelOp>,
+    val headDots: Int = LABEL_HEAD_DOTS,
+    val acrossHead: Boolean = false,
+    val inkToEdge: Boolean = false,
+    val clipRadius: Int? = null,
+)
 
 /** What a name tag shows for a node. */
 data class NameTagContent(val shortName: String, val longName: String, val nodeId: String)
@@ -237,7 +264,7 @@ internal fun nameTagLayout(
     return label.layout()
 }
 
-private const val FALLBACK_SHORT_LENGTH = 4
+internal const val FALLBACK_SHORT_LENGTH = 4
 
 /** 30 mm is too narrow to share: the long name takes the column, and the emoji sits between the ID and the mark. */
 private fun LabelBuilder.narrowFlairTag(flair: String, long: String, nodeId: String, footers: List<String>) {

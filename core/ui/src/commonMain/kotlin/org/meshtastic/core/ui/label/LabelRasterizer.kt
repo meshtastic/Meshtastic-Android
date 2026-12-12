@@ -17,6 +17,7 @@
 package org.meshtastic.core.ui.label
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
@@ -24,6 +25,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.text.TextLayoutResult
@@ -43,9 +45,6 @@ private val DotDensity = Density(1f)
 
 /** Half the cap height of a bold sans face, in ems: where the middle of a line of capitals sits above its baseline. */
 private const val HALF_CAP_HEIGHT_EMS = 0.36f
-
-/** Black kept on each side of the band's text. */
-private const val BAND_SIDE_DOTS = 4
 
 /** Anything darker than mid gray is ink: the printer can't print gray, and dithering it makes noise. */
 private const val INK_BELOW = 128
@@ -89,12 +88,15 @@ class LabelRasterizer(
     override fun width(text: String, size: Int, emoji: Boolean): Float =
         measure(text, size, emoji, Color.Black).let { it.getLineRight(0) - it.getLineLeft(0) }
 
-    /** Null when the layout is taller than the head. */
+    /** Null when the layout does not fit across the head. */
     fun render(layout: LabelLayout): RenderedLabel? {
         val ink = inkOf(draw(layout))
+        val isInk = { x: Int, y: Int -> ink[y * layout.width + x] }
         val bitmap =
-            LabelBitmap.fromReadingOrientation(layout.width, layout.height, LABEL_HEAD_DOTS) { x, y ->
-                ink[y * layout.width + x]
+            if (layout.acrossHead) {
+                LabelBitmap.acrossHead(layout.width, layout.height, layout.headDots, isInk)
+            } else {
+                LabelBitmap.fromReadingOrientation(layout.width, layout.height, layout.headDots, isInk)
             }
         return bitmap?.let { RenderedLabel(preview(layout.width, layout.height, ink), it) }
     }
@@ -124,19 +126,31 @@ class LabelRasterizer(
         onto(image) {
             drawRect(Color.White)
             layout.ops.filterIsInstance<LabelOp.Qr>().forEach { drawQr(it) }
-            // Whatever a font does, text stays inside the margins of 12 mm stock.
+            // Whatever a font does, text stays inside the margins of 12 mm stock. A card's band runs edge to edge.
+            val end = if (layout.inkToEdge) 0 else LABEL_END_DOTS
+            val edge = if (layout.inkToEdge) 0 else LABEL_EDGE_DOTS
             clipRect(
-                left = LABEL_END_DOTS.toFloat(),
-                top = LABEL_EDGE_DOTS.toFloat(),
-                right = (layout.width - LABEL_END_DOTS).toFloat(),
-                bottom = (layout.height - LABEL_EDGE_DOTS).toFloat(),
+                left = end.toFloat(),
+                top = edge.toFloat(),
+                right = (layout.width - end).toFloat(),
+                bottom = (layout.height - edge).toFloat(),
             ) {
-                for (op in layout.ops) {
-                    when (op) {
-                        is LabelOp.Qr -> Unit
-                        is LabelOp.Band -> drawBand(op)
-                        is LabelOp.Text -> drawRuns(op)
-                        is LabelOp.Mark -> drawMark(op)
+                // A round label's die cut: nothing but the QR prints outside it.
+                val within = Path()
+                val radius = layout.clipRadius
+                if (radius == null) {
+                    within.addRect(Rect(Offset.Zero, size))
+                } else {
+                    within.addOval(Rect(Offset(layout.width / 2f, layout.height / 2f), radius.toFloat()))
+                }
+                clipPath(within) {
+                    for (op in layout.ops) {
+                        when (op) {
+                            is LabelOp.Qr -> Unit
+                            is LabelOp.Band -> drawBand(op)
+                            is LabelOp.Text -> drawRuns(op)
+                            is LabelOp.Mark -> drawMark(op)
+                        }
                     }
                 }
             }
@@ -178,9 +192,10 @@ class LabelRasterizer(
 
     private fun DrawScope.drawBand(op: LabelOp.Band) {
         drawRect(Color.Black, Offset(op.x.toFloat(), op.y.toFloat()), Size(op.width.toFloat(), op.height.toFloat()))
-        val measured = measure(op.text, op.size, emoji = false, color = Color.White, font = bandFont)
+        val font = if (op.condensed) bandFont else textFont
+        val measured = measure(op.text, op.size, emoji = false, color = Color.White, font = font)
         val textWidth = measured.getLineRight(0) - measured.getLineLeft(0)
-        val squeeze = minOf(1f, (op.width - 2 * BAND_SIDE_DOTS) / maxOf(1f, textWidth))
+        val squeeze = minOf(1f, (op.width - 2 * op.side) / maxOf(1f, textWidth))
         val left = op.x + (op.width - textWidth * squeeze) / 2f
         val top = op.y + op.height / 2f - (measured.firstBaseline - HALF_CAP_HEIGHT_EMS * op.size)
         withTransform({
@@ -203,7 +218,7 @@ class LabelRasterizer(
                 if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
             }
             path.close()
-            drawPath(path, Color.Black)
+            drawPath(path, if (op.white) Color.White else Color.Black)
         }
     }
 

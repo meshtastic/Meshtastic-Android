@@ -16,6 +16,8 @@
  */
 package org.meshtastic.core.ui.label
 
+import androidx.compose.ui.InternalComposeUiApi
+import androidx.compose.ui.platform.registerSkikoComposeImplementation
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.createFontFamilyResolver
@@ -30,7 +32,13 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 
 /** Draws with the bundled emoji font and the desktop's default text font, as the app does on a device. */
+@OptIn(InternalComposeUiApi::class)
 class LabelRasterizerTest {
+    // Compose registers its text implementation when a scene starts, and nothing here starts one.
+    init {
+        registerSkikoComposeImplementation()
+    }
+
     private val emojiFont =
         FontFamily(Font(File("../resources/src/commonMain/composeResources/font/NotoEmoji-Regular.ttf")))
     private val rasterizer =
@@ -67,6 +75,56 @@ class LabelRasterizerTest {
         assertEquals(emptyList(), outside.filter { (x, y) -> bitmap.inkAt(x, y) })
         val inkedRows = (0 until 96).filter { y -> (3 until 117).any { x -> bitmap.inkAt(x, y) } }
         assertEquals(2 to 93, inkedRows.first() to inkedRows.last(), "the text itself is drawn up to the margin")
+    }
+
+    // labeltastic's `card_band`: black from edge to edge of the head, the mark in white inside it, and its `_card`
+    // canvas is already in printer orientation.
+    @Test
+    fun `a card prints as drawn with its band from edge to edge and the mark in white`() {
+        val layout =
+            LabelLayout(
+                width = 384,
+                height = 236,
+                ops =
+                listOf(
+                    LabelOp.Band(0, 0, 384, 40, text = "", size = 24, side = 78, condensed = false),
+                    LabelOp.Mark(right = 70, bottom = 34, height = 28, white = true),
+                ),
+                headDots = 384,
+                acrossHead = true,
+                inkToEdge = true,
+            )
+
+        val bitmap = assertNotNull(rasterizer.render(layout)).bitmap
+
+        assertEquals(384 to 236, bitmap.width to bitmap.height)
+        val white =
+            (0 until 40).flatMap { y -> (0 until 384).filterNot { x -> bitmap.isInk(x, y) }.map { x -> x to y } }
+        assertEquals(true, white.isNotEmpty() && white.all { (x, y) -> x in 16 until 70 && y in 6 until 34 })
+        assertEquals(emptyList(), (40 until 236).filter { y -> (0 until 384).any { x -> bitmap.isInk(x, y) } })
+    }
+
+    // A round label's die cut is a circle, so a band drawn across the canvas prints only inside the layout's radius:
+    // 184 dots from the center at (192, 198) reaches up to row 14 on the center line.
+    @Test
+    fun `a round label prints its band only inside the circle`() {
+        val layout =
+            LabelLayout(
+                width = 384,
+                height = 396,
+                ops = listOf(LabelOp.Band(0, 0, 384, 84, text = "", size = 24, condensed = false)),
+                headDots = 384,
+                acrossHead = true,
+                inkToEdge = true,
+                clipRadius = 184,
+            )
+
+        val bitmap = assertNotNull(rasterizer.render(layout)).bitmap
+
+        assertEquals(
+            listOf(false, false, true, true, false, false),
+            listOf(0 to 0, 192 to 10, 192 to 18, 100 to 80, 20 to 80, 192 to 90).map { (x, y) -> bitmap.isInk(x, y) },
+        )
     }
 
     // design#185 item 4 and item 7: whole dots per module, and the QR may use the full head height.

@@ -41,6 +41,9 @@ internal class ScriptedPrinter(private val statusData: ByteArray? = null) : Niim
     /** When true the printer stays connected but never answers a print status poll. */
     var silentStatus = false
 
+    /** What the printer answers every print status poll with, instead of the page count. */
+    var statusReply: ByteArray? = null
+
     /** A request type at which the link goes away: notifications end before any reply. */
     var linkLostAt: Int? = null
 
@@ -71,7 +74,9 @@ internal class ScriptedPrinter(private val statusData: ByteArray? = null) : Niim
             0xA5 -> statusData?.let { received.trySend(NiimbotPacket(0xB5, it)) }
 
             0xA3 ->
-                if (!silentStatus) {
+                if (statusReply != null) {
+                    received.trySend(NiimbotPacket(0xB3, statusReply!!))
+                } else if (!silentStatus) {
                     val page = pages[minOf(polls++, pages.size - 1)]
                     received.trySend(NiimbotPacket(0xB3, byteArrayOf(0, page.toByte(), 100, 100)))
                 }
@@ -153,6 +158,19 @@ class NiimbotProtocolTest {
         )
     }
 
+    // labeltastic's B1 profile sets `min_protocol=3`: the B1 answers the legacy sequence and prints blank labels.
+    @Test
+    fun `a printer held to protocol v3 gets the v3 start and dimensions whatever it reports`() = runTest {
+        val printer = ScriptedPrinter(statusData = null)
+
+        NiimbotProtocol(printer).print(picture, minimumVersion = 3)
+
+        assertEquals(
+            listOf("5555c10101c1aaaa", "555501070001000000000007aaaa", "5555130600030060000177aaaa"),
+            printer.sent.filter { it.startsWith("5555c1") || it.startsWith("555501") || it.startsWith("555513") },
+        )
+    }
+
     // Pins the legacy sequence of Meshtastic-Apple's `NiimbotPrinter.printLabel`, which this code follows. Only the
     // five
     // packets before the rows match niimprint's `print_image`: niimprint then sends one 0x85 per row with zero counts
@@ -222,6 +240,30 @@ class NiimbotProtocolTest {
     }
 
     // The wait for the page is bounded to a minute of wall time, the writes and reply timeouts of its polls included.
+    // The reply a B1 with a flat battery gave every poll on the bench. niimbluelib's `parsePrintStatusResponse` reads
+    // byte 6 of a 10-byte status as the fault code, and 3 is its `LowBattery`.
+    @Test
+    fun `a print status that carries a fault ends the print with it instead of waiting for the page`() = runTest {
+        val printer =
+            ScriptedPrinter(ScriptedPrinter.statusData(2, 4)).apply { statusReply = "00000000031f03000000".unhex() }
+
+        val fault = assertFailsWith<NiimbotException.PrinterFault> { NiimbotProtocol(printer).print(picture) }
+
+        assertEquals(NiimbotFault.LOW_BATTERY, NiimbotFault.of(fault.code))
+        assertTrue(testScheduler.currentTime < 5_000, "gave up after ${testScheduler.currentTime} ms")
+    }
+
+    // The B1's last reply to a print that worked, off the bench: 03 at byte 4 is not a fault, byte 6 is clear.
+    @Test
+    fun `a long print status without a fault reports its page and ends the print`() = runTest {
+        val printer =
+            ScriptedPrinter(ScriptedPrinter.statusData(2, 4)).apply { statusReply = "00016464031f00000003".unhex() }
+
+        NiimbotProtocol(printer).print(picture)
+
+        assertEquals("5555f30101f3aaaa", printer.sent.last { !it.startsWith("5555dc") })
+    }
+
     @Test
     fun `a connected printer that stops answering fails the print after a minute`() = runTest {
         val printer = ScriptedPrinter(ScriptedPrinter.statusData(2, 4)).apply { silentStatus = true }
