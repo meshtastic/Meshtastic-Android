@@ -106,6 +106,7 @@
     <string name="firmware_too_old">Firmwareoppdatering kreves.</string>
     <string name="firmware_update_failed">Oppdatering feilet</string>
     <!-- FORMAT -->
+    <!-- GAS -->
     <!-- GEOFENCE -->
     <string name="good">Godt</string>
     <string name="hops_away">Hopp Unna</string>
@@ -305,7 +306,6 @@
     <!-- URL -->
     <!-- USER -->
     <string name="via_mqtt">via MQTT</string>
-    <!-- VOC -->
     <string name="waypoint_delete">Fjern veipunkt?</string>
     <string name="waypoint_edit">Rediger veipunkt</string>
     <string name="waypoint_new">Nytt veipunkt</string>

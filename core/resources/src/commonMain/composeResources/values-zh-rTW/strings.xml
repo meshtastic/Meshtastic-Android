@@ -527,6 +527,9 @@ You can find detailed instructions and documentation on the official Meshtastic 
     <!-- FORMAT -->
     <string name="free_memory_description">可用系統記憶體（位元組）</string>
     <string name="freq">頻率</string>
+    <!-- GAS -->
+    <string name="gas_index_high">高</string>
+    <string name="gas_index_normal">標準</string>
     <string name="gas_resistance">氣體感測器</string>
     <string name="generate_qr_code">產生 QR Code</string>
     <!-- GEOFENCE -->
@@ -1323,9 +1326,6 @@ You can find detailed instructions and documentation on the official Meshtastic 
     <string name="via_udp">透過 UDP</string>
     <string name="view_on_map">在地圖上檢視</string>
     <string name="view_release">查看版本資訊</string>
-    <!-- VOC -->
-    <string name="voc_high">高</string>
-    <string name="voc_normal">標準</string>
     <string name="voltage">電壓</string>
     <string name="warning">警告</string>
     <string name="waypoint_delete">刪除航點？</string>

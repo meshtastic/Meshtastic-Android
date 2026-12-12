@@ -606,6 +606,9 @@
     <string name="format_strikethrough">Barré</string>
     <string name="free_memory_description">Mémoire système disponible en octets</string>
     <string name="freq">Fréq</string>
+    <!-- GAS -->
+    <string name="gas_index_high">Haut</string>
+    <string name="gas_index_normal">Normal</string>
     <string name="gas_resistance">Résistance au gaz</string>
     <string name="generate_qr_code">Générer un QR Code</string>
     <!-- GEOFENCE -->
@@ -1349,9 +1352,6 @@
     <string name="via_udp">via UDP</string>
     <string name="view_on_map">Afficher sur la carte</string>
     <string name="view_release">Voir la version</string>
-    <!-- VOC -->
-    <string name="voc_high">Haut</string>
-    <string name="voc_normal">Normal</string>
     <string name="voltage">Tension</string>
     <string name="warning">Attention</string>
     <string name="waypoint_delete">Supprimer le repère ?</string>

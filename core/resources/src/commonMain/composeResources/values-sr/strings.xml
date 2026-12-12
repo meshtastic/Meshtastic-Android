@@ -183,6 +183,8 @@
     <string name="firmware_update_release_notes">Белешке о издању</string>
     <string name="fixed_position">Фиксна локација</string>
     <!-- FORMAT -->
+    <!-- GAS -->
+    <string name="gas_index_moderate">Умерено</string>
     <string name="generate_qr_code">Генерисање QR кода</string>
     <!-- GEOFENCE -->
     <string name="geofence_off">Искључен</string>
@@ -489,7 +491,6 @@
     <string name="user">Корисник</string>
     <string name="user_config">Корисничка подешавања</string>
     <string name="via_mqtt">преко MQTT-а</string>
-    <!-- VOC -->
     <string name="voltage">Напон</string>
     <string name="waypoint_delete">Обрисати тачку путање?</string>
     <string name="waypoint_edit">Измените тачку путање</string>

@@ -91,6 +91,7 @@
     <string name="firmware_too_old">Actualització de firmware necessària.</string>
     <string name="firmware_update_failed">Actualització fallida</string>
     <!-- FORMAT -->
+    <!-- GAS -->
     <!-- GEOFENCE -->
     <!-- IAQ -->
     <string name="ignore">Ignorar</string>
@@ -263,7 +264,6 @@
     <!-- URL -->
     <!-- USER -->
     <string name="via_mqtt">via MQTT</string>
-    <!-- VOC -->
     <string name="waypoint_delete">Esborrar punt de pas?</string>
     <string name="waypoint_edit">Editar punt de pas</string>
     <string name="waypoint_new">Nou punt de pas</string>

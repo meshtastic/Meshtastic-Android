@@ -630,6 +630,10 @@
     <string name="format_strikethrough">取り消し線</string>
     <string name="free_memory_description">利用可能なシステムメモリ（バイト単位）</string>
     <string name="freq">周波数</string>
+    <!-- GAS -->
+    <string name="gas_index_high">高</string>
+    <string name="gas_index_moderate">普通</string>
+    <string name="gas_index_normal">標準</string>
     <string name="gas_resistance">ガス抵抗</string>
     <string name="generate_qr_code">QRコード生成</string>
     <!-- GEOFENCE -->
@@ -1531,9 +1535,6 @@
     <string name="via_udp">UDP 経由</string>
     <string name="view_on_map">マップで表示</string>
     <string name="view_release">リリースを表示</string>
-    <!-- VOC -->
-    <string name="voc_high">高</string>
-    <string name="voc_normal">標準</string>
     <string name="voltage">電圧</string>
     <string name="warning">警告</string>
     <string name="waypoint_delete">ウェイポイントを削除しますか？</string>

@@ -452,6 +452,9 @@
     <string name="format_strikethrough">Genomstruken</string>
     <string name="free_memory_description">Tillgängligt systemminne som byte</string>
     <string name="freq">Frekv.</string>
+    <!-- GAS -->
+    <string name="gas_index_high">Hög</string>
+    <string name="gas_index_normal">Normal</string>
     <string name="gas_resistance">Gasmotstånd</string>
     <string name="generate_qr_code">Generera QR-kod</string>
     <!-- GEOFENCE -->
@@ -1184,9 +1187,6 @@
     <string name="via_udp">via UDP</string>
     <string name="view_on_map">Visa på karta</string>
     <string name="view_release">Visa version</string>
-    <!-- VOC -->
-    <string name="voc_high">Hög</string>
-    <string name="voc_normal">Normal</string>
     <string name="voltage">Spänning</string>
     <string name="warning">Varning</string>
     <string name="waypoint_delete">Radera vägpunkt?</string>

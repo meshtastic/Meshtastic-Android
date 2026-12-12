@@ -274,6 +274,8 @@
     <string name="for_more_information_see_our_privacy_policy">Para más información, consulte nuestra política de privacidad.</string>
     <!-- FORMAT -->
     <string name="freq">Frecuencia</string>
+    <!-- GAS -->
+    <string name="gas_index_normal">Normal</string>
     <string name="gas_resistance">Resistencia del Gas</string>
     <!-- GEOFENCE -->
     <string name="get_started">Empezar</string>
@@ -769,8 +771,6 @@ Estos datos de ubicación pueden ser utilizados para fines como aparecer en un m
     <string name="uv_lux">Lux ultravioletas</string>
     <string name="via_mqtt">vía MQTT</string>
     <string name="view_on_map">Ver en el mapa</string>
-    <!-- VOC -->
-    <string name="voc_normal">Normal</string>
     <string name="voltage">Tensión</string>
     <string name="warning">Advertencia</string>
     <string name="waypoint_delete">¿Eliminar punto de referencia?</string>

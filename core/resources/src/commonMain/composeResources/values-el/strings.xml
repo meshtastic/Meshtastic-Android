@@ -114,6 +114,7 @@
     <string name="firmware_update_details">Λεπτομέρειες</string>
     <string name="firmware_update_failed">Αποτυχία ενημέρωσης</string>
     <!-- FORMAT -->
+    <!-- GAS -->
     <!-- GEOFENCE -->
     <string name="i_know_what_i_m_doing">Ξέρω τι κάνω.</string>
     <!-- IAQ -->
@@ -292,7 +293,6 @@
     <!-- USER -->
     <string name="user">Χρήστης</string>
     <string name="via_mqtt">μέσω MQTT</string>
-    <!-- VOC -->
     <string name="voltage">Τάση</string>
     <string name="waypoint_delete">Διαγραφή σημείου πορείας;</string>
     <string name="waypoint_edit">Επεξεργασία σημείου διαδρομής</string>

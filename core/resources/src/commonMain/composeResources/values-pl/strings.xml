@@ -277,6 +277,8 @@
     <string name="firmware_version">Wersja oprogramowania: %1$s</string>
     <string name="fixed_position">Położenie stałe</string>
     <!-- FORMAT -->
+    <!-- GAS -->
+    <string name="gas_index_normal">Normalna</string>
     <string name="gas_resistance">Rezystancja gazu</string>
     <string name="generate_qr_code">Generuj Kod QR</string>
     <!-- GEOFENCE -->
@@ -729,8 +731,6 @@
     <string name="userinfo">Informacje o użytkowniku</string>
     <string name="via_mqtt">Przez MQTT</string>
     <string name="view_on_map">Pokaż na mapie</string>
-    <!-- VOC -->
-    <string name="voc_normal">Normalna</string>
     <string name="voltage">Napięcie</string>
     <string name="warning">Uwaga</string>
     <string name="waypoint_delete">Usuń punkt nawigacji?</string>

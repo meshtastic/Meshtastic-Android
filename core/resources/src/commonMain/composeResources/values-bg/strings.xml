@@ -550,6 +550,9 @@
     <string name="free_memory">Свободна памет</string>
     <string name="free_memory_description">Налична системна памет в байтове</string>
     <string name="freq">Чест.</string>
+    <!-- GAS -->
+    <string name="gas_index_high">Високо</string>
+    <string name="gas_index_normal">Нормален</string>
     <string name="generate_qr_code">Генериране на QR код</string>
     <!-- GEOFENCE -->
     <string name="geofence_box_use_view">Използване на текущия изглед</string>
@@ -1371,9 +1374,6 @@
     <string name="via_udp">чрез UDP</string>
     <string name="view_on_map">Вижте на картата</string>
     <string name="view_release">Преглед на изданието</string>
-    <!-- VOC -->
-    <string name="voc_high">Високо</string>
-    <string name="voc_normal">Нормален</string>
     <string name="voltage">Напрежение</string>
     <string name="warning">Предупреждение</string>
     <string name="water_ph">pH на водата</string>

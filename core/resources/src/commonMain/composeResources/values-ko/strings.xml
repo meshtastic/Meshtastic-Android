@@ -181,6 +181,7 @@
     <string name="firmware_update_update">업데이트</string>
     <!-- FORMAT -->
     <string name="freq">주파수</string>
+    <!-- GAS -->
     <string name="gas_resistance">가스 저항</string>
     <!-- GEOFENCE -->
     <string name="good">좋음</string>
@@ -523,7 +524,6 @@
     <string name="user_config">사용자 설정</string>
     <string name="user_id">유저 ID</string>
     <string name="via_mqtt">MQTT 경유</string>
-    <!-- VOC -->
     <string name="voltage">전압</string>
     <string name="waypoint_delete">웨이포인트 삭제?</string>
     <string name="waypoint_edit">웨이포인트 편집</string>

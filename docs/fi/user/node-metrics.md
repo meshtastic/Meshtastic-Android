@@ -83,17 +83,17 @@ Air Quality is a dedicated metrics view for nodes equipped with a particulate-ma
 
 The indexes come first, then CO₂, then the raw particulate readings: AQI, VOC Index, NOx Index, CO₂, PM2.5, PM1.0, PM10.
 
-| Metrijärjestelmä      | Yksikkö     | Kuvaus                                                                                                                                                                                                                                                                      |
-| --------------------- | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| AQI                   | EPA-indeksi | EPA **NowCast** AQI computed from the node's recent PM2.5 history, with a color-coded severity label and a gradient bar. Shown once PM2.5 readings exist in 2 of the last 3 hours, including the last hour. |
-| VOC Index             | 1–500       | Sensirion VOC index (SGP40, SGP41, SEN5x): **Normal** up to 150, **Elevated** up to 300, **High** above, with a gradient bar                                                                                                             |
-| NOx Index             | 1–500       | Sensirion NOx index (SGP41, SEN5x), shown as a number                                                                                                                                                                                                    |
-| CO₂                   | ppm         | Hiilidioksidipitoisuus                                                                                                                                                                                                                                                      |
-| PM2.5 | µg/m³       | Enintään 2,5 mikrometrin kokoiset hiukkaset                                                                                                                                                                                                                                 |
-| PM1.0 | µg/m³       | Enintään 1,0 mikrometrin kokoiset hiukkaset                                                                                                                                                                                                                                 |
-| PM10                  | µg/m³       | Enintään 10 mikrometrin kokoiset hiukkaset                                                                                                                                                                                                                                  |
-| CO₂ lämpötila         | °C / °F     | CO₂ anturin ilmoittama lämpötila (esim. SCD4x)                                                                                                                                                                                           |
-| CO₂ kosteus           | %           | CO₂ anturin ilmoittama suhteellinen ilmankosteus                                                                                                                                                                                                                            |
+| Metrijärjestelmä      | Yksikkö     | Kuvaus                                                                                                                                                                                                                                              |
+| --------------------- | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| AQI                   | EPA-indeksi | EPA **NowCast** AQI computed from the node's recent PM2.5 history, with a color-coded severity label and a gradient bar. Shown while PM2.5 readings exist in 2 of the last 3 hours. |
+| VOC Index             | 1–500       | Sensirion VOC index (SGP40, SGP41, SEN5x): **Normal** up to 100, **Moderate** up to 250, **High** up to 400, **Very High** above, with a gradient bar                                                            |
+| NOx Index             | 1–500       | Sensirion NOx index (SGP41, SEN5x): **Normal** up to 20, **Moderate** up to 150, **High** up to 300, **Very High** above, with a gradient bar                                                                    |
+| CO₂                   | ppm         | Hiilidioksidipitoisuus                                                                                                                                                                                                                              |
+| PM2.5 | µg/m³       | Enintään 2,5 mikrometrin kokoiset hiukkaset                                                                                                                                                                                                         |
+| PM1.0 | µg/m³       | Enintään 1,0 mikrometrin kokoiset hiukkaset                                                                                                                                                                                                         |
+| PM10                  | µg/m³       | Enintään 10 mikrometrin kokoiset hiukkaset                                                                                                                                                                                                          |
+| CO₂ lämpötila         | °C / °F     | CO₂ anturin ilmoittama lämpötila (esim. SCD4x)                                                                                                                                                                   |
+| CO₂ kosteus           | %           | CO₂ anturin ilmoittama suhteellinen ilmankosteus                                                                                                                                                                                                    |
 
 CO₂-lukemat on värikoodattu vakavuuden mukaan, joten ilmanlaadun näkee yhdellä silmäyksellä:
 
@@ -111,7 +111,7 @@ The **Air-Quality Metrics** row is always listed on the node detail screen; its 
 
 - Valita kaavioille **aikajakson**. Particulate readings share one axis scaled so zero readings stay visible, and CO₂ has its own axis on the right so it can't flatten them.
 - Suodattaa **mittarisiruilla** — vain mittarit, joista on dataa, näytetään. While the log has an AQI, the chart starts on the indexes and CO₂, and the particulate readings stay off the chart and out of the log entries that have an AQI. A chip you turn on or off stays that way the next time you open the view; the Environment chart's legend chips work the same way.
-- Tap the **AQI** or **VOC Index** tile on the node's detail screen to open its legend.
+- Tap the **AQI**, **VOC Index** or **NOx Index** tile on the node's detail screen to open its legend.
 - **Päivittää ja pyytää** uusimmat ilmanlaatutelemetriatiedot.
 - **Viedä CSV-tiedostoon** analysoitavaksi taulukkolaskentaohjelmassa.
 

@@ -106,6 +106,7 @@
     <string name="firmware_too_old">Nuashonrú teastaíonn ar an gcórais.</string>
     <string name="firmware_update_failed">Nuacht nuashonraithe</string>
     <!-- FORMAT -->
+    <!-- GAS -->
     <!-- GEOFENCE -->
     <string name="good">Maith</string>
     <string name="hops_away">Céimeanna uaidh</string>
@@ -299,7 +300,6 @@
     <!-- URL -->
     <!-- USER -->
     <string name="via_mqtt">trí MQTT</string>
-    <!-- VOC -->
     <string name="waypoint_delete">Scrios an pointe bealach?</string>
     <string name="waypoint_edit">Cuir in eagar an pointe bealach</string>
     <string name="waypoint_new">Pointe bealach nua</string>
