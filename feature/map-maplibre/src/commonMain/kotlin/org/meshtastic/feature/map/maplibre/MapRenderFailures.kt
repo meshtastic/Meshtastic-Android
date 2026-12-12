@@ -26,8 +26,8 @@ import org.maplibre.compose.logging.MapLogLevel
  * The last error that stopped a desktop map surface.
  *
  * maplibre-compose catches a surface failure, logs it and draws nothing, leaving a blank map under the chrome. Its log
- * is the only place the error surfaces, so [KermitMapLogger] feeds it here and the map shows it instead of the blank.
- * A failed surface stays failed, so nothing ever clears this.
+ * is the only place the error surfaces, so [KermitMapLogger] feeds it here and the map shows it instead of the blank. A
+ * failed surface stays failed, so nothing ever clears this.
  */
 internal object MapRenderFailures {
     private val failure = MutableStateFlow<MapRenderFailure?>(null)
@@ -58,7 +58,6 @@ internal enum class MapRenderFailureCause {
 
     /** A matching Vulkan device exists but has no memory type for the imported texture. */
     VulkanImportUnsupported,
-
     Other,
 }
 

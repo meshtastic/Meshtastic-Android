@@ -47,6 +47,7 @@ import org.meshtastic.core.resources.map_render_failed_renderer
 import org.meshtastic.core.resources.map_render_failed_vulkan_import
 import org.meshtastic.core.ui.icon.ErrorOutline
 import org.meshtastic.core.ui.icon.MeshtasticIcons
+import org.meshtastic.feature.map.component.MapEngineUnavailable
 import org.meshtastic.feature.map.maplibre.MapRenderFailureCause
 import org.meshtastic.feature.map.maplibre.MapRenderFailures
 import org.meshtastic.feature.map.maplibre.mapRenderFailureCause
@@ -55,8 +56,8 @@ import org.meshtastic.feature.map.maplibre.mapRenderFailureCause
  * Covers [mapState]'s map with [MapRenderFailed] once its surface has failed.
  *
  * The failure is process-wide, since a renderer failure belongs to the window and not one map, so every map composed
- * before it shows it, and none composed after does. The baseline is read during
- * composition because a host that cannot be created fails while the map attaches, before any effect runs.
+ * before it shows it, and none composed after does. The baseline is read during composition because a host that cannot
+ * be created fails while the map attaches, before any effect runs.
  */
 @Composable
 internal fun BoxScope.MapRenderFailureOverlay(mapState: MapState) {
@@ -67,10 +68,20 @@ internal fun BoxScope.MapRenderFailureOverlay(mapState: MapState) {
         ?.let {
             MapRenderFailed(
                 cause = mapRenderFailureCause(it.error),
-                report = generateSequence(it.error) { e -> e.cause }.take(MAX_CAUSES_SHOWN).joinToString("\ncaused by "),
+                report = failureReport(it.error),
                 modifier = Modifier.matchParentSize().background(MaterialTheme.colorScheme.surface),
             )
         }
+}
+
+/** Why no map can draw here: a missing engine first, since nothing else works without it, then [rendererMismatch]. */
+@Composable
+internal fun MapCannotDraw(engineAvailable: Boolean, rendererMismatch: String?, modifier: Modifier = Modifier) {
+    if (!engineAvailable || rendererMismatch == null) {
+        MapEngineUnavailable(modifier)
+    } else {
+        MapRenderFailed(MapRenderFailureCause.UnexpectedRenderer, rendererMismatch, modifier)
+    }
 }
 
 /**
@@ -124,3 +135,7 @@ internal fun MapRenderFailed(cause: MapRenderFailureCause, report: String, modif
 }
 
 private const val MAX_CAUSES_SHOWN = 4
+
+/** The error and its causes, the way a JVM stack trace chains them. */
+private fun failureReport(error: Throwable): String =
+    generateSequence(error) { it.cause }.take(MAX_CAUSES_SHOWN).joinToString("\ncaused by ")

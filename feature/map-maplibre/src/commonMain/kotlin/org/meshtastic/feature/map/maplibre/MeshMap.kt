@@ -74,9 +74,8 @@ import org.meshtastic.core.model.Node
 import org.meshtastic.core.ui.component.Quality
 import org.meshtastic.feature.map.BaseMapViewModel
 import org.meshtastic.feature.map.MapNodePolicy
-import org.meshtastic.feature.map.component.MapEngineUnavailable
 import org.meshtastic.feature.map.component.MeshMapFitPadding
-import org.meshtastic.feature.map.maplibre.component.MapRenderFailed
+import org.meshtastic.feature.map.maplibre.component.MapCannotDraw
 import org.meshtastic.feature.map.maplibre.component.MapRenderFailureOverlay
 import org.meshtastic.feature.map.maplibre.component.meshMapOrnaments
 import org.meshtastic.feature.map.maplibre.geojson.ClusterMember
@@ -255,8 +254,9 @@ fun MeshMap(
     // No engine on this device means presenting a map is the UnsatisfiedLinkError crash in #7001. Covers the view
     // only: `rememberMapState` builds the native runtime itself, so a runtime that cannot come up at all has already
     // thrown by the time this is reached.
-    if (!LocalMapLibreRuntimeProbe.current()) return MapEngineUnavailable(modifier)
-    MapRendererCheck.mismatch()?.let { return MapRenderFailed(MapRenderFailureCause.UnexpectedRenderer, it, modifier) }
+    val engineAvailable = LocalMapLibreRuntimeProbe.current()
+    val rendererMismatch = MapRendererCheck.mismatch()
+    if (!engineAvailable || rendererMismatch != null) return MapCannotDraw(engineAvailable, rendererMismatch, modifier)
 
     // The store-screenshot capture waits for this tag instead of a fixed delay.
     LaunchedEffect(mapState) {
