@@ -1293,6 +1293,11 @@ map_overlay_precipitation
 map_overlay_weather_radar
 map_purge_fail
 map_purge_success
+map_render_failed
+map_render_failed_no_vulkan_device
+map_render_failed_other
+map_render_failed_renderer
+map_render_failed_vulkan_import
 map_reporting_consent_header
 map_reporting_consent_text
 map_select_download_region

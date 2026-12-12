@@ -16,6 +16,7 @@
  */
 package org.meshtastic.feature.map.maplibre
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -37,9 +38,10 @@ import org.maplibre.compose.map.MaplibreMap
 import org.maplibre.compose.map.rememberMapState
 import org.maplibre.compose.overlay.include
 import org.maplibre.spatialk.geojson.BoundingBox
-import org.meshtastic.feature.map.component.MapEngineUnavailable
 import org.meshtastic.feature.map.maplibre.component.BasemapSelection
 import org.meshtastic.feature.map.maplibre.component.CollapsedAttributionOrnaments
+import org.meshtastic.feature.map.maplibre.component.MapCannotDraw
+import org.meshtastic.feature.map.maplibre.component.MapRenderFailureOverlay
 import org.meshtastic.feature.map.maplibre.component.MapZoom
 import org.meshtastic.feature.map.maplibre.component.SecondaryMapControls
 import org.meshtastic.feature.map.maplibre.layers.RasterBasemapLayer
@@ -104,23 +106,28 @@ internal fun SecondaryMapSurface(
 ) {
     // Same guard as MeshMap, and in the same place: the style content is never composed without a presentation, so
     // it stops here too. Like MeshMap's, it covers the view and not the state.
-    if (!LocalMapLibreRuntimeProbe.current()) return MapEngineUnavailable(modifier)
+    val engineAvailable = LocalMapLibreRuntimeProbe.current()
+    val rendererMismatch = MapRendererCheck.mismatch()
+    if (!engineAvailable || rendererMismatch != null) return MapCannotDraw(engineAvailable, rendererMismatch, modifier)
 
     val zoomRange = basemaps.current.zoomRange()
-    MaplibreMap(
-        modifier = modifier,
-        state = mapState,
-        // Honour what the source can actually serve, as the OSMdroid map did.
-        cameraConstraints =
-        CameraConstraints {
-            minZoom = zoomRange.start.toDouble()
-            maxZoom = zoomRange.endInclusive.toDouble()
-        },
-        interactions = interactions,
-        uiOptions = uiOptions,
-        // The library's default, spelled out so the collapsed branch stays a narrowing of it.
-        overlay = { include(if (showAttribution) MaplibreOverlay.Default else CollapsedAttributionOrnaments) },
-    )
+    Box(modifier = modifier) {
+        MaplibreMap(
+            modifier = Modifier.fillMaxSize(),
+            state = mapState,
+            // Honour what the source can actually serve, as the OSMdroid map did.
+            cameraConstraints =
+            CameraConstraints {
+                minZoom = zoomRange.start.toDouble()
+                maxZoom = zoomRange.endInclusive.toDouble()
+            },
+            interactions = interactions,
+            uiOptions = uiOptions,
+            // The library's default, spelled out so the collapsed branch stays a narrowing of it.
+            overlay = { include(if (showAttribution) MaplibreOverlay.Default else CollapsedAttributionOrnaments) },
+        )
+        MapRenderFailureOverlay(mapState)
+    }
 }
 
 /**
