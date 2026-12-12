@@ -64,6 +64,7 @@ import org.meshtastic.feature.map.maplibre.component.BasemapSelection
 import org.meshtastic.feature.map.maplibre.component.BoxAuthoringBar
 import org.meshtastic.feature.map.maplibre.component.CustomTileSourcesMenuItem
 import org.meshtastic.feature.map.maplibre.component.MapLayersButton
+import org.meshtastic.feature.map.maplibre.component.MapRenderFailed
 import org.meshtastic.feature.map.maplibre.component.MapZoom
 import org.meshtastic.feature.map.maplibre.component.OfflineMapTarget
 import org.meshtastic.feature.map.maplibre.component.WaypointDialogs
@@ -138,6 +139,7 @@ class MapLibreMapViewProvider(
     ) {
         // Guarded here too, or the toolbar and zoom controls float over an empty screen driving a missing map.
         if (!LocalMapLibreRuntimeProbe.current()) return MapEngineUnavailable(modifier)
+        MapRendererCheck.mismatch()?.let { return MapRenderFailed(MapRenderFailureCause.UnexpectedRenderer, it, modifier) }
 
         val viewModel: SharedMapViewModel = metroViewModel()
         // Both are null for the one frame before their stored value has been read from disk: the basemap preference

@@ -27,7 +27,7 @@ import org.maplibre.compose.logging.MapLogLevel
  *
  * maplibre-compose catches a surface failure, logs it and draws nothing, leaving a blank map under the chrome. Its log
  * is the only place the error surfaces, so [KermitMapLogger] feeds it here and the map shows it instead of the blank.
- * A failed surface stays failed and never logs again, so nothing ever clears this.
+ * A failed surface stays failed, so nothing ever clears this.
  */
 internal object MapRenderFailures {
     private val failure = MutableStateFlow<MapRenderFailure?>(null)

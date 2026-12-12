@@ -29,6 +29,7 @@ class MapRendererCheckTest {
         assertNull(rendererMismatch("Linux", GraphicsApi.OPENGL))
         assertNull(rendererMismatch("Mac OS X", GraphicsApi.METAL))
         assertNotNull(rendererMismatch("Windows 11", GraphicsApi.OPENGL))
+        assertNotNull(rendererMismatch("Windows 11", GraphicsApi.ANGLE))
         assertNotNull(rendererMismatch("Linux", GraphicsApi.SOFTWARE_FAST))
         assertNotNull(rendererMismatch("Mac OS X", GraphicsApi.SOFTWARE_COMPAT))
     }

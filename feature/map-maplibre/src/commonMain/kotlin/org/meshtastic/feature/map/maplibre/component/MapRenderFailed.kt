@@ -54,7 +54,8 @@ import org.meshtastic.feature.map.maplibre.mapRenderFailureCause
 /**
  * Covers [mapState]'s map with [MapRenderFailed] once its surface has failed.
  *
- * The failure is process-wide, so the map shows only one reported after it was composed. The baseline is read during
+ * The failure is process-wide, since a renderer failure belongs to the window and not one map, so every map composed
+ * before it shows it, and none composed after does. The baseline is read during
  * composition because a host that cannot be created fails while the map attaches, before any effect runs.
  */
 @Composable
@@ -72,7 +73,10 @@ internal fun BoxScope.MapRenderFailureOverlay(mapState: MapState) {
         }
 }
 
-/** What stopped the map, with the one fix that usually helps and the raw error to paste into a report. */
+/**
+ * What stopped the map and the one fix that usually helps. [report] is the raw diagnostic to paste into a bug report,
+ * shown untranslated like the library error it usually is.
+ */
 @Composable
 internal fun MapRenderFailed(cause: MapRenderFailureCause, report: String, modifier: Modifier = Modifier) {
     val detail =

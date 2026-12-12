@@ -19,7 +19,10 @@ package org.meshtastic.feature.map.maplibre
 import androidx.compose.ui.awt.ComposeWindow
 import org.jetbrains.skiko.GraphicsApi
 
-/** Checks maps against [window]'s renderer each time one composes, after Skiko has settled any fallback. */
+/**
+ * Checks maps against [window]'s renderer each time one composes. Catches a fallback at window start, not one Skiko
+ * makes while a map is already drawing; that case still reaches the map's failure overlay.
+ */
 fun checkMapsAgainstRendererOf(window: ComposeWindow) {
     val osName = System.getProperty("os.name").orEmpty()
     MapRendererCheck.mismatch = { rendererMismatch(osName, window.renderApi) }
@@ -27,7 +30,7 @@ fun checkMapsAgainstRendererOf(window: ComposeWindow) {
 
 internal fun rendererMismatch(osName: String, actual: GraphicsApi): String? {
     val (os, expected) = mapHostRenderer(osName) ?: return null
-    return if (actual == expected) null else "Compose is drawing with $actual, and the map on $os needs $expected."
+    return if (actual == expected) null else "Skiko renderApi=$actual; the map host on $os needs $expected"
 }
 
 /** The renderer maplibre-compose's AWT host requires, with the OS matched the way its `HostOperatingSystem` does. */
