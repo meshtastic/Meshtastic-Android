@@ -19,28 +19,23 @@ package org.meshtastic.feature.map.maplibre
 import co.touchlab.kermit.Logger
 import co.touchlab.kermit.loggerConfigInit
 import org.maplibre.compose.logging.MapLogLevel
-import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNull
 import kotlin.test.assertSame
 
-// The messages are the ones maplibre-compose threw on a Windows 11 VM: forced off Direct3D, on Mesa Dozen, and with
-// Compose on the console adapter while Vulkan had only the GPU.
+// The Vulkan messages are the ones maplibre-compose threw on a Windows 11 VM (Mesa Dozen, and Compose on the console
+// adapter while Vulkan had only the GPU); the renderer one is SkikoReflection.requireRenderer's text at v0.21.0.
 class MapRenderFailuresTest {
     private val logger = KermitMapLogger(Logger(loggerConfigInit(), tag = "Test"))
-
-    @AfterTest
-    fun reset() = MapRenderFailures.clear()
 
     @Test
     fun eachDesktopHostErrorPicksItsCause() {
         assertEquals(
-            MapRenderFailureCause.NotDirect3D,
+            MapRenderFailureCause.UnexpectedRenderer,
             mapRenderFailureCause(
                 IllegalStateException(
-                    "Skiko redrawer was org.jetbrains.skiko.redrawer.WindowsSoftwareRedrawer, expected " +
-                        "org.jetbrains.skiko.redrawer.Direct3DRedrawer. Compose is probably rendering with a " +
+                    "Skiko renderer was org.jetbrains.skiko.renderer.WindowsOpenGLRenderer, expected " +
+                        "org.jetbrains.skiko.renderer.Direct3DRenderer. Compose is probably rendering with a " +
                         "different backend than the map host assumed.",
                 ),
             ),
@@ -76,18 +71,27 @@ class MapRenderFailuresTest {
     }
 
     @Test
-    fun theSurfaceFailureRecordReportsItsError() {
+    fun theSurfaceFailureRecordIsReported() {
         val error = IllegalStateException("No Vulkan device supports [VK_KHR_external_memory_win32]")
         logger.log(MapLogLevel.Error, category = null, message = "Map surface failed", throwable = error)
-        assertSame(error, MapRenderFailures.latest.value)
+        assertSame(error, MapRenderFailures.latest.value?.error)
+    }
+
+    @Test
+    fun eachReportIsNewerThanTheOneBefore() {
+        MapRenderFailures.report(IllegalStateException("first"))
+        val first = checkNotNull(MapRenderFailures.latest.value).serial
+        MapRenderFailures.report(IllegalStateException("second"))
+        assertEquals(first + 1, MapRenderFailures.latest.value?.serial)
     }
 
     @Test
     fun otherMapRecordsReportNothing() {
+        val before = MapRenderFailures.latest.value
         val error = IllegalStateException("close")
         logger.log(MapLogLevel.Error, category = null, message = "Map surface failed to close", throwable = error)
         logger.log(MapLogLevel.Warning, category = null, message = "Map surface failed", throwable = error)
         logger.log(MapLogLevel.Error, category = null, message = "Android map presentation failed", throwable = error)
-        assertNull(MapRenderFailures.latest.value)
+        assertSame(before, MapRenderFailures.latest.value)
     }
 }

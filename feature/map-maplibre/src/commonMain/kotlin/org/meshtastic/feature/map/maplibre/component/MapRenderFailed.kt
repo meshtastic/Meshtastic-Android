@@ -22,28 +22,28 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import kotlinx.coroutines.flow.filterIsInstance
 import org.jetbrains.compose.resources.stringResource
-import org.maplibre.compose.map.MapEvent
 import org.maplibre.compose.map.MapState
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.map_render_failed
-import org.meshtastic.core.resources.map_render_failed_no_direct3d
 import org.meshtastic.core.resources.map_render_failed_no_vulkan_device
 import org.meshtastic.core.resources.map_render_failed_other
+import org.meshtastic.core.resources.map_render_failed_renderer
 import org.meshtastic.core.resources.map_render_failed_vulkan_import
 import org.meshtastic.core.ui.icon.ErrorOutline
 import org.meshtastic.core.ui.icon.MeshtasticIcons
@@ -54,17 +54,16 @@ import org.meshtastic.feature.map.maplibre.mapRenderFailureCause
 /**
  * Covers [mapState]'s map with [MapRenderFailed] once its surface has failed.
  *
- * The failure is process-wide, so a map clears it when it starts and again when it draws a frame; a later map that
- * renders never shows an earlier map's error.
+ * The failure is process-wide, so the map shows only one reported after it was composed. The baseline is read during
+ * composition because a host that cannot be created fails while the map attaches, before any effect runs.
  */
 @Composable
 internal fun BoxScope.MapRenderFailureOverlay(mapState: MapState) {
-    LaunchedEffect(mapState) {
-        MapRenderFailures.clear()
-        mapState.events.filterIsInstance<MapEvent.FrameRendered>().collect { MapRenderFailures.clear() }
-    }
+    val baseline = remember(mapState) { MapRenderFailures.latest.value?.serial ?: 0L }
     val failure by MapRenderFailures.latest.collectAsStateWithLifecycle()
-    failure?.let { MapRenderFailed(it, Modifier.matchParentSize().background(MaterialTheme.colorScheme.surface)) }
+    failure
+        ?.takeIf { it.serial > baseline }
+        ?.let { MapRenderFailed(it.error, Modifier.matchParentSize().background(MaterialTheme.colorScheme.surface)) }
 }
 
 /** What stopped the map, with the one fix that usually helps and the raw error to paste into a report. */
@@ -72,13 +71,13 @@ internal fun BoxScope.MapRenderFailureOverlay(mapState: MapState) {
 internal fun MapRenderFailed(error: Throwable, modifier: Modifier = Modifier) {
     val detail =
         when (mapRenderFailureCause(error)) {
-            MapRenderFailureCause.NotDirect3D -> Res.string.map_render_failed_no_direct3d
+            MapRenderFailureCause.UnexpectedRenderer -> Res.string.map_render_failed_renderer
             MapRenderFailureCause.NoMatchingVulkanDevice -> Res.string.map_render_failed_no_vulkan_device
             MapRenderFailureCause.VulkanImportUnsupported -> Res.string.map_render_failed_vulkan_import
             MapRenderFailureCause.Other -> Res.string.map_render_failed_other
         }
     Column(
-        modifier = modifier.padding(16.dp),
+        modifier = modifier.verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -104,7 +103,7 @@ internal fun MapRenderFailed(error: Throwable, modifier: Modifier = Modifier) {
         )
         SelectionContainer(modifier = Modifier.padding(top = 16.dp)) {
             Text(
-                text = error.toString(),
+                text = generateSequence(error) { it.cause }.take(MAX_CAUSES_SHOWN).joinToString("\ncaused by ") { "$it" },
                 style = MaterialTheme.typography.bodySmall,
                 fontFamily = FontFamily.Monospace,
                 textAlign = TextAlign.Center,
@@ -113,3 +112,5 @@ internal fun MapRenderFailed(error: Throwable, modifier: Modifier = Modifier) {
         }
     }
 }
+
+private const val MAX_CAUSES_SHOWN = 4
