@@ -63,6 +63,7 @@ import org.meshtastic.core.common.util.CommonUri
 import org.meshtastic.core.resources.getStringSuspend
 import java.io.File
 import java.net.URLEncoder
+import java.util.UUID
 
 @Composable
 actual fun rememberShareText(): (text: String, subject: String) -> Unit {
@@ -106,8 +107,17 @@ actual fun rememberShareTextWithImage(): (text: String, subject: String, image: 
                             clipData = ClipData.newRawUri(null, uri)
                             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                         }
+                    val textOnly =
+                        Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_TEXT, text)
+                            putExtra(Intent.EXTRA_SUBJECT, subject)
+                        }
                     context.startActivity(
-                        Intent.createChooser(send, subject).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) },
+                        Intent.createChooser(send, subject).apply {
+                            putExtra(Intent.EXTRA_ALTERNATE_INTENTS, arrayOf(textOnly))
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        },
                     )
                 } catch (ex: ActivityNotFoundException) {
                     Logger.d { "No app available to share to: $ex" }
@@ -596,9 +606,15 @@ private const val PNG_QUALITY = 100
  */
 private fun writeSharedQrPng(context: Context, image: ImageBitmap): Uri? = runCatching {
     val dir = File(context.cacheDir, SHARED_QR_DIR).apply { mkdirs() }
-    val file = File(dir, "qr.png")
+    // Earlier shares may hold a read grant on their file; remove them so a later share cannot be read through one.
+    dir.listFiles()?.forEach { it.delete() }
+    val file = File(dir, "qr-${UUID.randomUUID()}.png")
     val bitmap = image.asAndroidBitmap()
-    file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, PNG_QUALITY, it) }
+    val written = file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, PNG_QUALITY, it) }
+    if (!written) {
+        file.delete()
+        error("Bitmap.compress failed")
+    }
     FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
 }
     .onFailure { Logger.w(it) { "Failed to prepare QR image for sharing" } }
