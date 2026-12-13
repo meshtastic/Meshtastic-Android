@@ -353,7 +353,7 @@ private fun languageOptions(): List<Pair<String, String>> {
             "" to stringResource(Res.string.preferences_system_default),
             "ht" to stringResource(Res.string.fr_HT),
             "pt-BR" to stringResource(Res.string.pt_BR),
-            "zh-CN" to stringResource(Res.string.zh_CN),
+            "zh" to stringResource(Res.string.zh_CN),
             "zh-TW" to stringResource(Res.string.zh_TW),
         )
     return (listOf("") + supportedLocaleTags).map { tag -> tag to (overrides[tag] ?: nativeLanguageName(tag)) }

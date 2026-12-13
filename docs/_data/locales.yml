@@ -33,9 +33,6 @@ et:
 fi:
   name: "Suomi"
   dir: ltr
-fr-rCA:
-  name: "Français (Canada)"
-  dir: ltr
 fr:
   name: "Français"
   dir: ltr
@@ -117,7 +114,7 @@ tr:
 uk:
   name: "Українська"
   dir: ltr
-zh-rCN:
+zh:
   name: "中文 (简体)"
   dir: ltr
 zh-rTW:
