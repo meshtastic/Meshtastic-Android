@@ -59,7 +59,8 @@ class DesktopAppGraphTest {
 
     private companion object {
         // One graph per test JVM: each graph opens its own DataStores, and a second store on the same file throws
-        // from a background coroutine into whichever test is running then.
+        // from a background coroutine into whichever test is running then. This holds while only this class builds
+        // the graph; a second one would run in another fork against the same build/test-data.
         val graph by lazy { createGraph<DesktopAppGraph>() }
     }
 

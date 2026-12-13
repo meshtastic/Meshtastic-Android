@@ -142,9 +142,12 @@ tasks.withType<JavaExec>().configureEach {
     jvmArgumentProviders.add(McpPortArgumentProvider(providers.environmentVariable("MESHTASTIC_MCP_PORT").orNull))
 }
 
-// Tests that build the app graph open its stores; keep them out of the developer's own ~/.meshtastic.
+// Tests that build the app graph open its stores; keep them out of the developer's own ~/.meshtastic, and start each
+// run empty. Relative to the test JVM's working dir (this module), so the path is no cache key.
 tasks.withType<Test>().configureEach {
-    environment("MESHTASTIC_DATA_DIR", layout.buildDirectory.dir("test-data").get().asFile.absolutePath)
+    val testData = layout.buildDirectory.dir("test-data").get().asFile
+    environment("MESHTASTIC_DATA_DIR", "build/test-data")
+    doFirst { testData.deleteRecursively() }
 }
 
 // Signed dependency jars (BouncyCastle) keep their META-INF signature files after ProGuard rewrites their classes or
