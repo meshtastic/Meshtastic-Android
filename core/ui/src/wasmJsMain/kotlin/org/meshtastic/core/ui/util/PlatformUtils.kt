@@ -26,6 +26,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.keepScreenOn
 import co.touchlab.kermit.Logger
 import kotlinx.browser.window
@@ -44,6 +45,12 @@ import kotlin.js.Promise
 actual fun rememberShareText(): (text: String, subject: String) -> Unit {
     val copy = rememberClipboardShare()
     return remember(copy) { { text, subject -> shareOrElse(text, subject) { copy(text) } } }
+}
+
+@Composable
+actual fun rememberShareTextWithImage(): (text: String, subject: String, image: ImageBitmap) -> Unit {
+    val share = rememberShareText()
+    return remember(share) { { text, subject, _ -> share(text, subject) } }
 }
 
 // navigator.share must run inside the click's user activation, so nothing suspends before it. Closing the share sheet

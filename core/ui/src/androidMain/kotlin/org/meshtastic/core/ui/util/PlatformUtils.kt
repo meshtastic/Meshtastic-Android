@@ -22,10 +22,12 @@ import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothManager
 import android.content.ActivityNotFoundException
 import android.content.BroadcastReceiver
+import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
@@ -42,10 +44,13 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -56,7 +61,9 @@ import org.meshtastic.core.common.gpsDisabled
 import org.meshtastic.core.common.hasBluetoothLe
 import org.meshtastic.core.common.util.CommonUri
 import org.meshtastic.core.resources.getStringSuspend
+import java.io.File
 import java.net.URLEncoder
+import java.util.UUID
 
 @Composable
 actual fun rememberShareText(): (text: String, subject: String) -> Unit {
@@ -75,6 +82,46 @@ actual fun rememberShareText(): (text: String, subject: String) -> Unit {
                 )
             } catch (ex: ActivityNotFoundException) {
                 Logger.d { "No app available to share to: $ex" }
+            }
+        }
+    }
+}
+
+@Composable
+actual fun rememberShareTextWithImage(): (text: String, subject: String, image: ImageBitmap) -> Unit {
+    val context = LocalContext.current
+    val shareText = rememberShareText()
+    return remember(context, shareText) {
+        { text, subject, image ->
+            val uri = writeSharedQrPng(context, image)
+            if (uri == null) {
+                shareText(text, subject)
+            } else {
+                try {
+                    val send =
+                        Intent(Intent.ACTION_SEND).apply {
+                            type = "image/png"
+                            putExtra(Intent.EXTRA_STREAM, uri)
+                            putExtra(Intent.EXTRA_TEXT, text)
+                            putExtra(Intent.EXTRA_SUBJECT, subject)
+                            clipData = ClipData.newRawUri(null, uri)
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        }
+                    val textOnly =
+                        Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_TEXT, text)
+                            putExtra(Intent.EXTRA_SUBJECT, subject)
+                        }
+                    context.startActivity(
+                        Intent.createChooser(send, subject).apply {
+                            putExtra(Intent.EXTRA_ALTERNATE_INTENTS, arrayOf(textOnly))
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        },
+                    )
+                } catch (ex: ActivityNotFoundException) {
+                    Logger.d { "No app available to share to: $ex" }
+                }
             }
         }
     }
@@ -550,3 +597,25 @@ private fun rememberOnResumeState(check: () -> Boolean): Boolean {
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { state.value = check() }
     return state.value
 }
+
+private const val SHARED_QR_DIR = "shared_qr"
+private const val PNG_QUALITY = 100
+
+/**
+ * Writes [image] to the cache directory the app's FileProvider serves, and returns its content URI, or null on failure.
+ */
+private fun writeSharedQrPng(context: Context, image: ImageBitmap): Uri? = runCatching {
+    val dir = File(context.cacheDir, SHARED_QR_DIR).apply { mkdirs() }
+    // Earlier shares may hold a read grant on their file; remove them so a later share cannot be read through one.
+    dir.listFiles()?.forEach { it.delete() }
+    val file = File(dir, "qr-${UUID.randomUUID()}.png")
+    val bitmap = image.asAndroidBitmap()
+    val written = file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, PNG_QUALITY, it) }
+    if (!written) {
+        file.delete()
+        error("Bitmap.compress failed")
+    }
+    FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+}
+    .onFailure { Logger.w(it) { "Failed to prepare QR image for sharing" } }
+    .getOrNull()

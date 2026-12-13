@@ -19,6 +19,7 @@
 package org.meshtastic.core.ui.util
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.ImageBitmap
 import org.jetbrains.compose.resources.StringResource
 import org.meshtastic.core.common.util.CommonUri
 
@@ -42,6 +43,12 @@ import org.meshtastic.core.common.util.CommonUri
  * difference between sharing with someone in the room and sharing with someone who is not.
  */
 @Composable expect fun rememberShareText(): (text: String, subject: String) -> Unit
+
+/**
+ * Like [rememberShareText], and attaches [image] where the platform's share carries one. [text] stays in the share so a
+ * target that drops images still receives it.
+ */
+@Composable expect fun rememberShareTextWithImage(): (text: String, subject: String, image: ImageBitmap) -> Unit
 
 /** Returns a function to open the platform's browser with the given URL. */
 @Composable expect fun rememberOpenUrl(): (url: String) -> Unit
