@@ -1098,6 +1098,7 @@ license
 license_notice
 ### LICENSED ###
 licensed_amateur_radio
+licensed_amateur_radio_signed_text
 licensed_amateur_radio_text
 licensed_mode_enable_confirm
 licensed_mode_enable_title

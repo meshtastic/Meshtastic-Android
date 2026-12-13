@@ -28,6 +28,7 @@ import androidx.compose.ui.platform.testTag
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.licensed_amateur_radio
+import org.meshtastic.core.resources.licensed_amateur_radio_signed_text
 import org.meshtastic.core.resources.licensed_amateur_radio_text
 import org.meshtastic.core.resources.licensed_mode_enable_confirm
 import org.meshtastic.core.resources.licensed_mode_enable_title
@@ -80,7 +81,14 @@ internal fun LicensedModeSetting(
 
     SwitchPreference(
         title = stringResource(Res.string.licensed_amateur_radio),
-        summary = stringResource(Res.string.licensed_amateur_radio_text),
+        summary =
+        stringResource(
+            if (signingSupported == true) {
+                Res.string.licensed_amateur_radio_signed_text
+            } else {
+                Res.string.licensed_amateur_radio_text
+            },
+        ),
         checked = checked,
         enabled = enabled,
         modifier = Modifier.testTag(LICENSED_MODE_SWITCH_TEST_TAG),
