@@ -33,9 +33,6 @@ et:
 fi:
   name: "Suomi"
   dir: ltr
-fr-rCA:
-  name: "Français (Canada)"
-  dir: ltr
 fr:
   name: "Français"
   dir: ltr
