@@ -143,10 +143,10 @@ tasks.withType<JavaExec>().configureEach {
 }
 
 // Tests that build the app graph open its stores; keep them out of the developer's own ~/.meshtastic, and start each
-// run empty. Relative to the test JVM's working dir (this module), so the path is no cache key.
+// run empty. Absolute, because Okio-backed DataStores reject a relative path.
 tasks.withType<Test>().configureEach {
     val testData = layout.buildDirectory.dir("test-data").get().asFile
-    environment("MESHTASTIC_DATA_DIR", "build/test-data")
+    environment("MESHTASTIC_DATA_DIR", testData.absolutePath)
     doFirst { testData.deleteRecursively() }
 }
 
