@@ -50,7 +50,6 @@ class DesktopPreferencesDataSourceTest {
             prefs[DesktopPreferencesDataSource.WINDOW_X] = 50f
             prefs[DesktopPreferencesDataSource.WINDOW_Y] = 40f
         }
-        // Dispatchers.IO in the app: the source's own coroutines run later, not inline.
         val io = StandardTestDispatcher(testScheduler)
         val source =
             DesktopPreferencesDataSource(

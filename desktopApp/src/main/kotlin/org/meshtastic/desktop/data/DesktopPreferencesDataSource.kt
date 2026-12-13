@@ -18,7 +18,9 @@ package org.meshtastic.desktop.data
 
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.floatPreferencesKey
+import co.touchlab.kermit.Logger
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
@@ -28,6 +30,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.meshtastic.core.datastore.di.CorePreferencesDataStore
 import org.meshtastic.core.di.CoroutineDispatchers
+import java.io.IOException
 
 /**
  * Persists and restores desktop window geometry (position and size) across application restarts.
@@ -46,7 +49,14 @@ class DesktopPreferencesDataSource(private val dataStore: CorePreferencesDataSto
 
     /** Reads the store itself: a StateFlow seeded with defaults would hand those back before the store has loaded. */
     suspend fun savedWindowBounds(): WindowBounds {
-        val prefs = dataStore.data.first()
+        // An unreadable store opens the window at the defaults rather than not at all.
+        val prefs =
+            try {
+                dataStore.data.first()
+            } catch (e: IOException) {
+                Logger.w(e) { "Could not read saved window bounds; using defaults" }
+                emptyPreferences()
+            }
         return WindowBounds(
             width = prefs[WINDOW_WIDTH] ?: DEFAULT_WIDTH,
             height = prefs[WINDOW_HEIGHT] ?: DEFAULT_HEIGHT,
