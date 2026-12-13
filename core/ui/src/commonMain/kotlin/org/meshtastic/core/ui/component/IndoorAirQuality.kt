@@ -46,7 +46,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.StringResource
@@ -194,7 +193,7 @@ fun IndoorAirQuality(iaq: Int?, displayMode: IaqDisplayMode = IaqDisplayMode.Pil
                             Text(
                                 text = stringResource(Res.string.iaq_value, iaq),
                                 color = Color.White,
-                                fontWeight = FontWeight.Bold,
+                                style = MaterialTheme.typography.bodyLargeEmphasized,
                             )
                             Icon(
                                 imageVector =

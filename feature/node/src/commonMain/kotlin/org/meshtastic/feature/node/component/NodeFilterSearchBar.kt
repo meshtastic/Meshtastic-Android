@@ -51,7 +51,6 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.stringResource
@@ -279,7 +278,7 @@ private fun DropdownMenuTitle(text: String) {
         Modifier.height(48.dp)
             .padding(MenuDefaults.DropdownMenuItemContentPadding)
             .wrapContentHeight(align = Alignment.CenterVertically),
-        fontWeight = FontWeight.ExtraBold,
+        style = MaterialTheme.typography.bodyLargeEmphasized,
     )
 }
 
