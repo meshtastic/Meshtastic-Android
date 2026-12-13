@@ -32,11 +32,14 @@ internal fun parseWindowSize(value: String): DpSize? {
     return if (width > 0 && height > 0) DpSize(width.dp, height.dp) else null
 }
 
-/** The size after [WINDOW_SIZE_ARG] in [args], or null when absent; a malformed one is reported on stderr. */
+/**
+ * The size given as `--size WxH` or `--size=WxH` in [args], or null when absent; a malformed one is reported on stderr.
+ */
 internal fun windowSizeArg(args: Array<String>): DpSize? {
+    val inline = args.firstOrNull { it.startsWith("$WINDOW_SIZE_ARG=") }?.substringAfter('=')
     val index = args.indexOf(WINDOW_SIZE_ARG)
-    if (index < 0) return null
-    val value = args.getOrNull(index + 1)
+    if (inline == null && index < 0) return null
+    val value = inline ?: args.getOrNull(index + 1)
     val size = value?.let(::parseWindowSize)
     if (size == null) {
         System.err.println(

@@ -119,7 +119,7 @@ acting, not last-device auto-reconnect. Caveats, all observed:
 
 ### Desktop window size (debug builds)
 
-`--size WxH` (dp) opens the window at that size for one launch, for screenshots
+`--size WxH` or `--size=WxH` (dp) opens the window at that size for one launch, for screenshots
 at a given window size class. It replaces the saved size and persists nothing
 that launch, so the user's saved bounds survive and a resize during it is not
 kept. A malformed value prints `Ignoring --size …` on stderr and the saved size

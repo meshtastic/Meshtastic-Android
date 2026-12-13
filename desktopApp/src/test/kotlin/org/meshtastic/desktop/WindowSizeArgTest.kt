@@ -25,11 +25,6 @@ import kotlin.test.assertNull
 class WindowSizeArgTest {
 
     @Test
-    fun `width comes before height`() {
-        assertEquals(DpSize(400.dp, 800.dp), parseWindowSize("400x800"))
-    }
-
-    @Test
     fun `malformed and zero sizes are rejected`() {
         listOf("400", "0x800", "400x0", "axb", "400x800x2", "-400x800", "400 x 800", "").forEach {
             assertNull(parseWindowSize(it), "accepted '$it'")
@@ -37,11 +32,12 @@ class WindowSizeArgTest {
     }
 
     @Test
-    fun `the size is the argument after the flag`() {
+    fun `the size follows the flag as the next argument or after an equals sign`() {
         assertEquals(
             DpSize(1280.dp, 800.dp),
             windowSizeArg(arrayOf("meshtastic://x", "--size", "1280x800", "--skip-connect-confirm")),
         )
+        assertEquals(DpSize(400.dp, 800.dp), windowSizeArg(arrayOf("--size=400x800")))
         assertNull(windowSizeArg(arrayOf("--size")))
         assertNull(windowSizeArg(arrayOf("1280x800")))
     }
