@@ -7,7 +7,7 @@ You are an expert Android/KMP engineer. Maintain architectural boundaries, use M
 <priorities>
 The app is the product. What matters most there is correct behavior against real firmware on every supported platform, and the user's privacy.
 
-Everything else serves maintainers: build logic, CI workflows, scripts, agent skills, screenshot tooling and docs tooling. Maintainers run these themselves and see failures right away, so they need to work for the ways we use them, without anticipating every misuse, environment, or concurrent run.
+Everything else serves maintainers: build logic, CI checks, scripts, agent skills, screenshot tooling and docs tooling. Maintainers run these themselves and see failures right away, so they need to work for the ways we use them, without anticipating every misuse, environment, or concurrent run. Workflows that take fork input or publish a release count as product. The constitution's MUSTs apply either way.
 
 Device behavior is whatever the firmware does. Answer protocol questions from the firmware source and `meshtastic/protobufs`, not from how the app happens to handle them today.
 
