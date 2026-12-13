@@ -340,12 +340,13 @@ private fun DebugItemHeader(log: UiMeshLog, searchTerms: List<Regex>, isSelected
         Text(
             text = typeAnnotatedString,
             modifier = Modifier.weight(1f),
+            color = theme.onSurface,
             style =
-            TextStyle(
-                fontWeight = FontWeight.Bold,
-                fontSize = if (isSelected) 16.sp else 14.sp,
-                color = theme.onSurface,
-            ),
+            if (isSelected) {
+                MaterialTheme.typography.bodyLargeEmphasized
+            } else {
+                MaterialTheme.typography.bodyMediumEmphasized
+            },
         )
         // Sanitised exactly like the file export — this text gets pasted into public issue trackers just as often, so
         // it must not carry key material either. Marked sensitive so the OS does not surface it in a paste preview.
@@ -354,12 +355,13 @@ private fun DebugItemHeader(log: UiMeshLog, searchTerms: List<Regex>, isSelected
         val dateAnnotatedString = rememberAnnotatedString(text = log.formattedReceivedDate, searchTerms = searchTerms)
         Text(
             text = dateAnnotatedString,
+            color = theme.onSurface,
             style =
-            TextStyle(
-                fontWeight = FontWeight.Bold,
-                fontSize = if (isSelected) 14.sp else 12.sp,
-                color = theme.onSurface,
-            ),
+            if (isSelected) {
+                MaterialTheme.typography.bodyMediumEmphasized
+            } else {
+                MaterialTheme.typography.bodySmallEmphasized
+            },
         )
     }
 }
