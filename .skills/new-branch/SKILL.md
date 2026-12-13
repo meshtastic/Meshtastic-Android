@@ -81,15 +81,17 @@ git fetch upstream --prune
 gh pr checkout <NNNN>                       # checks out the PR head locally
 git branch --show-current                   # confirm this is the PR you meant, before any push
 old=$(git rev-parse HEAD)                   # the head you saw
+head=$(gh pr view <NNNN> --json headRefName -q .headRefName)
 base=$(git merge-base HEAD upstream/main)
 git rebase upstream/main
 # Resolve conflicts, then check every patch survived as intended:
 git range-diff "$base..$old" upstream/main..HEAD
-git push --force-with-lease="$(git branch --show-current):$old"
+git push --force-with-lease="$head:$old" <remote> HEAD:"$head"   # <remote>: the one holding the PR branch
 ```
 
 Never use plain `--force`. Pin the lease to the head you saw, so a push that landed after your
-checkout is refused instead of overwritten.
+checkout is refused instead of overwritten. The lease names the PR's head ref, not the local
+branch, which `gh pr checkout` may name differently.
 
 Read that branch name before you push. A mistyped `<NNNN>` is a valid PR number
 belonging to someone else, and `--force-with-lease` will not save you: it only
