@@ -41,6 +41,9 @@ class FrequencyFormatTest {
     @Test
     fun formatsSmallNonScientificAndNonFiniteValues() {
         assertEquals("0.0001", formatFrequencyMhz(0.0001f))
+        assertEquals("0.000123456", formatFrequencyMhz(0.000123456f))
+        assertEquals("-0.000123456", formatFrequencyMhz(-0.000123456f))
+        assertEquals("10000000", formatFrequencyMhz(10_000_000f))
         assertEquals("—", formatFrequencyMhz(Float.NaN))
         assertEquals("—", formatFrequencyMhz(Float.POSITIVE_INFINITY))
         assertEquals("—", formatFrequencyMhz(Float.NEGATIVE_INFINITY))
@@ -48,7 +51,21 @@ class FrequencyFormatTest {
 
     @Test
     fun roundTripsStoredFloatLosslessly() {
-        val values = listOf(0f, 433.175f, 869.4f, 869.441650f, 869.525f, 906.875f, 915.5f, 2403f, 2412f)
+        val values =
+            listOf(
+                0f,
+                0.000123456f,
+                -0.000123456f,
+                433.175f,
+                869.4f,
+                869.441650f,
+                869.525f,
+                906.875f,
+                915.5f,
+                2403f,
+                2412f,
+                10_000_000f,
+            )
         for (value in values) {
             val formatted = formatFrequencyMhz(value)
             val parsed = NumberFormatter.parseDecimalOrNull(formatted)?.toFloat()
