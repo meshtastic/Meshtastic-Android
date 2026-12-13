@@ -17,6 +17,7 @@
 package org.meshtastic.core.ui.util
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.Clipboard
 import androidx.compose.ui.text.AnnotatedString
@@ -42,6 +43,9 @@ actual fun annotatedStringFromHtml(html: String, linkStyles: TextLinkStyles?): A
 @Composable actual fun rememberOpenUrl(): (url: String) -> Unit = { _ -> }
 
 @Composable actual fun rememberShareText(): (text: String, subject: String) -> Unit = { _, _ -> }
+
+@Composable
+actual fun rememberShareTextWithImage(): (text: String, subject: String, image: ImageBitmap) -> Unit = { _, _, _ -> }
 
 @Composable
 actual fun rememberSaveFileLauncher(

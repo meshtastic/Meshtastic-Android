@@ -38,6 +38,14 @@ import qrcode.raw.ErrorCorrectionLevel
 @Suppress("MagicNumber")
 @Composable
 fun rememberQrCodePainter(text: String, size: Int = 512): Painter {
+    val bitmap = rememberQrCodeBitmap(text, size)
+    return androidx.compose.runtime.remember(bitmap) { BitmapPainter(bitmap) }
+}
+
+/** The rendered QR code behind [rememberQrCodePainter], for callers that need the pixels, such as an image share. */
+@Suppress("MagicNumber")
+@Composable
+fun rememberQrCodeBitmap(text: String, size: Int = 512): ImageBitmap {
     val qrCode =
         androidx.compose.runtime.remember(text) {
             QRCode.ofSquares().withErrorCorrectionLevel(ErrorCorrectionLevel.HIGH).build(text)
@@ -80,6 +88,6 @@ fun rememberQrCodePainter(text: String, size: Int = 512): Painter {
                 }
             }
         }
-        BitmapPainter(bitmap)
+        bitmap
     }
 }

@@ -41,11 +41,13 @@ import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalDensity
@@ -85,8 +87,8 @@ import org.meshtastic.core.ui.util.LocalNfcScannerSupported
 import org.meshtastic.core.ui.util.LocalNfcWriterProvider
 import org.meshtastic.core.ui.util.SetScreenBrightness
 import org.meshtastic.core.ui.util.createClipEntry
-import org.meshtastic.core.ui.util.rememberQrCodePainter
-import org.meshtastic.core.ui.util.rememberShareText
+import org.meshtastic.core.ui.util.rememberQrCodeBitmap
+import org.meshtastic.core.ui.util.rememberShareTextWithImage
 
 private const val QR_DISPLAY_SIZE = 320
 
@@ -112,11 +114,12 @@ fun QrDialog(
     val coroutineScope = rememberCoroutineScope()
     // Render at the actual on-screen pixel size so low-density devices don't over-allocate bitmap memory.
     val qrRenderSizePx = with(LocalDensity.current) { QR_DISPLAY_SIZE.dp.roundToPx() }
-    val qrPainter = rememberQrCodePainter(uriString, qrRenderSizePx)
+    val qrBitmap = rememberQrCodeBitmap(uriString, qrRenderSizePx)
+    val qrPainter = remember(qrBitmap) { BitmapPainter(qrBitmap) }
 
     val nfcSupported = LocalNfcScannerSupported.current
     val nfcWriter = LocalNfcWriterProvider.current
-    val shareText = rememberShareText()
+    val shareWithImage = rememberShareTextWithImage()
     val hceSupported = LocalNfcEmulationSupported.current
     val nfcEmulator = LocalNfcEmulatorProvider.current
     var isWritingNfc by rememberSaveable { mutableStateOf(false) }
@@ -237,7 +240,7 @@ fun QrDialog(
                 }
 
                 OutlinedButton(
-                    onClick = { shareText(uriString, shareSubject) },
+                    onClick = { shareWithImage(uriString, shareSubject, qrBitmap) },
                     modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                 ) {
                     Icon(imageVector = MeshtasticIcons.Share, contentDescription = null)
