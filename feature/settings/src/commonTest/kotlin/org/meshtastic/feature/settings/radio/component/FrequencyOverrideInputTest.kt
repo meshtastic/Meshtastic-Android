@@ -16,6 +16,7 @@
  */
 package org.meshtastic.feature.settings.radio.component
 
+import org.meshtastic.core.ui.util.formatFrequencyMhz
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -30,6 +31,15 @@ class FrequencyOverrideInputTest {
     @Test
     fun numberIsParsedAsMhz() {
         assertEquals(915.5f, parseFrequencyOverride("915.5"))
+        assertEquals(869.441650f, parseFrequencyOverride("869.441650"))
+    }
+
+    @Test
+    fun highPrecisionFrequencyRoundTripsWithoutRounding() {
+        val parsed = parseFrequencyOverride("869.441650")!!
+        val displayed = formatFrequencyMhz(parsed)
+        assertEquals("869.44165", displayed)
+        assertEquals(parsed, parseFrequencyOverride(displayed))
     }
 
     @Test

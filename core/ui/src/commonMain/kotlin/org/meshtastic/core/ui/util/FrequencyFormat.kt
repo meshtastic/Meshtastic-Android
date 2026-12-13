@@ -18,7 +18,25 @@ package org.meshtastic.core.ui.util
 
 import org.meshtastic.core.common.util.NumberFormatter
 
-private const val FREQUENCY_DECIMALS = 3
+private const val MAX_FREQUENCY_DECIMALS = 6
 
-/** [mhz] as the LoRa frequency fields show it: fixed three decimals, a dot separator, no grouping. */
-fun formatFrequencyMhz(mhz: Float): String = NumberFormatter.formatInvariant(mhz, FREQUENCY_DECIMALS)
+/**
+ * [mhz] as the LoRa frequency fields show it: dot separator, no grouping, and no unnecessary trailing zeros, preserving
+ * the stored [Float] precision without rounding to three decimals.
+ */
+fun formatFrequencyMhz(mhz: Float): String = when {
+    mhz.isNaN() || mhz.isInfinite() -> NumberFormatter.formatInvariant(mhz, 0)
+
+    mhz == 0f -> "0"
+
+    else -> {
+        val raw = mhz.toString()
+        val decimal =
+            if ('E' in raw || 'e' in raw) {
+                NumberFormatter.formatInvariant(mhz, MAX_FREQUENCY_DECIMALS)
+            } else {
+                raw
+            }
+        if ('.' in decimal) decimal.trimEnd('0').trimEnd('.') else decimal
+    }
+}

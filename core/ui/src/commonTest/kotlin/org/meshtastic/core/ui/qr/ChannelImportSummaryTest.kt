@@ -215,7 +215,7 @@ class ChannelImportSummaryTest {
             changes.map { it.label },
         )
         assertEquals(LoraValue.NotUsed, changes[0].to)
-        assertEquals(LoraValue.Megahertz("915.500"), changes[1].to)
+        assertEquals(LoraValue.Megahertz("915.5"), changes[1].to)
     }
 
     @Test

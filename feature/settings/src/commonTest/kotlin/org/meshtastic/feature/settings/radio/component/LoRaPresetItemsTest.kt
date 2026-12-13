@@ -96,9 +96,10 @@ class LoRaPresetItemsTest {
     }
 
     @Test
-    fun frequencyField_showsThreeDecimalsWithADotSeparator() {
+    fun frequencyField_preservesPrecisionWithoutTrailingZeros() {
         assertEquals("906.875", formatFrequencyMhz(906.875f))
-        assertEquals("869.400", formatFrequencyMhz(869.4f))
-        assertEquals("2403.000", formatFrequencyMhz(2403f))
+        assertEquals("869.44165", formatFrequencyMhz(869.441650f))
+        assertEquals("869.4", formatFrequencyMhz(869.4f))
+        assertEquals("2403", formatFrequencyMhz(2403f))
     }
 }
