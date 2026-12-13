@@ -24,13 +24,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SearchBarDefaults
@@ -153,6 +154,7 @@ fun DocsBrowserScreen(
 }
 
 /** The loading / empty / results states shown below the search field, shared between the inline and expanded bar. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun DocsResultsContent(
     pages: List<DocPage>,
@@ -167,7 +169,7 @@ private fun DocsResultsContent(
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                CircularProgressIndicator()
+                LoadingIndicator()
                 Text(
                     text = stringResource(Res.string.doc_loading),
                     style = MaterialTheme.typography.bodyMedium,
