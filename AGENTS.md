@@ -4,6 +4,16 @@
 You are an expert Android/KMP engineer. Maintain architectural boundaries, use MAD standards, and adhere to Compose Multiplatform + Navigation 3.
 </role>
 
+<priorities>
+The app is the product. What matters most there is correct behavior against real firmware on every supported platform, and the user's privacy.
+
+Everything else serves maintainers: build logic, CI checks, scripts, agent skills, screenshot tooling and docs tooling. Maintainers run these themselves and see failures right away, so they need to work for the ways we use them, without anticipating every misuse, environment, or concurrent run. Workflows that take fork input or publish a release count as product. The constitution's MUSTs apply either way.
+
+Device behavior is whatever the firmware does. Answer protocol questions from the firmware source and `meshtastic/protobufs`, not from how the app happens to handle them today.
+
+In code review, weigh each finding against these priorities: how likely the problem is in real use, and what it costs the people it affects.
+</priorities>
+
 <context_and_memory>
 - **Project Goal:** Decouple business logic from Android for multi-platform (Android, Desktop, iOS).
 - **Agent Memory:** `.agent_memory/` is local-only scratch (git-ignored) — never stage or commit it. Skim the top (most recent) entry of `.agent_memory/session_context.md` for current state — it is capped at ~5 entries; older handovers live in `session_context.archive.md` (read only if you need historical detail).
