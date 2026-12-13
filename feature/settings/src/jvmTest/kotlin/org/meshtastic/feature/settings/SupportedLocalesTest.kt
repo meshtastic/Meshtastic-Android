@@ -36,7 +36,7 @@ class SupportedLocalesTest {
 
     @Test
     fun includesDefaultAndQualifiedLocales() {
-        listOf("en", "be", "he", "sr", "sr-Latn", "pt-BR", "zh-CN").forEach { tag ->
+        listOf("en", "be", "he", "sr", "sr-Latn", "pt-BR", "zh", "zh-TW").forEach { tag ->
             assertTrue(tag in supportedLocaleTags, "missing $tag")
         }
     }

@@ -95,12 +95,6 @@ defaults:
       locale: fi
       nav_exclude: true
   - scope:
-      path: "fr-rCA"
-    values:
-      layout: locale_page
-      locale: fr-rCA
-      nav_exclude: true
-  - scope:
       path: "fr"
     values:
       layout: locale_page
@@ -263,10 +257,10 @@ defaults:
       locale: uk
       nav_exclude: true
   - scope:
-      path: "zh-rCN"
+      path: "zh"
     values:
       layout: locale_page
-      locale: zh-rCN
+      locale: zh
       nav_exclude: true
   - scope:
       path: "zh-rTW"

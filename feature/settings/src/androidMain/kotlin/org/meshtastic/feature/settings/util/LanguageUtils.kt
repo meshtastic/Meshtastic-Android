@@ -61,7 +61,7 @@ object LanguageUtils {
 
                 "pt-BR" -> stringResource(Res.string.pt_BR)
 
-                "zh-CN" -> stringResource(Res.string.zh_CN)
+                "zh" -> stringResource(Res.string.zh_CN)
 
                 "zh-TW" -> stringResource(Res.string.zh_TW)
 
