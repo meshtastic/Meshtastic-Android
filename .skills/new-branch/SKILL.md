@@ -86,7 +86,9 @@ base=$(git merge-base HEAD upstream/main)
 git rebase upstream/main
 # Resolve conflicts, then check every patch survived as intended:
 git range-diff "$base..$old" upstream/main..HEAD
-git push --force-with-lease="$head:$old" <remote> HEAD:"$head"   # <remote>: the one holding the PR branch
+b=$(git branch --show-current)
+remote=$(git config "branch.$b.pushRemote" || git config "branch.$b.remote")   # where gh pr checkout points the branch
+git push --force-with-lease="$head:$old" "$remote" HEAD:"$head"
 ```
 
 Never use plain `--force`. Pin the lease to the head you saw, so a push that landed after your
