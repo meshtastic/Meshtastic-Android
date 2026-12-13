@@ -1152,6 +1152,7 @@
     <string name="license_notice">Free software under the GNU General Public License v3, with no warranty. You may redistribute it under the same license.</string>
     <!-- LICENSED -->
     <string name="licensed_amateur_radio">Licensed amateur radio (Ham)</string>
+    <string name="licensed_amateur_radio_signed_text">Enabling this option disables encryption and is not compatible with the default Meshtastic network. Traffic is signed: a signed NodeInfo ties your callsign to your node key, but that is not proof you hold the license. Signing proves who sent a message and detects changes. It does not make traffic private or stop it being replayed.</string>
     <string name="licensed_amateur_radio_text">Enabling this option disables encryption and is not compatible with the default Meshtastic network.</string>
     <string name="licensed_mode_enable_confirm">Enable licensed mode</string>
     <string name="licensed_mode_enable_title">Enable licensed (Ham) mode?</string>

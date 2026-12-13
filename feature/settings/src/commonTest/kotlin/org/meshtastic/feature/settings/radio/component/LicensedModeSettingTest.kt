@@ -28,6 +28,8 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.cancel
 import org.meshtastic.core.resources.getString
+import org.meshtastic.core.resources.licensed_amateur_radio_signed_text
+import org.meshtastic.core.resources.licensed_amateur_radio_text
 import org.meshtastic.core.resources.licensed_mode_enable_confirm
 import org.meshtastic.core.resources.licensed_mode_enable_warning
 import org.meshtastic.core.resources.licensed_mode_enable_warning_signed
@@ -152,5 +154,21 @@ class LicensedModeSettingTest {
 
         onNodeWithText(getString(Res.string.licensed_mode_enable_confirm)).assertDoesNotExist()
         assertNull(checked)
+    }
+
+    @Test
+    fun `signing firmware summary explains callsign binding and signing limits`() = runComposeUiTest {
+        setContent { AppTheme { LicensedModeSetting(checked = false, enabled = true, signingSupported = true) {} } }
+
+        onNodeWithText(getString(Res.string.licensed_amateur_radio_signed_text)).assertIsDisplayed()
+        onNodeWithText(getString(Res.string.licensed_amateur_radio_text)).assertDoesNotExist()
+    }
+
+    @Test
+    fun `non-signing firmware summary makes no signing claims`() = runComposeUiTest {
+        setContent { AppTheme { LicensedModeSetting(checked = false, enabled = true, signingSupported = false) {} } }
+
+        onNodeWithText(getString(Res.string.licensed_amateur_radio_text)).assertIsDisplayed()
+        onNodeWithText(getString(Res.string.licensed_amateur_radio_signed_text)).assertDoesNotExist()
     }
 }
