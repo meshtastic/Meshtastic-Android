@@ -896,7 +896,7 @@
     "softDevice": "6.1.1",
     "activelySupported": true,
     "supportLevel": 1,
-    "displayName": "ThinkNode M1",
+    "displayName": "Elecrow ThinkNode M1",
     "tags": [
       "Elecrow"
     ],
@@ -913,7 +913,7 @@
     "architecture": "esp32-s3",
     "activelySupported": true,
     "supportLevel": 1,
-    "displayName": "ThinkNode M5",
+    "displayName": "Elecrow ThinkNode M5",
     "tags": [
       "Elecrow"
     ],
@@ -930,7 +930,7 @@
     "architecture": "esp32-s3",
     "activelySupported": true,
     "supportLevel": 1,
-    "displayName": "ThinkNode M2",
+    "displayName": "Elecrow ThinkNode M2",
     "tags": [
       "Elecrow"
     ],
@@ -1072,7 +1072,7 @@
     "architecture": "esp32-s3",
     "activelySupported": true,
     "supportLevel": 1,
-    "displayName": "Crowpanel Adv 4.3/5.0/7.0 TFT",
+    "displayName": "Elecrow CrowPanel Adv 4.3/5.0/7.0 TFT",
     "tags": [
       "Elecrow"
     ],
@@ -1091,7 +1091,7 @@
     "architecture": "esp32-s3",
     "activelySupported": true,
     "supportLevel": 1,
-    "displayName": "Crowpanel Adv 2.4/2.8 TFT",
+    "displayName": "Elecrow CrowPanel Adv 2.4/2.8 TFT",
     "tags": [
       "Elecrow"
     ],
@@ -1110,7 +1110,7 @@
     "architecture": "esp32-s3",
     "activelySupported": true,
     "supportLevel": 1,
-    "displayName": "Crowpanel Adv 3.5 TFT",
+    "displayName": "Elecrow CrowPanel Adv 3.5 TFT",
     "tags": [
       "Elecrow"
     ],
@@ -1268,7 +1268,7 @@
     "architecture": "esp32-s3",
     "activelySupported": true,
     "supportLevel": 1,
-    "displayName": "RAK3312",
+    "displayName": "RAK WisBlock 3312",
     "tags": [
       "RAK"
     ],
@@ -1319,7 +1319,7 @@
     "softDevice": "6.1.1",
     "activelySupported": true,
     "supportLevel": 1,
-    "displayName": "ThinkNode M3",
+    "displayName": "Elecrow ThinkNode M3",
     "tags": [
       "Elecrow"
     ],
@@ -1386,7 +1386,7 @@
     "softDevice": "6.1.1",
     "activelySupported": true,
     "supportLevel": 1,
-    "displayName": "ThinkNode M4",
+    "displayName": "Elecrow ThinkNode M4",
     "tags": [
       "Elecrow"
     ],
@@ -1403,7 +1403,7 @@
     "softDevice": "6.1.1",
     "activelySupported": true,
     "supportLevel": 1,
-    "displayName": "ThinkNode M6",
+    "displayName": "Elecrow ThinkNode M6",
     "tags": [
       "Elecrow"
     ],
@@ -1517,7 +1517,7 @@
     "architecture": "esp32-s3",
     "activelySupported": true,
     "supportLevel": 1,
-    "displayName": "ThinkNode M7",
+    "displayName": "Elecrow ThinkNode M7",
     "tags": [
       "Elecrow"
     ],
