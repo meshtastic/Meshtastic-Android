@@ -25,7 +25,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -92,6 +93,7 @@ fun TransparentModeNoticeHost(suppressed: Boolean, viewModel: TransparentModeVie
  * The transparent mode notice. With no [turnOff] it explains the mode and offers the choice; otherwise it reports where
  * the turn-off stands. [onClose] leaves the node as it is.
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun TransparentModeNotice(
     turnOff: TransparentModeTurnOff?,
@@ -113,7 +115,7 @@ fun TransparentModeNotice(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
-                        CircularProgressIndicator(modifier = Modifier.size(24.dp))
+                        LoadingIndicator(modifier = Modifier.size(24.dp))
                         Text(text = stringResource(Res.string.transparent_mode_turning_off))
                     }
                 },

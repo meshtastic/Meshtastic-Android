@@ -28,10 +28,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -565,6 +566,7 @@ private fun TakMeshTestCard(viewModel: TakServerViewModel = metroViewModel()) {
 }
 
 /** Stateless TAK test results card — previewable without DI. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun TakMeshTestCardContent(
     results: List<TakTestResult>,
@@ -595,7 +597,7 @@ internal fun TakMeshTestCardContent(
                 )
             }
             if (isRunning) {
-                CircularProgressIndicator()
+                LoadingIndicator()
             } else {
                 Button(onClick = onRunTests) {
                     Icon(imageVector = MeshtasticIcons.PlayArrow, contentDescription = null)
