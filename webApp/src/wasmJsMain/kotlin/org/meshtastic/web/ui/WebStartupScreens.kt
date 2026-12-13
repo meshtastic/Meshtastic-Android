@@ -23,7 +23,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -53,9 +54,10 @@ import kotlin.time.Duration.Companion.seconds
 private val HOLDER_ANSWER_TIMEOUT = 6.seconds
 
 /** Shown while the database worker starts, before this tab knows whether it holds the database. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun WebLoading() {
-    StartupSurface { CircularProgressIndicator() }
+    StartupSurface { LoadingIndicator() }
 }
 
 /** Shown instead of the app while this tab cannot hold the database; nothing has opened it yet. */
@@ -68,6 +70,7 @@ internal fun DatabaseUnavailable(message: StringResource) {
  * Another tab holds the database. This tab gets it on its own once that tab closes; "Use here" asks that tab to let go
  * now, and if it does not answer, says to close it. [alreadyAsked] is true when the user asked from an earlier screen.
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun DatabaseBusy(alreadyAsked: Boolean, onUseHere: () -> Unit) {
     var asked by remember { mutableStateOf(alreadyAsked) }
@@ -83,7 +86,7 @@ internal fun DatabaseBusy(alreadyAsked: Boolean, onUseHere: () -> Unit) {
             unanswered -> StartupMessage(Res.string.web_database_other_tab_silent)
 
             asked -> {
-                CircularProgressIndicator()
+                LoadingIndicator()
                 StartupMessage(Res.string.web_database_asking_other_tab)
             }
 
