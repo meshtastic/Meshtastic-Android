@@ -16,12 +16,19 @@
  */
 package org.meshtastic.feature.map.maplibre
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.v2.runComposeUiTest
 import org.jetbrains.skiko.GraphicsApi
 import kotlin.test.Test
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
 // Expected renderers are AwtComposeMapPresentationHost's per-OS bridges at maplibre-compose v0.21.0.
+@OptIn(ExperimentalTestApi::class)
 class MapRendererCheckTest {
     @Test
     fun eachOsAcceptsOnlyTheRendererItsMapHostNeeds() {
@@ -37,5 +44,24 @@ class MapRendererCheckTest {
     @Test
     fun anOsWithNoMapHostIsLeftToTheMap() {
         assertNull(rendererMismatch("FreeBSD", GraphicsApi.SOFTWARE_FAST))
+    }
+
+    // Past the guard the screen needs this module's DI graph, which isn't here, so a guard that ignores the mismatch
+    // fails with a graph error instead of showing the cause.
+    @Test
+    fun aRendererMismatchStopsTheMapScreenAndShowsWhy() = runComposeUiTest {
+        val mismatch = checkNotNull(rendererMismatch("Linux", GraphicsApi.SOFTWARE_FAST))
+        setContent {
+            CompositionLocalProvider(LocalMapRendererMismatch provides { mismatch }) {
+                MapLibreMapViewProvider()
+                    .MapView(
+                        modifier = Modifier,
+                        navigateToNodeDetails = {},
+                        waypointId = null,
+                        sitePlannerNodeNum = null,
+                    )
+            }
+        }
+        onNodeWithText(mismatch).assertIsDisplayed()
     }
 }

@@ -16,16 +16,25 @@
  */
 package org.meshtastic.feature.map.maplibre
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.awt.ComposeWindow
 import org.jetbrains.skiko.GraphicsApi
 
 /**
- * Checks maps against [window]'s renderer each time one composes. Catches a fallback at window start, not one Skiko
- * makes while a map is already drawing; that case still reaches the map's failure overlay.
+ * Checks maps in [content] against [window]'s renderer each time one composes. Catches a fallback at window start, not
+ * one Skiko makes while a map is already drawing; that case still reaches the map's failure overlay.
  */
-fun checkMapsAgainstRendererOf(window: ComposeWindow) {
-    val osName = System.getProperty("os.name").orEmpty()
-    MapRendererCheck.mismatch = { rendererMismatch(osName, window.renderApi) }
+@Composable
+fun ProvideMapRendererCheck(window: ComposeWindow, content: @Composable () -> Unit) {
+    val mismatch =
+        remember(window) {
+            val osName = System.getProperty("os.name").orEmpty()
+            val check: () -> String? = { rendererMismatch(osName, window.renderApi) }
+            check
+        }
+    CompositionLocalProvider(LocalMapRendererMismatch provides mismatch, content = content)
 }
 
 internal fun rendererMismatch(osName: String, actual: GraphicsApi): String? {
