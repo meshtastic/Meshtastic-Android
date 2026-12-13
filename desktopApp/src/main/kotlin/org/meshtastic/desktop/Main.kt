@@ -176,6 +176,7 @@ fun main(args: Array<String>) {
     // Resolving the data directory first restricts the default location before any store writes into it.
     desktopDataDir()
     installQuitHandler()
+    val forcedWindowSize = if (DesktopBuildConfig.IS_DEBUG) windowSizeArg(args) else null
     // exitProcessOnExit = false is what makes the shutdown block below reachable at all: with the default (true),
     // application() calls System.exit(0) itself as soon as the Compose loop ends, and control never returns here.
     // Do not "simplify" this back to a bare application {} — that silently disables every teardown that follows.
@@ -203,7 +204,7 @@ fun main(args: Array<String>) {
         DisposableEffect(appViewModelStoreOwner) { onDispose(appViewModelStoreOwner::clear) }
         CompositionLocalProvider(LocalViewModelStoreOwner provides appViewModelStoreOwner) {
             MeshtasticDiRoot(appGraph.metroViewModelFactory) {
-                DesktopShell(args, accessors)
+                DesktopShell(args, forcedWindowSize, accessors)
             }
         }
     }
@@ -233,6 +234,7 @@ private class AppViewModelStoreOwner : ViewModelStoreOwner {
 @Composable
 private fun ApplicationScope.DesktopShell(
     args: Array<String>,
+    forcedWindowSize: DpSize?,
     accessors: DesktopAppAccessors,
     uiViewModel: UIViewModel = metroViewModel(),
 ) {
@@ -241,7 +243,7 @@ private fun ApplicationScope.DesktopShell(
     DesktopMcpLifecycle()
     // Desktop has no WorkManager, so the hourly mesh log cleanup lives as long as the application composition.
     LaunchedEffect(Unit) { withContext(ioDispatcher) { accessors.meshLogCleanup.runHourly() } }
-    ThemeAndLocaleProvider(uiViewModel, accessors)
+    ThemeAndLocaleProvider(uiViewModel, forcedWindowSize, accessors)
 }
 
 // ----- Deep link handling -----
@@ -287,13 +289,17 @@ private fun ApplicationScope.DeepLinkHandler(
 @Suppress("ViewModelForwarding")
 @Composable
 @OptIn(ExperimentalCoilApi::class)
-private fun ApplicationScope.ThemeAndLocaleProvider(uiViewModel: UIViewModel, accessors: DesktopAppAccessors) {
+private fun ApplicationScope.ThemeAndLocaleProvider(
+    uiViewModel: UIViewModel,
+    forcedWindowSize: DpSize?,
+    accessors: DesktopAppAccessors,
+) {
     val systemLocale = remember { Locale.getDefault() }
     val themePref by uiViewModel.theme.collectAsState()
     val localePref by uiViewModel.locale.collectAsState()
     Locale.setDefault(resolveLocale(localePref, systemLocale))
 
-    MeshtasticDesktopApp(uiViewModel, isDarkTheme(themePref), accessors)
+    MeshtasticDesktopApp(uiViewModel, isDarkTheme(themePref), forcedWindowSize, accessors)
 }
 
 // ----- Application chrome (tray, window, navigation) -----
@@ -305,6 +311,7 @@ private fun ApplicationScope.ThemeAndLocaleProvider(uiViewModel: UIViewModel, ac
 private fun ApplicationScope.MeshtasticDesktopApp(
     uiViewModel: UIViewModel,
     isDarkTheme: Boolean,
+    forcedWindowSize: DpSize?,
     accessors: DesktopAppAccessors,
 ) {
     var isAppVisible by remember { mutableStateOf(true) }
@@ -326,7 +333,7 @@ private fun ApplicationScope.MeshtasticDesktopApp(
     val openUrl = rememberOpenUrl()
     val updateInfo = rememberAvailableUpdate(notificationManager, accessors)
 
-    WindowBoundsManager(desktopPrefs, windowState) { isWindowReady = true }
+    WindowBoundsManager(desktopPrefs, windowState, forcedWindowSize) { isWindowReady = true }
 
     // One menu model for both tray backends, so the rows cannot drift apart between platforms.
     val trayTooltip = stringResource(Res.string.desktop_tray_tooltip)
@@ -430,11 +437,15 @@ private fun rememberAvailableUpdate(
 
 // ----- Window bounds persistence -----
 
-/** Restores window geometry from preferences and persists changes via [snapshotFlow]. */
+/**
+ * Restores window geometry from preferences and persists changes via [snapshotFlow]. A [forcedSize] replaces the
+ * restored size for this launch only, so nothing is persisted while it is set.
+ */
 @Composable
 private fun WindowBoundsManager(
     desktopPrefs: DesktopPreferencesDataSource,
     windowState: WindowState,
+    forcedSize: DpSize?,
     onReady: () -> Unit,
 ) {
     val currentOnReady by rememberUpdatedState(onReady)
@@ -444,7 +455,7 @@ private fun WindowBoundsManager(
         val initialX = desktopPrefs.windowX.first()
         val initialY = desktopPrefs.windowY.first()
 
-        windowState.size = DpSize(initialWidth.dp, initialHeight.dp)
+        windowState.size = forcedSize ?: DpSize(initialWidth.dp, initialHeight.dp)
         windowState.position =
             if (!initialX.isNaN() && !initialY.isNaN()) {
                 WindowPosition(initialX.dp, initialY.dp)
@@ -453,6 +464,9 @@ private fun WindowBoundsManager(
             }
 
         currentOnReady()
+
+        // snapshotFlow emits its first value at once, so collecting here would save the forced size straight away.
+        if (forcedSize != null) return@LaunchedEffect
 
         snapshotFlow {
             val x = if (windowState.position.isSpecified) windowState.position.x.value else Float.NaN

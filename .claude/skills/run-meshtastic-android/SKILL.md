@@ -105,9 +105,10 @@ Verified against a sim the app had never connected to before, so it is the deepl
 acting, not last-device auto-reconnect. Caveats, all observed:
 
 - `hotRunAsync` does **not** accept `--args` (its option list: --auto, --className,
-  --funName, --mainClass, --stdout/--stderr only) — deeplink launch means the plain
-  `run` task, which trades away hot reload. Long driving session → `hotRunAsync` +
-  the driver's click path; quick "get me a connected app" → `run --args=…`.
+  --funName, --mainClass, --stdout/--stderr only). The blocking `hotRun` does, so
+  `hotRun --args=…` keeps hot reload but holds the terminal and a queue slot like `run`.
+  Long driving session → `hotRunAsync` + the driver's click path; quick "get me a
+  connected app" → `run --args=…`.
 - `run` blocks, so it **holds a gradle-queue slot for the app's whole lifetime**.
   Keep such runs short, or other sessions' builds will queue behind your app.
 - The deeplink races last-device auto-reconnect: the app can connect to its
@@ -115,6 +116,23 @@ acting, not last-device auto-reconnect. Caveats, all observed:
   if the remembered device is another sim, that sim briefly shows a client too.
 - No trust dialog blocked the localhost connect in testing (unlike the Android
   build, which pops one for a never-seen device).
+
+### Desktop window size (debug builds)
+
+`--size WxH` or `--size=WxH` (dp) opens the window at that size for one launch, for screenshots
+at a given window size class. It replaces the saved size and persists nothing
+that launch, so the user's saved bounds survive and a resize during it is not
+kept. A malformed value prints `Ignoring --size …` on stderr and the saved size
+is used. Release builds ignore it. `run` and `hotRun` take it, `hotRunAsync`
+cannot (see above). It combines with a deeplink in one `--args`:
+
+```bash
+~/.claude/bin/gradle-queue -- :desktopApp:run --args="--size 400x800"    # compact
+~/.claude/bin/gradle-queue -- :desktopApp:run --args="--size 700x900"    # medium
+~/.claude/bin/gradle-queue -- :desktopApp:run --args="--size 1280x800 https://meshtastic.org/connections?address=t127.0.0.1:4403"  # expanded
+```
+
+(Same `env -u … JAVA_HOME=… PATH=…` prefix as above on macOS.)
 
 ### Desktop radio-layer MCP server (debug builds)
 
