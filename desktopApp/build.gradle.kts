@@ -142,6 +142,11 @@ tasks.withType<JavaExec>().configureEach {
     jvmArgumentProviders.add(McpPortArgumentProvider(providers.environmentVariable("MESHTASTIC_MCP_PORT").orNull))
 }
 
+// Tests that build the app graph open its stores; keep them out of the developer's own ~/.meshtastic.
+tasks.withType<Test>().configureEach {
+    environment("MESHTASTIC_DATA_DIR", layout.buildDirectory.dir("test-data").get().asFile.absolutePath)
+}
+
 // Signed dependency jars (BouncyCastle) keep their META-INF signature files after ProGuard rewrites their classes or
 // the uber jar merges them, and the JVM then rejects the jar. Homebrew, Flatpak and the release installers ship these.
 object JarSignatures {

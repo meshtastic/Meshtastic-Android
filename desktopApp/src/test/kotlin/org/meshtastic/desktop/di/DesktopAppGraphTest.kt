@@ -57,7 +57,11 @@ class DesktopAppGraphTest {
 
     @AfterTest fun resetMainDispatcher() = Dispatchers.resetMain()
 
-    private val graph = createGraph<DesktopAppGraph>()
+    private companion object {
+        // One graph per test JVM: each graph opens its own DataStores, and a second store on the same file throws
+        // from a background coroutine into whichever test is running then.
+        val graph by lazy { createGraph<DesktopAppGraph>() }
+    }
 
     @Test
     fun `the graph exposes every ViewModel the desktop shell resolves`() {
