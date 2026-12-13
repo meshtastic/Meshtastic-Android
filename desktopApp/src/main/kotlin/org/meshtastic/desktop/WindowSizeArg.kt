@@ -42,10 +42,8 @@ internal fun windowSizeArg(args: Array<String>): DpSize? {
     val value = inline ?: args.getOrNull(index + 1)
     val size = value?.let(::parseWindowSize)
     if (size == null) {
-        System.err.println(
-            "Ignoring $WINDOW_SIZE_ARG ${value ?: "(no value)"}: expected WxH in dp, e.g. 400x800. " +
-                "Using the saved window size.",
-        )
+        // The value is not echoed: a misplaced argument could be a channel link carrying its key.
+        System.err.println("Ignoring $WINDOW_SIZE_ARG: expected WxH in dp, e.g. 400x800. Using the saved window size.")
     }
     return size
 }
