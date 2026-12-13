@@ -17,27 +17,26 @@
 package org.meshtastic.desktop.data
 
 import androidx.datastore.core.DataStore
-import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.floatPreferencesKey
+import co.touchlab.kermit.Logger
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.meshtastic.core.datastore.di.CorePreferencesDataStore
 import org.meshtastic.core.di.CoroutineDispatchers
+import java.io.IOException
 
 /**
  * Persists and restores desktop window geometry (position and size) across application restarts.
  *
  * Backed by the `CorePreferencesDataStore` [DataStore] instance. Window bounds are written atomically via
- * [setWindowBounds] and exposed as [StateFlow] properties for composable consumption.
+ * [setWindowBounds] and read back with [savedWindowBounds].
  */
 @SingleIn(AppScope::class)
 @Inject
@@ -45,10 +44,26 @@ class DesktopPreferencesDataSource(private val dataStore: CorePreferencesDataSto
 
     private val scope = CoroutineScope(SupervisorJob() + dispatchers.io)
 
-    val windowWidth: StateFlow<Float> = dataStore.prefStateFlow(key = WINDOW_WIDTH, default = 1024f)
-    val windowHeight: StateFlow<Float> = dataStore.prefStateFlow(key = WINDOW_HEIGHT, default = 768f)
-    val windowX: StateFlow<Float> = dataStore.prefStateFlow(key = WINDOW_X, default = Float.NaN)
-    val windowY: StateFlow<Float> = dataStore.prefStateFlow(key = WINDOW_Y, default = Float.NaN)
+    /** Window geometry in dp; [x] and [y] are NaN when no position is saved. */
+    data class WindowBounds(val width: Float, val height: Float, val x: Float, val y: Float)
+
+    /** Reads the store itself: a StateFlow seeded with defaults would hand those back before the store has loaded. */
+    suspend fun savedWindowBounds(): WindowBounds {
+        // An unreadable store opens the window at the defaults rather than not at all.
+        val prefs =
+            try {
+                dataStore.data.first()
+            } catch (e: IOException) {
+                Logger.w(e) { "Could not read saved window bounds; using defaults" }
+                emptyPreferences()
+            }
+        return WindowBounds(
+            width = prefs[WINDOW_WIDTH] ?: DEFAULT_WIDTH,
+            height = prefs[WINDOW_HEIGHT] ?: DEFAULT_HEIGHT,
+            x = prefs[WINDOW_X] ?: Float.NaN,
+            y = prefs[WINDOW_Y] ?: Float.NaN,
+        )
+    }
 
     fun setWindowBounds(width: Float, height: Float, x: Float, y: Float) {
         scope.launch {
@@ -61,16 +76,12 @@ class DesktopPreferencesDataSource(private val dataStore: CorePreferencesDataSto
         }
     }
 
-    private fun <T : Any> DataStore<Preferences>.prefStateFlow(
-        key: Preferences.Key<T>,
-        default: T,
-        started: SharingStarted = SharingStarted.Lazily,
-    ): StateFlow<T> = data.map { it[key] ?: default }.stateIn(scope = scope, started = started, initialValue = default)
-
     companion object {
         val WINDOW_WIDTH = floatPreferencesKey("window_width")
         val WINDOW_HEIGHT = floatPreferencesKey("window_height")
         val WINDOW_X = floatPreferencesKey("window_x")
         val WINDOW_Y = floatPreferencesKey("window_y")
+        private const val DEFAULT_WIDTH = 1024f
+        private const val DEFAULT_HEIGHT = 768f
     }
 }

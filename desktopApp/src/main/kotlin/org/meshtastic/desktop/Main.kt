@@ -72,7 +72,6 @@ import coil3.svg.SvgDecoder
 import coil3.util.DebugLogger
 import dev.zacsweers.metro.createGraph
 import dev.zacsweers.metrox.viewmodel.metroViewModel
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import okio.Path.Companion.toPath
 import org.jetbrains.compose.resources.decodeToSvgPainter
@@ -450,15 +449,12 @@ private fun WindowBoundsManager(
 ) {
     val currentOnReady by rememberUpdatedState(onReady)
     LaunchedEffect(Unit) {
-        val initialWidth = desktopPrefs.windowWidth.first()
-        val initialHeight = desktopPrefs.windowHeight.first()
-        val initialX = desktopPrefs.windowX.first()
-        val initialY = desktopPrefs.windowY.first()
+        val saved = desktopPrefs.savedWindowBounds()
 
-        windowState.size = forcedSize ?: DpSize(initialWidth.dp, initialHeight.dp)
+        windowState.size = forcedSize ?: DpSize(saved.width.dp, saved.height.dp)
         windowState.position =
-            if (!initialX.isNaN() && !initialY.isNaN()) {
-                WindowPosition(initialX.dp, initialY.dp)
+            if (!saved.x.isNaN() && !saved.y.isNaN()) {
+                WindowPosition(saved.x.dp, saved.y.dp)
             } else {
                 WindowPosition(Alignment.Center)
             }
