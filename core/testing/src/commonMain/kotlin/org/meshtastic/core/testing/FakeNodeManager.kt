@@ -212,7 +212,7 @@ class FakeNodeManager :
 
     override fun getMyNodeInfo(): MyNodeInfo? = localNodeInfo
 
-    override fun getMyId(): String = myNodeNum.value?.let { nodes.value[it]?.user?.id } ?: ""
+    override fun getMyId(): String = myNodeNum.value?.let { nodes.value[it]?.user?.id }.orEmpty()
 
     override fun handleReceivedUser(
         fromNum: Int,
