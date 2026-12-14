@@ -510,7 +510,6 @@ dependencies {
     implementation(libs.dbus.java.core)
     runtimeOnly(libs.dbus.java.transport.native.unixsocket)
 
-    testRuntimeOnly(libs.junit.vintage.engine)
     testImplementation(projects.core.testing)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(kotlin("test"))

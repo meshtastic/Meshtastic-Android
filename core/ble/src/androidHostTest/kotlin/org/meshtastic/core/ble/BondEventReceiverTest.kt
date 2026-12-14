@@ -24,9 +24,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import org.junit.After
-import org.junit.Before
 import org.meshtastic.core.testing.CapturingLogWriter
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -41,12 +41,12 @@ class BondEventReceiverTest {
     private val scope = CoroutineScope(Job() + UnconfinedTestDispatcher())
     private lateinit var logs: CapturingLogWriter
 
-    @Before
+    @BeforeTest
     fun setUp() {
         logs = CapturingLogWriter.install()
     }
 
-    @After
+    @AfterTest
     fun tearDown() {
         scope.cancel()
         CapturingLogWriter.uninstall()

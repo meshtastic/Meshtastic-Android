@@ -17,12 +17,12 @@
 package org.meshtastic.core.takserver
 
 import co.touchlab.kermit.Severity
-import org.junit.After
-import org.junit.Before
-import org.junit.Test
 import org.meshtastic.core.testing.CapturingLogWriter
 import java.io.File
 import java.nio.file.Files
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -92,13 +92,13 @@ class AtakImportWriterTest {
     private lateinit var appDir: File
     private lateinit var logs: CapturingLogWriter
 
-    @Before
+    @BeforeTest
     fun setUp() {
         appDir = Files.createTempDirectory("atak-downloads").toFile()
         logs = CapturingLogWriter.install()
     }
 
-    @After
+    @AfterTest
     fun tearDown() {
         CapturingLogWriter.uninstall()
         appDir.deleteRecursively()

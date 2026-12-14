@@ -17,9 +17,9 @@
 package org.meshtastic.core.service
 
 import android.service.quicksettings.Tile
-import org.junit.Test
 import org.meshtastic.sdk.ConnectionState
 import org.meshtastic.sdk.MeshtasticException
+import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class QuickSettingsTileStateTest {

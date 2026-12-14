@@ -16,7 +16,7 @@
  */
 package org.meshtastic.core.data.repository
 
-import org.junit.Test
+import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertSame
 import kotlin.test.assertTrue

@@ -16,8 +16,8 @@
  */
 package org.meshtastic.core.data.repository
 
-import org.junit.Test
 import org.meshtastic.core.repository.GnssFix
+import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 

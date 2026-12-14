@@ -27,11 +27,11 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import okio.FileSystem
 import okio.Path
-import org.junit.After
-import org.junit.Before
-import org.junit.Test
 import org.meshtastic.app.map.prefs.di.asGoogleMapsDataStore
 import org.meshtastic.core.di.CoroutineDispatchers
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.uuid.Uuid
@@ -43,7 +43,7 @@ class GoogleMapsPrefsTest {
     private lateinit var testDispatcher: TestDispatcher
     private lateinit var testScope: TestScope
 
-    @Before
+    @BeforeTest
     fun setup() {
         testDispatcher = UnconfinedTestDispatcher()
         testScope = TestScope(testDispatcher)
@@ -58,15 +58,16 @@ class GoogleMapsPrefsTest {
         prefs = GoogleMapsPrefsImpl(dataStore.asGoogleMapsDataStore(), dispatchers)
     }
 
-    @After
+    @AfterTest
     fun tearDown() {
         testScope.cancel()
         FileSystem.SYSTEM.deleteRecursively(tmpDir)
     }
 
     @Test
-    fun `camera position is absent until one has been saved`() =
-        testScope.runTest { assertNull(prefs.cameraPosition.first()) }
+    fun `camera position is absent until one has been saved`() = testScope.runTest {
+        assertNull(prefs.cameraPosition.first())
+    }
 
     @Test
     fun `camera position is saved and restored atomically`() = testScope.runTest {
