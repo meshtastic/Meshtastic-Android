@@ -16,7 +16,6 @@
  */
 package org.meshtastic.feature.connections.domain.usecase
 
-import io.kotest.matchers.shouldBe
 import org.meshtastic.core.common.util.normalizeAddress
 import org.meshtastic.core.repository.ConnectionIdentity
 import org.meshtastic.core.testing.FakeBleDevice
@@ -24,6 +23,7 @@ import org.meshtastic.core.testing.TestDataFactory
 import org.meshtastic.feature.connections.model.DeviceListEntry
 import org.meshtastic.feature.connections.model.UsbDeviceData
 import kotlin.test.Test
+import kotlin.test.assertEquals
 
 /**
  * The issue #8228 scenario: the paired radio SD7T has a MAC ending `96:4e`, so firmware advertises it as `SD7T_964e`
@@ -41,14 +41,14 @@ class LocalNodeNumsTest {
     fun `paired radio whose name suffix matches another node id shows its own recorded node`() {
         val nums = LocalNodeNums(recorded = mapOf(normalizeAddress(sd7tEntry.fullAddress) to sd7t.num), live = null)
 
-        listOf(sd7tEntry).withLocalNodes(nodeDb, nums).single().node shouldBe sd7t
+        assertEquals(sd7t, listOf(sd7tEntry).withLocalNodes(nodeDb, nums).single().node)
     }
 
     @Test
     fun `paired radio with no recorded node number shows no node even when another node id matches its suffix`() {
         val nums = LocalNodeNums(recorded = emptyMap(), live = null)
 
-        listOf(sd7tEntry).withLocalNodes(nodeDb, nums).single().node shouldBe null
+        assertEquals(null, listOf(sd7tEntry).withLocalNodes(nodeDb, nums).single().node)
     }
 
     @Test
@@ -62,7 +62,7 @@ class LocalNodeNumsTest {
                 live = ConnectionIdentity(1L, sd7tEntry.fullAddress, sd7t.num, deviceId = null),
             )
 
-        listOf(sd7tEntry).withLocalNodes(db, nums).single().node shouldBe sd7t
+        assertEquals(sd7t, listOf(sd7tEntry).withLocalNodes(db, nums).single().node)
     }
 
     @Test
@@ -77,7 +77,7 @@ class LocalNodeNumsTest {
 
         val labelled = listOf(sd7tEntry, otherEntry).withLocalNodes(nodeDb + (other.num to other), nums)
 
-        labelled.map { it.node } shouldBe listOf(sd7t, other)
+        assertEquals(listOf(sd7t, other), labelled.map { it.node })
     }
 
     @Test
@@ -85,7 +85,7 @@ class LocalNodeNumsTest {
         val entry = usbEntry("s/dev/serial/by-id/usb-RAKwireless_WisCore_RAK4631_Board_7885014CB2C5B186-if00", true)
         val nums = LocalNodeNums(recorded = mapOf(normalizeAddress(entry.fullAddress) to sd7t.num), live = null)
 
-        listOf(entry).withLocalNodes(nodeDb, nums).single().node shouldBe sd7t
+        assertEquals(sd7t, listOf(entry).withLocalNodes(nodeDb, nums).single().node)
     }
 
     @Test
@@ -93,7 +93,7 @@ class LocalNodeNumsTest {
         val entry = usbEntry("s/dev/serial/by-id/usb-1a86_USB_Serial-if00-port0", false)
         val nums = LocalNodeNums(recorded = mapOf(normalizeAddress(entry.fullAddress) to sd7t.num), live = null)
 
-        listOf(entry).withLocalNodes(nodeDb, nums).single().node shouldBe null
+        assertEquals(null, listOf(entry).withLocalNodes(nodeDb, nums).single().node)
     }
 
     private fun usbEntry(fullAddress: String, addressNamesRadio: Boolean) = DeviceListEntry.Usb(

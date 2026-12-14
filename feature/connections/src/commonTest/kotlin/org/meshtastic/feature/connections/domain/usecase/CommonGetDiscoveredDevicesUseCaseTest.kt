@@ -17,7 +17,6 @@
 package org.meshtastic.feature.connections.domain.usecase
 
 import app.cash.turbine.test
-import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
@@ -33,6 +32,7 @@ import org.meshtastic.feature.connections.RecordingRecentAddressesSource
 import org.meshtastic.feature.connections.model.DeviceListEntry
 import org.meshtastic.feature.connections.model.UsbDeviceData
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -81,9 +81,9 @@ class CommonGetDiscoveredDevicesUseCaseTest {
 
         useCase.invoke(showMock = false, showReplay = false, resolvedList = resolvedServicesFlow).test {
             val result = awaitItem()
-            result.recentTcpDevices.size shouldBe 2
-            result.recentTcpDevices[0].name shouldBe "Alpha_Node"
-            result.recentTcpDevices[1].name shouldBe "Zebra_Node"
+            assertEquals(2, result.recentTcpDevices.size)
+            assertEquals("Alpha_Node", result.recentTcpDevices[0].name)
+            assertEquals("Zebra_Node", result.recentTcpDevices[1].name)
             cancelAndIgnoreRemainingEvents()
         }
     }
@@ -93,7 +93,7 @@ class CommonGetDiscoveredDevicesUseCaseTest {
         setUp()
         useCase.invoke(showMock = true, showReplay = false, resolvedList = resolvedServicesFlow).test {
             val result = awaitItem()
-            result.virtualDevices.map { it::class } shouldBe listOf(DeviceListEntry.Mock::class)
+            assertEquals(listOf(DeviceListEntry.Mock::class), result.virtualDevices.map { it::class })
             assertTrue(result.usbDevices.isEmpty(), "Demo Mode is not a USB device")
             cancelAndIgnoreRemainingEvents()
         }
@@ -104,8 +104,10 @@ class CommonGetDiscoveredDevicesUseCaseTest {
         setUp()
         useCase.invoke(showMock = true, showReplay = true, resolvedList = resolvedServicesFlow).test {
             val result = awaitItem()
-            result.virtualDevices.map { it::class } shouldBe
-                listOf(DeviceListEntry.Mock::class, DeviceListEntry.Replay::class)
+            assertEquals(
+                listOf(DeviceListEntry.Mock::class, DeviceListEntry.Replay::class),
+                result.virtualDevices.map { it::class },
+            )
             cancelAndIgnoreRemainingEvents()
         }
     }
@@ -143,12 +145,12 @@ class CommonGetDiscoveredDevicesUseCaseTest {
         recentAddressesFlow.value = listOf(RecentAddress("t192.168.1.50", "SD7T_964e"))
 
         useCase.invoke(showMock = false, showReplay = false, resolvedList = resolvedServicesFlow).test {
-            awaitItem().recentTcpDevices.single().node shouldBe null
+            assertEquals(null, awaitItem().recentTcpDevices.single().node)
 
             databaseManager.switchActiveDatabase("t192.168.1.50")
             databaseManager.associateDevice("t192.168.1.50", sd7t.num, deviceId = null) { true }
 
-            awaitItem().recentTcpDevices.single().node shouldBe sd7t
+            assertEquals(sd7t, awaitItem().recentTcpDevices.single().node)
             cancelAndIgnoreRemainingEvents()
         }
     }
@@ -163,7 +165,7 @@ class CommonGetDiscoveredDevicesUseCaseTest {
             listOf(DiscoveredService(name = "Meshtastic", hostAddress = "192.168.1.50", port = 4403, txt = emptyMap()))
 
         useCase.invoke(showMock = false, showReplay = false, resolvedList = resolvedServicesFlow).test {
-            awaitItem().discoveredTcpDevices.single().node shouldBe sd7t
+            assertEquals(sd7t, awaitItem().discoveredTcpDevices.single().node)
             cancelAndIgnoreRemainingEvents()
         }
     }
@@ -193,11 +195,11 @@ class CommonGetDiscoveredDevicesUseCaseTest {
             )
 
         useCase.invoke(showMock = false, showReplay = false, resolvedList = resolvedServicesFlow).test {
-            awaitItem().usbDevices.single().node shouldBe null
+            assertEquals(null, awaitItem().usbDevices.single().node)
 
             identityFlow.value = ConnectionIdentity(2L, port, second.num, deviceId = null)
 
-            awaitItem().usbDevices.single().node shouldBe second
+            assertEquals(second, awaitItem().usbDevices.single().node)
             cancelAndIgnoreRemainingEvents()
         }
     }
@@ -212,7 +214,7 @@ class CommonGetDiscoveredDevicesUseCaseTest {
 
         useCase.invoke(showMock = false, showReplay = false, resolvedList = resolvedServicesFlow).test {
             val result = awaitItem()
-            result.recentTcpDevices.size shouldBe 1
+            assertEquals(1, result.recentTcpDevices.size)
             assertNull(result.recentTcpDevices[0].node, "Node should not be matched when no database")
             cancelAndIgnoreRemainingEvents()
         }
@@ -225,12 +227,12 @@ class CommonGetDiscoveredDevicesUseCaseTest {
 
         useCase.invoke(showMock = false, showReplay = false, resolvedList = resolvedServicesFlow).test {
             val firstResult = awaitItem()
-            firstResult.recentTcpDevices.size shouldBe 1
+            assertEquals(1, firstResult.recentTcpDevices.size)
 
             // Add a node to the repository — flow should re-emit
             nodeRepository.setNodes(TestDataFactory.createTestNodes(2))
             val secondResult = awaitItem()
-            secondResult.recentTcpDevices.size shouldBe 1
+            assertEquals(1, secondResult.recentTcpDevices.size)
             cancelAndIgnoreRemainingEvents()
         }
     }
@@ -250,9 +252,9 @@ class CommonGetDiscoveredDevicesUseCaseTest {
 
         useCase.invoke(showMock = false, showReplay = false, resolvedList = resolvedServicesFlow).test {
             val result = awaitItem()
-            result.discoveredTcpDevices.size shouldBe 1
-            result.discoveredTcpDevices[0].name shouldBe "Mesh_1234"
-            result.discoveredTcpDevices[0].fullAddress shouldBe "t192.168.1.50"
+            assertEquals(1, result.discoveredTcpDevices.size)
+            assertEquals("Mesh_1234", result.discoveredTcpDevices[0].name)
+            assertEquals("t192.168.1.50", result.discoveredTcpDevices[0].fullAddress)
 
             cancelAndIgnoreRemainingEvents()
         }
@@ -278,9 +280,9 @@ class CommonGetDiscoveredDevicesUseCaseTest {
 
         useCase.invoke(showMock = false, showReplay = false, resolvedList = resolvedServicesFlow).test {
             val result = awaitItem()
-            result.discoveredTcpDevices.size shouldBe 1
+            assertEquals(1, result.discoveredTcpDevices.size)
             assertNotNull(result.discoveredTcpDevices[0].node)
-            result.discoveredTcpDevices[0].node?.user?.id shouldBe "!1234"
+            assertEquals("!1234", result.discoveredTcpDevices[0].node?.user?.id)
 
             cancelAndIgnoreRemainingEvents()
         }
@@ -294,8 +296,8 @@ class CommonGetDiscoveredDevicesUseCaseTest {
         useCase.invoke(showMock = false, showReplay = false, resolvedList = flowOf(emptyList())).test {
             val result = awaitItem()
             assertTrue(result.discoveredTcpDevices.isEmpty(), "No NSD devices when resolvedList is empty")
-            result.recentTcpDevices.size shouldBe 1
-            result.recentTcpDevices[0].name shouldBe "Recent_Node"
+            assertEquals(1, result.recentTcpDevices.size)
+            assertEquals("Recent_Node", result.recentTcpDevices[0].name)
             cancelAndIgnoreRemainingEvents()
         }
     }
@@ -305,8 +307,10 @@ class CommonGetDiscoveredDevicesUseCaseTest {
         setUp()
         useCase.invoke(showMock = true, showReplay = true, resolvedList = flowOf(emptyList())).test {
             val result = awaitItem()
-            result.virtualDevices.map { it::class } shouldBe
-                listOf(DeviceListEntry.Mock::class, DeviceListEntry.Replay::class)
+            assertEquals(
+                listOf(DeviceListEntry.Mock::class, DeviceListEntry.Replay::class),
+                result.virtualDevices.map { it::class },
+            )
             cancelAndIgnoreRemainingEvents()
         }
     }

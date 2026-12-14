@@ -17,7 +17,6 @@
 package org.meshtastic.feature.settings.channel
 
 import app.cash.turbine.test
-import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -79,7 +78,7 @@ abstract class CommonChannelViewModelTest {
         viewModel = ChannelViewModel(radioController, radioConfigRepository, analytics, snackbarManager)
 
         viewModel.localConfig.test {
-            awaitItem().security?.is_managed shouldBe true
+            assertEquals(true, awaitItem().security?.is_managed)
             assertEquals(true, viewModel.isManaged)
             cancelAndIgnoreRemainingEvents()
         }
