@@ -19,14 +19,11 @@ package org.meshtastic.app.map
 import com.google.maps.android.data.parser.geojson.GeoJsonParser
 import com.google.maps.android.data.renderer.mapper.toLayer
 import com.google.maps.android.data.renderer.model.PointStyle
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
-@RunWith(RobolectricTestRunner::class)
 class GoogleMapImportedIconStyleTest {
 
     private fun pointLayer(geoJson: String) =

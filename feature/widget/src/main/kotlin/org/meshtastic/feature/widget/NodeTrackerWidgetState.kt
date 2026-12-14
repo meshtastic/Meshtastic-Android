@@ -37,7 +37,6 @@ import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.NodeAddress
 import org.meshtastic.core.model.effectiveLongName
 import org.meshtastic.core.model.util.onlineTimeThreshold
-import org.meshtastic.core.model.util.toDistanceString
 import org.meshtastic.core.repository.ConnectionStateProvider
 import org.meshtastic.core.repository.NodeRepository
 import org.meshtastic.sdk.ConnectionState
@@ -57,10 +56,13 @@ sealed interface NodeTrackerWidgetState {
         val rssi: Int?,
         val hopsAway: Int?,
         val lastHeard: Int,
-        val distance: String?,
+        val distance: TrackedDistance?,
         val isStale: Boolean,
     ) : NodeTrackerWidgetState
 }
+
+/** Formatted only at render, so the state stays free of the platform's unit formatter. */
+data class TrackedDistance(val meters: Int, val units: MeasurementSystem)
 
 /** Everything a tracker needs besides its own node number, shared by every instance. */
 data class NodeTrackerInputs(
@@ -102,7 +104,7 @@ private fun trackingOf(node: Node, inputs: NodeTrackerInputs, onlineThreshold: I
             ?.takeIf { inputs.connectionState is ConnectionState.Connected && it.num != node.num }
             ?.let { node.distance(it) }
             ?.takeIf { it > 0 }
-            ?.toDistanceString(inputs.units)
+            ?.let { TrackedDistance(it, inputs.units) }
     return NodeTrackerWidgetState.Tracking(
         nodeNum = node.num,
         shortName = node.user.short_name.ifEmpty { "???" },

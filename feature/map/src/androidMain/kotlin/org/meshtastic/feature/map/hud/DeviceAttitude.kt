@@ -16,7 +16,6 @@
  */
 package org.meshtastic.feature.map.hud
 
-import android.hardware.SensorManager
 import android.view.Surface
 
 internal const val ROTATION_MATRIX_SIZE = 9
@@ -30,8 +29,28 @@ internal fun attitudeToCameraPose(
     displayRotation: Int,
     matrix: FloatArray = FloatArray(ROTATION_MATRIX_SIZE),
 ): CameraPose {
-    SensorManager.getRotationMatrixFromVector(matrix, attitude)
+    quaternionToRotationMatrix(attitude, matrix)
     return matrix.toCameraPose(displayRotation)
+}
+
+/**
+ * Row-major 3x3 rotation matrix for a unit (x, y, z, w) quaternion; `SensorManager.getRotationMatrixFromVector`'s math.
+ */
+@Suppress("MagicNumber")
+private fun quaternionToRotationMatrix(q: FloatArray, matrix: FloatArray) {
+    val x = q[0]
+    val y = q[1]
+    val z = q[2]
+    val w = q[3]
+    matrix[0] = 1 - 2 * y * y - 2 * z * z
+    matrix[1] = 2 * x * y - 2 * z * w
+    matrix[2] = 2 * x * z + 2 * y * w
+    matrix[3] = 2 * x * y + 2 * z * w
+    matrix[4] = 1 - 2 * x * x - 2 * z * z
+    matrix[5] = 2 * y * z - 2 * x * w
+    matrix[6] = 2 * x * z - 2 * y * w
+    matrix[7] = 2 * y * z + 2 * x * w
+    matrix[8] = 1 - 2 * x * x - 2 * y * y
 }
 
 /**

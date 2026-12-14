@@ -17,8 +17,6 @@
 package org.meshtastic.app.map
 
 import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
 import java.io.BufferedInputStream
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -36,7 +34,6 @@ import kotlin.test.assertTrue
  * default locale are both platform concerns — the locale case in particular guards the formatting that once emitted
  * `0,498` into the JSON and made every import silently draw nothing.
  */
-@RunWith(RobolectricTestRunner::class)
 class KmlImportTest {
 
     private fun convert(kml: String): String? =

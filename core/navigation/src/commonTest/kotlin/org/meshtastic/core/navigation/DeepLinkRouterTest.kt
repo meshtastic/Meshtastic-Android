@@ -19,6 +19,7 @@ package org.meshtastic.core.navigation
 import org.meshtastic.core.common.util.CommonUri
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
 class DeepLinkRouterTest {
@@ -38,6 +39,17 @@ class DeepLinkRouterTest {
     @Test
     fun `unrecognized segment returns null`() {
         assertNull(route("/unknown-page"))
+    }
+
+    @Test
+    fun `every canonical segment is actually routed by DeepLinkRouter`() {
+        DeepLinkRouter.topLevelPathSegments.forEach { segment ->
+            assertNotNull(
+                DeepLinkRouter.route(CommonUri.parse("https://meshtastic.org/$segment")),
+                "DeepLinkRouter.topLevelPathSegments lists /$segment but route() has no branch for it - " +
+                    "add the branch or remove the segment from the set and the manifest",
+            )
+        }
     }
 
     @Test
