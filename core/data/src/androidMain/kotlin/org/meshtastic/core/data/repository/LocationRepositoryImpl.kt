@@ -116,57 +116,37 @@ class LocationRepositoryImpl(
         _receivingLocationUpdates.value = true
         analytics.track("location_start")
 
-        // A late Play services failure may start the platform providers, so starting and stopping them share a lock.
-        val platformLock = Any()
-        var stopped = false
-
-        @Suppress("TooGenericExceptionCaught")
-        fun requestPlatform() = synchronized(platformLock) {
-            if (stopped) return@synchronized
-            try {
-                providerList.forEach { provider ->
-                    LocationManagerCompat.requestLocationUpdates(
-                        this@requestLocationUpdates,
-                        provider,
-                        locationRequest,
-                        dispatchers.io.asExecutor(),
-                        locationListener,
-                    )
-                }
-            } catch (e: Exception) {
-                close(e)
-            }
-        }
-
-        // Play services' fused provider where the flavor has it and the phone runs it, else the platform's.
-        var fusedHandle: AutoCloseable? = null
-        val onFusedFailure: (Exception) -> Unit = { e ->
-            Logger.w(e) { "Play services refused location updates, using the platform providers" }
-            requestPlatform()
-        }
-        @Suppress("TooGenericExceptionCaught")
-        try {
-            fusedHandle =
-                fused.requestLocationUpdates(DEFAULT_INTERVAL_MS, dispatchers.io.asExecutor(), onFix, onFusedFailure)
-            if (fusedHandle != null) {
-                Logger.i { "Location updates from Play services' fused provider" }
-            } else {
-                requestPlatform()
-            }
-        } catch (e: Exception) {
-            close(e)
-        }
+        val selector =
+            LocationSourceSelector(
+                startFused = { onFailure ->
+                    fused.requestLocationUpdates(DEFAULT_INTERVAL_MS, dispatchers.io.asExecutor(), onFix) { e ->
+                        Logger.w(e) { "Play services refused location updates, using the platform providers" }
+                        onFailure(e)
+                    }
+                },
+                onFusedServing = { Logger.i { "Location updates from Play services' fused provider" } },
+                startPlatform = {
+                    providerList.forEach { provider ->
+                        LocationManagerCompat.requestLocationUpdates(
+                            this@requestLocationUpdates,
+                            provider,
+                            locationRequest,
+                            dispatchers.io.asExecutor(),
+                            locationListener,
+                        )
+                    }
+                },
+                stopPlatform = { LocationManagerCompat.removeUpdates(this@requestLocationUpdates, locationListener) },
+                onError = { close(it) },
+            )
+        selector.start()
 
         awaitClose {
             Logger.i { "Stopping location requests" }
             _receivingLocationUpdates.value = false
             analytics.track("location_stop")
 
-            fusedHandle?.close()
-            synchronized(platformLock) {
-                stopped = true
-                LocationManagerCompat.removeUpdates(this@requestLocationUpdates, locationListener)
-            }
+            selector.stop()
             if (nmeaListening) removeNmeaListener(nmeaListener)
         }
     }
@@ -190,15 +170,78 @@ class LocationRepositoryImpl(
     override fun getLocations(): Flow<Location> = locationManager.value.requestLocationUpdates()
 }
 
-internal fun AndroidLocation.toLocation(gnss: GnssFix? = null): Location = Location(
+internal fun AndroidLocation.toLocation(gnss: GnssFix? = null): Location = AndroidFixReadings(this).toLocation(gnss)
+
+internal interface FixReadings {
+    val latitude: Double
+    val longitude: Double
+    val timeMillis: Long
+
+    fun hasAltitude(): Boolean
+
+    val altitude: Double
+
+    fun hasMslAltitude(): Boolean
+
+    val mslAltitude: Double
+
+    fun hasAccuracy(): Boolean
+
+    val accuracy: Float
+
+    fun hasSpeed(): Boolean
+
+    val speed: Float
+
+    fun hasBearing(): Boolean
+
+    val bearing: Float
+}
+
+internal class AndroidFixReadings(private val fix: AndroidLocation) : FixReadings {
+    override val latitude
+        get() = fix.latitude
+
+    override val longitude
+        get() = fix.longitude
+
+    override val timeMillis
+        get() = fix.time
+
+    override fun hasAltitude() = fix.hasAltitude()
+
+    override val altitude
+        get() = fix.altitude
+
+    override fun hasMslAltitude() = LocationCompat.hasMslAltitude(fix)
+
+    override val mslAltitude
+        get() = LocationCompat.getMslAltitudeMeters(fix)
+
+    override fun hasAccuracy() = fix.hasAccuracy()
+
+    override val accuracy
+        get() = fix.accuracy
+
+    override fun hasSpeed() = fix.hasSpeed()
+
+    override val speed
+        get() = fix.speed
+
+    override fun hasBearing() = fix.hasBearing()
+
+    override val bearing
+        get() = fix.bearing
+}
+
+internal fun FixReadings.toLocation(gnss: GnssFix? = null): Location = Location(
     latitude = latitude,
     longitude = longitude,
     altitudeMeters = if (hasAltitude()) altitude else null,
-    mslAltitudeMeters =
-    if (LocationCompat.hasMslAltitude(this)) LocationCompat.getMslAltitudeMeters(this) else null,
+    mslAltitudeMeters = if (hasMslAltitude()) mslAltitude else null,
     accuracyMeters = if (hasAccuracy()) accuracy else null,
     speedMetersPerSecond = if (hasSpeed()) speed else null,
     bearingDegrees = if (hasBearing()) bearing else null,
-    timeMillis = time,
+    timeMillis = timeMillis,
     gnss = gnss,
 )

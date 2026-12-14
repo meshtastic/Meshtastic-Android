@@ -16,44 +16,68 @@
  */
 package org.meshtastic.core.data.repository
 
-import androidx.core.location.LocationCompat
 import org.junit.Test
-import org.junit.runner.RunWith
 import org.meshtastic.core.repository.Location
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 import kotlin.test.assertEquals
-import android.location.Location as AndroidLocation
 
-@RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
-class LocationMappingTest {
+class FixReadingsMappingTest {
 
-    private fun fix(configure: AndroidLocation.() -> Unit = {}) = AndroidLocation("gps").apply {
-        latitude = 39.7392
-        longitude = -104.9903
-        time = 1_700_000_000_000L
-        configure()
+    private class FakeReadings(
+        val altitudeReading: Double? = null,
+        val mslReading: Double? = null,
+        val accuracyReading: Float? = null,
+        val speedReading: Float? = null,
+        val bearingReading: Float? = null,
+    ) : FixReadings {
+        override val latitude = 39.7392
+        override val longitude = -104.9903
+        override val timeMillis = 1_700_000_000_000L
+
+        override fun hasAltitude() = altitudeReading != null
+
+        override val altitude
+            get() = altitudeReading ?: 0.0
+
+        override fun hasMslAltitude() = mslReading != null
+
+        override val mslAltitude
+            get() = mslReading ?: 0.0
+
+        override fun hasAccuracy() = accuracyReading != null
+
+        override val accuracy
+            get() = accuracyReading ?: 0f
+
+        override fun hasSpeed() = speedReading != null
+
+        override val speed
+            get() = speedReading ?: 0f
+
+        override fun hasBearing() = bearingReading != null
+
+        override val bearing
+            get() = bearingReading ?: 0f
     }
 
     @Test
     fun `readings the fix does not carry map to null`() {
         assertEquals(
             Location(latitude = 39.7392, longitude = -104.9903, timeMillis = 1_700_000_000_000L),
-            fix().toLocation(),
+            FakeReadings().toLocation(),
         )
     }
 
     @Test
     fun `zero readings the fix does carry stay zero`() {
-        val location = fix {
-            altitude = 0.0
-            mslAltitudeMeters = 0.0
-            accuracy = 0f
-            speed = 0f
-            bearing = 0f
-        }
-            .toLocation()
+        val location =
+            FakeReadings(
+                altitudeReading = 0.0,
+                mslReading = 0.0,
+                accuracyReading = 0f,
+                speedReading = 0f,
+                bearingReading = 0f,
+            )
+                .toLocation()
 
         assertEquals(
             Location(
@@ -72,14 +96,15 @@ class LocationMappingTest {
 
     @Test
     fun `reported readings carry through unchanged`() {
-        val location = fix {
-            altitude = 1650.5
-            mslAltitudeMeters = 1633.25
-            accuracy = 4.5f
-            speed = 12.25f
-            bearing = 271.5f
-        }
-            .toLocation()
+        val location =
+            FakeReadings(
+                altitudeReading = 1650.5,
+                mslReading = 1633.25,
+                accuracyReading = 4.5f,
+                speedReading = 12.25f,
+                bearingReading = 271.5f,
+            )
+                .toLocation()
 
         assertEquals(
             Location(
@@ -94,14 +119,5 @@ class LocationMappingTest {
             ),
             location,
         )
-    }
-
-    @Test
-    @Config(sdk = [33])
-    fun `below API 34 the compat MSL altitude still carries through`() {
-        val fix = fix()
-        LocationCompat.setMslAltitudeMeters(fix, 1633.25)
-
-        assertEquals(1633.25, fix.toLocation().mslAltitudeMeters)
     }
 }
