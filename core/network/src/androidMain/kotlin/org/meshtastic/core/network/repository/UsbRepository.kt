@@ -160,7 +160,7 @@ class AndroidUsbRepository(
     }
 
     private suspend fun refreshStateInternal() = withContext(dispatchers.default) {
-        val devices = usbManagerLazy.value?.deviceList ?: emptyMap()
+        val devices = usbManagerLazy.value?.deviceList.orEmpty()
         _serialDevices.emit(devices)
     }
 }
