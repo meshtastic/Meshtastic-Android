@@ -18,8 +18,12 @@ package org.meshtastic.core.database
 
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.execSQL
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.meshtastic.core.testing.runRealTimeTest
 import java.io.File
-import kotlin.concurrent.thread
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -61,7 +65,8 @@ class BusyTimeoutSQLiteDriverTest {
      * holder out.
      */
     @Test
-    fun waitsOutACompetingWriteLockInsteadOfFailingInstantly() {
+    @Suppress("InjectDispatcher") // the busy timeout is a real SQLite wait across two threads, so it stays on real time
+    fun waitsOutACompetingWriteLockInsteadOfFailingInstantly() = runRealTimeTest {
         val bare = BundledSQLiteDriver()
         val holder = bare.open(dbFile.absolutePath)
         holder.execSQL("CREATE TABLE t (x INTEGER)")
@@ -73,16 +78,19 @@ class BusyTimeoutSQLiteDriverTest {
         }
 
         // Wrapped: the same competing write outlasts a lock held for 200ms.
-        val releaser = thread {
-            Thread.sleep(200)
-            holder.execSQL("COMMIT")
-        }
+        val releaser =
+            launch(Dispatchers.IO) {
+                delay(200)
+                holder.execSQL("COMMIT")
+            }
         try {
-            BusyTimeoutSQLiteDriver(bare).open(dbFile.absolutePath).use { competitor ->
+            withContext(Dispatchers.IO) {
+                BusyTimeoutSQLiteDriver(bare).open(dbFile.absolutePath).use { competitor ->
                 competitor.execSQL("INSERT INTO t VALUES (2)")
                 competitor.prepare("SELECT COUNT(*) FROM t").use { statement ->
                     statement.step()
                     assertEquals(1L, statement.getLong(0))
+                }
                 }
             }
         } finally {

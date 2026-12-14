@@ -20,7 +20,6 @@ import androidx.room3.Room
 import androidx.room3.useWriterConnection
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.execSQL
-import kotlinx.coroutines.runBlocking
 import okio.FileSystem
 import okio.ForwardingFileSystem
 import okio.IOException
@@ -29,6 +28,7 @@ import okio.Path.Companion.toOkioPath
 import okio.buffer
 import org.meshtastic.core.database.MeshtasticDatabase.Companion.configureCommon
 import org.meshtastic.core.database.entity.MyNodeEntity
+import org.meshtastic.core.testing.runRealTimeTest
 import java.io.RandomAccessFile
 import java.nio.file.Files
 import kotlin.test.AfterTest
@@ -46,7 +46,7 @@ class DatabaseBackupJvmTest {
         fileSystem.deleteRecursively(dir)
     }
 
-    private fun openRealDatabase(file: Path): MeshtasticDatabase {
+    private suspend fun openRealDatabase(file: Path): MeshtasticDatabase {
         val db =
             Room.databaseBuilder<MeshtasticDatabase>(
                 name = file.toString(),
@@ -55,15 +55,15 @@ class DatabaseBackupJvmTest {
                 .configureCommon()
                 .setDriver(BundledSQLiteDriver())
                 .build()
-        runBlocking { db.nodeInfoDao().getMyNodeEntity() }
+        db.nodeInfoDao().getMyNodeEntity()
         return db
     }
 
-    private fun createRealDatabase(file: Path) {
+    private suspend fun createRealDatabase(file: Path) {
         openRealDatabase(file).close()
     }
 
-    private fun insertMetadataRows(db: MeshtasticDatabase, count: Int) = runBlocking {
+    private suspend fun insertMetadataRows(db: MeshtasticDatabase, count: Int) {
         db.useWriterConnection { connection ->
             repeat(count) { num ->
                 connection.usePrepared("INSERT INTO metadata (num, proto, timestamp) VALUES (?, x'00', 1)") {
@@ -107,7 +107,7 @@ class DatabaseBackupJvmTest {
     }
 
     @Test
-    fun `a database Room just created validates against the declared schema version`() {
+    fun `a database Room just created validates against the declared schema version`() = runRealTimeTest {
         val file = dir / "real.db"
         createRealDatabase(file)
         assertEquals(DatabaseBackup.Validation.Valid, headerOf(file))
@@ -115,7 +115,7 @@ class DatabaseBackupJvmTest {
     }
 
     @Test
-    fun `export of an open database includes rows still in the wal and passes integrity check`() {
+    fun `export of an open database includes rows still in the wal and passes integrity check`() = runRealTimeTest {
         val live = dir / "live.db"
         val snapshot = dir / "snapshot.db"
         val db = openRealDatabase(live)
@@ -135,7 +135,7 @@ class DatabaseBackupJvmTest {
     }
 
     @Test
-    fun `a truncated backup is rejected even though its header is intact`() {
+    fun `a truncated backup is rejected even though its header is intact`() = runRealTimeTest {
         val full = dir / "full.db"
         val truncated = dir / "truncated.db"
         createRealDatabase(full)
@@ -147,7 +147,7 @@ class DatabaseBackupJvmTest {
     }
 
     @Test
-    fun `a backup with a damaged page is rejected`() {
+    fun `a backup with a damaged page is rejected`() = runRealTimeTest {
         val file = dir / "damaged.db"
         val db = openRealDatabase(file)
         insertMetadataRows(db, count = 200)
@@ -170,7 +170,7 @@ class DatabaseBackupJvmTest {
     }
 
     @Test
-    fun `a backup from another schema version is rejected`() {
+    fun `a backup from another schema version is rejected`() = runRealTimeTest {
         val file = dir / "older.db"
         createRealDatabase(file)
         BundledSQLiteDriver().open(file.toString()).use { it.execSQL("PRAGMA user_version = 63") }
@@ -182,7 +182,7 @@ class DatabaseBackupJvmTest {
     }
 
     @Test
-    fun `staged restore replaces the database and clears the wal and shm files`() {
+    fun `staged restore replaces the database and clears the wal and shm files`() = runRealTimeTest {
         val live = dir / "live.db"
         val backup = dir / "backup.db"
         createRealDatabase(backup)
@@ -202,7 +202,7 @@ class DatabaseBackupJvmTest {
     }
 
     @Test
-    fun `a failed move of the staged file leaves the original database in place`() {
+    fun `a failed move of the staged file leaves the original database in place`() = runRealTimeTest {
         val live = dir / "live.db"
         val staged = DatabaseBackup.stagedPath(live)
         createRealDatabase(dir / "backup.db")
@@ -230,7 +230,7 @@ class DatabaseBackupJvmTest {
     }
 
     @Test
-    fun `a leftover bak beside a database Room just created empty is kept`() {
+    fun `a leftover bak beside a database Room just created empty is kept`() = runRealTimeTest {
         val live = dir / "live.db"
         createRealDatabase(live)
         fileSystem.write(DatabaseBackup.backupPath(live)) { writeUtf8("original") }
@@ -241,10 +241,10 @@ class DatabaseBackupJvmTest {
     }
 
     @Test
-    fun `a leftover bak beside a restored database with a local node is deleted`() {
+    fun `a leftover bak beside a restored database with a local node is deleted`() = runRealTimeTest {
         val live = dir / "live.db"
         val db = openRealDatabase(live)
-        runBlocking { db.nodeInfoDao().setMyNodeInfo(myNode(num = 1)) }
+        db.nodeInfoDao().setMyNodeInfo(myNode(num = 1))
         db.close()
         fileSystem.write(DatabaseBackup.backupPath(live)) { writeUtf8("stale") }
 
