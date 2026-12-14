@@ -89,12 +89,21 @@ class FakeRadioConfigRepository :
     /** Arguments supplied to [updateChannelSet], in call order. */
     val channelSetUpdates = mutableListOf<ChannelSetUpdate>()
 
+    /** Channels passed to [updateChannelSettings], in call order. */
+    val channelSettingsUpdates = mutableListOf<Channel>()
+
+    /** Number of times [clearLocalConfig] was called. */
+    var clearLocalConfigCount: Int = 0
+        private set
+
     init {
         registerResetAction {
             lastSetLocalConfig = null
             lastSetModuleConfig = null
             reconcileConversationsCount = 0
             channelSetUpdates.clear()
+            channelSettingsUpdates.clear()
+            clearLocalConfigCount = 0
         }
     }
 
@@ -128,6 +137,7 @@ class FakeRadioConfigRepository :
     }
 
     override suspend fun updateChannelSettings(channel: Channel) {
+        channelSettingsUpdates += channel
         val current = channelSetBacking.value.settings.toMutableList()
         while (current.size <= channel.index) current.add(ChannelSettings.Builder().build())
         current[channel.index] = channel.settings ?: ChannelSettings.Builder().build()
@@ -135,6 +145,7 @@ class FakeRadioConfigRepository :
     }
 
     override suspend fun clearLocalConfig() {
+        clearLocalConfigCount++
         localConfigBacking.value = LocalConfig.Builder().build()
     }
 

@@ -19,6 +19,7 @@ package org.meshtastic.core.testing
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import org.meshtastic.core.model.MyNodeInfo
 import org.meshtastic.core.model.Node
@@ -62,8 +63,57 @@ class FakeNodeRepository :
     private val _nodeDBbyNum = mutableStateFlow<Map<Int, Node>>(emptyMap())
     override val nodeDBbyNum: StateFlow<Map<Int, Node>> = _nodeDBbyNum
 
-    override val onlineNodeCount: Flow<Int> = _nodeDBbyNum.map { it.size }
-    override val totalNodeCount: Flow<Int> = _nodeDBbyNum.map { it.size }
+    private val countsOverride = mutableStateFlow<Pair<Int, Int>?>(null)
+
+    /** Both counts follow the node map's size until [setNodeCounts] pins them. */
+    override val onlineNodeCount: Flow<Int> = combine(_nodeDBbyNum, countsOverride) { db, o -> o?.first ?: db.size }
+    override val totalNodeCount: Flow<Int> = combine(_nodeDBbyNum, countsOverride) { db, o -> o?.second ?: db.size }
+
+    /** Every node passed to [upsert], in call order. */
+    val upserted = mutableListOf<Node>()
+
+    /** Runs at the start of every [upsert], before the node is stored, so a test can hold or fail the write. */
+    var onUpsert: suspend (Node) -> Unit = {}
+
+    /** Every node number passed to [deleteNode] or [deleteNodes], in call order. */
+    val deletedNodeNums = mutableListOf<Int>()
+
+    /** Every [insertMetadata] call, in order, whether or not the node exists. */
+    val insertedMetadata = mutableListOf<Pair<Int, DeviceMetadata>>()
+
+    /** Every [installConfig] call, in order. */
+    val installedConfigs = mutableListOf<Pair<MyNodeInfo, List<Node>>>()
+
+    /** Runs in every [installConfig] before the state is replaced; its result is returned. May suspend or throw. */
+    var onInstallConfig: suspend (MyNodeInfo, List<Node>) -> List<Int> = { _, _ -> emptyList() }
+
+    /** Number of [markAllHeardOnCurrentLora] calls. */
+    var markAllHeardCount = 0
+        private set
+
+    /** Every [setNodeDisplayName] call, in order, including ones that then fail. */
+    val displayNameSets = mutableListOf<Pair<Int, String>>()
+
+    /** Thrown by [setNodeDisplayName], when set. */
+    var setNodeDisplayNameFailure: Exception? = null
+
+    /** Replaces [getNodeDbSnapshot] when set, for tests where the snapshot and [nodeDBbyNum] differ. */
+    var nodeDbSnapshotProvider: (suspend () -> Map<Int, Node>)? = null
+
+    init {
+        registerResetAction {
+            upserted.clear()
+            onUpsert = {}
+            deletedNodeNums.clear()
+            insertedMetadata.clear()
+            installedConfigs.clear()
+            onInstallConfig = { _, _ -> emptyList() }
+            markAllHeardCount = 0
+            displayNameSets.clear()
+            setNodeDisplayNameFailure = null
+            nodeDbSnapshotProvider = null
+        }
+    }
 
     override fun updateLocalStats(stats: LocalStats) {
         _localStats.value = stats
@@ -133,7 +183,7 @@ class FakeNodeRepository :
 
     override suspend fun getUnknownNodes(): List<Node> = _nodeDBbyNum.value.values.filter { it.isUnknownUser }
 
-    override suspend fun getNodeDbSnapshot(): Map<Int, Node> = _nodeDBbyNum.value
+    override suspend fun getNodeDbSnapshot(): Map<Int, Node> = nodeDbSnapshotProvider?.invoke() ?: _nodeDBbyNum.value
 
     override suspend fun clearNodeDB(preserveFavorites: Boolean) {
         if (preserveFavorites) {
@@ -148,14 +198,17 @@ class FakeNodeRepository :
     }
 
     override suspend fun deleteNode(num: Int) {
+        deletedNodeNums += num
         _nodeDBbyNum.value = _nodeDBbyNum.value - num
     }
 
     override suspend fun deleteNodes(nodeNums: List<Int>) {
+        deletedNodeNums += nodeNums
         _nodeDBbyNum.value = _nodeDBbyNum.value - nodeNums.toSet()
     }
 
     override suspend fun markAllHeardOnCurrentLora() {
+        markAllHeardCount++
         _nodeDBbyNum.value = _nodeDBbyNum.value.mapValues { (_, n) -> n.copy(heardOnCurrentLora = true) }
     }
 
@@ -165,6 +218,8 @@ class FakeNodeRepository :
     }
 
     override suspend fun setNodeDisplayName(num: Int, displayName: String) {
+        displayNameSets += num to displayName
+        setNodeDisplayNameFailure?.let { throw it }
         val node = _nodeDBbyNum.value[num] ?: return
         _nodeDBbyNum.value = _nodeDBbyNum.value + (num to node.copy(displayName = displayName))
     }
@@ -176,16 +231,21 @@ class FakeNodeRepository :
     }
 
     override suspend fun upsert(node: Node) {
+        upserted += node
+        onUpsert(node)
         _nodeDBbyNum.value = _nodeDBbyNum.value + (node.num to node)
     }
 
     override suspend fun installConfig(mi: MyNodeInfo, nodes: List<Node>): List<Int> {
+        installedConfigs += mi to nodes
+        val result = onInstallConfig(mi, nodes)
         _myNodeInfo.value = mi
         _nodeDBbyNum.value = nodes.associateBy { it.num }
-        return emptyList()
+        return result
     }
 
     override suspend fun insertMetadata(nodeNum: Int, metadata: DeviceMetadata) {
+        insertedMetadata += nodeNum to metadata
         val node = _nodeDBbyNum.value[nodeNum] ?: return
         _nodeDBbyNum.value = _nodeDBbyNum.value + (nodeNum to node.copy(metadata = metadata))
     }
@@ -194,6 +254,11 @@ class FakeNodeRepository :
 
     fun setNodes(nodes: List<Node>) {
         _nodeDBbyNum.value = nodes.associateBy { it.num }
+    }
+
+    /** Pins [onlineNodeCount] and [totalNodeCount] independently of the node map. */
+    fun setNodeCounts(online: Int, total: Int) {
+        countsOverride.value = online to total
     }
 
     fun setMyId(id: String) {
