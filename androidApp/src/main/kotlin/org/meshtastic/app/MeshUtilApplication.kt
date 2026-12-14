@@ -114,13 +114,15 @@ open class MeshUtilApplication :
         ContextServices.app = this
         configureFlavorApplication(BuildConfig.APPLICATION_ID)
 
-        isSupportedDevice = bundledSqliteLoads(load = ::loadBundledSqlite)
-        if (!isSupportedDevice) {
-            disableAppEntryPoints()
-            return
-        }
+        val appGraph =
+            startGraph(
+                sqliteLoads = { bundledSqliteLoads(load = ::loadBundledSqlite) },
+                disableEntryPoints = { disableAppEntryPoints() },
+                createGraph = ::createAppGraph,
+            )
+        isSupportedDevice = appGraph != null
+        if (appGraph == null) return
 
-        val appGraph = createAppGraph()
         graph = appGraph
         AppGraphHolder.graph = appGraph
         // A test may have installed its own WorkManager before the Application runs.
