@@ -44,20 +44,15 @@ internal fun usbPermissionResultFlow(
     device: UsbDevice,
     hasPermission: (UsbDevice) -> Boolean,
     requestPermission: (android.app.PendingIntent) -> Unit,
-): Flow<Boolean> = callbackFlow {
+): Flow<Boolean> = usbPermissionFlow(device = device, hasPermission = { hasPermission(device) }) { onResult ->
     val receiver =
         object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
                 if (ACTION_USB_PERMISSION != intent.action) return
-                val granted =
-                    usbPermissionOutcome(
-                        requested = device,
-                        resultDevice = intent.getParcelableExtraCompat<UsbDevice>(UsbManager.EXTRA_DEVICE),
-                        grantedExtra = { intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false) },
-                        hasPermission = { hasPermission(device) },
-                    ) ?: return
-                trySend(granted)
-                close()
+                onResult(
+                    intent.getParcelableExtraCompat<UsbDevice>(UsbManager.EXTRA_DEVICE),
+                    intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false),
+                )
             }
         }
     val permissionIntent =
@@ -70,11 +65,48 @@ internal fun usbPermissionResultFlow(
                 true,
             ),
         )
-    val filter = IntentFilter(ACTION_USB_PERMISSION)
-    context.registerReceiverCompat(receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
-    requestPermission(permissionIntent)
+    context.registerReceiverCompat(
+        receiver,
+        IntentFilter(ACTION_USB_PERMISSION),
+        ContextCompat.RECEIVER_NOT_EXPORTED,
+    )
+    object : UsbPermissionSession {
+        override fun request() = requestPermission(permissionIntent)
 
-    awaitClose { context.unregisterReceiver(receiver) }
+        override fun close() = context.unregisterReceiver(receiver)
+    }
+}
+
+/** A registered result receiver and the pending request it answers. */
+internal interface UsbPermissionSession {
+    fun request()
+
+    fun close()
+}
+
+/**
+ * Registers through [open] before requesting, so the result cannot be missed, and closes the session once the flow
+ * ends. [open] reports each broadcast as its device and granted extra.
+ */
+internal fun <D : Any> usbPermissionFlow(
+    device: D,
+    hasPermission: () -> Boolean,
+    open: (onResult: (resultDevice: D?, grantedExtra: Boolean) -> Unit) -> UsbPermissionSession,
+): Flow<Boolean> = callbackFlow {
+    val session = open { resultDevice, grantedExtra ->
+        val granted =
+            usbPermissionOutcome(
+                requested = device,
+                resultDevice = resultDevice,
+                grantedExtra = { grantedExtra },
+                hasPermission = hasPermission,
+            ) ?: return@open
+        trySend(granted)
+        close()
+    }
+    session.request()
+
+    awaitClose { session.close() }
 }
 
 /**

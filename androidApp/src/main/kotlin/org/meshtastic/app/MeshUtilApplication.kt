@@ -99,7 +99,7 @@ open class MeshUtilApplication :
 
     /** Null until [onCreate] builds it, and always null on an unsupported device. */
     var graph: AndroidAppGraph? = null
-        private set
+        internal set
 
     private val accessors: AndroidAppMainAccessors
         get() = checkNotNull(graph) { "The app graph is not created" }

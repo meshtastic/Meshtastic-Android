@@ -19,7 +19,6 @@ package org.meshtastic.core.common.util
 import android.icu.number.LocalizedNumberFormatter
 import android.icu.number.NumberFormatter
 import android.icu.number.Precision
-import android.icu.util.MeasureUnit
 import android.os.Build
 import kotlinx.atomicfu.atomic
 import kotlinx.atomicfu.update
@@ -41,80 +40,55 @@ private inline fun cachedFormatter(key: String, build: () -> LocalizedNumberForm
     return built
 }
 
-/**
- * ICU units this engine renders. `android.icu` classes are touched only behind the SDK guard and inside `runCatching` —
- * under a plain host-test JVM the stub `android.jar` leaves ICU statics null and its methods throwing, and either must
- * land the caller on the fallback, never crash.
- */
-private enum class IcuUnit {
-    METER,
-    FOOT,
-    METER_PER_SECOND,
-    MILLIMETER,
-    ;
-
-    fun toMeasureUnit(): MeasureUnit = when (this) {
-        METER -> MeasureUnit.METER
-        FOOT -> MeasureUnit.FOOT
-        METER_PER_SECOND -> MeasureUnit.METER_PER_SECOND
-        MILLIMETER -> MeasureUnit.MILLIMETER
-    }
-}
-
 actual fun formatLengthLocalized(meters: Double, system: MeasurementSystem): String? =
-    formatWithUsage(meters, system, IcuUnit.METER, usage = "default")
+    formatWithUsage(lengthSpec(meters, system))
 
 actual fun formatElevationLocalized(meters: Double, system: MeasurementSystem): String? {
     // Precision.integer() is API 33 alongside usage(); below, the fallback is the engine.
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || !meters.isFinite()) return null
-
-    @Suppress("MagicNumber")
-    val value = if (system == MeasurementSystem.METRIC) meters else meters * 3.28084
-    val unit = if (system == MeasurementSystem.METRIC) IcuUnit.METER else IcuUnit.FOOT
+    val spec = elevationSpec(meters, system)
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || spec == null) return null
 
     return runCatching {
-        val locale = unitsLocale(system)
+        val locale = unitsLocale(spec)
         val formatter =
-            cachedFormatter("${locale.toLanguageTag()}|elevation|$unit") {
-                NumberFormatter.with().unit(unit.toMeasureUnit()).precision(Precision.integer()).locale(locale)
+            cachedFormatter("${locale.toLanguageTag()}|elevation|${spec.unit}") {
+                NumberFormatter.with().unit(spec.unit.toMeasureUnit()).precision(Precision.integer()).locale(locale)
             }
-        formatter.format(value).toString()
+        formatter.format(spec.value).toString()
     }
         .getOrNull()
 }
 
 actual fun formatSpeedLocalized(metersPerSecond: Double, system: MeasurementSystem): String? =
-    formatWithUsage(metersPerSecond, system, IcuUnit.METER_PER_SECOND, usage = "default")
+    formatWithUsage(speedSpec(metersPerSecond, system))
 
 actual fun formatRainfallLocalized(millimeters: Double, system: MeasurementSystem): String? =
-    formatWithUsage(millimeters, system, IcuUnit.MILLIMETER, usage = "rainfall")
+    formatWithUsage(rainfallSpec(millimeters, system))
 
-private fun formatWithUsage(value: Double, system: MeasurementSystem, unit: IcuUnit, usage: String): String? {
+private fun formatWithUsage(spec: IcuUnitsSpec?): String? {
     // usage() is API 33; below that the caller's hand-rolled fallback is the engine.
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || !value.isFinite()) return null
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || spec == null) return null
 
     return runCatching {
-        val locale = unitsLocale(system)
+        val locale = unitsLocale(spec)
         val formatter =
-            cachedFormatter("${locale.toLanguageTag()}|$usage|$unit") {
-                NumberFormatter.with().usage(usage).unit(unit.toMeasureUnit()).locale(locale)
+            cachedFormatter("${locale.toLanguageTag()}|${spec.usage}|${spec.unit}") {
+                NumberFormatter.with().usage(spec.usage).unit(spec.unit.toMeasureUnit()).locale(locale)
             }
-        formatter.format(value).toString()
+        formatter.format(spec.value).toString()
     }
         .getOrNull()
 }
 
 /**
  * The formatting locale: the device region fills a region-less app language (see [getSystemMeasurementSystem]), and the
- * resolved [system] rides the `ms` Unicode keyword so CLDR's unit choice always agrees with the provider — including
- * the user's in-app override.
+ * resolved system rides the `ms` Unicode keyword so CLDR's unit choice always agrees with the provider — including the
+ * user's in-app override.
  */
-private fun unitsLocale(system: MeasurementSystem): Locale {
+private fun unitsLocale(spec: IcuUnitsSpec): Locale {
     val base = Locale.getDefault().withSystemRegionIfMissing()
-    val keyword =
-        when (system) {
-            MeasurementSystem.METRIC -> "metric"
-            MeasurementSystem.IMPERIAL -> "ussystem"
-        }
-    return Locale.Builder().setLocale(base).setUnicodeLocaleKeyword(MEASUREMENT_SYSTEM_EXTENSION, keyword).build()
+    return Locale.Builder()
+        .setLocale(base)
+        .setUnicodeLocaleKeyword(MEASUREMENT_SYSTEM_EXTENSION, spec.measurementSystemKeyword)
+        .build()
 }

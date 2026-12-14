@@ -16,24 +16,10 @@
  */
 package org.meshtastic.app
 
-import android.content.ContentProvider
 import android.content.ContentResolver
-import android.content.ContentValues
-import android.content.Context
-import android.database.Cursor
-import android.database.MatrixCursor
-import android.net.Uri
-import android.os.ParcelFileDescriptor
-import android.provider.OpenableColumns
-import androidx.test.core.app.ApplicationProvider
-import org.junit.Rule
-import org.junit.rules.TemporaryFolder
-import org.junit.runner.RunWith
 import org.meshtastic.feature.map.layers.MAX_KMZ_INFLATED_BYTES
-import org.robolectric.Robolectric
-import org.robolectric.RobolectricTestRunner
 import java.io.ByteArrayInputStream
-import java.io.File
+import java.io.InputStream
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -42,10 +28,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-@RunWith(RobolectricTestRunner::class)
 class SharedMapFileTest {
-
-    @get:Rule val temp = TemporaryFolder()
 
     private fun shared(
         displayName: String,
@@ -150,10 +133,8 @@ class SharedMapFileTest {
 
     @Test
     fun `the provider's name size and type are what the check sees`() {
-        val provider = registerProvider()
-        provider.displayName = "Ridge Trail.kml"
-        provider.size = 42L
-        provider.mimeType = "application/vnd.google-earth.kml+xml"
+        val provider =
+            FakeSource(displayName = "Ridge Trail.kml", size = 42L, mimeType = "application/vnd.google-earth.kml+xml")
 
         assertEquals(
             SharedMapFile(
@@ -162,18 +143,15 @@ class SharedMapFileTest {
                 mimeType = "application/vnd.google-earth.kml+xml",
                 size = 42L,
             ),
-            resolver.sharedMapFile(uri),
+            provider.sharedMapFile(),
         )
     }
 
     @Test
     fun `a provider with no name or size falls back to the last path segment`() {
-        val provider = registerProvider()
-        provider.displayName = null
-        provider.size = null
-        provider.mimeType = "application/geo+json"
+        val provider = FakeSource(mimeType = "application/geo+json")
 
-        val shared = assertNotNull(resolver.sharedMapFile(uri))
+        val shared = assertNotNull(provider.sharedMapFile())
 
         assertEquals("shared-layer", shared.displayName)
         assertNull(shared.size)
@@ -182,71 +160,55 @@ class SharedMapFileTest {
 
     @Test
     fun `a provider that throws on the metadata query is refused unopened`() {
-        val provider = registerProvider()
-        provider.mimeType = "application/geo+json"
-        provider.refuse = true
+        val provider = FakeSource(mimeType = "application/geo+json", refuse = true)
 
-        assertEquals(SharedMapFileLoad.Refused(SharedMapFileRejection.UNREADABLE), resolver.loadSharedMapFile(uri))
+        assertEquals(SharedMapFileLoad.Refused(SharedMapFileRejection.UNREADABLE), provider.loadSharedMapFile())
         assertEquals(0, provider.opens)
     }
 
     @Test
     fun `a file uri is not queried`() {
-        val fileUri = Uri.fromFile(File("/data/data/com.geeksville.mesh/databases/meshtastic.db"))
+        val provider = FakeSource(scheme = ContentResolver.SCHEME_FILE, fallbackName = "meshtastic.db", refuse = true)
 
-        assertEquals(
-            SharedMapFile(ContentResolver.SCHEME_FILE, "meshtastic.db", null, null),
-            resolver.sharedMapFile(fileUri),
-        )
+        assertEquals(SharedMapFile(ContentResolver.SCHEME_FILE, "meshtastic.db", null, null), provider.sharedMapFile())
     }
 
     @Test
     fun `a map file of unknown size is read whole up to the cap and refused past it`() {
-        val provider = registerProvider()
-        provider.displayName = "layer.geojson"
         val bytes = """{"type":"FeatureCollection","features":[]}""".encodeToByteArray()
-        provider.file = temp.newFile("layer.geojson").apply { writeBytes(bytes) }
+        val provider = FakeSource(displayName = "layer.geojson", content = bytes)
 
-        val loaded = assertIs<SharedMapFileLoad.Loaded>(resolver.loadSharedMapFile(uri, maxBytes = bytes.size.toLong()))
+        val loaded = assertIs<SharedMapFileLoad.Loaded>(provider.loadSharedMapFile(maxBytes = bytes.size.toLong()))
         assertContentEquals(bytes, loaded.bytes)
         assertEquals("layer.geojson", loaded.file.displayName)
         assertEquals(
             SharedMapFileLoad.Refused(SharedMapFileRejection.TOO_LARGE),
-            resolver.loadSharedMapFile(uri, maxBytes = bytes.size - 1L),
+            provider.loadSharedMapFile(maxBytes = bytes.size - 1L),
         )
     }
 
     @Test
     fun `a file the metadata refuses is never opened`() {
-        val provider = registerProvider()
-        provider.file = temp.newFile("photo.jpg")
+        val photo = FakeSource(displayName = "photo.jpg", content = ByteArray(1))
+        assertEquals(SharedMapFileLoad.Refused(SharedMapFileRejection.UNSUPPORTED_TYPE), photo.loadSharedMapFile())
 
-        provider.displayName = "photo.jpg"
-        assertEquals(
-            SharedMapFileLoad.Refused(SharedMapFileRejection.UNSUPPORTED_TYPE),
-            resolver.loadSharedMapFile(uri),
-        )
-
-        provider.displayName = "route.kml"
-        provider.size = 101L
+        val oversized = FakeSource(displayName = "route.kml", size = 101L, content = ByteArray(1))
         assertEquals(
             SharedMapFileLoad.Refused(SharedMapFileRejection.TOO_LARGE),
-            resolver.loadSharedMapFile(uri, maxBytes = 100),
+            oversized.loadSharedMapFile(maxBytes = 100),
         )
 
-        assertEquals(0, provider.opens)
+        assertEquals(0, photo.opens + oversized.opens)
     }
 
     @Test
     fun `a provider that throws on open is refused instead of crashing`() {
-        val provider = registerProvider()
-        provider.displayName = "route.kml"
         listOf(SecurityException("no grant"), IllegalStateException("provider bug")).forEach { error ->
-            provider.openError = error
+            val provider = FakeSource(displayName = "route.kml", openError = error)
 
             assertEquals(
                 SharedMapFileLoad.Refused(SharedMapFileRejection.UNREADABLE),
-                resolver.loadSharedMapFile(uri),
+                provider.loadSharedMapFile(),
                 error.toString(),
             )
         }
@@ -254,62 +216,36 @@ class SharedMapFileTest {
 
     @Test
     fun `a file uri is refused without being opened`() {
-        val fileUri = Uri.fromFile(temp.newFile("route.kml"))
+        val provider =
+            FakeSource(scheme = ContentResolver.SCHEME_FILE, fallbackName = "route.kml", content = ByteArray(1))
 
-        assertEquals(
-            SharedMapFileLoad.Refused(SharedMapFileRejection.NOT_CONTENT_URI),
-            resolver.loadSharedMapFile(fileUri),
-        )
+        assertEquals(SharedMapFileLoad.Refused(SharedMapFileRejection.NOT_CONTENT_URI), provider.loadSharedMapFile())
+        assertEquals(0, provider.opens)
     }
 
-    private val resolver: ContentResolver
-        get() = ApplicationProvider.getApplicationContext<Context>().contentResolver
-
-    private val uri = Uri.parse("content://$AUTHORITY/shared-layer")
-
-    private fun registerProvider(): FakeMapFileProvider =
-        Robolectric.buildContentProvider(FakeMapFileProvider::class.java).create(AUTHORITY).get()
-
-    class FakeMapFileProvider : ContentProvider() {
-        var displayName: String? = null
-        var size: Long? = null
-        var mimeType: String? = null
-        var file: File? = null
-        var refuse = false
-        var openError: RuntimeException? = null
+    private class FakeSource(
+        override val scheme: String? = ContentResolver.SCHEME_CONTENT,
+        override val fallbackName: String = "shared-layer",
+        private val displayName: String? = null,
+        private val size: Long? = null,
+        private val mimeType: String? = null,
+        private val content: ByteArray? = null,
+        private val refuse: Boolean = false,
+        private val openError: RuntimeException? = null,
+    ) : SharedMapFileSource {
         var opens = 0
 
-        override fun onCreate() = true
+        override fun mimeType(): String? = mimeType
 
-        override fun query(
-            uri: Uri,
-            projection: Array<out String>?,
-            selection: String?,
-            selectionArgs: Array<out String>?,
-            sortOrder: String?,
-        ): Cursor {
+        override fun nameAndSize(): Pair<String?, Long?>? {
             if (refuse) throw SecurityException("no grant")
-            return MatrixCursor(arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE)).apply {
-                addRow(arrayOf<Any?>(displayName, size))
-            }
+            return displayName to size
         }
 
-        override fun getType(uri: Uri): String? = mimeType
-
-        override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
+        override fun open(): InputStream? {
             opens++
             openError?.let { throw it }
-            return ParcelFileDescriptor.open(checkNotNull(file), ParcelFileDescriptor.MODE_READ_ONLY)
+            return content?.inputStream()
         }
-
-        override fun insert(uri: Uri, values: ContentValues?): Uri? = null
-
-        override fun delete(uri: Uri, selection: String?, selectionArgs: Array<out String>?) = 0
-
-        override fun update(uri: Uri, values: ContentValues?, selection: String?, selectionArgs: Array<out String>?) = 0
-    }
-
-    private companion object {
-        const val AUTHORITY = "org.meshtastic.test.sharedmapfile"
     }
 }
