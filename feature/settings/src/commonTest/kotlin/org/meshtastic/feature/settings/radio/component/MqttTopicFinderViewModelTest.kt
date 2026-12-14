@@ -16,8 +16,6 @@
  */
 package org.meshtastic.feature.settings.radio.component
 
-import dev.mokkery.MockMode
-import dev.mokkery.mock
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -28,7 +26,10 @@ import org.meshtastic.core.model.MqttRootsResponse
 import org.meshtastic.core.network.mqtt.LatLon
 import org.meshtastic.core.network.mqtt.TopicSuggestion
 import org.meshtastic.core.repository.GeocodedPlace
+import org.meshtastic.core.repository.Location
+import org.meshtastic.core.repository.LocationService
 import org.meshtastic.core.repository.MqttRootsRepository
+import org.meshtastic.core.repository.ReverseGeocoder
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -83,8 +84,14 @@ class MqttTopicFinderViewModelTest {
     }
 
     private fun viewModel(repository: MqttRootsRepository) = MqttTopicFinderViewModel(
-        reverseGeocoder = mock(MockMode.autofill),
-        locationService = mock(MockMode.autofill),
+        reverseGeocoder =
+        object : ReverseGeocoder {
+            override suspend fun place(latitude: Double, longitude: Double): GeocodedPlace? = null
+        },
+        locationService =
+        object : LocationService {
+            override suspend fun getCurrentLocation(): Location? = null
+        },
         mqttRootsRepository = repository,
     )
 

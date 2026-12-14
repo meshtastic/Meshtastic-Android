@@ -17,12 +17,6 @@
 package org.meshtastic.feature.connections
 
 import app.cash.turbine.test
-import dev.mokkery.answering.returns
-import dev.mokkery.every
-import dev.mokkery.matcher.any
-import dev.mokkery.verify
-import dev.mokkery.verify.VerifyMode
-import dev.mokkery.verifySuspend
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -60,6 +54,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
@@ -185,7 +180,7 @@ class ScannerViewModelTest {
     fun `scan startup failure clears scanning state disables auto-scan and surfaces error`() = runTest {
         warmScanFailureStrings()
         harness.uiPrefs.setBleAutoScan(true)
-        every { bleScanner.scan(any(), any()) } returns failingScanFlow()
+        bleScanner.defaultScan = failingScanFlow()
 
         viewModel.startBleScan()
 
@@ -200,14 +195,13 @@ class ScannerViewModelTest {
     @Test
     fun `scan startup failure cooldown prevents immediate retry and allows later manual retry`() = runTest {
         var scanAttempts = 0
-        every { bleScanner.scan(any(), any()) } returns
-            flow {
-                scanAttempts += 1
-                throw BleScanStartException(
-                    reason = BleScanStartFailureReason.ApplicationRegistrationFailed,
-                    cause = IllegalStateException("Failed to start scan as app cannot be registered"),
-                )
-            }
+        bleScanner.defaultScan = flow {
+            scanAttempts += 1
+            throw BleScanStartException(
+                reason = BleScanStartFailureReason.ApplicationRegistrationFailed,
+                cause = IllegalStateException("Failed to start scan as app cannot be registered"),
+            )
+        }
 
         viewModel.startBleScan()
         assertEquals(1, scanAttempts)
@@ -228,14 +222,13 @@ class ScannerViewModelTest {
         // No cooldown for preconditions the user clears with a system toggle — a dead scan button right after they
         // switched Bluetooth back on reads as a broken app.
         var scanAttempts = 0
-        every { bleScanner.scan(any(), any()) } returns
-            flow {
-                scanAttempts += 1
-                throw BleScanStartException(
-                    reason = BleScanStartFailureReason.BluetoothDisabled,
-                    cause = IllegalStateException("Bluetooth disabled"),
-                )
-            }
+        bleScanner.defaultScan = flow {
+            scanAttempts += 1
+            throw BleScanStartException(
+                reason = BleScanStartFailureReason.BluetoothDisabled,
+                cause = IllegalStateException("Bluetooth disabled"),
+            )
+        }
 
         viewModel.startBleScan()
         assertEquals(1, scanAttempts)
@@ -253,14 +246,13 @@ class ScannerViewModelTest {
     fun `location-services-disabled failure allows an immediate retry`() = runTest {
         warmScanFailureStrings()
         var scanAttempts = 0
-        every { bleScanner.scan(any(), any()) } returns
-            flow {
-                scanAttempts += 1
-                throw BleScanStartException(
-                    reason = BleScanStartFailureReason.LocationServicesDisabled,
-                    cause = IllegalStateException("Location services are required for scanning but are disabled"),
-                )
-            }
+        bleScanner.defaultScan = flow {
+            scanAttempts += 1
+            throw BleScanStartException(
+                reason = BleScanStartFailureReason.LocationServicesDisabled,
+                cause = IllegalStateException("Location services are required for scanning but are disabled"),
+            )
+        }
 
         viewModel.startBleScan()
         assertEquals(1, scanAttempts)
@@ -274,13 +266,12 @@ class ScannerViewModelTest {
     @Test
     fun `missing scan permission raises no modal but flags a refusal`() = runTest {
         warmScanFailureStrings()
-        every { bleScanner.scan(any(), any()) } returns
-            flow {
-                throw BleScanStartException(
-                    reason = BleScanStartFailureReason.MissingScanPermission,
-                    cause = IllegalStateException("Bluetooth scan permission missing"),
-                )
-            }
+        bleScanner.defaultScan = flow {
+            throw BleScanStartException(
+                reason = BleScanStartFailureReason.MissingScanPermission,
+                cause = IllegalStateException("Bluetooth scan permission missing"),
+            )
+        }
 
         viewModel.startBleScan()
 
@@ -297,19 +288,18 @@ class ScannerViewModelTest {
     @Test
     fun `a scan that starts clears a stale permission refusal`() = runTest {
         warmScanFailureStrings()
-        every { bleScanner.scan(any(), any()) } returns
-            flow {
-                throw BleScanStartException(
-                    reason = BleScanStartFailureReason.MissingScanPermission,
-                    cause = IllegalStateException("Bluetooth scan permission missing"),
-                )
-            }
+        bleScanner.defaultScan = flow {
+            throw BleScanStartException(
+                reason = BleScanStartFailureReason.MissingScanPermission,
+                cause = IllegalStateException("Bluetooth scan permission missing"),
+            )
+        }
         viewModel.startBleScan()
         assertEquals(true, viewModel.blePermissionRefusal.value)
 
         // Immediately retryable, with no cooldown: the user answers a permission dialog, not a rate limit. A cooldown
         // here would refuse the very scan the grant was for.
-        every { bleScanner.scan(any(), any()) } returns emptyFlow()
+        bleScanner.defaultScan = emptyFlow()
         viewModel.startBleScan()
 
         assertEquals(false, viewModel.blePermissionRefusal.value)
@@ -319,15 +309,14 @@ class ScannerViewModelTest {
     fun `scan quota failure honors retry-after cooldown`() = runTest {
         warmScanFailureStrings()
         var scanAttempts = 0
-        every { bleScanner.scan(any(), any()) } returns
-            flow {
-                scanAttempts += 1
-                throw BleScanStartException(
-                    reason = BleScanStartFailureReason.ScanningTooFrequently,
-                    cause = IllegalStateException("Android BLE scan-start quota exhausted"),
-                    retryAfter = 30.seconds + 1.milliseconds,
-                )
-            }
+        bleScanner.defaultScan = flow {
+            scanAttempts += 1
+            throw BleScanStartException(
+                reason = BleScanStartFailureReason.ScanningTooFrequently,
+                cause = IllegalStateException("Android BLE scan-start quota exhausted"),
+                retryAfter = 30.seconds + 1.milliseconds,
+            )
+        }
 
         viewModel.startBleScan()
         assertEquals(1, scanAttempts)
@@ -344,7 +333,7 @@ class ScannerViewModelTest {
 
     @Test
     fun `stopBleScan is idempotent after failed startup`() = runTest {
-        every { bleScanner.scan(any(), any()) } returns failingScanFlow()
+        bleScanner.defaultScan = failingScanFlow()
 
         viewModel.startBleScan()
         viewModel.stopBleScan()
@@ -368,14 +357,14 @@ class ScannerViewModelTest {
         viewModel.dismissRecovery()
         testScheduler.advanceUntilIdle()
 
-        verifySuspend { harness.firmwareRecoveryDataSource.dismiss() }
+        assertTrue(harness.firmwareRecoveryDataSource.dismissCount >= 1)
     }
 
     @Test
     fun `a bootloader at the last BLE node MAC plus one is offered for recovery`() = runTest {
         val viewModel = buildWithStrandedScan(advertisedAt = "AA:BB:CC:00:00:02")
 
-        verifySuspend { harness.firmwareRecoveryDataSource.promoteLastBleNode("xAA:BB:CC:00:00:01") }
+        assertTrue("xAA:BB:CC:00:00:01" in harness.firmwareRecoveryDataSource.promoted)
         harness.clearViewModel(viewModel)
     }
 
@@ -383,7 +372,7 @@ class ScannerViewModelTest {
     fun `a DFU advert at another address is not offered for recovery`() = runTest {
         val viewModel = buildWithStrandedScan(advertisedAt = "AA:BB:CC:00:00:09")
 
-        verifySuspend(mode = VerifyMode.exactly(0)) { harness.firmwareRecoveryDataSource.promoteLastBleNode(any()) }
+        assertTrue(harness.firmwareRecoveryDataSource.promoted.isEmpty())
         harness.clearViewModel(viewModel)
     }
 
@@ -395,7 +384,7 @@ class ScannerViewModelTest {
         serviceRepository.setConnectionState(ConnectionState.Disconnected)
         testScheduler.advanceUntilIdle()
 
-        verify(mode = VerifyMode.exactly(1)) { bleScanner.scan(any(), NordicDfu.LEGACY_SERVICE_UUID, any()) }
+        assertEquals(1, bleScanner.scans.count { it.serviceUuid == NordicDfu.LEGACY_SERVICE_UUID })
         harness.clearViewModel(viewModel)
     }
 
@@ -409,7 +398,7 @@ class ScannerViewModelTest {
         serviceRepository.setConnectionState(ConnectionState.Disconnected)
         testScheduler.advanceUntilIdle()
 
-        verify(mode = VerifyMode.exactly(1)) { bleScanner.scan(any(), NordicDfu.LEGACY_SERVICE_UUID, any()) }
+        assertEquals(1, bleScanner.scans.count { it.serviceUuid == NordicDfu.LEGACY_SERVICE_UUID })
         harness.clearViewModel(viewModel)
     }
 
@@ -428,8 +417,8 @@ class ScannerViewModelTest {
     ): ScannerViewModel {
         // The setUp ViewModel shares the scanner and connection state, so it would run bootloader scans of its own.
         harness.clearViewModel(viewModel)
-        every { harness.firmwareRecoveryDataSource.lastBleNode } returns lastBleNode
-        every { bleScanner.scan(any(), NordicDfu.LEGACY_SERVICE_UUID, any()) } returns
+        harness.firmwareRecoveryDataSource.lastBleNode = lastBleNode
+        bleScanner.scansByService[NordicDfu.LEGACY_SERVICE_UUID] =
             flowOf(FakeBleDevice(address = advertisedAt, name = "4631_DFU"))
         serviceRepository.setConnectionState(ConnectionState.Disconnected)
         return harness.buildBase()
@@ -645,7 +634,7 @@ class ScannerViewModelTest {
             noBluetooth.startBleScan()
 
             assertEquals(false, noBluetooth.isBleScanning.value)
-            verify(mode = VerifyMode.not) { bleScanner.scan(any(), any()) }
+            assertTrue(bleScanner.scans.isEmpty())
         } finally {
             harness.clearViewModel(noBluetooth)
         }
@@ -738,7 +727,7 @@ class ScannerViewModelTest {
         val bondedDevice = DeviceListEntry.Ble(device = bondedBle, bonded = true)
 
         val scanFlow = MutableStateFlow<BleDevice?>(null)
-        every { bleScanner.scan(any(), any()) } returns scanFlow.filterNotNull()
+        bleScanner.defaultScan = scanFlow.filterNotNull()
 
         viewModel.bleDevicesForUi.test {
             assertEquals(emptyList(), awaitItem())
@@ -808,7 +797,7 @@ class ScannerViewModelTest {
     fun `stopBleScan does not clear scanned devices`() = runTest {
         val device = FakeBleDevice(address = "01:02:03:04:05:06", name = "Node", rssi = -50)
         val scanFlow = MutableStateFlow<BleDevice?>(null)
-        every { bleScanner.scan(any(), any()) } returns scanFlow.filterNotNull()
+        bleScanner.defaultScan = scanFlow.filterNotNull()
 
         viewModel.bleDevicesForUi.test {
             assertEquals(emptyList(), awaitItem())
@@ -1140,7 +1129,7 @@ class ScannerViewModelTest {
             testScheduler.advanceUntilIdle()
 
             assertNull(radioController.lastSetDeviceAddress)
-            verifySuspend(mode = VerifyMode.exactly(0)) { harness.recentAddressesDataSource.add(any()) }
+            assertEquals(0, harness.recentAddressesDataSource.added.size)
             assertEquals(false, noNetwork.isNetworkScanning.value)
         } finally {
             harness.clearViewModel(noNetwork)
@@ -1162,7 +1151,7 @@ class ScannerViewModelTest {
                 testScheduler.advanceUntilIdle()
 
                 assertEquals("wws://192.168.1.50/api/v1/ws", radioController.lastSetDeviceAddress)
-                verifySuspend(mode = VerifyMode.exactly(1)) { harness.recentAddressesDataSource.add(any()) }
+                assertEquals(1, harness.recentAddressesDataSource.added.size)
             } finally {
                 harness.clearViewModel(noScan)
             }

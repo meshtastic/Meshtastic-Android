@@ -21,8 +21,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.coroutineScope
-import dev.mokkery.MockMode
-import dev.mokkery.mock
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -84,8 +82,10 @@ import org.meshtastic.core.testing.FakeLocalStatsDataSource
 import org.meshtastic.core.testing.FakeLockdownPassphraseStore
 import org.meshtastic.core.testing.FakeMeshConnectionManager
 import org.meshtastic.core.testing.FakeMeshNotificationManager
+import org.meshtastic.core.testing.FakeMqttManager
 import org.meshtastic.core.testing.FakeNetworkRepository
 import org.meshtastic.core.testing.FakeNotificationPrefs
+import org.meshtastic.core.testing.FakePlatformAnalytics
 import org.meshtastic.core.testing.FakeRadioPrefs
 import org.meshtastic.proto.Data
 import org.meshtastic.proto.MeshPacket
@@ -351,7 +351,7 @@ class SdkTcpRoomTest {
                 nodeManager,
                 nodeRepository,
                 config,
-                mock(MockMode.autofill),
+                FakePlatformAnalytics(),
                 FakeNotificationPrefs(),
                 radio,
             )
@@ -434,7 +434,7 @@ class SdkTcpRoomTest {
         private val eventHandler =
             RadioSessionEventHandler(
                 serviceStateWriter = state,
-                mqttManager = mock(MockMode.autofill),
+                mqttManager = FakeMqttManager(),
                 nodeManager = nodeManager,
                 serviceNotifications = notifications,
                 firmwareUpdateStatusRepository = FirmwareUpdateStatusRepository(),
@@ -617,7 +617,7 @@ class SdkTcpRoomTest {
             processLifecycle = lifecycle,
             radioPrefs = FakeRadioPrefs().apply { setDevAddr(address) },
             links = links,
-            analytics = mock(MockMode.autofill),
+            analytics = FakePlatformAnalytics(),
             radioOperationLock = lock,
             serviceStateWriter = stateWriter,
         )

@@ -16,8 +16,6 @@
  */
 package org.meshtastic.core.data.manager
 
-import dev.mokkery.MockMode
-import dev.mokkery.mock
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -60,11 +58,19 @@ import org.meshtastic.core.repository.RadioSessionContext
 import org.meshtastic.core.testing.FakeMeshBeaconPrefs
 import org.meshtastic.core.testing.FakeMeshLogPrefs
 import org.meshtastic.core.testing.FakeMeshNotificationManager
+import org.meshtastic.core.testing.FakeMessageFilter
+import org.meshtastic.core.testing.FakeMqttManager
+import org.meshtastic.core.testing.FakeNeighborInfoHandler
 import org.meshtastic.core.testing.FakeNodeRepository
 import org.meshtastic.core.testing.FakeNotificationPrefs
+import org.meshtastic.core.testing.FakePlatformAnalytics
 import org.meshtastic.core.testing.FakeRadioConfigRepository
 import org.meshtastic.core.testing.FakeRadioInterfaceService
+import org.meshtastic.core.testing.FakeRemoteShellHandler
 import org.meshtastic.core.testing.FakeServiceRepository
+import org.meshtastic.core.testing.FakeStoreForwardPacketHandler
+import org.meshtastic.core.testing.FakeTelemetryPacketHandler
+import org.meshtastic.core.testing.FakeTracerouteHandler
 import org.meshtastic.proto.ChannelSet
 import org.meshtastic.proto.ChannelSettings
 import org.meshtastic.proto.Data
@@ -266,14 +272,14 @@ class SdkRoomReplayTest {
                     nodeManager = nodeManager,
                     nodeRepository = FakeNodeRepository(),
                     radioConfigRepository = config,
-                    analytics = mock(MockMode.autofill),
+                    analytics = FakePlatformAnalytics(),
                     notificationPrefs = FakeNotificationPrefs(),
                     radioInterfaceService = radio,
                 )
             val eventHandler =
                 RadioSessionEventHandler(
                     serviceStateWriter = FakeServiceRepository(),
-                    mqttManager = mock(MockMode.autofill),
+                    mqttManager = FakeMqttManager(),
                     nodeManager = nodeManager,
                     serviceNotifications = notificationManager,
                     firmwareUpdateStatusRepository = FirmwareUpdateStatusRepository(),
@@ -537,15 +543,15 @@ internal fun createRoomReplayProjection(
             serviceStateWriter = FakeServiceRepository(),
             packetRepository = lazy { packetRepository },
             serviceNotifications = notificationManager,
-            analytics = mock(MockMode.autofill),
+            analytics = FakePlatformAnalytics(),
             dataMapper = MeshDataMapper(nodeManager),
-            tracerouteHandler = mock(MockMode.autofill),
-            neighborInfoHandler = mock(MockMode.autofill),
+            tracerouteHandler = FakeTracerouteHandler(),
+            neighborInfoHandler = FakeNeighborInfoHandler(),
             radioConfigRepository = config,
-            messageFilter = mock(MockMode.autofill),
-            storeForwardHandler = mock(MockMode.autofill),
-            telemetryHandler = mock(MockMode.autofill),
-            remoteShellHandler = mock(MockMode.autofill),
+            messageFilter = FakeMessageFilter(),
+            storeForwardHandler = FakeStoreForwardPacketHandler(),
+            telemetryHandler = FakeTelemetryPacketHandler(),
+            remoteShellHandler = FakeRemoteShellHandler(),
             collectorRegistry = DiscoveryPacketCollectorRegistryImpl(),
             geofenceMonitor =
             GeofenceMonitor(

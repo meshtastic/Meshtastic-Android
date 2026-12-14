@@ -20,10 +20,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleObserver
 import androidx.lifecycle.LifecycleOwner
-import dev.mokkery.MockMode
-import dev.mokkery.answering.returns
-import dev.mokkery.every
-import dev.mokkery.mock
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -47,13 +43,13 @@ import org.meshtastic.core.common.state.RadioOperationLock
 import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.model.MeshActivity
 import org.meshtastic.core.network.repository.SerialDevicePresence
-import org.meshtastic.core.repository.PlatformAnalytics
 import org.meshtastic.core.repository.RadioPrefs
 import org.meshtastic.core.repository.RadioSessionContext
 import org.meshtastic.core.repository.TransportDisconnectReason
 import org.meshtastic.core.repository.runInSession
 import org.meshtastic.core.testing.FakeBluetoothRepository
 import org.meshtastic.core.testing.FakeNetworkRepository
+import org.meshtastic.core.testing.FakePlatformAnalytics
 import org.meshtastic.core.testing.FakeRadioPrefs
 import org.meshtastic.core.testing.FakeServiceRepository
 import org.meshtastic.proto.Data
@@ -107,8 +103,7 @@ class SharedRadioInterfaceServiceTest {
     }
 
     private fun service(address: String? = BLE, prefs: RadioPrefs = radioPrefs): SharedRadioInterfaceService {
-        val analytics = mock<PlatformAnalytics>(MockMode.autofill)
-        every { analytics.isPlatformServicesAvailable } returns false
+        val analytics = FakePlatformAnalytics()
         if (prefs === radioPrefs) radioPrefs.setDevAddr(address)
         return SharedRadioInterfaceService(
             dispatchers = dispatchers,

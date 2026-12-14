@@ -16,35 +16,24 @@
  */
 package org.meshtastic.core.repository.usecase
 
-import dev.mokkery.MockMode
-import dev.mokkery.answering.calls
-import dev.mokkery.answering.returns
-import dev.mokkery.answering.throws
-import dev.mokkery.every
-import dev.mokkery.everySuspend
-import dev.mokkery.matcher.any
-import dev.mokkery.mock
-import dev.mokkery.verify
-import dev.mokkery.verify.VerifyMode
-import dev.mokkery.verifySuspend
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.meshtastic.core.model.ContactKey
 import org.meshtastic.core.model.DataPacket
+import org.meshtastic.core.model.MessageStatus
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.NodeAddress
 import org.meshtastic.core.repository.ConnectionIdentity
-import org.meshtastic.core.repository.MessageQueue
-import org.meshtastic.core.repository.NodeManager
-import org.meshtastic.core.repository.PacketRepository
 import org.meshtastic.core.repository.PersistedPacketId
-import org.meshtastic.core.repository.PlatformAnalytics
 import org.meshtastic.core.repository.TransparentModeController
 import org.meshtastic.core.testing.FakeAppPreferences
+import org.meshtastic.core.testing.FakeMessageQueue
+import org.meshtastic.core.testing.FakeNodeManager
 import org.meshtastic.core.testing.FakeNodeRepository
+import org.meshtastic.core.testing.FakePacketRepository
+import org.meshtastic.core.testing.FakePlatformAnalytics
 import org.meshtastic.core.testing.FakeRadioConfigRepository
 import org.meshtastic.core.testing.FakeRadioController
 import org.meshtastic.core.testing.FakeServiceRepository
@@ -55,44 +44,40 @@ import org.meshtastic.proto.User
 import org.meshtastic.sdk.ConnectionState
 import kotlin.test.BeforeTest
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
+import kotlin.test.assertTrue
 
 class SendMessageUseCaseTest {
 
     private lateinit var nodeRepository: FakeNodeRepository
-    private lateinit var packetRepository: PacketRepository
+    private lateinit var packetRepository: FakePacketRepository
     private lateinit var radioController: FakeRadioController
     private lateinit var appPreferences: FakeAppPreferences
-    private lateinit var messageQueue: MessageQueue
-    private lateinit var analytics: PlatformAnalytics
+    private lateinit var messageQueue: FakeMessageQueue
+    private lateinit var analytics: FakePlatformAnalytics
     private lateinit var useCase: SendMessageUseCase
     private val radioConfigRepository = FakeRadioConfigRepository()
     private val serviceRepository = FakeServiceRepository()
-    private val connectionIdentity = MutableStateFlow<ConnectionIdentity?>(null)
+    private val nodeManager = FakeNodeManager()
     private val transparentMode =
         TransparentModeController(
             radioConfigRepository,
             serviceRepository,
             FakeRadioController(),
-            mock<NodeManager>(MockMode.autofill) {
-                every { connectionIdentity } returns this@SendMessageUseCaseTest.connectionIdentity
-            },
+            nodeManager,
             TestScope(),
         )
 
     @BeforeTest
     fun setUp() {
         nodeRepository = FakeNodeRepository()
-        packetRepository = mock(MockMode.autofill)
+        packetRepository = FakePacketRepository()
         radioController = FakeRadioController()
         appPreferences = FakeAppPreferences()
-        messageQueue = mock(MockMode.autofill)
-        analytics = mock(MockMode.autofill)
-        everySuspend { packetRepository.savePacket(any(), any(), any(), any(), any(), any()) } returns
-            PersistedPacketId(myNodeNum = 1, uuid = 10L)
-        everySuspend { messageQueue.enqueue(any()) } returns Unit
-
+        messageQueue = FakeMessageQueue()
+        analytics = FakePlatformAnalytics()
         useCase =
             SendMessageUseCaseImpl(
                 nodeRepository = nodeRepository,
@@ -108,7 +93,7 @@ class SendMessageUseCaseTest {
     private fun cacheTransparentNode(state: ConnectionState) {
         val lora = Config.LoRaConfig.Builder().also { wb -> wb.transparent_mode = true }.build()
         radioConfigRepository.setLocalConfigDirect(LocalConfig.Builder().also { wb -> wb.lora = lora }.build())
-        connectionIdentity.value = ConnectionIdentity(1L, "x12:34", 0x1234, deviceId = null)
+        nodeManager.connectionIdentity.value = ConnectionIdentity(1L, "x12:34", 0x1234, deviceId = null)
         serviceRepository.setConnectionState(state)
     }
 
@@ -119,17 +104,21 @@ class SendMessageUseCaseTest {
 
         useCase("Hello", "0${NodeAddress.ID_BROADCAST}", null) shouldBe SendMessageOutcome.TransparentMode
 
-        verifySuspend(VerifyMode.exactly(0)) { packetRepository.savePacket(any(), any(), any(), any(), any(), any()) }
-        verifySuspend(VerifyMode.exactly(0)) { messageQueue.enqueue(any()) }
+        assertEquals(0, packetRepository.savedPackets.size)
+        assertEquals(0, messageQueue.enqueued.size)
     }
 
     @Test
     fun `a resend through a node in transparent mode is refused by name without touching the row`() = runTest {
         cacheTransparentNode(ConnectionState.Connected)
+        val persistedId = PersistedPacketId(myNodeNum = 1, uuid = 77L)
+        val stored = sentPacket()
+        packetRepository.seedPacket(persistedId, "0${NodeAddress.ID_BROADCAST}", stored)
 
         useCase.resend(77L, "0${NodeAddress.ID_BROADCAST}") shouldBe SendMessageOutcome.TransparentMode
 
-        verifySuspend(VerifyMode.exactly(0)) { packetRepository.resendMessage(any(), any(), any()) }
+        assertEquals(stored, packetRepository.getPacketByPersistedId(persistedId))
+        assertEquals(0, messageQueue.enqueued.size)
     }
 
     @Test
@@ -166,32 +155,22 @@ class SendMessageUseCaseTest {
         useCase("Hello", "0${NodeAddress.ID_BROADCAST}", null)
 
         // Assert
-        verify { analytics.trackAction("message_send", mapOf("num_bytes" to 5, "is_reply" to false)) }
+        assertTrue(("message_send" to mapOf<String, Any>("num_bytes" to 5, "is_reply" to false)) in analytics.actions)
     }
 
     @Test
     fun `invoke queues the stable id returned by persistence`() = runTest {
-        val persistedId = PersistedPacketId(myNodeNum = 42, uuid = 9001L)
-        everySuspend { packetRepository.savePacket(any(), any(), any(), any(), any(), any()) } returns persistedId
-
         useCase("persisted identity", "0${NodeAddress.ID_BROADCAST}", null)
 
-        verifySuspend { messageQueue.enqueue(persistedId) }
+        assertEquals(listOf(packetRepository.savedPackets.single().id), messageQueue.enqueued)
     }
 
     @Test
     fun `a queued message reports the packet id it was saved under`() = runTest {
-        var savedPacket: DataPacket? = null
-        everySuspend { packetRepository.savePacket(any(), any(), any(), any(), any(), any()) } calls
-            { call ->
-                savedPacket = call.arg<DataPacket>(2)
-                PersistedPacketId(myNodeNum = 1, uuid = 10L)
-            }
-
         val outcome = useCase("Hello", "0${NodeAddress.ID_BROADCAST}", null)
 
         val queued = assertIs<SendMessageOutcome.Queued>(outcome)
-        queued.packetId shouldBe savedPacket?.id
+        queued.packetId shouldBe packetRepository.savedPackets.single().packet.id
     }
 
     @Test
@@ -201,8 +180,8 @@ class SendMessageUseCaseTest {
         val outcome = useCase("Hello", ContactKey.retiredBroadcast("token").value, null)
 
         outcome shouldBe SendMessageOutcome.Refused
-        verifySuspend(VerifyMode.exactly(0)) { packetRepository.savePacket(any(), any(), any(), any(), any(), any()) }
-        verifySuspend(VerifyMode.exactly(0)) { messageQueue.enqueue(any()) }
+        assertEquals(0, packetRepository.savedPackets.size)
+        assertEquals(0, messageQueue.enqueued.size)
     }
 
     @Test
@@ -212,7 +191,7 @@ class SendMessageUseCaseTest {
 
         assertFailsWith<CancellationException> { useCase("Direct message", "!dest", null) }
 
-        verifySuspend(VerifyMode.exactly(0)) { messageQueue.enqueue(any()) }
+        assertEquals(0, messageQueue.enqueued.size)
     }
 
     @Test
@@ -222,7 +201,7 @@ class SendMessageUseCaseTest {
 
         assertFailsWith<CancellationException> { useCase("Direct message", "!dest", null) }
 
-        verifySuspend(VerifyMode.exactly(0)) { messageQueue.enqueue(any()) }
+        assertEquals(0, messageQueue.enqueued.size)
     }
 
     @Test
@@ -233,70 +212,70 @@ class SendMessageUseCaseTest {
         val outcome = useCase("Direct message", "!dest", null)
 
         assertIs<SendMessageOutcome.Queued>(outcome)
-        verifySuspend { messageQueue.enqueue(any()) }
+        assertEquals(1, messageQueue.enqueued.size)
     }
 
     @Test
     fun `cancellation while saving propagates`() = runTest {
-        everySuspend { packetRepository.savePacket(any(), any(), any(), any(), any(), any()) } throws
-            CancellationException("scope closed")
+        packetRepository.savePacketFailure = CancellationException("scope closed")
 
         assertFailsWith<CancellationException> { useCase("Hello", "0${NodeAddress.ID_BROADCAST}", null) }
 
-        verifySuspend(VerifyMode.exactly(0)) { messageQueue.enqueue(any()) }
+        assertEquals(0, messageQueue.enqueued.size)
     }
 
     @Test
     fun `resend requeues the stored row through the repository and enqueues it`() = runTest {
         val persistedId = PersistedPacketId(myNodeNum = 1, uuid = 77L)
-        everySuspend { packetRepository.resendMessage(any(), any(), any()) } calls
-            { call ->
-                val enqueue = call.arg<suspend (PersistedPacketId) -> Unit>(2)
-                enqueue(persistedId)
-                persistedId
-            }
+        packetRepository.seedPacket(persistedId, "0${NodeAddress.ID_BROADCAST}", sentPacket())
 
         val outcome = useCase.resend(77L, "0${NodeAddress.ID_BROADCAST}")
 
         assertIs<SendMessageOutcome.Queued>(outcome)
-        verifySuspend { packetRepository.resendMessage(77L, any(), any()) }
-        verifySuspend { messageQueue.enqueue(persistedId) }
-        verifySuspend(VerifyMode.exactly(0)) { packetRepository.savePacket(any(), any(), any(), any(), any(), any()) }
+        assertEquals(listOf(persistedId), messageQueue.enqueued)
+        assertEquals(0, packetRepository.savedPackets.size)
     }
 
     @Test
     fun `resend of a row that no longer exists is refused`() = runTest {
-        everySuspend { packetRepository.resendMessage(any(), any(), any()) } returns null
-
         useCase.resend(77L, "0${NodeAddress.ID_BROADCAST}") shouldBe SendMessageOutcome.Refused
     }
 
     @Test
     fun `resend of a missing direct message runs no side effects`() = runTest {
         setUpDirectMessage(firmwareVersion = "2.7.12")
-        everySuspend { packetRepository.resendMessage(any(), any(), any()) } returns null
 
         useCase.resend(77L, "!dest") shouldBe SendMessageOutcome.Refused
 
         radioController.sentSharedContacts.size shouldBe 0
         radioController.favoritedNodes.size shouldBe 0
-        verifySuspend(VerifyMode.exactly(0)) { messageQueue.enqueue(any()) }
+        assertEquals(0, messageQueue.enqueued.size)
     }
 
     @Test
     fun `resend into a retired conversation is refused without touching the row`() = runTest {
+        val row = sentPacket()
+        packetRepository.seedPacket(PersistedPacketId(myNodeNum = 1, uuid = 77L), "0${NodeAddress.ID_BROADCAST}", row)
+
         useCase.resend(77L, ContactKey.retiredBroadcast("token").value) shouldBe SendMessageOutcome.Refused
 
-        verifySuspend(VerifyMode.exactly(0)) { packetRepository.resendMessage(any(), any(), any()) }
+        assertEquals(row, packetRepository.storedPackets.single().packet)
     }
 
     @Test
     fun `resend propagates a repository failure`() = runTest {
-        everySuspend { packetRepository.resendMessage(any(), any(), any()) } throws
-            IllegalStateException("queue refused")
+        packetRepository.seedPacket(
+            PersistedPacketId(myNodeNum = 1, uuid = 77L),
+            "0${NodeAddress.ID_BROADCAST}",
+            sentPacket(),
+        )
+        messageQueue.failure = IllegalStateException("queue refused")
 
         assertFailsWith<IllegalStateException> { useCase.resend(77L, "0${NodeAddress.ID_BROADCAST}") }
     }
+
+    private fun sentPacket() =
+        DataPacket(to = NodeAddress.ID_BROADCAST, bytes = null, dataType = 1, id = 5, status = MessageStatus.ERROR)
 
     private suspend fun setUpDirectMessage(firmwareVersion: String) {
         nodeRepository.setOurNode(

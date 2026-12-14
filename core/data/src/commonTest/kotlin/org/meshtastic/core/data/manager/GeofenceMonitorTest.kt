@@ -16,14 +16,8 @@
  */
 package org.meshtastic.core.data.manager
 
-import dev.mokkery.MockMode
-import dev.mokkery.answering.returns
-import dev.mokkery.every
-import dev.mokkery.mock
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -31,10 +25,11 @@ import kotlinx.coroutines.test.runTest
 import org.meshtastic.core.common.di.asServiceScope
 import org.meshtastic.core.model.DataPacket
 import org.meshtastic.core.model.Node
-import org.meshtastic.core.repository.NodeManager
-import org.meshtastic.core.repository.PacketRepository
+import org.meshtastic.core.repository.PersistedPacketId
 import org.meshtastic.core.testing.FakeMeshNotificationManager
+import org.meshtastic.core.testing.FakeNodeManager
 import org.meshtastic.core.testing.FakeNotificationPrefs
+import org.meshtastic.core.testing.FakePacketRepository
 import org.meshtastic.core.testing.FakeRadioInterfaceService
 import org.meshtastic.proto.Position
 import org.meshtastic.proto.Waypoint
@@ -90,8 +85,8 @@ class GeofenceMonitorTest {
             .build()
 
     private data class Mocks(
-        val packetRepository: PacketRepository,
-        val nodeManager: NodeManager,
+        val packetRepository: FakePacketRepository,
+        val nodeManager: FakeNodeManager,
         val notifications: FakeMeshNotificationManager,
         val notificationPrefs: FakeNotificationPrefs,
     )
@@ -102,8 +97,8 @@ class GeofenceMonitorTest {
         createdByLocal: Boolean = true,
         optedInIds: Set<Int> = emptySet(),
     ): Mocks {
-        val packetRepository: PacketRepository = mock(MockMode.autofill)
-        val nodeManager: NodeManager = mock(MockMode.autofill)
+        val packetRepository = FakePacketRepository()
+        val nodeManager = FakeNodeManager()
         val notifications = FakeMeshNotificationManager()
         val notificationPrefs = FakeNotificationPrefs()
         // from defaults to ^local (locally created); a remote creator uses another node's hex id.
@@ -111,9 +106,9 @@ class GeofenceMonitorTest {
             DataPacket(to = "!abcdabcd", channel = 0, waypoint = wp).also {
                 if (!createdByLocal) it.from = "!0000000$sender"
             }
-        every { packetRepository.getWaypoints() } returns flowOf(listOf(packet))
-        every { nodeManager.myNodeNum } returns MutableStateFlow(myNodeNum)
-        every { nodeManager.nodeDBbyNodeNum } returns mapOf(sender to Node(num = sender, isFavorite = senderIsFavorite))
+        packetRepository.seedPacket(PersistedPacketId(myNodeNum, 1L), packet.to ?: "", packet)
+        nodeManager.setMyNodeNum(myNodeNum)
+        nodeManager.putNode(Node(num = sender, isFavorite = senderIsFavorite))
         notificationPrefs.geofenceAlertOptIns.value = optedInIds
         return Mocks(packetRepository, nodeManager, notifications, notificationPrefs)
     }

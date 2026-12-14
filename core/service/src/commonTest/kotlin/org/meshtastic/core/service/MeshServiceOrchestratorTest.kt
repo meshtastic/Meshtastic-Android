@@ -17,32 +17,24 @@
 package org.meshtastic.core.service
 
 import co.touchlab.kermit.Severity
-import dev.mokkery.MockMode
-import dev.mokkery.answering.calls
-import dev.mokkery.answering.returns
-import dev.mokkery.every
-import dev.mokkery.matcher.any
-import dev.mokkery.mock
-import dev.mokkery.verify
-import dev.mokkery.verify.VerifyMode.Companion.exactly
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.meshtastic.core.common.util.safeCatchingAll
 import org.meshtastic.core.di.CoroutineDispatchers
-import org.meshtastic.core.repository.NodeManager
 import org.meshtastic.core.repository.RadioSessionContext
-import org.meshtastic.core.repository.TakPrefs
-import org.meshtastic.core.repository.TakServerIntegration
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.getStringSuspend
 import org.meshtastic.core.resources.local_network_permission_denied_hint
 import org.meshtastic.core.testing.FakeDatabaseManager
 import org.meshtastic.core.testing.FakeMeshConnectionManager
 import org.meshtastic.core.testing.FakeMeshNotificationManager
+import org.meshtastic.core.testing.FakeNodeManager
 import org.meshtastic.core.testing.FakeRadioInterfaceService
 import org.meshtastic.core.testing.FakeServiceRepository
+import org.meshtastic.core.testing.FakeTakPrefs
+import org.meshtastic.core.testing.FakeTakServerIntegration
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -57,11 +49,11 @@ class MeshServiceOrchestratorTest {
     // connect() only counts, as the stub it replaces did; sessions are driven through setActiveSession.
     private val radioInterfaceService = FakeRadioInterfaceService().apply { connectAdmitsSession = false }
     private val serviceRepository = FakeServiceRepository()
-    private val nodeManager: NodeManager = mock(MockMode.autofill)
+    private val nodeManager = FakeNodeManager()
 
     private val serviceNotifications = FakeMeshNotificationManager()
-    private val takServerIntegration: TakServerIntegration = mock(MockMode.autofill)
-    private val takPrefs: TakPrefs = mock(MockMode.autofill)
+    private val takServerIntegration = FakeTakServerIntegration()
+    private val takPrefs = FakeTakPrefs()
     private val databaseManager = FakeDatabaseManager()
     private val connectionManager = FakeMeshConnectionManager()
 
@@ -78,7 +70,6 @@ class MeshServiceOrchestratorTest {
         // wait-for-valid-address -> DB switch -> connect ordering without per-test boilerplate.
         // Tests that need a different initial address (or no address) override it explicitly.
         deviceAddress: String = DEFAULT_ADDRESS,
-        takEnabledFlow: MutableStateFlow<Boolean> = MutableStateFlow(false),
         takRunningFlow: MutableStateFlow<Boolean> = MutableStateFlow(false),
         // Granted by default so every pre-existing test keeps reaching connect(); DEFAULT_ADDRESS is BLE
         // anyway, but the cold-start ordering test deliberately uses a TCP address.
@@ -86,8 +77,7 @@ class MeshServiceOrchestratorTest {
     ): MeshServiceOrchestrator {
         radioInterfaceService.setDeviceAddress(deviceAddress)
         radioInterfaceService.setActiveSession(RadioSessionContext(0L, deviceAddress))
-        every { takPrefs.isTakServerEnabled } returns takEnabledFlow
-        every { takServerIntegration.isRunning } returns takRunningFlow
+        takServerIntegration.isRunning = takRunningFlow
 
         return MeshServiceOrchestrator(
             radioInterfaceService = radioInterfaceService,
@@ -113,7 +103,7 @@ class MeshServiceOrchestratorTest {
         assertTrue(orchestrator.isRunning)
 
         assertTrue(serviceNotifications.initChannelsCount >= 1)
-        verify { nodeManager.loadCachedNodeDB() }
+        assertTrue(nodeManager.loadCachedNodeDbCount >= 1)
 
         orchestrator.stop()
         assertFalse(orchestrator.isRunning)
@@ -121,10 +111,10 @@ class MeshServiceOrchestratorTest {
 
     @Test
     fun testTakServerStartsAndStopsWithPreference() {
-        val takEnabledFlow = MutableStateFlow(false)
+        val takEnabledFlow = takPrefs.isTakServerEnabled
         val takRunningFlow = MutableStateFlow(false)
 
-        val orchestrator = createOrchestrator(takEnabledFlow = takEnabledFlow, takRunningFlow = takRunningFlow)
+        val orchestrator = createOrchestrator(takRunningFlow = takRunningFlow)
 
         orchestrator.start()
 
@@ -133,7 +123,7 @@ class MeshServiceOrchestratorTest {
         // Exactly 1, not just "at least 1": nothing before this point could have called start() — the
         // orchestrator's collector's only prior emission (isTakServerEnabled's initial `false`) takes the
         // stop() branch instead — so this genuinely proves the toggle drove it.
-        verify(exactly(1)) { takServerIntegration.start(any()) }
+        assertEquals(1, takServerIntegration.startCount)
 
         // Update mock state to reflect it's running
         takRunningFlow.value = true
@@ -146,14 +136,14 @@ class MeshServiceOrchestratorTest {
         // bare interface mock has no such latch — the orchestrator really does call stop() twice here
         // (once at that initial emission, once for this toggle) — so asserting exactly(1) would fail,
         // and a bare `verify { stop() }` would pass without proving *this* toggle caused a call.
-        verify(exactly(2)) { takServerIntegration.stop() }
+        assertEquals(2, takServerIntegration.stopCount)
 
         orchestrator.stop()
     }
 
     @Test
     fun testTakServerCanRetryAfterFailedStart() {
-        val takEnabledFlow = MutableStateFlow(false)
+        val takEnabledFlow = takPrefs.isTakServerEnabled
         val takRunningFlow = MutableStateFlow(false)
         val lifecycleEvents = mutableListOf<String>()
         // The real TAKMeshIntegration this mock replaces has its own start()/stop() re-entrancy latch
@@ -162,21 +152,19 @@ class MeshServiceOrchestratorTest {
         // autofill mock has no such state, so replicate the latch here to keep asserting the real
         // lifecycle sequence rather than every call the orchestrator happens to make.
         var started = false
-        every { takServerIntegration.start(any()) } calls
-            {
-                if (!started) {
-                    started = true
-                    lifecycleEvents += "start"
-                }
+        takServerIntegration.onStart = {
+            if (!started) {
+                started = true
+                lifecycleEvents += "start"
             }
-        every { takServerIntegration.stop() } calls
-            {
-                if (started) {
-                    started = false
-                    lifecycleEvents += "stop"
-                }
+        }
+        takServerIntegration.onStop = {
+            if (started) {
+                started = false
+                lifecycleEvents += "stop"
             }
-        val orchestrator = createOrchestrator(takEnabledFlow = takEnabledFlow, takRunningFlow = takRunningFlow)
+        }
+        val orchestrator = createOrchestrator(takRunningFlow = takRunningFlow)
 
         orchestrator.start()
         // The mock never changes takRunningFlow, modeling a start attempt that failed before listening.
@@ -192,27 +180,25 @@ class MeshServiceOrchestratorTest {
 
     @Test
     fun testStopStopsTakServerWhileStarting() {
-        val takEnabledFlow = MutableStateFlow(true)
+        val takEnabledFlow = takPrefs.isTakServerEnabled.also { it.value = true }
         val takRunningFlow = MutableStateFlow(false)
         val lifecycleEvents = mutableListOf<String>()
         // See testTakServerCanRetryAfterFailedStart for why this latch replicates the real
         // TAKMeshIntegration's own start()/stop() re-entrancy guard.
         var started = false
-        every { takServerIntegration.start(any()) } calls
-            {
-                if (!started) {
-                    started = true
-                    lifecycleEvents += "start"
-                }
+        takServerIntegration.onStart = {
+            if (!started) {
+                started = true
+                lifecycleEvents += "start"
             }
-        every { takServerIntegration.stop() } calls
-            {
-                if (started) {
-                    started = false
-                    lifecycleEvents += "stop"
-                }
+        }
+        takServerIntegration.onStop = {
+            if (started) {
+                started = false
+                lifecycleEvents += "stop"
             }
-        val orchestrator = createOrchestrator(takEnabledFlow = takEnabledFlow, takRunningFlow = takRunningFlow)
+        }
+        val orchestrator = createOrchestrator(takRunningFlow = takRunningFlow)
 
         orchestrator.start()
         orchestrator.stop()
@@ -241,13 +227,13 @@ class MeshServiceOrchestratorTest {
         // three calls under test sidesteps the global check entirely.
         val events = mutableListOf<String>()
         databaseManager.onSwitchActiveDatabase = { events.add("switchDb") }
-        every { nodeManager.loadCachedNodeDB() } calls { events.add("loadCachedNodeDb") }
+        nodeManager.onLoadCachedNodeDB = { events.add("loadCachedNodeDb") }
         radioInterfaceService.onConnect = { events.add("connect") }
 
         orchestrator.start()
 
         assertTrue("tcp:192.168.1.100" in databaseManager.switchedAddresses)
-        verify { nodeManager.loadCachedNodeDB() }
+        assertTrue(nodeManager.loadCachedNodeDbCount >= 1)
         assertTrue(radioInterfaceService.connectCount >= 1)
 
         // Locks in the cold-start ordering invariant: DB switch -> load cached NodeDB ->
@@ -291,7 +277,7 @@ class MeshServiceOrchestratorTest {
 
         // Components should only be initialized once
         assertEquals(1, serviceNotifications.initChannelsCount)
-        verify(exactly(1)) { nodeManager.loadCachedNodeDB() }
+        assertEquals(1, nodeManager.loadCachedNodeDbCount)
 
         orchestrator.stop()
         assertFalse(orchestrator.isRunning)

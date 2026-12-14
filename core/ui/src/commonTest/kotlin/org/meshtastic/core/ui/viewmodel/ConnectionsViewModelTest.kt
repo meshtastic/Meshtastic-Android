@@ -17,15 +17,10 @@
 package org.meshtastic.core.ui.viewmodel
 
 import app.cash.turbine.test
-import dev.mokkery.MockMode
-import dev.mokkery.answering.returns
-import dev.mokkery.every
-import dev.mokkery.mock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -35,11 +30,11 @@ import org.meshtastic.core.model.DeviceHardware
 import org.meshtastic.core.model.FirmwareRelease
 import org.meshtastic.core.model.FirmwareUpdateDestination
 import org.meshtastic.core.repository.ConnectionIdentity
-import org.meshtastic.core.repository.NodeManager
 import org.meshtastic.core.repository.NodeRestartTracker
 import org.meshtastic.core.testing.FakeDeviceHardwareRepository
 import org.meshtastic.core.testing.FakeFirmwareReleaseRepository
 import org.meshtastic.core.testing.FakeMeshNotificationManager
+import org.meshtastic.core.testing.FakeNodeManager
 import org.meshtastic.core.testing.FakeNodeRepository
 import org.meshtastic.core.testing.FakeRadioConfigRepository
 import org.meshtastic.core.testing.FakeRadioPrefs
@@ -66,8 +61,8 @@ class ConnectionsViewModelTest {
     private val serviceRepository = FakeServiceRepository()
     private val nodeRestartTracker = NodeRestartTracker(CoroutineScope(SupervisorJob()))
     private val nodeRepository = FakeNodeRepository()
-    private val connectionIdentity = MutableStateFlow<ConnectionIdentity?>(null)
-    private val nodeManager: NodeManager = mock(MockMode.autofill)
+    private val nodeManager = FakeNodeManager()
+    private val connectionIdentity = nodeManager.connectionIdentity
     private val uiPrefs = FakeUiPrefs()
     private val deviceHardwareRepository = FakeDeviceHardwareRepository()
     private val firmwareReleaseRepository = FakeFirmwareReleaseRepository()
@@ -81,7 +76,6 @@ class ConnectionsViewModelTest {
         Dispatchers.setMain(testDispatcher)
 
         radioConfigRepository.setLocalConfigDirect(LocalConfig.Builder().build())
-        every { nodeManager.connectionIdentity } returns connectionIdentity
         connectionIdentity.value = null
         uiPrefs.hasShownNotPairedWarning.value = false
         uiPrefs.firmwareUpdateNotificationKeys.value = emptySet()

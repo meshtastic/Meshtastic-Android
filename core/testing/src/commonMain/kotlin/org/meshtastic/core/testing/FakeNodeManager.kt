@@ -69,6 +69,12 @@ class FakeNodeManager :
     /** Every version passed to [setFirmwareVersion], with its session. */
     val firmwareVersions = mutableListOf<Pair<String?, RadioSessionContext?>>()
 
+    /** One [updateNodeForSession] call; the transform is applied to the stored node as well. */
+    data class SessionNodeUpdate(val nodeNum: Int, val session: RadioSessionContext, val channel: Int)
+
+    /** Every [updateNodeForSession] call, in order. */
+    val sessionNodeUpdates = mutableListOf<SessionNodeUpdate>()
+
     /** Every number passed to [removeByNodenum]. */
     val removedNodeNums = mutableListOf<Int>()
 
@@ -103,6 +109,9 @@ class FakeNodeManager :
     /** Every value passed to [setMyNodeNum], in order. */
     val myNodeNumCalls = mutableListOf<Int?>()
 
+    /** Runs at the end of every [loadCachedNodeDB], after it is counted. */
+    var onLoadCachedNodeDB: () -> Unit = {}
+
     /** Runs at the end of every [setNodeDbReady]. */
     var onSetNodeDbReady: (Boolean) -> Unit = {}
 
@@ -120,6 +129,7 @@ class FakeNodeManager :
             localNodeInfo = null
             firmwareVersions.clear()
             removedNodeNums.clear()
+            sessionNodeUpdates.clear()
             trustedIdentityMigrations.clear()
             installedNodeInfos.clear()
             sessionNodes.clear()
@@ -130,6 +140,7 @@ class FakeNodeManager :
             loadCachedNodeDbCount = 0
             nodeDbReadyCalls.clear()
             myNodeNumCalls.clear()
+            onLoadCachedNodeDB = {}
             onSetNodeDbReady = {}
             onApplyTrustedIdentityMigrations = {}
             onInstallNodeInfo = {}
@@ -197,6 +208,7 @@ class FakeNodeManager :
 
     override fun loadCachedNodeDB() {
         loadCachedNodeDbCount++
+        onLoadCachedNodeDB()
     }
 
     override fun clear() {
@@ -259,6 +271,7 @@ class FakeNodeManager :
         channel: Int,
         transform: (Node) -> Node,
     ) {
+        sessionNodeUpdates += SessionNodeUpdate(nodeNum, session, channel)
         updateNode(nodeNum, channel, transform)
     }
 

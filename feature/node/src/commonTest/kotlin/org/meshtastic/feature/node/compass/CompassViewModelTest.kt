@@ -17,10 +17,6 @@
 package org.meshtastic.feature.node.compass
 
 import app.cash.turbine.test
-import dev.mokkery.answering.returns
-import dev.mokkery.every
-import dev.mokkery.matcher.any
-import dev.mokkery.mock
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -33,7 +29,7 @@ import kotlinx.coroutines.test.setMain
 import org.meshtastic.core.common.util.MeasurementSystem
 import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.model.Node
-import org.meshtastic.core.repository.MagneticFieldProvider
+import org.meshtastic.core.repository.NoopMagneticFieldProvider
 import org.meshtastic.core.repository.PhoneLocation
 import org.meshtastic.core.repository.PhoneLocationProvider
 import org.meshtastic.core.repository.PhoneLocationState
@@ -53,20 +49,21 @@ class CompassViewModelTest {
     private val dispatchers = CoroutineDispatchers(main = testDispatcher, io = testDispatcher, default = testDispatcher)
 
     private lateinit var viewModel: CompassViewModel
-    private val headingProvider: CompassHeadingProvider = mock()
-    private val phoneLocationProvider: PhoneLocationProvider = mock()
-    private val magneticFieldProvider: MagneticFieldProvider = mock()
-
     private val headingFlow = MutableStateFlow(HeadingState())
     private val locationFlow = MutableStateFlow(PhoneLocationState(permissionGranted = true, providerEnabled = true))
+    private val headingProvider =
+        object : CompassHeadingProvider {
+            override fun headingUpdates() = headingFlow
+        }
+    private val phoneLocationProvider =
+        object : PhoneLocationProvider {
+            override fun locationUpdates() = locationFlow
+        }
+    private val magneticFieldProvider = NoopMagneticFieldProvider()
 
     @BeforeTest
     fun setUp() {
         Dispatchers.setMain(testDispatcher)
-
-        every { headingProvider.headingUpdates() } returns headingFlow
-        every { phoneLocationProvider.locationUpdates() } returns locationFlow
-        every { magneticFieldProvider.getDeclination(any(), any(), any(), any()) } returns 0f
 
         viewModel =
             CompassViewModel(

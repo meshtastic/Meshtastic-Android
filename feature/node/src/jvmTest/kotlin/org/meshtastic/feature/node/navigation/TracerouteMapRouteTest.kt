@@ -35,16 +35,12 @@ import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
-import dev.mokkery.answering.returns
-import dev.mokkery.every
-import dev.mokkery.mock
 import dev.zacsweers.metrox.viewmodel.LocalMetroViewModelFactory
 import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactory
 import dev.zacsweers.metrox.viewmodel.MetroViewModelFactory
 import dev.zacsweers.metrox.viewmodel.ViewModelAssistedFactory
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -52,7 +48,6 @@ import kotlinx.coroutines.test.setMain
 import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.navigation.NodeDetailRoute
-import org.meshtastic.core.repository.TracerouteResponseProvider
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.getString
 import org.meshtastic.core.resources.traceroute_showing_nodes
@@ -64,9 +59,10 @@ import org.meshtastic.core.testing.FakeUiPrefs
 import org.meshtastic.core.ui.component.MeshtasticNavDisplay
 import org.meshtastic.core.ui.util.AlertManager
 import org.meshtastic.core.ui.util.LocalTracerouteMapProvider
+import org.meshtastic.feature.node.detail.FakeNodeRequestActions
+import org.meshtastic.feature.node.detail.FakeTracerouteResponseProvider
 import org.meshtastic.feature.node.detail.NodeDetailUiState
-import org.meshtastic.feature.node.detail.NodeRequestActions
-import org.meshtastic.feature.node.domain.usecase.GetNodeDetailsUseCase
+import org.meshtastic.feature.node.domain.usecase.FakeGetNodeDetailsUseCase
 import org.meshtastic.feature.node.metrics.MetricsViewModel
 import org.meshtastic.feature.node.model.MetricsState
 import org.meshtastic.proto.User
@@ -137,16 +133,11 @@ class TracerouteMapRouteTest {
     }
 
     private fun createMetricsViewModel(destNum: Int): MetricsViewModel {
-        val tracerouteResponseProvider: TracerouteResponseProvider = mock()
-        every { tracerouteResponseProvider.tracerouteResponse } returns MutableStateFlow(null)
-        every { tracerouteResponseProvider.clearTracerouteResponse() } returns Unit
-        val nodeRequestActions: NodeRequestActions = mock()
-        every { nodeRequestActions.lastTracerouteTime } returns MutableStateFlow(null)
-        every { nodeRequestActions.lastRequestNeighborTimes } returns MutableStateFlow(emptyMap())
-        every { nodeRequestActions.tracerouteNaks } returns MutableStateFlow(emptyMap())
+        val tracerouteResponseProvider = FakeTracerouteResponseProvider()
+        val nodeRequestActions = FakeNodeRequestActions()
         val node = Node(num = NODE_NUM, user = User.Builder().also { wb -> wb.long_name = NODE_NAME }.build())
-        val getNodeDetailsUseCase: GetNodeDetailsUseCase = mock()
-        every { getNodeDetailsUseCase(NODE_NUM) } returns
+        val getNodeDetailsUseCase = FakeGetNodeDetailsUseCase()
+        getNodeDetailsUseCase.flows[NODE_NUM] =
             flowOf(NodeDetailUiState(node = node, metricsState = MetricsState(node = node)))
 
         return MetricsViewModel(
@@ -157,7 +148,7 @@ class TracerouteMapRouteTest {
             nodeRepository = FakeNodeRepository(),
             tracerouteSnapshotRepository = FakeTracerouteSnapshotRepository(),
             nodeRequestActions = nodeRequestActions,
-            alertManager = mock<AlertManager>(),
+            alertManager = AlertManager(),
             getNodeDetailsUseCase = getNodeDetailsUseCase,
             fileService = FakeFileService(),
             uiPrefs = FakeUiPrefs(),

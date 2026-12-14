@@ -16,19 +16,17 @@
  */
 package org.meshtastic.feature.settings.filter
 
-import dev.mokkery.MockMode
-import dev.mokkery.mock
-import dev.mokkery.verify
-import org.meshtastic.core.repository.MessageFilter
 import org.meshtastic.core.testing.FakeFilterPrefs
+import org.meshtastic.core.testing.FakeMessageFilter
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class FilterSettingsViewModelTest {
 
     private val filterPrefs = FakeFilterPrefs()
-    private val messageFilter: MessageFilter = mock(MockMode.autofill)
+    private val messageFilter = FakeMessageFilter()
 
     private lateinit var viewModel: FilterSettingsViewModel
 
@@ -63,7 +61,7 @@ class FilterSettingsViewModelTest {
     fun addFilterWord_updates_prefs_and_rebuilds_patterns() {
         viewModel.addFilterWord("cherry")
 
-        verify { messageFilter.rebuildPatterns() }
+        assertTrue(messageFilter.rebuildCount >= 1)
         assertEquals(setOf("apple", "banana", "cherry"), viewModel.filterWords.value)
     }
 
@@ -71,7 +69,7 @@ class FilterSettingsViewModelTest {
     fun removeFilterWord_updates_prefs_and_rebuilds_patterns() {
         viewModel.removeFilterWord("apple")
 
-        verify { messageFilter.rebuildPatterns() }
+        assertTrue(messageFilter.rebuildCount >= 1)
         assertEquals(setOf("banana"), viewModel.filterWords.value)
     }
 }

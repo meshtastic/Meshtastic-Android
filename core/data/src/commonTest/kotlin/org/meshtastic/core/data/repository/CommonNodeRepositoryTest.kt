@@ -19,12 +19,7 @@ package org.meshtastic.core.data.repository
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
-import dev.mokkery.MockMode
-import dev.mokkery.answering.returns
-import dev.mokkery.every
-import dev.mokkery.mock
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -32,10 +27,9 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.meshtastic.core.common.util.Exceptions
+import org.meshtastic.core.data.datasource.FakeNodeInfoReadDataSource
 import org.meshtastic.core.data.datasource.FakeNodeInfoWriteDataSource
-import org.meshtastic.core.data.datasource.NodeInfoReadDataSource
 import org.meshtastic.core.database.entity.MyNodeEntity
-import org.meshtastic.core.database.entity.NodeWithRelations
 import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.model.MeshLog
 import org.meshtastic.core.testing.FakeLocalStatsDataSource
@@ -47,13 +41,11 @@ import kotlin.test.assertEquals
 abstract class CommonNodeRepositoryTest {
 
     protected lateinit var lifecycleOwner: LifecycleOwner
-    protected lateinit var readDataSource: NodeInfoReadDataSource
+    protected lateinit var readDataSource: FakeNodeInfoReadDataSource
     protected lateinit var writeDataSource: FakeNodeInfoWriteDataSource
     protected lateinit var localStatsDataSource: FakeLocalStatsDataSource
     private val testDispatcher = UnconfinedTestDispatcher()
     private val dispatchers = CoroutineDispatchers(main = testDispatcher, io = testDispatcher, default = testDispatcher)
-
-    private val myNodeInfoFlow = MutableStateFlow<MyNodeEntity?>(null)
 
     protected lateinit var repository: NodeRepositoryImpl
 
@@ -66,12 +58,9 @@ abstract class CommonNodeRepositoryTest {
             }
         (lifecycleOwner.lifecycle as LifecycleRegistry).handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
 
-        readDataSource = mock(MockMode.autofill)
+        readDataSource = FakeNodeInfoReadDataSource()
         writeDataSource = FakeNodeInfoWriteDataSource()
         localStatsDataSource = FakeLocalStatsDataSource()
-
-        every { readDataSource.myNodeInfoFlow() } returns myNodeInfoFlow
-        every { readDataSource.nodeDBbyNumFlow() } returns MutableStateFlow<Map<Int, NodeWithRelations>>(emptyMap())
 
         repository =
             NodeRepositoryImpl(
@@ -101,7 +90,7 @@ abstract class CommonNodeRepositoryTest {
     @Test
     fun `effectiveLogNodeId maps local node number to NODE_NUM_LOCAL`() = runTest(testDispatcher) {
         val myNodeNum = 12345
-        myNodeInfoFlow.value = createMyNodeEntity(myNodeNum)
+        readDataSource.myNodeInfo.value = createMyNodeEntity(myNodeNum)
 
         val result = repository.effectiveLogNodeId(myNodeNum).filter { it == MeshLog.NODE_NUM_LOCAL }.first()
 
@@ -112,7 +101,7 @@ abstract class CommonNodeRepositoryTest {
     fun `effectiveLogNodeId preserves remote node numbers`() = runTest(testDispatcher) {
         val myNodeNum = 12345
         val remoteNodeNum = 67890
-        myNodeInfoFlow.value = createMyNodeEntity(myNodeNum)
+        readDataSource.myNodeInfo.value = createMyNodeEntity(myNodeNum)
 
         val result = repository.effectiveLogNodeId(remoteNodeNum).first()
 

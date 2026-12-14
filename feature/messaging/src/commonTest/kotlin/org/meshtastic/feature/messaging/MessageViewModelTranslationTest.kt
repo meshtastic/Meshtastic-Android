@@ -19,51 +19,41 @@ package org.meshtastic.feature.messaging
 import androidx.compose.material3.SnackbarDuration
 import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
-import dev.mokkery.MockMode
-import dev.mokkery.answering.returns
-import dev.mokkery.every
-import dev.mokkery.mock
-import dev.mokkery.verify.VerifyMode
-import dev.mokkery.verifySuspend
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
-import org.meshtastic.core.model.ContactSettings
 import org.meshtastic.core.model.Message
 import org.meshtastic.core.model.MessageStatus
 import org.meshtastic.core.repository.ActiveConversationTracker
-import org.meshtastic.core.repository.ConnectionStateProvider
-import org.meshtastic.core.repository.CustomEmojiPrefs
-import org.meshtastic.core.repository.HomoglyphPrefs
-import org.meshtastic.core.repository.MessagingController
-import org.meshtastic.core.repository.NodeManager
-import org.meshtastic.core.repository.PacketRepository
-import org.meshtastic.core.repository.QuickChatActionRepository
 import org.meshtastic.core.repository.TransparentModeController
-import org.meshtastic.core.repository.UiPrefs
-import org.meshtastic.core.repository.usecase.SendMessageUseCase
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.UiText
 import org.meshtastic.core.resources.translation_failed
 import org.meshtastic.core.resources.translation_model_download_failed
 import org.meshtastic.core.resources.translation_not_required
+import org.meshtastic.core.testing.FakeCustomEmojiPrefs
 import org.meshtastic.core.testing.FakeFilterPrefs
+import org.meshtastic.core.testing.FakeHomoglyphPrefs
 import org.meshtastic.core.testing.FakeMeshNotificationManager
+import org.meshtastic.core.testing.FakeMessagingController
+import org.meshtastic.core.testing.FakeNodeManager
 import org.meshtastic.core.testing.FakeNodeRepository
+import org.meshtastic.core.testing.FakePacketRepository
+import org.meshtastic.core.testing.FakeQuickChatActionRepository
 import org.meshtastic.core.testing.FakeRadioConfigRepository
 import org.meshtastic.core.testing.FakeRadioController
+import org.meshtastic.core.testing.FakeSendMessageUseCase
 import org.meshtastic.core.testing.FakeServiceRepository
+import org.meshtastic.core.testing.FakeUiPrefs
 import org.meshtastic.core.testing.TestDataFactory
 import org.meshtastic.core.ui.util.SnackbarManager
 import org.meshtastic.feature.messaging.translation.DownloadResult
 import org.meshtastic.feature.messaging.translation.TranslationResult
-import org.meshtastic.sdk.ConnectionState
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -97,14 +87,14 @@ class MessageViewModelTranslationTest {
     private val snackbarManager = RecordingSnackbarManager()
 
     private val radioConfigRepository = FakeRadioConfigRepository()
-    private val quickChatActionRepository: QuickChatActionRepository = mock(MockMode.autofill)
-    private val packetRepository: PacketRepository = mock(MockMode.autofill)
-    private val connectionStateProvider: ConnectionStateProvider = mock(MockMode.autofill)
-    private val messagingController: MessagingController = mock(MockMode.autofill)
-    private val sendMessageUseCase: SendMessageUseCase = mock(MockMode.autofill)
-    private val customEmojiPrefs: CustomEmojiPrefs = mock(MockMode.autofill)
-    private val homoglyphPrefs: HomoglyphPrefs = mock(MockMode.autofill)
-    private val uiPrefs: UiPrefs = mock(MockMode.autofill)
+    private val quickChatActionRepository = FakeQuickChatActionRepository()
+    private val packetRepository = FakePacketRepository()
+    private val connectionStateProvider = FakeServiceRepository()
+    private val messagingController = FakeMessagingController()
+    private val sendMessageUseCase = FakeSendMessageUseCase()
+    private val customEmojiPrefs = FakeCustomEmojiPrefs()
+    private val homoglyphPrefs = FakeHomoglyphPrefs()
+    private val uiPrefs = FakeUiPrefs()
     private val meshNotificationManager = FakeMeshNotificationManager()
 
     private val testDispatcher = StandardTestDispatcher()
@@ -145,15 +135,7 @@ class MessageViewModelTranslationTest {
             }
         }
 
-        every { connectionStateProvider.connectionState } returns
-            MutableStateFlow<ConnectionState>(ConnectionState.Disconnected)
-        every { customEmojiPrefs.customEmojiFrequency } returns MutableStateFlow<String?>(null)
-        every { homoglyphPrefs.homoglyphEncodingEnabled } returns MutableStateFlow(false)
-        every { uiPrefs.showQuickChat } returns MutableStateFlow(false)
-        every { uiPrefs.showFullMessageTimestamps } returns MutableStateFlow(false)
-        every { packetRepository.getContactSettings() } returns
-            MutableStateFlow<Map<String, ContactSettings>>(emptyMap())
-        every { quickChatActionRepository.getAllActions() } returns MutableStateFlow(emptyList())
+        uiPrefs.showQuickChat.value = false
 
         viewModel =
             MessageViewModel(
@@ -178,9 +160,7 @@ class MessageViewModelTranslationTest {
                     FakeRadioConfigRepository(),
                     FakeServiceRepository(),
                     FakeRadioController(),
-                    mock<NodeManager>(MockMode.autofill) {
-                        every { connectionIdentity } returns MutableStateFlow(null)
-                    },
+                    FakeNodeManager(),
                     TestScope(),
                 ),
             )
@@ -223,7 +203,7 @@ class MessageViewModelTranslationTest {
         advanceUntilIdle()
 
         assertEquals(1, translationService.translateCalls)
-        verifySuspend { packetRepository.setMessageTranslation(7L, "Hello, how are you?") }
+        assertTrue((7L to "Hello, how are you?") in packetRepository.translationWrites)
         assertTrue(snackbarManager.messages.isEmpty())
     }
 
@@ -233,8 +213,8 @@ class MessageViewModelTranslationTest {
         advanceUntilIdle()
 
         assertEquals(0, translationService.translateCalls)
-        verifySuspend { packetRepository.setShowTranslated(7L, true) }
-        verifySuspend(VerifyMode.exactly(0)) { packetRepository.setMessageTranslation(7L, "Hello") }
+        assertTrue((7L to true) in packetRepository.showTranslatedWrites)
+        assertTrue(packetRepository.translationWrites.isEmpty())
     }
 
     @Test
@@ -245,7 +225,7 @@ class MessageViewModelTranslationTest {
         advanceUntilIdle()
 
         assertEquals(listOf(SNACKBAR_NOT_REQUIRED), snackbarManager.messages)
-        verifySuspend(VerifyMode.exactly(0)) { packetRepository.setMessageTranslation(7L, "Hello, how are you?") }
+        assertTrue(packetRepository.translationWrites.isEmpty())
     }
 
     @Test
@@ -285,7 +265,7 @@ class MessageViewModelTranslationTest {
 
         assertEquals(listOf(listOf("es")), translationService.downloadedTags)
         assertEquals(TranslationDialogState.Hidden, viewModel.translationDialogState.value)
-        verifySuspend { packetRepository.setMessageTranslation(7L, "Hello, how are you?") }
+        assertTrue((7L to "Hello, how are you?") in packetRepository.translationWrites)
     }
 
     @Test
@@ -320,10 +300,10 @@ class MessageViewModelTranslationTest {
     fun toggleShowTranslatedFlipsPersistedFlag() = runTest {
         viewModel.toggleShowTranslated(message.copy(translatedText = "Hello", showTranslated = true))
         advanceUntilIdle()
-        verifySuspend { packetRepository.setShowTranslated(7L, false) }
+        assertTrue((7L to false) in packetRepository.showTranslatedWrites)
 
         viewModel.toggleShowTranslated(message.copy(translatedText = "Hello", showTranslated = false))
         advanceUntilIdle()
-        verifySuspend { packetRepository.setShowTranslated(7L, true) }
+        assertTrue((7L to true) in packetRepository.showTranslatedWrites)
     }
 }
