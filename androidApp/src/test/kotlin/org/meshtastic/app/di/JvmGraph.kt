@@ -45,7 +45,12 @@ internal class JvmApplication(val root: File) : Application() {
 }
 
 internal fun createGraphOnJvm(
-    app: JvmApplication = JvmApplication(java.nio.file.Files.createTempDirectory("graph").toFile()),
+    app: JvmApplication =
+        JvmApplication(
+            java.nio.file.Files.createTempDirectory("graph").toFile().also { dir ->
+                Runtime.getRuntime().addShutdownHook(Thread { dir.deleteRecursively() })
+            },
+        ),
 ): AndroidAppGraph {
     ContextServices.app = app
     return createGraphFactory<AndroidAppGraph.Factory>().create(app)

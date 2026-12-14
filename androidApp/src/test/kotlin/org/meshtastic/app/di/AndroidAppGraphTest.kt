@@ -19,6 +19,7 @@ package org.meshtastic.app.di
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -35,6 +36,7 @@ class AndroidAppGraphTest {
     private val uncaught = CopyOnWriteArrayList<Throwable>()
     private val previousHandler = Thread.getDefaultUncaughtExceptionHandler()
     private val viewModels = mutableListOf<androidx.lifecycle.ViewModel>()
+    private var graph: AndroidAppGraph? = null
 
     @BeforeTest
     fun setUp() {
@@ -45,6 +47,7 @@ class AndroidAppGraphTest {
     @AfterTest
     fun tearDown() {
         viewModels.forEach { it.viewModelScope.cancel() }
+        graph?.let { runBlocking { it.databaseManager.close() } }
         Dispatchers.resetMain()
         Thread.setDefaultUncaughtExceptionHandler(previousHandler)
         root.deleteRecursively()
@@ -52,7 +55,7 @@ class AndroidAppGraphTest {
 
     @Test
     fun `every plain view model provider constructs its view model without an uncaught exception`() {
-        val graph = createGraphOnJvm(JvmApplication(root))
+        val graph = createGraphOnJvm(JvmApplication(root)).also { this.graph = it }
 
         graph.viewModelProviders.forEach { (type, provider) ->
             val viewModel = provider()
