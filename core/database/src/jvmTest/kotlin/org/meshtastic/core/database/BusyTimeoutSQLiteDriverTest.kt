@@ -65,7 +65,6 @@ class BusyTimeoutSQLiteDriverTest {
      * holder out.
      */
     @Test
-    @Suppress("InjectDispatcher") // the busy timeout is a real SQLite wait across two threads, so it stays on real time
     fun waitsOutACompetingWriteLockInsteadOfFailingInstantly() = runRealTimeTest {
         val bare = BundledSQLiteDriver()
         val holder = bare.open(dbFile.absolutePath)
