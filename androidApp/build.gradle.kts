@@ -347,6 +347,8 @@ dependencies {
     testImplementation(libs.androidx.work.testing)
     testImplementation(projects.core.testing)
     testRuntimeOnly(libs.junit.vintage.engine)
+    // The JVM variant carries the host native library BundledSQLiteDriver loads in host tests.
+    testRuntimeOnly(libs.androidx.sqlite.bundled.jvm)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.androidx.glance.appwidget)
 }
