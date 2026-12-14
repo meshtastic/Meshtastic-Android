@@ -23,8 +23,6 @@ import dev.mokkery.matcher.any
 import dev.mokkery.matcher.capture.capture
 import dev.mokkery.mock
 import dev.mokkery.verify
-import dev.mokkery.verify.VerifyMode
-import dev.mokkery.verifySuspend
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -39,8 +37,8 @@ import org.meshtastic.core.model.NodeAddress
 import org.meshtastic.core.repository.HistoryManager
 import org.meshtastic.core.repository.MeshDataHandler
 import org.meshtastic.core.repository.NodeManager
-import org.meshtastic.core.repository.PacketRepository
 import org.meshtastic.core.repository.RadioSessionContext
+import org.meshtastic.core.testing.FakePacketRepository
 import org.meshtastic.core.testing.FakeRadioInterfaceService
 import org.meshtastic.proto.Data
 import org.meshtastic.proto.MeshPacket
@@ -55,7 +53,7 @@ import kotlin.test.assertEquals
 class StoreForwardPacketHandlerImplTest {
 
     private val nodeManager = mock<NodeManager>(MockMode.autofill)
-    private val packetRepository = mock<PacketRepository>(MockMode.autofill)
+    private val packetRepository = FakePacketRepository()
     private val historyManager = mock<HistoryManager>(MockMode.autofill)
     private val dataHandler = mock<MeshDataHandler>(MockMode.autofill)
     private val radioInterfaceService = FakeRadioInterfaceService()
@@ -289,7 +287,7 @@ class StoreForwardPacketHandlerImplTest {
         handler.handleStoreForwardPlusPlus(packet)
         advanceUntilIdle()
 
-        verifySuspend { packetRepository.updateSFPPStatus(any(), any(), any(), any(), any(), any(), any()) }
+        assertEquals(1, packetRepository.sfppStatusUpdates.size)
     }
 
     @Test
@@ -311,9 +309,7 @@ class StoreForwardPacketHandlerImplTest {
         handler.handleStoreForwardPlusPlus(packet, oldSession)
         advanceUntilIdle()
 
-        verifySuspend(mode = VerifyMode.exactly(0)) {
-            packetRepository.updateSFPPStatus(any(), any(), any(), any(), any(), any(), any())
-        }
+        assertEquals(emptyList(), packetRepository.sfppStatusUpdates)
     }
 
     // ---------- SF++: CANON_ANNOUNCE ----------
@@ -333,7 +329,7 @@ class StoreForwardPacketHandlerImplTest {
         handler.handleStoreForwardPlusPlus(packet)
         advanceUntilIdle()
 
-        verifySuspend { packetRepository.updateSFPPStatusByHash(any(), any(), any()) }
+        assertEquals(1, packetRepository.sfppHashStatusUpdates.size)
     }
 
     // ---------- SF++: CHAIN_QUERY ----------
@@ -403,7 +399,7 @@ class StoreForwardPacketHandlerImplTest {
         handler.handleStoreForwardPlusPlus(packet)
         advanceUntilIdle()
 
-        verifySuspend { packetRepository.updateSFPPStatus(any(), any(), any(), any(), any(), any(), any()) }
+        assertEquals(1, packetRepository.sfppStatusUpdates.size)
     }
 
     @Test
@@ -424,7 +420,7 @@ class StoreForwardPacketHandlerImplTest {
         handler.handleStoreForwardPlusPlus(packet)
         advanceUntilIdle()
 
-        verifySuspend { packetRepository.updateSFPPStatus(any(), any(), any(), any(), any(), any(), any()) }
+        assertEquals(1, packetRepository.sfppStatusUpdates.size)
     }
 
     // ---------- SF++: commit_hash present changes status ----------
@@ -447,7 +443,7 @@ class StoreForwardPacketHandlerImplTest {
         handler.handleStoreForwardPlusPlus(packet)
         advanceUntilIdle()
 
-        verifySuspend { packetRepository.updateSFPPStatus(any(), any(), any(), any(), any(), any(), any()) }
+        assertEquals(1, packetRepository.sfppStatusUpdates.size)
     }
 
     // ---------- Legacy S&F: malformed proto ----------
