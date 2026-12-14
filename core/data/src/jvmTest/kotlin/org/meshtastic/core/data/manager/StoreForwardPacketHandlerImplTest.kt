@@ -137,7 +137,11 @@ class StoreForwardPacketHandlerImplTest {
         handler.handleStoreAndForward(packet, dataPacket, myNodeNum)
         advanceUntilIdle()
 
-        assertTrue(dataHandler.rememberedPackets.any { it.myNodeNum == myNodeNum })
+        assertTrue(
+            dataHandler.rememberedPackets.any {
+                it.myNodeNum == myNodeNum && it.updateNotification && it.session == null
+            },
+        )
     }
 
     // ---------- Legacy S&F: history ----------
@@ -163,7 +167,11 @@ class StoreForwardPacketHandlerImplTest {
         handler.handleStoreAndForward(packet, dataPacket, myNodeNum)
         advanceUntilIdle()
 
-        assertTrue(dataHandler.rememberedPackets.any { it.myNodeNum == myNodeNum })
+        assertTrue(
+            dataHandler.rememberedPackets.any {
+                it.myNodeNum == myNodeNum && it.updateNotification && it.session == null
+            },
+        )
         assertTrue(
             historyManager.lastRequestUpdates.contains(
                 FakeHistoryManager.LastRequestUpdate("router_history", 1700000000, "Unknown"),
@@ -212,7 +220,11 @@ class StoreForwardPacketHandlerImplTest {
         handler.handleStoreAndForward(packet, dataPacket, myNodeNum)
         advanceUntilIdle()
 
-        assertTrue(dataHandler.rememberedPackets.any { it.myNodeNum == myNodeNum })
+        assertTrue(
+            dataHandler.rememberedPackets.any {
+                it.myNodeNum == myNodeNum && it.updateNotification && it.session == null
+            },
+        )
     }
 
     @Test
@@ -230,7 +242,11 @@ class StoreForwardPacketHandlerImplTest {
         handler.handleStoreAndForward(packet, dataPacket, myNodeNum)
         advanceUntilIdle()
 
-        assertTrue(dataHandler.rememberedPackets.any { it.myNodeNum == myNodeNum })
+        assertTrue(
+            dataHandler.rememberedPackets.any {
+                it.myNodeNum == myNodeNum && it.updateNotification && it.session == null
+            },
+        )
     }
 
     // ---------- Legacy S&F: null payload ----------

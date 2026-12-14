@@ -46,7 +46,7 @@ class FakeMqttManager : MqttManager {
 
     override fun startProxy(enabled: Boolean, proxyToClientEnabled: Boolean) {
         proxyStarts += ProxyStart(enabled, proxyToClientEnabled)
-        active.value = enabled
+        if (enabled && proxyToClientEnabled) active.value = true
     }
 
     override fun stop() {

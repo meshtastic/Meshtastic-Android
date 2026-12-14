@@ -111,9 +111,13 @@ class SendMessageUseCaseTest {
     @Test
     fun `a resend through a node in transparent mode is refused by name without touching the row`() = runTest {
         cacheTransparentNode(ConnectionState.Connected)
+        val persistedId = PersistedPacketId(myNodeNum = 1, uuid = 77L)
+        val stored = sentPacket()
+        packetRepository.seedPacket(persistedId, "0${NodeAddress.ID_BROADCAST}", stored)
 
         useCase.resend(77L, "0${NodeAddress.ID_BROADCAST}") shouldBe SendMessageOutcome.TransparentMode
 
+        assertEquals(stored, packetRepository.getPacketByPersistedId(persistedId))
         assertEquals(0, messageQueue.enqueued.size)
     }
 

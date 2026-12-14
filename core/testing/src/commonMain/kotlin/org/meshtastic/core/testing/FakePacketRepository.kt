@@ -123,10 +123,16 @@ class FakePacketRepository :
     val sfppHashStatusUpdates = mutableListOf<SfppHashStatusUpdate>()
 
     /** Every [setDraft] call as the contact key and draft, in call order. */
-    val draftWrites = mutableListOf<Pair<String, String>>()
+    val draftWrites: List<Pair<String, String>>
+        get() = draftWriteLog.value
+
+    private val draftWriteLog = mutableStateFlow(emptyList<Pair<String, String>>())
 
     /** Every [updateLastReadMessage] call as the contact, message uuid and timestamp, in call order. */
-    val lastReadUpdates = mutableListOf<Triple<String, Long, Long>>()
+    val lastReadUpdates: List<Triple<String, Long, Long>>
+        get() = lastReadLog.value
+
+    private val lastReadLog = mutableStateFlow(emptyList<Triple<String, Long, Long>>())
 
     /** Every [setMessageTranslation] call as the uuid and translated text, in call order. */
     val translationWrites = mutableListOf<Pair<Long, String>>()
@@ -135,10 +141,16 @@ class FakePacketRepository :
     val showTranslatedWrites = mutableListOf<Pair<Long, Boolean>>()
 
     /** Every [deleteMessages] uuid list, in call order. */
-    val deleteMessagesCalls = mutableListOf<List<Long>>()
+    val deleteMessagesCalls: List<List<Long>>
+        get() = deleteLog.value
+
+    private val deleteLog = mutableStateFlow(emptyList<List<Long>>())
 
     /** Every [clearUnreadCount] call as the contact and timestamp, in call order. */
-    val clearUnreadCountCalls = mutableListOf<Pair<String, Long>>()
+    val clearUnreadCountCalls: List<Pair<String, Long>>
+        get() = clearUnreadLog.value
+
+    private val clearUnreadLog = mutableStateFlow(emptyList<Pair<String, Long>>())
 
     /** Every [clearUnreadCount] contact, in call order. */
     val clearedUnreadContacts = mutableListOf<String>()
@@ -165,15 +177,20 @@ class FakePacketRepository :
             sfppHashStatusUpdates.clear()
             clearedUnreadContacts.clear()
             translationWrites.clear()
-            draftWrites.clear()
-            lastReadUpdates.clear()
+            draftWriteLog.value = emptyList()
+            lastReadLog.value = emptyList()
             showTranslatedWrites.clear()
-            deleteMessagesCalls.clear()
-            clearUnreadCountCalls.clear()
+            deleteLog.value = emptyList()
+            clearUnreadLog.value = emptyList()
             markedUnreadContacts.clear()
             reactions.value = emptyList()
             settings.value = emptyMap()
         }
+    }
+
+    /** Forgets the recorded [setDraft] calls. */
+    fun clearDraftWrites() {
+        draftWriteLog.value = emptyList()
     }
 
     /** Seeds a row under a chosen [id], so a test can name the identity a production call must carry. */
@@ -320,7 +337,7 @@ class FakePacketRepository :
     override fun getUnreadCountTotal(): Flow<Int> = rows.map { textRows().count { row -> !row.read && !row.filtered } }
 
     override suspend fun clearUnreadCount(contact: String, timestamp: Long) {
-        clearUnreadCountCalls += contact to timestamp
+        clearUnreadLog.update { it + (contact to timestamp) }
         clearedUnreadContacts += contact
         rows.update { list ->
             list.map {
@@ -337,7 +354,7 @@ class FakePacketRepository :
     }
 
     override suspend fun updateLastReadMessage(contact: String, messageUuid: Long, lastReadTimestamp: Long) {
-        lastReadUpdates += Triple(contact, messageUuid, lastReadTimestamp)
+        lastReadLog.update { it + Triple(contact, messageUuid, lastReadTimestamp) }
         val current = settings.value[contact]
         val newer = current?.lastReadMessageTimestamp.let { it == null || it < lastReadTimestamp }
         if (newer) {
@@ -534,7 +551,7 @@ class FakePacketRepository :
     }
 
     override suspend fun deleteMessages(uuidList: List<Long>) {
-        deleteMessagesCalls += uuidList
+        deleteLog.update { it + listOf(uuidList) }
         val doomed = rows.value.filter { it.id.uuid in uuidList }.map { it.packet.id }.toSet()
         reactions.update { list -> list.filterNot { it.reaction.replyId in doomed } }
         rows.update { list -> list.filterNot { it.id.uuid in uuidList } }
@@ -611,7 +628,7 @@ class FakePacketRepository :
     }
 
     override suspend fun setDraft(contactKey: String, draft: String) {
-        draftWrites += contactKey to draft
+        draftWriteLog.update { it + (contactKey to draft) }
         updateSettings(contactKey) { it.copy(draft = draft) }
     }
 

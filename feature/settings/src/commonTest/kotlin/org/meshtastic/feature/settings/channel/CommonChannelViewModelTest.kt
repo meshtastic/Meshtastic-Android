@@ -163,7 +163,7 @@ abstract class CommonChannelViewModelTest {
     @Test
     fun `trackShare calls analytics`() {
         viewModel.trackShare()
-        assertTrue(analytics.events.any { it.first == "share" })
+        assertTrue(analytics.events.any { it.first == "share" && it.second["content_type"] == "channel" })
     }
 
     @Test

@@ -175,7 +175,7 @@ class MessageViewModelTest {
     /** Draft edits are ignored until the stored value has been read back, so every draft test loads first. */
     private suspend fun loadDraftAndAwait(stored: String = "") {
         packetRepository.setDraft(draftContact, stored)
-        packetRepository.draftWrites.clear()
+        packetRepository.clearDraftWrites()
         viewModel.draftMessage.test {
             assertNull(awaitItem())
             viewModel.loadDraft(draftContact)
