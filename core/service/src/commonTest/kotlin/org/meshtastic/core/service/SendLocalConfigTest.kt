@@ -51,7 +51,7 @@ class SendLocalConfigTest {
 
     private val serviceRepository = ServiceRepositoryImpl().apply { setConnectionState(ConnectionState.Connected) }
     private val radioConfigRepository = FakeRadioConfigRepository()
-    private val nodeManager = FakeNodeManager().apply { setMyNodeNum(NODE_NUM) }
+    private val nodeManager = FakeNodeManager()
     private val transparentLora =
         Config.LoRaConfig.Builder()
             .also { wb ->
