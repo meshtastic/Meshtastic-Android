@@ -212,7 +212,8 @@ class FakeNodeManager :
 
     override fun getMyNodeInfo(): MyNodeInfo? = localNodeInfo
 
-    override fun getMyId(): String = myNodeNum.value?.let { nodes.value[it]?.user?.id }.orEmpty()
+    override fun getMyId(): String =
+        (myNodeNum.value ?: localNodeInfo?.myNodeNum)?.let { nodes.value[it]?.user?.id }.orEmpty()
 
     override fun handleReceivedUser(
         fromNum: Int,
@@ -297,7 +298,9 @@ class FakeNodeManager :
     }
 
     private fun storeNodeInfo(info: ProtoNodeInfo) {
-        updateNode(info.num, info.channel) { node -> info.user?.let { node.copy(user = it) } ?: node }
+        updateNode(info.num, info.channel) { node ->
+            node.copy(user = info.user ?: node.user, position = info.position ?: node.position)
+        }
     }
 
     private fun defaultNode(num: Int, channel: Int): Node {
