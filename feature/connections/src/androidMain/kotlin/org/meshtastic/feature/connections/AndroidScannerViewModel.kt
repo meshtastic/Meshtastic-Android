@@ -39,8 +39,8 @@ import org.meshtastic.core.repository.RadioPrefs
 import org.meshtastic.core.repository.ServiceRepository
 import org.meshtastic.core.repository.UiPrefs
 import org.meshtastic.core.resources.Res
+import org.meshtastic.core.resources.StringResolver
 import org.meshtastic.core.resources.bonding_failed_retry
-import org.meshtastic.core.resources.getStringSuspend
 import org.meshtastic.core.resources.usb_permission_denied
 import org.meshtastic.feature.connections.data.PendingFirmwareRecoverySource
 import org.meshtastic.feature.connections.data.RecentAddressesSource
@@ -66,6 +66,7 @@ class AndroidScannerViewModel(
     firmwareRecoveryDataSource: PendingFirmwareRecoverySource,
     launchOptions: LaunchOptions,
     bleScanner: org.meshtastic.core.ble.BleScanner,
+    private val stringResolver: StringResolver,
 ) : ScannerViewModel(
     serviceRepository,
     radioController,
@@ -114,7 +115,7 @@ class AndroidScannerViewModel(
                                 "waiting for an explicit retry"
                         }
                         serviceRepository.setErrorMessage(
-                            text = getStringSuspend(Res.string.bonding_failed_retry),
+                            text = stringResolver.resolve(Res.string.bonding_failed_retry),
                             severity = Severity.Warn,
                         )
                         false
@@ -137,7 +138,7 @@ class AndroidScannerViewModel(
                 } else {
                     Logger.e { "USB permission denied for device ${entry.address.anonymize()}" }
                     serviceRepository.setErrorMessage(
-                        text = getStringSuspend(Res.string.usb_permission_denied),
+                        text = stringResolver.resolve(Res.string.usb_permission_denied),
                         severity = Severity.Warn,
                     )
                 }

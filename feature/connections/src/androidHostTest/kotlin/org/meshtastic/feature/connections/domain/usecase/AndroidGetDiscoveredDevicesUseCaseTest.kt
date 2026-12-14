@@ -25,7 +25,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
-import org.junit.runner.RunWith
 import org.meshtastic.core.datastore.model.RecentAddress
 import org.meshtastic.core.network.repository.DiscoveredService
 import org.meshtastic.core.repository.ConnectionIdentity
@@ -35,20 +34,16 @@ import org.meshtastic.core.testing.FakeBluetoothRepository
 import org.meshtastic.core.testing.FakeDatabaseManager
 import org.meshtastic.core.testing.FakeNodeRepository
 import org.meshtastic.core.testing.FakeRadioInterfaceService
+import org.meshtastic.core.testing.FakeStringResolver
 import org.meshtastic.core.testing.TestDataFactory
 import org.meshtastic.feature.connections.FakeUsbRepository
 import org.meshtastic.feature.connections.data.RecentAddressesSource
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 import kotlin.test.Test
 
 /**
  * Drives [AndroidGetDiscoveredDevicesUseCase] through its real flow combination. Bonded radios come from
  * [FakeBluetoothRepository.state], the seam `AndroidBluetoothRepository` fills from `BluetoothAdapter.bondedDevices`.
- * Robolectric only for Compose resources, which resolve strings through Android `Resources`.
  */
-@RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
 class AndroidGetDiscoveredDevicesUseCaseTest {
     // Issue #8228: SD7T advertises SD7T_964e, the last two bytes of its MAC. On firmware 2.8 its node number is the
     // crc32 of its public key, while ptzm, another node on the mesh, has an id that happens to end in 964e.
@@ -81,6 +76,7 @@ class AndroidGetDiscoveredDevicesUseCaseTest {
             usbRepository = FakeUsbRepository(),
             radioInterfaceService = FakeRadioInterfaceService(CoroutineScope(Job())),
             usbManagerLazy = lazy { error("no USB device is attached, so no permission is checked") },
+            stringResolver = FakeStringResolver(),
         )
 
     private val resolved = MutableStateFlow(emptyList<DiscoveredService>())

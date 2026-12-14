@@ -33,7 +33,7 @@ import org.meshtastic.core.repository.NodeManager
 import org.meshtastic.core.repository.NodeRepository
 import org.meshtastic.core.repository.RadioInterfaceService
 import org.meshtastic.core.resources.Res
-import org.meshtastic.core.resources.getStringSuspend
+import org.meshtastic.core.resources.StringResolver
 import org.meshtastic.core.resources.meshtastic
 import org.meshtastic.feature.connections.data.RecentAddressesSource
 import org.meshtastic.feature.connections.model.AndroidUsbDeviceData
@@ -54,6 +54,7 @@ class AndroidGetDiscoveredDevicesUseCase(
     private val usbRepository: UsbRepository,
     private val radioInterfaceService: RadioInterfaceService,
     private val usbManagerLazy: Lazy<UsbManager?>,
+    private val stringResolver: StringResolver,
 ) : GetDiscoveredDevicesUseCase {
     @Suppress("LongMethod", "CyclomaticComplexMethod")
     override fun invoke(
@@ -74,7 +75,7 @@ class AndroidGetDiscoveredDevicesUseCase(
 
         val processedTcpFlow =
             combine(resolvedList, recentAddressesDataSource.recentAddresses) { tcpServices, recentList ->
-                val defaultName = getStringSuspend(Res.string.meshtastic)
+                val defaultName = stringResolver.resolve(Res.string.meshtastic)
                 processTcpServices(tcpServices, recentList, defaultName)
             }
 
