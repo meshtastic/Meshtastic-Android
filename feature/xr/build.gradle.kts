@@ -54,9 +54,7 @@ dependencies {
     // The same table on phones: SceneView draws it in ARCore, on a surface the user taps.
     implementation("io.github.sceneview:arsceneview:${libs.versions.sceneview.get()}")
 
-    testImplementation(kotlin("test-junit"))
+    testImplementation(kotlin("test-junit5"))
     testImplementation(libs.ktor.client.mock)
     testImplementation(libs.kotlinx.coroutines.test)
-    // configureTestOptions() turns on useJUnitPlatform(), so the vintage engine is what runs JUnit 4 tests.
-    testRuntimeOnly(libs.junit.vintage.engine)
 }

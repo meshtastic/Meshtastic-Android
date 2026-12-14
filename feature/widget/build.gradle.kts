@@ -52,9 +52,6 @@ dependencies {
     implementation(libs.okio) // base64 for the Telemetry widget's last-known readings
 
     testImplementation(projects.core.testing)
-    testImplementation(kotlin("test-junit"))
+    testImplementation(kotlin("test-junit5"))
     testImplementation(libs.kotlinx.coroutines.test)
-    // kotlin-test-junit tests are JUnit 4; configureTestOptions() turns on useJUnitPlatform() for this
-    // task, so the vintage engine is what actually discovers and runs these tests.
-    testRuntimeOnly(libs.junit.vintage.engine)
 }

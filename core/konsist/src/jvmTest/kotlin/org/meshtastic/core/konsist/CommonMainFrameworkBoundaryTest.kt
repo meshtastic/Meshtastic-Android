@@ -16,8 +16,6 @@
  */
 package org.meshtastic.core.konsist
 
-// kotlin.test.Test, NOT org.junit.Test: the test runner here is JUnit Jupiter, which does not discover JUnit 4
-// annotations without the vintage engine. With `org.junit.Test` these two rules silently never executed.
 import com.lemonappdev.konsist.api.Konsist
 import com.lemonappdev.konsist.api.verify.assertFalse
 import kotlin.test.Test

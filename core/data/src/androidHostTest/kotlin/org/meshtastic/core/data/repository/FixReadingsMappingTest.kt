@@ -16,8 +16,8 @@
  */
 package org.meshtastic.core.data.repository
 
-import org.junit.Test
 import org.meshtastic.core.repository.Location
+import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class FixReadingsMappingTest {

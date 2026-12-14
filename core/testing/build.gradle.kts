@@ -45,10 +45,5 @@ kotlin {
             api(libs.kotlinx.coroutines.test)
             api(libs.turbine)
         }
-        // junit publishes no wasmJs or native variant.
-        jvmMain.dependencies { api(libs.junit) }
-        androidMain.dependencies {
-            api(libs.junit)
-        }
     }
 }

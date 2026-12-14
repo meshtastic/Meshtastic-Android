@@ -44,6 +44,5 @@ dependencies {
     implementation(libs.androidx.camera.lifecycle)
     implementation(libs.androidx.camera.compose)
 
-    testImplementation(libs.junit)
-    testRuntimeOnly(libs.junit.vintage.engine)
+    testImplementation(kotlin("test-junit5"))
 }

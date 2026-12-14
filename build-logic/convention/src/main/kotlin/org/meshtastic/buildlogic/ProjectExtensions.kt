@@ -16,7 +16,6 @@
  */
 package org.meshtastic.buildlogic
 
-import com.android.build.api.variant.KotlinMultiplatformAndroidComponentsExtension
 import com.gradle.develocity.agent.gradle.test.DevelocityTestConfiguration
 import org.gradle.api.Project
 import org.gradle.api.artifacts.ExternalModuleDependencyBundle
@@ -26,7 +25,6 @@ import org.gradle.api.artifacts.VersionCatalogsExtension
 import org.gradle.api.provider.Provider
 import org.gradle.api.tasks.testing.Test
 import org.gradle.api.tasks.testing.logging.TestLogEvent
-import org.gradle.kotlin.dsl.configure
 import org.gradle.kotlin.dsl.getByType
 import org.gradle.kotlin.dsl.withType
 import org.gradle.plugin.use.PluginDependency
@@ -88,16 +86,6 @@ internal fun Project.configureTestOptions() {
 
     val isCi = providers.gradleProperty("ci").map { it.toBoolean() }.getOrElse(false)
 
-    // KMP androidHostTest runs JUnit 4 natively; Platform there forces kotlin-test-junit5,
-    // which conflicts with the kotlin-test-junit that Kotlin selects for the host test target.
-    pluginManager.withPlugin("com.android.kotlin.multiplatform.library") {
-        extensions.configure<KotlinMultiplatformAndroidComponentsExtension> {
-            onVariants { variant ->
-                variant.hostTests.values.forEach { hostTest -> hostTest.configureTestTask { test -> test.useJUnit() } }
-            }
-        }
-    }
-
     tasks.withType<Test>().configureEach {
         useJUnitPlatform()
         // Parallelize unit tests at the Gradle fork level.
@@ -132,7 +120,7 @@ internal fun Project.configureTestOptions() {
         systemProperty("junit.jupiter.execution.timeout.default", "2 m")
         systemProperty("junit.jupiter.execution.timeout.thread.mode.default", "SEPARATE_THREAD")
         systemProperty("junit.jupiter.execution.timeout.mode", "disabled_on_debug")
-        // Backstop for JUnit 4 host tests, which Jupiter's timeout does not reach, and for a wedged test JVM.
+        // Backstop for a wedged test JVM.
         timeout.set(Duration.ofMinutes(TEST_TASK_TIMEOUT_MINUTES))
 
         // JUnit Jupiter parallel execution within each Gradle fork.

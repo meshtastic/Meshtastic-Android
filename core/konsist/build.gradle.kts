@@ -28,7 +28,6 @@ kotlin {
         getByName("jvmTest") {
             dependencies {
                 implementation(libs.konsist)
-                implementation(libs.junit)
             }
         }
     }

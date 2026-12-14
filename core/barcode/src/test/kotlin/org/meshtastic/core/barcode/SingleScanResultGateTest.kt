@@ -16,14 +16,14 @@
  */
 package org.meshtastic.core.barcode
 
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
-import org.junit.Test
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class SingleScanResultGateTest {
     @Test
@@ -34,7 +34,7 @@ class SingleScanResultGateTest {
         val delivered = gate.tryDeliver("qr") { results.add(it) }
 
         assertTrue(delivered)
-        assertEquals(listOf("qr"), results)
+        assertEquals(listOf<String?>("qr"), results)
     }
 
     @Test
@@ -45,7 +45,7 @@ class SingleScanResultGateTest {
         assertTrue(gate.tryDeliver("first") { results.add(it) })
         assertFalse(gate.tryDeliver("second") { results.add(it) })
 
-        assertEquals(listOf("first"), results)
+        assertEquals(listOf<String?>("first"), results)
     }
 
     @Test
@@ -56,7 +56,7 @@ class SingleScanResultGateTest {
         assertTrue(gate.tryDeliver(null) { results.add(it) })
         assertFalse(gate.tryDeliver("late") { results.add(it) })
 
-        assertEquals(listOf(null), results)
+        assertEquals(listOf<String?>(null), results)
     }
 
     @Test
@@ -98,7 +98,7 @@ class SingleScanResultGateTest {
 
             startGate.countDown()
 
-            assertTrue("Timed out waiting for concurrent deliveries", doneGate.await(5, TimeUnit.SECONDS))
+            assertTrue(doneGate.await(5, TimeUnit.SECONDS), "Timed out waiting for concurrent deliveries")
             assertEquals(1, callbackCount.get())
         } finally {
             executor.shutdownNow()

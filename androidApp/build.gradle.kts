@@ -343,10 +343,9 @@ dependencies {
     // deliberately NOT visible to `google`, which stays on Google Maps.
     fdroidImplementation(projects.feature.mapMaplibre)
 
-    testImplementation(kotlin("test-junit"))
+    testImplementation(kotlin("test-junit5"))
     testImplementation(libs.androidx.work.testing)
     testImplementation(projects.core.testing)
-    testRuntimeOnly(libs.junit.vintage.engine)
     // The JVM variant carries the host native library BundledSQLiteDriver loads in host tests.
     testRuntimeOnly(libs.androidx.sqlite.bundled.jvm)
     testImplementation(libs.kotlinx.coroutines.test)
