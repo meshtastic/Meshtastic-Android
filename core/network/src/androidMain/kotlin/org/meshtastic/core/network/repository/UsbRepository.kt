@@ -26,6 +26,7 @@ import com.hoho.android.usbserial.driver.UsbSerialDriver
 import com.hoho.android.usbserial.driver.UsbSerialPort
 import com.hoho.android.usbserial.driver.UsbSerialProber
 import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.Named
 import dev.zacsweers.metro.SingleIn
@@ -35,6 +36,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
@@ -51,24 +53,50 @@ private const val POKE_BAUD_RATE = 115200
 
 private const val DATA_BITS_8 = 8
 
-/** Repository responsible for maintaining and updating the state of USB connectivity. */
+/** Maintains and updates the state of USB serial connectivity. */
+interface UsbRepository {
+    /** False when the device cannot act as a USB host, so no USB serial transport can ever work (e.g. Android XR). */
+    val isSupported: Boolean
+
+    /** Attached serial drivers keyed by [usbSerialStableKey], which survives re-enumeration. */
+    val serialDevices: StateFlow<Map<String, UsbSerialDriver>>
+
+    fun requestPermission(device: UsbDevice): Flow<Boolean>
+
+    /** True when the app already holds USB permission for [device], so a request round-trip can be skipped. */
+    fun hasPermission(device: UsbDevice): Boolean
+
+    /**
+     * Opens [driver]'s port, asserts DTR/RTS for [holdMillis], and closes it again.
+     *
+     * Exists because some firmware waits for a host before it will run: the nRF52 factory-erase image blocks in `while
+     * (!Serial)` before formatting, and `Serial` only becomes truthy once DTR is asserted.
+     *
+     * @return true when the port was opened and DTR held; false if permission is missing or the port could not be
+     *   opened.
+     */
+    suspend fun pokeDtr(driver: UsbSerialDriver, holdMillis: Long): Boolean
+
+    fun refreshState()
+}
+
 @OptIn(ExperimentalCoroutinesApi::class)
 @SingleIn(AppScope::class)
 @Inject
-class UsbRepository(
+@ContributesBinding(AppScope::class)
+class AndroidUsbRepository(
     private val application: Application,
     private val dispatchers: CoroutineDispatchers,
     @Named(PROCESS_LIFECYCLE) private val processLifecycle: Lifecycle,
     private val usbBroadcastReceiverLazy: Lazy<UsbBroadcastReceiver>,
     private val usbManagerLazy: Lazy<UsbManager?>,
     usbSerialProberLazy: Lazy<UsbSerialProber>,
-) {
-    /** False when the device cannot act as a USB host, so no USB serial transport can ever work (e.g. Android XR). */
-    val isSupported: Boolean = application.hasUsbHost()
+) : UsbRepository {
+    override val isSupported: Boolean = application.hasUsbHost()
 
     private val _serialDevices = MutableStateFlow(emptyMap<String, UsbDevice>())
 
-    val serialDevices =
+    override val serialDevices: StateFlow<Map<String, UsbSerialDriver>> =
         _serialDevices
             .mapLatest { serialDevices ->
                 val serialProber = usbSerialProberLazy.value
@@ -99,24 +127,13 @@ class UsbRepository(
         }
     }
 
-    fun requestPermission(device: UsbDevice): Flow<Boolean> =
+    override fun requestPermission(device: UsbDevice): Flow<Boolean> =
         usbManagerLazy.value?.requestPermission(application, device) ?: emptyFlow()
 
-    /** True when the app already holds USB permission for [device], so a request round-trip can be skipped. */
-    fun hasPermission(device: UsbDevice): Boolean = usbManagerLazy.value?.hasPermission(device) == true
+    override fun hasPermission(device: UsbDevice): Boolean = usbManagerLazy.value?.hasPermission(device) == true
 
-    /**
-     * Opens [driver]'s port, asserts DTR/RTS for [holdMillis], and closes it again.
-     *
-     * Exists because some firmware waits for a host before it will run: the nRF52 factory-erase image blocks in `while
-     * (!Serial)` before formatting, and `Serial` only becomes truthy once DTR is asserted. Deliberately opens the port
-     * directly with no reader thread or listener: there is no Meshtastic protocol on the other end here, just a blocked
-     * `setup()`.
-     *
-     * @return true when the port was opened and DTR held; false if permission is missing or the port could not be
-     *   opened.
-     */
-    suspend fun pokeDtr(driver: UsbSerialDriver, holdMillis: Long): Boolean = withContext(dispatchers.io) {
+    // Opens the port directly with no reader thread or listener: there is no Meshtastic protocol on the other end.
+    override suspend fun pokeDtr(driver: UsbSerialDriver, holdMillis: Long): Boolean = withContext(dispatchers.io) {
         val manager = usbManagerLazy.value ?: return@withContext false
         val port = driver.ports.firstOrNull() ?: return@withContext false
         val connection = manager.openDevice(driver.device) ?: return@withContext false
@@ -138,12 +155,12 @@ class UsbRepository(
         }
     }
 
-    fun refreshState() {
+    override fun refreshState() {
         processLifecycle.coroutineScope.launch(dispatchers.default) { refreshStateInternal() }
     }
 
     private suspend fun refreshStateInternal() = withContext(dispatchers.default) {
-        val devices = usbManagerLazy.value?.deviceList ?: emptyMap()
+        val devices = usbManagerLazy.value?.deviceList.orEmpty()
         _serialDevices.emit(devices)
     }
 }

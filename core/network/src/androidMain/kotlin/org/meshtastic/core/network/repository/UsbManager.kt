@@ -49,13 +49,13 @@ internal fun usbPermissionResultFlow(
         object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
                 if (ACTION_USB_PERMISSION != intent.action) return
-                val resultDevice = intent.getParcelableExtraCompat<UsbDevice>(UsbManager.EXTRA_DEVICE)
-                if (resultDevice != null && resultDevice != device) return
-
                 val granted =
-                    resultDevice != null &&
-                        intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false) &&
-                        hasPermission(device)
+                    usbPermissionOutcome(
+                        requested = device,
+                        resultDevice = intent.getParcelableExtraCompat<UsbDevice>(UsbManager.EXTRA_DEVICE),
+                        grantedExtra = { intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false) },
+                        hasPermission = { hasPermission(device) },
+                    ) ?: return
                 trySend(granted)
                 close()
             }
@@ -75,4 +75,20 @@ internal fun usbPermissionResultFlow(
     requestPermission(permissionIntent)
 
     awaitClose { context.unregisterReceiver(receiver) }
+}
+
+/**
+ * Outcome of a USB permission broadcast for [requested]: null when it answers another device's request, else whether
+ * permission is granted. A result without a device is a denial, and a broadcast grant counts only once the platform
+ * confirms it.
+ */
+internal fun <D : Any> usbPermissionOutcome(
+    requested: D,
+    resultDevice: D?,
+    grantedExtra: () -> Boolean,
+    hasPermission: () -> Boolean,
+): Boolean? = when {
+    resultDevice == null -> false
+    resultDevice != requested -> null
+    else -> grantedExtra() && hasPermission()
 }
