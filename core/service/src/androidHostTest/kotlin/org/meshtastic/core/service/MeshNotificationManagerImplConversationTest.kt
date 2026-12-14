@@ -115,7 +115,10 @@ class MeshNotificationManagerImplConversationTest {
         assertTrue(reply.allowGeneratedReplies, "Smart Reply suggestions on a watch need generated replies allowed")
         val thumbsUp = actions.single { it.kind == ActionKind.React }
         assertFalse(thumbsUp.showsUserInterface)
-        assertTrue(actions.any { it.kind == ActionKind.MarkAsRead })
+        val markAsRead = actions.single { it.kind == ActionKind.MarkAsRead }
+        // The platform builder allows generated replies unless told otherwise; only Reply states it.
+        assertTrue(markAsRead.allowGeneratedReplies)
+        assertTrue(thumbsUp.allowGeneratedReplies)
     }
 
     /**

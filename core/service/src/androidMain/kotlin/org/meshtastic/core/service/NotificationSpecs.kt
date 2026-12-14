@@ -106,7 +106,7 @@ internal data class ActionSpec(
     val requestCode: Int,
     val mutable: Boolean,
     val remoteInputLabel: String? = null,
-    val allowGeneratedReplies: Boolean = false,
+    val allowGeneratedReplies: Boolean = true,
     val showsUserInterface: Boolean = false,
 )
 
@@ -181,6 +181,8 @@ internal interface NotificationPoster {
     fun cancelAll()
 
     fun activeNotifications(): List<ActiveNotification>
+
+    fun isActive(tag: String?, id: Int): Boolean
 
     /** The platform notification for [spec], for `startForeground`. */
     fun build(spec: NotificationSpec): Notification

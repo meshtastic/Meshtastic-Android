@@ -49,12 +49,13 @@ internal class AndroidShortcutSink(private val context: Context) : ShortcutSink 
     override fun remove(ids: List<String>) = ShortcutManagerCompat.removeDynamicShortcuts(context, ids)
 
     override fun push(spec: ShortcutSpec) {
+        val icon = spec.person.avatar?.createIcon()
         val person =
             Person.Builder()
                 .setName(spec.person.name)
                 .setKey(spec.person.key)
                 .setImportant(spec.person.important)
-                .apply { spec.person.avatar?.let { setIcon(it.createIcon()) } }
+                .apply { icon?.let { setIcon(it) } }
                 .build()
         val intent =
             Intent(Intent.ACTION_VIEW, "$DEEP_LINK_BASE_URI/messages/${spec.id}".toUri()).apply {
@@ -70,7 +71,7 @@ internal class AndroidShortcutSink(private val context: Context) : ShortcutSink 
                 .setLongLived(true)
                 .setCategories(setOf(ShortcutInfo.SHORTCUT_CATEGORY_CONVERSATION))
                 .setIntent(intent)
-                .apply { spec.person.avatar?.let { setIcon(it.createIcon()) } }
+                .apply { icon?.let { setIcon(it) } }
                 .build()
         ShortcutManagerCompat.pushDynamicShortcut(context, shortcut)
     }

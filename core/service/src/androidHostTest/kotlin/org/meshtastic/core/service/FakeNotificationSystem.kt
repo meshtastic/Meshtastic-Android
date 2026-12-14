@@ -80,6 +80,8 @@ internal class FakeNotificationSystem : NotificationSystem {
         ActiveNotification(slot.tag, slot.id, spec.group, spec.groupSummary, latest, spec.title, spec.text)
     }
 
+    override fun isActive(tag: String?, id: Int) = Slot(tag, id) in _active
+
     override fun build(spec: NotificationSpec) = error("a platform notification cannot be built on the JVM")
 
     override fun notificationsEnabled() = enabled

@@ -71,7 +71,11 @@ internal class AndroidNotificationSystem(private val context: Context) : Notific
             NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(notification)
                 ?.messages
                 ?.lastOrNull()
-                ?.let { ActiveNotification.LatestMessage(it.person?.name?.toString(), it.text.toString()) }
+                ?.let { message ->
+                    val text = message.text?.toString()
+                    val sender = message.person?.name?.toString()
+                    text?.let { ActiveNotification.LatestMessage(sender, it) }
+                }
         ActiveNotification(
             tag = sbn.tag,
             id = sbn.id,
@@ -82,6 +86,9 @@ internal class AndroidNotificationSystem(private val context: Context) : Notific
             text = notification.extras.getCharSequence(Notification.EXTRA_TEXT)?.toString(),
         )
     }
+
+    override fun isActive(tag: String?, id: Int): Boolean =
+        manager.activeNotifications.any { it.tag == tag && it.id == id }
 
     override fun notificationsEnabled(): Boolean = NotificationManagerCompat.from(context).areNotificationsEnabled()
 

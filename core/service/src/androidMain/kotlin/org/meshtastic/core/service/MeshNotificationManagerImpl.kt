@@ -353,6 +353,9 @@ internal constructor(
     private var cachedServiceNotification: NotificationSpec? = null
     private var cachedLiveUpdate: LiveUpdateReading? = null
 
+    /** The platform notification built from the cached spec, so each `startForeground` reuses one `when` stamp. */
+    private var builtService: Pair<NotificationSpec, Notification>? = null
+
     /** Test seam for the wall clock the tracked node's elapsed time is measured against. */
     internal var clockSeconds: () -> Long = { nowSeconds }
     private val serviceNotificationSnapshots =
@@ -432,7 +435,12 @@ internal constructor(
      * method is used by [MeshService] for [android.app.Service.startForeground], so it must not wait for Compose
      * Multiplatform resource loading.
      */
-    fun getServiceNotification(): Notification = system.build(serviceNotificationSpec())
+    fun getServiceNotification(): Notification {
+        val spec = serviceNotificationSpec()
+        return synchronized(serviceNotificationLock) {
+            builtService?.takeIf { it.first === spec }?.second ?: system.build(spec).also { builtService = spec to it }
+        }
+    }
 
     internal fun serviceNotificationSpec(): NotificationSpec {
         ensureServiceChannel()
@@ -785,7 +793,7 @@ internal constructor(
             beforeLowBatteryPost?.invoke()
             synchronized(lowBatteryLock) {
                 if (lowBatteryEpisodes[node.num] !== episode) return
-                val showing = system.activeNotifications().any { it.tag == TAG_LOW_BATTERY && it.id == node.num }
+                val showing = system.isActive(TAG_LOW_BATTERY, node.num)
                 if (firstReading || showing) system.notify(TAG_LOW_BATTERY, node.num, notification)
                 posted = true
             }
