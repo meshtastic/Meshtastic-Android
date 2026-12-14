@@ -19,15 +19,14 @@ package org.meshtastic.core.service.worker
 import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
-import co.touchlab.kermit.Logger
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
 import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.binding
-import kotlinx.coroutines.CancellationException
 import org.meshtastic.core.service.MeshLogCleanup
+import org.meshtastic.core.service.WorkOutcome
 
 @AssistedInject
 class MeshLogCleanupWorker(
@@ -41,20 +40,13 @@ class MeshLogCleanupWorker(
     @AssistedFactory
     interface Factory : MetroWorkerFactory.WorkerInstanceFactory<MeshLogCleanupWorker>
 
-    @Suppress("TooGenericExceptionCaught")
-    override suspend fun doWork(): Result = try {
-        meshLogCleanup.runOnce()
-        Result.success()
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: Exception) {
-        logger.e(e) { "Failed to clean MeshLog entries" }
-        Result.failure()
+    override suspend fun doWork(): Result = when (meshLogCleanup.runAsWork()) {
+        WorkOutcome.Success -> Result.success()
+        WorkOutcome.Failure -> Result.failure()
+        WorkOutcome.Retry -> Result.retry()
     }
 
     companion object {
         const val WORK_NAME = "meshlog_cleanup_worker"
     }
-
-    private val logger = Logger.withTag(WORK_NAME)
 }

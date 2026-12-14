@@ -361,7 +361,13 @@ class FakeMapTileProviderPrefs : MapTileProviderPrefs {
 class FakeRadioPrefs : RadioPrefs {
     override val devAddr = MutableStateFlow<String?>(null)
 
-    override suspend fun awaitDevAddr(): String? = devAddr.value
+    /** When set, [awaitDevAddr] throws it, as a failed read of the saved radio does. */
+    var loadFailure: Throwable? = null
+
+    override suspend fun awaitDevAddr(): String? {
+        loadFailure?.let { throw it }
+        return devAddr.value
+    }
 
     override val devName = MutableStateFlow<String?>(null)
 

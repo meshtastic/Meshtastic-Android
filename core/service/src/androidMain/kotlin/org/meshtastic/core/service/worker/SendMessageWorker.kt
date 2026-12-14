@@ -25,20 +25,19 @@ import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
 import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.binding
-import kotlinx.coroutines.CancellationException
-import org.meshtastic.core.model.MessageStatus
 import org.meshtastic.core.repository.PacketRepository
-import org.meshtastic.core.repository.PersistedPacket
 import org.meshtastic.core.repository.PersistedPacketId
 import org.meshtastic.core.repository.RadioController
-import org.meshtastic.sdk.ConnectionState
+import org.meshtastic.core.service.QueuedPacketClaims
+import org.meshtastic.core.service.SendQueuedMessage
+import org.meshtastic.core.service.WorkOutcome
 
 @AssistedInject
 class SendMessageWorker(
     context: Context,
     @Assisted params: WorkerParameters,
-    private val packetRepository: PacketRepository,
-    private val radioController: RadioController,
+    packetRepository: PacketRepository,
+    radioController: RadioController,
 ) : CoroutineWorker(context, params) {
 
     @WorkerKey(SendMessageWorker::class)
@@ -47,39 +46,34 @@ class SendMessageWorker(
     interface Factory : MetroWorkerFactory.WorkerInstanceFactory<SendMessageWorker>
 
     // A failed or cancelled send rolls its claim back (NonCancellable in the repository); cancellation is rethrown.
-    @Suppress("TooGenericExceptionCaught", "SwallowedException", "ReturnCount", "SuspendFunSwallowedCancellation")
+    private val sender =
+        SendQueuedMessage(
+            object : QueuedPacketClaims {
+                override suspend fun claimQueuedPacket(id: PersistedPacketId) = packetRepository.claimQueuedPacket(id)
+
+                override suspend fun claimQueuedPacketByPacketIdIfUnique(packetId: Int) =
+                    packetRepository.claimQueuedPacketByPacketIdIfUnique(packetId)
+
+                override suspend fun rollbackEnroutePacket(id: PersistedPacketId) =
+                    packetRepository.rollbackEnroutePacket(id)
+            },
+            radioController,
+        )
+
     override suspend fun doWork(): Result {
-        val packetUuid = inputData.getLong(KEY_PACKET_UUID, 0L)
-        val myNodeNum = inputData.getInt(KEY_MY_NODE_NUM, 0)
-        val persistedId = packetUuid.takeIf { it > 0L }?.let { PersistedPacketId(myNodeNum = myNodeNum, uuid = it) }
-
         @Suppress("DEPRECATION")
-        val legacyPacketId = if (persistedId == null) inputData.getInt(KEY_PACKET_ID, 0) else 0
-        if (persistedId == null && legacyPacketId == 0) return Result.failure()
-
-        // Verify we are connected before attempting to send to avoid unnecessary Exception bubbling
-        if (radioController.connectionState.value != ConnectionState.Connected) {
-            return Result.retry()
+        val legacyPacketId = inputData.getInt(KEY_PACKET_ID, 0)
+        return when (
+            sender.run(
+                persistedUuid = inputData.getLong(KEY_PACKET_UUID, 0L),
+                myNodeNum = inputData.getInt(KEY_MY_NODE_NUM, 0),
+                legacyPacketId = legacyPacketId,
+            )
+        ) {
+            WorkOutcome.Success -> Result.success()
+            WorkOutcome.Failure -> Result.failure()
+            WorkOutcome.Retry -> Result.retry()
         }
-
-        val claimed = claimPacket(persistedId, legacyPacketId) ?: return Result.failure()
-        // The DAO returns the pre-transition packet only to the caller that atomically claimed QUEUED -> ENROUTE.
-        if (claimed.packet.status != MessageStatus.QUEUED) return Result.success()
-
-        return try {
-            radioController.sendMessage(claimed.packet)
-            Result.success()
-        } catch (e: Exception) {
-            packetRepository.rollbackEnroutePacket(claimed.id)
-            if (e is CancellationException) throw e
-            Result.retry()
-        }
-    }
-
-    private suspend fun claimPacket(id: PersistedPacketId?, legacyPacketId: Int): PersistedPacket? = if (id != null) {
-        packetRepository.claimQueuedPacket(id)
-    } else {
-        packetRepository.claimQueuedPacketByPacketIdIfUnique(legacyPacketId)
     }
 
     companion object {

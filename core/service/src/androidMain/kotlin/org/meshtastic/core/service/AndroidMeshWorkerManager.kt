@@ -27,27 +27,36 @@ import org.meshtastic.core.repository.MeshWorkerManager
 import org.meshtastic.core.repository.PersistedPacketId
 import org.meshtastic.core.service.worker.SendMessageWorker
 
+/** The unique-work request for sending one persisted message: what to enqueue, as plain data. */
+data class SendMessageWorkSpec(
+    val uniqueName: String,
+    val existingWorkPolicy: ExistingWorkPolicy,
+    val packetUuid: Long,
+    val myNodeNum: Int,
+)
+
+/** Keyed per persisted row and KEEP, so scheduling the same row twice never replaces a send that is already running. */
+fun sendMessageWorkSpec(persistedId: PersistedPacketId) = SendMessageWorkSpec(
+    uniqueName = "${SendMessageWorker.WORK_NAME_PREFIX}${persistedId.myNodeNum}_${persistedId.uuid}",
+    existingWorkPolicy = ExistingWorkPolicy.KEEP,
+    packetUuid = persistedId.uuid,
+    myNodeNum = persistedId.myNodeNum,
+)
+
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
 class AndroidMeshWorkerManager(private val workManager: WorkManager) : MeshWorkerManager {
     override fun enqueueSendMessage(persistedId: PersistedPacketId) {
+        val spec = sendMessageWorkSpec(persistedId)
         val workRequest =
             OneTimeWorkRequestBuilder<SendMessageWorker>()
                 .setInputData(
                     workDataOf(
-                        SendMessageWorker.KEY_PACKET_UUID to persistedId.uuid,
-                        SendMessageWorker.KEY_MY_NODE_NUM to persistedId.myNodeNum,
+                        SendMessageWorker.KEY_PACKET_UUID to spec.packetUuid,
+                        SendMessageWorker.KEY_MY_NODE_NUM to spec.myNodeNum,
                     ),
                 )
                 .build()
-
-        // This UUID name does not replace a persisted legacy `send_message_<packetId>` job. Both can briefly coexist
-        // after upgrade, but their transactional row claim allows only one send owner. KEEP also prevents repeated
-        // scheduling of this exact row from cancelling an active worker after it has handed the packet to the radio.
-        workManager.enqueueUniqueWork(
-            "${SendMessageWorker.WORK_NAME_PREFIX}${persistedId.myNodeNum}_${persistedId.uuid}",
-            ExistingWorkPolicy.KEEP,
-            workRequest,
-        )
+        workManager.enqueueUniqueWork(spec.uniqueName, spec.existingWorkPolicy, workRequest)
     }
 }

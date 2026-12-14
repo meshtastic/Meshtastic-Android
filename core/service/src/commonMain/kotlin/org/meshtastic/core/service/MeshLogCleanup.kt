@@ -20,6 +20,7 @@ import co.touchlab.kermit.Logger
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import org.meshtastic.core.common.util.safeCatching
 import org.meshtastic.core.repository.MeshLogPrefs
@@ -49,6 +50,18 @@ class MeshLogCleanup(private val meshLogRepository: MeshLogRepository, private v
             meshLogRepository.deleteLogsOlderThan(policy.retentionDays)
             logger.i { "Successfully cleaned old MeshLog entries" }
         }
+    }
+
+    /** [runOnce] as a scheduled job: a failure is logged and reported, cancellation still propagates. */
+    @Suppress("TooGenericExceptionCaught")
+    suspend fun runAsWork(): WorkOutcome = try {
+        runOnce()
+        WorkOutcome.Success
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        logger.e(e) { "Failed to clean MeshLog entries" }
+        WorkOutcome.Failure
     }
 
     /**

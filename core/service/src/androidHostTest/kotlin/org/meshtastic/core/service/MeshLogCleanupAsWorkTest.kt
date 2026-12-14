@@ -16,12 +16,6 @@
  */
 package org.meshtastic.core.service
 
-import android.content.Context
-import androidx.test.core.app.ApplicationProvider
-import androidx.work.ListenableWorker
-import androidx.work.WorkerFactory
-import androidx.work.WorkerParameters
-import androidx.work.testing.TestListenableWorkerBuilder
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
@@ -33,40 +27,26 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
-import org.junit.Before
-import org.junit.Test
-import org.junit.runner.RunWith
 import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.prefs.di.MeshLogDataStore
 import org.meshtastic.core.prefs.meshlog.MeshLogPrefsImpl
 import org.meshtastic.core.prefs.store.PrefsKey
 import org.meshtastic.core.prefs.store.PrefsSnapshot
-import org.meshtastic.core.service.worker.MeshLogCleanupWorker
 import org.meshtastic.core.testing.FakeMeshLogRepository
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
+import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 
-@RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
-class MeshLogCleanupWorkerTest {
-    private lateinit var context: Context
-
-    @Before
-    fun setUp() {
-        context = ApplicationProvider.getApplicationContext()
-    }
-
+class MeshLogCleanupAsWorkTest {
     @Test
     fun `persisted disabled policy never deletes after a delayed cold load`() = runTest {
         val harness = createHarness(loggingEnabled = false, retentionDays = 7, StandardTestDispatcher(testScheduler))
         runCurrent()
         val reactiveCollectors = harness.dataStore.collectionCount
 
-        val result = async { harness.worker.doWork() }
+        val result = async { harness.cleanup.runAsWork() }
         runCurrent()
 
         assertNull(harness.repository.lastDeletedOlderThan, "synthetic defaults must not drive cleanup")
@@ -76,7 +56,7 @@ class MeshLogCleanupWorkerTest {
         harness.dataStore.releaseLoad()
         runCurrent()
 
-        assertEquals(ListenableWorker.Result.success(), result.await())
+        assertEquals(WorkOutcome.Success, result.await())
         assertNull(harness.repository.lastDeletedOlderThan)
     }
 
@@ -86,7 +66,7 @@ class MeshLogCleanupWorkerTest {
         runCurrent()
         val reactiveCollectors = harness.dataStore.collectionCount
 
-        val result = async { harness.worker.doWork() }
+        val result = async { harness.cleanup.runAsWork() }
         runCurrent()
 
         assertNull(harness.repository.lastDeletedOlderThan, "synthetic defaults must not drive cleanup")
@@ -96,7 +76,7 @@ class MeshLogCleanupWorkerTest {
         harness.dataStore.releaseLoad()
         runCurrent()
 
-        assertEquals(ListenableWorker.Result.success(), result.await())
+        assertEquals(WorkOutcome.Success, result.await())
         assertNull(harness.repository.lastDeletedOlderThan)
     }
 
@@ -106,7 +86,7 @@ class MeshLogCleanupWorkerTest {
         runCurrent()
         val reactiveCollectors = harness.dataStore.collectionCount
 
-        val result = async { harness.worker.doWork() }
+        val result = async { harness.cleanup.runAsWork() }
         runCurrent()
 
         assertNull(harness.repository.lastDeletedOlderThan, "cleanup must wait for persisted policy")
@@ -116,7 +96,7 @@ class MeshLogCleanupWorkerTest {
         harness.dataStore.releaseLoad()
         runCurrent()
 
-        assertEquals(ListenableWorker.Result.success(), result.await())
+        assertEquals(WorkOutcome.Success, result.await())
         assertEquals(7, harness.repository.lastDeletedOlderThan)
     }
 
@@ -125,7 +105,7 @@ class MeshLogCleanupWorkerTest {
         val harness = createHarness(loggingEnabled = true, retentionDays = 7, StandardTestDispatcher(testScheduler))
         runCurrent()
 
-        val result = async { harness.worker.doWork() }
+        val result = async { harness.cleanup.runAsWork() }
         runCurrent()
         assertFalse(result.isCompleted)
 
@@ -143,24 +123,12 @@ class MeshLogCleanupWorkerTest {
         val meshLogPrefs =
             MeshLogPrefsImpl(dataStore, CoroutineDispatchers(io = dispatcher, main = dispatcher, default = dispatcher))
         val repository = FakeMeshLogRepository()
-        val worker =
-            TestListenableWorkerBuilder<MeshLogCleanupWorker>(context)
-                .setWorkerFactory(
-                    object : WorkerFactory() {
-                        override fun createWorker(
-                            appContext: Context,
-                            workerClassName: String,
-                            workerParameters: WorkerParameters,
-                        ): ListenableWorker =
-                            MeshLogCleanupWorker(appContext, workerParameters, MeshLogCleanup(repository, meshLogPrefs))
-                    },
-                )
-                .build()
-        return Harness(worker, repository, dataStore)
+        val cleanup = MeshLogCleanup(repository, meshLogPrefs)
+        return Harness(cleanup, repository, dataStore)
     }
 
     private data class Harness(
-        val worker: MeshLogCleanupWorker,
+        val cleanup: MeshLogCleanup,
         val repository: FakeMeshLogRepository,
         val dataStore: DelayedMeshLogDataStore,
     )
