@@ -124,6 +124,33 @@ class FakeNodeManager :
     /** Runs at the start of every [updateNodeStatusAndPersist], before the status is stored. */
     var onUpdateNodeStatusAndPersist: suspend (Int, String?) -> Unit = { _, _ -> }
 
+    /** One [handleReceivedUser] call as it arrived. */
+    data class ReceivedUser(
+        val fromNum: Int,
+        val user: User,
+        val channel: Int,
+        val manuallyVerified: Boolean,
+        val session: RadioSessionContext?,
+    )
+
+    /** Every [handleReceivedUser] call, in order. */
+    val receivedUsers = mutableListOf<ReceivedUser>()
+
+    /** Every node number passed to [updateNode], in order. */
+    val nodeUpdates = mutableListOf<Int>()
+
+    /** Every value passed to [setAllowNodeDbWrites], in order. */
+    val allowNodeDbWritesCalls = mutableListOf<Boolean>()
+
+    /** Every generation passed to [clearStaleConnectionIdentity], in order. */
+    val staleIdentityClears = mutableListOf<Long>()
+
+    /** Runs at the end of every [handleReceivedUser], after it is recorded and before the node is stored. */
+    var onHandleReceivedUser: (ReceivedUser) -> Unit = {}
+
+    /** Runs at the end of every [setAllowNodeDbWrites], after it is recorded and before the flag is stored. */
+    var onSetAllowNodeDbWrites: (Boolean) -> Unit = {}
+
     init {
         registerResetAction {
             localNodeInfo = null
@@ -145,6 +172,13 @@ class FakeNodeManager :
             onApplyTrustedIdentityMigrations = {}
             onInstallNodeInfo = {}
             onUpdateNodeStatusAndPersist = { _, _ -> }
+            receivedUsers.clear()
+            receivedPositions.clear()
+            nodeUpdates.clear()
+            allowNodeDbWritesCalls.clear()
+            staleIdentityClears.clear()
+            onHandleReceivedUser = {}
+            onSetAllowNodeDbWrites = {}
         }
     }
 
@@ -173,6 +207,8 @@ class FakeNodeManager :
     }
 
     override fun setAllowNodeDbWrites(allowed: Boolean) {
+        allowNodeDbWritesCalls += allowed
+        onSetAllowNodeDbWrites(allowed)
         allowNodeDbWrites.value = allowed
     }
 
@@ -199,6 +235,7 @@ class FakeNodeManager :
     }
 
     override fun clearStaleConnectionIdentity(activeSessionGeneration: Long) {
+        staleIdentityClears += activeSessionGeneration
         connectionIdentity.update { identity -> identity?.takeIf { it.sessionGeneration == activeSessionGeneration } }
     }
 
@@ -234,8 +271,20 @@ class FakeNodeManager :
         manuallyVerified: Boolean,
         session: RadioSessionContext?,
     ) {
+        val call = ReceivedUser(fromNum, p, channel, manuallyVerified, session)
+        receivedUsers += call
+        onHandleReceivedUser(call)
         updateNode(fromNum, channel) { it.copy(user = p, manuallyVerified = it.manuallyVerified || manuallyVerified) }
     }
+
+    data class ReceivedPosition(
+        val fromNum: Int,
+        val myNodeNum: Int,
+        val position: ProtoPosition,
+        val defaultTime: Long,
+    )
+
+    val receivedPositions = mutableListOf<ReceivedPosition>()
 
     override fun handleReceivedPosition(
         fromNum: Int,
@@ -244,10 +293,19 @@ class FakeNodeManager :
         defaultTime: Long,
         session: RadioSessionContext?,
     ) {
+        receivedPositions += ReceivedPosition(fromNum, myNodeNum, p, defaultTime)
         updateNode(fromNum) { it.copy(position = p) }
     }
 
+    /** Every [handleReceivedPaxcounter] call as the sender, paxcount and session, in call order. */
+    val receivedPaxcounters = mutableListOf<Triple<Int, Paxcount, RadioSessionContext?>>()
+
+    init {
+        registerResetAction { receivedPaxcounters.clear() }
+    }
+
     override fun handleReceivedPaxcounter(fromNum: Int, p: Paxcount, session: RadioSessionContext?) {
+        receivedPaxcounters += Triple(fromNum, p, session)
         updateNode(fromNum) { it.copy(paxcounter = p) }
     }
 
@@ -262,6 +320,7 @@ class FakeNodeManager :
     }
 
     override fun updateNode(nodeNum: Int, channel: Int, transform: (Node) -> Node) {
+        nodeUpdates += nodeNum
         nodes.update { it + (nodeNum to transform(it[nodeNum] ?: defaultNode(nodeNum, channel))) }
     }
 

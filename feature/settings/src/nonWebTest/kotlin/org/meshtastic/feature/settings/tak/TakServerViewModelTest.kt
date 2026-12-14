@@ -17,13 +17,13 @@
 package org.meshtastic.feature.settings.tak
 
 import androidx.compose.material3.SnackbarDuration
-import dev.mokkery.MockMode
-import dev.mokkery.answering.returns
-import dev.mokkery.every
-import dev.mokkery.mock
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -32,6 +32,8 @@ import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.getStringSuspend
 import org.meshtastic.core.resources.tak_server_regenerate_certs_done
 import org.meshtastic.core.resources.tak_server_regenerate_certs_failed
+import org.meshtastic.core.takserver.CoTMessage
+import org.meshtastic.core.takserver.InboundCoTMessage
 import org.meshtastic.core.takserver.TAKMeshIntegration
 import org.meshtastic.core.takserver.TAKServerManager
 import org.meshtastic.core.takserver.TakCertificateProvider
@@ -56,6 +58,25 @@ private class ScriptedTakCertificateProvider(
     override suspend fun dataPackageCredentials(): TakDataPackageCredentials? = credentials
 
     override suspend fun regenerate(): Result<Unit> = regenerateResult
+}
+
+private class IdleTakServerManager : TAKServerManager {
+    override val isSupported = false
+    override val isRunning: StateFlow<Boolean> = MutableStateFlow(false)
+    override val isStarting: StateFlow<Boolean> = MutableStateFlow(false)
+    override val connectionCount: StateFlow<Int> = MutableStateFlow(0)
+    override val rejectedConnectionCount: StateFlow<Int> = MutableStateFlow(0)
+    override val hasStartError: StateFlow<Boolean> = MutableStateFlow(false)
+    override val inboundMessages: SharedFlow<InboundCoTMessage> = MutableSharedFlow()
+    override val clientConnected: SharedFlow<Unit> = MutableSharedFlow()
+
+    override fun start(scope: CoroutineScope) = Unit
+
+    override fun stop() = Unit
+
+    override fun broadcast(cotMessage: CoTMessage) = Unit
+
+    override fun broadcastRawXml(xml: String) = Unit
 }
 
 private class CapturingSnackbarManager : SnackbarManager() {
@@ -87,27 +108,19 @@ class TakServerViewModelTest {
         Dispatchers.resetMain()
     }
 
-    private fun viewModel(certificates: TakCertificateProvider): TakServerViewModel {
-        val serverManager = mock<TAKServerManager>(MockMode.autofill)
-        every { serverManager.isRunning } returns MutableStateFlow(false)
-        every { serverManager.isStarting } returns MutableStateFlow(false)
-        every { serverManager.connectionCount } returns MutableStateFlow(0)
-        every { serverManager.rejectedConnectionCount } returns MutableStateFlow(0)
-        every { serverManager.hasStartError } returns MutableStateFlow(false)
-        return TakServerViewModel(
-            takPrefs = FakeTakPrefs(),
-            takServerManager = serverManager,
-            takCertificates = certificates,
-            snackbarManager = snackbarManager,
-            nodeRepository = FakeNodeRepository(),
-            radioConfigRepository = FakeRadioConfigRepository(),
-            testHarness =
-            TakMeshTestHarness(
-                FakeBuildConfigProvider(),
-                lazy<TAKMeshIntegration> { error("mesh self-test unused") },
-            ),
-        )
-    }
+    private fun viewModel(certificates: TakCertificateProvider): TakServerViewModel = TakServerViewModel(
+        takPrefs = FakeTakPrefs(),
+        takServerManager = IdleTakServerManager(),
+        takCertificates = certificates,
+        snackbarManager = snackbarManager,
+        nodeRepository = FakeNodeRepository(),
+        radioConfigRepository = FakeRadioConfigRepository(),
+        testHarness =
+        TakMeshTestHarness(
+            FakeBuildConfigProvider(),
+            lazy<TAKMeshIntegration> { error("mesh self-test unused") },
+        ),
+    )
 
     @Test
     fun `failed regeneration shows the failure snackbar and not the done one`() = runTest {

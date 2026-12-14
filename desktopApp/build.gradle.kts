@@ -45,15 +45,13 @@ plugins {
     // below already pins (vendor JETBRAINS; foojay lists no JBR 25, so CI installs it with setup-java).
     // Version-less because the Compose Multiplatform plugin already carries hot-reload on the
     // build classpath; requesting a version fails resolution ("already on the classpath with an
-    // unknown version"), the same reason Mokkery is applied bare below.
+    // unknown version").
     id("org.jetbrains.compose.hot-reload")
     alias(libs.plugins.meshtastic.detekt)
     alias(libs.plugins.meshtastic.spotless)
     alias(libs.plugins.meshtastic.metro)
     alias(libs.plugins.meshtastic.kover)
     alias(libs.plugins.meshtastic.aboutlibraries)
-    // Version-less because Mokkery is embedded in the convention-plugin classpath.
-    id("dev.mokkery")
 }
 
 configureGraphTasks()

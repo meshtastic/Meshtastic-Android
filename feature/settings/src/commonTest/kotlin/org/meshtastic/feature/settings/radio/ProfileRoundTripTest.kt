@@ -16,17 +16,10 @@
  */
 package org.meshtastic.feature.settings.radio
 
-import dev.mokkery.MockMode
-import dev.mokkery.answering.returns
-import dev.mokkery.every
-import dev.mokkery.matcher.any
-import dev.mokkery.mock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -35,30 +28,27 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.meshtastic.core.common.state.HiddenFeaturesUnlock
 import org.meshtastic.core.common.util.CommonUri
-import org.meshtastic.core.domain.usecase.settings.AdminActionsUseCase
 import org.meshtastic.core.domain.usecase.settings.ExportProfileUseCase
 import org.meshtastic.core.domain.usecase.settings.ImportProfileUseCase
-import org.meshtastic.core.domain.usecase.settings.ImportSecurityConfigUseCase
-import org.meshtastic.core.domain.usecase.settings.InstallProfileUseCase
-import org.meshtastic.core.repository.AdminController
-import org.meshtastic.core.repository.AnalyticsPrefs
-import org.meshtastic.core.repository.DeviceHardwareRepository
-import org.meshtastic.core.repository.HomoglyphPrefs
-import org.meshtastic.core.repository.LocationRepository
-import org.meshtastic.core.repository.LocationService
-import org.meshtastic.core.repository.MapConsentPrefs
 import org.meshtastic.core.repository.MeshBeaconRepository
-import org.meshtastic.core.repository.MqttManager
-import org.meshtastic.core.repository.NodeManager
 import org.meshtastic.core.repository.NodeRestartTracker
-import org.meshtastic.core.repository.SecurityKeyBackupStore
+import org.meshtastic.core.testing.FakeAdminController
+import org.meshtastic.core.testing.FakeAnalyticsPrefs
+import org.meshtastic.core.testing.FakeDeviceHardwareRepository
 import org.meshtastic.core.testing.FakeFileService
+import org.meshtastic.core.testing.FakeHomoglyphPrefs
+import org.meshtastic.core.testing.FakeLocationRepository
+import org.meshtastic.core.testing.FakeLocationService
 import org.meshtastic.core.testing.FakeLockdownCoordinator
+import org.meshtastic.core.testing.FakeMapConsentPrefs
 import org.meshtastic.core.testing.FakeMeshBeaconPrefs
+import org.meshtastic.core.testing.FakeMqttManager
+import org.meshtastic.core.testing.FakeNodeManager
 import org.meshtastic.core.testing.FakeNodeRepository
+import org.meshtastic.core.testing.FakePlatformAnalytics
 import org.meshtastic.core.testing.FakeRadioConfigRepository
+import org.meshtastic.core.testing.FakeSecurityKeyBackupStore
 import org.meshtastic.core.testing.FakeServiceRepository
-import org.meshtastic.core.ui.util.SnackbarManager
 import org.meshtastic.proto.Config
 import org.meshtastic.proto.DeviceProfile
 import org.meshtastic.proto.LocalConfig
@@ -80,21 +70,21 @@ class ProfileRoundTripTest {
     private val radioConfigRepository = FakeRadioConfigRepository()
     private val serviceRepository = FakeServiceRepository().apply { setConnectionState(ConnectionState.Connected) }
     private val nodeRepository = FakeNodeRepository()
-    private val locationRepository: LocationRepository = mock(MockMode.autofill)
-    private val mapConsentPrefs: MapConsentPrefs = mock(MockMode.autofill)
-    private val analyticsPrefs: AnalyticsPrefs = mock(MockMode.autofill)
-    private val homoglyphEncodingPrefs: HomoglyphPrefs = mock(MockMode.autofill)
-    private val importSecurityConfigUseCase: ImportSecurityConfigUseCase = mock(MockMode.autofill)
-    private val securityKeyBackupStore: SecurityKeyBackupStore = mock(MockMode.autofill)
-    private val snackbarManager: SnackbarManager = mock(MockMode.autofill)
-    private val deviceHardwareRepository: DeviceHardwareRepository = mock(MockMode.autofill)
+    private val locationRepository = FakeLocationRepository()
+    private val mapConsentPrefs = FakeMapConsentPrefs()
+    private val analyticsPrefs = FakeAnalyticsPrefs()
+    private val homoglyphEncodingPrefs = FakeHomoglyphPrefs()
+    private val importSecurityConfigUseCase = FakeImportSecurityConfigUseCase()
+    private val securityKeyBackupStore = FakeSecurityKeyBackupStore()
+    private val snackbarManager = RecordingSnackbarManager()
+    private val deviceHardwareRepository = FakeDeviceHardwareRepository()
     private val nodeRestartTracker = NodeRestartTracker(CoroutineScope(SupervisorJob()))
-    private val installProfileUseCase: InstallProfileUseCase = mock(MockMode.autofill)
-    private val adminController: AdminController = mock(MockMode.autofill)
-    private val adminActionsUseCase: AdminActionsUseCase = mock(MockMode.autofill)
-    private val locationService: LocationService = mock(MockMode.autofill)
-    private val mqttManager: MqttManager = mock(MockMode.autofill)
-    private val nodeManager: NodeManager = mock(MockMode.autofill)
+    private val installProfileUseCase = FakeInstallProfileUseCase()
+    private val adminController = FakeAdminController()
+    private val adminActionsUseCase = FakeAdminActionsUseCase()
+    private val locationService = FakeLocationService()
+    private val mqttManager = FakeMqttManager()
+    private val nodeManager = FakeNodeManager()
     private val meshBeaconRepository = MeshBeaconRepository(FakeMeshBeaconPrefs(), CoroutineScope(SupervisorJob()))
     private lateinit var fileService: FakeFileService
     private lateinit var viewModel: RadioConfigViewModel
@@ -104,13 +94,7 @@ class ProfileRoundTripTest {
         Dispatchers.setMain(testDispatcher)
         fileService = FakeFileService()
 
-        every { nodeManager.connectionIdentity } returns MutableStateFlow(null)
-        every { analyticsPrefs.analyticsAllowed } returns MutableStateFlow(false)
-        every { homoglyphEncodingPrefs.homoglyphEncodingEnabled } returns MutableStateFlow(false)
-
-        every { deviceHardwareRepository.observeDeviceHardware(any(), any()) } returns flowOf(null)
-        every { mqttManager.mqttConnectionState } returns
-            MutableStateFlow(org.meshtastic.core.model.MqttConnectionState.Inactive)
+        analyticsPrefs.analyticsAllowed.value = false
 
         viewModel =
             RadioConfigViewModel(
@@ -133,7 +117,7 @@ class ProfileRoundTripTest {
                 fileService = fileService,
                 mqttManager = mqttManager,
                 lockdownCoordinator = FakeLockdownCoordinator(),
-                analytics = mock(MockMode.autofill),
+                analytics = FakePlatformAnalytics(),
                 securityKeyBackupStore = securityKeyBackupStore,
                 snackbarManager = snackbarManager,
                 nodeRestartTracker = nodeRestartTracker,

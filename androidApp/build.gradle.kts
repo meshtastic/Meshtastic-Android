@@ -42,9 +42,6 @@ plugins {
     alias(libs.plugins.meshtastic.android.secrets)
     alias(libs.plugins.androidx.baselineprofile)
     alias(libs.plugins.meshtastic.aboutlibraries)
-    // Version-less on purpose: mokkery is embedded in the convention-plugin jar (build-logic
-    // `implementation`), so a versioned alias(libs.plugins.mokkery) request is rejected by Gradle.
-    id("dev.mokkery")
     alias(libs.plugins.devtools.ksp)
 }
 

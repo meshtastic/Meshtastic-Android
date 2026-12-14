@@ -170,4 +170,4 @@ Key dependencies in `gradle/libs.versions.toml`:
 | Markdown | multiplatform-markdown-renderer |
 | BLE | Kable |
 | Serial | usb-serial-for-android (Android), jSerialComm (Desktop) |
-| Testing | kotlin-test, Kotest, Mokkery, Turbine, Compose Multiplatform UI test |
+| Testing | kotlin-test, Kotest, Turbine, Compose Multiplatform UI test |

@@ -16,33 +16,28 @@
  */
 package org.meshtastic.feature.settings.radio
 
-import dev.mokkery.answering.calls
-import dev.mokkery.answering.returns
-import dev.mokkery.every
-import dev.mokkery.everySuspend
-import dev.mokkery.matcher.any
-import dev.mokkery.verify
-import dev.mokkery.verify.VerifyMode.Companion.exactly
-import dev.mokkery.verifySuspend
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import org.meshtastic.core.model.MqttProbeStatus
+import org.meshtastic.core.repository.AdminController
+import org.meshtastic.core.testing.FakeMqttManager
 import org.meshtastic.proto.LocalModuleConfig
 import org.meshtastic.proto.ModuleConfig
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class RadioConfigViewModelMqttTest : RadioConfigViewModelTestBase() {
     @Test
     fun `probeMqttConnection updates status for success`() = runTest {
-        everySuspend { mqttManager.probe("mqtt.example.com", true, "user", "pass") }
-            .calls {
-                delay(1)
-                MqttProbeStatus.Success(serverInfo = "client=test")
-            }
+        mqttManager.onProbe = {
+            delay(1)
+            MqttProbeStatus.Success(serverInfo = "client=test")
+        }
 
         viewModel.probeMqttConnection("mqtt.example.com", true, "user", "pass")
 
@@ -52,41 +47,38 @@ class RadioConfigViewModelMqttTest : RadioConfigViewModelTestBase() {
         runCurrent()
 
         assertEquals(MqttProbeStatus.Success(serverInfo = "client=test"), viewModel.mqttProbeStatus.value)
-        verifySuspend { mqttManager.probe("mqtt.example.com", true, "user", "pass") }
+        assertContains(mqttManager.probes, FakeMqttManager.Probe("mqtt.example.com", true, "user", "pass"))
     }
 
     @Test
     fun `probeMqttConnection updates status for timeout`() = runTest {
-        everySuspend { mqttManager.probe("mqtt.example.com", false, null, null) } returns MqttProbeStatus.Timeout(5_000)
+        mqttManager.probeStatus = MqttProbeStatus.Timeout(5_000)
 
         viewModel.probeMqttConnection("mqtt.example.com", false, null, null)
         runCurrent()
 
         assertEquals(MqttProbeStatus.Timeout(5_000), viewModel.mqttProbeStatus.value)
-        verifySuspend { mqttManager.probe("mqtt.example.com", false, null, null) }
+        assertContains(mqttManager.probes, FakeMqttManager.Probe("mqtt.example.com", false, null, null))
     }
 
     @Test
     fun `probeMqttConnection converts thrown exception to other status`() = runTest {
-        everySuspend { mqttManager.probe("mqtt.example.com", true, null, null) }
-            .calls { throw IllegalStateException("boom") }
+        mqttManager.onProbe = { throw IllegalStateException("boom") }
 
         viewModel.probeMqttConnection("mqtt.example.com", true, null, null)
         runCurrent()
 
         assertEquals(MqttProbeStatus.Other(message = "boom"), viewModel.mqttProbeStatus.value)
-        verifySuspend { mqttManager.probe("mqtt.example.com", true, null, null) }
+        assertContains(mqttManager.probes, FakeMqttManager.Probe("mqtt.example.com", true, null, null))
     }
 
     @Test
     fun `setMqttProxyActive false stops the proxy without touching device config`() = runTest {
-        every { mqttManager.stop() } returns Unit
-
         viewModel.setMqttProxyActive(false)
 
-        verify { mqttManager.stop() }
+        assertTrue(mqttManager.stopCount > 0)
         // Phone-local cut must not issue any device config read/write.
-        verifySuspend(exactly(0)) { adminController.setModuleConfig(any(), any()) }
+        assertEquals(0, adminController.callsTo(AdminController::setModuleConfig).size)
     }
 
     @Test
@@ -104,36 +96,33 @@ class RadioConfigViewModelMqttTest : RadioConfigViewModelTestBase() {
                 }
                 .build(),
         )
-        every { mqttManager.startProxy(any(), any()) } returns Unit
         viewModel = createViewModel()
         runCurrent()
 
         viewModel.setMqttProxyActive(true)
 
-        verify { mqttManager.startProxy(true, true) }
-        verifySuspend(exactly(0)) { adminController.setModuleConfig(any(), any()) }
+        assertContains(mqttManager.proxyStarts, FakeMqttManager.ProxyStart(true, true))
+        assertEquals(0, adminController.callsTo(AdminController::setModuleConfig).size)
     }
 
     @Test
     fun `setMqttProxyActive true is a no-op start when device MQTT is disabled`() = runTest {
         radioConfigRepository.setLocalModuleConfigDirect(LocalModuleConfig.Builder().build())
-        every { mqttManager.startProxy(any(), any()) } returns Unit
         viewModel = createViewModel()
         runCurrent()
 
         viewModel.setMqttProxyActive(true)
 
         // The manager is still asked to start, but with both flags false it does nothing (its own guard).
-        verify { mqttManager.startProxy(false, false) }
+        assertContains(mqttManager.proxyStarts, FakeMqttManager.ProxyStart(false, false))
     }
 
     @Test
     fun `clearMqttProbeStatus resets probe state`() = runTest {
-        everySuspend { mqttManager.probe("mqtt.example.com", false, null, null) }
-            .calls {
-                delay(1)
-                MqttProbeStatus.Success(serverInfo = "client=test")
-            }
+        mqttManager.onProbe = {
+            delay(1)
+            MqttProbeStatus.Success(serverInfo = "client=test")
+        }
 
         viewModel.probeMqttConnection("mqtt.example.com", false, null, null)
         assertEquals(MqttProbeStatus.Probing, viewModel.mqttProbeStatus.value)

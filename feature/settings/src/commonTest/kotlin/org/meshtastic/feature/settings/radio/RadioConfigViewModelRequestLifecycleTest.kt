@@ -16,12 +16,6 @@
  */
 package org.meshtastic.feature.settings.radio
 
-import dev.mokkery.answering.calls
-import dev.mokkery.answering.returns
-import dev.mokkery.answering.throws
-import dev.mokkery.everySuspend
-import dev.mokkery.matcher.any
-import dev.mokkery.verifySuspend
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -30,6 +24,7 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.getStringResFrom
+import org.meshtastic.core.repository.AdminController
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.UiText
 import org.meshtastic.core.resources.not_connected
@@ -43,6 +38,7 @@ import org.meshtastic.proto.Routing
 import org.meshtastic.proto.User
 import org.meshtastic.sdk.AdminResult
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -53,7 +49,6 @@ class RadioConfigViewModelRequestLifecycleTest : RadioConfigViewModelTestBase() 
     fun `setRingtone retires the pending route read without stranding loading`() = runTest {
         val localNode = Node(num = 100, user = User.Builder().also { wb -> wb.id = "!100" }.build())
         val remoteNode = Node(num = 456, user = User.Builder().also { wb -> wb.id = "!456" }.build())
-        everySuspend { adminController.setRingtone(any(), any()) } returns Unit
         nodeRepository.setNodes(listOf(localNode, remoteNode))
         nodeRepository.setMyNodeInfo(myNodeInfo(myNodeNum = 100))
         viewModel = createViewModel(destNum = 456)
@@ -70,7 +65,6 @@ class RadioConfigViewModelRequestLifecycleTest : RadioConfigViewModelTestBase() 
     fun `setCannedMessages retires the pending route read without stranding loading`() = runTest {
         val localNode = Node(num = 100, user = User.Builder().also { wb -> wb.id = "!100" }.build())
         val remoteNode = Node(num = 456, user = User.Builder().also { wb -> wb.id = "!456" }.build())
-        everySuspend { adminController.setCannedMessages(any(), any()) } returns Unit
         nodeRepository.setNodes(listOf(localNode, remoteNode))
         nodeRepository.setMyNodeInfo(myNodeInfo(myNodeNum = 100))
         viewModel = createViewModel(destNum = 456)
@@ -90,12 +84,15 @@ class RadioConfigViewModelRequestLifecycleTest : RadioConfigViewModelTestBase() 
         val node = Node(num = 123, user = User.Builder().also { wb -> wb.id = "!123" }.build())
         nodeRepository.setNodes(listOf(node))
         val channelReply = CompletableDeferred<AdminResult<Channel>>()
-        everySuspend { adminController.getChannel(any(), any()) } calls { channelReply.await() }
+        adminController.onGetChannel = { _, _ -> channelReply.await() }
         viewModel = createViewModel()
 
         viewModel.setResponseStateLoading(ConfigRoute.CHANNELS)
         runCurrent()
-        verifySuspend { adminController.getConfig(123, AdminMessage.ConfigType.LORA_CONFIG.value) }
+        assertContains(
+            adminController.callsTo(AdminController::getConfig),
+            listOf(123, AdminMessage.ConfigType.LORA_CONFIG.value),
+        )
 
         val failure = UiText.Resource(getStringResFrom(Routing.Error.MAX_RETRANSMIT.value))
         channelReply.complete(AdminResult.Failed(Routing.Error.MAX_RETRANSMIT))
@@ -122,8 +119,8 @@ class RadioConfigViewModelRequestLifecycleTest : RadioConfigViewModelTestBase() 
                 .build()
         val saveReply = CompletableDeferred<AdminResult<Unit>>()
         val readReply = CompletableDeferred<AdminResult<Config>>()
-        everySuspend { adminController.setConfig(any(), any()) } calls { saveReply.await() }
-        everySuspend { adminController.getConfig(any(), any()) } calls { readReply.await() }
+        adminController.onSetConfig = { _, _ -> saveReply.await() }
+        adminController.onGetConfig = { _, _ -> readReply.await() }
         nodeRepository.setNodes(listOf(localNode, remoteNode))
         nodeRepository.setMyNodeInfo(myNodeInfo(myNodeNum = 100))
         viewModel = createViewModel(destNum = 456)
@@ -140,7 +137,7 @@ class RadioConfigViewModelRequestLifecycleTest : RadioConfigViewModelTestBase() 
         advanceTimeBy(31_000)
         runCurrent()
 
-        everySuspend { adminController.setConfig(any(), any()) } returns AdminResult.Success(Unit)
+        adminController.onSetConfig = { _, _ -> AdminResult.Success(Unit) }
         viewModel.setConfig(config)
         runCurrent()
 
@@ -152,12 +149,12 @@ class RadioConfigViewModelRequestLifecycleTest : RadioConfigViewModelTestBase() 
         val node = Node(num = 123, user = User.Builder().also { wb -> wb.id = "!123" }.build())
         nodeRepository.setNodes(listOf(node))
         val ownerReply = CompletableDeferred<AdminResult<User>>()
-        everySuspend { adminController.getOwner(any()) } calls { ownerReply.await() }
+        adminController.onGetOwner = { ownerReply.await() }
 
         viewModel = createViewModel()
         viewModel.setResponseStateLoading(ConfigRoute.USER)
         runCurrent()
-        verifySuspend { adminController.getOwner(123) }
+        assertContains(adminController.callsTo(AdminController::getOwner), listOf(123))
 
         val failure = UiText.Resource(getStringResFrom(Routing.Error.MAX_RETRANSMIT.value))
         ownerReply.complete(AdminResult.Failed(Routing.Error.MAX_RETRANSMIT))
@@ -183,10 +180,9 @@ class RadioConfigViewModelRequestLifecycleTest : RadioConfigViewModelTestBase() 
                 }
                 .build()
 
-        everySuspend { adminController.getConfig(any(), any()) } calls
-            {
-                CompletableDeferred<AdminResult<Config>>().also { reply -> readReplies += reply }.await()
-            }
+        adminController.onGetConfig = { _, _ ->
+            CompletableDeferred<AdminResult<Config>>().also { reply -> readReplies += reply }.await()
+        }
         nodeRepository.setNodes(listOf(localNode, remoteNode))
         nodeRepository.setMyNodeInfo(myNodeInfo(myNodeNum = 100))
         viewModel = createViewModel(destNum = 456)
@@ -228,7 +224,7 @@ class RadioConfigViewModelRequestLifecycleTest : RadioConfigViewModelTestBase() 
                 .build()
         val readReply = CompletableDeferred<AdminResult<Config>>()
 
-        everySuspend { adminController.getConfig(any(), any()) } calls { readReply.await() }
+        adminController.onGetConfig = { _, _ -> readReply.await() }
         nodeRepository.setNodes(listOf(localNode, remoteNode))
         nodeRepository.setMyNodeInfo(myNodeInfo(myNodeNum = 100))
         viewModel = createViewModel(destNum = 456)
@@ -255,7 +251,7 @@ class RadioConfigViewModelRequestLifecycleTest : RadioConfigViewModelTestBase() 
         val maxRetransmit = UiText.Resource(getStringResFrom(Routing.Error.MAX_RETRANSMIT.value))
         val readReply = CompletableDeferred<AdminResult<Config>>()
 
-        everySuspend { adminController.getConfig(any(), any()) } calls { readReply.await() }
+        adminController.onGetConfig = { _, _ -> readReply.await() }
         nodeRepository.setNodes(listOf(localNode, remoteNode))
         nodeRepository.setMyNodeInfo(myNodeInfo(myNodeNum = 100))
         viewModel = createViewModel(destNum = 456)
@@ -279,10 +275,9 @@ class RadioConfigViewModelRequestLifecycleTest : RadioConfigViewModelTestBase() 
         val remoteNode = Node(num = 456, user = User.Builder().also { wb -> wb.id = "!456" }.build())
         val readReplies = mutableListOf<CompletableDeferred<AdminResult<Config>>>()
 
-        everySuspend { adminController.getConfig(any(), any()) } calls
-            {
-                CompletableDeferred<AdminResult<Config>>().also { reply -> readReplies += reply }.await()
-            }
+        adminController.onGetConfig = { _, _ ->
+            CompletableDeferred<AdminResult<Config>>().also { reply -> readReplies += reply }.await()
+        }
         nodeRepository.setNodes(listOf(localNode, remoteNode))
         nodeRepository.setMyNodeInfo(myNodeInfo(myNodeNum = 100))
         viewModel = createViewModel(destNum = 456)
@@ -307,10 +302,9 @@ class RadioConfigViewModelRequestLifecycleTest : RadioConfigViewModelTestBase() 
         val remoteNode = Node(num = 456, user = User.Builder().also { wb -> wb.id = "!456" }.build())
         val readReplies = mutableListOf<CompletableDeferred<AdminResult<Config>>>()
 
-        everySuspend { adminController.getConfig(any(), any()) } calls
-            {
-                CompletableDeferred<AdminResult<Config>>().also { reply -> readReplies += reply }.await()
-            }
+        adminController.onGetConfig = { _, _ ->
+            CompletableDeferred<AdminResult<Config>>().also { reply -> readReplies += reply }.await()
+        }
         nodeRepository.setNodes(listOf(localNode, remoteNode))
         nodeRepository.setMyNodeInfo(myNodeInfo(myNodeNum = 100))
         viewModel = createViewModel(destNum = 456)
@@ -350,7 +344,7 @@ class RadioConfigViewModelRequestLifecycleTest : RadioConfigViewModelTestBase() 
                 .build()
         val ownerReply = CompletableDeferred<AdminResult<User>>()
 
-        everySuspend { adminController.getOwner(any()) } calls { ownerReply.await() }
+        adminController.onGetOwner = { ownerReply.await() }
         nodeRepository.setNodes(listOf(localNode, remoteNode))
         nodeRepository.setMyNodeInfo(myNodeInfo(myNodeNum = 100))
         viewModel = createViewModel(destNum = 456)
@@ -389,11 +383,10 @@ class RadioConfigViewModelRequestLifecycleTest : RadioConfigViewModelTestBase() 
         val readReplies = mutableListOf<CompletableDeferred<AdminResult<Config>>>()
         val saveReply = CompletableDeferred<AdminResult<Unit>>()
 
-        everySuspend { adminController.getConfig(any(), any()) } calls
-            {
-                CompletableDeferred<AdminResult<Config>>().also { reply -> readReplies += reply }.await()
-            }
-        everySuspend { adminController.setConfig(any(), any()) } calls { saveReply.await() }
+        adminController.onGetConfig = { _, _ ->
+            CompletableDeferred<AdminResult<Config>>().also { reply -> readReplies += reply }.await()
+        }
+        adminController.onSetConfig = { _, _ -> saveReply.await() }
         nodeRepository.setNodes(listOf(localNode, remoteNode))
         nodeRepository.setMyNodeInfo(myNodeInfo(myNodeNum = 100))
         viewModel = createViewModel(destNum = 456)
@@ -439,8 +432,7 @@ class RadioConfigViewModelRequestLifecycleTest : RadioConfigViewModelTestBase() 
                 }
                 .build()
 
-        everySuspend { adminController.setConfig(any(), any()) } returns
-            AdminResult.Failed(Routing.Error.MAX_RETRANSMIT)
+        adminController.onSetConfig = { _, _ -> AdminResult.Failed(Routing.Error.MAX_RETRANSMIT) }
         nodeRepository.setNodes(listOf(localNode, remoteNode))
         nodeRepository.setMyNodeInfo(myNodeInfo(myNodeNum = 100))
         viewModel = createViewModel(destNum = 456)
@@ -460,7 +452,7 @@ class RadioConfigViewModelRequestLifecycleTest : RadioConfigViewModelTestBase() 
         val node = Node(num = 123, user = User.Builder().also { wb -> wb.id = "!123" }.build())
         nodeRepository.setNodes(listOf(node))
         nodeRepository.setMyNodeInfo(myNodeInfo(myNodeNum = 123))
-        everySuspend { adminController.getConfig(any(), any()) } returns AdminResult.NodeUnreachable
+        adminController.onGetConfig = { _, _ -> AdminResult.NodeUnreachable }
         viewModel = createViewModel()
         runCurrent()
 
@@ -479,7 +471,7 @@ class RadioConfigViewModelRequestLifecycleTest : RadioConfigViewModelTestBase() 
         val node = Node(num = 123, user = User.Builder().also { wb -> wb.id = "!123" }.build())
         nodeRepository.setNodes(listOf(node))
         nodeRepository.setMyNodeInfo(myNodeInfo(myNodeNum = 123))
-        everySuspend { adminController.getConfig(any(), any()) } throws IllegalStateException("radio gone")
+        adminController.onGetConfig = { _, _ -> throw IllegalStateException("radio gone") }
         viewModel = createViewModel()
         runCurrent()
 
@@ -499,7 +491,7 @@ class RadioConfigViewModelRequestLifecycleTest : RadioConfigViewModelTestBase() 
         nodeRepository.setMyNodeInfo(myNodeInfo(myNodeNum = 123))
         val owner = User.Builder().also { wb -> wb.long_name = "Late" }.build()
         val ownerReply = CompletableDeferred<AdminResult<User>>()
-        everySuspend { adminController.getOwner(any()) } calls { ownerReply.await() }
+        adminController.onGetOwner = { ownerReply.await() }
         viewModel = createViewModel()
         runCurrent()
 
@@ -526,7 +518,7 @@ class RadioConfigViewModelRequestLifecycleTest : RadioConfigViewModelTestBase() 
         nodeRepository.setMyNodeInfo(myNodeInfo(myNodeNum = 100))
         val owner = User.Builder().also { wb -> wb.long_name = "Late" }.build()
         val ownerReply = CompletableDeferred<AdminResult<User>>()
-        everySuspend { adminController.getOwner(any()) } calls { ownerReply.await() }
+        adminController.onGetOwner = { ownerReply.await() }
         viewModel = createViewModel(destNum = 456)
         runCurrent()
 
@@ -549,10 +541,7 @@ class RadioConfigViewModelRequestLifecycleTest : RadioConfigViewModelTestBase() 
         nodeRepository.setMyNodeInfo(myNodeInfo(myNodeNum = 123))
         val saveReply = CompletableDeferred<AdminResult<Unit>>()
         var saveFinished = false
-        everySuspend { adminController.setOwner(any(), any()) } calls
-            {
-                saveReply.await().also { saveFinished = true }
-            }
+        adminController.onSetOwner = { _, _ -> saveReply.await().also { saveFinished = true } }
         viewModel = createViewModel()
         runCurrent()
 
@@ -575,7 +564,7 @@ class RadioConfigViewModelRequestLifecycleTest : RadioConfigViewModelTestBase() 
 
         viewModel.setResponseStateLoading(ConfigRoute.USER)
         runCurrent()
-        verifySuspend { adminController.getOwner(123) }
+        assertContains(adminController.callsTo(AdminController::getOwner), listOf(123))
 
         // state should be loading
         assertTrue(viewModel.radioConfigState.value.responseState is ResponseState.Loading)
@@ -593,7 +582,7 @@ class RadioConfigViewModelRequestLifecycleTest : RadioConfigViewModelTestBase() 
     fun `a request whose call is cancelled from outside still times out`() = runTest {
         val node = Node(num = 123, user = User.Builder().also { wb -> wb.id = "!123" }.build())
         nodeRepository.setNodes(listOf(node))
-        everySuspend { adminController.getOwner(any()) } calls { throw CancellationException("session gone") }
+        adminController.onGetOwner = { throw CancellationException("session gone") }
         viewModel = createViewModel()
 
         viewModel.setResponseStateLoading(ConfigRoute.USER)
@@ -613,14 +602,13 @@ class RadioConfigViewModelRequestLifecycleTest : RadioConfigViewModelTestBase() 
         nodeRepository.setNodes(listOf(node))
         nodeRepository.setMyNodeInfo(myNodeInfo(myNodeNum = 123))
         var readCancelled = false
-        everySuspend { adminController.getOwner(any()) } calls
-            {
-                try {
-                    awaitCancellation()
-                } finally {
-                    readCancelled = true
-                }
+        adminController.onGetOwner = {
+            try {
+                awaitCancellation()
+            } finally {
+                readCancelled = true
             }
+        }
         viewModel = createViewModel()
 
         viewModel.setResponseStateLoading(ConfigRoute.USER)
@@ -643,14 +631,13 @@ class RadioConfigViewModelRequestLifecycleTest : RadioConfigViewModelTestBase() 
                 metadata = DeviceMetadata.Builder().also { wb -> wb.firmware_version = "2.7.19" }.build(),
             )
         var readCancelled = false
-        everySuspend { adminController.getOwner(any()) } calls
-            {
-                try {
-                    awaitCancellation()
-                } finally {
-                    readCancelled = true
-                }
+        adminController.onGetOwner = {
+            try {
+                awaitCancellation()
+            } finally {
+                readCancelled = true
             }
+        }
         nodeRepository.setNodes(listOf(localNode, remoteNode))
         nodeRepository.setMyNodeInfo(myNodeInfo(myNodeNum = 100))
         viewModel = createViewModel(destNum = 456)
@@ -671,24 +658,23 @@ class RadioConfigViewModelRequestLifecycleTest : RadioConfigViewModelTestBase() 
     @Test
     fun `leaving channels mid-list cancels the next channel read`() = runTest {
         remoteViewModel()
-        everySuspend { adminController.getConfig(any(), any()) } calls { awaitCancellation() }
+        adminController.onGetConfig = { _, _ -> awaitCancellation() }
         var channelCalls = 0
         var nextChannelCancelled = false
         // Answered after loadConfigRoute returns, as a radio's reply is.
         val firstChannel = CompletableDeferred<AdminResult<Channel>>()
-        everySuspend { adminController.getChannel(any(), any()) } calls
-            {
-                if (channelCalls++ == 0) {
-                    firstChannel.await()
-                } else {
-                    try {
-                        awaitCancellation()
-                    } catch (e: CancellationException) {
-                        nextChannelCancelled = true
-                        throw e
-                    }
+        adminController.onGetChannel = { _, _ ->
+            if (channelCalls++ == 0) {
+                firstChannel.await()
+            } else {
+                try {
+                    awaitCancellation()
+                } catch (e: CancellationException) {
+                    nextChannelCancelled = true
+                    throw e
                 }
             }
+        }
 
         val reads = viewModel.loadConfigRoute(ConfigRoute.CHANNELS)
         runCurrent()
@@ -726,7 +712,7 @@ class RadioConfigViewModelRequestLifecycleTest : RadioConfigViewModelTestBase() 
     @Test
     fun `leaving a config route with an unanswered read resets to empty and stays empty past the timeout`() = runTest {
         remoteViewModel()
-        everySuspend { adminController.getConfig(any(), any()) } calls { awaitCancellation() }
+        adminController.onGetConfig = { _, _ -> awaitCancellation() }
 
         val reads = viewModel.loadConfigRoute(ConfigRoute.LORA)
         runCurrent()
@@ -747,16 +733,15 @@ class RadioConfigViewModelRequestLifecycleTest : RadioConfigViewModelTestBase() 
         val replies = listOf(CompletableDeferred<AdminResult<Config>>(), CompletableDeferred<AdminResult<Config>>())
         val cancelledCalls = mutableListOf<Int>()
         var issued = 0
-        everySuspend { adminController.getConfig(any(), any()) } calls
-            {
-                val call = issued++
-                try {
-                    replies[call].await()
-                } catch (e: CancellationException) {
-                    cancelledCalls += call
-                    throw e
-                }
+        adminController.onGetConfig = { _, _ ->
+            val call = issued++
+            try {
+                replies[call].await()
+            } catch (e: CancellationException) {
+                cancelledCalls += call
+                throw e
             }
+        }
 
         val first = viewModel.loadConfigRoute(ConfigRoute.DEVICE)
         runCurrent()
@@ -782,10 +767,9 @@ class RadioConfigViewModelRequestLifecycleTest : RadioConfigViewModelTestBase() 
     fun `leaving a superseded route entry keeps the re-opened entry's error`() = runTest {
         remoteViewModel()
         var calls = 0
-        everySuspend { adminController.getConfig(any(), any()) } calls
-            {
-                if (calls++ == 0) awaitCancellation() else AdminResult.Failed(Routing.Error.MAX_RETRANSMIT)
-            }
+        adminController.onGetConfig = { _, _ ->
+            if (calls++ == 0) awaitCancellation() else AdminResult.Failed(Routing.Error.MAX_RETRANSMIT)
+        }
 
         val first = viewModel.loadConfigRoute(ConfigRoute.DEVICE)
         runCurrent()

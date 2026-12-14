@@ -16,17 +16,11 @@
  */
 package org.meshtastic.feature.settings.radio
 
-import dev.mokkery.answering.returns
-import dev.mokkery.every
-import dev.mokkery.everySuspend
-import dev.mokkery.matcher.any
-import dev.mokkery.verify.VerifyMode.Companion.exactly
-import dev.mokkery.verifySuspend
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
+import org.meshtastic.core.domain.usecase.settings.AdminActionsUseCase
 import org.meshtastic.core.model.DeviceHardware
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.resources.Res
@@ -41,6 +35,7 @@ import org.meshtastic.proto.User
 import org.meshtastic.sdk.AdminResult
 import org.meshtastic.sdk.ConnectionState
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -58,12 +53,12 @@ class RadioConfigViewModelRestartTest : RadioConfigViewModelTestBase() {
         viewModel.setResponseStateLoading(AdminRoute.REBOOT)
         runCurrent()
         // The destructive action fires only once the metadata preflight answers.
-        verifySuspend(exactly(0)) { adminActionsUseCase.reboot(any()) }
+        assertEquals(0, adminActionsUseCase.callsTo(AdminActionsUseCase::reboot).size)
 
         preflight.complete(AdminResult.Success(DeviceMetadata.Builder().build()))
         runCurrent()
 
-        verifySuspend { adminActionsUseCase.reboot(123) }
+        assertContains(adminActionsUseCase.callsTo(AdminActionsUseCase::reboot), listOf(123))
     }
 
     @Test
@@ -76,26 +71,25 @@ class RadioConfigViewModelRestartTest : RadioConfigViewModelTestBase() {
 
         viewModel.setResponseStateLoading(AdminRoute.REBOOT_DFU)
         runCurrent()
-        verifySuspend(exactly(0)) { adminActionsUseCase.rebootToDfu(any()) }
+        assertEquals(0, adminActionsUseCase.callsTo(AdminActionsUseCase::rebootToDfu).size)
 
         preflight.complete(AdminResult.Success(DeviceMetadata.Builder().build()))
         runCurrent()
 
-        verifySuspend { adminActionsUseCase.rebootToDfu(123) }
+        assertContains(adminActionsUseCase.callsTo(AdminActionsUseCase::rebootToDfu), listOf(123))
     }
 
     @Test
     fun `an unacknowledged DFU request settles as success instead of a timeout error`() = runTest {
         val node = Node(num = 123, user = User.Builder().also { wb -> wb.id = "!123" }.build())
         nodeRepository.setNodes(listOf(node))
-        everySuspend { adminController.getDeviceMetadata(any()) } returns
-            AdminResult.Success(DeviceMetadata.Builder().build())
+        adminController.onGetDeviceMetadata = { AdminResult.Success(DeviceMetadata.Builder().build()) }
 
         viewModel = createViewModel()
 
         viewModel.setResponseStateLoading(AdminRoute.REBOOT_DFU)
         runCurrent()
-        verifySuspend { adminActionsUseCase.rebootToDfu(123) }
+        assertContains(adminActionsUseCase.callsTo(AdminActionsUseCase::rebootToDfu), listOf(123))
         assertTrue(viewModel.radioConfigState.value.responseState is ResponseState.Loading)
 
         advanceTimeBy(31_000)
@@ -110,9 +104,8 @@ class RadioConfigViewModelRestartTest : RadioConfigViewModelTestBase() {
         val node = Node(num = 123, user = User.Builder().also { wb -> wb.id = "!123" }.build())
         nodeRepository.setNodes(listOf(node))
         nodeRepository.setMyNodeInfo(myNodeInfo(myNodeNum = 123))
-        everySuspend { adminController.getDeviceMetadata(any()) } returns
-            AdminResult.Success(DeviceMetadata.Builder().build())
-        everySuspend { adminActionsUseCase.rebootToDfu(any()) } returns AdminResult.NodeUnreachable
+        adminController.onGetDeviceMetadata = { AdminResult.Success(DeviceMetadata.Builder().build()) }
+        adminActionsUseCase.onRebootToDfu = { AdminResult.NodeUnreachable }
         viewModel = createViewModel()
         runCurrent()
 
@@ -141,15 +134,19 @@ class RadioConfigViewModelRestartTest : RadioConfigViewModelTestBase() {
                     .build(),
             )
         nodeRepository.setNodes(listOf(node))
-        every { deviceHardwareRepository.observeDeviceHardware(HardwareModel.RAK4631.value, any()) } returns
-            flowOf(DeviceHardware(architecture = "nrf52840"))
+        deviceHardwareRepository.setHardwareForModel(
+            HardwareModel.RAK4631.value,
+            DeviceHardware(architecture = "nrf52840"),
+        )
 
         viewModel = createViewModel(destNum = 123)
         advanceUntilIdle()
         assertTrue(viewModel.radioConfigState.value.canRebootToDfu)
 
-        every { deviceHardwareRepository.observeDeviceHardware(HardwareModel.RAK4631.value, any()) } returns
-            flowOf(DeviceHardware(architecture = "esp32-s3"))
+        deviceHardwareRepository.setHardwareForModel(
+            HardwareModel.RAK4631.value,
+            DeviceHardware(architecture = "esp32-s3"),
+        )
 
         viewModel = createViewModel(destNum = 123)
         advanceUntilIdle()
@@ -166,12 +163,12 @@ class RadioConfigViewModelRestartTest : RadioConfigViewModelTestBase() {
 
         viewModel.setResponseStateLoading(AdminRoute.FACTORY_RESET)
         runCurrent()
-        verifySuspend(exactly(0)) { adminActionsUseCase.factoryReset(any(), any()) }
+        assertEquals(0, adminActionsUseCase.callsTo(AdminActionsUseCase::factoryReset).size)
 
         preflight.complete(AdminResult.Success(DeviceMetadata.Builder().build()))
         runCurrent()
 
-        verifySuspend { adminActionsUseCase.factoryReset(123, any()) }
+        assertTrue(adminActionsUseCase.callsTo(AdminActionsUseCase::factoryReset).any { it[0] == 123 })
     }
 
     @Test
@@ -181,8 +178,7 @@ class RadioConfigViewModelRestartTest : RadioConfigViewModelTestBase() {
         val node = Node(num = 123, user = User.Builder().also { wb -> wb.id = "!123" }.build())
         nodeRepository.setNodes(listOf(node))
         nodeRepository.setMyNodeInfo(myNodeInfo(myNodeNum = 123))
-        everySuspend { adminController.getDeviceMetadata(any()) } returns
-            AdminResult.Success(DeviceMetadata.Builder().build())
+        adminController.onGetDeviceMetadata = { AdminResult.Success(DeviceMetadata.Builder().build()) }
 
         viewModel = createViewModel()
         runCurrent()
@@ -190,7 +186,7 @@ class RadioConfigViewModelRestartTest : RadioConfigViewModelTestBase() {
         viewModel.setResponseStateLoading(AdminRoute.NODEDB_RESET)
         runCurrent()
 
-        verifySuspend { adminActionsUseCase.nodedbReset(123, any(), any()) }
+        assertTrue(adminActionsUseCase.callsTo(AdminActionsUseCase::nodedbReset).any { it[0] == 123 })
         assertTrue(nodeRestartTracker.restartExpected.value)
     }
 
@@ -202,13 +198,12 @@ class RadioConfigViewModelRestartTest : RadioConfigViewModelTestBase() {
         val remoteNode = Node(num = 456, user = User.Builder().also { wb -> wb.id = "!456" }.build())
         nodeRepository.setNodes(listOf(localNode, remoteNode))
         nodeRepository.setMyNodeInfo(myNodeInfo(myNodeNum = 100))
-        everySuspend { adminController.getDeviceMetadata(any()) } returns
-            AdminResult.Success(DeviceMetadata.Builder().build())
+        adminController.onGetDeviceMetadata = { AdminResult.Success(DeviceMetadata.Builder().build()) }
         viewModel = createViewModel(destNum = 456)
 
         viewModel.setResponseStateLoading(AdminRoute.REBOOT_DFU)
         runCurrent()
-        verifySuspend { adminActionsUseCase.rebootToDfu(456) }
+        assertContains(adminActionsUseCase.callsTo(AdminActionsUseCase::rebootToDfu), listOf(456))
         assertTrue(viewModel.radioConfigState.value.responseState is ResponseState.Loading)
         assertFalse(nodeRestartTracker.restartExpected.value)
 
@@ -223,7 +218,7 @@ class RadioConfigViewModelRestartTest : RadioConfigViewModelTestBase() {
         val node = Node(num = 123, user = User.Builder().also { wb -> wb.id = "!123" }.build())
         nodeRepository.setNodes(listOf(node))
         nodeRepository.setMyNodeInfo(myNodeInfo(myNodeNum = 123))
-        everySuspend { adminController.setConfig(any(), any()) } returns AdminResult.NodeUnreachable
+        adminController.onSetConfig = { _, _ -> AdminResult.NodeUnreachable }
         viewModel = createViewModel()
         runCurrent()
 
@@ -246,20 +241,21 @@ class RadioConfigViewModelRestartTest : RadioConfigViewModelTestBase() {
         val node = Node(num = 123, user = User.Builder().also { wb -> wb.id = "!123" }.build())
         nodeRepository.setNodes(listOf(node))
         // The metadata preflight both gates the action and tells the shutdown branch the node can shut down.
-        everySuspend { adminController.getDeviceMetadata(any()) } returns
+        adminController.onGetDeviceMetadata = {
             AdminResult.Success(DeviceMetadata.Builder().also { wb -> wb.canShutdown = true }.build())
+        }
 
         viewModel = createViewModel()
 
         // SHUTDOWN
         viewModel.setResponseStateLoading(AdminRoute.SHUTDOWN)
         runCurrent()
-        verifySuspend { adminActionsUseCase.shutdown(123) }
+        assertContains(adminActionsUseCase.callsTo(AdminActionsUseCase::shutdown), listOf(123))
 
         // NODEDB_RESET
         viewModel.setResponseStateLoading(AdminRoute.NODEDB_RESET)
         runCurrent()
-        verifySuspend { adminActionsUseCase.nodedbReset(123, any(), any()) }
+        assertTrue(adminActionsUseCase.callsTo(AdminActionsUseCase::nodedbReset).any { it[0] == 123 })
     }
 
     // Regression: the restart-won branch of the request deadline lost or inverted, so a save whose ACK the reboot ate
@@ -297,7 +293,7 @@ class RadioConfigViewModelRestartTest : RadioConfigViewModelTestBase() {
         val node = Node(num = 123, user = User.Builder().also { wb -> wb.id = "!123" }.build())
         nodeRepository.setNodes(listOf(node))
         nodeRepository.setMyNodeInfo(myNodeInfo(myNodeNum = 123))
-        everySuspend { adminController.setConfig(any(), any()) } returns AdminResult.NodeUnreachable
+        adminController.onSetConfig = { _, _ -> AdminResult.NodeUnreachable }
         viewModel = createViewModel()
         runCurrent()
 
@@ -331,7 +327,7 @@ class RadioConfigViewModelRestartTest : RadioConfigViewModelTestBase() {
         val node = Node(num = 123, user = User.Builder().also { wb -> wb.id = "!123" }.build())
         nodeRepository.setNodes(listOf(node))
         nodeRepository.setMyNodeInfo(myNodeInfo(myNodeNum = 123))
-        everySuspend { adminController.setConfig(any(), any()) } returns AdminResult.NodeUnreachable
+        adminController.onSetConfig = { _, _ -> AdminResult.NodeUnreachable }
         viewModel = createViewModel()
         runCurrent()
 
@@ -369,7 +365,7 @@ class RadioConfigViewModelRestartTest : RadioConfigViewModelTestBase() {
         val node = Node(num = 123, user = User.Builder().also { wb -> wb.id = "!123" }.build())
         nodeRepository.setNodes(listOf(node))
         nodeRepository.setMyNodeInfo(myNodeInfo(myNodeNum = 123))
-        everySuspend { adminController.setConfig(any(), any()) } returns AdminResult.NodeUnreachable
+        adminController.onSetConfig = { _, _ -> AdminResult.NodeUnreachable }
         viewModel = createViewModel()
         runCurrent()
 

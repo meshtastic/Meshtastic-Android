@@ -16,15 +16,15 @@
  */
 package org.meshtastic.feature.settings.radio
 
-import dev.mokkery.matcher.any
-import dev.mokkery.verifySuspend
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runCurrent
 import org.meshtastic.core.model.Node
+import org.meshtastic.core.repository.AdminController
 import org.meshtastic.feature.settings.radio.component.loRaBandwidthSelection
 import org.meshtastic.proto.Config
 import org.meshtastic.proto.User
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
@@ -134,7 +134,7 @@ class RadioConfigViewModelDestinationTest : RadioConfigViewModelTestBase() {
         viewModel.saveUserConfig(user)
         runCurrent()
 
-        verifySuspend { adminController.setOwner(200, user) }
+        assertContains(adminController.callsTo(AdminController::setOwner), listOf(200, user))
     }
 
     // Regression: another radio's node can still be reached as a remote, so its number must not be dropped.
@@ -153,6 +153,6 @@ class RadioConfigViewModelDestinationTest : RadioConfigViewModelTestBase() {
         viewModel.saveUserConfig(user)
         runCurrent()
 
-        verifySuspend { adminController.setOwner(100, user) }
+        assertContains(adminController.callsTo(AdminController::setOwner), listOf(100, user))
     }
 }

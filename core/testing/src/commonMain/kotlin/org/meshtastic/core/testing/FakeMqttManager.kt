@@ -25,6 +25,9 @@ import org.meshtastic.proto.MqttClientProxyMessage
 
 /** Recording [MqttManager]: proxy start and stop flip [proxyActive], and every call is kept in order. */
 class FakeMqttManager : MqttManager {
+    /** One [probe] call. */
+    data class Probe(val address: String, val tlsEnabled: Boolean, val username: String?, val password: String?)
+
     /** One [startProxy] call. */
     data class ProxyStart(val enabled: Boolean, val proxyToClientEnabled: Boolean)
 
@@ -43,6 +46,11 @@ class FakeMqttManager : MqttManager {
 
     /** What [probe] answers. */
     var probeStatus: MqttProbeStatus = MqttProbeStatus.Success(null)
+
+    /** When set, answers [probe] in place of [probeStatus], and may suspend or throw. */
+    var onProbe: (suspend (Probe) -> MqttProbeStatus)? = null
+
+    val probes = mutableListOf<Probe>()
 
     override fun startProxy(enabled: Boolean, proxyToClientEnabled: Boolean) {
         proxyStarts += ProxyStart(enabled, proxyToClientEnabled)
@@ -63,5 +71,9 @@ class FakeMqttManager : MqttManager {
         tlsEnabled: Boolean,
         username: String?,
         password: String?,
-    ): MqttProbeStatus = probeStatus
+    ): MqttProbeStatus {
+        val call = Probe(address, tlsEnabled, username, password)
+        probes += call
+        return onProbe?.invoke(call) ?: probeStatus
+    }
 }

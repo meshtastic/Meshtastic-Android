@@ -16,18 +16,9 @@
  */
 package org.meshtastic.feature.firmware
 
-import dev.mokkery.MockMode
-import dev.mokkery.answering.calls
-import dev.mokkery.answering.returns
-import dev.mokkery.answering.throws
-import dev.mokkery.every
-import dev.mokkery.everySuspend
-import dev.mokkery.matcher.any
-import dev.mokkery.mock
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
@@ -40,9 +31,9 @@ import org.meshtastic.core.model.FirmwareRelease
 import org.meshtastic.core.model.SoftDeviceVariant
 import org.meshtastic.core.repository.FirmwareUpdateStatus
 import org.meshtastic.core.repository.FirmwareUpdateStatusRepository
-import org.meshtastic.core.repository.RadioPrefs
 import org.meshtastic.core.testing.FakeNodeRepository
 import org.meshtastic.core.testing.FakeRadioController
+import org.meshtastic.core.testing.FakeRadioPrefs
 import org.meshtastic.proto.AdminMessage
 import org.meshtastic.sdk.LogSink
 import org.meshtastic.sdk.firmwareupdate.FirmwareImage
@@ -74,8 +65,7 @@ class DefaultFirmwareUpdateManagerTest {
     private val nrf52Hardware =
         DeviceHardware(hwModelSlug = "RAK4631", platformioTarget = "rak4631", architecture = "nrf52840")
 
-    // Real handler instances — their internal deps are mocked interfaces but never invoked by these tests.
-    private val fileHandler: FirmwareFileHandler = mock(MockMode.autofill)
+    private val fileHandler = FakeFirmwareFileHandler()
     private val radioController = FakeRadioController()
     private val nodeRepository = FakeNodeRepository()
     private val firmwareRetriever = FirmwareRetriever(fileHandler)
@@ -102,7 +92,7 @@ class DefaultFirmwareUpdateManagerTest {
         status: FirmwareUpdateStatusRepository = firmwareUpdateStatusRepository,
         link: MeshLink = meshLink,
     ): DefaultFirmwareUpdateManager {
-        val radioPrefs: RadioPrefs = mock(MockMode.autofill) { every { devAddr } returns MutableStateFlow(address) }
+        val radioPrefs = FakeRadioPrefs().apply { devAddr.value = address }
         return DefaultFirmwareUpdateManager(
             radioPrefs = radioPrefs,
             updater = runner,
@@ -250,7 +240,7 @@ class DefaultFirmwareUpdateManagerTest {
     // ── An unreadable package ───────────────────────────────────────────────
 
     private suspend fun startWithUnreadablePackage(failure: Exception): List<FirmwareUpdateState> {
-        everySuspend { fileHandler.extractZipEntries(any()) } throws failure
+        fileHandler.extractZipEntriesHandler = { throw failure }
         val states = mutableListOf<FirmwareUpdateState>()
         createManager("xAA:BB:CC:DD:EE:FF")
             .startUpdate(
@@ -297,8 +287,8 @@ class DefaultFirmwareUpdateManagerTest {
     @Test
     fun `an ESP32 file that cannot be read is still handed back for cleanup`() = runTest {
         val imported = FirmwareArtifact(uri = CommonUri.parse("file:///tmp/firmware.bin"), isTemporary = true)
-        everySuspend { fileHandler.importFromUri(any()) } returns imported
-        everySuspend { fileHandler.readBytes(any()) } throws IllegalStateException("unreadable")
+        fileHandler.importFromUriHandler = { imported }
+        fileHandler.readBytesHandler = { throw IllegalStateException("unreadable") }
 
         val artifact =
             createManager("xAA:BB:CC:DD:EE:FF")
@@ -314,9 +304,9 @@ class DefaultFirmwareUpdateManagerTest {
     }
 
     private fun importedEsp32Image(bytes: ByteArray) {
-        everySuspend { fileHandler.importFromUri(any()) } returns
-            FirmwareArtifact(uri = CommonUri.parse("file:///tmp/firmware.bin"), isTemporary = true)
-        everySuspend { fileHandler.readBytes(any()) } returns bytes
+        val imported = FirmwareArtifact(uri = CommonUri.parse("file:///tmp/firmware.bin"), isTemporary = true)
+        fileHandler.importFromUriHandler = { imported }
+        fileHandler.readBytesHandler = { bytes }
     }
 
     @Test
@@ -324,12 +314,11 @@ class DefaultFirmwareUpdateManagerTest {
         val status = FirmwareUpdateStatusRepository()
         val whileObtaining = mutableListOf<Boolean>()
         val whileUpdating = mutableListOf<FirmwareUpdateStatus>()
-        everySuspend { fileHandler.importFromUri(any()) } calls
-            {
-                whileObtaining += status.status.value.isOtaUpdateActive
-                FirmwareArtifact(uri = CommonUri.parse("file:///tmp/firmware.bin"), isTemporary = true)
-            }
-        everySuspend { fileHandler.readBytes(any()) } returns byteArrayOf(1, 2, 3)
+        fileHandler.importFromUriHandler = {
+            whileObtaining += status.status.value.isOtaUpdateActive
+            FirmwareArtifact(uri = CommonUri.parse("file:///tmp/firmware.bin"), isTemporary = true)
+        }
+        fileHandler.readBytesHandler = { byteArrayOf(1, 2, 3) }
         val runner = fakeUpdater { _, _, _ -> flow { whileUpdating += status.status.value } }
 
         createManager("xAA:BB:CC:DD:EE:FF", runner, status)

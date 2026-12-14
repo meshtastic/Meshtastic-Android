@@ -17,22 +17,9 @@
 package org.meshtastic.feature.firmware
 
 import androidx.lifecycle.ViewModelStore
-import dev.mokkery.MockMode
-import dev.mokkery.answering.calls
-import dev.mokkery.answering.returns
-import dev.mokkery.every
-import dev.mokkery.everySuspend
-import dev.mokkery.matcher.any
-import dev.mokkery.mock
-import dev.mokkery.verify
-import dev.mokkery.verify.VerifyMode
-import dev.mokkery.verify.VerifyMode.Companion.atLeast
-import dev.mokkery.verify.VerifyMode.Companion.exactly
-import dev.mokkery.verifySuspend
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -51,20 +38,19 @@ import org.meshtastic.core.model.MaintenanceUf2EraseSet
 import org.meshtastic.core.model.MaintenanceUf2Manifest
 import org.meshtastic.core.model.OtafixAssetEntry
 import org.meshtastic.core.model.SoftDeviceVariant
-import org.meshtastic.core.repository.DeviceHardwareRepository
-import org.meshtastic.core.repository.FirmwareReleaseRepository
 import org.meshtastic.core.repository.FirmwareUpdateStatusRepository
-import org.meshtastic.core.repository.MaintenanceUf2Repository
 import org.meshtastic.core.repository.NodeRestartTracker
-import org.meshtastic.core.repository.PlatformAnalytics
-import org.meshtastic.core.repository.RadioPrefs
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.UiText
 import org.meshtastic.core.resources.firmware_update_extracting
 import org.meshtastic.core.testing.FakeBluetoothRepository
+import org.meshtastic.core.testing.FakeDeviceHardwareRepository
+import org.meshtastic.core.testing.FakeFirmwareReleaseRepository
 import org.meshtastic.core.testing.FakeNodeRepository
+import org.meshtastic.core.testing.FakePlatformAnalytics
 import org.meshtastic.core.testing.FakeRadioConfigRepository
 import org.meshtastic.core.testing.FakeRadioController
+import org.meshtastic.core.testing.FakeRadioPrefs
 import org.meshtastic.core.testing.FakeUiPrefs
 import org.meshtastic.core.testing.TestDataFactory
 import org.meshtastic.core.testing.runUntilSettled
@@ -73,6 +59,7 @@ import org.meshtastic.proto.LocalConfig
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
@@ -89,22 +76,22 @@ class FirmwareUpdateViewModelFileTest {
 
     private val testDispatcher = StandardTestDispatcher()
 
-    private val firmwareReleaseRepository: FirmwareReleaseRepository = mock(MockMode.autofill)
-    private val deviceHardwareRepository: DeviceHardwareRepository = mock(MockMode.autofill)
-    private val maintenanceUf2Repository: MaintenanceUf2Repository = mock(MockMode.autofill)
+    private val firmwareReleaseRepository = FakeFirmwareReleaseRepository()
+    private val deviceHardwareRepository = FakeDeviceHardwareRepository()
+    private val maintenanceUf2Repository = FakeMaintenanceUf2Repository()
     private val nodeRepository = FakeNodeRepository()
     private val radioController = FakeRadioController()
-    private val radioPrefs: RadioPrefs = mock(MockMode.autofill)
-    private val bootloaderWarningDataSource: BootloaderWarningSource = mock(MockMode.autofill)
-    private val firmwareRecoveryDataSource: FirmwareRecoverySource = mock(MockMode.autofill)
-    private val firmwareUpdateManager: FirmwareUpdateManager = mock(MockMode.autofill)
-    private val usbManager: FirmwareUsbManager = mock(MockMode.autofill)
-    private val fileHandler: FirmwareFileHandler = mock(MockMode.autofill)
-    private val firmwareRetriever: FirmwareRetriever = mock(MockMode.autofill)
+    private val radioPrefs = FakeRadioPrefs()
+    private val bootloaderWarningDataSource = FakeBootloaderWarningSource()
+    private val firmwareRecoveryDataSource = FakeFirmwareRecoverySource()
+    private val firmwareUpdateManager = FakeFirmwareUpdateManager()
+    private val usbManager = FakeFirmwareUsbManager()
+    private val fileHandler = FakeFirmwareFileHandler()
+    private val firmwareRetriever = FakeFirmwareRetriever()
     private val radioOperationLock = RadioOperationLock()
     private val radioConfigRepository = FakeRadioConfigRepository()
     private val firmwareUpdateStatusRepository = FirmwareUpdateStatusRepository()
-    private val analytics: PlatformAnalytics = mock(MockMode.autofill)
+    private val analytics = FakePlatformAnalytics()
 
     private lateinit var viewModel: FirmwareUpdateViewModel
 
@@ -131,17 +118,15 @@ class FirmwareUpdateViewModelFileTest {
         Dispatchers.setMain(testDispatcher)
 
         val release = FirmwareRelease(id = "1", title = "2.0.0", zipUrl = "url", releaseNotes = "notes")
-        every { firmwareReleaseRepository.stableRelease } returns flowOf(release)
-        every { firmwareReleaseRepository.alphaRelease } returns flowOf(release)
+        firmwareReleaseRepository.setStableRelease(release)
+        firmwareReleaseRepository.setAlphaRelease(release)
 
-        every { radioPrefs.devAddr } returns MutableStateFlow("x11:22:33:44:55:66")
+        radioPrefs.devAddr.value = "x11:22:33:44:55:66"
 
-        everySuspend { deviceHardwareRepository.getDeviceHardwareByModel(any(), any()) } returns
-            Result.success(hardware)
-        everySuspend { bootloaderWarningDataSource.isDismissed(any()) } returns true
-        everySuspend { maintenanceUf2Repository.reconcile() } returns Unit
-        everySuspend { maintenanceUf2Repository.getSnapshot() } returns testMaintenanceUf2Manifest
-        every { firmwareRecoveryDataSource.pending } returns flowOf(null)
+        deviceHardwareRepository.defaultResult = Result.success(hardware)
+        bootloaderWarningDataSource.dismissed = true
+        maintenanceUf2Repository.snapshot = testMaintenanceUf2Manifest
+        firmwareRecoveryDataSource.pending.value = null
 
         nodeRepository.setMyNodeInfo(
             TestDataFactory.createMyNodeInfo(myNodeNum = 123, firmwareVersion = "1.9.0", pioEnv = "tbeam"),
@@ -156,12 +141,9 @@ class FirmwareUpdateViewModelFileTest {
 
         // These run on the JVM host but describe the Android platform, the only one with a UF2 maintenance flow;
         // the desktop answer is pinned by its own test below rather than inherited from the host.
-        every { usbManager.supportsUf2Maintenance } returns true
-
-        every { fileHandler.cleanupAllTemporaryFiles() } returns Unit
-        everySuspend { fileHandler.deleteFile(any()) } returns Unit
-        everySuspend { fileHandler.getDisplayName(any()) } calls { (it.args[0] as CommonUri).pathSegments.lastOrNull() }
-        everySuspend { fileHandler.extractFirmware(any(), any(), any(), any()) } returns null
+        usbManager.supportsUf2Maintenance = true
+        fileHandler.getDisplayNameHandler = { it.pathSegments.lastOrNull() }
+        fileHandler.extractFirmwareHandler = { null }
     }
 
     @AfterTest
@@ -231,7 +213,7 @@ class FirmwareUpdateViewModelFileTest {
     @Test
     fun `confirmLocalFirmwareFile with BLE and invalid address shows error`() = runTest {
         // Use a BLE prefix but non-MAC address to trigger validation failure
-        every { radioPrefs.devAddr } returns MutableStateFlow("xnot-a-mac-address")
+        radioPrefs.devAddr.value = "xnot-a-mac-address"
 
         viewModel = createViewModel()
         advanceUntilIdle()
@@ -264,13 +246,13 @@ class FirmwareUpdateViewModelFileTest {
         viewModel.confirmLocalFirmwareFile()
         advanceUntilIdle()
 
-        verify(exactly(0)) { analytics.trackAction("firmware_update_start", any()) }
+        assertTrue(analytics.actions.none { it.first == "firmware_update_start" })
         assertTrue(assertIs<FirmwareUpdateState.Ready>(viewModel.state.value).blePairingNeedsPin)
     }
 
     @Test
     fun `confirmLocalFirmwareFile reports a firmware_update_start action for the local file`() = runTest {
-        every { radioPrefs.devAddr } returns MutableStateFlow("s/dev/ttyUSB0")
+        radioPrefs.devAddr.value = "s/dev/ttyUSB0"
 
         viewModel = createViewModel()
         advanceUntilIdle()
@@ -280,22 +262,21 @@ class FirmwareUpdateViewModelFileTest {
         viewModel.confirmLocalFirmwareFile()
         advanceUntilIdle()
 
-        verify {
-            analytics.trackAction(
-                "firmware_update_start",
+        assertContains(
+            analytics.actions,
+            "firmware_update_start" to
                 mapOf(
                     "update_method" to "usb",
                     "is_recovery" to false,
                     "release_version" to "local",
                     "wipe_device" to false,
                 ),
-            )
-        }
+        )
     }
 
     @Test
     fun `confirmLocalFirmwareFile with BLE and invalid address reports no analytics action`() = runTest {
-        every { radioPrefs.devAddr } returns MutableStateFlow("xnot-a-mac-address")
+        radioPrefs.devAddr.value = "xnot-a-mac-address"
 
         viewModel = createViewModel()
         advanceUntilIdle()
@@ -305,13 +286,13 @@ class FirmwareUpdateViewModelFileTest {
         viewModel.confirmLocalFirmwareFile()
         advanceUntilIdle()
 
-        verify(exactly(0)) { analytics.trackAction("firmware_update_start", any()) }
+        assertTrue(analytics.actions.none { it.first == "firmware_update_start" })
     }
 
     @Test
     fun `confirmLocalFirmwareFile starts update after pending selection`() = runTest {
         // Serial nRF52 → USB method (no BLE address validation)
-        every { radioPrefs.devAddr } returns MutableStateFlow("s/dev/ttyUSB0")
+        radioPrefs.devAddr.value = "s/dev/ttyUSB0"
 
         viewModel = createViewModel()
         advanceUntilIdle()
@@ -321,19 +302,16 @@ class FirmwareUpdateViewModelFileTest {
         assertIs<FirmwareUpdateMethod.Usb>(state.updateMethod)
 
         // Mock startUpdate to transition to Success
-        everySuspend { firmwareUpdateManager.startUpdate(any(), any(), any(), any(), any()) }
-            .calls {
-                @Suppress("UNCHECKED_CAST")
-                val updateState = it.args[3] as (FirmwareUpdateState) -> Unit
-                updateState(FirmwareUpdateState.Success())
-                null
-            }
+        firmwareUpdateManager.startUpdateHandler = { _, _, _, updateState, _ ->
+            updateState(FirmwareUpdateState.Success())
+            null
+        }
 
         viewModel.prepareLocalFirmwareFile(firmwareUri("firmware-tbeam-2.8.0.uf2"))
         advanceUntilIdle()
 
         assertEquals("firmware-tbeam-2.8.0.uf2", viewModel.pendingLocalFirmwareFile.value?.fileName)
-        verifySuspend(exactly(0)) { firmwareUpdateManager.startUpdate(any(), any(), any(), any(), any()) }
+        assertTrue(firmwareUpdateManager.startUpdateCalls.isEmpty())
 
         viewModel.confirmLocalFirmwareFile()
         advanceUntilIdle()
@@ -350,7 +328,7 @@ class FirmwareUpdateViewModelFileTest {
 
     @Test
     fun `dismissLocalFirmwareFile clears pending selection`() = runTest {
-        every { radioPrefs.devAddr } returns MutableStateFlow("s/dev/ttyUSB0")
+        radioPrefs.devAddr.value = "s/dev/ttyUSB0"
 
         viewModel = createViewModel()
         advanceUntilIdle()
@@ -367,7 +345,7 @@ class FirmwareUpdateViewModelFileTest {
 
     @Test
     fun `prepareLocalFirmwareFile shows error when archive has no matching target`() = runTest {
-        every { radioPrefs.devAddr } returns MutableStateFlow("s/dev/ttyUSB0")
+        radioPrefs.devAddr.value = "s/dev/ttyUSB0"
 
         viewModel = createViewModel()
         advanceUntilIdle()
@@ -378,7 +356,7 @@ class FirmwareUpdateViewModelFileTest {
         val state = viewModel.state.value
         assertIs<FirmwareUpdateState.Error>(state)
         assertNull(viewModel.pendingLocalFirmwareFile.value)
-        verifySuspend(exactly(0)) { firmwareUpdateManager.startUpdate(any(), any(), any(), any(), any()) }
+        assertTrue(firmwareUpdateManager.startUpdateCalls.isEmpty())
     }
 
     @Test
@@ -390,7 +368,7 @@ class FirmwareUpdateViewModelFileTest {
                 fileName = "firmware-tbeam-2.8.0-ota.zip",
                 isTemporary = true,
             )
-        everySuspend { fileHandler.extractFirmware(any(), any(), any(), any()) } returns extractedArtifact
+        fileHandler.extractFirmwareHandler = { extractedArtifact }
 
         viewModel = createViewModel()
         advanceUntilIdle()
@@ -401,7 +379,7 @@ class FirmwareUpdateViewModelFileTest {
         val pendingFile = viewModel.pendingLocalFirmwareFile.value
         assertEquals("firmware-tbeam-2.8.0-ota.zip", pendingFile?.fileName)
         assertEquals(extractedArtifact.uri, pendingFile?.uri)
-        verifySuspend(exactly(0)) { firmwareUpdateManager.startUpdate(any(), any(), any(), any(), any()) }
+        assertTrue(firmwareUpdateManager.startUpdateCalls.isEmpty())
     }
 
     @Test
@@ -415,12 +393,11 @@ class FirmwareUpdateViewModelFileTest {
                 fileName = "firmware-tbeam-2.8.0-ota.zip",
                 isTemporary = true,
             )
-        everySuspend { fileHandler.extractFirmware(any(), any(), any(), any()) }
-            .calls {
-                extractionStarted.complete(Unit)
-                allowExtraction.await()
-                extractedArtifact
-            }
+        fileHandler.extractFirmwareHandler = {
+            extractionStarted.complete(Unit)
+            allowExtraction.await()
+            extractedArtifact
+        }
 
         viewModel = createViewModel()
         advanceUntilIdle()
@@ -443,8 +420,7 @@ class FirmwareUpdateViewModelFileTest {
     @Test
     fun `prepareLocalFirmwareFile extracts esp32 firmware from release bundle`() = runTest {
         val espHardware = DeviceHardware(hwModel = 1, architecture = "esp32", platformioTarget = "tbeam")
-        everySuspend { deviceHardwareRepository.getDeviceHardwareByModel(any(), any()) } returns
-            Result.success(espHardware)
+        deviceHardwareRepository.defaultResult = Result.success(espHardware)
         val bundleUri = firmwareUri("firmware-esp32-2.8.0.zip")
         val extractedArtifact =
             FirmwareArtifact(
@@ -452,7 +428,7 @@ class FirmwareUpdateViewModelFileTest {
                 fileName = "firmware-tbeam-2.8.0.bin",
                 isTemporary = true,
             )
-        everySuspend { fileHandler.extractFirmware(any(), any(), any(), any()) } returns extractedArtifact
+        fileHandler.extractFirmwareHandler = { extractedArtifact }
 
         viewModel = createViewModel()
         advanceUntilIdle()
@@ -468,8 +444,7 @@ class FirmwareUpdateViewModelFileTest {
     @Test
     fun `prepareLocalFirmwareFile prefers esp32 update binary from release bundle`() = runTest {
         val espHardware = DeviceHardware(hwModel = 1, architecture = "esp32", platformioTarget = "tbeam")
-        everySuspend { deviceHardwareRepository.getDeviceHardwareByModel(any(), any()) } returns
-            Result.success(espHardware)
+        deviceHardwareRepository.defaultResult = Result.success(espHardware)
         val requestedPreferredFilenames = mutableListOf<String?>()
         val extractedArtifact =
             FirmwareArtifact(
@@ -477,12 +452,11 @@ class FirmwareUpdateViewModelFileTest {
                 fileName = "firmware-tbeam-2.7.15-update.bin",
                 isTemporary = true,
             )
-        everySuspend { fileHandler.extractFirmware(any(), any(), any(), any()) }
-            .calls {
-                val preferredFilename = it.args[3] as String?
-                requestedPreferredFilenames += preferredFilename
-                if (preferredFilename == "firmware-tbeam-2.7.15-update.bin") extractedArtifact else null
-            }
+        fileHandler.extractFirmwareHandler = {
+            val preferredFilename = it.preferredFilename
+            requestedPreferredFilenames += preferredFilename
+            if (preferredFilename == "firmware-tbeam-2.7.15-update.bin") extractedArtifact else null
+        }
 
         viewModel = createViewModel()
         advanceUntilIdle()
@@ -496,7 +470,7 @@ class FirmwareUpdateViewModelFileTest {
 
     @Test
     fun `prepareLocalFirmwareFile extracts usb firmware from release bundle`() = runTest {
-        every { radioPrefs.devAddr } returns MutableStateFlow("s/dev/ttyUSB0")
+        radioPrefs.devAddr.value = "s/dev/ttyUSB0"
         val bundleUri = firmwareUri("firmware-nrf52840-2.8.0.zip")
         val extractedArtifact =
             FirmwareArtifact(
@@ -504,7 +478,7 @@ class FirmwareUpdateViewModelFileTest {
                 fileName = "firmware-tbeam-2.8.0.uf2",
                 isTemporary = true,
             )
-        everySuspend { fileHandler.extractFirmware(any(), any(), any(), any()) } returns extractedArtifact
+        fileHandler.extractFirmwareHandler = { extractedArtifact }
 
         viewModel = createViewModel()
         advanceUntilIdle()
@@ -525,7 +499,7 @@ class FirmwareUpdateViewModelFileTest {
                 fileName = "firmware-tbeam-2.8.0-ota.zip",
                 isTemporary = true,
             )
-        everySuspend { fileHandler.extractFirmware(any(), any(), any(), any()) } returns extractedArtifact
+        fileHandler.extractFirmwareHandler = { extractedArtifact }
 
         viewModel = createViewModel()
         advanceUntilIdle()
@@ -536,7 +510,7 @@ class FirmwareUpdateViewModelFileTest {
         advanceUntilIdle()
 
         assertNull(viewModel.pendingLocalFirmwareFile.value)
-        verifySuspend { fileHandler.deleteFile(extractedArtifact) }
+        assertContains(fileHandler.deletedFiles, extractedArtifact)
     }
 
     @Test
@@ -558,10 +532,9 @@ class FirmwareUpdateViewModelFileTest {
     @Test
     fun `confirmLocalFirmwareFile starts ESP32 BLE update without zip extraction`() = runTest {
         // BLE with valid MAC address
-        every { radioPrefs.devAddr } returns MutableStateFlow("x11:22:33:44:55:66")
+        radioPrefs.devAddr.value = "x11:22:33:44:55:66"
         val espHardware = DeviceHardware(hwModel = 1, architecture = "esp32", platformioTarget = "tbeam")
-        everySuspend { deviceHardwareRepository.getDeviceHardwareByModel(any(), any()) } returns
-            Result.success(espHardware)
+        deviceHardwareRepository.defaultResult = Result.success(espHardware)
 
         viewModel = createViewModel()
         advanceUntilIdle()
@@ -571,13 +544,10 @@ class FirmwareUpdateViewModelFileTest {
         assertIs<FirmwareUpdateMethod.Ble>(state.updateMethod)
 
         // Mock startUpdate — the firmwareUri should be the original URI after filename validation.
-        everySuspend { firmwareUpdateManager.startUpdate(any(), any(), any(), any(), any()) }
-            .calls {
-                @Suppress("UNCHECKED_CAST")
-                val updateState = it.args[3] as (FirmwareUpdateState) -> Unit
-                updateState(FirmwareUpdateState.Success())
-                null
-            }
+        firmwareUpdateManager.startUpdateHandler = { _, _, _, updateState, _ ->
+            updateState(FirmwareUpdateState.Success())
+            null
+        }
 
         val selectedUri = firmwareUri("firmware-tbeam-2.8.0.bin")
         viewModel.prepareLocalFirmwareFile(selectedUri)
@@ -585,7 +555,7 @@ class FirmwareUpdateViewModelFileTest {
         viewModel.confirmLocalFirmwareFile()
         advanceUntilIdle()
 
-        verifySuspend { firmwareUpdateManager.startUpdate(any(), any(), any(), any(), firmwareUri = selectedUri) }
+        assertTrue(firmwareUpdateManager.startUpdateCalls.any { it.firmwareUri == selectedUri })
 
         val finalState = viewModel.state.value
         assertTrue(
@@ -602,7 +572,7 @@ class FirmwareUpdateViewModelFileTest {
         advanceUntilIdle()
 
         // Force state to Error
-        every { radioPrefs.devAddr } returns MutableStateFlow(null)
+        radioPrefs.devAddr.value = null
         viewModel = createViewModel()
         advanceUntilIdle()
 
@@ -620,7 +590,7 @@ class FirmwareUpdateViewModelFileTest {
         // Regression: the UF2/USB flow ends at AwaitingFileSave — a deliberate pause for the file picker, not a
         // missing terminal state. startUpdate() must leave it intact; previously it fell into the else branch and
         // clobbered it to Error, so tapping "Update via USB File Transfer" always failed.
-        every { radioPrefs.devAddr } returns MutableStateFlow("s/dev/ttyUSB0")
+        radioPrefs.devAddr.value = "s/dev/ttyUSB0"
 
         viewModel = createViewModel()
         advanceUntilIdle()
@@ -634,13 +604,10 @@ class FirmwareUpdateViewModelFileTest {
                 fileName = "firmware.uf2",
                 isTemporary = true,
             )
-        everySuspend { firmwareUpdateManager.startUpdate(any(), any(), any(), any()) }
-            .calls {
-                @Suppress("UNCHECKED_CAST")
-                val updateState = it.args[3] as (FirmwareUpdateState) -> Unit
-                updateState(FirmwareUpdateState.AwaitingFileSave(artifact, "firmware.uf2"))
-                artifact
-            }
+        firmwareUpdateManager.startUpdateHandler = { _, _, _, updateState, _ ->
+            updateState(FirmwareUpdateState.AwaitingFileSave(artifact, "firmware.uf2"))
+            artifact
+        }
 
         viewModel.startUpdate()
         advanceUntilIdle()
@@ -650,7 +617,7 @@ class FirmwareUpdateViewModelFileTest {
 
     @Test
     fun `confirmLocalFirmwareFile keeps AwaitingFileSave state for USB path`() = runTest {
-        every { radioPrefs.devAddr } returns MutableStateFlow("s/dev/ttyUSB0")
+        radioPrefs.devAddr.value = "s/dev/ttyUSB0"
 
         viewModel = createViewModel()
         advanceUntilIdle()
@@ -662,13 +629,10 @@ class FirmwareUpdateViewModelFileTest {
                 fileName = "extracted.uf2",
                 isTemporary = true,
             )
-        everySuspend { firmwareUpdateManager.startUpdate(any(), any(), any(), any(), any()) }
-            .calls {
-                @Suppress("UNCHECKED_CAST")
-                val updateState = it.args[3] as (FirmwareUpdateState) -> Unit
-                updateState(FirmwareUpdateState.AwaitingFileSave(artifact, "extracted.uf2"))
-                artifact
-            }
+        firmwareUpdateManager.startUpdateHandler = { _, _, _, updateState, _ ->
+            updateState(FirmwareUpdateState.AwaitingFileSave(artifact, "extracted.uf2"))
+            artifact
+        }
 
         viewModel.prepareLocalFirmwareFile(firmwareUri("firmware-tbeam-2.8.0.uf2"))
         advanceUntilIdle()
@@ -680,20 +644,17 @@ class FirmwareUpdateViewModelFileTest {
 
     @Test
     fun `confirmLocalFirmwareFile cleans up on manager error state`() = runTest {
-        every { radioPrefs.devAddr } returns MutableStateFlow("s/dev/ttyUSB0")
+        radioPrefs.devAddr.value = "s/dev/ttyUSB0"
 
         viewModel = createViewModel()
         advanceUntilIdle()
 
         // Mock startUpdate to transition to Error
         val errorText = UiText.DynamicString("Flash failed")
-        everySuspend { firmwareUpdateManager.startUpdate(any(), any(), any(), any(), any()) }
-            .calls {
-                @Suppress("UNCHECKED_CAST")
-                val updateState = it.args[3] as (FirmwareUpdateState) -> Unit
-                updateState(FirmwareUpdateState.Error(errorText))
-                FirmwareArtifact(uri = CommonUri.parse("file:///tmp/extracted.uf2"), isTemporary = true)
-            }
+        firmwareUpdateManager.startUpdateHandler = { _, _, _, updateState, _ ->
+            updateState(FirmwareUpdateState.Error(errorText))
+            FirmwareArtifact(uri = CommonUri.parse("file:///tmp/extracted.uf2"), isTemporary = true)
+        }
 
         viewModel.prepareLocalFirmwareFile(firmwareUri("firmware-tbeam-2.8.0.uf2"))
         advanceUntilIdle()
@@ -703,7 +664,7 @@ class FirmwareUpdateViewModelFileTest {
         val state = viewModel.state.value
         assertIs<FirmwareUpdateState.Error>(state)
         assertNull(viewModel.pendingLocalFirmwareFile.value)
-        verifySuspend { fileHandler.deleteFile(any()) }
+        assertTrue(fileHandler.deletedFiles.isNotEmpty())
     }
 
     @Test
@@ -736,7 +697,7 @@ class FirmwareUpdateViewModelFileTest {
         advanceUntilIdle()
 
         // Override the @BeforeTest stub: getDisplayName returns null → resolve cannot continue.
-        everySuspend { fileHandler.getDisplayName(any()) } returns null
+        fileHandler.getDisplayNameHandler = { null }
 
         viewModel.prepareLocalFirmwareFile(firmwareUri("firmware-tbeam-2.8.0-ota.zip"))
         advanceUntilIdle()
@@ -759,7 +720,7 @@ class FirmwareUpdateViewModelFileTest {
                 fileName = "firmware-tbeam-2.8.0-ota.zip",
                 isTemporary = true,
             )
-        everySuspend { fileHandler.extractFirmware(any(), any(), any(), any()) } returns extractedArtifact
+        fileHandler.extractFirmwareHandler = { extractedArtifact }
 
         viewModel.prepareLocalFirmwareFile(firmwareUri("firmware-nrf52840-2.8.0.zip"))
         advanceUntilIdle()
@@ -777,7 +738,7 @@ class FirmwareUpdateViewModelFileTest {
         advanceUntilIdle()
 
         // Verify the extracted artifact was cleaned up.
-        verifySuspend(atLeast(1)) { fileHandler.deleteFile(extractedArtifact) }
+        assertContains(fileHandler.deletedFiles, extractedArtifact)
     }
 
     @Test
@@ -803,7 +764,7 @@ class FirmwareUpdateViewModelFileTest {
 
         assertNull(viewModel.pendingLocalFirmwareFile.value)
         assertFalse(viewModel.state.value is FirmwareUpdateState.Error)
-        verifySuspend(exactly(0)) { firmwareUpdateManager.startUpdate(any(), any(), any(), any(), any()) }
+        assertTrue(firmwareUpdateManager.startUpdateCalls.isEmpty())
     }
 
     @Test
@@ -811,7 +772,7 @@ class FirmwareUpdateViewModelFileTest {
         // TCP + nRF52 (non-ESP32) resolves to FirmwareUpdateMethod.Unknown — local files are
         // not supported there; validateLocalFirmwareFileName returns UnsupportedUpdateMethod
         // and localFirmwarePayloadExtension returns null (no bundle extraction attempted).
-        every { radioPrefs.devAddr } returns MutableStateFlow("t192.168.1.100")
+        radioPrefs.devAddr.value = "t192.168.1.100"
 
         viewModel = createViewModel()
         advanceUntilIdle()
@@ -825,16 +786,15 @@ class FirmwareUpdateViewModelFileTest {
 
         assertIs<FirmwareUpdateState.Error>(viewModel.state.value)
         assertNull(viewModel.pendingLocalFirmwareFile.value)
-        verifySuspend(exactly(0)) { firmwareUpdateManager.startUpdate(any(), any(), any(), any(), any()) }
+        assertTrue(firmwareUpdateManager.startUpdateCalls.isEmpty())
     }
 
     // ── USB maintenance gating (factory erase / bootloader upgrade) ────────────────────────────────
 
     @Test
     fun `maintenance is offered for an nrf device over usb with a resolved softdevice`() = runTest {
-        every { radioPrefs.devAddr } returns MutableStateFlow("s/dev/ttyUSB0")
-        everySuspend { deviceHardwareRepository.getDeviceHardwareByModel(any(), any(), any()) } returns
-            Result.success(nrfHardware(SoftDeviceVariant.S140_6_1_1))
+        radioPrefs.devAddr.value = "s/dev/ttyUSB0"
+        deviceHardwareRepository.defaultResult = Result.success(nrfHardware(SoftDeviceVariant.S140_6_1_1))
 
         viewModel = createViewModel()
         advanceUntilIdle()
@@ -846,9 +806,8 @@ class FirmwareUpdateViewModelFileTest {
 
     @Test
     fun `maintenance refuses erase when the softdevice is unresolved`() = runTest {
-        every { radioPrefs.devAddr } returns MutableStateFlow("s/dev/ttyUSB0")
-        everySuspend { deviceHardwareRepository.getDeviceHardwareByModel(any(), any(), any()) } returns
-            Result.success(nrfHardware(softDevice = null))
+        radioPrefs.devAddr.value = "s/dev/ttyUSB0"
+        deviceHardwareRepository.defaultResult = Result.success(nrfHardware(softDevice = null))
 
         viewModel = createViewModel()
         advanceUntilIdle()
@@ -862,10 +821,9 @@ class FirmwareUpdateViewModelFileTest {
     fun `maintenance is hidden on a platform with no maintenance flow`() = runTest {
         // Desktop: serial connects and reports USB, but nothing downstream can vet a bootloader volume, so the
         // section must never compose there.
-        every { usbManager.supportsUf2Maintenance } returns false
-        every { radioPrefs.devAddr } returns MutableStateFlow("s/dev/ttyUSB0")
-        everySuspend { deviceHardwareRepository.getDeviceHardwareByModel(any(), any(), any()) } returns
-            Result.success(nrfHardware(SoftDeviceVariant.S140_6_1_1))
+        usbManager.supportsUf2Maintenance = false
+        radioPrefs.devAddr.value = "s/dev/ttyUSB0"
+        deviceHardwareRepository.defaultResult = Result.success(nrfHardware(SoftDeviceVariant.S140_6_1_1))
 
         viewModel = createViewModel()
         advanceUntilIdle()
@@ -878,9 +836,8 @@ class FirmwareUpdateViewModelFileTest {
     @Test
     fun `maintenance is hidden over bluetooth`() = runTest {
         // The flow needs the UF2 mass-storage volume, which only exists on a USB connection.
-        every { radioPrefs.devAddr } returns MutableStateFlow("x11:22:33:44:55:66")
-        everySuspend { deviceHardwareRepository.getDeviceHardwareByModel(any(), any(), any()) } returns
-            Result.success(nrfHardware(SoftDeviceVariant.S140_6_1_1))
+        radioPrefs.devAddr.value = "x11:22:33:44:55:66"
+        deviceHardwareRepository.defaultResult = Result.success(nrfHardware(SoftDeviceVariant.S140_6_1_1))
 
         viewModel = createViewModel()
         advanceUntilIdle()
@@ -892,9 +849,8 @@ class FirmwareUpdateViewModelFileTest {
     @Test
     fun `starting a refused erase performs no reboot and no download`() = runTest {
         // Defence in depth behind the disabled button: a refused erase must not touch the device.
-        every { radioPrefs.devAddr } returns MutableStateFlow("s/dev/ttyUSB0")
-        everySuspend { deviceHardwareRepository.getDeviceHardwareByModel(any(), any(), any()) } returns
-            Result.success(nrfHardware(softDevice = null))
+        radioPrefs.devAddr.value = "s/dev/ttyUSB0"
+        deviceHardwareRepository.defaultResult = Result.success(nrfHardware(softDevice = null))
 
         viewModel = createViewModel()
         advanceUntilIdle()
@@ -906,15 +862,15 @@ class FirmwareUpdateViewModelFileTest {
         assertIs<FirmwareUpdateState.Error>(viewModel.state.value)
         // performUsbMaintenance downloads the firmware before it reboots to DFU, so proving no download was attempted
         // also proves the device was never rebooted. FakeRadioController.rebootToDfu records nothing to assert on.
-        verifySuspend(mode = VerifyMode.not) { firmwareRetriever.retrieveUsbFirmware(any(), any(), any()) }
+        assertEquals(0, firmwareRetriever.usbFirmwareCalls)
     }
 
     @Test
     fun `starting a bootloader upgrade the gate would not offer performs no reboot and no download`() = runTest {
         // Defence in depth: an ESP32 has no bootloader-upgrade action to show in the first place
         // (showBootloaderUpgrade is nRF-only), so a stray call must refuse before touching the device.
-        every { radioPrefs.devAddr } returns MutableStateFlow("s/dev/ttyUSB0")
-        everySuspend { deviceHardwareRepository.getDeviceHardwareByModel(any(), any(), any()) } returns
+        radioPrefs.devAddr.value = "s/dev/ttyUSB0"
+        deviceHardwareRepository.defaultResult =
             Result.success(DeviceHardware(hwModel = 1, architecture = "esp32", platformioTarget = "tbeam"))
 
         viewModel = createViewModel()
@@ -926,7 +882,7 @@ class FirmwareUpdateViewModelFileTest {
         advanceUntilIdle()
 
         assertIs<FirmwareUpdateState.Error>(viewModel.state.value)
-        verifySuspend(mode = VerifyMode.not) { firmwareRetriever.retrieveUsbFirmware(any(), any(), any()) }
+        assertEquals(0, firmwareRetriever.usbFirmwareCalls)
         assertFalse(
             radioOperationLock.activeOperations.contains(RadioOperation.FirmwareMaintenance),
             "a refused request must never take the maintenance lock",
@@ -935,7 +891,7 @@ class FirmwareUpdateViewModelFileTest {
 
     @Test
     fun `writeMaintenancePass is ignored when no sequence is running`() = runTest {
-        every { radioPrefs.devAddr } returns MutableStateFlow("s/dev/ttyUSB0")
+        radioPrefs.devAddr.value = "s/dev/ttyUSB0"
         viewModel = createViewModel()
         advanceUntilIdle()
         val before = viewModel.state.value
@@ -958,9 +914,8 @@ class FirmwareUpdateViewModelFileTest {
 
     @Test
     fun `a refused erase never takes the maintenance lock`() = runTest {
-        every { radioPrefs.devAddr } returns MutableStateFlow("s/dev/ttyUSB0")
-        everySuspend { deviceHardwareRepository.getDeviceHardwareByModel(any(), any(), any()) } returns
-            Result.success(nrfHardware(softDevice = null))
+        radioPrefs.devAddr.value = "s/dev/ttyUSB0"
+        deviceHardwareRepository.defaultResult = Result.success(nrfHardware(softDevice = null))
 
         viewModel = createViewModel()
         advanceUntilIdle()
@@ -976,10 +931,9 @@ class FirmwareUpdateViewModelFileTest {
     @Test
     fun `a failed preparation releases the maintenance lock`() = runTest {
         // The lock suppresses transport restarts; leaking it would leave the app unable to reconnect at all.
-        every { radioPrefs.devAddr } returns MutableStateFlow("s/dev/ttyUSB0")
-        everySuspend { deviceHardwareRepository.getDeviceHardwareByModel(any(), any(), any()) } returns
-            Result.success(nrfHardware(SoftDeviceVariant.S140_6_1_1))
-        everySuspend { firmwareRetriever.retrieveUsbFirmware(any(), any(), any()) } returns null
+        radioPrefs.devAddr.value = "s/dev/ttyUSB0"
+        deviceHardwareRepository.defaultResult = Result.success(nrfHardware(SoftDeviceVariant.S140_6_1_1))
+        firmwareRetriever.usbFirmwareHandler = { null }
 
         viewModel = createViewModel()
         advanceUntilIdle()
@@ -1001,26 +955,24 @@ class FirmwareUpdateViewModelFileTest {
         // final Prepared (firmware) pass is saved through the pre-existing saveDfuFile — which had no idea the lock
         // existed. That left every SUCCESSFUL erase/upgrade leaking the lock forever, permanently suppressing the
         // radio transport's auto-reconnect for the rest of the app session (see SharedRadioInterfaceService).
-        every { radioPrefs.devAddr } returns MutableStateFlow("s/dev/ttyUSB0")
-        everySuspend { deviceHardwareRepository.getDeviceHardwareByModel(any(), any(), any()) } returns
-            Result.success(nrfHardware(SoftDeviceVariant.S140_6_1_1))
+        radioPrefs.devAddr.value = "s/dev/ttyUSB0"
+        deviceHardwareRepository.defaultResult = Result.success(nrfHardware(SoftDeviceVariant.S140_6_1_1))
 
         val firmwareArtifact =
             FirmwareArtifact(uri = CommonUri.parse("file:///tmp/firmware.uf2"), fileName = "firmware.uf2")
         val eraseArtifact = FirmwareArtifact(uri = CommonUri.parse("file:///tmp/erase.uf2"), fileName = "erase.uf2")
-        everySuspend { firmwareRetriever.retrieveUsbFirmware(any(), any(), any()) } returns firmwareArtifact
-        everySuspend { firmwareRetriever.retrieveMaintenanceUf2(any(), any()) } returns eraseArtifact
+        firmwareRetriever.usbFirmwareHandler = { firmwareArtifact }
+        firmwareRetriever.maintenanceUf2Handler = { eraseArtifact }
 
         // No SoftDevice line on the volume — falls back to the (resolved) map variant, matching every other case
         // this suite already covers for that fallback.
-        everySuspend { fileHandler.isRemovableDestination(any()) } returns true
-        everySuspend { fileHandler.readSiblingText(any(), any()) } returns "Board-ID: Test-Board\r\n"
-        everySuspend { fileHandler.createDocumentInTree(any(), any(), any()) } returns
-            CommonUri.parse("content://tree/1234-5678%3A/document/erase.uf2")
-        everySuspend { fileHandler.copyToUri(any(), any()) } returns 1024L
-        every { usbManager.deviceDetachFlow() } returns flowOf(Unit)
-        everySuspend { usbManager.serialPortKeys() } returns emptySet()
-        everySuspend { usbManager.unblockCdcPort(any(), any(), any()) } returns true
+        fileHandler.removable = true
+        fileHandler.readSiblingTextHandler = { _, _ -> "Board-ID: Test-Board\r\n" }
+        fileHandler.createdDocument = CommonUri.parse("content://tree/1234-5678%3A/document/erase.uf2")
+        fileHandler.copyResult = 1024L
+        usbManager.deviceDetachFlow = flowOf(Unit)
+        usbManager.serialPortKeys = emptySet()
+        usbManager.unblockCdcPort = true
 
         viewModel = createViewModel()
         advanceUntilIdle()
@@ -1056,31 +1008,27 @@ class FirmwareUpdateViewModelFileTest {
         // The rebooted device is a new USB identity to Android, so verification must preflight the permission
         // grant — otherwise auto-recovery dies on SecurityException and a healthy update reads as a failure.
         advanceUntilIdle()
-        verifySuspend { usbManager.ensureSerialPermission(any()) }
+        assertTrue(usbManager.ensureSerialPermissionCalls.isNotEmpty())
     }
 
     /** Starts a plain USB update and parks it at the drive pick, with the drive reporting [info]. */
     private suspend fun TestScope.awaitPlainUsbDrivePick(info: String) {
-        every { radioPrefs.devAddr } returns MutableStateFlow("s/dev/ttyUSB0")
+        radioPrefs.devAddr.value = "s/dev/ttyUSB0"
         val artifact =
             FirmwareArtifact(
                 uri = CommonUri.parse("file:///tmp/firmware.uf2"),
                 fileName = "firmware.uf2",
                 isTemporary = true,
             )
-        everySuspend { firmwareUpdateManager.startUpdate(any(), any(), any(), any()) }
-            .calls {
-                @Suppress("UNCHECKED_CAST")
-                val updateState = it.args[3] as (FirmwareUpdateState) -> Unit
-                updateState(FirmwareUpdateState.AwaitingFileSave(artifact, "firmware.uf2"))
-                artifact
-            }
-        everySuspend { fileHandler.isRemovableDestination(any()) } returns true
-        everySuspend { fileHandler.readSiblingText(any(), any()) } returns info
-        everySuspend { fileHandler.createDocumentInTree(any(), any(), any()) } returns
-            CommonUri.parse("content://tree/1234-5678%3A/document/firmware.uf2")
-        everySuspend { fileHandler.copyToUri(any(), any()) } returns 1024L
-        every { usbManager.deviceDetachFlow() } returns flowOf(Unit)
+        firmwareUpdateManager.startUpdateHandler = { _, _, _, updateState, _ ->
+            updateState(FirmwareUpdateState.AwaitingFileSave(artifact, "firmware.uf2"))
+            artifact
+        }
+        fileHandler.removable = true
+        fileHandler.readSiblingTextHandler = { _, _ -> info }
+        fileHandler.createdDocument = CommonUri.parse("content://tree/1234-5678%3A/document/firmware.uf2")
+        fileHandler.copyResult = 1024L
+        usbManager.deviceDetachFlow = flowOf(Unit)
 
         viewModel = createViewModel()
         advanceUntilIdle()
@@ -1099,8 +1047,8 @@ class FirmwareUpdateViewModelFileTest {
         runUntilSettled { viewModel.state.value !is FirmwareUpdateState.AwaitingFileSave }
 
         assertEquals(BootloaderFault(id = 0x1, pc = 0x2b5f4, info = 0x0), viewModel.bootloaderFault.value)
-        verifySuspend { fileHandler.createDocumentInTree(any(), "firmware.uf2", any()) }
-        verifySuspend { fileHandler.copyToUri(any(), any()) }
+        assertTrue(fileHandler.createDocumentCalls.any { it.fileName == "firmware.uf2" })
+        assertTrue(fileHandler.copyToUriCalls.isNotEmpty())
     }
 
     @Test
@@ -1112,8 +1060,8 @@ class FirmwareUpdateViewModelFileTest {
 
         val retry = assertIs<FirmwareUpdateState.AwaitingFileSave>(viewModel.state.value)
         assertNotNull(retry.uf2Artifact, "the downloaded firmware is kept for the next pick")
-        verifySuspend(mode = VerifyMode.not) { fileHandler.copyToUri(any(), any()) }
-        verifySuspend(mode = VerifyMode.not) { fileHandler.deleteFile(any()) }
+        assertTrue(fileHandler.copyToUriCalls.isEmpty())
+        assertTrue(fileHandler.deletedFiles.isEmpty())
         assertFalse(radioOperationLock.activeOperations.contains(RadioOperation.FirmwareUpdate))
     }
 
@@ -1144,7 +1092,6 @@ class FirmwareUpdateViewModelFileTest {
         advanceUntilIdle()
         assertNotNull(viewModel.bootloaderFault.value)
 
-        everySuspend { firmwareUpdateManager.startUpdate(any(), any(), any(), any(), any()) } returns null
         viewModel.prepareLocalFirmwareFile(firmwareUri("firmware-tbeam-2.8.0.uf2"))
         advanceUntilIdle()
         viewModel.confirmLocalFirmwareFile()
@@ -1158,11 +1105,10 @@ class FirmwareUpdateViewModelFileTest {
         val inspecting = CompletableDeferred<Unit>()
         val release = CompletableDeferred<String>()
         awaitPlainUsbDrivePick("")
-        everySuspend { fileHandler.readSiblingText(any(), any()) } calls
-            {
-                inspecting.complete(Unit)
-                release.await()
-            }
+        fileHandler.readSiblingTextHandler = { _, _ ->
+            inspecting.complete(Unit)
+            release.await()
+        }
 
         viewModel.writeToVolume(CommonUri.parse("content://tree/1234-5678%3A"))
         runCurrent()
@@ -1173,10 +1119,10 @@ class FirmwareUpdateViewModelFileTest {
         release.complete("Board-ID: WisBlock-RAK4631-Board\r\nLast-Fault: id=0x1 pc=0x2 info=0x3\r\n")
         advanceUntilIdle()
 
-        verifySuspend(mode = VerifyMode.not) { fileHandler.copyToUri(any(), any()) }
+        assertTrue(fileHandler.copyToUriCalls.isEmpty())
         assertFalse(radioOperationLock.activeOperations.contains(RadioOperation.FirmwareUpdate))
         assertNull(viewModel.bootloaderFault.value, "a cancelled write latches nothing")
-        verifySuspend { fileHandler.deleteFile(any()) }
+        assertTrue(fileHandler.deletedFiles.isNotEmpty())
     }
 
     @Test
@@ -1193,10 +1139,9 @@ class FirmwareUpdateViewModelFileTest {
 
     /** Starts a bootloader upgrade on a RAK4631 whose drive reports [installed], and picks that drive once. */
     private suspend fun TestScope.reviewBootloaderOn(installed: String) {
-        every { radioPrefs.devAddr } returns MutableStateFlow("s/dev/ttyUSB0")
-        everySuspend { deviceHardwareRepository.getDeviceHardwareByModel(any(), any(), any()) } returns
-            Result.success(nrfHardware(SoftDeviceVariant.S140_6_1_1))
-        everySuspend { maintenanceUf2Repository.getSnapshot() } returns
+        radioPrefs.devAddr.value = "s/dev/ttyUSB0"
+        deviceHardwareRepository.defaultResult = Result.success(nrfHardware(SoftDeviceVariant.S140_6_1_1))
+        maintenanceUf2Repository.snapshot =
             testMaintenanceUf2Manifest.copy(
                 otafixReleaseTag = "0.9.2-OTAFIX2.5",
                 otafixBase = "https://github.com/meshtastic/nRF52_Bootloader/releases/download/0.9.2-OTAFIX2.5",
@@ -1204,19 +1149,21 @@ class FirmwareUpdateViewModelFileTest {
                 mapOf("WisBlock-RAK4631-Board" to OtafixAssetEntry("wiscore_rak4631_board", "0".repeat(64))),
                 otafixSupportedTargets = listOf("rak4631"),
             )
-        everySuspend { firmwareRetriever.retrieveUsbFirmware(any(), any(), any()) } returns
+        firmwareRetriever.usbFirmwareHandler = {
             FirmwareArtifact(uri = CommonUri.parse("file:///tmp/firmware.uf2"), fileName = "firmware.uf2")
-        everySuspend { firmwareRetriever.retrieveMaintenanceUf2(any(), any()) } returns
+        }
+        firmwareRetriever.maintenanceUf2Handler = {
             FirmwareArtifact(uri = CommonUri.parse("file:///tmp/bootloader.uf2"), fileName = "bootloader.uf2")
-        everySuspend { fileHandler.isRemovableDestination(any()) } returns true
-        everySuspend { fileHandler.readSiblingText(any(), any()) } returns
+        }
+        fileHandler.removable = true
+        fileHandler.readSiblingTextHandler = { _, _ ->
             "UF2 Bootloader $installed lib/nrfx (v3.14.0)\r\nBoard-ID: WisBlock-RAK4631-Board\r\n" +
-            "SoftDevice: S140 6.1.1\r\n"
-        everySuspend { fileHandler.createDocumentInTree(any(), any(), any()) } returns
-            CommonUri.parse("content://tree/1234-5678%3A/document/bootloader.uf2")
-        everySuspend { fileHandler.copyToUri(any(), any()) } returns 1024L
-        every { usbManager.deviceDetachFlow() } returns flowOf(Unit)
-        everySuspend { usbManager.serialPortKeys() } returns emptySet()
+                "SoftDevice: S140 6.1.1\r\n"
+        }
+        fileHandler.createdDocument = CommonUri.parse("content://tree/1234-5678%3A/document/bootloader.uf2")
+        fileHandler.copyResult = 1024L
+        usbManager.deviceDetachFlow = flowOf(Unit)
+        usbManager.serialPortKeys = emptySet()
 
         viewModel = createViewModel()
         advanceUntilIdle()
@@ -1247,8 +1194,8 @@ class FirmwareUpdateViewModelFileTest {
             (viewModel.state.value as? FirmwareUpdateState.AwaitingFileSave)?.step == UsbFileSaveStep.Firmware
         }
 
-        verifySuspend(mode = VerifyMode.not) { firmwareRetriever.retrieveMaintenanceUf2(any(), any()) }
-        verifySuspend(mode = VerifyMode.not) { fileHandler.createDocumentInTree(any(), any(), any()) }
+        assertEquals(0, firmwareRetriever.maintenanceUf2Calls)
+        assertTrue(fileHandler.createDocumentCalls.isEmpty())
         assertTrue(
             radioOperationLock.activeOperations.contains(RadioOperation.FirmwareMaintenance),
             "the device is still in update mode, so the sequence keeps the radio until the firmware is back",
@@ -1262,15 +1209,15 @@ class FirmwareUpdateViewModelFileTest {
         val review = assertIs<FirmwareUpdateState.ReviewingBootloader>(viewModel.state.value)
         assertEquals("0.9.2-OTAFIX2.3-BP1.5", review.versions.installed)
         assertFalse(review.versions.isCurrent)
-        verifySuspend(mode = VerifyMode.not) { firmwareRetriever.retrieveMaintenanceUf2(any(), any()) }
+        assertEquals(0, firmwareRetriever.maintenanceUf2Calls)
 
         viewModel.confirmBootloaderUpgrade()
         runUntilSettled {
             (viewModel.state.value as? FirmwareUpdateState.AwaitingFileSave)?.step == UsbFileSaveStep.Firmware
         }
 
-        verifySuspend(mode = exactly(1)) { firmwareRetriever.retrieveMaintenanceUf2(any(), any()) }
-        verifySuspend { fileHandler.createDocumentInTree(any(), "bootloader.uf2", any()) }
+        assertEquals(1, firmwareRetriever.maintenanceUf2Calls)
+        assertTrue(fileHandler.createDocumentCalls.any { it.fileName == "bootloader.uf2" })
     }
 
     @Test
@@ -1283,29 +1230,26 @@ class FirmwareUpdateViewModelFileTest {
         assertFalse(radioOperationLock.activeOperations.contains(RadioOperation.FirmwareMaintenance))
         viewModel.confirmBootloaderUpgrade()
         advanceUntilIdle()
-        verifySuspend(mode = VerifyMode.not) { firmwareRetriever.retrieveMaintenanceUf2(any(), any()) }
+        assertEquals(0, firmwareRetriever.maintenanceUf2Calls)
     }
 
     @Test
     fun `a granted USB permission preflight reconnects explicitly instead of waiting on auto-recovery`() = runTest {
         // Auto-recovery's attach trigger fires while the permission dialog is still up and never retries on
         // the grant, so verification must reconnect deterministically once the grant is in hand.
-        every { radioPrefs.devAddr } returns MutableStateFlow("s/dev/ttyUSB0")
-        everySuspend { usbManager.ensureSerialPermission(any()) } returns true
-        every { usbManager.deviceDetachFlow() } returns flowOf(Unit)
-        everySuspend { fileHandler.copyToUri(any(), any()) } returns 1024L
+        radioPrefs.devAddr.value = "s/dev/ttyUSB0"
+        usbManager.serialPermissionGranted = true
+        usbManager.deviceDetachFlow = flowOf(Unit)
+        fileHandler.copyResult = 1024L
 
         viewModel = createViewModel()
         advanceUntilIdle()
 
         val artifact = FirmwareArtifact(uri = CommonUri.parse("file:///tmp/firmware.uf2"), fileName = "firmware.uf2")
-        everySuspend { firmwareUpdateManager.startUpdate(any(), any(), any(), any()) } calls
-            {
-                @Suppress("UNCHECKED_CAST")
-                val updateState = it.args[3] as (FirmwareUpdateState) -> Unit
-                updateState(FirmwareUpdateState.AwaitingFileSave(uf2Artifact = artifact, fileName = "firmware.uf2"))
-                artifact
-            }
+        firmwareUpdateManager.startUpdateHandler = { _, _, _, updateState, _ ->
+            updateState(FirmwareUpdateState.AwaitingFileSave(uf2Artifact = artifact, fileName = "firmware.uf2"))
+            artifact
+        }
         viewModel.startUpdate()
         advanceUntilIdle()
         assertIs<FirmwareUpdateState.AwaitingFileSave>(viewModel.state.value)

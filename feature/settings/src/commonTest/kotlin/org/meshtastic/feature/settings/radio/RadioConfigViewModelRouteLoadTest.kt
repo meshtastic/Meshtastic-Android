@@ -17,18 +17,14 @@
 package org.meshtastic.feature.settings.radio
 
 import app.cash.turbine.test
-import dev.mokkery.answering.calls
-import dev.mokkery.answering.returns
-import dev.mokkery.everySuspend
-import dev.mokkery.matcher.any
-import dev.mokkery.verify.VerifyMode.Companion.exactly
-import dev.mokkery.verifySuspend
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import org.meshtastic.core.model.Node
+import org.meshtastic.core.repository.AdminController
+import org.meshtastic.core.testing.FakeStaticRadioConfigRepository
 import org.meshtastic.feature.settings.navigation.ConfigRoute
 import org.meshtastic.feature.settings.navigation.ModuleRoute
 import org.meshtastic.proto.AdminMessage
@@ -47,6 +43,7 @@ import org.meshtastic.proto.User
 import org.meshtastic.sdk.AdminResult
 import org.meshtastic.sdk.ConnectionState
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -79,9 +76,10 @@ class RadioConfigViewModelRouteLoadTest : RadioConfigViewModelTestBase() {
         viewModel.setResponseStateLoading(ConfigRoute.USER)
         advanceUntilIdle()
 
-        verifySuspend {
-            adminController.getModuleConfig(123, AdminMessage.ModuleConfigType.STATUSMESSAGE_CONFIG.value)
-        }
+        assertContains(
+            adminController.callsTo(AdminController::getModuleConfig),
+            listOf(123, AdminMessage.ModuleConfigType.STATUSMESSAGE_CONFIG.value),
+        )
     }
 
     @Test
@@ -98,7 +96,7 @@ class RadioConfigViewModelRouteLoadTest : RadioConfigViewModelTestBase() {
         viewModel.setResponseStateLoading(ConfigRoute.USER)
         advanceUntilIdle()
 
-        verifySuspend(exactly(0)) { adminController.getModuleConfig(any(), any()) }
+        assertEquals(0, adminController.callsTo(AdminController::getModuleConfig).size)
     }
 
     @Test
@@ -117,8 +115,8 @@ class RadioConfigViewModelRouteLoadTest : RadioConfigViewModelTestBase() {
         viewModel.setResponseStateLoading(ConfigRoute.USER)
         advanceUntilIdle()
 
-        verifySuspend { adminController.getOwner(123) }
-        verifySuspend(exactly(0)) { adminController.getModuleConfig(any(), any()) }
+        assertContains(adminController.callsTo(AdminController::getOwner), listOf(123))
+        assertEquals(0, adminController.callsTo(AdminController::getModuleConfig).size)
     }
 
     @Test
@@ -138,15 +136,22 @@ class RadioConfigViewModelRouteLoadTest : RadioConfigViewModelTestBase() {
         advanceUntilIdle()
 
         // Pins ModuleRoute.MESH_BEACON.type: the default (0) would fetch MQTT_CONFIG instead.
-        verifySuspend {
-            adminController.getModuleConfig(456, AdminMessage.ModuleConfigType.MESHBEACON_CONFIG.value)
-        }
-        verifySuspend(exactly(0)) {
-            adminController.getModuleConfig(456, AdminMessage.ModuleConfigType.MQTT_CONFIG.value)
-        }
+        assertContains(
+            adminController.callsTo(AdminController::getModuleConfig),
+            listOf(456, AdminMessage.ModuleConfigType.MESHBEACON_CONFIG.value),
+        )
+        assertEquals(
+            0,
+            adminController.callsTo(AdminController::getModuleConfig).count {
+                it[0] == 456 && it[1] == AdminMessage.ModuleConfigType.MQTT_CONFIG.value
+            },
+        )
         // Pins the loadModuleRoute fan-out that fills the editor's region gate and channel picker.
-        verifySuspend { adminController.getChannel(456, 0) }
-        verifySuspend { adminController.getConfig(456, AdminMessage.ConfigType.LORA_CONFIG.value) }
+        assertContains(adminController.callsTo(AdminController::getChannel), listOf(456, 0))
+        assertContains(
+            adminController.callsTo(AdminController::getConfig),
+            listOf(456, AdminMessage.ConfigType.LORA_CONFIG.value),
+        )
     }
 
     @Test
@@ -168,9 +173,12 @@ class RadioConfigViewModelRouteLoadTest : RadioConfigViewModelTestBase() {
 
             // Pins the supportsMeshBeacon gate: firmware without the module never answers, so no get is issued. The
             // module list already hides the route on such firmware; this keeps the view model safe if reached directly.
-            verifySuspend(exactly(0)) { adminController.getModuleConfig(any(), any()) }
-            verifySuspend { adminController.getChannel(456, 0) }
-            verifySuspend { adminController.getConfig(456, AdminMessage.ConfigType.LORA_CONFIG.value) }
+            assertEquals(0, adminController.callsTo(AdminController::getModuleConfig).size)
+            assertContains(adminController.callsTo(AdminController::getChannel), listOf(456, 0))
+            assertContains(
+                adminController.callsTo(AdminController::getConfig),
+                listOf(456, AdminMessage.ConfigType.LORA_CONFIG.value),
+            )
         }
 
     @Test
@@ -192,9 +200,9 @@ class RadioConfigViewModelRouteLoadTest : RadioConfigViewModelTestBase() {
         val channelReply = CompletableDeferred<AdminResult<Channel>>()
         val loraReply = CompletableDeferred<AdminResult<Config>>()
         val beaconReply = CompletableDeferred<AdminResult<ModuleConfig>>()
-        everySuspend { adminController.getChannel(any(), any()) } calls { channelReply.await() }
-        everySuspend { adminController.getConfig(any(), any()) } calls { loraReply.await() }
-        everySuspend { adminController.getModuleConfig(any(), any()) } calls { beaconReply.await() }
+        adminController.onGetChannel = { _, _ -> channelReply.await() }
+        adminController.onGetConfig = { _, _ -> loraReply.await() }
+        adminController.onGetModuleConfig = { _, _ -> beaconReply.await() }
         nodeRepository.setNodes(listOf(localNode, remoteNode))
         nodeRepository.setMyNodeInfo(myNodeInfo(myNodeNum = 100))
         viewModel = createViewModel(destNum = 456)
@@ -256,14 +264,15 @@ class RadioConfigViewModelRouteLoadTest : RadioConfigViewModelTestBase() {
                     wb.broadcast_message = "hi"
                 }
                 .build()
-        everySuspend { adminController.getModuleConfig(any(), any()) } returns
+        adminController.onGetModuleConfig = { _, _ ->
             AdminResult.Success(ModuleConfig.Builder().also { wb -> wb.mesh_beacon = beacon }.build())
+        }
         viewModel.setResponseStateLoading(ModuleRoute.TELEMETRY)
         runCurrent()
         // Pins the mesh_beacon merge line: without it the reply is dropped and the editor renders defaults.
         assertEquals(beacon, viewModel.radioConfigState.value.moduleConfig.mesh_beacon)
 
-        everySuspend { adminController.getModuleConfig(any(), any()) } returns
+        adminController.onGetModuleConfig = { _, _ ->
             AdminResult.Success(
                 ModuleConfig.Builder()
                     .also { wb ->
@@ -274,6 +283,7 @@ class RadioConfigViewModelRouteLoadTest : RadioConfigViewModelTestBase() {
                     }
                     .build(),
             )
+        }
         viewModel.setResponseStateLoading(ModuleRoute.TELEMETRY)
         runCurrent()
         // Pins the `?: state.moduleConfig.mesh_beacon` fallback: a reply for another module keeps the beacon config.
@@ -287,7 +297,7 @@ class RadioConfigViewModelRouteLoadTest : RadioConfigViewModelTestBase() {
         nodeRepository.setNodes(listOf(node))
 
         val metadata = DeviceMetadata.Builder().also { wb -> wb.firmware_version = "3.0.0" }.build()
-        everySuspend { adminController.getDeviceMetadata(any()) } returns AdminResult.Success(metadata)
+        adminController.onGetDeviceMetadata = { AdminResult.Success(metadata) }
 
         viewModel = createViewModel()
 
@@ -312,7 +322,7 @@ class RadioConfigViewModelRouteLoadTest : RadioConfigViewModelTestBase() {
             Config.Builder()
                 .also { wb -> wb.lora = Config.LoRaConfig.Builder().also { wb -> wb.hop_limit = 5 }.build() }
                 .build()
-        everySuspend { adminController.getConfig(any(), any()) } returns AdminResult.Success(configResponse)
+        adminController.onGetConfig = { _, _ -> AdminResult.Success(configResponse) }
         viewModel.setResponseStateLoading(ConfigRoute.DEVICE)
         runCurrent()
         assertEquals(5, viewModel.radioConfigState.value.radioConfig.lora?.hop_limit)
@@ -325,26 +335,26 @@ class RadioConfigViewModelRouteLoadTest : RadioConfigViewModelTestBase() {
                         ModuleConfig.TelemetryConfig.Builder().also { wb -> wb.device_update_interval = 300 }.build()
                 }
                 .build()
-        everySuspend { adminController.getModuleConfig(any(), any()) } returns AdminResult.Success(moduleResponse)
+        adminController.onGetModuleConfig = { _, _ -> AdminResult.Success(moduleResponse) }
         viewModel.setResponseStateLoading(ModuleRoute.TELEMETRY)
         runCurrent()
         assertEquals(300, viewModel.radioConfigState.value.moduleConfig.telemetry?.device_update_interval)
 
         // Owner
         val user = User.Builder().also { wb -> wb.long_name = "New Name" }.build()
-        everySuspend { adminController.getOwner(any()) } returns AdminResult.Success(user)
+        adminController.onGetOwner = { AdminResult.Success(user) }
         viewModel.setResponseStateLoading(ConfigRoute.USER)
         runCurrent()
         assertEquals("New Name", viewModel.radioConfigState.value.userConfig.long_name)
 
         // Ringtone
-        everySuspend { adminController.getRingtone(any()) } returns AdminResult.Success("bell.mp3")
+        adminController.onGetRingtone = { AdminResult.Success("bell.mp3") }
         viewModel.setResponseStateLoading(ModuleRoute.EXT_NOTIFICATION)
         runCurrent()
         assertEquals("bell.mp3", viewModel.radioConfigState.value.ringtone)
 
         // Error
-        everySuspend { adminController.getConfig(any(), any()) } returns AdminResult.Failed(Routing.Error.NO_RESPONSE)
+        adminController.onGetConfig = { _, _ -> AdminResult.Failed(Routing.Error.NO_RESPONSE) }
         viewModel.setResponseStateLoading(ConfigRoute.DEVICE)
         runCurrent()
         assertTrue(viewModel.radioConfigState.value.responseState is ResponseState.Error)
@@ -355,36 +365,34 @@ class RadioConfigViewModelRouteLoadTest : RadioConfigViewModelTestBase() {
     fun `channels route reads channels in order until the first disabled one`() = runTest {
         val node = Node(num = 123, user = User.Builder().also { wb -> wb.id = "!123" }.build())
         nodeRepository.setNodes(listOf(node))
-        everySuspend { adminController.getChannel(any(), any()) } calls
-            {
-                val index = it.args[1] as Int
-                AdminResult.Success(
-                    Channel.Builder()
-                        .also { wb ->
-                            wb.index = index
-                            wb.role =
-                                when (index) {
-                                    0 -> Channel.Role.PRIMARY
-                                    1 -> Channel.Role.SECONDARY
-                                    else -> Channel.Role.DISABLED
-                                }
-                            wb.settings =
-                                ChannelSettings.Builder()
-                                    .also { s -> s.name = listOf("Primary", "Second").getOrElse(index) { "" } }
-                                    .build()
-                        }
-                        .build(),
-                )
-            }
-        everySuspend { adminController.getConfig(any(), any()) } returns AdminResult.Success(Config.Builder().build())
+        adminController.onGetChannel = { _, index ->
+            AdminResult.Success(
+                Channel.Builder()
+                    .also { wb ->
+                        wb.index = index
+                        wb.role =
+                            when (index) {
+                                0 -> Channel.Role.PRIMARY
+                                1 -> Channel.Role.SECONDARY
+                                else -> Channel.Role.DISABLED
+                            }
+                        wb.settings =
+                            ChannelSettings.Builder()
+                                .also { s -> s.name = listOf("Primary", "Second").getOrElse(index) { "" } }
+                                .build()
+                    }
+                    .build(),
+            )
+        }
+        adminController.onGetConfig = { _, _ -> AdminResult.Success(Config.Builder().build()) }
         viewModel = createViewModel()
 
         viewModel.setResponseStateLoading(ConfigRoute.CHANNELS)
         runCurrent()
 
         assertEquals(listOf("Primary", "Second"), viewModel.radioConfigState.value.channelList.map { it.name })
-        verifySuspend { adminController.getChannel(123, 2) }
-        verifySuspend(exactly(0)) { adminController.getChannel(123, 3) }
+        assertContains(adminController.callsTo(AdminController::getChannel), listOf(123, 2))
+        assertEquals(0, adminController.callsTo(AdminController::getChannel).count { it[0] == 123 && it[1] == 3 })
     }
 
     // Catches: applyConnectionStatus writing the wrong field or being unwired.
@@ -393,8 +401,8 @@ class RadioConfigViewModelRouteLoadTest : RadioConfigViewModelTestBase() {
         val node = Node(num = 123, user = User.Builder().also { wb -> wb.id = "!123" }.build())
         nodeRepository.setNodes(listOf(node))
         val status = DeviceConnectionStatus.Builder().build()
-        everySuspend { adminController.getDeviceConnectionStatus(any()) } returns AdminResult.Success(status)
-        everySuspend { adminController.getConfig(any(), any()) } returns AdminResult.Success(Config.Builder().build())
+        adminController.onGetDeviceConnectionStatus = { AdminResult.Success(status) }
+        adminController.onGetConfig = { _, _ -> AdminResult.Success(Config.Builder().build()) }
         viewModel = createViewModel()
 
         viewModel.setResponseStateLoading(ConfigRoute.NETWORK)
@@ -408,9 +416,8 @@ class RadioConfigViewModelRouteLoadTest : RadioConfigViewModelTestBase() {
     fun `canned message route stores the canned messages`() = runTest {
         val node = Node(num = 123, user = User.Builder().also { wb -> wb.id = "!123" }.build())
         nodeRepository.setNodes(listOf(node))
-        everySuspend { adminController.getCannedMessages(any()) } returns AdminResult.Success("Hello|World")
-        everySuspend { adminController.getModuleConfig(any(), any()) } returns
-            AdminResult.Success(ModuleConfig.Builder().build())
+        adminController.onGetCannedMessages = { AdminResult.Success("Hello|World") }
+        adminController.onGetModuleConfig = { _, _ -> AdminResult.Success(ModuleConfig.Builder().build()) }
         viewModel = createViewModel()
 
         viewModel.setResponseStateLoading(ModuleRoute.CANNED_MESSAGE)
@@ -427,19 +434,20 @@ class RadioConfigViewModelRouteLoadTest : RadioConfigViewModelTestBase() {
 
         // USER
         viewModel.setResponseStateLoading(ConfigRoute.USER)
-        verifySuspend { adminController.getOwner(123) }
+        assertContains(adminController.callsTo(AdminController::getOwner), listOf(123))
         assertTrue((viewModel.radioConfigState.value.responseState as ResponseState.Loading).showOverlay)
 
         // CHANNELS
         viewModel.setResponseStateLoading(ConfigRoute.CHANNELS)
-        verifySuspend { adminController.getChannel(123, 0) }
-        verifySuspend {
-            adminController.getConfig(123, org.meshtastic.proto.AdminMessage.ConfigType.LORA_CONFIG.value)
-        }
+        assertContains(adminController.callsTo(AdminController::getChannel), listOf(123, 0))
+        assertContains(
+            adminController.callsTo(AdminController::getConfig),
+            listOf(123, org.meshtastic.proto.AdminMessage.ConfigType.LORA_CONFIG.value),
+        )
 
         // LORA
         viewModel.setResponseStateLoading(ConfigRoute.LORA)
-        verifySuspend { adminController.getConfig(123, ConfigRoute.LORA.type) }
+        assertContains(adminController.callsTo(AdminController::getConfig), listOf(123, ConfigRoute.LORA.type))
     }
 
     @Test
@@ -454,7 +462,7 @@ class RadioConfigViewModelRouteLoadTest : RadioConfigViewModelTestBase() {
 
         val loading = viewModel.radioConfigState.value.responseState as ResponseState.Loading
         assertFalse(loading.showOverlay)
-        verifySuspend { adminController.getOwner(123) }
+        assertContains(adminController.callsTo(AdminController::getOwner), listOf(123))
     }
 
     @Test
@@ -469,7 +477,7 @@ class RadioConfigViewModelRouteLoadTest : RadioConfigViewModelTestBase() {
         runCurrent()
 
         assertTrue(viewModel.radioConfigState.value.responseState is ResponseState.Empty)
-        verifySuspend(exactly(0)) { adminController.getOwner(any()) }
+        assertEquals(0, adminController.callsTo(AdminController::getOwner).size)
     }
 
     @Test
@@ -485,7 +493,7 @@ class RadioConfigViewModelRouteLoadTest : RadioConfigViewModelTestBase() {
 
         val loading = viewModel.radioConfigState.value.responseState as ResponseState.Loading
         assertTrue(loading.showOverlay)
-        verifySuspend { adminController.getOwner(456) }
+        assertContains(adminController.callsTo(AdminController::getOwner), listOf(456))
     }
 
     @Test
@@ -537,8 +545,8 @@ class RadioConfigViewModelRouteLoadTest : RadioConfigViewModelTestBase() {
         val node = Node(num = 123, user = User.Builder().also { wb -> wb.id = "!123" }.build())
         nodeRepository.setNodes(listOf(node))
         val mapFlow = MutableStateFlow<LoRaRegionPresetMap?>(null)
-        // Kept on a mock: FakeRadioConfigRepository has no setter for the region preset map.
-        val repository = autofillRadioConfigRepository(loraRegionPresetMapFlow = mapFlow)
+        // Kept off the fake: FakeRadioConfigRepository has no setter for the region preset map.
+        val repository = FakeStaticRadioConfigRepository(loraRegionPresetMapFlow = mapFlow)
         viewModel = createViewModel(radioConfigRepository = repository)
         runCurrent()
 
