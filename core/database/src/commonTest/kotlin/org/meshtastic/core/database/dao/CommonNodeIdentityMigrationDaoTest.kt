@@ -43,9 +43,8 @@ import kotlin.test.assertTrue
  * (`my_node_num = crc32(public_key)`), and erases/manual re-keys renumber again — the stale identity must be migrated
  * (or vetoed for provably different hardware) instead of shadowing the new one.
  *
- * Abstract, per repo convention: the androidHostTest subclass supplies the Robolectric runner (Room's android target
- * needs real `android.database` exception classes for its upsert fallback), and a jvmTest subclass runs it on the JVM
- * target.
+ * Abstract, per repo convention: a jvmTest subclass runs it on the JVM target (Room's android target needs real
+ * `android.database` exception classes for its upsert fallback, which the stub android.jar lacks).
  */
 abstract class CommonNodeIdentityMigrationDaoTest {
 

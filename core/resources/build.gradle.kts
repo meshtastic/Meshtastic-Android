@@ -36,7 +36,7 @@ kotlin {
             enable = true
             resourcePrefix = "meshtastic_"
         }
-        withHostTest { isIncludeAndroidResources = true }
+        withHostTest {}
     }
 
     sourceSets {

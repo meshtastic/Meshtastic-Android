@@ -22,7 +22,7 @@ plugins {
 }
 
 kotlin {
-    android { withHostTest { isIncludeAndroidResources = true } }
+    android { withHostTest {} }
 
     sourceSets {
         commonMain.dependencies {
@@ -73,7 +73,8 @@ kotlin {
         }
 
         // Compose UI tests live in jvmTest, not commonTest: this module enables android host tests, and the
-        // androidHostTest stubs leave Build.FINGERPRINT null, which the Compose Robolectric idling strategy NPEs on.
+        // androidHostTest runs on android.jar stubs, which leave Build.FINGERPRINT null and make the Compose test
+        // idling strategy NPE.
         jvmTest.dependencies {
             implementation(libs.compose.multiplatform.ui.test)
             implementation(compose.desktop.currentOs)

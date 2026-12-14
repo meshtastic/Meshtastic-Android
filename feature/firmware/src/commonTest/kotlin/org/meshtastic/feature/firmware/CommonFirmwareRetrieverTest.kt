@@ -38,8 +38,7 @@ import kotlin.test.assertTrue
  * Uses [FakeFirmwareFileHandler] instead of MockK for KMP compatibility.
  *
  * This class is `abstract` because the Android `actual` of [CommonUri.parse] delegates to `android.net.Uri.parse()`,
- * which requires Robolectric on the Android host-test target. Platform-specific subclasses in `androidHostTest` and
- * `jvmTest` apply the necessary runner configuration.
+ * which is unavailable on the Android host-test target's stub android.jar. The concrete subclass lives in `jvmTest`.
  */
 abstract class CommonFirmwareRetrieverTest {
 

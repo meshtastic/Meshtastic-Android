@@ -35,7 +35,7 @@ kotlin {
     android {
         namespace = "org.meshtastic.feature.map.terrain"
         androidResources.enable = false
-        withHostTest { isIncludeAndroidResources = true }
+        withHostTest {}
     }
 
     sourceSets {

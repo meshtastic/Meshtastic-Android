@@ -24,7 +24,6 @@ import org.meshtastic.core.database.MeshtasticDatabase
 import org.meshtastic.core.database.entity.MyNodeEntity
 import org.meshtastic.core.database.entity.NodeEntity
 import org.meshtastic.core.database.getInMemoryDatabaseBuilder
-import org.meshtastic.core.testing.setupTestContext
 import org.meshtastic.proto.User
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -47,7 +46,6 @@ abstract class CommonNodeInfoDaoTest {
         )
 
     suspend fun createDb() {
-        setupTestContext()
         database = getInMemoryDatabaseBuilder().build()
         dao = database.nodeInfoDao()
         dao.setMyNodeInfo(myNodeInfo)

@@ -23,7 +23,6 @@ import org.meshtastic.core.database.MeshtasticDatabase
 import org.meshtastic.core.database.entity.MetadataEntity
 import org.meshtastic.core.database.entity.NodeEntity
 import org.meshtastic.core.database.getInMemoryDatabaseBuilder
-import org.meshtastic.core.testing.setupTestContext
 import org.meshtastic.proto.DeviceMetadata
 import org.meshtastic.proto.User
 import kotlin.test.AfterTest
@@ -40,7 +39,6 @@ abstract class CommonNodeInfoDaoAtomicDeleteTest {
 
     @BeforeTest
     fun setUp() {
-        setupTestContext()
         database = getInMemoryDatabaseBuilder().build()
         dao = database.nodeInfoDao()
     }

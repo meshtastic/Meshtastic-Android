@@ -30,8 +30,9 @@ import kotlin.test.assertTrue
 /**
  * Covers volume vetting and image choice — the two decisions that gate every destructive write.
  *
- * Abstract because it builds [CommonUri], whose Android `actual` needs Robolectric; the concrete `jvmTest` subclass
- * supplies the runner. Without that subclass these tests would silently not run at all.
+ * Abstract because it builds [CommonUri], whose Android `actual` wraps `android.net.Uri`, unavailable on the stub
+ * android.jar; the concrete `jvmTest` subclass supplies the JVM target. Without that subclass these tests would
+ * silently not run at all.
  */
 abstract class CommonMaintenanceVolumeTest {
 

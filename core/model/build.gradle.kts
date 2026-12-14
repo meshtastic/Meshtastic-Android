@@ -24,7 +24,7 @@ plugins {
 
 kotlin {
     android {
-        withHostTest { isIncludeAndroidResources = true }
+        withHostTest {}
         withDeviceTest { instrumentationRunner = "androidx.test.runner.AndroidJUnitRunner" }
     }
 

@@ -94,10 +94,10 @@ class GooglePlatformAnalytics(private val context: Context, private val analytic
 
     /**
      * True on a JVM test host, where there is no device to report and the SDKs and `Settings` are unavailable: plain
-     * android.jar stubs leave `FINGERPRINT` null and Robolectric sets it to "robolectric". Never true on a device.
+     * android.jar stubs leave `FINGERPRINT` null. Never true on a device.
      */
     private val isJvmHost: Boolean
-        get() = Build.FINGERPRINT == null || "robolectric" == Build.FINGERPRINT
+        get() = Build.FINGERPRINT == null
 
     companion object {
         private const val TAG = "GooglePlatformAnalytics"

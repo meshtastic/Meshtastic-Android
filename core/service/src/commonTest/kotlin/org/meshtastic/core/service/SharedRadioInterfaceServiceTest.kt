@@ -586,7 +586,7 @@ class SharedRadioInterfaceServiceTest {
         assertEquals("xAA:AA:AA:AA:AA:AA", service.currentDeviceAddressFlow.value)
     }
 
-    /** A lifecycle without LifecycleRegistry's main-thread checks, which fail under Robolectric host tests. */
+    /** A lifecycle without LifecycleRegistry's main-thread checks, which fail on a plain JVM host. */
     private class TestLifecycleOwner : LifecycleOwner {
         private val observers = mutableListOf<LifecycleObserver>()
         private var state = Lifecycle.State.RESUMED
