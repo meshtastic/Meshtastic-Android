@@ -16,14 +16,6 @@
  */
 package org.meshtastic.core.service
 
-import dev.mokkery.MockMode
-import dev.mokkery.answering.calls
-import dev.mokkery.answering.returns
-import dev.mokkery.everySuspend
-import dev.mokkery.matcher.any
-import dev.mokkery.mock
-import dev.mokkery.verify.VerifyMode
-import dev.mokkery.verifySuspend
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -35,9 +27,8 @@ import okio.ByteString.Companion.toByteString
 import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.model.DataPacket
 import org.meshtastic.core.model.MessageStatus
-import org.meshtastic.core.repository.PacketRepository
-import org.meshtastic.core.repository.PersistedPacket
 import org.meshtastic.core.repository.PersistedPacketId
+import org.meshtastic.core.testing.FakePacketRepository
 import org.meshtastic.core.testing.FakeRadioController
 import org.meshtastic.sdk.ConnectionState
 import kotlin.test.Test
@@ -50,19 +41,10 @@ class InProcessMessageQueueTest {
     @Test
     fun `concurrent enqueue sends only the caller that owns the queued claim`() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
-        val repository = mock<PacketRepository>(MockMode.autofill)
+        val repository = FakePacketRepository()
         val radio = connectedRadio()
-        val id = PersistedPacketId(myNodeNum = 42, uuid = 99L)
         val packet = queuedPacket()
-        var claimCount = 0
-        everySuspend { repository.claimQueuedPacket(id) } calls
-            {
-                claimCount += 1
-                PersistedPacket(
-                    id,
-                    packet.copy(status = if (claimCount == 1) MessageStatus.QUEUED else MessageStatus.ENROUTE),
-                )
-            }
+        val id = repository.savePacket(42, CONTACT, packet, receivedTime = 1L)
         val sendStarted = CompletableDeferred<Unit>()
         val releaseSend = CompletableDeferred<Unit>()
         radio.onSendMessage = {
@@ -77,73 +59,68 @@ class InProcessMessageQueueTest {
 
         queue.enqueue(id)
         runCurrent()
-        assertEquals(2, claimCount)
+        assertEquals(listOf(id, id), repository.claimQueuedPacketCalls)
 
         releaseSend.complete(Unit)
         advanceUntilIdle()
 
         assertEquals(listOf(packet), radio.sentPackets)
-        verifySuspend(mode = VerifyMode.exactly(2)) { repository.claimQueuedPacket(id) }
-        verifySuspend(mode = VerifyMode.exactly(0)) { repository.rollbackEnroutePacket(any()) }
+        assertEquals(emptyList(), repository.rollbackEnroutePacketCalls)
     }
 
     @Test
     fun `send failure rolls back only the exact claimed row`() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
-        val repository = mock<PacketRepository>(MockMode.autofill)
+        val repository = FakePacketRepository()
         val radio = connectedRadio().apply { throwOnSend = true }
-        val id = PersistedPacketId(myNodeNum = 42, uuid = 99L)
-        val packet = queuedPacket()
-        everySuspend { repository.claimQueuedPacket(id) } returns PersistedPacket(id, packet)
-        everySuspend { repository.rollbackEnroutePacket(id) } returns true
+        val id = repository.savePacket(42, CONTACT, queuedPacket(), receivedTime = 1L)
 
         queue(repository, radio, dispatcher).enqueue(id)
         advanceUntilIdle()
 
         assertEquals(emptyList(), radio.sentPackets)
-        verifySuspend { repository.rollbackEnroutePacket(id) }
+        assertEquals(listOf(id), repository.rollbackEnroutePacketCalls)
+        assertEquals(MessageStatus.QUEUED, repository.getPacketByPersistedId(id)?.status)
     }
 
     @Test
     fun `missing claim neither sends nor rolls back`() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
-        val repository = mock<PacketRepository>(MockMode.autofill)
+        val repository = FakePacketRepository()
         val radio = connectedRadio()
         val id = PersistedPacketId(myNodeNum = 42, uuid = 99L)
-        everySuspend { repository.claimQueuedPacket(id) } returns null
 
         queue(repository, radio, dispatcher).enqueue(id)
         advanceUntilIdle()
 
         assertEquals(emptyList(), radio.sentPackets)
-        verifySuspend(mode = VerifyMode.exactly(0)) { repository.rollbackEnroutePacket(any()) }
+        assertEquals(emptyList(), repository.rollbackEnroutePacketCalls)
     }
 
     @Test
     fun `a re-enqueue during the handshake sends once the radio is connected`() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
-        val repository = mock<PacketRepository>(MockMode.autofill)
+        val repository = FakePacketRepository()
         val radio = FakeRadioController().apply { setConnectionState(ConnectionState.Connecting(attempt = 1)) }
-        val id = PersistedPacketId(myNodeNum = 42, uuid = 99L)
         val packet = queuedPacket()
-        everySuspend { repository.claimQueuedPacket(id) } returns PersistedPacket(id, packet)
+        val id = repository.savePacket(42, CONTACT, packet, receivedTime = 1L)
 
         queue(repository, radio, dispatcher).enqueueSendMessage(id)
         advanceUntilIdle()
         assertEquals(emptyList(), radio.sentPackets)
-        verifySuspend(mode = VerifyMode.exactly(0)) { repository.claimQueuedPacket(any()) }
+        assertEquals(emptyList(), repository.claimQueuedPacketCalls)
 
         radio.setConnectionState(ConnectionState.Connected)
         advanceUntilIdle()
 
         assertEquals(listOf(packet), radio.sentPackets)
-        verifySuspend(mode = VerifyMode.exactly(1)) { repository.claimQueuedPacket(id) }
+        assertEquals(listOf(id), repository.claimQueuedPacketCalls)
     }
 
     @Test
     fun `a handshake that fails leaves the packet queued`() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
-        val repository = mock<PacketRepository>(MockMode.autofill)
+        val repository = FakePacketRepository()
         val radio = FakeRadioController().apply { setConnectionState(ConnectionState.Connecting(attempt = 1)) }
         val id = PersistedPacketId(myNodeNum = 42, uuid = 99L)
 
@@ -155,13 +132,13 @@ class InProcessMessageQueueTest {
         advanceUntilIdle()
 
         assertEquals(emptyList(), radio.sentPackets)
-        verifySuspend(mode = VerifyMode.exactly(0)) { repository.claimQueuedPacket(any()) }
+        assertEquals(emptyList(), repository.claimQueuedPacketCalls)
     }
 
     @Test
     fun `enqueue while disconnected neither claims nor sends`() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
-        val repository = mock<PacketRepository>(MockMode.autofill)
+        val repository = FakePacketRepository()
         val radio = FakeRadioController().apply { setConnectionState(ConnectionState.Disconnected) }
         val id = PersistedPacketId(myNodeNum = 42, uuid = 99L)
 
@@ -169,15 +146,19 @@ class InProcessMessageQueueTest {
         advanceUntilIdle()
 
         assertEquals(emptyList(), radio.sentPackets)
-        verifySuspend(mode = VerifyMode.exactly(0)) { repository.claimQueuedPacket(any()) }
+        assertEquals(emptyList(), repository.claimQueuedPacketCalls)
     }
 
-    private fun queue(repository: PacketRepository, radio: FakeRadioController, dispatcher: TestDispatcher) =
+    private fun queue(repository: FakePacketRepository, radio: FakeRadioController, dispatcher: TestDispatcher) =
         InProcessMessageQueue(
             packetRepository = repository,
             radioController = radio,
             dispatchers = CoroutineDispatchers(main = dispatcher, io = dispatcher, default = dispatcher),
         )
+
+    private companion object {
+        const val CONTACT = "0!remote"
+    }
 
     private fun connectedRadio() = FakeRadioController().apply { setConnectionState(ConnectionState.Connected) }
 

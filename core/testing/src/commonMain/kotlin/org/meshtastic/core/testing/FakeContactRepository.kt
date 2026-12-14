@@ -18,30 +18,6 @@ package org.meshtastic.core.testing
 
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import org.meshtastic.core.model.DataPacket
-
-/**
- * A test double for message/packet repository operations.
- *
- * Tracks sent packets and provides test helpers for messaging scenarios.
- */
-class FakePacketRepository {
-    val sentPackets = mutableListOf<DataPacket>()
-    private val _packetsFlow = MutableStateFlow<List<DataPacket>>(emptyList())
-    val packetsFlow: Flow<List<DataPacket>> = _packetsFlow
-
-    fun sendPacket(packet: DataPacket) {
-        sentPackets.add(packet)
-        _packetsFlow.value = sentPackets.toList()
-    }
-
-    fun getPacketCount() = sentPackets.size
-
-    fun clear() {
-        sentPackets.clear()
-        _packetsFlow.value = emptyList()
-    }
-}
 
 /**
  * A test double for contact management operations.

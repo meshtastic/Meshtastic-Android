@@ -36,6 +36,7 @@ kotlin {
             implementation(projects.core.resources)
             implementation(libs.kotlinx.atomicfu)
             implementation(libs.androidx.room.runtime)
+            implementation(libs.androidx.paging.common)
             api(libs.kermit)
 
             // Testing libraries - these are public API for all test consumers

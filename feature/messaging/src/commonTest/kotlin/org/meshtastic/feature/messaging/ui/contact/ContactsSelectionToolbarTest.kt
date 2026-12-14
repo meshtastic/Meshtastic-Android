@@ -29,31 +29,21 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.lifecycle.SavedStateHandle
-import dev.mokkery.MockMode
-import dev.mokkery.answering.calls
-import dev.mokkery.answering.returns
-import dev.mokkery.every
-import dev.mokkery.everySuspend
-import dev.mokkery.matcher.any
-import dev.mokkery.mock
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.meshtastic.core.model.ContactKey
 import org.meshtastic.core.model.ContactSettings
-import org.meshtastic.core.repository.ConnectionStateProvider
-import org.meshtastic.core.repository.PacketRepository
 import org.meshtastic.core.testing.FakeNodeRepository
+import org.meshtastic.core.testing.FakePacketRepository
 import org.meshtastic.core.testing.FakeRadioConfigRepository
+import org.meshtastic.core.testing.FakeServiceRepository
 import org.meshtastic.core.testing.TestDataFactory
 import org.meshtastic.core.ui.util.SnackbarManager
 import org.meshtastic.proto.ChannelSet
 import org.meshtastic.proto.ChannelSettings
-import org.meshtastic.sdk.ConnectionState
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -68,23 +58,17 @@ class ContactsSelectionToolbarTest {
 
     private val channelKey = ContactKey.broadcast(0).value
     private val nodeRepository = FakeNodeRepository()
-    private val packetRepository: PacketRepository = mock(MockMode.autofill)
+    private val packetRepository = FakePacketRepository()
     private val radioConfigRepository = FakeRadioConfigRepository()
-    private val connectionStateProvider: ConnectionStateProvider = mock(MockMode.autofill)
-    private val pinWrites = MutableStateFlow(emptyList<Boolean>())
+    private val connectionStateProvider = FakeServiceRepository()
 
     @BeforeTest
     fun setUp() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
         nodeRepository.setMyNodeInfo(TestDataFactory.createMyNodeInfo())
-        every { connectionStateProvider.connectionState } returns MutableStateFlow(ConnectionState.Disconnected)
-        every { packetRepository.getUnreadCountTotal() } returns MutableStateFlow(0)
-        every { packetRepository.getContacts() } returns MutableStateFlow(emptyMap())
         radioConfigRepository.setChannelSet(
             ChannelSet.Builder().settings(listOf(ChannelSettings.Builder().name(CHANNEL_NAME).build())).build(),
         )
-        everySuspend { packetRepository.setPinned(any(), true) } calls { pinWrites.update { it + true } }
-        everySuspend { packetRepository.setPinned(any(), false) } calls { pinWrites.update { it + false } }
     }
 
     @AfterTest
@@ -93,7 +77,7 @@ class ContactsSelectionToolbarTest {
     }
 
     private fun ComposeUiTest.showContacts(settings: ContactSettings) {
-        every { packetRepository.getContactSettings() } returns MutableStateFlow(mapOf(channelKey to settings))
+        packetRepository.seedContactSettings(settings)
         val viewModel =
             ContactsViewModel(
                 savedStateHandle = SavedStateHandle(),
@@ -129,8 +113,8 @@ class ContactsSelectionToolbarTest {
         // The label stays "Pin" and the checked state carries pinned, so a screen reader never hears "Unpin, checked".
         onNodeWithContentDescription("Pin").assertExists()
         onNode(isToggleable()).assertIsOn().performClick()
-        waitUntil { pinWrites.value.isNotEmpty() }
-        assertEquals(listOf(false), pinWrites.value)
+        waitUntil { packetRepository.pinWrites.isNotEmpty() }
+        assertEquals(listOf(false), packetRepository.pinWrites)
     }
 
     @Test
@@ -139,8 +123,8 @@ class ContactsSelectionToolbarTest {
 
         onNodeWithContentDescription("Pin").assertExists()
         onNode(isToggleable()).assertIsOff().performClick()
-        waitUntil { pinWrites.value.isNotEmpty() }
-        assertEquals(listOf(true), pinWrites.value)
+        waitUntil { packetRepository.pinWrites.isNotEmpty() }
+        assertEquals(listOf(true), packetRepository.pinWrites)
     }
 
     @Test
