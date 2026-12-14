@@ -400,7 +400,7 @@ open class ScannerViewModel(
      * `null`: the radio service keeps it saved but it can never connect.
      */
     val selectedAddressFlow: StateFlow<String?> =
-        // Eager so the auto-scan checks that read `.value` see the masked address without a subscriber.
+        // Eager so `.value` holds the masked address without a subscriber; decisions read currentSelectedAddress().
         radioInterfaceService.currentDeviceAddressFlow
             .map { it.takeUnless(::isUnsupportedAddress) }
             .stateIn(
