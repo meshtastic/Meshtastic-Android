@@ -22,6 +22,8 @@ import dev.zacsweers.metro.BindingContainer
 import dev.zacsweers.metro.ContributesTo
 import dev.zacsweers.metro.Provides
 import dev.zacsweers.metro.SingleIn
+import org.meshtastic.app.map.ContextMapFileStorage
+import org.meshtastic.app.map.MapFileStorage
 import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.prefs.di.createRawPreferencesDataStore
 
@@ -39,4 +41,6 @@ object GoogleMapsBindings {
             fileName = "google_maps_ds",
         )
             .asGoogleMapsDataStore()
+
+    @Provides fun provideMapFileStorage(context: Context): MapFileStorage = ContextMapFileStorage(context)
 }

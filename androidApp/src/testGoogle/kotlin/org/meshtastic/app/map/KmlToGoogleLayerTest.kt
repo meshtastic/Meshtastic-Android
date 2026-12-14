@@ -16,17 +16,14 @@
  */
 package org.meshtastic.app.map
 
-import android.graphics.Bitmap
-import androidx.core.graphics.createBitmap
 import com.google.maps.android.data.parser.geojson.GeoJsonParser
 import com.google.maps.android.data.renderer.mapper.toLayer
 import com.google.maps.android.data.renderer.model.PointStyle
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
 import java.io.ByteArrayOutputStream
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import kotlin.test.Test
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
@@ -41,7 +38,6 @@ import kotlin.test.assertTrue
  *
  * This replaces `KmlParserLinkageTest`, whose subject no longer exists.
  */
-@RunWith(RobolectricTestRunner::class)
 class KmlToGoogleLayerTest {
 
     private val kmlWithIcon =
@@ -70,7 +66,16 @@ class KmlToGoogleLayerTest {
         """
             .trimIndent()
 
-    /** A KMZ holding [kml] as `doc.kml` plus a one-pixel PNG at [imageEntry]. */
+    private class FakeIcon(val bytes: ByteArray)
+
+    private val packedIconBytes = "icon:tower".toByteArray()
+
+    /** Stands in for the platform decoder: only bytes carrying the `icon:` marker count as an image. */
+    private val decoder = IconDecoder { bytes ->
+        if (bytes.decodeToString().startsWith("icon:")) FakeIcon(bytes) else null
+    }
+
+    /** A KMZ holding [kml] as `doc.kml` plus an image entry at [imageEntry]. */
     private fun kmz(kml: String, imageEntry: String): ByteArray {
         val bytes = ByteArrayOutputStream()
         ZipOutputStream(bytes).use { zip ->
@@ -78,24 +83,18 @@ class KmlToGoogleLayerTest {
             zip.write(kml.toByteArray())
             zip.closeEntry()
             zip.putNextEntry(ZipEntry(imageEntry))
-            zip.write(onePixelPng())
+            zip.write(packedIconBytes)
             zip.closeEntry()
         }
         return bytes.toByteArray()
     }
 
-    private fun onePixelPng(): ByteArray {
-        val bitmap = createBitmap(1, 1)
-        val out = ByteArrayOutputStream()
-        bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
-        return out.toByteArray()
-    }
-
-    private fun layerFrom(archive: ByteArray) = convertKmlSource(archive.inputStream().buffered())?.let { imported ->
-        GeoJsonParser().parse(imported.geoJson.byteInputStream())?.toLayer()?.applySimpleStyleSpec()?.let { layer ->
-            layer.copy(properties = layer.properties + ("images" to imported.images))
+    private fun layerFrom(archive: ByteArray) =
+        convertKmlSource(archive.inputStream().buffered(), decoder)?.let { imported ->
+            GeoJsonParser().parse(imported.geoJson.byteInputStream())?.toLayer()?.applySimpleStyleSpec()?.let { layer ->
+                layer.copy(properties = layer.properties + ("images" to imported.images))
+            }
         }
-    }
 
     @Test
     fun `a placemark's icon reaches the style maps-utils renders`() {
@@ -131,5 +130,6 @@ class KmlToGoogleLayerTest {
         val images = layer.properties["images"] as? Map<String, *>
         assertNotNull(images)
         assertTrue("files/tower.png" in images, "packed image missing: ${images.keys}")
+        assertContentEquals(packedIconBytes, (images["files/tower.png"] as FakeIcon).bytes)
     }
 }

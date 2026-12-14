@@ -16,7 +16,6 @@
  */
 package org.meshtastic.app.map
 
-import android.graphics.Bitmap
 import org.meshtastic.feature.map.kml.KmlGroundOverlay
 
 /**
@@ -27,8 +26,8 @@ import org.meshtastic.feature.map.kml.KmlGroundOverlay
  * image is looked up in the same map. [geoJson] holds an empty `FeatureCollection` for an overlay-only document — valid
  * input for every parser downstream, unlike null.
  */
-class ImportedKml(
+class ImportedKml<out T : Any>(
     val geoJson: String,
-    val images: Map<String, Bitmap>,
+    val images: Map<String, T>,
     val groundOverlays: List<KmlGroundOverlay> = emptyList(),
 )

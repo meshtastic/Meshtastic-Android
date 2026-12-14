@@ -35,17 +35,29 @@ import java.util.zip.ZipInputStream
  * [source] must be mark-capable — wrap it in a [java.io.BufferedInputStream] — because a KMZ is recognised by sniffing
  * its first bytes rather than by trusting a file extension the content resolver often gets wrong.
  */
-fun convertKmlSource(source: InputStream): ImportedKml? = if (source.isKmzArchive()) {
-    source.readArchive()
-} else {
-    source.readBytes().decodeToString().toImportedKml(emptyMap())
+fun convertKmlSource(source: InputStream): ImportedKml<Bitmap>? = convertKmlSource(source, BitmapIconDecoder)
+
+/** Turns a packed image's bytes into whatever the renderer draws with; null when the bytes are not an image. */
+fun interface IconDecoder<out T : Any> {
+    fun decode(bytes: ByteArray): T?
 }
+
+private object BitmapIconDecoder : IconDecoder<Bitmap> {
+    override fun decode(bytes: ByteArray): Bitmap? = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+}
+
+fun <T : Any> convertKmlSource(source: InputStream, decoder: IconDecoder<T>): ImportedKml<T>? =
+    if (source.isKmzArchive()) {
+        source.readArchive(decoder)
+    } else {
+        source.readBytes().decodeToString().toImportedKml(emptyMap())
+    }
 
 /**
  * Null only when the document holds nothing drawable at all. An overlay-only KML gets an empty `FeatureCollection`
  * rather than being dropped — the overlays are the content, and every parser downstream needs valid JSON.
  */
-private fun String.toImportedKml(images: Map<String, Bitmap>): ImportedKml? {
+private fun <T : Any> String.toImportedKml(images: Map<String, T>): ImportedKml<T>? {
     val conversion = KmlToGeoJson.convertDocument(this)
     if (conversion.geoJson == null && conversion.groundOverlays.isEmpty()) return null
     return ImportedKml(
@@ -64,9 +76,9 @@ private const val EMPTY_FEATURE_COLLECTION = """{"type":"FeatureCollection","fea
  * the extension wins rather than a fixed name. The zip is walked once: a second pass would mean holding the whole
  * archive in memory or reopening a stream the caller does not own.
  */
-private fun InputStream.readArchive(): ImportedKml? {
+private fun <T : Any> InputStream.readArchive(decoder: IconDecoder<T>): ImportedKml<T>? {
     var kml: String? = null
-    val images = mutableMapOf<String, Bitmap>()
+    val images = mutableMapOf<String, T>()
     // One inflate budget across the whole archive: a zip's inflated size is unrelated to its size on disk, and these
     // files arrive through share-into-app. Entries past the cap are skipped — for an image that means the overlay or
     // icon naming it goes undrawn, which beats the OOM.
@@ -83,7 +95,7 @@ private fun InputStream.readArchive(): ImportedKml? {
 
                     // Anything else that decodes as an image is one a placemark may name; anything that does not is
                     // some other file the exporter packed, and is skipped without complaint.
-                    else -> BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.let { images[entry.name] = it }
+                    else -> decoder.decode(bytes)?.let { images[entry.name] = it }
                 }
             }
     }
