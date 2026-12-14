@@ -120,7 +120,10 @@ class ConversationActionHandlerTest {
     fun `a thumbs-up is sent and shown in the conversation`() = runTest {
         react("\uD83D\uDC4D")
 
-        assertEquals(listOf(FakeRadioController.ReactionSend("\uD83D\uDC4D", 42, contactKey)), radioController.reactions)
+        assertEquals(
+            listOf(FakeRadioController.ReactionSend("\uD83D\uDC4D", 42, contactKey)),
+            radioController.reactions,
+        )
         assertEquals(listOf(contactKey), notifications.refreshedConversations)
     }
 
