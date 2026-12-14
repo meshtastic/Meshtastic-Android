@@ -244,6 +244,34 @@ class MeshConnectionManagerImplTest {
     }
 
     @Test
+    fun `onNodeDbReady passes the MQTT enabled and proxy flags in order`() = runTest(testDispatcher) {
+        val moduleConfig =
+            LocalModuleConfig.Builder()
+                .also { wb ->
+                    wb.mqtt =
+                        ModuleConfig.MQTTConfig.Builder()
+                            .also { mb ->
+                                mb.enabled = true
+                                mb.proxy_to_client_enabled = false
+                            }
+                            .build()
+                }
+                .build()
+        radioConfigRepository.setLocalModuleConfigDirect(moduleConfig)
+        nodeManager.setMyNodeNum(123)
+
+        manager = createManager(backgroundScope)
+        serviceRepository.setConnectionState(ConnectionState.Connected)
+        manager.onNodeDbReady()
+        advanceUntilIdle()
+
+        assertEquals(
+            listOf(FakeMqttManager.ProxyStart(enabled = true, proxyToClientEnabled = false)),
+            mqttManager.proxyStarts,
+        )
+    }
+
+    @Test
     fun `onNodeDbReady skips history when its session closes while config loads`() = runTest(testDispatcher) {
         val delayedModuleConfig = MutableSharedFlow<LocalModuleConfig>()
         radioConfigRepository.moduleConfigFlowOverride = delayedModuleConfig

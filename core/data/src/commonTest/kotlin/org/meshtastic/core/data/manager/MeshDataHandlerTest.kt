@@ -618,6 +618,26 @@ class MeshDataHandlerTest {
     }
 
     @Test
+    fun `an ack counts one more relay on the packet it acknowledges`() = testScope.runTest {
+        seed(sentPacket().copy(relays = 2))
+
+        handler.handleRoutingReport(routingReport(Routing.Error.NONE), session)
+        advanceUntilIdle()
+
+        assertEquals(3, packetUpdates.single().relays)
+    }
+
+    @Test
+    fun `a nak leaves the relay count of the packet unchanged`() = testScope.runTest {
+        seed(sentPacket().copy(relays = 2))
+
+        handler.handleRoutingReport(routingReport(Routing.Error.PKI_UNKNOWN_PUBKEY), session)
+        advanceUntilIdle()
+
+        assertEquals(2, packetUpdates.single().relays)
+    }
+
+    @Test
     fun `the relay a routing report names is recorded on the packet it settles`() = testScope.runTest {
         seed(sentPacket())
 
