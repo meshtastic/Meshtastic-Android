@@ -17,22 +17,11 @@
 package org.meshtastic.core.service
 
 import android.app.Notification
-import android.app.NotificationManager
-import android.app.PendingIntent
-import android.app.TaskStackBuilder
 import android.content.Context
-import android.content.Intent
-import androidx.core.app.NotificationCompat
-import androidx.core.app.NotificationManagerCompat
-import androidx.core.app.Person
-import androidx.core.app.RemoteInput
-import androidx.core.content.LocusIdCompat
-import androidx.core.content.getSystemService
-import androidx.core.graphics.drawable.IconCompat
-import androidx.core.net.toUri
 import co.touchlab.kermit.Logger
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.BufferOverflow
@@ -57,7 +46,6 @@ import org.jetbrains.compose.resources.StringResource
 import org.meshtastic.core.common.di.ServiceScope
 import org.meshtastic.core.common.state.RadioOperation
 import org.meshtastic.core.common.state.RadioOperationLock
-import org.meshtastic.core.common.util.DateFormatter
 import org.meshtastic.core.common.util.LocaleUnitsProvider
 import org.meshtastic.core.common.util.MetricFormatter
 import org.meshtastic.core.common.util.NumberFormatter
@@ -85,7 +73,6 @@ import org.meshtastic.core.repository.PacketRepository
 import org.meshtastic.core.repository.RadioConfigRepository
 import org.meshtastic.core.repository.SERVICE_NOTIFY_ID
 import org.meshtastic.core.repository.notificationId
-import org.meshtastic.core.resources.R.drawable
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.channel
 import org.meshtastic.core.resources.connected
@@ -98,8 +85,6 @@ import org.meshtastic.core.resources.discovery_scan_in_progress
 import org.meshtastic.core.resources.firmware_update_available
 import org.meshtastic.core.resources.firmware_update_in_progress
 import org.meshtastic.core.resources.firmware_update_notification_android
-import org.meshtastic.core.resources.formatDurationSuspend
-import org.meshtastic.core.resources.getStringSuspend
 import org.meshtastic.core.resources.live_update_direct
 import org.meshtastic.core.resources.live_update_distance
 import org.meshtastic.core.resources.live_update_heard
@@ -141,7 +126,6 @@ import org.meshtastic.proto.DeviceMetrics
 import org.meshtastic.proto.LocalStats
 import org.meshtastic.proto.Telemetry
 import org.meshtastic.sdk.ConnectionState
-import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -151,15 +135,18 @@ import org.meshtastic.core.repository.Notification as MeshNotification
 /**
  * Manages the creation and display of all app notifications.
  *
- * This class centralizes notification logic, including channel creation, builder configuration, and displaying
- * notifications for various events like new messages, alerts, and service status changes.
+ * This class decides what to show, on which channel and under which (tag, id), as [NotificationSpec]s; the
+ * [NotificationSystem] turns each into a platform notification. It centralizes notification logic for new messages,
+ * alerts, and service status changes.
  */
 @Suppress("TooManyFunctions", "LongParameterList", "LargeClass")
 @OptIn(ExperimentalCoroutinesApi::class)
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
-class MeshNotificationManagerImpl(
-    private val context: Context,
+class MeshNotificationManagerImpl
+internal constructor(
+    private val system: NotificationSystem,
+    private val strings: NotificationText,
     private val packetRepository: Lazy<PacketRepository>,
     private val nodeRepository: Lazy<NodeRepository>,
     private val conversationShortcutPublisher: Lazy<ConversationShortcutPublisher>,
@@ -172,9 +159,33 @@ class MeshNotificationManagerImpl(
     private val scope: ServiceScope,
 ) : MeshNotificationManager {
 
-    private val notificationManager by lazy {
-        checkNotNull(context.getSystemService<NotificationManager>()) { "NotificationManager not found" }
-    }
+    @Inject
+    constructor(
+        context: Context,
+        packetRepository: Lazy<PacketRepository>,
+        nodeRepository: Lazy<NodeRepository>,
+        conversationShortcutPublisher: Lazy<ConversationShortcutPublisher>,
+        radioConfigRepository: Lazy<RadioConfigRepository>,
+        radioOperationLock: RadioOperationLock,
+        firmwareUpdateStatusRepository: FirmwareUpdateStatusRepository,
+        liveUpdatePrefs: LiveUpdatePrefs,
+        meshPrefs: MeshPrefs,
+        localeUnitsProvider: LocaleUnitsProvider,
+        scope: ServiceScope,
+    ) : this(
+        system = AndroidNotificationSystem(context),
+        strings = ComposeNotificationText,
+        packetRepository = packetRepository,
+        nodeRepository = nodeRepository,
+        conversationShortcutPublisher = conversationShortcutPublisher,
+        radioConfigRepository = radioConfigRepository,
+        radioOperationLock = radioOperationLock,
+        firmwareUpdateStatusRepository = firmwareUpdateStatusRepository,
+        liveUpdatePrefs = liveUpdatePrefs,
+        meshPrefs = meshPrefs,
+        localeUnitsProvider = localeUnitsProvider,
+        scope = scope,
+    )
 
     companion object {
         const val MAX_BATTERY_LEVEL = 100
@@ -213,7 +224,6 @@ class MeshNotificationManagerImpl(
         private const val TAG_RECONNECT_BLOCKED = "reconnect_blocked"
         private const val RECONNECT_BLOCKED_ID = 1
         private val CHANNEL_LABEL_TIMEOUT = 2.seconds
-        private const val MAIN_ACTIVITY_CLASS = "org.meshtastic.app.MainActivity"
         private const val THUMBS_UP = "👍"
         private const val CONNECTIONS_REQUEST_CODE = 0x4C55
         private const val STOP_LIVE_UPDATE_REQUEST_CODE = 0x4C56
@@ -247,30 +257,22 @@ class MeshNotificationManagerImpl(
     }
 
     /** [message] is the stats text to fall back on later; a firmware-progress render keeps the previous one. */
-    private data class RenderedServiceNotification(val notification: Notification, val message: String?)
-
-    /**
-     * Caches generated avatar icons keyed by (person id + short name + colors) so a conversation rebuild does not
-     * re-rasterize an avatar bitmap for every message on every update. Bounded by the number of distinct nodes seen;
-     * entries are cheap and colors/names rarely change.
-     */
-    private val personIconCache = ConcurrentHashMap<String, IconCompat>()
-
-    /** Adaptive variant, for notification bubbles, which the system masks to its own shape. */
-    private fun cachedBubblePersonIcon(key: String, shortName: String, backgroundColor: Int, foregroundColor: Int) =
-        personIconCache.getOrPut("adaptive|$key|$shortName|$backgroundColor|$foregroundColor") {
-            PersonIconFactory.createAdaptive(shortName, backgroundColor, foregroundColor)
-        }
+    private data class RenderedServiceNotification(val notification: NotificationSpec, val message: String?)
 
     /** Circular, node-colored avatar holding the sender's full short name (e.g. "2c3d"), not just its first letter. */
-    private fun cachedPersonIcon(key: String, shortName: String, backgroundColor: Int, foregroundColor: Int) =
-        personIconCache.getOrPut("$key|$shortName|$backgroundColor|$foregroundColor") {
-            PersonIconFactory.createLabel(shortName, backgroundColor, foregroundColor, rounded = false)
-        }
+    private fun avatarOf(node: Node) =
+        AvatarSpec(node.user.short_name, node.colors.second, node.colors.first, AvatarKind.Label)
+
+    /** Adaptive variant, for notification bubbles, which the system masks to its own shape. */
+    private fun bubbleAvatarOf(node: Node) =
+        AvatarSpec(node.user.short_name, node.colors.second, node.colors.first, AvatarKind.Adaptive)
+
+    private fun deepLink(path: String, requestCode: Int) =
+        TapTarget.DeepLink(NotificationDeepLinks.uri(path), requestCode)
 
     override fun clearNotifications() = synchronized(lowBatteryLock) {
         lowBatteryEpisodes.clear()
-        notificationManager.cancelAll()
+        system.cancelAll()
     }
 
     /**
@@ -278,21 +280,17 @@ class MeshNotificationManagerImpl(
      * right after this returns, then creates the rest off the calling thread. Every post awaits [ensureChannels].
      */
     override fun initChannels() {
-        notificationManager.removeLegacyCategoryChannels()
+        system.removeChannels(NotificationChannels.LEGACY_CATEGORY_IDS)
         ensureServiceChannel()
         scope.launch { ensureChannels() }
     }
 
     /** Creates the service channel under the app label if it is missing; [ensureChannels] later gives it its name. */
     private fun ensureServiceChannel() {
-        if (notificationManager.getNotificationChannel(NotificationChannelSpec.Service.id) != null) return
+        if (system.hasChannel(NotificationChannelSpec.Service.id)) return
         // The platform throws for a channel whose group does not exist yet, and this runs before ensureChannels.
-        notificationManager.createNotificationChannelGroup(
-            NotificationChannelSpec.Service.group.toGroup(applicationLabel),
-        )
-        notificationManager.createNotificationChannel(
-            NotificationChannelSpec.Service.toChannel(context, name = applicationLabel, description = ""),
-        )
+        system.createGroups(listOf(GroupLabel(NotificationChannelSpec.Service.group, applicationLabel)))
+        system.createChannels(listOf(ChannelLabel(NotificationChannelSpec.Service, applicationLabel, description = "")))
     }
 
     private val channelsMutex = Mutex()
@@ -305,9 +303,9 @@ class MeshNotificationManagerImpl(
     )
 
     private suspend fun resolveChannelLabels() = ChannelLabels(
-        groups = NotificationChannelGroupSpec.entries.associateWith { getStringSuspend(it.nameRes) },
-        names = NotificationChannelSpec.entries.associateWith { getStringSuspend(it.nameRes) },
-        descriptions = NotificationChannelSpec.entries.associateWith { getStringSuspend(it.descriptionRes) },
+        groups = NotificationChannelGroupSpec.entries.associateWith { strings.string(it.nameRes) },
+        names = NotificationChannelSpec.entries.associateWith { strings.string(it.nameRes) },
+        descriptions = NotificationChannelSpec.entries.associateWith { strings.string(it.descriptionRes) },
     )
 
     /**
@@ -321,39 +319,38 @@ class MeshNotificationManagerImpl(
     internal suspend fun ensureChannels() = channelsMutex.withLock {
         if (channelsReady) return@withLock
         val labels = withTimeoutOrNull(CHANNEL_LABEL_TIMEOUT) { safeCatching { resolveChannelLabels() }.getOrNull() }
-        val groups =
-            NotificationChannelGroupSpec.entries.map { it.toGroup(labels?.groups?.get(it) ?: applicationLabel) }
-        notificationManager.createNotificationChannelGroups(groups)
-        val channels =
+        system.createGroups(
+            NotificationChannelGroupSpec.entries.map { GroupLabel(it, labels?.groups?.get(it) ?: applicationLabel) },
+        )
+        system.createChannels(
             NotificationChannelSpec.entries.map { spec ->
-                spec.toChannel(
-                    context,
+                ChannelLabel(
+                    spec,
                     name = labels?.names?.get(spec) ?: applicationLabel,
                     description = labels?.descriptions?.get(spec).orEmpty(),
                 )
-            }
-        notificationManager.createNotificationChannels(channels)
+            },
+        )
         channelsReady = labels != null
     }
 
     /** Whether a post on [spec] would reach the user: app notifications on, and the channel not blocked. */
     private fun canPost(spec: NotificationChannelSpec): Boolean =
-        NotificationManagerCompat.from(context).areNotificationsEnabled() &&
-            notificationManager.getNotificationChannel(spec.id)?.importance != NotificationManager.IMPORTANCE_NONE
+        system.notificationsEnabled() && !system.isBlocked(spec.id)
 
     private val serviceNotificationLock = Any()
     private val lowBatteryLock = Any()
 
     /** Each node in a low-battery episode, mapped to that episode's identity; guarded by [lowBatteryLock]. */
     private val lowBatteryEpisodes = mutableMapOf<Int, Any>()
-    private val applicationLabel: String by lazy {
-        context.applicationInfo.loadLabel(context.packageManager).toString().ifBlank { context.packageName }
-    }
+    private val applicationLabel: String
+        get() = system.applicationLabel
+
     private var cachedDeviceMetrics: DeviceMetrics? = null
     private var cachedLocalStats: LocalStats? = null
     private var nextStatsUpdateMillis: Long = 0
     private var cachedMessage: String? = null
-    private var cachedServiceNotification: Notification? = null
+    private var cachedServiceNotification: NotificationSpec? = null
     private var cachedLiveUpdate: LiveUpdateReading? = null
 
     /** Test seam for the wall clock the tracked node's elapsed time is measured against. */
@@ -435,7 +432,9 @@ class MeshNotificationManagerImpl(
      * method is used by [MeshService] for [android.app.Service.startForeground], so it must not wait for Compose
      * Multiplatform resource loading.
      */
-    fun getServiceNotification(): Notification {
+    fun getServiceNotification(): Notification = system.build(serviceNotificationSpec())
+
+    internal fun serviceNotificationSpec(): NotificationSpec {
         ensureServiceChannel()
         val cached = synchronized(serviceNotificationLock) { cachedServiceNotification }
         return cached ?: createServiceStateNotification(name = applicationLabel, message = null, nextUpdateAt = 0)
@@ -472,12 +471,12 @@ class MeshNotificationManagerImpl(
     }
 
     /** Updates the foreground fallback cache before posting the same notification through Android's Binder API. */
-    private fun postServiceNotification(notification: Notification, message: String?) {
+    private fun postServiceNotification(notification: NotificationSpec, message: String?) {
         synchronized(serviceNotificationLock) {
             cachedMessage = message
             cachedServiceNotification = notification
         }
-        notificationManager.notify(SERVICE_NOTIFY_ID, notification)
+        system.notify(null, SERVICE_NOTIFY_ID, notification)
     }
 
     private fun captureServiceNotificationSnapshot(
@@ -520,8 +519,8 @@ class MeshNotificationManagerImpl(
         snapshot.firmwareProgress?.let { progress ->
             val notification =
                 createFirmwareProgressNotification(
-                    title = getStringSuspend(Res.string.firmware_update_in_progress),
-                    text = progress.message.resolve(),
+                    title = strings.string(Res.string.firmware_update_in_progress),
+                    detail = strings.resolve(progress.message),
                     percent = progress.percent,
                 )
             return RenderedServiceNotification(notification, message = snapshot.previousMessage)
@@ -529,24 +528,24 @@ class MeshNotificationManagerImpl(
         // A held operation outranks the connection state. During a firmware update the device is deliberately
         // deselected, so the state alone would report "Disconnected" over a flash that is running perfectly.
         val title =
-            snapshot.activeOperations.notificationTitleResource()?.let { getStringSuspend(it) }
+            snapshot.activeOperations.notificationTitleResource()?.let { strings.string(it) }
                 ?: when (snapshot.state) {
                     is ConnectionState.Connected ->
-                        getStringSuspend(Res.string.meshtastic_app_name) + ": " + getStringSuspend(Res.string.connected)
+                        strings.string(Res.string.meshtastic_app_name) + ": " + strings.string(Res.string.connected)
 
-                    ConnectionState.Disconnected -> getStringSuspend(Res.string.disconnected)
+                    ConnectionState.Disconnected -> strings.string(Res.string.disconnected)
 
-                    ConnectionState.Disconnecting -> getStringSuspend(Res.string.disconnecting)
+                    ConnectionState.Disconnecting -> strings.string(Res.string.disconnecting)
 
-                    is ConnectionState.DeviceSleeping -> getStringSuspend(Res.string.device_sleeping)
+                    is ConnectionState.DeviceSleeping -> strings.string(Res.string.device_sleeping)
 
                     is ConnectionState.Connecting,
                     is ConnectionState.Configuring,
-                    -> getStringSuspend(Res.string.connecting)
+                    -> strings.string(Res.string.connecting)
 
-                    is ConnectionState.Reconnecting -> getStringSuspend(Res.string.reconnecting)
+                    is ConnectionState.Reconnecting -> strings.string(Res.string.reconnecting)
 
-                    is ConnectionState.Failed -> getStringSuspend(Res.string.connection_failed)
+                    is ConnectionState.Failed -> strings.string(Res.string.connection_failed)
                 }
 
         return snapshot.liveUpdate?.let { reading ->
@@ -572,7 +571,7 @@ class MeshNotificationManagerImpl(
 
                 else -> null
             }
-        val message = freshMessage ?: snapshot.previousMessage ?: getStringSuspend(Res.string.no_local_stats)
+        val message = freshMessage ?: snapshot.previousMessage ?: strings.string(Res.string.no_local_stats)
         return RenderedServiceNotification(
             notification = createServiceStateNotification(title, message, snapshot.nextUpdateAt),
             message = message,
@@ -599,15 +598,18 @@ class MeshNotificationManagerImpl(
         isSilent: Boolean,
     ) {
         ensureChannels()
-        val builder =
-            commonBuilder(NotificationChannelSpec.Reactions, createOpenMessageIntent(contactKey))
-                .setContentTitle(name)
-                .setContentText(emoji)
-                .setCategory(Notification.CATEGORY_MESSAGE)
-                .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-                .setAutoCancel(true)
-        if (isSilent) builder.setSilent(true)
-        notificationManager.notify(TAG_REACTION, contactKey.hashCode(), builder.build())
+        val spec =
+            NotificationSpec(
+                channel = NotificationChannelSpec.Reactions,
+                tap = openMessageTarget(contactKey),
+                title = name,
+                text = emoji,
+                category = Notification.CATEGORY_MESSAGE,
+                visibility = Notification.VISIBILITY_PRIVATE,
+                autoCancel = true,
+                silent = isSilent,
+            )
+        system.notify(TAG_REACTION, contactKey.hashCode(), spec)
     }
 
     override suspend fun updateWaypointNotification(
@@ -619,7 +621,7 @@ class MeshNotificationManagerImpl(
     ) {
         ensureChannels()
         val notification = createWaypointNotification(name, message, waypointId, isSilent)
-        notificationManager.notify(TAG_WAYPOINT, contactKey.hashCode(), notification)
+        system.notify(TAG_WAYPOINT, contactKey.hashCode(), notification)
     }
 
     private suspend fun showConversationNotification(
@@ -634,7 +636,7 @@ class MeshNotificationManagerImpl(
         // did not resolve (no channel set, or an index it no longer has) falls back to the generic label, never to
         // conversationName, which is the sender's name there.
         val title =
-            channelName?.takeIf { it.isNotBlank() } ?: if (isBroadcast) getStringSuspend(Res.string.channel) else null
+            channelName?.takeIf { it.isNotBlank() } ?: if (isBroadcast) strings.string(Res.string.channel) else null
         // Publish (or refresh) a long-lived conversation shortcut before the notification references it, so Android can
         // rank the notification in the shade's Conversations section and expose it to Android Auto/Wear. A channel
         // labels a broadcast conversation; a direct message is labelled by the other participant's name.
@@ -672,9 +674,10 @@ class MeshNotificationManagerImpl(
                 history = displayHistory,
                 isSilent = isSilent,
             )
-        notificationManager.notify(TAG_MESSAGE, contactKey.hashCode(), notification)
+        system.notify(TAG_MESSAGE, contactKey.hashCode(), notification)
         showGroupSummary()
     }
+
 
     private suspend fun showGroupSummary(justCancelledId: Int? = null) {
         // Exclude the summary itself by its group-summary flag rather than by id, so a conversation whose
@@ -683,95 +686,88 @@ class MeshNotificationManagerImpl(
         // moments earlier, so without this the summary would be rebuilt from stale state and orphaned in the shade
         // (and Android Auto) after the last message is dismissed via reply / mark-as-read.
         val activeNotifications =
-            notificationManager.activeNotifications.filter {
-                it.notification.group == GROUP_KEY_MESSAGES &&
-                    (it.notification.flags and Notification.FLAG_GROUP_SUMMARY) == 0 &&
+            system.activeNotifications().filter {
+                it.group == GROUP_KEY_MESSAGES &&
+                    !it.isGroupSummary &&
                     !(it.tag == TAG_MESSAGE && it.id == justCancelledId)
             }
 
         // No conversations left — drop the summary too, otherwise it lingers in Android Auto after the
         // last message notification is cancelled (e.g. on reply / mark-as-read).
         if (activeNotifications.isEmpty()) {
-            notificationManager.cancel(TAG_MESSAGE_SUMMARY, SUMMARY_ID)
+            system.cancel(TAG_MESSAGE_SUMMARY, SUMMARY_ID)
             return
         }
 
         // InboxStyle, not MessagingStyle: the summary has no reply or mark-as-read actions, and Android Auto takes a
         // MessagingStyle notification for a conversation it can answer.
-        val you = getStringSuspend(Res.string.you)
-        val lines = activeNotifications.mapNotNull { sbn ->
+        val you = strings.string(Res.string.you)
+        val lines = activeNotifications.mapNotNull { active ->
             // Prefer the child's real MessagingStyle: its latest message carries the actual sender, so the line
             // reads "Hawk Ridge: …" rather than the conversation title.
-            val latest =
-                NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(sbn.notification)
-                    ?.messages
-                    ?.lastOrNull()
-            val sender = latest?.person?.name ?: latest?.let { you }
-            val text = latest?.text
-            if (sender != null && text != null) {
-                "$sender: $text"
+            val latest = active.latestMessage
+            val sender = latest?.sender ?: latest?.let { you }
+            if (sender != null && latest != null) {
+                "$sender: ${latest.text}"
+            } else if (active.title != null && active.text != null) {
+                "${active.title}: ${active.text}"
             } else {
-                val senderTitle = sbn.notification.extras.getCharSequence(Notification.EXTRA_TITLE)
-                val messageText = sbn.notification.extras.getCharSequence(Notification.EXTRA_TEXT)
-                if (senderTitle != null && messageText != null) "$senderTitle: $messageText" else null
+                null
             }
         }
-        val appName = getStringSuspend(Res.string.meshtastic_app_name)
-        val inboxStyle = NotificationCompat.InboxStyle().setBigContentTitle(appName)
-        lines.forEach { inboxStyle.addLine(it) }
+        val appName = strings.string(Res.string.meshtastic_app_name)
 
-        val summaryNotification =
-            commonBuilder(NotificationChannelSpec.DirectMessages)
-                .setSmallIcon(drawable.meshtastic_ic_notification)
-                .setContentTitle(appName)
-                .setContentText(lines.lastOrNull())
-                .setStyle(inboxStyle)
-                .setGroup(GROUP_KEY_MESSAGES)
-                .setGroupSummary(true)
+        val summary =
+            NotificationSpec(
+                channel = NotificationChannelSpec.DirectMessages,
+                title = appName,
+                text = lines.lastOrNull(),
+                style = StyleSpec.Inbox(appName, lines),
+                group = GROUP_KEY_MESSAGES,
+                groupSummary = true,
                 // Only the child conversation notifications alert; without this the summary (posted on a HIGH channel)
                 // can buzz a second time for every message.
-                .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_CHILDREN)
-                .setAutoCancel(true)
-                .build()
+                groupAlertChildrenOnly = true,
+                autoCancel = true,
+            )
 
-        notificationManager.notify(TAG_MESSAGE_SUMMARY, SUMMARY_ID, summaryNotification)
+        system.notify(TAG_MESSAGE_SUMMARY, SUMMARY_ID, summary)
     }
 
     override suspend fun showAlertNotification(contactKey: String, name: String, alert: String) {
         ensureChannels()
-        notificationManager.notify(TAG_ALERT, contactKey.hashCode(), createAlertNotification(contactKey, name, alert))
+        system.notify(TAG_ALERT, contactKey.hashCode(), createAlertNotification(contactKey, name, alert))
     }
 
     override suspend fun showTransparentModeSendBlocked(contactKey: String) = showAlertNotification(
         contactKey,
-        getStringSuspend(Res.string.transparent_mode_banner_title),
-        getStringSuspend(Res.string.transparent_mode_send_blocked),
+        strings.string(Res.string.transparent_mode_banner_title),
+        strings.string(Res.string.transparent_mode_send_blocked),
     )
 
     override suspend fun showMeshBeaconNotification(offer: MeshBeaconOffer) {
         ensureChannels()
-        val title = getStringSuspend(Res.string.mesh_beacon_notification_title)
-        val message = offer.message.ifBlank { getStringSuspend(Res.string.mesh_beacon_notification_body) }
+        val title = strings.string(Res.string.mesh_beacon_notification_title)
+        val message = offer.message.ifBlank { strings.string(Res.string.mesh_beacon_notification_body) }
         val notification =
-            commonBuilder(
-                NotificationChannelSpec.MeshBeacon,
-                createDeepLinkIntent(NotificationDeepLinks.MESH_BEACON, offer.fromNodeNum),
+            NotificationSpec(
+                channel = NotificationChannelSpec.MeshBeacon,
+                tap = deepLink(NotificationDeepLinks.MESH_BEACON, offer.fromNodeNum),
+                category = Notification.CATEGORY_RECOMMENDATION,
+                autoCancel = true,
+                title = title,
+                text = message,
+                style = StyleSpec.BigText(message),
             )
-                .setCategory(Notification.CATEGORY_RECOMMENDATION)
-                .setAutoCancel(true)
-                .setContentTitle(title)
-                .setContentText(message)
-                .setStyle(NotificationCompat.BigTextStyle().bigText(message))
-                .build()
-        notificationManager.notify(TAG_MESH_BEACON, offer.fromNodeNum, notification)
+        system.notify(TAG_MESH_BEACON, offer.fromNodeNum, notification)
     }
 
     override suspend fun showNewNodeSeenNotification(node: Node, title: String) {
         ensureChannels()
-        notificationManager.notify(TAG_NEW_NODE, node.num, createNewNodeSeenNotification(title, node))
+        system.notify(TAG_NEW_NODE, node.num, createNewNodeSeenNotification(title, node))
     }
 
-    override fun cancelNewNodeNotification(nodeNum: Int) = notificationManager.cancel(TAG_NEW_NODE, nodeNum)
+    override fun cancelNewNodeNotification(nodeNum: Int) = system.cancel(TAG_NEW_NODE, nodeNum)
 
     /**
      * Recovery and device switches end an episode from separate work, so a post that was still resolving its text when
@@ -790,9 +786,8 @@ class MeshNotificationManagerImpl(
             beforeLowBatteryPost?.invoke()
             synchronized(lowBatteryLock) {
                 if (lowBatteryEpisodes[node.num] !== episode) return
-                val showing =
-                    notificationManager.activeNotifications.any { it.tag == TAG_LOW_BATTERY && it.id == node.num }
-                if (firstReading || showing) notificationManager.notify(TAG_LOW_BATTERY, node.num, notification)
+                val showing = system.activeNotifications().any { it.tag == TAG_LOW_BATTERY && it.id == node.num }
+                if (firstReading || showing) system.notify(TAG_LOW_BATTERY, node.num, notification)
                 posted = true
             }
         } finally {
@@ -813,21 +808,22 @@ class MeshNotificationManagerImpl(
         val message = clientNotification.message
         val warning = severity == MeshNotification.Type.Warning || severity == MeshNotification.Type.Error
         val notification =
-            commonBuilder(NotificationChannelSpec.Client)
-                .setCategory(if (warning) Notification.CATEGORY_ERROR else Notification.CATEGORY_STATUS)
-                .setAutoCancel(true)
-                .setContentTitle(title)
-                .setContentText(message)
-                .setStyle(NotificationCompat.BigTextStyle().bigText(message))
+            NotificationSpec(
+                channel = NotificationChannelSpec.Client,
+                category = if (warning) Notification.CATEGORY_ERROR else Notification.CATEGORY_STATUS,
+                autoCancel = true,
+                title = title,
+                text = message,
+                style = StyleSpec.BigText(message),
                 // The firmware repeats this advisory on every position request; the tray slot is stable across
                 // repeats (see notificationId), so only the first one should sound.
-                .setOnlyAlertOnce(clientNotification.isProtectedPositionAdvisory())
-                .build()
-        notificationManager.notify(TAG_CLIENT, clientNotification.notificationId(), notification)
+                onlyAlertOnce = clientNotification.isProtectedPositionAdvisory(),
+            )
+        system.notify(TAG_CLIENT, clientNotification.notificationId(), notification)
     }
 
     override fun clearClientNotification(clientNotification: ClientNotification) =
-        notificationManager.cancel(TAG_CLIENT, clientNotification.notificationId())
+        system.cancel(TAG_CLIENT, clientNotification.notificationId())
 
     override fun suppressClientNotificationModal(clientNotification: ClientNotification): Boolean =
         clientNotification.isProtectedPositionAdvisory()
@@ -836,24 +832,19 @@ class MeshNotificationManagerImpl(
         ensureChannels()
         if (!canPost(NotificationChannelSpec.DeviceStatus)) return false
         val message =
-            getStringSuspend(
-                Res.string.firmware_update_notification_android,
-                notice.currentVersion,
-                notice.stableVersion,
-            )
+            strings.string(Res.string.firmware_update_notification_android, notice.currentVersion, notice.stableVersion)
         val id = notice.notificationKey.hashCode()
         val notification =
-            commonBuilder(
-                NotificationChannelSpec.DeviceStatus,
-                createDeepLinkIntent(NotificationDeepLinks.FIRMWARE_UPDATE, id),
+            NotificationSpec(
+                channel = NotificationChannelSpec.DeviceStatus,
+                tap = deepLink(NotificationDeepLinks.FIRMWARE_UPDATE, id),
+                category = Notification.CATEGORY_RECOMMENDATION,
+                autoCancel = true,
+                title = strings.string(Res.string.firmware_update_available),
+                text = message,
+                style = StyleSpec.BigText(message),
             )
-                .setCategory(Notification.CATEGORY_RECOMMENDATION)
-                .setAutoCancel(true)
-                .setContentTitle(getStringSuspend(Res.string.firmware_update_available))
-                .setContentText(message)
-                .setStyle(NotificationCompat.BigTextStyle().bigText(message))
-                .build()
-        notificationManager.notify(TAG_FIRMWARE_UPDATE, id, notification)
+        system.notify(TAG_FIRMWARE_UPDATE, id, notification)
         return true
     }
 
@@ -861,24 +852,23 @@ class MeshNotificationManagerImpl(
         ensureChannels()
         if (!canPost(NotificationChannelSpec.DeviceStatus)) return false
         val notification =
-            commonBuilder(
-                NotificationChannelSpec.DeviceStatus,
-                createDeepLinkIntent(NotificationDeepLinks.CONNECTIONS, RECONNECT_BLOCKED_ID),
+            NotificationSpec(
+                channel = NotificationChannelSpec.DeviceStatus,
+                tap = deepLink(NotificationDeepLinks.CONNECTIONS, RECONNECT_BLOCKED_ID),
+                category = Notification.CATEGORY_ERROR,
+                autoCancel = true,
+                title = title,
+                text = message,
+                style = StyleSpec.BigText(message),
             )
-                .setCategory(Notification.CATEGORY_ERROR)
-                .setAutoCancel(true)
-                .setContentTitle(title)
-                .setContentText(message)
-                .setStyle(NotificationCompat.BigTextStyle().bigText(message))
-                .build()
-        notificationManager.notify(TAG_RECONNECT_BLOCKED, RECONNECT_BLOCKED_ID, notification)
+        system.notify(TAG_RECONNECT_BLOCKED, RECONNECT_BLOCKED_ID, notification)
         return true
     }
 
     override suspend fun cancelMessageNotification(contactKey: String) {
         val id = contactKey.hashCode()
-        notificationManager.cancel(TAG_MESSAGE, id)
-        notificationManager.cancel(TAG_REACTION, id)
+        system.cancel(TAG_MESSAGE, id)
+        system.cancel(TAG_REACTION, id)
         // Rebuild (or clear) the group summary so it doesn't keep showing the dismissed conversation in Android Auto.
         // Pass the id we just cancelled so a stale activeNotifications snapshot doesn't keep the summary alive.
         showGroupSummary(justCancelledId = id)
@@ -901,51 +891,43 @@ class MeshNotificationManagerImpl(
             val index = contactKey.substringBefore(NodeAddress.ID_BROADCAST).toIntOrNull()
             channelName = index?.let { channelSet?.settings?.getOrNull(it) }?.let { Channel(it, lora).name }
             // Never fall back to the raw contactKey for user-facing labels (privacy-first convention).
-            conversationName = channelName ?: getStringSuspend(Res.string.channel)
+            conversationName = channelName ?: strings.string(Res.string.channel)
         } else {
             // DM contactKey is "<channelIndex><userId>" where userId starts at the '!'.
             val userId = "!" + contactKey.substringAfter("!", missingDelimiterValue = "")
             val peer = nodeRepository.value.nodeDBbyNum.value.values.find { it.user.id == userId }
             conversationName =
-                peer?.effectiveLongName?.takeIf { it.isNotBlank() } ?: getStringSuspend(Res.string.unknown_username)
+                peer?.effectiveLongName?.takeIf { it.isNotBlank() } ?: strings.string(Res.string.unknown_username)
         }
         showConversationNotification(contactKey, isBroadcast, channelName, conversationName, isSilent = true)
     }
 
     override fun cancelLowBatteryNotification(nodeNum: Int) = synchronized(lowBatteryLock) {
         lowBatteryEpisodes.remove(nodeNum)
-        notificationManager.cancel(TAG_LOW_BATTERY, nodeNum)
+        system.cancel(TAG_LOW_BATTERY, nodeNum)
     }
+
 
     // endregion
 
     // region Notification Creation
-    private fun createServiceStateNotification(name: String, message: String?, nextUpdateAt: Long?): Notification {
-        val builder =
-            commonBuilder(NotificationChannelSpec.Service)
-                .setCategory(Notification.CATEGORY_SERVICE)
-                .setOngoing(true)
-                // Android 12+ may defer FGS notifications ~10s; show immediately so the user watching a
-                // "Connecting…" state gets feedback right away.
-                .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
-                .setContentTitle(name)
-                .setShowWhen(true)
-
-        message?.let {
+    private fun createServiceStateNotification(name: String, message: String?, nextUpdateAt: Long?): NotificationSpec {
+        val countdownTo = nextUpdateAt?.takeIf { it > nowMillis }
+        return NotificationSpec(
+            channel = NotificationChannelSpec.Service,
+            category = Notification.CATEGORY_SERVICE,
+            ongoing = true,
+            // Android 12+ may defer FGS notifications ~10s; show immediately so the user watching a
+            // "Connecting…" state gets feedback right away.
+            foregroundImmediate = true,
+            title = name,
+            showWhen = true,
             // First line of message is used for collapsed view, ensure it doesn't have a bullet
-            builder.setContentText(it.substringBefore("\n").removePrefix(BULLET))
-            builder.setStyle(NotificationCompat.BigTextStyle().bigText(it))
-        }
-
-        nextUpdateAt
-            ?.takeIf { it > nowMillis }
-            ?.let {
-                builder.setWhen(it)
-                builder.setUsesChronometer(true)
-                builder.setChronometerCountDown(true)
-            }
-
-        return builder.build()
+            text = message?.substringBefore("\n")?.removePrefix(BULLET),
+            style = message?.let { StyleSpec.BigText(it) },
+            whenMillis = countdownTo,
+            countdownChronometer = countdownTo != null,
+        )
     }
 
     /**
@@ -953,30 +935,28 @@ class MeshNotificationManagerImpl(
      * Live Update while one runs. The platform grants it only on a channel above MIN and with
      * POST_PROMOTED_NOTIFICATIONS; elsewhere this is an ordinary ongoing progress notification.
      */
-    private fun createFirmwareProgressNotification(title: String, text: String, percent: Int?): Notification {
-        val style = NotificationCompat.ProgressStyle().setProgressIndeterminate(percent == null)
-        percent?.let { style.setProgress(it) }
-        return commonBuilder(NotificationChannelSpec.Service)
-            .setCategory(Notification.CATEGORY_PROGRESS)
-            .setOngoing(true)
-            .setOnlyAlertOnce(true)
-            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
-            .setContentTitle(title)
-            .setContentText(text)
-            .setStyle(style)
-            .setRequestPromotedOngoing(true)
-            .apply { percent?.let { setShortCriticalText(MetricFormatter.percent(it)) } }
-            .build()
-    }
+    private fun createFirmwareProgressNotification(title: String, detail: String, percent: Int?): NotificationSpec =
+        NotificationSpec(
+            channel = NotificationChannelSpec.Service,
+            category = Notification.CATEGORY_PROGRESS,
+            ongoing = true,
+            onlyAlertOnce = true,
+            foregroundImmediate = true,
+            title = title,
+            text = detail,
+            style = StyleSpec.Progress(percent),
+            requestPromotedOngoing = true,
+            shortCriticalText = percent?.let { MetricFormatter.percent(it) },
+        )
 
     private suspend fun createMeshStatusLiveUpdate(
         title: String,
         state: ConnectionState,
         reading: LiveUpdateReading.MeshStatus,
-    ): Notification {
+    ): NotificationSpec {
         val lines = buildList {
-            add(getStringSuspend(Res.string.live_update_nodes_online, reading.nodesOnline, reading.nodesTotal))
-            add(getStringSuspend(Res.string.live_update_unread, reading.unread))
+            add(strings.string(Res.string.live_update_nodes_online, reading.nodesOnline, reading.nodesTotal))
+            add(strings.string(Res.string.live_update_unread, reading.unread))
             reading.radioBattery?.let { add(batteryText(it)) }
         }
         val chip = "${reading.nodesOnline}/${reading.nodesTotal}".takeIf { state is ConnectionState.Connected }
@@ -985,7 +965,7 @@ class MeshNotificationManagerImpl(
             subText = null,
             lines = lines,
             chip = chip,
-            contentIntent = createDeepLinkIntent(NotificationDeepLinks.CONNECTIONS, CONNECTIONS_REQUEST_CODE),
+            tap = deepLink(NotificationDeepLinks.CONNECTIONS, CONNECTIONS_REQUEST_CODE),
         )
     }
 
@@ -993,7 +973,7 @@ class MeshNotificationManagerImpl(
         connectionTitle: String,
         state: ConnectionState,
         reading: LiveUpdateReading.TrackNode,
-    ): Notification {
+    ): NotificationSpec {
         val node = reading.node
         val battery = node.deviceMetrics.battery_level
         val heardSecondsAgo = (clockSeconds() - node.lastHeard).coerceAtLeast(0).takeIf { node.lastHeard > 0 }
@@ -1001,7 +981,7 @@ class MeshNotificationManagerImpl(
             battery?.let { add(batteryText(it)) }
             if (node.snrOrNull != null || node.rssiOrNull != null) {
                 add(
-                    getStringSuspend(
+                    strings.string(
                         Res.string.live_update_signal,
                         MetricFormatter.snr(node.snrOrNull),
                         MetricFormatter.rssi(node.rssiOrNull),
@@ -1010,22 +990,22 @@ class MeshNotificationManagerImpl(
             }
             heardSecondsAgo?.let { add(heardText(node.lastHeard, it)) }
             when {
-                node.hopsAway == 0 -> add(getStringSuspend(Res.string.live_update_direct))
-                node.hopsAway > 0 -> add(getStringSuspend(Res.string.live_update_hops, node.hopsAway))
+                node.hopsAway == 0 -> add(strings.string(Res.string.live_update_direct))
+                node.hopsAway > 0 -> add(strings.string(Res.string.live_update_hops, node.hopsAway))
             }
             reading.ourNode
                 ?.takeIf { it.num != node.num }
                 ?.let { node.distance(it) }
                 ?.let {
                     val distance = it.toDistanceString(localeUnitsProvider.measurementSystem.value)
-                    add(getStringSuspend(Res.string.live_update_distance, distance))
+                    add(strings.string(Res.string.live_update_distance, distance))
                 }
         }
         val chip =
             battery?.takeIf { it <= MAX_BATTERY_LEVEL }?.let { MetricFormatter.percent(it) }
                 ?: heardSecondsAgo
                     ?.takeIf { it >= SECONDS_PER_MINUTE }
-                    ?.let { formatDurationSuspend(it, largestUnit(it)) }
+                    ?.let { strings.duration(it, largestUnit(it)) }
         return createLiveUpdateNotification(
             title =
             node.effectiveLongName
@@ -1034,7 +1014,7 @@ class MeshNotificationManagerImpl(
             subText = connectionTitle.takeIf { state !is ConnectionState.Connected },
             lines = lines,
             chip = chip,
-            contentIntent = createOpenNodeDetailIntent(node.num),
+            tap = openNodeDetailTarget(node.num),
         )
     }
 
@@ -1047,54 +1027,43 @@ class MeshNotificationManagerImpl(
         subText: String?,
         lines: List<String>,
         chip: String?,
-        contentIntent: PendingIntent,
-    ): Notification {
-        val builder =
-            commonBuilder(NotificationChannelSpec.Service, contentIntent)
-                .setCategory(Notification.CATEGORY_SERVICE)
-                .setOngoing(true)
-                .setOnlyAlertOnce(true)
-                .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
-                .setContentTitle(title)
-                .setContentText(lines.take(2).joinToString(LIVE_UPDATE_SEPARATOR))
-                .setStyle(NotificationCompat.BigTextStyle().bigText(lines.joinToString("\n")))
-                .setShowWhen(false)
-                .setRequestPromotedOngoing(true)
-                .addAction(createStopLiveUpdateAction())
-        subText?.let { builder.setSubText(it) }
-        chip?.let { builder.setShortCriticalText(it) }
-        return builder.build()
-    }
+        tap: TapTarget,
+    ): NotificationSpec = NotificationSpec(
+        channel = NotificationChannelSpec.Service,
+        tap = tap,
+        category = Notification.CATEGORY_SERVICE,
+        ongoing = true,
+        onlyAlertOnce = true,
+        foregroundImmediate = true,
+        title = title,
+        text = lines.take(2).joinToString(LIVE_UPDATE_SEPARATOR),
+        style = StyleSpec.BigText(lines.joinToString("\n")),
+        showWhen = false,
+        requestPromotedOngoing = true,
+        actions = listOf(createStopLiveUpdateAction()),
+        subText = subText,
+        shortCriticalText = chip,
+    )
 
     /** Named in full: the system's own Stop on this foreground-service notification disconnects the radio. */
-    private suspend fun createStopLiveUpdateAction(): NotificationCompat.Action {
-        val label = getStringSuspend(Res.string.live_update_stop_action)
-        val intent = Intent(LiveUpdateStopReceiver.ACTION_STOP, null, context, LiveUpdateStopReceiver::class.java)
-        val pendingIntent =
-            PendingIntent.getBroadcast(
-                context,
-                STOP_LIVE_UPDATE_REQUEST_CODE,
-                intent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-            )
-        return NotificationCompat.Action.Builder(android.R.drawable.ic_menu_close_clear_cancel, label, pendingIntent)
-            .setShowsUserInterface(false)
-            .build()
-    }
+    private suspend fun createStopLiveUpdateAction() = ActionSpec(
+        kind = ActionKind.StopLiveUpdate,
+        label = strings.string(Res.string.live_update_stop_action),
+        intent = IntentSpec(LiveUpdateStopReceiver.ACTION_STOP, IntentTarget.LiveUpdateStopReceiver),
+        requestCode = STOP_LIVE_UPDATE_REQUEST_CODE,
+        mutable = false,
+    )
 
     private suspend fun batteryText(level: Int): String = if (level > MAX_BATTERY_LEVEL) {
-        getStringSuspend(Res.string.powered)
+        strings.string(Res.string.powered)
     } else {
-        getStringSuspend(Res.string.local_stats_battery, level)
+        strings.string(Res.string.local_stats_battery, level)
     }
 
     private suspend fun heardText(lastHeard: Int, secondsAgo: Long): String = if (secondsAgo < SECONDS_PER_MINUTE) {
-        getStringSuspend(Res.string.live_update_heard_now)
+        strings.string(Res.string.live_update_heard_now)
     } else {
-        getStringSuspend(
-            Res.string.live_update_heard,
-            DateFormatter.formatRelativeTime(lastHeard.toLong() * MILLIS_PER_SECOND),
-        )
+        strings.string(Res.string.live_update_heard, strings.relativeTime(lastHeard.toLong() * MILLIS_PER_SECOND))
     }
 
     /** One unit is enough for the status-bar chip, which the platform cuts at a few characters. */
@@ -1111,31 +1080,16 @@ class MeshNotificationManagerImpl(
         channelName: String?,
         history: List<Message>,
         isSilent: Boolean = false,
-    ): Notification {
+    ): NotificationSpec {
         val type = if (isBroadcast) NotificationChannelSpec.Broadcasts else NotificationChannelSpec.DirectMessages
-        val builder = commonBuilder(type, createOpenMessageIntent(contactKey))
-
-        if (isSilent) {
-            builder.setSilent(true)
-        }
 
         val ourNode = nodeRepository.value.ourNodeInfo.value
-        val meName = ourNode?.effectiveLongName ?: getStringSuspend(Res.string.you)
         val me =
-            Person.Builder()
-                .setName(meName)
-                .setKey(ourNode?.user?.id ?: NodeAddress.ID_LOCAL)
-                .apply {
-                    ourNode?.let {
-                        setIcon(cachedPersonIcon(it.user.id, it.user.short_name, it.colors.second, it.colors.first))
-                    }
-                }
-                .build()
-
-        val style =
-            NotificationCompat.MessagingStyle(me)
-                .setGroupConversation(channelName != null)
-                .setConversationTitle(channelName)
+            PersonSpec(
+                name = ourNode?.effectiveLongName ?: strings.string(Res.string.you),
+                key = ourNode?.user?.id ?: NodeAddress.ID_LOCAL,
+                avatar = ourNode?.let { avatarOf(it) },
+            )
 
         // Already-read messages are added as *historic* context rather than as new content: MessagingStyle keeps them
         // available to accessibility services and Android Auto/Wear for conversation context without re-presenting them
@@ -1144,109 +1098,97 @@ class MeshNotificationManagerImpl(
         // most recent one is kept as a normal message so the notification still has alerting content to show.
         val anyUnread = history.any { !it.read }
         val lastIndex = history.lastIndex
-        history.forEachIndexed { index, msg ->
-            // Use the node attached to the message directly to ensure correct identification
-            val person =
-                Person.Builder()
-                    .setName(msg.node.effectiveLongName)
-                    .setKey(msg.node.user.id)
-                    // Favorite nodes feed the system's conversation-priority ranking (shade ordering, suggestions).
-                    .setImportant(msg.node.isFavorite)
-                    .setIcon(
-                        cachedPersonIcon(
-                            msg.node.user.id,
-                            msg.node.user.short_name,
-                            msg.node.colors.second,
-                            msg.node.colors.first,
-                        ),
+        val messages = buildList {
+            history.forEachIndexed { index, msg ->
+                // Use the node attached to the message directly to ensure correct identification
+                val person =
+                    PersonSpec(
+                        name = msg.node.effectiveLongName,
+                        key = msg.node.user.id,
+                        // Favorite nodes feed the system's conversation-priority ranking (shade ordering, suggestions).
+                        important = msg.node.isFavorite,
+                        avatar = avatarOf(msg.node),
                     )
-                    .build()
 
-            val text =
-                msg.originalMessage?.let { original ->
-                    "↩️ \"${original.node.user.short_name}: ${snippet(original.text)}\": ${msg.text}"
-                } ?: msg.text
+                val messageText =
+                    msg.originalMessage?.let { original ->
+                        "↩️ \"${original.node.user.short_name}: ${snippet(original.text)}\": ${msg.text}"
+                    } ?: msg.text
 
-            if (msg.read && (anyUnread || index != lastIndex)) {
-                style.addHistoricMessage(NotificationCompat.MessagingStyle.Message(text, msg.receivedTime, person))
-            } else {
-                style.addMessage(text, msg.receivedTime, person)
-            }
+                val historic = msg.read && (anyUnread || index != lastIndex)
+                add(MessageSpec(messageText, msg.receivedTime, person, historic))
 
-            // Add reactions as separate "messages" in history if they exist
-            msg.emojis.forEach { reaction ->
-                val reactorNode = nodeRepository.value.getNode(reaction.user.id)
-                val reactor =
-                    Person.Builder()
-                        .setName(reactorNode.displayName.ifBlank { reaction.user.long_name })
-                        .setKey(reaction.user.id)
-                        .setIcon(
-                            cachedPersonIcon(
-                                reaction.user.id,
+                // Add reactions as separate "messages" in history if they exist
+                msg.emojis.forEach { reaction ->
+                    val reactorNode = nodeRepository.value.getNode(reaction.user.id)
+                    val reactor =
+                        PersonSpec(
+                            name = reactorNode.displayName.ifBlank { reaction.user.long_name },
+                            key = reaction.user.id,
+                            avatar =
+                            AvatarSpec(
                                 reaction.user.short_name,
                                 reactorNode.colors.second,
                                 reactorNode.colors.first,
+                                AvatarKind.Label,
                             ),
                         )
-                        .build()
-                style.addMessage(
-                    getStringSuspend(Res.string.notification_reaction_to, reaction.emoji, snippet(msg.text)),
-                    reaction.timestamp,
-                    reactor,
-                )
+                    add(
+                        MessageSpec(
+                            strings.string(Res.string.notification_reaction_to, reaction.emoji, snippet(msg.text)),
+                            reaction.timestamp,
+                            reactor,
+                            historic = false,
+                        ),
+                    )
+                }
             }
         }
         val lastMessage = history.last()
         // The bubble wears the other party's avatar, not ours — a bubble is recognised by who is in it. After a reply
         // the newest message is our own, so look back for the newest one someone else sent.
         val bubbleNode = history.lastOrNull { !it.fromLocal }?.node ?: lastMessage.node
-        val bubbleIcon =
-            cachedBubblePersonIcon(
-                bubbleNode.user.id,
-                bubbleNode.user.short_name,
-                bubbleNode.colors.second,
-                bubbleNode.colors.first,
-            )
+        val bubbleIcon = bubbleAvatarOf(bubbleNode)
 
-        builder
-            .setCategory(Notification.CATEGORY_MESSAGE)
+        return NotificationSpec(
+            channel = type,
+            tap = openMessageTarget(contactKey),
+            silent = isSilent,
+            category = Notification.CATEGORY_MESSAGE,
             // Link to the conversation shortcut so this is treated as a Conversation notification (Android 11+).
-            .setShortcutId(contactKey)
-            .setLocusId(LocusIdCompat(contactKey))
+            shortcutId = contactKey,
             // MessagingStyle carries per-message Persons, but conversation and bubble eligibility is judged on the
             // notification's own person list, so the counterpart is added here too.
-            .addPerson(
-                Person.Builder()
-                    .setName(bubbleNode.effectiveLongName.ifEmpty { bubbleNode.user.short_name })
-                    .setKey(bubbleNode.user.id)
-                    .setIcon(bubbleIcon)
-                    .build(),
-            )
-            .setBubbleMetadata(createBubbleMetadata(contactKey, bubbleIcon))
-            .apply {
-                // Android Auto shows the large icon as the conversation image; a channel keeps the car's default.
-                if (!isBroadcast) {
-                    val avatar =
-                        cachedPersonIcon(
-                            bubbleNode.user.id,
-                            bubbleNode.user.short_name,
-                            bubbleNode.colors.second,
-                            bubbleNode.colors.first,
-                        )
-                    setLargeIcon(avatar.toIcon(context))
-                }
-            }
-            .setAutoCancel(true)
-            .setStyle(style)
-            .setGroup(GROUP_KEY_MESSAGES)
-            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-            .setWhen(lastMessage.receivedTime)
-            .setShowWhen(true)
-            .addAction(createReplyAction(contactKey))
-            .addAction(createMarkAsReadAction(contactKey))
-            .addAction(createReactionAction(contactKey = contactKey, packetId = lastMessage.packetId))
-
-        return builder.build()
+            people =
+            listOf(
+                PersonSpec(
+                    name = bubbleNode.effectiveLongName.ifEmpty { bubbleNode.user.short_name },
+                    key = bubbleNode.user.id,
+                    avatar = bubbleIcon,
+                ),
+            ),
+            bubble = createBubbleSpec(contactKey, bubbleIcon),
+            // Android Auto shows the large icon as the conversation image; a channel keeps the car's default.
+            largeIcon = if (isBroadcast) null else avatarOf(bubbleNode),
+            autoCancel = true,
+            style =
+            StyleSpec.Messaging(
+                user = me,
+                conversationTitle = channelName,
+                isGroup = channelName != null,
+                messages = messages,
+            ),
+            group = GROUP_KEY_MESSAGES,
+            visibility = Notification.VISIBILITY_PRIVATE,
+            whenMillis = lastMessage.receivedTime,
+            showWhen = true,
+            actions =
+            listOf(
+                createReplyAction(contactKey),
+                createMarkAsReadAction(contactKey),
+                createReactionAction(contactKey = contactKey, packetId = lastMessage.packetId),
+            ),
+        )
     }
 
     private fun createWaypointNotification(
@@ -1254,108 +1196,76 @@ class MeshNotificationManagerImpl(
         message: String,
         waypointId: Int,
         isSilent: Boolean,
-    ): Notification {
+    ): NotificationSpec = NotificationSpec(
         // Not MessagingStyle: only a conversation that can be replied to may look like one to Android Auto.
-        val builder =
-            commonBuilder(
-                NotificationChannelSpec.Waypoints,
-                createDeepLinkIntent(NotificationDeepLinks.waypoint(waypointId), waypointId),
-            )
-                .setCategory(Notification.CATEGORY_STATUS)
-                .setAutoCancel(true)
-                .setContentTitle(name)
-                .setContentText(message)
-                .setStyle(NotificationCompat.BigTextStyle().bigText(message))
-                .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-                .setWhen(nowMillis)
-                .setShowWhen(true)
+        channel = NotificationChannelSpec.Waypoints,
+        tap = deepLink(NotificationDeepLinks.waypoint(waypointId), waypointId),
+        category = Notification.CATEGORY_STATUS,
+        autoCancel = true,
+        title = name,
+        text = message,
+        style = StyleSpec.BigText(message),
+        visibility = Notification.VISIBILITY_PRIVATE,
+        whenMillis = nowMillis,
+        showWhen = true,
+        silent = isSilent,
+    )
 
-        if (isSilent) {
-            builder.setSilent(true)
-        }
+    private fun createAlertNotification(contactKey: String, name: String, alert: String): NotificationSpec =
+        NotificationSpec(
+            channel = NotificationChannelSpec.Alerts,
+            tap = openMessageTarget(contactKey),
+            category = Notification.CATEGORY_ALARM,
+            autoCancel = true,
+            title = name,
+            text = alert,
+            style = StyleSpec.BigText(alert),
+        )
 
-        return builder.build()
-    }
-
-    private fun createAlertNotification(contactKey: String, name: String, alert: String): Notification =
-        commonBuilder(NotificationChannelSpec.Alerts, createOpenMessageIntent(contactKey))
-            .setCategory(Notification.CATEGORY_ALARM)
-            .setAutoCancel(true)
-            .setContentTitle(name)
-            .setContentText(alert)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(alert))
-            .build()
-
-    private fun createNewNodeSeenNotification(title: String, node: Node): Notification {
+    private fun createNewNodeSeenNotification(title: String, node: Node): NotificationSpec {
         val message = node.effectiveLongName
-        return commonBuilder(NotificationChannelSpec.NewNodes, createOpenNodeDetailIntent(node.num))
-            .setCategory(Notification.CATEGORY_STATUS)
-            .setAutoCancel(true)
-            .setContentTitle(title)
-            .setWhen(nowMillis)
-            .setShowWhen(true)
-            .setContentText(message)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(message))
-            .build()
+        return NotificationSpec(
+            channel = NotificationChannelSpec.NewNodes,
+            tap = openNodeDetailTarget(node.num),
+            category = Notification.CATEGORY_STATUS,
+            autoCancel = true,
+            title = title,
+            whenMillis = nowMillis,
+            showWhen = true,
+            text = message,
+            style = StyleSpec.BigText(message),
+        )
     }
 
-    private suspend fun createLowBatteryNotification(node: Node, isRemote: Boolean): Notification {
+    private suspend fun createLowBatteryNotification(node: Node, isRemote: Boolean): NotificationSpec {
         val type = if (isRemote) NotificationChannelSpec.LowBatteryRemote else NotificationChannelSpec.LowBattery
-        val title = getStringSuspend(Res.string.low_battery_title, node.user.short_name)
+        val title = strings.string(Res.string.low_battery_title, node.user.short_name)
         val batteryLevel = node.deviceMetrics.battery_level ?: 0
-        val message = getStringSuspend(Res.string.low_battery_message, node.effectiveLongName, batteryLevel)
+        val message = strings.string(Res.string.low_battery_message, node.effectiveLongName, batteryLevel)
 
         // Not ongoing: an ongoing notification never bridges to a watch, and recovery cancels this one anyway.
-        return commonBuilder(type, createOpenNodeDetailIntent(node.num))
-            .setCategory(Notification.CATEGORY_STATUS)
-            .setAutoCancel(true)
-            .setOnlyAlertOnce(true)
-            .setProgress(MAX_BATTERY_LEVEL, batteryLevel, false)
-            .setContentTitle(title)
-            .setContentText(message)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(message))
-            .setWhen(nowMillis)
-            .setShowWhen(true)
-            .build()
+        return NotificationSpec(
+            channel = type,
+            tap = openNodeDetailTarget(node.num),
+            category = Notification.CATEGORY_STATUS,
+            autoCancel = true,
+            onlyAlertOnce = true,
+            progressBar = ProgressBarSpec(MAX_BATTERY_LEVEL, batteryLevel),
+            title = title,
+            text = message,
+            style = StyleSpec.BigText(message),
+            whenMillis = nowMillis,
+            showWhen = true,
+        )
     }
 
     // endregion
 
     // region Helper/Builder Methods
-    private val openAppIntent: PendingIntent by lazy {
-        val intent =
-            Intent(context, Class.forName(MAIN_ACTIVITY_CLASS)).apply {
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
-            }
-        PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-    }
+    private fun openMessageTarget(contactKey: String) =
+        deepLink(NotificationDeepLinks.conversation(contactKey), contactKey.hashCode())
 
-    /**
-     * Opens `meshtastic://meshtastic/[path]` in MainActivity, whose deep-link router synthesizes the backstack. Each
-     * link is its own PendingIntent because the URI takes part in intent equality; [requestCode] only has to be stable.
-     */
-    private fun createDeepLinkIntent(path: String, requestCode: Int): PendingIntent {
-        val deepLinkIntent =
-            Intent(
-                Intent.ACTION_VIEW,
-                NotificationDeepLinks.uri(path).toUri(),
-                context,
-                Class.forName(MAIN_ACTIVITY_CLASS),
-            )
-                .apply { flags = Intent.FLAG_ACTIVITY_SINGLE_TOP }
-        return TaskStackBuilder.create(context).run {
-            addNextIntentWithParentStack(deepLinkIntent)
-            checkNotNull(
-                getPendingIntent(requestCode, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT),
-            )
-        }
-    }
-
-    private fun createOpenMessageIntent(contactKey: String) =
-        createDeepLinkIntent(NotificationDeepLinks.conversation(contactKey), contactKey.hashCode())
-
-    private fun createOpenNodeDetailIntent(nodeNum: Int) =
-        createDeepLinkIntent(NotificationDeepLinks.nodeDetail(nodeNum), nodeNum)
+    private fun openNodeDetailTarget(nodeNum: Int) = deepLink(NotificationDeepLinks.nodeDetail(nodeNum), nodeNum)
 
     /**
      * Bubble target: [org.meshtastic.app.BubbleActivity], not the launcher activity. A bubble's activity must be
@@ -1365,120 +1275,72 @@ class MeshNotificationManagerImpl(
      * The icon is the same per-node avatar the conversation notification already builds, so a bubble is recognisable as
      * that conversation rather than as the app.
      */
-    private fun createBubbleMetadata(contactKey: String, icon: IconCompat): NotificationCompat.BubbleMetadata {
-        val deepLinkUri = NotificationDeepLinks.uri(NotificationDeepLinks.conversation(contactKey)).toUri()
-        // Two halves of one rule. The intent carries no task flags, because the platform is the thing that applies
-        // FLAG_ACTIVITY_NEW_DOCUMENT and FLAG_ACTIVITY_MULTIPLE_TASK for a bubble — setting them here instead
-        // launches outside the bubble and collapses it. And the PendingIntent must be MUTABLE precisely so the
-        // platform can add them; this is the documented exception to preferring FLAG_IMMUTABLE everywhere else.
-        val intent = Intent(Intent.ACTION_VIEW, deepLinkUri, context, Class.forName(BUBBLE_ACTIVITY_CLASS))
-        val pendingIntent =
-            PendingIntent.getActivity(
-                context,
-                contactKey.hashCode(),
-                intent,
-                PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-            )
-        return NotificationCompat.BubbleMetadata.Builder(pendingIntent, icon)
-            .setDesiredHeight(BUBBLE_DESIRED_HEIGHT_DP)
-            // Never auto-expand or suppress the shade entry: the user opts a conversation into bubbling, the app does
-            // not decide to take over their screen because a packet arrived.
-            .setAutoExpandBubble(false)
-            .setSuppressNotification(false)
-            .build()
-    }
+    private fun createBubbleSpec(contactKey: String, icon: AvatarSpec) = BubbleSpec(
+        deepLinkUri = NotificationDeepLinks.uri(NotificationDeepLinks.conversation(contactKey)),
+        requestCode = contactKey.hashCode(),
+        activityClass = BUBBLE_ACTIVITY_CLASS,
+        // The platform adds FLAG_ACTIVITY_NEW_DOCUMENT and FLAG_ACTIVITY_MULTIPLE_TASK for a bubble itself, which it
+        // can do only on a mutable PendingIntent: the documented exception to preferring FLAG_IMMUTABLE.
+        mutable = true,
+        desiredHeightDp = BUBBLE_DESIRED_HEIGHT_DP,
+        // Never auto-expand or suppress the shade entry: the user opts a conversation into bubbling, the app does
+        // not decide to take over their screen because a packet arrived.
+        autoExpand = false,
+        suppressNotification = false,
+        icon = icon,
+    )
 
     /**
      * An explicit intent for [ConversationActionService]. The conversation rides in the data URI, which takes part in
      * PendingIntent identity, so two conversations never share one even if their request codes collide.
      */
-    private fun conversationActionIntent(action: String, contactKey: String, packetId: Int? = null): Intent {
-        val data =
-            NotificationDeepLinks.uri(NotificationDeepLinks.conversation(contactKey)).toUri().buildUpon().apply {
-                packetId?.let { appendQueryParameter("packet", it.toString()) }
-            }
-        return Intent(action, data.build(), context, ConversationActionService::class.java)
-            .putExtra(ConversationActionService.EXTRA_CONTACT_KEY, contactKey)
-    }
+    private fun conversationActionIntent(action: String, contactKey: String, packetId: Int? = null) = IntentSpec(
+        action = action,
+        target = IntentTarget.ConversationActionService,
+        dataUri = NotificationDeepLinks.uri(NotificationDeepLinks.conversation(contactKey)),
+        packetQuery = packetId,
+        contactKey = contactKey,
+    )
 
-    private suspend fun createReplyAction(contactKey: String): NotificationCompat.Action {
-        val replyLabel = getStringSuspend(Res.string.reply)
-        val remoteInput = RemoteInput.Builder(ConversationActionService.KEY_TEXT_REPLY).setLabel(replyLabel).build()
-
-        // Mutable so Android Auto and Wear can fill in the RemoteInput text; the intent is explicit, which a mutable
-        // PendingIntent must be.
-        val replyPendingIntent =
-            PendingIntent.getService(
-                context,
-                contactKey.hashCode(),
-                conversationActionIntent(ConversationActionService.ACTION_REPLY, contactKey),
-                PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-            )
-
-        return NotificationCompat.Action.Builder(android.R.drawable.ic_menu_send, replyLabel, replyPendingIntent)
-            .addRemoteInput(remoteInput)
-            // Required for Android Auto to drive reply hands-free without opening any UI.
-            .setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_REPLY)
-            .setShowsUserInterface(false)
+    private suspend fun createReplyAction(contactKey: String): ActionSpec {
+        val replyLabel = strings.string(Res.string.reply)
+        return ActionSpec(
+            kind = ActionKind.Reply,
+            label = replyLabel,
+            intent = conversationActionIntent(ConversationActionService.ACTION_REPLY, contactKey),
+            requestCode = contactKey.hashCode(),
+            // Mutable so Android Auto and Wear can fill in the RemoteInput text; the intent is explicit, which a
+            // mutable PendingIntent must be.
+            mutable = true,
+            remoteInputLabel = replyLabel,
             // Offers Smart Reply suggestions when the notification is bridged to a Wear OS watch.
-            .setAllowGeneratedReplies(true)
-            .build()
+            allowGeneratedReplies = true,
+        )
     }
 
-    private suspend fun createMarkAsReadAction(contactKey: String): NotificationCompat.Action {
-        val label = getStringSuspend(Res.string.mark_as_read)
-        val pendingIntent =
-            PendingIntent.getService(
-                context,
-                contactKey.hashCode(),
-                conversationActionIntent(ConversationActionService.ACTION_MARK_AS_READ, contactKey),
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-            )
+    private suspend fun createMarkAsReadAction(contactKey: String) = ActionSpec(
+        kind = ActionKind.MarkAsRead,
+        label = strings.string(Res.string.mark_as_read),
+        intent = conversationActionIntent(ConversationActionService.ACTION_MARK_AS_READ, contactKey),
+        requestCode = contactKey.hashCode(),
+        mutable = false,
+    )
 
-        return NotificationCompat.Action.Builder(android.R.drawable.ic_menu_view, label, pendingIntent)
-            // Required for Android Auto to mark a conversation read hands-free without opening any UI.
-            .setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_MARK_AS_READ)
-            .setShowsUserInterface(false)
-            .build()
-    }
-
-    private fun createReactionAction(contactKey: String, packetId: Int): NotificationCompat.Action {
-        val label = THUMBS_UP
-        val intent =
-            conversationActionIntent(ConversationActionService.ACTION_REACT, contactKey, packetId)
-                .putExtra(ConversationActionService.EXTRA_REPLY_ID, packetId)
-                .putExtra(ConversationActionService.EXTRA_EMOJI, THUMBS_UP)
-        val pendingIntent =
-            PendingIntent.getService(
-                context,
-                packetId,
-                intent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-            )
-
-        return NotificationCompat.Action.Builder(android.R.drawable.ic_menu_add, label, pendingIntent)
-            .setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_THUMBS_UP)
-            .setShowsUserInterface(false)
-            .build()
-    }
+    private fun createReactionAction(contactKey: String, packetId: Int) = ActionSpec(
+        kind = ActionKind.React,
+        label = THUMBS_UP,
+        intent =
+        conversationActionIntent(ConversationActionService.ACTION_REACT, contactKey, packetId)
+            .copy(replyId = packetId, emoji = THUMBS_UP),
+        requestCode = packetId,
+        mutable = false,
+    )
 
     private fun snippet(text: String): String =
         if (text.length > SNIPPET_LENGTH) text.take(SNIPPET_LENGTH).trimEnd() + "…" else text
 
-    private fun commonBuilder(
-        type: NotificationChannelSpec,
-        contentIntent: PendingIntent? = null,
-    ): NotificationCompat.Builder {
-        val smallIcon = drawable.meshtastic_ic_notification
-
-        return NotificationCompat.Builder(context, type.id)
-            .setSmallIcon(smallIcon)
-            .setColor(NOTIFICATION_COLOR)
-            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            .setContentIntent(contentIntent ?: openAppIntent)
-    }
-
     // endregion
+
 
     // region Extension Functions (Localized)
 
@@ -1486,17 +1348,17 @@ class MeshNotificationManagerImpl(
         val parts = mutableListOf<String>()
         batteryLevel?.let {
             if (it > MAX_BATTERY_LEVEL) {
-                parts.add(BULLET + getStringSuspend(Res.string.powered))
+                parts.add(BULLET + strings.string(Res.string.powered))
             } else {
-                parts.add(BULLET + getStringSuspend(Res.string.local_stats_battery, it))
+                parts.add(BULLET + strings.string(Res.string.local_stats_battery, it))
             }
         }
-        parts.add(BULLET + getStringSuspend(Res.string.local_stats_nodes, num_online_nodes, num_total_nodes))
-        val uptime = formatDurationSuspend(uptime_seconds.toLong())
-        parts.add(BULLET + getStringSuspend(Res.string.local_stats_uptime, uptime))
+        parts.add(BULLET + strings.string(Res.string.local_stats_nodes, num_online_nodes, num_total_nodes))
+        val uptime = strings.duration(uptime_seconds.toLong())
+        parts.add(BULLET + strings.string(Res.string.local_stats_uptime, uptime))
         parts.add(
             BULLET +
-                getStringSuspend(
+                strings.string(
                     Res.string.local_stats_utilization,
                     NumberFormatter.format(channel_utilization.toDouble(), 2),
                     NumberFormatter.format(air_util_tx.toDouble(), 2),
@@ -1506,35 +1368,35 @@ class MeshNotificationManagerImpl(
         if (heap_free_bytes > 0 || heap_total_bytes > 0) {
             parts.add(
                 BULLET +
-                    getStringSuspend(Res.string.local_stats_heap) +
+                    strings.string(Res.string.local_stats_heap) +
                     ": " +
-                    getStringSuspend(Res.string.local_stats_heap_value, heap_free_bytes, heap_total_bytes),
+                    strings.string(Res.string.local_stats_heap_value, heap_free_bytes, heap_total_bytes),
             )
         }
 
         // Traffic Stats
         if (num_packets_tx > 0 || num_packets_rx > 0) {
             parts.add(
-                BULLET + getStringSuspend(Res.string.local_stats_traffic, num_packets_tx, num_packets_rx, num_rx_dupe),
+                BULLET + strings.string(Res.string.local_stats_traffic, num_packets_tx, num_packets_rx, num_rx_dupe),
             )
         }
         if (num_tx_relay > 0) {
-            parts.add(BULLET + getStringSuspend(Res.string.local_stats_relays, num_tx_relay, num_tx_relay_canceled))
+            parts.add(BULLET + strings.string(Res.string.local_stats_relays, num_tx_relay, num_tx_relay_canceled))
         }
 
         // Diagnostic Fields
         val diagnosticParts = mutableListOf<String>()
         val noiseFloor = noiseFloorOrNull
-        if (noiseFloor != null) diagnosticParts.add(getStringSuspend(Res.string.local_stats_noise, noiseFloor))
+        if (noiseFloor != null) diagnosticParts.add(strings.string(Res.string.local_stats_noise, noiseFloor))
         if (num_packets_rx_bad > 0) {
-            diagnosticParts.add(getStringSuspend(Res.string.local_stats_bad, num_packets_rx_bad))
+            diagnosticParts.add(strings.string(Res.string.local_stats_bad, num_packets_rx_bad))
         }
-        if (num_tx_dropped > 0) diagnosticParts.add(getStringSuspend(Res.string.local_stats_dropped, num_tx_dropped))
+        if (num_tx_dropped > 0) diagnosticParts.add(strings.string(Res.string.local_stats_dropped, num_tx_dropped))
 
         if (diagnosticParts.isNotEmpty()) {
             parts.add(
                 BULLET +
-                    getStringSuspend(Res.string.local_stats_diagnostics_prefix, diagnosticParts.joinToString(" | ")),
+                    strings.string(Res.string.local_stats_diagnostics_prefix, diagnosticParts.joinToString(" | ")),
             )
         }
 
@@ -1543,14 +1405,14 @@ class MeshNotificationManagerImpl(
 
     private suspend fun DeviceMetrics.formatToStringSuspend(): String {
         val parts = mutableListOf<String>()
-        battery_level?.let { parts.add(BULLET + getStringSuspend(Res.string.local_stats_battery, it)) }
+        battery_level?.let { parts.add(BULLET + strings.string(Res.string.local_stats_battery, it)) }
         uptime_seconds?.let {
-            parts.add(BULLET + getStringSuspend(Res.string.local_stats_uptime, formatDurationSuspend(it.toLong())))
+            parts.add(BULLET + strings.string(Res.string.local_stats_uptime, strings.duration(it.toLong())))
         }
         if (channel_utilization != null || air_util_tx != null) {
             parts.add(
                 BULLET +
-                    getStringSuspend(
+                    strings.string(
                         Res.string.local_stats_utilization,
                         NumberFormatter.format((channel_utilization ?: 0f).toDouble(), 2),
                         NumberFormatter.format((air_util_tx ?: 0f).toDouble(), 2),
