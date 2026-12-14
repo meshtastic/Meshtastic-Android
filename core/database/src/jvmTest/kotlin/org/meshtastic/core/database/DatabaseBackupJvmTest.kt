@@ -55,7 +55,12 @@ class DatabaseBackupJvmTest {
                 .configureCommon()
                 .setDriver(BundledSQLiteDriver())
                 .build()
-        db.nodeInfoDao().getMyNodeEntity()
+        try {
+            db.nodeInfoDao().getMyNodeEntity()
+        } catch (e: Throwable) {
+            db.close()
+            throw e
+        }
         return db
     }
 
@@ -150,8 +155,11 @@ class DatabaseBackupJvmTest {
     fun `a backup with a damaged page is rejected`() = runRealTimeTest {
         val file = dir / "damaged.db"
         val db = openRealDatabase(file)
-        insertMetadataRows(db, count = 200)
-        db.close()
+        try {
+            insertMetadataRows(db, count = 200)
+        } finally {
+            db.close()
+        }
         val pageSize =
             BundledSQLiteDriver().open(file.toString()).use { connection ->
                 connection.prepare("PRAGMA page_size").use {
@@ -244,8 +252,11 @@ class DatabaseBackupJvmTest {
     fun `a leftover bak beside a restored database with a local node is deleted`() = runRealTimeTest {
         val live = dir / "live.db"
         val db = openRealDatabase(live)
-        db.nodeInfoDao().setMyNodeInfo(myNode(num = 1))
-        db.close()
+        try {
+            db.nodeInfoDao().setMyNodeInfo(myNode(num = 1))
+        } finally {
+            db.close()
+        }
         fileSystem.write(DatabaseBackup.backupPath(live)) { writeUtf8("stale") }
 
         applyStagedRestore("live", live, fileSystem)

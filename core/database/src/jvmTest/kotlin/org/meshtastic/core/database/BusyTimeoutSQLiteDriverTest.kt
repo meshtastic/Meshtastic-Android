@@ -19,6 +19,7 @@ package org.meshtastic.core.database
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.execSQL
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -93,8 +94,13 @@ class BusyTimeoutSQLiteDriverTest {
                 }
             }
         } finally {
-            releaser.join()
-            holder.close()
+            withContext(NonCancellable) {
+                try {
+                    releaser.join()
+                } finally {
+                    holder.close()
+                }
+            }
         }
     }
 }
