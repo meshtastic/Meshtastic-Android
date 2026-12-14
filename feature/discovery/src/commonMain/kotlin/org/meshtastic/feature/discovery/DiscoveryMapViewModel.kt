@@ -31,6 +31,8 @@ import kotlinx.coroutines.flow.combine
 import org.meshtastic.core.database.entity.DiscoveredNodeEntity
 import org.meshtastic.core.database.entity.DiscoveryPresetResultEntity
 import org.meshtastic.core.database.entity.DiscoverySessionEntity
+import org.meshtastic.core.di.CoroutineDispatchers
+import org.meshtastic.core.di.toViewModelScope
 import org.meshtastic.core.repository.DiscoveryRepository
 import org.meshtastic.core.ui.viewmodel.safeLaunch
 import org.meshtastic.core.ui.viewmodel.stateInWhileSubscribed
@@ -39,7 +41,8 @@ import org.meshtastic.core.ui.viewmodel.stateInWhileSubscribed
 class DiscoveryMapViewModel(
     @Assisted private val sessionId: Long,
     private val discoveryRepository: DiscoveryRepository,
-) : ViewModel() {
+    dispatchers: CoroutineDispatchers,
+) : ViewModel(dispatchers.toViewModelScope()) {
 
     val session: StateFlow<DiscoverySessionEntity?> =
         discoveryRepository.getSessionFlow(sessionId).stateInWhileSubscribed(initialValue = null)

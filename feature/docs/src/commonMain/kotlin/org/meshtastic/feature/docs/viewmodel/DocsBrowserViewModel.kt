@@ -27,6 +27,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.onEach
+import org.meshtastic.core.di.CoroutineDispatchers
+import org.meshtastic.core.di.toViewModelScope
 import org.meshtastic.core.ui.viewmodel.stateInWhileSubscribed
 import org.meshtastic.feature.docs.data.DocBundleLoader
 import org.meshtastic.feature.docs.data.KeywordSearchEngine
@@ -36,7 +38,11 @@ import org.meshtastic.feature.docs.model.DocPage
 @ViewModelKey
 @ContributesIntoMap(AppScope::class, binding<ViewModel>())
 @Inject
-class DocsBrowserViewModel(bundleLoader: DocBundleLoader, searchEngine: KeywordSearchEngine) : ViewModel() {
+class DocsBrowserViewModel(
+    bundleLoader: DocBundleLoader,
+    searchEngine: KeywordSearchEngine,
+    dispatchers: CoroutineDispatchers,
+) : ViewModel(dispatchers.toViewModelScope()) {
 
     private val _searchQuery = MutableStateFlow("")
     val searchQuery: StateFlow<String> = _searchQuery

@@ -16,21 +16,17 @@
  */
 package org.meshtastic.feature.docs.viewmodel
 
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
+import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.feature.docs.data.DocBundleLoader
 import org.meshtastic.feature.docs.data.KeywordSearchEngine
 import org.meshtastic.feature.docs.model.DocBundle
 import org.meshtastic.feature.docs.model.DocPage
 import org.meshtastic.feature.docs.model.DocSection
-import kotlin.test.AfterTest
-import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -39,20 +35,15 @@ class DocsBrowserViewModelTest {
 
     private val testDispatcher = StandardTestDispatcher()
 
-    @BeforeTest
-    fun setUp() {
-        Dispatchers.setMain(testDispatcher)
-    }
-
-    @AfterTest
-    fun tearDown() {
-        Dispatchers.resetMain()
-    }
-
     @Test
     fun `clearing the query restores the bundle sorted by section then nav order`() = runTest(testDispatcher) {
         val loader = FakeBundleLoader(listOf(BETA, ALPHA, GAMMA))
-        val viewModel = DocsBrowserViewModel(loader, KeywordSearchEngine(loader))
+        val viewModel =
+            DocsBrowserViewModel(
+                loader,
+                KeywordSearchEngine(loader),
+                CoroutineDispatchers(io = testDispatcher, main = testDispatcher, default = testDispatcher),
+            )
         backgroundScope.launch { viewModel.pages.collect {} }
         advanceUntilIdle()
         assertEquals(listOf(GAMMA, ALPHA, BETA), viewModel.pages.value)

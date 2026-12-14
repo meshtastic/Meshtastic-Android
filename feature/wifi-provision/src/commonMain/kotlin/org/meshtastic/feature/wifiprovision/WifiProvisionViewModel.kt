@@ -34,6 +34,7 @@ import org.meshtastic.core.ble.normalizeBleAddress
 import org.meshtastic.core.common.di.ApplicationCoroutineScope
 import org.meshtastic.core.common.util.safeCatching
 import org.meshtastic.core.di.CoroutineDispatchers
+import org.meshtastic.core.di.toViewModelScope
 import org.meshtastic.feature.wifiprovision.NymeaBleConstants.NO_RESPONSE_CODE
 import org.meshtastic.feature.wifiprovision.domain.ConnectionSession
 import org.meshtastic.feature.wifiprovision.domain.DeviceDiscovery
@@ -155,7 +156,7 @@ class WifiProvisionViewModel(
     private val bleConnectionFactory: BleConnectionFactory,
     private val dispatchers: CoroutineDispatchers,
     applicationScope: ApplicationCoroutineScope,
-) : ViewModel() {
+) : ViewModel(dispatchers.toViewModelScope()) {
 
     /**
      * True where the scan is the browser's device chooser, which opens only from a click: the screen waits for one

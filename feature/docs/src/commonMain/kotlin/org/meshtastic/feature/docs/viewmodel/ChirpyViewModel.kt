@@ -27,6 +27,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import org.meshtastic.core.di.CoroutineDispatchers
+import org.meshtastic.core.di.toViewModelScope
 import org.meshtastic.feature.docs.ai.AIDocAssistant
 import org.meshtastic.feature.docs.ai.ChirpySessionHolder
 import org.meshtastic.feature.docs.model.AIDocAssistantSessionState
@@ -39,7 +41,11 @@ import org.meshtastic.feature.docs.model.ModelReadiness
 @ViewModelKey
 @ContributesIntoMap(AppScope::class, binding<ViewModel>())
 @Inject
-class ChirpyViewModel(private val aiAssistant: AIDocAssistant, private val holder: ChirpySessionHolder) : ViewModel() {
+class ChirpyViewModel(
+    private val aiAssistant: AIDocAssistant,
+    private val holder: ChirpySessionHolder,
+    dispatchers: CoroutineDispatchers,
+) : ViewModel(dispatchers.toViewModelScope()) {
 
     val modelReadiness: StateFlow<ModelReadiness> = aiAssistant.modelStatus
 

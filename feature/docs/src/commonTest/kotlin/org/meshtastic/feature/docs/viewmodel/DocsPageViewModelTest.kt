@@ -17,13 +17,10 @@
 package org.meshtastic.feature.docs.viewmodel
 
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
 import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.feature.docs.data.DocBundleLoader
 import org.meshtastic.feature.docs.model.DocBundle
@@ -34,8 +31,6 @@ import org.meshtastic.feature.docs.model.TranslationSource
 import org.meshtastic.feature.docs.translation.DocTranslationService
 import org.meshtastic.feature.docs.translation.DownloadResult
 import org.meshtastic.feature.docs.translation.TranslationResult
-import kotlin.test.AfterTest
-import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -46,16 +41,6 @@ class DocsPageViewModelTest {
     private val testDispatcher = StandardTestDispatcher()
     private val translation = CompletableDeferred<TranslationResult>()
     private val translationService = FakeTranslationService(translation)
-
-    @BeforeTest
-    fun setUp() {
-        Dispatchers.setMain(testDispatcher)
-    }
-
-    @AfterTest
-    fun tearDown() {
-        Dispatchers.resetMain()
-    }
 
     @Test
     fun `English is shown before the runtime translation completes`() = runTest(testDispatcher) {
