@@ -50,8 +50,9 @@ import kotlin.time.DurationUnit
 @Suppress("TooManyFunctions")
 internal class AndroidNotificationSystem(private val context: Context) : NotificationSystem {
 
-    private val manager =
+    private val manager by lazy {
         checkNotNull(context.getSystemService<NotificationManager>()) { "NotificationManager not found" }
+    }
 
     private val iconCache = ConcurrentHashMap<AvatarSpec, IconCompat>()
 
