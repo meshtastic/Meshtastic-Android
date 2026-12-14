@@ -410,5 +410,19 @@ class MeshConnectionManagerImplTest {
         runCurrent()
 
         assertEquals(2 * MeshConnectionManagerImpl.MAX_POST_HANDSHAKE_ADMISSION_ATTEMPTS, clientRequests)
+
+        advanceTimeBy(
+            MeshConnectionManagerImpl.postHandshakeAdmissionRetryDelay(
+                MeshConnectionManagerImpl.MAX_POST_HANDSHAKE_ADMISSION_ATTEMPTS,
+            )
+                .inWholeMilliseconds,
+        )
+        runCurrent()
+
+        assertEquals(
+            2 * MeshConnectionManagerImpl.MAX_POST_HANDSHAKE_ADMISSION_ATTEMPTS,
+            clientRequests,
+            "no attempt past the cap",
+        )
     }
 }

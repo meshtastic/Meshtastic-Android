@@ -399,6 +399,12 @@ class FirmwareUpdateViewModelTest {
         val state = viewModel.state.value
         assertIs<FirmwareUpdateState.Success>(state)
         assertTrue(state.deviceWasWiped, "Success must report the wipe it performed")
+        assertTrue(
+            analytics.actions.any { (name, attributes) ->
+                name == "firmware_update_start" && attributes["wipe_device"] == true
+            },
+            "the start action reports the wipe the user opted into",
+        )
         assertTrue(state.verified, "The Success published after reconnecting is the final, verified one")
         assertEquals(listOf(123), radioController.factoryResetCalls)
     }
