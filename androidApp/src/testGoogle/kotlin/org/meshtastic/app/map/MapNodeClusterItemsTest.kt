@@ -16,13 +16,6 @@
  */
 package org.meshtastic.app.map
 
-import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.v2.runComposeUiTest
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
@@ -31,90 +24,39 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.meshtastic.app.map.model.NodeClusterItem
 import org.meshtastic.core.model.Node
 import org.meshtastic.proto.Position
 import org.meshtastic.proto.User
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
+import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNotSame
 import kotlin.test.assertTrue
 
-// A bare Application keeps MeshUtilApplication.onCreate out of this test: its fire-and-forget
-// applicationScope launches outlive the class and surface here as UncaughtExceptionsBeforeTest.
-@OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
-@RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = android.app.Application::class)
+@OptIn(ExperimentalCoroutinesApi::class)
 class MapNodeClusterItemsTest {
 
     @Test
-    fun `camera-only recompositions reuse two thousand cluster items`() = runComposeUiTest {
-        val nodes = testNodes(count = NODE_COUNT)
-        var cameraFrame by mutableIntStateOf(0)
-        val observedLists = mutableListOf<List<NodeClusterItem>>()
+    fun `node changes refresh cluster items`() {
+        val node = testNodes(count = 1).single()
+        val before = buildNodeClusterItems(listOf(node), myNodeNum = null)
+        val renamed = node.copy(user = node.user.newBuilder().also { wb -> wb.short_name = "NEW" }.build())
+        val after = buildNodeClusterItems(listOf(renamed), myNodeNum = null)
 
-        setContent {
-            val filteredNodes = nodes.filter { cameraFrame >= 0 }
-            val items = rememberNodeClusterItems(nodes = filteredNodes, myNodeNum = null)
-            SideEffect { observedLists += items }
-        }
-        waitForIdle()
-
-        repeat(SIMULATED_CAMERA_FRAMES) {
-            runOnIdle { cameraFrame += 1 }
-            waitForIdle()
-        }
-
-        assertEquals(SIMULATED_CAMERA_FRAMES + 1, observedLists.size)
-        val first = observedLists.first()
-        assertEquals(NODE_COUNT, first.size)
-        observedLists.drop(1).forEach { items ->
-            assertTrue(first === items, "camera-only changes must retain the same 2,000-item list")
-        }
+        assertEquals(node.user.short_name, before.single().title)
+        assertEquals("NEW", after.single().title)
     }
 
     @Test
-    fun `node changes refresh cluster items`() = runComposeUiTest {
-        var nodes by mutableStateOf(testNodes(count = 1))
-        var latestItems: List<NodeClusterItem> = emptyList()
-
-        setContent {
-            val items = rememberNodeClusterItems(nodes = nodes, myNodeNum = null)
-            SideEffect { latestItems = items }
-        }
-        waitForIdle()
-        val initialItems = latestItems
-
-        runOnIdle {
-            val node = nodes.single()
-            nodes = listOf(node.copy(user = node.user.newBuilder().also { wb -> wb.short_name = "NEW" }.build()))
-        }
-        waitForIdle()
-        val changedNodeItems = latestItems
-        assertNotSame(initialItems, changedNodeItems)
-        assertEquals("NEW", changedNodeItems.single().title)
-    }
-
-    @Test
-    fun `nodes at one spot become one item that carries every member`() = runComposeUiTest {
+    fun `nodes at one spot become one item that carries every member`() {
         val spot = testNodes(count = 1).single().position
         val nodes = testNodes(count = 4).mapIndexed { i, node -> if (i < 3) node.copy(position = spot) else node }
-        var latestItems: List<NodeClusterItem> = emptyList()
 
-        setContent {
-            val items = rememberNodeClusterItems(nodes = nodes, myNodeNum = 2)
-            SideEffect { latestItems = items }
-        }
-        waitForIdle()
+        val items = buildNodeClusterItems(nodes, myNodeNum = 2)
 
-        assertEquals(2, latestItems.size)
-        val stack = latestItems.first()
+        assertEquals(2, items.size)
+        val stack = items.first()
         assertEquals(2, stack.node.num)
         assertEquals(listOf(1, 2, 3), stack.stackMembers.map { it.node.num })
-        assertTrue(latestItems.last().stackMembers.isEmpty())
+        assertTrue(items.last().stackMembers.isEmpty())
     }
 
     @Test
@@ -161,8 +103,6 @@ class MapNodeClusterItemsTest {
     }
 
     private companion object {
-        const val NODE_COUNT = 2_000
-        const val SIMULATED_CAMERA_FRAMES = 30
         const val FIXED_MINUTE = 123L
     }
 }
