@@ -28,14 +28,11 @@ import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
-import org.junit.After
-import org.junit.Before
-import org.junit.Test
-import org.junit.runner.RunWith
 import org.meshtastic.core.common.di.ApplicationCoroutineScope
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 import java.util.Locale
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
 import kotlin.test.assertEquals
 
 /**
@@ -43,8 +40,6 @@ import kotlin.test.assertEquals
  * de-duplication that make those consumers correct would be asserted nowhere.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
-@RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
 class LocaleUnitsProviderImplTest {
 
     private val changes = MutableSharedFlow<Unit>()
@@ -70,13 +65,13 @@ class LocaleUnitsProviderImplTest {
             override val override: StateFlow<UnitsOverride> = this@LocaleUnitsProviderImplTest.override
         }
 
-    @Before
+    @BeforeTest
     fun setUp() {
         originalLocale = Locale.getDefault()
         override.value = UnitsOverride.SYSTEM
     }
 
-    @After
+    @AfterTest
     fun tearDown() {
         Locale.setDefault(originalLocale)
     }

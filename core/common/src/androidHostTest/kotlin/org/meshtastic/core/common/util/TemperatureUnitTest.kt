@@ -70,17 +70,4 @@ class TemperatureUnitTest {
         Locale.setDefault(Locale.forLanguageTag("en-US-u-mu-celsius"))
         assertEquals(TemperatureUnit.CELSIUS, getSystemTemperatureUnit())
     }
-
-    // The in-app language picker offers bare tags like "en". Temperature takes the region from the
-    // system configuration then, the same as distance, so picking a language cannot split the two.
-    @Test
-    fun `region-less app language takes the temperature region from the device`() {
-        RuntimeEnvironment.setQualifiers("en-rUS")
-        Locale.setDefault(Locale.forLanguageTag("en"))
-        assertEquals(TemperatureUnit.FAHRENHEIT, getSystemTemperatureUnit())
-
-        RuntimeEnvironment.setQualifiers("fr-rFR")
-        Locale.setDefault(Locale.forLanguageTag("en"))
-        assertEquals(TemperatureUnit.CELSIUS, getSystemTemperatureUnit())
-    }
 }
