@@ -16,17 +16,8 @@
  */
 package org.meshtastic.feature.firmware
 
-import dev.mokkery.MockMode
-import dev.mokkery.answering.calls
-import dev.mokkery.answering.returns
-import dev.mokkery.every
-import dev.mokkery.everySuspend
-import dev.mokkery.matcher.any
-import dev.mokkery.mock
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -35,18 +26,16 @@ import kotlinx.coroutines.test.setMain
 import org.meshtastic.core.common.state.RadioOperationLock
 import org.meshtastic.core.model.DeviceHardware
 import org.meshtastic.core.model.FirmwareRelease
-import org.meshtastic.core.model.MaintenanceUf2Manifest
-import org.meshtastic.core.repository.DeviceHardwareRepository
-import org.meshtastic.core.repository.FirmwareReleaseRepository
 import org.meshtastic.core.repository.FirmwareUpdateStatusRepository
-import org.meshtastic.core.repository.MaintenanceUf2Repository
 import org.meshtastic.core.repository.NodeRestartTracker
-import org.meshtastic.core.repository.PlatformAnalytics
-import org.meshtastic.core.repository.RadioPrefs
 import org.meshtastic.core.testing.FakeBluetoothRepository
+import org.meshtastic.core.testing.FakeDeviceHardwareRepository
+import org.meshtastic.core.testing.FakeFirmwareReleaseRepository
 import org.meshtastic.core.testing.FakeNodeRepository
+import org.meshtastic.core.testing.FakePlatformAnalytics
 import org.meshtastic.core.testing.FakeRadioConfigRepository
 import org.meshtastic.core.testing.FakeRadioController
+import org.meshtastic.core.testing.FakeRadioPrefs
 import org.meshtastic.core.testing.FakeUiPrefs
 import org.meshtastic.core.testing.TestDataFactory
 import kotlin.test.AfterTest
@@ -64,19 +53,19 @@ class FirmwareUpdateIntegrationTest {
 
     private val testDispatcher = StandardTestDispatcher()
 
-    private val firmwareReleaseRepository: FirmwareReleaseRepository = mock(MockMode.autofill)
-    private val deviceHardwareRepository: DeviceHardwareRepository = mock(MockMode.autofill)
-    private val maintenanceUf2Repository: MaintenanceUf2Repository = mock(MockMode.autofill)
+    private val firmwareReleaseRepository = FakeFirmwareReleaseRepository()
+    private val deviceHardwareRepository = FakeDeviceHardwareRepository()
+    private val maintenanceUf2Repository = FakeMaintenanceUf2Repository()
     private val nodeRepository = FakeNodeRepository()
     private val radioController = FakeRadioController()
-    private val radioPrefs: RadioPrefs = mock(MockMode.autofill)
-    private val bootloaderWarningDataSource: BootloaderWarningSource = mock(MockMode.autofill)
-    private val firmwareRecoveryDataSource: FirmwareRecoverySource = mock(MockMode.autofill)
-    private val firmwareUpdateManager: FirmwareUpdateManager = mock(MockMode.autofill)
-    private val usbManager: FirmwareUsbManager = mock(MockMode.autofill)
-    private val fileHandler: FirmwareFileHandler = mock(MockMode.autofill)
-    private val firmwareRetriever: FirmwareRetriever = mock(MockMode.autofill)
-    private val analytics: PlatformAnalytics = mock(MockMode.autofill)
+    private val radioPrefs = FakeRadioPrefs()
+    private val bootloaderWarningDataSource = FakeBootloaderWarningSource()
+    private val firmwareRecoveryDataSource = FakeFirmwareRecoverySource()
+    private val firmwareUpdateManager = FakeFirmwareUpdateManager()
+    private val usbManager = FakeFirmwareUsbManager()
+    private val fileHandler = FakeFirmwareFileHandler()
+    private val firmwareRetriever = FakeFirmwareRetriever()
+    private val analytics = FakePlatformAnalytics()
 
     private val stableRelease = FirmwareRelease(id = "1", title = "2.5.0", zipUrl = "url", releaseNotes = "")
     private val hardware = DeviceHardware(hwModel = 1, architecture = "esp32", platformioTarget = "tbeam")
@@ -89,17 +78,10 @@ class FirmwareUpdateIntegrationTest {
     @BeforeTest
     fun setUp() {
         Dispatchers.setMain(testDispatcher)
-        every { firmwareReleaseRepository.stableRelease } returns flowOf(stableRelease)
-        every { firmwareReleaseRepository.alphaRelease } returns flowOf(stableRelease)
-        every { radioPrefs.devAddr } returns MutableStateFlow("!1234abcd")
-        everySuspend { deviceHardwareRepository.getDeviceHardwareByModel(any(), any()) } returns
-            Result.success(hardware)
-        everySuspend { bootloaderWarningDataSource.isDismissed(any()) } returns false
-        everySuspend { maintenanceUf2Repository.reconcile() } returns Unit
-        everySuspend { maintenanceUf2Repository.getSnapshot() } returns MaintenanceUf2Manifest()
-        every { firmwareRecoveryDataSource.pending } returns flowOf(null)
-        every { fileHandler.cleanupAllTemporaryFiles() } returns Unit
-        everySuspend { fileHandler.deleteFile(any()) } returns Unit
+        firmwareReleaseRepository.setStableRelease(stableRelease)
+        firmwareReleaseRepository.setAlphaRelease(stableRelease)
+        radioPrefs.devAddr.value = "!1234abcd"
+        deviceHardwareRepository.defaultResult = Result.success(hardware)
 
         nodeRepository.setMyNodeInfo(
             TestDataFactory.createMyNodeInfo(myNodeNum = 123, firmwareVersion = "2.4.0", pioEnv = "tbeam"),
@@ -149,14 +131,11 @@ class FirmwareUpdateIntegrationTest {
 
     @Test
     fun `startUpdate transitions through Updating to Success when manager succeeds`() = runTest {
-        everySuspend { firmwareUpdateManager.startUpdate(any(), any(), any(), any()) }
-            .calls {
-                @Suppress("UNCHECKED_CAST")
-                val updateState = it.args[3] as (FirmwareUpdateState) -> Unit
-                updateState(FirmwareUpdateState.Updating(ProgressState()))
-                updateState(FirmwareUpdateState.Success())
-                null
-            }
+        firmwareUpdateManager.startUpdateHandler = { _, _, _, updateState, _ ->
+            updateState(FirmwareUpdateState.Updating(ProgressState()))
+            updateState(FirmwareUpdateState.Success())
+            null
+        }
 
         val vm = createViewModel()
         advanceUntilIdle()
@@ -174,15 +153,12 @@ class FirmwareUpdateIntegrationTest {
 
     @Test
     fun `startUpdate sets Error state when manager reports failure`() = runTest {
-        everySuspend { firmwareUpdateManager.startUpdate(any(), any(), any(), any()) }
-            .calls {
-                @Suppress("UNCHECKED_CAST")
-                val updateState = it.args[3] as (FirmwareUpdateState) -> Unit
-                updateState(
-                    FirmwareUpdateState.Error(org.meshtastic.core.resources.UiText.DynamicString("Transfer failed")),
-                )
-                null
-            }
+        firmwareUpdateManager.startUpdateHandler = { _, _, _, updateState, _ ->
+            updateState(
+                FirmwareUpdateState.Error(org.meshtastic.core.resources.UiText.DynamicString("Transfer failed")),
+            )
+            null
+        }
 
         val vm = createViewModel()
         advanceUntilIdle()

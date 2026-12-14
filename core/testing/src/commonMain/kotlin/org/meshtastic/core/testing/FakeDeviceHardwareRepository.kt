@@ -34,10 +34,14 @@ class FakeDeviceHardwareRepository :
     private val hardware = mutableMapOf<Pair<Int, String?>, Result<DeviceHardware?>>()
     private val calls = mutableListOf<Triple<Int, String?, Boolean>>()
 
+    /** What a lookup with no seeded entry returns. */
+    var defaultResult: Result<DeviceHardware?> = Result.success(null)
+
     init {
         registerResetAction {
             hardware.clear()
             calls.clear()
+            defaultResult = Result.success(null)
         }
     }
 
@@ -51,11 +55,11 @@ class FakeDeviceHardwareRepository :
         forceRefresh: Boolean,
     ): Result<DeviceHardware?> {
         calls.add(Triple(hwModel, target, forceRefresh))
-        return hardware[hwModel to target] ?: hardware[hwModel to null] ?: Result.success(null)
+        return hardware[hwModel to target] ?: hardware[hwModel to null] ?: defaultResult
     }
 
     override fun observeDeviceHardware(hwModel: Int, target: String?): Flow<DeviceHardware?> {
-        val result = hardware[hwModel to target] ?: hardware[hwModel to null] ?: Result.success(null)
+        val result = hardware[hwModel to target] ?: hardware[hwModel to null] ?: defaultResult
         return flowOf(result.getOrNull())
     }
 

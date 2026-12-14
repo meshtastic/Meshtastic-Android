@@ -17,6 +17,8 @@
 package org.meshtastic.core.testing
 
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 import org.meshtastic.core.model.FirmwareRelease
 import org.meshtastic.core.repository.FirmwareReleaseRepository
 
@@ -35,7 +37,13 @@ class FakeFirmwareReleaseRepository :
     private val _nightlyRelease = mutableStateFlow<FirmwareRelease?>(null)
     private val manifestTargets = mutableMapOf<String, Set<String>?>()
 
-    override val stableRelease: Flow<FirmwareRelease?> = _stableRelease
+    /** When set, collecting [stableRelease] throws it, as a failed cache read does. */
+    var stableReleaseFailure: Throwable? = null
+
+    override val stableRelease: Flow<FirmwareRelease?> = flow {
+        stableReleaseFailure?.let { throw it }
+        emitAll(_stableRelease)
+    }
     override val alphaRelease: Flow<FirmwareRelease?> = _alphaRelease
     override val nightlyRelease: Flow<FirmwareRelease?> = _nightlyRelease
 
@@ -47,6 +55,7 @@ class FakeFirmwareReleaseRepository :
     init {
         registerResetAction {
             invalidateCacheCalls = 0
+            stableReleaseFailure = null
             manifestTargets.clear()
         }
     }
