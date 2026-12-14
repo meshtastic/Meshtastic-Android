@@ -52,6 +52,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.common.util.MetricFormatter
 import org.meshtastic.core.model.DeviceHardware
@@ -64,10 +65,11 @@ import org.meshtastic.core.resources.a11y_label_value
 import org.meshtastic.core.resources.copy
 import org.meshtastic.core.resources.details
 import org.meshtastic.core.resources.encryption_error
-import org.meshtastic.core.resources.encryption_error_text
 import org.meshtastic.core.resources.error
 import org.meshtastic.core.resources.formatDuration
 import org.meshtastic.core.resources.hops_away
+import org.meshtastic.core.resources.key_mismatch_collision_text
+import org.meshtastic.core.resources.key_mismatch_text
 import org.meshtastic.core.resources.long_name
 import org.meshtastic.core.resources.no_public_key
 import org.meshtastic.core.resources.no_public_key_text
@@ -75,6 +77,8 @@ import org.meshtastic.core.resources.node_id
 import org.meshtastic.core.resources.node_number
 import org.meshtastic.core.resources.node_sort_last_heard
 import org.meshtastic.core.resources.public_key
+import org.meshtastic.core.resources.public_key_new
+import org.meshtastic.core.resources.public_key_on_file
 import org.meshtastic.core.resources.request_user_info
 import org.meshtastic.core.resources.role
 import org.meshtastic.core.resources.rssi
@@ -126,7 +130,7 @@ fun NodeDetailsSection(
     SectionCard(title = Res.string.details, modifier = modifier) {
         Column(modifier = Modifier.animateContentSize()) {
             if (node.mismatchKey) {
-                MismatchKeyWarning(Modifier.padding(horizontal = 16.dp))
+                MismatchKeyWarning(isCollision = node.isKeyCollision, modifier = Modifier.padding(horizontal = 16.dp))
                 Spacer(Modifier.height(16.dp))
             }
             if (deviceHardware != null) {
@@ -145,7 +149,7 @@ fun NodeDetailsSection(
 }
 
 @Composable
-private fun MismatchKeyWarning(modifier: Modifier = Modifier) {
+private fun MismatchKeyWarning(isCollision: Boolean, modifier: Modifier = Modifier) {
     Surface(
         color = MaterialTheme.colorScheme.errorContainer,
         shape = MaterialTheme.shapes.large,
@@ -167,7 +171,10 @@ private fun MismatchKeyWarning(modifier: Modifier = Modifier) {
             }
             Spacer(Modifier.height(4.dp))
             Text(
-                text = stringResource(Res.string.encryption_error_text),
+                text =
+                stringResource(
+                    if (isCollision) Res.string.key_mismatch_collision_text else Res.string.key_mismatch_text,
+                ),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onErrorContainer,
                 textAlign = TextAlign.Center,
@@ -212,7 +219,25 @@ private fun MainNodeDetails(node: Node, isLocal: Boolean, onRequestUserInfo: (()
         val publicKey = node.publicKey ?: node.user.public_key
         if (publicKey.size > 0) {
             SectionDivider()
-            PublicKeyItem(publicKey.toByteArray())
+            PublicKeyItem(
+                publicKeyBytes = publicKey.toByteArray(),
+                labelRes =
+                if (node.mismatchKey && publicKey != Node.ERROR_BYTE_STRING) {
+                    Res.string.public_key_on_file
+                } else {
+                    Res.string.public_key
+                },
+                isMismatch = node.mismatchKey,
+            )
+            val refusedKey = node.newPublicKey?.takeIf { node.mismatchKey && it.size > 0 }
+            if (refusedKey != null) {
+                SectionDivider()
+                PublicKeyItem(
+                    publicKeyBytes = refusedKey.toByteArray(),
+                    labelRes = Res.string.public_key_new,
+                    isMismatch = true,
+                )
+            }
         } else if (!isLocal) {
             // Our own missing key is not something Request User Info can fix, so the notice is for remote nodes only.
             SectionDivider()
@@ -389,17 +414,18 @@ private fun SecurityRow(node: Node, isLocal: Boolean) {
 
 @Suppress("LongMethod", "MagicNumber")
 @Composable
-private fun PublicKeyItem(publicKeyBytes: ByteArray) {
+private fun PublicKeyItem(publicKeyBytes: ByteArray, labelRes: StringResource, isMismatch: Boolean) {
     val clipboard: Clipboard = LocalClipboard.current
     val coroutineScope = rememberCoroutineScope()
-    val isMismatch = publicKeyBytes.all { it == 0.toByte() } && publicKeyBytes.size == 32
+    // Rows from before the app kept the trusted key hold this all-zero placeholder instead of a key.
+    val isPlaceholder = publicKeyBytes.all { it == 0.toByte() } && publicKeyBytes.size == 32
     val publicKeyBase64 =
-        if (isMismatch) {
+        if (isPlaceholder) {
             stringResource(Res.string.error)
         } else {
             Base64.Default.encode(publicKeyBytes).trim()
         }
-    val label = stringResource(Res.string.public_key)
+    val label = stringResource(labelRes)
     val copyLabel = stringResource(Res.string.copy)
     val contentDescriptionText = stringResource(Res.string.a11y_label_value, label, publicKeyBase64)
 
@@ -409,7 +435,7 @@ private fun PublicKeyItem(publicKeyBytes: ByteArray) {
             .defaultMinSize(minHeight = 48.dp)
             .combinedClickable(
                 onLongClick = {
-                    if (!isMismatch) {
+                    if (!isPlaceholder) {
                         coroutineScope.launch { clipboard.setClipEntry(createClipEntry(publicKeyBase64, label)) }
                     }
                 },

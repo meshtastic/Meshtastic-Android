@@ -20,7 +20,9 @@ package org.meshtastic.feature.node.component
 
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.PreviewLightDark
+import okio.ByteString.Companion.decodeBase64
 import okio.ByteString.Companion.toByteString
 import org.meshtastic.core.common.util.MeasurementSystem
 import org.meshtastic.core.ui.component.preview.NodePreviewParameterProvider
@@ -401,6 +403,31 @@ fun NodeDetailsSectionSignedPreview() {
             publicKey = ByteArray(32) { 1 }.toByteString(),
         )
     AppTheme { Surface { NodeDetailsSection(node = node) } }
+}
+
+/** Rendered by the screenshot module, which adds the preview annotations. */
+@Composable
+fun NodeDetailsSectionKeyMismatchPreview(modifier: Modifier = Modifier) {
+    val node =
+        previewData.mickeyMouse.copy(
+            publicKey = ByteArray(32) { 1 }.toByteString(),
+            keyMatch = false,
+            newPublicKey = ByteArray(32) { 2 }.toByteString(),
+        )
+    AppTheme { Surface(modifier) { NodeDetailsSection(node = node) } }
+}
+
+/** Both keys hash to 0x12345678, the number firmware 2.8 derives as crc32(public key). */
+@Composable
+fun NodeDetailsSectionKeyCollisionPreview(modifier: Modifier = Modifier) {
+    val node =
+        previewData.mickeyMouse.copy(
+            num = 0x12345678,
+            publicKey = "tuvT2D0TcIcGMFSEoQ9F70IhY9EWDh5mE7417P4MpR8=".decodeBase64(),
+            keyMatch = false,
+            newPublicKey = "hF6IuwXfz5fW9iQu0UohPbjLMooKSOHyJllpswwn6Hc=".decodeBase64(),
+        )
+    AppTheme { Surface(modifier) { NodeDetailsSection(node = node) } }
 }
 
 @PreviewLightDark

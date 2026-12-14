@@ -16,6 +16,7 @@
  */
 package org.meshtastic.core.model
 
+import okio.ByteString.Companion.decodeBase64
 import okio.ByteString.Companion.toByteString
 import org.meshtastic.core.model.util.onlineTimeThreshold
 import org.meshtastic.proto.HardwareModel
@@ -201,6 +202,28 @@ class NodeTest {
     }
 
     @Test
+    fun isKeyCollision_trueWhenBothKeysHashToTheNodeNumber() {
+        val node = Node(num = COLLIDING_NUM, publicKey = VANITY_KEY_A, keyMatch = false, newPublicKey = VANITY_KEY_B)
+
+        assertTrue(node.isKeyCollision)
+    }
+
+    @Test
+    fun isKeyCollision_falseWhenOnlyTheRefusedKeyHashesToTheNodeNumber() {
+        // An older contact whose number came from its MAC, and a 2.8 key forged to that number.
+        val node = Node(num = COLLIDING_NUM, publicKey = UNRELATED_KEY, keyMatch = false, newPublicKey = VANITY_KEY_B)
+
+        assertFalse(node.isKeyCollision)
+    }
+
+    @Test
+    fun isKeyCollision_falseWhenOnlyTheStoredKeyHashesToTheNodeNumber() {
+        val node = Node(num = COLLIDING_NUM, publicKey = VANITY_KEY_A, keyMatch = false, newPublicKey = UNRELATED_KEY)
+
+        assertFalse(node.isKeyCollision)
+    }
+
+    @Test
     fun matchesSearch_isCaseInsensitiveForNonAsciiLetters() {
         val node =
             Node(
@@ -278,5 +301,14 @@ class NodeTest {
         // node on an MQTT-uplinked mesh and offer it for removal, and removing one is pointless.
         assertFalse(Node(num = 1, heardOnCurrentLora = false, viaMqtt = true).isUnheardOnCurrentLora)
         assertFalse(Node(num = 1, heardOnCurrentLora = true, viaMqtt = true).isUnheardOnCurrentLora)
+    }
+
+    private companion object {
+        // Both keys hash to 0x12345678 under zlib.crc32, the CRC firmware's crc32Buffer computes. UNRELATED hashes to
+        // 0x306356bd.
+        const val COLLIDING_NUM = 0x12345678
+        val VANITY_KEY_A = "tuvT2D0TcIcGMFSEoQ9F70IhY9EWDh5mE7417P4MpR8=".decodeBase64()!!
+        val VANITY_KEY_B = "hF6IuwXfz5fW9iQu0UohPbjLMooKSOHyJllpswwn6Hc=".decodeBase64()!!
+        val UNRELATED_KEY = "wnA6fd9sdLOVBTOa8g3W3U8HlHIOA4t4ujlWAMckF9Q=".decodeBase64()!!
     }
 }
