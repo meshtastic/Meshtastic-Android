@@ -42,23 +42,13 @@ import java.util.concurrent.atomic.AtomicBoolean
  * [scope] is cancelled.
  */
 internal class BondEventReceiver(
-    private val context: Context,
+    private val broadcasts: BondBroadcasts,
     private val scope: CoroutineScope,
     private val connectingAddress: () -> String? = { ActiveBleConnection.active?.address },
     private val sdkInt: Int = Build.VERSION.SDK_INT,
 ) {
     private val watched: MutableSet<String> = ConcurrentHashMap.newKeySet()
     private val registered = AtomicBoolean(false)
-
-    private val receiver =
-        object : BroadcastReceiver() {
-            override fun onReceive(context: Context, intent: Intent) {
-                val event = intent.toBondEvent() ?: return
-                if (!isRadio(event.address)) return
-                val line = event.toLogLine(sdkLabel())
-                Logger.log(line.severity, Logger.tag, null, line.message)
-            }
-        }
 
     /** Marks [address] as a radio whose bond events are logged, registering the receiver if it can now. */
     fun watch(address: String) {
@@ -70,15 +60,18 @@ internal class BondEventReceiver(
     }
 
     private suspend fun receiveUntilCancelled() {
-        val filter = IntentFilter().apply { bondEventActions(sdkInt).forEach(::addAction) }
-        // The Bluetooth app sends these under its own uid, which a NOT_EXPORTED receiver refuses. All three are
-        // protected broadcasts, so exporting admits no other sender.
-        ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_EXPORTED)
+        val registration = broadcasts.register(bondEventActions(sdkInt), ::onEvent)
         try {
             awaitCancellation()
         } finally {
-            context.unregisterReceiver(receiver)
+            registration.close()
         }
+    }
+
+    private fun onEvent(event: BondEvent) {
+        if (!isRadio(event.address)) return
+        val line = event.toLogLine(broadcasts.sdkLabel())
+        Logger.log(line.severity, Logger.tag, null, line.message)
     }
 
     private fun isRadio(address: String): Boolean {
@@ -86,29 +79,81 @@ internal class BondEventReceiver(
         return normalized in watched || normalized == connectingAddress()?.uppercase()
     }
 
-    private fun hasConnectPermission(): Boolean = sdkInt < Build.VERSION_CODES.S ||
+    private fun hasConnectPermission(): Boolean = sdkInt < Build.VERSION_CODES.S || broadcasts.hasConnectPermission()
+}
+
+/** What [BondEventReceiver] needs from Android: the permission check, the SDK label and the bond broadcasts. */
+internal interface BondBroadcasts {
+    fun sdkLabel(): String
+
+    fun hasConnectPermission(): Boolean
+
+    /** Delivers each broadcast for [actions] as a [BondEvent] until the returned handle is closed. */
+    fun register(actions: List<String>, onEvent: (BondEvent) -> Unit): AutoCloseable
+}
+
+internal class AndroidBondBroadcasts(private val context: Context) : BondBroadcasts {
+    override fun sdkLabel(): String = sdkLabelFor()
+
+    override fun hasConnectPermission(): Boolean =
         ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) ==
-        PackageManager.PERMISSION_GRANTED
+            PackageManager.PERMISSION_GRANTED
+
+    override fun register(actions: List<String>, onEvent: (BondEvent) -> Unit): AutoCloseable {
+        val receiver =
+            object : BroadcastReceiver() {
+                override fun onReceive(context: Context, intent: Intent) {
+                    intent.toBondEvent()?.let(onEvent)
+                }
+            }
+        val filter = IntentFilter().apply { actions.forEach(::addAction) }
+        // The Bluetooth app sends these under its own uid, which a NOT_EXPORTED receiver refuses. All three are
+        // protected broadcasts, so exporting admits no other sender.
+        ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_EXPORTED)
+        return AutoCloseable { context.unregisterReceiver(receiver) }
+    }
+}
+
+/** The extras of a bond broadcast, by their `EXTRA_*` name. */
+internal interface BondExtras {
+    fun has(name: String): Boolean
+
+    fun int(name: String, default: Int): Int
+
+    fun boolean(name: String, default: Boolean): Boolean
 }
 
 internal fun Intent.toBondEvent(): BondEvent? {
     val address =
         IntentCompat.getParcelableExtra(this, BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)?.address
-            ?: return null
+    val intent = this
+    val extras =
+        object : BondExtras {
+            override fun has(name: String) = intent.hasExtra(name)
+
+            override fun int(name: String, default: Int) = intent.getIntExtra(name, default)
+
+            override fun boolean(name: String, default: Boolean) = intent.getBooleanExtra(name, default)
+        }
+    return toBondEvent(action, address, extras)
+}
+
+internal fun toBondEvent(action: String?, address: String?, extras: BondExtras): BondEvent? {
+    if (address == null) return null
     return when (action) {
         BluetoothDevice.ACTION_BOND_STATE_CHANGED ->
             BondEvent.BondStateChanged(
                 address = address,
-                previous = getIntExtra(BluetoothDevice.EXTRA_PREVIOUS_BOND_STATE, BluetoothDevice.ERROR),
-                current = getIntExtra(BluetoothDevice.EXTRA_BOND_STATE, BluetoothDevice.ERROR),
+                previous = extras.int(BluetoothDevice.EXTRA_PREVIOUS_BOND_STATE, BluetoothDevice.ERROR),
+                current = extras.int(BluetoothDevice.EXTRA_BOND_STATE, BluetoothDevice.ERROR),
             )
 
         BluetoothDevice.ACTION_KEY_MISSING ->
             BondEvent.KeyMissing(
                 address = address,
                 lossReason =
-                if (hasExtra(BluetoothDevice.EXTRA_BOND_LOSS_REASON)) {
-                    getIntExtra(BluetoothDevice.EXTRA_BOND_LOSS_REASON, BluetoothDevice.ERROR)
+                if (extras.has(BluetoothDevice.EXTRA_BOND_LOSS_REASON)) {
+                    extras.int(BluetoothDevice.EXTRA_BOND_LOSS_REASON, BluetoothDevice.ERROR)
                 } else {
                     null
                 },
@@ -117,8 +162,8 @@ internal fun Intent.toBondEvent(): BondEvent? {
         BluetoothDevice.ACTION_ENCRYPTION_CHANGE ->
             BondEvent.EncryptionChange(
                 address = address,
-                encrypted = getBooleanExtra(BluetoothDevice.EXTRA_ENCRYPTION_ENABLED, false),
-                status = getIntExtra(BluetoothDevice.EXTRA_ENCRYPTION_STATUS, BluetoothDevice.ERROR),
+                encrypted = extras.boolean(BluetoothDevice.EXTRA_ENCRYPTION_ENABLED, false),
+                status = extras.int(BluetoothDevice.EXTRA_ENCRYPTION_STATUS, BluetoothDevice.ERROR),
             )
 
         else -> null
@@ -126,7 +171,7 @@ internal fun Intent.toBondEvent(): BondEvent? {
 }
 
 /** `36.1` style from API 36, where `SDK_INT_FULL` carries the minor release; the plain API level before it. */
-private fun sdkLabel(): String = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
+private fun sdkLabelFor(): String = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
     val full = Build.VERSION.SDK_INT_FULL
     "${Build.getMajorSdkVersion(full)}.${Build.getMinorSdkVersion(full)}"
 } else {

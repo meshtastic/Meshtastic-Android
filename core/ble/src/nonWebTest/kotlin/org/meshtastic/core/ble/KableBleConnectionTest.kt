@@ -127,6 +127,19 @@ class KableBleConnectionTest {
     }
 
     @Test
+    fun `the scan quota sees a Kable permission failure unmapped so it can skip recording that scan`() = runTest {
+        val kableFailure = IllegalStateException("Missing required android.permission.BLUETOOTH_SCAN for scanning")
+        var seenByQuota: Throwable? = null
+        val scanner =
+            TestKableBleScanner(scanResults = flow { throw kableFailure }, onQuotaFailure = { seenByQuota = it })
+
+        val failure = assertFailsWith<BleScanStartException> { scanner.scan(timeout = 1.seconds).toList() }
+
+        assertEquals(BleScanStartFailureReason.MissingScanPermission, failure.reason)
+        assertSame(kableFailure, seenByQuota)
+    }
+
+    @Test
     fun `timeout terminates scan`() = runTest {
         var cancelled = false
         val scanner =
@@ -308,13 +321,14 @@ class KableBleConnectionTest {
         private val scanResults: Flow<KableScanResult>,
         private val onQuotaAdmit: () -> Unit = {},
         private val onQuotaRecord: () -> Unit = {},
+        private val onQuotaFailure: (Throwable) -> Unit = {},
     ) : KableBleScanner(BleLoggingConfig.Release) {
         var lastFilter: KableScanFilter? = null
             private set
 
         override suspend fun <T> withScanQuota(scan: suspend () -> T): T {
             onQuotaAdmit()
-            return scan().also { onQuotaRecord() }
+            return runCatching { scan() }.onFailure(onQuotaFailure).getOrThrow().also { onQuotaRecord() }
         }
 
         override fun advertisements(filter: KableScanFilter): Flow<KableScanResult> {
