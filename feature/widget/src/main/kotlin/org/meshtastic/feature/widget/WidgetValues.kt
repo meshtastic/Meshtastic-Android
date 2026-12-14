@@ -25,6 +25,7 @@ import org.meshtastic.core.common.util.DateFormatter
 import org.meshtastic.core.common.util.MetricFormatter
 import org.meshtastic.core.common.util.formatByteSize
 import org.meshtastic.core.model.util.TimeConstants
+import org.meshtastic.core.model.util.toDistanceString
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.battery
 import org.meshtastic.core.resources.distance
@@ -101,7 +102,7 @@ internal fun readings(state: LocalStatsWidgetUiState, nodesInGrid: Boolean): Lis
 internal fun readings(state: NodeTrackerWidgetState.Tracking): List<Reading> = buildList {
     add(Reading(stringResource(Res.string.node_sort_last_heard), lastHeardValue(state)))
     hopsValue(state)?.let { add(Reading(stringResource(Res.string.hops_away), it)) }
-    state.distance?.let { add(Reading(stringResource(Res.string.distance), it)) }
+    state.distance?.let { add(Reading(stringResource(Res.string.distance), it.meters.toDistanceString(it.units))) }
     state.snr?.let { add(Reading(stringResource(Res.string.snr), MetricFormatter.snr(it))) }
     state.rssi?.let { add(Reading(stringResource(Res.string.rssi), MetricFormatter.rssi(it))) }
 }

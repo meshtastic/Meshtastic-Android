@@ -18,15 +18,12 @@ package org.meshtastic.app.map
 
 import com.google.maps.android.data.parser.geojson.GeoJsonParser
 import com.google.maps.android.data.renderer.mapper.toLayer
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
-@RunWith(RobolectricTestRunner::class)
 class MapLayerVertexBudgetTest {
 
     private fun layerFrom(geoJson: String) = assertNotNull(GeoJsonParser().parse(geoJson.byteInputStream())?.toLayer())

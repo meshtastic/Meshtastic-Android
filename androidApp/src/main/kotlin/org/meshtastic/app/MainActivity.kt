@@ -49,6 +49,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.currentStateAsState
 import androidx.lifecycle.lifecycleScope
 import co.touchlab.kermit.Logger
+import com.eygraber.uri.toAndroidUri
 import com.eygraber.uri.toKmpUri
 import dev.zacsweers.metrox.viewmodel.metroViewModel
 import kotlinx.coroutines.launch
@@ -67,6 +68,7 @@ import org.meshtastic.core.common.util.CommonUri
 import org.meshtastic.core.model.DeviceAddress
 import org.meshtastic.core.model.util.toChannelSet
 import org.meshtastic.core.navigation.DEEP_LINK_BASE_URI
+import org.meshtastic.core.navigation.shareMessageDeepLink
 import org.meshtastic.core.nfc.NfcEmulatorEffect
 import org.meshtastic.core.nfc.NfcScannerEffect
 import org.meshtastic.core.nfc.NfcWriterEffect
@@ -386,7 +388,8 @@ class MainActivity : AppCompatActivity() {
             stream != null -> importMapFile(stream)
 
             // shared .geojson/.kml file (e.g. Site Planner)
-            text != null -> sharedChannelUrl(text)?.let(::handleMeshtasticUri) ?: createShareIntent(text).send()
+            text != null ->
+                sharedChannelUrl(text)?.let { handleMeshtasticUri(it.toAndroidUri()) } ?: createShareIntent(text).send()
         }
     }
 
@@ -439,9 +442,10 @@ class MainActivity : AppCompatActivity() {
 
     private fun createShareIntent(message: String): PendingIntent {
         val startActivityIntent =
-            Intent(Intent.ACTION_VIEW, createShareMessageDeepLink(message), this, MainActivity::class.java).apply {
-                flags = Intent.FLAG_ACTIVITY_SINGLE_TOP
-            }
+            Intent(Intent.ACTION_VIEW, shareMessageDeepLink(message).toAndroidUri(), this, MainActivity::class.java)
+                .apply {
+                    flags = Intent.FLAG_ACTIVITY_SINGLE_TOP
+                }
 
         val resultPendingIntent: PendingIntent? =
             TaskStackBuilder.create(this).run {
@@ -475,13 +479,10 @@ private fun Intent.automationSwitch(extra: String): Boolean =
  * Shared text that is a channel link, and nothing else, goes to the channel import like a tapped link; any other text,
  * including a channel link inside a sentence, stays a message to send.
  */
-internal fun sharedChannelUrl(text: String): Uri? {
+internal fun sharedChannelUrl(text: String): CommonUri? {
     val candidate = text.trim()
     // The URI parser accepts leading words before a channel link, so whitespace is checked here.
-    val isChannelLink =
-        candidate.none { it.isWhitespace() } && runCatching { CommonUri.parse(candidate).toChannelSet() }.isSuccess
-    return if (isChannelLink) candidate.toUri() else null
+    if (candidate.any { it.isWhitespace() }) return null
+    val uri = CommonUri.parse(candidate)
+    return uri.takeIf { runCatching { it.toChannelSet() }.isSuccess }
 }
-
-internal fun createShareMessageDeepLink(message: String): Uri =
-    "$DEEP_LINK_BASE_URI/share".toUri().buildUpon().appendQueryParameter("message", message).build()

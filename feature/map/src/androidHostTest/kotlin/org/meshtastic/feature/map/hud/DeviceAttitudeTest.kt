@@ -17,9 +17,6 @@
 package org.meshtastic.feature.map.hud
 
 import android.view.Surface
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 import kotlin.math.sqrt
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -39,8 +36,6 @@ private fun assertNear(expected: Vec3, actual: Vec3) {
 }
 
 /** Quaternions are (x, y, z, w) device-to-east-north-up, the layout of both the rotation vector and FOP's attitude. */
-@RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
 class DeviceAttitudeTest {
 
     @Test

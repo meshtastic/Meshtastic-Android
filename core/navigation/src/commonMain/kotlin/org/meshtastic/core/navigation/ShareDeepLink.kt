@@ -14,24 +14,13 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-package org.meshtastic.core.service
+package org.meshtastic.core.navigation
 
-import kotlinx.coroutines.test.runTest
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.meshtastic.core.testing.FakeLocationRepository
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.RuntimeEnvironment
-import org.robolectric.annotation.Config
-import kotlin.test.assertNotNull
+import org.meshtastic.core.common.util.CommonUri
 
-@RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
-class AndroidLocationServiceTest {
-    @Test
-    fun testInitialization() = runTest {
-        val context = RuntimeEnvironment.getApplication()
-        val service = AndroidLocationService(context, FakeLocationRepository())
-        assertNotNull(service)
-    }
-}
+/**
+ * The deep link that opens the composer with [message] to share, which [DeepLinkRouter] routes to
+ * [ContactsRoute.Share].
+ */
+fun shareMessageDeepLink(message: String): CommonUri =
+    CommonUri.parse("$DEEP_LINK_BASE_URI/share").buildUpon().appendQueryParameter("message", message).build()

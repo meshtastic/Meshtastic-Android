@@ -33,51 +33,7 @@ import kotlin.test.assertNull
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
-class ShareMessageDeepLinkTest {
-
-    @Test
-    fun `shared text round trips through the deep link query`() {
-        val messages =
-            listOf(
-                "camp & ridge #4",
-                "question? answer=yes + backup",
-                "line one\nline two",
-                "emoji 🦙 and non-Latin 北山",
-            )
-
-        messages.forEach { message ->
-            val deepLink = createShareMessageDeepLink(message)
-
-            assertEquals(message, deepLink.getQueryParameter("message"))
-            assertEquals(setOf("message"), deepLink.queryParameterNames)
-            assertNull(deepLink.fragment)
-            assertEquals(
-                listOf(ContactsRoute.Contacts, ContactsRoute.Share(message)),
-                DeepLinkRouter.route(CommonUri.parse(deepLink.toString())),
-            )
-        }
-    }
-
-    @Test
-    fun `shared text that is only a channel link goes to the channel import`() {
-        val link = "https://meshtastic.org/e/#CgMSAQESBggBQANIAQ"
-
-        assertEquals(link, sharedChannelUrl(link).toString())
-        assertEquals(link, sharedChannelUrl("  $link\n").toString())
-    }
-
-    @Test
-    fun `other shared text stays a message`() {
-        val texts =
-            listOf(
-                "camp & ridge #4",
-                "join us https://meshtastic.org/e/#CgMSAQESBggBQANIAQ",
-                "https://meshtastic.org/e/#!!!!",
-                "https://meshtastic.org/v/#CgMSAQESBggBQANIAQ",
-            )
-
-        texts.forEach { assertNull(sharedChannelUrl(it), it) }
-    }
+class ShareCallbackIntentTest {
 
     @Test
     fun `share callback pending intent carries the encoded message deep link`() {

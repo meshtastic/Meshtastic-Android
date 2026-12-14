@@ -16,13 +16,9 @@
  */
 package org.meshtastic.feature.widget
 
-import android.app.Application
 import androidx.datastore.preferences.core.mutablePreferencesOf
-import org.junit.runner.RunWith
 import org.meshtastic.core.model.Node
 import org.meshtastic.sdk.ConnectionState
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -31,9 +27,6 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** Robolectric because distance formatting goes through the platform's ICU unit formatter. */
-@RunWith(RobolectricTestRunner::class)
-@Config(application = Application::class, sdk = [34])
 class NodeTrackerWidgetStateTest {
 
     private val ourNode = testNode(OUR_NUM, latitudeI = 476_000_000, longitudeI = -1_223_000_000)

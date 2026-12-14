@@ -60,6 +60,7 @@ import androidx.glance.layout.padding
 import co.touchlab.kermit.Logger
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.common.di.graphAccessor
+import org.meshtastic.core.common.util.MeasurementSystem
 import org.meshtastic.core.common.util.nowSeconds
 import org.meshtastic.core.navigation.DEEP_LINK_BASE_URI
 import org.meshtastic.core.resources.Res
@@ -190,6 +191,6 @@ internal fun createMockTrackerState() = NodeTrackerWidgetState.Tracking(
     rssi = -85,
     hopsAway = 0,
     lastHeard = (nowSeconds - 480).toInt(),
-    distance = "1.2 km",
+    distance = TrackedDistance(1_200, MeasurementSystem.METRIC),
     isStale = false,
 )
