@@ -409,6 +409,10 @@ open class ScannerViewModel(
                 initialValue = radioInterfaceService.currentDeviceAddressFlow.value.takeUnless(::isUnsupportedAddress),
             )
 
+    /** The service's address right now, masked like [selectedAddressFlow] but never behind a collector hop. */
+    private fun currentSelectedAddress(): String? =
+        radioInterfaceService.currentDeviceAddressFlow.value.takeUnless(::isUnsupportedAddress)
+
     private fun isUnsupportedAddress(address: String?): Boolean = (isBleAddress(address) && !bluetoothSupported) ||
         (address?.firstOrNull() == InterfaceId.SERIAL.id && !usbSupported) ||
         (isTcpAddress(address) && !networkSupported)
@@ -422,7 +426,7 @@ open class ScannerViewModel(
     val selectedNotNullFlow: StateFlow<String> =
         selectedAddressFlow
             .map { it ?: NO_DEVICE_SELECTED }
-            .stateInWhileSubscribed(initialValue = selectedAddressFlow.value ?: NO_DEVICE_SELECTED)
+            .stateInWhileSubscribed(initialValue = currentSelectedAddress() ?: NO_DEVICE_SELECTED)
 
     // ── Active transport pane ────────────────────────────────────────────────────────────────
 
@@ -540,7 +544,7 @@ open class ScannerViewModel(
      */
     fun startBleAutoScan() {
         if (activeTransport.value != DeviceType.BLE) return
-        val selectedAddress = selectedAddressFlow.value
+        val selectedAddress = currentSelectedAddress()
         if (selectedAddress != null && selectedAddress != NO_DEVICE_SELECTED) return
         startBleScan()
     }
@@ -666,7 +670,7 @@ open class ScannerViewModel(
     /** Starts NSD scanning for screen-entry auto-scan only when the Network pane is active. */
     fun startNetworkAutoScan() {
         if (activeTransport.value != DeviceType.TCP) return
-        val selectedAddress = selectedAddressFlow.value
+        val selectedAddress = currentSelectedAddress()
         if (selectedAddress != null && selectedAddress != NO_DEVICE_SELECTED) return
         startNetworkScan()
     }
