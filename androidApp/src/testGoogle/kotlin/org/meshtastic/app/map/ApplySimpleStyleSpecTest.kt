@@ -22,12 +22,9 @@ import com.google.maps.android.data.renderer.model.Feature
 import com.google.maps.android.data.renderer.model.LineStyle
 import com.google.maps.android.data.renderer.model.PointStyle
 import com.google.maps.android.data.renderer.model.PolygonStyle
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
-import android.graphics.Color as AndroidColor
 
 /**
  * What the app's own styling pass adds on top of the maps-utils GeoJSON mapper.
@@ -35,7 +32,6 @@ import android.graphics.Color as AndroidColor
  * The mapper attaches no style at all unless a feature carries one of its own simplestyle keys, so everything below is
  * a case where leaning on it alone would silently change how an import draws.
  */
-@RunWith(RobolectricTestRunner::class)
 class ApplySimpleStyleSpecTest {
 
     private fun featureFrom(geoJson: String): Feature =
@@ -73,8 +69,8 @@ class ApplySimpleStyleSpecTest {
     fun `a polygon falls back to the legacy color property for both fill and stroke`() {
         val style = polygon(""""color":"#00ff00"""").polygonStyle
 
-        assertEquals(0x00, AndroidColor.red(style.fillColor))
-        assertEquals(0xFF, AndroidColor.green(style.fillColor))
+        assertEquals(0x00, ArgbColor.red(style.fillColor))
+        assertEquals(0xFF, ArgbColor.green(style.fillColor))
         assertEquals(0xFF00FF00.toInt(), style.strokeColor)
     }
 
@@ -91,15 +87,15 @@ class ApplySimpleStyleSpecTest {
     fun `rgb colors are parsed`() {
         val fill = polygon(""""color":"rgb(255, 128, 0)"""").polygonStyle.fillColor
 
-        assertEquals(255, AndroidColor.red(fill))
-        assertEquals(128, AndroidColor.green(fill))
-        assertEquals(0, AndroidColor.blue(fill))
+        assertEquals(255, ArgbColor.red(fill))
+        assertEquals(128, ArgbColor.green(fill))
+        assertEquals(0, ArgbColor.blue(fill))
     }
 
     @Test
     fun `an rgba alpha survives when no fill-opacity is given`() {
         // The colour's own alpha wins over the default; 0.35 would give 89.
-        assertEquals(128, AndroidColor.alpha(polygon(""""fill":"rgba(255, 0, 0, 0.5)"""").polygonStyle.fillColor))
+        assertEquals(128, ArgbColor.alpha(polygon(""""fill":"rgba(255, 0, 0, 0.5)"""").polygonStyle.fillColor))
     }
 
     // endregion
@@ -108,7 +104,7 @@ class ApplySimpleStyleSpecTest {
 
     @Test
     fun `an opaque fill with no fill-opacity gets the default gradient opacity`() {
-        assertEquals(89, AndroidColor.alpha(polygon(""""fill":"#ff0000"""").polygonStyle.fillColor))
+        assertEquals(89, ArgbColor.alpha(polygon(""""fill":"#ff0000"""").polygonStyle.fillColor))
     }
 
     @Test
@@ -116,7 +112,7 @@ class ApplySimpleStyleSpecTest {
         // Site Planner writes fill-opacity as a JSON number, not a string; the parser stringifies it on the way in.
         val style = polygon(""""fill":"#ff0000","fill-opacity":0.8""").polygonStyle
 
-        assertEquals(204, AndroidColor.alpha(style.fillColor))
+        assertEquals(204, ArgbColor.alpha(style.fillColor))
     }
 
     // endregion
@@ -128,8 +124,8 @@ class ApplySimpleStyleSpecTest {
     fun `stroke-opacity fades a line`() {
         val style = lineString(""""stroke":"#ff0000","stroke-opacity":"0.5"""").lineStyle
 
-        assertEquals(128, AndroidColor.alpha(style.color))
-        assertEquals(0xFF, AndroidColor.red(style.color))
+        assertEquals(128, ArgbColor.alpha(style.color))
+        assertEquals(0xFF, ArgbColor.red(style.color))
     }
 
     // endregion
@@ -147,8 +143,8 @@ class ApplySimpleStyleSpecTest {
         // Without one, the Maps SDK's own defaults draw the shape and the opacity slider cannot fade it.
         val style = polygon("").polygonStyle
 
-        assertEquals(AndroidColor.TRANSPARENT, style.fillColor)
-        assertEquals(AndroidColor.BLACK, style.strokeColor)
+        assertEquals(ArgbColor.TRANSPARENT, style.fillColor)
+        assertEquals(ArgbColor.BLACK, style.strokeColor)
         assertEquals(2f, style.strokeWidth)
     }
 
@@ -156,8 +152,8 @@ class ApplySimpleStyleSpecTest {
     fun `an unparseable color falls back to the defaults rather than throwing`() {
         val style = polygon(""""fill":"not-a-color"""").polygonStyle
 
-        assertEquals(AndroidColor.TRANSPARENT, style.fillColor)
-        assertEquals(AndroidColor.BLACK, style.strokeColor)
+        assertEquals(ArgbColor.TRANSPARENT, style.fillColor)
+        assertEquals(ArgbColor.BLACK, style.strokeColor)
     }
 
     // endregion
@@ -177,7 +173,7 @@ class ApplySimpleStyleSpecTest {
             )
                 .polygonStyle
 
-        assertEquals(89, AndroidColor.alpha(style.fillColor))
+        assertEquals(89, ArgbColor.alpha(style.fillColor))
     }
 
     @Test
@@ -229,7 +225,7 @@ class ApplySimpleStyleSpecTest {
             )
                 .lineStyle
 
-        assertEquals(128, AndroidColor.alpha(style.color))
+        assertEquals(128, ArgbColor.alpha(style.color))
         assertEquals(2f, style.width)
     }
 
@@ -250,7 +246,7 @@ class ApplySimpleStyleSpecTest {
             )
                 .lineStyle
 
-        assertEquals(AndroidColor.BLACK, style.color)
+        assertEquals(ArgbColor.BLACK, style.color)
         assertEquals(2f, style.width)
     }
 
@@ -270,8 +266,8 @@ class ApplySimpleStyleSpecTest {
             )
                 .polygonStyle
 
-        assertEquals(89, AndroidColor.alpha(style.fillColor))
-        assertEquals(0xFF, AndroidColor.red(style.fillColor))
+        assertEquals(89, ArgbColor.alpha(style.fillColor))
+        assertEquals(0xFF, ArgbColor.red(style.fillColor))
         assertEquals(0xFFFF0000.toInt(), style.strokeColor)
     }
 
