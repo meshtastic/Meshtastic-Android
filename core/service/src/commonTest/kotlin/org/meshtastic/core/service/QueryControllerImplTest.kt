@@ -16,11 +16,7 @@
  */
 package org.meshtastic.core.service
 
-import dev.mokkery.answering.returns
-import dev.mokkery.every
-import dev.mokkery.mock
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -32,10 +28,10 @@ import org.meshtastic.core.model.Position
 import org.meshtastic.core.model.TelemetryType
 import org.meshtastic.core.repository.LocalNodeUnavailableException
 import org.meshtastic.core.repository.NeighborInfoHandler
-import org.meshtastic.core.repository.NodeManager
 import org.meshtastic.core.repository.RadioRequestRejectedException
 import org.meshtastic.core.repository.RadioSessionContext
 import org.meshtastic.core.repository.TracerouteHandler
+import org.meshtastic.core.testing.FakeNodeManager
 import org.meshtastic.core.testing.FakeRadioInterfaceService
 import org.meshtastic.core.testing.FakeServiceRepository
 import org.meshtastic.core.testing.FakeUiPrefs
@@ -137,14 +133,9 @@ class QueryControllerImplTest {
                 this.client = client
             }
         val nodeManager =
-            mock<NodeManager>().also {
-                every { it.myNodeNum } returns MutableStateFlow(LOCAL)
-                every { it.nodeDBbyNodeNum } returns
-                    (
-                        ownUser?.let { user ->
-                            mapOf(LOCAL to Node(num = LOCAL, user = user, position = ownStoredPosition))
-                        } ?: emptyMap()
-                        )
+            FakeNodeManager().apply {
+                setMyNodeNum(LOCAL)
+                ownUser?.let { user -> putNode(Node(num = LOCAL, user = user, position = ownStoredPosition)) }
             }
         val uiPrefs = FakeUiPrefs()
         val timers = RecordingRequestTimers()
