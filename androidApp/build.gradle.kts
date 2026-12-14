@@ -15,7 +15,14 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import com.android.build.api.artifact.SingleArtifact
 import com.android.build.api.dsl.ApplicationExtension
+import org.gradle.api.file.RegularFile
+import org.gradle.api.provider.Provider
+import org.gradle.api.tasks.InputFile
+import org.gradle.api.tasks.PathSensitive
+import org.gradle.api.tasks.PathSensitivity
+import org.gradle.process.CommandLineArgumentProvider
 import org.meshtastic.buildlogic.DEFAULT_LOCALE_TAG
 import org.meshtastic.buildlogic.GenerateLocaleConfigTask
 import org.meshtastic.buildlogic.LocaleQualifiersValueSource
@@ -195,7 +202,20 @@ androidComponents {
                 resourcesDir.set(appResourcesDir)
             }
         variant.sources.res?.addGeneratedSourceDirectory(generateLocaleConfig, GenerateLocaleConfigTask::outputDir)
+
+        val mergedManifest = variant.artifacts.get(SingleArtifact.MERGED_MANIFEST)
+        val unitTestTask = "test${variant.name.replaceFirstChar { it.uppercase() }}UnitTest"
+        tasks
+            .withType<Test>()
+            .matching { it.name == unitTestTask }
+            .configureEach { jvmArgumentProviders.add(MergedManifestArgumentProvider(mergedManifest)) }
     }
+}
+
+class MergedManifestArgumentProvider(
+    @get:InputFile @get:PathSensitive(PathSensitivity.NONE) val manifest: Provider<RegularFile>,
+) : CommandLineArgumentProvider {
+    override fun asArguments() = listOf("-Dmeshtastic.mergedManifest=${manifest.get().asFile.absolutePath}")
 }
 
 dependencies {

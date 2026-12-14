@@ -16,17 +16,11 @@
  */
 package org.meshtastic.app
 
-import android.app.Application
-import android.content.ComponentName
-import android.content.Context
-import android.content.Intent
-import android.content.pm.PackageManager
-import androidx.test.core.app.ApplicationProvider
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
+import org.meshtastic.app.manifest.MergedManifest
+import org.meshtastic.app.manifest.queryServices
 import kotlin.test.Test
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 /**
@@ -34,31 +28,27 @@ import kotlin.test.assertTrue
  * quality review on the `com.google.android.gms.car.application` entry alone, and it does not accept Meshtastic in an
  * Auto category, so any declaration gets the update rejected.
  */
-@RunWith(RobolectricTestRunner::class)
-@Config(application = Application::class, sdk = [34])
 class AndroidAutoManifestTest {
 
-    private val context: Context = ApplicationProvider.getApplicationContext()
+    private val manifest = MergedManifest.load()
 
     @Test
     fun `the app declares no Android Auto support`() {
-        val info = context.packageManager.getApplicationInfo(context.packageName, PackageManager.GET_META_DATA)
-        assertFalse(info.metaData?.containsKey(CAR_APPLICATION) == true, "$CAR_APPLICATION puts the app in Auto review")
+        assertFalse(
+            manifest.applicationMetaData.containsKey(CAR_APPLICATION),
+            "$CAR_APPLICATION puts the app in Auto review",
+        )
     }
 
     @Test
     fun `no Android for Cars App Library service is declared`() {
-        val carAppServices = context.packageManager.queryIntentServices(Intent(CAR_APP_SERVICE), 0)
+        val carAppServices = manifest.queryServices(CAR_APP_SERVICE)
         assertTrue(carAppServices.isEmpty(), "a car app service puts the app in Auto review")
     }
 
     @Test
     fun `the conversation action service is declared and not exported`() {
-        val service =
-            context.packageManager.getServiceInfo(
-                ComponentName(context, "org.meshtastic.core.service.ConversationActionService"),
-                0,
-            )
+        val service = assertNotNull(manifest.service("org.meshtastic.core.service.ConversationActionService"))
         assertFalse(service.exported, "only our own notification actions may start it")
     }
 

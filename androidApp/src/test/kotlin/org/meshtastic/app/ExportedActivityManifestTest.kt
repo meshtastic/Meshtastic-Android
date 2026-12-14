@@ -16,17 +16,10 @@
  */
 package org.meshtastic.app
 
-import android.app.Application
-import android.content.ComponentName
-import android.content.Context
-import android.content.pm.PackageManager
-import androidx.test.core.app.ApplicationProvider
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
+import org.meshtastic.app.manifest.MergedManifest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
@@ -34,21 +27,13 @@ import kotlin.test.assertTrue
  * declares an exported activity whose class the app does not ship. Another app can launch such a component, and the
  * launch crashes the process on instantiation.
  */
-@RunWith(RobolectricTestRunner::class)
-@Config(application = Application::class, sdk = [34])
 class ExportedActivityManifestTest {
 
-    private val context: Context = ApplicationProvider.getApplicationContext()
+    private val manifest = MergedManifest.load()
 
     @Test
     fun `every exported activity resolves to a class on the classpath`() {
-        val exported =
-            context.packageManager
-                .getPackageInfo(context.packageName, PackageManager.GET_ACTIVITIES)
-                .activities
-                .orEmpty()
-                .filter { it.exported }
-                .map { it.targetActivity ?: it.name }
+        val exported = manifest.exportedActivityClasses()
 
         assertTrue(MAIN_ACTIVITY in exported, "Merged manifest under test has no exported MainActivity: $exported")
 
@@ -58,16 +43,15 @@ class ExportedActivityManifestTest {
 
     @Test
     fun `jetbrains ui-tooling preview activity is absent from the merged manifest`() {
-        assertFailsWith<PackageManager.NameNotFoundException>(
+        assertNull(
+            manifest.activity(JETBRAINS_PREVIEW_ACTIVITY),
             "$JETBRAINS_PREVIEW_ACTIVITY is declared in the merged manifest. Restore its tools:node=\"remove\" " +
                 "entry in androidApp/src/main/AndroidManifest.xml.",
-        ) {
-            context.packageManager.getActivityInfo(ComponentName(context, JETBRAINS_PREVIEW_ACTIVITY), 0)
-        }
+        )
     }
 
     private fun String.isLoadable(): Boolean = try {
-        Class.forName(this, false, context.classLoader)
+        Class.forName(this, false, ExportedActivityManifestTest::class.java.classLoader)
         true
     } catch (_: ClassNotFoundException) {
         false
