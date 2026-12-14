@@ -16,15 +16,7 @@
  */
 package org.meshtastic.app.ai.appfunctions
 
-import androidx.appfunctions.AppFunctionElementNotFoundException
-import androidx.appfunctions.AppFunctionInvalidArgumentException
-import androidx.appfunctions.AppFunctionNotSupportedException
-import dev.mokkery.MockMode
-import dev.mokkery.answering.returns
-import dev.mokkery.everySuspend
-import dev.mokkery.mock
 import kotlinx.coroutines.test.runTest
-import org.junit.runner.RunWith
 import org.meshtastic.core.data.ai.AiFunctionProvider
 import org.meshtastic.core.data.ai.ChannelSummary
 import org.meshtastic.core.data.ai.ContactUnread
@@ -43,53 +35,46 @@ import org.meshtastic.core.data.ai.NodeDetails
 import org.meshtastic.core.data.ai.NodeSummary
 import org.meshtastic.core.data.ai.SendMessageResult
 import org.meshtastic.core.data.ai.UnreadSummary
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
-@RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], application = android.app.Application::class)
 class MeshtasticAppFunctionsTest {
 
-    private val provider: AiFunctionProvider = mock(MockMode.autofill)
-    private val appFunctions = MeshtasticAppFunctions(provider)
+    private val provider = FakeAiFunctionProvider()
+    private val appFunctions = MeshtasticAppFunctions(provider, FakeErrors)
 
     @Test
     fun sendMessage_success() = runTest {
-        everySuspend { provider.sendMessage("Hello", "Alice", null) } returns
-            SendMessageResult.Success(messageId = 1234, channel = "Primary", timestamp = 1700000000L)
+        provider.sendMessage = SendMessageResult.Success(messageId = 1234, channel = "Primary", timestamp = 1700000000L)
 
         val response = appFunctions.sendMessage("Hello", "Alice", null)
 
         assertEquals(1234, response.messageId)
         assertEquals("Primary", response.channel)
         assertEquals(1700000000L, response.timestamp)
+        assertEquals(Triple("Hello", "Alice", null), provider.sendArgs)
     }
 
     @Test
     fun sendMessage_ambiguousName() = runTest {
-        everySuspend { provider.sendMessage("Hello", "Al", null) } returns
-            SendMessageResult.AmbiguousName(listOf("Alice", "Albert"))
+        provider.sendMessage = SendMessageResult.AmbiguousName(listOf("Alice", "Albert"))
 
-        val exception =
-            assertFailsWith<AppFunctionInvalidArgumentException> { appFunctions.sendMessage("Hello", "Al", null) }
+        val exception = assertFailsWith<Failure.InvalidArgument> { appFunctions.sendMessage("Hello", "Al", null) }
         assertTrue(exception.message!!.contains("Multiple nodes match that name"))
     }
 
     @Test
     fun sendMessage_notConnected() = runTest {
-        everySuspend { provider.sendMessage("Hello", "Alice", null) } returns
-            SendMessageResult.NotConnected("Not connected")
+        provider.sendMessage = SendMessageResult.NotConnected("Not connected")
 
-        assertFailsWith<AppFunctionNotSupportedException> { appFunctions.sendMessage("Hello", "Alice", null) }
+        assertFailsWith<Failure.NotSupported> { appFunctions.sendMessage("Hello", "Alice", null) }
     }
 
     @Test
     fun getMeshStatus_success() = runTest {
-        everySuspend { provider.getMeshStatus() } returns
+        provider.getMeshStatus =
             MeshStatusResult(
                 connectionState = "CONNECTED",
                 onlineNodeCount = 5,
@@ -114,7 +99,7 @@ class MeshtasticAppFunctionsTest {
                 NodeSummary(id = "1", name = "Alice", batteryLevel = 90, lastHeard = 1700000000L, isOnline = true),
                 NodeSummary(id = "2", name = "Bob", batteryLevel = null, lastHeard = 1600000000L, isOnline = false),
             )
-        everySuspend { provider.getNodeList() } returns GetNodeListResult.Success(nodes)
+        provider.getNodeList = GetNodeListResult.Success(nodes)
 
         val response = appFunctions.getNodeList()
 
@@ -146,7 +131,7 @@ class MeshtasticAppFunctionsTest {
                     downlinkEnabled = false,
                 ),
             )
-        everySuspend { provider.getChannelInfo() } returns GetChannelInfoResult.Success(channels)
+        provider.getChannelInfo = GetChannelInfoResult.Success(channels)
 
         val response = appFunctions.getChannelInfo()
 
@@ -168,7 +153,7 @@ class MeshtasticAppFunctionsTest {
                 deviceName = "MyDevice",
                 isActive = true,
             )
-        everySuspend { provider.getDeviceStatus() } returns GetDeviceStatusResult.Success(device)
+        provider.getDeviceStatus = GetDeviceStatusResult.Success(device)
 
         val response = appFunctions.getDeviceStatus()
 
@@ -201,7 +186,7 @@ class MeshtasticAppFunctionsTest {
                 latitude = 45.0,
                 longitude = -90.0,
             )
-        everySuspend { provider.getNodeDetails("!abc12345") } returns GetNodeDetailsResult.Success(nodeDetails)
+        provider.getNodeDetails = GetNodeDetailsResult.Success(nodeDetails)
 
         val response = appFunctions.getNodeDetails("!abc12345")
 
@@ -210,13 +195,14 @@ class MeshtasticAppFunctionsTest {
         assertEquals(75, response.batteryLevel)
         assertEquals(3.9f, response.voltage)
         assertEquals(45.0, response.latitude)
+        assertEquals("!abc12345", provider.nodeIdArg)
     }
 
     @Test
     fun getNodeDetails_notFound() = runTest {
-        everySuspend { provider.getNodeDetails("!unknown") } returns GetNodeDetailsResult.NotFound("Node not found")
+        provider.getNodeDetails = GetNodeDetailsResult.NotFound("Node not found")
 
-        assertFailsWith<AppFunctionElementNotFoundException> { appFunctions.getNodeDetails("!unknown") }
+        assertFailsWith<Failure.NotFound> { appFunctions.getNodeDetails("!unknown") }
     }
 
     @Test
@@ -231,7 +217,7 @@ class MeshtasticAppFunctionsTest {
                 meshUptimeSeconds = 3600L,
                 channelUtilizationPercent = 5,
             )
-        everySuspend { provider.getMeshMetrics() } returns GetMeshMetricsResult.Success(metrics)
+        provider.getMeshMetrics = GetMeshMetricsResult.Success(metrics)
 
         val response = appFunctions.getMeshMetrics()
 
@@ -254,13 +240,14 @@ class MeshtasticAppFunctionsTest {
                     read = true,
                 ),
             )
-        everySuspend { provider.getRecentMessages(null, 10) } returns GetRecentMessagesResult.Success(messages)
+        provider.getRecentMessages = GetRecentMessagesResult.Success(messages)
 
         val response = appFunctions.getRecentMessages(null, 10)
 
         assertEquals(1, response.messages.size)
         assertEquals("Alice", response.messages[0].senderName)
         assertEquals("Hi", response.messages[0].text)
+        assertEquals(null to 10, provider.recentArgs)
     }
 
     @Test
@@ -278,7 +265,7 @@ class MeshtasticAppFunctionsTest {
                     ),
                 ),
             )
-        everySuspend { provider.getUnreadSummary() } returns GetUnreadSummaryResult.Success(summary)
+        provider.getUnreadSummary = GetUnreadSummaryResult.Success(summary)
 
         val response = appFunctions.getUnreadSummary()
 
@@ -287,4 +274,63 @@ class MeshtasticAppFunctionsTest {
         assertEquals("Alice", response.contacts[0].name)
         assertEquals(2, response.contacts[0].unreadCount)
     }
+}
+
+private class FakeAiFunctionProvider : AiFunctionProvider {
+    var sendMessage: SendMessageResult? = null
+    var getMeshStatus: MeshStatusResult? = null
+    var getNodeList: GetNodeListResult? = null
+    var getChannelInfo: GetChannelInfoResult? = null
+    var getDeviceStatus: GetDeviceStatusResult? = null
+    var getNodeDetails: GetNodeDetailsResult? = null
+    var getMeshMetrics: GetMeshMetricsResult? = null
+    var getRecentMessages: GetRecentMessagesResult? = null
+    var getUnreadSummary: GetUnreadSummaryResult? = null
+
+    var sendArgs: Triple<String, String?, String?>? = null
+    var nodeIdArg: String? = null
+    var recentArgs: Pair<String?, Int>? = null
+
+    override suspend fun sendMessage(text: String, recipientName: String?, channelName: String?): SendMessageResult {
+        sendArgs = Triple(text, recipientName, channelName)
+        return checkNotNull(sendMessage)
+    }
+
+    override suspend fun getMeshStatus() = checkNotNull(getMeshStatus)
+
+    override suspend fun getNodeList() = checkNotNull(getNodeList)
+
+    override suspend fun getChannelInfo() = checkNotNull(getChannelInfo)
+
+    override suspend fun getDeviceStatus() = checkNotNull(getDeviceStatus)
+
+    override suspend fun getNodeDetails(nodeId: String): GetNodeDetailsResult {
+        nodeIdArg = nodeId
+        return checkNotNull(getNodeDetails)
+    }
+
+    override suspend fun getMeshMetrics() = checkNotNull(getMeshMetrics)
+
+    override suspend fun getRecentMessages(contactName: String?, limit: Int): GetRecentMessagesResult {
+        recentArgs = contactName to limit
+        return checkNotNull(getRecentMessages)
+    }
+
+    override suspend fun getUnreadSummary() = checkNotNull(getUnreadSummary)
+}
+
+private sealed class Failure(message: String) : Exception(message) {
+    class InvalidArgument(message: String) : Failure(message)
+
+    class NotSupported(message: String) : Failure(message)
+
+    class NotFound(message: String) : Failure(message)
+}
+
+private object FakeErrors : AppFunctionErrors {
+    override fun invalidArgument(message: String) = Failure.InvalidArgument(message)
+
+    override fun notSupported(message: String) = Failure.NotSupported(message)
+
+    override fun notFound(message: String) = Failure.NotFound(message)
 }

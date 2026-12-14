@@ -65,7 +65,7 @@ class AndroidBluetoothRepository(
     private val bluetoothAdapter: BluetoothAdapter? =
         (context.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager)?.adapter
 
-    override val isSupported: Boolean = context.hasBluetoothLe()
+    override val isSupported: Boolean by lazy { context.hasBluetoothLe() }
 
     private val _state = MutableStateFlow(BluetoothState(hasPermissions = hasBluetoothPermissions()))
     override val state: StateFlow<BluetoothState> = _state.asStateFlow()

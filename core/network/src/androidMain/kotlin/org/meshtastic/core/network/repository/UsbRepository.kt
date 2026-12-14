@@ -92,7 +92,7 @@ class AndroidUsbRepository(
     private val usbManagerLazy: Lazy<UsbManager?>,
     usbSerialProberLazy: Lazy<UsbSerialProber>,
 ) : UsbRepository {
-    override val isSupported: Boolean = application.hasUsbHost()
+    override val isSupported: Boolean by lazy { application.hasUsbHost() }
 
     private val _serialDevices = MutableStateFlow(emptyMap<String, UsbDevice>())
 

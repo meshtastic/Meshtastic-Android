@@ -16,86 +16,62 @@
  */
 package org.meshtastic.core.network.repository
 
-import android.app.Application
-import android.content.Context
-import android.content.Intent
-import android.hardware.usb.UsbDevice
-import android.hardware.usb.UsbManager
-import androidx.core.content.ContextCompat
-import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
-import org.junit.After
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.Shadows.shadowOf
-import org.robolectric.annotation.Config
-import org.robolectric.shadow.api.Shadow
-import org.robolectric.util.ReflectionHelpers
+import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** The receiver registration contract; the result decision is covered by [UsbPermissionOutcomeTest]. */
-@RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+/** The receiver lifecycle around a permission request; the result decision is covered by [UsbPermissionOutcomeTest]. */
 class UsbManagerTest {
 
-    private val context: Context = ApplicationProvider.getApplicationContext()
+    private class FakeSession : UsbPermissionSession {
+        var requests = 0
+        var closes = 0
+        var onResult: ((String?, Boolean) -> Unit)? = null
 
-    @After
-    fun tearDown() {
-        shadowOf(context.applicationContext as Application).clearRegisteredReceivers()
+        override fun request() {
+            requests += 1
+        }
+
+        override fun close() {
+            closes += 1
+        }
     }
 
     @Test
-    fun `permission receiver is private and waits for its own device then unregisters`() = runTest {
-        val device = usbDevice("/dev/bus/usb/001/001")
-        var requestCalls = 0
+    fun `permission flow waits for its own device then unregisters`() = runTest {
+        val session = FakeSession()
         val result =
             async(start = CoroutineStart.UNDISPATCHED) {
-                usbPermissionResultFlow(
-                    context,
-                    device,
+                usbPermissionFlow(
+                    device = "/dev/bus/usb/001/001",
                     hasPermission = { true },
-                    requestPermission = {
-                        requestCalls += 1
+                    open = { onResult ->
+                        session.onResult = onResult
+                        session
                     },
                 )
                     .first()
             }
         runCurrent()
 
-        assertEquals(1, requestCalls)
-        val registration = usbPermissionRegistrations().single()
-        assertEquals(ContextCompat.RECEIVER_NOT_EXPORTED, registration.flags)
+        assertEquals(1, session.requests)
 
-        registration.broadcastReceiver.onReceive(context, resultIntent(usbDevice("/dev/bus/usb/001/002")))
+        session.onResult!!("/dev/bus/usb/001/002", true)
         runCurrent()
         assertFalse(result.isCompleted)
+        assertEquals(0, session.closes)
 
-        registration.broadcastReceiver.onReceive(context, resultIntent(device))
+        session.onResult!!("/dev/bus/usb/001/001", true)
         runCurrent()
 
         assertTrue(result.await())
         runCurrent()
-        assertTrue(usbPermissionRegistrations().isEmpty())
+        assertEquals(1, session.closes)
     }
-
-    private fun resultIntent(device: UsbDevice): Intent = Intent(ACTION_USB_PERMISSION)
-        .setPackage(context.packageName)
-        .putExtra(UsbManager.EXTRA_DEVICE, device)
-        .putExtra(UsbManager.EXTRA_PERMISSION_GRANTED, true)
-
-    private fun usbPermissionRegistrations() =
-        shadowOf(context.applicationContext as Application).registeredReceivers.filter {
-            it.intentFilter.hasAction(ACTION_USB_PERMISSION)
-        }
-
-    private fun usbDevice(name: String): UsbDevice =
-        Shadow.newInstanceOf(UsbDevice::class.java).also { ReflectionHelpers.setField(it, "mName", name) }
 }

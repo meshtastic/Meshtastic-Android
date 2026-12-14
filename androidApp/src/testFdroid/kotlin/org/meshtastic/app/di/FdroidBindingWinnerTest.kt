@@ -16,14 +16,8 @@
  */
 package org.meshtastic.app.di
 
-import android.app.Application
-import androidx.test.core.app.ApplicationProvider
-import dev.zacsweers.metro.createGraphFactory
-import org.junit.runner.RunWith
 import org.meshtastic.feature.docs.translation.NoOpDocTranslator
 import org.meshtastic.feature.messaging.translation.NoOpMessageTranslator
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 import kotlin.test.Test
 import kotlin.test.assertIs
 
@@ -32,13 +26,11 @@ import kotlin.test.assertIs
  * binding. This pins which implementation the fdroid flavor contributes. Only the Fdroid no-ops are asserted: the
  * Google flavor's MlKitMessageTranslator builds a RemoteModelManager in a field initializer.
  */
-@RunWith(RobolectricTestRunner::class)
-@Config(application = Application::class, sdk = [34])
 class FdroidBindingWinnerTest {
 
     @Test
     fun `flavor bindings are the fdroid no-ops`() {
-        val graph = createGraphFactory<AndroidAppGraph.Factory>().create(ApplicationProvider.getApplicationContext())
+        val graph = createGraphOnJvm()
 
         assertIs<NoOpMessageTranslator>((graph as AndroidAppFdroidAccessors).messageTranslationService)
         assertIs<NoOpDocTranslator>((graph as AndroidAppFdroidAccessors).docTranslationService)

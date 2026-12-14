@@ -23,20 +23,38 @@ import kotlinx.coroutines.TimeoutCancellationException
 import org.meshtastic.core.data.ai.AiFunctionProvider
 import org.meshtastic.core.data.ai.SendMessageResult
 
+/** The failures an app function reports to its caller, as the exceptions AppFunctions delivers. */
+interface AppFunctionErrors {
+    fun invalidArgument(message: String): Exception
+
+    fun notSupported(message: String): Exception
+
+    fun notFound(message: String): Exception
+}
+
+object AndroidAppFunctionErrors : AppFunctionErrors {
+    override fun invalidArgument(message: String) = AppFunctionInvalidArgumentException(message)
+
+    override fun notSupported(message: String) = AppFunctionNotSupportedException(message)
+
+    override fun notFound(message: String) = AppFunctionElementNotFoundException(message)
+}
+
 /**
  * Maps [AiFunctionProvider] results to App Functions responses and exceptions. [BaseMeshtasticAppFunctionService]
  * declares the functions agents see and delegates each one here.
  */
-class MeshtasticAppFunctions(private val provider: AiFunctionProvider) {
+class MeshtasticAppFunctions(
+    private val provider: AiFunctionProvider,
+    private val errors: AppFunctionErrors = AndroidAppFunctionErrors,
+) {
 
     suspend fun sendMessage(text: String, recipientName: String?, channelName: String?): SendMessageResponse {
         val result =
             try {
                 provider.sendMessage(text, recipientName, channelName)
             } catch (_: TimeoutCancellationException) {
-                throw AppFunctionInvalidArgumentException(
-                    "Request timed out. Ensure the mesh is connected and try again.",
-                )
+                throw errors.invalidArgument("Request timed out. Ensure the mesh is connected and try again.")
             }
 
         return when (result) {
@@ -47,21 +65,17 @@ class MeshtasticAppFunctions(private val provider: AiFunctionProvider) {
                     timestamp = result.timestamp,
                 )
 
-            is SendMessageResult.NotConnected -> throw AppFunctionNotSupportedException(result.message)
+            is SendMessageResult.NotConnected -> throw errors.notSupported(result.message)
 
             is SendMessageResult.AmbiguousName -> {
                 val names = result.candidates.joinToString()
-                throw AppFunctionInvalidArgumentException(
-                    "Multiple nodes match that name: $names. Please be more specific.",
-                )
+                throw errors.invalidArgument("Multiple nodes match that name: $names. Please be more specific.")
             }
 
-            is SendMessageResult.InvalidArgument -> throw AppFunctionInvalidArgumentException(result.reason)
+            is SendMessageResult.InvalidArgument -> throw errors.invalidArgument(result.reason)
 
             is SendMessageResult.RateLimited ->
-                throw AppFunctionInvalidArgumentException(
-                    "Rate limit exceeded. Try again in ${result.retryAfterSeconds} seconds.",
-                )
+                throw errors.invalidArgument("Rate limit exceeded. Try again in ${result.retryAfterSeconds} seconds.")
         }
     }
 
@@ -70,9 +84,7 @@ class MeshtasticAppFunctions(private val provider: AiFunctionProvider) {
             try {
                 provider.getMeshStatus()
             } catch (_: TimeoutCancellationException) {
-                throw AppFunctionInvalidArgumentException(
-                    "Request timed out. Ensure the mesh is connected and try again.",
-                )
+                throw errors.invalidArgument("Request timed out. Ensure the mesh is connected and try again.")
             }
 
         return MeshStatusResponse(
@@ -89,9 +101,7 @@ class MeshtasticAppFunctions(private val provider: AiFunctionProvider) {
             try {
                 provider.getNodeList()
             } catch (_: TimeoutCancellationException) {
-                throw AppFunctionInvalidArgumentException(
-                    "Request timed out. Ensure the mesh is connected and try again.",
-                )
+                throw errors.invalidArgument("Request timed out. Ensure the mesh is connected and try again.")
             }
 
         return when (result) {
@@ -109,11 +119,9 @@ class MeshtasticAppFunctions(private val provider: AiFunctionProvider) {
                     },
                 )
 
-            is org.meshtastic.core.data.ai.GetNodeListResult.NotConnected ->
-                throw AppFunctionNotSupportedException(result.message)
+            is org.meshtastic.core.data.ai.GetNodeListResult.NotConnected -> throw errors.notSupported(result.message)
 
-            is org.meshtastic.core.data.ai.GetNodeListResult.Error ->
-                throw AppFunctionInvalidArgumentException(result.reason)
+            is org.meshtastic.core.data.ai.GetNodeListResult.Error -> throw errors.invalidArgument(result.reason)
         }
     }
 
@@ -122,9 +130,7 @@ class MeshtasticAppFunctions(private val provider: AiFunctionProvider) {
             try {
                 provider.getChannelInfo()
             } catch (_: TimeoutCancellationException) {
-                throw AppFunctionInvalidArgumentException(
-                    "Request timed out. Ensure the mesh is connected and try again.",
-                )
+                throw errors.invalidArgument("Request timed out. Ensure the mesh is connected and try again.")
             }
 
         return when (result) {
@@ -143,10 +149,9 @@ class MeshtasticAppFunctions(private val provider: AiFunctionProvider) {
                 )
 
             is org.meshtastic.core.data.ai.GetChannelInfoResult.NotConnected ->
-                throw AppFunctionNotSupportedException(result.message)
+                throw errors.notSupported(result.message)
 
-            is org.meshtastic.core.data.ai.GetChannelInfoResult.Error ->
-                throw AppFunctionInvalidArgumentException(result.reason)
+            is org.meshtastic.core.data.ai.GetChannelInfoResult.Error -> throw errors.invalidArgument(result.reason)
         }
     }
 
@@ -155,9 +160,7 @@ class MeshtasticAppFunctions(private val provider: AiFunctionProvider) {
             try {
                 provider.getDeviceStatus()
             } catch (_: TimeoutCancellationException) {
-                throw AppFunctionInvalidArgumentException(
-                    "Request timed out. Ensure the device is initialized and try again.",
-                )
+                throw errors.invalidArgument("Request timed out. Ensure the device is initialized and try again.")
             }
 
         return when (result) {
@@ -172,10 +175,9 @@ class MeshtasticAppFunctions(private val provider: AiFunctionProvider) {
                 )
 
             is org.meshtastic.core.data.ai.GetDeviceStatusResult.NotAvailable ->
-                throw AppFunctionNotSupportedException(result.message)
+                throw errors.notSupported(result.message)
 
-            is org.meshtastic.core.data.ai.GetDeviceStatusResult.Error ->
-                throw AppFunctionInvalidArgumentException(result.reason)
+            is org.meshtastic.core.data.ai.GetDeviceStatusResult.Error -> throw errors.invalidArgument(result.reason)
         }
     }
 
@@ -184,9 +186,7 @@ class MeshtasticAppFunctions(private val provider: AiFunctionProvider) {
             try {
                 provider.getNodeDetails(nodeId)
             } catch (_: TimeoutCancellationException) {
-                throw AppFunctionInvalidArgumentException(
-                    "Request timed out. Ensure the mesh is connected and try again.",
-                )
+                throw errors.invalidArgument("Request timed out. Ensure the mesh is connected and try again.")
             }
         return when (result) {
             is org.meshtastic.core.data.ai.GetNodeDetailsResult.Success ->
@@ -210,13 +210,11 @@ class MeshtasticAppFunctions(private val provider: AiFunctionProvider) {
                 )
 
             is org.meshtastic.core.data.ai.GetNodeDetailsResult.NotConnected ->
-                throw AppFunctionNotSupportedException(result.message)
+                throw errors.notSupported(result.message)
 
-            is org.meshtastic.core.data.ai.GetNodeDetailsResult.NotFound ->
-                throw AppFunctionElementNotFoundException(result.message)
+            is org.meshtastic.core.data.ai.GetNodeDetailsResult.NotFound -> throw errors.notFound(result.message)
 
-            is org.meshtastic.core.data.ai.GetNodeDetailsResult.Error ->
-                throw AppFunctionInvalidArgumentException(result.reason)
+            is org.meshtastic.core.data.ai.GetNodeDetailsResult.Error -> throw errors.invalidArgument(result.reason)
         }
     }
 
@@ -225,9 +223,7 @@ class MeshtasticAppFunctions(private val provider: AiFunctionProvider) {
             try {
                 provider.getMeshMetrics()
             } catch (_: TimeoutCancellationException) {
-                throw AppFunctionInvalidArgumentException(
-                    "Request timed out. Ensure the mesh is connected and try again.",
-                )
+                throw errors.invalidArgument("Request timed out. Ensure the mesh is connected and try again.")
             }
         return when (result) {
             is org.meshtastic.core.data.ai.GetMeshMetricsResult.Success ->
@@ -242,10 +238,9 @@ class MeshtasticAppFunctions(private val provider: AiFunctionProvider) {
                 )
 
             is org.meshtastic.core.data.ai.GetMeshMetricsResult.NotConnected ->
-                throw AppFunctionNotSupportedException(result.message)
+                throw errors.notSupported(result.message)
 
-            is org.meshtastic.core.data.ai.GetMeshMetricsResult.Error ->
-                throw AppFunctionInvalidArgumentException(result.reason)
+            is org.meshtastic.core.data.ai.GetMeshMetricsResult.Error -> throw errors.invalidArgument(result.reason)
         }
     }
 
@@ -254,7 +249,7 @@ class MeshtasticAppFunctions(private val provider: AiFunctionProvider) {
             try {
                 provider.getRecentMessages(contactName, limit)
             } catch (_: TimeoutCancellationException) {
-                throw AppFunctionInvalidArgumentException("Request timed out. Try again or reduce the message limit.")
+                throw errors.invalidArgument("Request timed out. Try again or reduce the message limit.")
             }
         return when (result) {
             is org.meshtastic.core.data.ai.GetRecentMessagesResult.Success ->
@@ -273,10 +268,9 @@ class MeshtasticAppFunctions(private val provider: AiFunctionProvider) {
                 )
 
             is org.meshtastic.core.data.ai.GetRecentMessagesResult.ContactNotFound ->
-                throw AppFunctionElementNotFoundException(result.message)
+                throw errors.notFound(result.message)
 
-            is org.meshtastic.core.data.ai.GetRecentMessagesResult.Error ->
-                throw AppFunctionInvalidArgumentException(result.reason)
+            is org.meshtastic.core.data.ai.GetRecentMessagesResult.Error -> throw errors.invalidArgument(result.reason)
         }
     }
 
@@ -285,7 +279,7 @@ class MeshtasticAppFunctions(private val provider: AiFunctionProvider) {
             try {
                 provider.getUnreadSummary()
             } catch (_: TimeoutCancellationException) {
-                throw AppFunctionInvalidArgumentException("Request timed out. Try again.")
+                throw errors.invalidArgument("Request timed out. Try again.")
             }
         return when (result) {
             is org.meshtastic.core.data.ai.GetUnreadSummaryResult.Success ->
@@ -302,8 +296,7 @@ class MeshtasticAppFunctions(private val provider: AiFunctionProvider) {
                     },
                 )
 
-            is org.meshtastic.core.data.ai.GetUnreadSummaryResult.Error ->
-                throw AppFunctionInvalidArgumentException(result.reason)
+            is org.meshtastic.core.data.ai.GetUnreadSummaryResult.Error -> throw errors.invalidArgument(result.reason)
         }
     }
 }

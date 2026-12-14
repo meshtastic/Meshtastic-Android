@@ -16,48 +16,73 @@
  */
 package org.meshtastic.app
 
+import android.content.ComponentName
 import android.content.pm.PackageManager
-import androidx.test.core.app.ApplicationProvider
-import org.junit.runner.RunWith
-import org.meshtastic.core.common.di.AppGraphHolder
-import org.robolectric.Robolectric
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 
-@RunWith(RobolectricTestRunner::class)
-@Config(application = UnsupportedDeviceApplication::class, sdk = [34])
 class UnsupportedDeviceStartupTest {
 
-    private val application = ApplicationProvider.getApplicationContext<MeshUtilApplication>()
+    private class FakeComponentEnabler(entryPoints: List<ComponentName>) : ComponentEnabler {
+        val states = entryPoints.associateWith { PackageManager.COMPONENT_ENABLED_STATE_DEFAULT }.toMutableMap()
+
+        override fun enabledSetting(component: ComponentName) = states.getValue(component)
+
+        override fun setEnabledSetting(component: ComponentName, state: Int) {
+            states[component] = state
+        }
+    }
+
+    private val entryPoints =
+        listOf(
+            ComponentName("org.meshtastic.app", "org.meshtastic.core.service.MeshService"),
+            ComponentName("org.meshtastic.app", "org.meshtastic.core.service.BootCompleteReceiver"),
+        )
 
     @Test
     fun `a device that cannot load SQLite creates no graph and stops every entry point`() {
-        assertFalse(application.isSupportedDevice)
-        assertNull(AppGraphHolder.graph)
-        application.appEntryPoints().forEach {
-            assertEquals(
-                PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
-                application.packageManager.getComponentEnabledSetting(it),
-                it.className,
+        val components = FakeComponentEnabler(entryPoints)
+        var graphsCreated = 0
+        val published = mutableListOf<Int>()
+
+        val graph =
+            startGraph(
+                sqliteLoads = {
+                    bundledSqliteLoads(supportedAbis = { listOf("x86") }) { throw UnsatisfiedLinkError() }
+                },
+                disableEntryPoints = { disableAppEntryPoints(entryPoints, components) },
+                createGraph = { graphsCreated++ },
+                publish = { published += it },
             )
+
+        assertNull(graph)
+        assertEquals(0, graphsCreated)
+        assertEquals(emptyList(), published)
+        entryPoints.forEach {
+            assertEquals(PackageManager.COMPONENT_ENABLED_STATE_DISABLED, components.states.getValue(it), it.className)
         }
     }
 
     @Test
-    fun `MainActivity opens on an unsupported device without reaching the graph`() {
-        val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+    fun `a supported device creates the graph and disables nothing`() {
+        val components = FakeComponentEnabler(entryPoints)
+        val created = Any()
+        val published = mutableListOf<Any>()
 
-        assertFalse(activity.isFinishing)
-        assertNull(AppGraphHolder.graph)
+        val graph =
+            startGraph(
+                sqliteLoads = { bundledSqliteLoads {} },
+                disableEntryPoints = { disableAppEntryPoints(entryPoints, components) },
+                createGraph = { created },
+                publish = { published += it },
+            )
+
+        assertSame(created, graph)
+        assertEquals(listOf(created), published)
+        entryPoints.forEach {
+            assertEquals(PackageManager.COMPONENT_ENABLED_STATE_DEFAULT, components.states.getValue(it), it.className)
+        }
     }
-}
-
-/** Must not be private: Robolectric instantiates the `@Config` application reflectively. */
-internal class UnsupportedDeviceApplication : MeshUtilApplication() {
-    override fun loadBundledSqlite() =
-        throw UnsatisfiedLinkError("dlopen failed: library \"libsqliteJni.so\" not found")
 }

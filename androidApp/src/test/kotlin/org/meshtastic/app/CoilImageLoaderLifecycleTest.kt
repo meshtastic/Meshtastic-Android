@@ -16,58 +16,22 @@
  */
 package org.meshtastic.app
 
-import androidx.test.core.app.ApplicationProvider
-import androidx.work.Configuration
-import androidx.work.testing.SynchronousExecutor
-import androidx.work.testing.WorkManagerTestInitHelper
-import coil3.ImageLoader
-import coil3.SingletonImageLoader
-import coil3.annotation.DelicateCoilApi
-import org.junit.After
-import org.junit.runner.RunWith
 import org.meshtastic.app.di.AndroidAppMainAccessors
-import org.meshtastic.core.common.di.graphAccessor
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
+import org.meshtastic.app.di.createGraphOnJvm
 import kotlin.test.Test
 import kotlin.test.assertSame
 
-@RunWith(RobolectricTestRunner::class)
-@Config(application = ImageLoaderOnlyApplication::class, sdk = [34])
 class CoilImageLoaderLifecycleTest {
-    @After
-    @OptIn(DelicateCoilApi::class)
-    fun tearDown() {
-        SingletonImageLoader.reset()
-        WorkManagerTestInitHelper.closeWorkDatabase()
-    }
 
     @Test
-    fun productionApplicationProvidesConfiguredImageLoader() {
-        val application = ApplicationProvider.getApplicationContext<MeshUtilApplication>()
-        val configuredImageLoader: ImageLoader = graphAccessor<AndroidAppMainAccessors>().imageLoader
+    fun `the application hands Coil the graph's one image loader`() {
+        val application = object : MeshUtilApplication() {}
+        val graph = createGraphOnJvm()
+        application.graph = graph
 
-        assertSame(configuredImageLoader, SingletonImageLoader.get(application))
+        val configured = (graph as AndroidAppMainAccessors).imageLoader
+
+        assertSame(configured, application.newImageLoader(application))
+        assertSame(configured, application.newImageLoader(application))
     }
-}
-
-/**
- * Boots the production Application with no database open left in flight at teardown: [startBackgroundInit] is
- * suppressed, and WorkManager is initialized synchronously first so the Application's own `initialize` is skipped,
- * whose `ForceStopRunnable` would otherwise open WorkDatabase on framework SQLite from a background thread.
- *
- * Must not be private: Robolectric instantiates the `@Config` application through `AppComponentFactory`, whose
- * `Class.newInstance()` call cannot reach a package-private class.
- */
-internal class ImageLoaderOnlyApplication : MeshUtilApplication() {
-    override fun onCreate() {
-        val configuration =
-            Configuration.Builder().setExecutor(SynchronousExecutor()).setTaskExecutor(SynchronousExecutor()).build()
-        WorkManagerTestInitHelper.initializeTestWorkManager(this, configuration)
-        super.onCreate()
-    }
-
-    override fun startBackgroundInit() = Unit
-
-    override fun loadBundledSqlite() = Unit
 }

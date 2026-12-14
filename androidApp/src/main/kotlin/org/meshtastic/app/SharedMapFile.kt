@@ -73,30 +73,56 @@ internal sealed interface SharedMapFileLoad {
     data class Refused(val reason: SharedMapFileRejection) : SharedMapFileLoad
 }
 
-/**
- * Checks [uri] and reads it at most once, never past [maxBytes]. Blocking provider IPC, so never on the main thread.
- * Nothing is opened when the metadata alone refuses the file.
- */
+/** What the provider behind a shared map file answers; [ContentResolver] in the app, a fake in tests. */
+internal interface SharedMapFileSource {
+    val scheme: String?
+
+    /** The last path segment, the display name when the provider reports none. */
+    val fallbackName: String
+
+    fun mimeType(): String?
+
+    fun nameAndSize(): Pair<String?, Long?>?
+
+    fun open(): InputStream?
+}
+
+internal fun ContentResolver.sharedMapFileSource(uri: Uri): SharedMapFileSource = object : SharedMapFileSource {
+    override val scheme: String? = uri.scheme
+    override val fallbackName: String = uri.lastPathSegment.orEmpty()
+
+    override fun mimeType(): String? = getType(uri)
+
+    override fun nameAndSize(): Pair<String?, Long?>? = queryNameAndSize(uri)
+
+    override fun open(): InputStream? = openInputStream(uri)
+}
+
 internal fun ContentResolver.loadSharedMapFile(
     uri: Uri,
     maxBytes: Long = MAX_SHARED_MAP_FILE_BYTES,
-): SharedMapFileLoad {
-    val file = sharedMapFile(uri) ?: return SharedMapFileLoad.Refused(SharedMapFileRejection.UNREADABLE)
+): SharedMapFileLoad = sharedMapFileSource(uri).loadSharedMapFile(maxBytes)
+
+/**
+ * Checks the source and reads it at most once, never past [maxBytes]. Blocking provider IPC, so never on the main
+ * thread. Nothing is opened when the metadata alone refuses the file.
+ */
+internal fun SharedMapFileSource.loadSharedMapFile(maxBytes: Long = MAX_SHARED_MAP_FILE_BYTES): SharedMapFileLoad {
+    val file = sharedMapFile() ?: return SharedMapFileLoad.Refused(SharedMapFileRejection.UNREADABLE)
     val refusal = file.rejection(maxBytes)
-    return if (refusal != null) SharedMapFileLoad.Refused(refusal) else readSharedMapFile(uri, file, maxBytes)
+    return if (refusal != null) SharedMapFileLoad.Refused(refusal) else readSharedMapFile(file, maxBytes)
 }
 
 /**
- * Metadata only, null if the provider throws. Nothing is queried for a non-`content://` [uri], which
+ * Metadata only, null if the provider throws. Nothing is queried for a non-`content://` source, which
  * [SharedMapFile.rejection] refuses anyway.
  */
-internal fun ContentResolver.sharedMapFile(uri: Uri): SharedMapFile? {
-    val fallbackName = uri.lastPathSegment.orEmpty()
-    if (uri.scheme != ContentResolver.SCHEME_CONTENT) return SharedMapFile(uri.scheme, fallbackName, null, null)
+internal fun SharedMapFileSource.sharedMapFile(): SharedMapFile? {
+    if (scheme != ContentResolver.SCHEME_CONTENT) return SharedMapFile(scheme, fallbackName, null, null)
     return try {
-        val mimeType = getType(uri)
-        val nameAndSize = queryNameAndSize(uri)
-        SharedMapFile(uri.scheme, nameAndSize?.first ?: fallbackName, mimeType, nameAndSize?.second)
+        val mimeType = mimeType()
+        val nameAndSize = nameAndSize()
+        SharedMapFile(scheme, nameAndSize?.first ?: fallbackName, mimeType, nameAndSize?.second)
     } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
         // Another app's provider: binder rethrows whatever it throws.
         Logger.withTag(TAG).w(e) { "Shared map file provider failed its metadata query" }
@@ -115,8 +141,8 @@ private fun ContentResolver.queryNameAndSize(uri: Uri): Pair<String?, Long?>? =
     }
 
 /** A reported size is only a claim, so the cap holds on the stream too. */
-private fun ContentResolver.readSharedMapFile(uri: Uri, file: SharedMapFile, maxBytes: Long): SharedMapFileLoad = try {
-    val stream = openInputStream(uri)
+private fun SharedMapFileSource.readSharedMapFile(file: SharedMapFile, maxBytes: Long): SharedMapFileLoad = try {
+    val stream = open()
     val bytes = stream?.use { it.readAtMost(maxBytes) }
     when {
         stream == null -> SharedMapFileLoad.Refused(SharedMapFileRejection.UNREADABLE)
