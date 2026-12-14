@@ -19,10 +19,11 @@ package org.meshtastic.app.di
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
+import org.meshtastic.core.testing.runRealTimeTest
 import java.nio.file.Files
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.test.AfterTest
@@ -47,14 +48,16 @@ class AndroidAppGraphTest {
     @AfterTest
     fun tearDown() {
         viewModels.forEach { it.viewModelScope.cancel() }
-        graph?.let { runBlocking { it.databaseManager.close() } }
+        closeGraph()
         Dispatchers.resetMain()
         Thread.setDefaultUncaughtExceptionHandler(previousHandler)
         root.deleteRecursively()
     }
 
+    private fun closeGraph() = runRealTimeTest { graph?.databaseManager?.close() }
+
     @Test
-    fun `every plain view model provider constructs its view model without an uncaught exception`() {
+    fun `every plain view model provider constructs its view model without an uncaught exception`() = runRealTimeTest {
         val graph = createGraphOnJvm(JvmApplication(root)).also { this.graph = it }
 
         graph.viewModelProviders.forEach { (type, provider) ->
@@ -66,7 +69,7 @@ class AndroidAppGraphTest {
                 "${type.simpleName} provider built ${viewModel::class.simpleName}",
             )
         }
-        Thread.sleep(DRAIN_MILLIS)
+        delay(DRAIN_MILLIS)
 
         assertEquals(
             emptyList(),
