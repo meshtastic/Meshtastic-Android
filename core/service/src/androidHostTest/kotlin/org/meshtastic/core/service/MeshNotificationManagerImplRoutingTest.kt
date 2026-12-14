@@ -17,31 +17,11 @@
 package org.meshtastic.core.service
 
 import android.app.Notification
-import android.app.NotificationChannel
-import android.app.NotificationManager
-import android.content.ComponentName
-import android.content.Context
-import android.content.pm.ActivityInfo
-import android.service.notification.StatusBarNotification
-import androidx.core.app.NotificationCompat
-import androidx.test.core.app.ApplicationProvider
-import androidx.test.ext.junit.runners.AndroidJUnit4
-import kotlinx.coroutines.CoroutineScope
-import org.junit.After
-import org.junit.Before
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.meshtastic.core.common.di.asServiceScope
-import org.meshtastic.core.common.state.RadioOperationLock
 import org.meshtastic.core.model.FirmwareUpdateDestination
 import org.meshtastic.core.model.FirmwareUpdateNotice
 import org.meshtastic.core.model.MeshBeaconOffer
 import org.meshtastic.core.model.Node
-import org.meshtastic.core.repository.FirmwareUpdateStatusRepository
 import org.meshtastic.core.repository.notificationId
-import org.meshtastic.core.testing.FakeLiveUpdatePrefs
-import org.meshtastic.core.testing.FakeLocaleUnitsProvider
-import org.meshtastic.core.testing.FakeMeshPrefs
 import org.meshtastic.core.testing.runWithRenderScope
 import org.meshtastic.proto.ClientNotification
 import org.meshtastic.proto.DuplicatedPublicKey
@@ -51,8 +31,7 @@ import org.meshtastic.proto.KeyVerificationNumberRequest
 import org.meshtastic.proto.LogRecord
 import org.meshtastic.proto.LowEntropyKey
 import org.meshtastic.proto.MeshBeacon
-import org.robolectric.Shadows.shadowOf
-import org.robolectric.annotation.Config
+import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
@@ -60,31 +39,7 @@ import kotlin.test.assertTrue
 import org.meshtastic.core.repository.Notification as MeshNotification
 
 /** Every notification that is not a conversation: its channel, tray slot, tap target and alerting flags. */
-@RunWith(AndroidJUnit4::class)
-@Config(sdk = [34])
 class MeshNotificationManagerImplRoutingTest {
-
-    private val context: Context = ApplicationProvider.getApplicationContext()
-    private val systemNotificationManager = context.getSystemService(NotificationManager::class.java)!!
-
-    @Before
-    fun setUp() {
-        val main = ComponentName(context, "org.meshtastic.app.MainActivity")
-        val activityInfo =
-            ActivityInfo().apply {
-                name = main.className
-                packageName = main.packageName
-                exported = true
-            }
-        shadowOf(context.packageManager).addOrUpdateActivity(activityInfo)
-        systemNotificationManager.cancelAll()
-        NotificationChannelSpec.entries.forEach { systemNotificationManager.deleteNotificationChannel(it.id) }
-    }
-
-    @After
-    fun tearDown() {
-        systemNotificationManager.cancelAll()
-    }
 
     /**
      * Android Auto treats a MessagingStyle notification as a conversation it can read aloud and answer, and requires
@@ -92,7 +47,8 @@ class MeshNotificationManagerImplRoutingTest {
      */
     @Test
     fun `nothing but a conversation looks like one to Android Auto`() = runWithRenderScope { scope ->
-        val manager = createManager(scope)
+        val h = NotificationHarness(scope)
+        val manager = h.manager
         manager.updateWaypointNotification("0^all", "Hawk Ridge", "Camp", waypointId = 42)
         manager.showAlertNotification("0!abcd1234", "Hawk Ridge", "Fire at camp")
         manager.showMeshBeaconNotification(
@@ -108,200 +64,206 @@ class MeshNotificationManagerImplRoutingTest {
         manager.showFirmwareUpdateNotice(FirmwareUpdateDestination.AndroidUpdate)
         manager.showReconnectBlockedNotification("Meshtastic can't reconnect", "Bluetooth is off")
 
-        val posted = systemNotificationManager.activeNotifications
-        assertEquals(8, posted.size)
-        posted.forEach { sbn ->
-            assertNull(
-                NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(sbn.notification),
-                "${sbn.tag} must not be MessagingStyle",
-            )
+        assertEquals(8, h.system.active.size)
+        h.system.active.forEach { (slot, spec) ->
+            assertFalse(spec.style is StyleSpec.Messaging, "${slot.tag} must not be MessagingStyle")
         }
     }
 
     @Test
     fun `a received waypoint posts on the waypoint channel and opens the map at it`() = runWithRenderScope { scope ->
-        createManager(scope).updateWaypointNotification("0^all", "Hawk Ridge", "Camp", waypointId = 42)
+        val h = NotificationHarness(scope)
 
-        val posted = activeByTag("waypoint").single().notification
-        assertEquals(NotificationChannels.WAYPOINTS, posted.channelId)
+        h.manager.updateWaypointNotification("0^all", "Hawk Ridge", "Camp", waypointId = 42)
+
+        val posted = h.system.activeByTag("waypoint").values.single()
+        assertEquals(NotificationChannels.WAYPOINTS, posted.channel.id)
         assertNull(posted.group, "a waypoint is not a conversation and must stay out of the messages summary")
-        assertEquals("meshtastic://meshtastic/map?waypointId=42", tapTarget(posted))
+        assertEquals("meshtastic://meshtastic/map?waypointId=42", tapUri(posted))
     }
 
     @Test
     fun `a reaction posts on the reaction channel and is cleared with its conversation`() =
         runWithRenderScope { scope ->
-            val manager = createManager(scope)
+            val h = NotificationHarness(scope)
 
-            manager.updateReactionNotification("0!abcd1234", "Hawk Ridge", "👍", false, null, false)
+            h.manager.updateReactionNotification("0!abcd1234", "Hawk Ridge", "👍", false, null, false)
 
-            val posted = activeByTag("reaction").single().notification
-            assertEquals(NotificationChannels.REACTIONS, posted.channelId)
-            assertEquals("👍", posted.extras.getCharSequence(Notification.EXTRA_TEXT)?.toString())
+            val posted = h.system.activeByTag("reaction").values.single()
+            assertEquals(NotificationChannels.REACTIONS, posted.channel.id)
+            assertEquals("👍", posted.text)
             assertNull(posted.group, "a reaction is not a conversation and must stay out of the messages summary")
-            assertEquals("meshtastic://meshtastic/messages/0!abcd1234", tapTarget(posted))
+            assertEquals("meshtastic://meshtastic/messages/0!abcd1234", tapUri(posted))
 
-            manager.cancelMessageNotification("0!abcd1234")
-            assertTrue(activeByTag("reaction").isEmpty())
+            h.manager.cancelMessageNotification("0!abcd1234")
+            assertTrue(h.system.activeByTag("reaction").isEmpty())
         }
 
     @Test
     fun `a critical alert posts as an alarm that opens its conversation`() = runWithRenderScope { scope ->
-        createManager(scope).showAlertNotification("0!abcd1234", "Hawk Ridge", "Fire at camp")
+        val h = NotificationHarness(scope)
 
-        val posted = activeByTag("alert").single().notification
-        assertEquals(NotificationChannels.ALERTS, posted.channelId)
+        h.manager.showAlertNotification("0!abcd1234", "Hawk Ridge", "Fire at camp")
+
+        val posted = h.system.activeByTag("alert").values.single()
+        assertEquals(NotificationChannels.ALERTS, posted.channel.id)
         assertEquals(Notification.CATEGORY_ALARM, posted.category)
-        assertEquals("meshtastic://meshtastic/messages/0!abcd1234", tapTarget(posted))
+        assertEquals("meshtastic://meshtastic/messages/0!abcd1234", tapUri(posted))
     }
 
     @Test
     fun `a mesh invitation posts on its own channel and opens discovery`() = runWithRenderScope { scope ->
+        val h = NotificationHarness(scope)
         val offer =
             MeshBeaconOffer(fromNodeNum = 7, beacon = MeshBeacon.Builder().also { wb -> wb.message = "Join" }.build())
 
-        createManager(scope).showMeshBeaconNotification(offer)
+        h.manager.showMeshBeaconNotification(offer)
 
-        val posted = activeByTag("mesh_beacon").single()
-        assertEquals(7, posted.id)
-        assertEquals(NotificationChannels.MESH_BEACON, posted.notification.channelId)
-        assertEquals("meshtastic://meshtastic/discovery", tapTarget(posted.notification))
+        val posted = h.system.activeByTag("mesh_beacon")
+        assertEquals(setOf(7), posted.keys)
+        val spec = posted.getValue(7)
+        assertEquals(NotificationChannels.MESH_BEACON, spec.channel.id)
+        assertEquals("meshtastic://meshtastic/discovery", tapUri(spec))
     }
 
     @Test
     fun `a new node posts under its own tag and is cancelled by node number`() = runWithRenderScope { scope ->
-        val manager = createManager(scope)
+        val h = NotificationHarness(scope)
 
-        manager.showNewNodeSeenNotification(Node(num = 101), "New node seen: N101")
+        h.manager.showNewNodeSeenNotification(Node(num = 101), "New node seen: N101")
 
-        val posted = activeByTag("new_node").single()
-        assertEquals(101, posted.id)
-        assertEquals(NotificationChannels.NEW_NODES, posted.notification.channelId)
-        assertEquals("New node seen: N101", posted.notification.extras.getString(Notification.EXTRA_TITLE))
-        assertEquals("meshtastic://meshtastic/nodes/101", tapTarget(posted.notification))
+        val posted = h.system.activeByTag("new_node")
+        assertEquals(setOf(101), posted.keys)
+        val spec = posted.getValue(101)
+        assertEquals(NotificationChannels.NEW_NODES, spec.channel.id)
+        assertEquals("New node seen: N101", spec.title)
+        assertEquals("meshtastic://meshtastic/nodes/101", tapUri(spec))
 
-        manager.cancelNewNodeNotification(101)
-        assertTrue(activeByTag("new_node").isEmpty())
+        h.manager.cancelNewNodeNotification(101)
+        assertTrue(h.system.activeByTag("new_node").isEmpty())
     }
 
     @Test
     fun `low battery posts on the channel for whose battery it is`() = runWithRenderScope { scope ->
-        val manager = createManager(scope)
+        val h = NotificationHarness(scope)
 
-        manager.notifyLowBattery(Node(num = 1), isRemote = false)
-        manager.notifyLowBattery(Node(num = 2), isRemote = true)
+        h.manager.notifyLowBattery(Node(num = 1), isRemote = false)
+        h.manager.notifyLowBattery(Node(num = 2), isRemote = true)
 
-        val byNode = activeByTag("low_battery").associateBy { it.id }
-        assertEquals(NotificationChannels.LOW_BATTERY, byNode.getValue(1).notification.channelId)
-        assertEquals(NotificationChannels.LOW_BATTERY_REMOTE, byNode.getValue(2).notification.channelId)
-        assertEquals("meshtastic://meshtastic/nodes/2", tapTarget(byNode.getValue(2).notification))
+        val byNode = h.system.activeByTag("low_battery")
+        assertEquals(NotificationChannels.LOW_BATTERY, byNode.getValue(1).channel.id)
+        assertEquals(NotificationChannels.LOW_BATTERY_REMOTE, byNode.getValue(2).channel.id)
+        assertEquals("meshtastic://meshtastic/nodes/2", tapUri(byNode.getValue(2)))
         // Ongoing notifications never bridge to a watch.
-        assertEquals(0, byNode.getValue(1).notification.flags and Notification.FLAG_ONGOING_EVENT)
+        assertFalse(byNode.getValue(1).ongoing)
     }
 
     @Test
     fun `a dismissed warning stays dismissed for the rest of its episode`() = runWithRenderScope { scope ->
-        val manager = createManager(scope)
+        val h = NotificationHarness(scope)
         val node = Node(num = 3)
 
-        manager.notifyLowBattery(node, isRemote = false)
-        systemNotificationManager.cancel("low_battery", node.num)
-        manager.notifyLowBattery(node, isRemote = false)
+        h.manager.notifyLowBattery(node, isRemote = false)
+        h.system.dismiss("low_battery", node.num)
+        h.manager.notifyLowBattery(node, isRemote = false)
 
-        assertTrue(activeByTag("low_battery").isEmpty())
+        assertTrue(h.system.activeByTag("low_battery").isEmpty())
     }
 
     @Test
     fun `a low battery warns again once recovery ends its episode`() = runWithRenderScope { scope ->
-        val manager = createManager(scope)
+        val h = NotificationHarness(scope)
         val node = Node(num = 5)
 
-        manager.notifyLowBattery(node, isRemote = false)
-        systemNotificationManager.cancel("low_battery", node.num)
-        manager.cancelLowBatteryNotification(node.num)
-        manager.notifyLowBattery(node, isRemote = false)
+        h.manager.notifyLowBattery(node, isRemote = false)
+        h.system.dismiss("low_battery", node.num)
+        h.manager.cancelLowBatteryNotification(node.num)
+        h.manager.notifyLowBattery(node, isRemote = false)
 
-        assertEquals(listOf(node.num), activeByTag("low_battery").map { it.id })
+        assertEquals(listOf(node.num), h.system.activeByTag("low_battery").keys.toList())
     }
 
     @Test
     fun `a battery still low after a device switch warns again`() = runWithRenderScope { scope ->
-        val manager = createManager(scope)
+        val h = NotificationHarness(scope)
         val node = Node(num = 6)
 
-        manager.notifyLowBattery(node, isRemote = false)
-        manager.clearNotifications()
-        manager.notifyLowBattery(node, isRemote = false)
+        h.manager.notifyLowBattery(node, isRemote = false)
+        h.manager.clearNotifications()
+        h.manager.notifyLowBattery(node, isRemote = false)
 
-        assertEquals(listOf(node.num), activeByTag("low_battery").map { it.id })
+        assertEquals(listOf(node.num), h.system.activeByTag("low_battery").keys.toList())
     }
 
     @Test
     fun `a warning still building when the battery recovers is never posted`() = runWithRenderScope { scope ->
-        val manager = createManager(scope)
+        val h = NotificationHarness(scope)
         val node = Node(num = 4)
-        manager.beforeLowBatteryPost = { manager.cancelLowBatteryNotification(node.num) }
+        h.manager.beforeLowBatteryPost = { h.manager.cancelLowBatteryNotification(node.num) }
 
-        manager.notifyLowBattery(node, isRemote = false)
+        h.manager.notifyLowBattery(node, isRemote = false)
 
-        assertTrue(activeByTag("low_battery").isEmpty())
+        assertTrue(h.system.activeByTag("low_battery").isEmpty())
     }
 
     @Test
     fun `a warning still building across a device switch is never posted`() = runWithRenderScope { scope ->
-        val manager = createManager(scope)
-        manager.beforeLowBatteryPost = { manager.clearNotifications() }
+        val h = NotificationHarness(scope)
+        h.manager.beforeLowBatteryPost = { h.manager.clearNotifications() }
 
-        manager.notifyLowBattery(Node(num = 7), isRemote = false)
+        h.manager.notifyLowBattery(Node(num = 7), isRemote = false)
 
-        assertTrue(activeByTag("low_battery").isEmpty())
+        assertTrue(h.system.activeByTag("low_battery").isEmpty())
     }
 
     @Test
     fun `a first warning that fails to post lets the next low reading warn`() = runWithRenderScope { scope ->
-        val manager = createManager(scope)
+        val h = NotificationHarness(scope)
         val node = Node(num = 8)
-        manager.beforeLowBatteryPost = { error("post failed") }
-        val _ = runCatching { manager.notifyLowBattery(node, isRemote = false) }
+        h.manager.beforeLowBatteryPost = { error("post failed") }
+        val _ = runCatching { h.manager.notifyLowBattery(node, isRemote = false) }
 
-        manager.beforeLowBatteryPost = null
-        manager.notifyLowBattery(node, isRemote = false)
+        h.manager.beforeLowBatteryPost = null
+        h.manager.notifyLowBattery(node, isRemote = false)
 
-        assertEquals(listOf(node.num), activeByTag("low_battery").map { it.id })
+        assertEquals(listOf(node.num), h.system.activeByTag("low_battery").keys.toList())
     }
 
     @Test
     fun `radio notices post on their own channel and clear by identity`() = runWithRenderScope { scope ->
-        val manager = createManager(scope)
+        val h = NotificationHarness(scope)
         val notice = ClientNotification.Builder().also { wb -> wb.message = "Generic warning" }.build()
 
-        manager.showClientNotification(notice, "Radio notice", MeshNotification.Type.Warning)
+        h.manager.showClientNotification(notice, "Radio notice", MeshNotification.Type.Warning)
 
-        val posted = activeByTag("client").single()
-        assertEquals(notice.notificationId(), posted.id)
-        assertEquals(NotificationChannels.CLIENT, posted.notification.channelId)
-        assertEquals(0, posted.notification.flags and Notification.FLAG_ONLY_ALERT_ONCE)
+        val posted = h.system.activeByTag("client")
+        assertEquals(setOf(notice.notificationId()), posted.keys)
+        val spec = posted.getValue(notice.notificationId())
+        assertEquals(NotificationChannels.CLIENT, spec.channel.id)
+        assertFalse(spec.onlyAlertOnce)
 
-        manager.clearClientNotification(notice)
-        assertTrue(activeByTag("client").isEmpty())
+        h.manager.clearClientNotification(notice)
+        assertTrue(h.system.activeByTag("client").isEmpty())
     }
 
     @Test
     fun `repeated position advisories share one tray slot and alert once`() = runWithRenderScope { scope ->
-        val manager = createManager(scope)
+        val h = NotificationHarness(scope)
         val first = protectedPositionAdvisory(replyId = 123, time = 1_000)
         val second = protectedPositionAdvisory(replyId = 456, time = 2_000)
 
-        listOf(first, second).forEach { manager.showClientNotification(it, "Radio notice", MeshNotification.Type.Info) }
+        listOf(first, second).forEach {
+            h.manager.showClientNotification(it, "Radio notice", MeshNotification.Type.Info)
+        }
 
-        val posted = activeByTag("client").single()
-        assertTrue(posted.notification.flags and Notification.FLAG_ONLY_ALERT_ONCE != 0)
-        assertTrue(manager.suppressClientNotificationModal(first))
+        val posted = h.system.activeByTag("client").values.single()
+        assertTrue(posted.onlyAlertOnce)
+        assertTrue(h.manager.suppressClientNotificationModal(first))
     }
 
     @Test
     fun `only the exact position advisory skips the in-app modal`() = runWithRenderScope { scope ->
-        val manager = createManager(scope)
+        val manager = NotificationHarness(scope).manager
         val advisory = protectedPositionAdvisory(replyId = 123, time = 1_000)
         val nearMisses =
             listOf(
@@ -335,35 +297,35 @@ class MeshNotificationManagerImplRoutingTest {
 
     @Test
     fun `a firmware update opens in-app firmware updates whatever its destination`() = runWithRenderScope { scope ->
-        val accepted = createManager(scope).showFirmwareUpdateNotice(FirmwareUpdateDestination.MeshtasticFlasher)
+        val h = NotificationHarness(scope)
+
+        val accepted = h.manager.showFirmwareUpdateNotice(FirmwareUpdateDestination.MeshtasticFlasher)
 
         assertTrue(accepted)
-        val posted = activeByTag("firmware_update").single().notification
-        assertEquals(NotificationChannels.DEVICE_STATUS, posted.channelId)
-        assertEquals("meshtastic://meshtastic/firmware/update", tapTarget(posted))
+        val posted = h.system.activeByTag("firmware_update").values.single()
+        assertEquals(NotificationChannels.DEVICE_STATUS, posted.channel.id)
+        assertEquals("meshtastic://meshtastic/firmware/update", tapUri(posted))
     }
 
     @Test
     fun `a firmware update on a blocked channel reports that it was not shown`() = runWithRenderScope { scope ->
-        val manager = createManager(scope)
-        manager.ensureChannels()
-        systemNotificationManager.createNotificationChannel(
-            NotificationChannel(NotificationChannels.DEVICE_STATUS, "blocked", NotificationManager.IMPORTANCE_NONE),
-        )
+        val h = NotificationHarness(scope)
+        h.manager.ensureChannels()
+        h.system.block(NotificationChannels.DEVICE_STATUS)
 
-        assertFalse(manager.showFirmwareUpdateNotice(FirmwareUpdateDestination.AndroidUpdate))
-        assertTrue(activeByTag("firmware_update").isEmpty())
+        assertFalse(h.manager.showFirmwareUpdateNotice(FirmwareUpdateDestination.AndroidUpdate))
+        assertTrue(h.system.activeByTag("firmware_update").isEmpty())
     }
 
     @Test
     fun `the reconnect-blocked warning replaces itself and opens connections`() = runWithRenderScope { scope ->
-        val manager = createManager(scope)
+        val h = NotificationHarness(scope)
 
-        repeat(2) { manager.showReconnectBlockedNotification("Meshtastic can't reconnect", "Bluetooth is off") }
+        repeat(2) { h.manager.showReconnectBlockedNotification("Meshtastic can't reconnect", "Bluetooth is off") }
 
-        val posted = activeByTag("reconnect_blocked").single().notification
-        assertEquals(NotificationChannels.DEVICE_STATUS, posted.channelId)
-        assertEquals("meshtastic://meshtastic/connections", tapTarget(posted))
+        val posted = h.system.activeByTag("reconnect_blocked").values.single()
+        assertEquals(NotificationChannels.DEVICE_STATUS, posted.channel.id)
+        assertEquals("meshtastic://meshtastic/connections", tapUri(posted))
     }
 
     private suspend fun MeshNotificationManagerImpl.showFirmwareUpdateNotice(destination: FirmwareUpdateDestination) =
@@ -376,25 +338,7 @@ class MeshNotificationManagerImplRoutingTest {
             ),
         )
 
-    private fun createManager(scope: CoroutineScope) = MeshNotificationManagerImpl(
-        context = context,
-        packetRepository = lazy { error("Not used in this test") },
-        nodeRepository = lazy { error("Not used in this test") },
-        conversationShortcutPublisher = lazy { error("Not used in this test") },
-        radioConfigRepository = lazy { error("Not used in this test") },
-        radioOperationLock = RadioOperationLock(),
-        firmwareUpdateStatusRepository = FirmwareUpdateStatusRepository(),
-        liveUpdatePrefs = FakeLiveUpdatePrefs(),
-        meshPrefs = FakeMeshPrefs(),
-        localeUnitsProvider = FakeLocaleUnitsProvider(),
-        scope = scope.asServiceScope(),
-    )
-
-    private fun activeByTag(tag: String): List<StatusBarNotification> =
-        systemNotificationManager.activeNotifications.filter { it.tag == tag }
-
-    private fun tapTarget(notification: Notification): String? =
-        shadowOf(notification.contentIntent).savedIntent.data?.toString()
+    private fun tapUri(spec: NotificationSpec): String = (spec.tap as TapTarget.DeepLink).uri
 
     private fun protectedPositionAdvisory(replyId: Int, time: Int) = ClientNotification.Builder()
         .also { wb ->

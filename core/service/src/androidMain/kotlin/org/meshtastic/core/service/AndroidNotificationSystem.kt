@@ -50,7 +50,8 @@ import kotlin.time.DurationUnit
 @Suppress("TooManyFunctions")
 internal class AndroidNotificationSystem(private val context: Context) : NotificationSystem {
 
-    private val manager = checkNotNull(context.getSystemService<NotificationManager>()) { "NotificationManager not found" }
+    private val manager =
+        checkNotNull(context.getSystemService<NotificationManager>()) { "NotificationManager not found" }
 
     private val iconCache = ConcurrentHashMap<AvatarSpec, IconCompat>()
 
@@ -121,7 +122,9 @@ internal class AndroidNotificationSystem(private val context: Context) : Notific
         spec.showWhen?.let(builder::setShowWhen)
         spec.whenMillis?.let(builder::setWhen)
         if (spec.countdownChronometer) builder.setUsesChronometer(true).setChronometerCountDown(true)
-        if (spec.foregroundImmediate) builder.setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
+        if (spec.foregroundImmediate) {
+            builder.setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
+        }
         spec.progressBar?.let { builder.setProgress(it.max, it.value, false) }
         if (spec.requestPromotedOngoing) builder.setRequestPromotedOngoing(true)
         spec.shortCriticalText?.let(builder::setShortCriticalText)
@@ -229,7 +232,11 @@ internal class AndroidNotificationSystem(private val context: Context) : Notific
                             intent(spec.intent),
                             pendingFlags(spec.mutable),
                         )
-                    NotificationCompat.Action.Builder(android.R.drawable.ic_menu_close_clear_cancel, spec.label, pending)
+                    NotificationCompat.Action.Builder(
+                        android.R.drawable.ic_menu_close_clear_cancel,
+                        spec.label,
+                        pending,
+                    )
                 }
 
                 else -> {
@@ -309,45 +316,49 @@ internal object ComposeNotificationText : NotificationText {
     override fun relativeTime(epochMillis: Long): String = DateFormatter.formatRelativeTime(epochMillis)
 }
 
-private fun NotificationChannelSpec.toChannel(context: Context, name: String, description: String): NotificationChannel =
-    NotificationChannel(id, name, importance).also { channel ->
-        channel.description = description
-        channel.group = group.id
-        channel.lightColor = NOTIFICATION_COLOR
-        channel.lockscreenVisibility = Notification.VISIBILITY_PUBLIC
-        channel.setShowBadge(true)
-        when (this) {
-            NotificationChannelSpec.Service -> {
-                channel.lockscreenVisibility = Notification.VISIBILITY_PRIVATE
-                channel.setShowBadge(false)
-            }
-
-            NotificationChannelSpec.Alerts -> {
-                channel.enableLights(true)
-                channel.enableVibration(true)
-                val alertSound = "$SCHEME_ANDROID_RESOURCE://${context.packageName}/${raw.meshtastic_alert}".toUri()
-                channel.setSound(alertSound, soundAttributes(AudioAttributes.USAGE_ALARM))
-            }
-
-            NotificationChannelSpec.LowBatteryRemote -> {
-                channel.enableVibration(true)
-                channel.setSound(defaultSound(), soundAttributes(AudioAttributes.USAGE_NOTIFICATION))
-            }
-
-            NotificationChannelSpec.DirectMessages,
-            NotificationChannelSpec.Broadcasts,
-            NotificationChannelSpec.Waypoints,
-            NotificationChannelSpec.Reactions,
-            NotificationChannelSpec.NewNodes,
-            NotificationChannelSpec.LowBattery,
-            NotificationChannelSpec.DeviceStatus,
-            -> channel.setSound(defaultSound(), soundAttributes(AudioAttributes.USAGE_NOTIFICATION))
-
-            NotificationChannelSpec.MeshBeacon,
-            NotificationChannelSpec.Client,
-            -> Unit
+private fun NotificationChannelSpec.toChannel(
+    context: Context,
+    name: String,
+    description: String,
+): NotificationChannel = NotificationChannel(id, name, importance).also { channel ->
+    channel.description = description
+    channel.group = group.id
+    channel.lightColor = NOTIFICATION_COLOR
+    channel.lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+    channel.setShowBadge(true)
+    when (this) {
+        NotificationChannelSpec.Service -> {
+            channel.lockscreenVisibility = Notification.VISIBILITY_PRIVATE
+            channel.setShowBadge(false)
         }
+
+        NotificationChannelSpec.Alerts -> {
+            channel.enableLights(true)
+            channel.enableVibration(true)
+            val alertSound = "$SCHEME_ANDROID_RESOURCE://${context.packageName}/${raw.meshtastic_alert}".toUri()
+            channel.setSound(alertSound, soundAttributes(AudioAttributes.USAGE_ALARM))
+        }
+
+        NotificationChannelSpec.LowBatteryRemote -> {
+            channel.enableVibration(true)
+            channel.setSound(defaultSound(), soundAttributes(AudioAttributes.USAGE_NOTIFICATION))
+        }
+
+        NotificationChannelSpec.DirectMessages,
+        NotificationChannelSpec.Broadcasts,
+        NotificationChannelSpec.Waypoints,
+        NotificationChannelSpec.Reactions,
+        NotificationChannelSpec.NewNodes,
+        NotificationChannelSpec.LowBattery,
+        NotificationChannelSpec.DeviceStatus,
+        ->
+            channel.setSound(defaultSound(), soundAttributes(AudioAttributes.USAGE_NOTIFICATION))
+
+        NotificationChannelSpec.MeshBeacon,
+        NotificationChannelSpec.Client,
+        -> Unit
     }
+}
 
 private fun defaultSound(): Uri? = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
 
@@ -356,10 +367,7 @@ private fun soundAttributes(usage: Int): AudioAttributes =
 
 internal fun AvatarSpec.createIcon(): IconCompat = when (kind) {
     AvatarKind.Label -> PersonIconFactory.createLabel(label, background, foreground, rounded = false)
-
     AvatarKind.ChannelBadge -> PersonIconFactory.createLabel(label, background, foreground, rounded = true)
-
     AvatarKind.Initial -> PersonIconFactory.create(label, background, foreground)
-
     AvatarKind.Adaptive -> PersonIconFactory.createAdaptive(label, background, foreground)
 }

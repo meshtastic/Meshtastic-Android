@@ -26,7 +26,9 @@ import kotlin.time.DurationUnit
 internal sealed interface TapTarget {
     data object OpenApp : TapTarget
 
-    /** [uri] is opened in the main activity, whose router builds the back stack; [requestCode] only has to be stable. */
+    /**
+     * [uri] is opened in the main activity, whose router builds the back stack; [requestCode] only has to be stable.
+     */
     data class DeepLink(val uri: String, val requestCode: Int) : TapTarget
 }
 

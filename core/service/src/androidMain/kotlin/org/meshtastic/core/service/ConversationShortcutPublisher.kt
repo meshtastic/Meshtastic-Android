@@ -215,7 +215,8 @@ internal constructor(
         val channelName = channel.name
         // A black rounded-square badge with the channel number visually separates channels from the node-colored DM
         // pills.
-        val person = PersonSpec(name = channelName, key = "channel-${channel.index}", avatar = channelIcon(channel.index))
+        val person =
+            PersonSpec(name = channelName, key = "channel-${channel.index}", avatar = channelIcon(channel.index))
         return ShortcutSpec(id = channel.contactKey, label = channelName, rank = rank, person = person)
     }
 

@@ -678,7 +678,6 @@ internal constructor(
         showGroupSummary()
     }
 
-
     private suspend fun showGroupSummary(justCancelledId: Int? = null) {
         // Exclude the summary itself by its group-summary flag rather than by id, so a conversation whose
         // contactKey.hashCode() happens to equal SUMMARY_ID is still counted as an active conversation.
@@ -907,7 +906,6 @@ internal constructor(
         system.cancel(TAG_LOW_BATTERY, nodeNum)
     }
 
-
     // endregion
 
     // region Notification Creation
@@ -1003,9 +1001,7 @@ internal constructor(
         }
         val chip =
             battery?.takeIf { it <= MAX_BATTERY_LEVEL }?.let { MetricFormatter.percent(it) }
-                ?: heardSecondsAgo
-                    ?.takeIf { it >= SECONDS_PER_MINUTE }
-                    ?.let { strings.duration(it, largestUnit(it)) }
+                ?: heardSecondsAgo?.takeIf { it >= SECONDS_PER_MINUTE }?.let { strings.duration(it, largestUnit(it)) }
         return createLiveUpdateNotification(
             title =
             node.effectiveLongName
@@ -1279,7 +1275,8 @@ internal constructor(
         deepLinkUri = NotificationDeepLinks.uri(NotificationDeepLinks.conversation(contactKey)),
         requestCode = contactKey.hashCode(),
         activityClass = BUBBLE_ACTIVITY_CLASS,
-        // The platform adds FLAG_ACTIVITY_NEW_DOCUMENT and FLAG_ACTIVITY_MULTIPLE_TASK for a bubble itself, which it
+        // The platform adds FLAG_ACTIVITY_NEW_DOCUMENT and FLAG_ACTIVITY_MULTIPLE_TASK for a bubble itself, which
+        // it
         // can do only on a mutable PendingIntent: the documented exception to preferring FLAG_IMMUTABLE.
         mutable = true,
         desiredHeightDp = BUBBLE_DESIRED_HEIGHT_DP,
@@ -1341,7 +1338,6 @@ internal constructor(
 
     // endregion
 
-
     // region Extension Functions (Localized)
 
     private suspend fun LocalStats.formatToStringSuspend(batteryLevel: Int? = null): String {
@@ -1395,8 +1391,7 @@ internal constructor(
 
         if (diagnosticParts.isNotEmpty()) {
             parts.add(
-                BULLET +
-                    strings.string(Res.string.local_stats_diagnostics_prefix, diagnosticParts.joinToString(" | ")),
+                BULLET + strings.string(Res.string.local_stats_diagnostics_prefix, diagnosticParts.joinToString(" | ")),
             )
         }
 
