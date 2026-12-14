@@ -32,9 +32,9 @@ import org.meshtastic.core.resources.UiText
 import org.meshtastic.core.resources.request_failed_from
 import org.meshtastic.core.resources.request_metadata
 import org.meshtastic.core.resources.user_info
-import org.meshtastic.core.testing.FakePlatformAnalytics
-import org.meshtastic.core.testing.FakeRadioController
-import org.meshtastic.core.testing.FakeRadioController.NodeRequestCall
+import org.meshtastic.core.testing.platform.FakePlatformAnalytics
+import org.meshtastic.core.testing.radio.FakeRadioController
+import org.meshtastic.core.testing.radio.FakeRadioController.NodeRequestCall
 import org.meshtastic.proto.Routing
 import kotlin.test.Test
 import kotlin.test.assertEquals

@@ -31,7 +31,7 @@ import kotlinx.coroutines.withTimeout
 import org.meshtastic.core.database.MeshtasticDatabase.Companion.configureCommon
 import org.meshtastic.core.database.entity.MeshLog
 import org.meshtastic.core.database.entity.NodeEntity
-import org.meshtastic.core.testing.runRealTimeTest
+import org.meshtastic.core.testing.support.runRealTimeTest
 import org.meshtastic.proto.User
 import java.nio.file.Files
 import java.util.concurrent.atomic.AtomicInteger

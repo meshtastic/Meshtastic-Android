@@ -28,11 +28,11 @@ import org.meshtastic.core.ble.BleConnection
 import org.meshtastic.core.ble.BleConnectionFactory
 import org.meshtastic.core.ble.BleService
 import org.meshtastic.core.ble.BleWriteType
-import org.meshtastic.core.testing.CapturingLogWriter
-import org.meshtastic.core.testing.FakeBleConnection
-import org.meshtastic.core.testing.FakeBleConnectionFactory
-import org.meshtastic.core.testing.FakeBleDevice
-import org.meshtastic.core.testing.FakeBleScanner
+import org.meshtastic.core.testing.ble.FakeBleConnection
+import org.meshtastic.core.testing.ble.FakeBleConnectionFactory
+import org.meshtastic.core.testing.ble.FakeBleDevice
+import org.meshtastic.core.testing.ble.FakeBleScanner
+import org.meshtastic.core.testing.support.CapturingLogWriter
 import org.meshtastic.feature.wifiprovision.NymeaBleConstants.COMMANDER_RESPONSE_UUID
 import org.meshtastic.feature.wifiprovision.NymeaBleConstants.NO_RESPONSE_CODE
 import org.meshtastic.feature.wifiprovision.NymeaBleConstants.WIRELESS_COMMANDER_UUID

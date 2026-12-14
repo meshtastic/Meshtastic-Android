@@ -32,7 +32,6 @@ import okio.ByteString.Companion.toByteString
 import org.meshtastic.core.common.util.crc32
 import org.meshtastic.proto.AdminMessage
 import org.meshtastic.proto.Data
-import org.meshtastic.proto.FromRadio
 import org.meshtastic.proto.HardwareModel
 import org.meshtastic.proto.MeshPacket
 import org.meshtastic.proto.PortNum
@@ -55,30 +54,6 @@ import kotlin.test.assertTrue
  * node list, no messages and an empty map.
  */
 class MockRadioTransportTest {
-
-    private class RecordingCallback : VirtualRadioRecorder {
-        var connects = 0
-        val received = mutableListOf<FromRadio>()
-
-        override fun onConnect() {
-            connects++
-        }
-
-        override fun handleFromRadio(bytes: ByteArray) {
-            received.add(FromRadio.ADAPTER.decode(bytes))
-        }
-
-        val nodeInfos
-            get() = received.mapNotNull { it.node_info }
-
-        val completions
-            get() = received.mapNotNull { it.config_complete_id }
-
-        val packets
-            get() = received.mapNotNull { it.packet }
-
-        fun packetsOn(portNum: PortNum) = packets.filter { it.decoded?.portnum == portNum }
-    }
 
     /**
      * The transport must not share the test's own scope: its live-telemetry loop never completes, so `runTest` would

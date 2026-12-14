@@ -20,8 +20,8 @@ import com.squareup.wire.Message
 import com.squareup.wire.ProtoAdapter
 import com.squareup.wire.WireField
 import kotlinx.coroutines.test.runTest
-import org.meshtastic.core.testing.FakeRadioConfigRepository
-import org.meshtastic.core.testing.FakeRadioController
+import org.meshtastic.core.testing.radio.FakeRadioConfigRepository
+import org.meshtastic.core.testing.radio.FakeRadioController
 import org.meshtastic.proto.DeviceProfile
 import org.meshtastic.proto.LocalModuleConfig
 import org.meshtastic.proto.ModuleConfig

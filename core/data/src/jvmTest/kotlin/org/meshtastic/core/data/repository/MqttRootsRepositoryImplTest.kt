@@ -23,8 +23,8 @@ import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.model.MqttRootsEntry
 import org.meshtastic.core.model.MqttRootsResponse
 import org.meshtastic.core.network.MqttRootsRemoteDataSource
-import org.meshtastic.core.testing.FakeDatabaseProvider
-import org.meshtastic.core.testing.runRealTimeTest
+import org.meshtastic.core.testing.database.FakeDatabaseProvider
+import org.meshtastic.core.testing.support.runRealTimeTest
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test

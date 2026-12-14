@@ -22,7 +22,7 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import org.meshtastic.core.model.MqttProbeStatus
 import org.meshtastic.core.repository.AdminController
-import org.meshtastic.core.testing.FakeMqttManager
+import org.meshtastic.core.testing.mqtt.FakeMqttManager
 import org.meshtastic.proto.LocalModuleConfig
 import org.meshtastic.proto.ModuleConfig
 import kotlin.test.Test

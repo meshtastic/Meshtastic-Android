@@ -23,7 +23,7 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import org.meshtastic.core.di.CoroutineDispatchers
-import org.meshtastic.core.testing.FakeMapTileProviderPrefs
+import org.meshtastic.core.testing.prefs.FakeMapTileProviderPrefs
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

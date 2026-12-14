@@ -19,11 +19,11 @@ package org.meshtastic.core.takserver
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.meshtastic.core.di.CoroutineDispatchers
-import org.meshtastic.core.testing.FakeNodeRepository
-import org.meshtastic.core.testing.FakePacketHandler
-import org.meshtastic.core.testing.FakeServiceRepository
-import org.meshtastic.core.testing.FakeTakPrefs
-import org.meshtastic.core.testing.TestDataFactory
+import org.meshtastic.core.testing.node.FakeNodeRepository
+import org.meshtastic.core.testing.packet.FakePacketHandler
+import org.meshtastic.core.testing.prefs.FakeTakPrefs
+import org.meshtastic.core.testing.radio.FakeServiceRepository
+import org.meshtastic.core.testing.support.TestDataFactory
 import org.meshtastic.proto.PortNum
 import kotlin.test.Test
 import kotlin.test.assertEquals

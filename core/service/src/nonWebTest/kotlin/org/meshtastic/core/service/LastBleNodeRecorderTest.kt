@@ -27,9 +27,9 @@ import org.meshtastic.core.datastore.model.PendingFirmwareRecovery
 import org.meshtastic.core.model.MyNodeInfo
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.repository.ConnectionIdentity
-import org.meshtastic.core.testing.FakeNodeManager
-import org.meshtastic.core.testing.FakeNodeRepository
-import org.meshtastic.core.testing.FakeServiceRepository
+import org.meshtastic.core.testing.node.FakeNodeManager
+import org.meshtastic.core.testing.node.FakeNodeRepository
+import org.meshtastic.core.testing.radio.FakeServiceRepository
 import org.meshtastic.proto.HardwareModel
 import org.meshtastic.proto.User
 import org.meshtastic.sdk.ConnectionState

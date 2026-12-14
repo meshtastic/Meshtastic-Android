@@ -20,7 +20,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.NodeSortOption
-import org.meshtastic.core.testing.FakeNodeRepository
+import org.meshtastic.core.testing.node.FakeNodeRepository
 import org.meshtastic.feature.node.list.NodeFilterState
 
 /** Answers every filter and sort with [nodes], and records each ask in [requests]. */

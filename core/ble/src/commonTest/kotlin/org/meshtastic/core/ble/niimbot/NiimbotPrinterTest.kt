@@ -20,10 +20,10 @@ import kotlinx.coroutines.test.runTest
 import org.meshtastic.core.ble.BleCharacteristicInfo
 import org.meshtastic.core.ble.BleServiceInfo
 import org.meshtastic.core.ble.BleWriteType
-import org.meshtastic.core.testing.FakeBleConnection
-import org.meshtastic.core.testing.FakeBleConnectionFactory
-import org.meshtastic.core.testing.FakeBleDevice
-import org.meshtastic.core.testing.FakeBleScanner
+import org.meshtastic.core.testing.ble.FakeBleConnection
+import org.meshtastic.core.testing.ble.FakeBleConnectionFactory
+import org.meshtastic.core.testing.ble.FakeBleDevice
+import org.meshtastic.core.testing.ble.FakeBleScanner
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith

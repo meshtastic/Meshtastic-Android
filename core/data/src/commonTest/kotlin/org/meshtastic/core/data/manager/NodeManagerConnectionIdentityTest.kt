@@ -23,9 +23,9 @@ import kotlinx.coroutines.test.runTest
 import org.meshtastic.core.common.di.asServiceScope
 import org.meshtastic.core.model.MyNodeInfo
 import org.meshtastic.core.repository.ConnectionIdentity
-import org.meshtastic.core.testing.FakeMeshNotificationManager
-import org.meshtastic.core.testing.FakeNodeRepository
-import org.meshtastic.core.testing.FakeRadioInterfaceService
+import org.meshtastic.core.testing.node.FakeNodeRepository
+import org.meshtastic.core.testing.platform.FakeMeshNotificationManager
+import org.meshtastic.core.testing.radio.FakeRadioInterfaceService
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals

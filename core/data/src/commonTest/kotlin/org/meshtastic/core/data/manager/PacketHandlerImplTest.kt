@@ -34,11 +34,11 @@ import org.meshtastic.core.repository.PersistedPacketId
 import org.meshtastic.core.repository.RadioInterfaceService
 import org.meshtastic.core.repository.RadioRequestRejectedException
 import org.meshtastic.core.repository.RadioSessionContext
-import org.meshtastic.core.testing.FakeDatabaseProvider
-import org.meshtastic.core.testing.FakeNodeManager
-import org.meshtastic.core.testing.FakePacketRepository
-import org.meshtastic.core.testing.FakeRadioInterfaceService
-import org.meshtastic.core.testing.FakeServiceRepository
+import org.meshtastic.core.testing.database.FakeDatabaseProvider
+import org.meshtastic.core.testing.node.FakeNodeManager
+import org.meshtastic.core.testing.packet.FakePacketRepository
+import org.meshtastic.core.testing.radio.FakeRadioInterfaceService
+import org.meshtastic.core.testing.radio.FakeServiceRepository
 import org.meshtastic.proto.Data
 import org.meshtastic.proto.FromRadio
 import org.meshtastic.proto.MeshPacket

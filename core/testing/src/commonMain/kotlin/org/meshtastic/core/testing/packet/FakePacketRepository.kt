@@ -1,0 +1,783 @@
+/*
+ * Copyright (c) 2026 Meshtastic LLC
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+package org.meshtastic.core.testing.packet
+
+import androidx.paging.PagingData
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
+import org.meshtastic.core.common.util.nowMillis
+import org.meshtastic.core.database.dao.shouldApplyOutgoingQueueStatus
+import org.meshtastic.core.model.ContactKey
+import org.meshtastic.core.model.ContactSettings
+import org.meshtastic.core.model.DataPacket
+import org.meshtastic.core.model.Message
+import org.meshtastic.core.model.MessageStatus
+import org.meshtastic.core.model.Node
+import org.meshtastic.core.model.NodeAddress
+import org.meshtastic.core.model.Reaction
+import org.meshtastic.core.model.util.getShortDateTime
+import org.meshtastic.core.repository.PacketRepository
+import org.meshtastic.core.repository.PersistedPacket
+import org.meshtastic.core.repository.PersistedPacketId
+import org.meshtastic.core.repository.PersistedReaction
+import org.meshtastic.core.repository.PersistedReactionId
+import org.meshtastic.core.testing.support.BaseFake
+import org.meshtastic.proto.MeshPacket
+import org.meshtastic.proto.PortNum
+
+/**
+ * In-memory [PacketRepository] for tests: reads reflect writes, and the calls the production code makes are recorded.
+ *
+ * Queries follow `PacketDao`: one node database (the `myNodeNum` scoping is not modeled), text conversations are
+ * `port_num = 1` rows, and the outgoing-status atomics resolve a row by packet ID plus sender and destination. Not
+ * modeled: Store-and-Forward status updates (recorded in [sfppStatusUpdates] and [sfppHashStatusUpdates] only), paging
+ * (a single page) and full-text search ranking (a case-insensitive substring match).
+ */
+@Suppress("TooManyFunctions", "LongParameterList")
+class FakePacketRepository :
+    BaseFake(),
+    PacketRepository {
+
+    /** One persisted packet row. */
+    data class StoredPacket(
+        val id: PersistedPacketId,
+        val contactKey: String,
+        val packet: DataPacket,
+        val receivedTime: Long,
+        val read: Boolean,
+        val filtered: Boolean,
+        val routingError: Int = -1,
+        val translatedText: String? = null,
+        val showTranslated: Boolean = false,
+    ) {
+        val persisted: PersistedPacket
+            get() = PersistedPacket(id, packet.copy().also { it.errorMessage = packet.errorMessage })
+    }
+
+    private data class StoredReaction(val myNodeNum: Int, val reaction: Reaction) {
+        val id: PersistedReactionId
+            get() = PersistedReactionId(myNodeNum, reaction.replyId, reaction.user.id, reaction.emoji)
+    }
+
+    private val rows = mutableStateFlow<List<StoredPacket>>(emptyList())
+    private val reactions = mutableStateFlow<List<StoredReaction>>(emptyList())
+    private val settings = mutableStateFlow<Map<String, ContactSettings>>(emptyMap())
+    private var nextUuid = 1L
+
+    /** Every packet row, oldest insert first. */
+    val storedPackets: List<StoredPacket>
+        get() = rows.value
+
+    /** Every [savePacket] and [insert], in call order. */
+    val savedPackets = mutableListOf<StoredPacket>()
+
+    /** Thrown by [savePacket] before anything is stored, when set. */
+    var savePacketFailure: Throwable? = null
+
+    /** Every [claimQueuedPacket] id, in call order. */
+    val claimQueuedPacketCalls = mutableListOf<PersistedPacketId>()
+
+    /** Every [rollbackEnroutePacket] id, in call order. */
+    val rollbackEnroutePacketCalls = mutableListOf<PersistedPacketId>()
+
+    /** Every [timeOutEnroutePacket] id with its routing error, in call order. */
+    val timeOutEnroutePacketCalls = mutableListOf<Pair<PersistedPacketId, Int>>()
+
+    /** Every [applyOutgoingQueueStatus] packet with its status, in call order. */
+    val applyOutgoingQueueStatusCalls = mutableListOf<Pair<MeshPacket, MessageStatus>>()
+
+    /** One [updateSFPPStatus] call. */
+    data class SfppStatusUpdate(
+        val packetId: Int,
+        val from: Int,
+        val to: Int,
+        val hash: List<Byte>,
+        val status: MessageStatus,
+        val rxTime: Long,
+        val myNodeNum: Int?,
+    )
+
+    /** One [updateSFPPStatusByHash] call. */
+    data class SfppHashStatusUpdate(val hash: List<Byte>, val status: MessageStatus, val rxTime: Long)
+
+    /** Every [updateSFPPStatus] call, in order. */
+    val sfppStatusUpdates = mutableListOf<SfppStatusUpdate>()
+
+    /** Every [updateSFPPStatusByHash] call, in order. */
+    val sfppHashStatusUpdates = mutableListOf<SfppHashStatusUpdate>()
+
+    /** Every [setDraft] call as the contact key and draft, in call order. */
+    val draftWrites: List<Pair<String, String>>
+        get() = draftWriteLog.value
+
+    private val draftWriteLog = mutableStateFlow(emptyList<Pair<String, String>>())
+
+    /** Every [updateLastReadMessage] call as the contact, message uuid and timestamp, in call order. */
+    val lastReadUpdates: List<Triple<String, Long, Long>>
+        get() = lastReadLog.value
+
+    private val lastReadLog = mutableStateFlow(emptyList<Triple<String, Long, Long>>())
+
+    /** Every [setMessageTranslation] call as the uuid and translated text, in call order. */
+    val translationWrites = mutableListOf<Pair<Long, String>>()
+
+    /** Every [setShowTranslated] call as the uuid and flag, in call order. */
+    val showTranslatedWrites = mutableListOf<Pair<Long, Boolean>>()
+
+    /** Every [deleteMessages] uuid list, in call order. */
+    val deleteMessagesCalls: List<List<Long>>
+        get() = deleteLog.value
+
+    private val deleteLog = mutableStateFlow(emptyList<List<Long>>())
+
+    /** Every [clearUnreadCount] call as the contact and timestamp, in call order. */
+    val clearUnreadCountCalls: List<Pair<String, Long>>
+        get() = clearUnreadLog.value
+
+    private val clearUnreadLog = mutableStateFlow(emptyList<Pair<String, Long>>())
+
+    /** Every [clearUnreadCount] contact, in call order. */
+    val clearedUnreadContacts = mutableListOf<String>()
+
+    private val pinWritesState = mutableStateFlow<List<Boolean>>(emptyList())
+
+    /** Every [setPinned] call as its pinned flag, in call order; a thread-safe snapshot. */
+    val pinWrites: List<Boolean>
+        get() = pinWritesState.value
+
+    /** Every [markContactUnread] contact, in call order. */
+    val markedUnreadContacts = mutableListOf<String>()
+
+    init {
+        registerResetAction {
+            nextUuid = 1L
+            savedPackets.clear()
+            savePacketFailure = null
+            claimQueuedPacketCalls.clear()
+            rollbackEnroutePacketCalls.clear()
+            timeOutEnroutePacketCalls.clear()
+            applyOutgoingQueueStatusCalls.clear()
+            sfppStatusUpdates.clear()
+            sfppHashStatusUpdates.clear()
+            clearedUnreadContacts.clear()
+            translationWrites.clear()
+            draftWriteLog.value = emptyList()
+            lastReadLog.value = emptyList()
+            showTranslatedWrites.clear()
+            deleteLog.value = emptyList()
+            clearUnreadLog.value = emptyList()
+            markedUnreadContacts.clear()
+            reactions.value = emptyList()
+            filteredBySenderUpdates.clear()
+            insertedReactions.clear()
+            updatedPackets.clear()
+            findPacketsWithIdCalls.clear()
+            findReactionsWithIdCalls.clear()
+            updatedReactions.clear()
+            waypointsOverride = null
+            settings.value = emptyMap()
+        }
+    }
+
+    /** Forgets the recorded [setDraft] calls. */
+    fun clearDraftWrites() {
+        draftWriteLog.value = emptyList()
+    }
+
+    /** Seeds a row under a chosen [id], so a test can name the identity a production call must carry. */
+    fun seedPacket(
+        id: PersistedPacketId,
+        contactKey: String,
+        packet: DataPacket,
+        receivedTime: Long = packet.time,
+        read: Boolean = true,
+        filtered: Boolean = false,
+    ) {
+        nextUuid = maxOf(nextUuid, id.uuid + 1)
+        rows.update { it + StoredPacket(id, contactKey, packet.copy(), receivedTime, read, filtered) }
+    }
+
+    /** Seeds several rows in one update, so a collector sees them arrive together. */
+    fun seedPackets(packets: List<Triple<PersistedPacketId, String, DataPacket>>) {
+        packets.forEach { (id, _, _) -> nextUuid = maxOf(nextUuid, id.uuid + 1) }
+        rows.update { current ->
+            current +
+                packets.map { (id, key, packet) -> StoredPacket(id, key, packet.copy(), packet.time, true, false) }
+        }
+    }
+
+    /** Seeds a reaction row. */
+    fun seedReaction(reaction: Reaction, myNodeNum: Int = 0) {
+        reactions.update { it + StoredReaction(myNodeNum, reaction) }
+    }
+
+    /** Seeds the settings row for a conversation. */
+    fun seedContactSettings(contactSettings: ContactSettings) {
+        settings.update { it + (contactSettings.contactKey to contactSettings) }
+    }
+
+    private fun textRows() = rows.value.filter { it.packet.dataType == TEXT_PORT }
+
+    private fun unreadRows(contact: String) = textRows().filter { it.contactKey == contact && !it.read && !it.filtered }
+
+    private fun updateRow(id: PersistedPacketId, transform: (StoredPacket) -> StoredPacket) {
+        rows.update { list -> list.map { if (it.id == id) transform(it) else it } }
+    }
+
+    private fun updateRowsWithId(packet: DataPacket, transform: (StoredPacket) -> StoredPacket) {
+        rows.update { list ->
+            list.map { row ->
+                if (row.packet.matchesKey(packet)) transform(row) else row
+            }
+        }
+    }
+
+    private fun updateFirstRowWithKey(packet: DataPacket, transform: (StoredPacket) -> StoredPacket) {
+        rows.update { list ->
+            val index = list.indexOfFirst { it.packet.matchesKey(packet) }
+            if (index < 0) list else list.toMutableList().also { it[index] = transform(it[index]) }
+        }
+    }
+
+    private fun DataPacket.matchesKey(other: DataPacket) = id == other.id && from == other.from && to == other.to
+
+    private fun outgoingCandidates(packet: MeshPacket): List<StoredPacket> {
+        val portNum = packet.decoded?.portnum?.value
+        return rows.value.filter {
+            it.packet.id == packet.id &&
+                it.packet.from.matchesNodeNum(packet.from, packet.from) &&
+                it.packet.to.matchesNodeNum(packet.to, packet.from) &&
+                (portNum == null || it.packet.dataType == portNum)
+        }
+    }
+
+    private fun String?.matchesNodeNum(nodeNum: Int, localNodeNum: Int): Boolean =
+        when (val address = NodeAddress.fromString(this)) {
+            NodeAddress.Broadcast -> nodeNum == NodeAddress.NODENUM_BROADCAST
+            NodeAddress.Local -> nodeNum == localNodeNum
+            is NodeAddress.ByNum -> address.num == nodeNum
+            is NodeAddress.ById -> false
+        }
+
+    private fun StoredPacket.toMessage(getNode: (String?) -> Node): Message {
+        val node = getNode(packet.from)
+        val fromLocal = node.user.id == NodeAddress.ID_LOCAL || (id.myNodeNum != 0 && node.num == id.myNodeNum)
+        return toMessage(node, fromLocal)
+    }
+
+    private fun StoredPacket.toMessage(node: Node, fromLocal: Boolean) = Message(
+        uuid = id.uuid,
+        receivedTime = receivedTime,
+        node = node,
+        text = packet.text.orEmpty(),
+        fromLocal = fromLocal,
+        time = getShortDateTime(packet.time.takeIf { it > 0 } ?: receivedTime),
+        meshTime = packet.time,
+        read = read,
+        status = packet.status,
+        routingError = routingError,
+        packetId = packet.id,
+        emojis = reactions.value.filter { it.reaction.replyId == packet.id }.map { it.reaction },
+        snr = packet.snr,
+        rssi = packet.rssi,
+        hopsAway = packet.hopsAway,
+        replyId = packet.replyId,
+        viaMqtt = packet.viaMqtt,
+        relayNode = packet.relayNode,
+        relays = packet.relays,
+        filtered = filtered,
+        transportMechanism = packet.transportMechanism,
+        xeddsaSigned = packet.xeddsaSigned,
+        channelKeyEncrypted =
+        !fromLocal &&
+            ContactKey(contactKey).channelOrNull == NodeAddress.PKC_CHANNEL_INDEX &&
+            packet.channel != NodeAddress.PKC_CHANNEL_INDEX,
+        ackProofStatus = packet.ackProofStatus,
+        translatedText = translatedText,
+        showTranslated = showTranslated,
+    )
+
+    override fun getWaypoints(): Flow<List<DataPacket>> = waypointsOverride
+        ?: rows.map { list ->
+            list.filter { it.packet.dataType == PortNum.WAYPOINT_APP.value }.map { it.packet.copy() }
+        }
+
+    override fun getContacts(): Flow<Map<String, DataPacket>> = rows.map { latestPerContact().toMap() }
+
+    private fun latestPerContact(): List<Pair<String, DataPacket>> = textRows()
+        .filterNot { it.filtered }
+        .sortedByDescending { it.receivedTime }
+        .distinctBy { it.contactKey }
+        .map { it.contactKey to it.packet.copy() }
+
+    override fun getContactsPaged(): Flow<PagingData<Pair<String, DataPacket>>> = rows.map {
+        PagingData.from(latestPerContact())
+    }
+
+    override suspend fun getMessageCount(contact: String): Int = textRows().count { it.contactKey == contact }
+
+    override suspend fun getUnreadCount(contact: String): Int = unreadRows(contact).size
+
+    override fun getUnreadCountFlow(contact: String): Flow<Int> = rows.map { unreadRows(contact).size }
+
+    override fun getFirstUnreadMessageUuid(contact: String): Flow<Long?> = rows.map { _ ->
+        unreadRows(contact).minByOrNull { it.receivedTime }?.id?.uuid
+    }
+
+    override fun hasUnreadMessages(contact: String): Flow<Boolean> = rows.map { unreadRows(contact).isNotEmpty() }
+
+    override fun getUnreadCountTotal(): Flow<Int> = rows.map { textRows().count { row -> !row.read && !row.filtered } }
+
+    override suspend fun clearUnreadCount(contact: String, timestamp: Long) {
+        clearUnreadLog.update { it + (contact to timestamp) }
+        clearedUnreadContacts += contact
+        rows.update { list ->
+            list.map {
+                val unread = it.packet.dataType == TEXT_PORT && it.contactKey == contact && !it.read && !it.filtered
+                if (unread && it.receivedTime <= timestamp) it.copy(read = true) else it
+            }
+        }
+    }
+
+    override suspend fun clearAllUnreadCounts() {
+        rows.update { list ->
+            list.map { if (it.packet.dataType == TEXT_PORT && !it.filtered) it.copy(read = true) else it }
+        }
+    }
+
+    override suspend fun updateLastReadMessage(contact: String, messageUuid: Long, lastReadTimestamp: Long) {
+        lastReadLog.update { it + Triple(contact, messageUuid, lastReadTimestamp) }
+        val current = settings.value[contact]
+        val newer = current?.lastReadMessageTimestamp.let { it == null || it < lastReadTimestamp }
+        if (newer) {
+            updateSettings(contact) {
+                it.copy(lastReadMessageUuid = messageUuid, lastReadMessageTimestamp = lastReadTimestamp)
+            }
+        }
+    }
+
+    override suspend fun getQueuedPackets(): List<PersistedPacket> =
+        rows.value.filter { it.packet.status == MessageStatus.QUEUED }.map { it.persisted }
+
+    override suspend fun getEnroutePackets(): List<PersistedPacket> =
+        rows.value.filter { it.packet.status == MessageStatus.ENROUTE }.map { it.persisted }
+
+    override suspend fun getEnrouteReactions(): List<PersistedReaction> = reactions.value
+        .filter { it.reaction.status == MessageStatus.ENROUTE }
+        .map { PersistedReaction(it.id, it.reaction) }
+
+    override suspend fun timeOutEnroutePacket(id: PersistedPacketId, routingError: Int): Boolean {
+        timeOutEnroutePacketCalls += id to routingError
+        val row = rows.value.firstOrNull { it.id == id }
+        if (row?.packet?.status != MessageStatus.ENROUTE) return false
+        updateRow(id) { it.copy(packet = it.packet.copy(status = MessageStatus.ERROR), routingError = routingError) }
+        return true
+    }
+
+    override suspend fun timeOutEnrouteReaction(id: PersistedReactionId, routingError: Int): Boolean {
+        val row = reactions.value.firstOrNull { it.id == id }
+        if (row?.reaction?.status != MessageStatus.ENROUTE) return false
+        reactions.update { list ->
+            list.map {
+                if (it.id == id) {
+                    it.copy(reaction = it.reaction.copy(status = MessageStatus.ERROR, routingError = routingError))
+                } else {
+                    it
+                }
+            }
+        }
+        return true
+    }
+
+    override suspend fun savePacket(
+        myNodeNum: Int,
+        contactKey: String,
+        packet: DataPacket,
+        receivedTime: Long,
+        read: Boolean,
+        filtered: Boolean,
+    ): PersistedPacketId {
+        savePacketFailure?.let { throw it }
+        val id = PersistedPacketId(myNodeNum, nextUuid++)
+        val row = StoredPacket(id, contactKey, packet.copy(), receivedTime, read, filtered)
+        savedPackets += row
+        rows.update { it + row }
+        return id
+    }
+
+    override fun getMessagesFrom(
+        contact: String,
+        limit: Int?,
+        includeFiltered: Boolean,
+        getNode: suspend (String?) -> Node,
+    ): Flow<List<Message>> = combine(rows, reactions) { _, _ ->
+        val matching =
+            textRows()
+                .filter { it.contactKey == contact && (includeFiltered || !it.filtered) }
+                .sortedByDescending { it.receivedTime }
+                .let { if (limit != null) it.take(limit) else it }
+        matching.map { row ->
+            val node = getNode(row.packet.from)
+            val fromLocal =
+                node.user.id == NodeAddress.ID_LOCAL || (row.id.myNodeNum != 0 && node.num == row.id.myNodeNum)
+            val message = row.toMessage(node, fromLocal)
+            val parent =
+                row.packet.replyId
+                    ?.takeIf { it != 0 }
+                    ?.let { replyId ->
+                        rows.value.singleOrNull { it.contactKey == contact && it.packet.id == replyId }
+                    }
+            if (parent == null) {
+                message
+            } else {
+                val parentNode = getNode(parent.packet.from)
+                val parentLocal =
+                    parentNode.user.id == NodeAddress.ID_LOCAL ||
+                        (parent.id.myNodeNum != 0 && parentNode.num == parent.id.myNodeNum)
+                message.copy(originalMessage = parent.toMessage(parentNode, parentLocal))
+            }
+        }
+    }
+
+    override fun getMessagesFromPaged(contact: String, getNode: suspend (String?) -> Node): Flow<PagingData<Message>> =
+        getMessagesFrom(contact, getNode = getNode).map { PagingData.from(it) }
+
+    override fun getMessagesFromPaged(
+        contactKey: String,
+        includeFiltered: Boolean,
+        getNode: suspend (String?) -> Node,
+    ): Flow<PagingData<Message>> =
+        getMessagesFrom(contactKey, includeFiltered = includeFiltered, getNode = getNode).map { PagingData.from(it) }
+
+    override suspend fun updateMessageStatus(d: DataPacket, m: MessageStatus) {
+        updateFirstRowWithKey(d) { it.copy(packet = d.copy(status = m)) }
+    }
+
+    override suspend fun updateMessageStatus(id: PersistedPacketId, status: MessageStatus) {
+        updateRow(id) { it.copy(packet = it.packet.copy(status = status)) }
+    }
+
+    override suspend fun claimQueuedPacket(id: PersistedPacketId): PersistedPacket? {
+        claimQueuedPacketCalls += id
+        val row = rows.value.firstOrNull { it.id == id }?.takeUnless { ContactKey(it.contactKey).isRetired }
+        if (row?.packet?.status == MessageStatus.QUEUED) {
+            updateRow(id) { it.copy(packet = it.packet.copy(status = MessageStatus.ENROUTE)) }
+        }
+        return row?.persisted
+    }
+
+    override suspend fun claimQueuedPacketByPacketIdIfUnique(packetId: Int): PersistedPacket? {
+        val row =
+            rows.value
+                .singleOrNull { it.packet.id == packetId }
+                ?.takeUnless {
+                    ContactKey(it.contactKey).isRetired
+                }
+        if (row?.packet?.status == MessageStatus.QUEUED) {
+            updateRow(row.id) { it.copy(packet = it.packet.copy(status = MessageStatus.ENROUTE)) }
+        }
+        return row?.persisted
+    }
+
+    override suspend fun rollbackEnroutePacket(id: PersistedPacketId): Boolean {
+        rollbackEnroutePacketCalls += id
+        val canRollback = rows.value.firstOrNull { it.id == id }?.packet?.status == MessageStatus.ENROUTE
+        if (canRollback) updateRow(id) { it.copy(packet = it.packet.copy(status = MessageStatus.QUEUED)) }
+        return canRollback
+    }
+
+    override suspend fun updateOutgoingMessageStatus(packet: MeshPacket, status: MessageStatus): PersistedPacketId? {
+        val matches = outgoingCandidates(packet)
+        val alreadyAtStatus = matches.filter { it.packet.status == status }
+        val match =
+            when {
+                alreadyAtStatus.size == 1 -> alreadyAtStatus.single()
+                alreadyAtStatus.isNotEmpty() -> null
+                else -> matches.singleOrNull()
+            } ?: return null
+        if (match.packet.status != status) updateRow(match.id) { it.copy(packet = it.packet.copy(status = status)) }
+        return match.id
+    }
+
+    override suspend fun resolveOutgoingPacket(packet: MeshPacket): PersistedPacket? =
+        outgoingCandidates(packet).singleOrNull()?.persisted
+
+    override suspend fun applyOutgoingQueueStatus(packet: MeshPacket, status: MessageStatus): PersistedPacket? {
+        applyOutgoingQueueStatusCalls += packet to status
+        val match = outgoingCandidates(packet).singleOrNull() ?: return null
+        if (shouldApplyOutgoingQueueStatus(match.packet.status, status)) {
+            updateRow(match.id) { it.copy(packet = it.packet.copy(status = status)) }
+        }
+        return match.persisted
+    }
+
+    override suspend fun applyOutgoingReactionQueueStatus(packetId: Int, status: MessageStatus): PersistedReaction? {
+        val match =
+            reactions.value
+                .filter { it.reaction.packetId == packetId }
+                .singleOrNull { it.reaction.status != MessageStatus.RECEIVED } ?: return null
+        if (shouldApplyOutgoingQueueStatus(match.reaction.status, status)) {
+            reactions.update { list ->
+                list.map { if (it.id == match.id) it.copy(reaction = it.reaction.copy(status = status)) else it }
+            }
+        }
+        return PersistedReaction(match.id, match.reaction)
+    }
+
+    override suspend fun updateMessageId(d: DataPacket, id: Int) {
+        updateFirstRowWithKey(d) { it.copy(packet = d.copy(id = id)) }
+    }
+
+    override suspend fun setMessageTranslation(uuid: Long, translatedText: String) {
+        translationWrites += uuid to translatedText
+        rows.update { list ->
+            list.map {
+                if (it.id.uuid == uuid) it.copy(translatedText = translatedText, showTranslated = true) else it
+            }
+        }
+    }
+
+    override suspend fun setShowTranslated(uuid: Long, showTranslated: Boolean) {
+        showTranslatedWrites += uuid to showTranslated
+        rows.update { list -> list.map { if (it.id.uuid == uuid) it.copy(showTranslated = showTranslated) else it } }
+    }
+
+    override suspend fun deleteMessages(uuidList: List<Long>) {
+        deleteLog.update { it + listOf(uuidList) }
+        val doomed = rows.value.filter { it.id.uuid in uuidList }.map { it.packet.id }.toSet()
+        reactions.update { list -> list.filterNot { it.reaction.replyId in doomed } }
+        rows.update { list -> list.filterNot { it.id.uuid in uuidList } }
+    }
+
+    override suspend fun resendMessage(
+        uuid: Long,
+        packetId: Int,
+        enqueue: suspend (PersistedPacketId) -> Unit,
+    ): PersistedPacketId? {
+        val original = rows.value.firstOrNull { it.id.uuid == uuid } ?: return null
+        updateRow(original.id) {
+            it.copy(
+                packet = it.packet.copy(id = packetId, status = MessageStatus.QUEUED),
+                routingError = -1,
+            )
+        }
+        var enqueued = false
+        try {
+            enqueue(original.id)
+            enqueued = true
+        } finally {
+            if (!enqueued) updateRow(original.id) { original }
+        }
+        return original.id
+    }
+
+    override suspend fun deleteContacts(contactList: List<String>) {
+        val doomed = rows.value.filter { it.contactKey in contactList }
+        reactions.update { list -> list.filterNot { r -> doomed.any { it.packet.id == r.reaction.replyId } } }
+        rows.update { list -> list.filterNot { it.contactKey in contactList } }
+        settings.update { it - contactList.toSet() }
+    }
+
+    override suspend fun deleteWaypoint(id: Int) {
+        val uuids =
+            rows.value
+                .filter { it.packet.dataType == PortNum.WAYPOINT_APP.value && it.packet.waypoint?.id == id }
+                .map { it.id.uuid }
+        deleteMessages(uuids)
+    }
+
+    override fun getContactSettings(): Flow<Map<String, ContactSettings>> = settings.map { map ->
+        map.mapValues { it.value.withCurrentMute() }
+    }
+
+    override suspend fun getContactSettings(contact: String): ContactSettings =
+        (settings.value[contact] ?: ContactSettings(contact)).withCurrentMute()
+
+    private fun ContactSettings.withCurrentMute() = copy(isMuted = nowMillis <= muteUntil)
+
+    private fun updateSettings(contact: String, transform: (ContactSettings) -> ContactSettings) {
+        settings.update { it + (contact to transform(it[contact] ?: ContactSettings(contact))) }
+    }
+
+    override suspend fun setMuteUntil(contacts: List<String>, until: Long) {
+        val absolute =
+            when (until) {
+                Long.MAX_VALUE -> Long.MAX_VALUE
+                0L -> 0L
+                else -> nowMillis + until
+            }
+        contacts.forEach { updateSettings(it) { s -> s.copy(muteUntil = absolute) } }
+    }
+
+    override fun getFilteredCountFlow(contactKey: String): Flow<Int> = rows.map { filteredCount(contactKey) }
+
+    override suspend fun getFilteredCount(contactKey: String): Int = filteredCount(contactKey)
+
+    private fun filteredCount(contactKey: String) = textRows().count { it.contactKey == contactKey && it.filtered }
+
+    override suspend fun setContactFilteringDisabled(contactKey: String, disabled: Boolean) {
+        updateSettings(contactKey) { it.copy(filteringDisabled = disabled) }
+    }
+
+    override suspend fun setDraft(contactKey: String, draft: String) {
+        draftWriteLog.update { it + (contactKey to draft) }
+        updateSettings(contactKey) { it.copy(draft = draft) }
+    }
+
+    override suspend fun getDraft(contactKey: String): String = settings.value[contactKey]?.draft.orEmpty()
+
+    override suspend fun setPinned(contactKeys: List<String>, pinned: Boolean) {
+        pinWritesState.update { it + pinned }
+        contactKeys.forEach { updateSettings(it) { s -> s.copy(pinned = pinned) } }
+    }
+
+    override suspend fun markContactUnread(contactKey: String) {
+        markedUnreadContacts += contactKey
+        val newest =
+            textRows().filter { it.contactKey == contactKey && !it.filtered }.maxByOrNull { it.receivedTime } ?: return
+        updateRow(newest.id) { it.copy(read = false) }
+        updateSettings(contactKey) { it.copy(lastReadMessageUuid = null, lastReadMessageTimestamp = null) }
+    }
+
+    override suspend fun clearPacketDB() {
+        rows.value = emptyList()
+        reactions.value = emptyList()
+        settings.value = emptyMap()
+    }
+
+    /** Every [updateFilteredBySender] call as the sender and flag, in call order. */
+    val filteredBySenderUpdates = mutableListOf<Pair<String, Boolean>>()
+
+    /** Every [insertReaction] call as the reaction and node number, in call order. */
+    val insertedReactions = mutableListOf<Pair<Reaction, Int>>()
+
+    override suspend fun updateFilteredBySender(senderId: String, filtered: Boolean) {
+        filteredBySenderUpdates += senderId to filtered
+        rows.update { list -> list.map { if (it.packet.from == senderId) it.copy(filtered = filtered) else it } }
+    }
+
+    override suspend fun getPacketByPacketId(packetId: Int): DataPacket? =
+        rows.value.firstOrNull { it.packet.id == packetId }?.packet?.copy()
+
+    override suspend fun getPacketByPacketIdIfUnique(packetId: Int): DataPacket? =
+        rows.value.singleOrNull { it.packet.id == packetId }?.packet?.copy()
+
+    override suspend fun getPacketByPersistedId(id: PersistedPacketId): DataPacket? =
+        rows.value.firstOrNull { it.id == id }?.packet?.copy()
+
+    override suspend fun getPacketById(id: Int): DataPacket? =
+        rows.value.firstOrNull { it.id.uuid == id.toLong() }?.packet?.copy()
+
+    override suspend fun insert(
+        packet: DataPacket,
+        myNodeNum: Int,
+        contactKey: String,
+        receivedTime: Long,
+        read: Boolean,
+        filtered: Boolean,
+    ) {
+        savePacket(myNodeNum, contactKey, packet, receivedTime, read, filtered)
+    }
+
+    /** Every [update] call as the packet and routing error, in call order. */
+    val updatedPackets = mutableListOf<Pair<DataPacket, Int>>()
+
+    /** Every [updateReaction] call, in call order. */
+    val updatedReactions = mutableListOf<Reaction>()
+
+    /** Replaces what [getWaypoints] emits when set, e.g. a flow that completes without a value. */
+    var waypointsOverride: Flow<List<DataPacket>>? = null
+
+    override suspend fun update(packet: DataPacket, routingError: Int) {
+        updatedPackets += packet to routingError
+        updateRowsWithId(packet) {
+            it.copy(packet = packet.copy(), routingError = if (routingError >= 0) routingError else it.routingError)
+        }
+    }
+
+    override suspend fun insertReaction(reaction: Reaction, myNodeNum: Int) {
+        insertedReactions += reaction to myNodeNum
+        val stored = StoredReaction(myNodeNum, reaction)
+        reactions.update { list -> list.filterNot { it.id == stored.id } + stored }
+    }
+
+    override suspend fun updateReaction(reaction: Reaction) {
+        updatedReactions += reaction
+        reactions.update { list ->
+            list.map {
+                val sameKey =
+                    it.reaction.packetId == reaction.packetId &&
+                        it.reaction.user.id == reaction.user.id &&
+                        it.reaction.emoji == reaction.emoji &&
+                        it.reaction.replyId == reaction.replyId
+                if (sameKey) it.copy(reaction = reaction) else it
+            }
+        }
+    }
+
+    override suspend fun getReactionByPacketId(packetId: Int): Reaction? =
+        reactions.value.firstOrNull { it.reaction.packetId == packetId }?.reaction
+
+    /** Every [findPacketsWithId] packet id, in call order. */
+    val findPacketsWithIdCalls = mutableListOf<Int>()
+
+    /** Every [findReactionsWithId] packet id, in call order. */
+    val findReactionsWithIdCalls = mutableListOf<Int>()
+
+    override suspend fun findPacketsWithId(packetId: Int): List<DataPacket> {
+        findPacketsWithIdCalls += packetId
+        return rows.value.filter { it.packet.id == packetId }.map { it.packet.copy() }
+    }
+
+    override suspend fun findReactionsWithId(packetId: Int): List<Reaction> {
+        findReactionsWithIdCalls += packetId
+        return reactions.value.filter { it.reaction.packetId == packetId }.map { it.reaction }
+    }
+
+    override suspend fun updateSFPPStatus(
+        packetId: Int,
+        from: Int,
+        to: Int,
+        hash: ByteArray,
+        status: MessageStatus,
+        rxTime: Long,
+        myNodeNum: Int?,
+    ) {
+        sfppStatusUpdates += SfppStatusUpdate(packetId, from, to, hash.toList(), status, rxTime, myNodeNum)
+    }
+
+    override suspend fun updateSFPPStatusByHash(hash: ByteArray, status: MessageStatus, rxTime: Long) {
+        sfppHashStatusUpdates += SfppHashStatusUpdate(hash.toList(), status, rxTime)
+    }
+
+    override fun searchMessages(query: String, contactKey: String?, getNode: (String?) -> Node): Flow<List<Message>> {
+        if (query.isBlank()) return flowOf(emptyList())
+        return combine(rows, reactions) { _, _ ->
+            textRows()
+                .filter { (contactKey == null || it.contactKey == contactKey) }
+                .filter { it.packet.text.orEmpty().contains(query.trim(), ignoreCase = true) }
+                .map { it.toMessage(getNode) }
+        }
+    }
+
+    private companion object {
+        const val TEXT_PORT = 1
+    }
+}

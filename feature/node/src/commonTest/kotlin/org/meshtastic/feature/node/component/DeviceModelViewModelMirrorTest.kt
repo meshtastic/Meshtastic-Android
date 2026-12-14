@@ -24,10 +24,10 @@ import kotlinx.coroutines.test.setMain
 import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.repository.DeviceModelRepository
-import org.meshtastic.core.testing.FakeDisplayMirrorManager
-import org.meshtastic.core.testing.FakeNodeRepository
-import org.meshtastic.core.testing.FakeRadioConfigRepository
-import org.meshtastic.core.testing.FakeRadioController
+import org.meshtastic.core.testing.node.FakeNodeRepository
+import org.meshtastic.core.testing.radio.FakeDisplayMirrorManager
+import org.meshtastic.core.testing.radio.FakeRadioConfigRepository
+import org.meshtastic.core.testing.radio.FakeRadioController
 import org.meshtastic.proto.Config
 import org.meshtastic.proto.DeviceMetadata
 import org.meshtastic.proto.DisplayInfo

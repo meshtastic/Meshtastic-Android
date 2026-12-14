@@ -40,11 +40,11 @@ import org.meshtastic.core.ble.BleDevice
 import org.meshtastic.core.ble.BleScanner
 import org.meshtastic.core.common.di.ApplicationCoroutineScope
 import org.meshtastic.core.di.CoroutineDispatchers
-import org.meshtastic.core.testing.FakeApplicationCoroutineScope
-import org.meshtastic.core.testing.FakeBleConnection
-import org.meshtastic.core.testing.FakeBleConnectionFactory
-import org.meshtastic.core.testing.FakeBleDevice
-import org.meshtastic.core.testing.FakeBleScanner
+import org.meshtastic.core.testing.ble.FakeBleConnection
+import org.meshtastic.core.testing.ble.FakeBleConnectionFactory
+import org.meshtastic.core.testing.ble.FakeBleDevice
+import org.meshtastic.core.testing.ble.FakeBleScanner
+import org.meshtastic.core.testing.platform.FakeApplicationCoroutineScope
 import org.meshtastic.feature.wifiprovision.NymeaBleConstants.COMMANDER_RESPONSE_UUID
 import org.meshtastic.feature.wifiprovision.NymeaBleConstants.RELEASE_TIMEOUT
 import org.meshtastic.feature.wifiprovision.NymeaBleConstants.RESPONSE_TIMEOUT

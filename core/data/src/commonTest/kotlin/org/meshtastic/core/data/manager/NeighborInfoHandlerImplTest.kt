@@ -18,8 +18,8 @@ package org.meshtastic.core.data.manager
 
 import okio.ByteString.Companion.toByteString
 import org.meshtastic.core.model.Node
-import org.meshtastic.core.testing.FakeNodeRepository
-import org.meshtastic.core.testing.FakeServiceRepository
+import org.meshtastic.core.testing.node.FakeNodeRepository
+import org.meshtastic.core.testing.radio.FakeServiceRepository
 import org.meshtastic.proto.Data
 import org.meshtastic.proto.MeshPacket
 import org.meshtastic.proto.Neighbor

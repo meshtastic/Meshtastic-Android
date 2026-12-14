@@ -18,8 +18,8 @@ package org.meshtastic.core.domain.usecase.settings
 
 import kotlinx.coroutines.test.runTest
 import org.meshtastic.core.model.Node
-import org.meshtastic.core.testing.FakeNodeRepository
-import org.meshtastic.core.testing.FakeRadioController
+import org.meshtastic.core.testing.node.FakeNodeRepository
+import org.meshtastic.core.testing.radio.FakeRadioController
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals

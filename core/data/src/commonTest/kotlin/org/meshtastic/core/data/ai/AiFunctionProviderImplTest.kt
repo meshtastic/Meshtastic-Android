@@ -22,11 +22,11 @@ import okio.ByteString.Companion.toByteString
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.util.isWithinSizeLimit
 import org.meshtastic.core.repository.usecase.SendMessageOutcome
-import org.meshtastic.core.testing.FakeNodeRepository
-import org.meshtastic.core.testing.FakePacketRepository
-import org.meshtastic.core.testing.FakeRadioConfigRepository
-import org.meshtastic.core.testing.FakeSendMessageUseCase
-import org.meshtastic.core.testing.FakeServiceRepository
+import org.meshtastic.core.testing.message.FakeSendMessageUseCase
+import org.meshtastic.core.testing.node.FakeNodeRepository
+import org.meshtastic.core.testing.packet.FakePacketRepository
+import org.meshtastic.core.testing.radio.FakeRadioConfigRepository
+import org.meshtastic.core.testing.radio.FakeServiceRepository
 import org.meshtastic.proto.ChannelSet
 import org.meshtastic.proto.Constants
 import org.meshtastic.proto.Data

@@ -27,7 +27,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.meshtastic.core.repository.RadioSessionContext
 import org.meshtastic.core.repository.runInSession
-import org.meshtastic.core.testing.FakeRadioInterfaceService
+import org.meshtastic.core.testing.radio.FakeRadioInterfaceService
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals

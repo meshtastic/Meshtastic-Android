@@ -21,8 +21,8 @@ import okio.ByteString.Companion.toByteString
 import org.meshtastic.core.model.util.getChannelReplacementList
 import org.meshtastic.core.model.util.normalizeReplacementSettings
 import org.meshtastic.core.model.util.withOnWirePrecision
-import org.meshtastic.core.testing.FakeRadioConfigRepository
-import org.meshtastic.core.testing.FakeRadioController
+import org.meshtastic.core.testing.radio.FakeRadioConfigRepository
+import org.meshtastic.core.testing.radio.FakeRadioController
 import org.meshtastic.proto.Channel
 import org.meshtastic.proto.ChannelSet
 import org.meshtastic.proto.ChannelSettings

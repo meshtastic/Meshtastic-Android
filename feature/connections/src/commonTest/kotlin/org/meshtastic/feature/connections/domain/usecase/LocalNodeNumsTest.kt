@@ -18,8 +18,8 @@ package org.meshtastic.feature.connections.domain.usecase
 
 import org.meshtastic.core.common.util.normalizeAddress
 import org.meshtastic.core.repository.ConnectionIdentity
-import org.meshtastic.core.testing.FakeBleDevice
-import org.meshtastic.core.testing.TestDataFactory
+import org.meshtastic.core.testing.ble.FakeBleDevice
+import org.meshtastic.core.testing.support.TestDataFactory
 import org.meshtastic.feature.connections.model.DeviceListEntry
 import org.meshtastic.feature.connections.model.UsbDeviceData
 import kotlin.test.Test

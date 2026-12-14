@@ -29,8 +29,8 @@ import org.meshtastic.core.model.EventFirmwareResponse
 import org.meshtastic.core.model.EventFirmwareTheme
 import org.meshtastic.core.model.EventFirmwareThemeColors
 import org.meshtastic.core.network.EventFirmwareRemoteDataSource
-import org.meshtastic.core.testing.FakeDatabaseProvider
-import org.meshtastic.core.testing.runRealTimeTest
+import org.meshtastic.core.testing.database.FakeDatabaseProvider
+import org.meshtastic.core.testing.support.runRealTimeTest
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test

@@ -16,7 +16,7 @@
  */
 package org.meshtastic.feature.wifiprovision.domain
 
-import org.meshtastic.core.testing.FakeBleDevice
+import org.meshtastic.core.testing.ble.FakeBleDevice
 import org.meshtastic.feature.wifiprovision.model.DiscoveredDevice
 import kotlin.test.Test
 import kotlin.test.assertEquals

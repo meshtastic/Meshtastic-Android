@@ -25,10 +25,10 @@ import org.meshtastic.core.common.state.RadioOperationLock
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.repository.RadioInterfaceService
 import org.meshtastic.core.repository.RadioSessionContext
-import org.meshtastic.core.testing.FakeAdminApi
-import org.meshtastic.core.testing.FakeNodeManager
-import org.meshtastic.core.testing.FakeRadioConfigRepository
-import org.meshtastic.core.testing.FakeRadioInterfaceService
+import org.meshtastic.core.testing.admin.FakeAdminApi
+import org.meshtastic.core.testing.node.FakeNodeManager
+import org.meshtastic.core.testing.radio.FakeRadioConfigRepository
+import org.meshtastic.core.testing.radio.FakeRadioInterfaceService
 import org.meshtastic.proto.SharedContact
 import org.meshtastic.proto.User
 import org.meshtastic.sdk.AdminApi

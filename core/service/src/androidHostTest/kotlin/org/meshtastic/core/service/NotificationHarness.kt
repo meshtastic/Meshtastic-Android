@@ -28,11 +28,11 @@ import org.meshtastic.core.model.Message
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.repository.FirmwareUpdateStatusRepository
 import org.meshtastic.core.repository.SERVICE_NOTIFY_ID
-import org.meshtastic.core.testing.FakeLiveUpdatePrefs
-import org.meshtastic.core.testing.FakeLocaleUnitsProvider
-import org.meshtastic.core.testing.FakeMeshPrefs
-import org.meshtastic.core.testing.FakeNodeRepository
-import org.meshtastic.core.testing.FakeRadioConfigRepository
+import org.meshtastic.core.testing.node.FakeNodeRepository
+import org.meshtastic.core.testing.platform.FakeLocaleUnitsProvider
+import org.meshtastic.core.testing.prefs.FakeLiveUpdatePrefs
+import org.meshtastic.core.testing.prefs.FakeMeshPrefs
+import org.meshtastic.core.testing.radio.FakeRadioConfigRepository
 import org.meshtastic.proto.User
 import kotlin.time.Duration.Companion.seconds
 

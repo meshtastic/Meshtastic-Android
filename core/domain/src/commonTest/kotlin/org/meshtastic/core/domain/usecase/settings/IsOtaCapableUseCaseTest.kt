@@ -20,10 +20,10 @@ import app.cash.turbine.test
 import kotlinx.coroutines.test.runTest
 import org.meshtastic.core.model.DeviceHardware
 import org.meshtastic.core.model.Node
-import org.meshtastic.core.testing.FakeDeviceHardwareRepository
-import org.meshtastic.core.testing.FakeNodeRepository
-import org.meshtastic.core.testing.FakeRadioController
-import org.meshtastic.core.testing.FakeRadioPrefs
+import org.meshtastic.core.testing.device.FakeDeviceHardwareRepository
+import org.meshtastic.core.testing.node.FakeNodeRepository
+import org.meshtastic.core.testing.prefs.FakeRadioPrefs
+import org.meshtastic.core.testing.radio.FakeRadioController
 import org.meshtastic.proto.HardwareModel
 import org.meshtastic.proto.User
 import org.meshtastic.sdk.ConnectionState

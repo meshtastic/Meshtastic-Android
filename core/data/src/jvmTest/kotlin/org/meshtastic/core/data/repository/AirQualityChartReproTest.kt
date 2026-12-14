@@ -26,10 +26,10 @@ import org.meshtastic.core.data.manager.radioSessionProjection
 import org.meshtastic.core.database.entity.MyNodeEntity
 import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.model.MeshLog
-import org.meshtastic.core.testing.FakeDatabaseProvider
-import org.meshtastic.core.testing.FakeMeshLogPrefs
-import org.meshtastic.core.testing.FakeNodeManager
-import org.meshtastic.core.testing.FakeRadioInterfaceService
+import org.meshtastic.core.testing.database.FakeDatabaseProvider
+import org.meshtastic.core.testing.node.FakeNodeManager
+import org.meshtastic.core.testing.prefs.FakeMeshLogPrefs
+import org.meshtastic.core.testing.radio.FakeRadioInterfaceService
 import org.meshtastic.proto.AirQualityMetrics
 import org.meshtastic.proto.Data
 import org.meshtastic.proto.FromRadio

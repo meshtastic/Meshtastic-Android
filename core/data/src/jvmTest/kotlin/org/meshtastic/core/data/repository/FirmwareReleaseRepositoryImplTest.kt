@@ -36,8 +36,8 @@ import org.meshtastic.core.model.NetworkFirmwareRelease
 import org.meshtastic.core.model.NetworkFirmwareReleases
 import org.meshtastic.core.model.Releases
 import org.meshtastic.core.network.FirmwareReleaseRemoteDataSource
-import org.meshtastic.core.testing.FakeDatabaseProvider
-import org.meshtastic.core.testing.runRealTimeTest
+import org.meshtastic.core.testing.database.FakeDatabaseProvider
+import org.meshtastic.core.testing.support.runRealTimeTest
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test

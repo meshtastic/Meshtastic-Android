@@ -20,11 +20,11 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import okio.ByteString.Companion.toByteString
 import org.meshtastic.core.di.CoroutineDispatchers
-import org.meshtastic.core.testing.FakeNodeRepository
-import org.meshtastic.core.testing.FakePacketHandler
-import org.meshtastic.core.testing.FakeServiceRepository
-import org.meshtastic.core.testing.FakeTakPrefs
-import org.meshtastic.core.testing.TestDataFactory
+import org.meshtastic.core.testing.node.FakeNodeRepository
+import org.meshtastic.core.testing.packet.FakePacketHandler
+import org.meshtastic.core.testing.prefs.FakeTakPrefs
+import org.meshtastic.core.testing.radio.FakeServiceRepository
+import org.meshtastic.core.testing.support.TestDataFactory
 import org.meshtastic.proto.Data
 import org.meshtastic.proto.MeshPacket
 import org.meshtastic.proto.PortNum

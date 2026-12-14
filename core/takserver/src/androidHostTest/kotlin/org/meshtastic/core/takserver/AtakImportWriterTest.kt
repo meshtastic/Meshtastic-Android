@@ -17,7 +17,7 @@
 package org.meshtastic.core.takserver
 
 import co.touchlab.kermit.Severity
-import org.meshtastic.core.testing.CapturingLogWriter
+import org.meshtastic.core.testing.support.CapturingLogWriter
 import java.io.File
 import java.nio.file.Files
 import kotlin.test.AfterTest

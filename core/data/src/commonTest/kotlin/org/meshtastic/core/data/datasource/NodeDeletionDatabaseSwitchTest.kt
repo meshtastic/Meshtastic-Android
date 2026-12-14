@@ -38,7 +38,7 @@ import org.meshtastic.core.database.entity.MetadataEntity
 import org.meshtastic.core.database.entity.NodeEntity
 import org.meshtastic.core.database.getInMemoryDatabaseBuilder
 import org.meshtastic.core.di.CoroutineDispatchers
-import org.meshtastic.core.testing.FakeLocalStatsDataSource
+import org.meshtastic.core.testing.node.FakeLocalStatsDataSource
 import org.meshtastic.proto.DeviceMetadata
 import org.meshtastic.proto.User
 import kotlin.test.AfterTest

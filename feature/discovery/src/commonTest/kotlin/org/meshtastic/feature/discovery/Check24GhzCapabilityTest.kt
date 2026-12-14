@@ -17,8 +17,8 @@
 package org.meshtastic.feature.discovery
 
 import org.meshtastic.core.model.DeviceHardware
-import org.meshtastic.core.testing.FakeDeviceHardwareRepository
-import org.meshtastic.core.testing.FakeNodeRepository
+import org.meshtastic.core.testing.device.FakeDeviceHardwareRepository
+import org.meshtastic.core.testing.node.FakeNodeRepository
 import org.meshtastic.feature.discovery.scan.Check24GhzCapability
 import org.meshtastic.feature.discovery.scan.HardwareCapabilityResult
 import kotlin.test.Test

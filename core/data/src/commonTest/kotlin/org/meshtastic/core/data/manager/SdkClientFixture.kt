@@ -17,7 +17,7 @@
 package org.meshtastic.core.data.manager
 
 import kotlinx.coroutines.test.TestScope
-import org.meshtastic.core.testing.FakeRadioInterfaceService
+import org.meshtastic.core.testing.radio.FakeRadioInterfaceService
 import org.meshtastic.sdk.InMemoryStorageProvider
 import org.meshtastic.sdk.RadioClient
 import org.meshtastic.sdk.TransportIdentity

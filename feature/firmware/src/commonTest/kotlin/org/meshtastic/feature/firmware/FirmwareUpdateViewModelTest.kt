@@ -52,16 +52,16 @@ import org.meshtastic.core.resources.firmware_update_battery_low
 import org.meshtastic.core.resources.firmware_update_no_device
 import org.meshtastic.core.resources.firmware_update_stage_sending
 import org.meshtastic.core.resources.firmware_update_unknown_hardware
-import org.meshtastic.core.testing.FakeBluetoothRepository
-import org.meshtastic.core.testing.FakeDeviceHardwareRepository
-import org.meshtastic.core.testing.FakeFirmwareReleaseRepository
-import org.meshtastic.core.testing.FakeNodeRepository
-import org.meshtastic.core.testing.FakePlatformAnalytics
-import org.meshtastic.core.testing.FakeRadioConfigRepository
-import org.meshtastic.core.testing.FakeRadioController
-import org.meshtastic.core.testing.FakeRadioPrefs
-import org.meshtastic.core.testing.FakeUiPrefs
-import org.meshtastic.core.testing.TestDataFactory
+import org.meshtastic.core.testing.ble.FakeBluetoothRepository
+import org.meshtastic.core.testing.device.FakeDeviceHardwareRepository
+import org.meshtastic.core.testing.device.FakeFirmwareReleaseRepository
+import org.meshtastic.core.testing.node.FakeNodeRepository
+import org.meshtastic.core.testing.platform.FakePlatformAnalytics
+import org.meshtastic.core.testing.prefs.FakeRadioPrefs
+import org.meshtastic.core.testing.prefs.FakeUiPrefs
+import org.meshtastic.core.testing.radio.FakeRadioConfigRepository
+import org.meshtastic.core.testing.radio.FakeRadioController
+import org.meshtastic.core.testing.support.TestDataFactory
 import org.meshtastic.proto.Config
 import org.meshtastic.proto.DeviceMetadata
 import org.meshtastic.proto.LocalConfig
@@ -255,7 +255,7 @@ class FirmwareUpdateViewModelTest {
     @Test
     fun `a BLE update the radio confirms is reported as a device success`() = runTest {
         radioPrefs.devAddr.value = "x1234abcd"
-        val recorded = RecordingAnalytics()
+        val recorded = FakePlatformAnalytics()
         viewModel = createViewModel(recorded)
         advanceUntilIdle()
         firmwareUpdateManager.startUpdateHandler = { _, _, _, updateState, _ ->
@@ -277,7 +277,7 @@ class FirmwareUpdateViewModelTest {
     @Test
     fun `cancelling a running update is reported as user_cancelled`() = runTest {
         radioPrefs.devAddr.value = "x1234abcd"
-        val recorded = RecordingAnalytics()
+        val recorded = FakePlatformAnalytics()
         viewModel = createViewModel(recorded)
         advanceUntilIdle()
         val parked = CompletableDeferred<Unit>()
@@ -304,7 +304,7 @@ class FirmwareUpdateViewModelTest {
         deviceHardwareRepository.defaultResult = Result.success(hardware)
         radioPrefs.devAddr.value = "s/dev/ttyUSB0"
         fileHandler.removable = false
-        val recorded = RecordingAnalytics()
+        val recorded = FakePlatformAnalytics()
         viewModel = createViewModel(recorded)
         advanceUntilIdle()
         val artifact = FirmwareArtifact(uri = CommonUri.parse("file:///tmp/firmware.uf2"), fileName = "firmware.uf2")
@@ -468,7 +468,7 @@ class FirmwareUpdateViewModelTest {
 
     @Test
     fun `a bootloader that is already current is reported as not needed`() = runTest {
-        val analytics = RecordingAnalytics()
+        val analytics = FakePlatformAnalytics()
         viewModel = createViewModel(analytics)
         advanceUntilIdle()
         firmwareUpdateManager.startUpdateHandler = { _, _, _, updateState, _ ->
@@ -488,7 +488,7 @@ class FirmwareUpdateViewModelTest {
         deviceHardwareRepository.defaultResult =
             Result.success(DeviceHardware(hwModel = 1, architecture = "esp32", platformioTarget = "tbeam"))
         radioPrefs.devAddr.value = "t192.168.1.1"
-        val analytics = RecordingAnalytics()
+        val analytics = FakePlatformAnalytics()
         viewModel = createViewModel(analytics)
         advanceUntilIdle()
         firmwareUpdateManager.startUpdateHandler = { _, _, _, updateState, _ ->

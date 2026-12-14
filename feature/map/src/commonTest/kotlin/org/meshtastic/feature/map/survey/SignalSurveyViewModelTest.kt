@@ -27,7 +27,7 @@ import kotlinx.coroutines.test.setMain
 import org.meshtastic.core.common.di.asServiceScope
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.snrLimit
-import org.meshtastic.core.testing.FakeNodeRepository
+import org.meshtastic.core.testing.node.FakeNodeRepository
 import org.meshtastic.core.ui.component.Quality
 import org.meshtastic.proto.Config.LoRaConfig.ModemPreset
 import org.meshtastic.proto.Position

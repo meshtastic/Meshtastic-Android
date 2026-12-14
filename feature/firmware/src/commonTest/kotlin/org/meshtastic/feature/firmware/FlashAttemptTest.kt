@@ -18,37 +18,12 @@ package org.meshtastic.feature.firmware
 
 import org.meshtastic.core.model.DeviceHardware
 import org.meshtastic.core.model.FirmwareReleaseType
-import org.meshtastic.core.repository.DataPair
-import org.meshtastic.core.repository.PlatformAnalytics
+import org.meshtastic.core.testing.platform.FakePlatformAnalytics
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** Records the actions and logs sent, in order. */
-internal class RecordingAnalytics : PlatformAnalytics {
-    val actions = mutableListOf<Pair<String, Map<String, Any>>>()
-    val logs = mutableListOf<Triple<String, Boolean, Map<String, Any>>>()
-
-    fun action(name: String): Map<String, Any> = actions.single { it.first == name }.second
-
-    fun named(vararg names: String) = actions.map { it.first }.filter { it in names }
-
-    override fun trackAction(name: String, attributes: Map<String, Any>) {
-        actions += name to attributes
-    }
-
-    override fun trackLog(message: String, warning: Boolean, attributes: Map<String, Any>) {
-        logs += Triple(message, warning, attributes)
-    }
-
-    override fun track(event: String, vararg properties: DataPair) = Unit
-
-    override fun setDeviceAttributes(firmwareVersion: String, model: String) = Unit
-
-    override val isPlatformServicesAvailable: Boolean = true
-}
-
 class FlashAttemptTest {
-    private val analytics = RecordingAnalytics()
+    private val analytics = FakePlatformAnalytics()
     private val hardware =
         DeviceHardware(
             hwModel = 9,

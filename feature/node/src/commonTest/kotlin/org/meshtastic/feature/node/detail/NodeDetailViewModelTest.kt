@@ -32,8 +32,9 @@ import org.meshtastic.core.model.Node
 import org.meshtastic.core.navigation.SettingsRoute
 import org.meshtastic.core.repository.LocalNodeUnavailableException
 import org.meshtastic.core.repository.RadioRequestRejectedException
-import org.meshtastic.core.testing.FakePacketRepository
-import org.meshtastic.core.testing.FakeRadioInterfaceService
+import org.meshtastic.core.testing.admin.FakeEnsureRemoteAdminSession
+import org.meshtastic.core.testing.packet.FakePacketRepository
+import org.meshtastic.core.testing.radio.FakeRadioInterfaceService
 import org.meshtastic.feature.node.component.NodeMenuAction
 import org.meshtastic.feature.node.domain.usecase.FakeGetNodeDetailsUseCase
 import org.meshtastic.proto.Routing

@@ -36,9 +36,9 @@ import org.meshtastic.core.common.BuildConfigProvider
 import org.meshtastic.core.common.util.safeCatching
 import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.model.MqttJsonPayload
-import org.meshtastic.core.testing.FakeBuildConfigProvider
-import org.meshtastic.core.testing.FakeNodeRepository
-import org.meshtastic.core.testing.FakeRadioConfigRepository
+import org.meshtastic.core.testing.node.FakeNodeRepository
+import org.meshtastic.core.testing.platform.FakeBuildConfigProvider
+import org.meshtastic.core.testing.radio.FakeRadioConfigRepository
 import org.meshtastic.mqtt.ConnectionState
 import org.meshtastic.mqtt.MqttEndpoint
 import org.meshtastic.mqtt.MqttException

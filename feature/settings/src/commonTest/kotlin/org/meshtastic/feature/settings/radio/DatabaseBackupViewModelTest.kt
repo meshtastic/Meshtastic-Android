@@ -26,16 +26,15 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
-import okio.Buffer
 import okio.BufferedSink
 import okio.BufferedSource
 import org.meshtastic.core.common.util.CommonUri
 import org.meshtastic.core.database.DatabaseBackupOperations
 import org.meshtastic.core.database.RestoreStageResult
-import org.meshtastic.core.repository.FileService
-import org.meshtastic.core.testing.FakeNodeRepository
-import org.meshtastic.core.testing.FakeRadioController
-import org.meshtastic.core.testing.FakeRadioPrefs
+import org.meshtastic.core.testing.node.FakeNodeRepository
+import org.meshtastic.core.testing.platform.FakeFileService
+import org.meshtastic.core.testing.prefs.FakeRadioPrefs
+import org.meshtastic.core.testing.radio.FakeRadioController
 import org.meshtastic.core.ui.util.AlertManager
 import org.meshtastic.sdk.ConnectionState
 import kotlin.test.AfterTest
@@ -55,7 +54,7 @@ class DatabaseBackupViewModelTest {
     private val radioPrefs = FakeRadioPrefs()
     private val alertManager = AlertManager()
     private val backupService = FakeBackupOperations(radioController)
-    private val fileService = FakeFileService()
+    private val fileService = FakeFileService(readMissingAsEmpty = true)
 
     /**
      * Reports the selected device's database, or [lastDeviceDb] once the radio is deselected, and records targets.
@@ -78,18 +77,6 @@ class DatabaseBackupViewModelTest {
         override suspend fun stageRestore(dbName: String, source: BufferedSource): RestoreStageResult {
             staged += dbName
             return RestoreStageResult.Staged
-        }
-    }
-
-    private class FakeFileService : FileService {
-        override suspend fun write(uri: CommonUri, block: suspend (BufferedSink) -> Unit): Boolean {
-            block(Buffer())
-            return true
-        }
-
-        override suspend fun read(uri: CommonUri, block: suspend (BufferedSource) -> Unit): Boolean {
-            block(Buffer())
-            return true
         }
     }
 

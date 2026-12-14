@@ -22,7 +22,7 @@ import org.meshtastic.core.database.entity.DiscoveredNodeEntity
 import org.meshtastic.core.database.entity.DiscoveryPresetResultEntity
 import org.meshtastic.core.database.entity.DiscoverySessionEntity
 import org.meshtastic.core.database.entity.DiscoverySessionStatus
-import org.meshtastic.core.testing.FakeDiscoveryDao
+import org.meshtastic.core.testing.database.FakeDiscoveryDao
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull

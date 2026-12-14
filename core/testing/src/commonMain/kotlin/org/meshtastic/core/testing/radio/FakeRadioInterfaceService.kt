@@ -1,0 +1,268 @@
+/*
+ * Copyright (c) 2026 Meshtastic LLC
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+package org.meshtastic.core.testing.radio
+
+import kotlinx.atomicfu.atomic
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.job
+import kotlinx.coroutines.withContext
+import org.meshtastic.core.model.DeviceType
+import org.meshtastic.core.model.InterfaceId
+import org.meshtastic.core.model.MeshActivity
+import org.meshtastic.core.repository.RadioInterfaceService
+import org.meshtastic.core.repository.RadioSessionContext
+import org.meshtastic.proto.LockdownAuth
+import org.meshtastic.proto.MeshPacket
+import org.meshtastic.proto.MqttClientProxyMessage
+import org.meshtastic.sdk.AdminApi
+import org.meshtastic.sdk.AdminSessionStatus
+import org.meshtastic.sdk.NodeId
+import org.meshtastic.sdk.PacedMessageHandle
+import org.meshtastic.sdk.RadioClient
+import kotlin.concurrent.Volatile
+
+/**
+ * A test double for [RadioInterfaceService] that provides an in-memory implementation. Address selection remains
+ * separate from session admission: [connect] publishes a fresh monotonically increasing session generation. Tests that
+ * need a connection state use [FakeServiceRepository.connectionState], which the real service publishes to.
+ */
+@Suppress("TooManyFunctions")
+class FakeRadioInterfaceService(val serviceScope: CoroutineScope = MainScope()) : RadioInterfaceService {
+
+    override val supportedDeviceTypes: List<DeviceType> = emptyList()
+
+    override val currentDeviceAddressFlow: StateFlow<String?>
+        field: MutableStateFlow<String?> = MutableStateFlow(null)
+
+    override val sessionGeneration: StateFlow<Long>
+        field: MutableStateFlow<Long> = MutableStateFlow(0L)
+
+    override val activeSession: StateFlow<RadioSessionContext?>
+        field: MutableStateFlow<RadioSessionContext?> = MutableStateFlow(null)
+
+    private class OpenFakeSession(val context: RadioSessionContext, val scope: CoroutineScope)
+
+    @Volatile private var open: OpenFakeSession? = null
+
+    private fun openFor(session: RadioSessionContext): OpenFakeSession? = open?.takeIf {
+        it.context == session && it.scope.isActive
+    }
+
+    /** Answers [isSessionActive] in place of the admitted-session model when set. */
+    var sessionActiveResolver: ((RadioSessionContext) -> Boolean)? = null
+
+    /** Answers [sessionScope] in place of the admitted-session model when set. */
+    var sessionScopeResolver: ((RadioSessionContext) -> CoroutineScope?)? = null
+
+    override fun isSessionActive(session: RadioSessionContext): Boolean =
+        sessionActiveResolver?.invoke(session) ?: (openFor(session) != null)
+
+    override fun sessionScope(session: RadioSessionContext): CoroutineScope? = sessionScopeResolver.let { resolver ->
+        if (resolver != null) resolver(session) else openFor(session)?.scope
+    }
+
+    /** Makes [context] the active session (or none) without going through [connect]; [scope] runs its work. */
+    fun setActiveSession(context: RadioSessionContext?, scope: CoroutineScope = serviceScope) {
+        open = context?.let {
+            OpenFakeSession(it, CoroutineScope(scope.coroutineContext + SupervisorJob(scope.coroutineContext[Job])))
+        }
+        activeSession.value = context
+    }
+
+    fun setSessionGeneration(generation: Long) {
+        sessionGeneration.value = generation
+    }
+
+    suspend fun emitConnectionError(message: String) {
+        connectionError.emit(message)
+    }
+
+    suspend fun emitMeshActivity(activity: MeshActivity) {
+        meshActivity.emit(activity)
+    }
+
+    override val meshActivity: Flow<MeshActivity>
+        field: MutableSharedFlow<MeshActivity> = MutableSharedFlow()
+
+    override val connectionError: Flow<String>
+        field: MutableSharedFlow<String> = MutableSharedFlow()
+
+    override val mockTransportEnabled: MutableStateFlow<Boolean> = MutableStateFlow(true)
+
+    /** No capture asset in tests; flip per-test when exercising replay-gated behaviour. */
+    override var isReplayTransportAvailable: Boolean = false
+
+    /** Number of [connect] calls. */
+    var connectCount = 0
+        private set
+
+    /** Number of [disconnect] calls. */
+    var disconnectCount = 0
+        private set
+
+    /** When false, [connect] only counts, as a stub would; the session is then driven through [setActiveSession]. */
+    var connectAdmitsSession = true
+
+    /** Runs inside every [connect], so a test can log it against other collaborators' calls. */
+    var onConnect: () -> Unit = {}
+
+    /** Runs at the start of every [disconnect]. */
+    var onDisconnect: suspend () -> Unit = {}
+
+    override fun connect() {
+        connectCount++
+        onConnect()
+        if (connectAdmitsSession && activeSession.value == null) admitSelectedSession()
+    }
+
+    override suspend fun disconnect() {
+        disconnectCount++
+        onDisconnect()
+        revokeActiveSession()
+    }
+
+    override fun getDeviceAddress(): String? = currentDeviceAddressFlow.value
+
+    /** Every address passed to [setDeviceAddress], in call order. */
+    val deviceAddressRequests = mutableListOf<String?>()
+
+    /** Answers [setDeviceAddress]; the address is stored only when this returns true. */
+    var setDeviceAddressResult: (String?) -> Boolean = { true }
+
+    override fun setDeviceAddress(deviceAddr: String?): Boolean {
+        deviceAddressRequests += deviceAddr
+        val accepted = setDeviceAddressResult(deviceAddr)
+        if (accepted) currentDeviceAddressFlow.value = deviceAddr
+        return accepted
+    }
+
+    private fun admitSelectedSession() {
+        val address = currentDeviceAddressFlow.value ?: return
+        check(open == null) { "Cannot admit a fake transport while the previous session is still draining" }
+        val generation = sessionGeneration.value + 1
+        sessionGeneration.value = generation
+        val context = RadioSessionContext(generation, address)
+        open =
+            OpenFakeSession(
+                context,
+                CoroutineScope(serviceScope.coroutineContext + SupervisorJob(serviceScope.coroutineContext.job)),
+            )
+        activeSession.value = context
+    }
+
+    private suspend fun revokeActiveSession() {
+        val current = open ?: return
+        withContext(NonCancellable) {
+            current.scope.coroutineContext.job.cancelAndJoin()
+            if (open === current) {
+                open = null
+                activeSession.value = null
+            }
+        }
+    }
+
+    override fun toInterfaceAddress(interfaceId: InterfaceId, rest: String): String = "$interfaceId:$rest"
+
+    /** The SDK client [clientForSession] hands out while a session is admitted. */
+    var client: RadioClient? = null
+
+    /** Answers every [clientForSession] request itself, active session or not; a null answer is a refusal. */
+    var clientForSessionOverride: ((RadioSessionContext) -> RadioClient?)? = null
+
+    override fun clientForSession(session: RadioSessionContext): RadioClient? {
+        val answer = clientForSessionOverride
+        if (answer != null) return answer(session)
+        return if (isSessionActive(session)) client else null
+    }
+
+    /** What [adminForSession] returns; falls back to the [client]'s admin API when null. */
+    var adminApi: AdminApi? = null
+
+    /** Every session [adminForSession] was asked about, in call order. */
+    val adminRequestedSessions = mutableListOf<RadioSessionContext>()
+
+    override fun adminForSession(session: RadioSessionContext): AdminApi? {
+        adminRequestedSessions += session
+        return adminApi ?: super.adminForSession(session)
+    }
+
+    /** Answers [adminSessionStatus] per node. */
+    var adminSessionStatusFor: (NodeId) -> Flow<AdminSessionStatus> = { flowOf(AdminSessionStatus.NoSession) }
+
+    override fun adminSessionStatus(node: NodeId): Flow<AdminSessionStatus> = adminSessionStatusFor(node)
+
+    /** Every session passed to [requestNodeDbRefresh], in call order. */
+    val nodeDbRefreshRequests = mutableListOf<RadioSessionContext>()
+
+    /** What [requestNodeDbRefresh] answers. */
+    var nodeDbRefreshAccepted = false
+
+    override fun requestNodeDbRefresh(session: RadioSessionContext): Boolean {
+        nodeDbRefreshRequests += session
+        return nodeDbRefreshAccepted
+    }
+
+    override fun sendPaced(session: RadioSessionContext, packet: MeshPacket): PacedMessageHandle? =
+        clientForSession(session)?.sendPaced(packet)
+
+    override fun tryLockdown(session: RadioSessionContext, auth: LockdownAuth): Boolean = isSessionActive(session)
+
+    /** How many received frames were reported through [reportReceiveActivity]. */
+    var receiveActivityReports = 0
+        private set
+
+    override fun reportReceiveActivity() {
+        receiveActivityReports++
+    }
+
+    /** How many outbound packets were reported through [reportSendActivity]. */
+    var sendActivityReports = 0
+        private set
+
+    override fun reportSendActivity() {
+        sendActivityReports++
+    }
+
+    /** Broker messages handed to [deliverMqttProxy], in order. */
+    val deliveredMqttProxyMessages = mutableListOf<MqttClientProxyMessage>()
+
+    override suspend fun deliverMqttProxy(message: MqttClientProxyMessage): Boolean {
+        deliveredMqttProxyMessages += message
+        return true
+    }
+
+    private val gattCacheInvalidationRequestedState = atomic(false)
+
+    /** Whether [requestGattCacheInvalidationOnNextConnect] was called. */
+    val gattCacheInvalidationRequested: Boolean
+        get() = gattCacheInvalidationRequestedState.value
+
+    override fun requestGattCacheInvalidationOnNextConnect() {
+        gattCacheInvalidationRequestedState.value = true
+    }
+}

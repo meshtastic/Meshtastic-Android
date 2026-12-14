@@ -23,8 +23,8 @@ import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.model.BootloaderOtaQuirk
 import org.meshtastic.core.model.BootloaderOtaQuirksResponse
 import org.meshtastic.core.network.BootloaderOtaQuirksRemoteDataSource
-import org.meshtastic.core.testing.FakeDatabaseProvider
-import org.meshtastic.core.testing.runRealTimeTest
+import org.meshtastic.core.testing.database.FakeDatabaseProvider
+import org.meshtastic.core.testing.support.runRealTimeTest
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test

@@ -24,7 +24,6 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -37,18 +36,17 @@ import org.meshtastic.app.map.prefs.map.GoogleMapSelectionPrefs
 import org.meshtastic.app.map.prefs.map.GoogleMapsPrefs
 import org.meshtastic.app.map.tiles.MapTileHttpClient
 import org.meshtastic.core.di.CoroutineDispatchers
-import org.meshtastic.core.network.repository.DiscoveredService
-import org.meshtastic.core.network.repository.NetworkRepository
-import org.meshtastic.core.testing.FakeBuildConfigProvider
-import org.meshtastic.core.testing.FakeLocaleUnitsProvider
-import org.meshtastic.core.testing.FakeMapPrefs
-import org.meshtastic.core.testing.FakeMapTileProviderPrefs
-import org.meshtastic.core.testing.FakeNodeRepository
-import org.meshtastic.core.testing.FakeNotificationPrefs
-import org.meshtastic.core.testing.FakePacketRepository
-import org.meshtastic.core.testing.FakeRadioConfigRepository
-import org.meshtastic.core.testing.FakeRadioController
-import org.meshtastic.core.testing.FakeUiPrefs
+import org.meshtastic.core.testing.network.FakeNetworkRepository
+import org.meshtastic.core.testing.node.FakeNodeRepository
+import org.meshtastic.core.testing.packet.FakePacketRepository
+import org.meshtastic.core.testing.platform.FakeBuildConfigProvider
+import org.meshtastic.core.testing.platform.FakeLocaleUnitsProvider
+import org.meshtastic.core.testing.prefs.FakeMapPrefs
+import org.meshtastic.core.testing.prefs.FakeMapTileProviderPrefs
+import org.meshtastic.core.testing.prefs.FakeNotificationPrefs
+import org.meshtastic.core.testing.prefs.FakeUiPrefs
+import org.meshtastic.core.testing.radio.FakeRadioConfigRepository
+import org.meshtastic.core.testing.radio.FakeRadioController
 import org.meshtastic.feature.map.layers.LayerOpacityStore
 import org.meshtastic.feature.map.layers.MapLayersManager
 import org.meshtastic.feature.map.tiles.CustomTileProviderConfig
@@ -220,11 +218,6 @@ class GoogleCustomTileSelectionTest {
         override val cacheDir: File = dir
 
         override fun openInput(uri: Uri): InputStream? = null
-    }
-
-    private class FakeNetworkRepository : NetworkRepository {
-        override val networkAvailable = flowOf(true)
-        override val resolvedList = flowOf(emptyList<DiscoveredService>())
     }
 
     private fun mapViewModel(

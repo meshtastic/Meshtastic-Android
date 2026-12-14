@@ -23,7 +23,7 @@ import org.meshtastic.core.model.Node
 import org.meshtastic.core.repository.SERVICE_NOTIFY_ID
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.channel
-import org.meshtastic.core.testing.runWithRenderScope
+import org.meshtastic.core.testing.support.runWithRenderScope
 import org.meshtastic.proto.ChannelSet
 import org.meshtastic.sdk.ConnectionState
 import kotlin.test.Test

@@ -25,8 +25,8 @@ import org.meshtastic.core.model.MaintenanceUf2EraseSet
 import org.meshtastic.core.model.MaintenanceUf2Manifest
 import org.meshtastic.core.model.OtafixAssetEntry
 import org.meshtastic.core.network.MaintenanceUf2RemoteDataSource
-import org.meshtastic.core.testing.FakeDatabaseProvider
-import org.meshtastic.core.testing.runRealTimeTest
+import org.meshtastic.core.testing.database.FakeDatabaseProvider
+import org.meshtastic.core.testing.support.runRealTimeTest
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test

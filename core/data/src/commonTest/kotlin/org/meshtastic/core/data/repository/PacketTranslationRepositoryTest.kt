@@ -25,7 +25,7 @@ import org.meshtastic.core.database.entity.Packet
 import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.model.DataPacket
 import org.meshtastic.core.model.NodeAddress
-import org.meshtastic.core.testing.FakeDatabaseProvider
+import org.meshtastic.core.testing.database.FakeDatabaseProvider
 import org.meshtastic.proto.PortNum
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest

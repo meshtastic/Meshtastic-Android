@@ -27,11 +27,11 @@ import org.meshtastic.core.model.DataPacket
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.NodeAddress
 import org.meshtastic.core.repository.RadioSessionContext
-import org.meshtastic.core.testing.FakeMeshConnectionManager
-import org.meshtastic.core.testing.FakeMeshNotificationManager
-import org.meshtastic.core.testing.FakeMeshNotificationManager.LowBatteryPost
-import org.meshtastic.core.testing.FakeNodeManager
-import org.meshtastic.core.testing.FakeRadioInterfaceService
+import org.meshtastic.core.testing.node.FakeNodeManager
+import org.meshtastic.core.testing.platform.FakeMeshNotificationManager
+import org.meshtastic.core.testing.platform.FakeMeshNotificationManager.LowBatteryPost
+import org.meshtastic.core.testing.radio.FakeMeshConnectionManager
+import org.meshtastic.core.testing.radio.FakeRadioInterfaceService
 import org.meshtastic.proto.Data
 import org.meshtastic.proto.DeviceMetrics
 import org.meshtastic.proto.EnvironmentMetrics

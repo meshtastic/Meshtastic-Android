@@ -25,7 +25,7 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import okio.Path.Companion.toOkioPath
 import org.meshtastic.core.di.CoroutineDispatchers
-import org.meshtastic.core.testing.FakeMapPrefs
+import org.meshtastic.core.testing.prefs.FakeMapPrefs
 import org.meshtastic.feature.map.layers.LayerType
 import org.meshtastic.feature.map.layers.MapLayerProblem
 import org.meshtastic.feature.map.layers.MapLayerRefusal

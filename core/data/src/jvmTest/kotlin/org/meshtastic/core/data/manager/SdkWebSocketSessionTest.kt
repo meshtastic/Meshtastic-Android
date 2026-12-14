@@ -29,8 +29,8 @@ import org.meshtastic.core.data.radio.RadioSessionPipeline
 import org.meshtastic.core.model.DeviceType
 import org.meshtastic.core.repository.RadioLink
 import org.meshtastic.core.repository.TransportDisconnectReason
-import org.meshtastic.core.testing.FakeBluetoothRepository
-import org.meshtastic.core.testing.runRealTimeTest
+import org.meshtastic.core.testing.ble.FakeBluetoothRepository
+import org.meshtastic.core.testing.support.runRealTimeTest
 import org.meshtastic.sdk.ConnectionState
 import kotlin.test.Test
 import kotlin.test.assertEquals

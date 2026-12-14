@@ -40,8 +40,8 @@ import org.meshtastic.core.model.util.TimeConstants
 import org.meshtastic.core.model.util.adcVoltage
 import org.meshtastic.core.model.util.oneWireTemperature
 import org.meshtastic.core.repository.MeshLogRetention
-import org.meshtastic.core.testing.FakeDatabaseProvider
-import org.meshtastic.core.testing.FakeMeshLogPrefs
+import org.meshtastic.core.testing.database.FakeDatabaseProvider
+import org.meshtastic.core.testing.prefs.FakeMeshLogPrefs
 import org.meshtastic.proto.Data
 import org.meshtastic.proto.DeviceMetrics
 import org.meshtastic.proto.EnvironmentMetrics

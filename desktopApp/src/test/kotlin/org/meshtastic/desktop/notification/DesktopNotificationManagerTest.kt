@@ -22,7 +22,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.meshtastic.core.repository.Notification
 import org.meshtastic.core.repository.NotificationPrefs
-import org.meshtastic.core.testing.FakeNotificationPrefs
+import org.meshtastic.core.testing.prefs.FakeNotificationPrefs
 import org.meshtastic.desktop.DesktopNotificationManager
 import kotlin.test.Test
 import kotlin.test.assertEquals

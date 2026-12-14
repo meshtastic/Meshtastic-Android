@@ -19,16 +19,15 @@ package org.meshtastic.core.data.manager
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.meshtastic.core.common.util.nowMillis
 import org.meshtastic.core.model.service.LockdownState
-import org.meshtastic.core.repository.LockdownPassphraseStore
-import org.meshtastic.core.repository.MeshConnectionManager
 import org.meshtastic.core.repository.RadioInterfaceService
 import org.meshtastic.core.repository.RadioSessionContext
 import org.meshtastic.core.repository.StoredPassphrase
-import org.meshtastic.core.testing.FakeRadioInterfaceService
-import org.meshtastic.core.testing.FakeServiceRepository
+import org.meshtastic.core.testing.prefs.FakeLockdownPassphraseStore
+import org.meshtastic.core.testing.radio.FakeMeshConnectionManager
+import org.meshtastic.core.testing.radio.FakeRadioInterfaceService
+import org.meshtastic.core.testing.radio.FakeServiceRepository
 import org.meshtastic.proto.LockdownAuth
 import org.meshtastic.proto.LockdownStatus
-import org.meshtastic.proto.Telemetry
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -40,50 +39,6 @@ import kotlin.test.assertTrue
 class LockdownCoordinatorImplTest {
 
     // region Fakes
-
-    private class FakePassphraseStore : LockdownPassphraseStore {
-        val saved = mutableMapOf<String, StoredPassphrase>()
-        var getThrows: Exception? = null
-        var saveThrows: Exception? = null
-        var clearThrows: Exception? = null
-
-        override fun getPassphrase(deviceAddress: String): StoredPassphrase? {
-            getThrows?.let { throw it }
-            return saved[deviceAddress]
-        }
-
-        override fun savePassphrase(
-            deviceAddress: String,
-            passphrase: String,
-            boots: Int,
-            hours: Int,
-            maxSessionSeconds: Int,
-        ) {
-            saveThrows?.let { throw it }
-            saved[deviceAddress] = StoredPassphrase(passphrase, boots, hours, maxSessionSeconds)
-        }
-
-        override fun clearPassphrase(deviceAddress: String) {
-            clearThrows?.let { throw it }
-            saved.remove(deviceAddress)
-        }
-    }
-
-    private class FakeConnectionManager : MeshConnectionManager {
-        var clearRadioConfigCalled = false
-
-        override fun onRadioConfigLoaded() = Unit
-
-        override suspend fun onNodeDbReady() = Unit
-
-        override fun updateTelemetry(t: Telemetry) = Unit
-
-        override fun updateStatusNotification(telemetry: Telemetry?) = Unit
-
-        override fun clearRadioConfig() {
-            clearRadioConfigCalled = true
-        }
-    }
 
     /** Records every lockdown command the coordinator hands to the link, accepted or not. */
     private class LockdownRadio(fake: FakeRadioInterfaceService = FakeRadioInterfaceService()) :
@@ -112,9 +67,9 @@ class LockdownCoordinatorImplTest {
     // endregion
 
     private val serviceRepo = FakeServiceRepository()
-    private val passphraseStore = FakePassphraseStore()
+    private val passphraseStore = FakeLockdownPassphraseStore()
     private val radioService = LockdownRadio()
-    private val connectionManager = FakeConnectionManager()
+    private val connectionManager = FakeMeshConnectionManager()
 
     private val coordinator =
         LockdownCoordinatorImpl(
@@ -548,7 +503,7 @@ class LockdownCoordinatorImplTest {
         )
 
         assertIs<LockdownState.LockNowAcknowledged>(serviceRepo.lockdownState.value)
-        assertTrue(connectionManager.clearRadioConfigCalled)
+        assertTrue(connectionManager.clearRadioConfigCount > 0)
     }
 
     @Test
@@ -566,7 +521,7 @@ class LockdownCoordinatorImplTest {
         )
 
         assertIs<LockdownState.Locked>(serviceRepo.lockdownState.value)
-        assertFalse(connectionManager.clearRadioConfigCalled)
+        assertFalse(connectionManager.clearRadioConfigCount > 0)
     }
 
     @Test
