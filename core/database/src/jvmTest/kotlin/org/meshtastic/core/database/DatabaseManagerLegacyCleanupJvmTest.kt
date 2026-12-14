@@ -118,6 +118,8 @@ class DatabaseManagerLegacyCleanupJvmTest {
 
         override fun createPoolLane(): kotlinx.coroutines.CoroutineDispatcher = testDispatchers.io
 
+        override fun applyPendingRestore(dbName: String) = Unit
+
         override fun deleteDatabaseFiles(dbName: String) {
             listOf("$dbName.db", "$dbName.db-wal", "$dbName.db-shm", "$dbName.db-journal").forEach { fileName ->
                 FileSystem.SYSTEM.delete(dbDir / fileName, mustExist = false)
