@@ -38,10 +38,10 @@ import okio.BufferedSink
 import org.meshtastic.core.common.util.CommonUri
 import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.repository.FileService
-import org.meshtastic.core.repository.MeshLogRepository
-import org.meshtastic.core.repository.NodeRepository
 import org.meshtastic.core.repository.TracerouteResponseProvider
-import org.meshtastic.core.repository.TracerouteSnapshotRepository
+import org.meshtastic.core.testing.FakeMeshLogRepository
+import org.meshtastic.core.testing.FakeNodeRepository
+import org.meshtastic.core.testing.FakeTracerouteSnapshotRepository
 import org.meshtastic.core.testing.FakeUiPrefs
 import org.meshtastic.feature.node.detail.NodeDetailUiState
 import org.meshtastic.feature.node.detail.NodeRequestActions
@@ -68,10 +68,10 @@ class MetricsViewModelTest {
     private val testDispatcher = StandardTestDispatcher()
     private val dispatchers = CoroutineDispatchers(main = testDispatcher, io = testDispatcher, default = testDispatcher)
 
-    private val meshLogRepository: MeshLogRepository = mock()
+    private val meshLogRepository = FakeMeshLogRepository()
     private val tracerouteResponseProvider: TracerouteResponseProvider = mock()
-    private val nodeRepository: NodeRepository = mock()
-    private val tracerouteSnapshotRepository: TracerouteSnapshotRepository = mock()
+    private val nodeRepository = FakeNodeRepository()
+    private val tracerouteSnapshotRepository = FakeTracerouteSnapshotRepository()
     private val nodeRequestActions: NodeRequestActions = mock()
     private val alertManager: org.meshtastic.core.ui.util.AlertManager = mock()
     private val getNodeDetailsUseCase: GetNodeDetailsUseCase = mock()
@@ -88,7 +88,6 @@ class MetricsViewModelTest {
         every { nodeRequestActions.lastTracerouteTime } returns MutableStateFlow(null)
         every { nodeRequestActions.lastRequestNeighborTimes } returns MutableStateFlow(emptyMap())
         every { nodeRequestActions.tracerouteNaks } returns MutableStateFlow(emptyMap())
-        every { nodeRepository.nodeDBbyNum } returns MutableStateFlow(emptyMap())
 
         // Mock the case where we get node details
         every { getNodeDetailsUseCase(any()) } returns flowOf(NodeDetailUiState())
@@ -547,30 +546,27 @@ class MetricsViewModelTest {
 
     @Test
     fun `clearLocalStats deletes local stats logs for route node`() = runTest(testDispatcher) {
-        everySuspend { meshLogRepository.deleteLocalStatsLogs(1234) } returns Unit
-
         val vm = createViewModel()
         vm.clearLocalStats()
         runCurrent()
 
-        verifySuspend { meshLogRepository.deleteLocalStatsLogs(1234) }
+        assertEquals(1234, meshLogRepository.lastDeletedLocalStatsNodeNum)
     }
 
     @Test
     fun `deleteTelemetry deletes the entry for the route node and then the manually chosen node`() =
         runTest(testDispatcher) {
             val telemetry = Telemetry.Builder().also { wb -> wb.time = 1 }.build()
-            everySuspend { meshLogRepository.deleteTelemetryLog(any(), any()) } returns Unit
 
             val vm = createViewModel()
             vm.deleteTelemetry(telemetry)
             runCurrent()
-            verifySuspend { meshLogRepository.deleteTelemetryLog(1234, telemetry) }
+            assertEquals(listOf(1234 to telemetry), meshLogRepository.deletedTelemetryLogs)
 
             vm.setNodeId(5678)
             vm.deleteTelemetry(telemetry)
             runCurrent()
-            verifySuspend { meshLogRepository.deleteTelemetryLog(5678, telemetry) }
+            assertEquals(listOf(1234 to telemetry, 5678 to telemetry), meshLogRepository.deletedTelemetryLogs)
         }
 
     @Test

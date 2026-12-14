@@ -25,7 +25,6 @@ import dev.mokkery.matcher.any
 import dev.mokkery.mock
 import dev.mokkery.verify
 import dev.mokkery.verify.VerifyMode
-import dev.mokkery.verifySuspend
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -33,12 +32,12 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import okio.ByteString.Companion.encodeUtf8
 import org.meshtastic.core.repository.NodeManager
-import org.meshtastic.core.repository.NodeRepository
-import org.meshtastic.core.repository.NotificationPrefs
 import org.meshtastic.core.repository.PlatformAnalytics
-import org.meshtastic.core.repository.RadioConfigRepository
-import org.meshtastic.core.repository.RadioInterfaceService
 import org.meshtastic.core.repository.RadioSessionContext
+import org.meshtastic.core.testing.FakeNodeRepository
+import org.meshtastic.core.testing.FakeNotificationPrefs
+import org.meshtastic.core.testing.FakeRadioConfigRepository
+import org.meshtastic.core.testing.FakeRadioInterfaceService
 import org.meshtastic.proto.DeviceMetadata
 import org.meshtastic.proto.HardwareModel
 import org.meshtastic.proto.ModuleConfig
@@ -57,11 +56,11 @@ import org.meshtastic.proto.MyNodeInfo as ProtoMyNodeInfo
 class MeshConfigFlowManagerImplTest {
 
     private val nodeManager = mock<NodeManager>(MockMode.autofill)
-    private val nodeRepository = mock<NodeRepository>(MockMode.autofill)
-    private val radioConfigRepository = mock<RadioConfigRepository>(MockMode.autofill)
+    private val nodeRepository = FakeNodeRepository()
+    private val radioConfigRepository = FakeRadioConfigRepository()
     private val analytics = mock<PlatformAnalytics>(MockMode.autofill)
-    private val notificationPrefs = mock<NotificationPrefs>(MockMode.autofill)
-    private val radioInterfaceService = mock<RadioInterfaceService>(MockMode.autofill)
+    private val notificationPrefs = FakeNotificationPrefs()
+    private val radioInterfaceService = FakeRadioInterfaceService()
 
     private val testDispatcher = StandardTestDispatcher()
     private val testScope = TestScope(testDispatcher)
@@ -70,7 +69,6 @@ class MeshConfigFlowManagerImplTest {
 
     private val myNodeNum = 12345
     private val activeSession = RadioSessionContext(generation = 0L, address = "tcp:test-node")
-    private val activeSessionFlow = MutableStateFlow<RadioSessionContext?>(activeSession)
 
     private val protoMyNodeInfo =
         ProtoMyNodeInfo.Builder()
@@ -95,17 +93,8 @@ class MeshConfigFlowManagerImplTest {
     fun setUp() {
         every { nodeManager.nodeDBbyNodeNum } returns emptyMap()
         every { nodeManager.myNodeNum } returns MutableStateFlow(null)
-        activeSessionFlow.value = activeSession
-        every { radioInterfaceService.activeSession } returns activeSessionFlow
-        every { radioInterfaceService.isSessionActive(any()) } calls
-            {
-                activeSessionFlow.value == it.args[0] as RadioSessionContext
-            }
-        every { notificationPrefs.nodeEventsAutoDisabledForEvent } returns MutableStateFlow(false)
-        every { notificationPrefs.nodeEventsEnabled } returns MutableStateFlow(true)
-        // autofill returns null for List<Int>, which would NPE the non-null return; individual
-        // tests override this stub where they exercise install failures or migration results.
-        everySuspend { nodeRepository.installConfig(any(), any()) } returns emptyList()
+        radioInterfaceService.setActiveSession(activeSession)
+        radioInterfaceService.sessionActiveResolver = { radioInterfaceService.activeSession.value == it }
 
         manager =
             MeshConfigFlowManagerImpl(
@@ -142,19 +131,18 @@ class MeshConfigFlowManagerImplTest {
         verify { nodeManager.setMyNodeNum(myNodeNum) }
         verify { nodeManager.setMyDeviceId(protoMyNodeInfo.device_id.hex()) }
         verify { nodeManager.setFirmwareVersion(metadata.firmware_version, activeSession) }
-        verify { notificationPrefs.applyEventFirmwareNodeEventDefault(false) }
-        verifySuspend { nodeRepository.insertMetadata(myNodeNum, metadata) }
+        assertEquals(listOf(false), notificationPrefs.eventFirmwareDefaults)
+        assertEquals(listOf(myNodeNum to metadata), nodeRepository.insertedMetadata)
         verify { nodeManager.setNodeDbReady(true) }
     }
 
     @Test
     fun `SDK snapshot applies trusted migrations before publishing readiness`() = testScope.runTest {
         val callOrder = mutableListOf<String>()
-        everySuspend { nodeRepository.installConfig(any(), any()) } calls
-            {
-                callOrder.add("install")
-                listOf(456)
-            }
+        nodeRepository.onInstallConfig = { _, _ ->
+            callOrder.add("install")
+            listOf(456)
+        }
         every { nodeManager.applyTrustedIdentityMigrations(listOf(456)) } calls
             {
                 callOrder.add("migrate")
@@ -181,11 +169,10 @@ class MeshConfigFlowManagerImplTest {
             { call ->
                 callOrder.add("status ${call.args[0]} ${call.args[1]}")
             }
-        everySuspend { nodeRepository.installConfig(any(), any()) } calls
-            {
-                callOrder.add("install")
-                emptyList()
-            }
+        nodeRepository.onInstallConfig = { _, _ ->
+            callOrder.add("install")
+            emptyList()
+        }
 
         assertTrue(manager.installRadioSnapshot(activeSession, snapshot(moduleConfigs = listOf(status))))
         assertEquals(listOf("status $myNodeNum On duty", "install"), callOrder)
@@ -195,28 +182,28 @@ class MeshConfigFlowManagerImplTest {
     fun `session revocation during a snapshot stops remaining persistence and readiness`() = testScope.runTest {
         val firstNode = NodeInfo.Builder().also { it.num = 100 }.build()
         val secondNode = NodeInfo.Builder().also { it.num = 200 }.build()
-        every { nodeManager.installNodeInfo(firstNode) } calls { activeSessionFlow.value = null }
+        every { nodeManager.installNodeInfo(firstNode) } calls { radioInterfaceService.setActiveSession(null) }
 
         assertFalse(manager.installRadioSnapshot(activeSession, snapshot(listOf(firstNode, secondNode))))
 
         verify(VerifyMode.exactly(1)) { nodeManager.installNodeInfo(any()) }
-        verifySuspend(VerifyMode.exactly(0)) { nodeRepository.installConfig(any(), any()) }
+        assertTrue(nodeRepository.installedConfigs.isEmpty())
         verify(VerifyMode.exactly(0)) { nodeManager.setNodeDbReady(true) }
     }
 
     @Test
     fun `a stale session cannot project identity or configuration`() = testScope.runTest {
-        activeSessionFlow.value = activeSession.copy(generation = 2)
+        radioInterfaceService.setActiveSession(activeSession.copy(generation = 2))
         assertFalse(manager.installRadioSnapshot(activeSession, snapshot()))
         verify(VerifyMode.exactly(0)) { nodeManager.setMyNodeNum(any()) }
-        verifySuspend(VerifyMode.exactly(0)) { radioConfigRepository.clearLocalConfig() }
+        assertEquals(0, radioConfigRepository.clearLocalConfigCount)
     }
 
     @Test
     fun `a snapshot without my_info installs nothing and reports not installed`() = testScope.runTest {
         assertFalse(manager.installRadioSnapshot(activeSession, snapshot(myInfo = null)))
         verify(VerifyMode.exactly(0)) { nodeManager.setMyNodeNum(any()) }
-        verifySuspend(VerifyMode.exactly(0)) { radioConfigRepository.clearLocalConfig() }
+        assertEquals(0, radioConfigRepository.clearLocalConfigCount)
         verify(VerifyMode.exactly(0)) { nodeManager.setNodeDbReady(true) }
     }
 
@@ -226,8 +213,8 @@ class MeshConfigFlowManagerImplTest {
             assertTrue(manager.installRadioSnapshot(activeSession, snapshot()))
             manager.installRefreshedNodes(activeSession, emptyList())
 
-            verifySuspend(VerifyMode.exactly(2)) { nodeRepository.installConfig(any(), any()) }
-            verifySuspend(VerifyMode.exactly(1)) { radioConfigRepository.clearLocalConfig() }
+            assertEquals(2, nodeRepository.installedConfigs.size)
+            assertEquals(1, radioConfigRepository.clearLocalConfigCount)
             verify(VerifyMode.exactly(1)) { nodeManager.setNodeDbReady(true) }
         }
 }

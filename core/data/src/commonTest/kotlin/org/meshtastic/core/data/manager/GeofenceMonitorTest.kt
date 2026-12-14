@@ -19,10 +19,7 @@ package org.meshtastic.core.data.manager
 import dev.mokkery.MockMode
 import dev.mokkery.answering.returns
 import dev.mokkery.every
-import dev.mokkery.matcher.any
 import dev.mokkery.mock
-import dev.mokkery.verify.VerifyMode.Companion.exactly
-import dev.mokkery.verifySuspend
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -34,14 +31,15 @@ import kotlinx.coroutines.test.runTest
 import org.meshtastic.core.common.di.asServiceScope
 import org.meshtastic.core.model.DataPacket
 import org.meshtastic.core.model.Node
-import org.meshtastic.core.repository.MeshNotificationManager
 import org.meshtastic.core.repository.NodeManager
-import org.meshtastic.core.repository.NotificationPrefs
 import org.meshtastic.core.repository.PacketRepository
-import org.meshtastic.core.repository.RadioInterfaceService
+import org.meshtastic.core.testing.FakeMeshNotificationManager
+import org.meshtastic.core.testing.FakeNotificationPrefs
+import org.meshtastic.core.testing.FakeRadioInterfaceService
 import org.meshtastic.proto.Position
 import org.meshtastic.proto.Waypoint
 import kotlin.test.Test
+import kotlin.test.assertTrue
 
 /**
  * Covers the crossing-decision logic deterministically via virtual time. The positive notification *dispatch* (R9) is
@@ -94,8 +92,8 @@ class GeofenceMonitorTest {
     private data class Mocks(
         val packetRepository: PacketRepository,
         val nodeManager: NodeManager,
-        val notifications: MeshNotificationManager,
-        val notificationPrefs: NotificationPrefs,
+        val notifications: FakeMeshNotificationManager,
+        val notificationPrefs: FakeNotificationPrefs,
     )
 
     private fun mocks(
@@ -106,8 +104,8 @@ class GeofenceMonitorTest {
     ): Mocks {
         val packetRepository: PacketRepository = mock(MockMode.autofill)
         val nodeManager: NodeManager = mock(MockMode.autofill)
-        val notifications: MeshNotificationManager = mock(MockMode.autofill)
-        val notificationPrefs: NotificationPrefs = mock(MockMode.autofill)
+        val notifications = FakeMeshNotificationManager()
+        val notificationPrefs = FakeNotificationPrefs()
         // from defaults to ^local (locally created); a remote creator uses another node's hex id.
         val packet =
             DataPacket(to = "!abcdabcd", channel = 0, waypoint = wp).also {
@@ -116,7 +114,7 @@ class GeofenceMonitorTest {
         every { packetRepository.getWaypoints() } returns flowOf(listOf(packet))
         every { nodeManager.myNodeNum } returns MutableStateFlow(myNodeNum)
         every { nodeManager.nodeDBbyNodeNum } returns mapOf(sender to Node(num = sender, isFavorite = senderIsFavorite))
-        every { notificationPrefs.geofenceAlertOptIns } returns MutableStateFlow(optedInIds)
+        notificationPrefs.geofenceAlertOptIns.value = optedInIds
         return Mocks(packetRepository, nodeManager, notifications, notificationPrefs)
     }
 
@@ -136,7 +134,7 @@ class GeofenceMonitorTest {
                 m.notifications,
                 GeofenceCrossingStore(),
                 m.notificationPrefs,
-                mock<RadioInterfaceService>(MockMode.autofill),
+                FakeRadioInterfaceService(),
                 scope.asServiceScope(),
             )
         scope.advanceUntilIdle() // collect the active-geofence snapshot
@@ -144,7 +142,7 @@ class GeofenceMonitorTest {
         drive(monitor)
         scope.advanceUntilIdle()
 
-        verifySuspend(exactly(0)) { m.notifications.updateWaypointNotification(any(), any(), any(), any(), any()) }
+        assertTrue(m.notifications.waypointPosts.isEmpty())
         scope.cancel() // stop the serial worker so runTest sees no leaked coroutine
     }
 

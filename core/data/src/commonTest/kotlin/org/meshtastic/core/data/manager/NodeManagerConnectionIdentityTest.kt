@@ -16,12 +16,6 @@
  */
 package org.meshtastic.core.data.manager
 
-import dev.mokkery.MockMode
-import dev.mokkery.answering.returns
-import dev.mokkery.every
-import dev.mokkery.everySuspend
-import dev.mokkery.mock
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
@@ -29,9 +23,9 @@ import kotlinx.coroutines.test.runTest
 import org.meshtastic.core.common.di.asServiceScope
 import org.meshtastic.core.model.MyNodeInfo
 import org.meshtastic.core.repository.ConnectionIdentity
-import org.meshtastic.core.repository.MeshNotificationManager
-import org.meshtastic.core.repository.NodeRepository
-import org.meshtastic.core.repository.RadioInterfaceService
+import org.meshtastic.core.testing.FakeMeshNotificationManager
+import org.meshtastic.core.testing.FakeNodeRepository
+import org.meshtastic.core.testing.FakeRadioInterfaceService
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -48,16 +42,15 @@ import kotlin.test.assertTrue
  */
 class NodeManagerConnectionIdentityTest {
 
-    private val nodeRepository: NodeRepository = mock(MockMode.autofill)
-    private val serviceNotifications: MeshNotificationManager = mock(MockMode.autofill)
-    private val radioInterfaceService: RadioInterfaceService = mock(MockMode.autofill)
+    private val nodeRepository = FakeNodeRepository()
+    private val serviceNotifications = FakeMeshNotificationManager()
+    private val radioInterfaceService = FakeRadioInterfaceService()
     private val testScope = TestScope()
 
     private lateinit var nodeManager: NodeManagerImpl
 
     @BeforeTest
     fun setUp() {
-        everySuspend { nodeRepository.getNodeDbSnapshot() } returns emptyMap()
         nodeManager =
             NodeManagerImpl(nodeRepository, serviceNotifications, radioInterfaceService, testScope.asServiceScope())
     }
@@ -115,8 +108,8 @@ class NodeManagerConnectionIdentityTest {
     fun `loadCachedNodeDB does not populate connectionIdentity`() = testScope.runTest {
         // Even with a non-null myNodeInfo in the repo cache, connectionIdentity must remain null — only a fresh
         // MyNodeInfo handshake publishes the identity (see publishConnectionIdentity).
-        every { nodeRepository.nodeDBbyNum } returns MutableStateFlow(emptyMap())
-        every { nodeRepository.myNodeInfo } returns MutableStateFlow(cachedMyNodeInfo(myNodeNum = 777))
+        nodeRepository.setNodes(emptyList())
+        nodeRepository.setMyNodeInfo(cachedMyNodeInfo(myNodeNum = 777))
 
         nodeManager.loadCachedNodeDB()
         runCurrent()
@@ -236,8 +229,8 @@ class NodeManagerConnectionIdentityTest {
         assertNull(nodeManager.connectionIdentity.value, "identity must be null after the session is cleared")
 
         // Even after subsequent loadCachedNodeDB-style state restoration, identity stays null.
-        every { nodeRepository.nodeDBbyNum } returns MutableStateFlow(emptyMap())
-        every { nodeRepository.myNodeInfo } returns MutableStateFlow(null)
+        nodeRepository.setNodes(emptyList())
+        nodeRepository.setMyNodeInfo(null)
         nodeManager.loadCachedNodeDB()
         runCurrent()
         assertNull(nodeManager.connectionIdentity.value, "identity must stay null across cache reload")

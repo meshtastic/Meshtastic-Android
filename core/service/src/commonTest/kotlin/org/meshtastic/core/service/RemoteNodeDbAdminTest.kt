@@ -19,7 +19,6 @@ package org.meshtastic.core.service
 import dev.mokkery.MockMode
 import dev.mokkery.answering.returns
 import dev.mokkery.every
-import dev.mokkery.matcher.any
 import dev.mokkery.mock
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope
@@ -33,6 +32,7 @@ import org.meshtastic.core.repository.NodeManager
 import org.meshtastic.core.repository.RadioInterfaceService
 import org.meshtastic.core.repository.RadioSessionContext
 import org.meshtastic.core.testing.FakeRadioConfigRepository
+import org.meshtastic.core.testing.FakeRadioInterfaceService
 import org.meshtastic.proto.SharedContact
 import org.meshtastic.proto.User
 import org.meshtastic.sdk.AdminApi
@@ -84,9 +84,9 @@ class RemoteNodeDbAdminTest {
     }
 
     private val radio: RadioInterfaceService =
-        mock<RadioInterfaceService>(MockMode.autofill).also {
-            every { it.activeSession } returns MutableStateFlow(RadioSessionContext(1L, "tcp:radio"))
-            every { it.adminForSession(any()) } returns admin(target = null)
+        FakeRadioInterfaceService().also {
+            it.setActiveSession(RadioSessionContext(1L, "tcp:radio"))
+            it.adminApi = admin(target = null)
         }
 
     private fun TestScope.controller() = AdminControllerImpl(

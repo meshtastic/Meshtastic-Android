@@ -17,11 +17,8 @@
 package org.meshtastic.core.data.manager
 
 import dev.mokkery.MockMode
-import dev.mokkery.answering.calls
 import dev.mokkery.answering.returns
 import dev.mokkery.every
-import dev.mokkery.everySuspend
-import dev.mokkery.matcher.any
 import dev.mokkery.mock
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -58,14 +55,17 @@ import org.meshtastic.core.repository.FirmwareUpdateStatusRepository
 import org.meshtastic.core.repository.MeshBeaconPrefs
 import org.meshtastic.core.repository.MeshBeaconRepository
 import org.meshtastic.core.repository.MeshDataHandler
-import org.meshtastic.core.repository.MeshLogPrefs
 import org.meshtastic.core.repository.MeshNotificationManager
 import org.meshtastic.core.repository.NodeManager
 import org.meshtastic.core.repository.RadioConfigRepository
 import org.meshtastic.core.repository.RadioInterfaceService
 import org.meshtastic.core.repository.RadioSessionContext
+import org.meshtastic.core.testing.FakeMeshLogPrefs
+import org.meshtastic.core.testing.FakeMeshNotificationManager
 import org.meshtastic.core.testing.FakeNodeRepository
 import org.meshtastic.core.testing.FakeNotificationPrefs
+import org.meshtastic.core.testing.FakeRadioConfigRepository
+import org.meshtastic.core.testing.FakeRadioInterfaceService
 import org.meshtastic.proto.ChannelSet
 import org.meshtastic.proto.ChannelSettings
 import org.meshtastic.proto.Data
@@ -238,16 +238,16 @@ class SdkRoomReplayTest {
         session: RadioSessionContext,
     ) {
         private val selectedSession = MutableStateFlow(session)
-        private val channelSet = MutableStateFlow(ChannelSet.Builder().build())
         private val db = ReplayDatabaseProvider(database)
-        private val radio = mock<RadioInterfaceService>(MockMode.autofill)
-        private val notificationManager = mock<MeshNotificationManager>(MockMode.autofill)
+        private val radio = FakeRadioInterfaceService()
+        private val config = FakeRadioConfigRepository()
+        private val notificationManager = FakeMeshNotificationManager()
         private val nodeManager =
             NodeManagerImpl(FakeNodeRepository(), notificationManager, radio, scope.asServiceScope())
         private val notifications = mutableListOf<String>()
         val dataHandlerSessions = mutableListOf<RadioSessionContext>()
-        var receiveActivityReports = 0
-            private set
+        val receiveActivityReports: Int
+            get() = radio.receiveActivityReports
 
         val notified = CompletableDeferred<Unit>()
         val peerChanged = CompletableDeferred<Unit>()
@@ -255,18 +255,13 @@ class SdkRoomReplayTest {
 
         init {
             bindSessionAdmission(scope)
-            everySuspend {
-                notificationManager.updateMessageNotification(any(), any(), any(), any(), any(), any())
-            } calls
-                {
-                    check(nodeManager.isNodeDbReady.value) {
-                        "Message notification was published before Room was ready"
-                    }
-                    notifications += it.args[2] as String
-                    notified.complete(Unit)
+            notificationManager.onMessagePost = { post ->
+                check(nodeManager.isNodeDbReady.value) {
+                    "Message notification was published before Room was ready"
                 }
-            val config = mock<RadioConfigRepository>(MockMode.autofill)
-            every { config.channelSetFlow } returns channelSet
+                notifications += post.message
+                notified.complete(Unit)
+            }
             val configFlowManager =
                 MeshConfigFlowManagerImpl(
                     nodeManager = nodeManager,
@@ -303,9 +298,8 @@ class SdkRoomReplayTest {
         }
 
         private fun bindSessionAdmission(scope: CoroutineScope) {
-            every { radio.reportReceiveActivity() } calls { receiveActivityReports++ }
-            every { radio.isSessionActive(any()) } calls { selectedSession.value == it.args[0] }
-            every { radio.sessionScope(any()) } calls { if (selectedSession.value == it.args[0]) scope else null }
+            radio.sessionActiveResolver = { selectedSession.value == it }
+            radio.sessionScopeResolver = { if (selectedSession.value == it) scope else null }
         }
 
         fun select(database: MeshtasticDatabase, session: RadioSessionContext) {
@@ -323,12 +317,13 @@ class SdkRoomReplayTest {
                         nodes.map { NodeEntity(num = it.num, user = assertNotNull(it.user)) },
                     )
             }
-            channelSet.value =
+            config.setChannelSet(
                 ChannelSet.Builder()
                     .also { set ->
                         set.settings = channels.sortedBy { it.index }.map { assertNotNull(it.settings) }
                     }
-                    .build()
+                    .build(),
+            )
             nodes.forEach(nodeManager::installNodeInfo)
             nodeManager.setMyNodeNum(info.my_node_num)
             nodeManager.setNodeDbReady(true)
@@ -347,7 +342,7 @@ class SdkRoomReplayTest {
             ReplayResult(
                 database.nodeInfoDao().getMyNodeEntity()?.myNodeNum,
                 database.nodeInfoDao().getAllNodesSnapshot().map { it.num }.sorted(),
-                channelSet.value.settings.map { it.name },
+                config.currentChannelSet.settings.map { it.name },
                 database.packetDao().getAllPacketsSnapshot().map { it.packetId to it.data.text },
                 notifications.toList(),
             )
@@ -533,8 +528,7 @@ internal fun createRoomReplayProjection(
     onReceivedData: (RadioSessionContext) -> Unit = {},
 ): RadioSessionProjection {
     val packetRepository = PacketRepositoryImpl(db, dispatchers)
-    val logPrefs = mock<MeshLogPrefs>(MockMode.autofill)
-    every { logPrefs.loggingEnabled } returns MutableStateFlow(true)
+    val logPrefs = FakeMeshLogPrefs()
     val logs = MeshLogRepositoryImpl(db, dispatchers, logPrefs, SwitchingNodeInfoReadDataSource(db))
     val beaconPrefs = mock<MeshBeaconPrefs>(MockMode.autofill)
     every { beaconPrefs.storedBeacons } returns MutableStateFlow(emptyList())

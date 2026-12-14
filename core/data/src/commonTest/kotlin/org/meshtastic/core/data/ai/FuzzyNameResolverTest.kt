@@ -16,16 +16,10 @@
  */
 package org.meshtastic.core.data.ai
 
-import dev.mokkery.MockMode
-import dev.mokkery.answering.returns
-import dev.mokkery.every
-import dev.mokkery.mock
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.meshtastic.core.model.Node
-import org.meshtastic.core.repository.NodeRepository
-import org.meshtastic.core.repository.RadioConfigRepository
+import org.meshtastic.core.testing.FakeNodeRepository
+import org.meshtastic.core.testing.FakeRadioConfigRepository
 import org.meshtastic.proto.ChannelSet
 import org.meshtastic.proto.ChannelSettings
 import org.meshtastic.proto.User
@@ -97,8 +91,8 @@ class FuzzyNameResolverTest {
 
     @Test
     fun resolveNodeName_exact_match_case_insensitive() {
-        val nodeRepository: NodeRepository = mock(MockMode.autofill)
-        val radioConfigRepository: RadioConfigRepository = mock(MockMode.autofill)
+        val nodeRepository = FakeNodeRepository()
+        val radioConfigRepository = FakeRadioConfigRepository()
         val nodes =
             mapOf(
                 1 to
@@ -126,7 +120,7 @@ class FuzzyNameResolverTest {
                             .build(),
                     ),
             )
-        every { nodeRepository.nodeDBbyNum } returns MutableStateFlow(nodes)
+        nodeRepository.setNodes(nodes.values.toList())
 
         val resolver = FuzzyNameResolver(nodeRepository, radioConfigRepository)
         val result = resolver.resolveNodeName("alice")
@@ -138,8 +132,8 @@ class FuzzyNameResolverTest {
 
     @Test
     fun resolveNodeName_fuzzy_match_single_candidate() {
-        val nodeRepository: NodeRepository = mock(MockMode.autofill)
-        val radioConfigRepository: RadioConfigRepository = mock(MockMode.autofill)
+        val nodeRepository = FakeNodeRepository()
+        val radioConfigRepository = FakeRadioConfigRepository()
         val nodes =
             mapOf(
                 1 to
@@ -167,7 +161,7 @@ class FuzzyNameResolverTest {
                             .build(),
                     ),
             )
-        every { nodeRepository.nodeDBbyNum } returns MutableStateFlow(nodes)
+        nodeRepository.setNodes(nodes.values.toList())
 
         val resolver = FuzzyNameResolver(nodeRepository, radioConfigRepository)
         val result = resolver.resolveNodeName("Alexan")
@@ -178,8 +172,8 @@ class FuzzyNameResolverTest {
 
     @Test
     fun resolveNodeName_ambiguous_returns_candidates() {
-        val nodeRepository: NodeRepository = mock(MockMode.autofill)
-        val radioConfigRepository: RadioConfigRepository = mock(MockMode.autofill)
+        val nodeRepository = FakeNodeRepository()
+        val radioConfigRepository = FakeRadioConfigRepository()
         val nodes =
             mapOf(
                 1 to
@@ -207,7 +201,7 @@ class FuzzyNameResolverTest {
                             .build(),
                     ),
             )
-        every { nodeRepository.nodeDBbyNum } returns MutableStateFlow(nodes)
+        nodeRepository.setNodes(nodes.values.toList())
 
         val resolver = FuzzyNameResolver(nodeRepository, radioConfigRepository)
         val result = resolver.resolveNodeName("Alice")
@@ -219,8 +213,8 @@ class FuzzyNameResolverTest {
 
     @Test
     fun resolveNodeName_exact_name_shared_by_a_display_name_is_ambiguous() {
-        val nodeRepository: NodeRepository = mock(MockMode.autofill)
-        val radioConfigRepository: RadioConfigRepository = mock(MockMode.autofill)
+        val nodeRepository = FakeNodeRepository()
+        val radioConfigRepository = FakeRadioConfigRepository()
         val nodes =
             mapOf(
                 1 to
@@ -249,7 +243,7 @@ class FuzzyNameResolverTest {
                         displayName = "Base Camp",
                     ),
             )
-        every { nodeRepository.nodeDBbyNum } returns MutableStateFlow(nodes)
+        nodeRepository.setNodes(nodes.values.toList())
 
         val result = FuzzyNameResolver(nodeRepository, radioConfigRepository).resolveNodeName("base camp")
 
@@ -259,9 +253,9 @@ class FuzzyNameResolverTest {
 
     @Test
     fun resolveNodeName_not_found_when_no_nodes() {
-        val nodeRepository: NodeRepository = mock(MockMode.autofill)
-        val radioConfigRepository: RadioConfigRepository = mock(MockMode.autofill)
-        every { nodeRepository.nodeDBbyNum } returns MutableStateFlow(emptyMap())
+        val nodeRepository = FakeNodeRepository()
+        val radioConfigRepository = FakeRadioConfigRepository()
+        nodeRepository.setNodes(emptyList())
 
         val resolver = FuzzyNameResolver(nodeRepository, radioConfigRepository)
         val result = resolver.resolveNodeName("Unknown")
@@ -271,8 +265,8 @@ class FuzzyNameResolverTest {
 
     @Test
     fun resolveNodeName_not_found_when_no_match() {
-        val nodeRepository: NodeRepository = mock(MockMode.autofill)
-        val radioConfigRepository: RadioConfigRepository = mock(MockMode.autofill)
+        val nodeRepository = FakeNodeRepository()
+        val radioConfigRepository = FakeRadioConfigRepository()
         val nodes =
             mapOf(
                 1 to
@@ -288,7 +282,7 @@ class FuzzyNameResolverTest {
                             .build(),
                     ),
             )
-        every { nodeRepository.nodeDBbyNum } returns MutableStateFlow(nodes)
+        nodeRepository.setNodes(nodes.values.toList())
 
         val resolver = FuzzyNameResolver(nodeRepository, radioConfigRepository)
         val result = resolver.resolveNodeName("Zzzzzz")
@@ -300,8 +294,8 @@ class FuzzyNameResolverTest {
 
     @Test
     fun resolveChannelName_exact_match() = runTest {
-        val nodeRepository: NodeRepository = mock(MockMode.autofill)
-        val radioConfigRepository: RadioConfigRepository = mock(MockMode.autofill)
+        val nodeRepository = FakeNodeRepository()
+        val radioConfigRepository = FakeRadioConfigRepository()
         val channelSet =
             ChannelSet.Builder()
                 .also { wb ->
@@ -312,7 +306,7 @@ class FuzzyNameResolverTest {
                         )
                 }
                 .build()
-        every { radioConfigRepository.channelSetFlow } returns flowOf(channelSet)
+        radioConfigRepository.setChannelSet(channelSet)
 
         val resolver = FuzzyNameResolver(nodeRepository, radioConfigRepository)
         val result = resolver.resolveChannelName("General")
@@ -324,8 +318,8 @@ class FuzzyNameResolverTest {
 
     @Test
     fun resolveChannelName_excludes_admin_channel() = runTest {
-        val nodeRepository: NodeRepository = mock(MockMode.autofill)
-        val radioConfigRepository: RadioConfigRepository = mock(MockMode.autofill)
+        val nodeRepository = FakeNodeRepository()
+        val radioConfigRepository = FakeRadioConfigRepository()
         val channelSet =
             ChannelSet.Builder()
                 .also { wb ->
@@ -336,7 +330,7 @@ class FuzzyNameResolverTest {
                         )
                 }
                 .build()
-        every { radioConfigRepository.channelSetFlow } returns flowOf(channelSet)
+        radioConfigRepository.setChannelSet(channelSet)
 
         val resolver = FuzzyNameResolver(nodeRepository, radioConfigRepository)
         val result = resolver.resolveChannelName("admin")
@@ -347,10 +341,10 @@ class FuzzyNameResolverTest {
 
     @Test
     fun resolveChannelName_not_found_when_empty() = runTest {
-        val nodeRepository: NodeRepository = mock(MockMode.autofill)
-        val radioConfigRepository: RadioConfigRepository = mock(MockMode.autofill)
+        val nodeRepository = FakeNodeRepository()
+        val radioConfigRepository = FakeRadioConfigRepository()
         val channelSet = ChannelSet.Builder().also { wb -> wb.settings = emptyList() }.build()
-        every { radioConfigRepository.channelSetFlow } returns flowOf(channelSet)
+        radioConfigRepository.setChannelSet(channelSet)
 
         val resolver = FuzzyNameResolver(nodeRepository, radioConfigRepository)
         val result = resolver.resolveChannelName("General")

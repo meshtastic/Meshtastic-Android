@@ -16,11 +16,7 @@
  */
 package org.meshtastic.feature.connections.domain.usecase
 
-import dev.mokkery.answering.returns
-import dev.mokkery.every
-import dev.mokkery.mock
 import io.kotest.matchers.shouldBe
-import org.meshtastic.core.common.database.DatabaseManager
 import org.meshtastic.core.common.util.normalizeAddress
 import org.meshtastic.core.datastore.model.RecentAddress
 import org.meshtastic.core.network.repository.DiscoveredService
@@ -150,7 +146,7 @@ class TcpDiscoveryHelpersTest {
                     txt = mapOf("id" to "!1234"),
                 ),
             )
-        val databaseManager = mock<DatabaseManager> { every { hasDatabaseFor("t192.168.1.50") } returns true }
+        val databaseManager = FakeDatabaseManager().apply { existingDatabases += "t192.168.1.50" }
 
         val result = matchDiscoveredTcpNodes(entries, nodeDb, resolved, databaseManager, noNums)
 
@@ -173,7 +169,7 @@ class TcpDiscoveryHelpersTest {
                     txt = mapOf("id" to "!1234"),
                 ),
             )
-        val databaseManager = mock<DatabaseManager> { every { hasDatabaseFor("t192.168.1.50") } returns false }
+        val databaseManager = FakeDatabaseManager()
 
         val result = matchDiscoveredTcpNodes(entries, nodeDb, resolved, databaseManager, noNums)
 

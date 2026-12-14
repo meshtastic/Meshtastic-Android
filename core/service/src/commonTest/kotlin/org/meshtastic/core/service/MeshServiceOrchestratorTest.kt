@@ -21,31 +21,28 @@ import dev.mokkery.MockMode
 import dev.mokkery.answering.calls
 import dev.mokkery.answering.returns
 import dev.mokkery.every
-import dev.mokkery.everySuspend
 import dev.mokkery.matcher.any
 import dev.mokkery.mock
 import dev.mokkery.verify
 import dev.mokkery.verify.VerifyMode.Companion.exactly
-import dev.mokkery.verifySuspend
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
-import org.meshtastic.core.common.database.DatabaseManager
 import org.meshtastic.core.common.util.safeCatchingAll
 import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.repository.MeshConnectionManager
-import org.meshtastic.core.repository.MeshNotificationManager
 import org.meshtastic.core.repository.NodeManager
-import org.meshtastic.core.repository.RadioInterfaceService
 import org.meshtastic.core.repository.RadioSessionContext
-import org.meshtastic.core.repository.ServiceRepository
 import org.meshtastic.core.repository.TakPrefs
 import org.meshtastic.core.repository.TakServerIntegration
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.getStringSuspend
 import org.meshtastic.core.resources.local_network_permission_denied_hint
+import org.meshtastic.core.testing.FakeDatabaseManager
+import org.meshtastic.core.testing.FakeMeshNotificationManager
+import org.meshtastic.core.testing.FakeRadioInterfaceService
+import org.meshtastic.core.testing.FakeServiceRepository
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -57,14 +54,15 @@ class MeshServiceOrchestratorTest {
         const val DEFAULT_ADDRESS = "x:AA:BB:CC:DD:EE:FF"
     }
 
-    private val radioInterfaceService: RadioInterfaceService = mock(MockMode.autofill)
-    private val serviceRepository: ServiceRepository = mock(MockMode.autofill)
+    // connect() only counts, as the stub it replaces did; sessions are driven through setActiveSession.
+    private val radioInterfaceService = FakeRadioInterfaceService().apply { connectAdmitsSession = false }
+    private val serviceRepository = FakeServiceRepository()
     private val nodeManager: NodeManager = mock(MockMode.autofill)
 
-    private val serviceNotifications: MeshNotificationManager = mock(MockMode.autofill)
+    private val serviceNotifications = FakeMeshNotificationManager()
     private val takServerIntegration: TakServerIntegration = mock(MockMode.autofill)
     private val takPrefs: TakPrefs = mock(MockMode.autofill)
-    private val databaseManager: DatabaseManager = mock(MockMode.autofill)
+    private val databaseManager = FakeDatabaseManager()
     private val connectionManager: MeshConnectionManager = mock(MockMode.autofill)
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -76,29 +74,18 @@ class MeshServiceOrchestratorTest {
     /** Stubs the shared flow dependencies used by every test and returns an orchestrator. */
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun createOrchestrator(
-        connectionError: MutableSharedFlow<String> = MutableSharedFlow(),
         // A valid default address lets every start() proceed through the new
         // wait-for-valid-address -> DB switch -> connect ordering without per-test boilerplate.
         // Tests that need a different initial address (or no address) override it explicitly.
-        currentDeviceAddressFlow: MutableStateFlow<String?> = MutableStateFlow<String?>(DEFAULT_ADDRESS),
-        sessionGeneration: MutableStateFlow<Long> = MutableStateFlow(0L),
-        activeSession: MutableStateFlow<RadioSessionContext?> =
-            MutableStateFlow(currentDeviceAddressFlow.value?.let { RadioSessionContext(sessionGeneration.value, it) }),
-        isSessionActive: (RadioSessionContext) -> Boolean = { activeSession.value == it },
+        deviceAddress: String = DEFAULT_ADDRESS,
         takEnabledFlow: MutableStateFlow<Boolean> = MutableStateFlow(false),
         takRunningFlow: MutableStateFlow<Boolean> = MutableStateFlow(false),
         // Granted by default so every pre-existing test keeps reaching connect(); DEFAULT_ADDRESS is BLE
         // anyway, but the cold-start ordering test deliberately uses a TCP address.
         localNetworkAccess: LocalNetworkAccess = LocalNetworkAccess { true },
     ): MeshServiceOrchestrator {
-        every { radioInterfaceService.connectionError } returns connectionError
-        every { radioInterfaceService.currentDeviceAddressFlow } returns currentDeviceAddressFlow
-        every { radioInterfaceService.sessionGeneration } returns sessionGeneration
-        every { radioInterfaceService.activeSession } returns activeSession
-        every { radioInterfaceService.isSessionActive(any()) } calls
-            {
-                isSessionActive(it.args[0] as RadioSessionContext)
-            }
+        radioInterfaceService.setDeviceAddress(deviceAddress)
+        radioInterfaceService.setActiveSession(RadioSessionContext(0L, deviceAddress))
         every { takPrefs.isTakServerEnabled } returns takEnabledFlow
         every { takServerIntegration.isRunning } returns takRunningFlow
 
@@ -125,7 +112,7 @@ class MeshServiceOrchestratorTest {
         orchestrator.start()
         assertTrue(orchestrator.isRunning)
 
-        verify { serviceNotifications.initChannels() }
+        assertTrue(serviceNotifications.initChannelsCount >= 1)
         verify { nodeManager.loadCachedNodeDB() }
 
         orchestrator.stop()
@@ -243,8 +230,7 @@ class MeshServiceOrchestratorTest {
         // New ordering: start() waits for currentDeviceAddressFlow to surface a valid address,
         // then switches the DB to it and connects. getDeviceAddress() is no longer consulted
         // from start(), so drive the address via the flow.
-        val deviceAddressFlow = MutableStateFlow<String?>("tcp:192.168.1.100")
-        val orchestrator = createOrchestrator(currentDeviceAddressFlow = deviceAddressFlow)
+        val orchestrator = createOrchestrator(deviceAddress = "tcp:192.168.1.100")
 
         // Event recorder: locks the cold-start ordering (DB switch -> load cached NodeDB ->
         // connect) without depending on Mokkery's global call-order semantics. The global
@@ -254,15 +240,15 @@ class MeshServiceOrchestratorTest {
         // three calls we care about and break the global sequence. Recording only the
         // three calls under test sidesteps the global check entirely.
         val events = mutableListOf<String>()
-        everySuspend { databaseManager.switchActiveDatabase(any()) } calls { events.add("switchDb") }
+        databaseManager.onSwitchActiveDatabase = { events.add("switchDb") }
         every { nodeManager.loadCachedNodeDB() } calls { events.add("loadCachedNodeDb") }
-        every { radioInterfaceService.connect() } calls { events.add("connect") }
+        radioInterfaceService.onConnect = { events.add("connect") }
 
         orchestrator.start()
 
-        verifySuspend { databaseManager.switchActiveDatabase("tcp:192.168.1.100") }
+        assertTrue("tcp:192.168.1.100" in databaseManager.switchedAddresses)
         verify { nodeManager.loadCachedNodeDB() }
-        verify { radioInterfaceService.connect() }
+        assertTrue(radioInterfaceService.connectCount >= 1)
 
         // Locks in the cold-start ordering invariant: DB switch -> load cached NodeDB ->
         // connect. loadCachedNodeDB must run AFTER the DB switch (so it reads from the
@@ -278,16 +264,16 @@ class MeshServiceOrchestratorTest {
     }
 
     @Test
-    fun testConnectionErrorForwardedToServiceRepository() {
-        val connectionError = MutableSharedFlow<String>(extraBufferCapacity = 1)
-
-        val orchestrator = createOrchestrator(connectionError = connectionError)
+    fun testConnectionErrorForwardedToServiceRepository() = runTest {
+        val orchestrator = createOrchestrator()
         orchestrator.start()
 
         // Emit an error into the radio interface's connectionError flow
-        connectionError.tryEmit("BLE connection lost")
+        radioInterfaceService.emitConnectionError("BLE connection lost")
 
-        verify { serviceRepository.setErrorMessage("BLE connection lost", Severity.Warn) }
+        assertTrue(
+            FakeServiceRepository.ErrorMessage("BLE connection lost", Severity.Warn) in serviceRepository.errorMessages,
+        )
 
         orchestrator.stop()
     }
@@ -304,7 +290,7 @@ class MeshServiceOrchestratorTest {
         assertTrue(orchestrator.isRunning)
 
         // Components should only be initialized once
-        verify(exactly(1)) { serviceNotifications.initChannels() }
+        assertEquals(1, serviceNotifications.initChannelsCount)
         verify(exactly(1)) { nodeManager.loadCachedNodeDB() }
 
         orchestrator.stop()
@@ -322,18 +308,17 @@ class MeshServiceOrchestratorTest {
      */
     @Test
     fun testCurrentDeviceAddressChangeSwitchesActiveDatabaseAfterStart() {
-        val deviceAddressFlow = MutableStateFlow<String?>("tcp:192.168.1.100")
-        val orchestrator = createOrchestrator(currentDeviceAddressFlow = deviceAddressFlow)
+        val orchestrator = createOrchestrator(deviceAddress = "tcp:192.168.1.100")
 
         orchestrator.start()
 
         // Initial address was switched (the first-valid emission in start() + the StateFlow
         // replay into the mid-session observer; DatabaseManager is idempotent for the dup).
-        verifySuspend { databaseManager.switchActiveDatabase("tcp:192.168.1.100") }
+        assertTrue("tcp:192.168.1.100" in databaseManager.switchedAddresses)
 
         // Mid-session address resolution must propagate to DatabaseManager.
-        deviceAddressFlow.value = "tcp:10.0.0.5"
-        verifySuspend { databaseManager.switchActiveDatabase("tcp:10.0.0.5") }
+        radioInterfaceService.setDeviceAddress("tcp:10.0.0.5")
+        assertTrue("tcp:10.0.0.5" in databaseManager.switchedAddresses)
 
         orchestrator.stop()
     }
@@ -354,14 +339,16 @@ class MeshServiceOrchestratorTest {
             .getOrDefault(UNTRANSLATED_LOCAL_NETWORK_PERMISSION_DENIED_HINT)
         val orchestrator =
             createOrchestrator(
-                currentDeviceAddressFlow = MutableStateFlow<String?>("t192.168.1.100"),
+                deviceAddress = "t192.168.1.100",
                 localNetworkAccess = LocalNetworkAccess { false },
             )
 
         orchestrator.start()
 
-        verify { serviceRepository.setErrorMessage(expectedMessage, Severity.Warn) }
-        verify { radioInterfaceService.connect() }
+        assertTrue(
+            FakeServiceRepository.ErrorMessage(expectedMessage, Severity.Warn) in serviceRepository.errorMessages,
+        )
+        assertTrue(radioInterfaceService.connectCount >= 1)
 
         orchestrator.stop()
     }
@@ -370,14 +357,14 @@ class MeshServiceOrchestratorTest {
     fun tcpReconnectConnectsWithoutAWarningWhenLocalNetworkAccessIsHeld() {
         val orchestrator =
             createOrchestrator(
-                currentDeviceAddressFlow = MutableStateFlow<String?>("t192.168.1.100"),
+                deviceAddress = "t192.168.1.100",
                 localNetworkAccess = LocalNetworkAccess { true },
             )
 
         orchestrator.start()
 
-        verify { radioInterfaceService.connect() }
-        verify(exactly(0)) { serviceRepository.setErrorMessage(any(), any()) }
+        assertTrue(radioInterfaceService.connectCount >= 1)
+        assertTrue(serviceRepository.errorMessages.isEmpty())
 
         orchestrator.stop()
     }
@@ -388,14 +375,14 @@ class MeshServiceOrchestratorTest {
         // must neither warn nor keep a Bluetooth device from reconnecting.
         val orchestrator =
             createOrchestrator(
-                currentDeviceAddressFlow = MutableStateFlow<String?>(DEFAULT_ADDRESS),
+                deviceAddress = DEFAULT_ADDRESS,
                 localNetworkAccess = LocalNetworkAccess { false },
             )
 
         orchestrator.start()
 
-        verify { radioInterfaceService.connect() }
-        verify(exactly(0)) { serviceRepository.setErrorMessage(any(), any()) }
+        assertTrue(radioInterfaceService.connectCount >= 1)
+        assertTrue(serviceRepository.errorMessages.isEmpty())
 
         orchestrator.stop()
     }

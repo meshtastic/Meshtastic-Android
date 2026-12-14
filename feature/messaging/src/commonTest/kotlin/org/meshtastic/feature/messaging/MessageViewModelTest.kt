@@ -48,7 +48,6 @@ import org.meshtastic.core.repository.MessagingController
 import org.meshtastic.core.repository.NodeManager
 import org.meshtastic.core.repository.PacketRepository
 import org.meshtastic.core.repository.QuickChatActionRepository
-import org.meshtastic.core.repository.RadioConfigRepository
 import org.meshtastic.core.repository.TransparentModeController
 import org.meshtastic.core.repository.UiPrefs
 import org.meshtastic.core.repository.usecase.SendMessageOutcome
@@ -57,6 +56,7 @@ import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.UiText
 import org.meshtastic.core.resources.transparent_mode_send_blocked
 import org.meshtastic.core.testing.FakeFilterPrefs
+import org.meshtastic.core.testing.FakeMeshNotificationManager
 import org.meshtastic.core.testing.FakeNodeRepository
 import org.meshtastic.core.testing.FakeRadioConfigRepository
 import org.meshtastic.core.testing.FakeRadioController
@@ -64,11 +64,8 @@ import org.meshtastic.core.testing.FakeServiceRepository
 import org.meshtastic.core.testing.TestDataFactory
 import org.meshtastic.core.ui.util.SnackbarManager
 import org.meshtastic.feature.messaging.translation.MessageTranslationService
-import org.meshtastic.proto.ChannelSet
 import org.meshtastic.proto.Config
-import org.meshtastic.proto.DeviceProfile
 import org.meshtastic.proto.LocalConfig
-import org.meshtastic.proto.LocalModuleConfig
 import org.meshtastic.sdk.ConnectionState
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -86,7 +83,7 @@ class MessageViewModelTest {
     private lateinit var viewModel: MessageViewModel
     private lateinit var savedStateHandle: SavedStateHandle
     private lateinit var nodeRepository: FakeNodeRepository
-    private val radioConfigRepository: RadioConfigRepository = mock(MockMode.autofill)
+    private val radioConfigRepository = FakeRadioConfigRepository()
     private val quickChatActionRepository: QuickChatActionRepository = mock(MockMode.autofill)
     private val packetRepository: PacketRepository = mock(MockMode.autofill)
     private val connectionStateProvider: ConnectionStateProvider = mock(MockMode.autofill)
@@ -96,8 +93,7 @@ class MessageViewModelTest {
     private val homoglyphPrefs: HomoglyphPrefs = mock(MockMode.autofill)
     private val uiPrefs: UiPrefs = mock(MockMode.autofill)
     private lateinit var filterPrefs: FakeFilterPrefs
-    private val meshNotificationManager: org.meshtastic.core.repository.MeshNotificationManager =
-        mock(MockMode.autofill)
+    private val meshNotificationManager = FakeMeshNotificationManager()
     private val activeConversationTracker = ActiveConversationTracker()
     private val messageTranslationService: MessageTranslationService = mock(MockMode.autofill)
     private val snackbarManager: SnackbarManager = SnackbarManager()
@@ -105,7 +101,6 @@ class MessageViewModelTest {
     private val testDispatcher = StandardTestDispatcher()
 
     private val connectionStateFlow = MutableStateFlow<ConnectionState>(ConnectionState.Disconnected)
-    private val localConfigFlow = MutableStateFlow(LocalConfig.Builder().build())
     private val transparentConfig = FakeRadioConfigRepository()
     private val transparentService = FakeServiceRepository()
     private val transparentIdentity = MutableStateFlow<ConnectionIdentity?>(null)
@@ -128,12 +123,6 @@ class MessageViewModelTest {
         contactSettingsFlow.value = emptyMap()
 
         // Core flows - MUST be separate every blocks
-        every { radioConfigRepository.channelSetFlow } returns MutableStateFlow(ChannelSet.Builder().build())
-        localConfigFlow.value = LocalConfig.Builder().build()
-        every { radioConfigRepository.localConfigFlow } returns localConfigFlow
-        every { radioConfigRepository.moduleConfigFlow } returns MutableStateFlow(LocalModuleConfig.Builder().build())
-        every { radioConfigRepository.deviceProfileFlow } returns MutableStateFlow(DeviceProfile.Builder().build())
-
         every { connectionStateProvider.connectionState } returns connectionStateFlow
 
         every { customEmojiPrefs.customEmojiFrequency } returns customEmojiFrequencyFlow
@@ -468,7 +457,6 @@ class MessageViewModelTest {
         everySuspend { packetRepository.clearUnreadCount(contact, 1000L) } returns Unit
         everySuspend { packetRepository.updateLastReadMessage(contact, 1L, 1000L) } returns Unit
         everySuspend { packetRepository.getUnreadCount(contact) } returns 0
-        everySuspend { meshNotificationManager.cancelMessageNotification(contact) } returns Unit
         activeConversationTracker.setActive(contact)
 
         viewModel.clearUnreadCount(contact, 1L, 1000L)
@@ -478,7 +466,7 @@ class MessageViewModelTest {
         eventually {
             verifySuspend { packetRepository.clearUnreadCount(contact, 1000L) }
             verifySuspend { packetRepository.updateLastReadMessage(contact, 1L, 1000L) }
-            verifySuspend { meshNotificationManager.cancelMessageNotification(contact) }
+            assertEquals(listOf(contact), meshNotificationManager.cancelledMessages)
         }
     }
 
@@ -498,7 +486,7 @@ class MessageViewModelTest {
         // A negative assertion cannot be retried into correctness — retrying would pass on the first attempt and
         // miss a cancel that lands a moment later. Wait for the IO work to have had its chance, then assert.
         eventually { verifySuspend { packetRepository.updateLastReadMessage(contact, 1L, 1000L) } }
-        verifySuspend(mode = VerifyMode.not) { meshNotificationManager.cancelMessageNotification(contact) }
+        assertEquals(emptyList(), meshNotificationManager.cancelledMessages)
     }
 
     @Test

@@ -22,10 +22,8 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.coroutineScope
 import dev.mokkery.MockMode
-import dev.mokkery.answering.calls
 import dev.mokkery.answering.returns
 import dev.mokkery.every
-import dev.mokkery.everySuspend
 import dev.mokkery.matcher.any
 import dev.mokkery.mock
 import kotlinx.coroutines.CompletableDeferred
@@ -66,7 +64,6 @@ import org.meshtastic.core.database.di.DatabaseDataStore
 import org.meshtastic.core.database.di.asDatabaseDataStore
 import org.meshtastic.core.database.getInMemoryDatabaseBuilder
 import org.meshtastic.core.datastore.LocalConfigDataSource
-import org.meshtastic.core.datastore.LocalStatsDataSource
 import org.meshtastic.core.datastore.ModuleConfigDataSource
 import org.meshtastic.core.datastore.di.CoreLocalConfigDataStore
 import org.meshtastic.core.datastore.di.CoreModuleConfigDataStore
@@ -83,7 +80,6 @@ import org.meshtastic.core.network.repository.SerialDevicePresence
 import org.meshtastic.core.repository.FirmwareUpdateStatusRepository
 import org.meshtastic.core.repository.LockdownPassphraseStore
 import org.meshtastic.core.repository.MeshConnectionManager
-import org.meshtastic.core.repository.MeshNotificationManager
 import org.meshtastic.core.repository.RadioLink
 import org.meshtastic.core.repository.RadioLinks
 import org.meshtastic.core.repository.RadioSessionContext
@@ -94,12 +90,13 @@ import org.meshtastic.core.service.LinkEnvironmentObserver
 import org.meshtastic.core.service.ServiceRepositoryImpl
 import org.meshtastic.core.service.SharedRadioInterfaceService
 import org.meshtastic.core.testing.FakeBluetoothRepository
+import org.meshtastic.core.testing.FakeLocalStatsDataSource
+import org.meshtastic.core.testing.FakeMeshNotificationManager
 import org.meshtastic.core.testing.FakeNotificationPrefs
 import org.meshtastic.core.testing.FakeRadioPrefs
 import org.meshtastic.proto.Data
 import org.meshtastic.proto.LocalConfig
 import org.meshtastic.proto.LocalModuleConfig
-import org.meshtastic.proto.LocalStats
 import org.meshtastic.proto.MeshPacket
 import org.meshtastic.proto.PortNum
 import org.meshtastic.sdk.ConnectionState
@@ -339,7 +336,7 @@ class SdkTcpRoomTest {
         private val state: ServiceRepositoryImpl = ServiceRepositoryImpl(),
     ) {
         val notified = CompletableDeferred<String>()
-        private val notifications = mock<MeshNotificationManager>(MockMode.autofill)
+        private val notifications = FakeMeshNotificationManager()
         private val serviceScope = scope.asServiceScope()
         private val readNodes = SwitchingNodeInfoReadDataSource(databases)
         private val nodeRepository =
@@ -348,9 +345,7 @@ class SdkTcpRoomTest {
                 readNodes,
                 SwitchingNodeInfoWriteDataSource(databases, dispatchers),
                 dispatchers,
-                mock<LocalStatsDataSource>(MockMode.autofill).also { source ->
-                    every { source.localStatsFlow } returns MutableStateFlow(LocalStats.Builder().build())
-                },
+                FakeLocalStatsDataSource(),
             )
         private val nodeManager = NodeManagerImpl(nodeRepository, notifications, radio, serviceScope)
         private val config =
@@ -498,11 +493,10 @@ class SdkTcpRoomTest {
         }
 
         init {
-            everySuspend { notifications.updateMessageNotification(any(), any(), any(), any(), any(), any()) } calls
-                {
-                    check(nodeManager.isNodeDbReady.value)
-                    notified.complete(it.args[2] as String)
-                }
+            notifications.onMessagePost = { post ->
+                check(nodeManager.isNodeDbReady.value)
+                notified.complete(post.message)
+            }
         }
 
         suspend fun installSnapshot(session: RadioSessionContext, ready: RadioSessionEvent.Ready): Boolean {

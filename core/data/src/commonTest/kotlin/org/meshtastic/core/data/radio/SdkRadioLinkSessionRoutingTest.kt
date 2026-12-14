@@ -20,10 +20,7 @@ import dev.mokkery.MockMode
 import dev.mokkery.answering.calls
 import dev.mokkery.every
 import dev.mokkery.everySuspend
-import dev.mokkery.matcher.any
 import dev.mokkery.mock
-import dev.mokkery.verify
-import dev.mokkery.verify.VerifyMode
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -38,12 +35,13 @@ import org.meshtastic.core.data.manager.MeshConfigFlowManagerImpl
 import org.meshtastic.core.data.manager.NodeManagerImpl
 import org.meshtastic.core.data.manager.radioSessionProjection
 import org.meshtastic.core.repository.DisplayMirrorManager
-import org.meshtastic.core.repository.LockdownCoordinator
 import org.meshtastic.core.repository.MeshConnectionManager
 import org.meshtastic.core.repository.RadioSessionAuthority
 import org.meshtastic.core.repository.RadioSessionContext
 import org.meshtastic.core.repository.RadioSessionHost
+import org.meshtastic.core.testing.FakeLockdownCoordinator
 import org.meshtastic.core.testing.FakeMeshLogRepository
+import org.meshtastic.core.testing.FakeMeshNotificationManager
 import org.meshtastic.core.testing.FakeNodeRepository
 import org.meshtastic.core.testing.FakeNotificationPrefs
 import org.meshtastic.core.testing.FakeRadioConfigRepository
@@ -116,9 +114,9 @@ class SdkRadioLinkSessionRoutingTest {
         val palettes = mutableListOf<DisplayPalette>()
         val images = mutableListOf<DisplayImage>()
         val lockdown =
-            mock<LockdownCoordinator>(MockMode.autofill).also {
-                every { it.onConnect() } calls { log += "lockdown-connect" }
-                every { it.onDisconnect() } calls { log += "lockdown-disconnect" }
+            FakeLockdownCoordinator().also {
+                it.onConnectHook = { log += "lockdown-connect" }
+                it.onDisconnectHook = { log += "lockdown-disconnect" }
             }
         val mirror =
             object : DisplayMirrorManager {
@@ -141,7 +139,12 @@ class SdkRadioLinkSessionRoutingTest {
             }
         val nodeRepository = FakeNodeRepository()
         val nodeManager =
-            NodeManagerImpl(nodeRepository, mock(MockMode.autofill), radio, scope.backgroundScope.asServiceScope())
+            NodeManagerImpl(
+                nodeRepository,
+                FakeMeshNotificationManager(),
+                radio,
+                scope.backgroundScope.asServiceScope(),
+            )
                 .apply {
                     setMyNodeNum(1)
                     setNodeDbReady(true)
@@ -444,7 +447,7 @@ class SdkRadioLinkSessionRoutingTest {
         rig.radio.disconnect()
         send(events, lockdown(1))
 
-        verify(VerifyMode.exactly(1)) { rig.lockdown.handleLockdownStatus(any()) }
+        assertEquals(1, rig.lockdown.statuses.size)
     }
 
     // Regression: one try block around both readiness callbacks skipped onNodeDbReady when onRadioConfigLoaded threw.

@@ -17,14 +17,7 @@
 package org.meshtastic.feature.node.detail
 
 import dev.mokkery.MockMode
-import dev.mokkery.answering.calls
-import dev.mokkery.answering.returns
-import dev.mokkery.answering.throws
-import dev.mokkery.everySuspend
-import dev.mokkery.matcher.any
 import dev.mokkery.mock
-import dev.mokkery.verify.VerifyMode.Companion.exactly
-import dev.mokkery.verifySuspend
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
@@ -36,13 +29,14 @@ import org.meshtastic.core.model.getStringResFrom
 import org.meshtastic.core.repository.LocalNodeUnavailableException
 import org.meshtastic.core.repository.NodeRequest
 import org.meshtastic.core.repository.PlatformAnalytics
-import org.meshtastic.core.repository.RadioController
 import org.meshtastic.core.repository.RadioRequestRejectedException
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.UiText
 import org.meshtastic.core.resources.request_failed_from
 import org.meshtastic.core.resources.request_metadata
 import org.meshtastic.core.resources.user_info
+import org.meshtastic.core.testing.FakeRadioController
+import org.meshtastic.core.testing.FakeRadioController.NodeRequestCall
 import org.meshtastic.proto.Routing
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -52,7 +46,7 @@ import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class CommonNodeRequestActionsTest {
-    private val radioController: RadioController = mock()
+    private val radioController = FakeRadioController()
     private val snackbarManager = RecordingSnackbarManager()
 
     private fun TestScope.actions(resolveUiText: suspend (UiText) -> String = resolveNodeRequestFailureUiText) =
@@ -68,9 +62,11 @@ class CommonNodeRequestActionsTest {
 
     private fun answered(requestId: Int = 42) = NodeRequest(requestId) { null }
 
+    private fun FakeRadioController.tracerouteRequestCount() = nodeRequests.count { it.kind == "requestTraceroute" }
+
     @Test
     fun `missing local identity uses the same localized request feedback`() = runTest {
-        everySuspend { radioController.requestUserInfo(1234) } throws LocalNodeUnavailableException("local node")
+        radioController.onNodeRequest = { throw LocalNodeUnavailableException("local node") }
 
         actions().requestUserInfo(destNum = 1234, longName = "Test Node")
 
@@ -79,8 +75,7 @@ class CommonNodeRequestActionsTest {
 
     @Test
     fun `a request the mesh refuses shows which request failed and why`() = runTest {
-        everySuspend { radioController.requestUserInfo(1234) } returns
-            NodeRequest(41) { Routing.Error.NOT_AUTHORIZED.value }
+        radioController.onNodeRequest = { NodeRequest(41) { Routing.Error.NOT_AUTHORIZED.value } }
         val resolved = mutableListOf<UiText>()
 
         actions {
@@ -99,7 +94,7 @@ class CommonNodeRequestActionsTest {
 
     @Test
     fun `an answered request shows no failure`() = runTest {
-        everySuspend { radioController.requestUserInfo(1234) } returns answered()
+        radioController.onNodeRequest = { answered() }
         val resolved = mutableListOf<UiText>()
 
         actions {
@@ -115,7 +110,7 @@ class CommonNodeRequestActionsTest {
     @Test
     fun `a metadata NAK still shows after the screen that asked is gone`() = runTest {
         val nak = CompletableDeferred<Int?>()
-        everySuspend { radioController.refreshMetadata(1234) } returns NodeRequest(null) { nak.await() }
+        radioController.onNodeRequest = { NodeRequest(null) { nak.await() } }
         val resolved = mutableListOf<UiText>()
         val actions = actions {
             resolved += it
@@ -138,7 +133,7 @@ class CommonNodeRequestActionsTest {
     @Test
     fun `traceroute rejection is surfaced without starting the request timer`() = runTest {
         val actions = actions()
-        everySuspend { radioController.requestTraceroute(1234) } throws RadioRequestRejectedException("Traceroute")
+        radioController.onNodeRequest = { throw RadioRequestRejectedException("Traceroute") }
 
         actions.requestTraceroute(destNum = 1234, longName = "Test Node")
 
@@ -149,7 +144,7 @@ class CommonNodeRequestActionsTest {
     @Test
     fun `neighbor rejection is surfaced without starting the request timer`() = runTest {
         val actions = actions()
-        everySuspend { radioController.requestNeighborInfo(1234) } throws RadioRequestRejectedException("Neighbor")
+        radioController.requestNeighborInfoFailure = RadioRequestRejectedException("Neighbor")
 
         actions.requestNeighborInfo(destNum = 1234, longName = "Test Node")
 
@@ -159,19 +154,18 @@ class CommonNodeRequestActionsTest {
 
     @Test
     fun `traceroute request stamps the shared cooldown`() = runTest {
-        everySuspend { radioController.requestTraceroute(any()) } returns answered()
+        radioController.onNodeRequest = { answered() }
         val sending = sendingActions()
 
         sending.requestTraceroute(destNum = 1234, longName = "Test Node")
 
         assertNotNull(sending.lastTracerouteTime.value)
-        verifySuspend(exactly(1)) { radioController.requestTraceroute(1234) }
+        assertEquals(listOf(NodeRequestCall("requestTraceroute", 1234)), radioController.nodeRequests)
     }
 
     @Test
     fun `a rate limit refusal is recorded against the traceroute request`() = runTest {
-        everySuspend { radioController.requestTraceroute(any()) } returns
-            NodeRequest(42) { Routing.Error.RATE_LIMIT_EXCEEDED.value }
+        radioController.onNodeRequest = { NodeRequest(42) { Routing.Error.RATE_LIMIT_EXCEEDED.value } }
         val sending = sendingActions()
 
         sending.requestTraceroute(destNum = 1234, longName = "Test Node")
@@ -182,7 +176,7 @@ class CommonNodeRequestActionsTest {
 
     @Test
     fun `second traceroute request inside the cooldown is not sent`() = runTest {
-        everySuspend { radioController.requestTraceroute(any()) } returns answered()
+        radioController.onNodeRequest = { answered() }
         val sending = sendingActions()
 
         sending.requestTraceroute(destNum = 1234, longName = "Test Node")
@@ -190,17 +184,16 @@ class CommonNodeRequestActionsTest {
         sending.requestTraceroute(destNum = 5678, longName = "Other Node")
 
         assertEquals(stamped, sending.lastTracerouteTime.value)
-        verifySuspend(exactly(1)) { radioController.requestTraceroute(any()) }
+        assertEquals(1, radioController.tracerouteRequestCount())
     }
 
     @Test
     fun `concurrent traceroute requests send exactly once`() = runTest {
         val gate = CompletableDeferred<Unit>()
-        everySuspend { radioController.requestTraceroute(any()) } calls
-            {
-                gate.await()
-                answered()
-            }
+        radioController.onNodeRequest = {
+            gate.await()
+            answered()
+        }
         val sending = sendingActions()
 
         val first = launch { sending.requestTraceroute(destNum = 1234, longName = "Test Node") }
@@ -210,22 +203,22 @@ class CommonNodeRequestActionsTest {
         first.join()
         second.join()
 
-        verifySuspend(exactly(1)) { radioController.requestTraceroute(any()) }
+        assertEquals(1, radioController.tracerouteRequestCount())
         assertNotNull(sending.lastTracerouteTime.value)
     }
 
     @Test
     fun `failed traceroute send leaves the cooldown unclaimed`() = runTest {
-        everySuspend { radioController.requestTraceroute(any()) } throws RadioRequestRejectedException("x")
+        radioController.onNodeRequest = { throw RadioRequestRejectedException("x") }
         val sending = sendingActions()
 
         sending.requestTraceroute(destNum = 1234, longName = "Test Node")
         assertNull(sending.lastTracerouteTime.value)
 
-        everySuspend { radioController.requestTraceroute(any()) } returns answered()
+        radioController.onNodeRequest = { answered() }
         sending.requestTraceroute(destNum = 1234, longName = "Test Node")
 
         assertNotNull(sending.lastTracerouteTime.value)
-        verifySuspend(exactly(2)) { radioController.requestTraceroute(any()) }
+        assertEquals(2, radioController.tracerouteRequestCount())
     }
 }

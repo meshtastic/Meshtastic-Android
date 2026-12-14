@@ -49,21 +49,23 @@ import org.meshtastic.core.model.util.MeshDataMapper
 import org.meshtastic.core.repository.ActiveConversationTracker
 import org.meshtastic.core.repository.MeshBeaconPrefs
 import org.meshtastic.core.repository.MeshBeaconRepository
-import org.meshtastic.core.repository.MeshNotificationManager
 import org.meshtastic.core.repository.MessageFilter
 import org.meshtastic.core.repository.NeighborInfoHandler
 import org.meshtastic.core.repository.NodeManager
 import org.meshtastic.core.repository.PacketRepository
 import org.meshtastic.core.repository.PlatformAnalytics
-import org.meshtastic.core.repository.RadioConfigRepository
-import org.meshtastic.core.repository.RadioInterfaceService
 import org.meshtastic.core.repository.RadioSessionContext
 import org.meshtastic.core.repository.RemoteShellHandler
-import org.meshtastic.core.repository.ServiceRepository
 import org.meshtastic.core.repository.StoreForwardPacketHandler
 import org.meshtastic.core.repository.TelemetryPacketHandler
 import org.meshtastic.core.repository.TracerouteHandler
+import org.meshtastic.core.testing.FakeMeshNotificationManager
+import org.meshtastic.core.testing.FakeMeshNotificationManager.AlertPost
+import org.meshtastic.core.testing.FakeMeshNotificationManager.ReactionPost
 import org.meshtastic.core.testing.FakeNotificationPrefs
+import org.meshtastic.core.testing.FakeRadioConfigRepository
+import org.meshtastic.core.testing.FakeRadioInterfaceService
+import org.meshtastic.core.testing.FakeServiceRepository
 import org.meshtastic.proto.ChannelSet
 import org.meshtastic.proto.ChannelSettings
 import org.meshtastic.proto.Config
@@ -93,19 +95,19 @@ class MeshDataHandlerTest {
 
     private lateinit var handler: MeshDataHandlerImpl
     private val nodeManager: NodeManager = mock(MockMode.autofill)
-    private val serviceRepository: ServiceRepository = mock(MockMode.autofill)
+    private val serviceRepository = FakeServiceRepository()
     private val packetRepository: PacketRepository = mock(MockMode.autofill)
-    private val serviceNotifications: MeshNotificationManager = mock(MockMode.autofill)
+    private val serviceNotifications = FakeMeshNotificationManager()
     private val analytics: PlatformAnalytics = mock(MockMode.autofill)
     private val dataMapper: MeshDataMapper = mock(MockMode.autofill)
     private val tracerouteHandler: TracerouteHandler = mock(MockMode.autofill)
     private val neighborInfoHandler: NeighborInfoHandler = mock(MockMode.autofill)
-    private val radioConfigRepository: RadioConfigRepository = mock(MockMode.autofill)
+    private val radioConfigRepository = FakeRadioConfigRepository()
     private val messageFilter: MessageFilter = mock(MockMode.autofill)
     private val storeForwardHandler: StoreForwardPacketHandler = mock(MockMode.autofill)
     private val telemetryHandler: TelemetryPacketHandler = mock(MockMode.autofill)
     private val remoteShellHandler: RemoteShellHandler = mock(MockMode.autofill)
-    private val radioInterfaceService: RadioInterfaceService = mock(MockMode.autofill)
+    private val radioInterfaceService = FakeRadioInterfaceService()
     private val session = RadioSessionContext(generation = 7L, address = "tcp:test")
 
     private fun MeshDataHandlerImpl.handleReceivedData(packet: MeshPacket, myNodeNum: Int) {
@@ -176,14 +178,14 @@ class MeshDataHandlerTest {
                 scope = testScope.asServiceScope(),
             )
 
-        every { radioInterfaceService.sessionScope(any()) } returns testScope.backgroundScope
-        every { radioInterfaceService.isSessionActive(any()) } returns true
+        radioInterfaceService.sessionScopeResolver = { testScope.backgroundScope }
+        radioInterfaceService.sessionActiveResolver = { true }
         // Default: mapper returns null for empty packets, which is the safe default
         every { dataMapper.toDataPacket(any()) } returns null
         // Stub commonly accessed properties to avoid NPE from autofill
         every { nodeManager.getNodeById(any()) } returns null
         every { nodeManager.nodeDBbyNodeNum } returns emptyMap()
-        every { radioConfigRepository.channelSetFlow } returns MutableStateFlow(ChannelSet.Builder().build())
+        radioConfigRepository.setChannelSet(ChannelSet.Builder().build())
         // GeofenceMonitor collects this on init; stub it so the launched collector doesn't NPE on the test scope.
         every { packetRepository.getWaypoints() } returns emptyFlow()
         everySuspend { packetRepository.findPacketsWithId(any()) } returns emptyList()
@@ -436,21 +438,20 @@ class MeshDataHandlerTest {
     @Test
     fun `mesh beacon offering an already-configured channel is stored but does not notify`() = testScope.runTest {
         // design#140 behavior 10: the radio already has "PartyNet" configured, so this offer is redundant.
-        every { radioConfigRepository.channelSetFlow } returns
-            MutableStateFlow(
-                ChannelSet.Builder()
-                    .also { wb ->
-                        wb.settings = listOf(ChannelSettings.Builder().also { wb -> wb.name = "PartyNet" }.build())
-                        wb.lora_config =
-                            Config.LoRaConfig.Builder()
-                                .also { wb ->
-                                    wb.use_preset = true
-                                    wb.modem_preset = ModemPreset.LONG_FAST
-                                }
-                                .build()
-                    }
-                    .build(),
-            )
+        radioConfigRepository.setChannelSet(
+            ChannelSet.Builder()
+                .also { wb ->
+                    wb.settings = listOf(ChannelSettings.Builder().also { wb -> wb.name = "PartyNet" }.build())
+                    wb.lora_config =
+                        Config.LoRaConfig.Builder()
+                            .also { wb ->
+                                wb.use_preset = true
+                                wb.modem_preset = ModemPreset.LONG_FAST
+                            }
+                            .build()
+                }
+                .build(),
+        )
         val beacon =
             MeshBeacon.Builder()
                 .also { wb ->
@@ -484,14 +485,12 @@ class MeshDataHandlerTest {
 
         // Still stored, so it can reappear in the invitations list if the user later deletes the channel.
         assertEquals(1, meshBeaconRepository.offers.value.size)
-        verifySuspend(mode = dev.mokkery.verify.VerifyMode.not) {
-            serviceNotifications.showMeshBeaconNotification(any())
-        }
+        assertTrue(serviceNotifications.meshBeacons.isEmpty())
     }
 
     @Test
     fun `mesh beacon offering a channel the radio lacks notifies with the offer`() = testScope.runTest {
-        every { radioConfigRepository.channelSetFlow } returns MutableStateFlow(ChannelSet.Builder().build())
+        radioConfigRepository.setChannelSet(ChannelSet.Builder().build())
         val beacon =
             MeshBeacon.Builder()
                 .also { wb ->
@@ -522,9 +521,7 @@ class MeshDataHandlerTest {
         handler.handleReceivedData(packet, 123)
         advanceUntilIdle()
 
-        verifySuspend {
-            serviceNotifications.showMeshBeaconNotification(meshBeaconRepository.offers.value.single())
-        }
+        assertTrue(meshBeaconRepository.offers.value.single() in serviceNotifications.meshBeacons)
     }
 
     // --- Store-and-Forward handling ---
@@ -774,8 +771,8 @@ class MeshDataHandlerTest {
 
     @Test
     fun `routing ack from a retired generation cannot update the replacement database`() = testScope.runTest {
-        every { radioInterfaceService.sessionScope(session) } returns null
-        every { radioInterfaceService.isSessionActive(session) } returns false
+        radioInterfaceService.sessionScopeResolver = { if (it == session) null else testScope.backgroundScope }
+        radioInterfaceService.sessionActiveResolver = { it != session }
 
         handler.handleRoutingReport(routingReport(Routing.Error.NONE), session)
         advanceUntilIdle()
@@ -949,8 +946,8 @@ class MeshDataHandlerTest {
                 dataType = PortNum.TEXT_MESSAGE_APP.value,
             )
         every { dataMapper.toDataPacket(packet) } returns dataPacket
-        every { radioInterfaceService.sessionScope(session) } returns null
-        every { radioInterfaceService.isSessionActive(session) } returns false
+        radioInterfaceService.sessionScopeResolver = { if (it == session) null else testScope.backgroundScope }
+        radioInterfaceService.sessionActiveResolver = { it != session }
 
         handler.handleReceivedData(packet, 123)
         advanceUntilIdle()
@@ -1322,9 +1319,7 @@ class MeshDataHandlerTest {
     fun `channel-encrypted DM from a keyed node notifies for the PKI conversation`() = testScope.runTest {
         storeChannelDm(senderHasKey = true)
 
-        verifySuspend {
-            serviceNotifications.updateMessageNotification("8!remote", any(), any(), any(), any(), any())
-        }
+        assertTrue(serviceNotifications.messagePosts.any { it.contactKey == "8!remote" })
     }
 
     @Test
@@ -1387,16 +1382,16 @@ class MeshDataHandlerTest {
         handler.handleReceivedData(packet, 123)
         advanceUntilIdle()
 
-        verifySuspend {
-            serviceNotifications.updateReactionNotification(
-                contactKey = "8!remote",
-                name = "Node !remote",
-                emoji = emoji,
+        assertTrue(
+            ReactionPost(
+                "8!remote",
+                "Node !remote",
+                emoji,
                 isBroadcast = false,
                 channelName = null,
                 isSilent = false,
-            )
-        }
+            ) in serviceNotifications.reactionPosts,
+        )
     }
 
     @Test
@@ -1485,16 +1480,10 @@ class MeshDataHandlerTest {
         advanceUntilIdle()
 
         assertEquals(NodeAddress.PKC_CHANNEL_INDEX, assertNotNull(persistedReaction).channel)
-        verifySuspend {
-            serviceNotifications.updateReactionNotification(
-                contactKey = "8!remote",
-                name = "Remote User",
-                emoji = emoji,
-                isBroadcast = false,
-                channelName = null,
-                isSilent = false,
-            )
-        }
+        assertTrue(
+            ReactionPost("8!remote", "Remote User", emoji, isBroadcast = false, channelName = null, isSilent = false) in
+                serviceNotifications.reactionPosts,
+        )
     }
 
     @Test
@@ -1731,9 +1720,7 @@ class MeshDataHandlerTest {
         handler.handleReceivedData(packet, 123)
         advanceUntilIdle()
 
-        verifySuspend(mode = dev.mokkery.verify.VerifyMode.not) {
-            serviceNotifications.updateMessageNotification(any(), any(), any(), any(), any(), any())
-        }
+        assertTrue(serviceNotifications.messagePosts.isEmpty())
     }
 
     @Test
@@ -1761,9 +1748,7 @@ class MeshDataHandlerTest {
         handler.handleReceivedData(packet, 123)
         advanceUntilIdle()
 
-        verifySuspend {
-            serviceNotifications.updateMessageNotification(any(), any(), any(), any(), any(), isSilent = false)
-        }
+        assertTrue(serviceNotifications.messagePosts.any { !it.isSilent })
     }
 
     // --- Active-conversation suppression ---
@@ -1799,9 +1784,7 @@ class MeshDataHandlerTest {
         handler.handleReceivedData(mentionPacket(), 123)
         advanceUntilIdle()
 
-        verifySuspend(mode = dev.mokkery.verify.VerifyMode.not) {
-            serviceNotifications.updateMessageNotification(any(), any(), any(), any(), any(), any())
-        }
+        assertTrue(serviceNotifications.messagePosts.isEmpty())
     }
 
     @Test
@@ -1813,9 +1796,7 @@ class MeshDataHandlerTest {
         handler.handleReceivedData(mentionPacket(), 123)
         advanceUntilIdle()
 
-        verifySuspend {
-            serviceNotifications.updateMessageNotification(any(), any(), any(), any(), any(), isSilent = true)
-        }
+        assertTrue(serviceNotifications.messagePosts.any { it.isSilent })
     }
 
     @Test
@@ -1829,37 +1810,32 @@ class MeshDataHandlerTest {
         handler.handleReceivedData(mentionPacket(), 123)
         advanceUntilIdle()
 
-        verifySuspend {
-            serviceNotifications.updateMessageNotification(any(), any(), any(), any(), any(), isSilent = false)
-        }
+        assertTrue(serviceNotifications.messagePosts.any { !it.isSilent })
     }
 
     @Test
     fun `a message on the unnamed primary channel is titled by its modem preset`() = testScope.runTest {
         arrangeUnmutedBroadcast()
-        every { radioConfigRepository.channelSetFlow } returns
-            MutableStateFlow(
-                ChannelSet.Builder()
-                    .also { wb ->
-                        wb.settings = listOf(ChannelSettings.Builder().build())
-                        wb.lora_config =
-                            Config.LoRaConfig.Builder()
-                                .also { wb ->
-                                    wb.use_preset = true
-                                    wb.modem_preset = ModemPreset.LONG_FAST
-                                }
-                                .build()
-                    }
-                    .build(),
-            )
+        radioConfigRepository.setChannelSet(
+            ChannelSet.Builder()
+                .also { wb ->
+                    wb.settings = listOf(ChannelSettings.Builder().build())
+                    wb.lora_config =
+                        Config.LoRaConfig.Builder()
+                            .also { wb ->
+                                wb.use_preset = true
+                                wb.modem_preset = ModemPreset.LONG_FAST
+                            }
+                            .build()
+                }
+                .build(),
+        )
 
         handler.handleReceivedData(mentionPacket(), 123)
         advanceUntilIdle()
 
         // A group conversation's title is read aloud in the car; an unnamed primary must not be read as "".
-        verifySuspend {
-            serviceNotifications.updateMessageNotification(any(), any(), any(), true, "LongFast", any())
-        }
+        assertTrue(serviceNotifications.messagePosts.any { it.isBroadcast && it.channelName == "LongFast" })
     }
 
     // --- Waypoint persisted-owner enforcement ---
@@ -2116,15 +2092,14 @@ class MeshDataHandlerTest {
         handler.handleReceivedData(packet, 123)
         advanceUntilIdle()
 
-        verifySuspend {
-            serviceNotifications.updateWaypointNotification(
-                any(),
-                "Hawk Ridge",
-                "Waypoint received: Camp",
-                42,
-                false,
-            )
-        }
+        assertTrue(
+            serviceNotifications.waypointPosts.any {
+                it.name == "Hawk Ridge" &&
+                    it.message == "Waypoint received: Camp" &&
+                    it.waypointId == 42 &&
+                    !it.isSilent
+            },
+        )
     }
 
     // Firmware notifies for any non-expired inbound waypoint and expire 0 is live (WaypointModule.cpp, meshUtils.h).
@@ -2152,15 +2127,14 @@ class MeshDataHandlerTest {
         handler.handleReceivedData(packet, 123)
         advanceUntilIdle()
 
-        verifySuspend {
-            serviceNotifications.updateWaypointNotification(
-                any(),
-                "Hawk Ridge",
-                "Waypoint received: Camp",
-                42,
-                false,
-            )
-        }
+        assertTrue(
+            serviceNotifications.waypointPosts.any {
+                it.name == "Hawk Ridge" &&
+                    it.message == "Waypoint received: Camp" &&
+                    it.waypointId == 42 &&
+                    !it.isSilent
+            },
+        )
     }
 
     @Test
@@ -2197,7 +2171,7 @@ class MeshDataHandlerTest {
         handler.handleReceivedData(packet, 123)
         advanceUntilIdle()
 
-        verifySuspend { serviceNotifications.showAlertNotification("0^all", "Remote User", "Fire at camp") }
+        assertTrue(AlertPost("0^all", "Remote User", "Fire at camp") in serviceNotifications.alertPosts)
     }
 
     @Test

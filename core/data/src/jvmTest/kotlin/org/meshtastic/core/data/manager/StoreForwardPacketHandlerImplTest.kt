@@ -40,8 +40,8 @@ import org.meshtastic.core.repository.HistoryManager
 import org.meshtastic.core.repository.MeshDataHandler
 import org.meshtastic.core.repository.NodeManager
 import org.meshtastic.core.repository.PacketRepository
-import org.meshtastic.core.repository.RadioInterfaceService
 import org.meshtastic.core.repository.RadioSessionContext
+import org.meshtastic.core.testing.FakeRadioInterfaceService
 import org.meshtastic.proto.Data
 import org.meshtastic.proto.MeshPacket
 import org.meshtastic.proto.PortNum
@@ -58,7 +58,7 @@ class StoreForwardPacketHandlerImplTest {
     private val packetRepository = mock<PacketRepository>(MockMode.autofill)
     private val historyManager = mock<HistoryManager>(MockMode.autofill)
     private val dataHandler = mock<MeshDataHandler>(MockMode.autofill)
-    private val radioInterfaceService = mock<RadioInterfaceService>(MockMode.autofill)
+    private val radioInterfaceService = FakeRadioInterfaceService()
 
     private val testDispatcher = StandardTestDispatcher()
     private val testScope = TestScope(testDispatcher)
@@ -306,7 +306,7 @@ class StoreForwardPacketHandlerImplTest {
                 }
                 .build()
         val packet = makeSfppPacket(999, sfpp)
-        every { radioInterfaceService.sessionScope(oldSession) } returns null
+        radioInterfaceService.sessionScopeResolver = { null }
 
         handler.handleStoreForwardPlusPlus(packet, oldSession)
         advanceUntilIdle()

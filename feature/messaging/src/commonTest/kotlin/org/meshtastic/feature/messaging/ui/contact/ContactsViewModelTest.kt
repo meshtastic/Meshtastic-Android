@@ -37,10 +37,9 @@ import org.meshtastic.core.model.MyNodeInfo
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.repository.ConnectionStateProvider
 import org.meshtastic.core.repository.PacketRepository
-import org.meshtastic.core.repository.RadioConfigRepository
 import org.meshtastic.core.testing.FakeNodeRepository
+import org.meshtastic.core.testing.FakeRadioConfigRepository
 import org.meshtastic.core.ui.util.SnackbarManager
-import org.meshtastic.proto.ChannelSet
 import org.meshtastic.proto.Config
 import org.meshtastic.proto.User
 import org.meshtastic.sdk.ConnectionState
@@ -59,7 +58,7 @@ class ContactsViewModelTest {
     private lateinit var viewModel: ContactsViewModel
     private val nodeRepository = FakeNodeRepository()
     private val packetRepository: PacketRepository = mock(MockMode.autofill)
-    private val radioConfigRepository: RadioConfigRepository = mock(MockMode.autofill)
+    private val radioConfigRepository = FakeRadioConfigRepository()
     private val connectionStateProvider: ConnectionStateProvider = mock(MockMode.autofill)
 
     @BeforeTest
@@ -68,7 +67,6 @@ class ContactsViewModelTest {
 
         every { connectionStateProvider.connectionState } returns MutableStateFlow(ConnectionState.Disconnected)
         every { packetRepository.getUnreadCountTotal() } returns MutableStateFlow(0)
-        every { radioConfigRepository.channelSetFlow } returns MutableStateFlow(ChannelSet.Builder().build())
 
         viewModel =
             ContactsViewModel(

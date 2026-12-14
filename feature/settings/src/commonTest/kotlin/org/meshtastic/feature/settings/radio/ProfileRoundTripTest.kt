@@ -55,14 +55,13 @@ import org.meshtastic.core.repository.MeshBeaconRepository
 import org.meshtastic.core.repository.MqttManager
 import org.meshtastic.core.repository.NodeManager
 import org.meshtastic.core.repository.NodeRestartTracker
-import org.meshtastic.core.repository.RadioConfigRepository
 import org.meshtastic.core.repository.SecurityKeyBackupStore
-import org.meshtastic.core.repository.ServiceRepository
 import org.meshtastic.core.testing.FakeLockdownCoordinator
 import org.meshtastic.core.testing.FakeMeshBeaconPrefs
 import org.meshtastic.core.testing.FakeNodeRepository
+import org.meshtastic.core.testing.FakeRadioConfigRepository
+import org.meshtastic.core.testing.FakeServiceRepository
 import org.meshtastic.core.ui.util.SnackbarManager
-import org.meshtastic.proto.ChannelSet
 import org.meshtastic.proto.Config
 import org.meshtastic.proto.DeviceProfile
 import org.meshtastic.proto.LocalConfig
@@ -81,8 +80,8 @@ import kotlin.test.assertNotNull
 class ProfileRoundTripTest {
 
     private val testDispatcher = UnconfinedTestDispatcher()
-    private val radioConfigRepository: RadioConfigRepository = mock(MockMode.autofill)
-    private val serviceRepository: ServiceRepository = mock(MockMode.autofill)
+    private val radioConfigRepository = FakeRadioConfigRepository()
+    private val serviceRepository = FakeServiceRepository().apply { setConnectionState(ConnectionState.Connected) }
     private val nodeRepository = FakeNodeRepository()
     private val locationRepository: LocationRepository = mock(MockMode.autofill)
     private val mapConsentPrefs: MapConsentPrefs = mock(MockMode.autofill)
@@ -108,19 +107,10 @@ class ProfileRoundTripTest {
         Dispatchers.setMain(testDispatcher)
         fileService = InMemoryFileService()
 
-        every { radioConfigRepository.deviceProfileFlow } returns MutableStateFlow(DeviceProfile.Builder().build())
-        every { radioConfigRepository.localConfigFlow } returns MutableStateFlow(LocalConfig.Builder().build())
-        every { radioConfigRepository.channelSetFlow } returns MutableStateFlow(ChannelSet.Builder().build())
-        every { radioConfigRepository.moduleConfigFlow } returns MutableStateFlow(LocalModuleConfig.Builder().build())
-        every { radioConfigRepository.deviceUIConfigFlow } returns MutableStateFlow(null)
-        every { radioConfigRepository.fileManifestFlow } returns MutableStateFlow(emptyList())
-        every { radioConfigRepository.loraRegionPresetMapFlow } returns MutableStateFlow(null)
-
         every { nodeManager.connectionIdentity } returns MutableStateFlow(null)
         every { analyticsPrefs.analyticsAllowed } returns MutableStateFlow(false)
         every { homoglyphEncodingPrefs.homoglyphEncodingEnabled } returns MutableStateFlow(false)
 
-        every { serviceRepository.connectionState } returns MutableStateFlow(ConnectionState.Connected)
         every { deviceHardwareRepository.observeDeviceHardware(any(), any()) } returns flowOf(null)
         every { mqttManager.mqttConnectionState } returns
             MutableStateFlow(org.meshtastic.core.model.MqttConnectionState.Inactive)
