@@ -1415,22 +1415,24 @@ internal fun minuteTicks(now: () -> Long = { nowSeconds }): Flow<Long> = flow {
  */
 @Composable
 internal fun rememberNodeClusterItems(nodes: List<Node>, myNodeNum: Int?): List<NodeClusterItem> =
-    remember(nodes, myNodeNum) {
-        fun itemFor(node: Node): NodeClusterItem {
-            val latLng = LatLng((node.position.latitude_i ?: 0) * DEG_D, (node.position.longitude_i ?: 0) * DEG_D)
-            return NodeClusterItem(
-                node = node,
-                nodePosition = latLng,
-                nodeTitle = node.user.short_name,
-                nodeSnippet = node.effectiveLongName,
-                myNodeNum = myNodeNum,
-            )
-        }
-        stackCoincident(nodes, myNodeNum).map { stack ->
-            val members = if (stack.count > 1) stack.members.map(::itemFor) else emptyList()
-            itemFor(stack.top).copy(stackMembers = members)
-        }
+    remember(nodes, myNodeNum) { buildNodeClusterItems(nodes, myNodeNum) }
+
+internal fun buildNodeClusterItems(nodes: List<Node>, myNodeNum: Int?): List<NodeClusterItem> {
+    fun itemFor(node: Node): NodeClusterItem {
+        val latLng = LatLng((node.position.latitude_i ?: 0) * DEG_D, (node.position.longitude_i ?: 0) * DEG_D)
+        return NodeClusterItem(
+            node = node,
+            nodePosition = latLng,
+            nodeTitle = node.user.short_name,
+            nodeSnippet = node.effectiveLongName,
+            myNodeNum = myNodeNum,
+        )
     }
+    return stackCoincident(nodes, myNodeNum).map { stack ->
+        val members = if (stack.count > 1) stack.members.map(::itemFor) else emptyList()
+        itemFor(stack.top).copy(stackMembers = members)
+    }
+}
 
 // region --- Main Map Content ---
 
