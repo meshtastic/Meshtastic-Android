@@ -246,6 +246,8 @@ class MeshNotificationManagerImplConversationTest {
             assertFalse(summary.style is StyleSpec.Messaging)
             assertEquals(listOf("Hawk Ridge: hello"), (summary.style as StyleSpec.Inbox).lines)
 
+            // The tray read right after a cancel can still list the cancelled conversation.
+            h.system.staleReadAfterCancel = true
             h.manager.cancelMessageNotification("0^all")
 
             assertTrue(h.system.activeByTag("message").isEmpty(), "conversation should be cancelled")

@@ -162,18 +162,28 @@ class ConversationShortcutPublisherTest {
     }
 
     @Test
-    fun `on-demand shortcuts survive pruning until a snapshot includes their conversation`() = runTest {
-        // A brand-new conversation's first notification publishes its shortcut before the contacts flow emits it.
-        publisher.ensureConversationShortcut("0!000000ff", "New Peer")
+    fun `on-demand shortcuts survive pruning until a snapshot includes their conversation and then follow it`() =
+        runTest {
+            // A brand-new conversation's first notification publishes its shortcut before the contacts flow emits it.
+            publisher.ensureConversationShortcut("0!000000ff", "New Peer")
 
-        publisher.startObserving(backgroundScope)
-        advanceUntilIdle()
+            publisher.startObserving(backgroundScope)
+            advanceUntilIdle()
 
-        assertTrue(
-            "0!000000ff" in sink.shortcuts,
-            "pending on-demand shortcut must not be pruned before the snapshot catches up",
-        )
-    }
+            assertTrue("0^all" in sink.shortcuts, "the observer must have run")
+            assertTrue(
+                "0!000000ff" in sink.shortcuts,
+                "pending on-demand shortcut must not be pruned before the snapshot catches up",
+            )
+
+            packets.contacts.value = mapOf("0!000000ff" to contact(from = "!000000ff", time = 1_000))
+            advanceUntilIdle()
+            assertTrue("0!000000ff" in sink.shortcuts, "a snapshot that includes it keeps it")
+
+            packets.contacts.value = emptyMap()
+            advanceUntilIdle()
+            assertNull(sink.shortcuts["0!000000ff"], "once a snapshot has included it, the observer owns its pruning")
+        }
 
     @Test
     fun `on-demand shortcut with a blank display name falls back instead of throwing`() = runTest {
