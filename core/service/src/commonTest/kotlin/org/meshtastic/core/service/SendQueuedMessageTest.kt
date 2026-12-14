@@ -18,6 +18,7 @@ package org.meshtastic.core.service
 
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import okio.ByteString.Companion.toByteString
 import org.meshtastic.core.model.DataPacket
@@ -28,6 +29,7 @@ import org.meshtastic.core.testing.FakeRadioController
 import org.meshtastic.sdk.ConnectionState
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class SendQueuedMessageTest {
     private val claims = FakeQueuedPacketClaims()
@@ -41,8 +43,13 @@ class SendQueuedMessageTest {
         val legacyClaimed = mutableListOf<Int>()
         val rolledBack = mutableListOf<PersistedPacketId>()
 
+        var claimCommitted: CompletableDeferred<Unit>? = null
+        var holdClaimReturn: CompletableDeferred<Unit>? = null
+
         override suspend fun claimQueuedPacket(id: PersistedPacketId): PersistedPacket? {
             claimed += id
+            claimCommitted?.complete(Unit)
+            holdClaimReturn?.await()
             return byId[id]
         }
 
@@ -179,5 +186,23 @@ class SendQueuedMessageTest {
         assertEquals(WorkOutcome.Failure, outcome)
         assertEquals(emptyList(), radioController.sentPackets)
         assertEquals(emptyList(), claims.rolledBack)
+    }
+
+    @Test
+    fun `cancellation while a committed claim returns still sends or rolls the packet back`() = runTest {
+        val packetId = PersistedPacketId(myNodeNum = 123, uuid = 5L)
+        claims.byId[packetId] = PersistedPacket(packetId, queued("Hello"))
+        val committed = CompletableDeferred<Unit>()
+        val hold = CompletableDeferred<Unit>()
+        claims.claimCommitted = committed
+        claims.holdClaimReturn = hold
+
+        val job = launch { sender.run(packetId.uuid, packetId.myNodeNum, 0) }
+        committed.await()
+        job.cancel()
+        hold.complete(Unit)
+        job.join()
+
+        assertTrue(radioController.sentPackets.isNotEmpty() || claims.rolledBack == listOf(packetId))
     }
 }

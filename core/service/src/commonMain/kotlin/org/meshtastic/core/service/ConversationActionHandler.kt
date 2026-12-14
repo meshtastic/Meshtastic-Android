@@ -52,7 +52,7 @@ class ConversationActionHandler(
     @Suppress("TooGenericExceptionCaught") // a reply must never crash the service, whatever the radio throws
     private suspend fun reply(message: String?, contactKey: String) {
         if (message.isNullOrBlank()) {
-            Logger.w(tag = TAG) { "Reply without text for contactKey=$contactKey" }
+            Logger.w(tag = TAG) { "Reply without text" }
             return
         }
         try {

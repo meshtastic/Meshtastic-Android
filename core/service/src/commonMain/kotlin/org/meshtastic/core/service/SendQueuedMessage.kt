@@ -16,12 +16,14 @@
  */
 package org.meshtastic.core.service
 
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import org.meshtastic.core.model.MessageStatus
 import org.meshtastic.core.repository.PersistedPacket
 import org.meshtastic.core.repository.PersistedPacketId
 import org.meshtastic.core.repository.RadioController
 import org.meshtastic.sdk.ConnectionState
-import kotlin.coroutines.cancellation.CancellationException
 
 /** The queue claims [SendQueuedMessage] needs from the packet store. */
 interface QueuedPacketClaims {
@@ -47,7 +49,8 @@ class SendQueuedMessage(private val claims: QueuedPacketClaims, private val radi
             return WorkOutcome.Retry
         }
 
-        val claimed = claim(persistedId, legacyId) ?: return WorkOutcome.Failure
+        // A committed QUEUED to ENROUTE claim must reach the send's rollback, so cancellation cannot interrupt it.
+        val claimed = withContext(NonCancellable) { claim(persistedId, legacyId) } ?: return WorkOutcome.Failure
         if (claimed.packet.status != MessageStatus.QUEUED) return WorkOutcome.Success
 
         return try {
