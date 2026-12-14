@@ -543,7 +543,6 @@
     <string name="emoji_recently_used">Viimati kasutatud</string>
     <string name="enabled">Lubatud</string>
     <string name="encryption_error">Kokkusobimatu avalik võti</string>
-    <string name="encryption_error_text">Avalikvõti ei ühti salvestatud võtmele. Võid sõlme eemaldada ja lasta uuesti võtmeid vahetada, kuid see võib viidata tõsisemale turvaprobleemile. Võtke kasutajaga ühendust mõne muu usaldusväärse kanali kaudu, et teha kindlaks, kas võtmevahetus oli tingitud tehaseseadete taastamisest või muust tahtlikust toimingust.</string>
     <string name="encryption_pkc">Avaliku võtme krüpteerimine</string>
     <string name="env_metrics_log">Keskkonnamõõdikud</string>
     <string name="environment">Keskkond</string>

@@ -510,7 +510,6 @@
     <!-- EMOJI -->
     <string name="enabled">启用</string>
     <string name="encryption_error">公钥不匹配</string>
-    <string name="encryption_error_text">公钥与输入的密钥不匹配。 您可以移除该节点并让它再次交换密钥，但这可能会出现密钥泄露问题。 请通过另一个受信任的频道来联系用户，以确定密钥更改是否由于出厂重置或其他故意操作。</string>
     <string name="encryption_pkc">公钥加密</string>
     <string name="env_metrics_log">传感器指标</string>
     <string name="environment">环境</string>

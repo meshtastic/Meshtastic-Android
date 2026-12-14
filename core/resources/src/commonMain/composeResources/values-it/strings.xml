@@ -505,7 +505,6 @@
     <!-- EMOJI -->
     <string name="enabled">Abilitato</string>
     <string name="encryption_error">Chiave pubblica errata</string>
-    <string name="encryption_error_text">La chiave pubblica non corrisponde alla chiave salvata. È possibile rimuovere il nodo e lasciarlo scambiare le chiavi nuovamente, ma questo può indicare un problema di sicurezza più serio. Contattare l'utente attraverso un altro canale attendibile, per determinare se il cambiamento di chiave è dovuto a un ripristino di fabbrica o ad altre azioni intenzionali.</string>
     <string name="encryption_pkc">Crittografia a Chiave Pubblica</string>
     <string name="env_metrics_log">Metriche Ambientali</string>
     <string name="environment">Ambiente</string>

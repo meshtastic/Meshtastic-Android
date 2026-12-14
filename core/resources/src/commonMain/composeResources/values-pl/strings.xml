@@ -220,7 +220,6 @@
     <!-- EMOJI -->
     <string name="enabled">Włączony</string>
     <string name="encryption_error">Niezgodność klucza publicznego</string>
-    <string name="encryption_error_text">Klucz publiczny nie pasuje do zapisanego klucza. Możesz usunąć węzeł i pozwolić mu na ponowną wymianę kluczy, ale może to oznaczać poważniejszy problem z bezpieczeństwem. Skontaktuj się z użytkownikiem przez inny zaufany kanał, żeby sprawdzić, czy zmiana klucza była spowodowana przywróceniem ustawień fabrycznych lub innym celowym działaniem.</string>
     <string name="encryption_pkc">Szyfrowanie klucza publicznego</string>
     <string name="env_metrics_log">Metryki środowiskowe</string>
     <string name="environment">Środowisko</string>

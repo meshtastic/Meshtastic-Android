@@ -474,7 +474,6 @@
     <!-- EMOJI -->
     <string name="enabled">Aktiviert</string>
     <string name="encryption_error">Öffentlicher Schlüssel stimmt nicht überein</string>
-    <string name="encryption_error_text">Der öffentliche Schlüssel stimmt nicht mit dem gespeicherten Schlüssel überein. Sie können den Knoten entfernen und den Schlüsselaustausch erneut durchführen lassen. Dies könnte jedoch auf ein schwerwiegenderes Sicherheitsproblem hindeuten. Kontaktieren Sie den Benutzer über einen anderen vertrauenswürdigen Kanal, um zu klären, ob die Schlüsseländerung auf ein Zurücksetzen auf Werkseinstellungen oder eine andere absichtliche Handlung zurückzuführen ist.</string>
     <string name="encryption_pkc">Verschlüsselung mit öffentlichen Schlüssel</string>
     <string name="env_metrics_log">Umweltdaten</string>
     <string name="environment">Umgebung</string>
