@@ -258,6 +258,8 @@ class BondCoordinatorTest {
             platform.setBondState(mac, BondState.Bonded)
             advanceTimeBy(2L)
 
+            assertTrue(failure.isCompleted, "bond() should complete on the 500 ms poll")
+
             assertNull(failure.await(), "bond() should accept the polled BONDED state before timeout")
         }
 
@@ -292,6 +294,8 @@ class BondCoordinatorTest {
             assertFalse(failure.isCompleted, "BOND_BONDING should keep the bond wait active")
             platform.setBondState(mac, BondState.Bonded)
             advanceTimeBy(500L)
+
+            assertTrue(failure.isCompleted, "bond() should complete on the poll after BOND_BONDED")
 
             assertNull(failure.await(), "bond() should complete once Android reports BOND_BONDED")
         }

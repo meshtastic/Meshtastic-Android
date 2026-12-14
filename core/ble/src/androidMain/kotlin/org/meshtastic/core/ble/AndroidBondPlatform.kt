@@ -30,9 +30,10 @@ import androidx.core.content.IntentCompat
 @SuppressLint("MissingPermission")
 internal class AndroidBondPlatform(private val context: Context, private val adapter: BluetoothAdapter) : BondPlatform {
 
-    override fun bondState(address: String): BondState = adapter.getRemoteDevice(address).bondState.toBondState()
+    override fun bondState(address: String): BondState =
+        adapter.getRemoteDevice(address.uppercase()).bondState.toBondState()
 
-    override fun createBond(address: String): Boolean = adapter.getRemoteDevice(address).createBond()
+    override fun createBond(address: String): Boolean = adapter.getRemoteDevice(address.uppercase()).createBond()
 
     override fun listenForBondChanges(listener: (BondStateChange) -> Unit): AutoCloseable {
         val receiver =
