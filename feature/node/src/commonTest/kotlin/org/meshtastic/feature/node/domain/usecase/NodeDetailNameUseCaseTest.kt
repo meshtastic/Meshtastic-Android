@@ -17,10 +17,7 @@
 package org.meshtastic.feature.node.domain.usecase
 
 import dev.mokkery.MockMode
-import dev.mokkery.answering.returns
-import dev.mokkery.every
 import dev.mokkery.mock
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.meshtastic.core.model.Node
@@ -31,7 +28,7 @@ import org.meshtastic.core.testing.FakeLocaleUnitsProvider
 import org.meshtastic.core.testing.FakeMeshLogRepository
 import org.meshtastic.core.testing.FakeNodeRepository
 import org.meshtastic.core.testing.FakeRadioConfigRepository
-import org.meshtastic.feature.node.detail.NodeRequestActions
+import org.meshtastic.feature.node.detail.FakeNodeRequestActions
 import org.meshtastic.proto.User
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -41,11 +38,7 @@ import kotlin.test.assertIs
 class NodeDetailNameUseCaseTest {
 
     private val nodeRepository = FakeNodeRepository().apply { setOurNode(Node(num = OUR_NODE)) }
-    private val nodeRequestActions =
-        mock<NodeRequestActions>(MockMode.autofill).also {
-            every { it.lastTracerouteTime } returns MutableStateFlow(null)
-            every { it.lastRequestNeighborTimes } returns MutableStateFlow(emptyMap())
-        }
+    private val nodeRequestActions = FakeNodeRequestActions()
 
     private val useCase =
         CommonGetNodeDetailsUseCase(

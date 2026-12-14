@@ -51,8 +51,8 @@ import org.meshtastic.core.testing.FakeUiPrefs
 import org.meshtastic.core.ui.component.SEARCH_BAR_EXPANDED_TAG_SUFFIX
 import org.meshtastic.core.ui.theme.AppTheme
 import org.meshtastic.feature.node.component.NODE_FILTER_SEARCH_BAR_INPUT_FIELD_TAG
-import org.meshtastic.feature.node.detail.NodeManagementActions
-import org.meshtastic.feature.node.detail.NodeRequestActions
+import org.meshtastic.feature.node.detail.FakeNodeManagementActions
+import org.meshtastic.feature.node.detail.FakeNodeRequestActions
 import org.meshtastic.feature.node.domain.usecase.GetFilteredNodesUseCase
 import org.meshtastic.proto.User
 import org.meshtastic.sdk.ConnectionState
@@ -89,8 +89,7 @@ class NodeListSearchTest {
         val nodeManager: NodeManager = mock(MockMode.autofill)
         every { nodeManager.reportsHeardOnCurrentLora } returns MutableStateFlow(true)
         every { nodeManager.isNodeDbReady } returns MutableStateFlow(true)
-        val nodeRequestActions: NodeRequestActions = mock(MockMode.autofill)
-        every { nodeRequestActions.lastTracerouteTime } returns MutableStateFlow(null)
+        val nodeRequestActions = FakeNodeRequestActions()
         val getFilteredNodes: GetFilteredNodesUseCase = mock(MockMode.autofill)
         every { getFilteredNodes(any(), any()) } returns MutableStateFlow(listOf(remote))
 
@@ -107,7 +106,7 @@ class NodeListSearchTest {
                 adminController = FakeRadioController(),
                 radioInterfaceService = FakeRadioInterfaceService(),
                 deviceHardwareRepository = FakeDeviceHardwareRepository(),
-                nodeManagementActions = mock<NodeManagementActions>(MockMode.autofill),
+                nodeManagementActions = FakeNodeManagementActions(),
                 nodeRequestActions = nodeRequestActions,
                 getFilteredNodesUseCase = getFilteredNodes,
                 nodeFilterPreferences = NodeFilterPreferences(FakeUiPrefs()),

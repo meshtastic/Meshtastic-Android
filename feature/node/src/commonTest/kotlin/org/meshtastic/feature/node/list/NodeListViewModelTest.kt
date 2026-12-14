@@ -45,8 +45,8 @@ import org.meshtastic.core.testing.FakeRadioController
 import org.meshtastic.core.testing.FakeRadioInterfaceService
 import org.meshtastic.core.testing.FakeUiPrefs
 import org.meshtastic.core.testing.TestDataFactory
-import org.meshtastic.feature.node.detail.NodeManagementActions
-import org.meshtastic.feature.node.detail.NodeRequestActions
+import org.meshtastic.feature.node.detail.FakeNodeManagementActions
+import org.meshtastic.feature.node.detail.FakeNodeRequestActions
 import org.meshtastic.feature.node.domain.usecase.GetFilteredNodesUseCase
 import org.meshtastic.sdk.ConnectionState
 import kotlin.test.AfterTest
@@ -67,8 +67,8 @@ class NodeListViewModelTest {
     private val nodeFilterPreferences: NodeFilterPreferences = mock(MockMode.autofill)
     private val nodeManager: NodeManager = mock(MockMode.autofill)
     private val localeUnitsProvider = FakeLocaleUnitsProvider()
-    private val nodeManagementActions: NodeManagementActions = mock(MockMode.autofill)
-    private val nodeRequestActions: NodeRequestActions = mock(MockMode.autofill)
+    private val nodeManagementActions = FakeNodeManagementActions()
+    private val nodeRequestActions = FakeNodeRequestActions()
     private val getFilteredNodesUseCase: GetFilteredNodesUseCase = mock(MockMode.autofill)
 
     private val reportsHeard = MutableStateFlow(true)
@@ -90,7 +90,6 @@ class NodeListViewModelTest {
         every { nodeManager.isNodeDbReady } returns nodeDbReady
 
         every { getFilteredNodesUseCase(any(), any()) } returns MutableStateFlow(emptyList())
-        every { nodeRequestActions.lastTracerouteTime } returns MutableStateFlow(null)
 
         viewModel = createViewModel()
     }

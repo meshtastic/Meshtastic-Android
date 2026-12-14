@@ -17,10 +17,7 @@
 package org.meshtastic.feature.node.domain.usecase
 
 import dev.mokkery.MockMode
-import dev.mokkery.answering.returns
-import dev.mokkery.every
 import dev.mokkery.mock
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.meshtastic.core.model.Node
@@ -30,7 +27,7 @@ import org.meshtastic.core.testing.FakeLocaleUnitsProvider
 import org.meshtastic.core.testing.FakeMeshLogRepository
 import org.meshtastic.core.testing.FakeNodeRepository
 import org.meshtastic.core.testing.FakeRadioConfigRepository
-import org.meshtastic.feature.node.detail.NodeRequestActions
+import org.meshtastic.feature.node.detail.FakeNodeRequestActions
 import org.meshtastic.proto.DeviceProfile
 import org.meshtastic.proto.LocalModuleConfig
 import org.meshtastic.proto.ModuleConfig
@@ -47,11 +44,7 @@ class NeighborInfoRequestGateTest {
             setNodes(listOf(Node(num = OUR_NODE), Node(num = NODE_X)))
         }
     private val radioConfigRepository = FakeRadioConfigRepository()
-    private val nodeRequestActions =
-        mock<NodeRequestActions>(MockMode.autofill).also {
-            every { it.lastTracerouteTime } returns MutableStateFlow(null)
-            every { it.lastRequestNeighborTimes } returns MutableStateFlow(emptyMap())
-        }
+    private val nodeRequestActions = FakeNodeRequestActions()
 
     private val useCase =
         CommonGetNodeDetailsUseCase(

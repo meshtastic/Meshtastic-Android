@@ -33,6 +33,7 @@ import org.meshtastic.core.common.state.RadioOperation
 import org.meshtastic.core.common.state.RadioOperationLock
 import org.meshtastic.core.repository.NodeManager
 import org.meshtastic.core.repository.RadioSessionContext
+import org.meshtastic.core.testing.FakeAdminApi
 import org.meshtastic.core.testing.FakeRadioConfigRepository
 import org.meshtastic.core.testing.FakeRadioInterfaceService
 import org.meshtastic.proto.Channel
@@ -69,7 +70,7 @@ class HeardOnCurrentLoraRefresherTest {
     private val pendingWrites = mutableListOf<CompletableDeferred<AdminResult<Unit>>>()
 
     private val admin =
-        object : AdminApi by mock<AdminApi>(MockMode.autofill) {
+        object : FakeAdminApi() {
             override fun forNode(dest: NodeId): AdminApi = this
 
             override suspend fun setConfig(config: Config) = awaitAnswer()

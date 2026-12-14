@@ -48,7 +48,6 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.meshtastic.core.di.CoroutineDispatchers
-import org.meshtastic.core.domain.usecase.session.EnsureRemoteAdminSessionUseCase
 import org.meshtastic.core.domain.usecase.session.ObserveRemoteAdminSessionStatusUseCase
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.repository.MagneticFieldProvider
@@ -64,7 +63,7 @@ import org.meshtastic.core.ui.util.SnackbarManager
 import org.meshtastic.feature.node.compass.CompassHeadingProvider
 import org.meshtastic.feature.node.compass.CompassViewModel
 import org.meshtastic.feature.node.compass.HeadingState
-import org.meshtastic.feature.node.domain.usecase.GetNodeDetailsUseCase
+import org.meshtastic.feature.node.domain.usecase.FakeGetNodeDetailsUseCase
 import org.meshtastic.feature.node.model.MetricsState
 import org.meshtastic.proto.Position
 import org.meshtastic.proto.User
@@ -165,11 +164,11 @@ class NodeDetailCompassLifecycleTest {
     }
 
     private fun createNodeDetailViewModel(node: Node): NodeDetailViewModel {
-        val getNodeDetailsUseCase: GetNodeDetailsUseCase = mock()
+        val getNodeDetailsUseCase = FakeGetNodeDetailsUseCase()
         val observeSessionStatus: ObserveRemoteAdminSessionStatusUseCase = mock()
         val packetRepository: PacketRepository = mock()
         every { packetRepository.getContacts() } returns flowOf(emptyMap())
-        every { getNodeDetailsUseCase(any()) } returns
+        getNodeDetailsUseCase.fallback =
             flowOf(
                 NodeDetailUiState(
                     node = node,
@@ -181,11 +180,11 @@ class NodeDetailCompassLifecycleTest {
 
         return NodeDetailViewModel(
             savedStateHandle = SavedStateHandle(),
-            nodeManagementActions = mock<NodeManagementActions>(),
-            nodeRequestActions = mock<NodeRequestActions>(),
+            nodeManagementActions = FakeNodeManagementActions(),
+            nodeRequestActions = FakeNodeRequestActions(),
             getNodeDetailsUseCase = getNodeDetailsUseCase,
             packetRepository = packetRepository,
-            ensureRemoteAdminSession = mock<EnsureRemoteAdminSessionUseCase>(),
+            ensureRemoteAdminSession = FakeEnsureRemoteAdminSession(),
             observeRemoteAdminSessionStatus = observeSessionStatus,
             snackbarManager = SnackbarManager(),
         )

@@ -17,11 +17,8 @@
 package org.meshtastic.feature.node.domain.usecase
 
 import dev.mokkery.MockMode
-import dev.mokkery.answering.returns
-import dev.mokkery.every
 import dev.mokkery.mock
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
@@ -35,7 +32,7 @@ import org.meshtastic.core.testing.FakeLocaleUnitsProvider
 import org.meshtastic.core.testing.FakeMeshLogRepository
 import org.meshtastic.core.testing.FakeNodeRepository
 import org.meshtastic.core.testing.FakeRadioConfigRepository
-import org.meshtastic.feature.node.detail.NodeRequestActions
+import org.meshtastic.feature.node.detail.FakeNodeRequestActions
 import org.meshtastic.feature.node.metrics.TracerouteKind
 import org.meshtastic.feature.node.metrics.resolveTraceroutePoints
 import org.meshtastic.feature.node.model.LogsType
@@ -64,11 +61,7 @@ class TracerouteHistoryUseCaseTest {
                 flowOf(if (nodeNum == OUR_NODE) MeshLog.NODE_NUM_LOCAL else nodeNum)
         }
     private val meshLogRepository = FakeMeshLogRepository()
-    private val nodeRequestActions =
-        mock<NodeRequestActions>(MockMode.autofill).also {
-            every { it.lastTracerouteTime } returns MutableStateFlow(null)
-            every { it.lastRequestNeighborTimes } returns MutableStateFlow(emptyMap())
-        }
+    private val nodeRequestActions = FakeNodeRequestActions()
 
     private val useCase =
         CommonGetNodeDetailsUseCase(

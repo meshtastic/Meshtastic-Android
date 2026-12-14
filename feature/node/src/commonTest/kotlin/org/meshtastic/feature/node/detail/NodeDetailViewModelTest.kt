@@ -19,25 +19,18 @@ package org.meshtastic.feature.node.detail
 import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
 import dev.mokkery.answering.returns
-import dev.mokkery.answering.throws
 import dev.mokkery.every
-import dev.mokkery.everySuspend
 import dev.mokkery.matcher.any
 import dev.mokkery.mock
-import dev.mokkery.verify
-import dev.mokkery.verify.VerifyMode.Companion.exactly
-import dev.mokkery.verifySuspend
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
-import org.meshtastic.core.domain.usecase.session.EnsureRemoteAdminSessionUseCase
 import org.meshtastic.core.domain.usecase.session.EnsureSessionResult
 import org.meshtastic.core.domain.usecase.session.ObserveRemoteAdminSessionStatusUseCase
 import org.meshtastic.core.model.Node
@@ -46,7 +39,7 @@ import org.meshtastic.core.repository.LocalNodeUnavailableException
 import org.meshtastic.core.repository.PacketRepository
 import org.meshtastic.core.repository.RadioRequestRejectedException
 import org.meshtastic.feature.node.component.NodeMenuAction
-import org.meshtastic.feature.node.domain.usecase.GetNodeDetailsUseCase
+import org.meshtastic.feature.node.domain.usecase.FakeGetNodeDetailsUseCase
 import org.meshtastic.proto.Routing
 import org.meshtastic.proto.User
 import org.meshtastic.sdk.AdminSessionStatus
@@ -61,11 +54,11 @@ class NodeDetailViewModelTest {
 
     private val testDispatcher = UnconfinedTestDispatcher()
     private lateinit var viewModel: NodeDetailViewModel
-    private val nodeManagementActions: NodeManagementActions = mock()
-    private val nodeRequestActions: NodeRequestActions = mock()
-    private val getNodeDetailsUseCase: GetNodeDetailsUseCase = mock()
+    private val nodeManagementActions = FakeNodeManagementActions()
+    private val nodeRequestActions = FakeNodeRequestActions()
+    private val getNodeDetailsUseCase = FakeGetNodeDetailsUseCase()
     private val packetRepository: PacketRepository = mock()
-    private val ensureRemoteAdminSession: EnsureRemoteAdminSessionUseCase = mock()
+    private val ensureRemoteAdminSession = FakeEnsureRemoteAdminSession()
     private val observeRemoteAdminSessionStatus: ObserveRemoteAdminSessionStatusUseCase = mock()
     private val snackbarManager = RecordingSnackbarManager()
 
@@ -73,7 +66,6 @@ class NodeDetailViewModelTest {
     fun setUp() {
         Dispatchers.setMain(testDispatcher)
 
-        every { getNodeDetailsUseCase(any()) } returns emptyFlow()
         every { packetRepository.getContacts() } returns flowOf(emptyMap())
         every { observeRemoteAdminSessionStatus(any()) } returns flowOf(AdminSessionStatus.NoSession)
         snackbarManager.messages.clear()
@@ -106,7 +98,7 @@ class NodeDetailViewModelTest {
     fun `uiState emits updates from useCase`() = runTest(testDispatcher) {
         val node = Node(num = 1234, user = User.Builder().also { wb -> wb.id = "!1234" }.build())
         val stateFlow = MutableStateFlow(NodeDetailUiState(node = node))
-        every { getNodeDetailsUseCase(1234) } returns stateFlow
+        getNodeDetailsUseCase.flows[1234] = stateFlow
 
         val vm = createViewModel(1234)
 
@@ -121,11 +113,10 @@ class NodeDetailViewModelTest {
     @Test
     fun `handleNodeMenuAction delegates to nodeManagementActions for Mute`() = runTest(testDispatcher) {
         val node = Node(num = 1234, user = User.Builder().also { wb -> wb.id = "!1234" }.build())
-        every { nodeManagementActions.requestMuteNode(any(), any()) } returns Unit
 
         viewModel.handleNodeMenuAction(NodeMenuAction.Mute(node))
 
-        verify { nodeManagementActions.requestMuteNode(any(), node) }
+        assertEquals(listOf(node), nodeManagementActions.muteRequests)
     }
 
     @Test
@@ -141,16 +132,18 @@ class NodeDetailViewModelTest {
                     }
                     .build(),
             )
-        everySuspend { nodeRequestActions.requestTraceroute(any(), any()) } returns Unit
 
         viewModel.handleNodeMenuAction(NodeMenuAction.TraceRoute(node))
 
-        verifySuspend { nodeRequestActions.requestTraceroute(1234, "Test Node") }
+        assertEquals(
+            listOf(FakeNodeRequestActions.Request(1234, "Test Node")),
+            nodeRequestActions.tracerouteRequests,
+        )
     }
 
     @Test
     fun `openRemoteAdmin navigates to settings when session is already active`() = runTest(testDispatcher) {
-        everySuspend { ensureRemoteAdminSession(1234) } returns EnsureSessionResult.AlreadyActive
+        ensureRemoteAdminSession.answer = { EnsureSessionResult.AlreadyActive }
 
         viewModel.navigationEvents.test {
             viewModel.openRemoteAdmin(1234)
@@ -159,37 +152,38 @@ class NodeDetailViewModelTest {
             cancelAndIgnoreRemainingEvents()
         }
 
-        verifySuspend { ensureRemoteAdminSession(1234) }
+        assertEquals(listOf(1234), ensureRemoteAdminSession.requests)
     }
 
     @Test
     fun `openRemoteAdmin shows disconnected snackbar when radio is disconnected`() = runTest(testDispatcher) {
-        everySuspend { ensureRemoteAdminSession(1234) } returns EnsureSessionResult.Disconnected
+        ensureRemoteAdminSession.answer = { EnsureSessionResult.Disconnected }
         val expectedMessage = "Connect to a radio to administer remote nodes."
 
         viewModel.openRemoteAdmin(1234)
         runCurrent()
 
         assertEquals(listOf(expectedMessage), snackbarManager.messages)
-        verifySuspend { ensureRemoteAdminSession(1234) }
+        assertEquals(listOf(1234), ensureRemoteAdminSession.requests)
     }
 
     @Test
     fun `openRemoteAdmin shows timeout snackbar when node is unreachable`() = runTest(testDispatcher) {
-        everySuspend { ensureRemoteAdminSession(1234) } returns EnsureSessionResult.Timeout
+        ensureRemoteAdminSession.answer = { EnsureSessionResult.Timeout }
         val expectedMessage = "Could not reach node — try again or move closer."
 
         viewModel.openRemoteAdmin(1234)
         runCurrent()
 
         assertEquals(listOf(expectedMessage), snackbarManager.messages)
-        verifySuspend { ensureRemoteAdminSession(1234) }
+        assertEquals(listOf(1234), ensureRemoteAdminSession.requests)
     }
 
     @Test
     fun `openRemoteAdmin shows the refusal when the node rejects our admin key`() = runTest(testDispatcher) {
-        everySuspend { ensureRemoteAdminSession(1234) } returns
+        ensureRemoteAdminSession.answer = {
             EnsureSessionResult.Rejected(Routing.Error.ADMIN_PUBLIC_KEY_UNAUTHORIZED.value)
+        }
 
         viewModel.openRemoteAdmin(1234)
         runCurrent()
@@ -199,8 +193,7 @@ class NodeDetailViewModelTest {
 
     @Test
     fun `openRemoteAdmin treats a nak from another node as unreachable`() = runTest(testDispatcher) {
-        everySuspend { ensureRemoteAdminSession(1234) } returns
-            EnsureSessionResult.Rejected(Routing.Error.MAX_RETRANSMIT.value)
+        ensureRemoteAdminSession.answer = { EnsureSessionResult.Rejected(Routing.Error.MAX_RETRANSMIT.value) }
 
         viewModel.openRemoteAdmin(1234)
         runCurrent()
@@ -210,7 +203,7 @@ class NodeDetailViewModelTest {
 
     @Test
     fun `openRemoteAdmin surfaces rejection and releases the in-flight guard`() = runTest(testDispatcher) {
-        everySuspend { ensureRemoteAdminSession(1234) } throws RadioRequestRejectedException("Metadata request")
+        ensureRemoteAdminSession.answer = { throw RadioRequestRejectedException("Metadata request") }
 
         viewModel.openRemoteAdmin(1234)
         runCurrent()
@@ -218,12 +211,12 @@ class NodeDetailViewModelTest {
         runCurrent()
 
         assertEquals(listOf(NODE_REQUEST_SEND_FAILED_TEXT, NODE_REQUEST_SEND_FAILED_TEXT), snackbarManager.messages)
-        verifySuspend(exactly(2)) { ensureRemoteAdminSession(1234) }
+        assertEquals(listOf(1234, 1234), ensureRemoteAdminSession.requests)
     }
 
     @Test
     fun `openRemoteAdmin surfaces local node loss and releases the in-flight guard`() = runTest(testDispatcher) {
-        everySuspend { ensureRemoteAdminSession(1234) } throws LocalNodeUnavailableException("Remote admin")
+        ensureRemoteAdminSession.answer = { throw LocalNodeUnavailableException("Remote admin") }
 
         viewModel.openRemoteAdmin(1234)
         runCurrent()
@@ -231,6 +224,6 @@ class NodeDetailViewModelTest {
         runCurrent()
 
         assertEquals(listOf(NODE_REQUEST_SEND_FAILED_TEXT, NODE_REQUEST_SEND_FAILED_TEXT), snackbarManager.messages)
-        verifySuspend(exactly(2)) { ensureRemoteAdminSession(1234) }
+        assertEquals(listOf(1234, 1234), ensureRemoteAdminSession.requests)
     }
 }

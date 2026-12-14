@@ -40,7 +40,7 @@ import kotlin.test.assertEquals
 class CleanNodeDatabaseViewModelTest {
 
     private val cleanNodeDatabaseUseCase: CleanNodeDatabaseUseCase = mock(MockMode.autofill)
-    private val alertManager: AlertManager = mock(MockMode.autofill)
+    private val alertManager: AlertManager = AlertManager()
     private val testDispatcher = UnconfinedTestDispatcher()
 
     private lateinit var viewModel: CleanNodeDatabaseViewModel

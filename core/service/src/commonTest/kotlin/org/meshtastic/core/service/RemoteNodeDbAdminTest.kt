@@ -31,6 +31,7 @@ import org.meshtastic.core.model.Node
 import org.meshtastic.core.repository.NodeManager
 import org.meshtastic.core.repository.RadioInterfaceService
 import org.meshtastic.core.repository.RadioSessionContext
+import org.meshtastic.core.testing.FakeAdminApi
 import org.meshtastic.core.testing.FakeRadioConfigRepository
 import org.meshtastic.core.testing.FakeRadioInterfaceService
 import org.meshtastic.proto.SharedContact
@@ -58,7 +59,7 @@ class RemoteNodeDbAdminTest {
     private var answer: AdminResult<Unit> = AdminResult.Success(Unit)
 
     /** The session's admin API; [target] is the node [AdminApi.forNode] addressed, null for the local radio. */
-    private fun admin(target: Int?): AdminApi = object : AdminApi by mock<AdminApi>(MockMode.autofill) {
+    private fun admin(target: Int?): AdminApi = object : FakeAdminApi() {
         override fun forNode(dest: NodeId): AdminApi = admin(dest.raw)
 
         override suspend fun addContact(contact: SharedContact): AdminResult<Unit> {

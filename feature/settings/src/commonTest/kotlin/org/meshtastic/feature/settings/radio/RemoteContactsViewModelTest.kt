@@ -16,11 +16,6 @@
  */
 package org.meshtastic.feature.settings.radio
 
-import dev.mokkery.answering.calls
-import dev.mokkery.answering.returns
-import dev.mokkery.everySuspend
-import dev.mokkery.matcher.any
-import dev.mokkery.mock
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -32,7 +27,6 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import okio.ByteString
 import okio.ByteString.Companion.toByteString
-import org.meshtastic.core.domain.usecase.session.EnsureRemoteAdminSessionUseCase
 import org.meshtastic.core.domain.usecase.session.EnsureSessionResult
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.util.getSharedContactUrl
@@ -55,12 +49,11 @@ class RemoteContactsViewModelTest {
 
     private val nodeRepository = FakeNodeRepository()
     private val radioController = FakeRadioController()
-    private val ensureSession: EnsureRemoteAdminSessionUseCase = mock()
+    private val ensureSession = FakeEnsureRemoteAdminSession()
 
     @BeforeTest
     fun setUp() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
-        everySuspend { ensureSession(any()) } returns EnsureSessionResult.AlreadyActive
     }
 
     @AfterTest
@@ -217,7 +210,7 @@ class RemoteContactsViewModelTest {
     @Test
     fun aSecondWriteWhileOneIsInFlightIsDropped() = runTest {
         val session = CompletableDeferred<EnsureSessionResult>()
-        everySuspend { ensureSession(any()) } calls { session.await() }
+        ensureSession.answer = { _ -> session.await() }
         val vm = viewModel()
 
         vm.perform(node(KEYED, "Keyed"), RemoteContactAction.UNFAVORITE)
@@ -326,13 +319,13 @@ class RemoteContactsViewModelTest {
 
     @Test
     fun aCancelledSessionEnsureSettlesAsNotSentAndDoesNotBlockTheNextWrite() = runTest {
-        everySuspend { ensureSession(any()) } calls { throw CancellationException("session ensure cancelled") }
+        ensureSession.answer = { _ -> throw CancellationException("session ensure cancelled") }
         val vm = viewModel()
 
         vm.perform(node(KEYED, "Keyed"), RemoteContactAction.UNFAVORITE)
         assertEquals(RemoteWriteStatus.NOT_SENT, vm.lastResult.value?.status)
 
-        everySuspend { ensureSession(any()) } returns EnsureSessionResult.AlreadyActive
+        ensureSession.answer = { _ -> EnsureSessionResult.AlreadyActive }
         vm.perform(node(KEYED, "Keyed"), RemoteContactAction.REMOVE)
 
         assertEquals(listOf("removeRemoteNode"), remoteWrites().map { it.kind })
@@ -341,7 +334,7 @@ class RemoteContactsViewModelTest {
 
     @Test
     fun noWriteIsSentWithoutAUsableAdminSession() = runTest {
-        everySuspend { ensureSession(any()) } returns EnsureSessionResult.Timeout
+        ensureSession.answer = { _ -> EnsureSessionResult.Timeout }
         val vm = viewModel()
 
         vm.perform(node(KEYED, "Keyed"), RemoteContactAction.SEND_CONTACT)
