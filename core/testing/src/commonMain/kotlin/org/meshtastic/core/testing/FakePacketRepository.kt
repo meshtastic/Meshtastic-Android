@@ -18,6 +18,7 @@ package org.meshtastic.core.testing
 
 import androidx.paging.PagingData
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
@@ -121,8 +122,11 @@ class FakePacketRepository :
     /** Every [clearUnreadCount] contact, in call order. */
     val clearedUnreadContacts = mutableListOf<String>()
 
-    /** Every [setPinned] call as its pinned flag, in call order. */
-    val pinWrites = mutableListOf<Boolean>()
+    private val pinWritesState = mutableStateFlow<List<Boolean>>(emptyList())
+
+    /** Every [setPinned] call as its pinned flag, in call order; a thread-safe snapshot. */
+    val pinWrites: List<Boolean>
+        get() = pinWritesState.value
 
     /** Every [markContactUnread] contact, in call order. */
     val markedUnreadContacts = mutableListOf<String>()
@@ -139,7 +143,6 @@ class FakePacketRepository :
             sfppHashStatusUpdates.clear()
             clearedUnreadContacts.clear()
             markedUnreadContacts.clear()
-            pinWrites.clear()
             reactions.value = emptyList()
             settings.value = emptyMap()
         }
@@ -184,6 +187,13 @@ class FakePacketRepository :
         }
     }
 
+    private fun updateFirstRowWithKey(packet: DataPacket, transform: (StoredPacket) -> StoredPacket) {
+        rows.update { list ->
+            val index = list.indexOfFirst { it.packet.matchesKey(packet) }
+            if (index < 0) list else list.toMutableList().also { it[index] = transform(it[index]) }
+        }
+    }
+
     private fun DataPacket.matchesKey(other: DataPacket) = id == other.id && from == other.from && to == other.to
 
     private fun outgoingCandidates(packet: MeshPacket): List<StoredPacket> {
@@ -225,9 +235,19 @@ class FakePacketRepository :
         emojis = reactions.value.filter { it.reaction.replyId == packet.id }.map { it.reaction },
         snr = packet.snr,
         rssi = packet.rssi,
-        hopsAway = packet.hopStart - packet.hopLimit,
+        hopsAway = packet.hopsAway,
         replyId = packet.replyId,
+        viaMqtt = packet.viaMqtt,
+        relayNode = packet.relayNode,
+        relays = packet.relays,
         filtered = filtered,
+        transportMechanism = packet.transportMechanism,
+        xeddsaSigned = packet.xeddsaSigned,
+        channelKeyEncrypted =
+        !fromLocal &&
+            ContactKey(contactKey).channelOrNull == NodeAddress.PKC_CHANNEL_INDEX &&
+            packet.channel != NodeAddress.PKC_CHANNEL_INDEX,
+        ackProofStatus = packet.ackProofStatus,
         translatedText = translatedText,
         showTranslated = showTranslated,
     )
@@ -341,7 +361,7 @@ class FakePacketRepository :
         limit: Int?,
         includeFiltered: Boolean,
         getNode: suspend (String?) -> Node,
-    ): Flow<List<Message>> = rows.map { _ ->
+    ): Flow<List<Message>> = combine(rows, reactions) { _, _ ->
         val matching =
             textRows()
                 .filter { it.contactKey == contact && (includeFiltered || !it.filtered) }
@@ -351,7 +371,22 @@ class FakePacketRepository :
             val node = getNode(row.packet.from)
             val fromLocal =
                 node.user.id == NodeAddress.ID_LOCAL || (row.id.myNodeNum != 0 && node.num == row.id.myNodeNum)
-            row.toMessage(node, fromLocal)
+            val message = row.toMessage(node, fromLocal)
+            val parent =
+                row.packet.replyId
+                    ?.takeIf { it != 0 }
+                    ?.let { replyId ->
+                        rows.value.singleOrNull { it.contactKey == contact && it.packet.id == replyId }
+                    }
+            if (parent == null) {
+                message
+            } else {
+                val parentNode = getNode(parent.packet.from)
+                val parentLocal =
+                    parentNode.user.id == NodeAddress.ID_LOCAL ||
+                        (parent.id.myNodeNum != 0 && parentNode.num == parent.id.myNodeNum)
+                message.copy(originalMessage = parent.toMessage(parentNode, parentLocal))
+            }
         }
     }
 
@@ -366,7 +401,7 @@ class FakePacketRepository :
         getMessagesFrom(contactKey, includeFiltered = includeFiltered, getNode = getNode).map { PagingData.from(it) }
 
     override suspend fun updateMessageStatus(d: DataPacket, m: MessageStatus) {
-        updateRowsWithId(d) { it.copy(packet = d.copy(status = m)) }
+        updateFirstRowWithKey(d) { it.copy(packet = d.copy(status = m)) }
     }
 
     override suspend fun updateMessageStatus(id: PersistedPacketId, status: MessageStatus) {
@@ -441,7 +476,7 @@ class FakePacketRepository :
     }
 
     override suspend fun updateMessageId(d: DataPacket, id: Int) {
-        updateRowsWithId(d) { it.copy(packet = d.copy(id = id)) }
+        updateFirstRowWithKey(d) { it.copy(packet = d.copy(id = id)) }
     }
 
     override suspend fun setMessageTranslation(uuid: Long, translatedText: String) {
@@ -499,10 +534,14 @@ class FakePacketRepository :
         deleteMessages(uuids)
     }
 
-    override fun getContactSettings(): Flow<Map<String, ContactSettings>> = settings
+    override fun getContactSettings(): Flow<Map<String, ContactSettings>> = settings.map { map ->
+        map.mapValues { it.value.withCurrentMute() }
+    }
 
     override suspend fun getContactSettings(contact: String): ContactSettings =
-        settings.value[contact] ?: ContactSettings(contact)
+        (settings.value[contact] ?: ContactSettings(contact)).withCurrentMute()
+
+    private fun ContactSettings.withCurrentMute() = copy(isMuted = nowMillis <= muteUntil)
 
     private fun updateSettings(contact: String, transform: (ContactSettings) -> ContactSettings) {
         settings.update { it + (contact to transform(it[contact] ?: ContactSettings(contact))) }
@@ -515,7 +554,7 @@ class FakePacketRepository :
                 0L -> 0L
                 else -> nowMillis + until
             }
-        contacts.forEach { updateSettings(it) { s -> s.copy(muteUntil = absolute, isMuted = absolute > nowMillis) } }
+        contacts.forEach { updateSettings(it) { s -> s.copy(muteUntil = absolute) } }
     }
 
     override fun getFilteredCountFlow(contactKey: String): Flow<Int> = rows.map { filteredCount(contactKey) }
@@ -535,7 +574,7 @@ class FakePacketRepository :
     override suspend fun getDraft(contactKey: String): String = settings.value[contactKey]?.draft.orEmpty()
 
     override suspend fun setPinned(contactKeys: List<String>, pinned: Boolean) {
-        pinWrites += pinned
+        pinWritesState.update { it + pinned }
         contactKeys.forEach { updateSettings(it) { s -> s.copy(pinned = pinned) } }
     }
 
@@ -549,6 +588,8 @@ class FakePacketRepository :
 
     override suspend fun clearPacketDB() {
         rows.value = emptyList()
+        reactions.value = emptyList()
+        settings.value = emptyMap()
     }
 
     override suspend fun updateFilteredBySender(senderId: String, filtered: Boolean) {
@@ -595,7 +636,8 @@ class FakePacketRepository :
                 val sameKey =
                     it.reaction.packetId == reaction.packetId &&
                         it.reaction.user.id == reaction.user.id &&
-                        it.reaction.emoji == reaction.emoji
+                        it.reaction.emoji == reaction.emoji &&
+                        it.reaction.replyId == reaction.replyId
                 if (sameKey) it.copy(reaction = reaction) else it
             }
         }
@@ -628,7 +670,7 @@ class FakePacketRepository :
 
     override fun searchMessages(query: String, contactKey: String?, getNode: (String?) -> Node): Flow<List<Message>> {
         if (query.isBlank()) return flowOf(emptyList())
-        return rows.map { _ ->
+        return combine(rows, reactions) { _, _ ->
             textRows()
                 .filter { (contactKey == null || it.contactKey == contactKey) }
                 .filter { it.packet.text.orEmpty().contains(query.trim(), ignoreCase = true) }
