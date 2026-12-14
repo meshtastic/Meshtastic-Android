@@ -24,18 +24,17 @@ import dev.mokkery.everySuspend
 import dev.mokkery.matcher.any
 import dev.mokkery.mock
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import okio.ByteString.Companion.toByteString
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.util.isWithinSizeLimit
-import org.meshtastic.core.repository.NodeRepository
 import org.meshtastic.core.repository.PacketRepository
-import org.meshtastic.core.repository.RadioConfigRepository
-import org.meshtastic.core.repository.ServiceRepository
 import org.meshtastic.core.repository.usecase.SendMessageOutcome
 import org.meshtastic.core.repository.usecase.SendMessageUseCase
+import org.meshtastic.core.testing.FakeNodeRepository
+import org.meshtastic.core.testing.FakeRadioConfigRepository
+import org.meshtastic.core.testing.FakeServiceRepository
 import org.meshtastic.proto.ChannelSet
 import org.meshtastic.proto.Constants
 import org.meshtastic.proto.Data
@@ -54,11 +53,9 @@ import kotlin.time.Instant
 
 class AiFunctionProviderImplTest {
 
-    private val connectionState = MutableStateFlow<ConnectionState>(ConnectionState.Connected)
-    private val serviceRepository: ServiceRepository =
-        mock(MockMode.autofill) { every { connectionState } returns this@AiFunctionProviderImplTest.connectionState }
-    private val nodeRepository: NodeRepository = mock(MockMode.autofill)
-    private val radioConfigRepository: RadioConfigRepository = mock(MockMode.autofill)
+    private val serviceRepository = FakeServiceRepository().also { it.setConnectionState(ConnectionState.Connected) }
+    private val nodeRepository = FakeNodeRepository()
+    private val radioConfigRepository = FakeRadioConfigRepository()
     private val sendMessageUseCase: SendMessageUseCase = mock(MockMode.autofill)
     private val fuzzyNameResolver = FuzzyNameResolver(nodeRepository, radioConfigRepository)
     private val packetRepository: PacketRepository = mock(MockMode.autofill)
@@ -80,7 +77,7 @@ class AiFunctionProviderImplTest {
 
     @Test
     fun getNodeDetails_returns_not_connected_when_disconnected() = runTest {
-        connectionState.value = ConnectionState.Disconnected
+        serviceRepository.setConnectionState(ConnectionState.Disconnected)
         val provider = createProvider()
 
         val result = provider.getNodeDetails("!abc123")
@@ -89,8 +86,7 @@ class AiFunctionProviderImplTest {
 
     @Test
     fun getNodeDetails_returns_not_found_for_unknown_node() = runTest {
-        val nodeMap = MutableStateFlow(emptyMap<Int, Node>())
-        every { nodeRepository.nodeDBbyNum } returns nodeMap
+        nodeRepository.setNodes(emptyList())
 
         val provider = createProvider()
         val result = provider.getNodeDetails("!ffffff")
@@ -117,8 +113,7 @@ class AiFunctionProviderImplTest {
                 channel = 0,
                 hopsAway = 1,
             )
-        val nodeMap = MutableStateFlow(mapOf(0xabc to testNode))
-        every { nodeRepository.nodeDBbyNum } returns nodeMap
+        nodeRepository.setNodes(listOf(testNode))
 
         val provider = createProvider()
         val result = provider.getNodeDetails("!abc")
@@ -145,8 +140,7 @@ class AiFunctionProviderImplTest {
                     }
                     .build(),
             )
-        val nodeMap = MutableStateFlow(mapOf(1 to testNode))
-        every { nodeRepository.nodeDBbyNum } returns nodeMap
+        nodeRepository.setNodes(listOf(testNode))
 
         val provider = createProvider()
         val result = provider.getNodeDetails("!1")
@@ -158,8 +152,7 @@ class AiFunctionProviderImplTest {
 
     @Test
     fun getNodeDetails_returns_error_for_invalid_hex_format() = runTest {
-        val nodeMap = MutableStateFlow(emptyMap<Int, Node>())
-        every { nodeRepository.nodeDBbyNum } returns nodeMap
+        nodeRepository.setNodes(emptyList())
 
         val provider = createProvider()
         val result = provider.getNodeDetails("!not_hex")
@@ -185,8 +178,7 @@ class AiFunctionProviderImplTest {
                     }
                     .build(),
             )
-        val nodeMap = MutableStateFlow(mapOf(-1 to testNode))
-        every { nodeRepository.nodeDBbyNum } returns nodeMap
+        nodeRepository.setNodes(listOf(testNode))
 
         val provider = createProvider()
         val result = provider.getNodeDetails("!ffffffff")
@@ -200,7 +192,7 @@ class AiFunctionProviderImplTest {
 
     @Test
     fun getMeshMetrics_returns_not_connected_when_disconnected() = runTest {
-        connectionState.value = ConnectionState.Disconnected
+        serviceRepository.setConnectionState(ConnectionState.Disconnected)
         val provider = createProvider()
 
         val result = provider.getMeshMetrics()
@@ -210,10 +202,8 @@ class AiFunctionProviderImplTest {
     @Test
     fun getMeshMetrics_returns_valid_metrics_with_active_nodes() = runTest {
         val nodes = mapOf(1 to Node(num = 1, lastHeard = 1_699_999_990), 2 to Node(num = 2, lastHeard = 1_699_999_980))
-        val nodeMap = MutableStateFlow(nodes)
-        every { nodeRepository.nodeDBbyNum } returns nodeMap
-        every { nodeRepository.totalNodeCount } returns flowOf(2)
-        every { nodeRepository.onlineNodeCount } returns flowOf(2)
+        nodeRepository.setNodes(nodes.values.toList())
+        nodeRepository.setNodeCounts(online = 2, total = 2)
 
         val provider = createProvider()
         val result = provider.getMeshMetrics()
@@ -229,10 +219,8 @@ class AiFunctionProviderImplTest {
 
     @Test
     fun getMeshMetrics_returns_zero_health_score_when_empty() = runTest {
-        val nodeMap = MutableStateFlow(emptyMap<Int, Node>())
-        every { nodeRepository.nodeDBbyNum } returns nodeMap
-        every { nodeRepository.totalNodeCount } returns flowOf(0)
-        every { nodeRepository.onlineNodeCount } returns flowOf(0)
+        nodeRepository.setNodes(emptyList())
+        nodeRepository.setNodeCounts(online = 0, total = 0)
 
         val provider = createProvider()
         val result = provider.getMeshMetrics()
@@ -245,10 +233,8 @@ class AiFunctionProviderImplTest {
     @Test
     fun getMeshMetrics_falls_back_to_current_time_when_all_lastHeard_zero() = runTest {
         val nodes = mapOf(1 to Node(num = 1, lastHeard = 0))
-        val nodeMap = MutableStateFlow(nodes)
-        every { nodeRepository.nodeDBbyNum } returns nodeMap
-        every { nodeRepository.totalNodeCount } returns flowOf(1)
-        every { nodeRepository.onlineNodeCount } returns flowOf(0)
+        nodeRepository.setNodes(nodes.values.toList())
+        nodeRepository.setNodeCounts(online = 0, total = 1)
 
         val provider = createProvider()
         val result = provider.getMeshMetrics()
@@ -261,10 +247,8 @@ class AiFunctionProviderImplTest {
     @Test
     fun getMeshMetrics_returns_degraded_health_when_no_nodes_online() = runTest {
         val nodes = mapOf(1 to Node(num = 1, lastHeard = 1_000))
-        val nodeMap = MutableStateFlow(nodes)
-        every { nodeRepository.nodeDBbyNum } returns nodeMap
-        every { nodeRepository.totalNodeCount } returns flowOf(1)
-        every { nodeRepository.onlineNodeCount } returns flowOf(0)
+        nodeRepository.setNodes(nodes.values.toList())
+        nodeRepository.setNodeCounts(online = 0, total = 1)
 
         val provider = createProvider()
         val result = provider.getMeshMetrics()
@@ -278,7 +262,7 @@ class AiFunctionProviderImplTest {
 
     @Test
     fun sendMessage_returns_not_connected_when_disconnected() = runTest {
-        connectionState.value = ConnectionState.Disconnected
+        serviceRepository.setConnectionState(ConnectionState.Disconnected)
         val provider = createProvider()
 
         val result = provider.sendMessage("hello", null, null)
@@ -304,7 +288,7 @@ class AiFunctionProviderImplTest {
 
     @Test
     fun sendMessage_accepts_text_exactly_at_the_byte_limit() = runTest {
-        every { radioConfigRepository.channelSetFlow } returns flowOf(ChannelSet.Builder().build())
+        radioConfigRepository.setChannelSet(ChannelSet.Builder().build())
         everySuspend { sendMessageUseCase.invoke(any(), any(), any()) } returns SendMessageOutcome.Queued(42)
 
         val text = "a".repeat(AiFunctionProviderImpl.MAX_MESSAGE_LENGTH)
@@ -318,7 +302,7 @@ class AiFunctionProviderImplTest {
 
     @Test
     fun sendMessage_reports_a_transparent_mode_refusal_by_name_not_success() = runTest {
-        every { radioConfigRepository.channelSetFlow } returns flowOf(ChannelSet.Builder().build())
+        radioConfigRepository.setChannelSet(ChannelSet.Builder().build())
         everySuspend { sendMessageUseCase.invoke(any(), any(), any()) } returns SendMessageOutcome.TransparentMode
 
         val result = createProvider().sendMessage("hello", null, null)
@@ -329,7 +313,7 @@ class AiFunctionProviderImplTest {
 
     @Test
     fun sendMessage_reports_a_refused_send_as_invalid_not_success() = runTest {
-        every { radioConfigRepository.channelSetFlow } returns flowOf(ChannelSet.Builder().build())
+        radioConfigRepository.setChannelSet(ChannelSet.Builder().build())
         everySuspend { sendMessageUseCase.invoke(any(), any(), any()) } returns SendMessageOutcome.Refused
 
         val result = createProvider().sendMessage("hello", null, null)
@@ -340,7 +324,7 @@ class AiFunctionProviderImplTest {
 
     @Test
     fun sendMessage_propagates_cancellation_from_the_send() = runTest {
-        every { radioConfigRepository.channelSetFlow } returns flowOf(ChannelSet.Builder().build())
+        radioConfigRepository.setChannelSet(ChannelSet.Builder().build())
         everySuspend { sendMessageUseCase.invoke(any(), any(), any()) } throws CancellationException("scope closed")
 
         assertFailsWith<CancellationException> { createProvider().sendMessage("hello", null, null) }
@@ -363,7 +347,7 @@ class AiFunctionProviderImplTest {
 
     @Test
     fun sendMessage_counts_multi_byte_text_in_bytes_not_characters() = runTest {
-        every { radioConfigRepository.channelSetFlow } returns flowOf(ChannelSet.Builder().build())
+        radioConfigRepository.setChannelSet(ChannelSet.Builder().build())
         everySuspend { sendMessageUseCase.invoke(any(), any(), any()) } returns SendMessageOutcome.Queued(7)
 
         // "\u00fc" is two UTF-8 bytes, so half as many characters fit.
@@ -402,9 +386,8 @@ class AiFunctionProviderImplTest {
 
     @Test
     fun getRecentMessages_contact_not_found() = runTest {
-        val nodeMap = MutableStateFlow(emptyMap<Int, Node>())
-        every { nodeRepository.nodeDBbyNum } returns nodeMap
-        every { radioConfigRepository.channelSetFlow } returns flowOf(org.meshtastic.proto.ChannelSet.Builder().build())
+        nodeRepository.setNodes(emptyList())
+        radioConfigRepository.setChannelSet(org.meshtastic.proto.ChannelSet.Builder().build())
 
         val provider = createProvider()
         val result = provider.getRecentMessages("NonExistent", 10)
@@ -417,8 +400,8 @@ class AiFunctionProviderImplTest {
     fun getUnreadSummary_returns_empty_when_no_unread() = runTest {
         every { packetRepository.getContacts() } returns flowOf(emptyMap())
         every { packetRepository.getContactSettings() } returns flowOf(emptyMap())
-        every { radioConfigRepository.channelSetFlow } returns flowOf(org.meshtastic.proto.ChannelSet.Builder().build())
-        every { nodeRepository.nodeDBbyNum } returns MutableStateFlow(emptyMap())
+        radioConfigRepository.setChannelSet(org.meshtastic.proto.ChannelSet.Builder().build())
+        nodeRepository.setNodes(emptyList())
 
         val provider = createProvider()
         val result = provider.getUnreadSummary()

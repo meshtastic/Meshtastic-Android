@@ -38,7 +38,11 @@ class FakeNotificationPrefs : NotificationPrefs {
         nodeEventsAutoDisabledForEvent.value = disabled
     }
 
+    /** Every `isEventFirmware` value passed to [applyEventFirmwareNodeEventDefault], in call order. */
+    val eventFirmwareDefaults = mutableListOf<Boolean>()
+
     override fun applyEventFirmwareNodeEventDefault(isEventFirmware: Boolean) {
+        eventFirmwareDefaults += isEventFirmware
         when {
             isEventFirmware && !nodeEventsAutoDisabledForEvent.value && nodeEventsEnabled.value -> {
                 nodeEventsEnabled.value = false

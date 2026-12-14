@@ -39,11 +39,11 @@ import org.meshtastic.core.common.state.LaunchOptions
 import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.network.repository.DiscoveredService
 import org.meshtastic.core.network.repository.NetworkRepository
-import org.meshtastic.core.repository.RadioInterfaceService
 import org.meshtastic.core.repository.RadioPrefs
 import org.meshtastic.core.testing.FakeBleDevice
 import org.meshtastic.core.testing.FakeBluetoothRepository
 import org.meshtastic.core.testing.FakeRadioController
+import org.meshtastic.core.testing.FakeRadioInterfaceService
 import org.meshtastic.core.testing.FakeServiceRepository
 import org.meshtastic.core.testing.FakeUiPrefs
 import org.meshtastic.feature.connections.data.PendingFirmwareRecoverySource
@@ -74,7 +74,7 @@ class ScannerViewModelHarness(val testDispatcher: TestDispatcher = UnconfinedTes
     val uiPrefs = FakeUiPrefs()
     val launchOptions = LaunchOptions()
 
-    val radioInterfaceService: RadioInterfaceService = mock(MockMode.autofill)
+    val radioInterfaceService = FakeRadioInterfaceService()
     val radioPrefs: RadioPrefs = mock(MockMode.autofill)
     val recentAddressesDataSource: RecentAddressesSource = mock(MockMode.autofill)
     val firmwareRecoveryDataSource: PendingFirmwareRecoverySource = mock(MockMode.autofill)
@@ -87,13 +87,9 @@ class ScannerViewModelHarness(val testDispatcher: TestDispatcher = UnconfinedTes
     /** NSD-resolved services, gated by the network-scan flag in the ViewModel. */
     val resolvedServicesFlow = MutableStateFlow<List<DiscoveredService>>(emptyList())
 
-    /**
-     * Currently-selected device address (the `fullAddress`), backing `radioInterfaceService.currentDeviceAddressFlow`.
-     */
-    val currentDeviceAddressFlow = MutableStateFlow<String?>(null)
-
     /** Demo Mode gate, backing `radioInterfaceService.mockTransportEnabled`. Flip it to assert the reactive path. */
-    val mockTransportEnabled = MutableStateFlow(false)
+    val mockTransportEnabled
+        get() = radioInterfaceService.mockTransportEnabled
 
     val dispatchers = CoroutineDispatchers(io = testDispatcher, main = testDispatcher, default = testDispatcher)
 
@@ -129,9 +125,8 @@ class ScannerViewModelHarness(val testDispatcher: TestDispatcher = UnconfinedTes
         }
 
     init {
-        every { radioInterfaceService.mockTransportEnabled } returns mockTransportEnabled
-        every { radioInterfaceService.isReplayTransportAvailable } returns false
-        every { radioInterfaceService.currentDeviceAddressFlow } returns currentDeviceAddressFlow
+        // Unlike the fake's default, Demo Mode starts off, as the stub it replaces had it.
+        radioInterfaceService.mockTransportEnabled.value = false
         every { recentAddressesDataSource.recentAddresses } returns MutableStateFlow(emptyList())
         every { firmwareRecoveryDataSource.pending } returns flowOf(null)
         every { firmwareRecoveryDataSource.lastBleNode } returns flowOf(null)

@@ -16,22 +16,9 @@
  */
 package org.meshtastic.core.data.manager
 
-import dev.mokkery.MockMode
-import dev.mokkery.answering.calls
-import dev.mokkery.answering.returns
-import dev.mokkery.every
-import dev.mokkery.everySuspend
-import dev.mokkery.matcher.any
-import dev.mokkery.matcher.capture.capture
-import dev.mokkery.mock
-import dev.mokkery.verify
-import dev.mokkery.verify.VerifyMode
-import dev.mokkery.verify.VerifyMode.Companion.exactly
-import dev.mokkery.verifySuspend
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -46,8 +33,9 @@ import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.NodeAddress
 import org.meshtastic.core.repository.MeshNotificationManager
 import org.meshtastic.core.repository.NodeRepository
-import org.meshtastic.core.repository.RadioInterfaceService
 import org.meshtastic.core.repository.RadioSessionContext
+import org.meshtastic.core.testing.FakeMeshNotificationManager
+import org.meshtastic.core.testing.FakeNodeRepository
 import org.meshtastic.core.testing.FakeRadioInterfaceService
 import org.meshtastic.proto.DeviceMetadata
 import org.meshtastic.proto.DeviceMetrics
@@ -70,9 +58,19 @@ import org.meshtastic.proto.Position as ProtoPosition
 
 class NodeManagerImplTest {
 
-    private val nodeRepository: NodeRepository = mock(MockMode.autofill)
-    private val serviceNotifications: MeshNotificationManager = mock(MockMode.autofill)
-    private val radioInterfaceService: RadioInterfaceService = mock(MockMode.autofill)
+    private val nodeRepository = FakeNodeRepository()
+    private val serviceNotifications = FakeMeshNotificationManager()
+    private val radioInterfaceService = FakeRadioInterfaceService()
+    private val admittedSessions = mutableSetOf<RadioSessionContext>()
+    private val sessionScopeRequests = mutableListOf<RadioSessionContext>()
+    private var onCancelNewNode: (Int) -> Unit = {}
+    private val notificationsProbe =
+        object : MeshNotificationManager by serviceNotifications {
+            override fun cancelNewNodeNotification(nodeNum: Int) {
+                onCancelNewNode(nodeNum)
+                serviceNotifications.cancelNewNodeNotification(nodeNum)
+            }
+        }
     private val testScope = TestScope()
 
     private lateinit var nodeManager: NodeManagerImpl
@@ -80,7 +78,11 @@ class NodeManagerImplTest {
     @BeforeTest
     fun setUp() {
         nodeManager =
-            NodeManagerImpl(nodeRepository, serviceNotifications, radioInterfaceService, testScope.asServiceScope())
+            NodeManagerImpl(nodeRepository, notificationsProbe, radioInterfaceService, testScope.asServiceScope())
+        radioInterfaceService.sessionScopeResolver = { session ->
+            sessionScopeRequests += session
+            if (session in admittedSessions) testScope.backgroundScope else null
+        }
         // Override the compose-resources formatter so notification dispatch is deterministic in the
         // plain-JVM test env (getStringSuspend does not resolve here). Tests that assert "no dispatch"
         // still hold: the override only changes the title, not whether dispatch fires.
@@ -182,8 +184,8 @@ class NodeManagerImplTest {
                 nodeManager.getOrCreateNode(myNum).copy(lastHeard = -1),
                 nodeManager.getOrCreateNode(favourite).copy(lastHeard = -1, isFavorite = true),
             )
-        everySuspend { nodeRepository.getNodeDbSnapshot() } returns snapshot
-        every { nodeRepository.myNodeInfo } returns MutableStateFlow(null)
+        nodeRepository.nodeDbSnapshotProvider = { snapshot }
+        nodeRepository.setMyNodeInfo(null)
 
         nodeManager.loadCachedNodeDB()
         advanceUntilIdle()
@@ -197,13 +199,12 @@ class NodeManagerImplTest {
     fun `a cached NodeDB over the cap merged with a live update loads at the low-water mark`() = testScope.runTest {
         val snapshotRead = CompletableDeferred<Unit>()
         val snapshotRelease = CompletableDeferred<Unit>()
-        everySuspend { nodeRepository.getNodeDbSnapshot() } calls
-            {
-                snapshotRead.complete(Unit)
-                snapshotRelease.await()
-                overCapSnapshot()
-            }
-        every { nodeRepository.myNodeInfo } returns MutableStateFlow(null)
+        nodeRepository.nodeDbSnapshotProvider = {
+            snapshotRead.complete(Unit)
+            snapshotRelease.await()
+            overCapSnapshot()
+        }
+        nodeRepository.setMyNodeInfo(null)
 
         nodeManager.loadCachedNodeDB()
         snapshotRead.await()
@@ -288,11 +289,10 @@ class NodeManagerImplTest {
         nodeManager.setAllowNodeDbWrites(true)
         val writeStarted = CompletableDeferred<Unit>()
         val releaseWrite = CompletableDeferred<Unit>()
-        everySuspend { nodeRepository.upsert(any()) } calls
-            {
-                writeStarted.complete(Unit)
-                releaseWrite.await()
-            }
+        nodeRepository.onUpsert = {
+            writeStarted.complete(Unit)
+            releaseWrite.await()
+        }
 
         val update = async { nodeManager.updateNodeStatusAndPersist(nodeNum, "away") }
         writeStarted.await()
@@ -300,7 +300,7 @@ class NodeManagerImplTest {
         releaseWrite.complete(Unit)
         update.await()
 
-        verifySuspend { nodeRepository.upsert(any()) }
+        assertTrue(nodeRepository.upserted.isNotEmpty())
         assertEquals("away", nodeManager.nodeDBbyNodeNum[nodeNum]?.nodeStatus)
     }
 
@@ -314,20 +314,19 @@ class NodeManagerImplTest {
         val releaseFirstWrite = CompletableDeferred<Unit>()
         val persisted = mutableListOf<Node>()
         var invocation = 0
-        everySuspend { nodeRepository.upsert(any()) } calls
-            {
-                val node = it.arg<Node>(0)
-                invocation++
-                when (invocation) {
-                    1 -> {
-                        firstWriteStarted.complete(Unit)
-                        releaseFirstWrite.await()
-                    }
-
-                    2 -> secondWriteStarted.complete(Unit)
+        nodeRepository.onUpsert = {
+            val node = it
+            invocation++
+            when (invocation) {
+                1 -> {
+                    firstWriteStarted.complete(Unit)
+                    releaseFirstWrite.await()
                 }
-                persisted += node
+
+                2 -> secondWriteStarted.complete(Unit)
             }
+            persisted += node
+        }
 
         val first = async { nodeManager.updateNodeStatusAndPersist(nodeNum, "first") }
         firstWriteStarted.await()
@@ -347,8 +346,10 @@ class NodeManagerImplTest {
         assertEquals("second", nodeManager.nodeDBbyNodeNum[nodeNum]?.nodeStatus)
     }
 
+    private fun dispatchedSince(from: Int): List<Node> = serviceNotifications.newNodePosts.drop(from).map { it.node }
+
     private fun admitSessionScope(session: RadioSessionContext) {
-        every { radioInterfaceService.sessionScope(session) } returns testScope.backgroundScope
+        admittedSessions += session
     }
 
     @Test
@@ -361,14 +362,13 @@ class NodeManagerImplTest {
         val firstWriteStarted = CompletableDeferred<Unit>()
         val releaseFirstWrite = CompletableDeferred<Unit>()
         val persisted = mutableListOf<Node>()
-        everySuspend { nodeRepository.upsert(any()) } calls
-            {
-                if (!firstWriteStarted.isCompleted) {
-                    firstWriteStarted.complete(Unit)
-                    releaseFirstWrite.await()
-                }
-                persisted += it.arg<Node>(0)
+        nodeRepository.onUpsert = {
+            if (!firstWriteStarted.isCompleted) {
+                firstWriteStarted.complete(Unit)
+                releaseFirstWrite.await()
             }
+            persisted += it
+        }
 
         nodeManager.updateNodeForSession(nodeNum, session) { node -> node.copy(lastHeard = 1) }
         assertTrue(firstWriteStarted.isCompleted, "the first write is in flight")
@@ -395,14 +395,14 @@ class NodeManagerImplTest {
         admitSessionScope(newSession)
         val releaseFirstWrite = CompletableDeferred<Unit>()
         var writes = 0
-        everySuspend { nodeRepository.upsert(any()) } calls { if (++writes == 1) releaseFirstWrite.await() }
+        nodeRepository.onUpsert = { if (++writes == 1) releaseFirstWrite.await() }
 
         nodeManager.updateNodeForSession(nodeNum, oldSession) { node -> node.copy(lastHeard = 1) }
         nodeManager.updateNodeForSession(nodeNum, oldSession) { node -> node.copy(lastHeard = 2) }
         nodeManager.updateNodeForSession(nodeNum, newSession) { node -> node.copy(lastHeard = 3) }
         runCurrent()
 
-        verify(exactly(1)) { radioInterfaceService.sessionScope(newSession) }
+        assertEquals(1, sessionScopeRequests.count { it == newSession })
         releaseFirstWrite.complete(Unit)
         runCurrent()
     }
@@ -414,10 +414,10 @@ class NodeManagerImplTest {
         val newSession = RadioSessionContext(generation = 8L, address = "ble:same")
         nodeManager.setNodeDbReady(true)
         nodeManager.setAllowNodeDbWrites(true)
-        every { radioInterfaceService.sessionScope(oldSession) } returns null
+        admittedSessions -= oldSession
         admitSessionScope(newSession)
         val persisted = mutableListOf<Node>()
-        everySuspend { nodeRepository.upsert(any()) } calls { persisted += it.arg<Node>(0) }
+        nodeRepository.onUpsert = { persisted += it }
 
         nodeManager.updateNodeForSession(nodeNum, oldSession) { node -> node.copy(lastHeard = 1) }
         runCurrent()
@@ -433,13 +433,13 @@ class NodeManagerImplTest {
         val oldSession = RadioSessionContext(generation = 7L, address = "ble:same")
         nodeManager.setNodeDbReady(true)
         nodeManager.setAllowNodeDbWrites(true)
-        every { radioInterfaceService.sessionScope(oldSession) } returns null
+        admittedSessions -= oldSession
 
         nodeManager.updateNodeForSession(nodeNum, oldSession) { node -> node.copy(lastHeard = 42) }
         runCurrent()
 
         assertEquals(42, nodeManager.nodeDBbyNodeNum[nodeNum]?.lastHeard)
-        verifySuspend(exactly(0)) { nodeRepository.upsert(any()) }
+        assertTrue(nodeRepository.upserted.isEmpty())
     }
 
     @Test
@@ -450,7 +450,7 @@ class NodeManagerImplTest {
 
         nodeManager.updateNodeStatusAndPersist(nodeNum, "away")
 
-        verifySuspend(exactly(0)) { nodeRepository.upsert(any()) }
+        assertTrue(nodeRepository.upserted.isEmpty())
         assertEquals("away", nodeManager.nodeDBbyNodeNum[nodeNum]?.nodeStatus)
     }
 
@@ -785,7 +785,7 @@ class NodeManagerImplTest {
 
         assertTrue(!nodeManager.nodeDBbyNodeNum.containsKey(nodeNum))
         assertNull(nodeManager.getNodeById("!testnode"))
-        verify { serviceNotifications.cancelLowBatteryNotification(nodeNum) }
+        assertTrue(nodeNum in serviceNotifications.lowBatteryCancelled)
     }
 
     @Test
@@ -802,7 +802,7 @@ class NodeManagerImplTest {
                 .build(),
         )
 
-        verify { serviceNotifications.cancelLowBatteryNotification(nodeNum) }
+        assertTrue(nodeNum in serviceNotifications.lowBatteryCancelled)
     }
 
     @Test
@@ -819,7 +819,7 @@ class NodeManagerImplTest {
                 .build(),
         )
 
-        verify(VerifyMode.not) { serviceNotifications.cancelLowBatteryNotification(any()) }
+        assertTrue(serviceNotifications.lowBatteryCancelled.isEmpty())
     }
 
     @Test
@@ -1123,7 +1123,7 @@ class NodeManagerImplTest {
 
     @Test
     fun `getMyNodeInfo returns null when repository has no info`() {
-        every { nodeRepository.myNodeInfo } returns MutableStateFlow(null)
+        nodeRepository.setMyNodeInfo(null)
 
         val result = nodeManager.getMyNodeInfo()
 
@@ -1143,7 +1143,7 @@ class NodeManagerImplTest {
                 hasWifi = false,
                 deviceId = null,
             )
-        every { nodeRepository.myNodeInfo } returns MutableStateFlow(repoInfo)
+        nodeRepository.setMyNodeInfo(repoInfo)
 
         // Add node with position (non-zero lat → hasGPS = true)
         nodeManager.handleReceivedPosition(
@@ -1187,7 +1187,7 @@ class NodeManagerImplTest {
                 hasWifi = false,
                 deviceId = null,
             )
-        every { nodeRepository.myNodeInfo } returns MutableStateFlow(repoInfo)
+        nodeRepository.setMyNodeInfo(repoInfo)
 
         nodeManager.updateNode(myNum) {
             it.copy(user = it.user.newBuilder().also { wb -> wb.hw_model = HardwareModel.HELTEC_V3 }.build())
@@ -1201,7 +1201,7 @@ class NodeManagerImplTest {
 
     @Test
     fun `getMyId returns empty when disconnected`() {
-        every { nodeRepository.myNodeInfo } returns MutableStateFlow(null)
+        nodeRepository.setMyNodeInfo(null)
 
         val result = nodeManager.getMyId()
         assertEquals("", result)
@@ -1252,8 +1252,7 @@ class NodeManagerImplTest {
     }
 
     private fun verifyNoRepositoryDeletion() {
-        verifySuspend(mode = VerifyMode.not) { nodeRepository.deleteNode(any()) }
-        verifySuspend(mode = VerifyMode.not) { nodeRepository.deleteNodes(any()) }
+        assertTrue(nodeRepository.deletedNodeNums.isEmpty())
     }
 
     // ---------- Trusted migration retirement ----------
@@ -1318,9 +1317,9 @@ class NodeManagerImplTest {
         testScope.advanceUntilIdle()
 
         assertNull(nodeManager.nodeDBbyNodeNum[retiredNum])
-        verifySuspend(mode = VerifyMode.not) { nodeRepository.upsert(any()) }
-        verifySuspend(mode = VerifyMode.not) { nodeRepository.insertMetadata(any(), any()) }
-        verifySuspend(mode = VerifyMode.not) { serviceNotifications.showNewNodeSeenNotification(any(), any()) }
+        assertTrue(nodeRepository.upserted.isEmpty())
+        assertTrue(nodeRepository.insertedMetadata.isEmpty())
+        assertTrue(serviceNotifications.newNodePosts.isEmpty())
     }
 
     @Test
@@ -1371,8 +1370,8 @@ class NodeManagerImplTest {
 
         assertNull(nodeManager.nodeDBbyNodeNum[retiredNum])
         assertEquals("Canonical", nodeManager.nodeDBbyNodeNum[canonicalNum]?.user?.long_name)
-        verifySuspend(mode = VerifyMode.not) { nodeRepository.upsert(any()) }
-        verifySuspend(mode = VerifyMode.not) { serviceNotifications.showNewNodeSeenNotification(any(), any()) }
+        assertTrue(nodeRepository.upserted.isEmpty())
+        assertTrue(serviceNotifications.newNodePosts.isEmpty())
     }
 
     @Test
@@ -1405,8 +1404,8 @@ class NodeManagerImplTest {
         assertNotNull(replacement)
         assertEquals(replacementKey, replacement.publicKey)
         assertEquals("Replacement", replacement.user.long_name)
-        verifySuspend(mode = VerifyMode.exactly(1)) { nodeRepository.upsert(any()) }
-        verifySuspend(mode = VerifyMode.exactly(1)) { serviceNotifications.showNewNodeSeenNotification(any(), any()) }
+        assertEquals(1, nodeRepository.upserted.size)
+        assertEquals(1, serviceNotifications.newNodePosts.size)
     }
 
     @Test
@@ -1415,9 +1414,9 @@ class NodeManagerImplTest {
         // resurrect the retired number into the live index, and a later stale replay at that number stays suppressed.
         val retiredNum = validPk.noncanonicalNum(4500)
         val retiredNode = makeKnownNode(retiredNum, validPk, "Retired")
-        every { nodeRepository.nodeDBbyNum } returns MutableStateFlow(mapOf(retiredNum to retiredNode))
-        everySuspend { nodeRepository.getNodeDbSnapshot() } returns mapOf(retiredNum to retiredNode)
-        every { nodeRepository.myNodeInfo } returns MutableStateFlow(null)
+        nodeRepository.setNodes(listOf(retiredNode))
+        nodeRepository.nodeDbSnapshotProvider = { mapOf(retiredNum to retiredNode) }
+        nodeRepository.setMyNodeInfo(null)
 
         nodeManager.applyTrustedIdentityMigrations(listOf(retiredNum))
         enableDbWrites()
@@ -1443,8 +1442,8 @@ class NodeManagerImplTest {
         testScope.advanceUntilIdle()
 
         assertNull(nodeManager.nodeDBbyNodeNum[retiredNum])
-        verifySuspend(mode = VerifyMode.not) { nodeRepository.upsert(any()) }
-        verifySuspend(mode = VerifyMode.not) { serviceNotifications.showNewNodeSeenNotification(any(), any()) }
+        assertTrue(nodeRepository.upserted.isEmpty())
+        assertTrue(serviceNotifications.newNodePosts.isEmpty())
     }
 
     @Test
@@ -1493,8 +1492,8 @@ class NodeManagerImplTest {
         assertEquals("Migrated", canonical.user.long_name)
         assertEquals(validPk, canonical.publicKey)
         verifyNoRepositoryDeletion()
-        verifySuspend(mode = VerifyMode.not) { nodeRepository.upsert(any()) }
-        verifySuspend(mode = VerifyMode.not) { serviceNotifications.showNewNodeSeenNotification(any(), any()) }
+        assertTrue(nodeRepository.upserted.isEmpty())
+        assertTrue(serviceNotifications.newNodePosts.isEmpty())
     }
 
     // 2. Placeholder duplicate
@@ -1555,8 +1554,8 @@ class NodeManagerImplTest {
         assertNotNull(canonical)
         assertEquals("Migrated", canonical.user.long_name)
         verifyNoRepositoryDeletion()
-        verifySuspend(mode = VerifyMode.not) { nodeRepository.upsert(any()) }
-        verifySuspend(mode = VerifyMode.not) { serviceNotifications.showNewNodeSeenNotification(any(), any()) }
+        assertTrue(nodeRepository.upserted.isEmpty())
+        assertTrue(serviceNotifications.newNodePosts.isEmpty())
     }
 
     // 3. Different-key conflict
@@ -1591,8 +1590,8 @@ class NodeManagerImplTest {
         assertNotNull(otherNode)
         assertEquals("Other", otherNode.user.long_name)
         verifyNoRepositoryDeletion()
-        verifySuspend(mode = VerifyMode.not) { nodeRepository.upsert(any()) }
-        verifySuspend(mode = VerifyMode.not) { serviceNotifications.showNewNodeSeenNotification(any(), any()) }
+        assertTrue(nodeRepository.upserted.isEmpty())
+        assertTrue(serviceNotifications.newNodePosts.isEmpty())
     }
 
     // 4. Multiple same-key matches
@@ -1625,8 +1624,8 @@ class NodeManagerImplTest {
         assertNotNull(nodeManager.nodeDBbyNodeNum[nodeB])
         assertEquals("Incoming", nodeManager.nodeDBbyNodeNum[fromNum]?.user?.long_name)
         verifyNoRepositoryDeletion()
-        verifySuspend(mode = VerifyMode.not) { nodeRepository.upsert(any()) }
-        verifySuspend(mode = VerifyMode.not) { serviceNotifications.showNewNodeSeenNotification(any(), any()) }
+        assertTrue(nodeRepository.upserted.isEmpty())
+        assertTrue(serviceNotifications.newNodePosts.isEmpty())
     }
 
     @Test
@@ -1655,8 +1654,8 @@ class NodeManagerImplTest {
         assertEquals("Incoming", incoming.user.long_name)
         assertEquals(validPk, incoming.publicKey)
         verifyNoRepositoryDeletion()
-        verifySuspend(mode = VerifyMode.not) { nodeRepository.upsert(any()) }
-        verifySuspend(mode = VerifyMode.not) { serviceNotifications.showNewNodeSeenNotification(any(), any()) }
+        assertTrue(nodeRepository.upserted.isEmpty())
+        assertTrue(serviceNotifications.newNodePosts.isEmpty())
     }
 
     @Test
@@ -1711,8 +1710,8 @@ class NodeManagerImplTest {
         assertEquals(123, incoming.position.latitude_i)
         assertEquals(456, incoming.position.longitude_i)
         verifyNoRepositoryDeletion()
-        verifySuspend(mode = VerifyMode.not) { nodeRepository.upsert(any()) }
-        verifySuspend(mode = VerifyMode.not) { serviceNotifications.showNewNodeSeenNotification(any(), any()) }
+        assertTrue(nodeRepository.upserted.isEmpty())
+        assertTrue(serviceNotifications.newNodePosts.isEmpty())
     }
 
     // 5. Local authoritative renumber
@@ -1744,8 +1743,8 @@ class NodeManagerImplTest {
         assertEquals("Local Node", localNode.user.long_name)
         assertEquals(validPk, localNode.publicKey)
         verifyNoRepositoryDeletion()
-        verifySuspend(mode = VerifyMode.exactly(1)) { nodeRepository.upsert(any()) }
-        verifySuspend(mode = VerifyMode.not) { serviceNotifications.showNewNodeSeenNotification(any(), any()) }
+        assertEquals(1, nodeRepository.upserted.size)
+        assertTrue(serviceNotifications.newNodePosts.isEmpty())
     }
 
     // 6. New-node notification admission
@@ -1772,8 +1771,8 @@ class NodeManagerImplTest {
         val result = nodeManager.nodeDBbyNodeNum[replayedNodeNum]
         assertNotNull(result)
         assertEquals("Replayed Node", result.user.long_name)
-        verifySuspend(mode = VerifyMode.not) { nodeRepository.upsert(any()) }
-        verifySuspend(mode = VerifyMode.not) { serviceNotifications.showNewNodeSeenNotification(any(), any()) }
+        assertTrue(nodeRepository.upserted.isEmpty())
+        assertTrue(serviceNotifications.newNodePosts.isEmpty())
     }
 
     @Test
@@ -1803,7 +1802,7 @@ class NodeManagerImplTest {
 
         assertEquals("Retried Baseline Node", nodeManager.nodeDBbyNodeNum[replayedNodeNum]?.user?.long_name)
         assertEquals(1234, nodeManager.myNodeNum.value)
-        verifySuspend(mode = VerifyMode.not) { serviceNotifications.showNewNodeSeenNotification(any(), any()) }
+        assertTrue(serviceNotifications.newNodePosts.isEmpty())
         assertEquals(2, reductionCount, "the forced CAS mismatch must execute the reducer twice")
     }
 
@@ -1823,11 +1822,6 @@ class NodeManagerImplTest {
                 .build()
         enableDbWrites()
 
-        val captured = mutableListOf<Node>()
-        val titles = mutableListOf<String>()
-        everySuspend { serviceNotifications.showNewNodeSeenNotification(capture(captured), capture(titles)) } returns
-            Unit
-
         nodeManager.handleReceivedUser(newNodeNum, newUser)
         testScope.advanceUntilIdle()
 
@@ -1836,12 +1830,13 @@ class NodeManagerImplTest {
         assertEquals("New Node", result.user.long_name)
         assertEquals(newPk, result.publicKey)
         verifyNoRepositoryDeletion()
-        verifySuspend(mode = VerifyMode.exactly(1)) { nodeRepository.upsert(any()) }
+        assertEquals(1, nodeRepository.upserted.size)
         // Strengthen: capture the posted node and title, not just the call count.
+        val captured = serviceNotifications.newNodePosts.map { it.node }
         assertEquals(1, captured.size)
         assertEquals(newNodeNum, captured.single().num)
         assertEquals("New Node", captured.single().user.long_name)
-        assertEquals("New node seen: NEW", titles.single())
+        assertEquals("New node seen: NEW", serviceNotifications.newNodePosts.single().title)
     }
 
     // 7. Invalid / malformed keys (null, empty, ERROR) are treated as NoMatch
@@ -1931,7 +1926,7 @@ class NodeManagerImplTest {
         assertEquals("Updated", result.user.long_name)
         assertEquals(validPk, result.publicKey)
         verifyNoRepositoryDeletion()
-        verifySuspend(mode = VerifyMode.exactly(1)) { nodeRepository.upsert(any()) }
+        assertEquals(1, nodeRepository.upserted.size)
     }
 
     // 9. Packet-driven duplicate cleanup stays entirely in memory.
@@ -1959,7 +1954,7 @@ class NodeManagerImplTest {
 
         assertNull(nodeManager.nodeDBbyNodeNum[oldNum])
         verifyNoRepositoryDeletion()
-        verifySuspend(mode = VerifyMode.not) { nodeRepository.upsert(any()) }
+        assertTrue(nodeRepository.upserted.isEmpty())
     }
 
     // 10. No notification for stale / conflict / local outcomes
@@ -2024,7 +2019,7 @@ class NodeManagerImplTest {
         testScope.advanceUntilIdle()
 
         // No notification fired for any of the three outcomes.
-        verifySuspend(mode = VerifyMode.not) { serviceNotifications.showNewNodeSeenNotification(any(), any()) }
+        assertTrue(serviceNotifications.newNodePosts.isEmpty())
     }
 
     // 11. byId consistency after stale removal — when stale and canonical share a user ID,
@@ -2615,7 +2610,7 @@ class NodeManagerImplTest {
         nodeManager.handleReceivedUser(nodeNum, user)
         testScope.advanceUntilIdle()
 
-        verifySuspend { serviceNotifications.showNewNodeSeenNotification(any(), "New node seen: TST") }
+        assertTrue(serviceNotifications.newNodePosts.any { it.title == "New node seen: TST" })
     }
 
     // 22. Incoming at the canonical num reconciles in memory only and preserves its placeholder history.
@@ -2677,8 +2672,8 @@ class NodeManagerImplTest {
         assertEquals(222, canonical.position.longitude_i)
         assertEquals(4, canonical.channel)
         verifyNoRepositoryDeletion()
-        verifySuspend(mode = VerifyMode.not) { nodeRepository.upsert(any()) }
-        verifySuspend(mode = VerifyMode.not) { serviceNotifications.showNewNodeSeenNotification(any(), any()) }
+        assertTrue(nodeRepository.upserted.isEmpty())
+        assertTrue(serviceNotifications.newNodePosts.isEmpty())
     }
 
     // 23. Incoming canonical absent from index entirely creates from packet, removes noncanonical, no notify.
@@ -2711,8 +2706,8 @@ class NodeManagerImplTest {
         assertEquals("Fresh Canonical", canonical.user.long_name)
         assertEquals(canonicalKey, canonical.publicKey)
         verifyNoRepositoryDeletion()
-        verifySuspend(mode = VerifyMode.not) { nodeRepository.upsert(any()) }
-        verifySuspend(mode = VerifyMode.not) { serviceNotifications.showNewNodeSeenNotification(any(), any()) }
+        assertTrue(nodeRepository.upserted.isEmpty())
+        assertTrue(serviceNotifications.newNodePosts.isEmpty())
     }
 
     // 24. Neither num canonical preserves both with no side effects.
@@ -2751,8 +2746,8 @@ class NodeManagerImplTest {
         assertEquals("Alpha Packet", alpha.user.long_name)
         assertEquals("Bravo", bravo.user.long_name)
         verifyNoRepositoryDeletion()
-        verifySuspend(mode = VerifyMode.not) { nodeRepository.upsert(any()) }
-        verifySuspend(mode = VerifyMode.not) { serviceNotifications.showNewNodeSeenNotification(any(), any()) }
+        assertTrue(nodeRepository.upserted.isEmpty())
+        assertTrue(serviceNotifications.newNodePosts.isEmpty())
     }
 
     // 25. Different established valid key at the canonical num is preserved as a conflict.
@@ -2791,8 +2786,8 @@ class NodeManagerImplTest {
         assertEquals("Established", atCanonical.user.long_name)
         assertEquals(canonicalKey, atNoncanonical.publicKey)
         verifyNoRepositoryDeletion()
-        verifySuspend(mode = VerifyMode.not) { nodeRepository.upsert(any()) }
-        verifySuspend(mode = VerifyMode.not) { serviceNotifications.showNewNodeSeenNotification(any(), any()) }
+        assertTrue(nodeRepository.upserted.isEmpty())
+        assertTrue(serviceNotifications.newNodePosts.isEmpty())
     }
 
     // 26. Local classification and the node index share one atomic CAS state.
@@ -2827,8 +2822,8 @@ class NodeManagerImplTest {
         assertEquals("Current Local", nodeManager.nodeDBbyNodeNum[newLocalNum]?.user?.long_name)
         assertEquals(newLocalNum, nodeManager.myNodeNum.value)
         verifyNoRepositoryDeletion()
-        verifySuspend(mode = VerifyMode.exactly(1)) { nodeRepository.upsert(any()) }
-        verifySuspend(mode = VerifyMode.not) { serviceNotifications.showNewNodeSeenNotification(any(), any()) }
+        assertEquals(1, nodeRepository.upserted.size)
+        assertTrue(serviceNotifications.newNodePosts.isEmpty())
     }
 
     @Test
@@ -2857,8 +2852,8 @@ class NodeManagerImplTest {
 
         assertNull(nodeManager.nodeDBbyNodeNum[num])
         assertFalse(nodeManager.isNodeDbReady.value)
-        verifySuspend(mode = VerifyMode.not) { nodeRepository.upsert(any()) }
-        verifySuspend(mode = VerifyMode.not) { serviceNotifications.showNewNodeSeenNotification(any(), any()) }
+        assertTrue(nodeRepository.upserted.isEmpty())
+        assertTrue(serviceNotifications.newNodePosts.isEmpty())
     }
 
     @Test
@@ -2933,8 +2928,8 @@ class NodeManagerImplTest {
         advanceUntilIdle()
 
         // Assert
-        verify(VerifyMode.atLeast(1)) { serviceNotifications.cancelNewNodeNotification(num1) }
-        verify(VerifyMode.atLeast(1)) { serviceNotifications.cancelNewNodeNotification(num2) }
+        assertTrue(num1 in serviceNotifications.cancelledNewNodes)
+        assertTrue(num2 in serviceNotifications.cancelledNewNodes)
     }
 
     @Test
@@ -2944,16 +2939,15 @@ class NodeManagerImplTest {
         nodeManager.handleReceivedUser(num, userWithKey(key, "Retiring", "RT"), manuallyVerified = false)
         advanceUntilIdle()
         var nodePresentAtCancellation: Boolean? = null
-        every { serviceNotifications.cancelNewNodeNotification(num) } calls
-            {
-                nodePresentAtCancellation = num in nodeManager.nodeDBbyNodeNum
-            }
+        onCancelNewNode = { cancelled ->
+            if (cancelled == num) nodePresentAtCancellation = num in nodeManager.nodeDBbyNodeNum
+        }
 
         nodeManager.applyTrustedIdentityMigrations(listOf(num))
 
         assertEquals(false, nodePresentAtCancellation, "retirement must commit before cancellation side effects")
         assertNull(nodeManager.nodeDBbyNodeNum[num])
-        verify(VerifyMode.exactly(1)) { serviceNotifications.cancelNewNodeNotification(num) }
+        assertEquals(1, serviceNotifications.cancelledNewNodes.count { it == num })
     }
 
     @Test
@@ -2963,8 +2957,7 @@ class NodeManagerImplTest {
         val key = ByteArray(32) { 0x03 }.toByteString()
         val titleStarted = CompletableDeferred<Unit>()
         val releaseTitle = CompletableDeferred<Unit>()
-        val dispatched = mutableListOf<Node>()
-        everySuspend { serviceNotifications.showNewNodeSeenNotification(capture(dispatched), any()) } returns Unit
+        val dispatchedFrom = serviceNotifications.newNodePosts.size
         nodeManager.notificationTitleFormatter = { shortName ->
             titleStarted.complete(Unit)
             releaseTitle.await()
@@ -2977,7 +2970,7 @@ class NodeManagerImplTest {
         releaseTitle.complete(Unit)
         advanceUntilIdle()
 
-        assertTrue(dispatched.none { it.num == num && it.user.long_name == "NewNode" })
+        assertTrue(dispatchedSince(dispatchedFrom).none { it.num == num && it.user.long_name == "NewNode" })
     }
 
     @Test
@@ -2987,8 +2980,7 @@ class NodeManagerImplTest {
         val key = ByteArray(32) { 0x04 }.toByteString()
         val titleStarted = CompletableDeferred<Unit>()
         val releaseTitle = CompletableDeferred<Unit>()
-        val dispatched = mutableListOf<Node>()
-        everySuspend { serviceNotifications.showNewNodeSeenNotification(capture(dispatched), any()) } returns Unit
+        val dispatchedFrom = serviceNotifications.newNodePosts.size
         nodeManager.notificationTitleFormatter = { shortName ->
             titleStarted.complete(Unit)
             releaseTitle.await()
@@ -3001,7 +2993,7 @@ class NodeManagerImplTest {
         releaseTitle.complete(Unit)
         advanceUntilIdle()
 
-        assertTrue(dispatched.none { it.num == num && it.user.long_name == "NewNode" })
+        assertTrue(dispatchedSince(dispatchedFrom).none { it.num == num && it.user.long_name == "NewNode" })
     }
 
     @Test
@@ -3012,8 +3004,7 @@ class NodeManagerImplTest {
         val key2 = ByteArray(32) { 0x06 }.toByteString()
         val titleStarted = CompletableDeferred<Unit>()
         val releaseTitle = CompletableDeferred<Unit>()
-        val dispatched = mutableListOf<Node>()
-        everySuspend { serviceNotifications.showNewNodeSeenNotification(capture(dispatched), any()) } returns Unit
+        val dispatchedFrom = serviceNotifications.newNodePosts.size
         nodeManager.notificationTitleFormatter = { shortName ->
             titleStarted.complete(Unit)
             releaseTitle.await()
@@ -3028,7 +3019,10 @@ class NodeManagerImplTest {
 
         val node = nodeManager.nodeDBbyNodeNum[num]
         assertEquals("Other", node?.user?.long_name)
-        assertTrue(dispatched.none { it.user.long_name == "First" }, "notification for 'First' must be suppressed")
+        assertTrue(
+            dispatchedSince(dispatchedFrom).none { it.user.long_name == "First" },
+            "notification for 'First' must be suppressed",
+        )
     }
 
     @Test
@@ -3040,14 +3034,13 @@ class NodeManagerImplTest {
         advanceUntilIdle()
         nodeManager.applyTrustedIdentityMigrations(listOf(oldNum))
         advanceUntilIdle()
-        val replayDispatches = mutableListOf<Node>()
-        everySuspend { serviceNotifications.showNewNodeSeenNotification(capture(replayDispatches), any()) } returns Unit
+        val replayDispatchesFrom = serviceNotifications.newNodePosts.size
         // Now replay: the canonical number (crc32(key)) has NOT appeared yet
         nodeManager.handleReceivedUser(oldNum, userWithKey(key, "Replay", "RP"), manuallyVerified = false)
         advanceUntilIdle()
         // The replayed node should NOT appear in nodeDBbyNodeNum at oldNum
         assertNull(nodeManager.nodeDBbyNodeNum[oldNum])
-        assertTrue(replayDispatches.none { it.num == oldNum })
+        assertTrue(dispatchedSince(replayDispatchesFrom).none { it.num == oldNum })
     }
 
     @Test
@@ -3064,9 +3057,7 @@ class NodeManagerImplTest {
         advanceUntilIdle()
 
         assertNull(nodeManager.nodeDBbyNodeNum[num])
-        verifySuspend(mode = VerifyMode.exactly(0)) {
-            serviceNotifications.showNewNodeSeenNotification(any(), any())
-        }
+        assertTrue(serviceNotifications.newNodePosts.isEmpty())
     }
 
     @Test
@@ -3081,8 +3072,7 @@ class NodeManagerImplTest {
         advanceUntilIdle()
         // Capture dispatches to verify the reuse notification specifically,
         // not the initial sighting from the setup above.
-        val dispatched = mutableListOf<Node>()
-        everySuspend { serviceNotifications.showNewNodeSeenNotification(capture(dispatched), any()) } returns Unit
+        val dispatchedFrom = serviceNotifications.newNodePosts.size
         nodeManager.setNodeDbReady(true)
         // Replay with different key — should be allowed as legitimate reuse
         nodeManager.handleReceivedUser(num, userWithKey(newKey, "New", "NW"), manuallyVerified = false)
@@ -3092,7 +3082,7 @@ class NodeManagerImplTest {
         assertEquals("New", newNode.user.long_name)
         assertEquals(
             1,
-            dispatched.count { it.num == num && it.user.long_name == "New" },
+            dispatchedSince(dispatchedFrom).count { it.num == num && it.user.long_name == "New" },
             "exactly one notification for the reuse at $num",
         )
     }
@@ -3142,15 +3132,14 @@ class NodeManagerImplTest {
         nodeManager.applyTrustedIdentityMigrations(listOf(oldNum))
         advanceUntilIdle()
         // Early replay of old number User packet — should be suppressed
-        val dispatchedBefore = mutableListOf<Node>()
-        everySuspend { serviceNotifications.showNewNodeSeenNotification(capture(dispatchedBefore), any()) } returns Unit
+        val dispatchedBeforeFrom = serviceNotifications.newNodePosts.size
         nodeManager.handleReceivedUser(oldNum, userWithKey(key, "Replay", "RP"), manuallyVerified = false)
         advanceUntilIdle()
         // The old number should NOT be in nodeDB
         assertNull(nodeManager.nodeDBbyNodeNum[oldNum])
         // No notification should have been dispatched for the old number replay
         // (the notification dispatch was captured; check none is for oldNum)
-        val oldNumNotifications = dispatchedBefore.filter { it.num == oldNum }
+        val oldNumNotifications = dispatchedSince(dispatchedBeforeFrom).filter { it.num == oldNum }
         assertTrue(oldNumNotifications.isEmpty(), "No notification should be dispatched for retired oldNum")
     }
 
@@ -3160,11 +3149,10 @@ class NodeManagerImplTest {
         val num = 9000000000.toInt()
         val key = ByteArray(32) { 0x0b }.toByteString()
         nodeManager.setMyNodeNum(1230588578)
-        val dispatched = mutableListOf<Node>()
-        everySuspend { serviceNotifications.showNewNodeSeenNotification(capture(dispatched), any()) } returns Unit
+        val dispatchedFrom = serviceNotifications.newNodePosts.size
         nodeManager.handleReceivedUser(num, userWithKey(key, "Genuine Remote", "GR"), manuallyVerified = false)
         advanceUntilIdle()
-        val numNotifications = dispatched.filter { it.num == num }
+        val numNotifications = dispatchedSince(dispatchedFrom).filter { it.num == num }
         assertEquals(1, numNotifications.size, "Exactly one notification for genuine new node")
     }
 
@@ -3182,9 +3170,9 @@ class NodeManagerImplTest {
         val freshNode = makeKnownNode(freshNum, validPk, "New DB")
 
         // Stale StateFlow cache (old DB still reflected) vs. the direct snapshot (new DB only).
-        every { nodeRepository.nodeDBbyNum } returns MutableStateFlow(mapOf(staleNum to staleNode))
-        everySuspend { nodeRepository.getNodeDbSnapshot() } returns mapOf(freshNum to freshNode)
-        every { nodeRepository.myNodeInfo } returns MutableStateFlow(null)
+        nodeRepository.setNodes(listOf(staleNode))
+        nodeRepository.nodeDbSnapshotProvider = { mapOf(freshNum to freshNode) }
+        nodeRepository.setMyNodeInfo(null)
 
         nodeManager.loadCachedNodeDB()
         advanceUntilIdle()
@@ -3204,13 +3192,12 @@ class NodeManagerImplTest {
         val oldNode = makeKnownNode(oldNum, validPk, "Old")
         val snapshotRead = CompletableDeferred<Unit>()
         val snapshotRelease = CompletableDeferred<Unit>()
-        everySuspend { nodeRepository.getNodeDbSnapshot() } calls
-            {
-                snapshotRead.complete(Unit)
-                snapshotRelease.await()
-                mapOf(oldNum to oldNode)
-            }
-        every { nodeRepository.myNodeInfo } returns MutableStateFlow(null)
+        nodeRepository.nodeDbSnapshotProvider = {
+            snapshotRead.complete(Unit)
+            snapshotRelease.await()
+            mapOf(oldNum to oldNode)
+        }
+        nodeRepository.setMyNodeInfo(null)
 
         nodeManager.loadCachedNodeDB()
         snapshotRead.await()
@@ -3240,13 +3227,12 @@ class NodeManagerImplTest {
 
         val snapshotRead = CompletableDeferred<Unit>()
         val snapshotRelease = CompletableDeferred<Unit>()
-        everySuspend { nodeRepository.getNodeDbSnapshot() } calls
-            {
-                snapshotRead.complete(Unit)
-                snapshotRelease.await()
-                mapOf(num to staleSnapshotNode)
-            }
-        every { nodeRepository.myNodeInfo } returns MutableStateFlow(null)
+        nodeRepository.nodeDbSnapshotProvider = {
+            snapshotRead.complete(Unit)
+            snapshotRelease.await()
+            mapOf(num to staleSnapshotNode)
+        }
+        nodeRepository.setMyNodeInfo(null)
 
         nodeManager.loadCachedNodeDB()
         snapshotRead.await()
@@ -3269,13 +3255,12 @@ class NodeManagerImplTest {
 
         val snapshotRead = CompletableDeferred<Unit>()
         val snapshotRelease = CompletableDeferred<Unit>()
-        everySuspend { nodeRepository.getNodeDbSnapshot() } calls
-            {
-                snapshotRead.complete(Unit)
-                snapshotRelease.await()
-                mapOf(num to snapshotNode)
-            }
-        every { nodeRepository.myNodeInfo } returns MutableStateFlow(null)
+        nodeRepository.nodeDbSnapshotProvider = {
+            snapshotRead.complete(Unit)
+            snapshotRelease.await()
+            mapOf(num to snapshotNode)
+        }
+        nodeRepository.setMyNodeInfo(null)
 
         nodeManager.loadCachedNodeDB()
         snapshotRead.await()
@@ -3293,13 +3278,12 @@ class NodeManagerImplTest {
         )
 
         // Stale same-key replay still suppressed, no notification dispatched for the retired old number.
-        val dispatched = mutableListOf<Node>()
-        everySuspend { serviceNotifications.showNewNodeSeenNotification(capture(dispatched), any()) } returns Unit
+        val dispatchedFrom = serviceNotifications.newNodePosts.size
         nodeManager.handleReceivedUser(num, userWithKey(validPk, "Replay", "RP"), manuallyVerified = false)
         advanceUntilIdle()
 
         assertNull(nodeManager.nodeDBbyNodeNum[num])
-        assertTrue(dispatched.none { it.num == num }, "no notification for retired-number replay")
+        assertTrue(dispatchedSince(dispatchedFrom).none { it.num == num }, "no notification for retired-number replay")
     }
 
     @Test
@@ -3319,13 +3303,12 @@ class NodeManagerImplTest {
             )
         val snapshotRead = CompletableDeferred<Unit>()
         val snapshotRelease = CompletableDeferred<Unit>()
-        everySuspend { nodeRepository.getNodeDbSnapshot() } calls
-            {
-                snapshotRead.complete(Unit)
-                snapshotRelease.await()
-                mapOf(persistedNum to makeKnownNode(persistedNum, validPk, "Persisted"))
-            }
-        every { nodeRepository.myNodeInfo } returns MutableStateFlow(persistedInfo)
+        nodeRepository.nodeDbSnapshotProvider = {
+            snapshotRead.complete(Unit)
+            snapshotRelease.await()
+            mapOf(persistedNum to makeKnownNode(persistedNum, validPk, "Persisted"))
+        }
+        nodeRepository.setMyNodeInfo(persistedInfo)
 
         nodeManager.loadCachedNodeDB()
         snapshotRead.await()
@@ -3358,14 +3341,13 @@ class NodeManagerImplTest {
 
         val snapshotRead = CompletableDeferred<Unit>()
         val snapshotRelease = CompletableDeferred<Unit>()
-        everySuspend { nodeRepository.getNodeDbSnapshot() } calls
-            {
-                snapshotRead.complete(Unit)
-                snapshotRelease.await()
-                // Persisted DB still references the old persistedNum row.
-                mapOf(persistedNum to makeKnownNode(persistedNum, validPk, "Persisted"))
-            }
-        every { nodeRepository.myNodeInfo } returns MutableStateFlow(persistedInfo)
+        nodeRepository.nodeDbSnapshotProvider = {
+            snapshotRead.complete(Unit)
+            snapshotRelease.await()
+            // Persisted DB still references the old persistedNum row.
+            mapOf(persistedNum to makeKnownNode(persistedNum, validPk, "Persisted"))
+        }
+        nodeRepository.setMyNodeInfo(persistedInfo)
 
         nodeManager.loadCachedNodeDB()
         snapshotRead.await()
@@ -3400,23 +3382,18 @@ class NodeManagerImplTest {
             advanceUntilIdle()
 
             // Same-key replay still suppressed after the repeated migration.
-            val suppressedDispatches = mutableListOf<Node>()
-            everySuspend {
-                serviceNotifications.showNewNodeSeenNotification(capture(suppressedDispatches), any())
-            } returns Unit
+            val suppressedDispatchesFrom = serviceNotifications.newNodePosts.size
             nodeManager.handleReceivedUser(num, userWithKey(oldKey, "Replay", "RP"), manuallyVerified = false)
             advanceUntilIdle()
             assertNull(
                 nodeManager.nodeDBbyNodeNum[num],
                 "same-key replay after repeated migration must stay suppressed",
             )
-            assertTrue(suppressedDispatches.none { it.num == num })
+            assertTrue(dispatchedSince(suppressedDispatchesFrom).none { it.num == num })
 
             // Distinct valid unrepresented key is still accepted as a legitimate reuse, clearing retirement + hint and
             // emitting exactly one replacement notification.
-            val reuseDispatches = mutableListOf<Node>()
-            everySuspend { serviceNotifications.showNewNodeSeenNotification(capture(reuseDispatches), any()) } returns
-                Unit
+            val reuseDispatchesFrom = serviceNotifications.newNodePosts.size
             nodeManager.handleReceivedUser(num, userWithKey(reuseKey, "Replacement", "NP"), manuallyVerified = false)
             advanceUntilIdle()
 
@@ -3424,25 +3401,30 @@ class NodeManagerImplTest {
             assertNotNull(reused)
             assertEquals("Replacement", reused.user.long_name)
             assertEquals(reuseKey, reused.publicKey)
-            assertEquals(1, reuseDispatches.count { it.num == num && it.user.long_name == "Replacement" })
+            assertEquals(
+                1,
+                dispatchedSince(reuseDispatchesFrom).count { it.num == num && it.user.long_name == "Replacement" },
+            )
         }
 
     @Test
     fun `a stalled normalization from a superseded session cannot clear the next session's unheard flags`() =
         testScope.runTest {
             val radio = FakeRadioInterfaceService(backgroundScope)
-            val manager = NodeManagerImpl(nodeRepository, serviceNotifications, radio, testScope.asServiceScope())
-            radio.setDeviceAddress("ble:same")
-            radio.connect()
-            val sessionA = assertNotNull(radio.activeSession.value)
             val writeGate = CompletableDeferred<Unit>()
             // The node database as the repository resolves it when the write finally runs: session B's rows.
             val heardByNum = mutableMapOf<Int, Boolean>()
-            everySuspend { nodeRepository.markAllHeardOnCurrentLora() } calls
-                {
-                    writeGate.await()
-                    heardByNum.keys.toList().forEach { heardByNum[it] = true }
+            val gatedRepository =
+                object : NodeRepository by nodeRepository {
+                    override suspend fun markAllHeardOnCurrentLora() {
+                        writeGate.await()
+                        heardByNum.keys.toList().forEach { heardByNum[it] = true }
+                    }
                 }
+            val manager = NodeManagerImpl(gatedRepository, serviceNotifications, radio, testScope.asServiceScope())
+            radio.setDeviceAddress("ble:same")
+            radio.connect()
+            val sessionA = assertNotNull(radio.activeSession.value)
 
             // Session A: firmware without the capability, so normalization is launched and stalls.
             manager.setFirmwareVersion("2.5.0", sessionA)
@@ -3649,7 +3631,7 @@ class NodeManagerImplTest {
         testScope.advanceUntilIdle()
 
         assertNull(nodeManager.nodeDBbyNodeNum[LIVE_NODE])
-        verifySuspend(mode = VerifyMode.not) { serviceNotifications.showNewNodeSeenNotification(any(), any()) }
+        assertTrue(serviceNotifications.newNodePosts.isEmpty())
 
         nodeManager.applySessionNodeRemoved(LIVE_NODE)
         nodeManager.applySessionNode(sdkNode(lastHeard = 3_000), changed = null, liveSession)
@@ -3679,7 +3661,7 @@ class NodeManagerImplTest {
         nodeManager.applySessionNode(sdkNode(), changed = null, liveSession)
         testScope.advanceUntilIdle()
 
-        verifySuspend(mode = VerifyMode.exactly(1)) { serviceNotifications.showNewNodeSeenNotification(any(), any()) }
+        assertEquals(1, serviceNotifications.newNodePosts.size)
     }
 
     @Test

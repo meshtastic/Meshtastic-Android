@@ -32,7 +32,6 @@ import io.kotest.property.arbitrary.int
 import io.kotest.property.checkAll
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -51,18 +50,17 @@ import org.meshtastic.core.domain.usecase.settings.IsOtaCapableUseCase
 import org.meshtastic.core.domain.usecase.settings.SetMeshLogSettingsUseCase
 import org.meshtastic.core.model.MeshLog
 import org.meshtastic.core.repository.FileService
-import org.meshtastic.core.repository.RadioConfigRepository
 import org.meshtastic.core.testing.FakeAppPreferences
 import org.meshtastic.core.testing.FakeApplicationCoroutineScope
 import org.meshtastic.core.testing.FakeDatabaseManager
 import org.meshtastic.core.testing.FakeMeshLogRepository
 import org.meshtastic.core.testing.FakeNodeRepository
 import org.meshtastic.core.testing.FakeNotificationPrefs
+import org.meshtastic.core.testing.FakeRadioConfigRepository
 import org.meshtastic.core.testing.FakeRadioController
 import org.meshtastic.core.testing.TestDataFactory
 import org.meshtastic.proto.Data
 import org.meshtastic.proto.FromRadio
-import org.meshtastic.proto.LocalConfig
 import org.meshtastic.proto.MeshPacket
 import org.meshtastic.proto.PortNum
 import org.meshtastic.sdk.ConnectionState
@@ -85,7 +83,7 @@ class SettingsViewModelTest {
     private lateinit var meshLogRepository: FakeMeshLogRepository
     private lateinit var databaseManager: FakeDatabaseManager
     private lateinit var notificationPrefs: FakeNotificationPrefs
-    private val radioConfigRepository: RadioConfigRepository = mock(MockMode.autofill)
+    private val radioConfigRepository = FakeRadioConfigRepository()
     private val buildConfigProvider: BuildConfigProvider = mock(MockMode.autofill)
     private val fileService: FileService = mock(MockMode.autofill)
 
@@ -99,7 +97,6 @@ class SettingsViewModelTest {
         databaseManager = FakeDatabaseManager()
         notificationPrefs = FakeNotificationPrefs()
 
-        every { radioConfigRepository.localConfigFlow } returns MutableStateFlow(LocalConfig.Builder().build())
         every { buildConfigProvider.versionName } returns "3.0.0-test"
 
         val isOtaCapableUseCase: IsOtaCapableUseCase = mock(MockMode.autofill)

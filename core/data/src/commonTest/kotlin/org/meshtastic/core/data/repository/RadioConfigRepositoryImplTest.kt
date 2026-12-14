@@ -31,9 +31,9 @@ import org.meshtastic.core.datastore.ModuleConfigDataSource
 import org.meshtastic.core.datastore.di.CoreLocalConfigDataStore
 import org.meshtastic.core.datastore.di.CoreModuleConfigDataStore
 import org.meshtastic.core.di.CoroutineDispatchers
-import org.meshtastic.core.repository.NodeRepository
 import org.meshtastic.core.repository.RadioInterfaceService
 import org.meshtastic.core.testing.FakeDatabaseProvider
+import org.meshtastic.core.testing.FakeNodeRepository
 import org.meshtastic.core.testing.FakeRadioInterfaceService
 import org.meshtastic.proto.DeviceUIConfig
 import org.meshtastic.proto.FileInfo
@@ -53,7 +53,7 @@ import kotlin.time.Duration.Companion.seconds
 @OptIn(ExperimentalCoroutinesApi::class)
 class RadioConfigRepositoryImplTest {
 
-    private val nodeDB = mock<NodeRepository>(MockMode.autofill)
+    private val nodeDB = FakeNodeRepository()
 
     // These data sources are concrete wrappers -- construct them with test doubles. Channels are now stored per-device
     // via SwitchingChannelSetDataSource (DatabaseProvider), the others still wrap a DataStore<T>. None are touched by

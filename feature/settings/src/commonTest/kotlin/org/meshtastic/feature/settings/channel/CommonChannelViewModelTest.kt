@@ -18,15 +18,12 @@ package org.meshtastic.feature.settings.channel
 
 import app.cash.turbine.test
 import dev.mokkery.MockMode
-import dev.mokkery.answering.returns
-import dev.mokkery.every
 import dev.mokkery.matcher.any
 import dev.mokkery.mock
 import dev.mokkery.verify
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -35,7 +32,6 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.meshtastic.core.model.util.withOnWirePrecision
 import org.meshtastic.core.repository.PlatformAnalytics
-import org.meshtastic.core.repository.RadioConfigRepository
 import org.meshtastic.core.testing.FakeRadioConfigRepository
 import org.meshtastic.core.testing.FakeRadioController
 import org.meshtastic.core.ui.util.SnackbarManager
@@ -56,7 +52,7 @@ import kotlin.test.assertEquals
 abstract class CommonChannelViewModelTest {
 
     protected val radioController = FakeRadioController()
-    protected val radioConfigRepository: RadioConfigRepository = mock(MockMode.autofill)
+    protected val radioConfigRepository = FakeRadioConfigRepository()
     protected val analytics: PlatformAnalytics = mock(MockMode.autofill)
     protected val testDispatcher = UnconfinedTestDispatcher()
     protected val snackbarManager = SnackbarManager()
@@ -66,9 +62,6 @@ abstract class CommonChannelViewModelTest {
     @BeforeTest
     fun setupRepo() {
         Dispatchers.setMain(testDispatcher)
-        every { radioConfigRepository.localConfigFlow } returns MutableStateFlow(LocalConfig.Builder().build())
-        every { radioConfigRepository.channelSetFlow } returns MutableStateFlow(ChannelSet.Builder().build())
-
         viewModel = ChannelViewModel(radioController, radioConfigRepository, analytics, snackbarManager)
     }
 
@@ -85,7 +78,7 @@ abstract class CommonChannelViewModelTest {
                     wb.security = Config.SecurityConfig.Builder().also { wb -> wb.is_managed = true }.build()
                 }
                 .build()
-        every { radioConfigRepository.localConfigFlow } returns MutableStateFlow(config)
+        radioConfigRepository.setLocalConfigDirect(config)
         viewModel = ChannelViewModel(radioController, radioConfigRepository, analytics, snackbarManager)
 
         viewModel.localConfig.test {
@@ -106,8 +99,7 @@ abstract class CommonChannelViewModelTest {
                     wb.transparent_mode = true
                 }
                 .build()
-        every { radioConfigRepository.localConfigFlow } returns
-            MutableStateFlow(LocalConfig.Builder().also { wb -> wb.lora = device }.build())
+        radioConfigRepository.setLocalConfigDirect(LocalConfig.Builder().also { wb -> wb.lora = device }.build())
         viewModel = ChannelViewModel(radioController, radioConfigRepository, analytics, snackbarManager)
 
         // Nothing collects viewModel.localConfig here, as nothing does on the channel screen.
@@ -144,8 +136,7 @@ abstract class CommonChannelViewModelTest {
                 }
                 .build()
         val device = Config.LoRaConfig.Builder().also { wb -> wb.region = Config.LoRaConfig.RegionCode.US }.build()
-        every { radioConfigRepository.localConfigFlow } returns
-            MutableStateFlow(LocalConfig.Builder().also { wb -> wb.lora = device }.build())
+        radioConfigRepository.setLocalConfigDirect(LocalConfig.Builder().also { wb -> wb.lora = device }.build())
         viewModel = ChannelViewModel(radioController, radioConfigRepository, analytics, snackbarManager)
 
         viewModel.resetToDefaults(regionPresetMap = map)

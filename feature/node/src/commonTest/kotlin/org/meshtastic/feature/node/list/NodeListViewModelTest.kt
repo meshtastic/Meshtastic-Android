@@ -37,10 +37,10 @@ import org.meshtastic.core.model.NodeSortOption
 import org.meshtastic.core.repository.ConnectionStateProvider
 import org.meshtastic.core.repository.NodeFilterPrefs
 import org.meshtastic.core.repository.NodeManager
-import org.meshtastic.core.repository.RadioConfigRepository
 import org.meshtastic.core.testing.FakeDeviceHardwareRepository
 import org.meshtastic.core.testing.FakeLocaleUnitsProvider
 import org.meshtastic.core.testing.FakeNodeRepository
+import org.meshtastic.core.testing.FakeRadioConfigRepository
 import org.meshtastic.core.testing.FakeRadioController
 import org.meshtastic.core.testing.FakeRadioInterfaceService
 import org.meshtastic.core.testing.FakeUiPrefs
@@ -62,7 +62,7 @@ class NodeListViewModelTest {
     private lateinit var nodeRepository: FakeNodeRepository
     private lateinit var radioController: FakeRadioController
     private lateinit var radioInterfaceService: FakeRadioInterfaceService
-    private val radioConfigRepository: RadioConfigRepository = mock(MockMode.autofill)
+    private val radioConfigRepository = FakeRadioConfigRepository()
     private val connectionStateProvider: ConnectionStateProvider = mock(MockMode.autofill)
     private val nodeFilterPreferences: NodeFilterPreferences = mock(MockMode.autofill)
     private val nodeManager: NodeManager = mock(MockMode.autofill)
@@ -81,10 +81,6 @@ class NodeListViewModelTest {
         radioController = FakeRadioController()
         radioInterfaceService = FakeRadioInterfaceService()
 
-        every { radioConfigRepository.localConfigFlow } returns
-            MutableStateFlow(org.meshtastic.proto.LocalConfig.Builder().build())
-        every { radioConfigRepository.deviceProfileFlow } returns
-            MutableStateFlow(org.meshtastic.proto.DeviceProfile.Builder().build())
         every { connectionStateProvider.connectionState } returns MutableStateFlow(ConnectionState.Disconnected)
 
         every { nodeFilterPreferences.nodeSortOption } returns MutableStateFlow(NodeSortOption.LAST_HEARD)

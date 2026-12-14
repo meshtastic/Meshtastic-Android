@@ -31,6 +31,15 @@ import org.meshtastic.sdk.ConnectionState
 
 @Suppress("TooManyFunctions")
 class FakeServiceRepository : ServiceRepository {
+    /** One [setErrorMessage] call. */
+    data class ErrorMessage(val text: String, val severity: Severity)
+
+    /** Every [setErrorMessage] call, in order. [errorMessage] holds only the latest. */
+    val errorMessages = mutableListOf<ErrorMessage>()
+
+    /** Every [setNeighborInfoResponse] value, in order. [neighborInfoResponse] holds only the latest. */
+    val neighborInfoResponses = mutableListOf<String?>()
+
     /** Canonical app-level connection state — the single source of truth for UI/feature tests. */
     override val connectionState: StateFlow<ConnectionState>
         field: MutableStateFlow<ConnectionState> = MutableStateFlow(ConnectionState.Disconnected)
@@ -54,6 +63,7 @@ class FakeServiceRepository : ServiceRepository {
         field: MutableStateFlow<String?> = MutableStateFlow(null)
 
     override fun setErrorMessage(text: String, severity: Severity) {
+        errorMessages += ErrorMessage(text, severity)
         errorMessage.value = text
     }
 
@@ -83,6 +93,7 @@ class FakeServiceRepository : ServiceRepository {
         field: MutableStateFlow<String?> = MutableStateFlow(null)
 
     override fun setNeighborInfoResponse(value: String?) {
+        neighborInfoResponses += value
         neighborInfoResponse.value = value
     }
 

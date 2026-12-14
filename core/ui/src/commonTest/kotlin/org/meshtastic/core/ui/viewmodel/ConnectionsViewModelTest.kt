@@ -37,11 +37,11 @@ import org.meshtastic.core.model.FirmwareUpdateDestination
 import org.meshtastic.core.repository.ConnectionIdentity
 import org.meshtastic.core.repository.NodeManager
 import org.meshtastic.core.repository.NodeRestartTracker
-import org.meshtastic.core.repository.RadioConfigRepository
 import org.meshtastic.core.testing.FakeDeviceHardwareRepository
 import org.meshtastic.core.testing.FakeFirmwareReleaseRepository
 import org.meshtastic.core.testing.FakeMeshNotificationManager
 import org.meshtastic.core.testing.FakeNodeRepository
+import org.meshtastic.core.testing.FakeRadioConfigRepository
 import org.meshtastic.core.testing.FakeRadioPrefs
 import org.meshtastic.core.testing.FakeServiceRepository
 import org.meshtastic.core.testing.FakeUiPrefs
@@ -62,7 +62,7 @@ class ConnectionsViewModelTest {
 
     private val testDispatcher = StandardTestDispatcher()
     private lateinit var viewModel: ConnectionsViewModel
-    private val radioConfigRepository: RadioConfigRepository = mock(MockMode.autofill)
+    private val radioConfigRepository = FakeRadioConfigRepository()
     private val serviceRepository = FakeServiceRepository()
     private val nodeRestartTracker = NodeRestartTracker(CoroutineScope(SupervisorJob()))
     private val nodeRepository = FakeNodeRepository()
@@ -80,7 +80,7 @@ class ConnectionsViewModelTest {
     fun setUp() {
         Dispatchers.setMain(testDispatcher)
 
-        every { radioConfigRepository.localConfigFlow } returns MutableStateFlow(LocalConfig.Builder().build())
+        radioConfigRepository.setLocalConfigDirect(LocalConfig.Builder().build())
         every { nodeManager.connectionIdentity } returns connectionIdentity
         connectionIdentity.value = null
         uiPrefs.hasShownNotPairedWarning.value = false
@@ -115,24 +115,25 @@ class ConnectionsViewModelTest {
 
     @Test
     fun `txDisabled follows the LoRa tx_enabled flag and stays false before config arrives`() = runTest {
-        val configFlow = MutableStateFlow(LocalConfig.Builder().build())
-        every { radioConfigRepository.localConfigFlow } returns configFlow
+        radioConfigRepository.setLocalConfigDirect(LocalConfig.Builder().build())
         val vm = newViewModel()
 
         vm.txDisabled.test {
             // No lora config yet: absence of the flag is not a disabled transmitter.
             assertEquals(false, awaitItem())
 
-            configFlow.value =
+            radioConfigRepository.setLocalConfigDirect(
                 LocalConfig.Builder()
                     .also { wb -> wb.lora = Config.LoRaConfig.Builder().also { wb -> wb.tx_enabled = false }.build() }
-                    .build()
+                    .build(),
+            )
             assertEquals(true, awaitItem())
 
-            configFlow.value =
+            radioConfigRepository.setLocalConfigDirect(
                 LocalConfig.Builder()
                     .also { wb -> wb.lora = Config.LoRaConfig.Builder().also { wb -> wb.tx_enabled = true }.build() }
-                    .build()
+                    .build(),
+            )
             assertEquals(false, awaitItem())
 
             cancelAndIgnoreRemainingEvents()

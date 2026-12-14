@@ -36,12 +36,12 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.repository.FileService
-import org.meshtastic.core.repository.MeshLogRepository
-import org.meshtastic.core.repository.NodeRepository
 import org.meshtastic.core.repository.TracerouteResponseProvider
-import org.meshtastic.core.repository.TracerouteSnapshotRepository
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.traceroute
+import org.meshtastic.core.testing.FakeMeshLogRepository
+import org.meshtastic.core.testing.FakeNodeRepository
+import org.meshtastic.core.testing.FakeTracerouteSnapshotRepository
 import org.meshtastic.core.testing.FakeUiPrefs
 import org.meshtastic.core.ui.component.MeshtasticDialog
 import org.meshtastic.core.ui.theme.AppTheme
@@ -78,10 +78,10 @@ class DetailDialogScrollTest {
     private val testDispatcher = UnconfinedTestDispatcher()
     private val dispatchers = CoroutineDispatchers(main = testDispatcher, io = testDispatcher, default = testDispatcher)
 
-    private val meshLogRepository: MeshLogRepository = mock()
+    private val meshLogRepository = FakeMeshLogRepository()
     private val tracerouteResponseProvider: TracerouteResponseProvider = mock()
-    private val nodeRepository: NodeRepository = mock()
-    private val tracerouteSnapshotRepository: TracerouteSnapshotRepository = mock()
+    private val nodeRepository = FakeNodeRepository()
+    private val tracerouteSnapshotRepository = FakeTracerouteSnapshotRepository()
     private val nodeRequestActions: NodeRequestActions = mock()
     private val getNodeDetailsUseCase: GetNodeDetailsUseCase = mock()
     private val fileService: FileService = mock()
@@ -98,9 +98,7 @@ class DetailDialogScrollTest {
         every { nodeRequestActions.lastTracerouteTime } returns MutableStateFlow(null)
         every { nodeRequestActions.lastRequestNeighborTimes } returns MutableStateFlow(emptyMap())
         every { nodeRequestActions.tracerouteNaks } returns MutableStateFlow(emptyMap())
-        every { nodeRepository.nodeDBbyNum } returns MutableStateFlow(emptyMap())
         every { getNodeDetailsUseCase(any()) } returns flowOf(NodeDetailUiState())
-        every { tracerouteSnapshotRepository.getSnapshotPositions(any()) } returns flowOf(emptyMap())
 
         viewModel =
             MetricsViewModel(

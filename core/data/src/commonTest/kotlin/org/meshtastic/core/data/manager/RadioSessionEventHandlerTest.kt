@@ -17,12 +17,7 @@
 package org.meshtastic.core.data.manager
 
 import dev.mokkery.MockMode
-import dev.mokkery.answering.returns
-import dev.mokkery.every
-import dev.mokkery.matcher.any
 import dev.mokkery.mock
-import dev.mokkery.verify.VerifyMode
-import dev.mokkery.verifySuspend
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -31,9 +26,10 @@ import okio.ByteString.Companion.toByteString
 import org.meshtastic.core.common.di.asServiceScope
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.repository.FirmwareUpdateStatusRepository
-import org.meshtastic.core.repository.MeshNotificationManager
 import org.meshtastic.core.repository.Notification
 import org.meshtastic.core.repository.RadioSessionContext
+import org.meshtastic.core.testing.FakeMeshNotificationManager
+import org.meshtastic.core.testing.FakeMeshNotificationManager.ClientPost
 import org.meshtastic.core.testing.FakeNodeRepository
 import org.meshtastic.core.testing.FakeRadioInterfaceService
 import org.meshtastic.core.testing.FakeServiceRepository
@@ -59,7 +55,7 @@ class RadioSessionEventHandlerTest {
                 connect()
             }
         val session: RadioSessionContext = checkNotNull(radio.activeSession.value)
-        val notifications = mock<MeshNotificationManager>(MockMode.autofill)
+        val notifications = FakeMeshNotificationManager()
         val serviceRepository = FakeServiceRepository()
         val firmwareUpdates = FirmwareUpdateStatusRepository()
         val nodeManager = NodeManagerImpl(FakeNodeRepository(), notifications, radio, scope.asServiceScope())
@@ -122,7 +118,7 @@ class RadioSessionEventHandlerTest {
     fun `platform-suppressed client notification skips modal state`() = runTest {
         val harness = Harness(backgroundScope)
         val notification = protectedPositionAdvisory()
-        every { harness.notifications.suppressClientNotificationModal(notification) } returns true
+        harness.notifications.suppressClientModal = { it == notification }
 
         harness.handler.handle(MeshEvent.Notification(notification), harness.session)
         runCurrent()
@@ -134,7 +130,7 @@ class RadioSessionEventHandlerTest {
     fun `default platform policy publishes the client notification modal`() = runTest {
         val harness = Harness(backgroundScope)
         val notification = protectedPositionAdvisory()
-        every { harness.notifications.suppressClientNotificationModal(notification) } returns false
+        harness.notifications.suppressClientModal = { false }
 
         harness.handler.handle(MeshEvent.Notification(notification), harness.session)
         runCurrent()
@@ -153,13 +149,10 @@ class RadioSessionEventHandlerTest {
         harness.handler.handle(MeshEvent.Notification(request), harness.session)
         runCurrent()
 
-        verifySuspend {
-            harness.notifications.showClientNotification(
-                request,
-                "key_verification_request_title",
-                Notification.Type.Info,
-            )
-        }
+        assertTrue(
+            ClientPost(request, "key_verification_request_title", Notification.Type.Info) in
+                harness.notifications.clientPosts,
+        )
     }
 
     @Test
@@ -173,13 +166,10 @@ class RadioSessionEventHandlerTest {
         harness.handler.handle(MeshEvent.Notification(duplicated), harness.session)
         runCurrent()
 
-        verifySuspend {
-            harness.notifications.showClientNotification(
-                duplicated,
-                "duplicated_public_key_title",
-                Notification.Type.Warning,
-            )
-        }
+        assertTrue(
+            ClientPost(duplicated, "duplicated_public_key_title", Notification.Type.Warning) in
+                harness.notifications.clientPosts,
+        )
     }
 
     @Test
@@ -190,7 +180,7 @@ class RadioSessionEventHandlerTest {
         harness.handler.handle(MeshEvent.Notification(otaRebooting), harness.session)
         runCurrent()
 
-        verifySuspend(VerifyMode.not) { harness.notifications.showClientNotification(any(), any(), any()) }
+        assertTrue(harness.notifications.clientPosts.isEmpty())
     }
 
     @Test
@@ -200,9 +190,8 @@ class RadioSessionEventHandlerTest {
         harness.handler.handle(MeshEvent.Notification(otaRebooting), harness.session)
         runCurrent()
 
-        verifySuspend {
-            harness.notifications.showClientNotification(otaRebooting, "client_notification", Notification.Type.Info)
-        }
+        val posted = ClientPost(otaRebooting, "client_notification", Notification.Type.Info)
+        assertTrue(posted in harness.notifications.clientPosts)
     }
 
     private fun protectedPositionAdvisory() = ClientNotification.Builder()

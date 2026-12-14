@@ -17,12 +17,9 @@
 package org.meshtastic.feature.node.detail
 
 import dev.mokkery.MockMode
-import dev.mokkery.answering.throws
-import dev.mokkery.everySuspend
 import dev.mokkery.matcher.any
 import dev.mokkery.mock
 import dev.mokkery.verify
-import dev.mokkery.verifySuspend
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -31,7 +28,6 @@ import kotlinx.coroutines.test.runTest
 import org.meshtastic.core.model.MAX_DISPLAY_NAME_BYTES
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.repository.LocalNodeUnavailableException
-import org.meshtastic.core.repository.NodeRepository
 import org.meshtastic.core.repository.PlatformAnalytics
 import org.meshtastic.core.repository.RadioController
 import org.meshtastic.core.repository.RadioRequestRejectedException
@@ -139,38 +135,40 @@ class NodeManagementActionsTest {
 
     @Test
     fun requestRemoveNode_rejection_keeps_success_callback_pending_and_surfaces_feedback() {
-        val rejectedRadio = mock<RadioController>()
+        val rejectedRadio =
+            FakeRadioController().apply { removeByNodenumFailure = RadioRequestRejectedException("Remove node") }
         val realAlertManager = AlertManager()
         val rejectedActions = actionsWith(rejectedRadio, realAlertManager)
         val node = Node(num = 123, user = User.Builder().also { wb -> wb.long_name = "Test Node" }.build())
         var afterRemoveCalled = false
         nodeRepository.setNodes(listOf(node))
-        everySuspend { rejectedRadio.removeByNodenum(123) } throws RadioRequestRejectedException("Remove node")
 
         rejectedActions.requestRemoveNode(testScope, node) { afterRemoveCalled = true }
         realAlertManager.currentAlert.value?.onConfirm?.invoke()
         testScope.runCurrent()
 
         assertFalse(afterRemoveCalled)
+        assertEquals(listOf(123), rejectedRadio.removedNodeNums)
         assertEquals(node, nodeRepository.nodeDBbyNum.value[123])
         assertEquals(listOf(NODE_REQUEST_SEND_FAILED_TEXT), snackbarManager.messages)
     }
 
     @Test
     fun requestRemoveNode_local_node_loss_keeps_success_callback_pending_and_surfaces_feedback() {
-        val unavailableRadio = mock<RadioController>()
+        val unavailableRadio =
+            FakeRadioController().apply { removeByNodenumFailure = LocalNodeUnavailableException("Remove node") }
         val realAlertManager = AlertManager()
         val unavailableActions = actionsWith(unavailableRadio, realAlertManager)
         val node = Node(num = 123, user = User.Builder().also { wb -> wb.long_name = "Test Node" }.build())
         var afterRemoveCalled = false
         nodeRepository.setNodes(listOf(node))
-        everySuspend { unavailableRadio.removeByNodenum(123) } throws LocalNodeUnavailableException("Remove node")
 
         unavailableActions.requestRemoveNode(testScope, node) { afterRemoveCalled = true }
         realAlertManager.currentAlert.value?.onConfirm?.invoke()
         testScope.runCurrent()
 
         assertFalse(afterRemoveCalled)
+        assertEquals(listOf(123), unavailableRadio.removedNodeNums)
         assertEquals(node, nodeRepository.nodeDBbyNum.value[123])
         assertEquals(listOf(NODE_REQUEST_SEND_FAILED_TEXT), snackbarManager.messages)
     }
@@ -215,8 +213,7 @@ class NodeManagementActionsTest {
 
     @Test
     fun setNodeDisplayName_attempts_the_write_and_swallows_repository_failure() = runTest {
-        val failing = mock<NodeRepository>(MockMode.autofill)
-        everySuspend { failing.setNodeDisplayName(any(), any()) } throws IllegalStateException("db closed")
+        val failing = FakeNodeRepository().apply { setNodeDisplayNameFailure = IllegalStateException("db closed") }
         val failingActions =
             NodeManagementActions(
                 nodeRepository = failing,
@@ -229,6 +226,6 @@ class NodeManagementActionsTest {
 
         failingActions.setNodeDisplayName(123, "Mine")
 
-        verifySuspend { failing.setNodeDisplayName(123, "Mine") }
+        assertEquals(listOf(123 to "Mine"), failing.displayNameSets)
     }
 }

@@ -35,6 +35,21 @@ class FakeDatabaseManager :
     var lastAssociatedDeviceId: String? = null
     val existingDatabases = mutableSetOf<String>()
 
+    /** One [associateDevice] call as it arrived, before the session guard decides whether to apply it. */
+    data class Association(val address: String, val nodeNum: Int, val deviceId: String?)
+
+    /** Every [switchActiveDatabase] address, in call order. */
+    val switchedAddresses = mutableListOf<String?>()
+
+    /** Every [associateDevice] call, including those the session guard then drops. */
+    val associations = mutableListOf<Association>()
+
+    /** Runs at the start of every [switchActiveDatabase], so a test can order or hold the switch. */
+    var onSwitchActiveDatabase: suspend (String?) -> Unit = {}
+
+    /** Runs in every [associateDevice] after it is recorded, so a test can hold it open or observe cancellation. */
+    var onAssociateDevice: suspend (String, Int, String?, () -> Boolean) -> Unit = { _, _, _, _ -> }
+
     /** Recorded local node numbers by normalized address, as [associateDevice] writes them. */
     val localNodeNumsFlow = mutableStateFlow(emptyMap<String, Int>())
     override val localNodeNums: StateFlow<Map<String, Int>> = localNodeNumsFlow
@@ -47,6 +62,10 @@ class FakeDatabaseManager :
             lastAssociatedNode = null
             lastAssociatedDeviceId = null
             existingDatabases.clear()
+            switchedAddresses.clear()
+            associations.clear()
+            onSwitchActiveDatabase = {}
+            onAssociateDevice = { _, _, _, _ -> }
         }
     }
 
@@ -57,6 +76,8 @@ class FakeDatabaseManager :
     }
 
     override suspend fun switchActiveDatabase(address: String?) {
+        switchedAddresses += address
+        onSwitchActiveDatabase(address)
         lastSwitchedAddress = address
     }
 
@@ -66,6 +87,8 @@ class FakeDatabaseManager :
         deviceId: String?,
         isSessionActive: () -> Boolean,
     ) {
+        associations += Association(address, nodeNum, deviceId)
+        onAssociateDevice(address, nodeNum, deviceId, isSessionActive)
         if (lastSwitchedAddress != address || !isSessionActive()) return
         lastAssociatedAddress = address
         lastAssociatedNode = nodeNum

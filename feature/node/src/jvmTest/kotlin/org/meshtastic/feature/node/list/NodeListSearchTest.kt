@@ -41,10 +41,10 @@ import kotlinx.coroutines.test.setMain
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.repository.ConnectionStateProvider
 import org.meshtastic.core.repository.NodeManager
-import org.meshtastic.core.repository.RadioConfigRepository
 import org.meshtastic.core.testing.FakeDeviceHardwareRepository
 import org.meshtastic.core.testing.FakeLocaleUnitsProvider
 import org.meshtastic.core.testing.FakeNodeRepository
+import org.meshtastic.core.testing.FakeRadioConfigRepository
 import org.meshtastic.core.testing.FakeRadioController
 import org.meshtastic.core.testing.FakeRadioInterfaceService
 import org.meshtastic.core.testing.FakeUiPrefs
@@ -54,7 +54,6 @@ import org.meshtastic.feature.node.component.NODE_FILTER_SEARCH_BAR_INPUT_FIELD_
 import org.meshtastic.feature.node.detail.NodeManagementActions
 import org.meshtastic.feature.node.detail.NodeRequestActions
 import org.meshtastic.feature.node.domain.usecase.GetFilteredNodesUseCase
-import org.meshtastic.proto.LocalConfig
 import org.meshtastic.proto.User
 import org.meshtastic.sdk.ConnectionState
 import kotlin.test.AfterTest
@@ -85,8 +84,6 @@ class NodeListSearchTest {
     @BeforeTest
     fun setUp() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
-        val radioConfigRepository: RadioConfigRepository = mock(MockMode.autofill)
-        every { radioConfigRepository.localConfigFlow } returns MutableStateFlow(LocalConfig.Builder().build())
         val connectionStateProvider: ConnectionStateProvider = mock(MockMode.autofill)
         every { connectionStateProvider.connectionState } returns MutableStateFlow(ConnectionState.Connected)
         val nodeManager: NodeManager = mock(MockMode.autofill)
@@ -105,7 +102,7 @@ class NodeListSearchTest {
                     setOurNode(ours)
                     setNodes(listOf(ours, remote))
                 },
-                radioConfigRepository = radioConfigRepository,
+                radioConfigRepository = FakeRadioConfigRepository(),
                 connectionStateProvider = connectionStateProvider,
                 adminController = FakeRadioController(),
                 radioInterfaceService = FakeRadioInterfaceService(),

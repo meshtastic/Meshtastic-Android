@@ -41,12 +41,10 @@ import org.meshtastic.core.repository.ActiveConversationTracker
 import org.meshtastic.core.repository.ConnectionStateProvider
 import org.meshtastic.core.repository.CustomEmojiPrefs
 import org.meshtastic.core.repository.HomoglyphPrefs
-import org.meshtastic.core.repository.MeshNotificationManager
 import org.meshtastic.core.repository.MessagingController
 import org.meshtastic.core.repository.NodeManager
 import org.meshtastic.core.repository.PacketRepository
 import org.meshtastic.core.repository.QuickChatActionRepository
-import org.meshtastic.core.repository.RadioConfigRepository
 import org.meshtastic.core.repository.TransparentModeController
 import org.meshtastic.core.repository.UiPrefs
 import org.meshtastic.core.repository.usecase.SendMessageUseCase
@@ -56,6 +54,7 @@ import org.meshtastic.core.resources.translation_failed
 import org.meshtastic.core.resources.translation_model_download_failed
 import org.meshtastic.core.resources.translation_not_required
 import org.meshtastic.core.testing.FakeFilterPrefs
+import org.meshtastic.core.testing.FakeMeshNotificationManager
 import org.meshtastic.core.testing.FakeNodeRepository
 import org.meshtastic.core.testing.FakeRadioConfigRepository
 import org.meshtastic.core.testing.FakeRadioController
@@ -65,7 +64,6 @@ import org.meshtastic.core.ui.util.SnackbarManager
 import org.meshtastic.feature.messaging.translation.DownloadResult
 import org.meshtastic.feature.messaging.translation.MessageTranslationService
 import org.meshtastic.feature.messaging.translation.TranslationResult
-import org.meshtastic.proto.ChannelSet
 import org.meshtastic.sdk.ConnectionState
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -123,7 +121,7 @@ class MessageViewModelTranslationTest {
     private val translationService = FakeMessageTranslationService()
     private val snackbarManager = RecordingSnackbarManager()
 
-    private val radioConfigRepository: RadioConfigRepository = mock(MockMode.autofill)
+    private val radioConfigRepository = FakeRadioConfigRepository()
     private val quickChatActionRepository: QuickChatActionRepository = mock(MockMode.autofill)
     private val packetRepository: PacketRepository = mock(MockMode.autofill)
     private val connectionStateProvider: ConnectionStateProvider = mock(MockMode.autofill)
@@ -132,7 +130,7 @@ class MessageViewModelTranslationTest {
     private val customEmojiPrefs: CustomEmojiPrefs = mock(MockMode.autofill)
     private val homoglyphPrefs: HomoglyphPrefs = mock(MockMode.autofill)
     private val uiPrefs: UiPrefs = mock(MockMode.autofill)
-    private val meshNotificationManager: MeshNotificationManager = mock(MockMode.autofill)
+    private val meshNotificationManager = FakeMeshNotificationManager()
 
     private val testDispatcher = StandardTestDispatcher()
 
@@ -172,7 +170,6 @@ class MessageViewModelTranslationTest {
             }
         }
 
-        every { radioConfigRepository.channelSetFlow } returns MutableStateFlow(ChannelSet.Builder().build())
         every { connectionStateProvider.connectionState } returns
             MutableStateFlow<ConnectionState>(ConnectionState.Disconnected)
         every { customEmojiPrefs.customEmojiFrequency } returns MutableStateFlow<String?>(null)

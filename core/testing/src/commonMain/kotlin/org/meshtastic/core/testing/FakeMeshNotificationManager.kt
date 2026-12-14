@@ -30,6 +30,57 @@ import org.meshtastic.sdk.ConnectionState
 class FakeMeshNotificationManager : MeshNotificationManager {
     data class ClientPost(val notification: ClientNotification, val title: String, val severity: Notification.Type)
 
+    data class MessagePost(
+        val contactKey: String,
+        val name: String,
+        val message: String,
+        val isBroadcast: Boolean,
+        val channelName: String?,
+        val isSilent: Boolean,
+    )
+
+    data class WaypointPost(
+        val contactKey: String,
+        val name: String,
+        val message: String,
+        val waypointId: Int,
+        val isSilent: Boolean,
+    )
+
+    data class ReactionPost(
+        val contactKey: String,
+        val name: String,
+        val emoji: String,
+        val isBroadcast: Boolean,
+        val channelName: String?,
+        val isSilent: Boolean,
+    )
+
+    data class AlertPost(val contactKey: String, val name: String, val alert: String)
+
+    data class NewNodePost(val node: Node, val title: String)
+
+    data class LowBatteryPost(val node: Node, val isRemote: Boolean)
+
+    val messagePosts = mutableListOf<MessagePost>()
+    val waypointPosts = mutableListOf<WaypointPost>()
+    val reactionPosts = mutableListOf<ReactionPost>()
+    val alertPosts = mutableListOf<AlertPost>()
+    val newNodePosts = mutableListOf<NewNodePost>()
+    val lowBatteryPosts = mutableListOf<LowBatteryPost>()
+    val cancelledMessages = mutableListOf<String>()
+    val refreshedConversations = mutableListOf<String>()
+    val transparentModeBlocked = mutableListOf<String>()
+
+    /** Runs in every [updateMessageNotification] after it is recorded, so a test can assert state or hold it. */
+    var onMessagePost: suspend (MessagePost) -> Unit = {}
+
+    /** Answers [suppressClientNotificationModal]. */
+    var suppressClientModal: (ClientNotification) -> Boolean = { false }
+
+    var initChannelsCount = 0
+        private set
+
     var acceptsFirmwareUpdate = true
     var acceptsReconnectBlocked = true
 
@@ -49,7 +100,9 @@ class FakeMeshNotificationManager : MeshNotificationManager {
         clearCount++
     }
 
-    override fun initChannels() = Unit
+    override fun initChannels() {
+        initChannelsCount++
+    }
 
     override fun updateServiceStateNotification(state: ConnectionState, telemetry: Telemetry?) = Unit
 
@@ -60,7 +113,11 @@ class FakeMeshNotificationManager : MeshNotificationManager {
         isBroadcast: Boolean,
         channelName: String?,
         isSilent: Boolean,
-    ) = Unit
+    ) {
+        val post = MessagePost(contactKey, name, message, isBroadcast, channelName, isSilent)
+        messagePosts += post
+        onMessagePost(post)
+    }
 
     override suspend fun updateWaypointNotification(
         contactKey: String,
@@ -68,7 +125,9 @@ class FakeMeshNotificationManager : MeshNotificationManager {
         message: String,
         waypointId: Int,
         isSilent: Boolean,
-    ) = Unit
+    ) {
+        waypointPosts += WaypointPost(contactKey, name, message, waypointId, isSilent)
+    }
 
     override suspend fun updateReactionNotification(
         contactKey: String,
@@ -77,9 +136,17 @@ class FakeMeshNotificationManager : MeshNotificationManager {
         isBroadcast: Boolean,
         channelName: String?,
         isSilent: Boolean,
-    ) = Unit
+    ) {
+        reactionPosts += ReactionPost(contactKey, name, emoji, isBroadcast, channelName, isSilent)
+    }
 
-    override suspend fun showAlertNotification(contactKey: String, name: String, alert: String) = Unit
+    override suspend fun showAlertNotification(contactKey: String, name: String, alert: String) {
+        alertPosts += AlertPost(contactKey, name, alert)
+    }
+
+    override suspend fun showTransparentModeSendBlocked(contactKey: String) {
+        transparentModeBlocked += contactKey
+    }
 
     override suspend fun showMeshBeaconNotification(offer: MeshBeaconOffer) {
         meshBeacons += offer
@@ -87,6 +154,7 @@ class FakeMeshNotificationManager : MeshNotificationManager {
 
     override suspend fun showNewNodeSeenNotification(node: Node, title: String) {
         newNodes += node
+        newNodePosts += NewNodePost(node, title)
     }
 
     override fun cancelNewNodeNotification(nodeNum: Int) {
@@ -95,6 +163,7 @@ class FakeMeshNotificationManager : MeshNotificationManager {
 
     override suspend fun notifyLowBattery(node: Node, isRemote: Boolean) {
         lowBatteryNotified += node
+        lowBatteryPosts += LowBatteryPost(node, isRemote)
     }
 
     override fun cancelLowBatteryNotification(nodeNum: Int) {
@@ -113,6 +182,9 @@ class FakeMeshNotificationManager : MeshNotificationManager {
         clearedClientNotifications += clientNotification
     }
 
+    override fun suppressClientNotificationModal(clientNotification: ClientNotification): Boolean =
+        suppressClientModal(clientNotification)
+
     override suspend fun showFirmwareUpdateNotification(notice: FirmwareUpdateNotice): Boolean {
         if (acceptsFirmwareUpdate) firmwareUpdateNotices += notice
         return acceptsFirmwareUpdate
@@ -123,5 +195,12 @@ class FakeMeshNotificationManager : MeshNotificationManager {
         return acceptsReconnectBlocked
     }
 
-    override suspend fun cancelMessageNotification(contactKey: String) = Unit
+    override suspend fun cancelMessageNotification(contactKey: String) {
+        cancelledMessages += contactKey
+    }
+
+    /** Recorded on its own: it does not fall through to [cancelMessageNotification] as the interface default does. */
+    override suspend fun refreshConversationAfterReply(contactKey: String) {
+        refreshedConversations += contactKey
+    }
 }

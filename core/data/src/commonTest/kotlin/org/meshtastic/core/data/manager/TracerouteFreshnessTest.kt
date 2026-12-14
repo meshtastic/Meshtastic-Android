@@ -39,9 +39,9 @@ import org.meshtastic.core.common.di.asServiceScope
 import org.meshtastic.core.common.util.nowSeconds
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.repository.MeshDataHandler
-import org.meshtastic.core.repository.MeshNotificationManager
 import org.meshtastic.core.repository.RadioSessionContext
 import org.meshtastic.core.testing.FakeMeshLogRepository
+import org.meshtastic.core.testing.FakeMeshNotificationManager
 import org.meshtastic.core.testing.FakeNodeRepository
 import org.meshtastic.core.testing.FakeRadioInterfaceService
 import org.meshtastic.core.testing.FakeServiceRepository
@@ -116,7 +116,7 @@ class TracerouteFreshnessTest {
         val nodeManager =
             NodeManagerImpl(
                 nodeRepository,
-                mock<MeshNotificationManager>(MockMode.autofill),
+                FakeMeshNotificationManager(),
                 radio,
                 backgroundScope.asServiceScope(),
             )

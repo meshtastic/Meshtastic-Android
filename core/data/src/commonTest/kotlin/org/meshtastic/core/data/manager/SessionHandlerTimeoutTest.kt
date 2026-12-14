@@ -18,23 +18,20 @@ package org.meshtastic.core.data.manager
 
 import co.touchlab.kermit.Severity
 import dev.mokkery.MockMode
-import dev.mokkery.answering.returns
-import dev.mokkery.every
 import dev.mokkery.mock
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.meshtastic.core.repository.NodeManager
-import org.meshtastic.core.repository.NodeRepository
-import org.meshtastic.core.repository.NotificationPrefs
 import org.meshtastic.core.repository.PlatformAnalytics
 import org.meshtastic.core.repository.RadioConfigRepository
 import org.meshtastic.core.testing.CapturingLogWriter
+import org.meshtastic.core.testing.FakeNodeRepository
+import org.meshtastic.core.testing.FakeNotificationPrefs
 import org.meshtastic.core.testing.FakeRadioConfigRepository
 import org.meshtastic.core.testing.FakeRadioInterfaceService
 import org.meshtastic.proto.Config
@@ -121,9 +118,7 @@ class SessionHandlerTimeoutTest {
                     recorded.setLocalConfig(config)
                 }
             }
-        val notificationPrefs = mock<NotificationPrefs>(MockMode.autofill)
-        every { notificationPrefs.nodeEventsAutoDisabledForEvent } returns MutableStateFlow(false)
-        every { notificationPrefs.nodeEventsEnabled } returns MutableStateFlow(true)
+        val notificationPrefs = FakeNotificationPrefs()
         val radio = FakeRadioInterfaceService(backgroundScope)
         radio.setDeviceAddress("ble:a")
         radio.connect()
@@ -131,7 +126,7 @@ class SessionHandlerTimeoutTest {
         val manager =
             MeshConfigFlowManagerImpl(
                 nodeManager = mock<NodeManager>(MockMode.autofill),
-                nodeRepository = mock<NodeRepository>(MockMode.autofill),
+                nodeRepository = FakeNodeRepository(),
                 radioConfigRepository = repo,
                 analytics = mock<PlatformAnalytics>(MockMode.autofill),
                 notificationPrefs = notificationPrefs,

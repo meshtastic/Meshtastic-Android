@@ -19,13 +19,9 @@ package org.meshtastic.core.service
 import dev.mokkery.MockMode
 import dev.mokkery.answering.returns
 import dev.mokkery.every
-import dev.mokkery.matcher.any
 import dev.mokkery.mock
-import dev.mokkery.verify
-import dev.mokkery.verify.VerifyMode.Companion.exactly
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -36,9 +32,9 @@ import org.meshtastic.core.common.di.asServiceScope
 import org.meshtastic.core.common.state.RadioOperation
 import org.meshtastic.core.common.state.RadioOperationLock
 import org.meshtastic.core.repository.NodeManager
-import org.meshtastic.core.repository.RadioConfigRepository
-import org.meshtastic.core.repository.RadioInterfaceService
 import org.meshtastic.core.repository.RadioSessionContext
+import org.meshtastic.core.testing.FakeRadioConfigRepository
+import org.meshtastic.core.testing.FakeRadioInterfaceService
 import org.meshtastic.proto.Channel
 import org.meshtastic.proto.ChannelSet
 import org.meshtastic.proto.ChannelSettings
@@ -50,6 +46,8 @@ import org.meshtastic.sdk.AdminResult
 import org.meshtastic.sdk.ConnectionState
 import org.meshtastic.sdk.NodeId
 import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class HeardOnCurrentLoraRefresherTest {
 
@@ -61,11 +59,10 @@ class HeardOnCurrentLoraRefresherTest {
             every { it.myNodeNum } returns MutableStateFlow(MY_NODE)
             every { it.reportsHeardOnCurrentLora } returns reportsHeard
         }
-    private val radioConfigRepository: RadioConfigRepository =
-        mock<RadioConfigRepository>(MockMode.autofill).also {
-            every { it.localConfigFlow } returns flowOf(LocalConfig.Builder().also { wb -> wb.lora = homeLora }.build())
-            every { it.channelSetFlow } returns
-                flowOf(ChannelSet.Builder().also { wb -> wb.settings = listOf(settings(name = "Home")) }.build())
+    private val radioConfigRepository =
+        FakeRadioConfigRepository().also {
+            it.setLocalConfigDirect(LocalConfig.Builder().also { wb -> wb.lora = homeLora }.build())
+            it.setChannelSet(ChannelSet.Builder().also { wb -> wb.settings = listOf(settings(name = "Home")) }.build())
         }
 
     /** Writes the device has not answered yet, oldest first. */
@@ -83,12 +80,10 @@ class HeardOnCurrentLoraRefresherTest {
                 CompletableDeferred<AdminResult<Unit>>().also { pendingWrites += it }.await()
         }
 
-    private val activeSession = MutableStateFlow<RadioSessionContext?>(RadioSessionContext(1L, "tcp:radio"))
-
-    private val radio: RadioInterfaceService =
-        mock<RadioInterfaceService>(MockMode.autofill).also {
-            every { it.activeSession } returns activeSession
-            every { it.adminForSession(any()) } returns admin
+    private val radio =
+        FakeRadioInterfaceService().also {
+            it.setActiveSession(RadioSessionContext(1L, "tcp:radio"))
+            it.adminApi = admin
         }
 
     private fun TestScope.controller() = AdminControllerImpl(
@@ -147,7 +142,7 @@ class HeardOnCurrentLoraRefresherTest {
         answer()
         settle()
 
-        verify(exactly(1)) { radio.requestNodeDbRefresh(any()) }
+        assertEquals(1, radio.nodeDbRefreshRequests.size)
     }
 
     @Test
@@ -155,10 +150,10 @@ class HeardOnCurrentLoraRefresherTest {
         controller().setLocalConfig(turbo)
         runCurrent()
         answer()
-        activeSession.value = null
+        radio.setActiveSession(null)
         settle()
 
-        verify(exactly(0)) { radio.requestNodeDbRefresh(any()) }
+        assertTrue(radio.nodeDbRefreshRequests.isEmpty())
     }
 
     @Test
@@ -168,7 +163,7 @@ class HeardOnCurrentLoraRefresherTest {
         answer()
         settle()
 
-        verify(exactly(1)) { radio.requestNodeDbRefresh(any()) }
+        assertEquals(1, radio.nodeDbRefreshRequests.size)
     }
 
     @Test
@@ -177,7 +172,7 @@ class HeardOnCurrentLoraRefresherTest {
         advanceTimeBy(10 * 60_000L)
         runCurrent()
 
-        verify(exactly(0)) { radio.requestNodeDbRefresh(any()) }
+        assertTrue(radio.nodeDbRefreshRequests.isEmpty())
     }
 
     @Test
@@ -188,7 +183,7 @@ class HeardOnCurrentLoraRefresherTest {
         serviceRepository.setConnectionState(ConnectionState.Disconnected)
         settle()
 
-        verify(exactly(0)) { radio.requestNodeDbRefresh(any()) }
+        assertTrue(radio.nodeDbRefreshRequests.isEmpty())
     }
 
     @Test
@@ -198,7 +193,7 @@ class HeardOnCurrentLoraRefresherTest {
         answer()
         settle()
 
-        verify(exactly(0)) { radio.requestNodeDbRefresh(any()) }
+        assertTrue(radio.nodeDbRefreshRequests.isEmpty())
     }
 
     @Test
@@ -216,7 +211,7 @@ class HeardOnCurrentLoraRefresherTest {
             settle()
         }
 
-        verify(exactly(0)) { radio.requestNodeDbRefresh(any()) }
+        assertTrue(radio.nodeDbRefreshRequests.isEmpty())
     }
 
     @Test
@@ -225,7 +220,7 @@ class HeardOnCurrentLoraRefresherTest {
         answer()
         settle()
 
-        verify(exactly(0)) { radio.requestNodeDbRefresh(any()) }
+        assertTrue(radio.nodeDbRefreshRequests.isEmpty())
     }
 
     @Test
@@ -238,13 +233,13 @@ class HeardOnCurrentLoraRefresherTest {
         runCurrent()
         answer()
         settle()
-        verify(exactly(0)) { radio.requestNodeDbRefresh(any()) }
+        assertTrue(radio.nodeDbRefreshRequests.isEmpty())
 
         controller.setLocalChannel(channel(Channel.Role.PRIMARY, settings(name = "Away")))
         runCurrent()
         answer()
         settle()
-        verify(exactly(1)) { radio.requestNodeDbRefresh(any()) }
+        assertEquals(1, radio.nodeDbRefreshRequests.size)
     }
 
     @Test
@@ -256,7 +251,7 @@ class HeardOnCurrentLoraRefresherTest {
         answer(index = 1)
         settle()
 
-        verify(exactly(1)) { radio.requestNodeDbRefresh(any()) }
+        assertEquals(1, radio.nodeDbRefreshRequests.size)
     }
 
     @Test
@@ -268,7 +263,7 @@ class HeardOnCurrentLoraRefresherTest {
         answer(result = AdminResult.Failed(Routing.Error.BAD_REQUEST))
         settle()
 
-        verify(exactly(1)) { radio.requestNodeDbRefresh(any()) }
+        assertEquals(1, radio.nodeDbRefreshRequests.size)
     }
 
     @Test
@@ -279,7 +274,7 @@ class HeardOnCurrentLoraRefresherTest {
         answer()
         settle()
 
-        verify(exactly(0)) { radio.requestNodeDbRefresh(any()) }
+        assertTrue(radio.nodeDbRefreshRequests.isEmpty())
     }
 
     private companion object {

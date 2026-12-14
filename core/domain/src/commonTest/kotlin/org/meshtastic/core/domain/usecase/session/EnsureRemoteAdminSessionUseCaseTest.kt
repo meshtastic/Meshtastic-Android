@@ -32,8 +32,8 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.meshtastic.core.common.di.asServiceScope
-import org.meshtastic.core.repository.RadioInterfaceService
 import org.meshtastic.core.repository.RadioSessionContext
+import org.meshtastic.core.testing.FakeRadioInterfaceService
 import org.meshtastic.core.testing.FakeServiceRepository
 import org.meshtastic.proto.DeviceMetadata
 import org.meshtastic.proto.Routing
@@ -94,7 +94,7 @@ class EnsureRemoteAdminSessionUseCaseTest {
         everySuspend { fixture.admin.getDeviceMetadata() } calls { reply.await() }
         val result = async { fixture.ensure(DEST.raw) }
         runCurrent()
-        fixture.session.value = SESSION.copy(generation = 2)
+        fixture.radio.setActiveSession(SESSION.copy(generation = 2))
         fixture.status.value = ACTIVE
         reply.complete(AdminResult.Success(DeviceMetadata.Builder().build()))
         assertEquals(EnsureSessionResult.Disconnected, result.await())
@@ -121,14 +121,12 @@ class EnsureRemoteAdminSessionUseCaseTest {
     }
 
     private fun TestScope.fixture(): Fixture {
-        val session = MutableStateFlow<RadioSessionContext?>(SESSION)
         val status = MutableStateFlow<AdminSessionStatus>(AdminSessionStatus.NoSession)
-        val radio = mock<RadioInterfaceService>(MockMode.autofill)
         val admin = mock<AdminApi>(MockMode.autofill)
-        every { radio.activeSession } returns session
-        every { radio.isSessionActive(SESSION) } calls { session.value == SESSION }
-        every { radio.adminForSession(SESSION) } returns admin
-        every { radio.adminSessionStatus(DEST) } returns status
+        val radio = FakeRadioInterfaceService()
+        radio.setActiveSession(SESSION)
+        radio.adminApi = admin
+        radio.adminSessionStatusFor = { status }
         every { admin.forNode(DEST) } returns admin
         val service = FakeServiceRepository().apply { setConnectionState(ConnectionState.Connected) }
         return Fixture(
@@ -136,7 +134,7 @@ class EnsureRemoteAdminSessionUseCaseTest {
             admin,
             service,
             status,
-            session,
+            radio,
         )
     }
 
@@ -145,7 +143,7 @@ class EnsureRemoteAdminSessionUseCaseTest {
         val admin: AdminApi,
         val service: FakeServiceRepository,
         val status: MutableStateFlow<AdminSessionStatus>,
-        val session: MutableStateFlow<RadioSessionContext?>,
+        val radio: FakeRadioInterfaceService,
     )
 
     private companion object {

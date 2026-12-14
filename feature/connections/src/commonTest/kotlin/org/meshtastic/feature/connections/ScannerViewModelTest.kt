@@ -466,14 +466,14 @@ class ScannerViewModelTest {
 
     @Test
     fun `active transport defaults to selected device type when no explicit preference exists`() {
-        harness.currentDeviceAddressFlow.value = "t192.168.1.50"
+        harness.radioInterfaceService.setDeviceAddress("t192.168.1.50")
 
         assertEquals(DeviceType.TCP, viewModel.activeTransport.value)
     }
 
     @Test
     fun `explicit active transport preference wins over selected device type`() {
-        harness.currentDeviceAddressFlow.value = "s/dev/bus/usb/001/002"
+        harness.radioInterfaceService.setDeviceAddress("s/dev/bus/usb/001/002")
 
         viewModel.selectTransport(DeviceType.BLE)
 
@@ -496,7 +496,7 @@ class ScannerViewModelTest {
 
     @Test
     fun `a restored BLE address does not select the BLE pane on hardware without Bluetooth`() {
-        harness.currentDeviceAddressFlow.value = "xAA:BB:CC:DD:EE:FF"
+        harness.radioInterfaceService.setDeviceAddress("xAA:BB:CC:DD:EE:FF")
         val noBluetooth = harness.buildBase(bluetoothSupported = false)
         try {
             assertEquals(DeviceType.TCP, noBluetooth.activeTransport.value)
@@ -507,13 +507,13 @@ class ScannerViewModelTest {
 
     @Test
     fun `a restored BLE address reads as no device on hardware without Bluetooth`() = runTest {
-        harness.currentDeviceAddressFlow.value = "xAA:BB:CC:DD:EE:FF"
+        harness.radioInterfaceService.setDeviceAddress("xAA:BB:CC:DD:EE:FF")
         val noBluetooth = harness.buildBase(bluetoothSupported = false)
         try {
             assertEquals(null, noBluetooth.selectedAddressFlow.value)
             noBluetooth.selectedNotNullFlow.test { assertEquals(NO_DEVICE_SELECTED, awaitItem()) }
 
-            harness.currentDeviceAddressFlow.value = "t10.0.0.2"
+            harness.radioInterfaceService.setDeviceAddress("t10.0.0.2")
             assertEquals("t10.0.0.2", noBluetooth.selectedAddressFlow.value)
         } finally {
             harness.clearViewModel(noBluetooth)
@@ -522,7 +522,7 @@ class ScannerViewModelTest {
 
     @Test
     fun `a BLE address stays selected when Bluetooth is present`() = runTest {
-        harness.currentDeviceAddressFlow.value = "xAA:BB:CC:DD:EE:FF"
+        harness.radioInterfaceService.setDeviceAddress("xAA:BB:CC:DD:EE:FF")
         val withBluetooth = harness.buildBase()
         try {
             withBluetooth.selectedNotNullFlow.test { assertEquals("xAA:BB:CC:DD:EE:FF", awaitItem()) }
@@ -544,7 +544,7 @@ class ScannerViewModelTest {
 
     @Test
     fun `a restored serial address does not select the USB pane on hardware without USB host`() {
-        harness.currentDeviceAddressFlow.value = "s/dev/bus/usb/001/002"
+        harness.radioInterfaceService.setDeviceAddress("s/dev/bus/usb/001/002")
         val noUsb = harness.buildBase(usbSupported = false)
         try {
             assertEquals(DeviceType.TCP, noUsb.activeTransport.value)
@@ -555,7 +555,7 @@ class ScannerViewModelTest {
 
     @Test
     fun `a restored serial address reads as no device and lets Network auto-scan run without USB host`() {
-        harness.currentDeviceAddressFlow.value = "s/dev/bus/usb/001/002"
+        harness.radioInterfaceService.setDeviceAddress("s/dev/bus/usb/001/002")
         val noUsb = harness.buildBase(usbSupported = false)
         try {
             assertEquals(null, noUsb.selectedAddressFlow.value)
@@ -569,7 +569,7 @@ class ScannerViewModelTest {
 
     @Test
     fun `the Demo Mode address stays selected without USB host`() {
-        harness.currentDeviceAddressFlow.value = "m"
+        harness.radioInterfaceService.setDeviceAddress("m")
         val noUsb = harness.buildBase(usbSupported = false)
         try {
             assertEquals("m", noUsb.selectedAddressFlow.value)
@@ -716,7 +716,7 @@ class ScannerViewModelTest {
         replayAvailable: Boolean,
     ): List<Pair<Boolean, Boolean>> {
         harness.mockTransportEnabled.value = mockTransport
-        every { harness.radioInterfaceService.isReplayTransportAvailable } returns replayAvailable
+        harness.radioInterfaceService.isReplayTransportAvailable = replayAvailable
         harness.discoveryRequests.clear()
         val subject = harness.buildBase()
         try {
@@ -792,7 +792,7 @@ class ScannerViewModelTest {
 
             // The device is bonded and selected (e.g. auto-reconnect on launch); while connected it stops
             // advertising, so a scan never sees it — but it must stay visible so the user can disconnect.
-            harness.currentDeviceAddressFlow.value = bondedDevice.fullAddress
+            harness.radioInterfaceService.setDeviceAddress(bondedDevice.fullAddress)
             baseDevicesFlow.value = DiscoveredDevices(bleDevices = listOf(bondedDevice))
 
             val items = awaitItem()
@@ -959,7 +959,7 @@ class ScannerViewModelTest {
 
     @Test
     fun `startBleAutoScan skips when device already selected`() = runTest {
-        harness.currentDeviceAddressFlow.value = "x01:02:03:04:05:06"
+        harness.radioInterfaceService.setDeviceAddress("x01:02:03:04:05:06")
 
         viewModel.startBleAutoScan()
 
@@ -968,7 +968,7 @@ class ScannerViewModelTest {
 
     @Test
     fun `startBleAutoScan starts when no device selected`() = runTest {
-        harness.currentDeviceAddressFlow.value = null
+        harness.radioInterfaceService.setDeviceAddress(null)
 
         viewModel.startBleAutoScan()
 
@@ -1170,7 +1170,7 @@ class ScannerViewModelTest {
 
     @Test
     fun `without TCP a saved TCP address reads as no device`() {
-        harness.currentDeviceAddressFlow.value = "t192.168.1.50"
+        harness.radioInterfaceService.setDeviceAddress("t192.168.1.50")
         val noNetwork = harness.buildBase(networkSupported = false)
         try {
             assertNull(noNetwork.selectedAddressFlow.value)

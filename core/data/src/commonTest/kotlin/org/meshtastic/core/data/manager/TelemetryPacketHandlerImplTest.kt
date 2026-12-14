@@ -24,7 +24,6 @@ import dev.mokkery.matcher.any
 import dev.mokkery.mock
 import dev.mokkery.verify
 import dev.mokkery.verify.VerifyMode
-import dev.mokkery.verifySuspend
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -36,10 +35,11 @@ import org.meshtastic.core.model.DataPacket
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.NodeAddress
 import org.meshtastic.core.repository.MeshConnectionManager
-import org.meshtastic.core.repository.MeshNotificationManager
 import org.meshtastic.core.repository.NodeManager
-import org.meshtastic.core.repository.RadioInterfaceService
 import org.meshtastic.core.repository.RadioSessionContext
+import org.meshtastic.core.testing.FakeMeshNotificationManager
+import org.meshtastic.core.testing.FakeMeshNotificationManager.LowBatteryPost
+import org.meshtastic.core.testing.FakeRadioInterfaceService
 import org.meshtastic.proto.Data
 import org.meshtastic.proto.DeviceMetrics
 import org.meshtastic.proto.EnvironmentMetrics
@@ -52,14 +52,15 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class TelemetryPacketHandlerImplTest {
 
     private val nodeManager = mock<NodeManager>(MockMode.autofill)
     private val connectionManager = mock<MeshConnectionManager>(MockMode.autofill)
-    private val serviceNotifications = mock<MeshNotificationManager>(MockMode.autofill)
-    private val radioInterfaceService = mock<RadioInterfaceService>(MockMode.autofill)
+    private val serviceNotifications = FakeMeshNotificationManager()
+    private val radioInterfaceService = FakeRadioInterfaceService()
 
     private val testDispatcher = StandardTestDispatcher()
     private val testScope = TestScope(testDispatcher)
@@ -74,7 +75,7 @@ class TelemetryPacketHandlerImplTest {
     fun setUp() {
         every { nodeManager.nodeDBbyNodeNum } returns
             mapOf(myNodeNum to Node(num = myNodeNum), remoteNodeNum to Node(num = remoteNodeNum))
-        every { radioInterfaceService.sessionScope(radioSession) } returns testScope.backgroundScope
+        radioInterfaceService.sessionScopeResolver = { if (it == radioSession) testScope.backgroundScope else null }
         handler =
             TelemetryPacketHandlerImpl(
                 nodeManager = nodeManager,
@@ -326,8 +327,8 @@ class TelemetryPacketHandlerImplTest {
         handler.handleTelemetry(packet, dataPacket, myNodeNum, radioSession)
         advanceUntilIdle()
 
-        verifySuspend(VerifyMode.not) { serviceNotifications.notifyLowBattery(any(), any()) }
-        verify { serviceNotifications.cancelLowBatteryNotification(myNodeNum) }
+        assertTrue(serviceNotifications.lowBatteryPosts.isEmpty())
+        assertTrue(myNodeNum in serviceNotifications.lowBatteryCancelled)
     }
 
     @Test
@@ -341,7 +342,7 @@ class TelemetryPacketHandlerImplTest {
         advanceUntilIdle()
 
         val reported = Node(num = myNodeNum, deviceMetrics = checkNotNull(lowBatteryTelemetry().device_metrics))
-        verifySuspend { serviceNotifications.notifyLowBattery(reported, isRemote = false) }
+        assertTrue(LowBatteryPost(reported, isRemote = false) in serviceNotifications.lowBatteryPosts)
     }
 
     @Test
@@ -356,7 +357,7 @@ class TelemetryPacketHandlerImplTest {
             advanceUntilIdle()
         }
 
-        verifySuspend(VerifyMode.exactly(2)) { serviceNotifications.notifyLowBattery(any(), any()) }
+        assertEquals(2, serviceNotifications.lowBatteryPosts.size)
     }
 
     @Test
@@ -377,8 +378,8 @@ class TelemetryPacketHandlerImplTest {
         )
         advanceUntilIdle()
 
-        verifySuspend(VerifyMode.not) { serviceNotifications.notifyLowBattery(any(), any()) }
-        verify { serviceNotifications.cancelLowBatteryNotification(myNodeNum) }
+        assertTrue(serviceNotifications.lowBatteryPosts.isEmpty())
+        assertTrue(myNodeNum in serviceNotifications.lowBatteryCancelled)
     }
 
     @Test
@@ -394,8 +395,8 @@ class TelemetryPacketHandlerImplTest {
         )
         advanceUntilIdle()
 
-        verifySuspend(VerifyMode.not) { serviceNotifications.notifyLowBattery(any(), any()) }
-        verify(VerifyMode.not) { serviceNotifications.cancelLowBatteryNotification(any()) }
+        assertTrue(serviceNotifications.lowBatteryPosts.isEmpty())
+        assertTrue(serviceNotifications.lowBatteryCancelled.isEmpty())
     }
 
     @Test
@@ -416,8 +417,8 @@ class TelemetryPacketHandlerImplTest {
         )
         advanceUntilIdle()
 
-        verifySuspend(VerifyMode.not) { serviceNotifications.notifyLowBattery(any(), any()) }
-        verify(VerifyMode.not) { serviceNotifications.cancelLowBatteryNotification(any()) }
+        assertTrue(serviceNotifications.lowBatteryPosts.isEmpty())
+        assertTrue(serviceNotifications.lowBatteryCancelled.isEmpty())
     }
 
     @Test
@@ -435,7 +436,7 @@ class TelemetryPacketHandlerImplTest {
         advanceUntilIdle()
 
         val reported = favorite.copy(deviceMetrics = checkNotNull(lowBatteryTelemetry().device_metrics))
-        verifySuspend { serviceNotifications.notifyLowBattery(reported, isRemote = true) }
+        assertTrue(LowBatteryPost(reported, isRemote = true) in serviceNotifications.lowBatteryPosts)
     }
 
     private fun lowBatteryTelemetry() = Telemetry.Builder()

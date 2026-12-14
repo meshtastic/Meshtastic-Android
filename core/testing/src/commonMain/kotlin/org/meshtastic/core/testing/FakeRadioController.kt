@@ -173,6 +173,29 @@ class FakeRadioController :
     /** Failure thrown by [sendSharedContact], when set. */
     var sendSharedContactFailure: Exception? = null
 
+    /** One node-addressed request as it reached the controller; [detail] carries the position or telemetry type. */
+    data class NodeRequestCall(val kind: String, val destNum: Int, val detail: Any? = null)
+
+    /** Every node-addressed request: metadata, position, user info, traceroute, telemetry, neighbor info. */
+    val nodeRequests = mutableListOf<NodeRequestCall>()
+
+    /** Answers every node request after it is recorded; may suspend or throw to script a failure. */
+    var onNodeRequest: suspend (NodeRequestCall) -> NodeRequest = { NodeRequest.NONE }
+
+    /** One [sendReaction] call. */
+    data class ReactionSend(val emoji: String, val replyId: Int, val contactKey: String)
+
+    val reactions = mutableListOf<ReactionSend>()
+
+    /** Failure thrown by [sendReaction], when set. */
+    var sendReactionFailure: Exception? = null
+
+    /** Node numbers passed to [removeByNodenum], in order. */
+    val removedNodeNums = mutableListOf<Int>()
+
+    /** Failure thrown by [removeByNodenum], when set. */
+    var removeByNodenumFailure: Exception? = null
+
     /** Destinations of [requestNeighborInfo] calls, in order. */
     val neighborInfoRequests = mutableListOf<Int>()
 
@@ -235,6 +258,12 @@ class FakeRadioController :
             setFavoriteFailure = null
             sendSharedContactFailure = null
             neighborInfoRequests.clear()
+            nodeRequests.clear()
+            onNodeRequest = { NodeRequest.NONE }
+            reactions.clear()
+            sendReactionFailure = null
+            removedNodeNums.clear()
+            removeByNodenumFailure = null
             failChannelWriteAfter = null
             lastSetDeviceAddress = null
             lastSetOwnerUser = null
@@ -274,11 +303,20 @@ class FakeRadioController :
 
     override suspend fun toggleMuted(nodeNum: Int) {}
 
-    override suspend fun sendReaction(emoji: String, replyId: Int, contactKey: String) {}
+    override suspend fun sendReaction(emoji: String, replyId: Int, contactKey: String) {
+        reactions += ReactionSend(emoji, replyId, contactKey)
+        sendReactionFailure?.let { throw it }
+    }
 
     override suspend fun importContact(contact: org.meshtastic.proto.SharedContact) {}
 
-    override suspend fun refreshMetadata(destNum: Int): NodeRequest = NodeRequest.NONE
+    override suspend fun refreshMetadata(destNum: Int): NodeRequest = nodeRequest("refreshMetadata", destNum)
+
+    private fun recordNodeRequest(kind: String, destNum: Int, detail: Any? = null): NodeRequestCall =
+        NodeRequestCall(kind, destNum, detail).also { nodeRequests += it }
+
+    private suspend fun nodeRequest(kind: String, destNum: Int, detail: Any? = null): NodeRequest =
+        onNodeRequest(recordNodeRequest(kind, destNum, detail))
 
     override fun newRemoteShellSessionId(): Int? = null
 
@@ -487,20 +525,26 @@ class FakeRadioController :
 
     override suspend fun nodedbReset(destNum: Int, preserveFavorites: Boolean): AdminResult<Unit> = writeResult
 
-    override suspend fun removeByNodenum(nodeNum: Int) {}
+    override suspend fun removeByNodenum(nodeNum: Int) {
+        removedNodeNums += nodeNum
+        removeByNodenumFailure?.let { throw it }
+    }
 
-    override suspend fun requestPosition(destNum: Int, currentPosition: Position): NodeRequest = NodeRequest.NONE
+    override suspend fun requestPosition(destNum: Int, currentPosition: Position): NodeRequest =
+        nodeRequest("requestPosition", destNum, currentPosition)
 
-    override suspend fun requestUserInfo(destNum: Int): NodeRequest = NodeRequest.NONE
+    override suspend fun requestUserInfo(destNum: Int): NodeRequest = nodeRequest("requestUserInfo", destNum)
 
-    override suspend fun requestTraceroute(destNum: Int): NodeRequest = NodeRequest.NONE
+    override suspend fun requestTraceroute(destNum: Int): NodeRequest = nodeRequest("requestTraceroute", destNum)
 
-    override suspend fun requestTelemetry(destNum: Int, type: TelemetryType): NodeRequest = NodeRequest.NONE
+    override suspend fun requestTelemetry(destNum: Int, type: TelemetryType): NodeRequest =
+        nodeRequest("requestTelemetry", destNum, type)
 
     override suspend fun requestNeighborInfo(destNum: Int): NodeRequest {
         neighborInfoRequests += destNum
+        val call = recordNodeRequest("requestNeighborInfo", destNum)
         requestNeighborInfoFailure?.let { throw it }
-        return NodeRequest.NONE
+        return onNodeRequest(call)
     }
 
     private fun Throwable.containsCauseIdentity(expected: Throwable): Boolean {

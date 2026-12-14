@@ -20,11 +20,52 @@ import org.meshtastic.core.repository.LockdownCoordinator
 import org.meshtastic.proto.LockdownStatus
 
 class FakeLockdownCoordinator : LockdownCoordinator {
-    override fun onConnect() = Unit
+    /** One [submitPassphrase] call. */
+    data class PassphraseSubmission(
+        val passphrase: String,
+        val boots: Int,
+        val hours: Int,
+        val maxSessionSeconds: Int,
+        val disable: Boolean,
+    )
 
-    override fun onDisconnect() = Unit
+    var connectCount = 0
+        private set
 
-    override fun handleLockdownStatus(status: LockdownStatus) = Unit
+    var disconnectCount = 0
+        private set
+
+    var lockNowCount = 0
+        private set
+
+    val statuses = mutableListOf<LockdownStatus>()
+    val passphraseSubmissions = mutableListOf<PassphraseSubmission>()
+
+    /** What [submitPassphrase] answers. */
+    var submitPassphraseResult = true
+
+    /** What [lockNow] answers. */
+    var lockNowResult = true
+
+    /** Runs inside every [onConnect], so a test can log it against other collaborators' calls. */
+    var onConnectHook: () -> Unit = {}
+
+    /** Runs inside every [onDisconnect]. */
+    var onDisconnectHook: () -> Unit = {}
+
+    override fun onConnect() {
+        connectCount++
+        onConnectHook()
+    }
+
+    override fun onDisconnect() {
+        disconnectCount++
+        onDisconnectHook()
+    }
+
+    override fun handleLockdownStatus(status: LockdownStatus) {
+        statuses += status
+    }
 
     override fun submitPassphrase(
         passphrase: String,
@@ -32,7 +73,13 @@ class FakeLockdownCoordinator : LockdownCoordinator {
         hours: Int,
         maxSessionSeconds: Int,
         disable: Boolean,
-    ): Boolean = true
+    ): Boolean {
+        passphraseSubmissions += PassphraseSubmission(passphrase, boots, hours, maxSessionSeconds, disable)
+        return submitPassphraseResult
+    }
 
-    override fun lockNow(): Boolean = true
+    override fun lockNow(): Boolean {
+        lockNowCount++
+        return lockNowResult
+    }
 }

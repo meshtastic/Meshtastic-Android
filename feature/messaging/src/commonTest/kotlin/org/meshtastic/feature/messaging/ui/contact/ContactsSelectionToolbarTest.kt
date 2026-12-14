@@ -47,8 +47,8 @@ import org.meshtastic.core.model.ContactKey
 import org.meshtastic.core.model.ContactSettings
 import org.meshtastic.core.repository.ConnectionStateProvider
 import org.meshtastic.core.repository.PacketRepository
-import org.meshtastic.core.repository.RadioConfigRepository
 import org.meshtastic.core.testing.FakeNodeRepository
+import org.meshtastic.core.testing.FakeRadioConfigRepository
 import org.meshtastic.core.testing.TestDataFactory
 import org.meshtastic.core.ui.util.SnackbarManager
 import org.meshtastic.proto.ChannelSet
@@ -69,7 +69,7 @@ class ContactsSelectionToolbarTest {
     private val channelKey = ContactKey.broadcast(0).value
     private val nodeRepository = FakeNodeRepository()
     private val packetRepository: PacketRepository = mock(MockMode.autofill)
-    private val radioConfigRepository: RadioConfigRepository = mock(MockMode.autofill)
+    private val radioConfigRepository = FakeRadioConfigRepository()
     private val connectionStateProvider: ConnectionStateProvider = mock(MockMode.autofill)
     private val pinWrites = MutableStateFlow(emptyList<Boolean>())
 
@@ -80,10 +80,9 @@ class ContactsSelectionToolbarTest {
         every { connectionStateProvider.connectionState } returns MutableStateFlow(ConnectionState.Disconnected)
         every { packetRepository.getUnreadCountTotal() } returns MutableStateFlow(0)
         every { packetRepository.getContacts() } returns MutableStateFlow(emptyMap())
-        every { radioConfigRepository.channelSetFlow } returns
-            MutableStateFlow(
-                ChannelSet.Builder().settings(listOf(ChannelSettings.Builder().name(CHANNEL_NAME).build())).build(),
-            )
+        radioConfigRepository.setChannelSet(
+            ChannelSet.Builder().settings(listOf(ChannelSettings.Builder().name(CHANNEL_NAME).build())).build(),
+        )
         everySuspend { packetRepository.setPinned(any(), true) } calls { pinWrites.update { it + true } }
         everySuspend { packetRepository.setPinned(any(), false) } calls { pinWrites.update { it + false } }
     }
