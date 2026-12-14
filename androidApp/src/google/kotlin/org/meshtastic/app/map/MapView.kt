@@ -122,13 +122,6 @@ import com.google.maps.android.data.renderer.UrlIconProvider
 import com.google.maps.android.data.renderer.mapper.toLayer
 import com.google.maps.android.data.renderer.mapview.MapViewRenderer
 import com.google.maps.android.data.renderer.model.DataLayer
-import com.google.maps.android.data.renderer.model.Feature
-import com.google.maps.android.data.renderer.model.Geometry
-import com.google.maps.android.data.renderer.model.LineStyle
-import com.google.maps.android.data.renderer.model.MultiGeometry
-import com.google.maps.android.data.renderer.model.PointGeometry
-import com.google.maps.android.data.renderer.model.PointStyle
-import com.google.maps.android.data.renderer.model.PolygonStyle
 import com.google.maps.android.heatmaps.Gradient
 import com.google.maps.android.heatmaps.HeatmapTileProvider
 import dev.zacsweers.metrox.viewmodel.assistedMetroViewModel
@@ -237,9 +230,7 @@ import org.meshtastic.feature.map.component.SitePlannerLaunch
 import org.meshtastic.feature.map.component.WaypointInfoDialog
 import org.meshtastic.feature.map.component.mapFilterActions
 import org.meshtastic.feature.map.component.toSitePlannerParams
-import org.meshtastic.feature.map.geojson.sanitizeImportedIconUrl
 import org.meshtastic.feature.map.includes
-import org.meshtastic.feature.map.kml.ICON_URL_PROPERTY
 import org.meshtastic.feature.map.kml.KmlGroundOverlay
 import org.meshtastic.feature.map.layers.LayerType
 import org.meshtastic.feature.map.layers.MapLayerItem
@@ -274,9 +265,7 @@ import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.roundToInt
-import android.graphics.Color as AndroidColor
 import com.google.android.gms.maps.GoogleMap as GmsGoogleMap
-import com.google.maps.android.data.renderer.model.Polygon as ModelPolygon
 
 // region --- Map Mode ---
 
@@ -351,11 +340,6 @@ private suspend fun CameraPositionState.animateOrLog(what: String, build: () -> 
 private val GEOFENCE_OVERLAY_COLOR = Color(0xFFFF9800)
 private const val GEOFENCE_FILL_ALPHA = 0.12f
 private const val GEOFENCE_STROKE_WIDTH = 2f
-
-// simplestyle-spec fallbacks for imported GeoJSON overlays that omit these keys; tune here.
-// 0.35 lets stacked contour bands read as a gradient.
-private const val DEFAULT_GEOJSON_FILL_OPACITY = 0.35f
-private const val DEFAULT_GEOJSON_STROKE_WIDTH = 2f
 
 // Minimum lat/lon delta (~11 m) between the two box-authoring corner taps; below this the box would be degenerate
 // (zero-area) so the second tap is ignored.
@@ -2029,134 +2013,6 @@ private fun RenderedMapLayer.safeHide() {
         Logger.withTag("MapView").e(e) { "Error removing map layer" }
     }
 }
-
-/**
- * Apply simplestyle-spec (https://github.com/mapbox/simplestyle-spec) properties to a parsed GeoJSON layer.
- *
- * The maps-utils GeoJSON mapper reads `fill`/`stroke`/`stroke-width`/`fill-opacity`/`stroke-opacity` itself, but
- * attaches no style at all to a feature carrying none of those keys — which is every Meshtastic Site Planner coverage
- * export that predates them, and leaves the opacity slider nothing to fade. So each feature's style is resolved here,
- * adding what the mapper does not cover: the legacy `color` fallback, `rgb()`/`rgba()` colors, `stroke-opacity` on
- * lines, a default fill opacity so stacked contour bands read as a gradient, and the imported `icon-url` it has no
- * marker styling for. Geometry is classified the way the mapper classifies it, except that a point without an
- * `icon-url` is left alone — the mapper styles no point at all, and there is nothing of ours to add.
- */
-internal fun DataLayer.applySimpleStyleSpec(): DataLayer = copy(features = features.map { it.applySimpleStyleSpec() })
-
-internal fun Feature.applySimpleStyleSpec(): Feature {
-    val fill = cssColor("fill") ?: cssColor("color")
-    val fillOpacity = stringProperty("fill-opacity")?.toFloatOrNull()
-    val strokeOpacity = stringProperty("stroke-opacity")?.toFloatOrNull()
-    val stroke =
-        (cssColor("stroke") ?: cssColor("color"))?.let {
-            if (strokeOpacity != null) it.withAlpha(strokeOpacity) else it
-        }
-    val strokeWidth = stringProperty("stroke-width")?.toFloatOrNull() ?: DEFAULT_GEOJSON_STROKE_WIDTH
-    return when {
-        // A KML icon reaches us as the `icon-url` the converter writes; the mapper reads no icon property at all, and
-        // sorts a MultiPoint into the line branch below, so without this the map loses the icons it has always drawn.
-        geometry.isPointLike() ->
-            stringProperty(ICON_URL_PROPERTY)?.let(::sanitizeImportedIconUrl)?.let {
-                copy(style = PointStyle(iconUrl = it))
-            } ?: this
-
-        geometry.isPolygonal() ->
-            copy(
-                style =
-                PolygonStyle(
-                    fillColor = fill?.resolveFillAlpha(fillOpacity) ?: AndroidColor.TRANSPARENT,
-                    strokeColor = stroke ?: AndroidColor.BLACK,
-                    strokeWidth = strokeWidth,
-                ),
-            )
-
-        else -> copy(style = LineStyle(color = stroke ?: AndroidColor.BLACK, width = strokeWidth))
-    }
-}
-
-/**
- * The same layer with every feature's alpha scaled by [opacity].
- *
- * maps-utils draws an imported layer as ordinary map objects — polygons, polylines, markers — so unlike a tile overlay
- * there is nothing layer-wide to fade. Scaling rather than replacing the alpha keeps an import's own relative
- * transparency: a coverage export whose contour bands are already translucent stays a gradient as the layer fades.
- *
- * Points included: [PointStyle] carries an ARGB colour the renderer turns into marker alpha, so a point-only layer
- * would otherwise stay fully visible at 0%.
- */
-internal fun DataLayer.scaledByOpacity(opacity: Float): DataLayer =
-    if (opacity >= 1f) this else copy(features = features.map { it.scaledByOpacity(opacity) })
-
-private fun Feature.scaledByOpacity(opacity: Float): Feature = when (val featureStyle = style) {
-    is PolygonStyle ->
-        copy(
-            style =
-            featureStyle.copy(
-                fillColor = featureStyle.fillColor.scaleAlpha(opacity),
-                strokeColor = featureStyle.strokeColor.scaleAlpha(opacity),
-            ),
-        )
-
-    is LineStyle -> copy(style = featureStyle.copy(color = featureStyle.color.scaleAlpha(opacity)))
-
-    is PointStyle -> copy(style = featureStyle.copy(color = featureStyle.color.scaleAlpha(opacity)))
-
-    else -> this
-}
-
-private fun Int.scaleAlpha(opacity: Float): Int = AndroidColor.argb(
-    (AndroidColor.alpha(this) * opacity.coerceIn(0f, 1f)).roundToInt(),
-    AndroidColor.red(this),
-    AndroidColor.green(this),
-    AndroidColor.blue(this),
-)
-
-/** Point or MultiPoint (a multi-geometry whose members are all points). */
-private fun Geometry.isPointLike(): Boolean = this is PointGeometry ||
-    (this is MultiGeometry && geometries.isNotEmpty() && geometries.all { it is PointGeometry })
-
-/** Polygon or MultiPolygon — recursive, so a nested collection is classified the way the mapper classifies it. */
-private fun Geometry.isPolygonal(): Boolean =
-    this is ModelPolygon || (this is MultiGeometry && geometries.isNotEmpty() && geometries.all { it.isPolygonal() })
-
-private fun Feature.stringProperty(key: String): String? = properties[key] as? String
-
-private fun Feature.cssColor(key: String): Int? = stringProperty(key)?.let { parseCssColor(it) }
-
-/**
- * Resolve a polygon fill's alpha: `fill-opacity` wins when present; otherwise keep any alpha the color already carries
- * (`rgba()`/`#AARRGGBB`), falling back to [DEFAULT_GEOJSON_FILL_OPACITY] for opaque fills.
- */
-private fun Int.resolveFillAlpha(fillOpacity: Float?): Int = when {
-    fillOpacity != null -> withAlpha(fillOpacity)
-    AndroidColor.alpha(this) < 255 -> this
-    else -> withAlpha(DEFAULT_GEOJSON_FILL_OPACITY)
-}
-
-/** Parse a hex (`#RRGGBB`/`#AARRGGBB`), `rgb()/rgba()`, or named color to an ARGB int; null if invalid. */
-private fun parseCssColor(raw: String): Int? {
-    val value = raw.trim()
-    return try {
-        if (value.startsWith("rgb", ignoreCase = true)) {
-            val parts = value.substringAfter('(').substringBefore(')').split(',').map { it.trim() }
-            if (parts.size < 3) return null
-            val alpha = if (parts.size >= 4) (parts[3].toFloat() * 255f).roundToInt() else 255
-            AndroidColor.argb(alpha, parts[0].toInt(), parts[1].toInt(), parts[2].toInt())
-        } else {
-            AndroidColor.parseColor(value) // #hex or named color
-        }
-    } catch (e: IllegalArgumentException) {
-        Logger.withTag("MapView").w(e) { "Unparseable GeoJSON color: $raw" }
-        null
-    }
-}
-
-private fun Int.withAlpha(opacity: Float): Int = AndroidColor.argb(
-    (opacity.coerceIn(0f, 1f) * 255f).roundToInt(),
-    AndroidColor.red(this),
-    AndroidColor.green(this),
-    AndroidColor.blue(this),
-)
 
 // endregion
 

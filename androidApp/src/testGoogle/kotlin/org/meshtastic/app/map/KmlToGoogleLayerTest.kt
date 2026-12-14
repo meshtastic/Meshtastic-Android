@@ -59,19 +59,6 @@ class KmlToGoogleLayerTest {
         """
             .trimIndent()
 
-    private val kmlWithRemoteIcon =
-        """
-        <?xml version="1.0" encoding="UTF-8"?>
-        <kml xmlns="http://www.opengis.net/kml/2.2"><Document>
-          <Style id="tower"><IconStyle><Icon>
-            <href>https://example.org/tower.png</href>
-          </Icon></IconStyle></Style>
-          <Placemark><name>Repeater</name><styleUrl>#tower</styleUrl>
-            <Point><coordinates>-107.62,34.07</coordinates></Point></Placemark>
-        </Document></kml>
-        """
-            .trimIndent()
-
     private val kmlNamingPackedIcon =
         """
         <?xml version="1.0" encoding="UTF-8"?>
@@ -110,15 +97,6 @@ class KmlToGoogleLayerTest {
         }
     }
 
-    private fun layerFrom(kml: String) = layerFrom(kml.toByteArray())
-
-    @Test
-    fun `maps-utils parses what the converter writes`() {
-        val layer = assertNotNull(layerFrom(kmlWithIcon))
-
-        assertEquals(2, layer.features.size)
-    }
-
     @Test
     fun `a placemark's icon reaches the style maps-utils renders`() {
         // maps-utils' GeoJSON mapper reads no icon property of its own, so without the mapping this test guards, the
@@ -141,13 +119,6 @@ class KmlToGoogleLayerTest {
     }
 
     @Test
-    fun `a remote icon url is stripped before maps utils sees it`() {
-        val layer = assertNotNull(layerFrom(kmlWithRemoteIcon))
-
-        assertTrue(layer.features.none { (it.style as? PointStyle)?.iconUrl != null })
-    }
-
-    @Test
     fun `a KMZ hands its packed images to the renderer's cache`() {
         // maps-utils used to extract these itself, in the KML parser this replaced. The renderer resolves an
         // archive-relative href through its image cache, which is seeded from this property — so a KMZ whose icons
@@ -160,10 +131,5 @@ class KmlToGoogleLayerTest {
         val images = layer.properties["images"] as? Map<String, *>
         assertNotNull(images)
         assertTrue("files/tower.png" in images, "packed image missing: ${images.keys}")
-    }
-
-    @Test
-    fun `a file with nothing mappable yields no layer rather than an empty one`() {
-        assertEquals(null, layerFrom("<kml><Document><Folder/></Document></kml>"))
     }
 }

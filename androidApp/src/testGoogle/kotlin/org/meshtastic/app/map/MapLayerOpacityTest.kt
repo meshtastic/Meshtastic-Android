@@ -21,18 +21,14 @@ import com.google.maps.android.data.renderer.mapper.toLayer
 import com.google.maps.android.data.renderer.model.LineStyle
 import com.google.maps.android.data.renderer.model.PointStyle
 import com.google.maps.android.data.renderer.model.PolygonStyle
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
-import android.graphics.Color as AndroidColor
 
 /**
  * The Google map fades an imported layer by scaling the alpha its features already carry, because maps-utils draws
  * plain map objects rather than styled tiles — there is no layer-wide opacity to set.
  */
-@RunWith(RobolectricTestRunner::class)
 class MapLayerOpacityTest {
 
     private fun layerFrom(geoJson: String) =
@@ -67,8 +63,8 @@ class MapLayerOpacityTest {
 
         val style = assertNotNull(faded.features.single().style as? PolygonStyle)
         // fill-opacity 0.8 → 204, halved.
-        assertEquals(102, AndroidColor.alpha(style.fillColor))
-        assertEquals(128, AndroidColor.alpha(style.strokeColor))
+        assertEquals(102, ArgbColor.alpha(style.fillColor))
+        assertEquals(128, ArgbColor.alpha(style.strokeColor))
     }
 
     @Test
@@ -76,7 +72,7 @@ class MapLayerOpacityTest {
         val faded = layerFrom(line).scaledByOpacity(0.25f)
 
         val style = assertNotNull(faded.features.single().style as? LineStyle)
-        assertEquals(64, AndroidColor.alpha(style.color))
+        assertEquals(64, ArgbColor.alpha(style.color))
     }
 
     @Test
@@ -94,7 +90,7 @@ class MapLayerOpacityTest {
         val faded = layerFrom(point).scaledByOpacity(0.5f)
 
         val style = assertNotNull(faded.features.single().style as? PointStyle)
-        assertEquals(128, AndroidColor.alpha(style.color))
+        assertEquals(128, ArgbColor.alpha(style.color))
     }
 
     @Test
@@ -102,8 +98,8 @@ class MapLayerOpacityTest {
         val faded = layerFrom(line).scaledByOpacity(0.5f)
 
         val style = assertNotNull(faded.features.single().style as? LineStyle)
-        assertEquals(0, AndroidColor.red(style.color))
-        assertEquals(255, AndroidColor.green(style.color))
-        assertEquals(0, AndroidColor.blue(style.color))
+        assertEquals(0, ArgbColor.red(style.color))
+        assertEquals(255, ArgbColor.green(style.color))
+        assertEquals(0, ArgbColor.blue(style.color))
     }
 }
