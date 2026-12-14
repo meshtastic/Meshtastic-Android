@@ -16,11 +16,6 @@
  */
 package org.meshtastic.core.data.manager
 
-import dev.mokkery.MockMode
-import dev.mokkery.answering.calls
-import dev.mokkery.every
-import dev.mokkery.matcher.any
-import dev.mokkery.mock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
@@ -38,9 +33,12 @@ import org.meshtastic.core.model.MeshLog
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.repository.MeshDataHandler
 import org.meshtastic.core.repository.RadioSessionContext
+import org.meshtastic.core.testing.FakeMeshDataHandler
 import org.meshtastic.core.testing.FakeMeshLogRepository
+import org.meshtastic.core.testing.FakeMeshNotificationManager
 import org.meshtastic.core.testing.FakeNodeRepository
 import org.meshtastic.core.testing.FakeNotificationPrefs
+import org.meshtastic.core.testing.FakePlatformAnalytics
 import org.meshtastic.core.testing.FakeRadioConfigRepository
 import org.meshtastic.core.testing.FakeRadioInterfaceService
 import org.meshtastic.proto.AdminMessage
@@ -83,7 +81,7 @@ import org.meshtastic.sdk.RadioTransport as SdkRadioTransport
 
 class RadioSessionProjectionTest {
 
-    private class Harness(scope: CoroutineScope, dataHandler: MeshDataHandler = mock(MockMode.autofill)) {
+    private class Harness(scope: CoroutineScope, dataHandler: MeshDataHandler = FakeMeshDataHandler()) {
         val radio =
             FakeRadioInterfaceService(scope).apply {
                 setDeviceAddress("tcp:projection")
@@ -94,7 +92,7 @@ class RadioSessionProjectionTest {
         val logs = FakeMeshLogRepository()
         val radioConfig = FakeRadioConfigRepository()
         val nodeManager =
-            NodeManagerImpl(nodeRepository, mock(MockMode.autofill), radio, scope.asServiceScope()).apply {
+            NodeManagerImpl(nodeRepository, FakeMeshNotificationManager(), radio, scope.asServiceScope()).apply {
                 setMyNodeNum(LOCAL)
                 setNodeDbReady(true)
                 setAllowNodeDbWrites(true)
@@ -104,7 +102,7 @@ class RadioSessionProjectionTest {
                 nodeManager = nodeManager,
                 nodeRepository = nodeRepository,
                 radioConfigRepository = radioConfig,
-                analytics = mock(MockMode.autofill),
+                analytics = FakePlatformAnalytics(),
                 notificationPrefs = FakeNotificationPrefs(),
                 radioInterfaceService = radio,
             )
@@ -230,11 +228,8 @@ class RadioSessionProjectionTest {
         }
         .build()
 
-    private fun capturingDataHandler(handled: MutableList<MeshPacket>) = mock<MeshDataHandler>(MockMode.autofill).also {
-        every { it.handleReceivedData(any(), any(), any(), any(), any()) } calls
-            { args ->
-                handled += args.arg<MeshPacket>(0)
-            }
+    private fun capturingDataHandler(handled: MutableList<MeshPacket>) = FakeMeshDataHandler().also {
+        it.onReceivedData = { call -> handled += call.packet }
     }
 
     @Test
@@ -310,13 +305,12 @@ class RadioSessionProjectionTest {
 
     @Test
     fun `a malformed waypoint from the mesh drops only that packet`() = runTest {
-        val dataHandler = mock<MeshDataHandler>(MockMode.autofill)
+        val dataHandler = FakeMeshDataHandler()
         // MeshDataHandlerImpl decodes a WAYPOINT_APP payload with Waypoint.ADAPTER.decode, which throws on bad bytes.
-        every { dataHandler.handleReceivedData(any(), any(), any(), any(), any()) } calls
-            { args ->
-                val decoded = checkNotNull(args.arg<MeshPacket>(0).decoded)
-                if (decoded.portnum == PortNum.WAYPOINT_APP) check(Waypoint.ADAPTER.decode(decoded.payload).id >= 0)
-            }
+        dataHandler.onReceivedData = { call ->
+            val decoded = checkNotNull(call.packet.decoded)
+            if (decoded.portnum == PortNum.WAYPOINT_APP) check(Waypoint.ADAPTER.decode(decoded.payload).id >= 0)
+        }
         val harness = Harness(backgroundScope, dataHandler)
         // A waypoint id varint whose continuation bit promises a byte that never comes.
         val truncated = byteArrayOf(0x08, 0xFF.toByte()).toByteString()
@@ -509,11 +503,7 @@ class RadioSessionProjectionTest {
     @Test
     fun `a received admin packet is logged with its passkey cleared and reaches the data handler intact`() = runTest {
         val handled = mutableListOf<MeshPacket>()
-        val dataHandler = mock<MeshDataHandler>(MockMode.autofill)
-        every { dataHandler.handleReceivedData(any(), any(), any(), any(), any()) } calls
-            { args ->
-                handled += args.arg<MeshPacket>(0)
-            }
+        val dataHandler = capturingDataHandler(handled)
         val harness = Harness(backgroundScope, dataHandler)
         val secret = ByteArray(32) { 0x7A }.toByteString()
         val adminPayload =

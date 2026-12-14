@@ -20,7 +20,6 @@ import com.android.build.api.dsl.ApplicationExtension
 import com.android.build.api.dsl.CommonExtension
 import com.android.build.api.dsl.KotlinMultiplatformAndroidLibraryTarget
 import com.android.build.api.dsl.TestExtension
-import dev.mokkery.gradle.MokkeryGradleExtension
 import org.gradle.api.JavaVersion
 import org.gradle.api.Project
 import org.gradle.api.provider.Provider
@@ -63,7 +62,6 @@ internal fun Project.configureKotlinAndroid(commonExtension: CommonExtension) {
         packaging.resources.excludes.addAll(listOf("META-INF/LICENSE.md", "META-INF/LICENSE-notice.md"))
     }
 
-    configureMokkery()
     configureKotlin<KotlinAndroidProjectExtension>()
 }
 
@@ -159,15 +157,7 @@ internal fun Project.configureKotlinMultiplatform() {
         }
     }
 
-    configureMokkery()
     configureKotlin<KotlinMultiplatformExtension>()
-}
-
-/** Configure Mokkery for the project */
-internal fun Project.configureMokkery() {
-    pluginManager.withPlugin(libs.plugin("mokkery").get().pluginId) {
-        extensions.configure<MokkeryGradleExtension> { stubs.allowConcreteClassInstantiation.set(true) }
-    }
 }
 
 /**

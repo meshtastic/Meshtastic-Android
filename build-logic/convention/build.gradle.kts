@@ -67,8 +67,6 @@ dependencies {
     compileOnly(libs.google.services.gradlePlugin)
     compileOnly(libs.kover.gradlePlugin)
     compileOnly(libs.metro.gradlePlugin)
-    // Mokkery needs `implementation` because convention plugins reference its types at compile time
-    implementation(libs.mokkery.gradlePlugin)
     compileOnly(libs.kotlin.gradlePlugin)
     compileOnly(libs.ksp.gradlePlugin)
     compileOnly(libs.androidx.room.gradlePlugin)

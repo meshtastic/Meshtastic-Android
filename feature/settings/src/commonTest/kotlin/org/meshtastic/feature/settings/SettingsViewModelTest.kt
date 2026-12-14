@@ -17,14 +17,6 @@
 package org.meshtastic.feature.settings
 
 import app.cash.turbine.test
-import dev.mokkery.MockMode
-import dev.mokkery.answering.calls
-import dev.mokkery.answering.returns
-import dev.mokkery.every
-import dev.mokkery.everySuspend
-import dev.mokkery.matcher.any
-import dev.mokkery.mock
-import dev.mokkery.verifySuspend
 import io.kotest.matchers.ints.shouldBeInRange
 import io.kotest.matchers.shouldBe
 import io.kotest.property.Arb
@@ -38,8 +30,6 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
-import okio.Buffer
-import okio.BufferedSink
 import okio.ByteString.Companion.encodeUtf8
 import org.meshtastic.core.common.BuildConfigProvider
 import org.meshtastic.core.common.state.HiddenFeaturesUnlock
@@ -49,10 +39,11 @@ import org.meshtastic.core.domain.usecase.settings.ExportNodeDatabaseUseCase
 import org.meshtastic.core.domain.usecase.settings.IsOtaCapableUseCase
 import org.meshtastic.core.domain.usecase.settings.SetMeshLogSettingsUseCase
 import org.meshtastic.core.model.MeshLog
-import org.meshtastic.core.repository.FileService
 import org.meshtastic.core.testing.FakeAppPreferences
 import org.meshtastic.core.testing.FakeApplicationCoroutineScope
+import org.meshtastic.core.testing.FakeBuildConfigProvider
 import org.meshtastic.core.testing.FakeDatabaseManager
+import org.meshtastic.core.testing.FakeFileService
 import org.meshtastic.core.testing.FakeMeshLogRepository
 import org.meshtastic.core.testing.FakeNodeRepository
 import org.meshtastic.core.testing.FakeNotificationPrefs
@@ -84,8 +75,8 @@ class SettingsViewModelTest {
     private lateinit var databaseManager: FakeDatabaseManager
     private lateinit var notificationPrefs: FakeNotificationPrefs
     private val radioConfigRepository = FakeRadioConfigRepository()
-    private val buildConfigProvider: BuildConfigProvider = mock(MockMode.autofill)
-    private val fileService: FileService = mock(MockMode.autofill)
+    private val buildConfigProvider: BuildConfigProvider = FakeBuildConfigProvider(versionName = "3.0.0-test")
+    private val fileService = FakeFileService()
 
     @BeforeTest
     fun setUp() {
@@ -97,10 +88,10 @@ class SettingsViewModelTest {
         databaseManager = FakeDatabaseManager()
         notificationPrefs = FakeNotificationPrefs()
 
-        every { buildConfigProvider.versionName } returns "3.0.0-test"
-
-        val isOtaCapableUseCase: IsOtaCapableUseCase = mock(MockMode.autofill)
-        every { isOtaCapableUseCase() } returns flowOf(true)
+        val isOtaCapableUseCase =
+            object : IsOtaCapableUseCase {
+                override fun invoke() = flowOf(true)
+            }
 
         val uiPrefs = appPreferences.ui
         val setMeshLogSettingsUseCase =
@@ -331,21 +322,13 @@ class SettingsViewModelTest {
             ),
         )
 
-        val buffer = Buffer()
-        everySuspend { fileService.write(any(), any()) } calls
-            { args ->
-                val block = args.arg<suspend (BufferedSink) -> Unit>(1)
-                block(buffer)
-                true
-            }
-
         val uri = CommonUri.parse("content://test/export.csv")
         viewModel.saveDataCsv(uri, filterPortnum = PortNum.TEXT_MESSAGE_APP.value)
         runCurrent()
 
-        verifySuspend { fileService.write(uri, any()) }
+        assertTrue(uri in fileService.writtenUris)
 
-        val csvOutput = buffer.readUtf8()
+        val csvOutput = fileService.readText(uri)
         assertTrue(csvOutput.startsWith("\"date\",\"time\",\"from\""))
         assertTrue(csvOutput.contains("\"123\",\"Sender Node\""))
         assertTrue(csvOutput.contains("Hello settings"))
@@ -359,21 +342,13 @@ class SettingsViewModelTest {
             listOf(TestDataFactory.createTestNode(num = 123, longName = "Sender Node", shortName = "SN")),
         )
 
-        val buffer = Buffer()
-        everySuspend { fileService.write(any(), any()) } calls
-            { args ->
-                val block = args.arg<suspend (BufferedSink) -> Unit>(1)
-                block(buffer)
-                true
-            }
-
         val uri = CommonUri.parse("content://test/nodedb.json")
         viewModel.saveNodeDbJson(uri)
         runCurrent()
 
-        verifySuspend { fileService.write(uri, any()) }
+        assertTrue(uri in fileService.writtenUris)
 
-        val jsonOutput = buffer.readUtf8()
+        val jsonOutput = fileService.readText(uri)
         assertTrue(jsonOutput.contains("\"schemaVersion\": 1"))
         assertTrue(jsonOutput.contains("\"myNodeNum\": 456"))
         assertTrue(jsonOutput.contains("\"num\": 123"))

@@ -31,7 +31,6 @@ Host tests run against the plain `android.jar` stubs, which throw for any framew
 - **Test Doubles / Fakes**: Provides in-memory implementations of core contracts (e.g., `FakeNodeRepository`, `FakeMeshLogRepository`, `FakeRadioController`, `FakeServiceRepository`, `FakeRadioInterfaceService`) and a fake BLE stack (`FakeBleConnection`, `FakeBleScanner`, `FakeBluetoothRepository`) to isolate components under test. Many extend `BaseFake`.
 - **Test data and logs**: `TestDataFactory` builds nodes and packets; `CapturingLogWriter` records Kermit output for assertions.
 - **Coroutines Testing**: `runWithRenderScope` runs a test with a child scope on the test scheduler, and `runUntilSettled` drains the scheduler until a condition holds, for state that Compose resources load off the scheduler. The module also `api`-exports kotlinx-coroutines-test and Turbine.
-- **Mokkery**: The `meshtastic.kmp.library` convention plugin applies the Mokkery compiler plugin to every KMP module, so `commonTest` can mock without depending on this module for it.
 
 ## Usage
 Add this module to your `commonTest` source set dependencies in your KMP module's `build.gradle.kts`:

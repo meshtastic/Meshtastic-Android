@@ -101,7 +101,7 @@ When reviewing code, meticulously verify the following categories. Flag any devi
 ### 7. Testing
 - [ ] **Test Placement:** New Compose UI tests must go in `commonTest` using `runComposeUiTest {}` from `androidx.compose.ui.test.v2` (not the deprecated v1 `androidx.compose.ui.test` package) + `kotlin.test.Test`. Do not add `androidTest` (instrumented) tests.
 - [ ] **Shared Test Utilities:** Test fakes, doubles, and utilities should be placed in `core:testing`.
-- [ ] **Libraries:** Verify usage of `Turbine` for Flow testing, `Kotest` for property-based testing, and `Mokkery` for mocking.
+- [ ] **Libraries:** Verify usage of `Turbine` for Flow testing, `Kotest` for property-based testing, and in-repo fakes from `core/testing` for collaborators (no mocking library).
 - [ ] **No Robolectric:** Host tests run on the plain `android.jar` stubs. A test that needs the framework means the code needs a seam (an interface with a fake in `core:testing`), not a framework runtime.
 
 ### 8. Logging & Crash Reporting

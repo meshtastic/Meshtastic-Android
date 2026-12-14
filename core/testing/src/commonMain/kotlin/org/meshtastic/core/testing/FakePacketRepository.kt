@@ -314,7 +314,9 @@ class FakePacketRepository :
     )
 
     override fun getWaypoints(): Flow<List<DataPacket>> = waypointsOverride
-        ?: rows.map { list -> list.filter { it.packet.dataType == PortNum.WAYPOINT_APP.value }.map { it.packet.copy() } }
+        ?: rows.map { list ->
+            list.filter { it.packet.dataType == PortNum.WAYPOINT_APP.value }.map { it.packet.copy() }
+        }
 
     override fun getContacts(): Flow<Map<String, DataPacket>> = rows.map { latestPerContact().toMap() }
 
