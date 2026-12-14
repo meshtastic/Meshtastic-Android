@@ -79,8 +79,8 @@ class AndroidScannerViewModel(
     firmwareRecoveryDataSource,
     launchOptions,
     bleScanner,
-    bluetoothSupported = bluetoothRepository.isSupported,
-    usbSupported = usbRepository.isSupported,
+    bluetoothSupportedProvider = { bluetoothRepository.isSupported },
+    usbSupportedProvider = { usbRepository.isSupported },
 ) {
     override fun requestBonding(entry: DeviceListEntry.Ble, pin: String?) {
         Logger.i { "Starting bonding for ${entry.device.address.anonymize}" }

@@ -36,7 +36,8 @@ abstract class BaseRadioLinks(
     protected val pipeline: RadioSessionPipeline,
 ) : RadioLinks {
 
-    init {
+    /** Logged once, the first time an address is checked or opened, so construction reads no hardware capability. */
+    private val bluetoothSupportNote = lazy {
         if (!bluetoothRepository.isSupported) Logger.w { "No Bluetooth LE on this hardware; BLE addresses are refused" }
     }
 
@@ -45,6 +46,7 @@ abstract class BaseRadioLinks(
         get() = DeviceType.TCP in supportedDeviceTypes
 
     override fun isAddressValid(address: String?): Boolean {
+        bluetoothSupportNote.value
         val spec = address?.firstOrNull() ?: return false
         return when (spec) {
             // A saved TCP address restored where the platform has no raw TCP (the browser) is kept but never armed.
@@ -77,6 +79,7 @@ abstract class BaseRadioLinks(
     override fun toInterfaceAddress(interfaceId: InterfaceId, rest: String): String = "${interfaceId.id}$rest"
 
     override fun open(address: String, scope: CoroutineScope): RadioLink? {
+        bluetoothSupportNote.value
         val rest = address.drop(1)
         return when {
             address.startsWith(InterfaceId.BLUETOOTH.id) || address.startsWith("!") -> openBle(rest, scope)

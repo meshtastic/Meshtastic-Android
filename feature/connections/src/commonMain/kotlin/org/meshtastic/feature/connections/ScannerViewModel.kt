@@ -167,9 +167,9 @@ open class ScannerViewModel(
     private val launchOptions: LaunchOptions,
     private val bleScanner: BleScanner? = null,
     /** False on hardware with no Bluetooth LE: the BLE pane is hidden and never selected or scanned. */
-    val bluetoothSupported: Boolean = true,
+    private val bluetoothSupportedProvider: () -> Boolean = { true },
     /** False on hardware with no USB host: the USB pane is hidden and never selected. */
-    val usbSupported: Boolean = true,
+    private val usbSupportedProvider: () -> Boolean = { true },
     /** False where the transport factory cannot open TCP: the Network pane is hidden and no address is saved. */
     val networkSupported: Boolean = true,
     /** False where nothing can discover a radio on the network, as in a browser: the Network pane offers no scan. */
@@ -177,6 +177,12 @@ open class ScannerViewModel(
     /** Set where a USB device must be requested explicitly, as with Web Serial. */
     private val usbScanner: UsbScanner? = null,
 ) : ViewModel() {
+
+    val bluetoothSupported: Boolean
+        get() = bluetoothSupportedProvider()
+
+    val usbSupported: Boolean
+        get() = usbSupportedProvider()
 
     /** The debug launch switch that applies a `connections` deep link without asking. */
     val skipDeepLinkConfirmation: Boolean
@@ -186,7 +192,7 @@ open class ScannerViewModel(
     open val unsupportedTransportNotice: StringResource? = null
 
     /** The transport panes this platform can use, in selector order. Empty when none can reach a radio. */
-    val availableTransports: List<DeviceType> =
+    val availableTransports: List<DeviceType> by lazy {
         DeviceType.entries.filter {
             when (it) {
                 DeviceType.BLE -> bluetoothSupported
@@ -194,6 +200,7 @@ open class ScannerViewModel(
                 DeviceType.USB -> usbSupported
             }
         }
+    }
 
     // ── Mock / demo transport ─────────────────────────────────────────────────────────────────
 
@@ -395,23 +402,18 @@ open class ScannerViewModel(
      * `null`: the radio service keeps it saved but it can never connect.
      */
     val selectedAddressFlow: StateFlow<String?> =
-        if (bluetoothSupported && usbSupported && networkSupported) {
-            radioInterfaceService.currentDeviceAddressFlow
-        } else {
-            // Eager so the auto-scan checks that read `.value` see the masked address without a subscriber.
-            radioInterfaceService.currentDeviceAddressFlow
-                .map { it.takeUnless(::isUnsupportedAddress) }
-                .stateIn(
-                    scope = viewModelScope,
-                    started = SharingStarted.Eagerly,
-                    initialValue =
-                    radioInterfaceService.currentDeviceAddressFlow.value.takeUnless(::isUnsupportedAddress),
-                )
-        }
+        // Eager so the auto-scan checks that read `.value` see the masked address without a subscriber.
+        radioInterfaceService.currentDeviceAddressFlow
+            .map { it.takeUnless(::isUnsupportedAddress) }
+            .stateIn(
+                scope = viewModelScope,
+                started = SharingStarted.Eagerly,
+                initialValue = radioInterfaceService.currentDeviceAddressFlow.value.takeUnless(::isUnsupportedAddress),
+            )
 
-    private fun isUnsupportedAddress(address: String?): Boolean = (!bluetoothSupported && isBleAddress(address)) ||
-        (!usbSupported && address?.firstOrNull() == InterfaceId.SERIAL.id) ||
-        (!networkSupported && isTcpAddress(address))
+    private fun isUnsupportedAddress(address: String?): Boolean = (isBleAddress(address) && !bluetoothSupported) ||
+        (address?.firstOrNull() == InterfaceId.SERIAL.id && !usbSupported) ||
+        (isTcpAddress(address) && !networkSupported)
 
     private fun isTcpAddress(address: String?): Boolean = address?.firstOrNull() == InterfaceId.TCP.id
 
@@ -427,7 +429,7 @@ open class ScannerViewModel(
     // ── Active transport pane ────────────────────────────────────────────────────────────────
 
     /** The single transport pane currently rendered by the Connections screen. */
-    val activeTransport: StateFlow<DeviceType> =
+    val activeTransport: StateFlow<DeviceType> by lazy {
         // The unmasked address, so a restored serial address still resolves to Network rather than the BLE default.
         combine(
             uiPrefs.selectedConnectionTransport,
@@ -444,6 +446,7 @@ open class ScannerViewModel(
                     radioInterfaceService.currentDeviceAddressFlow.value,
                 ),
             )
+    }
 
     /** Selects one Connections transport pane and stops scans that cannot belong to that pane. */
     fun selectTransport(type: DeviceType) {

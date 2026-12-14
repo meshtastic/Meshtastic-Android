@@ -172,8 +172,9 @@ class MeshNotificationManagerImpl(
     private val scope: ServiceScope,
 ) : MeshNotificationManager {
 
-    private val notificationManager =
+    private val notificationManager by lazy {
         checkNotNull(context.getSystemService<NotificationManager>()) { "NotificationManager not found" }
+    }
 
     companion object {
         const val MAX_BATTERY_LEVEL = 100

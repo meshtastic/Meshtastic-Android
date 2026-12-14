@@ -16,27 +16,22 @@
  */
 package org.meshtastic.app.di
 
-import android.app.Application
-import androidx.test.core.app.ApplicationProvider
-import dev.zacsweers.metro.createGraphFactory
-import org.junit.runner.RunWith
-import org.meshtastic.core.common.ContextServices
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertTrue
 
-/** Needs a real Context: building a ViewModel reads `PackageManager` features through `AndroidBluetoothRepository`. */
-@RunWith(RobolectricTestRunner::class)
-@Config(application = Application::class, sdk = [34])
 class AndroidAppGraphTest {
 
-    private val graph: AndroidAppGraph by lazy {
-        val app = ApplicationProvider.getApplicationContext<Application>()
-        // MeshUtilApplication.onCreate sets this before building the graph; some providers read it at construction.
-        ContextServices.app = app
-        createGraphFactory<AndroidAppGraph.Factory>().create(app)
-    }
+    private val graph: AndroidAppGraph by lazy { createGraphOnJvm() }
+
+    @BeforeTest fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
+
+    @AfterTest fun tearDown() = Dispatchers.resetMain()
 
     @Test
     fun `every plain view model provider constructs its view model`() {
