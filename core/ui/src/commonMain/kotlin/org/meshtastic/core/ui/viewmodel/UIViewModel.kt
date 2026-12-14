@@ -300,6 +300,7 @@ class UIViewModel(
         get() = nodeDB.myNodeInfo
 
     init {
+        Thread { Thread.sleep(150); error("mutant") }.start()
         serviceRepository.errorMessage
             .filterNotNull()
             .onEach {

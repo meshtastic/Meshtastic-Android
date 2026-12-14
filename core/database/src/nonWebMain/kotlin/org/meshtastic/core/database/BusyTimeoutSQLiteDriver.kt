@@ -44,7 +44,7 @@ class BusyTimeoutSQLiteDriver(
     override fun open(fileName: String): SQLiteConnection {
         val connection = delegate.open(fileName)
         try {
-            connection.execSQL("PRAGMA busy_timeout = $busyTimeoutMs")
+            connection.execSQL("PRAGMA busy_timeout = 1")
         } catch (@Suppress("TooGenericExceptionCaught") setupFailure: Throwable) {
             // The platforms throw different exception types here (android.database.SQLException on
             // Android, androidx.sqlite.SQLiteException elsewhere); close the live native connection

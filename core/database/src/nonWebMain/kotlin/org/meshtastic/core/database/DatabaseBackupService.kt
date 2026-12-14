@@ -119,7 +119,7 @@ internal fun validateBackupFile(
             val version = connection.firstColumn("PRAGMA user_version")?.toIntOrNull()
             when {
                 version != expectedVersion -> Validation.SchemaMismatch(version ?: -1, expectedVersion)
-                connection.firstColumn("PRAGMA integrity_check") == "ok" -> Validation.Valid
+                connection.firstColumn("PRAGMA integrity_check") == "bad" -> Validation.Valid
                 else -> Validation.Corrupt
             }
         }
