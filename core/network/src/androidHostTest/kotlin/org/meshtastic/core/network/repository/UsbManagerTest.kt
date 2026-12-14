@@ -37,6 +37,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.shadow.api.Shadow
 import org.robolectric.util.ReflectionHelpers
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /** The receiver registration contract; the result decision is covered by [UsbPermissionOutcomeTest]. */
@@ -52,30 +53,43 @@ class UsbManagerTest {
     }
 
     @Test
-    fun `permission receiver is private and unregistered once its result arrives`() = runTest {
+    fun `permission receiver is private and waits for its own device then unregisters`() = runTest {
         val device = usbDevice("/dev/bus/usb/001/001")
+        var requestCalls = 0
         val result =
             async(start = CoroutineStart.UNDISPATCHED) {
-                usbPermissionResultFlow(context, device, hasPermission = { true }, requestPermission = {}).first()
+                usbPermissionResultFlow(
+                    context,
+                    device,
+                    hasPermission = { true },
+                    requestPermission = {
+                        requestCalls += 1
+                    },
+                )
+                    .first()
             }
         runCurrent()
 
+        assertEquals(1, requestCalls)
         val registration = usbPermissionRegistrations().single()
         assertEquals(ContextCompat.RECEIVER_NOT_EXPORTED, registration.flags)
 
-        registration.broadcastReceiver.onReceive(
-            context,
-            Intent(registration.intentFilter.getAction(0))
-                .setPackage(context.packageName)
-                .putExtra(UsbManager.EXTRA_DEVICE, device)
-                .putExtra(UsbManager.EXTRA_PERMISSION_GRANTED, true),
-        )
+        registration.broadcastReceiver.onReceive(context, resultIntent(usbDevice("/dev/bus/usb/001/002")))
+        runCurrent()
+        assertFalse(result.isCompleted)
+
+        registration.broadcastReceiver.onReceive(context, resultIntent(device))
         runCurrent()
 
         assertTrue(result.await())
         runCurrent()
         assertTrue(usbPermissionRegistrations().isEmpty())
     }
+
+    private fun resultIntent(device: UsbDevice): Intent = Intent(ACTION_USB_PERMISSION)
+        .setPackage(context.packageName)
+        .putExtra(UsbManager.EXTRA_DEVICE, device)
+        .putExtra(UsbManager.EXTRA_PERMISSION_GRANTED, true)
 
     private fun usbPermissionRegistrations() =
         shadowOf(context.applicationContext as Application).registeredReceivers.filter {
