@@ -17,15 +17,16 @@
 package org.meshtastic.app.di
 
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.meshtastic.core.testing.runRealTimeTest
 import java.nio.file.Files
 import java.util.concurrent.CopyOnWriteArrayList
+import kotlin.coroutines.CoroutineContext
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -41,7 +42,7 @@ class AndroidAppGraphTest {
 
     @BeforeTest
     fun setUp() {
-        Dispatchers.setMain(StandardTestDispatcher())
+        Dispatchers.setMain(DiscardingDispatcher)
         Thread.setDefaultUncaughtExceptionHandler { _, error -> uncaught += error }
     }
 
@@ -75,6 +76,10 @@ class AndroidAppGraphTest {
             emptyList(),
             uncaught.map { it.stackTraceToString().lineSequence().take(STACK_LINES).joinToString("\n") },
         )
+    }
+
+    private object DiscardingDispatcher : CoroutineDispatcher() {
+        override fun dispatch(context: CoroutineContext, block: Runnable) = Unit
     }
 
     private companion object {
