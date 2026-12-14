@@ -16,9 +16,8 @@
  */
 package org.meshtastic.app.map
 
-import android.app.Application
+import android.net.Uri
 import androidx.lifecycle.SavedStateHandle
-import androidx.test.core.app.ApplicationProvider
 import com.google.maps.android.compose.MapType
 import dev.mokkery.MockMode
 import dev.mokkery.answering.returns
@@ -37,12 +36,12 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlinx.serialization.json.Json
 import okio.Path.Companion.toOkioPath
-import org.junit.runner.RunWith
 import org.meshtastic.app.map.prefs.map.GoogleCameraPosition
 import org.meshtastic.app.map.prefs.map.GoogleMapSelectionPrefs
 import org.meshtastic.app.map.prefs.map.GoogleMapsPrefs
 import org.meshtastic.app.map.tiles.MapTileHttpClient
 import org.meshtastic.core.di.CoroutineDispatchers
+import org.meshtastic.core.network.repository.DiscoveredService
 import org.meshtastic.core.network.repository.NetworkRepository
 import org.meshtastic.core.repository.PacketRepository
 import org.meshtastic.core.testing.FakeBuildConfigProvider
@@ -60,8 +59,8 @@ import org.meshtastic.feature.map.tiles.CustomTileProviderConfig
 import org.meshtastic.feature.map.tiles.CustomTileProviderRepository
 import org.meshtastic.feature.map.tiles.CustomTileProviderRepositoryImpl
 import org.meshtastic.feature.map.tiles.MapTileCatalogue
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
+import java.io.File
+import java.io.InputStream
 import kotlin.io.path.createTempDirectory
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -69,8 +68,6 @@ import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import java.nio.file.Path as NioPath
 
-@RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], application = Application::class)
 class GoogleCustomTileSelectionTest {
     private val duplicateUrl = "https://tiles.example.org/{z}/{x}/{y}.png"
 
@@ -90,7 +87,8 @@ class GoogleCustomTileSelectionTest {
         var httpClient: HttpClient? = null
         var layersDir: NioPath? = null
         try {
-            val application = ApplicationProvider.getApplicationContext<Application>()
+            val dir = createTempDirectory("map-layers").also { layersDir = it }
+            val storage = FakeMapFileStorage(dir.toFile())
             val mapPrefs = FakeMapPrefs()
             val client = HttpClient().also { httpClient = it }
             val mapLayersManager =
@@ -99,13 +97,13 @@ class GoogleCustomTileSelectionTest {
                     httpClient = client,
                     mapPrefs = mapPrefs,
                     // The real location reads a global application context this test never installs.
-                    layersDir = createTempDirectory("map-layers").also { layersDir = it }.toOkioPath(),
+                    layersDir = dir.toOkioPath(),
                 )
 
             val viewModel =
                 mapViewModel(
                     dispatcher = dispatcher,
-                    application = application,
+                    fileStorage = storage,
                     mapLayersManager = mapLayersManager,
                     mapPrefs = mapPrefs,
                     repository = repository(json, dispatcher, prefs),
@@ -125,7 +123,7 @@ class GoogleCustomTileSelectionTest {
             val coldViewModel =
                 mapViewModel(
                     dispatcher = dispatcher,
-                    application = application,
+                    fileStorage = storage,
                     mapLayersManager = mapLayersManager,
                     mapPrefs = mapPrefs,
                     repository = repository(json, dispatcher, prefs),
@@ -160,7 +158,8 @@ class GoogleCustomTileSelectionTest {
         var httpClient: HttpClient? = null
         var layersDir: NioPath? = null
         try {
-            val application = ApplicationProvider.getApplicationContext<Application>()
+            val dir = createTempDirectory("map-layers").also { layersDir = it }
+            val storage = FakeMapFileStorage(dir.toFile())
             val mapPrefs = FakeMapPrefs()
             val client = HttpClient().also { httpClient = it }
             val mapLayersManager =
@@ -169,7 +168,7 @@ class GoogleCustomTileSelectionTest {
                     httpClient = client,
                     mapPrefs = mapPrefs,
                     // The real location reads a global application context this test never installs.
-                    layersDir = createTempDirectory("map-layers").also { layersDir = it }.toOkioPath(),
+                    layersDir = dir.toOkioPath(),
                 )
 
             assertNull(prefs.selectedCustomTileProviderId.value)
@@ -178,7 +177,7 @@ class GoogleCustomTileSelectionTest {
             val firstViewModel =
                 mapViewModel(
                     dispatcher = dispatcher,
-                    application = application,
+                    fileStorage = storage,
                     mapLayersManager = mapLayersManager,
                     mapPrefs = mapPrefs,
                     repository = repository(json, dispatcher, prefs),
@@ -199,7 +198,7 @@ class GoogleCustomTileSelectionTest {
             val coldViewModel =
                 mapViewModel(
                     dispatcher = dispatcher,
-                    application = application,
+                    fileStorage = storage,
                     mapLayersManager = mapLayersManager,
                     mapPrefs = mapPrefs,
                     repository = repository(json, dispatcher, prefs),
@@ -220,9 +219,21 @@ class GoogleCustomTileSelectionTest {
         }
     }
 
+    private class FakeMapFileStorage(private val dir: File) : MapFileStorage {
+        override val filesDir: File = dir
+        override val cacheDir: File = dir
+
+        override fun openInput(uri: Uri): InputStream? = null
+    }
+
+    private class FakeNetworkRepository : NetworkRepository {
+        override val networkAvailable = flowOf(true)
+        override val resolvedList = flowOf(emptyList<DiscoveredService>())
+    }
+
     private fun mapViewModel(
         dispatcher: CoroutineDispatcher,
-        application: Application,
+        fileStorage: MapFileStorage,
         mapLayersManager: MapLayersManager,
         mapPrefs: FakeMapPrefs,
         repository: CustomTileProviderRepository,
@@ -231,13 +242,12 @@ class GoogleCustomTileSelectionTest {
     ): MapViewModel {
         val packetRepository = mock<PacketRepository>(MockMode.autofill)
         every { packetRepository.getWaypoints() } returns flowOf(emptyList())
-        val networkRepository = mock<NetworkRepository>(MockMode.autofill)
-        // Explicit rather than relying on autofill's default: these tests assert persisted-selection behavior and
-        // have no business exercising the offline auto-fallback path this ViewModel also has.
-        every { networkRepository.networkAvailable } returns flowOf(true)
+        // Always online: these tests assert persisted-selection behavior and have no business exercising the offline
+        // auto-fallback path this ViewModel also has.
+        val networkRepository = FakeNetworkRepository()
 
         return MapViewModel(
-            application = application,
+            fileStorage = fileStorage,
             dispatchers = CoroutineDispatchers(dispatcher, dispatcher, dispatcher),
             mapLayersManager = mapLayersManager,
             layerOpacityStore = LayerOpacityStore(mapPrefs, CoroutineDispatchers(dispatcher, dispatcher, dispatcher)),
@@ -249,7 +259,7 @@ class GoogleCustomTileSelectionTest {
             radioController = FakeRadioController(),
             customTileProviderRepository = repository,
             mapTileProviderPrefs = mapTileProviderPrefs,
-            mapTileHttpClient = MapTileHttpClient(application, FakeBuildConfigProvider()),
+            mapTileHttpClient = MapTileHttpClient(fileStorage, FakeBuildConfigProvider()),
             uiPrefs = FakeUiPrefs(),
             notificationPrefs = FakeNotificationPrefs(),
             savedStateHandle = SavedStateHandle(),

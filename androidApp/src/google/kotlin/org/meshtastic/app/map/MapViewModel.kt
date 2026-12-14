@@ -16,7 +16,6 @@
  */
 package org.meshtastic.app.map
 
-import android.app.Application
 import android.net.Uri
 import androidx.core.net.toFile
 import androidx.lifecycle.SavedStateHandle
@@ -131,7 +130,7 @@ enum class CameraInitialization {
 @Suppress("TooManyFunctions", "LongParameterList")
 @AssistedInject
 class MapViewModel(
-    private val application: Application,
+    private val fileStorage: MapFileStorage,
     private val dispatchers: CoroutineDispatchers,
     private val mapLayersManager: MapLayersManager,
     private val layerOpacityStore: LayerOpacityStore,
@@ -537,7 +536,7 @@ class MapViewModel(
     // --- Offline vector regions (PMTiles-extracted) ---
 
     // Offline properties exposed as internal StateFlow for composable consumption
-    internal val offlineRegionStore = OfflineRegionStore(File(application.filesDir, OfflineRegionStore.DIRECTORY))
+    internal val offlineRegionStore = OfflineRegionStore(File(fileStorage.filesDir, OfflineRegionStore.DIRECTORY))
 
     // A single shared instance, not one per download call: OfflineRegionExtractor's mutex only serializes concurrent
     // downloads against each other if they all go through the same instance.
@@ -828,8 +827,8 @@ class MapViewModel(
 
     private suspend fun copyFileToInternalStorage(uri: Uri, fileName: String): Uri? = withContext(dispatchers.io) {
         try {
-            val inputStream = application.contentResolver.openInputStream(uri)
-            val directory = File(application.filesDir, "map_layers")
+            val inputStream = fileStorage.openInput(uri)
+            val directory = File(fileStorage.filesDir, "map_layers")
             if (!directory.exists()) {
                 directory.mkdirs()
             }

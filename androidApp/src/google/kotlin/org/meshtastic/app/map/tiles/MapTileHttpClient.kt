@@ -16,13 +16,13 @@
  */
 package org.meshtastic.app.map.tiles
 
-import android.content.Context
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import okhttp3.Cache
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
+import org.meshtastic.app.map.MapFileStorage
 import org.meshtastic.core.common.BuildConfigProvider
 import java.io.File
 
@@ -43,12 +43,12 @@ private const val FALLBACK_MAX_AGE_SECONDS = 60 * 60
  */
 @SingleIn(AppScope::class)
 @Inject
-class MapTileHttpClient(private val context: Context, private val buildConfig: BuildConfigProvider) {
+class MapTileHttpClient(private val storage: MapFileStorage, private val buildConfig: BuildConfigProvider) {
 
     /** Built on first use: nothing needs a tile cache until a raster source is actually selected. */
     val client: OkHttpClient by lazy {
         OkHttpClient.Builder()
-            .cache(Cache(File(context.cacheDir, "map-tiles"), TILE_CACHE_BYTES))
+            .cache(Cache(File(storage.cacheDir, "map-tiles"), TILE_CACHE_BYTES))
             .addNetworkInterceptor(FallbackCachePolicy)
             .addInterceptor(IdentifyingUserAgent(buildConfig))
             .build()
