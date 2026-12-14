@@ -313,8 +313,8 @@ private fun ReadingList(
                     onValueChange = { on -> onToggle(reading.id, on) },
                 ),
                 leadingContent = { Icon(painterResource(tile.icon), contentDescription = null) },
-                content = { Text(tile.label) },
-                supportingContent = { Text(tile.value ?: MISSING_VALUE) },
+                content = { Text(tile.label.resolve()) },
+                supportingContent = { Text(tile.shownValue().resolve()) },
                 trailingContent = {
                     Switch(
                         checked = shown,

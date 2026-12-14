@@ -20,8 +20,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.glance.GlanceTheme
 import androidx.glance.unit.ColorProvider
-import org.jetbrains.compose.resources.stringResource
-import org.meshtastic.core.common.util.DateFormatter
 import org.meshtastic.core.common.util.MetricFormatter
 import org.meshtastic.core.common.util.formatByteSize
 import org.meshtastic.core.model.util.TimeConstants
@@ -29,7 +27,6 @@ import org.meshtastic.core.model.util.toDistanceString
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.battery
 import org.meshtastic.core.resources.distance
-import org.meshtastic.core.resources.formatDuration
 import org.meshtastic.core.resources.free_memory
 import org.meshtastic.core.resources.hops_away
 import org.meshtastic.core.resources.node_sort_last_heard
@@ -53,56 +50,55 @@ import kotlin.time.DurationUnit
 internal const val MAX_BATTERY_PERCENT = 100
 
 /** What a screen reader announces for a battery value shown without its label. */
-@Composable internal fun batteryDescription(value: String): String = "${stringResource(Res.string.battery)} $value"
+internal fun batteryDescription(value: WidgetText): WidgetText =
+    WidgetText.Joined(listOf(Res.string.battery.asText(), value), " ")
 
 @Composable
 @ReadOnlyComposable
 internal fun valueColor(isStale: Boolean): ColorProvider =
     if (isStale) GlanceTheme.colors.outline else GlanceTheme.colors.onSurface
 
-@Composable
-internal fun batteryValue(state: NodeTrackerWidgetState.Tracking): String? {
-    val level = state.batteryLevel ?: return null
-    return if (level > MAX_BATTERY_PERCENT) stringResource(Res.string.powered) else MetricFormatter.percent(level)
+internal fun batteryValue(level: Int?): WidgetText? = when {
+    level == null -> null
+    level > MAX_BATTERY_PERCENT -> Res.string.powered.asText()
+    else -> MetricFormatter.percent(level).asText()
 }
 
-@Composable
-internal fun hopsValue(state: NodeTrackerWidgetState.Tracking): String? = state.hopsAway?.let { hops ->
-    if (hops == 0) stringResource(Res.string.traceroute_direct) else hops.toString()
+internal fun hopsValue(state: NodeTrackerWidgetState.Tracking): WidgetText? = state.hopsAway?.let { hops ->
+    if (hops == 0) Res.string.traceroute_direct.asText() else hops.toString().asText()
 }
 
 // An absolute time, because a relative "5 min ago" would freeze between widget updates and go on reading fresh.
-@Composable
-internal fun lastHeardValue(state: NodeTrackerWidgetState.Tracking): String = if (state.lastHeard > 0) {
-    DateFormatter.formatShortDate(state.lastHeard.toLong() * TimeConstants.MS_PER_SEC)
+internal fun lastHeardValue(state: NodeTrackerWidgetState.Tracking): WidgetText = if (state.lastHeard > 0) {
+    WidgetText.ShortDate(state.lastHeard.toLong() * TimeConstants.MS_PER_SEC)
 } else {
-    stringResource(Res.string.unknown)
+    Res.string.unknown.asText()
 }
 
 internal fun nodesValue(state: LocalStatsWidgetUiState) = "${state.onlineNodes}/${state.totalNodes}"
 
 /** Every reading the Local Stats tall layouts draw from, most glanced-at first; the counters wait for `LocalStats`. */
-@Composable
-internal fun readings(state: LocalStatsWidgetUiState, nodesInGrid: Boolean): List<Reading> = buildList {
-    if (nodesInGrid) add(Reading(stringResource(Res.string.nodes), nodesValue(state)))
-    add(Reading(stringResource(Res.string.uptime), formatDuration(state.uptimeSecs, DurationUnit.MINUTES)))
+internal fun readings(state: LocalStatsWidgetUiState, nodesInGrid: Boolean): List<ReadingSpec> = buildList {
+    if (nodesInGrid) add(ReadingSpec(Res.string.nodes, nodesValue(state).asText()))
+    add(ReadingSpec(Res.string.uptime, WidgetText.Elapsed(state.uptimeSecs, DurationUnit.MINUTES)))
     if (!state.hasStats) return@buildList
-    add(Reading(stringResource(Res.string.widget_packets_sent), state.numPacketsTx.toString()))
-    add(Reading(stringResource(Res.string.widget_packets_received), state.numPacketsRx.toString()))
-    state.noiseFloor?.let { add(Reading(stringResource(Res.string.noise_floor), MetricFormatter.rssi(it))) }
-    add(Reading(stringResource(Res.string.free_memory), formatByteSize(state.heapFreeBytes.toLong())))
-    add(Reading(stringResource(Res.string.widget_relays), state.numTxRelay.toString()))
-    add(Reading(stringResource(Res.string.widget_packets_bad), state.numPacketsRxBad.toString()))
-    add(Reading(stringResource(Res.string.widget_packets_dropped), state.numTxDropped.toString()))
-    add(Reading(stringResource(Res.string.widget_relays_canceled), state.numTxRelayCanceled.toString()))
+    add(ReadingSpec(Res.string.widget_packets_sent, state.numPacketsTx.toString().asText()))
+    add(ReadingSpec(Res.string.widget_packets_received, state.numPacketsRx.toString().asText()))
+    state.noiseFloor?.let { add(ReadingSpec(Res.string.noise_floor, MetricFormatter.rssi(it).asText())) }
+    add(ReadingSpec(Res.string.free_memory, formatByteSize(state.heapFreeBytes.toLong()).asText()))
+    add(ReadingSpec(Res.string.widget_relays, state.numTxRelay.toString().asText()))
+    add(ReadingSpec(Res.string.widget_packets_bad, state.numPacketsRxBad.toString().asText()))
+    add(ReadingSpec(Res.string.widget_packets_dropped, state.numTxDropped.toString().asText()))
+    add(ReadingSpec(Res.string.widget_relays_canceled, state.numTxRelayCanceled.toString().asText()))
 }
 
 /** Every reading the tracked node has, in the order they drop as the widget shrinks. */
-@Composable
-internal fun readings(state: NodeTrackerWidgetState.Tracking): List<Reading> = buildList {
-    add(Reading(stringResource(Res.string.node_sort_last_heard), lastHeardValue(state)))
-    hopsValue(state)?.let { add(Reading(stringResource(Res.string.hops_away), it)) }
-    state.distance?.let { add(Reading(stringResource(Res.string.distance), it.meters.toDistanceString(it.units))) }
-    state.snr?.let { add(Reading(stringResource(Res.string.snr), MetricFormatter.snr(it))) }
-    state.rssi?.let { add(Reading(stringResource(Res.string.rssi), MetricFormatter.rssi(it))) }
+internal fun readings(state: NodeTrackerWidgetState.Tracking): List<ReadingSpec> = buildList {
+    add(ReadingSpec(Res.string.node_sort_last_heard, lastHeardValue(state)))
+    hopsValue(state)?.let { add(ReadingSpec(Res.string.hops_away, it)) }
+    state.distance?.let {
+        add(ReadingSpec(Res.string.distance, it.meters.toDistanceString(it.units).asText()))
+    }
+    state.snr?.let { add(ReadingSpec(Res.string.snr, MetricFormatter.snr(it).asText())) }
+    state.rssi?.let { add(ReadingSpec(Res.string.rssi, MetricFormatter.rssi(it).asText())) }
 }

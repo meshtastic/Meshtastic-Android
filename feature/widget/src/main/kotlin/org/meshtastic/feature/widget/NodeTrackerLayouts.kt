@@ -20,7 +20,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
 import androidx.glance.GlanceModifier
 import androidx.glance.GlanceTheme
-import androidx.glance.LocalSize
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Column
 import androidx.glance.layout.Row
@@ -39,121 +38,103 @@ import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.hops_away
 import org.meshtastic.core.resources.node_sort_last_heard
 
-/** The tracker body for the current [WidgetSizes] tier, under the header the widget draws above it. */
+/** The tracker body for the tier the plan picked, under the header the widget draws above it. */
 @Composable
-internal fun TrackerContent(state: NodeTrackerWidgetState.Tracking) {
-    val size = LocalSize.current
-    val wide = WidgetSizes.isWide(size)
-    Column(modifier = GlanceModifier.fillMaxSize().staleTag(state)) {
-        when {
-            WidgetSizes.isOneRow(size) -> TrackerRow(state, wide)
-            WidgetSizes.isCompact(size) -> TrackerSquare(state, wide)
-            else -> TrackerTall(state, columns = WidgetSizes.columns())
+internal fun TrackerContent(body: TrackerBody.Tracking) {
+    Column(modifier = GlanceModifier.fillMaxSize().staleTag(body.stale)) {
+        when (val layout = body.layout) {
+            is TrackerLayout.Row -> TrackerRow(body, layout)
+            is TrackerLayout.Square -> TrackerSquare(body, layout)
+            is TrackerLayout.Tall -> TrackerTall(body, layout)
         }
     }
 }
 
 @Composable
-private fun TrackerRow(state: NodeTrackerWidgetState.Tracking, wide: Boolean) {
+private fun TrackerRow(body: TrackerBody.Tracking, layout: TrackerLayout.Row) {
     Column(modifier = GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
         Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             WidgetMark(16.dp)
             Spacer(GlanceModifier.width(6.dp))
-            WidgetNodeChip(shortName = state.shortName, colors = state.colors)
-            if (wide) {
-                hopsValue(state)?.let {
-                    Spacer(GlanceModifier.width(8.dp))
-                    PairText(stringResource(Res.string.hops_away), it, state.isStale)
-                }
+            WidgetNodeChip(shortName = body.chip.shortName, colors = body.chip.colors)
+            layout.hops?.let {
+                Spacer(GlanceModifier.width(8.dp))
+                PairText(stringResource(Res.string.hops_away), it.resolve(), body.stale)
             }
             Spacer(GlanceModifier.defaultWeight())
-            batteryValue(state)?.let { ValueText(it, state.isStale, batteryDescription(it)) }
+            body.battery?.let { ValueText(it.resolve(), body.stale, body.batteryDescription?.resolve()) }
         }
         Spacer(GlanceModifier.height(2.dp))
-        NameAndLastHeard(state, lastHeardLabel = wide)
+        NameAndLastHeard(body, hops = null, layout.lastHeard, layout.lastHeardLabel)
     }
 }
 
 /** Header, identity, then the name and last heard sharing one line so a portrait 2x1 cell holds it. */
 @Composable
-private fun TrackerSquare(state: NodeTrackerWidgetState.Tracking, wide: Boolean) {
+private fun TrackerSquare(body: TrackerBody.Tracking, layout: TrackerLayout.Square) {
     Column(modifier = GlanceModifier.fillMaxSize()) {
-        Identity(state)
+        Identity(body)
         Spacer(GlanceModifier.height(2.dp))
-        NameAndLastHeard(state, lastHeardLabel = false, showHops = wide)
+        NameAndLastHeard(body, layout.hops, layout.lastHeard, lastHeardLabel = false)
     }
 }
 
 /**
- * Identity, the name, then the readings that fit in [columns]. Height left over spreads the lines when the node has
+ * Identity, the name, then the readings that fit in the columns. Height left over spreads the lines when the node has
  * fewer readings than lines, and sits under them otherwise.
  */
 @Composable
-private fun TrackerTall(state: NodeTrackerWidgetState.Tracking, columns: Int) {
-    val heights = WidgetSizes.Heights
-    val lines =
-        WidgetSizes.lines(
-            fixed = heights.header + heights.gap * 2 + 2.dp + heights.bottom,
-            text = heights.identity + heights.name,
-        )
-    val readings = readings(state).take(lines * columns)
-    val linesUsed = if (readings.size <= lines) readings.size else (readings.size + columns - 1) / columns
+private fun TrackerTall(body: TrackerBody.Tracking, layout: TrackerLayout.Tall) {
     Column(modifier = GlanceModifier.fillMaxSize()) {
-        Identity(state)
+        Identity(body)
         Spacer(GlanceModifier.height(2.dp))
-        LongName(state, maxLines = if (linesUsed < lines) 2 else 1)
+        LongName(body, maxLines = layout.longNameMaxLines)
         Spacer(GlanceModifier.height(4.dp))
-        StatGrid(readings, columns, lines, GlanceModifier.defaultWeight(), state.isStale)
+        StatGrid(layout.readings, layout.columns, layout.lines, GlanceModifier.defaultWeight(), body.stale)
     }
 }
 
 @Composable
 private fun NameAndLastHeard(
-    state: NodeTrackerWidgetState.Tracking,
+    body: TrackerBody.Tracking,
+    hops: WidgetText?,
+    lastHeard: WidgetText,
     lastHeardLabel: Boolean,
-    showHops: Boolean = false,
 ) {
     Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        LongName(state, modifier = GlanceModifier.defaultWeight())
-        if (showHops) {
-            hopsValue(state)?.let {
-                Spacer(GlanceModifier.width(8.dp))
-                PairText(stringResource(Res.string.hops_away), it, state.isStale)
-            }
+        LongName(body, modifier = GlanceModifier.defaultWeight())
+        hops?.let {
+            Spacer(GlanceModifier.width(8.dp))
+            PairText(stringResource(Res.string.hops_away), it.resolve(), body.stale)
         }
         Spacer(GlanceModifier.width(8.dp))
         PairText(
             if (lastHeardLabel) stringResource(Res.string.node_sort_last_heard) else null,
-            lastHeardValue(state),
-            state.isStale,
+            lastHeard.resolve(),
+            body.stale,
         )
     }
 }
 
 @Composable
-private fun Identity(state: NodeTrackerWidgetState.Tracking) {
-    val battery = batteryValue(state)
+private fun Identity(body: TrackerBody.Tracking) {
     IdentityRow(
-        chip = { WidgetNodeChip(shortName = state.shortName, colors = state.colors) },
-        hero = battery,
-        heroIsWord = (state.batteryLevel ?: 0) > MAX_BATTERY_PERCENT,
-        heroDescription = battery?.let { batteryDescription(it) },
-        isStale = state.isStale,
+        chip = { WidgetNodeChip(shortName = body.chip.shortName, colors = body.chip.colors) },
+        hero = body.battery?.resolve(),
+        heroIsWord = body.batteryIsWord,
+        heroDescription = body.batteryDescription?.resolve(),
+        isStale = body.stale,
     )
 }
 
 @Composable
-private fun LongName(
-    state: NodeTrackerWidgetState.Tracking,
-    modifier: GlanceModifier = GlanceModifier,
-    maxLines: Int = 1,
-) {
+private fun LongName(body: TrackerBody.Tracking, modifier: GlanceModifier = GlanceModifier, maxLines: Int = 1) {
     Text(
-        text = state.longName,
+        text = body.longName,
         maxLines = maxLines,
         style =
         TextStyle(
-            color = if (state.isStale) GlanceTheme.colors.outline else GlanceTheme.colors.onSurfaceVariant,
+            color = if (body.stale) GlanceTheme.colors.outline else GlanceTheme.colors.onSurfaceVariant,
             fontSize = WidgetSizes.Type.label,
             fontWeight = FontWeight.Medium,
         ),
@@ -161,5 +142,5 @@ private fun LongName(
     )
 }
 
-private fun GlanceModifier.staleTag(state: NodeTrackerWidgetState.Tracking): GlanceModifier =
-    if (state.isStale) semantics { testTag = NodeTrackerWidget.STALE_TEST_TAG } else this
+private fun GlanceModifier.staleTag(stale: Boolean): GlanceModifier =
+    if (stale) semantics { testTag = NodeTrackerWidget.STALE_TEST_TAG } else this
