@@ -191,8 +191,14 @@ class FakeRadioInterfaceService(val serviceScope: CoroutineScope = MainScope()) 
     /** The SDK client [clientForSession] hands out while a session is admitted. */
     var client: RadioClient? = null
 
-    override fun clientForSession(session: RadioSessionContext): RadioClient? =
-        if (isSessionActive(session)) client else null
+    /** Answers every [clientForSession] request itself, active session or not; a null answer is a refusal. */
+    var clientForSessionOverride: ((RadioSessionContext) -> RadioClient?)? = null
+
+    override fun clientForSession(session: RadioSessionContext): RadioClient? {
+        val answer = clientForSessionOverride
+        if (answer != null) return answer(session)
+        return if (isSessionActive(session)) client else null
+    }
 
     /** What [adminForSession] returns; falls back to the [client]'s admin API when null. */
     var adminApi: AdminApi? = null

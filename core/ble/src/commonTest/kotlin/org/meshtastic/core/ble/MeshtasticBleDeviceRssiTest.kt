@@ -16,11 +16,6 @@
  */
 package org.meshtastic.core.ble
 
-import com.juul.kable.Advertisement
-import dev.mokkery.MockMode
-import dev.mokkery.answering.returns
-import dev.mokkery.every
-import dev.mokkery.mock
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -34,7 +29,7 @@ class MeshtasticBleDeviceRssiTest {
 
     @Test
     fun `advertised zero rssi is reported`() = runTest {
-        val advertisement: Advertisement = mock(MockMode.autofill) { every { rssi } returns 0 }
+        val advertisement = FakeAdvertisement(rssi = 0)
         val device = MeshtasticBleDevice(address = ADDRESS, advertisement = advertisement)
 
         assertEquals(0, device.rssi)

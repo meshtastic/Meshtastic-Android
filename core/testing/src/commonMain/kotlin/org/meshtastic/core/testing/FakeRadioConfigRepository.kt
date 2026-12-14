@@ -51,7 +51,12 @@ class FakeRadioConfigRepository :
     override val localConfigFlow: Flow<LocalConfig> = localConfigBacking
 
     private val moduleConfigBacking = mutableStateFlow(LocalModuleConfig.Builder().build())
-    override val moduleConfigFlow: Flow<LocalModuleConfig> = moduleConfigBacking
+
+    /** Replaces [moduleConfigFlow] with a flow the test emits on itself, e.g. one without replay. */
+    var moduleConfigFlowOverride: Flow<LocalModuleConfig>? = null
+
+    override val moduleConfigFlow: Flow<LocalModuleConfig>
+        get() = moduleConfigFlowOverride ?: moduleConfigBacking
 
     private val deviceProfileBacking = mutableStateFlow(DeviceProfile.Builder().build())
     override val deviceProfileFlow: Flow<DeviceProfile> = deviceProfileBacking

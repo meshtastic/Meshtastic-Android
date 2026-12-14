@@ -31,8 +31,13 @@ class FakeMeshLocationManager : MeshLocationManager {
     var stopCount = 0
         private set
 
+    /** The send function handed to the latest [start]; a test calls it to play the location source's fix. */
+    var sendPosition: (suspend (Position) -> Boolean)? = null
+        private set
+
     override fun start(scope: CoroutineScope, sendPositionFn: suspend (Position) -> Boolean) {
         startCount++
+        sendPosition = sendPositionFn
     }
 
     override fun restart() {

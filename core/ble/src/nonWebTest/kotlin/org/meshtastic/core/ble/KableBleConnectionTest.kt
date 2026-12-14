@@ -17,9 +17,6 @@
 package org.meshtastic.core.ble
 
 import app.cash.turbine.test
-import com.juul.kable.Advertisement
-import dev.mokkery.MockMode
-import dev.mokkery.mock
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
@@ -48,7 +45,7 @@ class KableBleConnectionTest {
 
     @Test
     fun `scan emits ble device for discovered advertisement`() = runTest {
-        val advertisement: Advertisement = mock(MockMode.autofill)
+        val advertisement = FakeAdvertisement()
         val scanner =
             TestKableBleScanner(
                 scanResults =
@@ -71,7 +68,7 @@ class KableBleConnectionTest {
 
     @Test
     fun `scan by MAC matches a BlueZ object path identifier`() = runTest {
-        val advertisement: Advertisement = mock(MockMode.autofill)
+        val advertisement = FakeAdvertisement()
         val objectPath = "/org/bluez/hci0/dev_34_B7_DA_62_18_C5"
         val scanner =
             TestKableBleScanner(
