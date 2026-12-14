@@ -16,13 +16,10 @@
  */
 package org.meshtastic.core.common.util
 
-import org.junit.After
-import org.junit.Before
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 import java.util.Locale
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
@@ -30,18 +27,16 @@ import kotlin.test.assertTrue
  * Locale-dependent formatting, pinned per test rather than relying on the build's en-US default, so these assertions
  * mean something on any machine.
  */
-@RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
 class MeasureFormattingTest {
 
     private lateinit var originalLocale: Locale
 
-    @Before
+    @BeforeTest
     fun setUp() {
         originalLocale = Locale.getDefault()
     }
 
-    @After
+    @AfterTest
     fun tearDown() {
         Locale.setDefault(originalLocale)
     }
