@@ -36,7 +36,7 @@ import kotlin.test.assertTrue
  *
  * Runs on the JVM target — so it is part of `:core:database:allTests` and executes in PR CI. The JVM
  * [MigrationTestHelper] reads the exported schemas straight from the module's `schemas/` directory, so no APK/asset
- * packaging is needed (unlike the instrumented `androidDeviceTest` variant, which does not run in the PR pipeline).
+ * packaging is needed.
  */
 class MeshtasticDatabaseMigrationTest {
 

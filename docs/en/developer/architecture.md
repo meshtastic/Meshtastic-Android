@@ -150,13 +150,12 @@ src/
 ├── nonAndroidMain/     ← Shared by every target except Android
 ├── nativeMain/         ← Kotlin/Native code, built for the one iOS target (iosSimulatorArm64)
 ├── jvmTest/            ← Desktop test host
-├── androidHostTest/    ← Android host (JVM) unit tests
-└── androidDeviceTest/  ← Instrumented tests (core:database, core:model)
+└── androidHostTest/    ← Android host (JVM) unit tests
 ```
 
-`jvmAndroidMain` exists only in modules that apply `meshtastic.kmp.jvm.android`. `nativeMain`,
-`androidHostTest` (modules that call `withHostTest`) and `androidDeviceTest` exist only in the
-modules that need them. `wasmJsMain`, `nonWebMain` and `nonAndroidMain` exist only in modules that apply
+`jvmAndroidMain` exists only in modules that apply `meshtastic.kmp.jvm.android`. `nativeMain`
+and `androidHostTest` (modules that call `withHostTest`) exist only in the modules that need them.
+`wasmJsMain`, `nonWebMain` and `nonAndroidMain` exist only in modules that apply
 `meshtastic.kmp.web`, and the wasmJs target itself is registered only with `-Pmeshtastic.web=true`
 (`webApp/README.md`).
 

@@ -32,7 +32,6 @@ implementation(projects.core.model)
 - **`jvmAndroidMain`**: `actual` implementations shared by Android and Desktop (date-time, POSIX time zones, random).
 - **`androidMain`**: `UriBridge.kt`, which adapts `android.net.Uri` to the shared URL dispatch.
 - **`commonTest`** / **`jvmTest`**: Unit tests, run by `./gradlew :core:model:allTests`.
-- **`androidDeviceTest`**: Instrumented tests for channel and shared-contact URLs, which need a device or emulator.
 
 
 ## Dependency Graph

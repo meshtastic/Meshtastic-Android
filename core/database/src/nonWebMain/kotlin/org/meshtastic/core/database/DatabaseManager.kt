@@ -682,6 +682,9 @@ open class DatabaseManager(private val datastore: DatabaseDataStore, private val
         getFileSystem().delete(corruptMarkerFor(dbName), mustExist = false)
     }
 
+    /** The directory holding database files; tests place it in a temporary directory. */
+    protected open fun databaseDirectory(): Path = getDatabaseDirectory()
+
     /** The main database file for [dbName]; tests place it in a temporary directory. */
     protected open fun databaseFileFor(dbName: String): Path = getDatabaseFile(dbName)
 
@@ -1969,13 +1972,13 @@ open class DatabaseManager(private val datastore: DatabaseDataStore, private val
     }
 
     private fun dbFileExists(dbName: String): Boolean {
-        val dir = getDatabaseDirectory()
+        val dir = databaseDirectory()
         val fs = getFileSystem()
         return fs.exists(dir.resolve(dbName)) || fs.exists(dir.resolve("$dbName.db"))
     }
 
     private fun dbFileMetadataMillis(dbName: String): Long? {
-        val dir = getDatabaseDirectory()
+        val dir = databaseDirectory()
         val fs = getFileSystem()
         return fs.metadataOrNull(dir.resolve(dbName))?.lastModifiedAtMillis
             ?: fs.metadataOrNull(dir.resolve("$dbName.db"))?.lastModifiedAtMillis
@@ -1996,7 +1999,7 @@ open class DatabaseManager(private val datastore: DatabaseDataStore, private val
     }
 
     protected open fun listExistingDbNames(): List<String> {
-        val dir = getDatabaseDirectory()
+        val dir = databaseDirectory()
         val fs = getFileSystem()
         if (!fs.exists(dir)) return emptyList()
 
