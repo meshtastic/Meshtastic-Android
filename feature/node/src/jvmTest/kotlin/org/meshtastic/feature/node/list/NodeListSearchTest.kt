@@ -26,11 +26,6 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
-import dev.mokkery.MockMode
-import dev.mokkery.answering.returns
-import dev.mokkery.every
-import dev.mokkery.matcher.any
-import dev.mokkery.mock
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
@@ -39,21 +34,21 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.meshtastic.core.model.Node
-import org.meshtastic.core.repository.ConnectionStateProvider
-import org.meshtastic.core.repository.NodeManager
 import org.meshtastic.core.testing.FakeDeviceHardwareRepository
 import org.meshtastic.core.testing.FakeLocaleUnitsProvider
+import org.meshtastic.core.testing.FakeNodeManager
 import org.meshtastic.core.testing.FakeNodeRepository
 import org.meshtastic.core.testing.FakeRadioConfigRepository
 import org.meshtastic.core.testing.FakeRadioController
 import org.meshtastic.core.testing.FakeRadioInterfaceService
+import org.meshtastic.core.testing.FakeServiceRepository
 import org.meshtastic.core.testing.FakeUiPrefs
 import org.meshtastic.core.ui.component.SEARCH_BAR_EXPANDED_TAG_SUFFIX
 import org.meshtastic.core.ui.theme.AppTheme
 import org.meshtastic.feature.node.component.NODE_FILTER_SEARCH_BAR_INPUT_FIELD_TAG
 import org.meshtastic.feature.node.detail.FakeNodeManagementActions
 import org.meshtastic.feature.node.detail.FakeNodeRequestActions
-import org.meshtastic.feature.node.domain.usecase.GetFilteredNodesUseCase
+import org.meshtastic.feature.node.domain.usecase.FakeGetFilteredNodesUseCase
 import org.meshtastic.proto.User
 import org.meshtastic.sdk.ConnectionState
 import kotlin.test.AfterTest
@@ -84,14 +79,14 @@ class NodeListSearchTest {
     @BeforeTest
     fun setUp() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
-        val connectionStateProvider: ConnectionStateProvider = mock(MockMode.autofill)
-        every { connectionStateProvider.connectionState } returns MutableStateFlow(ConnectionState.Connected)
-        val nodeManager: NodeManager = mock(MockMode.autofill)
-        every { nodeManager.reportsHeardOnCurrentLora } returns MutableStateFlow(true)
-        every { nodeManager.isNodeDbReady } returns MutableStateFlow(true)
+        val connectionStateProvider = FakeServiceRepository().apply { setConnectionState(ConnectionState.Connected) }
+        val nodeManager =
+            FakeNodeManager().apply {
+                reportsHeardOnCurrentLora.value = true
+                isNodeDbReady.value = true
+            }
         val nodeRequestActions = FakeNodeRequestActions()
-        val getFilteredNodes: GetFilteredNodesUseCase = mock(MockMode.autofill)
-        every { getFilteredNodes(any(), any()) } returns MutableStateFlow(listOf(remote))
+        val getFilteredNodes = FakeGetFilteredNodesUseCase().apply { nodes = MutableStateFlow(listOf(remote)) }
 
         viewModel =
             NodeListViewModel(

@@ -18,14 +18,9 @@ package org.meshtastic.feature.node.detail
 
 import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
-import dev.mokkery.answering.returns
-import dev.mokkery.every
-import dev.mokkery.matcher.any
-import dev.mokkery.mock
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
@@ -36,13 +31,13 @@ import org.meshtastic.core.domain.usecase.session.ObserveRemoteAdminSessionStatu
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.navigation.SettingsRoute
 import org.meshtastic.core.repository.LocalNodeUnavailableException
-import org.meshtastic.core.repository.PacketRepository
 import org.meshtastic.core.repository.RadioRequestRejectedException
+import org.meshtastic.core.testing.FakePacketRepository
+import org.meshtastic.core.testing.FakeRadioInterfaceService
 import org.meshtastic.feature.node.component.NodeMenuAction
 import org.meshtastic.feature.node.domain.usecase.FakeGetNodeDetailsUseCase
 import org.meshtastic.proto.Routing
 import org.meshtastic.proto.User
-import org.meshtastic.sdk.AdminSessionStatus
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -57,17 +52,15 @@ class NodeDetailViewModelTest {
     private val nodeManagementActions = FakeNodeManagementActions()
     private val nodeRequestActions = FakeNodeRequestActions()
     private val getNodeDetailsUseCase = FakeGetNodeDetailsUseCase()
-    private val packetRepository: PacketRepository = mock()
+    private val packetRepository = FakePacketRepository()
     private val ensureRemoteAdminSession = FakeEnsureRemoteAdminSession()
-    private val observeRemoteAdminSessionStatus: ObserveRemoteAdminSessionStatusUseCase = mock()
+    private val observeRemoteAdminSessionStatus = ObserveRemoteAdminSessionStatusUseCase(FakeRadioInterfaceService())
     private val snackbarManager = RecordingSnackbarManager()
 
     @BeforeTest
     fun setUp() {
         Dispatchers.setMain(testDispatcher)
 
-        every { packetRepository.getContacts() } returns flowOf(emptyMap())
-        every { observeRemoteAdminSessionStatus(any()) } returns flowOf(AdminSessionStatus.NoSession)
         snackbarManager.messages.clear()
         viewModel = createViewModel(1234)
     }

@@ -18,11 +18,6 @@ package org.meshtastic.feature.node.list
 
 import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
-import dev.mokkery.MockMode
-import dev.mokkery.answering.returns
-import dev.mokkery.every
-import dev.mokkery.matcher.any
-import dev.mokkery.mock
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -33,21 +28,19 @@ import kotlinx.coroutines.test.setMain
 import org.meshtastic.core.common.util.MeasurementSystem
 import org.meshtastic.core.common.util.TemperatureUnit
 import org.meshtastic.core.model.Node
-import org.meshtastic.core.model.NodeSortOption
-import org.meshtastic.core.repository.ConnectionStateProvider
-import org.meshtastic.core.repository.NodeFilterPrefs
-import org.meshtastic.core.repository.NodeManager
 import org.meshtastic.core.testing.FakeDeviceHardwareRepository
 import org.meshtastic.core.testing.FakeLocaleUnitsProvider
+import org.meshtastic.core.testing.FakeNodeManager
 import org.meshtastic.core.testing.FakeNodeRepository
 import org.meshtastic.core.testing.FakeRadioConfigRepository
 import org.meshtastic.core.testing.FakeRadioController
 import org.meshtastic.core.testing.FakeRadioInterfaceService
+import org.meshtastic.core.testing.FakeServiceRepository
 import org.meshtastic.core.testing.FakeUiPrefs
 import org.meshtastic.core.testing.TestDataFactory
 import org.meshtastic.feature.node.detail.FakeNodeManagementActions
 import org.meshtastic.feature.node.detail.FakeNodeRequestActions
-import org.meshtastic.feature.node.domain.usecase.GetFilteredNodesUseCase
+import org.meshtastic.feature.node.domain.usecase.FakeGetFilteredNodesUseCase
 import org.meshtastic.sdk.ConnectionState
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -63,16 +56,13 @@ class NodeListViewModelTest {
     private lateinit var radioController: FakeRadioController
     private lateinit var radioInterfaceService: FakeRadioInterfaceService
     private val radioConfigRepository = FakeRadioConfigRepository()
-    private val connectionStateProvider: ConnectionStateProvider = mock(MockMode.autofill)
-    private val nodeFilterPreferences: NodeFilterPreferences = mock(MockMode.autofill)
-    private val nodeManager: NodeManager = mock(MockMode.autofill)
+    private val connectionStateProvider = FakeServiceRepository()
+    private val nodeFilterPreferences = NodeFilterPreferences(FakeUiPrefs())
+    private val nodeManager = FakeNodeManager()
     private val localeUnitsProvider = FakeLocaleUnitsProvider()
     private val nodeManagementActions = FakeNodeManagementActions()
     private val nodeRequestActions = FakeNodeRequestActions()
-    private val getFilteredNodesUseCase: GetFilteredNodesUseCase = mock(MockMode.autofill)
-
-    private val reportsHeard = MutableStateFlow(true)
-    private val nodeDbReady = MutableStateFlow(true)
+    private val getFilteredNodesUseCase = FakeGetFilteredNodesUseCase()
 
     @BeforeTest
     fun setUp() {
@@ -81,15 +71,8 @@ class NodeListViewModelTest {
         radioController = FakeRadioController()
         radioInterfaceService = FakeRadioInterfaceService()
 
-        every { connectionStateProvider.connectionState } returns MutableStateFlow(ConnectionState.Disconnected)
-
-        every { nodeFilterPreferences.nodeSortOption } returns MutableStateFlow(NodeSortOption.LAST_HEARD)
-        every { nodeFilterPreferences.filters } returns MutableStateFlow(NodeFilterPrefs())
-        every { nodeFilterPreferences.keptUnheardNodes } returns MutableStateFlow(emptySet())
-        every { nodeManager.reportsHeardOnCurrentLora } returns reportsHeard
-        every { nodeManager.isNodeDbReady } returns nodeDbReady
-
-        every { getFilteredNodesUseCase(any(), any()) } returns MutableStateFlow(emptyList())
+        nodeManager.reportsHeardOnCurrentLora.value = true
+        nodeManager.isNodeDbReady.value = true
 
         viewModel = createViewModel()
     }
@@ -123,7 +106,7 @@ class NodeListViewModelTest {
     @Test
     fun `nodeList emits updates when repository changes`() = runTest {
         val nodesFlow = MutableStateFlow<List<Node>>(emptyList())
-        every { getFilteredNodesUseCase(any(), any()) } returns nodesFlow
+        getFilteredNodesUseCase.nodes = nodesFlow
 
         val vm = createViewModel()
         vm.nodeList.test {
@@ -181,13 +164,10 @@ class NodeListViewModelTest {
 
     @Test
     fun `connectionState reflects serviceRepository state`() = runTest {
-        val stateFlow = MutableStateFlow<ConnectionState>(ConnectionState.Disconnected)
-        every { connectionStateProvider.connectionState } returns stateFlow
-
         val vm = createViewModel()
         vm.connectionState.test {
             assertEquals(ConnectionState.Disconnected, awaitItem())
-            stateFlow.value = ConnectionState.Connected
+            connectionStateProvider.setConnectionState(ConnectionState.Connected)
             assertEquals(ConnectionState.Connected, awaitItem())
             cancelAndIgnoreRemainingEvents()
         }
@@ -233,7 +213,7 @@ class NodeListViewModelTest {
     @Test
     fun `kept nodes are not pruned before the heard flags are authoritative`() = runTest {
         val uiPrefs = FakeUiPrefs()
-        nodeDbReady.value = false
+        nodeManager.isNodeDbReady.value = false
         seedUnheardNodes(1)
         createViewModel(NodeFilterPreferences(uiPrefs))
         uiPrefs.keepUnheardNodes(setOf(1))
@@ -242,8 +222,8 @@ class NodeListViewModelTest {
         nodeRepository.upsert(unheardNode(1).copy(heardOnCurrentLora = true))
         assertEquals(setOf(1), uiPrefs.keptUnheardNodes.value)
 
-        reportsHeard.value = false
-        nodeDbReady.value = true
+        nodeManager.reportsHeardOnCurrentLora.value = false
+        nodeManager.isNodeDbReady.value = true
         assertEquals(setOf(1), uiPrefs.keptUnheardNodes.value)
     }
 }

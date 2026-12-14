@@ -16,13 +16,13 @@
  */
 package org.meshtastic.feature.node.domain.usecase
 
-import dev.mokkery.MockMode
-import dev.mokkery.mock
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.resources.UiText
 import org.meshtastic.core.testing.FakeDeviceHardwareRepository
+import org.meshtastic.core.testing.FakeDeviceLinkRepository
+import org.meshtastic.core.testing.FakeDeviceModelRepository
 import org.meshtastic.core.testing.FakeFirmwareReleaseRepository
 import org.meshtastic.core.testing.FakeLocaleUnitsProvider
 import org.meshtastic.core.testing.FakeMeshLogRepository
@@ -46,8 +46,8 @@ class NodeDetailNameUseCaseTest {
             meshLogRepository = FakeMeshLogRepository(),
             radioConfigRepository = FakeRadioConfigRepository(),
             deviceHardwareRepository = FakeDeviceHardwareRepository(),
-            deviceLinkRepository = mock(MockMode.autofill),
-            deviceModelRepository = mock(MockMode.autofill),
+            deviceLinkRepository = FakeDeviceLinkRepository(),
+            deviceModelRepository = FakeDeviceModelRepository(),
             firmwareReleaseRepository = FakeFirmwareReleaseRepository(),
             nodeRequestActions = nodeRequestActions,
             localeUnitsProvider = FakeLocaleUnitsProvider(),

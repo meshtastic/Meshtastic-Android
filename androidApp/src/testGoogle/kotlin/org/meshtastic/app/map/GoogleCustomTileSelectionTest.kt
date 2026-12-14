@@ -19,10 +19,6 @@ package org.meshtastic.app.map
 import android.net.Uri
 import androidx.lifecycle.SavedStateHandle
 import com.google.maps.android.compose.MapType
-import dev.mokkery.MockMode
-import dev.mokkery.answering.returns
-import dev.mokkery.every
-import dev.mokkery.mock
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -43,13 +39,13 @@ import org.meshtastic.app.map.tiles.MapTileHttpClient
 import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.network.repository.DiscoveredService
 import org.meshtastic.core.network.repository.NetworkRepository
-import org.meshtastic.core.repository.PacketRepository
 import org.meshtastic.core.testing.FakeBuildConfigProvider
 import org.meshtastic.core.testing.FakeLocaleUnitsProvider
 import org.meshtastic.core.testing.FakeMapPrefs
 import org.meshtastic.core.testing.FakeMapTileProviderPrefs
 import org.meshtastic.core.testing.FakeNodeRepository
 import org.meshtastic.core.testing.FakeNotificationPrefs
+import org.meshtastic.core.testing.FakePacketRepository
 import org.meshtastic.core.testing.FakeRadioConfigRepository
 import org.meshtastic.core.testing.FakeRadioController
 import org.meshtastic.core.testing.FakeUiPrefs
@@ -240,8 +236,6 @@ class GoogleCustomTileSelectionTest {
         mapTileProviderPrefs: FakeMapTileProviderPrefs,
         googleMapsPrefs: GoogleMapsPrefs,
     ): MapViewModel {
-        val packetRepository = mock<PacketRepository>(MockMode.autofill)
-        every { packetRepository.getWaypoints() } returns flowOf(emptyList())
         // Always online: these tests assert persisted-selection behavior and have no business exercising the offline
         // auto-fallback path this ViewModel also has.
         val networkRepository = FakeNetworkRepository()
@@ -254,7 +248,7 @@ class GoogleCustomTileSelectionTest {
             mapPrefs = mapPrefs,
             googleMapsPrefs = googleMapsPrefs,
             nodeRepository = FakeNodeRepository(),
-            packetRepository = packetRepository,
+            packetRepository = FakePacketRepository(),
             radioConfigRepository = FakeRadioConfigRepository(),
             radioController = FakeRadioController(),
             customTileProviderRepository = repository,
