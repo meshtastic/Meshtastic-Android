@@ -254,7 +254,7 @@ class FakePacketRepository :
 
     override fun getUnreadCountFlow(contact: String): Flow<Int> = rows.map { unreadRows(contact).size }
 
-    override fun getFirstUnreadMessageUuid(contact: String): Flow<Long?> = rows.map {
+    override fun getFirstUnreadMessageUuid(contact: String): Flow<Long?> = rows.map { _ ->
         unreadRows(contact).minByOrNull { it.receivedTime }?.id?.uuid
     }
 
@@ -385,8 +385,7 @@ class FakePacketRepository :
     override suspend fun claimQueuedPacketByPacketIdIfUnique(packetId: Int): PersistedPacket? {
         val row =
             rows.value
-                .filter { it.packet.id == packetId }
-                .singleOrNull()
+                .singleOrNull { it.packet.id == packetId }
                 ?.takeUnless {
                     ContactKey(it.contactKey).isRetired
                 }
@@ -475,11 +474,12 @@ class FakePacketRepository :
                 routingError = -1,
             )
         }
+        var enqueued = false
         try {
             enqueue(original.id)
-        } catch (@Suppress("TooGenericExceptionCaught") e: Throwable) {
-            updateRow(original.id) { original }
-            throw e
+            enqueued = true
+        } finally {
+            if (!enqueued) updateRow(original.id) { original }
         }
         return original.id
     }
@@ -559,7 +559,7 @@ class FakePacketRepository :
         rows.value.firstOrNull { it.packet.id == packetId }?.packet?.copy()
 
     override suspend fun getPacketByPacketIdIfUnique(packetId: Int): DataPacket? =
-        rows.value.filter { it.packet.id == packetId }.singleOrNull()?.packet?.copy()
+        rows.value.singleOrNull { it.packet.id == packetId }?.packet?.copy()
 
     override suspend fun getPacketByPersistedId(id: PersistedPacketId): DataPacket? =
         rows.value.firstOrNull { it.id == id }?.packet?.copy()
