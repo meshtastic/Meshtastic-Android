@@ -17,6 +17,7 @@
 package org.meshtastic.core.prefs.di
 
 import android.content.Context
+import androidx.datastore.core.DataMigration
 import androidx.datastore.core.DataStore
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.SharedPreferencesMigration
@@ -34,6 +35,7 @@ import kotlinx.coroutines.SupervisorJob
 import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.prefs.store.PrefsStore
 import org.meshtastic.core.prefs.store.asPrefsStore
+import java.io.File
 
 /**
  * Metro binding container providing Android [PrefsStore] instances (each backed by a real [DataStore]) for each
@@ -161,9 +163,19 @@ fun createRawPreferencesDataStore(
     dispatchers: CoroutineDispatchers,
     legacyName: String,
     fileName: String,
+): DataStore<Preferences> = createCorruptionSafeDataStore(
+    dispatchers = dispatchers,
+    migrations = listOf(SharedPreferencesMigration(context, legacyName)),
+    produceFile = { context.preferencesDataStoreFile(fileName) },
+)
+
+internal fun createCorruptionSafeDataStore(
+    dispatchers: CoroutineDispatchers,
+    migrations: List<DataMigration<Preferences>>,
+    produceFile: () -> File,
 ): DataStore<Preferences> = PreferenceDataStoreFactory.create(
     corruptionHandler = ReplaceFileCorruptionHandler(produceNewData = { emptyPreferences() }),
-    migrations = listOf(SharedPreferencesMigration(context, legacyName)),
+    migrations = migrations,
     scope = CoroutineScope(dispatchers.io + SupervisorJob()),
-    produceFile = { context.preferencesDataStoreFile(fileName) },
+    produceFile = produceFile,
 )

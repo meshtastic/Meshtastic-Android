@@ -16,51 +16,44 @@
  */
 package org.meshtastic.core.prefs.di
 
-import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
-import androidx.datastore.preferences.preferencesDataStoreFile
-import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
-import org.junit.runner.RunWith
 import org.meshtastic.core.di.CoroutineDispatchers
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
+import java.io.File
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-@RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
 class CreatePreferencesDataStoreTest {
 
     @Test
     fun `a corrupt preferences file reads as empty and accepts new writes`() = runTest {
-        val context = ApplicationProvider.getApplicationContext<Context>()
-        val file = context.preferencesDataStoreFile(FILE_NAME)
-        file.parentFile?.mkdirs()
-        // A varint whose continuation bit never clears cannot parse as a protobuf.
-        file.writeBytes(ByteArray(GARBAGE_LENGTH) { 0xFF.toByte() })
+        val file = File.createTempFile("corrupt_ds", ".preferences_pb")
+        try {
+            // A varint whose continuation bit never clears cannot parse as a protobuf.
+            file.writeBytes(ByteArray(GARBAGE_LENGTH) { 0xFF.toByte() })
 
-        val dispatcher = StandardTestDispatcher(testScheduler)
-        val store =
-            createRawPreferencesDataStore(
-                context,
-                CoroutineDispatchers(io = dispatcher, main = dispatcher, default = dispatcher),
-                legacyName = "corrupt-prefs",
-                fileName = FILE_NAME,
-            )
+            val dispatcher = StandardTestDispatcher(testScheduler)
+            val store =
+                createCorruptionSafeDataStore(
+                    dispatchers = CoroutineDispatchers(io = dispatcher, main = dispatcher, default = dispatcher),
+                    migrations = emptyList(),
+                    produceFile = { file },
+                )
 
-        assertTrue(store.data.first().asMap().isEmpty())
+            assertTrue(store.data.first().asMap().isEmpty())
 
-        store.edit { it[KEY] = true }
-        assertEquals(true, store.data.first()[KEY])
+            store.edit { it[KEY] = true }
+            assertEquals(true, store.data.first()[KEY])
+        } finally {
+            file.delete()
+        }
     }
 
     private companion object {
-        const val FILE_NAME = "corrupt_ds"
         const val GARBAGE_LENGTH = 16
         val KEY = booleanPreferencesKey("written-after-recovery")
     }
