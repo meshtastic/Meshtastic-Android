@@ -299,18 +299,20 @@ class WifiProvisionViewModelTest {
     }
 
     @Test
-    fun `provisionWifi ignores blank SSID`() = runTest(testDispatcher) {
-        scanner.emitDevice(FakeBleDevice("AA:BB:CC:DD:EE:FF"))
-        viewModel.connectToDevice(deviceAddress)
-        advanceUntilIdle()
+    fun `provisionWifi with a blank SSID sends nothing and leaves the connected state untouched`() =
+        runTest(testDispatcher) {
+            connectAndLoadNetworks()
+            val written = connection.service.writes.size
 
-        val phaseBefore = viewModel.uiState.value.phase
-        viewModel.provisionWifi("  ", "pass")
-        advanceUntilIdle()
+            viewModel.provisionWifi("  ", "pass")
+            advanceUntilIdle()
 
-        // Phase should not change — blank SSID is a no-op
-        assertEquals(phaseBefore, viewModel.uiState.value.phase)
-    }
+            assertEquals(written, connection.service.writes.size)
+            val state = viewModel.uiState.value
+            assertEquals(Phase.Connected, state.phase)
+            assertEquals(ProvisionStatus.Idle, state.provisionStatus)
+            assertNull(state.error)
+        }
 
     @Test
     fun `provisionWifi no-ops when service is null`() = runTest(testDispatcher) {
