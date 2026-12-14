@@ -18,36 +18,24 @@ package org.meshtastic.feature.connections
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import dev.mokkery.MockMode
-import dev.mokkery.answering.returns
-import dev.mokkery.every
-import dev.mokkery.matcher.any
-import dev.mokkery.mock
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.TestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import org.meshtastic.core.ble.BleDevice
-import org.meshtastic.core.ble.BleScanner
 import org.meshtastic.core.common.state.LaunchOptions
 import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.network.repository.DiscoveredService
 import org.meshtastic.core.network.repository.NetworkRepository
-import org.meshtastic.core.repository.RadioPrefs
 import org.meshtastic.core.testing.FakeBleDevice
 import org.meshtastic.core.testing.FakeBluetoothRepository
 import org.meshtastic.core.testing.FakeRadioController
 import org.meshtastic.core.testing.FakeRadioInterfaceService
+import org.meshtastic.core.testing.FakeRadioPrefs
 import org.meshtastic.core.testing.FakeServiceRepository
 import org.meshtastic.core.testing.FakeUiPrefs
-import org.meshtastic.feature.connections.data.PendingFirmwareRecoverySource
-import org.meshtastic.feature.connections.data.RecentAddressesSource
 import org.meshtastic.feature.connections.domain.usecase.UsbScanner
 import org.meshtastic.feature.connections.model.DeviceListEntry
 import org.meshtastic.feature.connections.model.DiscoveredDevices
@@ -56,9 +44,8 @@ import org.meshtastic.feature.connections.model.GetDiscoveredDevicesUseCase
 /**
  * Reusable construction harness for [ScannerViewModel] (and its platform subclasses).
  *
- * Bundles the ~10 collaborators the ViewModel needs — hand-written fakes where assertions are made ([radioController],
- * [serviceRepository], [bluetoothRepository]) and Mokkery autofill mocks for the peripheral ones — plus the common
- * init-time stubbing, so a test only writes the bits it actually asserts on. Lives in `commonTest` so both the
+ * Bundles the ~10 collaborators the ViewModel needs as in-repo fakes, plus the common init-time state, so a test only
+ * writes the bits it actually asserts on. Lives in `commonTest` so both the
  * platform-neutral test and the `androidHostTest` subclass tests can reuse it (the KMP default hierarchy makes
  * `androidHostTest` depend on `commonTest`).
  *
@@ -75,17 +62,22 @@ class ScannerViewModelHarness(val testDispatcher: TestDispatcher = UnconfinedTes
     val launchOptions = LaunchOptions()
 
     val radioInterfaceService = FakeRadioInterfaceService()
-    val radioPrefs: RadioPrefs = mock(MockMode.autofill)
-    val recentAddressesDataSource: RecentAddressesSource = mock(MockMode.autofill)
-    val firmwareRecoveryDataSource: PendingFirmwareRecoverySource = mock(MockMode.autofill)
-    val networkRepository: NetworkRepository = mock(MockMode.autofill)
-    val bleScanner: BleScanner = mock(MockMode.autofill)
+    val radioPrefs = FakeRadioPrefs()
+    val recentAddressesDataSource = RecordingRecentAddressesSource()
+    val firmwareRecoveryDataSource = RecordingPendingFirmwareRecoverySource()
+    val bleScanner = RecordingBleScanner()
 
     /** Drives the base device list (bonded BLE / USB / TCP) for tests that exercise the discovery flows. */
     val baseDevicesFlow = MutableStateFlow(DiscoveredDevices())
 
     /** NSD-resolved services, gated by the network-scan flag in the ViewModel. */
     val resolvedServicesFlow = MutableStateFlow<List<DiscoveredService>>(emptyList())
+
+    val networkRepository: NetworkRepository =
+        object : NetworkRepository {
+            override val networkAvailable = MutableStateFlow(true)
+            override val resolvedList = resolvedServicesFlow
+        }
 
     /** Demo Mode gate, backing `radioInterfaceService.mockTransportEnabled`. Flip it to assert the reactive path. */
     val mockTransportEnabled
@@ -127,16 +119,6 @@ class ScannerViewModelHarness(val testDispatcher: TestDispatcher = UnconfinedTes
     init {
         // Unlike the fake's default, Demo Mode starts off, as the stub it replaces had it.
         radioInterfaceService.mockTransportEnabled.value = false
-        every { recentAddressesDataSource.recentAddresses } returns MutableStateFlow(emptyList())
-        every { firmwareRecoveryDataSource.pending } returns flowOf(null)
-        every { firmwareRecoveryDataSource.lastBleNode } returns flowOf(null)
-        every { networkRepository.resolvedList } returns resolvedServicesFlow
-        every { networkRepository.networkAvailable } returns flowOf(true)
-        // Default: a non-completing scan flow so the BLE scan stays "active" until explicitly cancelled.
-        // Under UnconfinedTestDispatcher an emptyFlow().collect{} returns immediately and would flip
-        // _isBleScanning back to false before startBleScan() returns. Tests that need specific emissions
-        // (e.g. device-list updates) override this stub.
-        every { bleScanner.scan(any(), any()) } returns flow<BleDevice> { awaitCancellation() }
     }
 
     /**

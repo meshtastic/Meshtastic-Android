@@ -17,9 +17,6 @@
 package org.meshtastic.feature.connections.domain.usecase
 
 import app.cash.turbine.test
-import dev.mokkery.answering.returns
-import dev.mokkery.every
-import dev.mokkery.mock
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -28,10 +25,10 @@ import kotlinx.coroutines.test.runTest
 import org.meshtastic.core.datastore.model.RecentAddress
 import org.meshtastic.core.network.repository.DiscoveredService
 import org.meshtastic.core.repository.ConnectionIdentity
-import org.meshtastic.core.repository.NodeManager
 import org.meshtastic.core.testing.FakeBleDevice
 import org.meshtastic.core.testing.FakeBluetoothRepository
 import org.meshtastic.core.testing.FakeDatabaseManager
+import org.meshtastic.core.testing.FakeNodeManager
 import org.meshtastic.core.testing.FakeNodeRepository
 import org.meshtastic.core.testing.FakeRadioInterfaceService
 import org.meshtastic.core.testing.FakeStringResolver
@@ -55,8 +52,8 @@ class AndroidGetDiscoveredDevicesUseCaseTest {
     private val bluetoothRepository = FakeBluetoothRepository()
     private val nodeRepository = FakeNodeRepository().apply { setNodes(listOf(sd7t, ptzm)) }
     private val databaseManager = FakeDatabaseManager()
-    private val identityFlow = MutableStateFlow<ConnectionIdentity?>(null)
-    private val nodeManager: NodeManager = mock { every { connectionIdentity } returns identityFlow }
+    private val nodeManager = FakeNodeManager()
+    private val identityFlow = nodeManager.connectionIdentity
     private val recentAddresses =
         object : RecentAddressesSource {
             override val recentAddresses = MutableStateFlow(emptyList<RecentAddress>())

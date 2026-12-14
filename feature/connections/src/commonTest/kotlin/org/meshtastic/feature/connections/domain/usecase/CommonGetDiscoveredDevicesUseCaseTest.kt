@@ -17,9 +17,6 @@
 package org.meshtastic.feature.connections.domain.usecase
 
 import app.cash.turbine.test
-import dev.mokkery.answering.returns
-import dev.mokkery.every
-import dev.mokkery.mock
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
@@ -28,11 +25,11 @@ import org.meshtastic.core.common.util.normalizeAddress
 import org.meshtastic.core.datastore.model.RecentAddress
 import org.meshtastic.core.network.repository.DiscoveredService
 import org.meshtastic.core.repository.ConnectionIdentity
-import org.meshtastic.core.repository.NodeManager
 import org.meshtastic.core.testing.FakeDatabaseManager
+import org.meshtastic.core.testing.FakeNodeManager
 import org.meshtastic.core.testing.FakeNodeRepository
 import org.meshtastic.core.testing.TestDataFactory
-import org.meshtastic.feature.connections.data.RecentAddressesSource
+import org.meshtastic.feature.connections.RecordingRecentAddressesSource
 import org.meshtastic.feature.connections.model.DeviceListEntry
 import org.meshtastic.feature.connections.model.UsbDeviceData
 import kotlin.test.Test
@@ -44,16 +41,15 @@ import kotlin.test.assertTrue
 class CommonGetDiscoveredDevicesUseCaseTest {
     private lateinit var useCase: CommonGetDiscoveredDevicesUseCase
     private lateinit var nodeRepository: FakeNodeRepository
-    private lateinit var recentAddressesDataSource: RecentAddressesSource
+    private val recentAddressesDataSource = RecordingRecentAddressesSource()
     private lateinit var databaseManager: FakeDatabaseManager
-    private val identityFlow = MutableStateFlow<ConnectionIdentity?>(null)
-    private val nodeManager: NodeManager = mock { every { connectionIdentity } returns identityFlow }
-    private val recentAddressesFlow = MutableStateFlow<List<RecentAddress>>(emptyList())
+    private val nodeManager = FakeNodeManager()
+    private val identityFlow = nodeManager.connectionIdentity
+    private val recentAddressesFlow = recentAddressesDataSource.recentAddresses
     private val resolvedServicesFlow = MutableStateFlow<List<DiscoveredService>>(emptyList())
 
     private fun setUp() {
         nodeRepository = FakeNodeRepository()
-        recentAddressesDataSource = mock { every { recentAddresses } returns recentAddressesFlow }
         databaseManager = FakeDatabaseManager()
 
         useCase =
