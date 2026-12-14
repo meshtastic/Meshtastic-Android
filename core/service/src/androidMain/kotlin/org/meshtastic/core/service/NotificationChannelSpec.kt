@@ -16,18 +16,8 @@
  */
 package org.meshtastic.core.service
 
-import android.app.Notification
-import android.app.NotificationChannel
-import android.app.NotificationChannelGroup
 import android.app.NotificationManager
-import android.content.ContentResolver.SCHEME_ANDROID_RESOURCE
-import android.content.Context
-import android.media.AudioAttributes
-import android.media.RingtoneManager
-import android.net.Uri
-import androidx.core.net.toUri
 import org.jetbrains.compose.resources.StringResource
-import org.meshtastic.core.resources.R.raw
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.device
 import org.meshtastic.core.resources.meshtastic_alerts_notifications
@@ -157,61 +147,10 @@ internal enum class NotificationChannelSpec(
         NotificationChannelGroupSpec.Device,
         NotificationManager.IMPORTANCE_DEFAULT,
     ),
-    ;
-
-    fun toChannel(context: Context, name: String, description: String): NotificationChannel =
-        NotificationChannel(id, name, importance).also { channel ->
-            channel.description = description
-            channel.group = group.id
-            channel.lightColor = NOTIFICATION_COLOR
-            channel.lockscreenVisibility = Notification.VISIBILITY_PUBLIC
-            channel.setShowBadge(true)
-            when (this) {
-                Service -> {
-                    channel.lockscreenVisibility = Notification.VISIBILITY_PRIVATE
-                    channel.setShowBadge(false)
-                }
-
-                Alerts -> {
-                    channel.enableLights(true)
-                    channel.enableVibration(true)
-                    val alertSound = "$SCHEME_ANDROID_RESOURCE://${context.packageName}/${raw.meshtastic_alert}".toUri()
-                    channel.setSound(alertSound, soundAttributes(AudioAttributes.USAGE_ALARM))
-                }
-
-                LowBatteryRemote -> {
-                    channel.enableVibration(true)
-                    channel.setSound(defaultSound, soundAttributes(AudioAttributes.USAGE_NOTIFICATION))
-                }
-
-                DirectMessages,
-                Broadcasts,
-                Waypoints,
-                Reactions,
-                NewNodes,
-                LowBattery,
-                DeviceStatus,
-                -> channel.setSound(defaultSound, soundAttributes(AudioAttributes.USAGE_NOTIFICATION))
-
-                MeshBeacon,
-                Client,
-                -> Unit
-            }
-        }
-
-    private companion object {
-        val defaultSound: Uri? = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
-
-        fun soundAttributes(usage: Int): AudioAttributes =
-            AudioAttributes.Builder().setUsage(usage).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
-    }
 }
 
 internal enum class NotificationChannelGroupSpec(val id: String, val nameRes: StringResource) {
     Messages("group_messages", Res.string.messages),
     Mesh("group_mesh", Res.string.notification_group_mesh),
     Device("group_device", Res.string.device),
-    ;
-
-    fun toGroup(name: String): NotificationChannelGroup = NotificationChannelGroup(id, name)
 }

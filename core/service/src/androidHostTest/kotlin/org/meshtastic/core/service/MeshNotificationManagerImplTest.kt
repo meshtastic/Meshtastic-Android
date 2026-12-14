@@ -16,62 +16,29 @@
  */
 package org.meshtastic.core.service
 
-import android.app.Notification
-import android.app.NotificationChannel
 import android.app.NotificationManager
-import android.content.Context
-import android.content.pm.ActivityInfo
-import androidx.core.app.NotificationCompat
-import androidx.test.core.app.ApplicationProvider
-import androidx.test.ext.junit.runners.AndroidJUnit4
-import dev.mokkery.MockMode
-import dev.mokkery.answering.returns
-import dev.mokkery.every
-import dev.mokkery.mock
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
-import kotlinx.coroutines.withContext
-import org.junit.After
-import org.junit.Before
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.meshtastic.core.common.di.asServiceScope
-import org.meshtastic.core.common.state.RadioOperationLock
-import org.meshtastic.core.model.MyNodeInfo
+import kotlinx.coroutines.test.runCurrent
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.repository.FirmwareUpdateProgress
-import org.meshtastic.core.repository.FirmwareUpdateStatusRepository
 import org.meshtastic.core.repository.LiveUpdateMode
-import org.meshtastic.core.repository.NodeRepository
-import org.meshtastic.core.repository.PacketRepository
-import org.meshtastic.core.repository.SERVICE_NOTIFY_ID
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.UiText
 import org.meshtastic.core.resources.disconnected
 import org.meshtastic.core.resources.firmware_update_in_progress
-import org.meshtastic.core.resources.formatDurationSuspend
-import org.meshtastic.core.resources.getString
 import org.meshtastic.core.resources.live_update_heard_now
 import org.meshtastic.core.resources.live_update_nodes_online
 import org.meshtastic.core.resources.live_update_stop_action
 import org.meshtastic.core.resources.live_update_unread
 import org.meshtastic.core.resources.local_stats_nodes
-import org.meshtastic.core.testing.FakeLiveUpdatePrefs
-import org.meshtastic.core.testing.FakeLocaleUnitsProvider
-import org.meshtastic.core.testing.FakeMeshPrefs
-import org.meshtastic.core.testing.runUntilSettled
 import org.meshtastic.core.testing.runWithRenderScope
 import org.meshtastic.proto.DeviceMetrics
 import org.meshtastic.proto.LocalStats
 import org.meshtastic.proto.Telemetry
 import org.meshtastic.proto.User
 import org.meshtastic.sdk.ConnectionState
-import org.robolectric.Shadows
-import org.robolectric.annotation.Config
+import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
@@ -80,55 +47,25 @@ import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.DurationUnit
 
-@RunWith(AndroidJUnit4::class)
-@Config(sdk = [34])
 class MeshNotificationManagerImplTest {
 
-    private lateinit var context: Context
-    private lateinit var systemNotificationManager: NotificationManager
-    private val nodeRepository: NodeRepository = mock(MockMode.autofill)
-    private val packetRepository: PacketRepository = mock(MockMode.autofill)
-    private val firmwareUpdateStatusRepository = FirmwareUpdateStatusRepository()
-    private val liveUpdatePrefs = FakeLiveUpdatePrefs()
-
-    @Before
-    fun setUp() {
-        context = ApplicationProvider.getApplicationContext()
-        systemNotificationManager = context.getSystemService(NotificationManager::class.java)!!
-        systemNotificationManager.cancelAll()
-        clearManagedChannels()
-        every { nodeRepository.myNodeInfo } returns MutableStateFlow<MyNodeInfo?>(null)
-        // A Live Update's tap target is a deep link, whose task stack the platform resolves against MainActivity.
-        val mainActivity =
-            ActivityInfo().apply {
-                name = "org.meshtastic.app.MainActivity"
-                packageName = context.packageName
-                exported = true
-            }
-        Shadows.shadowOf(context.packageManager).addOrUpdateActivity(mainActivity)
-    }
-
-    @After
-    fun tearDown() {
-        systemNotificationManager.cancelAll()
-        clearManagedChannels()
-    }
+    private fun text(resource: org.jetbrains.compose.resources.StringResource, vararg args: Any) =
+        KeyedNotificationText.render(resource, *args)
 
     @Test
     fun `initChannels removes legacy categories and has the service channel ready at once`() =
-        runWithRenderScope { renderScope ->
-            NotificationChannels.LEGACY_CATEGORY_IDS.forEach(::createChannel)
-            val notifications = createManager(renderScope)
-            notifications.initChannels()
+        runWithRenderScope { scope ->
+            val h = NotificationHarness(scope)
+            NotificationChannels.LEGACY_CATEGORY_IDS.forEach(h.system::seedChannel)
 
-            NotificationChannels.LEGACY_CATEGORY_IDS.forEach { legacyId ->
-                assertNull(systemNotificationManager.getNotificationChannel(legacyId))
-            }
-            // The foreground-service notification is posted right after initChannels returns, and the platform (not
-            // Robolectric) rejects a channel whose group does not exist yet.
-            val service = assertNotNull(systemNotificationManager.getNotificationChannel(NotificationChannels.SERVICE))
-            assertEquals(NotificationChannelGroupSpec.Device.id, service.group)
-            assertNotNull(systemNotificationManager.getNotificationChannelGroup(NotificationChannelGroupSpec.Device.id))
+            h.manager.initChannels()
+
+            NotificationChannels.LEGACY_CATEGORY_IDS.forEach { assertFalse(h.system.hasChannel(it), it) }
+            // The foreground-service notification is posted right after initChannels returns, and the platform
+            // rejects a channel whose group does not exist yet.
+            val service = assertNotNull(h.system.channels[NotificationChannels.SERVICE])
+            assertEquals(NotificationChannelGroupSpec.Device, service.spec.group)
+            assertTrue(NotificationChannelGroupSpec.Device in h.system.groups)
         }
 
     /**
@@ -137,9 +74,10 @@ class MeshNotificationManagerImplTest {
      * installs: an edit to this table is a product decision, not a refactor.
      */
     @Test
-    fun `every channel is created with its importance, group and description`() = runWithRenderScope { renderScope ->
-        // Labels load on real threads; under virtual time the label timeout would fire at once and fall back.
-        withContext(Dispatchers.Default) { createManager(renderScope).ensureChannels() }
+    fun `every channel is created with its importance, group and description`() = runWithRenderScope { scope ->
+        val h = NotificationHarness(scope)
+
+        h.manager.ensureChannels()
 
         NotificationChannelSpec.entries.forEach { spec ->
             val (importance, group) =
@@ -180,194 +118,193 @@ class MeshNotificationManagerImplTest {
                     NotificationChannelSpec.DeviceStatus ->
                         NotificationManager.IMPORTANCE_DEFAULT to NotificationChannelGroupSpec.Device
                 }
-            val channel = assertNotNull(systemNotificationManager.getNotificationChannel(spec.id), spec.name)
-            assertEquals(importance, channel.importance, spec.name)
-            assertEquals(group.id, channel.group, spec.name)
-            assertEquals(getString(spec.nameRes), channel.name.toString(), spec.name)
-            assertEquals(getString(spec.descriptionRes), channel.description, spec.name)
+            val channel = assertNotNull(h.system.channels[spec.id], spec.name)
+            assertEquals(importance, spec.importance, spec.name)
+            assertEquals(group, spec.group, spec.name)
+            assertEquals(text(spec.nameRes), channel.name, spec.name)
+            assertEquals(text(spec.descriptionRes), channel.description, spec.name)
         }
         NotificationChannelGroupSpec.entries.forEach { group ->
-            assertNotNull(systemNotificationManager.getNotificationChannelGroup(group.id), group.name)
+            assertEquals(text(group.nameRes), assertNotNull(h.system.groups[group], group.name).name, group.name)
         }
     }
 
     @Test
-    fun `initial foreground notification uses an immediate Android label fallback`() =
-        runWithRenderScope { renderScope ->
-            val notification = createManager(renderScope).getServiceNotification()
-            val title = notification.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()
-            val expected = context.applicationInfo.loadLabel(context.packageManager).toString()
+    fun `initial foreground notification uses an immediate application label fallback`() = runWithRenderScope { scope ->
+        val h = NotificationHarness(scope)
 
-            assertEquals(expected, title)
-        }
-
-    @Test
-    fun `service state rendering is deferred from the caller`() = runWithRenderScope { renderScope ->
-        val notifications = createManager(renderScope)
-        notifications.initChannels()
-
-        notifications.updateServiceStateNotification(ConnectionState.Disconnected, populatedTelemetry())
-
-        assertNull(activeServiceNotification())
-        runUntilSettled { activeServiceNotification() != null }
-        assertNotNull(activeServiceNotification())
+        assertEquals(h.system.applicationLabel, h.manager.serviceNotificationSpec().title)
+        assertTrue(h.system.hasChannel(NotificationChannels.SERVICE))
     }
 
     @Test
-    fun `newer service state cancels a pending render`() = runWithRenderScope { renderScope ->
-        val notifications = createManager(renderScope)
-        notifications.initChannels()
+    fun `service state rendering is deferred from the caller`() = runWithRenderScope { scope ->
+        val h = NotificationHarness(scope)
+        h.manager.initChannels()
 
-        notifications.updateServiceStateNotification(ConnectionState.Connecting(attempt = 1), populatedTelemetry())
-        notifications.updateServiceStateNotification(ConnectionState.Disconnected, populatedTelemetry())
+        h.manager.updateServiceStateNotification(ConnectionState.Disconnected, populatedTelemetry())
+
+        assertNull(h.serviceSpec())
+        advanceUntilIdle()
+        assertNotNull(h.serviceSpec())
+    }
+
+    @Test
+    fun `newer service state cancels a pending render`() = runWithRenderScope { scope ->
+        val h = NotificationHarness(scope)
+        h.manager.initChannels()
+
+        h.manager.updateServiceStateNotification(ConnectionState.Connecting(attempt = 1), populatedTelemetry())
+        h.manager.updateServiceStateNotification(ConnectionState.Disconnected, populatedTelemetry())
 
         advanceUntilIdle()
-        val title =
-            activeServiceNotification()?.notification?.extras?.getCharSequence(Notification.EXTRA_TITLE)?.toString()
-        assertEquals(getString(Res.string.disconnected), title)
+        assertEquals(text(Res.string.disconnected), h.serviceSpec()?.title)
     }
 
     @Test
-    fun `identical service state can repost after notifications are cleared`() = runWithRenderScope { renderScope ->
-        val notifications = createManager(renderScope)
-        notifications.initChannels()
+    fun `identical service state can repost after notifications are cleared`() = runWithRenderScope { scope ->
+        val h = NotificationHarness(scope)
+        h.manager.initChannels()
         val telemetry = populatedTelemetry()
 
-        notifications.updateServiceStateNotification(ConnectionState.Disconnected, telemetry)
+        h.manager.updateServiceStateNotification(ConnectionState.Disconnected, telemetry)
         advanceUntilIdle()
         // Align the replayed snapshot with the now-cached rendered message; the post-clear update is then identical.
-        notifications.updateServiceStateNotification(ConnectionState.Disconnected, telemetry)
+        h.manager.updateServiceStateNotification(ConnectionState.Disconnected, telemetry)
         advanceUntilIdle()
 
-        notifications.clearNotifications()
-        assertNull(activeServiceNotification())
+        h.manager.clearNotifications()
+        assertNull(h.serviceSpec())
 
-        notifications.updateServiceStateNotification(ConnectionState.Disconnected, telemetry)
+        h.manager.updateServiceStateNotification(ConnectionState.Disconnected, telemetry)
         advanceUntilIdle()
-        assertNotNull(activeServiceNotification())
+        assertNotNull(h.serviceSpec())
     }
 
     @Test
     fun `a running flash makes the service notification a promotable progress notification`() =
-        runWithRenderScope { renderScope ->
-            val notifications = createManager(renderScope)
-            notifications.initChannels()
-            notifications.updateServiceStateNotification(ConnectionState.Disconnected, populatedTelemetry())
-            runUntilSettled { activeServiceNotification() != null }
+        runWithRenderScope { scope ->
+            val h = NotificationHarness(scope)
+            h.manager.initChannels()
+            h.manager.updateServiceStateNotification(ConnectionState.Disconnected, populatedTelemetry())
+            advanceUntilIdle()
 
-            firmwareUpdateStatusRepository.publishProgress(
+            h.firmwareUpdateStatus.publishProgress(
                 FirmwareUpdateProgress(UiText.DynamicString("Writing firmware"), percent = 42),
             )
-            runUntilSettled { serviceExtras()?.getInt(Notification.EXTRA_PROGRESS) == 42 }
+            advanceUntilIdle()
 
-            val posted = assertNotNull(activeServiceNotification()).notification
-            assertEquals(getString(Res.string.firmware_update_in_progress), serviceTitle())
-            assertEquals("Writing firmware", serviceExtras()?.getCharSequence(Notification.EXTRA_TEXT)?.toString())
-            assertTrue(NotificationCompat.isRequestPromotedOngoing(posted))
-            assertEquals("42%", posted.extras.getString(NotificationCompat.EXTRA_SHORT_CRITICAL_TEXT))
+            val posted = assertNotNull(h.serviceSpec())
+            assertEquals(text(Res.string.firmware_update_in_progress), posted.title)
+            assertEquals("Writing firmware", posted.text)
+            assertEquals(StyleSpec.Progress(percent = 42), posted.style)
+            assertTrue(posted.requestPromotedOngoing)
+            assertEquals("42%", posted.shortCriticalText)
 
-            firmwareUpdateStatusRepository.publishProgress(null)
-            runUntilSettled {
-                activeServiceNotification()?.notification?.let { !NotificationCompat.isRequestPromotedOngoing(it) } ==
-                    true
-            }
-            assertEquals(getString(Res.string.disconnected), serviceTitle())
+            h.firmwareUpdateStatus.publishProgress(null)
+            advanceUntilIdle()
+            assertFalse(assertNotNull(h.serviceSpec()).requestPromotedOngoing)
+            assertEquals(text(Res.string.disconnected), h.serviceSpec()?.title)
         }
 
     @Test
-    fun `service state seeds local stats before the local node row is available`() = runWithRenderScope { renderScope ->
-        val stats =
+    fun `service state seeds local stats before the local node row is available`() = runWithRenderScope { scope ->
+        val h = NotificationHarness(scope)
+        h.nodes.updateLocalStats(
             LocalStats.Builder()
                 .also { wb ->
                     wb.uptime_seconds = 1
                     wb.num_online_nodes = 2
                     wb.num_total_nodes = 3
                 }
-                .build()
-        every { nodeRepository.localStats } returns MutableStateFlow(stats)
-        val notifications = createManager(renderScope)
-        notifications.initChannels()
+                .build(),
+        )
+        h.manager.initChannels()
 
-        notifications.updateServiceStateNotification(ConnectionState.Disconnected, telemetry = null)
-        runUntilSettled { activeServiceNotification() != null }
+        h.manager.updateServiceStateNotification(ConnectionState.Disconnected, telemetry = null)
+        advanceUntilIdle()
 
-        val text = activeServiceNotification()?.notification?.extras?.getCharSequence(Notification.EXTRA_TEXT)
-        assertNotNull(text)
-        assertTrue(text.contains(getString(Res.string.local_stats_nodes, 2, 3)))
+        val nodesLine = text(Res.string.local_stats_nodes, 2, 3)
+        assertTrue(assertNotNull(h.serviceSpec()?.text).contains(nodesLine))
     }
 
     @Test
-    fun `the service notification is not promoted while the live update is off`() = runWithRenderScope { renderScope ->
-        val notifications = createManager(renderScope)
-        notifications.initChannels()
+    fun `the service notification is not promoted while the live update is off`() = runWithRenderScope { scope ->
+        val h = NotificationHarness(scope)
+        h.manager.initChannels()
 
-        notifications.updateServiceStateNotification(ConnectionState.Connected, populatedTelemetry())
-        runUntilSettled { activeServiceNotification() != null }
+        h.manager.updateServiceStateNotification(ConnectionState.Connected, populatedTelemetry())
+        advanceUntilIdle()
 
-        val posted = assertNotNull(activeServiceNotification()).notification
-        assertFalse(NotificationCompat.isRequestPromotedOngoing(posted))
-        assertNull(posted.extras.getString(NotificationCompat.EXTRA_SHORT_CRITICAL_TEXT))
+        val posted = assertNotNull(h.serviceSpec())
+        assertFalse(posted.requestPromotedOngoing)
+        assertNull(posted.shortCriticalText)
     }
 
     @Test
-    fun `mesh status promotes the service notification until it is turned off`() = runWithRenderScope { renderScope ->
-        stubMeshStatus(online = 3, total = 12, unread = 2)
-        val notifications = createManager(renderScope)
-        notifications.initChannels()
-        notifications.updateServiceStateNotification(ConnectionState.Connected, populatedTelemetry())
-        runUntilSettled { activeServiceNotification() != null }
-        val offTitle = serviceTitle()
+    fun `mesh status promotes the service notification until it is turned off`() = runWithRenderScope { scope ->
+        val h = NotificationHarness(scope)
+        h.nodes.setNodeCounts(online = 3, total = 12)
+        h.packets.unreadTotal.value = 2
+        h.manager.initChannels()
+        h.manager.updateServiceStateNotification(ConnectionState.Connected, populatedTelemetry())
+        advanceUntilIdle()
+        val offTitle = h.serviceSpec()?.title
 
-        liveUpdatePrefs.setMode(LiveUpdateMode.MeshStatus)
-        runUntilSettled {
-            activeServiceNotification()?.notification?.let(NotificationCompat::isRequestPromotedOngoing) == true
-        }
+        h.liveUpdatePrefs.setMode(LiveUpdateMode.MeshStatus)
+        settle()
 
-        val posted = assertNotNull(activeServiceNotification()).notification
-        assertEquals("3/12", posted.extras.getString(NotificationCompat.EXTRA_SHORT_CRITICAL_TEXT))
-        assertEquals(getString(Res.string.live_update_nodes_online, 3, 12), serviceBigText()?.lineSequence()?.first())
-        assertTrue(serviceBigText().orEmpty().contains(getString(Res.string.live_update_unread, 2)))
-        assertEquals(offTitle, serviceTitle())
-        val stop = assertNotNull(posted.actions).single()
-        assertEquals(getString(Res.string.live_update_stop_action), stop.title.toString())
-        val stopIntent = Shadows.shadowOf(stop.actionIntent).savedIntent
-        assertEquals(LiveUpdateStopReceiver.ACTION_STOP, stopIntent.action)
-        assertEquals(LiveUpdateStopReceiver::class.java.name, stopIntent.component?.className)
+        val posted = assertNotNull(h.serviceSpec())
+        assertTrue(posted.requestPromotedOngoing)
+        assertEquals("3/12", posted.shortCriticalText)
+        assertEquals(text(Res.string.live_update_nodes_online, 3, 12), h.serviceBigText()?.lineSequence()?.first())
+        assertTrue(h.serviceBigText().orEmpty().contains(text(Res.string.live_update_unread, 2)))
+        assertEquals(offTitle, posted.title)
+        val stop = posted.actions.single()
+        assertEquals(ActionKind.StopLiveUpdate, stop.kind)
+        assertEquals(text(Res.string.live_update_stop_action), stop.label)
+        assertEquals(LiveUpdateStopReceiver.ACTION_STOP, stop.intent.action)
+        assertEquals(IntentTarget.LiveUpdateStopReceiver, stop.intent.target)
 
-        liveUpdatePrefs.setMode(LiveUpdateMode.Off)
-        runUntilSettled {
-            activeServiceNotification()?.notification?.let(NotificationCompat::isRequestPromotedOngoing) == false
-        }
-        assertNull(serviceExtras()?.getString(NotificationCompat.EXTRA_SHORT_CRITICAL_TEXT))
-        assertEquals(offTitle, serviceTitle())
-        assertTrue(activeServiceNotification()?.notification?.actions.isNullOrEmpty())
+        h.liveUpdatePrefs.setMode(LiveUpdateMode.Off)
+        settle()
+        val off = assertNotNull(h.serviceSpec())
+        assertFalse(off.requestPromotedOngoing)
+        assertNull(off.shortCriticalText)
+        assertEquals(offTitle, off.title)
+        assertTrue(off.actions.isEmpty())
     }
 
     @Test
-    fun `firmware progress outranks a running live update`() = runWithRenderScope { renderScope ->
-        stubMeshStatus(online = 1, total = 1, unread = 0)
-        liveUpdatePrefs.setMode(LiveUpdateMode.MeshStatus)
-        val notifications = createManager(renderScope)
-        notifications.initChannels()
-        notifications.updateServiceStateNotification(ConnectionState.Connected, populatedTelemetry())
-        runUntilSettled { serviceExtras()?.getString(NotificationCompat.EXTRA_SHORT_CRITICAL_TEXT) == "1/1" }
+    fun `firmware progress outranks a running live update`() = runWithRenderScope { scope ->
+        val h = NotificationHarness(scope)
+        h.nodes.setNodeCounts(online = 1, total = 1)
+        h.liveUpdatePrefs.setMode(LiveUpdateMode.MeshStatus)
+        h.manager.initChannels()
+        h.manager.updateServiceStateNotification(ConnectionState.Connected, populatedTelemetry())
+        settle()
+        assertEquals("1/1", h.serviceSpec()?.shortCriticalText)
 
-        firmwareUpdateStatusRepository.publishProgress(
+        h.firmwareUpdateStatus.publishProgress(
             FirmwareUpdateProgress(UiText.DynamicString("Writing firmware"), percent = 42),
         )
-        runUntilSettled { serviceExtras()?.getInt(Notification.EXTRA_PROGRESS) == 42 }
+        settle()
 
-        assertEquals(getString(Res.string.firmware_update_in_progress), serviceTitle())
-        assertEquals("42%", serviceExtras()?.getString(NotificationCompat.EXTRA_SHORT_CRITICAL_TEXT))
-        assertTrue(activeServiceNotification()?.notification?.actions.isNullOrEmpty())
+        val flashing = assertNotNull(h.serviceSpec())
+        assertEquals(text(Res.string.firmware_update_in_progress), flashing.title)
+        assertEquals(StyleSpec.Progress(percent = 42), flashing.style)
+        assertEquals("42%", flashing.shortCriticalText)
+        assertTrue(flashing.actions.isEmpty())
 
-        firmwareUpdateStatusRepository.publishProgress(null)
-        runUntilSettled { serviceExtras()?.getString(NotificationCompat.EXTRA_SHORT_CRITICAL_TEXT) == "1/1" }
+        h.firmwareUpdateStatus.publishProgress(null)
+        settle()
+        assertEquals("1/1", h.serviceSpec()?.shortCriticalText)
     }
 
     @Test
     fun `a tracked node is shown until it is deleted and then the live update turns off`() =
-        runWithRenderScope { renderScope ->
+        runWithRenderScope { scope ->
+            val h = NotificationHarness(scope)
             val tracked =
                 Node(
                     num = TRACKED_NUM,
@@ -380,36 +317,31 @@ class MeshNotificationManagerImplTest {
                         .build(),
                     deviceMetrics = DeviceMetrics.Builder().also { wb -> wb.battery_level = 77 }.build(),
                 )
-            val db = MutableStateFlow(mapOf(TRACKED_NUM to tracked))
-            every { nodeRepository.nodeDBbyNum } returns db
-            every { nodeRepository.ourNodeInfo } returns MutableStateFlow<Node?>(null)
-            val notifications = createManager(renderScope)
-            notifications.initChannels()
-            notifications.updateServiceStateNotification(ConnectionState.Disconnected, populatedTelemetry())
-            runUntilSettled { activeServiceNotification() != null }
+            h.nodes.setNodes(listOf(tracked))
+            h.manager.initChannels()
+            h.manager.updateServiceStateNotification(ConnectionState.Disconnected, populatedTelemetry())
+            settle()
 
-            liveUpdatePrefs.setMode(LiveUpdateMode.TrackNode(TRACKED_NUM))
-            runUntilSettled { serviceTitle() == "Base camp" }
+            h.liveUpdatePrefs.setMode(LiveUpdateMode.TrackNode(TRACKED_NUM))
+            settle()
 
-            val posted = assertNotNull(activeServiceNotification()).notification
-            assertTrue(NotificationCompat.isRequestPromotedOngoing(posted))
-            assertEquals("77%", posted.extras.getString(NotificationCompat.EXTRA_SHORT_CRITICAL_TEXT))
+            val posted = assertNotNull(h.serviceSpec())
+            assertEquals("Base camp", posted.title)
+            assertTrue(posted.requestPromotedOngoing)
+            assertEquals("77%", posted.shortCriticalText)
             // A dropped link keeps the mode and says so.
-            assertEquals(
-                getString(Res.string.disconnected),
-                posted.extras.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString(),
-            )
+            assertEquals(text(Res.string.disconnected), posted.subText)
 
-            db.value = emptyMap()
-            runUntilSettled { liveUpdatePrefs.mode.value == LiveUpdateMode.Off }
-            runUntilSettled {
-                activeServiceNotification()?.notification?.let(NotificationCompat::isRequestPromotedOngoing) == false
-            }
-            assertEquals(getString(Res.string.disconnected), serviceTitle())
+            h.nodes.setNodes(emptyList())
+            settle()
+            assertEquals(LiveUpdateMode.Off, h.liveUpdatePrefs.mode.value)
+            assertFalse(assertNotNull(h.serviceSpec()).requestPromotedOngoing)
+            assertEquals(text(Res.string.disconnected), h.serviceSpec()?.title)
         }
 
     @Test
-    fun `a tracked node's heard time keeps aging while it sends nothing`() = runWithRenderScope { renderScope ->
+    fun `a tracked node's heard time keeps aging while it sends nothing`() = runWithRenderScope { scope ->
+        val h = NotificationHarness(scope)
         val heardAt = 1_700_000_000L
         var clock = heardAt + 10
         val tracked =
@@ -418,47 +350,23 @@ class MeshNotificationManagerImplTest {
                 user = User.Builder().also { wb -> wb.long_name = "Base camp" }.build(),
                 lastHeard = heardAt.toInt(),
             )
-        every { nodeRepository.nodeDBbyNum } returns MutableStateFlow(mapOf(TRACKED_NUM to tracked))
-        every { nodeRepository.ourNodeInfo } returns MutableStateFlow<Node?>(null)
-        val notifications = createManager(renderScope).apply { clockSeconds = { clock } }
-        notifications.initChannels()
-        notifications.updateServiceStateNotification(ConnectionState.Disconnected, populatedTelemetry())
-        liveUpdatePrefs.setMode(LiveUpdateMode.TrackNode(TRACKED_NUM))
-        runUntilSettled { serviceTitle() == "Base camp" }
+        h.nodes.setNodes(listOf(tracked))
+        h.manager.clockSeconds = { clock }
+        h.manager.initChannels()
+        h.manager.updateServiceStateNotification(ConnectionState.Disconnected, populatedTelemetry())
+        h.liveUpdatePrefs.setMode(LiveUpdateMode.TrackNode(TRACKED_NUM))
+        runCurrent()
 
-        val heardNow = getString(Res.string.live_update_heard_now)
-        assertTrue(serviceBigText().orEmpty().contains(heardNow))
-        assertNull(serviceExtras()?.getString(NotificationCompat.EXTRA_SHORT_CRITICAL_TEXT))
+        val heardNow = text(Res.string.live_update_heard_now)
+        assertTrue(h.serviceBigText().orEmpty().contains(heardNow))
+        assertNull(h.serviceSpec()?.shortCriticalText)
 
         clock = heardAt + 120
         advanceTimeBy(1.minutes)
-        val aged = formatDurationSuspend(120, DurationUnit.MINUTES)
-        runUntilSettled { serviceExtras()?.getString(NotificationCompat.EXTRA_SHORT_CRITICAL_TEXT) == aged }
-        assertFalse(serviceBigText().orEmpty().contains(heardNow))
+        runCurrent()
+        assertEquals(KeyedNotificationText.durationText(120, DurationUnit.MINUTES), h.serviceSpec()?.shortCriticalText)
+        assertFalse(h.serviceBigText().orEmpty().contains(heardNow))
     }
-
-    private fun stubMeshStatus(online: Int, total: Int, unread: Int) {
-        every { nodeRepository.onlineNodeCount } returns flowOf(online)
-        every { nodeRepository.totalNodeCount } returns flowOf(total)
-        every { nodeRepository.ourNodeInfo } returns MutableStateFlow<Node?>(null)
-        every { packetRepository.getUnreadCountTotal() } returns flowOf(unread)
-    }
-
-    private fun createManager(scope: CoroutineScope) = MeshNotificationManagerImpl(
-        context = context,
-        packetRepository = lazy { packetRepository },
-        nodeRepository = lazy { nodeRepository },
-        conversationShortcutPublisher = lazy { error("Not used in this test") },
-        radioConfigRepository = lazy { error("Not used in this test") },
-        radioOperationLock = RadioOperationLock(),
-        firmwareUpdateStatusRepository = firmwareUpdateStatusRepository,
-        liveUpdatePrefs = liveUpdatePrefs,
-        meshPrefs = FakeMeshPrefs(),
-        localeUnitsProvider = FakeLocaleUnitsProvider(),
-        scope = scope.asServiceScope(),
-    )
-
-    private fun serviceBigText() = serviceExtras()?.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString()
 
     private fun populatedTelemetry() = Telemetry.Builder()
         .also { wb ->
@@ -473,25 +381,7 @@ class MeshNotificationManagerImplTest {
         }
         .build()
 
-    private fun activeServiceNotification() =
-        systemNotificationManager.activeNotifications.singleOrNull { it.id == SERVICE_NOTIFY_ID }
-
-    private fun serviceExtras() = activeServiceNotification()?.notification?.extras
-
-    private fun serviceTitle() = serviceExtras()?.getCharSequence(Notification.EXTRA_TITLE)?.toString()
-
-    private fun createChannel(id: String) {
-        systemNotificationManager.createNotificationChannel(
-            NotificationChannel(id, id, NotificationManager.IMPORTANCE_DEFAULT),
-        )
-    }
-
     private companion object {
         const val TRACKED_NUM = 42
-    }
-
-    private fun clearManagedChannels() {
-        val channelIds = NotificationChannels.LEGACY_CATEGORY_IDS + NotificationChannelSpec.entries.map { it.id }
-        channelIds.forEach { channelId -> systemNotificationManager.deleteNotificationChannel(channelId) }
     }
 }

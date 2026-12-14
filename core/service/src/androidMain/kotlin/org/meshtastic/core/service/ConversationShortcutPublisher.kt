@@ -17,15 +17,6 @@
 package org.meshtastic.core.service
 
 import android.content.Context
-import android.content.Intent
-import android.content.pm.ShortcutInfo
-import android.graphics.Color
-import androidx.core.app.Person
-import androidx.core.content.LocusIdCompat
-import androidx.core.content.pm.ShortcutInfoCompat
-import androidx.core.content.pm.ShortcutManagerCompat
-import androidx.core.graphics.drawable.IconCompat
-import androidx.core.net.toUri
 import co.touchlab.kermit.Logger
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
@@ -42,12 +33,10 @@ import org.meshtastic.core.model.DataPacket
 import org.meshtastic.core.model.NodeAddress
 import org.meshtastic.core.model.effectiveLongName
 import org.meshtastic.core.model.nodeColorsFromNum
-import org.meshtastic.core.navigation.DEEP_LINK_BASE_URI
 import org.meshtastic.core.repository.NodeRepository
 import org.meshtastic.core.repository.PacketRepository
 import org.meshtastic.core.repository.RadioConfigRepository
 import org.meshtastic.core.resources.Res
-import org.meshtastic.core.resources.getStringSuspend
 import org.meshtastic.core.resources.unknown_username
 import org.meshtastic.proto.ChannelSet
 import java.util.concurrent.ConcurrentHashMap
@@ -66,14 +55,31 @@ import java.util.concurrent.ConcurrentHashMap
  *   that the observer has not emitted yet (e.g. the very first message of a brand-new conversation).
  */
 @SingleIn(AppScope::class)
-@Inject
-class ConversationShortcutPublisher(
-    private val context: Context,
+class ConversationShortcutPublisher
+internal constructor(
+    private val sink: ShortcutSink,
+    private val strings: NotificationText,
     private val nodeRepository: NodeRepository,
     private val packetRepository: PacketRepository,
     private val radioConfigRepository: RadioConfigRepository,
     private val dispatchers: CoroutineDispatchers,
 ) {
+
+    @Inject
+    constructor(
+        context: Context,
+        nodeRepository: NodeRepository,
+        packetRepository: PacketRepository,
+        radioConfigRepository: RadioConfigRepository,
+        dispatchers: CoroutineDispatchers,
+    ) : this(
+        sink = AndroidShortcutSink(context),
+        strings = ComposeNotificationText,
+        nodeRepository = nodeRepository,
+        packetRepository = packetRepository,
+        radioConfigRepository = radioConfigRepository,
+        dispatchers = dispatchers,
+    )
 
     private var observeJob: Job? = null
 
@@ -146,7 +152,7 @@ class ConversationShortcutPublisher(
     }
 
     private suspend fun publishShortcuts(conversations: List<Conversation>) {
-        val limit = ShortcutManagerCompat.getMaxShortcutCountPerActivity(context)
+        val limit = sink.maxShortcuts()
         // rank == list position, so the most recent conversation is rank 0 and shown first.
         val shortcuts =
             conversations.take(limit).mapIndexedNotNull { rank, conversation ->
@@ -160,15 +166,12 @@ class ConversationShortcutPublisher(
             val currentKeys = shortcuts.map { it.id }.toSet()
             // The snapshot now covers these conversations; normal pruning applies to them from here on.
             pendingOnDemandIds.removeAll(currentKeys)
-            val stale =
-                ShortcutManagerCompat.getDynamicShortcuts(context)
-                    .map { it.id }
-                    .filter { it !in currentKeys && it !in pendingOnDemandIds }
+            val stale = sink.dynamicIds().filter { it !in currentKeys && it !in pendingOnDemandIds }
             if (stale.isNotEmpty()) {
-                ShortcutManagerCompat.removeDynamicShortcuts(context, stale)
+                sink.remove(stale)
             }
             for (shortcut in shortcuts) {
-                ShortcutManagerCompat.pushDynamicShortcut(context, shortcut)
+                sink.push(shortcut)
             }
             Logger.d(tag = TAG) { "Published ${shortcuts.size} conversation shortcuts (recency-ranked)" }
         } catch (e: IllegalArgumentException) {
@@ -178,7 +181,7 @@ class ConversationShortcutPublisher(
         }
     }
 
-    private suspend fun buildDmShortcut(dm: Conversation.Dm, rank: Int): ShortcutInfoCompat? {
+    private suspend fun buildDmShortcut(dm: Conversation.Dm, rank: Int): ShortcutSpec {
         val node = nodeRepository.nodeDBbyNum.value.values.find { it.user.id == dm.userId }
         // Android Auto and the shade title a conversation by its shortLabel, so both labels carry the full node name
         // and the short name goes on the avatar. Fall back to a localized generic name when node metadata is missing:
@@ -186,70 +189,39 @@ class ConversationShortcutPublisher(
         // metadata (privacy-first convention).
         val shortName = node?.user?.short_name?.takeIf { it.isNotBlank() }
         val longName = node?.effectiveLongName?.takeIf { it.isNotBlank() }
-        val label = longName ?: shortName ?: getStringSuspend(Res.string.unknown_username)
+        val label = longName ?: shortName ?: strings.string(Res.string.unknown_username)
 
         // A node-colored pill avatar showing the short name identifies the person and matches the in-app node chip.
         // Set it on the shortcut itself (not just the Person) so launchers/Android Auto render it instead of a generic
         // head silhouette.
         val icon = node?.let {
             val (foregroundColor, backgroundColor) = nodeColorsFromNum(it.num)
-            PersonIconFactory.createLabel(shortName ?: label, backgroundColor, foregroundColor, rounded = false)
+            AvatarSpec(shortName ?: label, backgroundColor, foregroundColor, AvatarKind.Label)
         }
         val person =
-            Person.Builder()
-                .setName(label)
-                .setKey(dm.contactKey)
+            PersonSpec(
+                name = label,
+                key = dm.contactKey,
                 // Favorite nodes feed the system's conversation-priority ranking.
-                .setImportant(node?.isFavorite == true)
-                .apply { icon?.let { setIcon(it) } }
-                .build()
-
-        return ShortcutInfoCompat.Builder(context, dm.contactKey)
-            .setShortLabel(label)
-            .setLongLabel(label)
-            .setRank(rank)
-            .setLocusId(LocusIdCompat(dm.contactKey))
-            .setPerson(person)
-            .setLongLived(true)
-            .setCategories(setOf(ShortcutInfo.SHORTCUT_CATEGORY_CONVERSATION))
-            .setIntent(conversationIntent(dm.contactKey))
-            .apply { icon?.let { setIcon(it) } }
-            .build()
+                important = node?.isFavorite == true,
+                avatar = icon,
+            )
+        return ShortcutSpec(id = dm.contactKey, label = label, rank = rank, person = person)
     }
 
-    private fun buildChannelShortcut(channel: Conversation.Channel, rank: Int): ShortcutInfoCompat {
+    private fun buildChannelShortcut(channel: Conversation.Channel, rank: Int): ShortcutSpec {
         // channel.name is the effective name and never empty: Channel.name resolves an empty settings.name to the
         // modem-preset display name (or "Custom" for non-preset configs), so no fallback placeholder is needed.
         val channelName = channel.name
         // A black rounded-square badge with the channel number visually separates channels from the node-colored DM
         // pills.
-        val icon = channelIcon(channel.index)
-        val person = Person.Builder().setName(channelName).setKey("channel-${channel.index}").setIcon(icon).build()
-        return ShortcutInfoCompat.Builder(context, channel.contactKey)
-            .setShortLabel(channelName)
-            .setLongLabel(channelName)
-            .setRank(rank)
-            .setLocusId(LocusIdCompat(channel.contactKey))
-            .setPerson(person)
-            .setLongLived(true)
-            .setCategories(setOf(ShortcutInfo.SHORTCUT_CATEGORY_CONVERSATION))
-            .setIntent(conversationIntent(channel.contactKey))
-            .setIcon(icon)
-            .build()
+        val person =
+            PersonSpec(name = channelName, key = "channel-${channel.index}", avatar = channelIcon(channel.index))
+        return ShortcutSpec(id = channel.contactKey, label = channelName, rank = rank, person = person)
     }
 
     /** Black chip with a white channel [index] — a consistent, uncolored channel marker. */
-    private fun channelIcon(index: Int): IconCompat = PersonIconFactory.createLabel(
-        label = index.toString(),
-        backgroundColor = Color.BLACK,
-        foregroundColor = Color.WHITE,
-        rounded = true,
-    )
-
-    private fun conversationIntent(contactKey: String): Intent =
-        Intent(Intent.ACTION_VIEW, "$DEEP_LINK_BASE_URI/messages/$contactKey".toUri()).apply {
-            setPackage(context.packageName)
-        }
+    private fun channelIcon(index: Int) = AvatarSpec(index.toString(), BLACK, WHITE, AvatarKind.ChannelBadge)
 
     /**
      * Ensures a long-lived conversation shortcut exists for [contactKey] before a notification references it. A no-op
@@ -260,12 +232,12 @@ class ConversationShortcutPublisher(
     suspend fun ensureConversationShortcut(contactKey: String, displayName: String) {
         // Protect this conversation from the observer's pruning until a contacts snapshot includes it.
         pendingOnDemandIds += contactKey
-        val alreadyPublished = ShortcutManagerCompat.getDynamicShortcuts(context).any { it.id == contactKey }
+        val alreadyPublished = sink.dynamicIds().any { it == contactKey }
         if (alreadyPublished) return
-        // ShortcutInfoCompat.Builder.build() rejects a blank short label. On-demand callers derive the name from packet
-        // metadata that can be empty (an unnamed node, or a reaction that arrives before the NodeDB knows the sender),
-        // so fall back to the same localized placeholder the observer uses rather than letting build() throw.
-        val label = displayName.takeIf { it.isNotBlank() } ?: getStringSuspend(Res.string.unknown_username)
+        // A shortcut needs a non-blank short label. On-demand callers derive the name from packet metadata that can be
+        // empty (an unnamed node, or a reaction that arrives before the NodeDB knows the sender), so fall back to the
+        // same localized placeholder the observer uses rather than letting the push throw.
+        val label = displayName.takeIf { it.isNotBlank() } ?: strings.string(Res.string.unknown_username)
         // Match the styling the observer will republish so there is no generic-head flash: rounded channel badge with
         // its number, or a circular initial for a DM. Color is derived from the key (the node object may not be known
         // yet at on-demand time).
@@ -275,24 +247,13 @@ class ConversationShortcutPublisher(
                 channelIcon(contactKey.substringBefore(NodeAddress.ID_BROADCAST).toIntOrNull() ?: 0)
             } else {
                 val (foregroundColor, backgroundColor) = nodeColorsFromNum(contactKey.hashCode())
-                PersonIconFactory.create(label, backgroundColor, foregroundColor)
+                AvatarSpec(label, backgroundColor, foregroundColor, AvatarKind.Initial)
             }
-        val person = Person.Builder().setName(label).setKey(contactKey).setIcon(icon).build()
-        // build() as well as pushDynamicShortcut() enforces the builder's invariants, so both stay inside the guard: an
-        // escaping throw here cancels the caller's coroutine and drops the notification it was about to post.
+        val person = PersonSpec(name = label, key = contactKey, avatar = icon)
+        // The push enforces the shortcut builder's invariants, so it stays inside the guard: an escaping throw here
+        // cancels the caller's coroutine and drops the notification it was about to post.
         try {
-            val shortcut =
-                ShortcutInfoCompat.Builder(context, contactKey)
-                    .setShortLabel(label)
-                    .setLongLabel(label)
-                    .setLocusId(LocusIdCompat(contactKey))
-                    .setPerson(person)
-                    .setLongLived(true)
-                    .setCategories(setOf(ShortcutInfo.SHORTCUT_CATEGORY_CONVERSATION))
-                    .setIntent(conversationIntent(contactKey))
-                    .setIcon(icon)
-                    .build()
-            ShortcutManagerCompat.pushDynamicShortcut(context, shortcut)
+            sink.push(ShortcutSpec(id = contactKey, label = label, rank = null, person = person))
         } catch (e: IllegalArgumentException) {
             // Don't log the contactKey: node/channel identifiers are user-traceable (privacy-first convention).
             Logger.e(tag = TAG, throwable = e) { "Failed to publish on-demand shortcut" }
@@ -314,5 +275,7 @@ class ConversationShortcutPublisher(
 
     companion object {
         private const val TAG = "ConversationShortcuts"
+        private val BLACK = 0xFF000000.toInt()
+        private val WHITE = 0xFFFFFFFF.toInt()
     }
 }
