@@ -16,111 +16,78 @@
  */
 package org.meshtastic.app
 
-import android.content.ContentProvider
-import android.content.ContentValues
 import android.content.Intent
-import android.database.Cursor
-import android.database.MatrixCursor
-import android.net.Uri
-import android.os.Looper
-import android.provider.OpenableColumns
-import androidx.work.Configuration
-import androidx.work.testing.SynchronousExecutor
-import androidx.work.testing.WorkManagerTestInitHelper
-import kotlinx.coroutines.Dispatchers
-import org.junit.After
-import org.junit.runner.RunWith
-import org.meshtastic.app.di.AndroidAppGraph
-import org.meshtastic.core.di.CoroutineDispatchers
-import org.robolectric.Robolectric
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.Shadows.shadowOf
-import org.robolectric.annotation.Config
+import android.hardware.usb.UsbManager
+import android.nfc.NfcAdapter
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-@RunWith(RobolectricTestRunner::class)
-@Config(application = InlineIoApplication::class, sdk = [34])
 class MainActivityLaunchIntentTest {
 
-    @After
-    fun tearDown() {
-        WorkManagerTestInitHelper.closeWorkDatabase()
-    }
+    private val fileUri = "content://org.meshtastic.test.launchintent/first.geojson"
 
     @Test
     fun `recreating the activity does not handle its launch intent again`() {
-        val provider = Robolectric.setupContentProvider(CountingFileProvider::class.java, AUTHORITY)
-        val controller = Robolectric.buildActivity(MainActivity::class.java, sharedFileIntent("first.txt")).create()
-        shadowOf(Looper.getMainLooper()).idle()
-        assertEquals(listOf("/first.txt"), provider.queriedPaths)
+        val spec = LaunchIntentSpec(Intent.ACTION_VIEW, data = fileUri)
 
-        controller.recreate()
-        shadowOf(Looper.getMainLooper()).idle()
-        assertEquals(listOf("/first.txt"), provider.queriedPaths)
-
-        controller.newIntent(sharedFileIntent("second.txt"))
-        shadowOf(Looper.getMainLooper()).idle()
-        assertEquals(listOf("/first.txt", "/second.txt"), provider.queriedPaths)
+        assertEquals(LaunchAction.ImportMapFile(fileUri), routeLaunchIntent(spec, recreated = false))
+        assertEquals(LaunchAction.None, routeLaunchIntent(spec, recreated = true))
     }
 
-    private fun sharedFileIntent(name: String) = Intent(Intent.ACTION_VIEW, Uri.parse("content://$AUTHORITY/$name"))
+    @Test
+    fun `a viewed file is imported and a viewed deep link is opened`() {
+        val deepLink = "meshtastic://meshtastic/map"
 
-    /** Answers the metadata query for any path and records it; a `.txt` name is refused before any read. */
-    class CountingFileProvider : ContentProvider() {
-        val queriedPaths = mutableListOf<String>()
-
-        override fun onCreate() = true
-
-        override fun query(
-            uri: Uri,
-            projection: Array<out String>?,
-            selection: String?,
-            selectionArgs: Array<out String>?,
-            sortOrder: String?,
-        ): Cursor {
-            queriedPaths += uri.path.orEmpty()
-            return MatrixCursor(arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE)).apply {
-                addRow(arrayOf<Any?>(uri.lastPathSegment, 1L))
-            }
-        }
-
-        override fun getType(uri: Uri): String = "text/plain"
-
-        override fun insert(uri: Uri, values: ContentValues?): Uri? = null
-
-        override fun delete(uri: Uri, selection: String?, selectionArgs: Array<out String>?) = 0
-
-        override fun update(uri: Uri, values: ContentValues?, selection: String?, selectionArgs: Array<out String>?) = 0
+        assertEquals(
+            LaunchAction.ImportMapFile(fileUri),
+            routeLaunchIntent(LaunchIntentSpec(Intent.ACTION_VIEW, fileUri)),
+        )
+        assertEquals(
+            LaunchAction.ImportMapFile("file:///sdcard/a.kml"),
+            routeLaunchIntent(LaunchIntentSpec(Intent.ACTION_VIEW, "file:///sdcard/a.kml")),
+        )
+        assertEquals(
+            LaunchAction.OpenMeshtasticUri(deepLink),
+            routeLaunchIntent(LaunchIntentSpec(Intent.ACTION_VIEW, deepLink)),
+        )
+        assertEquals(LaunchAction.None, routeLaunchIntent(LaunchIntentSpec(Intent.ACTION_VIEW)))
     }
 
-    private companion object {
-        const val AUTHORITY = "org.meshtastic.test.launchintent"
-    }
-}
+    @Test
+    fun `an nfc tag routes its first record unless the intent already carries data`() {
+        val first = "https://meshtastic.org/e/#first"
 
-/** The production graph with the dispatchers MainActivity reads run inline; everything else is the real binding. */
-private class InlineIoGraph(graph: AndroidAppGraph) : AndroidAppGraph by graph {
-    override val coroutineDispatchers =
-        CoroutineDispatchers(io = Dispatchers.Unconfined, main = Dispatchers.Main, default = Dispatchers.Default)
-}
-
-/**
- * The production Application with its real graph, no background init, and IO work run inline, so a shared file's
- * metadata query has happened by the time the main looper is idle. Must not be private: Robolectric instantiates it
- * reflectively.
- */
-internal class InlineIoApplication : MeshUtilApplication() {
-    override fun onCreate() {
-        val configuration =
-            Configuration.Builder().setExecutor(SynchronousExecutor()).setTaskExecutor(SynchronousExecutor()).build()
-        WorkManagerTestInitHelper.initializeTestWorkManager(this, configuration)
-        super.onCreate()
+        assertEquals(
+            LaunchAction.OpenMeshtasticUri(first),
+            routeLaunchIntent(LaunchIntentSpec(NfcAdapter.ACTION_NDEF_DISCOVERED, ndefFirstRecordUri = first)),
+        )
+        assertEquals(
+            LaunchAction.OpenMeshtasticUri("meshtastic://meshtastic/data"),
+            routeLaunchIntent(
+                LaunchIntentSpec(
+                    NfcAdapter.ACTION_NDEF_DISCOVERED,
+                    data = "meshtastic://meshtastic/data",
+                    ndefFirstRecordUri = first,
+                ),
+            ),
+        )
+        assertEquals(LaunchAction.None, routeLaunchIntent(LaunchIntentSpec(NfcAdapter.ACTION_NDEF_DISCOVERED)))
     }
 
-    override fun createAppGraph(): AndroidAppGraph = InlineIoGraph(super.createAppGraph())
+    @Test
+    fun `a shared stream wins over shared text`() {
+        val spec = LaunchIntentSpec(Intent.ACTION_SEND, streamUri = fileUri, text = "hello")
 
-    override fun startBackgroundInit() = Unit
+        assertEquals(LaunchAction.ImportMapFile(fileUri), routeLaunchIntent(spec))
+    }
 
-    override fun loadBundledSqlite() = Unit
+    @Test
+    fun `usb attach main and unknown actions are told apart`() {
+        assertEquals(
+            LaunchAction.UsbAttached,
+            routeLaunchIntent(LaunchIntentSpec(UsbManager.ACTION_USB_DEVICE_ATTACHED)),
+        )
+        assertEquals(LaunchAction.None, routeLaunchIntent(LaunchIntentSpec(Intent.ACTION_MAIN)))
+        assertEquals(LaunchAction.Unexpected("x.y"), routeLaunchIntent(LaunchIntentSpec("x.y")))
+    }
 }

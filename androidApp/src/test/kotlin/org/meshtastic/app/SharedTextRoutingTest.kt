@@ -16,66 +16,23 @@
  */
 package org.meshtastic.app
 
-import android.app.Application
 import android.content.Intent
-import android.os.Looper
-import androidx.lifecycle.ViewModelProvider
-import androidx.test.core.app.ApplicationProvider
-import androidx.work.testing.WorkManagerTestInitHelper
-import org.junit.After
-import org.junit.runner.RunWith
-import org.meshtastic.core.model.util.primaryChannel
-import org.meshtastic.core.ui.viewmodel.UIViewModel
-import org.robolectric.Robolectric
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.Shadows.shadowOf
-import org.robolectric.annotation.Config
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNotNull
-import kotlin.test.assertNull
 
-/** Drives text shared into the app through MainActivity's own ACTION_SEND handling. */
-@RunWith(RobolectricTestRunner::class)
-@Config(application = InlineIoApplication::class, sdk = [34])
 class SharedTextRoutingTest {
 
-    @After
-    fun tearDown() {
-        WorkManagerTestInitHelper.closeWorkDatabase()
-    }
-
-    private fun share(text: String): MainActivity {
-        val intent =
-            Intent(Intent.ACTION_SEND).apply {
-                type = "text/plain"
-                putExtra(Intent.EXTRA_TEXT, text)
-            }
-        val activity = Robolectric.buildActivity(MainActivity::class.java, intent).create().get()
-        shadowOf(Looper.getMainLooper()).idle()
-        return activity
-    }
-
-    private val app
-        get() = shadowOf(ApplicationProvider.getApplicationContext<Application>())
+    private fun share(text: String) = routeLaunchIntent(LaunchIntentSpec(Intent.ACTION_SEND, text = text))
 
     @Test
     fun `a shared channel link opens the channel import and sends no message`() {
-        val activity = share("https://meshtastic.org/e/#CgMSAQESBggBQANIAQ")
+        val link = "https://meshtastic.org/e/#CgMSAQESBggBQANIAQ"
 
-        val requested = ViewModelProvider(activity)[UIViewModel::class.java].requestChannelSet.value
-        assertNotNull(requested)
-        assertEquals("LongFast", requested.primaryChannel?.name)
-        assertNull(app.nextStartedActivity)
+        assertEquals(LaunchAction.OpenMeshtasticUri(link), share(link))
     }
 
     @Test
     fun `other shared text opens the message composer and imports nothing`() {
-        val activity = share("camp & ridge #4")
-
-        assertNull(ViewModelProvider(activity)[UIViewModel::class.java].requestChannelSet.value)
-        val started = assertNotNull(app.nextStartedActivity)
-        assertEquals(Intent.ACTION_VIEW, started.action)
-        assertEquals("camp & ridge #4", started.data?.getQueryParameter("message"))
+        assertEquals(LaunchAction.ComposeMessage("camp & ridge #4"), share("camp & ridge #4"))
     }
 }

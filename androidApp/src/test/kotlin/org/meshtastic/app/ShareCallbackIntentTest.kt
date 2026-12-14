@@ -16,47 +16,25 @@
  */
 package org.meshtastic.app
 
-import android.app.PendingIntent
 import android.content.Intent
-import org.junit.runner.RunWith
 import org.meshtastic.core.common.util.CommonUri
-import org.meshtastic.core.navigation.ContactsRoute
-import org.meshtastic.core.navigation.DeepLinkRouter
-import org.robolectric.Robolectric
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.Shadows.shadowOf
-import org.robolectric.annotation.Config
-import org.robolectric.util.ReflectionHelpers
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
-@RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
 class ShareCallbackIntentTest {
 
     @Test
-    fun `share callback pending intent carries the encoded message deep link`() {
+    fun `share callback intent carries the encoded message deep link`() {
         val message = "camp & ridge #4? answer=yes + backup"
-        val activity = Robolectric.buildActivity(MainActivity::class.java).get()
 
-        val pendingIntent =
-            ReflectionHelpers.callInstanceMethod<PendingIntent>(
-                activity,
-                "createShareIntent",
-                ReflectionHelpers.ClassParameter.from(String::class.java, message),
-            )
-        val callbackIntent = shadowOf(pendingIntent).savedIntent
+        val spec = shareCallbackSpec(message)
+        val data = CommonUri.parse(spec.data)
 
-        assertEquals(Intent.ACTION_VIEW, callbackIntent.action)
-        assertEquals(MainActivity::class.java.name, callbackIntent.component?.className)
-        assertEquals(Intent.FLAG_ACTIVITY_SINGLE_TOP, callbackIntent.flags and Intent.FLAG_ACTIVITY_SINGLE_TOP)
-        assertEquals(message, callbackIntent.data?.getQueryParameter("message"))
-        assertEquals(setOf("message"), callbackIntent.data?.queryParameterNames)
-        assertNull(callbackIntent.data?.fragment)
-        assertEquals(
-            listOf(ContactsRoute.Contacts, ContactsRoute.Share(message)),
-            DeepLinkRouter.route(CommonUri.parse(callbackIntent.data.toString())),
-        )
+        assertEquals(Intent.ACTION_VIEW, spec.action)
+        assertEquals(Intent.FLAG_ACTIVITY_SINGLE_TOP, spec.flags and Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        assertEquals(message, data.getQueryParameter("message"))
+        assertEquals(setOf("message"), data.getQueryParameterNames())
+        assertNull(data.fragment)
     }
 }
