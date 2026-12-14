@@ -17,14 +17,16 @@
 package org.meshtastic.app.di
 
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
+import org.meshtastic.core.testing.runRealTimeTest
 import java.nio.file.Files
 import java.util.concurrent.CopyOnWriteArrayList
+import kotlin.coroutines.CoroutineContext
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -40,24 +42,26 @@ class AndroidAppGraphTest {
 
     @BeforeTest
     fun setUp() {
-        Dispatchers.setMain(StandardTestDispatcher())
+        Dispatchers.setMain(DiscardingDispatcher)
         Thread.setDefaultUncaughtExceptionHandler { _, error -> uncaught += error }
     }
 
     @AfterTest
     fun tearDown() {
         viewModels.forEach { it.viewModelScope.cancel() }
-        graph?.let { runBlocking { it.databaseManager.close() } }
+        closeGraph()
         Dispatchers.resetMain()
         Thread.setDefaultUncaughtExceptionHandler(previousHandler)
         root.deleteRecursively()
     }
 
-    @Test
-    fun `every plain view model provider constructs its view model without an uncaught exception`() {
-        val graph = createGraphOnJvm(JvmApplication(root)).also { this.graph = it }
+    private fun closeGraph() = runRealTimeTest { graph?.databaseManager?.close() }
 
-        graph.viewModelProviders.forEach { (type, provider) ->
+    @Test
+    fun `every plain view model provider constructs its view model without an uncaught exception`() = runRealTimeTest {
+        val appGraph = createGraphOnJvm(JvmApplication(root)).also { graph = it }
+
+        appGraph.viewModelProviders.forEach { (type, provider) ->
             val viewModel = provider()
             viewModels += viewModel
             assertEquals(
@@ -66,12 +70,16 @@ class AndroidAppGraphTest {
                 "${type.simpleName} provider built ${viewModel::class.simpleName}",
             )
         }
-        Thread.sleep(DRAIN_MILLIS)
+        delay(DRAIN_MILLIS)
 
         assertEquals(
             emptyList(),
             uncaught.map { it.stackTraceToString().lineSequence().take(STACK_LINES).joinToString("\n") },
         )
+    }
+
+    private object DiscardingDispatcher : CoroutineDispatcher() {
+        override fun dispatch(context: CoroutineContext, block: Runnable) = Unit
     }
 
     private companion object {
