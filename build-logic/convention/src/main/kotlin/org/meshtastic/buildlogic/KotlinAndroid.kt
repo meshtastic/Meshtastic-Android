@@ -58,7 +58,6 @@ internal fun Project.configureKotlinAndroid(commonExtension: CommonExtension) {
         compileOptions.targetCompatibility = JavaVersion.VERSION_21
 
         testOptions.animationsDisabled = true
-        testOptions.unitTests.isReturnDefaultValues = true
 
         // Exclude duplicate META-INF license files shipped by JUnit Platform JARs
         packaging.resources.excludes.addAll(listOf("META-INF/LICENSE.md", "META-INF/LICENSE-notice.md"))
