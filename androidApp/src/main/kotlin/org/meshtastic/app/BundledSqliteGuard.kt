@@ -45,11 +45,14 @@ internal const val BUNDLED_SQLITE_LIBRARY = "sqliteJni"
 private const val TAG = "BundledSqliteGuard"
 
 /** Whether [load] succeeds. Only a failed link counts: anything else is a bug and still crashes. */
-internal fun bundledSqliteLoads(load: () -> Unit): Boolean = try {
+internal fun bundledSqliteLoads(
+    supportedAbis: () -> List<String> = { Build.SUPPORTED_ABIS.asList() },
+    load: () -> Unit,
+): Boolean = try {
     load()
     true
 } catch (e: UnsatisfiedLinkError) {
-    Logger.withTag(TAG).e(e) { "Bundled SQLite can't load on ${Build.SUPPORTED_ABIS.joinToString()}" }
+    Logger.withTag(TAG).e(e) { "Bundled SQLite can't load on ${supportedAbis().joinToString()}" }
     false
 }
 
@@ -77,33 +80,42 @@ internal fun Context.appEntryPoints(): List<ComponentName> {
         .map { ComponentName(packageName, it) }
 }
 
+internal interface ComponentEnabler {
+    fun enabledSetting(component: ComponentName): Int
+
+    fun setEnabledSetting(component: ComponentName, state: Int)
+}
+
+private class PackageManagerComponentEnabler(private val packageManager: PackageManager) : ComponentEnabler {
+    override fun enabledSetting(component: ComponentName) = packageManager.getComponentEnabledSetting(component)
+
+    override fun setEnabledSetting(component: ComponentName, state: Int) =
+        packageManager.setComponentEnabledSetting(component, state, PackageManager.DONT_KILL_APP)
+}
+
 /**
  * Stops the system starting [appEntryPoints]. Synchronous, because the component that started this process runs next.
  */
-internal fun Context.disableAppEntryPoints() {
-    appEntryPoints().forEach {
-        packageManager.setComponentEnabledSetting(
-            it,
-            PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
-            PackageManager.DONT_KILL_APP,
-        )
-    }
+internal fun Context.disableAppEntryPoints() =
+    disableAppEntryPoints(appEntryPoints(), PackageManagerComponentEnabler(packageManager))
+
+internal fun disableAppEntryPoints(entryPoints: List<ComponentName>, components: ComponentEnabler) {
+    entryPoints.forEach { components.setEnabledSetting(it, PackageManager.COMPONENT_ENABLED_STATE_DISABLED) }
 }
 
 /**
  * Undoes [disableAppEntryPoints] once the library loads, as after an update that ships it. Component state survives an
  * update, so nothing else would. Back to the manifest's own default, not forced on.
  */
-internal fun Context.restoreAppEntryPoints() {
-    appEntryPoints()
-        .filter { packageManager.getComponentEnabledSetting(it) == PackageManager.COMPONENT_ENABLED_STATE_DISABLED }
+internal fun Context.restoreAppEntryPoints() =
+    restoreAppEntryPoints(appEntryPoints(), PackageManagerComponentEnabler(packageManager))
+
+internal fun restoreAppEntryPoints(entryPoints: List<ComponentName>, components: ComponentEnabler) {
+    entryPoints
+        .filter { components.enabledSetting(it) == PackageManager.COMPONENT_ENABLED_STATE_DISABLED }
         .forEach {
             Logger.withTag(TAG).i { "Re-enabling ${it.className}" }
-            packageManager.setComponentEnabledSetting(
-                it,
-                PackageManager.COMPONENT_ENABLED_STATE_DEFAULT,
-                PackageManager.DONT_KILL_APP,
-            )
+            components.setEnabledSetting(it, PackageManager.COMPONENT_ENABLED_STATE_DEFAULT)
         }
 }
 

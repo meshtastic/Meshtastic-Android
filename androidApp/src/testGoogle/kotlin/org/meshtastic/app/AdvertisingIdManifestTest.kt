@@ -16,40 +16,27 @@
  */
 package org.meshtastic.app
 
-import android.app.Application
-import android.content.ComponentName
-import android.content.Context
-import android.content.pm.PackageManager
-import androidx.test.core.app.ApplicationProvider
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
+import org.meshtastic.app.manifest.MergedManifest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 
 /**
  * Play's advertising ID declaration can say "No" only while the merged manifest requests none of the permissions that
  * Firebase Analytics' measurement libraries declare.
  */
-@RunWith(RobolectricTestRunner::class)
-@Config(application = Application::class, sdk = [34])
 class AdvertisingIdManifestTest {
 
-    private val context: Context = ApplicationProvider.getApplicationContext()
+    private val manifest = MergedManifest.load()
 
     @Test
     fun `the merged manifest requests no advertising ID or ad services permission`() {
-        // Resolving a measurement component proves the libraries that declare these permissions were merged.
-        context.packageManager.getServiceInfo(ComponentName(context, MEASUREMENT_SERVICE), 0)
+        assertNotNull(
+            manifest.service(MEASUREMENT_SERVICE),
+            "$MEASUREMENT_SERVICE is not merged, so the libraries that declare these permissions are absent",
+        )
 
-        val requested =
-            context.packageManager
-                .getPackageInfo(context.packageName, PackageManager.GET_PERMISSIONS)
-                .requestedPermissions
-                .orEmpty()
-                .toSet()
-
-        assertEquals(emptySet(), AD_PERMISSIONS intersect requested)
+        assertEquals(emptySet(), AD_PERMISSIONS intersect manifest.permissions)
     }
 
     private companion object {

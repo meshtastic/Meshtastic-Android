@@ -17,28 +17,24 @@
 package org.meshtastic.app
 
 import android.content.ComponentName
-import android.content.Context
 import android.content.pm.PackageManager
-import androidx.test.core.app.ApplicationProvider
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
+import org.meshtastic.app.manifest.ComponentKind
+import org.meshtastic.app.manifest.MergedManifest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-@RunWith(RobolectricTestRunner::class)
 class BundledSqliteGuardTest {
-
-    private val context: Context = ApplicationProvider.getApplicationContext()
-    private val packageManager = context.packageManager
-
-    private fun state(component: ComponentName) = packageManager.getComponentEnabledSetting(component)
 
     @Test
     fun `a library that fails to link means the device is unsupported`() {
-        assertFalse(bundledSqliteLoads { throw UnsatisfiedLinkError("dlopen failed: library not found") })
+        assertFalse(
+            bundledSqliteLoads(supportedAbis = { listOf("x86") }) {
+                throw UnsatisfiedLinkError("dlopen failed: library not found")
+            },
+        )
     }
 
     @Test
@@ -49,6 +45,13 @@ class BundledSqliteGuardTest {
     @Test
     fun `a failure other than linking is not mistaken for an unsupported device`() {
         assertFailsWith<IllegalStateException> { bundledSqliteLoads { throw IllegalStateException("bug") } }
+    }
+
+    @Test
+    fun `library components are not entry points`() {
+        assertFalse(isAppEntryPoint("androidx.work.impl.background.systemjob.SystemJobService"))
+        assertFalse(isAppEntryPoint("androidx.glance.appwidget.MyPackageReplacedReceiver"))
+        assertFalse(isAppEntryPoint("com.google.firebase.provider.FirebaseInitProvider"))
     }
 
     @Test
@@ -66,41 +69,60 @@ class BundledSqliteGuardTest {
             if (BuildConfig.FLAVOR == "google") add("org.meshtastic.app.ai.appfunctions.MeshtasticAppFunctionService")
         }
 
-        val entryPoints = context.appEntryPoints()
+        val declared =
+            MergedManifest.load()
+                .components
+                .filter { it.kind == ComponentKind.RECEIVER || it.kind == ComponentKind.SERVICE }
+                .map { it.name }
+                .filter(::isAppEntryPoint)
+                .toSet()
 
-        assertEquals(expected, entryPoints.map { it.className }.toSet())
-        assertTrue(entryPoints.all { it.packageName == context.packageName })
+        assertEquals(expected, declared)
     }
 
-    @Test
-    fun `library components are not entry points`() {
-        assertFalse(isAppEntryPoint("androidx.work.impl.background.systemjob.SystemJobService"))
-        assertFalse(isAppEntryPoint("androidx.glance.appwidget.MyPackageReplacedReceiver"))
-        assertFalse(isAppEntryPoint("com.google.firebase.provider.FirebaseInitProvider"))
+    private class FakeComponentEnabler(initial: Map<ComponentName, Int>) : ComponentEnabler {
+        val states = initial.toMutableMap()
+
+        override fun enabledSetting(component: ComponentName) = states.getValue(component)
+
+        override fun setEnabledSetting(component: ComponentName, state: Int) {
+            states[component] = state
+        }
     }
+
+    private val meshService = ComponentName("org.meshtastic.app", "org.meshtastic.core.service.MeshService")
+    private val bootReceiver = ComponentName("org.meshtastic.app", "org.meshtastic.core.service.BootCompleteReceiver")
+    private val entryPoints = listOf(meshService, bootReceiver)
 
     @Test
     fun `disabling then restoring returns every entry point to its manifest default`() {
-        val entryPoints = context.appEntryPoints()
+        val components =
+            FakeComponentEnabler(entryPoints.associateWith { PackageManager.COMPONENT_ENABLED_STATE_DEFAULT })
 
-        context.disableAppEntryPoints()
-        entryPoints.forEach { assertEquals(PackageManager.COMPONENT_ENABLED_STATE_DISABLED, state(it), it.className) }
+        disableAppEntryPoints(entryPoints, components)
+        entryPoints.forEach {
+            assertEquals(PackageManager.COMPONENT_ENABLED_STATE_DISABLED, components.states.getValue(it), it.className)
+        }
 
-        context.restoreAppEntryPoints()
-        entryPoints.forEach { assertEquals(PackageManager.COMPONENT_ENABLED_STATE_DEFAULT, state(it), it.className) }
+        restoreAppEntryPoints(entryPoints, components)
+        entryPoints.forEach {
+            assertEquals(PackageManager.COMPONENT_ENABLED_STATE_DEFAULT, components.states.getValue(it), it.className)
+        }
     }
 
     @Test
     fun `restoring leaves a component someone else enabled as it is`() {
-        val meshService = ComponentName(context, "org.meshtastic.core.service.MeshService")
-        packageManager.setComponentEnabledSetting(
-            meshService,
-            PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
-            PackageManager.DONT_KILL_APP,
-        )
+        val components =
+            FakeComponentEnabler(
+                mapOf(
+                    meshService to PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+                    bootReceiver to PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                ),
+            )
 
-        context.restoreAppEntryPoints()
+        restoreAppEntryPoints(entryPoints, components)
 
-        assertEquals(PackageManager.COMPONENT_ENABLED_STATE_ENABLED, state(meshService))
+        assertEquals(PackageManager.COMPONENT_ENABLED_STATE_ENABLED, components.states.getValue(meshService))
+        assertEquals(PackageManager.COMPONENT_ENABLED_STATE_DEFAULT, components.states.getValue(bootReceiver))
     }
 }

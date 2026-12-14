@@ -16,17 +16,11 @@
  */
 package org.meshtastic.app.widget
 
-import android.app.Application
-import android.content.ComponentName
-import android.content.Context
-import android.content.pm.PackageManager
-import androidx.test.core.app.ApplicationProvider
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
+import org.meshtastic.app.manifest.MergedManifest
 import kotlin.test.Test
-import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 
 /**
  * Guards the `tools:node="remove"` of `androidx.glance.appwidget.action.ActionTrampolineActivity` in
@@ -40,31 +34,29 @@ import kotlin.test.assertFalse
  * [androidx.glance.appwidget.action.InvisibleActionTrampolineActivity] instead. It is dead-but-launchable library code,
  * so we take it out of the merged manifest entirely.
  *
- * These assertions run against the *merged* manifest (Robolectric reads it, which is why the AAR-declared invisible
+ * These assertions run against the *merged* manifest (the AGP merged manifest, which is why the AAR-declared invisible
  * trampoline resolves), so they fail if the removal is dropped or if a Glance bump reshuffles these components.
  */
-@RunWith(RobolectricTestRunner::class)
-@Config(application = Application::class, sdk = [34])
 class GlanceTrampolineManifestTest {
 
-    private val context: Context = ApplicationProvider.getApplicationContext()
+    private val manifest = MergedManifest.load()
 
     @Test
     fun `crash-on-launch activity trampoline is absent from the merged manifest`() {
-        assertFailsWith<PackageManager.NameNotFoundException>(
+        assertNull(
+            manifest.activity(ACTION_TRAMPOLINE),
             "$ACTION_TRAMPOLINE is declared in the merged manifest. Glance never targets it, and its onCreate " +
                 "require()s an ACTION_INTENT extra, so every launch is a FATAL IllegalArgumentException. Restore " +
                 "the tools:node=\"remove\" entry in androidApp/src/main/AndroidManifest.xml.",
-        ) {
-            context.packageManager.getActivityInfo(ComponentName(context, ACTION_TRAMPOLINE), 0)
-        }
+        )
     }
 
     @Test
     fun `invisible trampoline Glance actually uses is still declared and not exported`() {
         // Positive control: proves the merged manifest under test really does include glance-appwidget's own
         // components, so the assertion above is a genuine absence rather than a manifest that was never merged.
-        val activityInfo = context.packageManager.getActivityInfo(ComponentName(context, INVISIBLE_TRAMPOLINE), 0)
+        val activityInfo =
+            assertNotNull(manifest.activity(INVISIBLE_TRAMPOLINE), "$INVISIBLE_TRAMPOLINE is not declared")
 
         assertFalse(
             activityInfo.exported,
