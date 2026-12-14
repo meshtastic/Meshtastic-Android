@@ -16,6 +16,8 @@
  */
 package org.meshtastic.app
 
+import android.content.ComponentName
+import android.content.pm.PackageManager
 import org.meshtastic.app.manifest.ComponentKind
 import org.meshtastic.app.manifest.MergedManifest
 import kotlin.test.Test
@@ -76,5 +78,51 @@ class BundledSqliteGuardTest {
                 .toSet()
 
         assertEquals(expected, declared)
+    }
+
+    private class FakeComponentEnabler(initial: Map<ComponentName, Int>) : ComponentEnabler {
+        val states = initial.toMutableMap()
+
+        override fun enabledSetting(component: ComponentName) = states.getValue(component)
+
+        override fun setEnabledSetting(component: ComponentName, state: Int) {
+            states[component] = state
+        }
+    }
+
+    private val meshService = ComponentName("org.meshtastic.app", "org.meshtastic.core.service.MeshService")
+    private val bootReceiver = ComponentName("org.meshtastic.app", "org.meshtastic.core.service.BootCompleteReceiver")
+    private val entryPoints = listOf(meshService, bootReceiver)
+
+    @Test
+    fun `disabling then restoring returns every entry point to its manifest default`() {
+        val components =
+            FakeComponentEnabler(entryPoints.associateWith { PackageManager.COMPONENT_ENABLED_STATE_DEFAULT })
+
+        disableAppEntryPoints(entryPoints, components)
+        entryPoints.forEach {
+            assertEquals(PackageManager.COMPONENT_ENABLED_STATE_DISABLED, components.states.getValue(it), it.className)
+        }
+
+        restoreAppEntryPoints(entryPoints, components)
+        entryPoints.forEach {
+            assertEquals(PackageManager.COMPONENT_ENABLED_STATE_DEFAULT, components.states.getValue(it), it.className)
+        }
+    }
+
+    @Test
+    fun `restoring leaves a component someone else enabled as it is`() {
+        val components =
+            FakeComponentEnabler(
+                mapOf(
+                    meshService to PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+                    bootReceiver to PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                ),
+            )
+
+        restoreAppEntryPoints(entryPoints, components)
+
+        assertEquals(PackageManager.COMPONENT_ENABLED_STATE_ENABLED, components.states.getValue(meshService))
+        assertEquals(PackageManager.COMPONENT_ENABLED_STATE_DEFAULT, components.states.getValue(bootReceiver))
     }
 }
