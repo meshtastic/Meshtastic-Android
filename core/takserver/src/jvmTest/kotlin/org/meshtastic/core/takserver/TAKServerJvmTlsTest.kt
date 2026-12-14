@@ -41,6 +41,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.minutes
 
 /**
  * Loopback mTLS behavior of the real [TAKServerJvm]: only the client certificate this install issued gets in. Every
@@ -49,6 +50,9 @@ import kotlin.test.assertTrue
  */
 class TAKServerJvmTlsTest {
 
+    // RSA keygen on a loaded runner outlasts the 30 s default; the Jupiter default timeout (2 m) caps it anyway.
+    private val keygenTimeout = 2.minutes
+
     private val dispatchers = CoroutineDispatchers(io = Dispatchers.IO, main = Dispatchers.IO, default = Dispatchers.IO)
     private lateinit var scope: CoroutineScope
     private lateinit var store: InMemoryStore
@@ -56,7 +60,7 @@ class TAKServerJvmTlsTest {
     private lateinit var server: TAKServerJvm
 
     @BeforeTest
-    fun setUp() = runRealTimeTest {
+    fun setUp() = runRealTimeTest(keygenTimeout) {
         scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         store = InMemoryStore()
         manager = TakCertificateManager(store)
@@ -77,7 +81,7 @@ class TAKServerJvmTlsTest {
         get() = checkNotNull(store.saved)
 
     @Test
-    fun `issued client is accepted and counted`() = runRealTimeTest {
+    fun `issued client is accepted and counted`() = runRealTimeTest(keygenTimeout) {
         clientContext(material.clientP12, material.password, material.truststoreP12).connect().use { socket ->
             socket.startHandshake()
             awaitCount { server.connectionCount.value == 1 }
@@ -86,7 +90,7 @@ class TAKServerJvmTlsTest {
     }
 
     @Test
-    fun `client without a certificate is rejected`() = runRealTimeTest {
+    fun `client without a certificate is rejected`() = runRealTimeTest(keygenTimeout) {
         val anonymous =
             SSLContext.getInstance("TLS").apply {
                 init(null, trustManagers(material.truststoreP12, material.password), null)
@@ -95,7 +99,7 @@ class TAKServerJvmTlsTest {
     }
 
     @Test
-    fun `client identity from an earlier build is rejected`() = runRealTimeTest {
+    fun `client identity from an earlier build is rejected`() = runRealTimeTest(keygenTimeout) {
         val legacyClient = resource("legacy_tak_certs/client.p12")
         val legacyCa = resource("legacy_tak_certs/ca.pem")
         // Trust both CAs on the client side so the only thing under test is the server's decision.
@@ -104,18 +108,18 @@ class TAKServerJvmTlsTest {
     }
 
     @Test
-    fun `another install's client identity is rejected`() = runRealTimeTest {
+    fun `another install's client identity is rejected`() = runRealTimeTest(keygenTimeout) {
         val other = TakCertificateGenerator.generate()
         assertRejected(clientContext(other.clientP12, other.password, material.truststoreP12))
     }
 
     @Test
-    fun `this install's server certificate used as a client is rejected`() = runRealTimeTest {
+    fun `this install's server certificate used as a client is rejected`() = runRealTimeTest(keygenTimeout) {
         assertRejected(clientContext(material.serverP12, material.password, material.truststoreP12))
     }
 
     @Test
-    fun `regenerate swaps the accepted client and keeps listening`() = runRealTimeTest {
+    fun `regenerate swaps the accepted client and keeps listening`() = runRealTimeTest(keygenTimeout) {
         val old = material
         server.certificates.regenerate().getOrThrow()
         val new = material
@@ -130,7 +134,7 @@ class TAKServerJvmTlsTest {
     }
 
     @Test
-    fun `store failure fails closed`() = runRealTimeTest {
+    fun `store failure fails closed`() = runRealTimeTest(keygenTimeout) {
         server.stop()
         val broken =
             object : TakCertificateStore {
