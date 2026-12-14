@@ -44,6 +44,7 @@ import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextAlign
 import androidx.glance.text.TextStyle
+import org.jetbrains.compose.resources.stringResource
 
 /** The Meshtastic mark, tinted to the theme so it reads on any wallpaper-derived background. */
 @Composable
@@ -138,9 +139,6 @@ private fun HeroText(text: String, isWord: Boolean, description: String?, isStal
     )
 }
 
-/** One labeled reading, the unit a [StatGrid] lays out. */
-internal data class Reading(val label: String, val value: String)
-
 /** A label on the left and its value on the right, the one reading row both widgets use. */
 @Composable
 internal fun StatRow(
@@ -169,7 +167,7 @@ internal fun StatRow(
  */
 @Composable
 internal fun StatGrid(
-    readings: List<Reading>,
+    readings: List<ReadingSpec>,
     columns: Int,
     lines: Int,
     modifier: GlanceModifier = GlanceModifier,
@@ -190,7 +188,12 @@ internal fun StatGrid(
                     if (reading == null) {
                         Spacer(GlanceModifier.defaultWeight())
                     } else {
-                        StatRow(reading.label, reading.value, GlanceModifier.defaultWeight(), isStale)
+                        StatRow(
+                            stringResource(reading.label),
+                            reading.value.resolve(),
+                            GlanceModifier.defaultWeight(),
+                            isStale,
+                        )
                     }
                 }
             }

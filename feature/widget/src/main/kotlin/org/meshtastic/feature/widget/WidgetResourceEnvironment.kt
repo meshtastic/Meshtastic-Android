@@ -42,8 +42,7 @@ import androidx.glance.LocalContext
  * Two consequences worth knowing before changing this:
  * - The bridge is a workaround, not a documented Glance pattern. If Compose Multiplatform starts reading another
  *   composition local when resolving resources, every string in the widget begins throwing at runtime. That failure is
- *   caught by [LocalStatsWidget.onCompositionError] rather than crashing the app, and `LocalStatsWidgetContentTest`
- *   fails in CI if resolution breaks.
+ *   caught by [LocalStatsWidget.onCompositionError] rather than crashing the app.
  * - [LocalDensity] is derived from the display metrics rather than from Glance's `LocalSize`. Glance sizing is
  *   expressed in `dp` and converted during translation, so density only affects which resource qualifier is chosen here
  *   — it must not be used to compute widget layout.

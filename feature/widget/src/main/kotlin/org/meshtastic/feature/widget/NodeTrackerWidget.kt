@@ -18,8 +18,6 @@ package org.meshtastic.feature.widget
 
 import android.appwidget.AppWidgetManager
 import android.content.Context
-import android.content.Intent
-import android.net.Uri
 import android.widget.RemoteViews
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -36,16 +34,11 @@ import androidx.glance.GlanceModifier
 import androidx.glance.GlanceTheme
 import androidx.glance.LocalContext
 import androidx.glance.LocalSize
-import androidx.glance.action.Action
-import androidx.glance.action.ActionParameters
-import androidx.glance.action.actionParametersOf
-import androidx.glance.action.actionStartActivity
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.PreviewSizeMode
 import androidx.glance.appwidget.SizeMode
-import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.components.Scaffold
 import androidx.glance.appwidget.provideContent
 import androidx.glance.appwidget.state.updateAppWidgetState
@@ -62,7 +55,6 @@ import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.common.di.graphAccessor
 import org.meshtastic.core.common.util.MeasurementSystem
 import org.meshtastic.core.common.util.nowSeconds
-import org.meshtastic.core.navigation.DEEP_LINK_BASE_URI
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.getString
 import org.meshtastic.core.resources.unknown_error
@@ -123,37 +115,31 @@ class NodeTrackerWidget : GlanceAppWidget() {
     @Composable
     internal fun WidgetContent(state: NodeTrackerWidgetState, appWidgetId: Int) {
         val context = LocalContext.current
-        val size = LocalSize.current
-        val oneRow = WidgetSizes.isOneRow(size)
-        val onClick =
-            when (state) {
-                is NodeTrackerWidgetState.Tracking -> openNodeDetail(context, state.nodeNum)
-                NodeTrackerWidgetState.NodeNotFound -> chooseNode(appWidgetId)
-            }
+        val plan = trackerPlan(state, appWidgetId, LocalSize.current, WidgetSizes.cell(), WidgetSizes.fontScale())
         // Mandatory: without this bridge every stringResource call below throws. See WidgetResourceEnvironment.
         WidgetResourceEnvironment {
             GlanceTheme {
-                Scaffold(modifier = GlanceModifier.fillMaxSize().clickable(onClick)) {
+                Scaffold(modifier = GlanceModifier.fillMaxSize().clickable(plan.click.toAction(context))) {
                     Column(modifier = GlanceModifier.fillMaxSize().padding(bottom = 4.dp)) {
-                        if (!oneRow) {
+                        plan.header?.let { header ->
                             WidgetHeader(
                                 title = stringResource(Res.string.widget_node_tracker_title),
-                                compact = WidgetSizes.isCompact(size),
+                                compact = header.compact,
                             )
                             Spacer(GlanceModifier.height(4.dp))
                         }
                         // The body takes what the header leaves, so a body that fills itself never runs under the
                         // bottom edge.
                         Box(modifier = GlanceModifier.fillMaxWidth().defaultWeight()) {
-                            when (state) {
-                                NodeTrackerWidgetState.NodeNotFound ->
+                            when (val body = plan.body) {
+                                TrackerBody.NotFound ->
                                     StatusBody(
                                         text = stringResource(Res.string.widget_node_tracker_not_found),
                                         connecting = false,
-                                        oneRow = oneRow,
+                                        oneRow = plan.header == null,
                                     )
 
-                                is NodeTrackerWidgetState.Tracking -> TrackerContent(state)
+                                is TrackerBody.Tracking -> TrackerContent(body)
                             }
                         }
                     }
@@ -164,19 +150,6 @@ class NodeTrackerWidget : GlanceAppWidget() {
 
     companion object {
         internal const val STALE_TEST_TAG = "node_tracker_stale"
-
-        private fun openNodeDetail(context: Context, nodeNum: Int): Action = actionStartActivity(
-            Intent(Intent.ACTION_VIEW, Uri.parse("$DEEP_LINK_BASE_URI/nodes/$nodeNum"))
-                .setClassName(context.packageName, MAIN_ACTIVITY_CLASS)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
-        )
-
-        private fun chooseNode(appWidgetId: Int): Action = actionStartActivity(
-            NodeTrackerConfigActivity::class.java,
-            actionParametersOf(ActionParameters.Key<Int>(AppWidgetManager.EXTRA_APPWIDGET_ID) to appWidgetId),
-        )
-
-        private const val MAIN_ACTIVITY_CLASS = "org.meshtastic.app.MainActivity"
     }
 }
 

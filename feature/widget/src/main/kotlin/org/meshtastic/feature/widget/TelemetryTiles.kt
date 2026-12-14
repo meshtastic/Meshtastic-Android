@@ -17,10 +17,8 @@
 package org.meshtastic.feature.widget
 
 import androidx.annotation.DrawableRes
-import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import org.jetbrains.compose.resources.StringResource
-import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.common.util.MeasurementSystem
 import org.meshtastic.core.common.util.MetricFormatter
 import org.meshtastic.core.common.util.NumberFormatter
@@ -95,14 +93,13 @@ private const val LOW_PRESSURE_HPA = 1009.144f
  * (meshtastic/design#53 and #99), with temperature and pressure as whole numbers and pressure always in hPa.
  */
 @Suppress("CyclomaticComplexMethod", "LongMethod")
-@Composable
 internal fun telemetryTile(reading: TelemetryReading, state: TelemetryWidgetState.Showing): TelemetryTile {
     val snapshot = state.snapshot
     val env = snapshot.environment
     val aq = snapshot.airQuality
     val imperial = state.units == MeasurementSystem.IMPERIAL
     val fahrenheit = state.isFahrenheit
-    val ugm3 = stringResource(Res.string.micrograms_per_cubic_meter)
+    val ugm3 = Res.string.micrograms_per_cubic_meter.asText()
     return when (reading) {
         TelemetryReading.Temperature ->
             tile(
@@ -118,7 +115,7 @@ internal fun telemetryTile(reading: TelemetryReading, state: TelemetryWidgetStat
                 env?.relative_humidity.finite()?.let { "${NumberFormatter.format(it, 0)}%" },
                 detail =
                 snapshot.dewPoint()?.toTempString(fahrenheit)?.let {
-                    stringResource(Res.string.widget_telemetry_dew, it)
+                    Res.string.widget_telemetry_dew.asText(it)
                 },
             )
 
@@ -130,9 +127,7 @@ internal fun telemetryTile(reading: TelemetryReading, state: TelemetryWidgetStat
                 hpa?.let { "${NumberFormatter.format(it, 0)} hPa" },
                 detail =
                 hpa?.let {
-                    stringResource(
-                        if (it <= LOW_PRESSURE_HPA) Res.string.pressure_low else Res.string.pressure_high,
-                    )
+                    (if (it <= LOW_PRESSURE_HPA) Res.string.pressure_low else Res.string.pressure_high).asText()
                 },
             )
         }
@@ -154,7 +149,7 @@ internal fun telemetryTile(reading: TelemetryReading, state: TelemetryWidgetStat
                 R.drawable.widget_ic_air,
                 Res.string.iaq,
                 iaq?.toString(),
-                detail = level?.let { stringResource(it.label) },
+                detail = level?.let { it.label.asText() },
                 index = iaq?.let { TileIndex(it, IndexScale.Iaq) },
             )
         }
@@ -170,13 +165,14 @@ internal fun telemetryTile(reading: TelemetryReading, state: TelemetryWidgetStat
             val direction = env?.wind_direction?.let { cardinal(it) }
             val gust =
                 env?.wind_gust.finite()?.let {
-                    stringResource(Res.string.widget_telemetry_gust, MetricFormatter.windSpeed(it, imperial))
+                    Res.string.widget_telemetry_gust.asText(MetricFormatter.windSpeed(it, imperial))
                 }
             tile(
                 R.drawable.widget_ic_navigation,
                 Res.string.wind,
                 env?.wind_speed.finite()?.let { MetricFormatter.windSpeed(it, imperial) },
-                detail = listOfNotNull(direction, gust).joinToString(" · ").ifEmpty { null },
+                detail =
+                listOfNotNull(direction, gust).takeIf { it.isNotEmpty() }?.let { WidgetText.Joined(it, " · ") },
             )
         }
 
@@ -222,7 +218,7 @@ internal fun telemetryTile(reading: TelemetryReading, state: TelemetryWidgetStat
                 R.drawable.widget_ic_air,
                 Res.string.aqi,
                 aqi?.toString(),
-                detail = severity?.let { stringResource(it.labelRes) },
+                detail = severity?.let { it.labelRes.asText() },
                 index = aqi?.let { TileIndex(it, IndexScale.Aqi) },
             )
         }
@@ -234,7 +230,7 @@ internal fun telemetryTile(reading: TelemetryReading, state: TelemetryWidgetStat
                 R.drawable.widget_ic_air,
                 Res.string.voc,
                 index?.toString(),
-                detail = severity?.let { stringResource(it.labelRes) },
+                detail = severity?.let { it.labelRes.asText() },
                 index = index?.let { TileIndex(it, IndexScale.Voc) },
             )
         }
@@ -246,18 +242,19 @@ internal fun telemetryTile(reading: TelemetryReading, state: TelemetryWidgetStat
                 R.drawable.widget_ic_air,
                 Res.string.nox,
                 index?.toString(),
-                detail = severity?.let { stringResource(it.labelRes) },
+                detail = severity?.let { it.labelRes.asText() },
                 index = index?.let { TileIndex(it, IndexScale.Nox) },
             )
         }
 
-        TelemetryReading.Pm1 -> tile(R.drawable.widget_ic_air, Res.string.pm1_0, aq?.pm10_standard?.let { "$it $ugm3" })
+        TelemetryReading.Pm1 ->
+            tile(R.drawable.widget_ic_air, Res.string.pm1_0, aq?.pm10_standard?.let { quantity(it, ugm3) })
 
         TelemetryReading.Pm25 ->
-            tile(R.drawable.widget_ic_air, Res.string.pm2_5, aq?.pm25_standard?.let { "$it $ugm3" })
+            tile(R.drawable.widget_ic_air, Res.string.pm2_5, aq?.pm25_standard?.let { quantity(it, ugm3) })
 
         TelemetryReading.Pm10 ->
-            tile(R.drawable.widget_ic_air, Res.string.pm10, aq?.pm100_standard?.let { "$it $ugm3" })
+            tile(R.drawable.widget_ic_air, Res.string.pm10, aq?.pm100_standard?.let { quantity(it, ugm3) })
 
         TelemetryReading.Co2 -> {
             val co2 = aq?.co2
@@ -265,8 +262,8 @@ internal fun telemetryTile(reading: TelemetryReading, state: TelemetryWidgetStat
             tile(
                 R.drawable.widget_ic_air,
                 Res.string.co2,
-                co2?.let { "$it ${stringResource(Res.string.ppm)}" },
-                detail = severity?.let { stringResource(it.labelRes()) },
+                co2?.let { quantity(it, Res.string.ppm.asText()) },
+                detail = severity?.let { it.labelRes().asText() },
                 band = severity?.color,
             )
         }
@@ -274,37 +271,49 @@ internal fun telemetryTile(reading: TelemetryReading, state: TelemetryWidgetStat
         is TelemetryReading.PowerVoltage ->
             TelemetryTile(
                 icon = R.drawable.widget_ic_bolt,
-                label = channelName(reading.channel, state.channelLabels) ?: stringResource(Res.string.voltage),
-                value = snapshot.powerVoltage(reading.channel)?.let { MetricFormatter.voltage(it) },
+                label = channelName(reading.channel, state.channelLabels) ?: Res.string.voltage.asText(),
+                value = snapshot.powerVoltage(reading.channel)?.let { MetricFormatter.voltage(it).asText() },
             )
 
         is TelemetryReading.PowerCurrent ->
             TelemetryTile(
                 icon = R.drawable.widget_ic_power,
-                label = channelName(reading.channel, state.channelLabels) ?: stringResource(Res.string.current),
-                value = snapshot.powerCurrent(reading.channel)?.let { MetricFormatter.current(it) },
+                label = channelName(reading.channel, state.channelLabels) ?: Res.string.current.asText(),
+                value = snapshot.powerCurrent(reading.channel)?.let { MetricFormatter.current(it).asText() },
             )
     }
 }
 
-@Composable
 private fun tile(
     @DrawableRes icon: Int,
     label: StringResource,
     value: String?,
-    detail: String? = null,
+    detail: WidgetText? = null,
+    band: Color? = null,
+    bandNight: Color? = null,
+    index: TileIndex? = null,
+) = tile(icon, label, value?.asText(), detail, band, bandNight, index)
+
+private fun tile(
+    @DrawableRes icon: Int,
+    label: StringResource,
+    value: WidgetText?,
+    detail: WidgetText? = null,
     band: Color? = null,
     bandNight: Color? = null,
     index: TileIndex? = null,
 ) = TelemetryTile(
     icon = icon,
-    label = stringResource(label),
+    label = label.asText(),
     value = value,
     detail = detail,
     band = band,
     bandNight = bandNight,
     index = index,
 )
+
+private fun quantity(amount: Int, unit: WidgetText): WidgetText =
+    WidgetText.Joined(listOf(amount.toString().asText(), unit), " ")
 
 private val CHANNEL_NAMES =
     listOf(
@@ -319,10 +328,8 @@ private val CHANNEL_NAMES =
     )
 
 /** The channel as node details names it: the node's own label, or Channel N when it has none. */
-@Composable
-private fun channelName(channel: Int, labels: List<String>): String? =
-    labels.getOrNull(channel)?.takeIf { it.isNotBlank() }
-        ?: CHANNEL_NAMES.getOrNull(channel)?.let { stringResource(it) }
+private fun channelName(channel: Int, labels: List<String>): WidgetText? =
+    labels.getOrNull(channel)?.takeIf { it.isNotBlank() }?.asText() ?: CHANNEL_NAMES.getOrNull(channel)?.asText()
 
 private val CARDINALS =
     listOf(
@@ -340,11 +347,10 @@ private const val DEGREES_PER_CARDINAL = 45
 private const val FULL_CIRCLE = 360
 
 /** The compass point the wind comes from, to the nearest of eight. */
-@Composable
-private fun cardinal(degrees: Int): String {
+private fun cardinal(degrees: Int): WidgetText {
     val normalized = ((degrees % FULL_CIRCLE) + FULL_CIRCLE) % FULL_CIRCLE
     val index = ((normalized + DEGREES_PER_CARDINAL / 2) / DEGREES_PER_CARDINAL) % CARDINALS.size
-    return stringResource(CARDINALS[index])
+    return CARDINALS[index].asText()
 }
 
 private fun Co2Severity.labelRes(): StringResource = when (this) {
@@ -360,6 +366,9 @@ private fun Co2Severity.labelRes(): StringResource = when (this) {
  * use. A value with no space, or whose first part holds no digit, stays whole.
  */
 private val SPACES = setOf(' ', '\u00A0', '\u202F')
+
+/** The unit as the tile's second line starts: followed by a dot when the tile's own line follows it. */
+internal fun unitLine(unit: String?, hasDetail: Boolean): String? = unit?.let { if (hasDetail) "$it · " else it }
 
 internal fun splitUnit(value: String): Pair<String, String?> {
     // A grouping space sits between digits ("1 016 hPa"); the unit's space is the first one not followed by a digit.
@@ -378,9 +387,9 @@ internal fun splitUnit(value: String): Pair<String, String?> {
  */
 internal data class TelemetryTile(
     @DrawableRes val icon: Int,
-    val label: String,
-    val value: String?,
-    val detail: String? = null,
+    val label: WidgetText,
+    val value: WidgetText?,
+    val detail: WidgetText? = null,
     val band: Color? = null,
     val bandNight: Color? = null,
     val index: TileIndex? = null,
@@ -388,3 +397,12 @@ internal data class TelemetryTile(
 
 /** [value] on [scale], drawn as a gradient bar under the tile's line. */
 internal data class TileIndex(val value: Int, val scale: IndexScale)
+
+/** The value as drawn: a reading the node has stopped sending shows [MISSING_VALUE]. */
+internal fun TelemetryTile.shownValue(): WidgetText = value ?: MISSING_VALUE.asText()
+
+/** What a screen reader announces for the tile: the label and value, then its own line. */
+internal fun TelemetryTile.description(): WidgetText = WidgetText.Joined(
+    listOfNotNull(WidgetText.Joined(listOf(label, shownValue()), " "), detail),
+    ", ",
+)

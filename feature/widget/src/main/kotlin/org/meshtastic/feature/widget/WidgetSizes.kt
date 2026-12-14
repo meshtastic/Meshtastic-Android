@@ -151,17 +151,9 @@ internal object WidgetSizes {
     @Composable
     @ReadOnlyComposable
     fun cell(): DpSize {
-        val breakpoint = LocalSize.current
         val context = LocalContext.current
         val landscape = context.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
-        val reported = currentOptions(context).reportedCells()
-        val preferred = if (landscape) reported.landscape else reported.portrait
-        val other = if (landscape) reported.portrait else reported.landscape
-        val cell = preferred.takeIf { breakpoint fitsIn it } ?: other.takeIf { breakpoint fitsIn it } ?: breakpoint
-        return DpSize(
-            cell.width.coerceAtMost(WIDTHS.nextAbove(breakpoint.width)),
-            cell.height.coerceAtMost(HEIGHTS.nextAbove(breakpoint.height)),
-        )
+        return Fit.cellFor(LocalSize.current, landscape, currentOptions(context).reportedCells())
     }
 
     /**
@@ -191,30 +183,39 @@ internal object WidgetSizes {
     /** The breakpoint after [value], or [Dp.Infinity] past the last. */
     private fun List<Dp>.nextAbove(value: Dp): Dp = firstOrNull { it > value } ?: Dp.Infinity
 
-    /**
-     * How many reading columns the cell holds: two from four cells up, where a label and value pair fits in each. The
-     * width counts in font-scaled dp, since the labels grow with the font and a column too narrow for them clips.
-     */
     @Composable @ReadOnlyComposable
-    fun columns(): Int = if (cell().width / fontScale() >= TWO_COLUMN_WIDTH) 2 else 1
+    fun fontScale(): Float = LocalContext.current.resources.configuration.fontScale
 
-    /**
-     * How many [StatRow] lines fit in the cell under [fixed] chrome (headers, gaps, padding) and [text] chrome (rows
-     * that grow with the font). The text chrome and the lines scale with the font, the fixed chrome does not, so a
-     * large font counts fewer lines rather than clipping the last or, scaled wholesale, none. The heights in [Heights]
-     * sit on the high side: a line left over is a gap, a line counted but clipped is a lost reading.
-     */
-    @Composable
-    @ReadOnlyComposable
-    fun lines(fixed: Dp, text: Dp): Int {
-        val fontScale = fontScale()
-        val available = cell().height - fixed - text * fontScale
-        return (available / (Heights.line * fontScale)).toInt().coerceAtLeast(0)
+    /** The arithmetic behind [cell], [columns] and [lines], with no composition in it. */
+    object Fit {
+        fun cellFor(breakpoint: DpSize, landscape: Boolean, reported: ReportedCells): DpSize {
+            val preferred = if (landscape) reported.landscape else reported.portrait
+            val other = if (landscape) reported.portrait else reported.landscape
+            val cell = preferred.takeIf { breakpoint fitsIn it } ?: other.takeIf { breakpoint fitsIn it } ?: breakpoint
+            return DpSize(
+                cell.width.coerceAtMost(WIDTHS.nextAbove(breakpoint.width)),
+                cell.height.coerceAtMost(HEIGHTS.nextAbove(breakpoint.height)),
+            )
+        }
+
+        /**
+         * How many reading columns the cell holds: two from four cells up, where a label and value pair fits in each.
+         * The width counts in font-scaled dp, since the labels grow with the font and a column too narrow for them
+         * clips.
+         */
+        fun columnsFor(cell: DpSize, fontScale: Float): Int = if (cell.width / fontScale >= TWO_COLUMN_WIDTH) 2 else 1
+
+        /**
+         * How many [StatRow] lines fit in [cell] under [fixed] chrome (headers, gaps, padding) and [text] chrome (rows
+         * that grow with the font). The text chrome and the lines scale with the font, the fixed chrome does not, so a
+         * large font counts fewer lines rather than clipping the last or, scaled wholesale, none. The heights in
+         * [Heights] sit on the high side: a line left over is a gap, a line counted but clipped is a lost reading.
+         */
+        fun linesFor(cell: DpSize, fontScale: Float, fixed: Dp, text: Dp): Int {
+            val available = cell.height - fixed - text * fontScale
+            return (available / (Heights.line * fontScale)).toInt().coerceAtLeast(0)
+        }
     }
-
-    @Composable
-    @ReadOnlyComposable
-    private fun fontScale(): Float = LocalContext.current.resources.configuration.fontScale
 
     /** The space each piece of a tall layout takes at font scale 1, for [lines]. */
     object Heights {
@@ -242,19 +243,20 @@ internal object WidgetSizes {
 }
 
 /** The cell in each orientation as the launcher last reported it; null until it has reported one. */
-private data class ReportedCells(val portrait: DpSize?, val landscape: DpSize?)
+internal data class ReportedCells(val portrait: DpSize?, val landscape: DpSize?)
 
 /**
  * What every launcher puts in the widget options: the portrait cell as min width by max height and the landscape cell
  * as max width by min height.
  */
-private fun Bundle.reportedCells(): ReportedCells {
-    val minWidth = getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0)
-    val maxWidth = getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 0)
-    val minHeight = getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0)
-    val maxHeight = getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0)
-    return ReportedCells(
-        portrait = if (minWidth > 0 && maxHeight > 0) DpSize(minWidth.dp, maxHeight.dp) else null,
-        landscape = if (maxWidth > 0 && minHeight > 0) DpSize(maxWidth.dp, minHeight.dp) else null,
-    )
-}
+private fun Bundle.reportedCells(): ReportedCells = reportedCellsOf(
+    minWidth = getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0),
+    maxWidth = getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 0),
+    minHeight = getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0),
+    maxHeight = getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0),
+)
+
+internal fun reportedCellsOf(minWidth: Int, maxWidth: Int, minHeight: Int, maxHeight: Int) = ReportedCells(
+    portrait = if (minWidth > 0 && maxHeight > 0) DpSize(minWidth.dp, maxHeight.dp) else null,
+    landscape = if (maxWidth > 0 && minHeight > 0) DpSize(maxWidth.dp, minHeight.dp) else null,
+)
