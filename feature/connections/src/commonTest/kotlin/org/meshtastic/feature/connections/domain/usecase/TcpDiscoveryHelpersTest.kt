@@ -16,7 +16,6 @@
  */
 package org.meshtastic.feature.connections.domain.usecase
 
-import io.kotest.matchers.shouldBe
 import org.meshtastic.core.common.util.normalizeAddress
 import org.meshtastic.core.datastore.model.RecentAddress
 import org.meshtastic.core.network.repository.DiscoveredService
@@ -25,6 +24,7 @@ import org.meshtastic.core.testing.FakeDatabaseManager
 import org.meshtastic.core.testing.TestDataFactory
 import org.meshtastic.feature.connections.model.DeviceListEntry
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
@@ -46,9 +46,9 @@ class TcpDiscoveryHelpersTest {
 
         val result = processTcpServices(services, emptyList())
 
-        result.size shouldBe 1
-        result[0].name shouldBe "Mesh_abcd"
-        result[0].fullAddress shouldBe "t192.168.1.10"
+        assertEquals(1, result.size)
+        assertEquals("Mesh_abcd", result[0].name)
+        assertEquals("t192.168.1.10", result[0].fullAddress)
     }
 
     @Test
@@ -58,8 +58,8 @@ class TcpDiscoveryHelpersTest {
 
         val result = processTcpServices(services, emptyList(), defaultShortName = "Meshtastic")
 
-        result.size shouldBe 1
-        result[0].name shouldBe "Meshtastic"
+        assertEquals(1, result.size)
+        assertEquals("Meshtastic", result[0].name)
     }
 
     @Test
@@ -77,8 +77,8 @@ class TcpDiscoveryHelpersTest {
 
         val result = processTcpServices(services, recentAddresses)
 
-        result.size shouldBe 1
-        result[0].name shouldBe "MyNode"
+        assertEquals(1, result.size)
+        assertEquals("MyNode", result[0].name)
     }
 
     @Test
@@ -96,9 +96,9 @@ class TcpDiscoveryHelpersTest {
 
         val result = processTcpServices(services, recentAddresses)
 
-        result.size shouldBe 1
+        assertEquals(1, result.size)
         // Should NOT become "Mesh_1234_1234"
-        result[0].name shouldBe "Mesh_1234"
+        assertEquals("Mesh_1234", result[0].name)
     }
 
     @Test
@@ -111,8 +111,8 @@ class TcpDiscoveryHelpersTest {
 
         val result = processTcpServices(services, emptyList())
 
-        result[0].name shouldBe "Alpha"
-        result[1].name shouldBe "Zulu"
+        assertEquals("Alpha", result[0].name)
+        assertEquals("Zulu", result[1].name)
     }
 
     @Test
@@ -128,8 +128,8 @@ class TcpDiscoveryHelpersTest {
 
         val result = processTcpServices(listOf(service, service.copy(name = "Meshtastic_abcd (2)")), emptyList())
 
-        result.size shouldBe 1
-        result[0].fullAddress shouldBe "t192.168.1.10"
+        assertEquals(1, result.size)
+        assertEquals("t192.168.1.10", result[0].fullAddress)
     }
 
     @Test
@@ -150,9 +150,9 @@ class TcpDiscoveryHelpersTest {
 
         val result = matchDiscoveredTcpNodes(entries, nodeDb, resolved, databaseManager, noNums)
 
-        result.size shouldBe 1
+        assertEquals(1, result.size)
         assertNotNull(result[0].node)
-        result[0].node?.user?.id shouldBe "!1234"
+        assertEquals("!1234", result[0].node?.user?.id)
     }
 
     @Test
@@ -173,7 +173,7 @@ class TcpDiscoveryHelpersTest {
 
         val result = matchDiscoveredTcpNodes(entries, nodeDb, resolved, databaseManager, noNums)
 
-        result.size shouldBe 1
+        assertEquals(1, result.size)
         assertNull(result[0].node)
     }
 
@@ -201,7 +201,10 @@ class TcpDiscoveryHelpersTest {
         val result =
             matchDiscoveredTcpNodes(entries, mapOf(sd7t.num to sd7t, ptzm.num to ptzm), resolved, databaseManager, nums)
 
-        result.associate { it.fullAddress to it.node } shouldBe mapOf("t192.168.1.50" to ptzm, "t192.168.1.51" to null)
+        assertEquals(
+            mapOf("t192.168.1.50" to ptzm, "t192.168.1.51" to null),
+            result.associate { it.fullAddress to it.node },
+        )
     }
 
     @Test
@@ -221,7 +224,7 @@ class TcpDiscoveryHelpersTest {
         val result =
             matchDiscoveredTcpNodes(entries, mapOf(sd7t.num to sd7t, ptzm.num to ptzm), resolved, databaseManager, nums)
 
-        result.single().node shouldBe sd7t
+        assertEquals(sd7t, result.single().node)
     }
 
     @Test
@@ -240,7 +243,7 @@ class TcpDiscoveryHelpersTest {
 
         val result = matchDiscoveredTcpNodes(entries, mapOf(ptzm.num to ptzm), resolved, databaseManager, nums)
 
-        result.single().node shouldBe null
+        assertEquals(null, result.single().node)
     }
 
     @Test
@@ -249,9 +252,9 @@ class TcpDiscoveryHelpersTest {
         val discoveredAddresses = setOf("t192.168.1.50")
         val result = buildRecentTcpEntries(recentAddresses, discoveredAddresses, emptyMap(), noNums)
 
-        result.size shouldBe 1
-        result[0].name shouldBe "NodeB"
-        result[0].fullAddress shouldBe "t192.168.1.51"
+        assertEquals(1, result.size)
+        assertEquals("NodeB", result[0].name)
+        assertEquals("t192.168.1.51", result[0].fullAddress)
     }
 
     @Test
@@ -266,7 +269,7 @@ class TcpDiscoveryHelpersTest {
             )
         val result = buildRecentTcpEntries(recentAddresses, emptySet(), emptyMap(), noNums)
 
-        result.map { it.fullAddress } shouldBe listOf("t192.168.1.50", "t192.168.1.51")
+        assertEquals(listOf("t192.168.1.50", "t192.168.1.51"), result.map { it.fullAddress })
     }
 
     @Test
@@ -280,7 +283,10 @@ class TcpDiscoveryHelpersTest {
 
         val result = buildRecentTcpEntries(recentAddresses, emptySet(), mapOf(sd7t.num to sd7t, ptzm.num to ptzm), nums)
 
-        result.associate { it.fullAddress to it.node } shouldBe mapOf("t192.168.1.50" to sd7t, "t192.168.1.51" to null)
+        assertEquals(
+            mapOf("t192.168.1.50" to sd7t, "t192.168.1.51" to null),
+            result.associate { it.fullAddress to it.node },
+        )
     }
 
     @Test
@@ -288,7 +294,7 @@ class TcpDiscoveryHelpersTest {
         val recentAddresses = listOf(RecentAddress("t10.0.0.2", "Zebra"), RecentAddress("t10.0.0.1", "Alpha"))
         val result = buildRecentTcpEntries(recentAddresses, emptySet(), emptyMap(), noNums)
 
-        result[0].name shouldBe "Alpha"
-        result[1].name shouldBe "Zebra"
+        assertEquals("Alpha", result[0].name)
+        assertEquals("Zebra", result[1].name)
     }
 }

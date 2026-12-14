@@ -17,8 +17,6 @@
 package org.meshtastic.feature.settings.debugging
 
 import androidx.lifecycle.viewModelScope
-import io.kotest.matchers.shouldBe
-import io.kotest.matchers.string.shouldContain
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -45,6 +43,9 @@ import org.meshtastic.core.ui.util.AlertManager
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
+import kotlin.test.assertContains
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
@@ -97,9 +98,9 @@ class DebugViewModelTest {
     fun `setRetentionDays updates prefs and deletes old logs`() = runTest {
         viewModel.setRetentionDays(14)
 
-        meshLogPrefs.retentionDays.value shouldBe 14
-        meshLogRepository.lastDeletedOlderThan shouldBe 14
-        viewModel.retentionDays.value shouldBe 14
+        assertEquals(14, meshLogPrefs.retentionDays.value)
+        assertEquals(14, meshLogRepository.lastDeletedOlderThan)
+        assertEquals(14, viewModel.retentionDays.value)
     }
 
     @Test
@@ -114,9 +115,9 @@ class DebugViewModelTest {
 
         viewModel.setRetentionDays(MeshLogRetention.ONE_HOUR)
 
-        meshLogPrefs.retentionDays.value shouldBe MeshLogRetention.ONE_HOUR
-        viewModel.retentionDays.value shouldBe MeshLogRetention.ONE_HOUR
-        meshLogRepository.currentLogs.map { it.uuid } shouldBe listOf("recent")
+        assertEquals(MeshLogRetention.ONE_HOUR, meshLogPrefs.retentionDays.value)
+        assertEquals(MeshLogRetention.ONE_HOUR, viewModel.retentionDays.value)
+        assertEquals(listOf("recent"), meshLogRepository.currentLogs.map { it.uuid })
     }
 
     @Test
@@ -131,8 +132,8 @@ class DebugViewModelTest {
 
         viewModel.setRetentionDays(MeshLogRetention.KEEP_FOREVER)
 
-        meshLogPrefs.retentionDays.value shouldBe MeshLogRetention.KEEP_FOREVER
-        meshLogRepository.currentLogs.map { it.uuid } shouldBe listOf("ancient", "recent")
+        assertEquals(MeshLogRetention.KEEP_FOREVER, meshLogPrefs.retentionDays.value)
+        assertEquals(listOf("ancient", "recent"), meshLogRepository.currentLogs.map { it.uuid })
     }
 
     @Test
@@ -145,11 +146,11 @@ class DebugViewModelTest {
         meshLogRepository.beforeDeleteLogsOlderThan = { releasePrune.await() }
 
         viewModel.setRetentionDays(14)
-        meshLogRepository.deleteLogsOlderThanCalls shouldBe 1
+        assertEquals(1, meshLogRepository.deleteLogsOlderThanCalls)
         viewModel.viewModelScope.cancel()
         releasePrune.complete(Unit)
 
-        meshLogRepository.currentLogs.map { it.uuid } shouldBe listOf("recent")
+        assertEquals(listOf("recent"), meshLogRepository.currentLogs.map { it.uuid })
     }
 
     @Test
@@ -157,9 +158,9 @@ class DebugViewModelTest {
         meshLogRepository.insert(org.meshtastic.core.model.MeshLog("123", "type", 1L, "raw"))
         viewModel.setLoggingEnabled(false)
 
-        meshLogPrefs.loggingEnabled.value shouldBe false
-        meshLogRepository.currentLogs shouldBe emptyList()
-        viewModel.loggingEnabled.value shouldBe false
+        assertEquals(false, meshLogPrefs.loggingEnabled.value)
+        assertEquals(emptyList(), meshLogRepository.currentLogs)
+        assertEquals(false, viewModel.loggingEnabled.value)
     }
 
     @Test
@@ -175,17 +176,17 @@ class DebugViewModelTest {
         runCurrent()
 
         val state = viewModel.searchState.value
-        state.hasMatches shouldBe true
-        state.allMatches.size shouldBe 1
-        state.allMatches[0].logIndex shouldBe 0
+        assertEquals(true, state.hasMatches)
+        assertEquals(1, state.allMatches.size)
+        assertEquals(0, state.allMatches[0].logIndex)
 
         viewModel.searchManager.goToNextMatch()
-        viewModel.searchState.value.currentMatchIndex shouldBe 0
+        assertEquals(0, viewModel.searchState.value.currentMatchIndex)
 
         viewModel.searchManager.clearSearch()
         runCurrent()
-        viewModel.searchState.value.searchText shouldBe ""
-        viewModel.searchState.value.hasMatches shouldBe false
+        assertEquals("", viewModel.searchState.value.searchText)
+        assertEquals(false, viewModel.searchState.value.hasMatches)
     }
 
     @Test
@@ -196,12 +197,12 @@ class DebugViewModelTest {
 
         vm.searchManager.setSearchText("Apple")
 
-        vm.searchState.value.searchText shouldBe "Apple"
-        vm.searchState.value.hasMatches shouldBe false
+        assertEquals("Apple", vm.searchState.value.searchText)
+        assertEquals(false, vm.searchState.value.hasMatches)
 
         runCurrent()
 
-        vm.searchState.value.allMatches.size shouldBe 1
+        assertEquals(1, vm.searchState.value.allMatches.size)
         vm.viewModelScope.cancel()
     }
 
@@ -213,8 +214,8 @@ class DebugViewModelTest {
 
         manager.applyMatches("App", listOf(LogSearchManager.SearchMatch(0, 0, 2, "message")))
 
-        manager.searchState.value.searchText shouldBe "Apple"
-        manager.searchState.value.hasMatches shouldBe false
+        assertEquals("Apple", manager.searchState.value.searchText)
+        assertEquals(false, manager.searchState.value.hasMatches)
     }
 
     @Test
@@ -226,10 +227,10 @@ class DebugViewModelTest {
 
         manager.setSearchText("Apple")
 
-        manager.searchState.value.searchText shouldBe "Apple"
-        manager.searchState.value.hasMatches shouldBe false
-        manager.searchState.value.allMatches shouldBe emptyList()
-        manager.searchState.value.currentMatchIndex shouldBe -1
+        assertEquals("Apple", manager.searchState.value.searchText)
+        assertEquals(false, manager.searchState.value.hasMatches)
+        assertEquals(emptyList(), manager.searchState.value.allMatches)
+        assertEquals(-1, manager.searchState.value.currentMatchIndex)
     }
 
     @Test
@@ -240,8 +241,8 @@ class DebugViewModelTest {
 
         manager.setSearchText("App")
 
-        manager.searchState.value.hasMatches shouldBe true
-        manager.searchState.value.allMatches.size shouldBe 1
+        assertEquals(true, manager.searchState.value.hasMatches)
+        assertEquals(1, manager.searchState.value.allMatches.size)
     }
 
     @Test
@@ -255,13 +256,13 @@ class DebugViewModelTest {
 
         // OR mode
         val orResults = viewModel.filterManager.filterLogs(logs, listOf("Red", "Banana"), FilterMode.OR)
-        orResults.size shouldBe 2
-        orResults.map { it.uuid } shouldBe listOf("1", "3")
+        assertEquals(2, orResults.size)
+        assertEquals(listOf("1", "3"), orResults.map { it.uuid })
 
         // AND mode
         val andResults = viewModel.filterManager.filterLogs(logs, listOf("Apple", "Green"), FilterMode.AND)
-        andResults.size shouldBe 1
-        andResults[0].uuid shouldBe "2"
+        assertEquals(1, andResults.size)
+        assertEquals("2", andResults[0].uuid)
     }
 
     @Test
@@ -281,15 +282,16 @@ class DebugViewModelTest {
                 org.meshtastic.core.common.util.DateFormatter.formatShortDate(before),
                 org.meshtastic.core.common.util.DateFormatter.formatShortDate(after),
             )
-        (filters[3] in validDates) shouldBe true
+        assertTrue(filters[3] in validDates)
 
-        filters.shouldBe(
+        assertEquals(
             listOf(
                 "!00bc614e",
                 "!ffffffff",
                 "decoded",
                 filters[3], // validated above against the bracketed wall-clock reads
             ) + org.meshtastic.proto.PortNum.entries.map { it.name },
+            filters,
         )
     }
 
@@ -328,8 +330,8 @@ class DebugViewModelTest {
     @Test
     fun `requestDeleteAllLogs shows alert`() {
         viewModel.requestDeleteAllLogs()
-        alertManager.currentAlert.value?.titleRes shouldBe Res.string.debug_clear
-        alertManager.currentAlert.value?.messageRes shouldBe Res.string.debug_clear_logs_confirm
+        assertEquals(Res.string.debug_clear, alertManager.currentAlert.value?.titleRes)
+        assertEquals(Res.string.debug_clear_logs_confirm, alertManager.currentAlert.value?.messageRes)
     }
 
     // Regression tests for #6520: Wire's toString prints int fields SIGNED and `=`-delimited
@@ -352,9 +354,9 @@ class DebugViewModelTest {
 
         val logs = viewModel.loadLogsForExport()
 
-        logs.size shouldBe 1
-        logs[0].logMessage shouldContain "(!deadbeef)"
-        logs[0].logMessage shouldContain "(!ffffffff)"
+        assertEquals(1, logs.size)
+        assertContains(logs[0].logMessage, "(!deadbeef)")
+        assertContains(logs[0].logMessage, "(!ffffffff)")
     }
 
     @Test
@@ -382,7 +384,7 @@ class DebugViewModelTest {
 
         val logs = viewModel.loadLogsForExport()
 
-        logs[0].logMessage shouldContain "relay_node=Relay Node (!000001aa)"
+        assertContains(logs[0].logMessage, "relay_node=Relay Node (!000001aa)")
     }
 
     @Test
@@ -400,7 +402,7 @@ class DebugViewModelTest {
 
         val logs = viewModel.loadLogsForExport()
 
-        logs[0].logMessage shouldContain "(!000000f5)"
+        assertContains(logs[0].logMessage, "(!000000f5)")
     }
 
     @Test
@@ -425,6 +427,6 @@ class DebugViewModelTest {
 
         val logs = viewModel.loadLogsForExport()
 
-        logs[0].logMessage shouldContain "num: 3735928559 (!deadbeef)"
+        assertContains(logs[0].logMessage, "num: 3735928559 (!deadbeef)")
     }
 }

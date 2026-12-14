@@ -188,8 +188,6 @@ internal fun Project.configureKmpTestDependencies() {
             val commonTest = findByName("commonTest") ?: return@apply
             commonTest.dependencies {
                 implementation(kotlin("test"))
-                implementation(libs.library("kotest-assertions"))
-                implementation(libs.library("kotest-property"))
                 implementation(libs.library("turbine"))
                 implementation(libs.library("kotlinx-coroutines-test"))
             }
@@ -201,8 +199,6 @@ internal fun Project.configureKmpTestDependencies() {
             matching { it.name == "androidHostTest" }
                 .configureEach {
                     dependencies {
-                        implementation(libs.library("kotest-assertions"))
-                        implementation(libs.library("kotest-property"))
                         implementation(libs.library("turbine"))
                     }
                 }

@@ -49,7 +49,10 @@ kotlin {
 
         androidMain.dependencies { implementation(libs.androidx.appcompat) }
 
-        commonTest.dependencies { implementation(libs.compose.multiplatform.ui.test) }
+        commonTest.dependencies {
+            implementation(libs.compose.multiplatform.ui.test)
+            implementation(libs.kotest.property)
+        }
 
         jvmTest.dependencies { implementation(compose.desktop.currentOs) }
     }

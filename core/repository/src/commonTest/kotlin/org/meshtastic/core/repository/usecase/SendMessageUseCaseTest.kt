@@ -16,7 +16,6 @@
  */
 package org.meshtastic.core.repository.usecase
 
-import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
@@ -102,7 +101,7 @@ class SendMessageUseCaseTest {
         nodeRepository.setOurNode(Node(num = 1))
         cacheTransparentNode(ConnectionState.Connected)
 
-        useCase("Hello", "0${NodeAddress.ID_BROADCAST}", null) shouldBe SendMessageOutcome.TransparentMode
+        assertEquals(SendMessageOutcome.TransparentMode, useCase("Hello", "0${NodeAddress.ID_BROADCAST}", null))
 
         assertEquals(0, packetRepository.savedPackets.size)
         assertEquals(0, messageQueue.enqueued.size)
@@ -115,7 +114,7 @@ class SendMessageUseCaseTest {
         val stored = sentPacket()
         packetRepository.seedPacket(persistedId, "0${NodeAddress.ID_BROADCAST}", stored)
 
-        useCase.resend(77L, "0${NodeAddress.ID_BROADCAST}") shouldBe SendMessageOutcome.TransparentMode
+        assertEquals(SendMessageOutcome.TransparentMode, useCase.resend(77L, "0${NodeAddress.ID_BROADCAST}"))
 
         assertEquals(stored, packetRepository.getPacketByPersistedId(persistedId))
         assertEquals(0, messageQueue.enqueued.size)
@@ -140,8 +139,8 @@ class SendMessageUseCaseTest {
         useCase("Hello broadcast", "0${NodeAddress.ID_BROADCAST}", null)
 
         // Assert
-        radioController.favoritedNodes.size shouldBe 0
-        radioController.sentSharedContacts.size shouldBe 0
+        assertEquals(0, radioController.favoritedNodes.size)
+        assertEquals(0, radioController.sentSharedContacts.size)
     }
 
     @Test
@@ -170,7 +169,7 @@ class SendMessageUseCaseTest {
         val outcome = useCase("Hello", "0${NodeAddress.ID_BROADCAST}", null)
 
         val queued = assertIs<SendMessageOutcome.Queued>(outcome)
-        queued.packetId shouldBe packetRepository.savedPackets.single().packet.id
+        assertEquals(packetRepository.savedPackets.single().packet.id, queued.packetId)
     }
 
     @Test
@@ -179,7 +178,7 @@ class SendMessageUseCaseTest {
 
         val outcome = useCase("Hello", ContactKey.retiredBroadcast("token").value, null)
 
-        outcome shouldBe SendMessageOutcome.Refused
+        assertEquals(SendMessageOutcome.Refused, outcome)
         assertEquals(0, packetRepository.savedPackets.size)
         assertEquals(0, messageQueue.enqueued.size)
     }
@@ -238,17 +237,17 @@ class SendMessageUseCaseTest {
 
     @Test
     fun `resend of a row that no longer exists is refused`() = runTest {
-        useCase.resend(77L, "0${NodeAddress.ID_BROADCAST}") shouldBe SendMessageOutcome.Refused
+        assertEquals(SendMessageOutcome.Refused, useCase.resend(77L, "0${NodeAddress.ID_BROADCAST}"))
     }
 
     @Test
     fun `resend of a missing direct message runs no side effects`() = runTest {
         setUpDirectMessage(firmwareVersion = "2.7.12")
 
-        useCase.resend(77L, "!dest") shouldBe SendMessageOutcome.Refused
+        assertEquals(SendMessageOutcome.Refused, useCase.resend(77L, "!dest"))
 
-        radioController.sentSharedContacts.size shouldBe 0
-        radioController.favoritedNodes.size shouldBe 0
+        assertEquals(0, radioController.sentSharedContacts.size)
+        assertEquals(0, radioController.favoritedNodes.size)
         assertEquals(0, messageQueue.enqueued.size)
     }
 
@@ -257,7 +256,7 @@ class SendMessageUseCaseTest {
         val row = sentPacket()
         packetRepository.seedPacket(PersistedPacketId(myNodeNum = 1, uuid = 77L), "0${NodeAddress.ID_BROADCAST}", row)
 
-        useCase.resend(77L, ContactKey.retiredBroadcast("token").value) shouldBe SendMessageOutcome.Refused
+        assertEquals(SendMessageOutcome.Refused, useCase.resend(77L, ContactKey.retiredBroadcast("token").value))
 
         assertEquals(row, packetRepository.storedPackets.single().packet)
     }
@@ -321,8 +320,8 @@ class SendMessageUseCaseTest {
         useCase("Direct message", "!dest", null)
 
         // Assert
-        radioController.favoritedNodes.size shouldBe 1
-        radioController.favoritedNodes[0] shouldBe 12345
+        assertEquals(1, radioController.favoritedNodes.size)
+        assertEquals(12345, radioController.favoritedNodes[0])
     }
 
     @Test
@@ -351,8 +350,8 @@ class SendMessageUseCaseTest {
         useCase("Direct message", "!dest", null)
 
         // Assert
-        radioController.sentSharedContacts.size shouldBe 1
-        radioController.sentSharedContacts[0] shouldBe 67890
+        assertEquals(1, radioController.sentSharedContacts.size)
+        assertEquals(67890, radioController.sentSharedContacts[0])
     }
 
     @Test
@@ -397,9 +396,9 @@ class SendMessageUseCaseTest {
         useCase("PKI direct message", "${NodeAddress.PKC_CHANNEL_INDEX}!70fdde9b", null)
 
         // Assert — sendSharedContact should be called for PKI DMs
-        radioController.sentSharedContacts.size shouldBe 1
-        radioController.sentSharedContacts[0] shouldBe 0x70fdde9b.toInt()
-        radioController.favoritedNodes.size shouldBe 0
+        assertEquals(1, radioController.sentSharedContacts.size)
+        assertEquals(0x70fdde9b.toInt(), radioController.sentSharedContacts[0])
+        assertEquals(0, radioController.favoritedNodes.size)
     }
 
     @Test
@@ -428,8 +427,8 @@ class SendMessageUseCaseTest {
         useCase("Channel DM", "1!12345678", null)
 
         // Assert — neither sendSharedContact nor favorite should be called for channel DMs
-        radioController.sentSharedContacts.size shouldBe 0
-        radioController.favoritedNodes.size shouldBe 0
+        assertEquals(0, radioController.sentSharedContacts.size)
+        assertEquals(0, radioController.favoritedNodes.size)
     }
 
     @Test
@@ -458,7 +457,7 @@ class SendMessageUseCaseTest {
         useCase("Old PKI DM", "${NodeAddress.PKC_CHANNEL_INDEX}!abcdef01", null)
 
         // Assert — PKI DMs should not trigger legacy favoriting (that's only for channel==null)
-        radioController.sentSharedContacts.size shouldBe 0
-        radioController.favoritedNodes.size shouldBe 0
+        assertEquals(0, radioController.sentSharedContacts.size)
+        assertEquals(0, radioController.favoritedNodes.size)
     }
 }

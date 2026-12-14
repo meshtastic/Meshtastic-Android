@@ -17,7 +17,6 @@
 package org.meshtastic.feature.connections.domain.usecase
 
 import app.cash.turbine.test
-import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -36,6 +35,7 @@ import org.meshtastic.core.testing.TestDataFactory
 import org.meshtastic.feature.connections.FakeUsbRepository
 import org.meshtastic.feature.connections.data.RecentAddressesSource
 import kotlin.test.Test
+import kotlin.test.assertEquals
 
 /**
  * Drives [AndroidGetDiscoveredDevicesUseCase] through its real flow combination. Bonded radios come from
@@ -85,7 +85,7 @@ class AndroidGetDiscoveredDevicesUseCaseTest {
         databaseManager.associateDevice(sd7tAddress, sd7t.num, deviceId = null) { true }
 
         useCase.invoke(showMock = false, showReplay = false, resolvedList = resolved).test {
-            awaitItem().bleDevices.single().node shouldBe sd7t
+            assertEquals(sd7t, awaitItem().bleDevices.single().node)
             cancelAndIgnoreRemainingEvents()
         }
     }
@@ -96,7 +96,7 @@ class AndroidGetDiscoveredDevicesUseCaseTest {
             bluetoothRepository.setBondedDevices(listOf(sd7tRadio))
 
             useCase.invoke(showMock = false, showReplay = false, resolvedList = resolved).test {
-                awaitItem().bleDevices.single().node shouldBe null
+                assertEquals(null, awaitItem().bleDevices.single().node)
                 cancelAndIgnoreRemainingEvents()
             }
         }
@@ -112,7 +112,7 @@ class AndroidGetDiscoveredDevicesUseCaseTest {
         )
 
         useCase.invoke(showMock = false, showReplay = false, resolvedList = resolved).test {
-            awaitItem().bleDevices.map { it.name } shouldBe listOf("Alpha_0002", "SD7T_964e", "Zulu_0001")
+            assertEquals(listOf("Alpha_0002", "SD7T_964e", "Zulu_0001"), awaitItem().bleDevices.map { it.name })
             cancelAndIgnoreRemainingEvents()
         }
     }
@@ -126,7 +126,7 @@ class AndroidGetDiscoveredDevicesUseCaseTest {
         resolved.value = listOf(DiscoveredService("ptzm", "192.168.1.50", 4403, mapOf("id" to "!5e6f964e")))
 
         useCase.invoke(showMock = false, showReplay = false, resolvedList = resolved).test {
-            expectMostRecentItem().discoveredTcpDevices.single().node shouldBe null
+            assertEquals(null, expectMostRecentItem().discoveredTcpDevices.single().node)
             cancelAndIgnoreRemainingEvents()
         }
     }
