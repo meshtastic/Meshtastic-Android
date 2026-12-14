@@ -114,7 +114,7 @@ open class MeshUtilApplication :
         ContextServices.app = this
         configureFlavorApplication(BuildConfig.APPLICATION_ID)
 
-        isSupportedDevice = bundledSqliteLoads(::loadBundledSqlite)
+        isSupportedDevice = bundledSqliteLoads(load = ::loadBundledSqlite)
         if (!isSupportedDevice) {
             disableAppEntryPoints()
             return

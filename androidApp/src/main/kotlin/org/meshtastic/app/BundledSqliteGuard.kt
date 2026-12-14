@@ -45,11 +45,14 @@ internal const val BUNDLED_SQLITE_LIBRARY = "sqliteJni"
 private const val TAG = "BundledSqliteGuard"
 
 /** Whether [load] succeeds. Only a failed link counts: anything else is a bug and still crashes. */
-internal fun bundledSqliteLoads(load: () -> Unit): Boolean = try {
+internal fun bundledSqliteLoads(
+    supportedAbis: () -> List<String> = { Build.SUPPORTED_ABIS.asList() },
+    load: () -> Unit,
+): Boolean = try {
     load()
     true
 } catch (e: UnsatisfiedLinkError) {
-    Logger.withTag(TAG).e(e) { "Bundled SQLite can't load on ${Build.SUPPORTED_ABIS.joinToString()}" }
+    Logger.withTag(TAG).e(e) { "Bundled SQLite can't load on ${supportedAbis().joinToString()}" }
     false
 }
 

@@ -27,6 +27,15 @@ import kotlin.test.assertTrue
 class BundledSqliteGuardTest {
 
     @Test
+    fun `a library that fails to link means the device is unsupported`() {
+        assertFalse(
+            bundledSqliteLoads(supportedAbis = { listOf("x86") }) {
+                throw UnsatisfiedLinkError("dlopen failed: library not found")
+            },
+        )
+    }
+
+    @Test
     fun `a library that loads means the device is supported`() {
         assertTrue(bundledSqliteLoads {})
     }
