@@ -155,6 +155,18 @@ class BondEventReceiverTest {
     }
 
     @Test
+    fun `a radio watched by a lowercase address still logs its bond events`() {
+        BondEventReceiver(broadcasts, scope, sdkInt = 36).watch(radio.lowercase())
+
+        broadcasts.deliver(bondStateChange(radio, BluetoothDevice.BOND_BONDED, BluetoothDevice.BOND_NONE))
+
+        assertEquals(
+            listOf("BLE bond event bond-state BONDED->NONE sdk=36 device=...:6A"),
+            logs.messages(Severity.Warn),
+        )
+    }
+
+    @Test
     fun `ignores bond events for devices that are not a radio`() {
         BondEventReceiver(broadcasts, scope, connectingAddress = { null }, sdkInt = 35).watch(radio)
 
