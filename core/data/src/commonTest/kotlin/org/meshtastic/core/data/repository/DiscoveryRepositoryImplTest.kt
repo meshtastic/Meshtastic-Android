@@ -16,16 +16,10 @@
  */
 package org.meshtastic.core.data.repository
 
-import dev.mokkery.MockMode
-import dev.mokkery.answering.calls
-import dev.mokkery.everySuspend
-import dev.mokkery.matcher.any
-import dev.mokkery.mock
-import dev.mokkery.verify.VerifyMode
-import dev.mokkery.verifySuspend
 import kotlinx.coroutines.test.runTest
 import org.meshtastic.core.database.dao.DiscoveryDao
 import org.meshtastic.core.database.entity.DiscoveredNodeEntity
+import org.meshtastic.core.testing.FakeDiscoveryDao
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -39,24 +33,33 @@ class DiscoveryRepositoryImplTest {
             DiscoveredNodeEntity(id = 3, presetResultId = 1, nodeNum = 11),
         )
     private val queriedBatches = mutableListOf<List<Long>>()
-    private val dao = mock<DiscoveryDao>(MockMode.autofill)
+    private val singleQueries = mutableListOf<Long>()
+    private val backing = FakeDiscoveryDao()
+    private val dao: DiscoveryDao =
+        object : DiscoveryDao by backing {
+            override suspend fun getDiscoveredNodesForPresetResults(
+                presetResultIds: List<Long>,
+            ): List<DiscoveredNodeEntity> {
+                queriedBatches += presetResultIds
+                return backing.getDiscoveredNodesForPresetResults(presetResultIds)
+            }
+
+            override suspend fun getDiscoveredNodes(presetResultId: Long): List<DiscoveredNodeEntity> {
+                singleQueries += presetResultId
+                return backing.getDiscoveredNodes(presetResultId)
+            }
+        }
     private val repository = DiscoveryRepositoryImpl(dao)
 
-    init {
-        everySuspend { dao.getDiscoveredNodesForPresetResults(any()) } calls
-            { call ->
-                val ids: List<Long> = call.arg(0)
-                queriedBatches += ids
-                storedNodes.filter { it.presetResultId in ids }
-            }
-    }
+    private suspend fun seed() = backing.insertDiscoveredNodes(storedNodes)
 
     @Test
     fun nodesByPresetResultComeFromOneBatchedQueryKeyedInTheOrderGiven() = runTest {
+        seed()
         val nodesByPreset = repository.getNodesByPresetResult(listOf(3L, 1L, 2L))
 
         assertEquals(listOf(listOf(3L, 1L, 2L)), queriedBatches)
-        verifySuspend(VerifyMode.exactly(0)) { dao.getDiscoveredNodes(any()) }
+        assertTrue(singleQueries.isEmpty(), "no per-preset query is issued")
         assertEquals(listOf(3L, 1L, 2L), nodesByPreset.keys.toList())
         assertEquals(listOf(30L), nodesByPreset.getValue(3L).map { it.nodeNum })
         assertEquals(listOf(10L, 11L), nodesByPreset.getValue(1L).map { it.nodeNum })
@@ -65,6 +68,7 @@ class DiscoveryRepositoryImplTest {
 
     @Test
     fun presetResultIdsPastTheBindParameterLimitAreQueriedInChunks() = runTest {
+        seed()
         val ids = (1L..1000L).toList()
 
         val nodesByPreset = repository.getNodesByPresetResult(ids)

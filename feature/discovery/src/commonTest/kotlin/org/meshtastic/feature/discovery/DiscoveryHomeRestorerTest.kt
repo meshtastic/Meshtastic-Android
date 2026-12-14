@@ -16,8 +16,6 @@
  */
 package org.meshtastic.feature.discovery
 
-import dev.mokkery.MockMode
-import dev.mokkery.mock
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
@@ -30,6 +28,7 @@ import org.meshtastic.core.common.di.ApplicationCoroutineScope
 import org.meshtastic.core.database.dao.DiscoveryDao
 import org.meshtastic.core.database.entity.DiscoverySessionEntity
 import org.meshtastic.core.database.entity.DiscoverySessionStatus
+import org.meshtastic.core.testing.FakeDiscoveryDao
 import org.meshtastic.core.testing.FakeMeshPrefs
 import org.meshtastic.core.testing.FakeServiceRepository
 import org.meshtastic.proto.Channel
@@ -58,7 +57,7 @@ class DiscoveryHomeRestorerTest {
             DiscoveryHomeRestorer(
                 radioController = DiscoveryTestRadioController(),
                 serviceRepository = serviceRepository,
-                discoveryDao = mock<DiscoveryDao>(MockMode.autofill),
+                discoveryDao = FakeDiscoveryDao(),
                 applicationScope = appScope,
                 meshPrefs = meshPrefs,
             )
@@ -92,7 +91,7 @@ class DiscoveryHomeRestorerTest {
             DiscoveryHomeRestorer(
                 radioController = DiscoveryTestRadioController(),
                 serviceRepository = serviceRepository,
-                discoveryDao = mock<DiscoveryDao>(MockMode.autofill),
+                discoveryDao = FakeDiscoveryDao(),
                 applicationScope = applicationScope(backgroundScope),
                 meshPrefs = meshPrefs,
             )
@@ -148,7 +147,7 @@ class DiscoveryHomeRestorerTest {
             DiscoveryHomeRestorer(
                 radioController = DiscoveryTestRadioController(),
                 serviceRepository = serviceRepository,
-                discoveryDao = mock<DiscoveryDao>(MockMode.autofill),
+                discoveryDao = FakeDiscoveryDao(),
                 applicationScope = appScope,
                 meshPrefs = meshPrefs,
             )
@@ -178,7 +177,7 @@ class DiscoveryHomeRestorerTest {
             DiscoveryHomeRestorer(
                 radioController = DiscoveryTestRadioController(),
                 serviceRepository = serviceRepository,
-                discoveryDao = mock<DiscoveryDao>(MockMode.autofill),
+                discoveryDao = FakeDiscoveryDao(),
                 applicationScope = applicationScope(backgroundScope),
                 meshPrefs = meshPrefs,
             )
@@ -209,7 +208,7 @@ class DiscoveryHomeRestorerTest {
             DiscoveryHomeRestorer(
                 radioController = DiscoveryTestRadioController(),
                 serviceRepository = FakeServiceRepository().apply { setConnectionState(ConnectionState.Disconnected) },
-                discoveryDao = mock<DiscoveryDao>(MockMode.autofill),
+                discoveryDao = FakeDiscoveryDao(),
                 applicationScope = applicationScope(backgroundScope),
                 meshPrefs = meshPrefs,
             )
@@ -238,7 +237,7 @@ class DiscoveryHomeRestorerTest {
         val secondDevice = "x:SECOND"
         val meshPrefs = FakeMeshPrefs().apply { setDeviceAddress(firstDevice) }
         val serviceRepository = FakeServiceRepository().apply { setConnectionState(ConnectionState.Connected) }
-        val discoveryDao = SharedInMemoryDiscoveryDao()
+        val discoveryDao = FakeDiscoveryDao()
         listOf(firstDevice to "FIRST_HOME", secondDevice to "SECOND_HOME").forEach { (device, homePreset) ->
             discoveryDao.insertSession(
                 DiscoverySessionEntity(
@@ -303,7 +302,7 @@ class DiscoveryHomeRestorerTest {
         val device = "x:INVALID"
         val meshPrefs = FakeMeshPrefs().apply { setDeviceAddress(device) }
         val radioController = DiscoveryTestRadioController()
-        val discoveryDao = SharedInMemoryDiscoveryDao()
+        val discoveryDao = FakeDiscoveryDao()
         val sessionId =
             discoveryDao.insertSession(
                 DiscoverySessionEntity(
@@ -352,7 +351,7 @@ class DiscoveryHomeRestorerTest {
                 selectedDeviceAddress = device
                 failLocalConfigWritesRemaining = 2
             }
-        val discoveryDao = SharedInMemoryDiscoveryDao()
+        val discoveryDao = FakeDiscoveryDao()
         val loraConfig = Config.LoRaConfig.Builder().also { wb -> wb.use_preset = true }.build()
         val sessionId =
             discoveryDao.insertSession(
@@ -410,7 +409,7 @@ class DiscoveryHomeRestorerTest {
         val meshPrefs = FakeMeshPrefs().apply { setDeviceAddress(device) }
         val serviceRepository = FakeServiceRepository().apply { setConnectionState(ConnectionState.Connected) }
         val radioController = DiscoveryTestRadioController().apply { selectedDeviceAddress = device }
-        val discoveryDao = SharedInMemoryDiscoveryDao()
+        val discoveryDao = FakeDiscoveryDao()
         val loraConfig = Config.LoRaConfig.Builder().also { wb -> wb.use_preset = true }.build()
         val sessionId =
             discoveryDao.insertSession(
@@ -467,7 +466,7 @@ class DiscoveryHomeRestorerTest {
                 selectedDeviceAddress = device
                 acceptConditionalRestore = false
             }
-        val discoveryDao = SharedInMemoryDiscoveryDao()
+        val discoveryDao = FakeDiscoveryDao()
         val loraConfig = Config.LoRaConfig.Builder().also { wb -> wb.use_preset = true }.build()
         val sessionId =
             discoveryDao.insertSession(
@@ -531,7 +530,7 @@ class DiscoveryHomeRestorerTest {
                 selectedDeviceAddress = device
                 acceptConditionalRestore = false
             }
-        val discoveryDao = SharedInMemoryDiscoveryDao()
+        val discoveryDao = FakeDiscoveryDao()
         val loraConfig = Config.LoRaConfig.Builder().also { wb -> wb.use_preset = true }.build()
         val sessionId =
             discoveryDao.insertSession(
@@ -589,7 +588,7 @@ class DiscoveryHomeRestorerTest {
                 failLocalConfigWritesRemaining = Int.MAX_VALUE
                 onLocalConfigWriteAttempt = { serviceRepository.setConnectionState(ConnectionState.Disconnected) }
             }
-        val discoveryDao = SharedInMemoryDiscoveryDao()
+        val discoveryDao = FakeDiscoveryDao()
         val loraConfig = Config.LoRaConfig.Builder().also { wb -> wb.use_preset = true }.build()
         val sessionId =
             discoveryDao.insertSession(
@@ -654,7 +653,7 @@ class DiscoveryHomeRestorerTest {
                 selectedDeviceAddress = device
                 failLocalConfigWritesRemaining = Int.MAX_VALUE
             }
-        val discoveryDao = SharedInMemoryDiscoveryDao()
+        val discoveryDao = FakeDiscoveryDao()
         val loraConfig = Config.LoRaConfig.Builder().also { wb -> wb.use_preset = true }.build()
         val sessionId =
             discoveryDao.insertSession(
@@ -719,7 +718,7 @@ class DiscoveryHomeRestorerTest {
                 selectedDeviceAddress = device
                 failLocalConfigWritesRemaining = Int.MAX_VALUE
             }
-        val backingDao = SharedInMemoryDiscoveryDao()
+        val backingDao = FakeDiscoveryDao()
         val loraConfig = Config.LoRaConfig.Builder().also { wb -> wb.use_preset = true }.build()
         val sessionId =
             backingDao.insertSession(

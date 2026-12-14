@@ -21,9 +21,7 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import dev.mokkery.MockMode
 import dev.mokkery.answering.returns
-import dev.mokkery.answering.throws
 import dev.mokkery.every
-import dev.mokkery.everySuspend
 import dev.mokkery.mock
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -34,8 +32,8 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.meshtastic.core.common.util.Exceptions
+import org.meshtastic.core.data.datasource.FakeNodeInfoWriteDataSource
 import org.meshtastic.core.data.datasource.NodeInfoReadDataSource
-import org.meshtastic.core.data.datasource.NodeInfoWriteDataSource
 import org.meshtastic.core.database.entity.MyNodeEntity
 import org.meshtastic.core.database.entity.NodeWithRelations
 import org.meshtastic.core.di.CoroutineDispatchers
@@ -50,7 +48,7 @@ abstract class CommonNodeRepositoryTest {
 
     protected lateinit var lifecycleOwner: LifecycleOwner
     protected lateinit var readDataSource: NodeInfoReadDataSource
-    protected lateinit var writeDataSource: NodeInfoWriteDataSource
+    protected lateinit var writeDataSource: FakeNodeInfoWriteDataSource
     protected lateinit var localStatsDataSource: FakeLocalStatsDataSource
     private val testDispatcher = UnconfinedTestDispatcher()
     private val dispatchers = CoroutineDispatchers(main = testDispatcher, io = testDispatcher, default = testDispatcher)
@@ -69,7 +67,7 @@ abstract class CommonNodeRepositoryTest {
         (lifecycleOwner.lifecycle as LifecycleRegistry).handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
 
         readDataSource = mock(MockMode.autofill)
-        writeDataSource = mock(MockMode.autofill)
+        writeDataSource = FakeNodeInfoWriteDataSource()
         localStatsDataSource = FakeLocalStatsDataSource()
 
         every { readDataSource.myNodeInfoFlow() } returns myNodeInfoFlow
@@ -129,8 +127,7 @@ abstract class CommonNodeRepositoryTest {
             val previousReporter = Exceptions.reporter
             Exceptions.reporter = { throwable, _, _ -> reported += throwable }
             try {
-                val failingWriteDataSource = mock<NodeInfoWriteDataSource>(MockMode.autofill)
-                everySuspend { failingWriteDataSource.backfillDenormalizedNames() } throws failure
+                val failingWriteDataSource = FakeNodeInfoWriteDataSource().apply { backfillFailure = failure }
 
                 NodeRepositoryImpl(
                     lifecycleOwner.lifecycle,

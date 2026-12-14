@@ -16,7 +16,6 @@
  */
 package org.meshtastic.core.data.manager
 
-import dev.mokkery.mock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -31,12 +30,12 @@ import org.meshtastic.core.common.di.asServiceScope
 import org.meshtastic.core.model.MqttConnectionState
 import org.meshtastic.core.network.repository.MQTTRepository
 import org.meshtastic.core.network.repository.MqttRootWildcardException
-import org.meshtastic.core.repository.ServiceStateWriter
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.mqtt_error_proxy_failed
 import org.meshtastic.core.resources.mqtt_root_has_wildcard
 import org.meshtastic.core.testing.FakeNodeRepository
 import org.meshtastic.core.testing.FakeRadioInterfaceService
+import org.meshtastic.core.testing.FakeServiceRepository
 import org.meshtastic.mqtt.ConnectionState
 import org.meshtastic.mqtt.MqttException
 import org.meshtastic.mqtt.ReasonCode
@@ -150,7 +149,7 @@ class MqttManagerImplTest {
             MqttManagerImpl(
                 mqttRepository = repository,
                 radioInterfaceService = radio,
-                serviceStateWriter = mock<ServiceStateWriter>(),
+                serviceStateWriter = FakeServiceRepository(),
                 nodeRepository = FakeNodeRepository(),
                 scope = CoroutineScope(StandardTestDispatcher(testScheduler)).asServiceScope(),
             )

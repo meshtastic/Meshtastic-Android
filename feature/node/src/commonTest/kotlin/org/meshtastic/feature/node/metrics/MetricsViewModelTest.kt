@@ -17,13 +17,10 @@
 package org.meshtastic.feature.node.metrics
 
 import app.cash.turbine.test
-import dev.mokkery.answering.calls
 import dev.mokkery.answering.returns
 import dev.mokkery.every
-import dev.mokkery.everySuspend
 import dev.mokkery.matcher.any
 import dev.mokkery.mock
-import dev.mokkery.verifySuspend
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -33,12 +30,10 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
-import okio.Buffer
-import okio.BufferedSink
 import org.meshtastic.core.common.util.CommonUri
 import org.meshtastic.core.di.CoroutineDispatchers
-import org.meshtastic.core.repository.FileService
 import org.meshtastic.core.repository.TracerouteResponseProvider
+import org.meshtastic.core.testing.FakeFileService
 import org.meshtastic.core.testing.FakeMeshLogRepository
 import org.meshtastic.core.testing.FakeNodeRepository
 import org.meshtastic.core.testing.FakeTracerouteSnapshotRepository
@@ -75,7 +70,7 @@ class MetricsViewModelTest {
     private val nodeRequestActions: NodeRequestActions = mock()
     private val alertManager: org.meshtastic.core.ui.util.AlertManager = mock()
     private val getNodeDetailsUseCase: GetNodeDetailsUseCase = mock()
-    private val fileService: FileService = mock()
+    private val fileService = FakeFileService()
 
     private lateinit var viewModel: MetricsViewModel
 
@@ -216,14 +211,6 @@ class MetricsViewModelTest {
             MutableStateFlow(NodeDetailUiState(metricsState = MetricsState(positionLogs = listOf(testPosition))))
         every { getNodeDetailsUseCase(1234) } returns nodeDetailFlow.asStateFlow()
 
-        val buffer = Buffer()
-        everySuspend { fileService.write(any(), any()) } calls
-            { args ->
-                val block = args.arg<suspend (BufferedSink) -> Unit>(1)
-                block(buffer)
-                true
-            }
-
         val vm = createViewModel()
         // Wait for state to be collected so it's not Empty when savePositionCSV is called
         vm.state.test {
@@ -234,9 +221,9 @@ class MetricsViewModelTest {
             vm.savePositionCSV(uri, listOf(testPosition))
             runCurrent()
 
-            verifySuspend { fileService.write(uri, any()) }
+            assertEquals(listOf(uri), fileService.writtenUris)
 
-            val csvOutput = buffer.readUtf8()
+            val csvOutput = fileService.readText(uri)
             assertTrue(csvOutput.startsWith("\"date\",\"time\",\"latitude\",\"longitude\""))
             assertTrue(csvOutput.contains("12.3456789"))
             assertTrue(csvOutput.contains("-98.7654321"))
@@ -269,14 +256,6 @@ class MetricsViewModelTest {
             MutableStateFlow(NodeDetailUiState(metricsState = MetricsState(deviceMetrics = listOf(testTelemetry))))
         every { getNodeDetailsUseCase(1234) } returns nodeDetailFlow.asStateFlow()
 
-        val buffer = Buffer()
-        everySuspend { fileService.write(any(), any()) } calls
-            { args ->
-                val block = args.arg<suspend (BufferedSink) -> Unit>(1)
-                block(buffer)
-                true
-            }
-
         val vm = createViewModel()
         vm.state.test {
             awaitItem()
@@ -286,9 +265,9 @@ class MetricsViewModelTest {
             vm.saveDeviceMetricsCSV(uri, listOf(testTelemetry))
             runCurrent()
 
-            verifySuspend { fileService.write(uri, any()) }
+            assertEquals(listOf(uri), fileService.writtenUris)
 
-            val csvOutput = buffer.readUtf8()
+            val csvOutput = fileService.readText(uri)
             assertTrue(
                 csvOutput.startsWith(
                     "\"date\",\"time\",\"batteryLevel\",\"voltage\",\"channelUtilization\",\"airUtilTx\",\"uptimeSeconds\"",
@@ -340,14 +319,6 @@ class MetricsViewModelTest {
             )
         every { getNodeDetailsUseCase(1234) } returns nodeDetailFlow.asStateFlow()
 
-        val buffer = Buffer()
-        everySuspend { fileService.write(any(), any()) } calls
-            { args ->
-                val block = args.arg<suspend (BufferedSink) -> Unit>(1)
-                block(buffer)
-                true
-            }
-
         val vm = createViewModel()
         vm.state.test {
             awaitItem()
@@ -356,9 +327,9 @@ class MetricsViewModelTest {
             vm.saveEnvironmentMetricsCSV(uri, listOf(testTelemetry))
             runCurrent()
 
-            verifySuspend { fileService.write(uri, any()) }
+            assertEquals(listOf(uri), fileService.writtenUris)
 
-            val csvOutput = buffer.readUtf8()
+            val csvOutput = fileService.readText(uri)
             assertTrue(
                 csvOutput.startsWith(
                     "\"date\",\"time\",\"temperature\",\"relativeHumidity\",\"barometricPressure\",\"gasResistance\",\"iaq\",\"windSpeed\",\"windDirection\",\"soilTemperature\",\"soilMoisture\",\"oneWireTemp1\",\"oneWireTemp2\",\"oneWireTemp3\",\"oneWireTemp4\",\"oneWireTemp5\",\"oneWireTemp6\",\"oneWireTemp7\",\"oneWireTemp8\",\"adcVoltage1\",\"adcVoltage2\",\"adcVoltage3\",\"adcVoltage4\",\"adcVoltage5\",\"adcVoltage6\",\"adcVoltage7\",\"adcVoltage8\",\"lightningStrikeCount1h\",\"lightningDistanceKm\"\n",
@@ -397,14 +368,6 @@ class MetricsViewModelTest {
             )
         every { getNodeDetailsUseCase(1234) } returns nodeDetailFlow.asStateFlow()
 
-        val buffer = Buffer()
-        everySuspend { fileService.write(any(), any()) } calls
-            { args ->
-                val block = args.arg<suspend (BufferedSink) -> Unit>(1)
-                block(buffer)
-                true
-            }
-
         val vm = createViewModel()
         vm.state.test {
             awaitItem()
@@ -414,9 +377,9 @@ class MetricsViewModelTest {
             vm.saveAirQualityMetricsCSV(uri, listOf(AirQualitySample(testTelemetry, aqi = null)))
             runCurrent()
 
-            verifySuspend { fileService.write(uri, any()) }
+            assertEquals(listOf(uri), fileService.writtenUris)
 
-            val lines = buffer.readUtf8().lines()
+            val lines = fileService.readText(uri).lines()
             assertTrue(lines[0].startsWith("\"date\",\"time\",\"aqi\",\"pm10_standard\","))
             assertTrue(lines[0].endsWith("\"particles_tps\",\"pm_status_flags\""))
             assertTrue(lines[1].contains("\"\",\"5\",\"\","), "no AQI, then the PM1.0 reading")
@@ -441,14 +404,6 @@ class MetricsViewModelTest {
             MutableStateFlow(NodeDetailUiState(metricsState = MetricsState(signalMetrics = listOf(testPacket))))
         every { getNodeDetailsUseCase(1234) } returns nodeDetailFlow.asStateFlow()
 
-        val buffer = Buffer()
-        everySuspend { fileService.write(any(), any()) } calls
-            { args ->
-                val block = args.arg<suspend (BufferedSink) -> Unit>(1)
-                block(buffer)
-                true
-            }
-
         val vm = createViewModel()
         vm.state.test {
             awaitItem()
@@ -458,9 +413,9 @@ class MetricsViewModelTest {
             vm.saveSignalMetricsCSV(uri, listOf(testPacket))
             runCurrent()
 
-            verifySuspend { fileService.write(uri, any()) }
+            assertEquals(listOf(uri), fileService.writtenUris)
 
-            val csvOutput = buffer.readUtf8()
+            val csvOutput = fileService.readText(uri)
             assertTrue(csvOutput.startsWith("\"date\",\"time\",\"rssi\",\"snr\""))
             assertTrue(csvOutput.contains("\"-105\",\"7.5\""))
 
@@ -515,14 +470,6 @@ class MetricsViewModelTest {
             )
         every { getNodeDetailsUseCase(1234) } returns nodeDetailFlow.asStateFlow()
 
-        val buffer = Buffer()
-        everySuspend { fileService.write(any(), any()) } calls
-            { args ->
-                val block = args.arg<suspend (BufferedSink) -> Unit>(1)
-                block(buffer)
-                true
-            }
-
         val vm = createViewModel()
         vm.state.test {
             awaitItem()
@@ -532,9 +479,9 @@ class MetricsViewModelTest {
             vm.saveLocalStatsCSV(uri, listOf(visibleTelemetry))
             runCurrent()
 
-            verifySuspend { fileService.write(uri, any()) }
+            assertEquals(listOf(uri), fileService.writtenUris)
 
-            val csvOutput = buffer.readUtf8()
+            val csvOutput = fileService.readText(uri)
             assertTrue(csvOutput.startsWith("\"date\",\"time\",\"noise_floor_dbm\",\"uptime_seconds\""))
             assertTrue(csvOutput.contains("\"-112\",\"3600\",\"12.5\",\"3.25\""))
             assertTrue(csvOutput.contains("\"2\",\"3\",\"1\",\"4\",\"5\",\"6\",\"7\",\"8\""))
@@ -593,14 +540,6 @@ class MetricsViewModelTest {
             MutableStateFlow(NodeDetailUiState(metricsState = MetricsState(powerMetrics = listOf(testTelemetry))))
         every { getNodeDetailsUseCase(1234) } returns nodeDetailFlow.asStateFlow()
 
-        val buffer = Buffer()
-        everySuspend { fileService.write(any(), any()) } calls
-            { args ->
-                val block = args.arg<suspend (BufferedSink) -> Unit>(1)
-                block(buffer)
-                true
-            }
-
         val vm = createViewModel()
         vm.state.test {
             awaitItem()
@@ -610,9 +549,9 @@ class MetricsViewModelTest {
             vm.savePowerMetricsCSV(uri, listOf(testTelemetry))
             runCurrent()
 
-            verifySuspend { fileService.write(uri, any()) }
+            assertEquals(listOf(uri), fileService.writtenUris)
 
-            val csvOutput = buffer.readUtf8()
+            val csvOutput = fileService.readText(uri)
             assertTrue(
                 csvOutput.startsWith(
                     "\"date\",\"time\",\"ch1Voltage\",\"ch1Current\",\"ch2Voltage\",\"ch2Current\",\"ch3Voltage\",\"ch3Current\"",

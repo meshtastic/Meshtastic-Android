@@ -33,9 +33,6 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
-import okio.Buffer
-import okio.BufferedSink
-import okio.BufferedSource
 import org.meshtastic.core.common.state.HiddenFeaturesUnlock
 import org.meshtastic.core.common.util.CommonUri
 import org.meshtastic.core.domain.usecase.settings.AdminActionsUseCase
@@ -46,7 +43,6 @@ import org.meshtastic.core.domain.usecase.settings.InstallProfileUseCase
 import org.meshtastic.core.repository.AdminController
 import org.meshtastic.core.repository.AnalyticsPrefs
 import org.meshtastic.core.repository.DeviceHardwareRepository
-import org.meshtastic.core.repository.FileService
 import org.meshtastic.core.repository.HomoglyphPrefs
 import org.meshtastic.core.repository.LocationRepository
 import org.meshtastic.core.repository.LocationService
@@ -56,6 +52,7 @@ import org.meshtastic.core.repository.MqttManager
 import org.meshtastic.core.repository.NodeManager
 import org.meshtastic.core.repository.NodeRestartTracker
 import org.meshtastic.core.repository.SecurityKeyBackupStore
+import org.meshtastic.core.testing.FakeFileService
 import org.meshtastic.core.testing.FakeLockdownCoordinator
 import org.meshtastic.core.testing.FakeMeshBeaconPrefs
 import org.meshtastic.core.testing.FakeNodeRepository
@@ -99,13 +96,13 @@ class ProfileRoundTripTest {
     private val mqttManager: MqttManager = mock(MockMode.autofill)
     private val nodeManager: NodeManager = mock(MockMode.autofill)
     private val meshBeaconRepository = MeshBeaconRepository(FakeMeshBeaconPrefs(), CoroutineScope(SupervisorJob()))
-    private lateinit var fileService: InMemoryFileService
+    private lateinit var fileService: FakeFileService
     private lateinit var viewModel: RadioConfigViewModel
 
     @BeforeTest
     fun setUp() {
         Dispatchers.setMain(testDispatcher)
-        fileService = InMemoryFileService()
+        fileService = FakeFileService()
 
         every { nodeManager.connectionIdentity } returns MutableStateFlow(null)
         every { analyticsPrefs.analyticsAllowed } returns MutableStateFlow(false)
@@ -289,24 +286,5 @@ class ProfileRoundTripTest {
         runCurrent()
 
         assertContentEquals(fileService.readBytes(exportUri), fileService.readBytes(reExportUri))
-    }
-
-    private class InMemoryFileService : FileService {
-        private val files = mutableMapOf<String, ByteArray>()
-
-        override suspend fun write(uri: CommonUri, block: suspend (BufferedSink) -> Unit): Boolean {
-            val buffer = Buffer()
-            block(buffer)
-            files[uri.toString()] = buffer.readByteArray()
-            return true
-        }
-
-        override suspend fun read(uri: CommonUri, block: suspend (BufferedSource) -> Unit): Boolean {
-            val bytes = files[uri.toString()] ?: return false
-            block(Buffer().write(bytes))
-            return true
-        }
-
-        fun readBytes(uri: CommonUri): ByteArray = files[uri.toString()] ?: error("Missing file for $uri")
     }
 }

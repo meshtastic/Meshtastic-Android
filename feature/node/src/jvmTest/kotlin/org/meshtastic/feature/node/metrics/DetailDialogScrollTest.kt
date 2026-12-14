@@ -35,10 +35,10 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.meshtastic.core.di.CoroutineDispatchers
-import org.meshtastic.core.repository.FileService
 import org.meshtastic.core.repository.TracerouteResponseProvider
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.traceroute
+import org.meshtastic.core.testing.FakeFileService
 import org.meshtastic.core.testing.FakeMeshLogRepository
 import org.meshtastic.core.testing.FakeNodeRepository
 import org.meshtastic.core.testing.FakeTracerouteSnapshotRepository
@@ -84,7 +84,7 @@ class DetailDialogScrollTest {
     private val tracerouteSnapshotRepository = FakeTracerouteSnapshotRepository()
     private val nodeRequestActions: NodeRequestActions = mock()
     private val getNodeDetailsUseCase: GetNodeDetailsUseCase = mock()
-    private val fileService: FileService = mock()
+    private val fileService = FakeFileService()
 
     private val alertManager = AlertManager()
 

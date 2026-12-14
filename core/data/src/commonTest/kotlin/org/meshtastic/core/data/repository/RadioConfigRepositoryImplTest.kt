@@ -17,8 +17,6 @@
 package org.meshtastic.core.data.repository
 
 import app.cash.turbine.test
-import dev.mokkery.MockMode
-import dev.mokkery.mock
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -28,10 +26,10 @@ import kotlinx.coroutines.test.runTest
 import org.meshtastic.core.data.datasource.SwitchingChannelSetDataSource
 import org.meshtastic.core.datastore.LocalConfigDataSource
 import org.meshtastic.core.datastore.ModuleConfigDataSource
-import org.meshtastic.core.datastore.di.CoreLocalConfigDataStore
-import org.meshtastic.core.datastore.di.CoreModuleConfigDataStore
 import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.repository.RadioInterfaceService
+import org.meshtastic.core.testing.FakeCoreLocalConfigDataStore
+import org.meshtastic.core.testing.FakeCoreModuleConfigDataStore
 import org.meshtastic.core.testing.FakeDatabaseProvider
 import org.meshtastic.core.testing.FakeNodeRepository
 import org.meshtastic.core.testing.FakeRadioInterfaceService
@@ -73,8 +71,8 @@ class RadioConfigRepositoryImplTest {
                 default = Dispatchers.Unconfined,
             ),
         )
-    private val localConfigDataSource = LocalConfigDataSource(mock<CoreLocalConfigDataStore>(MockMode.autofill))
-    private val moduleConfigDataSource = ModuleConfigDataSource(mock<CoreModuleConfigDataStore>(MockMode.autofill))
+    private val localConfigDataSource = LocalConfigDataSource(FakeCoreLocalConfigDataStore())
+    private val moduleConfigDataSource = ModuleConfigDataSource(FakeCoreModuleConfigDataStore())
 
     private fun createRepository(radio: RadioInterfaceService = FakeRadioInterfaceService()) =
         RadioConfigRepositoryImpl(nodeDB, channelSetDataSource, localConfigDataSource, moduleConfigDataSource, radio)

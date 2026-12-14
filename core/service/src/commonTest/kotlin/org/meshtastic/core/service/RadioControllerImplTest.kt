@@ -59,7 +59,6 @@ import org.meshtastic.core.model.Reaction
 import org.meshtastic.core.repository.ConnectionIdentity
 import org.meshtastic.core.repository.EditSettingsTransactionException
 import org.meshtastic.core.repository.LocalNodeUnavailableException
-import org.meshtastic.core.repository.MeshDataHandler
 import org.meshtastic.core.repository.MeshLocationManager
 import org.meshtastic.core.repository.MeshNotificationManager
 import org.meshtastic.core.repository.MeshPrefs
@@ -75,6 +74,7 @@ import org.meshtastic.core.repository.RadioRequestRejectedException
 import org.meshtastic.core.repository.RadioSessionContext
 import org.meshtastic.core.repository.ServiceRepository
 import org.meshtastic.core.repository.UiPrefs
+import org.meshtastic.core.testing.FakeMeshDataHandler
 import org.meshtastic.proto.AdminMessage
 import org.meshtastic.proto.Channel
 import org.meshtastic.proto.ChannelSet
@@ -126,7 +126,7 @@ class RadioControllerImplTest {
     private val radioInterfaceService: RadioInterfaceService = mock(MockMode.autofill)
     private val locationManager: MeshLocationManager = mock(MockMode.autofill)
     private val packetRepository: PacketRepository = mock(MockMode.autofill)
-    private val dataHandler: MeshDataHandler = mock(MockMode.autofill)
+    private val dataHandler = FakeMeshDataHandler()
     private val analytics: PlatformAnalytics = mock(MockMode.autofill)
     private val meshPrefs: MeshPrefs = mock(MockMode.autofill)
     private val uiPrefs: UiPrefs = mock(MockMode.autofill)
@@ -411,7 +411,10 @@ class RadioControllerImplTest {
         controller.sendMessage(packet)
 
         verifySuspend { packetHandler.sendData(packet) }
-        verifySuspend { dataHandler.rememberDataPacket(packet, 456, false) }
+        assertEquals(
+            listOf(FakeMeshDataHandler.RememberedPacket(packet, 456, updateNotification = false, session = null)),
+            dataHandler.rememberedPackets,
+        )
     }
 
     @Test
@@ -424,7 +427,7 @@ class RadioControllerImplTest {
         val failure = assertFailsWith<RadioRequestRejectedException> { controller.sendMessage(packet) }
 
         assertSame(rejection, failure)
-        verifySuspend(exactly(0)) { dataHandler.rememberDataPacket(any(), any(), any()) }
+        assertTrue(dataHandler.rememberedPackets.isEmpty())
     }
 
     @Test

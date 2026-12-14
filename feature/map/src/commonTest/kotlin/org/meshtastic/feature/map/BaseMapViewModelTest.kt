@@ -34,11 +34,11 @@ import org.meshtastic.core.common.util.nowSeconds
 import org.meshtastic.core.model.DataPacket
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.NodeAddress
-import org.meshtastic.core.network.repository.NetworkRepository
 import org.meshtastic.core.repository.MapFilterPrefs
 import org.meshtastic.core.repository.MapPrefs
 import org.meshtastic.core.repository.PacketRepository
 import org.meshtastic.core.testing.FakeLocaleUnitsProvider
+import org.meshtastic.core.testing.FakeNetworkRepository
 import org.meshtastic.core.testing.FakeNodeRepository
 import org.meshtastic.core.testing.FakeNotificationPrefs
 import org.meshtastic.core.testing.FakeRadioConfigRepository
@@ -67,7 +67,7 @@ class BaseMapViewModelTest {
     private val storedFilters = MutableStateFlow(MapFilterPrefs())
     private val packetRepository: PacketRepository = mock()
     private val localeUnitsProvider = FakeLocaleUnitsProvider()
-    private val networkRepository: NetworkRepository = mock()
+    private val networkRepository = FakeNetworkRepository()
 
     @BeforeTest
     fun setUp() {
@@ -86,7 +86,6 @@ class BaseMapViewModelTest {
 
         waypointPacketsFlow = MutableStateFlow(emptyList())
         every { packetRepository.getWaypoints() } returns waypointPacketsFlow
-        every { networkRepository.networkAvailable } returns MutableStateFlow(true)
 
         viewModel =
             BaseMapViewModel(

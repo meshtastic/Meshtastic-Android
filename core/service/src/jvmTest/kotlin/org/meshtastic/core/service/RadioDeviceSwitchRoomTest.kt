@@ -33,7 +33,6 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -53,12 +52,13 @@ import org.meshtastic.core.database.di.asDatabaseDataStore
 import org.meshtastic.core.database.entity.NodeEntity
 import org.meshtastic.core.database.getInMemoryDatabaseBuilder
 import org.meshtastic.core.di.CoroutineDispatchers
-import org.meshtastic.core.network.repository.NetworkRepository
 import org.meshtastic.core.network.repository.SerialDevicePresence
 import org.meshtastic.core.repository.NodeManager
 import org.meshtastic.core.repository.runInSession
 import org.meshtastic.core.testing.FakeBluetoothRepository
+import org.meshtastic.core.testing.FakeMeshDataHandler
 import org.meshtastic.core.testing.FakeMeshPrefs
+import org.meshtastic.core.testing.FakeNetworkRepository
 import org.meshtastic.core.testing.FakeRadioPrefs
 import org.meshtastic.core.testing.FakeServiceRepository
 import org.meshtastic.core.testing.FakeUiPrefs
@@ -165,9 +165,7 @@ class RadioDeviceSwitchRoomTest {
     }
 
     private fun createRadio(dispatchers: CoroutineDispatchers, lifecycle: Lifecycle): SharedRadioInterfaceService {
-        val network = mock<NetworkRepository>(MockMode.autofill)
-        every { network.networkAvailable } returns MutableStateFlow(true)
-        every { network.resolvedList } returns MutableSharedFlow()
+        val network = FakeNetworkRepository()
         val lock = RadioOperationLock()
         return SharedRadioInterfaceService(
             dispatchers = dispatchers,
@@ -208,7 +206,7 @@ class RadioDeviceSwitchRoomTest {
             sessionAdmin = SessionAdmin(radio, backgroundScope.asServiceScope()),
             locationManager = mock(MockMode.autofill),
             packetRepository = lazy { mock(MockMode.autofill) },
-            dataHandler = lazy { mock(MockMode.autofill) },
+            dataHandler = lazy { FakeMeshDataHandler() },
             analytics = mock(MockMode.autofill),
             meshPrefs = FakeMeshPrefs().apply { setDeviceAddress(FIRST_ADDRESS) },
             uiPrefs = FakeUiPrefs(),

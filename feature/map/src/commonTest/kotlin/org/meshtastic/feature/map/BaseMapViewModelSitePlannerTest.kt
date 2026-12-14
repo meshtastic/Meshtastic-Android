@@ -29,10 +29,10 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.meshtastic.core.model.Node
-import org.meshtastic.core.network.repository.NetworkRepository
 import org.meshtastic.core.repository.PacketRepository
 import org.meshtastic.core.testing.FakeLocaleUnitsProvider
 import org.meshtastic.core.testing.FakeMapPrefs
+import org.meshtastic.core.testing.FakeNetworkRepository
 import org.meshtastic.core.testing.FakeNodeRepository
 import org.meshtastic.core.testing.FakeNotificationPrefs
 import org.meshtastic.core.testing.FakeRadioConfigRepository
@@ -49,7 +49,7 @@ class BaseMapViewModelSitePlannerTest {
     private val testDispatcher = StandardTestDispatcher()
     private val nodeRepository = FakeNodeRepository()
     private val packetRepository: PacketRepository = mock()
-    private val networkRepository: NetworkRepository = mock()
+    private val networkRepository = FakeNetworkRepository()
     private val firstNode = Node(num = 11)
     private val secondNode = Node(num = 22)
     private lateinit var viewModel: BaseMapViewModel
@@ -58,7 +58,6 @@ class BaseMapViewModelSitePlannerTest {
     fun setUp() {
         Dispatchers.setMain(testDispatcher)
         every { packetRepository.getWaypoints() } returns flowOf(emptyList())
-        every { networkRepository.networkAvailable } returns flowOf(true)
         nodeRepository.setNodes(listOf(firstNode, secondNode))
         viewModel =
             BaseMapViewModel(
