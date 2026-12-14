@@ -483,7 +483,6 @@
     <string name="emoji_recently_used">Récemment utilisé</string>
     <string name="enabled">Activé</string>
     <string name="encryption_error">Non-concordance de clé publique</string>
-    <string name="encryption_error_text">La clé publique ne correspond pas à la clé enregistrée. Vous pouvez supprimer le nœud et le laisser à nouveau échanger les clés, mais cela peut indiquer un problème de sécurité plus grave. Contactez l'utilisateur à travers un autre canal de confiance, pour déterminer si le changement de clé est dû à une réinitialisation d'usine ou à une autre action intentionnelle.</string>
     <string name="encryption_pkc">Chiffrement de clé publique</string>
     <string name="env_metrics_log">Métriques d'environnement</string>
     <string name="environment">Environnement</string>

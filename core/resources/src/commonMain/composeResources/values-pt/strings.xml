@@ -484,7 +484,6 @@
     <string name="emoji_recently_used">Usados recentemente</string>
     <string name="enabled">Ativo</string>
     <string name="encryption_error">Incompatibilidade de chave pública</string>
-    <string name="encryption_error_text">A chave pública não corresponde à chave registada. Pode remover o nó para permitir uma nova troca de chaves, mas esta situação poderá indicar um problema de segurança mais grave. Contacte o utilizador através de outro canal de confiança para confirmar se a alteração da chave resultou de uma reposição de fábrica ou de outra ação intencional.</string>
     <string name="encryption_pkc">Criptografia de chave pública</string>
     <string name="encryption_pkc_text">Existe uma chave pública registada para este nó, pelo que as comunicações com ele utilizam encriptação de chave pública.</string>
     <string name="env_metrics_log">Métricas ambientais</string>
