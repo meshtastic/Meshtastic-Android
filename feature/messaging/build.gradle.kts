@@ -43,7 +43,10 @@ kotlin {
             implementation(libs.jetbrains.compose.material3.adaptive.navigation3)
         }
 
-        commonTest.dependencies { implementation(libs.compose.multiplatform.ui.test) }
+        commonTest.dependencies {
+            implementation(libs.compose.multiplatform.ui.test)
+            implementation(projects.core.testing)
+        }
 
         jvmTest.dependencies { implementation(compose.desktop.currentOs) }
     }
