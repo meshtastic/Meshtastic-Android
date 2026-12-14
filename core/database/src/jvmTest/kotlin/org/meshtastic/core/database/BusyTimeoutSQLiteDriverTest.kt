@@ -86,11 +86,11 @@ class BusyTimeoutSQLiteDriverTest {
         try {
             withContext(Dispatchers.IO) {
                 BusyTimeoutSQLiteDriver(bare).open(dbFile.absolutePath).use { competitor ->
-                competitor.execSQL("INSERT INTO t VALUES (2)")
-                competitor.prepare("SELECT COUNT(*) FROM t").use { statement ->
-                    statement.step()
-                    assertEquals(1L, statement.getLong(0))
-                }
+                    competitor.execSQL("INSERT INTO t VALUES (2)")
+                    competitor.prepare("SELECT COUNT(*) FROM t").use { statement ->
+                        statement.step()
+                        assertEquals(1L, statement.getLong(0))
+                    }
                 }
             }
         } finally {
