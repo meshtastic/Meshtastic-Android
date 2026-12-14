@@ -17,10 +17,6 @@
 package org.meshtastic.feature.node.metrics
 
 import app.cash.turbine.test
-import dev.mokkery.answering.returns
-import dev.mokkery.every
-import dev.mokkery.matcher.any
-import dev.mokkery.mock
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -32,15 +28,15 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.meshtastic.core.common.util.CommonUri
 import org.meshtastic.core.di.CoroutineDispatchers
-import org.meshtastic.core.repository.TracerouteResponseProvider
 import org.meshtastic.core.testing.FakeFileService
 import org.meshtastic.core.testing.FakeMeshLogRepository
 import org.meshtastic.core.testing.FakeNodeRepository
 import org.meshtastic.core.testing.FakeTracerouteSnapshotRepository
 import org.meshtastic.core.testing.FakeUiPrefs
+import org.meshtastic.feature.node.detail.FakeNodeRequestActions
+import org.meshtastic.feature.node.detail.FakeTracerouteResponseProvider
 import org.meshtastic.feature.node.detail.NodeDetailUiState
-import org.meshtastic.feature.node.detail.NodeRequestActions
-import org.meshtastic.feature.node.domain.usecase.GetNodeDetailsUseCase
+import org.meshtastic.feature.node.domain.usecase.FakeGetNodeDetailsUseCase
 import org.meshtastic.feature.node.model.MetricsState
 import org.meshtastic.feature.node.model.TimeFrame
 import org.meshtastic.proto.AirQualityMetrics
@@ -64,12 +60,12 @@ class MetricsViewModelTest {
     private val dispatchers = CoroutineDispatchers(main = testDispatcher, io = testDispatcher, default = testDispatcher)
 
     private val meshLogRepository = FakeMeshLogRepository()
-    private val tracerouteResponseProvider: TracerouteResponseProvider = mock()
+    private val tracerouteResponseProvider = FakeTracerouteResponseProvider()
     private val nodeRepository = FakeNodeRepository()
     private val tracerouteSnapshotRepository = FakeTracerouteSnapshotRepository()
-    private val nodeRequestActions: NodeRequestActions = mock()
-    private val alertManager: org.meshtastic.core.ui.util.AlertManager = mock()
-    private val getNodeDetailsUseCase: GetNodeDetailsUseCase = mock()
+    private val nodeRequestActions = FakeNodeRequestActions()
+    private val alertManager = org.meshtastic.core.ui.util.AlertManager()
+    private val getNodeDetailsUseCase = FakeGetNodeDetailsUseCase()
     private val fileService = FakeFileService()
 
     private lateinit var viewModel: MetricsViewModel
@@ -79,13 +75,9 @@ class MetricsViewModelTest {
         Dispatchers.setMain(testDispatcher)
 
         // Default setup for flows
-        every { tracerouteResponseProvider.tracerouteResponse } returns MutableStateFlow(null)
-        every { nodeRequestActions.lastTracerouteTime } returns MutableStateFlow(null)
-        every { nodeRequestActions.lastRequestNeighborTimes } returns MutableStateFlow(emptyMap())
-        every { nodeRequestActions.tracerouteNaks } returns MutableStateFlow(emptyMap())
 
         // Mock the case where we get node details
-        every { getNodeDetailsUseCase(any()) } returns flowOf(NodeDetailUiState())
+        getNodeDetailsUseCase.fallback = flowOf(NodeDetailUiState())
 
         viewModel = createViewModel()
     }
@@ -117,7 +109,7 @@ class MetricsViewModelTest {
     @Test
     fun `state reflects updates from getNodeDetailsUseCase`() = runTest(testDispatcher) {
         val nodeDetailFlow = MutableStateFlow(NodeDetailUiState())
-        every { getNodeDetailsUseCase(1234) } returns nodeDetailFlow.asStateFlow()
+        getNodeDetailsUseCase.flows[1234] = nodeDetailFlow.asStateFlow()
 
         val vm = createViewModel()
         vm.state.test {
@@ -136,7 +128,7 @@ class MetricsViewModelTest {
         val now = org.meshtastic.core.common.util.nowSeconds
 
         val nodeDetailFlow = MutableStateFlow(NodeDetailUiState())
-        every { getNodeDetailsUseCase(1234) } returns nodeDetailFlow.asStateFlow()
+        getNodeDetailsUseCase.flows[1234] = nodeDetailFlow.asStateFlow()
 
         val vm = createViewModel()
         vm.availableTimeFrames.test {
@@ -209,7 +201,7 @@ class MetricsViewModelTest {
 
         val nodeDetailFlow =
             MutableStateFlow(NodeDetailUiState(metricsState = MetricsState(positionLogs = listOf(testPosition))))
-        every { getNodeDetailsUseCase(1234) } returns nodeDetailFlow.asStateFlow()
+        getNodeDetailsUseCase.flows[1234] = nodeDetailFlow.asStateFlow()
 
         val vm = createViewModel()
         // Wait for state to be collected so it's not Empty when savePositionCSV is called
@@ -254,7 +246,7 @@ class MetricsViewModelTest {
 
         val nodeDetailFlow =
             MutableStateFlow(NodeDetailUiState(metricsState = MetricsState(deviceMetrics = listOf(testTelemetry))))
-        every { getNodeDetailsUseCase(1234) } returns nodeDetailFlow.asStateFlow()
+        getNodeDetailsUseCase.flows[1234] = nodeDetailFlow.asStateFlow()
 
         val vm = createViewModel()
         vm.state.test {
@@ -317,7 +309,7 @@ class MetricsViewModelTest {
                     environmentState = EnvironmentMetricsState(environmentMetrics = listOf(testTelemetry)),
                 ),
             )
-        every { getNodeDetailsUseCase(1234) } returns nodeDetailFlow.asStateFlow()
+        getNodeDetailsUseCase.flows[1234] = nodeDetailFlow.asStateFlow()
 
         val vm = createViewModel()
         vm.state.test {
@@ -366,7 +358,7 @@ class MetricsViewModelTest {
             MutableStateFlow(
                 NodeDetailUiState(metricsState = MetricsState(airQualityMetrics = listOf(testTelemetry))),
             )
-        every { getNodeDetailsUseCase(1234) } returns nodeDetailFlow.asStateFlow()
+        getNodeDetailsUseCase.flows[1234] = nodeDetailFlow.asStateFlow()
 
         val vm = createViewModel()
         vm.state.test {
@@ -402,7 +394,7 @@ class MetricsViewModelTest {
 
         val nodeDetailFlow =
             MutableStateFlow(NodeDetailUiState(metricsState = MetricsState(signalMetrics = listOf(testPacket))))
-        every { getNodeDetailsUseCase(1234) } returns nodeDetailFlow.asStateFlow()
+        getNodeDetailsUseCase.flows[1234] = nodeDetailFlow.asStateFlow()
 
         val vm = createViewModel()
         vm.state.test {
@@ -468,7 +460,7 @@ class MetricsViewModelTest {
                     metricsState = MetricsState(localStats = listOf(visibleTelemetry, hiddenTelemetry)),
                 ),
             )
-        every { getNodeDetailsUseCase(1234) } returns nodeDetailFlow.asStateFlow()
+        getNodeDetailsUseCase.flows[1234] = nodeDetailFlow.asStateFlow()
 
         val vm = createViewModel()
         vm.state.test {
@@ -538,7 +530,7 @@ class MetricsViewModelTest {
 
         val nodeDetailFlow =
             MutableStateFlow(NodeDetailUiState(metricsState = MetricsState(powerMetrics = listOf(testTelemetry))))
-        every { getNodeDetailsUseCase(1234) } returns nodeDetailFlow.asStateFlow()
+        getNodeDetailsUseCase.flows[1234] = nodeDetailFlow.asStateFlow()
 
         val vm = createViewModel()
         vm.state.test {

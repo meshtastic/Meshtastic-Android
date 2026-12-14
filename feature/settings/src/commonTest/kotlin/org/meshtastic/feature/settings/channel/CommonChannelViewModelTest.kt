@@ -17,10 +17,6 @@
 package org.meshtastic.feature.settings.channel
 
 import app.cash.turbine.test
-import dev.mokkery.MockMode
-import dev.mokkery.matcher.any
-import dev.mokkery.mock
-import dev.mokkery.verify
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -31,7 +27,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.meshtastic.core.model.util.withOnWirePrecision
-import org.meshtastic.core.repository.PlatformAnalytics
+import org.meshtastic.core.testing.FakePlatformAnalytics
 import org.meshtastic.core.testing.FakeRadioConfigRepository
 import org.meshtastic.core.testing.FakeRadioController
 import org.meshtastic.core.ui.util.SnackbarManager
@@ -47,13 +43,14 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 abstract class CommonChannelViewModelTest {
 
     protected val radioController = FakeRadioController()
     protected val radioConfigRepository = FakeRadioConfigRepository()
-    protected val analytics: PlatformAnalytics = mock(MockMode.autofill)
+    protected val analytics = FakePlatformAnalytics()
     protected val testDispatcher = UnconfinedTestDispatcher()
     protected val snackbarManager = SnackbarManager()
 
@@ -166,7 +163,7 @@ abstract class CommonChannelViewModelTest {
     @Test
     fun `trackShare calls analytics`() {
         viewModel.trackShare()
-        verify { analytics.track("share", any()) }
+        assertTrue(analytics.events.any { it.first == "share" })
     }
 
     @Test

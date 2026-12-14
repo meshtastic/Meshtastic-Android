@@ -23,19 +23,13 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.buildAnnotatedString
-import dev.mokkery.answering.returns
-import dev.mokkery.every
-import dev.mokkery.matcher.any
-import dev.mokkery.mock
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.meshtastic.core.di.CoroutineDispatchers
-import org.meshtastic.core.repository.TracerouteResponseProvider
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.traceroute
 import org.meshtastic.core.testing.FakeFileService
@@ -46,9 +40,10 @@ import org.meshtastic.core.testing.FakeUiPrefs
 import org.meshtastic.core.ui.component.MeshtasticDialog
 import org.meshtastic.core.ui.theme.AppTheme
 import org.meshtastic.core.ui.util.AlertManager
+import org.meshtastic.feature.node.detail.FakeNodeRequestActions
+import org.meshtastic.feature.node.detail.FakeTracerouteResponseProvider
 import org.meshtastic.feature.node.detail.NodeDetailUiState
-import org.meshtastic.feature.node.detail.NodeRequestActions
-import org.meshtastic.feature.node.domain.usecase.GetNodeDetailsUseCase
+import org.meshtastic.feature.node.domain.usecase.FakeGetNodeDetailsUseCase
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -79,11 +74,11 @@ class DetailDialogScrollTest {
     private val dispatchers = CoroutineDispatchers(main = testDispatcher, io = testDispatcher, default = testDispatcher)
 
     private val meshLogRepository = FakeMeshLogRepository()
-    private val tracerouteResponseProvider: TracerouteResponseProvider = mock()
+    private val tracerouteResponseProvider = FakeTracerouteResponseProvider()
     private val nodeRepository = FakeNodeRepository()
     private val tracerouteSnapshotRepository = FakeTracerouteSnapshotRepository()
-    private val nodeRequestActions: NodeRequestActions = mock()
-    private val getNodeDetailsUseCase: GetNodeDetailsUseCase = mock()
+    private val nodeRequestActions = FakeNodeRequestActions()
+    private val getNodeDetailsUseCase = FakeGetNodeDetailsUseCase()
     private val fileService = FakeFileService()
 
     private val alertManager = AlertManager()
@@ -94,11 +89,7 @@ class DetailDialogScrollTest {
     fun setUp() {
         Dispatchers.setMain(testDispatcher)
 
-        every { tracerouteResponseProvider.tracerouteResponse } returns MutableStateFlow(null)
-        every { nodeRequestActions.lastTracerouteTime } returns MutableStateFlow(null)
-        every { nodeRequestActions.lastRequestNeighborTimes } returns MutableStateFlow(emptyMap())
-        every { nodeRequestActions.tracerouteNaks } returns MutableStateFlow(emptyMap())
-        every { getNodeDetailsUseCase(any()) } returns flowOf(NodeDetailUiState())
+        getNodeDetailsUseCase.fallback = flowOf(NodeDetailUiState())
 
         viewModel =
             MetricsViewModel(

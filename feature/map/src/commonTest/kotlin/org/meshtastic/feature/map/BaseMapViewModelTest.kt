@@ -17,14 +17,8 @@
 package org.meshtastic.feature.map
 
 import app.cash.turbine.test
-import dev.mokkery.answering.calls
-import dev.mokkery.answering.returns
-import dev.mokkery.every
-import dev.mokkery.matcher.any
-import dev.mokkery.mock
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -35,12 +29,13 @@ import org.meshtastic.core.model.DataPacket
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.NodeAddress
 import org.meshtastic.core.repository.MapFilterPrefs
-import org.meshtastic.core.repository.MapPrefs
-import org.meshtastic.core.repository.PacketRepository
+import org.meshtastic.core.repository.PersistedPacketId
 import org.meshtastic.core.testing.FakeLocaleUnitsProvider
+import org.meshtastic.core.testing.FakeMapPrefs
 import org.meshtastic.core.testing.FakeNetworkRepository
 import org.meshtastic.core.testing.FakeNodeRepository
 import org.meshtastic.core.testing.FakeNotificationPrefs
+import org.meshtastic.core.testing.FakePacketRepository
 import org.meshtastic.core.testing.FakeRadioConfigRepository
 import org.meshtastic.core.testing.FakeRadioController
 import org.meshtastic.core.testing.TestDataFactory
@@ -62,10 +57,9 @@ class BaseMapViewModelTest {
     private lateinit var nodeRepository: FakeNodeRepository
     private lateinit var radioController: FakeRadioController
     private lateinit var radioConfigRepository: FakeRadioConfigRepository
-    private lateinit var waypointPacketsFlow: MutableStateFlow<List<DataPacket>>
-    private val mapPrefs: MapPrefs = mock()
-    private val storedFilters = MutableStateFlow(MapFilterPrefs())
-    private val packetRepository: PacketRepository = mock()
+    private val mapPrefs = FakeMapPrefs()
+    private val storedFilters = mapPrefs.mapFilters
+    private val packetRepository = FakePacketRepository()
     private val localeUnitsProvider = FakeLocaleUnitsProvider()
     private val networkRepository = FakeNetworkRepository()
 
@@ -78,14 +72,6 @@ class BaseMapViewModelTest {
         radioController.setConnectionState(ConnectionState.Disconnected)
 
         storedFilters.value = MapFilterPrefs(showWaypoints = false, showPrecisionCircle = false)
-        every { mapPrefs.mapFilters } returns storedFilters
-        every { mapPrefs.updateMapFilters(any()) } calls
-            { (transform: (MapFilterPrefs) -> MapFilterPrefs) ->
-                storedFilters.value = transform(storedFilters.value)
-            }
-
-        waypointPacketsFlow = MutableStateFlow(emptyList())
-        every { packetRepository.getWaypoints() } returns waypointPacketsFlow
 
         viewModel =
             BaseMapViewModel(
@@ -98,6 +84,12 @@ class BaseMapViewModelTest {
                 localeUnitsProvider = localeUnitsProvider,
                 networkRepository = networkRepository,
             )
+    }
+
+    private fun seedWaypoints(vararg waypoints: DataPacket) {
+        packetRepository.seedPackets(
+            waypoints.mapIndexed { i, wp -> Triple(PersistedPacketId(myNodeNum = 1, uuid = i + 1L), wp.to ?: "", wp) },
+        )
     }
 
     @AfterTest
@@ -207,7 +199,7 @@ class BaseMapViewModelTest {
         viewModel.waypoints.test {
             assertEquals(emptyMap(), awaitItem())
 
-            waypointPacketsFlow.value = listOf(futureWaypoint)
+            seedWaypoints(futureWaypoint)
 
             assertEquals(mapOf(1 to futureWaypoint), awaitItem())
             cancelAndIgnoreRemainingEvents()
@@ -222,7 +214,7 @@ class BaseMapViewModelTest {
         viewModel.waypoints.test {
             assertEquals(emptyMap(), awaitItem())
 
-            waypointPacketsFlow.value = listOf(expiredAtNowWaypoint)
+            seedWaypoints(expiredAtNowWaypoint)
 
             expectNoEvents()
             assertEquals(emptyMap(), viewModel.waypoints.value)
@@ -237,7 +229,7 @@ class BaseMapViewModelTest {
         viewModel.waypoints.test {
             assertEquals(emptyMap(), awaitItem())
 
-            waypointPacketsFlow.value = listOf(neverExpiresWaypoint)
+            seedWaypoints(neverExpiresWaypoint)
 
             assertEquals(mapOf(3 to neverExpiresWaypoint), awaitItem())
             cancelAndIgnoreRemainingEvents()
@@ -254,7 +246,7 @@ class BaseMapViewModelTest {
         viewModel.waypoints.test {
             assertEquals(emptyMap(), awaitItem())
 
-            waypointPacketsFlow.value = listOf(expiredWaypoint, activeWaypoint, neverExpiresWaypoint)
+            seedWaypoints(expiredWaypoint, activeWaypoint, neverExpiresWaypoint)
 
             assertEquals(
                 mapOf(

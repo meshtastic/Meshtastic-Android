@@ -16,8 +16,6 @@
  */
 package org.meshtastic.feature.firmware
 
-import dev.mokkery.MockMode
-import dev.mokkery.mock
 import kotlinx.coroutines.test.runTest
 import org.meshtastic.core.model.DeviceHardware
 import org.meshtastic.core.model.FirmwareRelease
@@ -32,7 +30,7 @@ import kotlin.test.assertEquals
 class DownloadProgressDetailTest {
 
     private val release = FirmwareRelease(id = "v2.7.17", title = "test")
-    private val fileHandler: FirmwareFileHandler = mock(MockMode.autofill)
+    private val fileHandler = object : NoopFirmwareFileHandler() {}
 
     /** Reports a quarter of the download, then finds no file, so obtaining stops right after the download step. */
     private val retriever =
