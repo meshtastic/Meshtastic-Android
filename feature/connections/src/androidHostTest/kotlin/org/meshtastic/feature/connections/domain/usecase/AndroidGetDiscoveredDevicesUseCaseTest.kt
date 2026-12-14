@@ -16,8 +16,6 @@
  */
 package org.meshtastic.feature.connections.domain.usecase
 
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleObserver
 import app.cash.turbine.test
 import dev.mokkery.answering.returns
 import dev.mokkery.every
@@ -26,13 +24,10 @@ import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.runner.RunWith
 import org.meshtastic.core.datastore.model.RecentAddress
-import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.network.repository.DiscoveredService
-import org.meshtastic.core.network.repository.UsbRepository
 import org.meshtastic.core.repository.ConnectionIdentity
 import org.meshtastic.core.repository.NodeManager
 import org.meshtastic.core.testing.FakeBleDevice
@@ -41,15 +36,16 @@ import org.meshtastic.core.testing.FakeDatabaseManager
 import org.meshtastic.core.testing.FakeNodeRepository
 import org.meshtastic.core.testing.FakeRadioInterfaceService
 import org.meshtastic.core.testing.TestDataFactory
+import org.meshtastic.feature.connections.FakeUsbRepository
 import org.meshtastic.feature.connections.data.RecentAddressesSource
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import kotlin.test.Test
 
 /**
  * Drives [AndroidGetDiscoveredDevicesUseCase] through its real flow combination. Bonded radios come from
  * [FakeBluetoothRepository.state], the seam `AndroidBluetoothRepository` fills from `BluetoothAdapter.bondedDevices`.
+ * Robolectric only for Compose resources, which resolve strings through Android `Resources`.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -82,7 +78,7 @@ class AndroidGetDiscoveredDevicesUseCaseTest {
             nodeRepository = nodeRepository,
             databaseManager = databaseManager,
             nodeManager = nodeManager,
-            usbRepository = noUsbDevices(),
+            usbRepository = FakeUsbRepository(),
             radioInterfaceService = FakeRadioInterfaceService(CoroutineScope(Job())),
             usbManagerLazy = lazy { error("no USB device is attached, so no permission is checked") },
         )
@@ -140,29 +136,5 @@ class AndroidGetDiscoveredDevicesUseCaseTest {
             expectMostRecentItem().discoveredTcpDevices.single().node shouldBe null
             cancelAndIgnoreRemainingEvents()
         }
-    }
-
-    /**
-     * A real [UsbRepository] (final and cross-module, so it cannot be mocked) on a DESTROYED lifecycle: its scan never
-     * starts, so [UsbRepository.serialDevices] holds its initial empty map.
-     */
-    private fun noUsbDevices(): UsbRepository {
-        val dispatcher = StandardTestDispatcher()
-        return UsbRepository(
-            application = RuntimeEnvironment.getApplication(),
-            dispatchers = CoroutineDispatchers(io = dispatcher, main = dispatcher, default = dispatcher),
-            processLifecycle = DestroyedLifecycle,
-            usbBroadcastReceiverLazy = lazy { error("UsbBroadcastReceiver must not be used in this test") },
-            usbManagerLazy = lazy { null },
-            usbSerialProberLazy = lazy { error("UsbSerialProber must not be used in this test") },
-        )
-    }
-
-    private object DestroyedLifecycle : Lifecycle() {
-        override val currentState: State = State.DESTROYED
-
-        override fun addObserver(observer: LifecycleObserver) = Unit
-
-        override fun removeObserver(observer: LifecycleObserver) = Unit
     }
 }
