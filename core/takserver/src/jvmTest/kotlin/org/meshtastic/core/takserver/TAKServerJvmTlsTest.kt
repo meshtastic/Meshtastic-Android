@@ -50,8 +50,8 @@ import kotlin.time.Duration.Companion.minutes
  */
 class TAKServerJvmTlsTest {
 
-    // RSA keygen on a loaded runner outlasts the 30 s default, as in TakCertificateGeneratorTest.
-    private val keygenTimeout = 5.minutes
+    // RSA keygen on a loaded runner outlasts the 30 s default; the Jupiter default timeout (2 m) caps it anyway.
+    private val keygenTimeout = 2.minutes
 
     private val dispatchers = CoroutineDispatchers(io = Dispatchers.IO, main = Dispatchers.IO, default = Dispatchers.IO)
     private lateinit var scope: CoroutineScope
