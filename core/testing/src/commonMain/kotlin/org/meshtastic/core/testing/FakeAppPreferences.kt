@@ -383,7 +383,15 @@ class FakeRadioPrefs : RadioPrefs {
 class FakeMeshPrefs : MeshPrefs {
     override val deviceAddress = MutableStateFlow<String?>(null)
 
+    /** Every address passed to [setDeviceAddress], in call order. */
+    val deviceAddressWrites = mutableListOf<String?>()
+
+    /** Runs in every [setDeviceAddress] after it is recorded and before the address is stored. */
+    var onSetDeviceAddress: (String?) -> Unit = {}
+
     override fun setDeviceAddress(address: String?) {
+        deviceAddressWrites += address
+        onSetDeviceAddress(address)
         deviceAddress.value = address
     }
 

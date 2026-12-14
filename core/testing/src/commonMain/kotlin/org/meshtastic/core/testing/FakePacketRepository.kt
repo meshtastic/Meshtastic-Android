@@ -184,6 +184,13 @@ class FakePacketRepository :
             clearUnreadLog.value = emptyList()
             markedUnreadContacts.clear()
             reactions.value = emptyList()
+            filteredBySenderUpdates.clear()
+            insertedReactions.clear()
+            updatedPackets.clear()
+            findPacketsWithIdCalls.clear()
+            findReactionsWithIdCalls.clear()
+            updatedReactions.clear()
+            waypointsOverride = null
             settings.value = emptyMap()
         }
     }
@@ -306,9 +313,8 @@ class FakePacketRepository :
         showTranslated = showTranslated,
     )
 
-    override fun getWaypoints(): Flow<List<DataPacket>> = rows.map { list ->
-        list.filter { it.packet.dataType == PortNum.WAYPOINT_APP.value }.map { it.packet.copy() }
-    }
+    override fun getWaypoints(): Flow<List<DataPacket>> = waypointsOverride
+        ?: rows.map { list -> list.filter { it.packet.dataType == PortNum.WAYPOINT_APP.value }.map { it.packet.copy() } }
 
     override fun getContacts(): Flow<Map<String, DataPacket>> = rows.map { latestPerContact().toMap() }
 
@@ -653,7 +659,14 @@ class FakePacketRepository :
         settings.value = emptyMap()
     }
 
+    /** Every [updateFilteredBySender] call as the sender and flag, in call order. */
+    val filteredBySenderUpdates = mutableListOf<Pair<String, Boolean>>()
+
+    /** Every [insertReaction] call as the reaction and node number, in call order. */
+    val insertedReactions = mutableListOf<Pair<Reaction, Int>>()
+
     override suspend fun updateFilteredBySender(senderId: String, filtered: Boolean) {
+        filteredBySenderUpdates += senderId to filtered
         rows.update { list -> list.map { if (it.packet.from == senderId) it.copy(filtered = filtered) else it } }
     }
 
@@ -680,18 +693,30 @@ class FakePacketRepository :
         savePacket(myNodeNum, contactKey, packet, receivedTime, read, filtered)
     }
 
+    /** Every [update] call as the packet and routing error, in call order. */
+    val updatedPackets = mutableListOf<Pair<DataPacket, Int>>()
+
+    /** Every [updateReaction] call, in call order. */
+    val updatedReactions = mutableListOf<Reaction>()
+
+    /** Replaces what [getWaypoints] emits when set, e.g. a flow that completes without a value. */
+    var waypointsOverride: Flow<List<DataPacket>>? = null
+
     override suspend fun update(packet: DataPacket, routingError: Int) {
+        updatedPackets += packet to routingError
         updateRowsWithId(packet) {
             it.copy(packet = packet.copy(), routingError = if (routingError >= 0) routingError else it.routingError)
         }
     }
 
     override suspend fun insertReaction(reaction: Reaction, myNodeNum: Int) {
+        insertedReactions += reaction to myNodeNum
         val stored = StoredReaction(myNodeNum, reaction)
         reactions.update { list -> list.filterNot { it.id == stored.id } + stored }
     }
 
     override suspend fun updateReaction(reaction: Reaction) {
+        updatedReactions += reaction
         reactions.update { list ->
             list.map {
                 val sameKey =
@@ -707,11 +732,21 @@ class FakePacketRepository :
     override suspend fun getReactionByPacketId(packetId: Int): Reaction? =
         reactions.value.firstOrNull { it.reaction.packetId == packetId }?.reaction
 
-    override suspend fun findPacketsWithId(packetId: Int): List<DataPacket> =
-        rows.value.filter { it.packet.id == packetId }.map { it.packet.copy() }
+    /** Every [findPacketsWithId] packet id, in call order. */
+    val findPacketsWithIdCalls = mutableListOf<Int>()
 
-    override suspend fun findReactionsWithId(packetId: Int): List<Reaction> =
-        reactions.value.filter { it.reaction.packetId == packetId }.map { it.reaction }
+    /** Every [findReactionsWithId] packet id, in call order. */
+    val findReactionsWithIdCalls = mutableListOf<Int>()
+
+    override suspend fun findPacketsWithId(packetId: Int): List<DataPacket> {
+        findPacketsWithIdCalls += packetId
+        return rows.value.filter { it.packet.id == packetId }.map { it.packet.copy() }
+    }
+
+    override suspend fun findReactionsWithId(packetId: Int): List<Reaction> {
+        findReactionsWithIdCalls += packetId
+        return reactions.value.filter { it.reaction.packetId == packetId }.map { it.reaction }
+    }
 
     override suspend fun updateSFPPStatus(
         packetId: Int,

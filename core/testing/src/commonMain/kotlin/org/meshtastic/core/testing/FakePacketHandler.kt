@@ -43,6 +43,7 @@ class FakePacketHandler :
             mutableSentPackets.clear()
             nextPacketId = 1
             sendDataFailure = null
+            onSendData = {}
         }
     }
 
@@ -58,7 +59,11 @@ class FakePacketHandler :
         p.status = MessageStatus.QUEUED
         p.time = nowMillis
         mutableSentPackets += p.snapshot()
+        onSendData(p)
     }
+
+    /** Runs at the end of every accepted [sendData], after the packet is stamped and recorded. */
+    var onSendData: (DataPacket) -> Unit = {}
 
     private fun DataPacket.snapshot(): DataPacket = copy().also { it.errorMessage = errorMessage }
 

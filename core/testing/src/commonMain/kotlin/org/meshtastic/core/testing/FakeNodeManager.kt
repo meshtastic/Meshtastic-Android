@@ -297,7 +297,15 @@ class FakeNodeManager :
         updateNode(fromNum) { it.copy(position = p) }
     }
 
+    /** Every [handleReceivedPaxcounter] call as the sender, paxcount and session, in call order. */
+    val receivedPaxcounters = mutableListOf<Triple<Int, Paxcount, RadioSessionContext?>>()
+
+    init {
+        registerResetAction { receivedPaxcounters.clear() }
+    }
+
     override fun handleReceivedPaxcounter(fromNum: Int, p: Paxcount, session: RadioSessionContext?) {
+        receivedPaxcounters += Triple(fromNum, p, session)
         updateNode(fromNum) { it.copy(paxcounter = p) }
     }
 

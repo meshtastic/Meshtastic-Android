@@ -16,19 +16,6 @@
  */
 package org.meshtastic.core.service
 
-import dev.mokkery.MockMode
-import dev.mokkery.answering.calls
-import dev.mokkery.answering.returns
-import dev.mokkery.answering.throws
-import dev.mokkery.every
-import dev.mokkery.everySuspend
-import dev.mokkery.matcher.any
-import dev.mokkery.matcher.capture.capture
-import dev.mokkery.mock
-import dev.mokkery.verify
-import dev.mokkery.verify.VerifyMode.Companion.atLeast
-import dev.mokkery.verify.VerifyMode.Companion.exactly
-import dev.mokkery.verifySuspend
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -38,7 +25,6 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -47,7 +33,6 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import okio.ByteString.Companion.toByteString
-import org.meshtastic.core.common.database.DatabaseManager
 import org.meshtastic.core.common.di.asServiceScope
 import org.meshtastic.core.common.state.RadioOperationLock
 import org.meshtastic.core.model.DataPacket
@@ -55,35 +40,36 @@ import org.meshtastic.core.model.MessageStatus
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.NodeAddress
 import org.meshtastic.core.model.Position
-import org.meshtastic.core.model.Reaction
 import org.meshtastic.core.repository.ConnectionIdentity
 import org.meshtastic.core.repository.EditSettingsTransactionException
 import org.meshtastic.core.repository.LocalNodeUnavailableException
-import org.meshtastic.core.repository.MeshLocationManager
-import org.meshtastic.core.repository.MeshNotificationManager
-import org.meshtastic.core.repository.MeshPrefs
-import org.meshtastic.core.repository.NodeManager
-import org.meshtastic.core.repository.NodeRepository
-import org.meshtastic.core.repository.PacketHandler
-import org.meshtastic.core.repository.PacketRepository
-import org.meshtastic.core.repository.PlatformAnalytics
 import org.meshtastic.core.repository.REMOTE_READ_TIMEOUT
-import org.meshtastic.core.repository.RadioConfigRepository
-import org.meshtastic.core.repository.RadioInterfaceService
 import org.meshtastic.core.repository.RadioRequestRejectedException
 import org.meshtastic.core.repository.RadioSessionContext
 import org.meshtastic.core.repository.ServiceRepository
-import org.meshtastic.core.repository.UiPrefs
+import org.meshtastic.core.testing.FakeAdminApi
+import org.meshtastic.core.testing.FakeDatabaseManager
 import org.meshtastic.core.testing.FakeMeshDataHandler
+import org.meshtastic.core.testing.FakeMeshLocationManager
+import org.meshtastic.core.testing.FakeMeshNotificationManager
+import org.meshtastic.core.testing.FakeMeshPrefs
+import org.meshtastic.core.testing.FakeNeighborInfoHandler
+import org.meshtastic.core.testing.FakeNodeManager
+import org.meshtastic.core.testing.FakeNodeRepository
+import org.meshtastic.core.testing.FakePacketHandler
+import org.meshtastic.core.testing.FakePacketRepository
+import org.meshtastic.core.testing.FakePlatformAnalytics
+import org.meshtastic.core.testing.FakeRadioConfigRepository
+import org.meshtastic.core.testing.FakeRadioInterfaceService
+import org.meshtastic.core.testing.FakeTracerouteHandler
+import org.meshtastic.core.testing.FakeUiPrefs
 import org.meshtastic.proto.AdminMessage
 import org.meshtastic.proto.Channel
-import org.meshtastic.proto.ChannelSet
 import org.meshtastic.proto.ChannelSettings
 import org.meshtastic.proto.ClientNotification
 import org.meshtastic.proto.Config
 import org.meshtastic.proto.FromRadio
 import org.meshtastic.proto.HamParameters
-import org.meshtastic.proto.LocalConfig
 import org.meshtastic.proto.MeshPacket
 import org.meshtastic.proto.ModuleConfig
 import org.meshtastic.proto.OTAMode
@@ -118,56 +104,67 @@ private val TEST_PUBLIC_KEY = ByteArray(32) { 0x2B.toByte() }.toByteString()
 
 private val EDIT_SESSION = RadioSessionContext(generation = 7L, address = "tcp:edit")
 
+// Marks "derive the active session from the selected address"; compared by identity, never equal to a real session.
+private val DERIVED_SESSION = RadioSessionContext(generation = -1L, address = "derived")
+
 class RadioControllerImplTest {
 
-    private val nodeRepository: NodeRepository = mock(MockMode.autofill)
-    private val packetHandler: PacketHandler = mock(MockMode.autofill)
-    private val nodeManager: NodeManager = mock(MockMode.autofill)
-    private val radioInterfaceService: RadioInterfaceService = mock(MockMode.autofill)
-    private val locationManager: MeshLocationManager = mock(MockMode.autofill)
-    private val packetRepository: PacketRepository = mock(MockMode.autofill)
+    private val nodeRepository = FakeNodeRepository()
+    private val packetHandler = FakePacketHandler()
+    private val nodeManager = FakeNodeManager()
+    private val radioInterfaceService = FakeRadioInterfaceService()
+    private val locationManager = FakeMeshLocationManager()
+    private val packetRepository = FakePacketRepository()
     private val dataHandler = FakeMeshDataHandler()
-    private val analytics: PlatformAnalytics = mock(MockMode.autofill)
-    private val meshPrefs: MeshPrefs = mock(MockMode.autofill)
-    private val uiPrefs: UiPrefs = mock(MockMode.autofill)
-    private val databaseManager: DatabaseManager = mock(MockMode.autofill)
-    private val serviceNotifications: MeshNotificationManager = mock(MockMode.autofill)
-    private val radioConfigRepository: RadioConfigRepository = mock(MockMode.autofill)
+    private val analytics = FakePlatformAnalytics()
+    private val meshPrefs = FakeMeshPrefs()
+    private val uiPrefs = FakeUiPrefs()
+    private val databaseManager = FakeDatabaseManager()
+    private val serviceNotifications = FakeMeshNotificationManager()
+    private val radioConfigRepository = FakeRadioConfigRepository()
+
+    /** Makes the transport report [address] as its selection without counting it as a request. */
+    private fun selectTransportAddress(address: String?) {
+        val accept = radioInterfaceService.setDeviceAddressResult
+        radioInterfaceService.setDeviceAddressResult = { true }
+        radioInterfaceService.setDeviceAddress(address)
+        radioInterfaceService.deviceAddressRequests.clear()
+        radioInterfaceService.setDeviceAddressResult = accept
+    }
 
     private fun createController(
         serviceRepository: ServiceRepository = ServiceRepositoryImpl(),
         myNodeNum: Int? = 1234,
-        deviceAddress: MutableStateFlow<String?> = MutableStateFlow(null),
-        connectionIdentity: MutableStateFlow<ConnectionIdentity?> = MutableStateFlow(null),
-        sessionGeneration: MutableStateFlow<Long> = MutableStateFlow(0L),
-        activeSession: MutableStateFlow<RadioSessionContext?>? = null,
+        deviceAddress: String? = null,
+        connectionIdentity: ConnectionIdentity? = null,
+        sessionGeneration: Long = 0L,
+        activeSession: RadioSessionContext? = DERIVED_SESSION,
         onDeviceAddressChanged: (() -> Unit)? = null,
         scope: CoroutineScope,
         sessionScope: CoroutineScope = scope,
     ): RadioControllerImpl {
-        every { nodeManager.myNodeNum } returns MutableStateFlow(myNodeNum)
-        every { nodeManager.myDeviceId } returns MutableStateFlow(null)
-        every { nodeManager.reportsHeardOnCurrentLora } returns MutableStateFlow(false)
-        every { radioConfigRepository.localConfigFlow } returns MutableStateFlow(LocalConfig.Builder().build())
-        every { radioConfigRepository.channelSetFlow } returns MutableStateFlow(ChannelSet.Builder().build())
-        every { nodeManager.connectionIdentity } returns connectionIdentity
-        every { radioInterfaceService.sessionGeneration } returns sessionGeneration
+        nodeManager.myNodeNum.value = myNodeNum
+        nodeManager.connectionIdentity.value = connectionIdentity
+        radioInterfaceService.setSessionGeneration(sessionGeneration)
         val resolvedActiveSession =
-            activeSession
-                ?: MutableStateFlow(deviceAddress.value?.let { RadioSessionContext(sessionGeneration.value, it) })
-        every { radioInterfaceService.activeSession } returns resolvedActiveSession
-        every { radioInterfaceService.isSessionActive(any()) } calls { resolvedActiveSession.value == it.args[0] }
-        every { radioInterfaceService.sessionScope(any()) } calls
-            {
-                if (resolvedActiveSession.value == it.args[0]) sessionScope else null
+            if (activeSession === DERIVED_SESSION) {
+                deviceAddress?.let { RadioSessionContext(sessionGeneration, it) }
+            } else {
+                activeSession
             }
-        every { meshPrefs.deviceAddress } returns deviceAddress
-        every { radioInterfaceService.getDeviceAddress() } returns deviceAddress.value
+        radioInterfaceService.setActiveSession(resolvedActiveSession)
+        radioInterfaceService.sessionActiveResolver = { radioInterfaceService.activeSession.value == it }
+        radioInterfaceService.sessionScopeResolver = {
+            if (radioInterfaceService.activeSession.value == it) sessionScope else null
+        }
+        meshPrefs.deviceAddress.value = deviceAddress
+        selectTransportAddress(deviceAddress)
+        radioInterfaceService.setDeviceAddressResult = { false }
         return RadioControllerImpl(
             serviceRepository = serviceRepository,
             nodeRepository = nodeRepository,
-            tracerouteHandler = mock(MockMode.autofill),
-            neighborInfoHandler = mock(MockMode.autofill),
+            tracerouteHandler = FakeTracerouteHandler(),
+            neighborInfoHandler = FakeNeighborInfoHandler(),
             packetHandler = packetHandler,
             nodeManager = nodeManager,
             radioInterfaceService = radioInterfaceService,
@@ -189,135 +186,122 @@ class RadioControllerImplTest {
 
     @Test
     fun staleAddressIdentityCannotAssociateSelectedTransport() = runTest {
-        val selectedAddress = MutableStateFlow<String?>("tcp:new")
-        val identity = MutableStateFlow<ConnectionIdentity?>(ConnectionIdentity(0L, "ble:old", 42, "device"))
-
-        createController(scope = backgroundScope, deviceAddress = selectedAddress, connectionIdentity = identity)
+        createController(
+            scope = backgroundScope,
+            deviceAddress = "tcp:new",
+            connectionIdentity = ConnectionIdentity(0L, "ble:old", 42, "device"),
+        )
         runCurrent()
 
-        verifySuspend(exactly(0)) { databaseManager.associateDevice(any(), any(), any(), any()) }
+        assertTrue(databaseManager.associations.isEmpty())
     }
 
     @Test
     fun delayedOldIdentityCannotPairWithNewAddress() = runTest {
-        val selectedAddress = MutableStateFlow<String?>("ble:old")
-        val activeSession = MutableStateFlow<RadioSessionContext?>(RadioSessionContext(0L, "ble:old"))
-        val identity = MutableStateFlow<ConnectionIdentity?>(ConnectionIdentity(0L, "ble:old", 42, "device"))
-
         createController(
             scope = backgroundScope,
-            deviceAddress = selectedAddress,
-            connectionIdentity = identity,
-            activeSession = activeSession,
+            deviceAddress = "ble:old",
+            connectionIdentity = ConnectionIdentity(0L, "ble:old", 42, "device"),
+            activeSession = RadioSessionContext(0L, "ble:old"),
         )
-        selectedAddress.value = "tcp:new"
-        activeSession.value = RadioSessionContext(1L, "tcp:new")
+        meshPrefs.deviceAddress.value = "tcp:new"
+        radioInterfaceService.setActiveSession(RadioSessionContext(1L, "tcp:new"))
         runCurrent()
 
-        verifySuspend(exactly(0)) { databaseManager.associateDevice(any(), any(), any(), any()) }
+        assertTrue(databaseManager.associations.isEmpty())
     }
 
     @Test
     fun freshAddressBoundIdentityAssociatesExactlyOnceWithNodeFallback() = runTest {
-        val selectedAddress = MutableStateFlow<String?>("tcp:selected")
-        val identity = MutableStateFlow<ConnectionIdentity?>(null)
-        createController(scope = backgroundScope, deviceAddress = selectedAddress, connectionIdentity = identity)
+        createController(scope = backgroundScope, deviceAddress = "tcp:selected")
         runCurrent()
 
-        identity.value = ConnectionIdentity(0L, "tcp:selected", 99, null)
+        nodeManager.connectionIdentity.value = ConnectionIdentity(0L, "tcp:selected", 99, null)
         runCurrent()
 
-        verifySuspend(exactly(1)) { databaseManager.associateDevice("tcp:selected", 99, null, any()) }
+        assertEquals(
+            1,
+            databaseManager.associations.count { it == FakeDatabaseManager.Association("tcp:selected", 99, null) },
+        )
     }
 
     @Test
     fun samePhysicalIdentityAssociatesEachAddressBoundSession() = runTest {
-        val selectedAddress = MutableStateFlow<String?>("ble:one")
-        val activeSession = MutableStateFlow<RadioSessionContext?>(RadioSessionContext(0L, "ble:one"))
-        val identity = MutableStateFlow<ConnectionIdentity?>(null)
         createController(
             scope = backgroundScope,
-            deviceAddress = selectedAddress,
-            connectionIdentity = identity,
-            activeSession = activeSession,
+            deviceAddress = "ble:one",
+            activeSession = RadioSessionContext(0L, "ble:one"),
         )
         runCurrent()
 
-        identity.value = ConnectionIdentity(0L, "ble:one", 123, "device")
+        nodeManager.connectionIdentity.value = ConnectionIdentity(0L, "ble:one", 123, "device")
         runCurrent()
-        identity.value = null
-        selectedAddress.value = "tcp:two"
-        activeSession.value = RadioSessionContext(0L, "tcp:two")
-        identity.value = ConnectionIdentity(0L, "tcp:two", 123, "device")
+        nodeManager.connectionIdentity.value = null
+        meshPrefs.deviceAddress.value = "tcp:two"
+        radioInterfaceService.setActiveSession(RadioSessionContext(0L, "tcp:two"))
+        nodeManager.connectionIdentity.value = ConnectionIdentity(0L, "tcp:two", 123, "device")
         runCurrent()
 
-        verifySuspend(exactly(1)) { databaseManager.associateDevice("ble:one", 123, "device", any()) }
-        verifySuspend(exactly(1)) { databaseManager.associateDevice("tcp:two", 123, "device", any()) }
+        assertEquals(
+            1,
+            databaseManager.associations.count { it == FakeDatabaseManager.Association("ble:one", 123, "device") },
+        )
+        assertEquals(
+            1,
+            databaseManager.associations.count { it == FakeDatabaseManager.Association("tcp:two", 123, "device") },
+        )
     }
 
     @Test
     fun collectorStartupDoesNotMissFirstSessionGenerationBoundary() = runTest {
-        val sessionGeneration = MutableStateFlow(0L)
-
-        createController(scope = backgroundScope, sessionGeneration = sessionGeneration)
-        sessionGeneration.value = 1L
+        createController(scope = backgroundScope, sessionGeneration = 0L)
+        radioInterfaceService.setSessionGeneration(1L)
         runCurrent()
 
-        verify(exactly(1)) { nodeManager.clearStaleConnectionIdentity(1L) }
+        assertEquals(1, nodeManager.staleIdentityClears.count { it == 1L })
     }
 
     @Test
     fun freshIdentityPublishedBeforeBoundaryCollectorRunsIsPreserved() = runTest {
-        val sessionGeneration = MutableStateFlow(0L)
         val oldIdentity = ConnectionIdentity(0L, "ble:same", 42, "device")
-        val identity = MutableStateFlow<ConnectionIdentity?>(oldIdentity)
-        every { nodeManager.clearStaleConnectionIdentity(1L) } calls
-            {
-                identity.value = identity.value?.takeIf { it.sessionGeneration == 1L }
-            }
 
-        createController(scope = backgroundScope, connectionIdentity = identity, sessionGeneration = sessionGeneration)
-        sessionGeneration.value = 1L
+        createController(scope = backgroundScope, connectionIdentity = oldIdentity, sessionGeneration = 0L)
+        radioInterfaceService.setSessionGeneration(1L)
         val freshIdentity = oldIdentity.copy(sessionGeneration = 1L)
-        identity.value = freshIdentity
+        nodeManager.connectionIdentity.value = freshIdentity
         runCurrent()
 
-        assertEquals(freshIdentity, identity.value)
-        verify(exactly(1)) { nodeManager.clearStaleConnectionIdentity(1L) }
+        assertEquals(freshIdentity, nodeManager.connectionIdentity.value)
+        assertEquals(1, nodeManager.staleIdentityClears.count { it == 1L })
     }
 
     @Test
     fun sameAddressReconnectRejectsOldGenerationUntilFreshIdentityArrives() = runTest {
-        val selectedAddress = MutableStateFlow<String?>("ble:same")
-        val sessionGeneration = MutableStateFlow(2L)
-        val identity = MutableStateFlow<ConnectionIdentity?>(ConnectionIdentity(1L, "ble:same", 42, "device"))
-
         createController(
             scope = backgroundScope,
-            deviceAddress = selectedAddress,
-            connectionIdentity = identity,
-            sessionGeneration = sessionGeneration,
+            deviceAddress = "ble:same",
+            connectionIdentity = ConnectionIdentity(1L, "ble:same", 42, "device"),
+            sessionGeneration = 2L,
         )
         runCurrent()
-        verifySuspend(exactly(0)) { databaseManager.associateDevice(any(), any(), any(), any()) }
+        assertTrue(databaseManager.associations.isEmpty())
 
-        identity.value = ConnectionIdentity(2L, "ble:same", 42, "device")
+        nodeManager.connectionIdentity.value = ConnectionIdentity(2L, "ble:same", 42, "device")
         runCurrent()
 
-        verifySuspend(exactly(1)) { databaseManager.associateDevice("ble:same", 42, "device", any()) }
+        assertEquals(
+            1,
+            databaseManager.associations.count { it == FakeDatabaseManager.Association("ble:same", 42, "device") },
+        )
     }
 
     @Test
     fun sessionChangeCancelsInFlightAssociation() = runTest {
-        val selectedAddress = MutableStateFlow<String?>("tcp:selected")
-        val sessionGeneration = MutableStateFlow(1L)
-        val activeSession = MutableStateFlow<RadioSessionContext?>(RadioSessionContext(1L, "tcp:selected"))
-        val identity = MutableStateFlow<ConnectionIdentity?>(ConnectionIdentity(1L, "tcp:selected", 99, "device"))
         val associationStarted = CompletableDeferred<Unit>()
         val associationCancelled = CompletableDeferred<Unit>()
         val releaseAssociation = CompletableDeferred<Unit>()
-        everySuspend { databaseManager.associateDevice("tcp:selected", 99, "device", any()) } calls
-            {
+        databaseManager.onAssociateDevice = { address, nodeNum, deviceId, _ ->
+            if (address == "tcp:selected" && nodeNum == 99 && deviceId == "device") {
                 associationStarted.complete(Unit)
                 try {
                     releaseAssociation.await()
@@ -326,36 +310,37 @@ class RadioControllerImplTest {
                     throw cancellation
                 }
             }
+        }
 
         createController(
             scope = backgroundScope,
-            deviceAddress = selectedAddress,
-            connectionIdentity = identity,
-            sessionGeneration = sessionGeneration,
-            activeSession = activeSession,
+            deviceAddress = "tcp:selected",
+            connectionIdentity = ConnectionIdentity(1L, "tcp:selected", 99, "device"),
+            sessionGeneration = 1L,
+            activeSession = RadioSessionContext(1L, "tcp:selected"),
         )
         runCurrent()
         assertTrue(associationStarted.isCompleted)
 
-        activeSession.value = null
+        radioInterfaceService.setActiveSession(null)
         runCurrent()
 
         assertTrue(associationCancelled.isCompleted)
         releaseAssociation.complete(Unit)
-        verifySuspend(exactly(1)) { databaseManager.associateDevice("tcp:selected", 99, "device", any()) }
+        assertEquals(
+            1,
+            databaseManager.associations.count { it == FakeDatabaseManager.Association("tcp:selected", 99, "device") },
+        )
     }
 
     // Regression: association ran outside its session's scope, so teardown, which cancels that scope before the
     // session stops being active, left it running to write for a closed session.
     @Test
     fun sessionTeardownCancelsInFlightAssociation() = runTest {
-        val selectedAddress = MutableStateFlow<String?>("tcp:selected")
-        val activeSession = MutableStateFlow<RadioSessionContext?>(RadioSessionContext(1L, "tcp:selected"))
-        val identity = MutableStateFlow<ConnectionIdentity?>(ConnectionIdentity(1L, "tcp:selected", 99, "device"))
         val associationStarted = CompletableDeferred<Unit>()
         val associationCancelled = CompletableDeferred<Unit>()
-        everySuspend { databaseManager.associateDevice("tcp:selected", 99, "device", any()) } calls
-            {
+        databaseManager.onAssociateDevice = { address, nodeNum, deviceId, _ ->
+            if (address == "tcp:selected" && nodeNum == 99 && deviceId == "device") {
                 associationStarted.complete(Unit)
                 try {
                     awaitCancellation()
@@ -364,14 +349,15 @@ class RadioControllerImplTest {
                     throw cancellation
                 }
             }
+        }
         val sessionScope = CoroutineScope(backgroundScope.coroutineContext + Job(backgroundScope.coroutineContext.job))
 
         createController(
             scope = backgroundScope,
-            deviceAddress = selectedAddress,
-            connectionIdentity = identity,
-            sessionGeneration = MutableStateFlow(1L),
-            activeSession = activeSession,
+            deviceAddress = "tcp:selected",
+            connectionIdentity = ConnectionIdentity(1L, "tcp:selected", 99, "device"),
+            sessionGeneration = 1L,
+            activeSession = RadioSessionContext(1L, "tcp:selected"),
             sessionScope = sessionScope,
         )
         runCurrent()
@@ -410,7 +396,7 @@ class RadioControllerImplTest {
 
         controller.sendMessage(packet)
 
-        verifySuspend { packetHandler.sendData(packet) }
+        assertEquals(listOf(packet), packetHandler.sentPackets)
         assertEquals(
             listOf(FakeMeshDataHandler.RememberedPacket(packet, 456, updateNotification = false, session = null)),
             dataHandler.rememberedPackets,
@@ -422,7 +408,7 @@ class RadioControllerImplTest {
         val controller = createController(scope = backgroundScope, myNodeNum = 456)
         val packet = DataPacket(to = NodeAddress.ID_BROADCAST, channel = 1, text = "ping")
         val rejection = RadioRequestRejectedException("Data packet")
-        everySuspend { packetHandler.sendData(packet) } throws rejection
+        packetHandler.sendDataFailure = rejection
 
         val failure = assertFailsWith<RadioRequestRejectedException> { controller.sendMessage(packet) }
 
@@ -432,8 +418,7 @@ class RadioControllerImplTest {
 
     @Test
     fun localChannelDoesNotPersistWithoutARadioSession() = runTest {
-        val controller =
-            editController(backgroundScope, recordingAdmin(), myNodeNum = 456, activeSession = MutableStateFlow(null))
+        val controller = editController(backgroundScope, recordingAdmin(), myNodeNum = 456, activeSession = null)
         val channel =
             Channel.Builder()
                 .also { wb ->
@@ -445,17 +430,17 @@ class RadioControllerImplTest {
 
         assertFailsWith<RadioRequestRejectedException> { controller.setLocalChannel(channel) }
 
-        verifySuspend(exactly(0)) { radioConfigRepository.updateChannelSettings(any()) }
+        assertTrue(radioConfigRepository.channelSettingsUpdates.isEmpty())
     }
 
     @Test
     fun fixedPositionWithoutASessionIsRejectedBeforeTheLocalUpdate() = runTest {
-        val controller = editController(backgroundScope, recordingAdmin(), activeSession = MutableStateFlow(null))
+        val controller = editController(backgroundScope, recordingAdmin(), activeSession = null)
         val position = Position(latitude = 1.0, longitude = 2.0, altitude = 3)
 
         assertFailsWith<RadioRequestRejectedException> { controller.setFixedPosition(123, position) }
 
-        verify(exactly(0)) { nodeManager.handleReceivedPosition(any(), any(), any(), any(), any()) }
+        assertTrue(nodeManager.receivedPositions.isEmpty())
     }
 
     @Test
@@ -466,7 +451,7 @@ class RadioControllerImplTest {
         controller.setFixedPosition(1234, Position(latitude = 1.0, longitude = 2.0, altitude = 3))
 
         assertEquals(listOf("fixed_position:10000000"), admin.commands)
-        verify(exactly(1)) { nodeManager.handleReceivedPosition(1234, 1234, any(), any(), any()) }
+        assertEquals(1, nodeManager.receivedPositions.count { it.fromNum == 1234 && it.myNodeNum == 1234 })
     }
 
     @Test
@@ -478,7 +463,7 @@ class RadioControllerImplTest {
 
         assertEquals(listOf("remove_fixed_position"), admin.commands)
         assertEquals(listOf(NodeId(99)), admin.targets)
-        verify(exactly(0)) { nodeManager.handleReceivedPosition(any(), any(), any(), any(), any()) }
+        assertTrue(nodeManager.receivedPositions.isEmpty())
     }
 
     @Test
@@ -508,7 +493,7 @@ class RadioControllerImplTest {
                 }
                 .build()
         val node = Node(num = nodeNum, user = user, manuallyVerified = true)
-        every { nodeRepository.getNode(NodeAddress.numToDefaultId(nodeNum)) } returns node
+        nodeRepository.setNodes(listOf(node))
 
         assertTrue(controller.sendSharedContact(nodeNum))
         assertEquals(listOf("contact:321:true"), admin.commands)
@@ -552,7 +537,7 @@ class RadioControllerImplTest {
 
     @Test
     fun adminCallsWithoutASessionAreUnreachable() = runTest {
-        val controller = editController(backgroundScope, recordingAdmin(), activeSession = MutableStateFlow(null))
+        val controller = editController(backgroundScope, recordingAdmin(), activeSession = null)
 
         assertEquals(AdminResult.NodeUnreachable, controller.getOwner(destNum = 101))
         assertEquals(AdminResult.NodeUnreachable, controller.reboot(destNum = 101))
@@ -564,23 +549,24 @@ class RadioControllerImplTest {
 
         controller.stopProvideLocation()
 
-        verify { locationManager.stop() }
+        assertTrue(locationManager.stopCount > 0)
     }
 
     @Test
     fun setDeviceAddressSwitchesDatabaseAndTransport() = runTest {
         val controller = createController(scope = backgroundScope)
-        every { meshPrefs.deviceAddress } returns MutableStateFlow("old:addr")
+        meshPrefs.deviceAddress.value = "old:addr"
         val callOrder = mutableListOf<String>()
-        everySuspend { radioInterfaceService.disconnect() } calls { callOrder += "disconnect" }
-        every { nodeManager.setAllowNodeDbWrites(false) } calls { callOrder += "writes-off" }
-        every { meshPrefs.setDeviceAddress("tcp:192.168.1.1") } calls { callOrder += "prefs" }
-        everySuspend { databaseManager.switchActiveDatabase("tcp:192.168.1.1") } calls { callOrder += "database" }
-        every { radioInterfaceService.setDeviceAddress("tcp:192.168.1.1") } calls
-            {
-                callOrder += "transport"
-                true
-            }
+        radioInterfaceService.onDisconnect = { callOrder += "disconnect" }
+        nodeManager.onSetAllowNodeDbWrites = { allowed -> if (!allowed) callOrder += "writes-off" }
+        meshPrefs.onSetDeviceAddress = { address -> if (address == "tcp:192.168.1.1") callOrder += "prefs" }
+        databaseManager.onSwitchActiveDatabase = { address ->
+            if (address == "tcp:192.168.1.1") callOrder += "database"
+        }
+        radioInterfaceService.setDeviceAddressResult = { address ->
+            if (address == "tcp:192.168.1.1") callOrder += "transport"
+            address == "tcp:192.168.1.1"
+        }
 
         controller.setDeviceAddress("tcp:192.168.1.1")
         advanceUntilIdle()
@@ -590,37 +576,29 @@ class RadioControllerImplTest {
 
     @Test
     fun setDeviceAddressRestoresPreviousSelectionWhenTransportRejectsNewAddress() = runTest {
-        val selectedAddress = MutableStateFlow<String?>("old:addr")
-        val controller = createController(scope = backgroundScope, deviceAddress = selectedAddress)
-        everySuspend { databaseManager.switchActiveDatabase("tcp:192.168.1.1") } returns Unit
-        everySuspend { databaseManager.switchActiveDatabase("old:addr") } returns Unit
-        every { meshPrefs.setDeviceAddress("tcp:192.168.1.1") } calls { selectedAddress.value = "tcp:192.168.1.1" }
-        every { meshPrefs.setDeviceAddress("old:addr") } calls { selectedAddress.value = "old:addr" }
-        every { radioInterfaceService.setDeviceAddress("tcp:192.168.1.1") } returns false
-        every { radioInterfaceService.setDeviceAddress("old:addr") } returns true
+        val selectedAddress = meshPrefs.deviceAddress
+        val controller = createController(scope = backgroundScope, deviceAddress = "old:addr")
+        radioInterfaceService.setDeviceAddressResult = { it == "old:addr" }
 
         assertFailsWith<IllegalStateException> { controller.setDeviceAddress("tcp:192.168.1.1") }
 
-        verifySuspend { radioInterfaceService.disconnect() }
-        verifySuspend { databaseManager.switchActiveDatabase("tcp:192.168.1.1") }
-        verifySuspend { databaseManager.switchActiveDatabase("old:addr") }
-        verify { meshPrefs.setDeviceAddress("tcp:192.168.1.1") }
-        verify { meshPrefs.setDeviceAddress("old:addr") }
-        verify { radioInterfaceService.setDeviceAddress("old:addr") }
+        assertTrue(radioInterfaceService.disconnectCount > 0)
+        assertTrue("tcp:192.168.1.1" in databaseManager.switchedAddresses)
+        assertTrue("old:addr" in databaseManager.switchedAddresses)
+        assertTrue("tcp:192.168.1.1" in meshPrefs.deviceAddressWrites)
+        assertTrue("old:addr" in meshPrefs.deviceAddressWrites)
+        assertTrue("old:addr" in radioInterfaceService.deviceAddressRequests)
         assertEquals("old:addr", selectedAddress.value)
     }
 
     @Test
     fun setDeviceAddressFailsClosedWhenDatabaseRollbackFails() = runTest {
-        val selectedAddress = MutableStateFlow<String?>("old:addr")
-        val controller = createController(scope = backgroundScope, deviceAddress = selectedAddress)
-        everySuspend { databaseManager.switchActiveDatabase("tcp:new") } returns Unit
-        everySuspend { databaseManager.switchActiveDatabase("old:addr") } throws
-            IllegalStateException("database rollback failed")
-        every { meshPrefs.setDeviceAddress("tcp:new") } calls { selectedAddress.value = "tcp:new" }
-        every { meshPrefs.setDeviceAddress(null) } calls { selectedAddress.value = null }
-        every { radioInterfaceService.setDeviceAddress("tcp:new") } returns false
-        every { radioInterfaceService.setDeviceAddress(null) } returns true
+        val selectedAddress = meshPrefs.deviceAddress
+        val controller = createController(scope = backgroundScope, deviceAddress = "old:addr")
+        databaseManager.onSwitchActiveDatabase = { address ->
+            if (address == "old:addr") throw IllegalStateException("database rollback failed")
+        }
+        radioInterfaceService.setDeviceAddressResult = { it == null }
 
         val failure = assertFailsWith<IllegalStateException> { controller.setDeviceAddress("tcp:new") }
 
@@ -629,126 +607,110 @@ class RadioControllerImplTest {
             "the database rollback failure must be surfaced on the original switch failure",
         )
         assertNull(selectedAddress.value, "fail-closed rollback must clear the persisted selection")
-        verify(atLeast(2)) { nodeManager.setAllowNodeDbWrites(false) }
-        verify { radioInterfaceService.setDeviceAddress(null) }
-        verify(exactly(0)) { radioInterfaceService.setDeviceAddress("old:addr") }
-        verify(exactly(0)) { meshPrefs.setDeviceAddress("old:addr") }
+        assertTrue(nodeManager.allowNodeDbWritesCalls.count { !it } >= 2)
+        assertTrue(null in radioInterfaceService.deviceAddressRequests)
+        assertFalse("old:addr" in radioInterfaceService.deviceAddressRequests)
+        assertFalse("old:addr" in meshPrefs.deviceAddressWrites)
     }
 
     @Test
     fun setDeviceAddressUsesTransportSnapshotWhenPreferenceFlowLags() = runTest {
-        val selectedAddress = MutableStateFlow<String?>("old:preference")
-        val controller = createController(scope = backgroundScope, deviceAddress = selectedAddress)
-        every { radioInterfaceService.getDeviceAddress() } returns "tcp:first"
-        everySuspend { databaseManager.switchActiveDatabase("tcp:second") } returns Unit
-        everySuspend { databaseManager.switchActiveDatabase("tcp:first") } returns Unit
-        every { meshPrefs.setDeviceAddress("tcp:second") } calls { selectedAddress.value = "tcp:second" }
-        every { meshPrefs.setDeviceAddress("tcp:first") } calls { selectedAddress.value = "tcp:first" }
-        every { radioInterfaceService.setDeviceAddress("tcp:second") } returns false
-        every { radioInterfaceService.setDeviceAddress("tcp:first") } returns true
+        val selectedAddress = meshPrefs.deviceAddress
+        val controller = createController(scope = backgroundScope, deviceAddress = "old:preference")
+        selectTransportAddress("tcp:first")
+        radioInterfaceService.setDeviceAddressResult = { it == "tcp:first" }
 
         assertFailsWith<IllegalStateException> { controller.setDeviceAddress("tcp:second") }
 
-        verifySuspend { databaseManager.switchActiveDatabase("tcp:first") }
-        verify { meshPrefs.setDeviceAddress("tcp:first") }
-        verify { radioInterfaceService.setDeviceAddress("tcp:first") }
-        verifySuspend(exactly(0)) { databaseManager.switchActiveDatabase("old:preference") }
+        assertTrue("tcp:first" in databaseManager.switchedAddresses)
+        assertTrue("tcp:first" in meshPrefs.deviceAddressWrites)
+        assertTrue("tcp:first" in radioInterfaceService.deviceAddressRequests)
+        assertFalse("old:preference" in databaseManager.switchedAddresses)
         assertEquals("tcp:first", selectedAddress.value)
     }
 
     @Test
     fun setDeviceAddressRestoresPreviousSelectionWhenInitializationFails() = runTest {
-        val selectedAddress = MutableStateFlow<String?>("old:addr")
-        val controller = createController(scope = backgroundScope, deviceAddress = selectedAddress)
-        everySuspend { databaseManager.switchActiveDatabase("tcp:192.168.1.1") } returns Unit
-        everySuspend { databaseManager.switchActiveDatabase("old:addr") } returns Unit
-        every { nodeManager.setAllowNodeDbWrites(false) } calls
-            {
-                throw IllegalStateException("forced initialization failure")
-            }
-        every { meshPrefs.setDeviceAddress("old:addr") } calls { selectedAddress.value = "old:addr" }
-        every { radioInterfaceService.setDeviceAddress("old:addr") } returns true
+        val selectedAddress = meshPrefs.deviceAddress
+        val controller = createController(scope = backgroundScope, deviceAddress = "old:addr")
+        nodeManager.onSetAllowNodeDbWrites = { throw IllegalStateException("forced initialization failure") }
+        radioInterfaceService.setDeviceAddressResult = { it == "old:addr" }
 
         assertFailsWith<IllegalStateException> { controller.setDeviceAddress("tcp:192.168.1.1") }
 
-        verifySuspend { radioInterfaceService.disconnect() }
-        verifySuspend(exactly(0)) { databaseManager.switchActiveDatabase("tcp:192.168.1.1") }
-        verifySuspend { databaseManager.switchActiveDatabase("old:addr") }
-        verify(exactly(0)) { meshPrefs.setDeviceAddress("tcp:192.168.1.1") }
-        verify { meshPrefs.setDeviceAddress("old:addr") }
-        verify { radioInterfaceService.setDeviceAddress("old:addr") }
+        assertTrue(radioInterfaceService.disconnectCount > 0)
+        assertFalse("tcp:192.168.1.1" in databaseManager.switchedAddresses)
+        assertTrue("old:addr" in databaseManager.switchedAddresses)
+        assertFalse("tcp:192.168.1.1" in meshPrefs.deviceAddressWrites)
+        assertTrue("old:addr" in meshPrefs.deviceAddressWrites)
+        assertTrue("old:addr" in radioInterfaceService.deviceAddressRequests)
         assertEquals("old:addr", selectedAddress.value)
     }
 
     @Test
     fun concurrentDeviceSelectionsAreSerialized() = runTest {
-        val selectedAddress = MutableStateFlow<String?>("old:addr")
-        val controller = createController(scope = backgroundScope, deviceAddress = selectedAddress)
+        val selectedAddress = meshPrefs.deviceAddress
+        val controller = createController(scope = backgroundScope, deviceAddress = "old:addr")
         val firstSwitchStarted = CompletableDeferred<Unit>()
         val releaseFirstSwitch = CompletableDeferred<Unit>()
-        everySuspend { databaseManager.switchActiveDatabase("tcp:first") } calls
-            {
+        databaseManager.onSwitchActiveDatabase = { address ->
+            if (address == "tcp:first") {
                 firstSwitchStarted.complete(Unit)
                 releaseFirstSwitch.await()
             }
-        everySuspend { databaseManager.switchActiveDatabase("tcp:second") } returns Unit
-        every { meshPrefs.setDeviceAddress("tcp:first") } calls { selectedAddress.value = "tcp:first" }
-        every { meshPrefs.setDeviceAddress("tcp:second") } calls { selectedAddress.value = "tcp:second" }
-        every { radioInterfaceService.setDeviceAddress("tcp:first") } returns true
-        every { radioInterfaceService.setDeviceAddress("tcp:second") } returns true
+        }
+        radioInterfaceService.setDeviceAddressResult = { it == "tcp:first" || it == "tcp:second" }
 
         val first = launch { controller.setDeviceAddress("tcp:first") }
         firstSwitchStarted.await()
         val second = launch { controller.setDeviceAddress("tcp:second") }
         runCurrent()
 
-        verifySuspend(exactly(0)) { databaseManager.switchActiveDatabase("tcp:second") }
+        assertEquals(0, databaseManager.switchedAddresses.count { it == "tcp:second" })
 
         releaseFirstSwitch.complete(Unit)
         first.join()
         second.join()
 
-        verifySuspend(exactly(1)) { databaseManager.switchActiveDatabase("tcp:first") }
-        verifySuspend(exactly(1)) { databaseManager.switchActiveDatabase("tcp:second") }
+        assertEquals(1, databaseManager.switchedAddresses.count { it == "tcp:first" })
+        assertEquals(1, databaseManager.switchedAddresses.count { it == "tcp:second" })
         assertEquals("tcp:second", selectedAddress.value)
     }
 
     @Test
     fun setDeviceAddressSkipsSwitchWhenAddressUnchanged() = runTest {
         val controller = createController(scope = backgroundScope)
-        every { meshPrefs.deviceAddress } returns MutableStateFlow("tcp:192.168.1.1")
-        every { radioInterfaceService.getDeviceAddress() } returns "tcp:192.168.1.1"
-        every { radioInterfaceService.setDeviceAddress("tcp:192.168.1.1") } returns false
+        meshPrefs.deviceAddress.value = "tcp:192.168.1.1"
+        selectTransportAddress("tcp:192.168.1.1")
 
         controller.setDeviceAddress("tcp:192.168.1.1")
         advanceUntilIdle()
 
         // Database work is skipped, while both selectors are converged on the requested address.
-        verify { radioInterfaceService.setDeviceAddress("tcp:192.168.1.1") }
-        verifySuspend(exactly(0)) { radioInterfaceService.disconnect() }
-        verify(exactly(1)) { meshPrefs.setDeviceAddress("tcp:192.168.1.1") }
+        assertTrue("tcp:192.168.1.1" in radioInterfaceService.deviceAddressRequests)
+        assertEquals(0, radioInterfaceService.disconnectCount)
+        assertEquals(1, meshPrefs.deviceAddressWrites.count { it == "tcp:192.168.1.1" })
     }
 
     @Test
     fun setDeviceAddressDoesNotPersistOrReportSuccessWhenPreferenceMatchesButTransportRejects() = runTest {
-        val selectedAddress = MutableStateFlow<String?>("tcp:192.168.1.1")
+        val selectedAddress = meshPrefs.deviceAddress
         var successCallbacks = 0
         val controller =
             createController(
                 scope = backgroundScope,
-                deviceAddress = selectedAddress,
+                deviceAddress = "tcp:192.168.1.1",
                 onDeviceAddressChanged = { successCallbacks += 1 },
             )
         // The persisted selection matches, but the transport has no matching active selection and rejects the request.
-        every { radioInterfaceService.getDeviceAddress() } returns null
-        every { radioInterfaceService.setDeviceAddress("tcp:192.168.1.1") } returns false
+        selectTransportAddress(null)
 
         assertFailsWith<IllegalStateException> { controller.setDeviceAddress("tcp:192.168.1.1") }
 
         assertEquals("tcp:192.168.1.1", selectedAddress.value)
         assertEquals(0, successCallbacks)
-        verify(exactly(0)) { meshPrefs.setDeviceAddress("tcp:192.168.1.1") }
-        verifySuspend(exactly(0)) { databaseManager.switchActiveDatabase(any()) }
+        assertEquals(0, meshPrefs.deviceAddressWrites.count { it == "tcp:192.168.1.1" })
+        assertTrue(databaseManager.switchedAddresses.isEmpty())
     }
 
     @Test
@@ -763,25 +725,13 @@ class RadioControllerImplTest {
                 }
                 .build()
         val node = Node(num = 1234, user = user)
-        every { nodeManager.nodeDBbyNodeNum } returns mapOf(1234 to node)
-        every { nodeManager.getMyId() } returns "!abcd1234"
-        // Production PacketHandlerImpl.sendData stamps QUEUED on successful queue admission. DataPacket.status is
-        // nullable but defaults to UNKNOWN, so the default value does not exercise the controller's null fallback.
-        // Mirror the production stamp here so this assertion exercises the realistic happy-path contract; the explicit
-        // ERROR-stamping path is covered by sendReactionPersistsStatusStampedByPacketHandler.
-        everySuspend { packetHandler.sendData(any()) } calls
-            {
-                (it.args[0] as DataPacket).status = MessageStatus.QUEUED
-            }
-
-        val reactions = mutableListOf<Reaction>()
-        everySuspend { packetRepository.insertReaction(capture(reactions), any()) } returns Unit
+        nodeManager.setNodes(listOf(node))
 
         controller.sendReaction(emoji = "👍", replyId = 42, contactKey = "0!dest5678")
 
         // Reaction must be persisted (not fire-and-forget) with the queue-admission QUEUED status.
-        verifySuspend { packetHandler.sendData(any()) }
-        assertEquals(MessageStatus.QUEUED, reactions.single().status)
+        assertEquals(1, packetHandler.sentPackets.size)
+        assertEquals(MessageStatus.QUEUED, packetRepository.insertedReactions.single().first.status)
     }
 
     @Test
@@ -795,14 +745,9 @@ class RadioControllerImplTest {
                     wb.short_name = "T"
                 }
                 .build()
-        every { nodeManager.nodeDBbyNodeNum } returns mapOf(1234 to Node(num = 1234, user = user))
-        every { nodeManager.getMyId() } returns "!abcd1234"
+        nodeManager.setNodes(listOf(Node(num = 1234, user = user)))
         val rejection = RadioRequestRejectedException("Reaction")
-        everySuspend { packetHandler.sendData(any()) } calls
-            {
-                (it.args[0] as DataPacket).status = MessageStatus.ERROR
-                throw rejection
-            }
+        packetHandler.sendDataFailure = rejection
 
         val failure =
             assertFailsWith<RadioRequestRejectedException> {
@@ -810,7 +755,7 @@ class RadioControllerImplTest {
             }
 
         assertSame(rejection, failure)
-        verifySuspend(exactly(0)) { packetRepository.insertReaction(any(), any()) }
+        assertTrue(packetRepository.insertedReactions.isEmpty())
     }
 
     @Test
@@ -824,15 +769,12 @@ class RadioControllerImplTest {
                     wb.short_name = "T"
                 }
                 .build()
-        every { nodeManager.nodeDBbyNodeNum } returns mapOf(1234 to Node(num = 1234, user = user))
-        every { nodeManager.getMyId() } returns "!abcd1234"
-        everySuspend { packetHandler.sendData(any()) } calls { (it.args[0] as DataPacket).status = null }
-        val reactions = mutableListOf<Reaction>()
-        everySuspend { packetRepository.insertReaction(capture(reactions), any()) } returns Unit
+        nodeManager.setNodes(listOf(Node(num = 1234, user = user)))
+        packetHandler.onSendData = { it.status = null }
 
         controller.sendReaction(emoji = "👍", replyId = 42, contactKey = "0!dest5678")
 
-        assertEquals(MessageStatus.QUEUED, reactions.single().status)
+        assertEquals(MessageStatus.QUEUED, packetRepository.insertedReactions.single().first.status)
     }
 
     @Test
@@ -840,23 +782,23 @@ class RadioControllerImplTest {
         val admin = recordingAdmin()
         val controller = editController(backgroundScope, admin)
         val node = Node(num = 99, user = User.Builder().also { wb -> wb.id = "!node99" }.build(), isFavorite = false)
-        every { nodeManager.nodeDBbyNodeNum } returns mapOf(99 to node)
+        nodeManager.setNodes(listOf(node))
 
         controller.setFavorite(99, favorite = true)
 
         assertEquals(listOf("favorite:99:true"), admin.commands)
-        verify { nodeManager.updateNode(any(), any(), any()) }
+        assertTrue(nodeManager.nodeUpdates.isNotEmpty())
     }
 
     @Test
     fun unfavoritingClearsTheNodesLowBatteryWarning() = runTest {
         val controller = editController(backgroundScope, recordingAdmin())
         val node = Node(num = 99, user = User.Builder().also { wb -> wb.id = "!node99" }.build(), isFavorite = true)
-        every { nodeManager.nodeDBbyNodeNum } returns mapOf(99 to node)
+        nodeManager.setNodes(listOf(node))
 
         controller.setFavorite(99, favorite = false)
 
-        verify { serviceNotifications.cancelLowBatteryNotification(99) }
+        assertTrue(99 in serviceNotifications.lowBatteryCancelled)
     }
 
     @Test
@@ -864,12 +806,12 @@ class RadioControllerImplTest {
         val admin = recordingAdmin()
         val controller = editController(backgroundScope, admin)
         val node = Node(num = 99, user = User.Builder().also { wb -> wb.id = "!node99" }.build(), isFavorite = true)
-        every { nodeManager.nodeDBbyNodeNum } returns mapOf(99 to node)
+        nodeManager.setNodes(listOf(node))
 
         controller.setFavorite(99, favorite = true)
 
         assertTrue(admin.commands.isEmpty())
-        verify(exactly(0)) { nodeManager.updateNode(any(), any(), any()) }
+        assertTrue(nodeManager.nodeUpdates.isEmpty())
     }
 
     @Test
@@ -877,14 +819,14 @@ class RadioControllerImplTest {
         val admin = recordingAdmin()
         val controller = editController(backgroundScope, admin)
         val node = Node(num = 99, user = User.Builder().also { wb -> wb.id = "!node99" }.build(), isIgnored = false)
-        every { nodeManager.nodeDBbyNodeNum } returns mapOf(99 to node)
+        nodeManager.setNodes(listOf(node))
 
         controller.setIgnored(99, ignored = true)
         runCurrent()
 
         assertEquals(listOf("ignored:99:true"), admin.commands)
-        verify { nodeManager.updateNode(any(), any(), any()) }
-        verifySuspend { packetRepository.updateFilteredBySender("!node99", true) }
+        assertTrue(nodeManager.nodeUpdates.isNotEmpty())
+        assertTrue(("!node99" to true) in packetRepository.filteredBySenderUpdates)
     }
 
     @Test
@@ -892,23 +834,23 @@ class RadioControllerImplTest {
         val admin = recordingAdmin()
         val controller = editController(backgroundScope, admin)
         val node = Node(num = 99, user = User.Builder().also { wb -> wb.id = "!node99" }.build(), isMuted = false)
-        every { nodeManager.nodeDBbyNodeNum } returns mapOf(99 to node)
+        nodeManager.setNodes(listOf(node))
 
         controller.toggleMuted(99)
 
         assertEquals(listOf("muted:99"), admin.commands)
-        verify { nodeManager.updateNode(any(), any(), any()) }
+        assertTrue(nodeManager.nodeUpdates.isNotEmpty())
     }
 
     @Test
     fun nodeCommandsWithoutASessionAreRejectedBeforeTheLocalUpdate() = runTest {
-        val controller = editController(backgroundScope, recordingAdmin(), activeSession = MutableStateFlow(null))
+        val controller = editController(backgroundScope, recordingAdmin(), activeSession = null)
         val node = Node(num = 99, user = User.Builder().also { wb -> wb.id = "!node99" }.build(), isFavorite = false)
-        every { nodeManager.nodeDBbyNodeNum } returns mapOf(99 to node)
+        nodeManager.setNodes(listOf(node))
 
         assertFailsWith<RadioRequestRejectedException> { controller.setFavorite(99, favorite = true) }
 
-        verify(exactly(0)) { nodeManager.updateNode(any(), any(), any()) }
+        assertTrue(nodeManager.nodeUpdates.isEmpty())
     }
 
     @Test
@@ -931,9 +873,9 @@ class RadioControllerImplTest {
         controller.removeByNodenum(nodeNum = 55)
         advanceUntilIdle()
 
-        verifySuspend { nodeManager.removeByNodenum(55) }
+        assertTrue(55 in nodeManager.removedNodeNums)
         assertEquals(listOf("remove:55"), admin.commands)
-        verify(exactly(0)) { nodeManager.cancelPendingRemoval(any()) }
+        assertTrue(nodeManager.cancelledRemovals.isEmpty())
     }
 
     // Regression: a removal the radio refused left the node suppressed for the rest of the session.
@@ -945,7 +887,7 @@ class RadioControllerImplTest {
         controller.removeByNodenum(nodeNum = 55)
         advanceUntilIdle()
 
-        verify { nodeManager.cancelPendingRemoval(55) }
+        assertTrue(55 in nodeManager.cancelledRemovals)
     }
 
     // Regression: a commit the SDK rethrew escaped as MeshtasticException instead of the transaction failure.
@@ -960,22 +902,21 @@ class RadioControllerImplTest {
     @Test
     fun removeByNodenumRetainsLocalRemovalWithoutASession() = runTest {
         val admin = recordingAdmin()
-        val controller = editController(backgroundScope, admin, activeSession = MutableStateFlow(null))
+        val controller = editController(backgroundScope, admin, activeSession = null)
 
         controller.removeByNodenum(nodeNum = 55)
 
-        verifySuspend { nodeManager.removeByNodenum(55) }
+        assertTrue(55 in nodeManager.removedNodeNums)
         assertTrue(admin.commands.isEmpty())
     }
 
     @Test
     fun sendInputEventSendsTheSdkCommandAndIsDroppedWithoutASession() = runTest {
-        val activeSession = MutableStateFlow<RadioSessionContext?>(EDIT_SESSION)
         val admin = recordingAdmin()
-        val controller = editController(backgroundScope, admin, activeSession = activeSession)
+        val controller = editController(backgroundScope, admin)
 
         controller.sendInputEvent(eventCode = 7)
-        activeSession.value = null
+        radioInterfaceService.setActiveSession(null)
         controller.sendInputEvent(eventCode = 8)
 
         assertEquals(listOf("input:7"), admin.commands)
@@ -988,7 +929,7 @@ class RadioControllerImplTest {
 
         controller.removeByNodenum(nodeNum = 55)
 
-        verifySuspend { nodeManager.removeByNodenum(55) }
+        assertTrue(55 in nodeManager.removedNodeNums)
         assertTrue(admin.commands.isEmpty())
     }
 
@@ -1039,7 +980,7 @@ class RadioControllerImplTest {
     }
 
     /** SDK admin double: records transaction writes and, like the SDK, commits even when the block throws. */
-    private class RecordingSdkAdmin(private val delegate: AdminApi) : AdminApi by delegate {
+    private class RecordingSdkAdmin : FakeAdminApi() {
         val writes = mutableListOf<String>()
         val targets = mutableListOf<NodeId>()
         var transactions = 0
@@ -1193,14 +1134,14 @@ class RadioControllerImplTest {
         scope: CoroutineScope,
         admin: RecordingSdkAdmin,
         myNodeNum: Int? = 1234,
-        activeSession: MutableStateFlow<RadioSessionContext?> = MutableStateFlow(EDIT_SESSION),
+        activeSession: RadioSessionContext? = EDIT_SESSION,
     ): RadioControllerImpl {
         val controller = createController(scope = scope, myNodeNum = myNodeNum, activeSession = activeSession)
-        every { radioInterfaceService.adminForSession(any()) } returns admin
+        radioInterfaceService.adminApi = admin
         return controller
     }
 
-    private fun recordingAdmin() = RecordingSdkAdmin(mock(MockMode.autofill))
+    private fun recordingAdmin() = RecordingSdkAdmin()
 
     private fun TestScope.hamClient(lora: Config.LoRaConfig? = null): Pair<FakeRadioTransport, RadioClient> {
         val frames =
@@ -1292,7 +1233,7 @@ class RadioControllerImplTest {
         assertEquals(1, admin.commits)
         assertTrue(admin.targets.isEmpty())
         // The batch operation owns the complete slot set and reconciles it after the transaction.
-        verifySuspend(exactly(0)) { radioConfigRepository.updateChannelSettings(any()) }
+        assertTrue(radioConfigRepository.channelSettingsUpdates.isEmpty())
     }
 
     @Test
@@ -1301,7 +1242,7 @@ class RadioControllerImplTest {
         val controller = editController(backgroundScope, admin)
         val fixedPosition = Position(latitude = 47.6, longitude = -122.3, altitude = 42)
         admin.beforeCommit = {
-            verify(exactly(0)) { nodeManager.handleReceivedPosition(any(), any(), any(), any(), any()) }
+            assertTrue(nodeManager.receivedPositions.isEmpty())
         }
 
         controller.editLocalSettings {
@@ -1313,12 +1254,12 @@ class RadioControllerImplTest {
         advanceUntilIdle()
 
         assertEquals(1, admin.commits)
-        verify(exactly(1)) { nodeManager.handleReceivedPosition(1234, 1234, any(), any(), any()) }
+        assertEquals(1, nodeManager.receivedPositions.count { it.fromNum == 1234 && it.myNodeNum == 1234 })
         // The SDK reports the committed local config, module config and owner as session events.
-        verify(exactly(0)) { nodeManager.handleReceivedUser(any(), any(), any(), any(), any()) }
-        verifySuspend(exactly(0)) { nodeManager.updateNodeStatusAndPersist(any(), any()) }
-        verifySuspend(exactly(0)) { radioConfigRepository.setLocalConfig(any()) }
-        verifySuspend(exactly(0)) { radioConfigRepository.setLocalModuleConfig(any()) }
+        assertTrue(nodeManager.receivedUsers.isEmpty())
+        assertTrue(nodeManager.nodeStatusUpdates.isEmpty())
+        assertNull(radioConfigRepository.lastSetLocalConfig)
+        assertNull(radioConfigRepository.lastSetModuleConfig)
     }
 
     @Test
@@ -1333,8 +1274,8 @@ class RadioControllerImplTest {
         }
         advanceUntilIdle()
 
-        verify(exactly(1)) { nodeManager.handleReceivedUser(99, committedOwner, any(), any(), any()) }
-        verify(exactly(1)) { nodeManager.handleReceivedPosition(99, 1234, any(), any(), any()) }
+        assertEquals(1, nodeManager.receivedUsers.count { it.fromNum == 99 && it.user == committedOwner })
+        assertEquals(1, nodeManager.receivedPositions.count { it.fromNum == 99 && it.myNodeNum == 1234 })
     }
 
     @Test
@@ -1348,7 +1289,7 @@ class RadioControllerImplTest {
         advanceUntilIdle()
 
         assertEquals(listOf("remove_fixed_position"), admin.writes)
-        verify(exactly(0)) { nodeManager.handleReceivedPosition(any(), any(), any(), any(), any()) }
+        assertTrue(nodeManager.receivedPositions.isEmpty())
     }
 
     @Test
@@ -1364,14 +1305,13 @@ class RadioControllerImplTest {
 
         assertTrue(admin.writes.isEmpty())
         assertEquals(1, admin.commits)
-        verify(exactly(0)) { nodeManager.handleReceivedPosition(any(), any(), any(), any(), any()) }
+        assertTrue(nodeManager.receivedPositions.isEmpty())
     }
 
     @Test
     fun editSettingsContinuesProjectionsAfterOneFails() = runTest {
         val controller = editController(backgroundScope, recordingAdmin())
-        every { nodeManager.handleReceivedUser(any(), any(), any(), any(), any()) } throws
-            IllegalStateException("projection failed")
+        nodeManager.onHandleReceivedUser = { throw IllegalStateException("projection failed") }
 
         controller.editSettings(destNum = 99) {
             setOwner(committedOwner)
@@ -1379,7 +1319,7 @@ class RadioControllerImplTest {
         }
         advanceUntilIdle()
 
-        verify(exactly(1)) { nodeManager.handleReceivedPosition(99, 1234, any(), any(), any()) }
+        assertEquals(1, nodeManager.receivedPositions.count { it.fromNum == 99 && it.myNodeNum == 1234 })
     }
 
     @Test
@@ -1397,11 +1337,11 @@ class RadioControllerImplTest {
         }
         advanceUntilIdle()
 
-        verify(exactly(0)) { nodeManager.handleReceivedUser(any(), any(), any(), any(), any()) }
-        verifySuspend(exactly(0)) { nodeManager.updateNodeStatusAndPersist(any(), any()) }
-        verify(exactly(0)) { nodeManager.handleReceivedPosition(any(), any(), any(), any(), any()) }
-        verifySuspend(exactly(0)) { radioConfigRepository.setLocalConfig(any()) }
-        verifySuspend(exactly(0)) { radioConfigRepository.setLocalModuleConfig(any()) }
+        assertTrue(nodeManager.receivedUsers.isEmpty())
+        assertTrue(nodeManager.nodeStatusUpdates.isEmpty())
+        assertTrue(nodeManager.receivedPositions.isEmpty())
+        assertNull(radioConfigRepository.lastSetLocalConfig)
+        assertNull(radioConfigRepository.lastSetModuleConfig)
     }
 
     @Test
@@ -1422,8 +1362,8 @@ class RadioControllerImplTest {
 
         assertSame(blockFailure, failure)
         assertEquals(1, admin.commits)
-        verify(exactly(0)) { nodeManager.handleReceivedUser(any(), any(), any(), any(), any()) }
-        verifySuspend(exactly(0)) { radioConfigRepository.setLocalConfig(any()) }
+        assertTrue(nodeManager.receivedUsers.isEmpty())
+        assertNull(radioConfigRepository.lastSetLocalConfig)
     }
 
     @Test
@@ -1438,28 +1378,27 @@ class RadioControllerImplTest {
         advanceUntilIdle()
 
         assertEquals(listOf(NodeId(99)), admin.targets)
-        verify(exactly(1)) { nodeManager.handleReceivedUser(99, committedOwner, any(), any(), any()) }
-        verifySuspend(exactly(0)) { radioConfigRepository.setLocalConfig(any()) }
+        assertEquals(1, nodeManager.receivedUsers.count { it.fromNum == 99 && it.user == committedOwner })
+        assertNull(radioConfigRepository.lastSetLocalConfig)
     }
 
     @Test
     fun editSettingsSkipsProjectionsWhenTheSessionEndsDuringTheCommit() = runTest {
         val admin = recordingAdmin()
-        val activeSession = MutableStateFlow<RadioSessionContext?>(EDIT_SESSION)
-        val controller = editController(backgroundScope, admin, activeSession = activeSession)
-        admin.beforeCommit = { activeSession.value = null }
+        val controller = editController(backgroundScope, admin)
+        admin.beforeCommit = { radioInterfaceService.setActiveSession(null) }
 
         controller.editLocalSettings { setFixedPosition(Position(latitude = 47.6, longitude = -122.3, altitude = 42)) }
         advanceUntilIdle()
 
         assertEquals(1, admin.commits)
-        verify(exactly(0)) { nodeManager.handleReceivedPosition(any(), any(), any(), any(), any()) }
+        assertTrue(nodeManager.receivedPositions.isEmpty())
     }
 
     @Test
     fun editSettingsFailsWithoutAnActiveSession() = runTest {
         val admin = recordingAdmin()
-        val controller = editController(backgroundScope, admin, activeSession = MutableStateFlow(null))
+        val controller = editController(backgroundScope, admin, activeSession = null)
 
         assertFailsWith<EditSettingsTransactionException> { controller.editLocalSettings { setConfig(deviceConfig) } }
 
@@ -1496,7 +1435,7 @@ class RadioControllerImplTest {
 
         assertTrue(job.isCancelled)
         assertEquals(1, admin.commits)
-        verify(exactly(0)) { nodeManager.handleReceivedUser(any(), any(), any(), any(), any()) }
+        assertTrue(nodeManager.receivedUsers.isEmpty())
     }
 
     @Test
@@ -1523,7 +1462,7 @@ class RadioControllerImplTest {
 
         // The verification state encoded by the sharer is honored as-is, not forced to true.
         assertEquals(listOf("contact:42:false"), admin.commands)
-        verify { nodeManager.handleReceivedUser(42, any(), any(), false) }
+        assertTrue(nodeManager.receivedUsers.any { it.fromNum == 42 && !it.manuallyVerified && it.session == null })
     }
 
     @Test
@@ -1550,7 +1489,7 @@ class RadioControllerImplTest {
         controller.importContact(contact)
 
         assertEquals(listOf("contact:42:true"), admin.commands)
-        verify { nodeManager.handleReceivedUser(42, any(), any(), true) }
+        assertTrue(nodeManager.receivedUsers.any { it.fromNum == 42 && it.manuallyVerified && it.session == null })
     }
 
     private fun hamParams(longName: String? = null) = HamParameters.Builder()
@@ -1568,7 +1507,7 @@ class RadioControllerImplTest {
         val admin = recordingAdmin()
         val controller = editController(backgroundScope, admin, myNodeNum = myNodeNum)
         val (transport, client) = hamClient(lora = lora)
-        every { radioInterfaceService.clientForSession(any()) } returns client
+        radioInterfaceService.client = client
         return Triple(controller, transport, client)
     }
 
@@ -1595,7 +1534,7 @@ class RadioControllerImplTest {
                     wb.short_name = "OLD"
                 }
                 .build()
-        every { nodeManager.nodeDBbyNodeNum } returns mapOf(123 to Node(num = 123, user = existingUser))
+        nodeManager.setNodes(listOf(Node(num = 123, user = existingUser)))
 
         setHamAcked(controller, transport, 123, hamParams(longName = "Attic Heltec"))
 
@@ -1607,21 +1546,20 @@ class RadioControllerImplTest {
         assertEquals(915.5f, ham.frequency)
         // The optimistic name has to match what firmware composes, or the node reads as renamed until its NodeInfo
         // lands and silently corrects it.
-        verify {
-            nodeManager.handleReceivedUser(
-                123,
-                existingUser
-                    .newBuilder()
-                    .also { wb ->
-                        wb.long_name = "KK7ABC//Attic Heltec"
-                        wb.short_name = "KK7A"
-                        wb.is_licensed = true
-                    }
-                    .build(),
-                0,
-                false,
-            )
-        }
+        val projected =
+            existingUser
+                .newBuilder()
+                .also { wb ->
+                    wb.long_name = "KK7ABC//Attic Heltec"
+                    wb.short_name = "KK7A"
+                    wb.is_licensed = true
+                }
+                .build()
+        assertTrue(
+            nodeManager.receivedUsers.any {
+                it.fromNum == 123 && it.user == projected && it.channel == 0 && !it.manuallyVerified
+            },
+        )
     }
 
     @Test
@@ -1637,26 +1575,25 @@ class RadioControllerImplTest {
                     wb.short_name = "OLD"
                 }
                 .build()
-        every { nodeManager.nodeDBbyNodeNum } returns mapOf(123 to Node(num = 123, user = existingUser))
+        nodeManager.setNodes(listOf(Node(num = 123, user = existingUser)))
 
         setHamAcked(controller, transport, 123, hamParams())
 
         // long_name is optional: firmware leaves the bare call sign rather than a dangling "//".
-        verify {
-            nodeManager.handleReceivedUser(
-                123,
-                existingUser
-                    .newBuilder()
-                    .also { wb ->
-                        wb.long_name = "KK7ABC"
-                        wb.short_name = "KK7A"
-                        wb.is_licensed = true
-                    }
-                    .build(),
-                0,
-                false,
-            )
-        }
+        val projected =
+            existingUser
+                .newBuilder()
+                .also { wb ->
+                    wb.long_name = "KK7ABC"
+                    wb.short_name = "KK7A"
+                    wb.is_licensed = true
+                }
+                .build()
+        assertTrue(
+            nodeManager.receivedUsers.any {
+                it.fromNum == 123 && it.user == projected && it.channel == 0 && !it.manuallyVerified
+            },
+        )
     }
 
     // Regression: with no LoRa config in the SDK, zeros were sent and firmware applied them verbatim (AdminModule.cpp).
@@ -1665,13 +1602,13 @@ class RadioControllerImplTest {
         val (controller, transport, client) = connectedHam(lora = null)
         client.connect()
         runCurrent()
-        every { nodeManager.nodeDBbyNodeNum } returns emptyMap()
+        nodeManager.setNodes(emptyList())
 
         val result = controller.setHamMode(123, hamParams())
 
         assertEquals(AdminResult.Failed(Routing.Error.BAD_REQUEST), result)
         assertTrue(transport.outboundPackets().none { hamAdminOf(it)?.set_ham_mode != null })
-        verify(exactly(0)) { nodeManager.handleReceivedUser(any(), any(), any(), any(), any()) }
+        assertTrue(nodeManager.receivedUsers.isEmpty())
     }
 
     // Regression: a ham send to a node absent from the node DB must still seed a user from the proto defaults.
@@ -1680,24 +1617,23 @@ class RadioControllerImplTest {
         val (controller, transport, client) = connectedHam(Config.LoRaConfig.Builder().build())
         client.connect()
         runCurrent()
-        every { nodeManager.nodeDBbyNodeNum } returns emptyMap()
+        nodeManager.setNodes(emptyList())
 
         setHamAcked(controller, transport, 123, hamParams())
 
-        verify {
-            nodeManager.handleReceivedUser(
-                123,
-                User.Builder()
-                    .also { wb ->
-                        wb.long_name = "KK7ABC"
-                        wb.short_name = "KK7A"
-                        wb.is_licensed = true
-                    }
-                    .build(),
-                0,
-                false,
-            )
-        }
+        val projected =
+            User.Builder()
+                .also { wb ->
+                    wb.long_name = "KK7ABC"
+                    wb.short_name = "KK7A"
+                    wb.is_licensed = true
+                }
+                .build()
+        assertTrue(
+            nodeManager.receivedUsers.any {
+                it.fromNum == 123 && it.user == projected && it.channel == 0 && !it.manuallyVerified
+            },
+        )
     }
 
     // Regression: dropping the local-only guard sends ham mode to a remote node.
@@ -1719,20 +1655,19 @@ class RadioControllerImplTest {
         runCurrent()
 
         assertTrue(transport.outboundPackets().none { hamAdminOf(it)?.set_ham_mode != null })
-        verify(exactly(0)) { nodeManager.handleReceivedUser(any(), any(), any(), any()) }
+        assertTrue(nodeManager.receivedUsers.isEmpty())
     }
 
     // Regression: a null client treated as success would show the user as licensed on a radio that was never told.
     @Test
     fun setHamModeWithoutASessionIsUnreachableAndProjectsNothing() = runTest {
-        every { nodeManager.nodeDBbyNodeNum } returns emptyMap()
-        val controller =
-            editController(backgroundScope, recordingAdmin(), myNodeNum = 123, activeSession = MutableStateFlow(null))
+        nodeManager.setNodes(emptyList())
+        val controller = editController(backgroundScope, recordingAdmin(), myNodeNum = 123, activeSession = null)
 
         val result = controller.setHamMode(123, hamParams())
 
         assertEquals(AdminResult.NodeUnreachable, result)
-        verify(exactly(0)) { nodeManager.handleReceivedUser(any(), any(), any(), any(), any()) }
+        assertTrue(nodeManager.receivedUsers.isEmpty())
     }
 
     @Test
@@ -1765,7 +1700,7 @@ class RadioControllerImplTest {
                     wb.short_name = "HO"
                 }
                 .build()
-        every { nodeRepository.getNode(NodeAddress.numToDefaultId(nodeNum)) } returns Node(num = nodeNum, user = user)
+        nodeRepository.setNodes(listOf(Node(num = nodeNum, user = user)))
 
         val result = controller.sendSharedContact(nodeNum)
 
@@ -1794,6 +1729,6 @@ class RadioControllerImplTest {
         controller.importContact(contact)
 
         assertTrue(admin.commands.isEmpty())
-        verify(exactly(0)) { nodeManager.handleReceivedUser(any(), any(), any(), any()) }
+        assertTrue(nodeManager.receivedUsers.isEmpty())
     }
 }
