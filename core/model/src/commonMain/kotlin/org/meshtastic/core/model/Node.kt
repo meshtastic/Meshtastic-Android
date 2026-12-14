@@ -21,6 +21,7 @@ import okio.ByteString.Companion.toByteString
 import org.meshtastic.core.common.util.GPSFormat
 import org.meshtastic.core.common.util.MeasurementSystem
 import org.meshtastic.core.common.util.MetricFormatter
+import org.meshtastic.core.common.util.crc32
 import org.meshtastic.core.model.util.onlineTimeThreshold
 import org.meshtastic.core.model.util.toDistanceString
 import org.meshtastic.proto.AirQualityMetrics
@@ -134,6 +135,20 @@ data class Node(
      */
     val mismatchKey
         get() = !keyMatch || (publicKey ?: user.public_key) == ERROR_BYTE_STRING
+
+    /**
+     * True when the stored key and the refused [newPublicKey] both hash to [num]. Firmware 2.8+ derives the number as
+     * crc32 of the key, and a key that hashes to a chosen number is cheap to find.
+     */
+    val isKeyCollision: Boolean
+        get() {
+            val refused = newPublicKey ?: return false
+            val stored = publicKey ?: user.public_key
+            return stored.size == PUBLIC_KEY_SIZE &&
+                refused.size == PUBLIC_KEY_SIZE &&
+                stored.crc32().toInt() == num &&
+                refused.crc32().toInt() == num
+        }
 
     /**
      * Last measured SNR in dB, or null when this node has no reading yet ([snr] still holds [SNR_UNSET]).

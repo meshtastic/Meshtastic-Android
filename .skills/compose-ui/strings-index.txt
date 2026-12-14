@@ -676,7 +676,6 @@ emoji_no_results
 emoji_recently_used
 enabled
 encryption_error
-encryption_error_text
 encryption_pkc
 encryption_pkc_text
 env_metrics_log
@@ -1026,6 +1025,9 @@ key_backup_not_found
 key_backup_restore_failed
 key_backup_restored
 key_backup_saved
+key_mismatch_collision_text
+key_mismatch_help
+key_mismatch_text
 key_verification_final_title
 key_verification_request_title
 key_verification_title
@@ -1891,6 +1893,8 @@ psk
 pt_BR
 public_key
 public_key_changed
+public_key_new
+public_key_on_file
 qr_code
 qr_code_not_found
 ### QUICK ###

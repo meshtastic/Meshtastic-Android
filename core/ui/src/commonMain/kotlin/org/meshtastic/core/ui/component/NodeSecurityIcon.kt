@@ -59,10 +59,10 @@ import org.meshtastic.core.model.NodeSecurityIndicator
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.config_security_public_key
 import org.meshtastic.core.resources.encryption_error
-import org.meshtastic.core.resources.encryption_error_text
 import org.meshtastic.core.resources.encryption_pkc
 import org.meshtastic.core.resources.encryption_pkc_text
 import org.meshtastic.core.resources.error
+import org.meshtastic.core.resources.key_mismatch_help
 import org.meshtastic.core.resources.no_public_key
 import org.meshtastic.core.resources.no_public_key_text
 import org.meshtastic.core.resources.security
@@ -127,7 +127,7 @@ val NodeSecurityIndicator.title: StringResource
 val NodeSecurityIndicator.helpText: StringResource
     get() =
         when (this) {
-            NodeSecurityIndicator.KEY_MISMATCH -> Res.string.encryption_error_text
+            NodeSecurityIndicator.KEY_MISMATCH -> Res.string.key_mismatch_help
             NodeSecurityIndicator.VERIFIED_CONTACT -> Res.string.security_verified_contact_help
             NodeSecurityIndicator.SIGNED_NODE -> Res.string.security_signed_node_help
             NodeSecurityIndicator.PUBLIC_KEY -> Res.string.encryption_pkc_text

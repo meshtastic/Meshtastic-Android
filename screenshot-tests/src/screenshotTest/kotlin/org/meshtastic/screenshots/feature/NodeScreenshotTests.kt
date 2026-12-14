@@ -27,6 +27,8 @@ import org.meshtastic.feature.node.component.EnvironmentMetricsLightningPreview
 import org.meshtastic.feature.node.component.EnvironmentMetricsPreview
 import org.meshtastic.feature.node.component.HopHistogramContentPreview
 import org.meshtastic.feature.node.component.HopHistogramEmptyPreview
+import org.meshtastic.feature.node.component.NodeDetailsSectionKeyCollisionPreview
+import org.meshtastic.feature.node.component.NodeDetailsSectionKeyMismatchPreview
 import org.meshtastic.feature.node.component.NodeDetailsSectionPreview
 import org.meshtastic.feature.node.component.NodeDetailsSectionSignedPreview
 import org.meshtastic.feature.node.component.NodeDetailsSectionWithMakerDeviceHeroPreview
@@ -152,6 +154,20 @@ fun ScreenshotNodeDetailsSection() {
 @Composable
 fun ScreenshotNodeDetailsSectionSigned() {
     NodeDetailsSectionSignedPreview()
+}
+
+@PreviewTest
+@PreviewLightDark
+@Composable
+fun ScreenshotNodeDetailsSectionKeyMismatch() {
+    NodeDetailsSectionKeyMismatchPreview()
+}
+
+@PreviewTest
+@PreviewLightDark
+@Composable
+fun ScreenshotNodeDetailsSectionKeyCollision() {
+    NodeDetailsSectionKeyCollisionPreview()
 }
 
 @PreviewTest
