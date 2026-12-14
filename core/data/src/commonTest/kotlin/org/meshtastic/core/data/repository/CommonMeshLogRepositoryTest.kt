@@ -16,14 +16,9 @@
  */
 package org.meshtastic.core.data.repository
 
-import dev.mokkery.MockMode
-import dev.mokkery.answering.returns
-import dev.mokkery.every
-import dev.mokkery.mock
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
@@ -33,7 +28,7 @@ import kotlinx.coroutines.withContext
 import okio.ByteString.Companion.toByteString
 import org.meshtastic.core.common.util.MIN_PLAUSIBLE_EPOCH_SECONDS
 import org.meshtastic.core.common.util.nowSeconds
-import org.meshtastic.core.data.datasource.NodeInfoReadDataSource
+import org.meshtastic.core.data.datasource.FakeNodeInfoReadDataSource
 import org.meshtastic.core.database.DatabaseProvider
 import org.meshtastic.core.database.MeshtasticDatabase
 import org.meshtastic.core.database.entity.MyNodeEntity
@@ -71,7 +66,7 @@ abstract class CommonMeshLogRepositoryTest {
 
     protected lateinit var dbProvider: FakeDatabaseProvider
     protected lateinit var meshLogPrefs: FakeMeshLogPrefs
-    protected lateinit var nodeInfoReadDataSource: NodeInfoReadDataSource
+    protected lateinit var nodeInfoReadDataSource: FakeNodeInfoReadDataSource
     private val testDispatcher = UnconfinedTestDispatcher()
     private val dispatchers = CoroutineDispatchers(main = testDispatcher, io = testDispatcher, default = testDispatcher)
 
@@ -84,9 +79,7 @@ abstract class CommonMeshLogRepositoryTest {
         dbProvider = FakeDatabaseProvider()
         meshLogPrefs = FakeMeshLogPrefs()
         meshLogPrefs.setLoggingEnabled(true)
-        nodeInfoReadDataSource = mock(MockMode.autofill)
-
-        every { nodeInfoReadDataSource.myNodeInfoFlow() } returns MutableStateFlow(null)
+        nodeInfoReadDataSource = FakeNodeInfoReadDataSource()
 
         repository = MeshLogRepositoryImpl(dbProvider, dispatchers, meshLogPrefs, nodeInfoReadDataSource)
     }
@@ -154,7 +147,7 @@ abstract class CommonMeshLogRepositoryTest {
                 minAppVersion = 0,
                 hasWifi = false,
             )
-        every { nodeInfoReadDataSource.myNodeInfoFlow() } returns MutableStateFlow(myNodeEntity)
+        nodeInfoReadDataSource.myNodeInfo.value = myNodeEntity
 
         val log =
             MeshLog(
@@ -195,15 +188,13 @@ abstract class CommonMeshLogRepositoryTest {
     @Test
     fun `deleteTelemetryLog deletes only the local node log behind that telemetry`() = runTest(testDispatcher) {
         val localNodeNum = 999
-        every { nodeInfoReadDataSource.myNodeInfoFlow() } returns
-            MutableStateFlow(
-                MyNodeEntity(
-                    myNodeNum = localNodeNum,
-                    model = "model",
-                    firmwareVersion = "1.0",
-                    minAppVersion = 0,
-                    hasWifi = false,
-                ),
+        nodeInfoReadDataSource.myNodeInfo.value =
+            MyNodeEntity(
+                myNodeNum = localNodeNum,
+                model = "model",
+                firmwareVersion = "1.0",
+                minAppVersion = 0,
+                hasWifi = false,
             )
         listOf(
             hostLog("older", MeshLog.NODE_NUM_LOCAL, uptime = 10, secondsAgo = 120),

@@ -16,24 +16,16 @@
  */
 package org.meshtastic.core.data.ai
 
-import dev.mokkery.MockMode
-import dev.mokkery.answering.returns
-import dev.mokkery.answering.throws
-import dev.mokkery.every
-import dev.mokkery.everySuspend
-import dev.mokkery.matcher.any
-import dev.mokkery.mock
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import okio.ByteString.Companion.toByteString
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.util.isWithinSizeLimit
-import org.meshtastic.core.repository.PacketRepository
 import org.meshtastic.core.repository.usecase.SendMessageOutcome
-import org.meshtastic.core.repository.usecase.SendMessageUseCase
 import org.meshtastic.core.testing.FakeNodeRepository
+import org.meshtastic.core.testing.FakePacketRepository
 import org.meshtastic.core.testing.FakeRadioConfigRepository
+import org.meshtastic.core.testing.FakeSendMessageUseCase
 import org.meshtastic.core.testing.FakeServiceRepository
 import org.meshtastic.proto.ChannelSet
 import org.meshtastic.proto.Constants
@@ -56,9 +48,9 @@ class AiFunctionProviderImplTest {
     private val serviceRepository = FakeServiceRepository().also { it.setConnectionState(ConnectionState.Connected) }
     private val nodeRepository = FakeNodeRepository()
     private val radioConfigRepository = FakeRadioConfigRepository()
-    private val sendMessageUseCase: SendMessageUseCase = mock(MockMode.autofill)
+    private val sendMessageUseCase = FakeSendMessageUseCase()
     private val fuzzyNameResolver = FuzzyNameResolver(nodeRepository, radioConfigRepository)
-    private val packetRepository: PacketRepository = mock(MockMode.autofill)
+    private val packetRepository = FakePacketRepository()
     private val clock = TestClock(Instant.fromEpochSeconds(1_700_000_000))
     private val rateLimiter = RateLimiter(clock)
 
@@ -289,7 +281,7 @@ class AiFunctionProviderImplTest {
     @Test
     fun sendMessage_accepts_text_exactly_at_the_byte_limit() = runTest {
         radioConfigRepository.setChannelSet(ChannelSet.Builder().build())
-        everySuspend { sendMessageUseCase.invoke(any(), any(), any()) } returns SendMessageOutcome.Queued(42)
+        sendMessageUseCase.outcome = SendMessageOutcome.Queued(42)
 
         val text = "a".repeat(AiFunctionProviderImpl.MAX_MESSAGE_LENGTH)
         assertEquals(AiFunctionProviderImpl.MAX_MESSAGE_LENGTH, text.encodeToByteArray().size)
@@ -303,7 +295,7 @@ class AiFunctionProviderImplTest {
     @Test
     fun sendMessage_reports_a_transparent_mode_refusal_by_name_not_success() = runTest {
         radioConfigRepository.setChannelSet(ChannelSet.Builder().build())
-        everySuspend { sendMessageUseCase.invoke(any(), any(), any()) } returns SendMessageOutcome.TransparentMode
+        sendMessageUseCase.outcome = SendMessageOutcome.TransparentMode
 
         val result = createProvider().sendMessage("hello", null, null)
 
@@ -314,7 +306,7 @@ class AiFunctionProviderImplTest {
     @Test
     fun sendMessage_reports_a_refused_send_as_invalid_not_success() = runTest {
         radioConfigRepository.setChannelSet(ChannelSet.Builder().build())
-        everySuspend { sendMessageUseCase.invoke(any(), any(), any()) } returns SendMessageOutcome.Refused
+        sendMessageUseCase.outcome = SendMessageOutcome.Refused
 
         val result = createProvider().sendMessage("hello", null, null)
 
@@ -325,7 +317,7 @@ class AiFunctionProviderImplTest {
     @Test
     fun sendMessage_propagates_cancellation_from_the_send() = runTest {
         radioConfigRepository.setChannelSet(ChannelSet.Builder().build())
-        everySuspend { sendMessageUseCase.invoke(any(), any(), any()) } throws CancellationException("scope closed")
+        sendMessageUseCase.failure = CancellationException("scope closed")
 
         assertFailsWith<CancellationException> { createProvider().sendMessage("hello", null, null) }
     }
@@ -348,7 +340,7 @@ class AiFunctionProviderImplTest {
     @Test
     fun sendMessage_counts_multi_byte_text_in_bytes_not_characters() = runTest {
         radioConfigRepository.setChannelSet(ChannelSet.Builder().build())
-        everySuspend { sendMessageUseCase.invoke(any(), any(), any()) } returns SendMessageOutcome.Queued(7)
+        sendMessageUseCase.outcome = SendMessageOutcome.Queued(7)
 
         // "\u00fc" is two UTF-8 bytes, so half as many characters fit.
         val fits = "\u00fc".repeat(AiFunctionProviderImpl.MAX_MESSAGE_LENGTH / 2)
@@ -398,8 +390,6 @@ class AiFunctionProviderImplTest {
 
     @Test
     fun getUnreadSummary_returns_empty_when_no_unread() = runTest {
-        every { packetRepository.getContacts() } returns flowOf(emptyMap())
-        every { packetRepository.getContactSettings() } returns flowOf(emptyMap())
         radioConfigRepository.setChannelSet(org.meshtastic.proto.ChannelSet.Builder().build())
         nodeRepository.setNodes(emptyList())
 

@@ -16,8 +16,6 @@
  */
 package org.meshtastic.core.data.radio
 
-import dev.mokkery.MockMode
-import dev.mokkery.mock
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -41,6 +39,7 @@ import org.meshtastic.core.testing.FakeMeshLogRepository
 import org.meshtastic.core.testing.FakeMeshNotificationManager
 import org.meshtastic.core.testing.FakeNodeRepository
 import org.meshtastic.core.testing.FakeNotificationPrefs
+import org.meshtastic.core.testing.FakePlatformAnalytics
 import org.meshtastic.core.testing.FakeRadioConfigRepository
 import org.meshtastic.core.testing.FakeRadioInterfaceService
 import org.meshtastic.proto.Data
@@ -149,7 +148,7 @@ class SdkRadioLinkSessionRoutingTest {
                 nodeManager = nodeManager,
                 nodeRepository = nodeRepository,
                 radioConfigRepository = FakeRadioConfigRepository(),
-                analytics = mock(MockMode.autofill),
+                analytics = FakePlatformAnalytics(),
                 notificationPrefs = FakeNotificationPrefs(),
                 radioInterfaceService = radio,
             )

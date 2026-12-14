@@ -16,42 +16,36 @@
  */
 package org.meshtastic.core.service
 
-import dev.mokkery.MockMode
-import dev.mokkery.answering.returns
-import dev.mokkery.every
-import dev.mokkery.everySuspend
-import dev.mokkery.matcher.any
-import dev.mokkery.mock
-import dev.mokkery.verify.VerifyMode
-import dev.mokkery.verifySuspend
-import kotlinx.coroutines.flow.MutableStateFlow
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.emptyPreferences
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.meshtastic.core.datastore.FirmwareRecoveryDataSource
+import org.meshtastic.core.datastore.di.CorePreferencesDataStore
 import org.meshtastic.core.datastore.model.PendingFirmwareRecovery
 import org.meshtastic.core.model.MyNodeInfo
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.repository.ConnectionIdentity
-import org.meshtastic.core.repository.NodeManager
+import org.meshtastic.core.testing.FakeNodeManager
 import org.meshtastic.core.testing.FakeNodeRepository
 import org.meshtastic.core.testing.FakeServiceRepository
 import org.meshtastic.proto.HardwareModel
 import org.meshtastic.proto.User
 import org.meshtastic.sdk.ConnectionState
 import kotlin.test.Test
+import kotlin.test.assertEquals
 
 class LastBleNodeRecorderTest {
     private val serviceRepository = FakeServiceRepository()
     private val nodeRepository = FakeNodeRepository()
-    private val identity = MutableStateFlow<ConnectionIdentity?>(null)
-    private val nodeManager: NodeManager = mock(MockMode.autofill) { every { connectionIdentity } returns identity }
-    private val dataSource: FirmwareRecoveryDataSource =
-        mock(MockMode.autofill) { everySuspend { setLastBleNode(any()) } returns Unit }
+    private val nodeManager = FakeNodeManager()
+    private val dataSource = RecordingFirmwareRecoveryDataSource()
 
     private fun recorder() = DefaultLastBleNodeRecorder(serviceRepository, nodeRepository, nodeManager, dataSource)
 
     private fun handshake(address: String, pioEnv: String? = "rak4631", identityNodeNum: Int = 1) {
-        identity.value =
+        nodeManager.connectionIdentity.value =
             ConnectionIdentity(sessionGeneration = 1, address = address, nodeNum = identityNodeNum, deviceId = null)
         nodeRepository.setMyNodeInfo(myNodeInfo(pioEnv))
         nodeRepository.setOurNode(
@@ -75,8 +69,8 @@ class LastBleNodeRecorderTest {
 
         handshake("xAA:BB:CC:00:00:01")
 
-        verifySuspend {
-            dataSource.setLastBleNode(
+        assertEquals(
+            listOf(
                 PendingFirmwareRecovery(
                     fullAddress = "xAA:BB:CC:00:00:01",
                     hwModel = HardwareModel.RAK4631.value,
@@ -84,8 +78,9 @@ class LastBleNodeRecorderTest {
                     releaseType = "STABLE",
                     deviceName = "Base",
                 ),
-            )
-        }
+            ),
+            dataSource.recorded,
+        )
     }
 
     @Test
@@ -97,7 +92,7 @@ class LastBleNodeRecorderTest {
         serviceRepository.setConnectionState(ConnectionState.Disconnected)
         serviceRepository.setConnectionState(ConnectionState.Connected)
 
-        verifySuspend(mode = VerifyMode.exactly(2)) { dataSource.setLastBleNode(any()) }
+        assertEquals(2, dataSource.recorded.size)
     }
 
     @Test
@@ -105,10 +100,10 @@ class LastBleNodeRecorderTest {
         recorder().start(backgroundScope)
         handshake("xAA:BB:CC:00:00:01")
 
-        identity.value =
+        nodeManager.connectionIdentity.value =
             ConnectionIdentity(sessionGeneration = 2, address = "xAA:BB:CC:00:00:05", nodeNum = 1, deviceId = null)
 
-        verifySuspend(mode = VerifyMode.exactly(1)) { dataSource.setLastBleNode(any()) }
+        assertEquals(1, dataSource.recorded.size)
     }
 
     @Test
@@ -118,7 +113,7 @@ class LastBleNodeRecorderTest {
         // The handshake is with node 2 while the repository still holds node 1 from an earlier device.
         handshake("xAA:BB:CC:00:00:05", identityNodeNum = 2)
 
-        verifySuspend(mode = VerifyMode.exactly(0)) { dataSource.setLastBleNode(any()) }
+        assertEquals(0, dataSource.recorded.size)
     }
 
     @Test
@@ -127,7 +122,7 @@ class LastBleNodeRecorderTest {
 
         handshake("s/dev/ttyACM0")
 
-        verifySuspend(mode = VerifyMode.exactly(0)) { dataSource.setLastBleNode(any()) }
+        assertEquals(0, dataSource.recorded.size)
     }
 
     @Test
@@ -136,7 +131,7 @@ class LastBleNodeRecorderTest {
 
         handshake("xAA:BB:CC:00:00:01", pioEnv = null)
 
-        verifySuspend(mode = VerifyMode.exactly(0)) { dataSource.setLastBleNode(any()) }
+        assertEquals(0, dataSource.recorded.size)
     }
 
     private fun myNodeInfo(pioEnv: String?) = MyNodeInfo(
@@ -149,4 +144,20 @@ class LastBleNodeRecorderTest {
         deviceId = null,
         pioEnv = pioEnv,
     )
+}
+
+private class RecordingFirmwareRecoveryDataSource :
+    FirmwareRecoveryDataSource(
+        object : CorePreferencesDataStore {
+            override val data = flowOf<Preferences>(emptyPreferences())
+
+            override suspend fun updateData(transform: suspend (t: Preferences) -> Preferences): Preferences =
+                error("the recorder never writes through the store")
+        },
+    ) {
+    val recorded = mutableListOf<PendingFirmwareRecovery>()
+
+    override suspend fun setLastBleNode(node: PendingFirmwareRecovery) {
+        recorded += node
+    }
 }

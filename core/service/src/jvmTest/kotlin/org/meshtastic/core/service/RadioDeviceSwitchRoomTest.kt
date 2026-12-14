@@ -20,10 +20,6 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
-import dev.mokkery.MockMode
-import dev.mokkery.answering.returns
-import dev.mokkery.every
-import dev.mokkery.mock
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -53,11 +49,20 @@ import org.meshtastic.core.database.entity.NodeEntity
 import org.meshtastic.core.database.getInMemoryDatabaseBuilder
 import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.network.repository.SerialDevicePresence
-import org.meshtastic.core.repository.NodeManager
 import org.meshtastic.core.repository.runInSession
+import org.meshtastic.core.testing.FakeNeighborInfoHandler
+import org.meshtastic.core.testing.FakePlatformAnalytics
+import org.meshtastic.core.testing.FakePacketRepository
+import org.meshtastic.core.testing.FakePacketHandler
+import org.meshtastic.core.testing.FakeTracerouteHandler
+import org.meshtastic.core.testing.FakeRadioConfigRepository
+import org.meshtastic.core.testing.FakeMeshLocationManager
+import org.meshtastic.core.testing.FakeMeshNotificationManager
+import org.meshtastic.core.testing.FakeNodeRepository
 import org.meshtastic.core.testing.FakeBluetoothRepository
 import org.meshtastic.core.testing.FakeMeshDataHandler
 import org.meshtastic.core.testing.FakeMeshPrefs
+import org.meshtastic.core.testing.FakeNodeManager
 import org.meshtastic.core.testing.FakeNetworkRepository
 import org.meshtastic.core.testing.FakeRadioPrefs
 import org.meshtastic.core.testing.FakeServiceRepository
@@ -183,7 +188,7 @@ class RadioDeviceSwitchRoomTest {
             processLifecycle = lifecycle,
             radioPrefs = FakeRadioPrefs().apply { setDevAddr(FIRST_ADDRESS) },
             links = links,
-            analytics = mock(MockMode.autofill),
+            analytics = FakePlatformAnalytics(),
             radioOperationLock = lock,
             serviceStateWriter = FakeServiceRepository(),
         )
@@ -193,27 +198,26 @@ class RadioDeviceSwitchRoomTest {
         radio: SharedRadioInterfaceService,
         databaseManager: DatabaseManager,
     ): RadioControllerImpl {
-        val nodeManager = mock<NodeManager>(MockMode.autofill)
-        every { nodeManager.connectionIdentity } returns MutableStateFlow(null)
+        val nodeManager = FakeNodeManager()
         return RadioControllerImpl(
             serviceRepository = ServiceRepositoryImpl(),
-            nodeRepository = mock(MockMode.autofill),
-            tracerouteHandler = mock(MockMode.autofill),
-            neighborInfoHandler = mock(MockMode.autofill),
-            packetHandler = mock(MockMode.autofill),
+            nodeRepository = FakeNodeRepository(),
+            tracerouteHandler = FakeTracerouteHandler(),
+            neighborInfoHandler = FakeNeighborInfoHandler(),
+            packetHandler = FakePacketHandler(),
             nodeManager = nodeManager,
             radioInterfaceService = radio,
             sessionAdmin = SessionAdmin(radio, backgroundScope.asServiceScope()),
-            locationManager = mock(MockMode.autofill),
-            packetRepository = lazy { mock(MockMode.autofill) },
+            locationManager = FakeMeshLocationManager(),
+            packetRepository = lazy { FakePacketRepository() },
             dataHandler = lazy { FakeMeshDataHandler() },
-            analytics = mock(MockMode.autofill),
+            analytics = FakePlatformAnalytics(),
             meshPrefs = FakeMeshPrefs().apply { setDeviceAddress(FIRST_ADDRESS) },
             uiPrefs = FakeUiPrefs(),
             databaseManager = databaseManager,
-            serviceNotifications = mock(MockMode.autofill),
+            serviceNotifications = FakeMeshNotificationManager(),
             radioOperationLock = RadioOperationLock(),
-            radioConfigRepository = mock(MockMode.autofill),
+            radioConfigRepository = FakeRadioConfigRepository(),
             scope = backgroundScope.asServiceScope(),
             deviceAddressChangeHook = DeviceAddressChangeHook {},
         )

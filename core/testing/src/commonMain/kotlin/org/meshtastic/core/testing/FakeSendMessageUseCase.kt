@@ -27,11 +27,19 @@ class FakeSendMessageUseCase : SendMessageUseCase {
     var outcome: SendMessageOutcome = SendMessageOutcome.Queued(1)
     var failure: Throwable? = null
 
+    /** Every [resend] call as the uuid and contact key. */
+    val resent = mutableListOf<Pair<Long, String>>()
+    var resendFailure: Throwable? = null
+
     override suspend fun invoke(text: String, contactKey: String, replyId: Int?): SendMessageOutcome {
         sent += Sent(text, contactKey, replyId)
         failure?.let { throw it }
         return outcome
     }
 
-    override suspend fun resend(uuid: Long, contactKey: String): SendMessageOutcome = outcome
+    override suspend fun resend(uuid: Long, contactKey: String): SendMessageOutcome {
+        resent += uuid to contactKey
+        resendFailure?.let { throw it }
+        return outcome
+    }
 }

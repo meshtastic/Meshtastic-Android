@@ -16,10 +16,7 @@
  */
 package org.meshtastic.core.data.manager
 
-import dev.mokkery.answering.returns
-import dev.mokkery.mock
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -38,6 +35,7 @@ import org.meshtastic.core.repository.RadioInterfaceService
 import org.meshtastic.core.repository.RadioRequestRejectedException
 import org.meshtastic.core.repository.RadioSessionContext
 import org.meshtastic.core.testing.FakeDatabaseProvider
+import org.meshtastic.core.testing.FakeNodeManager
 import org.meshtastic.core.testing.FakePacketRepository
 import org.meshtastic.core.testing.FakeRadioInterfaceService
 import org.meshtastic.core.testing.FakeServiceRepository
@@ -467,10 +465,9 @@ class PacketHandlerImplTest {
             transport.outboundPackets().filter { it.decoded?.portnum == PortNum.TEXT_MESSAGE_APP }.map { it.id }
     }
 
-    private fun nodeManager(): NodeManager = mock<NodeManager>().also {
-        dev.mokkery.every { it.myNodeNum } returns MutableStateFlow(LOCAL_NODE)
-        dev.mokkery.every { it.nodeDBbyNodeNum } returns
-            mapOf(PEER to Node(num = PEER, user = User.Builder().also { u -> u.public_key = PEER_KEY }.build()))
+    private fun nodeManager(): NodeManager = FakeNodeManager().also {
+        it.setMyNodeNum(LOCAL_NODE)
+        it.putNode(Node(num = PEER, user = User.Builder().also { u -> u.public_key = PEER_KEY }.build()))
     }
 
     private fun packet(id: Int, destination: Int = PEER): MeshPacket = MeshPacket.Builder()

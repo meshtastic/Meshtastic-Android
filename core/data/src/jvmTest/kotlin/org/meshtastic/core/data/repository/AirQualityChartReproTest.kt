@@ -16,24 +16,19 @@
  */
 package org.meshtastic.core.data.repository
 
-import dev.mokkery.MockMode
-import dev.mokkery.answering.returns
-import dev.mokkery.every
-import dev.mokkery.mock
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import okio.ByteString.Companion.toByteString
-import org.meshtastic.core.data.datasource.NodeInfoReadDataSource
+import org.meshtastic.core.data.datasource.FakeNodeInfoReadDataSource
 import org.meshtastic.core.data.manager.radioSessionProjection
 import org.meshtastic.core.database.entity.MyNodeEntity
 import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.model.MeshLog
-import org.meshtastic.core.repository.NodeManager
 import org.meshtastic.core.testing.FakeDatabaseProvider
 import org.meshtastic.core.testing.FakeMeshLogPrefs
+import org.meshtastic.core.testing.FakeNodeManager
 import org.meshtastic.core.testing.FakeRadioInterfaceService
 import org.meshtastic.proto.AirQualityMetrics
 import org.meshtastic.proto.Data
@@ -65,7 +60,7 @@ class AirQualityChartReproTest {
 
     private lateinit var dbProvider: FakeDatabaseProvider
     private lateinit var meshLogPrefs: FakeMeshLogPrefs
-    private lateinit var nodeInfoReadDataSource: NodeInfoReadDataSource
+    private lateinit var nodeInfoReadDataSource: FakeNodeInfoReadDataSource
     private val testDispatcher = UnconfinedTestDispatcher()
     private val dispatchers = CoroutineDispatchers(main = testDispatcher, io = testDispatcher, default = testDispatcher)
     private lateinit var repository: MeshLogRepositoryImpl
@@ -78,8 +73,8 @@ class AirQualityChartReproTest {
     private fun setup(myNodeNum: Int?) {
         dbProvider = FakeDatabaseProvider()
         meshLogPrefs = FakeMeshLogPrefs().apply { setLoggingEnabled(true) }
-        nodeInfoReadDataSource = mock(MockMode.autofill)
-        every { nodeInfoReadDataSource.myNodeInfoFlow() } returns MutableStateFlow(myNodeNum?.let(::myNodeEntity))
+        nodeInfoReadDataSource =
+            FakeNodeInfoReadDataSource().also { it.myNodeInfo.value = myNodeNum?.let(::myNodeEntity) }
         repository = MeshLogRepositoryImpl(dbProvider, dispatchers, meshLogPrefs, nodeInfoReadDataSource)
     }
 
@@ -193,8 +188,7 @@ class AirQualityChartReproTest {
     fun `checkpoint 4 - local AQ projected after Ready is charted`() = runTest(testDispatcher) {
         setup(myNodeNum = localNum)
 
-        val nodeManager = mock<NodeManager>(MockMode.autofill)
-        every { nodeManager.myNodeNum } returns MutableStateFlow(localNum)
+        val nodeManager = FakeNodeManager().also { it.setMyNodeNum(localNum) }
         val radio = FakeRadioInterfaceService(backgroundScope)
         radio.setDeviceAddress("tcp:air-quality")
         radio.connect()

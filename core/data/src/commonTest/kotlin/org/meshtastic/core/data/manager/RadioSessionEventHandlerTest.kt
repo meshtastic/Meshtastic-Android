@@ -16,8 +16,6 @@
  */
 package org.meshtastic.core.data.manager
 
-import dev.mokkery.MockMode
-import dev.mokkery.mock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -30,6 +28,7 @@ import org.meshtastic.core.repository.Notification
 import org.meshtastic.core.repository.RadioSessionContext
 import org.meshtastic.core.testing.FakeMeshNotificationManager
 import org.meshtastic.core.testing.FakeMeshNotificationManager.ClientPost
+import org.meshtastic.core.testing.FakeMqttManager
 import org.meshtastic.core.testing.FakeNodeRepository
 import org.meshtastic.core.testing.FakeRadioInterfaceService
 import org.meshtastic.core.testing.FakeServiceRepository
@@ -62,7 +61,7 @@ class RadioSessionEventHandlerTest {
         val handler =
             RadioSessionEventHandler(
                 serviceStateWriter = serviceRepository,
-                mqttManager = mock(MockMode.autofill),
+                mqttManager = FakeMqttManager(),
                 nodeManager = nodeManager,
                 serviceNotifications = notifications,
                 firmwareUpdateStatusRepository = firmwareUpdates,

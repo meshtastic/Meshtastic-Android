@@ -16,12 +16,16 @@
  */
 package org.meshtastic.desktop.mcp
 
-import dev.mokkery.MockMode
-import dev.mokkery.mock
 import java.io.BufferedReader
 import java.io.InputStreamReader
 import java.net.ServerSocket
 import java.net.Socket
+import org.meshtastic.core.testing.FakeNodeRepository
+import org.meshtastic.core.testing.FakePacketRepository
+import org.meshtastic.core.testing.FakeRadioController
+import org.meshtastic.core.testing.FakeRadioInterfaceService
+import org.meshtastic.core.testing.FakeSendMessageUseCase
+import org.meshtastic.core.testing.FakeServiceRepository
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -32,12 +36,12 @@ class DesktopMcpServerTest {
 
     private val server =
         DesktopMcpServer(
-            serviceRepository = mock(MockMode.autofill),
-            radioController = mock(MockMode.autofill),
-            radioInterfaceService = mock(MockMode.autofill),
-            nodeRepository = mock(MockMode.autofill),
-            packetRepository = mock(MockMode.autofill),
-            sendMessageUseCase = mock(MockMode.autofill),
+            serviceRepository = FakeServiceRepository(),
+            radioController = FakeRadioController(),
+            radioInterfaceService = FakeRadioInterfaceService(),
+            nodeRepository = FakeNodeRepository(),
+            packetRepository = FakePacketRepository(),
+            sendMessageUseCase = FakeSendMessageUseCase(),
         )
 
     @AfterTest fun stop() = server.stop()
