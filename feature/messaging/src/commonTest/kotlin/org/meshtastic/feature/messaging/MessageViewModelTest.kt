@@ -18,19 +18,8 @@ package org.meshtastic.feature.messaging
 
 import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
-import dev.mokkery.MockMode
-import dev.mokkery.answering.calls
-import dev.mokkery.answering.returns
-import dev.mokkery.every
-import dev.mokkery.everySuspend
-import dev.mokkery.matcher.any
-import dev.mokkery.mock
-import dev.mokkery.verify
-import dev.mokkery.verify.VerifyMode
-import dev.mokkery.verifySuspend
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -38,23 +27,22 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withContext
-import org.meshtastic.core.model.ContactSettings
 import org.meshtastic.core.repository.ActiveConversationTracker
+import org.meshtastic.core.repository.PersistedPacketId
 import org.meshtastic.core.repository.ConnectionIdentity
-import org.meshtastic.core.repository.ConnectionStateProvider
-import org.meshtastic.core.repository.CustomEmojiPrefs
-import org.meshtastic.core.repository.HomoglyphPrefs
-import org.meshtastic.core.repository.MessagingController
-import org.meshtastic.core.repository.NodeManager
-import org.meshtastic.core.repository.PacketRepository
-import org.meshtastic.core.repository.QuickChatActionRepository
 import org.meshtastic.core.repository.TransparentModeController
-import org.meshtastic.core.repository.UiPrefs
 import org.meshtastic.core.repository.usecase.SendMessageOutcome
-import org.meshtastic.core.repository.usecase.SendMessageUseCase
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.UiText
 import org.meshtastic.core.resources.transparent_mode_send_blocked
+import org.meshtastic.core.testing.FakeCustomEmojiPrefs
+import org.meshtastic.core.testing.FakeHomoglyphPrefs
+import org.meshtastic.core.testing.FakeMessagingController
+import org.meshtastic.core.testing.FakeNodeManager
+import org.meshtastic.core.testing.FakePacketRepository
+import org.meshtastic.core.testing.FakeQuickChatActionRepository
+import org.meshtastic.core.testing.FakeSendMessageUseCase
+import org.meshtastic.core.testing.FakeUiPrefs
 import org.meshtastic.core.testing.FakeFilterPrefs
 import org.meshtastic.core.testing.FakeMeshNotificationManager
 import org.meshtastic.core.testing.FakeNodeRepository
@@ -72,6 +60,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
@@ -83,14 +72,14 @@ class MessageViewModelTest {
     private lateinit var savedStateHandle: SavedStateHandle
     private lateinit var nodeRepository: FakeNodeRepository
     private val radioConfigRepository = FakeRadioConfigRepository()
-    private val quickChatActionRepository: QuickChatActionRepository = mock(MockMode.autofill)
-    private val packetRepository: PacketRepository = mock(MockMode.autofill)
-    private val connectionStateProvider: ConnectionStateProvider = mock(MockMode.autofill)
-    private val messagingController: MessagingController = mock(MockMode.autofill)
-    private val sendMessageUseCase: SendMessageUseCase = mock(MockMode.autofill)
-    private val customEmojiPrefs: CustomEmojiPrefs = mock(MockMode.autofill)
-    private val homoglyphPrefs: HomoglyphPrefs = mock(MockMode.autofill)
-    private val uiPrefs: UiPrefs = mock(MockMode.autofill)
+    private val quickChatActionRepository = FakeQuickChatActionRepository()
+    private val packetRepository = FakePacketRepository()
+    private val connectionStateProvider = FakeServiceRepository()
+    private val messagingController = FakeMessagingController()
+    private val sendMessageUseCase = FakeSendMessageUseCase()
+    private val customEmojiPrefs = FakeCustomEmojiPrefs()
+    private val homoglyphPrefs = FakeHomoglyphPrefs()
+    private val uiPrefs = FakeUiPrefs()
     private lateinit var filterPrefs: FakeFilterPrefs
     private val meshNotificationManager = FakeMeshNotificationManager()
     private val activeConversationTracker = ActiveConversationTracker()
@@ -99,14 +88,10 @@ class MessageViewModelTest {
 
     private val testDispatcher = StandardTestDispatcher()
 
-    private val connectionStateFlow = MutableStateFlow<ConnectionState>(ConnectionState.Disconnected)
     private val transparentConfig = FakeRadioConfigRepository()
     private val transparentService = FakeServiceRepository()
-    private val transparentIdentity = MutableStateFlow<ConnectionIdentity?>(null)
-    private val showQuickChatFlow = MutableStateFlow(false)
-    private val showFullMessageTimestampsFlow = MutableStateFlow(false)
-    private val customEmojiFrequencyFlow = MutableStateFlow<String?>(null)
-    private val contactSettingsFlow = MutableStateFlow<Map<String, ContactSettings>>(emptyMap())
+    private val transparentNodeManager = FakeNodeManager()
+    private val transparentIdentity = transparentNodeManager.connectionIdentity
 
     @BeforeTest
     fun setUp() {
@@ -115,28 +100,7 @@ class MessageViewModelTest {
         nodeRepository = FakeNodeRepository()
         filterPrefs = FakeFilterPrefs()
 
-        connectionStateFlow.value = ConnectionState.Disconnected
-        showQuickChatFlow.value = false
-        showFullMessageTimestampsFlow.value = false
-        customEmojiFrequencyFlow.value = null
-        contactSettingsFlow.value = emptyMap()
-
-        // Core flows - MUST be separate every blocks
-        every { connectionStateProvider.connectionState } returns connectionStateFlow
-
-        every { customEmojiPrefs.customEmojiFrequency } returns customEmojiFrequencyFlow
-        every { homoglyphPrefs.homoglyphEncodingEnabled } returns MutableStateFlow(false)
-        every { uiPrefs.showQuickChat } returns showQuickChatFlow
-        every { uiPrefs.toggleShowQuickChat() } returns Unit
-        every { uiPrefs.showFullMessageTimestamps } returns showFullMessageTimestampsFlow
-
-        every { packetRepository.getContactSettings() } returns contactSettingsFlow
-        every { packetRepository.getFirstUnreadMessageUuid(any<String>()) } returns MutableStateFlow(null)
-        every { packetRepository.hasUnreadMessages(any<String>()) } returns MutableStateFlow(false)
-        every { packetRepository.getUnreadCountFlow(any<String>()) } returns MutableStateFlow(0)
-        every { packetRepository.getFilteredCountFlow(any<String>()) } returns MutableStateFlow(0)
-
-        every { quickChatActionRepository.getAllActions() } returns MutableStateFlow(emptyList())
+        uiPrefs.showQuickChat.value = false
 
         viewModel =
             MessageViewModel(
@@ -161,9 +125,7 @@ class MessageViewModelTest {
                     transparentConfig,
                     transparentService,
                     FakeRadioController(),
-                    mock<NodeManager>(MockMode.autofill) {
-                        every { connectionIdentity } returns transparentIdentity
-                    },
+                    transparentNodeManager,
                     TestScope(),
                 ),
             )
@@ -211,7 +173,8 @@ class MessageViewModelTest {
 
     /** Draft edits are ignored until the stored value has been read back, so every draft test loads first. */
     private suspend fun loadDraftAndAwait(stored: String = "") {
-        everySuspend { packetRepository.getDraft(draftContact) } returns stored
+        packetRepository.setDraft(draftContact, stored)
+        packetRepository.draftWrites.clear()
         viewModel.draftMessage.test {
             assertNull(awaitItem())
             viewModel.loadDraft(draftContact)
@@ -260,7 +223,7 @@ class MessageViewModelTest {
         testDispatcher.scheduler.runCurrent()
         assertEquals("abc", savedStateHandle.get<String>("draftMessage:$draftContact"))
         advanceUntilIdle()
-        eventually { verifySuspend { packetRepository.setDraft(draftContact, "abc") } }
+        eventually { assertTrue((draftContact to "abc") in packetRepository.draftWrites) }
     }
 
     @Test
@@ -292,7 +255,7 @@ class MessageViewModelTest {
     fun testConnectionState() = runTest {
         viewModel.connectionState.test {
             assertEquals(ConnectionState.Disconnected, awaitItem())
-            connectionStateFlow.value = ConnectionState.Connected
+            connectionStateProvider.setConnectionState(ConnectionState.Connected)
             assertEquals(ConnectionState.Connected, awaitItem())
             cancelAndIgnoreRemainingEvents()
         }
@@ -302,7 +265,7 @@ class MessageViewModelTest {
     fun testToggleShowQuickChatDelegatesToThePrefsToggle() {
         viewModel.toggleShowQuickChat()
 
-        verify { uiPrefs.toggleShowQuickChat() }
+        assertEquals(true, uiPrefs.showQuickChat.value)
     }
 
     @Test
@@ -310,7 +273,7 @@ class MessageViewModelTest {
         viewModel.showFullMessageTimestamps.test {
             assertEquals(false, awaitItem())
 
-            showFullMessageTimestampsFlow.value = true
+            uiPrefs.showFullMessageTimestamps.value = true
             assertEquals(true, awaitItem())
             cancelAndIgnoreRemainingEvents()
         }
@@ -318,7 +281,7 @@ class MessageViewModelTest {
 
     @Test
     fun testFrequentEmojis() = runTest {
-        customEmojiFrequencyFlow.value = "👍=10,👎=5,😂=20"
+        customEmojiPrefs.customEmojiFrequency.value = "👍=10,👎=5,😂=20"
 
         // frequentEmojis is a property, not a flow.
         val emojis = viewModel.frequentEmojis
@@ -327,23 +290,19 @@ class MessageViewModelTest {
 
     @Test
     fun testSendMessage() = runTest {
-        everySuspend { sendMessageUseCase.invoke(any(), any(), any()) } returns SendMessageOutcome.Queued(1)
-
         viewModel.sendMessage("Hello", "0!12345678", null)
 
         // Wait for coroutine to finish
         advanceUntilIdle()
 
-        // Verify via mokkery
-        eventually { verifySuspend { sendMessageUseCase.invoke("Hello", "0!12345678", null) } }
+        eventually {
+            assertTrue(FakeSendMessageUseCase.Sent("Hello", "0!12345678", null) in sendMessageUseCase.sent)
+        }
     }
 
     @Test
     fun `send persistence failure is shown through the snackbar manager`() = runTest {
-        everySuspend { sendMessageUseCase.invoke(any(), any(), any()) } calls
-            {
-                throw IllegalStateException("Message could not be saved")
-            }
+        sendMessageUseCase.failure = IllegalStateException("Message could not be saved")
 
         snackbarManager.events.test {
             viewModel.sendMessage("Hello", "0!12345678", null)
@@ -353,7 +312,9 @@ class MessageViewModelTest {
             cancelAndIgnoreRemainingEvents()
         }
 
-        eventually { verifySuspend { sendMessageUseCase.invoke("Hello", "0!12345678", null) } }
+        eventually {
+            assertTrue(FakeSendMessageUseCase.Sent("Hello", "0!12345678", null) in sendMessageUseCase.sent)
+        }
     }
 
     private fun connectToTransparentNode() {
@@ -377,8 +338,7 @@ class MessageViewModelTest {
 
     @Test
     fun `a send or resend refused for transparent mode names transparent mode`() = runTest {
-        everySuspend { sendMessageUseCase.invoke(any(), any(), any()) } returns SendMessageOutcome.TransparentMode
-        everySuspend { sendMessageUseCase.resend(any(), any()) } returns SendMessageOutcome.TransparentMode
+        sendMessageUseCase.outcome = SendMessageOutcome.TransparentMode
 
         withTransparentModeReason {
             snackbarManager.events.test {
@@ -407,35 +367,34 @@ class MessageViewModelTest {
             }
         }
 
-        verifySuspend(VerifyMode.exactly(0)) { messagingController.sendReaction(any(), any(), any()) }
+        assertTrue(messagingController.reactions.isEmpty())
     }
 
     @Test
     fun testSendReaction() = runTest {
-        everySuspend { messagingController.sendReaction(any(), any(), any()) } returns Unit
-
         viewModel.sendReaction("❤️", 123, "0!12345678")
 
         advanceUntilIdle()
 
-        eventually { verifySuspend { messagingController.sendReaction("❤️", 123, "0!12345678") } }
+        eventually {
+            assertTrue(FakeMessagingController.Reaction("❤️", 123, "0!12345678") in messagingController.reactions)
+        }
     }
 
     @Test
     fun testDeleteMessages() = runTest {
-        everySuspend { packetRepository.deleteMessages(any()) } returns Unit
-
         viewModel.deleteMessages(listOf(1L, 2L))
 
         advanceUntilIdle()
 
-        eventually { verifySuspend { packetRepository.deleteMessages(listOf(1L, 2L)) } }
+        eventually { assertTrue(listOf(1L, 2L) in packetRepository.deleteMessagesCalls) }
     }
+
+    private fun textPacket() = DataPacket(to = "0!12345678", bytes = null, dataType = 1)
 
     @Test
     fun testUnreadCount() = runTest {
-        val countFlow = MutableStateFlow(5)
-        every { packetRepository.getUnreadCountFlow("new_contact") } returns countFlow
+        repeat(5) { packetRepository.seedPacket(PersistedPacketId(1, it + 1L), "new_contact", textPacket(), read = false) }
 
         viewModel.setContactKey("new_contact")
 
@@ -444,7 +403,9 @@ class MessageViewModelTest {
             assertEquals(0, awaitItem())
             // Value from countFlow
             assertEquals(5, awaitItem())
-            countFlow.value = 10
+            repeat(5) {
+                packetRepository.seedPacket(PersistedPacketId(1, it + 6L), "new_contact", textPacket(), read = false)
+            }
             assertEquals(10, awaitItem())
             cancelAndIgnoreRemainingEvents()
         }
@@ -453,9 +414,6 @@ class MessageViewModelTest {
     @Test
     fun testClearUnreadCount() = runTest {
         val contact = "0!12345678"
-        everySuspend { packetRepository.clearUnreadCount(contact, 1000L) } returns Unit
-        everySuspend { packetRepository.updateLastReadMessage(contact, 1L, 1000L) } returns Unit
-        everySuspend { packetRepository.getUnreadCount(contact) } returns 0
         activeConversationTracker.setActive(contact)
 
         viewModel.clearUnreadCount(contact, 1L, 1000L)
@@ -463,8 +421,8 @@ class MessageViewModelTest {
         advanceUntilIdle()
 
         eventually {
-            verifySuspend { packetRepository.clearUnreadCount(contact, 1000L) }
-            verifySuspend { packetRepository.updateLastReadMessage(contact, 1L, 1000L) }
+            assertTrue((contact to 1000L) in packetRepository.clearUnreadCountCalls)
+            assertTrue(Triple(contact, 1L, 1000L) in packetRepository.lastReadUpdates)
             assertEquals(listOf(contact), meshNotificationManager.cancelledMessages)
         }
     }
@@ -474,9 +432,6 @@ class MessageViewModelTest {
         // The count was read before this coroutine suspended. If the user left in the meantime, a message that
         // arrived since posted a notification that is legitimately theirs to see — cancelling would erase it.
         val contact = "0!12345678"
-        everySuspend { packetRepository.clearUnreadCount(contact, 1000L) } returns Unit
-        everySuspend { packetRepository.updateLastReadMessage(contact, 1L, 1000L) } returns Unit
-        everySuspend { packetRepository.getUnreadCount(contact) } returns 0
         activeConversationTracker.clearActive(contact)
 
         viewModel.clearUnreadCount(contact, 1L, 1000L)
@@ -484,7 +439,7 @@ class MessageViewModelTest {
         advanceUntilIdle()
         // A negative assertion cannot be retried into correctness — retrying would pass on the first attempt and
         // miss a cancel that lands a moment later. Wait for the IO work to have had its chance, then assert.
-        eventually { verifySuspend { packetRepository.updateLastReadMessage(contact, 1L, 1000L) } }
+        eventually { assertTrue(Triple(contact, 1L, 1000L) in packetRepository.lastReadUpdates) }
         assertEquals(emptyList(), meshNotificationManager.cancelledMessages)
     }
 

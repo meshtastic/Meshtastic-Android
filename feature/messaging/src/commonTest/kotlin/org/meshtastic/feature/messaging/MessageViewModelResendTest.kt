@@ -17,76 +17,55 @@
 package org.meshtastic.feature.messaging
 
 import androidx.lifecycle.SavedStateHandle
-import dev.mokkery.MockMode
-import dev.mokkery.answering.calls
-import dev.mokkery.answering.returns
-import dev.mokkery.every
-import dev.mokkery.everySuspend
-import dev.mokkery.matcher.any
-import dev.mokkery.mock
-import dev.mokkery.verify.VerifyMode
-import dev.mokkery.verifySuspend
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import org.meshtastic.core.model.DataPacket
 import org.meshtastic.core.repository.ActiveConversationTracker
-import org.meshtastic.core.repository.ConnectionStateProvider
-import org.meshtastic.core.repository.CustomEmojiPrefs
-import org.meshtastic.core.repository.HomoglyphPrefs
-import org.meshtastic.core.repository.MessagingController
-import org.meshtastic.core.repository.NodeManager
-import org.meshtastic.core.repository.PacketRepository
-import org.meshtastic.core.repository.QuickChatActionRepository
+import org.meshtastic.core.repository.PersistedPacketId
 import org.meshtastic.core.repository.TransparentModeController
-import org.meshtastic.core.repository.UiPrefs
-import org.meshtastic.core.repository.usecase.SendMessageOutcome
-import org.meshtastic.core.repository.usecase.SendMessageUseCase
+import org.meshtastic.core.testing.FakeCustomEmojiPrefs
 import org.meshtastic.core.testing.FakeFilterPrefs
+import org.meshtastic.core.testing.FakeHomoglyphPrefs
 import org.meshtastic.core.testing.FakeMeshNotificationManager
+import org.meshtastic.core.testing.FakeMessagingController
+import org.meshtastic.core.testing.FakeNodeManager
 import org.meshtastic.core.testing.FakeNodeRepository
+import org.meshtastic.core.testing.FakePacketRepository
 import org.meshtastic.core.testing.FakeRadioConfigRepository
+import org.meshtastic.core.testing.FakeQuickChatActionRepository
 import org.meshtastic.core.testing.FakeRadioController
 import org.meshtastic.core.testing.FakeServiceRepository
+import org.meshtastic.core.testing.FakeSendMessageUseCase
+import org.meshtastic.core.testing.FakeUiPrefs
 import org.meshtastic.core.ui.util.SnackbarManager
-import org.meshtastic.sdk.ConnectionState
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class MessageViewModelResendTest {
 
-    private val packetRepository: PacketRepository = mock(MockMode.autofill)
-    private val sendMessageUseCase: SendMessageUseCase = mock(MockMode.autofill)
+    private val packetRepository = FakePacketRepository()
+    private val sendMessageUseCase = FakeSendMessageUseCase()
     private val radioConfigRepository = FakeRadioConfigRepository()
-    private val quickChatActionRepository: QuickChatActionRepository = mock(MockMode.autofill)
-    private val connectionStateProvider: ConnectionStateProvider = mock(MockMode.autofill)
-    private val customEmojiPrefs: CustomEmojiPrefs = mock(MockMode.autofill)
-    private val homoglyphPrefs: HomoglyphPrefs = mock(MockMode.autofill)
-    private val uiPrefs: UiPrefs = mock(MockMode.autofill)
+    private val quickChatActionRepository = FakeQuickChatActionRepository()
+    private val connectionStateProvider = FakeServiceRepository()
+    private val customEmojiPrefs = FakeCustomEmojiPrefs()
+    private val homoglyphPrefs = FakeHomoglyphPrefs()
+    private val uiPrefs = FakeUiPrefs()
     private val testDispatcher = StandardTestDispatcher()
-    private val calls = mutableListOf<String>()
     private lateinit var viewModel: MessageViewModel
 
     @BeforeTest
     fun setUp() {
         Dispatchers.setMain(testDispatcher)
-        every { customEmojiPrefs.customEmojiFrequency } returns MutableStateFlow(null)
-        every { homoglyphPrefs.homoglyphEncodingEnabled } returns MutableStateFlow(false)
-        every { uiPrefs.showQuickChat } returns MutableStateFlow(false)
-        every { uiPrefs.showFullMessageTimestamps } returns MutableStateFlow(false)
-        every { connectionStateProvider.connectionState } returns MutableStateFlow(ConnectionState.Disconnected)
-        every { packetRepository.getContactSettings() } returns MutableStateFlow(emptyMap())
-        every { packetRepository.getFirstUnreadMessageUuid(any<String>()) } returns MutableStateFlow(null)
-        every { packetRepository.hasUnreadMessages(any<String>()) } returns MutableStateFlow(false)
-        every { packetRepository.getUnreadCountFlow(any<String>()) } returns MutableStateFlow(0)
-        every { packetRepository.getFilteredCountFlow(any<String>()) } returns MutableStateFlow(0)
-        every { quickChatActionRepository.getAllActions() } returns MutableStateFlow(emptyList())
+        uiPrefs.showQuickChat.value = false
 
         viewModel =
             MessageViewModel(
@@ -95,7 +74,7 @@ class MessageViewModelResendTest {
                 radioConfigRepository = radioConfigRepository,
                 quickChatActionRepository = quickChatActionRepository,
                 connectionStateProvider = connectionStateProvider,
-                messagingController = mock<MessagingController>(MockMode.autofill),
+                messagingController = FakeMessagingController(),
                 packetRepository = packetRepository,
                 sendMessageUseCase = sendMessageUseCase,
                 customEmojiPrefs = customEmojiPrefs,
@@ -111,9 +90,7 @@ class MessageViewModelResendTest {
                     FakeRadioConfigRepository(),
                     FakeServiceRepository(),
                     FakeRadioController(),
-                    mock<NodeManager>(MockMode.autofill) {
-                        every { connectionIdentity } returns MutableStateFlow(null)
-                    },
+                    FakeNodeManager(),
                     TestScope(),
                 ),
             )
@@ -126,30 +103,29 @@ class MessageViewModelResendTest {
 
     @Test
     fun `resend asks the use case to resend the stored row in place`() = runTest {
-        everySuspend { sendMessageUseCase.resend(any(), any()) } calls
-            {
-                calls += "resend:${it.args[0]}"
-                SendMessageOutcome.Queued(1)
-            }
+        packetRepository.seedPacket(PersistedPacketId(myNodeNum = 1, uuid = 42L), LIVE_CONTACT, sentPacket())
 
         viewModel.resendMessage(uuid = 42L, contactKey = LIVE_CONTACT)
         advanceUntilIdle()
 
-        assertEquals(listOf("resend:42"), calls)
-        verifySuspend { sendMessageUseCase.resend(42L, LIVE_CONTACT) }
-        verifySuspend(VerifyMode.not) { sendMessageUseCase.invoke(any(), any(), any()) }
-        verifySuspend(VerifyMode.not) { packetRepository.deleteMessages(any()) }
+        assertEquals(listOf(42L to LIVE_CONTACT), sendMessageUseCase.resent)
+        assertTrue(sendMessageUseCase.sent.isEmpty())
+        assertTrue(packetRepository.deleteMessagesCalls.isEmpty())
     }
 
     @Test
     fun `resend whose use case throws does not delete the original`() = runTest {
-        everySuspend { sendMessageUseCase.resend(any(), any()) } calls { error("queue refused the message") }
+        packetRepository.seedPacket(PersistedPacketId(myNodeNum = 1, uuid = 42L), LIVE_CONTACT, sentPacket())
+        sendMessageUseCase.resendFailure = IllegalStateException("queue refused the message")
 
         viewModel.resendMessage(uuid = 42L, contactKey = LIVE_CONTACT)
         advanceUntilIdle()
 
-        verifySuspend(VerifyMode.not) { packetRepository.deleteMessages(any()) }
+        assertTrue(packetRepository.deleteMessagesCalls.isEmpty())
+        assertEquals(1, packetRepository.storedPackets.size)
     }
+
+    private fun sentPacket() = DataPacket(to = LIVE_CONTACT, bytes = null, dataType = 1, id = 5)
 
     private companion object {
         const val LIVE_CONTACT = "0!12345678"
