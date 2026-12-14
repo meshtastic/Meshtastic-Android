@@ -58,9 +58,9 @@ class AndroidAppGraphTest {
 
     @Test
     fun `every plain view model provider constructs its view model without an uncaught exception`() = runRealTimeTest {
-        val graph = createGraphOnJvm(JvmApplication(root)).also { this.graph = it }
+        val appGraph = createGraphOnJvm(JvmApplication(root)).also { graph = it }
 
-        graph.viewModelProviders.forEach { (type, provider) ->
+        appGraph.viewModelProviders.forEach { (type, provider) ->
             val viewModel = provider()
             viewModels += viewModel
             assertEquals(
