@@ -18,19 +18,16 @@ package org.meshtastic.core.database.dao
 
 import androidx.room3.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
-import androidx.test.ext.junit.runners.AndroidJUnit4
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
-import org.junit.After
-import org.junit.Before
-import org.junit.Test
-import org.junit.runner.RunWith
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
 import org.meshtastic.core.database.MeshtasticDatabase
 import org.meshtastic.core.database.MeshtasticDatabaseConstructor
 import org.meshtastic.core.database.entity.DiscoveredNodeEntity
 import org.meshtastic.core.database.entity.DiscoveryPresetResultEntity
 import org.meshtastic.core.database.entity.DiscoverySessionEntity
-import org.robolectric.annotation.Config
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -42,13 +39,11 @@ import kotlin.test.assertTrue
  * Verifies that the discovery schema (version 41→42 auto-migration) creates the expected tables, supports CRUD
  * operations, enforces foreign key cascade behavior, and respects column defaults.
  */
-@RunWith(AndroidJUnit4::class)
-@Config(sdk = [34])
 class DiscoveryMigrationTest {
     private lateinit var database: MeshtasticDatabase
     private lateinit var discoveryDao: DiscoveryDao
 
-    @Before
+    @BeforeTest
     fun createDb() {
         database =
             Room.inMemoryDatabaseBuilder<MeshtasticDatabase>(factory = { MeshtasticDatabaseConstructor.initialize() })
@@ -57,7 +52,7 @@ class DiscoveryMigrationTest {
         discoveryDao = database.discoveryDao()
     }
 
-    @After
+    @AfterTest
     fun closeDb() {
         database.close()
     }

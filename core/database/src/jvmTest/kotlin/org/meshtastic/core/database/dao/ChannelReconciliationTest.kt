@@ -18,15 +18,12 @@ package org.meshtastic.core.database.dao
 
 import androidx.room3.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
-import androidx.test.core.app.ApplicationProvider
-import androidx.test.ext.junit.runners.AndroidJUnit4
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import okio.ByteString.Companion.toByteString
-import org.junit.After
-import org.junit.Before
-import org.junit.Test
-import org.junit.runner.RunWith
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
 import org.meshtastic.core.common.util.nowMillis
 import org.meshtastic.core.database.MeshtasticDatabase
 import org.meshtastic.core.database.MeshtasticDatabaseConstructor
@@ -44,7 +41,6 @@ import org.meshtastic.proto.ChannelSettings
 import org.meshtastic.proto.Config.LoRaConfig
 import org.meshtastic.proto.Config.LoRaConfig.ModemPreset
 import org.meshtastic.proto.PortNum
-import org.robolectric.annotation.Config
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -54,8 +50,6 @@ import kotlin.test.assertTrue
  * Conversations are keyed by channel index, so replacing a slot's occupant used to leave the old channel's messages
  * under the new channel. These cover the re-keying that prevents it.
  */
-@RunWith(AndroidJUnit4::class)
-@Config(sdk = [34])
 class ChannelReconciliationTest {
     private lateinit var database: MeshtasticDatabase
     private lateinit var packetDao: PacketDao
@@ -79,14 +73,10 @@ class ChannelReconciliationTest {
     private val defaultPsk = byteArrayOf(0x01).toByteString()
     private val vcfmwPsk = byteArrayOf(0x11, 0x22, 0x33, 0x44).toByteString()
 
-    @Before
+    @BeforeTest
     fun createDb(): Unit = runTest {
-        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         database =
-            Room.inMemoryDatabaseBuilder<MeshtasticDatabase>(
-                context = context,
-                factory = { MeshtasticDatabaseConstructor.initialize() },
-            )
+            Room.inMemoryDatabaseBuilder<MeshtasticDatabase>(factory = { MeshtasticDatabaseConstructor.initialize() })
                 .setDriver(BundledSQLiteDriver())
                 .build()
         database
@@ -103,7 +93,7 @@ class ChannelReconciliationTest {
         packetDao = database.packetDao()
     }
 
-    @After fun closeDb() = database.close()
+    @AfterTest fun closeDb() = database.close()
 
     /** The reported bug: a scanned QR replaces the primary channel and the old mesh's messages stay behind. */
     @Test

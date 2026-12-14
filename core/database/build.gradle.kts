@@ -25,7 +25,6 @@ plugins {
 
 kotlin {
     android {
-        withHostTest { isIncludeAndroidResources = true }
         withDeviceTest { instrumentationRunner = "androidx.test.runner.AndroidJUnitRunner" }
     }
 
@@ -62,14 +61,6 @@ kotlin {
         // room-testing publishes no wasmJs variant.
         getByName("nonWebTest").dependencies { implementation(libs.androidx.room.testing) }
 
-        getByName("androidHostTest") {
-            dependencies {
-                implementation(libs.androidx.sqlite.bundled)
-                runtimeOnly(libs.androidx.sqlite.bundled.jvm)
-                implementation(libs.androidx.room.testing)
-                implementation(libs.junit)
-            }
-        }
         getByName("androidDeviceTest") {
             dependencies {
                 implementation(libs.androidx.room.testing)
@@ -86,7 +77,6 @@ dependencies {
     // KSP resolves this via a detached configuration at task execution time,
     // so we declare it explicitly to ensure offline/Flatpak builds can resolve it.
     "kspJvm"(libs.ksp.symbol.processing.aa.embeddable)
-    "kspAndroidHostTest"(libs.androidx.room.compiler)
     "kspAndroidDeviceTest"(libs.androidx.room.compiler)
 }
 
