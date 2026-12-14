@@ -18,6 +18,7 @@ package org.meshtastic.core.testing
 
 import kotlinx.atomicfu.atomic
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
@@ -81,12 +82,15 @@ class FakeRadioInterfaceService(val serviceScope: CoroutineScope = MainScope()) 
     override fun isSessionActive(session: RadioSessionContext): Boolean =
         sessionActiveResolver?.invoke(session) ?: (openFor(session) != null)
 
-    override fun sessionScope(session: RadioSessionContext): CoroutineScope? =
-        sessionScopeResolver?.invoke(session) ?: openFor(session)?.scope
+    override fun sessionScope(session: RadioSessionContext): CoroutineScope? = sessionScopeResolver.let { resolver ->
+        if (resolver != null) resolver(session) else openFor(session)?.scope
+    }
 
     /** Makes [context] the active session (or none) without going through [connect]; [scope] runs its work. */
     fun setActiveSession(context: RadioSessionContext?, scope: CoroutineScope = serviceScope) {
-        open = context?.let { OpenFakeSession(it, scope) }
+        open = context?.let {
+            OpenFakeSession(it, CoroutineScope(scope.coroutineContext + SupervisorJob(scope.coroutineContext[Job])))
+        }
         activeSession.value = context
     }
 

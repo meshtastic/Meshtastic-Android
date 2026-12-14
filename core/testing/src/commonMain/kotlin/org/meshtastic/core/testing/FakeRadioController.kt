@@ -312,11 +312,11 @@ class FakeRadioController :
 
     override suspend fun refreshMetadata(destNum: Int): NodeRequest = nodeRequest("refreshMetadata", destNum)
 
-    private suspend fun nodeRequest(kind: String, destNum: Int, detail: Any? = null): NodeRequest {
-        val call = NodeRequestCall(kind, destNum, detail)
-        nodeRequests += call
-        return onNodeRequest(call)
-    }
+    private fun recordNodeRequest(kind: String, destNum: Int, detail: Any? = null): NodeRequestCall =
+        NodeRequestCall(kind, destNum, detail).also { nodeRequests += it }
+
+    private suspend fun nodeRequest(kind: String, destNum: Int, detail: Any? = null): NodeRequest =
+        onNodeRequest(recordNodeRequest(kind, destNum, detail))
 
     override fun newRemoteShellSessionId(): Int? = null
 
@@ -542,8 +542,9 @@ class FakeRadioController :
 
     override suspend fun requestNeighborInfo(destNum: Int): NodeRequest {
         neighborInfoRequests += destNum
+        val call = recordNodeRequest("requestNeighborInfo", destNum)
         requestNeighborInfoFailure?.let { throw it }
-        return nodeRequest("requestNeighborInfo", destNum)
+        return onNodeRequest(call)
     }
 
     private fun Throwable.containsCauseIdentity(expected: Throwable): Boolean {

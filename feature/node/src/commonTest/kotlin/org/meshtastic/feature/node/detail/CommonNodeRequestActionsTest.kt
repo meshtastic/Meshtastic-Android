@@ -70,6 +70,7 @@ class CommonNodeRequestActionsTest {
 
         actions().requestUserInfo(destNum = 1234, longName = "Test Node")
 
+        assertEquals(listOf(NodeRequestCall("requestUserInfo", 1234)), radioController.nodeRequests)
         assertEquals(listOf(NODE_REQUEST_SEND_FAILED_TEXT), snackbarManager.messages)
     }
 
@@ -85,6 +86,7 @@ class CommonNodeRequestActionsTest {
             .requestUserInfo(destNum = 1234, longName = "Test Node")
         runCurrent()
 
+        assertEquals(listOf(NodeRequestCall("requestUserInfo", 1234)), radioController.nodeRequests)
         val nak = resolved.filterIsInstance<UiText.Resource>().single { it.res == Res.string.request_failed_from }
         assertEquals(
             listOf(Res.string.user_info, "Test Node", getStringResFrom(Routing.Error.NOT_AUTHORIZED.value)),
@@ -104,6 +106,7 @@ class CommonNodeRequestActionsTest {
             .requestUserInfo(destNum = 1234, longName = "Test Node")
         runCurrent()
 
+        assertEquals(listOf(NodeRequestCall("requestUserInfo", 1234)), radioController.nodeRequests)
         assertTrue(resolved.filterIsInstance<UiText.Resource>().none { it.res == Res.string.request_failed_from })
     }
 
@@ -123,6 +126,7 @@ class CommonNodeRequestActionsTest {
         nak.complete(Routing.Error.MAX_RETRANSMIT.value)
         runCurrent()
 
+        assertEquals(listOf(NodeRequestCall("refreshMetadata", 1234)), radioController.nodeRequests)
         val shown = resolved.filterIsInstance<UiText.Resource>().single { it.res == Res.string.request_failed_from }
         assertEquals(
             listOf(Res.string.request_metadata, "Test Node", getStringResFrom(Routing.Error.MAX_RETRANSMIT.value)),
@@ -137,6 +141,7 @@ class CommonNodeRequestActionsTest {
 
         actions.requestTraceroute(destNum = 1234, longName = "Test Node")
 
+        assertEquals(listOf(NodeRequestCall("requestTraceroute", 1234)), radioController.nodeRequests)
         assertNull(actions.lastTracerouteTime.value)
         assertEquals(listOf(NODE_REQUEST_SEND_FAILED_TEXT), snackbarManager.messages)
     }
@@ -148,6 +153,7 @@ class CommonNodeRequestActionsTest {
 
         actions.requestNeighborInfo(destNum = 1234, longName = "Test Node")
 
+        assertEquals(listOf(NodeRequestCall("requestNeighborInfo", 1234)), radioController.nodeRequests)
         assertEquals(emptyMap(), actions.lastRequestNeighborTimes.value)
         assertEquals(listOf(NODE_REQUEST_SEND_FAILED_TEXT), snackbarManager.messages)
     }

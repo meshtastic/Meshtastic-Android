@@ -148,6 +148,7 @@ class NodeManagementActionsTest {
         testScope.runCurrent()
 
         assertFalse(afterRemoveCalled)
+        assertEquals(listOf(123), rejectedRadio.removedNodeNums)
         assertEquals(node, nodeRepository.nodeDBbyNum.value[123])
         assertEquals(listOf(NODE_REQUEST_SEND_FAILED_TEXT), snackbarManager.messages)
     }
@@ -167,6 +168,7 @@ class NodeManagementActionsTest {
         testScope.runCurrent()
 
         assertFalse(afterRemoveCalled)
+        assertEquals(listOf(123), unavailableRadio.removedNodeNums)
         assertEquals(node, nodeRepository.nodeDBbyNum.value[123])
         assertEquals(listOf(NODE_REQUEST_SEND_FAILED_TEXT), snackbarManager.messages)
     }
