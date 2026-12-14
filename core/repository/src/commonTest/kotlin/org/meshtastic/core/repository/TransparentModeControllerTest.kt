@@ -16,22 +16,18 @@
  */
 package org.meshtastic.core.repository
 
-import dev.mokkery.MockMode
-import dev.mokkery.answering.returns
-import dev.mokkery.every
-import dev.mokkery.mock
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import org.meshtastic.core.testing.FakeNodeManager
 import org.meshtastic.core.testing.FakeRadioConfigRepository
 import org.meshtastic.core.testing.FakeRadioController
 import org.meshtastic.core.testing.FakeServiceRepository
@@ -49,7 +45,7 @@ class TransparentModeControllerTest {
 
     private val radioConfigRepository = FakeRadioConfigRepository()
     private val serviceRepository = FakeServiceRepository()
-    private val connectionIdentity = MutableStateFlow<ConnectionIdentity?>(null)
+    private val nodeManager = FakeNodeManager()
     private var generation = 0L
     private val radio = NodeRadio()
 
@@ -104,9 +100,7 @@ class TransparentModeControllerTest {
         radioConfigRepository,
         serviceRepository,
         admin,
-        mock<NodeManager>(MockMode.autofill) {
-            every { connectionIdentity } returns this@TransparentModeControllerTest.connectionIdentity
-        },
+        nodeManager,
         // Not backgroundScope: advanceUntilIdle has to run the response timeouts.
         CoroutineScope(StandardTestDispatcher(testScheduler)),
     )
@@ -124,7 +118,7 @@ class TransparentModeControllerTest {
     private fun connect(lora: Config.LoRaConfig, nodeNum: Int = NODE_NUM) {
         cache(lora)
         generation++
-        connectionIdentity.value = ConnectionIdentity(generation, ADDRESS, nodeNum, deviceId = null)
+        nodeManager.publishConnectionIdentity(generation, ADDRESS, nodeNum, deviceId = null)
         serviceRepository.setConnectionState(ConnectionState.Connected)
     }
 
@@ -151,7 +145,7 @@ class TransparentModeControllerTest {
     fun `the notice shows once the connected node reports transparent mode`() = runTest {
         val controller = newController()
         cache(transparentLora)
-        connectionIdentity.value = ConnectionIdentity(1L, ADDRESS, NODE_NUM, deviceId = null)
+        nodeManager.publishConnectionIdentity(1L, ADDRESS, NODE_NUM, deviceId = null)
         serviceRepository.setConnectionState(ConnectionState.Connecting(attempt = 1))
 
         assertEquals(TransparentModeState(), controller.state.first())
@@ -338,9 +332,7 @@ class TransparentModeControllerTest {
                 radioConfigRepository,
                 serviceRepository,
                 failing,
-                mock<NodeManager>(MockMode.autofill) {
-                    every { connectionIdentity } returns this@TransparentModeControllerTest.connectionIdentity
-                },
+                nodeManager,
                 CoroutineScope(StandardTestDispatcher(testScheduler) + CoroutineExceptionHandler { _, _ -> }),
             )
         connect(transparentLora)

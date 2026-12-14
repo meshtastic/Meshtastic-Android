@@ -16,13 +16,8 @@
  */
 package org.meshtastic.core.service
 
-import dev.mokkery.MockMode
-import dev.mokkery.answering.returns
-import dev.mokkery.every
-import dev.mokkery.mock
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.TestScope
@@ -30,9 +25,9 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.meshtastic.core.common.di.asServiceScope
 import org.meshtastic.core.common.state.RadioOperationLock
-import org.meshtastic.core.repository.NodeManager
 import org.meshtastic.core.repository.RadioConfigRepository
 import org.meshtastic.core.repository.RadioSessionContext
+import org.meshtastic.core.testing.FakeNodeManager
 import org.meshtastic.core.testing.FakeRadioConfigRepository
 import org.meshtastic.core.testing.FakeRadioInterfaceService
 import org.meshtastic.proto.AdminMessage
@@ -56,11 +51,7 @@ class SendLocalConfigTest {
 
     private val serviceRepository = ServiceRepositoryImpl().apply { setConnectionState(ConnectionState.Connected) }
     private val radioConfigRepository = FakeRadioConfigRepository()
-    private val nodeManager: NodeManager =
-        mock<NodeManager>(MockMode.autofill).also {
-            every { it.myNodeNum } returns MutableStateFlow(NODE_NUM)
-            every { it.reportsHeardOnCurrentLora } returns MutableStateFlow(false)
-        }
+    private val nodeManager = FakeNodeManager().apply { setMyNodeNum(NODE_NUM) }
     private val transparentLora =
         Config.LoRaConfig.Builder()
             .also { wb ->

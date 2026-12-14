@@ -16,9 +16,6 @@
  */
 package org.meshtastic.core.data.manager
 
-import dev.mokkery.answering.returns
-import dev.mokkery.every
-import dev.mokkery.mock
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -40,10 +37,10 @@ import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.model.DataPacket
 import org.meshtastic.core.model.MessageStatus
 import org.meshtastic.core.model.NodeAddress
-import org.meshtastic.core.repository.NodeManager
 import org.meshtastic.core.repository.PersistedPacketId
 import org.meshtastic.core.repository.RadioInterfaceService
 import org.meshtastic.core.repository.RadioSessionContext
+import org.meshtastic.core.testing.FakeNodeManager
 import org.meshtastic.core.testing.FakeRadioInterfaceService
 import org.meshtastic.core.testing.FakeServiceRepository
 import org.meshtastic.proto.FromRadio
@@ -136,11 +133,7 @@ class PacketHandlerRoomStatusTest {
                 override fun sendPaced(session: RadioSessionContext, packet: MeshPacket): PacedMessageHandle? =
                     if (radio.isSessionActive(session)) client.sendPaced(packet) else null
             }
-        val nodeManager =
-            mock<NodeManager>().also {
-                every { it.myNodeNum } returns MutableStateFlow(LOCAL_NODE)
-                every { it.nodeDBbyNodeNum } returns emptyMap()
-            }
+        val nodeManager = FakeNodeManager().apply { setMyNodeNum(LOCAL_NODE) }
         val handler =
             PacketHandlerImpl(
                 lazy { repository },

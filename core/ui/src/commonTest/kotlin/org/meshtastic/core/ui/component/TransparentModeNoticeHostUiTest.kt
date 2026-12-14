@@ -21,20 +21,14 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.v2.runComposeUiTest
-import dev.mokkery.MockMode
-import dev.mokkery.answering.returns
-import dev.mokkery.every
-import dev.mokkery.mock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
-import org.meshtastic.core.repository.ConnectionIdentity
-import org.meshtastic.core.repository.NodeManager
 import org.meshtastic.core.repository.TransparentModeController
+import org.meshtastic.core.testing.FakeNodeManager
 import org.meshtastic.core.testing.FakeRadioConfigRepository
 import org.meshtastic.core.testing.FakeRadioController
 import org.meshtastic.core.testing.FakeServiceRepository
@@ -72,13 +66,13 @@ class TransparentModeNoticeHostUiTest {
                 setLocalConfigDirect(LocalConfig.Builder().also { wb -> wb.lora = lora }.build())
             }
         val serviceRepository = FakeServiceRepository().apply { setConnectionState(ConnectionState.Connected) }
-        val identity = MutableStateFlow<ConnectionIdentity?>(ConnectionIdentity(1L, ADDRESS, NODE_NUM, null))
+        val nodeManager = FakeNodeManager().apply { publishConnectionIdentity(1L, ADDRESS, NODE_NUM, null) }
         val controller =
             TransparentModeController(
                 radioConfigRepository,
                 serviceRepository,
                 FakeRadioController(),
-                mock<NodeManager>(MockMode.autofill) { every { connectionIdentity } returns identity },
+                nodeManager,
                 CoroutineScope(testDispatcher),
             )
         return TransparentModeViewModel(controller)

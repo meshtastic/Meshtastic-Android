@@ -17,8 +17,6 @@
 package org.meshtastic.core.data.manager
 
 import co.touchlab.kermit.Severity
-import dev.mokkery.MockMode
-import dev.mokkery.mock
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
@@ -26,12 +24,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
-import org.meshtastic.core.repository.NodeManager
-import org.meshtastic.core.repository.PlatformAnalytics
 import org.meshtastic.core.repository.RadioConfigRepository
 import org.meshtastic.core.testing.CapturingLogWriter
+import org.meshtastic.core.testing.FakeNodeManager
 import org.meshtastic.core.testing.FakeNodeRepository
 import org.meshtastic.core.testing.FakeNotificationPrefs
+import org.meshtastic.core.testing.FakePlatformAnalytics
 import org.meshtastic.core.testing.FakeRadioConfigRepository
 import org.meshtastic.core.testing.FakeRadioInterfaceService
 import org.meshtastic.proto.Config
@@ -125,10 +123,10 @@ class SessionHandlerTimeoutTest {
         val session = assertNotNull(radio.activeSession.value)
         val manager =
             MeshConfigFlowManagerImpl(
-                nodeManager = mock<NodeManager>(MockMode.autofill),
+                nodeManager = FakeNodeManager(),
                 nodeRepository = FakeNodeRepository(),
                 radioConfigRepository = repo,
-                analytics = mock<PlatformAnalytics>(MockMode.autofill),
+                analytics = FakePlatformAnalytics(),
                 notificationPrefs = notificationPrefs,
                 radioInterfaceService = radio,
             )
