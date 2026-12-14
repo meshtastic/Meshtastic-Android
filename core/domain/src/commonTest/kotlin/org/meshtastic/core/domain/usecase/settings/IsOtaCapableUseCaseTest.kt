@@ -17,21 +17,16 @@
 package org.meshtastic.core.domain.usecase.settings
 
 import app.cash.turbine.test
-import dev.mokkery.MockMode
-import dev.mokkery.answering.returns
-import dev.mokkery.matcher.any
-import dev.mokkery.mock
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.meshtastic.core.model.DeviceHardware
 import org.meshtastic.core.model.Node
-import org.meshtastic.core.repository.DeviceHardwareRepository
-import org.meshtastic.core.repository.NodeRepository
-import org.meshtastic.core.repository.RadioController
-import org.meshtastic.core.repository.RadioPrefs
+import org.meshtastic.core.testing.FakeDeviceHardwareRepository
+import org.meshtastic.core.testing.FakeNodeRepository
+import org.meshtastic.core.testing.FakeRadioController
+import org.meshtastic.core.testing.FakeRadioPrefs
 import org.meshtastic.proto.HardwareModel
 import org.meshtastic.proto.User
+import org.meshtastic.sdk.ConnectionState
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertFalse
@@ -39,18 +34,18 @@ import kotlin.test.assertTrue
 
 class IsOtaCapableUseCaseTest {
 
-    private lateinit var nodeRepository: NodeRepository
-    private lateinit var radioController: RadioController
-    private lateinit var deviceHardwareRepository: DeviceHardwareRepository
-    private lateinit var radioPrefs: RadioPrefs
+    private lateinit var nodeRepository: FakeNodeRepository
+    private lateinit var radioController: FakeRadioController
+    private lateinit var deviceHardwareRepository: FakeDeviceHardwareRepository
+    private lateinit var radioPrefs: FakeRadioPrefs
     private lateinit var useCase: IsOtaCapableUseCase
 
     @BeforeTest
     fun setUp() {
-        nodeRepository = mock(MockMode.autofill)
-        radioController = mock(MockMode.autofill)
-        deviceHardwareRepository = mock(MockMode.autofill)
-        radioPrefs = mock(MockMode.autofill)
+        nodeRepository = FakeNodeRepository()
+        radioController = FakeRadioController()
+        deviceHardwareRepository = FakeDeviceHardwareRepository()
+        radioPrefs = FakeRadioPrefs()
 
         useCase =
             IsOtaCapableUseCaseImpl(
@@ -65,10 +60,9 @@ class IsOtaCapableUseCaseTest {
     fun `invoke returns true when ota capable`() = runTest {
         // Arrange
         val node = Node(num = 123, user = User.Builder().also { wb -> wb.hw_model = HardwareModel.TBEAM }.build())
-        dev.mokkery.every { nodeRepository.ourNodeInfo } returns MutableStateFlow(node)
-        dev.mokkery.every { radioController.connectionState } returns
-            MutableStateFlow(org.meshtastic.sdk.ConnectionState.Connected)
-        dev.mokkery.every { radioPrefs.devAddr } returns MutableStateFlow("x12345678") // x for BLE
+        nodeRepository.setOurNode(node)
+        radioController.setConnectionState(ConnectionState.Connected)
+        radioPrefs.devAddr.value = "x12345678" // x for BLE
 
         val hw =
             DeviceHardware(
@@ -77,7 +71,7 @@ class IsOtaCapableUseCaseTest {
                 hwModel = HardwareModel.TBEAM.value,
                 requiresDfu = false,
             )
-        dev.mokkery.every { deviceHardwareRepository.observeDeviceHardware(any(), any()) } returns flowOf(hw)
+        deviceHardwareRepository.setHardwareForModel(HardwareModel.TBEAM.value, hw)
 
         useCase().test {
             assertTrue(awaitItem())
@@ -89,13 +83,12 @@ class IsOtaCapableUseCaseTest {
     fun `invoke returns false when ota not capable`() = runTest {
         // Arrange
         val node = Node(num = 123, user = User.Builder().also { wb -> wb.hw_model = HardwareModel.TBEAM }.build())
-        dev.mokkery.every { nodeRepository.ourNodeInfo } returns MutableStateFlow(node)
-        dev.mokkery.every { radioController.connectionState } returns
-            MutableStateFlow(org.meshtastic.sdk.ConnectionState.Connected)
-        dev.mokkery.every { radioPrefs.devAddr } returns MutableStateFlow("x12345678") // x for BLE
+        nodeRepository.setOurNode(node)
+        radioController.setConnectionState(ConnectionState.Connected)
+        radioPrefs.devAddr.value = "x12345678" // x for BLE
 
         val hw = DeviceHardware(activelySupported = false, hwModel = HardwareModel.TBEAM.value)
-        dev.mokkery.every { deviceHardwareRepository.observeDeviceHardware(any(), any()) } returns flowOf(hw)
+        deviceHardwareRepository.setHardwareForModel(HardwareModel.TBEAM.value, hw)
 
         useCase().test {
             assertFalse(awaitItem())
@@ -107,10 +100,9 @@ class IsOtaCapableUseCaseTest {
     fun `invoke returns true when requires Dfu and actively supported`() = runTest {
         // Arrange
         val node = Node(num = 123, user = User.Builder().also { wb -> wb.hw_model = HardwareModel.TBEAM }.build())
-        dev.mokkery.every { nodeRepository.ourNodeInfo } returns MutableStateFlow(node)
-        dev.mokkery.every { radioController.connectionState } returns
-            MutableStateFlow(org.meshtastic.sdk.ConnectionState.Connected)
-        dev.mokkery.every { radioPrefs.devAddr } returns MutableStateFlow("x12345678") // x for BLE
+        nodeRepository.setOurNode(node)
+        radioController.setConnectionState(ConnectionState.Connected)
+        radioPrefs.devAddr.value = "x12345678" // x for BLE
 
         val hw =
             DeviceHardware(
@@ -119,7 +111,7 @@ class IsOtaCapableUseCaseTest {
                 hwModel = HardwareModel.TBEAM.value,
                 requiresDfu = true,
             )
-        dev.mokkery.every { deviceHardwareRepository.observeDeviceHardware(any(), any()) } returns flowOf(hw)
+        deviceHardwareRepository.setHardwareForModel(HardwareModel.TBEAM.value, hw)
 
         useCase().test {
             assertTrue(awaitItem())
@@ -131,12 +123,9 @@ class IsOtaCapableUseCaseTest {
     fun `invoke returns false when hardware model is UNSET`() = runTest {
         // Arrange
         val node = Node(num = 123, user = User.Builder().also { wb -> wb.hw_model = HardwareModel.UNSET }.build())
-        dev.mokkery.every { nodeRepository.ourNodeInfo } returns MutableStateFlow(node)
-        dev.mokkery.every { radioController.connectionState } returns
-            MutableStateFlow(org.meshtastic.sdk.ConnectionState.Connected)
-        dev.mokkery.every { radioPrefs.devAddr } returns MutableStateFlow("x12345678") // x for BLE
-
-        dev.mokkery.every { deviceHardwareRepository.observeDeviceHardware(any(), any()) } returns flowOf(null)
+        nodeRepository.setOurNode(node)
+        radioController.setConnectionState(ConnectionState.Connected)
+        radioPrefs.devAddr.value = "x12345678" // x for BLE
 
         useCase().test {
             assertFalse(awaitItem())
@@ -146,9 +135,8 @@ class IsOtaCapableUseCaseTest {
 
     @Test
     fun `invoke returns false when disconnected`() = runTest {
-        dev.mokkery.every { nodeRepository.ourNodeInfo } returns MutableStateFlow(Node(num = 123))
-        dev.mokkery.every { radioController.connectionState } returns
-            MutableStateFlow(org.meshtastic.sdk.ConnectionState.Disconnected)
+        nodeRepository.setOurNode(Node(num = 123))
+        radioController.setConnectionState(ConnectionState.Disconnected)
 
         useCase().test {
             assertFalse(awaitItem())
@@ -158,9 +146,8 @@ class IsOtaCapableUseCaseTest {
 
     @Test
     fun `invoke returns false when node is null`() = runTest {
-        dev.mokkery.every { nodeRepository.ourNodeInfo } returns MutableStateFlow(null)
-        dev.mokkery.every { radioController.connectionState } returns
-            MutableStateFlow(org.meshtastic.sdk.ConnectionState.Connected)
+        nodeRepository.setOurNode(null)
+        radioController.setConnectionState(ConnectionState.Connected)
 
         useCase().test {
             assertFalse(awaitItem())
@@ -171,10 +158,9 @@ class IsOtaCapableUseCaseTest {
     @Test
     fun `invoke returns false when address is not ota capable`() = runTest {
         val node = Node(num = 123, user = User.Builder().also { wb -> wb.hw_model = HardwareModel.TBEAM }.build())
-        dev.mokkery.every { nodeRepository.ourNodeInfo } returns MutableStateFlow(node)
-        dev.mokkery.every { radioController.connectionState } returns
-            MutableStateFlow(org.meshtastic.sdk.ConnectionState.Connected)
-        dev.mokkery.every { radioPrefs.devAddr } returns MutableStateFlow("mqtt://example.com")
+        nodeRepository.setOurNode(node)
+        radioController.setConnectionState(ConnectionState.Connected)
+        radioPrefs.devAddr.value = "mqtt://example.com"
 
         useCase().test {
             assertFalse(awaitItem())

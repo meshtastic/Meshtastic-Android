@@ -16,20 +16,14 @@
  */
 package org.meshtastic.feature.node.domain.usecase
 
-import dev.mokkery.answering.returns
-import dev.mokkery.every
-import dev.mokkery.matcher.any
-import dev.mokkery.mock
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import okio.ByteString
 import okio.ByteString.Companion.toByteString
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.Node.Companion.PUBLIC_KEY_SIZE
 import org.meshtastic.core.model.NodeSortOption
-import org.meshtastic.core.repository.NodeRepository
+import org.meshtastic.core.testing.FakeNodeRepository
 import org.meshtastic.feature.node.list.NodeFilterState
 import org.meshtastic.proto.Config
 import org.meshtastic.proto.User
@@ -39,14 +33,12 @@ import kotlin.test.assertEquals
 
 class GetFilteredNodesUseCaseTest {
 
-    private lateinit var nodeRepository: NodeRepository
+    private lateinit var nodeRepository: FakeNodeRepository
     private lateinit var useCase: GetFilteredNodesUseCase
 
     @BeforeTest
     fun setUp() {
-        nodeRepository = mock()
-        // The use case reads the local node number to exempt the connected node from excludeUnheard.
-        every { nodeRepository.myNodeInfo } returns MutableStateFlow(null)
+        nodeRepository = FakeNodeRepository()
         useCase = GetFilteredNodesUseCase(nodeRepository)
     }
 
@@ -83,18 +75,10 @@ class GetFilteredNodesUseCaseTest {
     @Test
     fun `invoke applies repository filters and returns nodes`() = runTest {
         // Arrange
-        val nodes = listOf(createNode(1), createNode(2))
+        val nodes = listOf(createNode(1), createNode(2), createNode(3, name = "Other"))
         val filter = NodeFilterState(filterText = "Node", includeUnknown = true)
 
-        every {
-            nodeRepository.getNodes(
-                sort = NodeSortOption.LAST_HEARD,
-                filter = "Node",
-                includeUnknown = true,
-                onlyOnline = false,
-                onlyDirect = false,
-            )
-        } returns flowOf(nodes)
+        nodeRepository.setNodes(nodes)
 
         // Act
         val result = useCase(filter, NodeSortOption.LAST_HEARD).first()
@@ -111,8 +95,7 @@ class GetFilteredNodesUseCaseTest {
         val ignoredNode = createNode(2, ignored = true)
         val filter = NodeFilterState(showIgnored = false)
 
-        every { nodeRepository.getNodes(any(), any(), any(), any(), any()) } returns
-            flowOf(listOf(normalNode, ignoredNode))
+        nodeRepository.setNodes(listOf(normalNode, ignoredNode))
 
         // Act
         val result = useCase(filter, NodeSortOption.LAST_HEARD).first()
@@ -133,8 +116,7 @@ class GetFilteredNodesUseCaseTest {
         val clientBaseNode = createNode(4, role = Config.DeviceConfig.Role.CLIENT_BASE)
         val filter = NodeFilterState(excludeInfrastructure = true)
 
-        every { nodeRepository.getNodes(any(), any(), any(), any(), any()) } returns
-            flowOf(listOf(clientNode, routerNode, repeaterNode, clientBaseNode))
+        nodeRepository.setNodes(listOf(clientNode, routerNode, repeaterNode, clientBaseNode))
 
         // Act
         val result = useCase(filter, NodeSortOption.LAST_HEARD).first()
@@ -152,7 +134,7 @@ class GetFilteredNodesUseCaseTest {
         val mqttNode = createNode(2, viaMqtt = true)
         val filter = NodeFilterState(excludeMqtt = true)
 
-        every { nodeRepository.getNodes(any(), any(), any(), any(), any()) } returns flowOf(listOf(loraNode, mqttNode))
+        nodeRepository.setNodes(listOf(loraNode, mqttNode))
 
         // Act
         val result = useCase(filter, NodeSortOption.LAST_HEARD).first()
@@ -169,7 +151,7 @@ class GetFilteredNodesUseCaseTest {
         val mqttNode = createNode(2, viaMqtt = true)
         val filter = NodeFilterState(excludeMqtt = false)
 
-        every { nodeRepository.getNodes(any(), any(), any(), any(), any()) } returns flowOf(listOf(loraNode, mqttNode))
+        nodeRepository.setNodes(listOf(loraNode, mqttNode))
 
         // Act
         val result = useCase(filter, NodeSortOption.LAST_HEARD).first()
@@ -181,7 +163,7 @@ class GetFilteredNodesUseCaseTest {
     @Test
     fun `the signed filter keeps only nodes whose signature the radio verified`() = runTest {
         val nodes = listOf(createNode(1), createNode(2, signsPackets = true))
-        every { nodeRepository.getNodes() } returns flowOf(nodes)
+        nodeRepository.setNodes(nodes)
 
         val result = useCase(NodeFilterState(onlySigned = true), NodeSortOption.LAST_HEARD).first()
 
@@ -197,7 +179,7 @@ class GetFilteredNodesUseCaseTest {
                 // A mismatch is not a key you can safely encrypt to, so it is excluded rather than counted.
                 createNode(3, publicKey = Node.ERROR_BYTE_STRING),
             )
-        every { nodeRepository.getNodes() } returns flowOf(nodes)
+        nodeRepository.setNodes(nodes)
 
         val result = useCase(NodeFilterState(onlyEncrypted = true), NodeSortOption.LAST_HEARD).first()
 
@@ -207,7 +189,7 @@ class GetFilteredNodesUseCaseTest {
     @Test
     fun `the unheard filter drops a node the radio can no longer reach`() = runTest {
         val nodes = listOf(createNode(1), createNode(2, heardOnCurrentLora = false))
-        every { nodeRepository.getNodes() } returns flowOf(nodes)
+        nodeRepository.setNodes(nodes)
 
         val result = useCase(NodeFilterState(excludeUnheard = true), NodeSortOption.LAST_HEARD).first()
 
@@ -220,7 +202,7 @@ class GetFilteredNodesUseCaseTest {
         // reads false permanently. That is not the same as "went unreachable when the settings changed", and hiding it
         // would empty the list on an MQTT-uplinked mesh.
         val nodes = listOf(createNode(1, viaMqtt = true, heardOnCurrentLora = false), createNode(2))
-        every { nodeRepository.getNodes() } returns flowOf(nodes)
+        nodeRepository.setNodes(nodes)
 
         val result = useCase(NodeFilterState(excludeUnheard = true), NodeSortOption.LAST_HEARD).first()
 

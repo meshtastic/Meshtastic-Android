@@ -16,14 +16,7 @@
  */
 package org.meshtastic.core.ui.emoji
 
-import dev.mokkery.MockMode
-import dev.mokkery.answering.returns
-import dev.mokkery.every
-import dev.mokkery.matcher.any
-import dev.mokkery.mock
-import dev.mokkery.verify
-import kotlinx.coroutines.flow.MutableStateFlow
-import org.meshtastic.core.repository.CustomEmojiPrefs
+import org.meshtastic.core.testing.FakeCustomEmojiPrefs
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -32,15 +25,11 @@ import kotlin.test.assertNotNull
 class EmojiPickerViewModelTest {
 
     private lateinit var viewModel: EmojiPickerViewModel
-    private val customEmojiPrefs: CustomEmojiPrefs = mock(MockMode.autofill)
+    private val customEmojiPrefs = FakeCustomEmojiPrefs()
     private val emojiRepository = EmojiRepository()
-    private val frequencyFlow = MutableStateFlow<String?>(null)
-    private val skinToneFlow = MutableStateFlow(0)
 
     @BeforeTest
     fun setUp() {
-        every { customEmojiPrefs.customEmojiFrequency } returns frequencyFlow
-        every { customEmojiPrefs.preferredSkinToneIndex } returns skinToneFlow
         viewModel = EmojiPickerViewModel(customEmojiPrefs, emojiRepository)
     }
 
@@ -51,11 +40,10 @@ class EmojiPickerViewModelTest {
 
     @Test
     fun `customEmojiFrequency property delegates to prefs`() {
-        frequencyFlow.value = "👍=10"
+        customEmojiPrefs.customEmojiFrequency.value = "👍=10"
         assertEquals("👍=10", viewModel.customEmojiFrequency)
 
-        every { customEmojiPrefs.setCustomEmojiFrequency(any()) } returns Unit
         viewModel.customEmojiFrequency = "❤️=5"
-        verify { customEmojiPrefs.setCustomEmojiFrequency("❤️=5") }
+        assertEquals("❤️=5", customEmojiPrefs.customEmojiFrequency.value)
     }
 }

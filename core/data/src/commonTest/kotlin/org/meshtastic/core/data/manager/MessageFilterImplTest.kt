@@ -16,12 +16,7 @@
  */
 package org.meshtastic.core.data.manager
 
-import dev.mokkery.MockMode
-import dev.mokkery.answering.returns
-import dev.mokkery.every
-import dev.mokkery.mock
-import kotlinx.coroutines.flow.MutableStateFlow
-import org.meshtastic.core.repository.FilterPrefs
+import org.meshtastic.core.testing.FakeFilterPrefs
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertFalse
@@ -29,16 +24,15 @@ import kotlin.test.assertTrue
 
 class MessageFilterImplTest {
 
-    private lateinit var filterPrefs: FilterPrefs
-    private val filterEnabledFlow = MutableStateFlow(true)
-    private val filterWordsFlow = MutableStateFlow(setOf("spam", "bad"))
+    private val filterPrefs = FakeFilterPrefs()
+    private val filterEnabledFlow = filterPrefs.filterEnabled
+    private val filterWordsFlow = filterPrefs.filterWords
     private lateinit var filterService: MessageFilterImpl
 
     @BeforeTest
     fun setup() {
-        filterPrefs = mock(MockMode.autofill)
-        every { filterPrefs.filterEnabled } returns filterEnabledFlow
-        every { filterPrefs.filterWords } returns filterWordsFlow
+        filterEnabledFlow.value = true
+        filterWordsFlow.value = setOf("spam", "bad")
         filterService = MessageFilterImpl(filterPrefs)
     }
 

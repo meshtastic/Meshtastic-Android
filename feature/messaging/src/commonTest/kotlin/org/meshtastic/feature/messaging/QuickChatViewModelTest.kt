@@ -17,22 +17,14 @@
 package org.meshtastic.feature.messaging
 
 import app.cash.turbine.test
-import dev.mokkery.MockMode
-import dev.mokkery.answering.returns
-import dev.mokkery.every
-import dev.mokkery.everySuspend
-import dev.mokkery.matcher.any
-import dev.mokkery.mock
-import dev.mokkery.verifySuspend
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.meshtastic.core.model.QuickChatAction
-import org.meshtastic.core.repository.QuickChatActionRepository
+import org.meshtastic.core.testing.FakeQuickChatActionRepository
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -44,12 +36,11 @@ class QuickChatViewModelTest {
 
     private val testDispatcher = UnconfinedTestDispatcher()
     private lateinit var viewModel: QuickChatViewModel
-    private val quickChatActionRepository: QuickChatActionRepository = mock(MockMode.autofill)
+    private val quickChatActionRepository = FakeQuickChatActionRepository()
 
     @BeforeTest
     fun setUp() {
         Dispatchers.setMain(testDispatcher)
-        every { quickChatActionRepository.getAllActions() } returns MutableStateFlow(emptyList())
         viewModel = QuickChatViewModel(quickChatActionRepository)
     }
 
@@ -65,16 +56,10 @@ class QuickChatViewModelTest {
 
     @Test
     fun `quickChatActions reflects repository updates`() = runTest(testDispatcher) {
-        val actionsFlow = MutableStateFlow<List<QuickChatAction>>(emptyList())
-        every { quickChatActionRepository.getAllActions() } returns actionsFlow
-
-        // Re-init
-        viewModel = QuickChatViewModel(quickChatActionRepository)
-
         viewModel.quickChatActions.test {
             assertEquals(emptyList(), awaitItem())
             val action = QuickChatAction(uuid = 1L, name = "Test", message = "Hello", position = 0)
-            actionsFlow.value = listOf(action)
+            quickChatActionRepository.setActions(listOf(action))
             assertEquals(listOf(action), awaitItem())
             cancelAndIgnoreRemainingEvents()
         }
@@ -83,11 +68,10 @@ class QuickChatViewModelTest {
     @Test
     fun `addQuickChatAction delegates to repository`() = runTest(testDispatcher) {
         val action = QuickChatAction(uuid = 1L, name = "Test", message = "Hello", position = 0)
-        everySuspend { quickChatActionRepository.upsert(any()) } returns Unit
 
         val job = viewModel.addQuickChatAction(action)
         job.join()
 
-        verifySuspend { quickChatActionRepository.upsert(action) }
+        assertEquals(listOf(action), quickChatActionRepository.currentActions)
     }
 }
