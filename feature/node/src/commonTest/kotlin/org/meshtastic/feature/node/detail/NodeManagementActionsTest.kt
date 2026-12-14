@@ -16,10 +16,6 @@
  */
 package org.meshtastic.feature.node.detail
 
-import dev.mokkery.MockMode
-import dev.mokkery.matcher.any
-import dev.mokkery.mock
-import dev.mokkery.verify
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -28,9 +24,12 @@ import kotlinx.coroutines.test.runTest
 import org.meshtastic.core.model.MAX_DISPLAY_NAME_BYTES
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.repository.LocalNodeUnavailableException
-import org.meshtastic.core.repository.PlatformAnalytics
+import org.meshtastic.core.repository.NoopPlatformAnalytics
 import org.meshtastic.core.repository.RadioController
 import org.meshtastic.core.repository.RadioRequestRejectedException
+import org.meshtastic.core.resources.Res
+import org.meshtastic.core.resources.remove
+import org.meshtastic.core.resources.remove_node_text
 import org.meshtastic.core.testing.FakeNodeRepository
 import org.meshtastic.core.testing.FakeRadioController
 import org.meshtastic.core.ui.util.AlertManager
@@ -46,12 +45,12 @@ class NodeManagementActionsTest {
 
     private val nodeRepository = FakeNodeRepository()
     private val radioController = FakeRadioController()
-    private val alertManager = mock<AlertManager>(MockMode.autofill)
+    private val alertManager = AlertManager()
     private val snackbarManager = RecordingSnackbarManager()
     private val testDispatcher = StandardTestDispatcher()
     private val testScope = TestScope(testDispatcher)
     private val resolveUiText = resolveNodeRequestFailureUiText
-    private val analytics = mock<PlatformAnalytics>(MockMode.autofill)
+    private val analytics = NoopPlatformAnalytics()
 
     private val actions = actionsWith(radioController, alertManager)
 
@@ -76,19 +75,9 @@ class NodeManagementActionsTest {
 
         actions.requestRemoveNode(testScope, node)
 
-        verify {
-            alertManager.showAlert(
-                titleRes = any(),
-                messageRes = any(),
-                onConfirm = any(),
-                onDismiss = any(),
-                confirmText = any(),
-                confirmTextRes = any(),
-                dismissText = any(),
-                dismissTextRes = any(),
-                choices = any(),
-            )
-        }
+        val alert = alertManager.currentAlert.value
+        assertEquals(Res.string.remove, alert?.titleRes)
+        assertEquals(Res.string.remove_node_text, alert?.messageRes)
     }
 
     @Test

@@ -33,10 +33,6 @@ import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import dev.mokkery.answering.returns
-import dev.mokkery.every
-import dev.mokkery.matcher.any
-import dev.mokkery.mock
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.awaitClose
@@ -48,11 +44,9 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.meshtastic.core.di.CoroutineDispatchers
-import org.meshtastic.core.domain.usecase.session.EnsureRemoteAdminSessionUseCase
 import org.meshtastic.core.domain.usecase.session.ObserveRemoteAdminSessionStatusUseCase
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.repository.MagneticFieldProvider
-import org.meshtastic.core.repository.PacketRepository
 import org.meshtastic.core.repository.PhoneLocationProvider
 import org.meshtastic.core.repository.PhoneLocationState
 import org.meshtastic.core.resources.Res
@@ -60,15 +54,16 @@ import org.meshtastic.core.resources.UiText
 import org.meshtastic.core.resources.compass_title
 import org.meshtastic.core.resources.getString
 import org.meshtastic.core.resources.open_compass
+import org.meshtastic.core.testing.FakePacketRepository
+import org.meshtastic.core.testing.FakeRadioInterfaceService
 import org.meshtastic.core.ui.util.SnackbarManager
 import org.meshtastic.feature.node.compass.CompassHeadingProvider
 import org.meshtastic.feature.node.compass.CompassViewModel
 import org.meshtastic.feature.node.compass.HeadingState
-import org.meshtastic.feature.node.domain.usecase.GetNodeDetailsUseCase
+import org.meshtastic.feature.node.domain.usecase.FakeGetNodeDetailsUseCase
 import org.meshtastic.feature.node.model.MetricsState
 import org.meshtastic.proto.Position
 import org.meshtastic.proto.User
-import org.meshtastic.sdk.AdminSessionStatus
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -165,11 +160,10 @@ class NodeDetailCompassLifecycleTest {
     }
 
     private fun createNodeDetailViewModel(node: Node): NodeDetailViewModel {
-        val getNodeDetailsUseCase: GetNodeDetailsUseCase = mock()
-        val observeSessionStatus: ObserveRemoteAdminSessionStatusUseCase = mock()
-        val packetRepository: PacketRepository = mock()
-        every { packetRepository.getContacts() } returns flowOf(emptyMap())
-        every { getNodeDetailsUseCase(any()) } returns
+        val getNodeDetailsUseCase = FakeGetNodeDetailsUseCase()
+        val observeSessionStatus = ObserveRemoteAdminSessionStatusUseCase(FakeRadioInterfaceService())
+        val packetRepository = FakePacketRepository()
+        getNodeDetailsUseCase.fallback =
             flowOf(
                 NodeDetailUiState(
                     node = node,
@@ -177,15 +171,14 @@ class NodeDetailCompassLifecycleTest {
                     metricsState = MetricsState(),
                 ),
             )
-        every { observeSessionStatus(any()) } returns flowOf(AdminSessionStatus.NoSession)
 
         return NodeDetailViewModel(
             savedStateHandle = SavedStateHandle(),
-            nodeManagementActions = mock<NodeManagementActions>(),
-            nodeRequestActions = mock<NodeRequestActions>(),
+            nodeManagementActions = FakeNodeManagementActions(),
+            nodeRequestActions = FakeNodeRequestActions(),
             getNodeDetailsUseCase = getNodeDetailsUseCase,
             packetRepository = packetRepository,
-            ensureRemoteAdminSession = mock<EnsureRemoteAdminSessionUseCase>(),
+            ensureRemoteAdminSession = FakeEnsureRemoteAdminSession(),
             observeRemoteAdminSessionStatus = observeSessionStatus,
             snackbarManager = SnackbarManager(),
         )

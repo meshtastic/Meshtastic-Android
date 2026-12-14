@@ -16,12 +16,7 @@
  */
 package org.meshtastic.core.service
 
-import dev.mokkery.MockMode
-import dev.mokkery.answering.returns
-import dev.mokkery.every
-import dev.mokkery.mock
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -31,8 +26,9 @@ import okio.ByteString.Companion.toByteString
 import org.meshtastic.core.common.di.asServiceScope
 import org.meshtastic.core.common.state.RadioOperation
 import org.meshtastic.core.common.state.RadioOperationLock
-import org.meshtastic.core.repository.NodeManager
 import org.meshtastic.core.repository.RadioSessionContext
+import org.meshtastic.core.testing.FakeAdminApi
+import org.meshtastic.core.testing.FakeNodeManager
 import org.meshtastic.core.testing.FakeRadioConfigRepository
 import org.meshtastic.core.testing.FakeRadioInterfaceService
 import org.meshtastic.proto.Channel
@@ -53,11 +49,10 @@ class HeardOnCurrentLoraRefresherTest {
 
     private val serviceRepository = ServiceRepositoryImpl().apply { setConnectionState(ConnectionState.Connected) }
     private val radioOperationLock = RadioOperationLock()
-    private val reportsHeard = MutableStateFlow(true)
-    private val nodeManager: NodeManager =
-        mock<NodeManager>(MockMode.autofill).also {
-            every { it.myNodeNum } returns MutableStateFlow(MY_NODE)
-            every { it.reportsHeardOnCurrentLora } returns reportsHeard
+    private val nodeManager =
+        FakeNodeManager().also {
+            it.myNodeNum.value = MY_NODE
+            it.reportsHeardOnCurrentLora.value = true
         }
     private val radioConfigRepository =
         FakeRadioConfigRepository().also {
@@ -69,7 +64,7 @@ class HeardOnCurrentLoraRefresherTest {
     private val pendingWrites = mutableListOf<CompletableDeferred<AdminResult<Unit>>>()
 
     private val admin =
-        object : AdminApi by mock<AdminApi>(MockMode.autofill) {
+        object : FakeAdminApi() {
             override fun forNode(dest: NodeId): AdminApi = this
 
             override suspend fun setConfig(config: Config) = awaitAnswer()
@@ -188,7 +183,7 @@ class HeardOnCurrentLoraRefresherTest {
 
     @Test
     fun `firmware that does not report heard flags is never refreshed`() = runTest {
-        reportsHeard.value = false
+        nodeManager.reportsHeardOnCurrentLora.value = false
         save(controller(), MY_NODE, turbo)
         answer()
         settle()

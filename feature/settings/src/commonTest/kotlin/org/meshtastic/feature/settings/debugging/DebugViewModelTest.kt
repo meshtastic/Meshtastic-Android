@@ -17,10 +17,6 @@
 package org.meshtastic.feature.settings.debugging
 
 import androidx.lifecycle.viewModelScope
-import dev.mokkery.MockMode
-import dev.mokkery.matcher.any
-import dev.mokkery.mock
-import dev.mokkery.verify
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import kotlinx.coroutines.CompletableDeferred
@@ -38,6 +34,9 @@ import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.domain.usecase.settings.SetMeshLogSettingsUseCase
 import org.meshtastic.core.model.MeshLog
 import org.meshtastic.core.repository.MeshLogRetention
+import org.meshtastic.core.resources.Res
+import org.meshtastic.core.resources.debug_clear
+import org.meshtastic.core.resources.debug_clear_logs_confirm
 import org.meshtastic.core.testing.FakeApplicationCoroutineScope
 import org.meshtastic.core.testing.FakeMeshLogPrefs
 import org.meshtastic.core.testing.FakeMeshLogRepository
@@ -56,7 +55,7 @@ class DebugViewModelTest {
     private lateinit var meshLogRepository: FakeMeshLogRepository
     private lateinit var nodeRepository: FakeNodeRepository
     private lateinit var meshLogPrefs: FakeMeshLogPrefs
-    private val alertManager: AlertManager = mock(MockMode.autofill)
+    private val alertManager: AlertManager = AlertManager()
 
     private val testDispatcher = UnconfinedTestDispatcher()
     private val dispatchers = CoroutineDispatchers(testDispatcher, testDispatcher, testDispatcher)
@@ -329,7 +328,8 @@ class DebugViewModelTest {
     @Test
     fun `requestDeleteAllLogs shows alert`() {
         viewModel.requestDeleteAllLogs()
-        verify { alertManager.showAlert(titleRes = any(), messageRes = any(), onConfirm = any()) }
+        alertManager.currentAlert.value?.titleRes shouldBe Res.string.debug_clear
+        alertManager.currentAlert.value?.messageRes shouldBe Res.string.debug_clear_logs_confirm
     }
 
     // Regression tests for #6520: Wire's toString prints int fields SIGNED and `=`-delimited

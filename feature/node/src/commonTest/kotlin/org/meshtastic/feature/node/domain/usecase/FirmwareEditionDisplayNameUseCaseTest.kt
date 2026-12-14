@@ -16,13 +16,8 @@
  */
 package org.meshtastic.feature.node.domain.usecase
 
-import dev.mokkery.MockMode
-import dev.mokkery.answering.returns
-import dev.mokkery.every
-import dev.mokkery.mock
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -32,12 +27,14 @@ import org.meshtastic.core.model.EventFirmwareEdition
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.repository.MeshLogRepository
 import org.meshtastic.core.testing.FakeDeviceHardwareRepository
+import org.meshtastic.core.testing.FakeDeviceLinkRepository
+import org.meshtastic.core.testing.FakeDeviceModelRepository
 import org.meshtastic.core.testing.FakeFirmwareReleaseRepository
 import org.meshtastic.core.testing.FakeLocaleUnitsProvider
 import org.meshtastic.core.testing.FakeMeshLogRepository
 import org.meshtastic.core.testing.FakeNodeRepository
 import org.meshtastic.core.testing.FakeRadioConfigRepository
-import org.meshtastic.feature.node.detail.NodeRequestActions
+import org.meshtastic.feature.node.detail.FakeNodeRequestActions
 import org.meshtastic.proto.FirmwareEdition
 import org.meshtastic.proto.MyNodeInfo
 import kotlin.test.Test
@@ -47,11 +44,7 @@ import kotlin.test.assertEquals
 @OptIn(ExperimentalCoroutinesApi::class)
 class FirmwareEditionDisplayNameUseCaseTest {
 
-    private val nodeRequestActions =
-        mock<NodeRequestActions>(MockMode.autofill).also {
-            every { it.lastTracerouteTime } returns MutableStateFlow(null)
-            every { it.lastRequestNeighborTimes } returns MutableStateFlow(emptyMap())
-        }
+    private val nodeRequestActions = FakeNodeRequestActions()
 
     private val eventFirmware =
         FixedEventFirmwareRepository(mapOf("DEFCON" to EventFirmwareEdition(displayName = EVENT_NAME)))
@@ -68,8 +61,8 @@ class FirmwareEditionDisplayNameUseCaseTest {
             meshLogRepository = withEdition,
             radioConfigRepository = FakeRadioConfigRepository(),
             deviceHardwareRepository = FakeDeviceHardwareRepository(),
-            deviceLinkRepository = mock(MockMode.autofill),
-            deviceModelRepository = mock(MockMode.autofill),
+            deviceLinkRepository = FakeDeviceLinkRepository(),
+            deviceModelRepository = FakeDeviceModelRepository(),
             firmwareReleaseRepository = FakeFirmwareReleaseRepository(),
             nodeRequestActions = nodeRequestActions,
             localeUnitsProvider = FakeLocaleUnitsProvider(),

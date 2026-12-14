@@ -16,12 +16,6 @@
  */
 package org.meshtastic.feature.settings.radio
 
-import dev.mokkery.MockMode
-import dev.mokkery.answering.returns
-import dev.mokkery.everySuspend
-import dev.mokkery.matcher.any
-import dev.mokkery.mock
-import dev.mokkery.verifySuspend
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -30,6 +24,8 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.meshtastic.core.domain.usecase.settings.CleanNodeDatabaseUseCase
 import org.meshtastic.core.model.Node
+import org.meshtastic.core.testing.FakeNodeRepository
+import org.meshtastic.core.testing.FakeRadioController
 import org.meshtastic.core.ui.util.AlertManager
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -39,8 +35,10 @@ import kotlin.test.assertEquals
 @OptIn(ExperimentalCoroutinesApi::class)
 class CleanNodeDatabaseViewModelTest {
 
-    private val cleanNodeDatabaseUseCase: CleanNodeDatabaseUseCase = mock(MockMode.autofill)
-    private val alertManager: AlertManager = mock(MockMode.autofill)
+    private val nodeRepository = FakeNodeRepository()
+    private val radioController = FakeRadioController()
+    private val cleanNodeDatabaseUseCase = CleanNodeDatabaseUseCase(nodeRepository, radioController)
+    private val alertManager: AlertManager = AlertManager()
     private val testDispatcher = UnconfinedTestDispatcher()
 
     private lateinit var viewModel: CleanNodeDatabaseViewModel
@@ -74,7 +72,7 @@ class CleanNodeDatabaseViewModelTest {
     fun `getNodesToDelete calls useCase and updates state`() = runTest {
         val nodes =
             listOf(Node(num = 1, user = org.meshtastic.proto.User.Builder().also { wb -> wb.id = "!1" }.build()))
-        everySuspend { cleanNodeDatabaseUseCase.getNodesToClean(any(), any(), any()) } returns nodes
+        nodeRepository.setNodes(nodes)
 
         viewModel.getNodesToDelete()
 
@@ -86,14 +84,13 @@ class CleanNodeDatabaseViewModelTest {
         // First set some nodes to delete
         val nodes =
             listOf(Node(num = 1, user = org.meshtastic.proto.User.Builder().also { wb -> wb.id = "!1" }.build()))
-        everySuspend { cleanNodeDatabaseUseCase.getNodesToClean(any(), any(), any()) } returns nodes
+        nodeRepository.setNodes(nodes)
         viewModel.getNodesToDelete()
-
-        everySuspend { cleanNodeDatabaseUseCase.cleanNodes(any()) } returns Unit
 
         viewModel.cleanNodes()
 
-        verifySuspend { cleanNodeDatabaseUseCase.cleanNodes(listOf(1)) }
+        assertEquals(listOf(1), nodeRepository.deletedNodeNums)
+        assertEquals(listOf(1), radioController.removedNodeNums)
         assertEquals(emptyList(), viewModel.nodesToDelete.value)
     }
 }

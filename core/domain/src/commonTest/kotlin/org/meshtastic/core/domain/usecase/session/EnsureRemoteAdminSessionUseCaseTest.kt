@@ -16,14 +16,6 @@
  */
 package org.meshtastic.core.domain.usecase.session
 
-import dev.mokkery.MockMode
-import dev.mokkery.answering.calls
-import dev.mokkery.answering.returns
-import dev.mokkery.every
-import dev.mokkery.everySuspend
-import dev.mokkery.mock
-import dev.mokkery.verify.VerifyMode.Companion.exactly
-import dev.mokkery.verifySuspend
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
@@ -33,11 +25,11 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.meshtastic.core.common.di.asServiceScope
 import org.meshtastic.core.repository.RadioSessionContext
+import org.meshtastic.core.testing.FakeAdminApi
 import org.meshtastic.core.testing.FakeRadioInterfaceService
 import org.meshtastic.core.testing.FakeServiceRepository
 import org.meshtastic.proto.DeviceMetadata
 import org.meshtastic.proto.Routing
-import org.meshtastic.sdk.AdminApi
 import org.meshtastic.sdk.AdminResult
 import org.meshtastic.sdk.AdminSessionStatus
 import org.meshtastic.sdk.ConnectionState
@@ -53,7 +45,7 @@ class EnsureRemoteAdminSessionUseCaseTest {
         val fixture = fixture()
         fixture.service.setConnectionState(ConnectionState.Disconnected)
         assertEquals(EnsureSessionResult.Disconnected, fixture.ensure(DEST.raw))
-        verifySuspend(exactly(0)) { fixture.admin.getDeviceMetadata() }
+        assertEquals(0, fixture.admin.callCount("getDeviceMetadata"))
     }
 
     @Test
@@ -61,14 +53,14 @@ class EnsureRemoteAdminSessionUseCaseTest {
         val fixture = fixture()
         fixture.status.value = ACTIVE
         assertEquals(EnsureSessionResult.AlreadyActive, fixture.ensure(DEST.raw))
-        verifySuspend(exactly(0)) { fixture.admin.getDeviceMetadata() }
+        assertEquals(0, fixture.admin.callCount("getDeviceMetadata"))
     }
 
     @Test
     fun concurrentCallsShareTheTypedMetadataRequest() = runTest {
         val fixture = fixture()
         val reply = CompletableDeferred<AdminResult<DeviceMetadata>>()
-        everySuspend { fixture.admin.getDeviceMetadata() } calls { reply.await() }
+        fixture.admin.deviceMetadataAnswer = { reply.await() }
         val first = async { fixture.ensure(DEST.raw) }
         val second = async { fixture.ensure(DEST.raw) }
         runCurrent()
@@ -77,13 +69,13 @@ class EnsureRemoteAdminSessionUseCaseTest {
         reply.complete(AdminResult.Success(DeviceMetadata.Builder().build()))
         assertEquals(EnsureSessionResult.Refreshed, first.await())
         assertEquals(EnsureSessionResult.Refreshed, second.await())
-        verifySuspend(exactly(1)) { fixture.admin.getDeviceMetadata() }
+        assertEquals(1, fixture.admin.callCount("getDeviceMetadata"))
     }
 
     @Test
     fun metadataWithoutAUsableSessionDoesNotOpenAdmin() = runTest {
         val fixture = fixture()
-        everySuspend { fixture.admin.getDeviceMetadata() } returns AdminResult.Success(DeviceMetadata.Builder().build())
+        fixture.admin.deviceMetadataAnswer = { AdminResult.Success(DeviceMetadata.Builder().build()) }
         assertEquals(EnsureSessionResult.Timeout, fixture.ensure(DEST.raw))
     }
 
@@ -91,7 +83,7 @@ class EnsureRemoteAdminSessionUseCaseTest {
     fun retiredSdkSessionCannotAuthorizeReplacement() = runTest {
         val fixture = fixture()
         val reply = CompletableDeferred<AdminResult<DeviceMetadata>>()
-        everySuspend { fixture.admin.getDeviceMetadata() } calls { reply.await() }
+        fixture.admin.deviceMetadataAnswer = { reply.await() }
         val result = async { fixture.ensure(DEST.raw) }
         runCurrent()
         fixture.radio.setActiveSession(SESSION.copy(generation = 2))
@@ -103,7 +95,7 @@ class EnsureRemoteAdminSessionUseCaseTest {
     @Test
     fun sdkAuthorizationFailureRemainsActionable() = runTest {
         val fixture = fixture()
-        everySuspend { fixture.admin.getDeviceMetadata() } returns AdminResult.Unauthorized
+        fixture.admin.deviceMetadataAnswer = { AdminResult.Unauthorized }
         assertEquals(
             EnsureSessionResult.Rejected(Routing.Error.ADMIN_PUBLIC_KEY_UNAUTHORIZED.value),
             fixture.ensure(DEST.raw),
@@ -113,7 +105,7 @@ class EnsureRemoteAdminSessionUseCaseTest {
     @Test
     fun `a rate limited answer is rejected with the rate limit error`() = runTest {
         val fixture = fixture()
-        everySuspend { fixture.admin.getDeviceMetadata() } returns AdminResult.RateLimited
+        fixture.admin.deviceMetadataAnswer = { AdminResult.RateLimited }
         assertEquals(
             EnsureSessionResult.Rejected(Routing.Error.RATE_LIMIT_EXCEEDED.value),
             fixture.ensure(DEST.raw),
@@ -122,12 +114,11 @@ class EnsureRemoteAdminSessionUseCaseTest {
 
     private fun TestScope.fixture(): Fixture {
         val status = MutableStateFlow<AdminSessionStatus>(AdminSessionStatus.NoSession)
-        val admin = mock<AdminApi>(MockMode.autofill)
+        val admin = FakeAdminApi()
         val radio = FakeRadioInterfaceService()
         radio.setActiveSession(SESSION)
         radio.adminApi = admin
         radio.adminSessionStatusFor = { status }
-        every { admin.forNode(DEST) } returns admin
         val service = FakeServiceRepository().apply { setConnectionState(ConnectionState.Connected) }
         return Fixture(
             EnsureRemoteAdminSessionUseCase(radio, service, backgroundScope.asServiceScope()),
@@ -140,7 +131,7 @@ class EnsureRemoteAdminSessionUseCaseTest {
 
     private data class Fixture(
         val ensure: EnsureRemoteAdminSessionUseCase,
-        val admin: AdminApi,
+        val admin: FakeAdminApi,
         val service: FakeServiceRepository,
         val status: MutableStateFlow<AdminSessionStatus>,
         val radio: FakeRadioInterfaceService,

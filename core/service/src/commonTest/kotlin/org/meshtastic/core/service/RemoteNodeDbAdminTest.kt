@@ -16,11 +16,6 @@
  */
 package org.meshtastic.core.service
 
-import dev.mokkery.MockMode
-import dev.mokkery.answering.returns
-import dev.mokkery.every
-import dev.mokkery.mock
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import okio.ByteString
@@ -28,9 +23,10 @@ import okio.ByteString.Companion.toByteString
 import org.meshtastic.core.common.di.asServiceScope
 import org.meshtastic.core.common.state.RadioOperationLock
 import org.meshtastic.core.model.Node
-import org.meshtastic.core.repository.NodeManager
 import org.meshtastic.core.repository.RadioInterfaceService
 import org.meshtastic.core.repository.RadioSessionContext
+import org.meshtastic.core.testing.FakeAdminApi
+import org.meshtastic.core.testing.FakeNodeManager
 import org.meshtastic.core.testing.FakeRadioConfigRepository
 import org.meshtastic.core.testing.FakeRadioInterfaceService
 import org.meshtastic.proto.SharedContact
@@ -50,15 +46,14 @@ class RemoteNodeDbAdminTest {
 
     private val serviceRepository = ServiceRepositoryImpl().apply { setConnectionState(ConnectionState.Connected) }
     private val radioConfigRepository = FakeRadioConfigRepository()
-    private val nodeManager: NodeManager =
-        mock<NodeManager>(MockMode.autofill).also { every { it.myNodeNum } returns MutableStateFlow(MY_NODE) }
+    private val nodeManager = FakeNodeManager().also { it.myNodeNum.value = MY_NODE }
 
     private val sent = mutableListOf<Sent>()
     private val sentContacts = mutableListOf<SharedContact>()
     private var answer: AdminResult<Unit> = AdminResult.Success(Unit)
 
     /** The session's admin API; [target] is the node [AdminApi.forNode] addressed, null for the local radio. */
-    private fun admin(target: Int?): AdminApi = object : AdminApi by mock<AdminApi>(MockMode.autofill) {
+    private fun admin(target: Int?): AdminApi = object : FakeAdminApi() {
         override fun forNode(dest: NodeId): AdminApi = admin(dest.raw)
 
         override suspend fun addContact(contact: SharedContact): AdminResult<Unit> {

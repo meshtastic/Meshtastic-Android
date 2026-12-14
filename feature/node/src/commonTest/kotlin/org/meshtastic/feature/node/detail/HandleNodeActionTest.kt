@@ -17,30 +17,21 @@
 package org.meshtastic.feature.node.detail
 
 import androidx.lifecycle.SavedStateHandle
-import dev.mokkery.answering.returns
-import dev.mokkery.every
-import dev.mokkery.matcher.any
-import dev.mokkery.mock
-import dev.mokkery.verify
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.emptyFlow
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import okio.ByteString.Companion.toByteString
-import org.meshtastic.core.domain.usecase.session.EnsureRemoteAdminSessionUseCase
 import org.meshtastic.core.domain.usecase.session.ObserveRemoteAdminSessionStatusUseCase
 import org.meshtastic.core.model.Node
-import org.meshtastic.core.repository.PacketRepository
-import org.meshtastic.core.ui.util.SnackbarManager
+import org.meshtastic.core.testing.FakePacketRepository
+import org.meshtastic.core.testing.FakeRadioInterfaceService
 import org.meshtastic.feature.node.component.NodeMenuAction
-import org.meshtastic.feature.node.domain.usecase.GetNodeDetailsUseCase
+import org.meshtastic.feature.node.domain.usecase.FakeGetNodeDetailsUseCase
 import org.meshtastic.feature.node.model.NodeDetailAction
 import org.meshtastic.proto.User
-import org.meshtastic.sdk.AdminSessionStatus
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -53,20 +44,17 @@ private val TEST_KEY = ByteArray(32) { 0x2B.toByte() }.toByteString()
 class HandleNodeActionTest {
 
     private val testDispatcher = UnconfinedTestDispatcher()
-    private val nodeManagementActions: NodeManagementActions = mock()
-    private val nodeRequestActions: NodeRequestActions = mock()
-    private val getNodeDetailsUseCase: GetNodeDetailsUseCase = mock()
-    private val packetRepository: PacketRepository = mock()
-    private val ensureRemoteAdminSession: EnsureRemoteAdminSessionUseCase = mock()
-    private val observeRemoteAdminSessionStatus: ObserveRemoteAdminSessionStatusUseCase = mock()
-    private val snackbarManager: SnackbarManager = mock()
+    private val nodeManagementActions = FakeNodeManagementActions()
+    private val nodeRequestActions = FakeNodeRequestActions()
+    private val getNodeDetailsUseCase = FakeGetNodeDetailsUseCase()
+    private val packetRepository = FakePacketRepository()
+    private val ensureRemoteAdminSession = FakeEnsureRemoteAdminSession()
+    private val observeRemoteAdminSessionStatus = ObserveRemoteAdminSessionStatusUseCase(FakeRadioInterfaceService())
+    private val snackbarManager = RecordingSnackbarManager()
 
     @BeforeTest
     fun setUp() {
         Dispatchers.setMain(testDispatcher)
-        every { getNodeDetailsUseCase(any()) } returns emptyFlow()
-        every { packetRepository.getContacts() } returns flowOf(emptyMap())
-        every { observeRemoteAdminSessionStatus(any()) } returns flowOf(AdminSessionStatus.NoSession)
     }
 
     @AfterTest
@@ -77,7 +65,6 @@ class HandleNodeActionTest {
     @Test
     fun `remove action delegates to viewModel and does not navigate up immediately`() = runTest(testDispatcher) {
         val node = Node(num = 1234, user = User.Builder().also { wb -> wb.id = "!1234" }.build())
-        every { nodeManagementActions.requestRemoveNode(any(), any(), any()) } returns Unit
         val viewModel = createViewModel()
         var navigateUpCalled = false
 
@@ -90,7 +77,7 @@ class HandleNodeActionTest {
             viewModel = viewModel,
         )
 
-        verify { nodeManagementActions.requestRemoveNode(any(), node, any()) }
+        assertEquals(listOf(node), nodeManagementActions.removeRequests.map { it.node })
         assertFalse(navigateUpCalled)
     }
 
