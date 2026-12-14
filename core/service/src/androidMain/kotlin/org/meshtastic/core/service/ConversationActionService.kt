@@ -20,20 +20,15 @@ import android.app.Service
 import android.content.Intent
 import android.os.IBinder
 import androidx.core.app.RemoteInput
-import co.touchlab.kermit.Logger
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import org.meshtastic.core.common.di.graphAccessor
-import org.meshtastic.core.common.util.nowMillis
-import org.meshtastic.core.common.util.safeCatching
 import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.repository.MeshNotificationManager
 import org.meshtastic.core.repository.PacketRepository
 import org.meshtastic.core.repository.RadioController
-import org.meshtastic.core.repository.usecase.SendMessageOutcome
 import org.meshtastic.core.repository.usecase.SendMessageUseCase
 import org.meshtastic.core.service.di.CoreServiceAndroidAccessors
 
@@ -89,85 +84,25 @@ class ConversationActionService : Service() {
     }
 
     private suspend fun handle(intent: Intent) {
-        val contactKey = intent.getStringExtra(EXTRA_CONTACT_KEY) ?: return
-        when (intent.action) {
-            ACTION_REPLY -> reply(intent, contactKey)
-
-            ACTION_MARK_AS_READ -> {
-                packetRepository.clearUnreadCount(contactKey, nowMillis)
-                serviceNotifications.cancelMessageNotification(contactKey)
-            }
-
-            ACTION_REACT -> react(intent, contactKey)
-
-            else -> Logger.w(tag = TAG) { "Unknown conversation action ${intent.action}" }
-        }
-    }
-
-    @Suppress("TooGenericExceptionCaught") // a reply must never crash the service, whatever the radio throws
-    private suspend fun reply(intent: Intent, contactKey: String) {
-        val message = RemoteInput.getResultsFromIntent(intent)?.getCharSequence(KEY_TEXT_REPLY)?.toString()
-        if (message.isNullOrBlank()) {
-            Logger.w(tag = TAG) { "Reply without text for contactKey=$contactKey" }
-            return
-        }
-        try {
-            // Send first so the reply is never lost to a notification failure.
-            when (sendMessageUseCase(message, contactKey)) {
-                SendMessageOutcome.Refused -> {
-                    Logger.w(tag = TAG) { "Reply refused: the conversation is retired" }
-                    safeCatching { serviceNotifications.cancelMessageNotification(contactKey) }
-                }
-
-                SendMessageOutcome.TransparentMode -> {
-                    Logger.w(tag = TAG) { "Reply refused: the connected node is in transparent mode" }
-                    safeCatching { serviceNotifications.cancelMessageNotification(contactKey) }
-                    // The reply box is gone by now, so the reason needs a notification of its own.
-                    safeCatching { serviceNotifications.showTransparentModeSendBlocked(contactKey) }
-                }
-
-                is SendMessageOutcome.Queued -> showReplySent(contactKey)
-            }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Logger.e(tag = TAG, throwable = e) { "Reply send failed" }
-            safeCatching { serviceNotifications.cancelMessageNotification(contactKey) }
-        }
-    }
-
-    private suspend fun showReplySent(contactKey: String) {
-        // Replying reads the conversation; Android Auto keys dismissal off read state, not just cancel().
-        packetRepository.clearUnreadCount(contactKey, nowMillis)
-        // Re-post with the reply appended so the RemoteInput spinner resolves with visible feedback; fall back
-        // to dismissal so it never hangs.
-        safeCatching { serviceNotifications.refreshConversationAfterReply(contactKey) }
-            .onFailure {
-                Logger.e(tag = TAG, throwable = it) { "Refresh after reply failed" }
-                safeCatching { serviceNotifications.cancelMessageNotification(contactKey) }
-            }
-    }
-
-    @Suppress("TooGenericExceptionCaught")
-    private suspend fun react(intent: Intent, contactKey: String) {
-        val emoji = intent.getStringExtra(EXTRA_EMOJI) ?: return
-        val replyId = intent.getIntExtra(EXTRA_REPLY_ID, 0)
-        try {
-            radioController.sendReaction(emoji, replyId, contactKey)
-            safeCatching { serviceNotifications.refreshConversationAfterReply(contactKey) }
-                .onFailure { Logger.e(tag = TAG, throwable = it) { "Refresh after reaction failed" } }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Logger.e(tag = TAG, throwable = e) { "Reaction send failed" }
-        }
+        ConversationActionHandler(
+            sendMessageUseCase = sendMessageUseCase,
+            radioController = radioController,
+            notifications = serviceNotifications,
+            clearUnreadCount = packetRepository::clearUnreadCount,
+        )
+            .handle(
+                action = intent.action,
+                contactKey = intent.getStringExtra(EXTRA_CONTACT_KEY),
+                replyText = RemoteInput.getResultsFromIntent(intent)?.getCharSequence(KEY_TEXT_REPLY)?.toString(),
+                emoji = intent.getStringExtra(EXTRA_EMOJI),
+                replyId = intent.getIntExtra(EXTRA_REPLY_ID, 0),
+            )
     }
 
     companion object {
-        private const val TAG = "ConversationActionService"
-        const val ACTION_REPLY = "org.meshtastic.app.REPLY_ACTION"
-        const val ACTION_MARK_AS_READ = "org.meshtastic.app.MARK_AS_READ"
-        const val ACTION_REACT = "org.meshtastic.app.REACT_ACTION"
+        const val ACTION_REPLY = ConversationActionHandler.ACTION_REPLY
+        const val ACTION_MARK_AS_READ = ConversationActionHandler.ACTION_MARK_AS_READ
+        const val ACTION_REACT = ConversationActionHandler.ACTION_REACT
         const val EXTRA_CONTACT_KEY = "contact_key"
         const val EXTRA_REPLY_ID = "reply_id"
         const val EXTRA_EMOJI = "emoji"

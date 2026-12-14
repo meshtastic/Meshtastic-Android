@@ -16,41 +16,20 @@
  */
 package org.meshtastic.core.service
 
-import android.content.Context
-import android.content.Intent
-import androidx.test.core.app.ApplicationProvider
-import org.junit.After
-import org.junit.Before
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.meshtastic.core.common.di.AppGraphHolder
 import org.meshtastic.core.repository.LiveUpdateMode
 import org.meshtastic.core.testing.FakeLiveUpdatePrefs
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
+import kotlin.test.Test
 import kotlin.test.assertEquals
 
-@RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
-class LiveUpdateStopReceiverTest {
+class LiveUpdateStopHandlerTest {
     private val prefs = FakeLiveUpdatePrefs()
-    private val context: Context = ApplicationProvider.getApplicationContext()
-
-    @Before
-    fun setUp() {
-        AppGraphHolder.graph = FakeCoreServiceAndroidAccessors(providedLiveUpdatePrefs = prefs)
-    }
-
-    @After
-    fun tearDown() {
-        AppGraphHolder.graph = null
-    }
+    private val handler = LiveUpdateStopHandler(prefs)
 
     @Test
     fun `the stop action turns a running live update off`() {
         prefs.setMode(LiveUpdateMode.TrackNode(42))
 
-        LiveUpdateStopReceiver().onReceive(context, Intent(LiveUpdateStopReceiver.ACTION_STOP))
+        handler.handle(LiveUpdateStopHandler.ACTION_STOP)
 
         assertEquals(LiveUpdateMode.Off, prefs.mode.value)
     }
@@ -59,7 +38,7 @@ class LiveUpdateStopReceiverTest {
     fun `any other action leaves the live update running`() {
         prefs.setMode(LiveUpdateMode.MeshStatus)
 
-        LiveUpdateStopReceiver().onReceive(context, Intent("org.meshtastic.app.SOMETHING_ELSE"))
+        handler.handle("org.meshtastic.app.SOMETHING_ELSE")
 
         assertEquals(LiveUpdateMode.MeshStatus, prefs.mode.value)
     }

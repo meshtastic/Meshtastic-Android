@@ -16,9 +16,6 @@
  */
 package org.meshtastic.core.service
 
-import android.content.ComponentName
-import android.content.Context
-import android.service.quicksettings.TileService
 import co.touchlab.kermit.Logger
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
@@ -47,12 +44,12 @@ import java.util.concurrent.atomic.AtomicBoolean
 @Inject
 @Suppress("LongParameterList")
 class QuickSettingsTileController(
-    private val context: Context,
     private val radioController: RadioController,
     private val radioInterfaceService: RadioInterfaceService,
     private val radioPrefs: RadioPrefs,
     nodeRepository: NodeRepository,
-    private val orchestrator: MeshServiceOrchestrator,
+    private val serviceControl: TileServiceControl,
+    private val tileRefresher: TileRefresher,
     private val appScope: ApplicationCoroutineScope,
 ) {
     private val observing = AtomicBoolean(false)
@@ -66,7 +63,7 @@ class QuickSettingsTileController(
             quickSettingsTileState(
                 connectionState,
                 isValidDeviceAddress(address),
-                orchestrator.isRunning,
+                serviceControl.isRunning,
                 shortName,
             )
         }
@@ -75,14 +72,8 @@ class QuickSettingsTileController(
     /** Asks the system to refresh the tile on every state change. Idempotent; runs for the life of the process. */
     fun startObserving() {
         if (!observing.compareAndSet(false, true)) return
-        val component = ComponentName(context, MeshQuickSettingsTileService::class.java)
-        appScope.launch {
-            // The first emission refreshes a tile left stale by a previous process.
-            state.collect { _ ->
-                safeCatching { TileService.requestListeningState(context, component) }
-                    .onFailure { error -> Logger.w(error) { "Quick Settings tile refresh request failed" } }
-            }
-        }
+        // The first emission refreshes a tile left stale by a previous process.
+        appScope.launch { state.collect { tileRefresher.requestRefresh() } }
     }
 
     /**
@@ -107,7 +98,7 @@ class QuickSettingsTileController(
             quickSettingsTileState(
                 connectionState = radioController.connectionState.value,
                 hasSelectedDevice = isValidDeviceAddress(address),
-                serviceRunning = orchestrator.isRunning,
+                serviceRunning = serviceControl.isRunning,
                 ourShortName = null,
             )
         return when (tile.action) {
@@ -123,7 +114,7 @@ class QuickSettingsTileController(
             }
 
             QuickSettingsTileAction.Connect ->
-                if (orchestrator.isRunning && address != null) {
+                if (serviceControl.isRunning && address != null) {
                     // Reselecting the current radio is the Connect tab's own repair path for a dropped link.
                     appScope.launch {
                         safeCatching { radioController.setDeviceAddress(address) }
@@ -131,7 +122,7 @@ class QuickSettingsTileController(
                     }
                     false
                 } else {
-                    !MeshService.startService(context, ServiceStartTrigger.QuickSettingsTile)
+                    !serviceControl.start()
                 }
         }
     }

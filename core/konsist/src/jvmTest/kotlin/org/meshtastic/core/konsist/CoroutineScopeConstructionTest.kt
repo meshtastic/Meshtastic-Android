@@ -58,7 +58,7 @@ class CoroutineScopeConstructionTest {
             "core/prefs/commonMain/RadioPrefsImpl.kt",
             "core/prefs/commonMain/TakPrefsImpl.kt",
             "core/prefs/commonMain/UiPrefsImpl.kt",
-            "core/service/androidMain/BootCompleteReceiver.kt",
+            "core/service/androidMain/BootCompleteHandler.kt",
             "core/service/androidMain/ConversationActionService.kt",
             "core/service/androidMain/MeshService.kt",
             "core/service/commonMain/CoreServiceBindings.kt",

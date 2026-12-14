@@ -56,6 +56,19 @@ class MeshLogCleanupTest {
     }
 
     @Test
+    fun runAsWorkReportsSuccessAfterAPass() = runTest {
+        assertEquals(WorkOutcome.Success, cleanup.runAsWork())
+        assertEquals(7, repository.lastDeletedOlderThan)
+    }
+
+    @Test
+    fun runAsWorkReportsFailureWhenThePruneThrows() = runTest {
+        repository.beforeDeleteLogsOlderThan = { error("disk I/O error") }
+
+        assertEquals(WorkOutcome.Failure, cleanup.runAsWork())
+    }
+
+    @Test
     fun testRunHourlyKeepsItsScheduleAfterAFailedPass() = runTest {
         repository.beforeDeleteLogsOlderThan = { if (repository.deleteLogsOlderThanCalls == 1) error("disk I/O error") }
         backgroundScope.launch { cleanup.runHourly() }

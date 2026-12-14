@@ -1,0 +1,147 @@
+/*
+ * Copyright (c) 2026 Meshtastic LLC
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+package org.meshtastic.core.service
+
+import kotlinx.coroutines.test.runTest
+import org.meshtastic.core.repository.usecase.SendMessageOutcome
+import org.meshtastic.core.testing.FakeMeshNotificationManager
+import org.meshtastic.core.testing.FakeRadioController
+import org.meshtastic.core.testing.FakeSendMessageUseCase
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+class ConversationActionHandlerTest {
+    private val sendMessageUseCase = FakeSendMessageUseCase()
+    private val radioController = FakeRadioController()
+    private val notifications = FakeMeshNotificationManager()
+    private val markedRead = mutableListOf<String>()
+    private val contactKey = "0!12345678"
+    private val handler =
+        ConversationActionHandler(
+            sendMessageUseCase = sendMessageUseCase,
+            radioController = radioController,
+            notifications = notifications,
+            clearUnreadCount = { key, _ -> markedRead += key },
+        )
+
+    private suspend fun reply(text: String?) = handler.handle(
+        action = ConversationActionHandler.ACTION_REPLY,
+        contactKey = contactKey,
+        replyText = text,
+        emoji = null,
+        replyId = 0,
+    )
+
+    private suspend fun react(emoji: String?) = handler.handle(
+        action = ConversationActionHandler.ACTION_REACT,
+        contactKey = contactKey,
+        replyText = null,
+        emoji = emoji,
+        replyId = 42,
+    )
+
+    @Test
+    fun `a reply is sent and marks the conversation read and refreshes it in place`() = runTest {
+        sendMessageUseCase.outcome = SendMessageOutcome.Queued(1)
+
+        reply("hello back")
+
+        assertEquals(listOf(FakeSendMessageUseCase.Sent("hello back", contactKey, null)), sendMessageUseCase.sent)
+        assertEquals(listOf(contactKey), markedRead)
+        assertEquals(listOf(contactKey), notifications.refreshedConversations)
+        assertTrue(notifications.cancelledMessages.isEmpty())
+    }
+
+    @Test
+    fun `a refused reply dismisses without marking read or showing it as sent`() = runTest {
+        sendMessageUseCase.outcome = SendMessageOutcome.Refused
+
+        reply("hi")
+
+        assertTrue(markedRead.isEmpty())
+        assertTrue(notifications.refreshedConversations.isEmpty())
+        assertEquals(listOf(contactKey), notifications.cancelledMessages)
+    }
+
+    @Test
+    fun `a reply refused for transparent mode says why in a notification and is not marked sent`() = runTest {
+        sendMessageUseCase.outcome = SendMessageOutcome.TransparentMode
+
+        reply("hi")
+
+        assertEquals(listOf(contactKey), notifications.transparentModeBlocked)
+        assertEquals(listOf(contactKey), notifications.cancelledMessages)
+        assertTrue(markedRead.isEmpty())
+        assertTrue(notifications.refreshedConversations.isEmpty())
+    }
+
+    @Test
+    fun `a failed reply still dismisses so the reply spinner resolves`() = runTest {
+        sendMessageUseCase.failure = RuntimeException("radio down")
+
+        reply("hi")
+
+        assertTrue(markedRead.isEmpty())
+        assertEquals(listOf(contactKey), notifications.cancelledMessages)
+    }
+
+    @Test
+    fun `a reply without text sends nothing`() = runTest {
+        reply(null)
+        reply("   ")
+
+        assertTrue(sendMessageUseCase.sent.isEmpty())
+    }
+
+    @Test
+    fun `mark as read clears the unread count and dismisses the conversation`() = runTest {
+        handler.handle(ConversationActionHandler.ACTION_MARK_AS_READ, contactKey, null, null, 0)
+
+        assertEquals(listOf(contactKey), markedRead)
+        assertEquals(listOf(contactKey), notifications.cancelledMessages)
+    }
+
+    @Test
+    fun `a thumbs-up is sent and shown in the conversation`() = runTest {
+        react("\uD83D\uDC4D")
+
+        assertEquals(
+            listOf(FakeRadioController.ReactionSend("\uD83D\uDC4D", 42, contactKey)),
+            radioController.reactions,
+        )
+        assertEquals(listOf(contactKey), notifications.refreshedConversations)
+    }
+
+    @Test
+    fun `a failed thumbs-up leaves the conversation in the tray`() = runTest {
+        radioController.sendReactionFailure = IllegalStateException("reaction refused")
+
+        react("\uD83D\uDC4D")
+
+        assertTrue(notifications.cancelledMessages.isEmpty())
+        assertTrue(notifications.refreshedConversations.isEmpty())
+    }
+
+    @Test
+    fun `an action without a contact key does nothing`() = runTest {
+        handler.handle(ConversationActionHandler.ACTION_MARK_AS_READ, null, null, null, 0)
+
+        assertTrue(markedRead.isEmpty())
+        assertTrue(notifications.cancelledMessages.isEmpty())
+    }
+}

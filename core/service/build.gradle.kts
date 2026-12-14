@@ -54,7 +54,6 @@ kotlin {
             dependencies {
                 implementation(projects.core.prefs)
                 implementation(libs.androidx.datastore.preferences)
-                implementation(libs.androidx.work.testing)
             }
         }
 

@@ -19,10 +19,7 @@ package org.meshtastic.core.service
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import co.touchlab.kermit.Logger
 import org.meshtastic.core.common.di.graphAccessor
-import org.meshtastic.core.repository.LiveUpdateMode
-import org.meshtastic.core.repository.LiveUpdatePrefs
 import org.meshtastic.core.service.di.CoreServiceAndroidAccessors
 
 /**
@@ -31,17 +28,11 @@ import org.meshtastic.core.service.di.CoreServiceAndroidAccessors
  */
 class LiveUpdateStopReceiver : BroadcastReceiver() {
 
-    private val prefs: LiveUpdatePrefs by lazy { graphAccessor<CoreServiceAndroidAccessors>().liveUpdatePrefs }
-
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action != ACTION_STOP) {
-            Logger.w { "LiveUpdateStopReceiver: ignoring ${intent.action}" }
-            return
-        }
-        prefs.setMode(LiveUpdateMode.Off)
+        LiveUpdateStopHandler(graphAccessor<CoreServiceAndroidAccessors>().liveUpdatePrefs).handle(intent.action)
     }
 
     companion object {
-        const val ACTION_STOP = "org.meshtastic.app.STOP_LIVE_UPDATE"
+        const val ACTION_STOP = LiveUpdateStopHandler.ACTION_STOP
     }
 }
