@@ -19,6 +19,7 @@ package org.meshtastic.app.di
 import android.app.Application
 import android.content.Context
 import android.content.SharedPreferences
+import android.content.pm.PackageManager
 import dev.zacsweers.metro.createGraphFactory
 import org.meshtastic.core.common.ContextServices
 import java.io.File
@@ -32,6 +33,8 @@ internal class JvmApplication(val root: File) : Application() {
 
     override fun getApplicationContext(): Context = this
 
+    override fun getPackageName(): String = "org.meshtastic.app.test"
+
     override fun getFilesDir(): File = File(root, "files").apply { mkdirs() }
 
     override fun getCacheDir(): File = File(root, "cache").apply { mkdirs() }
@@ -42,6 +45,13 @@ internal class JvmApplication(val root: File) : Application() {
 
     override fun getSharedPreferences(name: String, mode: Int): SharedPreferences =
         synchronized(preferences) { preferences.getOrPut(name) { MemoryPreferences() } }
+
+    // A host with no system services and no granted permissions, as a device without that hardware reports.
+    override fun getSystemService(name: String): Any? = null
+
+    override fun checkPermission(permission: String, pid: Int, uid: Int): Int = PackageManager.PERMISSION_DENIED
+
+    override fun checkSelfPermission(permission: String): Int = PackageManager.PERMISSION_DENIED
 }
 
 internal fun createGraphOnJvm(

@@ -93,20 +93,11 @@ class GooglePlatformAnalytics(private val context: Context, private val analytic
         }
 
     /**
-     * True under Robolectric, where initializing the SDKs is both pointless and actively harmful.
-     *
-     * `Datadog.initialize` registers a `BroadcastReceiver` and installs a JVM shutdown hook. Robolectric tears the
-     * application context down between test classes, so at JVM shutdown that hook unregisters a receiver that no longer
-     * exists and throws `IllegalArgumentException: Receiver not registered` on its own `datadog_shutdown` thread.
-     * Robolectric attributes a stray uncaught exception to whichever test is entering, so the failure lands on an
-     * unrelated test — it surfaced as `MapNodeClusterItemsTest` failing at its `runComposeUiTest` line, in CI and in
-     * the merge queue (where it ejects whatever else is queued), while passing locally and on rerun.
-     *
-     * Only the three test classes that deliberately boot the real [org.meshtastic.app.MeshUtilApplication] reach this
-     * path; the rest already substitute a bare `Application` for the same family of reasons.
+     * True on a JVM test host, where there is no device to report and the SDKs and `Settings` are unavailable: plain
+     * android.jar stubs leave `FINGERPRINT` null and Robolectric sets it to "robolectric". Never true on a device.
      */
-    private val isRobolectric: Boolean
-        get() = "robolectric" == Build.FINGERPRINT
+    private val isJvmHost: Boolean
+        get() = Build.FINGERPRINT == null || "robolectric" == Build.FINGERPRINT
 
     companion object {
         private const val TAG = "GooglePlatformAnalytics"
@@ -143,7 +134,7 @@ class GooglePlatformAnalytics(private val context: Context, private val analytic
      * Ensures that Datadog and Firebase SDKs are initialized if allowed. This is called lazily when consent is granted.
      */
     private fun ensureInitialized() {
-        if (!analyticsPrefs.analyticsAllowed.value || isInTestLab || isRobolectric) return
+        if (isJvmHost || !analyticsPrefs.analyticsAllowed.value || isInTestLab) return
 
         if (!Datadog.isInitialized()) {
             initDatadog(context as Application)
@@ -250,7 +241,7 @@ class GooglePlatformAnalytics(private val context: Context, private val analytic
      * @param allowed True if analytics are allowed, false otherwise.
      */
     fun updateAnalyticsConsent(allowed: Boolean) {
-        if (isInTestLab) return
+        if (isJvmHost || isInTestLab) return
 
         if (allowed) {
             ensureInitialized()

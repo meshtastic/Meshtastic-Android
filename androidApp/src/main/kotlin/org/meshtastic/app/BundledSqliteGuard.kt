@@ -65,7 +65,7 @@ private const val APP_NAMESPACE = "org.meshtastic."
  * Every receiver and service the app declares, each of which can start the process without the user opening the app.
  * Providers and library components are left alone: none of them opens the database.
  */
-internal fun Context.appEntryPoints(): List<ComponentName> {
+internal fun Context.appEntryPoints(): List<String> {
     val flags = PackageManager.GET_RECEIVERS or PackageManager.GET_SERVICES or PackageManager.MATCH_DISABLED_COMPONENTS
     val info: PackageInfo =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -77,29 +77,32 @@ internal fun Context.appEntryPoints(): List<ComponentName> {
     return (info.receivers.orEmpty().asList<ComponentInfo>() + info.services.orEmpty().asList())
         .map { it.name }
         .filter(::isAppEntryPoint)
-        .map { ComponentName(packageName, it) }
 }
 
+/** Reads and sets the enabled state of this app's components, named by class. */
 internal interface ComponentEnabler {
-    fun enabledSetting(component: ComponentName): Int
+    fun enabledSetting(className: String): Int
 
-    fun setEnabledSetting(component: ComponentName, state: Int)
+    fun setEnabledSetting(className: String, state: Int)
 }
 
-private class PackageManagerComponentEnabler(private val packageManager: PackageManager) : ComponentEnabler {
-    override fun enabledSetting(component: ComponentName) = packageManager.getComponentEnabledSetting(component)
+private class PackageManagerComponentEnabler(private val context: Context) : ComponentEnabler {
+    private fun component(className: String) = ComponentName(context.packageName, className)
 
-    override fun setEnabledSetting(component: ComponentName, state: Int) =
-        packageManager.setComponentEnabledSetting(component, state, PackageManager.DONT_KILL_APP)
+    override fun enabledSetting(className: String) =
+        context.packageManager.getComponentEnabledSetting(component(className))
+
+    override fun setEnabledSetting(className: String, state: Int) =
+        context.packageManager.setComponentEnabledSetting(component(className), state, PackageManager.DONT_KILL_APP)
 }
 
 /**
  * Stops the system starting [appEntryPoints]. Synchronous, because the component that started this process runs next.
  */
 internal fun Context.disableAppEntryPoints() =
-    disableAppEntryPoints(appEntryPoints(), PackageManagerComponentEnabler(packageManager))
+    disableAppEntryPoints(appEntryPoints(), PackageManagerComponentEnabler(this))
 
-internal fun disableAppEntryPoints(entryPoints: List<ComponentName>, components: ComponentEnabler) {
+internal fun disableAppEntryPoints(entryPoints: List<String>, components: ComponentEnabler) {
     entryPoints.forEach { components.setEnabledSetting(it, PackageManager.COMPONENT_ENABLED_STATE_DISABLED) }
 }
 
@@ -108,13 +111,13 @@ internal fun disableAppEntryPoints(entryPoints: List<ComponentName>, components:
  * update, so nothing else would. Back to the manifest's own default, not forced on.
  */
 internal fun Context.restoreAppEntryPoints() =
-    restoreAppEntryPoints(appEntryPoints(), PackageManagerComponentEnabler(packageManager))
+    restoreAppEntryPoints(appEntryPoints(), PackageManagerComponentEnabler(this))
 
-internal fun restoreAppEntryPoints(entryPoints: List<ComponentName>, components: ComponentEnabler) {
+internal fun restoreAppEntryPoints(entryPoints: List<String>, components: ComponentEnabler) {
     entryPoints
         .filter { components.enabledSetting(it) == PackageManager.COMPONENT_ENABLED_STATE_DISABLED }
         .forEach {
-            Logger.withTag(TAG).i { "Re-enabling ${it.className}" }
+            Logger.withTag(TAG).i { "Re-enabling $it" }
             components.setEnabledSetting(it, PackageManager.COMPONENT_ENABLED_STATE_DEFAULT)
         }
 }
