@@ -57,6 +57,8 @@ class AndroidLocaleChangeNotifier(context: Application) : LocaleChangeNotifier {
             IntentFilter(Intent.ACTION_LOCALE_CHANGED),
             ContextCompat.RECEIVER_NOT_EXPORTED,
         )
+        // A change between the collector's first read and this registration would otherwise go unseen.
+        trySend(Unit)
         awaitClose { context.unregisterReceiver(receiver) }
     }
         // Registers on the main loop, so eager unit flows touch no platform API while a graph is only being built.
