@@ -18,7 +18,34 @@ package org.meshtastic.core.ui.util
 
 import org.meshtastic.core.common.util.NumberFormatter
 
-private const val FREQUENCY_DECIMALS = 3
+/**
+ * [mhz] as the LoRa frequency fields show it: dot separator, no grouping, and no unnecessary trailing zeros, preserving
+ * the stored [Float] precision without rounding to three decimals.
+ */
+fun formatFrequencyMhz(mhz: Float): String = when {
+    mhz.isNaN() || mhz.isInfinite() -> NumberFormatter.formatInvariant(mhz, 0)
 
-/** [mhz] as the LoRa frequency fields show it: fixed three decimals, a dot separator, no grouping. */
-fun formatFrequencyMhz(mhz: Float): String = NumberFormatter.formatInvariant(mhz, FREQUENCY_DECIMALS)
+    mhz == 0f -> "0"
+
+    else -> {
+        val raw = mhz.toString()
+        val decimal = if ('E' in raw || 'e' in raw) expandScientificNotation(raw) else raw
+        if ('.' in decimal) decimal.trimEnd('0').trimEnd('.') else decimal
+    }
+}
+
+private fun expandScientificNotation(raw: String): String {
+    val expIndex = raw.indexOfFirst { it == 'E' || it == 'e' }
+    val mantissa = raw.substring(0, expIndex)
+    val exponent = raw.substring(expIndex + 1).toInt()
+    val sign = if (mantissa.startsWith('-')) "-" else ""
+    val unsigned = mantissa.removePrefix("-")
+    val dotIndex = unsigned.indexOf('.')
+    val digits = if (dotIndex >= 0) unsigned.replace(".", "") else unsigned
+    val newDot = (if (dotIndex >= 0) dotIndex else unsigned.length) + exponent
+    return when {
+        newDot <= 0 -> "${sign}0.${"0".repeat(-newDot)}$digits"
+        newDot >= digits.length -> "$sign$digits${"0".repeat(newDot - digits.length)}"
+        else -> "$sign${digits.substring(0, newDot)}.${digits.substring(newDot)}"
+    }
+}
