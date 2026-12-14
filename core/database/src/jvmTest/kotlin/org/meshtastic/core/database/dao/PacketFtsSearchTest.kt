@@ -18,13 +18,7 @@ package org.meshtastic.core.database.dao
 
 import androidx.room3.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
-import androidx.test.core.app.ApplicationProvider
-import androidx.test.ext.junit.runners.AndroidJUnit4
 import kotlinx.coroutines.test.runTest
-import org.junit.After
-import org.junit.Before
-import org.junit.Test
-import org.junit.runner.RunWith
 import org.meshtastic.core.common.util.nowMillis
 import org.meshtastic.core.database.MeshtasticDatabase
 import org.meshtastic.core.database.MeshtasticDatabaseConstructor
@@ -33,7 +27,9 @@ import org.meshtastic.core.database.entity.Packet
 import org.meshtastic.core.model.DataPacket
 import org.meshtastic.core.model.NodeAddress
 import org.meshtastic.proto.PortNum
-import org.robolectric.annotation.Config
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
@@ -44,8 +40,6 @@ import kotlin.test.assertTrue
  * '$.text')` backfill, which silently matched nothing: `DataPacket.text` is a computed property and is never serialized
  * into the stored JSON, so historical messages stayed permanently unsearchable.
  */
-@RunWith(AndroidJUnit4::class)
-@Config(sdk = [34])
 class PacketFtsSearchTest {
     private lateinit var database: MeshtasticDatabase
     private lateinit var packetDao: PacketDao
@@ -62,21 +56,17 @@ class PacketFtsSearchTest {
             hasWifi = false,
         )
 
-    @Before
+    @BeforeTest
     fun createDb(): Unit = runTest {
-        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         database =
-            Room.inMemoryDatabaseBuilder<MeshtasticDatabase>(
-                context = context,
-                factory = { MeshtasticDatabaseConstructor.initialize() },
-            )
+            Room.inMemoryDatabaseBuilder<MeshtasticDatabase>(factory = { MeshtasticDatabaseConstructor.initialize() })
                 .setDriver(BundledSQLiteDriver())
                 .build()
         nodeInfoDao = database.nodeInfoDao().apply { setMyNodeInfo(myNodeInfo) }
         packetDao = database.packetDao()
     }
 
-    @After
+    @AfterTest
     fun closeDb() {
         database.close()
     }
