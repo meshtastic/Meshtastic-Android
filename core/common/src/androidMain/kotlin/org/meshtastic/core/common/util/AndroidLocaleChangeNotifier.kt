@@ -59,8 +59,6 @@ class AndroidLocaleChangeNotifier(context: Application) : LocaleChangeNotifier {
         )
         awaitClose { context.unregisterReceiver(receiver) }
     }
-        // Registration waits for a running main loop, so the eager unit flows do not touch the platform while a graph
-        // is
-        // only being built.
-        .flowOn(@Suppress("InjectDispatcher") Dispatchers.Main)
+        // Registers on the main loop, so eager unit flows touch no platform API while a graph is only being built.
+        .flowOn(Dispatchers.Main)
 }
