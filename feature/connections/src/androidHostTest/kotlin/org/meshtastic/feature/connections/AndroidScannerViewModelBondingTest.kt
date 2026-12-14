@@ -22,18 +22,15 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
-import org.jetbrains.compose.resources.getString
-import org.junit.runner.RunWith
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.bonding_failed_retry
 import org.meshtastic.core.testing.FakeBleDevice
+import org.meshtastic.core.testing.FakeStringResolver
 import org.meshtastic.core.testing.failBondAfterRecording
 import org.meshtastic.core.testing.failBondWith
 import org.meshtastic.core.testing.failBondWithSecurityException
 import org.meshtastic.core.testing.runUntilSettled
 import org.meshtastic.feature.connections.model.DeviceListEntry
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -49,12 +46,8 @@ import kotlin.test.assertTrue
  * The bonding outcomes are injected via [org.meshtastic.core.testing.FakeBluetoothRepository], keeping each assertion
  * deterministic. The real `AndroidBluetoothRepository.bond()` branches are covered separately by
  * `AndroidBluetoothRepositoryBondTest`.
- *
- * Robolectric only for Compose resources, which resolve strings through Android `Resources`.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
-@RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
 class AndroidScannerViewModelBondingTest {
 
     private val mac = "AA:BB:CC:DD:EE:FF"
@@ -83,6 +76,7 @@ class AndroidScannerViewModelBondingTest {
                 firmwareRecoveryDataSource = harness.firmwareRecoveryDataSource,
                 launchOptions = harness.launchOptions,
                 bleScanner = harness.bleScanner,
+                stringResolver = FakeStringResolver(),
             )
     }
 
@@ -162,7 +156,7 @@ class AndroidScannerViewModelBondingTest {
         assertEquals(1, harness.bluetoothRepository.bondCalls.size)
         assertNull(harness.radioController.lastSetDeviceAddress)
         runUntilSettled { harness.serviceRepository.errorMessage.value != null }
-        assertEquals(getString(Res.string.bonding_failed_retry), harness.serviceRepository.errorMessage.value)
+        assertEquals(Res.string.bonding_failed_retry.key, harness.serviceRepository.errorMessage.value)
     }
 
     @Test

@@ -26,6 +26,8 @@ import kotlinx.coroutines.SupervisorJob
 import org.meshtastic.core.common.di.ServiceScope
 import org.meshtastic.core.common.di.asServiceScope
 import org.meshtastic.core.di.CoroutineDispatchers
+import org.meshtastic.core.resources.ComposeStringResolver
+import org.meshtastic.core.resources.StringResolver
 
 @ContributesTo(AppScope::class)
 @BindingContainer
@@ -34,4 +36,6 @@ object CoreServiceBindings {
     @SingleIn(AppScope::class)
     fun provideServiceScope(dispatchers: CoroutineDispatchers): ServiceScope =
         CoroutineScope(dispatchers.default + SupervisorJob()).asServiceScope()
+
+    @Provides fun provideStringResolver(): StringResolver = ComposeStringResolver
 }
