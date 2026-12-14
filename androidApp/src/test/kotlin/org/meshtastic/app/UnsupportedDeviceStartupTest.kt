@@ -18,7 +18,6 @@ package org.meshtastic.app
 
 import android.content.ComponentName
 import android.content.pm.PackageManager
-import org.meshtastic.core.common.di.AppGraphHolder
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -44,9 +43,9 @@ class UnsupportedDeviceStartupTest {
 
     @Test
     fun `a device that cannot load SQLite creates no graph and stops every entry point`() {
-        AppGraphHolder.graph = null
         val components = FakeComponentEnabler(entryPoints)
         var graphsCreated = 0
+        val published = mutableListOf<Int>()
 
         val graph =
             startGraph(
@@ -55,11 +54,12 @@ class UnsupportedDeviceStartupTest {
                 },
                 disableEntryPoints = { disableAppEntryPoints(entryPoints, components) },
                 createGraph = { graphsCreated++ },
+                publish = { published += it },
             )
 
         assertNull(graph)
         assertEquals(0, graphsCreated)
-        assertNull(AppGraphHolder.graph)
+        assertEquals(emptyList(), published)
         entryPoints.forEach {
             assertEquals(PackageManager.COMPONENT_ENABLED_STATE_DISABLED, components.states.getValue(it), it.className)
         }
@@ -69,15 +69,18 @@ class UnsupportedDeviceStartupTest {
     fun `a supported device creates the graph and disables nothing`() {
         val components = FakeComponentEnabler(entryPoints)
         val created = Any()
+        val published = mutableListOf<Any>()
 
         val graph =
             startGraph(
                 sqliteLoads = { bundledSqliteLoads {} },
                 disableEntryPoints = { disableAppEntryPoints(entryPoints, components) },
                 createGraph = { created },
+                publish = { published += it },
             )
 
         assertSame(created, graph)
+        assertEquals(listOf(created), published)
         entryPoints.forEach {
             assertEquals(PackageManager.COMPONENT_ENABLED_STATE_DEFAULT, components.states.getValue(it), it.className)
         }

@@ -16,13 +16,7 @@
  */
 package org.meshtastic.app.di
 
-import android.app.Application
-import android.content.Context
-import android.net.ConnectivityManager
-import android.net.nsd.NsdManager
-import dev.zacsweers.metro.createGraphFactory
 import org.meshtastic.app.map.MapViewModel
-import org.meshtastic.core.common.ContextServices
 import org.meshtastic.core.ui.viewmodel.ConnectionsViewModel
 import org.meshtastic.core.ui.viewmodel.UIViewModel
 import org.meshtastic.feature.connections.ScannerViewModel
@@ -47,38 +41,14 @@ import kotlin.test.Test
 import kotlin.test.assertTrue
 
 /**
- * Builds the graph around a bare [Application]. System services are inert instances: constructing a binding only holds
- * the handle, and nothing here calls through it.
- */
-internal fun createGraphOnJvm(): AndroidAppGraph {
-    val app =
-        object : Application() {
-            override fun getApplicationContext(): Context = this
-
-            override fun getSystemService(name: String): Any? = INERT_SERVICES[name]?.let(::inertInstance)
-        }
-    ContextServices.app = app
-    return createGraphFactory<AndroidAppGraph.Factory>().create(app)
-}
-
-private val INERT_SERVICES: Map<String, Class<*>> =
-    mapOf(
-        Context.CONNECTIVITY_SERVICE to ConnectivityManager::class.java,
-        Context.NSD_SERVICE to NsdManager::class.java,
-    )
-
-private fun inertInstance(type: Class<*>): Any {
-    val unsafe = Class.forName("sun.misc.Unsafe").getDeclaredField("theUnsafe").apply { isAccessible = true }.get(null)
-    return unsafe.javaClass.getMethod("allocateInstance", Class::class.java).invoke(unsafe, type)!!
-}
-
-/**
  * Metro checks every binding at compile time; this proves the graph builds at runtime and that each feature module's
  * ViewModel contributions reached it, which a missing `@ContributesIntoMap` hides until the screen opens.
  */
 class AndroidAppGraphBindingsTest {
 
-    private val graph: AndroidAppGraph by lazy { createGraphOnJvm() }
+    private val graph: AndroidAppGraph by lazy {
+        createGraphOnJvm()
+    }
 
     @Test
     fun `plain view models are contributed from every feature module`() {

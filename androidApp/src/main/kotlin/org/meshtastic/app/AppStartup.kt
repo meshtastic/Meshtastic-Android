@@ -17,17 +17,18 @@
 package org.meshtastic.app
 
 /**
- * The graph, or null on a device whose bundled SQLite can't load. Then the app's entry points are disabled and no graph
- * is built, because every database open goes through that library.
+ * The graph, or null on a device whose bundled SQLite can't load. Then the app's entry points are disabled and nothing
+ * is built or [publish]ed, because every database open goes through that library.
  */
 internal fun <G : Any> startGraph(
     sqliteLoads: () -> Boolean,
     disableEntryPoints: () -> Unit,
     createGraph: () -> G,
+    publish: (G) -> Unit,
 ): G? {
     if (!sqliteLoads()) {
         disableEntryPoints()
         return null
     }
-    return createGraph()
+    return createGraph().also(publish)
 }

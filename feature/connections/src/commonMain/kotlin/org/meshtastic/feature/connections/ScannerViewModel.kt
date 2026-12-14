@@ -178,11 +178,9 @@ open class ScannerViewModel(
     private val usbScanner: UsbScanner? = null,
 ) : ViewModel() {
 
-    val bluetoothSupported: Boolean
-        get() = bluetoothSupportedProvider()
+    val bluetoothSupported: Boolean by lazy(bluetoothSupportedProvider)
 
-    val usbSupported: Boolean
-        get() = usbSupportedProvider()
+    val usbSupported: Boolean by lazy(usbSupportedProvider)
 
     /** The debug launch switch that applies a `connections` deep link without asking. */
     val skipDeepLinkConfirmation: Boolean

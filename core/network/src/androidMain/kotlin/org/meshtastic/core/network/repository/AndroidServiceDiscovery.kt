@@ -26,6 +26,7 @@ import org.meshtastic.sdk.transport.tcp.AndroidTcpDiscovery
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
 class AndroidServiceDiscovery(application: Application) : ServiceDiscovery {
-    override val resolvedServices: Flow<List<DiscoveredService>> =
+    override val resolvedServices: Flow<List<DiscoveredService>> by lazy {
         AndroidTcpDiscovery(application).discover().toServiceList()
+    }
 }

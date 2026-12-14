@@ -16,28 +16,63 @@
  */
 package org.meshtastic.app.di
 
+import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
+import java.nio.file.Files
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
-import kotlin.test.assertTrue
+import kotlin.test.assertEquals
 
 class AndroidAppGraphTest {
 
-    private val graph: AndroidAppGraph by lazy { createGraphOnJvm() }
+    private val root = Files.createTempDirectory("graph").toFile()
+    private val uncaught = CopyOnWriteArrayList<Throwable>()
+    private val previousHandler = Thread.getDefaultUncaughtExceptionHandler()
+    private val viewModels = mutableListOf<androidx.lifecycle.ViewModel>()
 
-    @BeforeTest fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
+    @BeforeTest
+    fun setUp() {
+        Dispatchers.setMain(StandardTestDispatcher())
+        Thread.setDefaultUncaughtExceptionHandler { _, error -> uncaught += error }
+    }
 
-    @AfterTest fun tearDown() = Dispatchers.resetMain()
+    @AfterTest
+    fun tearDown() {
+        viewModels.forEach { it.viewModelScope.cancel() }
+        Dispatchers.resetMain()
+        Thread.setDefaultUncaughtExceptionHandler(previousHandler)
+        root.deleteRecursively()
+    }
 
     @Test
-    fun `every plain view model provider constructs its view model`() {
+    fun `every plain view model provider constructs its view model without an uncaught exception`() {
+        val graph = createGraphOnJvm(JvmApplication(root))
+
         graph.viewModelProviders.forEach { (type, provider) ->
             val viewModel = provider()
-            assertTrue(type.isInstance(viewModel), "${type.simpleName} provider built ${viewModel::class.simpleName}")
+            viewModels += viewModel
+            assertEquals(
+                true,
+                type.isInstance(viewModel),
+                "${type.simpleName} provider built ${viewModel::class.simpleName}",
+            )
         }
+        Thread.sleep(DRAIN_MILLIS)
+
+        assertEquals(
+            emptyList(),
+            uncaught.map { it.stackTraceToString().lineSequence().take(STACK_LINES).joinToString("\n") },
+        )
+    }
+
+    private companion object {
+        const val DRAIN_MILLIS = 500L
+        const val STACK_LINES = 14
     }
 }

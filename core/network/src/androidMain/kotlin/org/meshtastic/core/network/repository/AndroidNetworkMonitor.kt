@@ -21,9 +21,11 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
-class AndroidNetworkMonitor(connectivityManager: ConnectivityManager) : NetworkMonitor {
-    override val networkAvailable: Flow<Boolean> = connectivityManager.networkAvailable()
+class AndroidNetworkMonitor(connectivityManager: Lazy<ConnectivityManager>) : NetworkMonitor {
+    override val networkAvailable: Flow<Boolean> = flow { emitAll(connectivityManager.value.networkAvailable()) }
 }
