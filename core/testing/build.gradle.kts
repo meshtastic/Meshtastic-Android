@@ -27,10 +27,12 @@ kotlin {
         commonMain.dependencies {
             // Core KMP models and contracts for creating test fakes
             // NOTE: Only api() core:model and core:repository to keep dependency graph clean.
-            // Heavy modules (database, data, domain) should depend on core:testing, not vice versa.
+            // Heavy modules (data) should depend on core:testing, not vice versa.
             api(projects.core.model)
             api(projects.core.repository)
+            implementation(projects.core.common)
             implementation(projects.core.database)
+            implementation(projects.core.domain)
             implementation(projects.core.ble)
             implementation(projects.core.datastore)
             implementation(projects.core.network)
