@@ -34,9 +34,9 @@ import org.meshtastic.core.common.di.asServiceScope
 import org.meshtastic.core.model.DataPacket
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.NodeAddress
-import org.meshtastic.core.repository.MeshConnectionManager
 import org.meshtastic.core.repository.NodeManager
 import org.meshtastic.core.repository.RadioSessionContext
+import org.meshtastic.core.testing.FakeMeshConnectionManager
 import org.meshtastic.core.testing.FakeMeshNotificationManager
 import org.meshtastic.core.testing.FakeMeshNotificationManager.LowBatteryPost
 import org.meshtastic.core.testing.FakeRadioInterfaceService
@@ -58,7 +58,7 @@ import kotlin.test.assertTrue
 class TelemetryPacketHandlerImplTest {
 
     private val nodeManager = mock<NodeManager>(MockMode.autofill)
-    private val connectionManager = mock<MeshConnectionManager>(MockMode.autofill)
+    private val connectionManager = FakeMeshConnectionManager()
     private val serviceNotifications = FakeMeshNotificationManager()
     private val radioInterfaceService = FakeRadioInterfaceService()
 
@@ -135,7 +135,7 @@ class TelemetryPacketHandlerImplTest {
         handler.handleTelemetry(packet, dataPacket, myNodeNum, radioSession)
         advanceUntilIdle()
 
-        verify { connectionManager.updateTelemetry(any()) }
+        assertEquals(1, connectionManager.telemetryUpdates.size)
     }
 
     // ---------- Device metrics from remote node ----------
@@ -162,7 +162,7 @@ class TelemetryPacketHandlerImplTest {
         advanceUntilIdle()
 
         verify(VerifyMode.not) { nodeManager.updateNodeForSession(any(), any(), any(), any()) }
-        verify(VerifyMode.not) { connectionManager.updateTelemetry(any()) }
+        assertTrue(connectionManager.telemetryUpdates.isEmpty())
     }
 
     // ---------- Environment metrics ----------
@@ -260,7 +260,10 @@ class TelemetryPacketHandlerImplTest {
         handler.handleTelemetry(packet, dataPacket, myNodeNum, radioSession)
         advanceUntilIdle()
 
-        verify { connectionManager.updateTelemetry(telemetry.newBuilder().also { it.time = 1700000000 }.build()) }
+        assertEquals(
+            listOf(telemetry.newBuilder().also { it.time = 1700000000 }.build()),
+            connectionManager.telemetryUpdates,
+        )
     }
 
     // ---------- Null payload ----------

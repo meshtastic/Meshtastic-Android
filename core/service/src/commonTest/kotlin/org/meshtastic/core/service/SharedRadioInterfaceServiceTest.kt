@@ -30,7 +30,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
@@ -47,7 +46,6 @@ import org.meshtastic.core.common.state.RadioOperation
 import org.meshtastic.core.common.state.RadioOperationLock
 import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.model.MeshActivity
-import org.meshtastic.core.network.repository.NetworkRepository
 import org.meshtastic.core.network.repository.SerialDevicePresence
 import org.meshtastic.core.repository.PlatformAnalytics
 import org.meshtastic.core.repository.RadioPrefs
@@ -55,6 +53,7 @@ import org.meshtastic.core.repository.RadioSessionContext
 import org.meshtastic.core.repository.TransportDisconnectReason
 import org.meshtastic.core.repository.runInSession
 import org.meshtastic.core.testing.FakeBluetoothRepository
+import org.meshtastic.core.testing.FakeNetworkRepository
 import org.meshtastic.core.testing.FakeRadioPrefs
 import org.meshtastic.core.testing.FakeServiceRepository
 import org.meshtastic.proto.Data
@@ -85,7 +84,7 @@ class SharedRadioInterfaceServiceTest {
 
     private lateinit var lifecycleOwner: TestLifecycleOwner
     private val bluetoothRepository = FakeBluetoothRepository()
-    private val networkAvailable = MutableStateFlow(true)
+    private val network = FakeNetworkRepository()
     private val serialDeviceKeys = MutableStateFlow<Set<String>>(emptySet())
     private val radioPrefs = FakeRadioPrefs()
     private val radioOperationLock = RadioOperationLock()
@@ -108,9 +107,6 @@ class SharedRadioInterfaceServiceTest {
     }
 
     private fun service(address: String? = BLE, prefs: RadioPrefs = radioPrefs): SharedRadioInterfaceService {
-        val network = mock<NetworkRepository>(MockMode.autofill)
-        every { network.networkAvailable } returns networkAvailable
-        every { network.resolvedList } returns MutableSharedFlow()
         val analytics = mock<PlatformAnalytics>(MockMode.autofill)
         every { analytics.isPlatformServicesAvailable } returns false
         if (prefs === radioPrefs) radioPrefs.setDevAddr(address)
@@ -420,8 +416,8 @@ class SharedRadioInterfaceServiceTest {
 
             bluetoothRepository.setBluetoothEnabled(false)
             bluetoothRepository.setBluetoothEnabled(true)
-            networkAvailable.value = false
-            networkAvailable.value = true
+            network.networkAvailable.value = false
+            network.networkAvailable.value = true
             serialDeviceKeys.value = setOf("other")
             serialDeviceKeys.value = setOf("other", SERIAL.drop(1))
 

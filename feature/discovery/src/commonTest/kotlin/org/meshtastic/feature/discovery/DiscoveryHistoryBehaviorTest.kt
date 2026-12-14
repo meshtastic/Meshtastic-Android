@@ -22,6 +22,7 @@ import org.meshtastic.core.database.entity.DiscoveredNodeEntity
 import org.meshtastic.core.database.entity.DiscoveryPresetResultEntity
 import org.meshtastic.core.database.entity.DiscoverySessionEntity
 import org.meshtastic.core.database.entity.DiscoverySessionStatus
+import org.meshtastic.core.testing.FakeDiscoveryDao
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -31,7 +32,7 @@ import kotlin.test.assertTrue
 /** Tests for session history: sorting, session load by ID, and delete behavior (D042). */
 class DiscoveryHistoryBehaviorTest {
 
-    private val dao = SharedInMemoryDiscoveryDao()
+    private val dao = FakeDiscoveryDao()
 
     // region History sorting
 

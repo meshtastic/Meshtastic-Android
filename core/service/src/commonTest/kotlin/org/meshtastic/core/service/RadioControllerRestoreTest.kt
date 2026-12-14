@@ -37,7 +37,6 @@ import org.meshtastic.core.common.database.DatabaseManager
 import org.meshtastic.core.common.di.asServiceScope
 import org.meshtastic.core.common.state.RadioOperationLock
 import org.meshtastic.core.repository.AdminEditScope
-import org.meshtastic.core.repository.MeshDataHandler
 import org.meshtastic.core.repository.MeshLocationManager
 import org.meshtastic.core.repository.MeshNotificationManager
 import org.meshtastic.core.repository.MeshPrefs
@@ -50,6 +49,7 @@ import org.meshtastic.core.repository.RadioConfigRepository
 import org.meshtastic.core.repository.RadioInterfaceService
 import org.meshtastic.core.repository.ServiceRepository
 import org.meshtastic.core.repository.UiPrefs
+import org.meshtastic.core.testing.FakeMeshDataHandler
 import org.meshtastic.proto.Channel
 import org.meshtastic.proto.ChannelSettings
 import org.meshtastic.proto.Config
@@ -70,7 +70,7 @@ class RadioControllerRestoreTest {
         private val nodeRepository: NodeRepository = mock(MockMode.autofill)
         private val locationManager: MeshLocationManager = mock(MockMode.autofill)
         private val packetRepository: PacketRepository = mock(MockMode.autofill)
-        private val dataHandler: MeshDataHandler = mock(MockMode.autofill)
+        private val dataHandler = FakeMeshDataHandler()
         private val analytics: PlatformAnalytics = mock(MockMode.autofill)
         private val uiPrefs: UiPrefs = mock(MockMode.autofill)
         private val serviceNotifications: MeshNotificationManager = mock(MockMode.autofill)

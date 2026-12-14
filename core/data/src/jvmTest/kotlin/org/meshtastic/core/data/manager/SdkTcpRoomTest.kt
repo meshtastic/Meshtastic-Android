@@ -22,9 +22,6 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.coroutineScope
 import dev.mokkery.MockMode
-import dev.mokkery.answering.returns
-import dev.mokkery.every
-import dev.mokkery.matcher.any
 import dev.mokkery.mock
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -36,14 +33,11 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
@@ -65,9 +59,6 @@ import org.meshtastic.core.database.di.asDatabaseDataStore
 import org.meshtastic.core.database.getInMemoryDatabaseBuilder
 import org.meshtastic.core.datastore.LocalConfigDataSource
 import org.meshtastic.core.datastore.ModuleConfigDataSource
-import org.meshtastic.core.datastore.di.CoreLocalConfigDataStore
-import org.meshtastic.core.datastore.di.CoreModuleConfigDataStore
-import org.meshtastic.core.datastore.store.Store
 import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.model.DataPacket
 import org.meshtastic.core.model.DeviceType
@@ -75,28 +66,28 @@ import org.meshtastic.core.model.InterfaceId
 import org.meshtastic.core.model.MessageStatus
 import org.meshtastic.core.model.NodeAddress
 import org.meshtastic.core.model.service.LockdownState
-import org.meshtastic.core.network.repository.NetworkRepository
 import org.meshtastic.core.network.repository.SerialDevicePresence
 import org.meshtastic.core.repository.FirmwareUpdateStatusRepository
 import org.meshtastic.core.repository.LockdownPassphraseStore
-import org.meshtastic.core.repository.MeshConnectionManager
 import org.meshtastic.core.repository.RadioLink
 import org.meshtastic.core.repository.RadioLinks
 import org.meshtastic.core.repository.RadioSessionContext
 import org.meshtastic.core.repository.RadioSessionHost
 import org.meshtastic.core.repository.ServiceStateWriter
-import org.meshtastic.core.repository.StoredPassphrase
 import org.meshtastic.core.service.LinkEnvironmentObserver
 import org.meshtastic.core.service.ServiceRepositoryImpl
 import org.meshtastic.core.service.SharedRadioInterfaceService
 import org.meshtastic.core.testing.FakeBluetoothRepository
+import org.meshtastic.core.testing.FakeCoreLocalConfigDataStore
+import org.meshtastic.core.testing.FakeCoreModuleConfigDataStore
 import org.meshtastic.core.testing.FakeLocalStatsDataSource
+import org.meshtastic.core.testing.FakeLockdownPassphraseStore
+import org.meshtastic.core.testing.FakeMeshConnectionManager
 import org.meshtastic.core.testing.FakeMeshNotificationManager
+import org.meshtastic.core.testing.FakeNetworkRepository
 import org.meshtastic.core.testing.FakeNotificationPrefs
 import org.meshtastic.core.testing.FakeRadioPrefs
 import org.meshtastic.proto.Data
-import org.meshtastic.proto.LocalConfig
-import org.meshtastic.proto.LocalModuleConfig
 import org.meshtastic.proto.MeshPacket
 import org.meshtastic.proto.PortNum
 import org.meshtastic.sdk.ConnectionState
@@ -188,9 +179,8 @@ class SdkTcpRoomTest {
         val databases = TestDatabases(store.asDatabaseDataStore(), dispatchers)
         val lifecycle = TestLifecycleOwner()
         val address = "t127.0.0.1:$port"
-        val passphraseStore = mock<LockdownPassphraseStore>(MockMode.autofill)
-        every { passphraseStore.getPassphrase(address) } returns
-            if (autoUnlock) StoredPassphrase(TEST_PASSPHRASE, 5, 0) else null
+        val passphraseStore = FakeLockdownPassphraseStore()
+        if (autoUnlock) passphraseStore.savePassphrase(address, TEST_PASSPHRASE, boots = 5, hours = 0)
         lateinit var ingress: RoomIngress
         val state = ServiceRepositoryImpl()
         val radio = createRadio(lifecycle.lifecycle, dispatchers, address, state) { ingress.tcpLink(port, it) }
@@ -332,7 +322,7 @@ class SdkTcpRoomTest {
         dispatchers: CoroutineDispatchers,
         databases: DatabaseManager,
         private val radio: SharedRadioInterfaceService,
-        passphraseStore: LockdownPassphraseStore = mock(MockMode.autofill),
+        passphraseStore: LockdownPassphraseStore = FakeLockdownPassphraseStore(),
         private val state: ServiceRepositoryImpl = ServiceRepositoryImpl(),
     ) {
         val notified = CompletableDeferred<String>()
@@ -352,14 +342,8 @@ class SdkTcpRoomTest {
             RadioConfigRepositoryImpl(
                 nodeRepository,
                 SwitchingChannelSetDataSource(databases, dispatchers),
-                LocalConfigDataSource(
-                    object : ConfigStore<LocalConfig>(LocalConfig.Builder().build()), CoreLocalConfigDataStore {},
-                ),
-                ModuleConfigDataSource(
-                    object :
-                        ConfigStore<LocalModuleConfig>(LocalModuleConfig.Builder().build()),
-                        CoreModuleConfigDataStore {},
-                ),
+                LocalConfigDataSource(FakeCoreLocalConfigDataStore()),
+                ModuleConfigDataSource(FakeCoreModuleConfigDataStore()),
                 radio,
             )
         private val installer =
@@ -471,7 +455,7 @@ class SdkTcpRoomTest {
                 eventHandler = lazy { eventHandler },
             )
 
-        private val connectionManager = mock<MeshConnectionManager>(MockMode.autofill)
+        private val connectionManager = FakeMeshConnectionManager()
         val appConnection = state.connectionState
         val lockdownState = state.lockdownState
         val files = config.fileManifestFlow
@@ -572,16 +556,6 @@ class SdkTcpRoomTest {
         }
     }
 
-    private open class ConfigStore<T>(initial: T) : Store<T> {
-        private val mutex = Mutex()
-        private val state = MutableStateFlow(initial)
-        override val data = state
-
-        override suspend fun updateData(transform: (T) -> T): T = mutex.withLock {
-            transform(state.value).also { state.value = it }
-        }
-    }
-
     private class TestLifecycleOwner : LifecycleOwner {
         override val lifecycle = LifecycleRegistry.createUnsafe(this).apply { currentState = Lifecycle.State.STARTED }
 
@@ -612,9 +586,7 @@ class SdkTcpRoomTest {
         stateWriter: ServiceStateWriter,
         openLink: (CoroutineScope) -> RadioLink,
     ): SharedRadioInterfaceService {
-        val network = mock<NetworkRepository>(MockMode.autofill)
-        every { network.networkAvailable } returns MutableStateFlow(true)
-        every { network.resolvedList } returns MutableSharedFlow()
+        val network = FakeNetworkRepository()
         val links =
             object : RadioLinks {
                 override val supportedDeviceTypes = listOf(DeviceType.TCP)

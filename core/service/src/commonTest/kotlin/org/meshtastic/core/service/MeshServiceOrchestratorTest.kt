@@ -31,7 +31,6 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.meshtastic.core.common.util.safeCatchingAll
 import org.meshtastic.core.di.CoroutineDispatchers
-import org.meshtastic.core.repository.MeshConnectionManager
 import org.meshtastic.core.repository.NodeManager
 import org.meshtastic.core.repository.RadioSessionContext
 import org.meshtastic.core.repository.TakPrefs
@@ -40,6 +39,7 @@ import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.getStringSuspend
 import org.meshtastic.core.resources.local_network_permission_denied_hint
 import org.meshtastic.core.testing.FakeDatabaseManager
+import org.meshtastic.core.testing.FakeMeshConnectionManager
 import org.meshtastic.core.testing.FakeMeshNotificationManager
 import org.meshtastic.core.testing.FakeRadioInterfaceService
 import org.meshtastic.core.testing.FakeServiceRepository
@@ -63,7 +63,7 @@ class MeshServiceOrchestratorTest {
     private val takServerIntegration: TakServerIntegration = mock(MockMode.autofill)
     private val takPrefs: TakPrefs = mock(MockMode.autofill)
     private val databaseManager = FakeDatabaseManager()
-    private val connectionManager: MeshConnectionManager = mock(MockMode.autofill)
+    private val connectionManager = FakeMeshConnectionManager()
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private val testDispatcher = UnconfinedTestDispatcher()

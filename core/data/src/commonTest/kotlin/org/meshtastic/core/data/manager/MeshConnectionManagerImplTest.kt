@@ -24,8 +24,6 @@ import dev.mokkery.everySuspend
 import dev.mokkery.matcher.any
 import dev.mokkery.mock
 import dev.mokkery.verify
-import dev.mokkery.verify.VerifyMode.Companion.exactly
-import dev.mokkery.verifySuspend
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -40,7 +38,6 @@ import org.meshtastic.core.model.DataPacket
 import org.meshtastic.core.model.MyNodeInfo
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.repository.AppWidgetUpdater
-import org.meshtastic.core.repository.HistoryManager
 import org.meshtastic.core.repository.MeshLocationManager
 import org.meshtastic.core.repository.MeshNotificationManager
 import org.meshtastic.core.repository.MeshWorkerManager
@@ -59,6 +56,7 @@ import org.meshtastic.core.repository.RadioSessionContext
 import org.meshtastic.core.repository.ServiceRepository
 import org.meshtastic.core.repository.UiPrefs
 import org.meshtastic.core.testing.CapturingLogWriter
+import org.meshtastic.core.testing.FakeHistoryManager
 import org.meshtastic.core.testing.FakeNodeRepository
 import org.meshtastic.proto.LocalConfig
 import org.meshtastic.proto.LocalModuleConfig
@@ -88,7 +86,7 @@ class MeshConnectionManagerImplTest {
     private lateinit var nodeRepository: FakeNodeRepository
     private lateinit var locationManager: MeshLocationManager
     private lateinit var mqttManager: MqttManager
-    private lateinit var historyManager: HistoryManager
+    private lateinit var historyManager: FakeHistoryManager
     private lateinit var radioConfigRepository: RadioConfigRepository
 
     /** Each call to the radio's session client, in order; [sessionClient] answers it. */
@@ -121,7 +119,7 @@ class MeshConnectionManagerImplTest {
         nodeRepository = FakeNodeRepository()
         locationManager = mock(MockMode.autofill)
         mqttManager = mock(MockMode.autofill)
-        historyManager = mock(MockMode.autofill)
+        historyManager = FakeHistoryManager()
         radioConfigRepository = mock(MockMode.autofill)
         clientRequests = 0
         sessionClient = { null }
@@ -265,7 +263,6 @@ class MeshConnectionManagerImplTest {
         moduleConfigFlow.value = moduleConfig
         every { nodeManager.myNodeNum } returns MutableStateFlow(123)
         every { mqttManager.startProxy(any(), any()) } returns Unit
-        everySuspend { historyManager.requestHistoryReplay(any(), any(), any(), any(), any()) } returns Unit
         every { nodeManager.getMyNodeInfo() } returns null
 
         manager = createManager(backgroundScope)
@@ -274,7 +271,7 @@ class MeshConnectionManagerImplTest {
         advanceUntilIdle()
 
         verify { mqttManager.startProxy(true, true) }
-        verifySuspend { historyManager.requestHistoryReplay(any(), any(), any(), any(), any()) }
+        assertTrue(historyManager.replayRequests.isNotEmpty(), "history replay was requested")
     }
 
     @Test
@@ -283,7 +280,6 @@ class MeshConnectionManagerImplTest {
         every { radioConfigRepository.moduleConfigFlow } returns delayedModuleConfig
         every { nodeManager.myNodeNum } returns MutableStateFlow(123)
         every { mqttManager.startProxy(any(), any()) } returns Unit
-        everySuspend { historyManager.requestHistoryReplay(any(), any(), any(), any(), any()) } returns Unit
 
         manager = createManager(backgroundScope)
         serviceRepository.setConnectionState(ConnectionState.Connected)
@@ -304,7 +300,7 @@ class MeshConnectionManagerImplTest {
         )
         runCurrent()
 
-        verifySuspend(exactly(0)) { historyManager.requestHistoryReplay(any(), any(), any(), any(), any()) }
+        assertTrue(historyManager.replayRequests.isEmpty(), "no history replay once its session closed")
     }
 
     @Test
@@ -321,12 +317,11 @@ class MeshConnectionManagerImplTest {
         // Both telemetry requests find no session client on their first attempt and one on their retry.
         var sdk: SdkClientFixture? = null
         sessionClient = { attempt -> if (attempt <= 2) null else sdk?.client }
-        everySuspend { historyManager.requestHistoryReplay(any(), any(), any(), any(), any()) } calls
-            { call ->
-                admittedSessions += call.arg<RadioSessionContext>(4)
-                historyAttempts++
-                if (historyAttempts == 1) throw RadioRequestRejectedException("test history replay")
-            }
+        historyManager.onReplayRequested = { request ->
+            admittedSessions += request.session
+            historyAttempts++
+            if (historyAttempts == 1) throw RadioRequestRejectedException("test history replay")
+        }
         every { nodeManager.myNodeNum } returns MutableStateFlow(123)
         every { mqttManager.startProxy(any(), any()) } returns Unit
         every { nodeManager.getMyNodeInfo() } returns null

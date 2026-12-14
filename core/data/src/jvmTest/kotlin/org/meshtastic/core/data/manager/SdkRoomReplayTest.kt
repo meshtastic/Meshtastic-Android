@@ -17,8 +17,6 @@
 package org.meshtastic.core.data.manager
 
 import dev.mokkery.MockMode
-import dev.mokkery.answering.returns
-import dev.mokkery.every
 import dev.mokkery.mock
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -52,7 +50,6 @@ import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.model.util.MeshDataMapper
 import org.meshtastic.core.repository.ActiveConversationTracker
 import org.meshtastic.core.repository.FirmwareUpdateStatusRepository
-import org.meshtastic.core.repository.MeshBeaconPrefs
 import org.meshtastic.core.repository.MeshBeaconRepository
 import org.meshtastic.core.repository.MeshDataHandler
 import org.meshtastic.core.repository.MeshNotificationManager
@@ -60,12 +57,14 @@ import org.meshtastic.core.repository.NodeManager
 import org.meshtastic.core.repository.RadioConfigRepository
 import org.meshtastic.core.repository.RadioInterfaceService
 import org.meshtastic.core.repository.RadioSessionContext
+import org.meshtastic.core.testing.FakeMeshBeaconPrefs
 import org.meshtastic.core.testing.FakeMeshLogPrefs
 import org.meshtastic.core.testing.FakeMeshNotificationManager
 import org.meshtastic.core.testing.FakeNodeRepository
 import org.meshtastic.core.testing.FakeNotificationPrefs
 import org.meshtastic.core.testing.FakeRadioConfigRepository
 import org.meshtastic.core.testing.FakeRadioInterfaceService
+import org.meshtastic.core.testing.FakeServiceRepository
 import org.meshtastic.proto.ChannelSet
 import org.meshtastic.proto.ChannelSettings
 import org.meshtastic.proto.Data
@@ -273,7 +272,7 @@ class SdkRoomReplayTest {
                 )
             val eventHandler =
                 RadioSessionEventHandler(
-                    serviceStateWriter = mock(MockMode.autofill),
+                    serviceStateWriter = FakeServiceRepository(),
                     mqttManager = mock(MockMode.autofill),
                     nodeManager = nodeManager,
                     serviceNotifications = notificationManager,
@@ -530,13 +529,12 @@ internal fun createRoomReplayProjection(
     val packetRepository = PacketRepositoryImpl(db, dispatchers)
     val logPrefs = FakeMeshLogPrefs()
     val logs = MeshLogRepositoryImpl(db, dispatchers, logPrefs, SwitchingNodeInfoReadDataSource(db))
-    val beaconPrefs = mock<MeshBeaconPrefs>(MockMode.autofill)
-    every { beaconPrefs.storedBeacons } returns MutableStateFlow(emptyList())
+    val beaconPrefs = FakeMeshBeaconPrefs()
     val serviceScope = scope.asServiceScope()
     val data =
         MeshDataHandlerImpl(
             nodeManager = nodeManager,
-            serviceStateWriter = mock(MockMode.autofill),
+            serviceStateWriter = FakeServiceRepository(),
             packetRepository = lazy { packetRepository },
             serviceNotifications = notificationManager,
             analytics = mock(MockMode.autofill),
@@ -583,7 +581,7 @@ internal fun createRoomReplayProjection(
         scope,
         dataHandler = recordingData,
         meshLogRepository = logs,
-        serviceStateWriter = mock(MockMode.autofill),
+        serviceStateWriter = FakeServiceRepository(),
         configFlowManager = configFlowManager,
         eventHandler = eventHandler,
     )

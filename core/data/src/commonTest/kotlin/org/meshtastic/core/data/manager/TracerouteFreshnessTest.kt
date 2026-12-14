@@ -16,15 +16,9 @@
  */
 package org.meshtastic.core.data.manager
 
-import dev.mokkery.MockMode
-import dev.mokkery.answering.calls
-import dev.mokkery.every
-import dev.mokkery.matcher.any
-import dev.mokkery.mock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.joinAll
@@ -38,8 +32,7 @@ import okio.ByteString.Companion.toByteString
 import org.meshtastic.core.common.di.asServiceScope
 import org.meshtastic.core.common.util.nowSeconds
 import org.meshtastic.core.model.Node
-import org.meshtastic.core.repository.MeshDataHandler
-import org.meshtastic.core.repository.RadioSessionContext
+import org.meshtastic.core.testing.FakeMeshDataHandler
 import org.meshtastic.core.testing.FakeMeshLogRepository
 import org.meshtastic.core.testing.FakeMeshNotificationManager
 import org.meshtastic.core.testing.FakeNodeRepository
@@ -139,18 +132,17 @@ class TracerouteFreshnessTest {
                 scope = handlerScope.asServiceScope(),
             )
                 .apply { renderResponse = { "route" } }
-        val dataHandler = mock<MeshDataHandler>(MockMode.autofill)
+        val dataHandler = FakeMeshDataHandler()
         var routed = false
-        every { dataHandler.handleReceivedData(any(), any(), any(), any(), any()) } calls
-            { args ->
-                routed = true
-                tracerouteHandler.handleTraceroute(
-                    packet = args.arg<MeshPacket>(0),
-                    logUuid = args.arg<String?>(3),
-                    logInsertJob = args.arg<Job?>(4),
-                    session = args.arg<RadioSessionContext>(2),
-                )
-            }
+        dataHandler.onReceivedData = { call ->
+            routed = true
+            tracerouteHandler.handleTraceroute(
+                packet = call.packet,
+                logUuid = call.logUuid,
+                logInsertJob = call.logInsertJob,
+                session = call.session,
+            )
+        }
         val projection =
             radioSessionProjection(nodeManager, radio, backgroundScope, dataHandler, nodeRepository = nodeRepository)
 

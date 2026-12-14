@@ -34,6 +34,7 @@ import org.meshtastic.core.model.MyNodeInfo
 import org.meshtastic.core.model.NodeAddress
 import org.meshtastic.core.repository.DiscoveryPacketCollector
 import org.meshtastic.core.repository.DiscoveryPacketCollectorRegistry
+import org.meshtastic.core.testing.FakeDiscoveryDao
 import org.meshtastic.core.testing.FakeMeshPrefs
 import org.meshtastic.core.testing.FakeNodeRepository
 import org.meshtastic.core.testing.FakeRadioConfigRepository
@@ -80,7 +81,7 @@ class DiscoveryPacketCollectionTest {
             )
         }
     private val collectorRegistry = PacketTestCollectorRegistry()
-    private val discoveryDao = SharedInMemoryDiscoveryDao()
+    private val discoveryDao = FakeDiscoveryDao()
     private val aiProvider = PacketTestAiProvider()
     private val meshPrefs = FakeMeshPrefs().apply { setDeviceAddress(DEFAULT_DEVICE_ADDRESS) }
 

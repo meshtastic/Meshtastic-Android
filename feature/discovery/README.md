@@ -61,4 +61,4 @@ From `feature/discovery/build.gradle.kts` (`commonMain`):
 
 ## Testing
 
-`./gradlew :feature:discovery:allTests` runs the `commonTest` suite on JVM and as Android host tests. `DiscoveryTestRadioController` and `SharedInMemoryDiscoveryDao` stand in for the node and the database.
+`./gradlew :feature:discovery:allTests` runs the `commonTest` suite on JVM and as Android host tests. `DiscoveryTestRadioController` and `FakeDiscoveryDao` stand in for the node and the database.

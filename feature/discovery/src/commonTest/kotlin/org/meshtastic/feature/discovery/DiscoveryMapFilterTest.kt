@@ -29,6 +29,7 @@ import org.meshtastic.core.database.entity.DiscoveredNodeEntity
 import org.meshtastic.core.database.entity.DiscoveryPresetResultEntity
 import org.meshtastic.core.database.entity.DiscoverySessionEntity
 import org.meshtastic.core.database.entity.DiscoverySessionStatus
+import org.meshtastic.core.testing.FakeDiscoveryDao
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -128,7 +129,7 @@ class DiscoveryMapFilterTest {
 
     @Test
     fun sharedDaoFlowsObserveWritesAfterSubscription() = runTest {
-        val dao = SharedInMemoryDiscoveryDao()
+        val dao = FakeDiscoveryDao()
         val sessionId = dao.insertSession(testSession())
         val observedResults =
             async(start = CoroutineStart.UNDISPATCHED) { dao.getPresetResultsFlow(sessionId).first { it.size == 2 } }
@@ -151,7 +152,7 @@ class DiscoveryMapFilterTest {
 
     @Test
     fun allPresetsDedupKeepsMeasuredSnrOverUnheardSighting() = runTest {
-        val dao = SharedInMemoryDiscoveryDao()
+        val dao = FakeDiscoveryDao()
         val sessionId = dao.insertSession(testSession())
         val unheardPreset =
             dao.insertPresetResult(DiscoveryPresetResultEntity(sessionId = sessionId, presetName = "LONG_FAST"))
@@ -169,7 +170,7 @@ class DiscoveryMapFilterTest {
 
     @Test
     fun allPresetsDedupKeepsZeroDbReadingOverNegativeReading() = runTest {
-        val dao = SharedInMemoryDiscoveryDao()
+        val dao = FakeDiscoveryDao()
         val sessionId = dao.insertSession(testSession())
         val zeroPreset =
             dao.insertPresetResult(DiscoveryPresetResultEntity(sessionId = sessionId, presetName = "LONG_FAST"))
@@ -188,9 +189,9 @@ class DiscoveryMapFilterTest {
 
     // region Helpers
 
-    private fun createViewModel(): DiscoveryMapViewModel = mapViewModel(sessionId = 1L, SharedInMemoryDiscoveryDao())
+    private fun createViewModel(): DiscoveryMapViewModel = mapViewModel(sessionId = 1L, FakeDiscoveryDao())
 
-    private fun mapViewModel(sessionId: Long, dao: SharedInMemoryDiscoveryDao) =
+    private fun mapViewModel(sessionId: Long, dao: FakeDiscoveryDao) =
         DiscoveryMapViewModel(sessionId = sessionId, discoveryRepository = DiscoveryRepositoryImpl(dao))
 
     private fun testSession() = DiscoverySessionEntity(

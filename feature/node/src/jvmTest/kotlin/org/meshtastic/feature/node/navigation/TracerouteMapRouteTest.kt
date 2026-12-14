@@ -52,11 +52,11 @@ import kotlinx.coroutines.test.setMain
 import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.navigation.NodeDetailRoute
-import org.meshtastic.core.repository.FileService
 import org.meshtastic.core.repository.TracerouteResponseProvider
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.getString
 import org.meshtastic.core.resources.traceroute_showing_nodes
+import org.meshtastic.core.testing.FakeFileService
 import org.meshtastic.core.testing.FakeMeshLogRepository
 import org.meshtastic.core.testing.FakeNodeRepository
 import org.meshtastic.core.testing.FakeTracerouteSnapshotRepository
@@ -159,7 +159,7 @@ class TracerouteMapRouteTest {
             nodeRequestActions = nodeRequestActions,
             alertManager = mock<AlertManager>(),
             getNodeDetailsUseCase = getNodeDetailsUseCase,
-            fileService = mock<FileService>(),
+            fileService = FakeFileService(),
             uiPrefs = FakeUiPrefs(),
         )
     }

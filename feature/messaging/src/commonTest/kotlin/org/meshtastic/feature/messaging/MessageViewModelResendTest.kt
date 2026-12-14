@@ -53,7 +53,6 @@ import org.meshtastic.core.testing.FakeRadioConfigRepository
 import org.meshtastic.core.testing.FakeRadioController
 import org.meshtastic.core.testing.FakeServiceRepository
 import org.meshtastic.core.ui.util.SnackbarManager
-import org.meshtastic.feature.messaging.translation.MessageTranslationService
 import org.meshtastic.sdk.ConnectionState
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -105,7 +104,7 @@ class MessageViewModelResendTest {
                 uiPrefs = uiPrefs,
                 meshNotificationManager = FakeMeshNotificationManager(),
                 activeConversationTracker = ActiveConversationTracker(),
-                messageTranslationService = mock<MessageTranslationService>(MockMode.autofill),
+                messageTranslationService = FakeMessageTranslationService(),
                 snackbarManager = SnackbarManager(),
                 transparentModeController =
                 TransparentModeController(

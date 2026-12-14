@@ -62,7 +62,6 @@ import org.meshtastic.core.testing.FakeServiceRepository
 import org.meshtastic.core.testing.TestDataFactory
 import org.meshtastic.core.ui.util.SnackbarManager
 import org.meshtastic.feature.messaging.translation.DownloadResult
-import org.meshtastic.feature.messaging.translation.MessageTranslationService
 import org.meshtastic.feature.messaging.translation.TranslationResult
 import org.meshtastic.sdk.ConnectionState
 import kotlin.test.AfterTest
@@ -78,30 +77,6 @@ private const val SNACKBAR_DOWNLOAD_FAILED = "model-download-failed"
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class MessageViewModelTranslationTest {
-
-    private class FakeMessageTranslationService : MessageTranslationService {
-        var translateResult: TranslationResult = TranslationResult.Unavailable
-        var languageAvailable = false
-        var downloadResult: DownloadResult = DownloadResult.Success
-        var translateCalls = 0
-        var availabilityChecks = 0
-        val downloadedTags = mutableListOf<List<String>>()
-
-        override suspend fun translate(text: String, targetLocale: String): TranslationResult {
-            translateCalls++
-            return translateResult
-        }
-
-        override suspend fun isLanguageAvailable(locale: String): Boolean {
-            availabilityChecks++
-            return languageAvailable
-        }
-
-        override suspend fun downloadLanguageModels(languageTags: List<String>): DownloadResult {
-            downloadedTags += languageTags
-            return downloadResult
-        }
-    }
 
     private class RecordingSnackbarManager : SnackbarManager() {
         val messages = mutableListOf<String>()
