@@ -16,12 +16,6 @@
  */
 package org.meshtastic.feature.settings.radio
 
-import dev.mokkery.answering.calls
-import dev.mokkery.answering.returns
-import dev.mokkery.everySuspend
-import dev.mokkery.matcher.any
-import dev.mokkery.verify.VerifyMode.Companion.exactly
-import dev.mokkery.verifySuspend
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -31,9 +25,11 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import org.meshtastic.core.model.Node
+import org.meshtastic.core.repository.AdminController
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.UiText
 import org.meshtastic.core.resources.not_connected
+import org.meshtastic.core.testing.FakeStaticRadioConfigRepository
 import org.meshtastic.feature.settings.navigation.ConfigRoute
 import org.meshtastic.proto.Channel
 import org.meshtastic.proto.ChannelSet
@@ -44,6 +40,7 @@ import org.meshtastic.proto.User
 import org.meshtastic.sdk.AdminResult
 import org.meshtastic.sdk.ConnectionState
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
@@ -61,11 +58,11 @@ class RadioConfigViewModelChannelWriteTest : RadioConfigViewModelTestBase() {
 
         val old = listOf(ChannelSettings.Builder().also { wb -> wb.name = "Old" }.build())
         val new = listOf(ChannelSettings.Builder().also { wb -> wb.name = "New" }.build())
-        everySuspend { adminController.setRemoteChannel(any(), any()) } returns AdminResult.Success(Unit)
+        adminController.onSetRemoteChannel = { _, _ -> AdminResult.Success(Unit) }
 
         viewModel.updateChannels(new, old)
 
-        verifySuspend { adminController.setRemoteChannel(123, any()) }
+        assertTrue(adminController.callsTo(AdminController::setRemoteChannel).any { it[0] == 123 })
         assertEquals(new, viewModel.radioConfigState.value.channelList)
     }
 
@@ -84,16 +81,14 @@ class RadioConfigViewModelChannelWriteTest : RadioConfigViewModelTestBase() {
         var activeWrites = 0
         var maxConcurrentWrites = 0
 
-        everySuspend { adminController.setRemoteChannel(any(), any()) } calls
-            {
-                val channel = it.args[1] as Channel
-                activeWrites++
-                maxConcurrentWrites = maxOf(maxConcurrentWrites, activeWrites)
-                writtenIndexes.add(channel.index)
-                delay(1)
-                activeWrites--
-                AdminResult.Success(Unit)
-            }
+        adminController.onSetRemoteChannel = { _, channel ->
+            activeWrites++
+            maxConcurrentWrites = maxOf(maxConcurrentWrites, activeWrites)
+            writtenIndexes.add(channel.index)
+            delay(1)
+            activeWrites--
+            AdminResult.Success(Unit)
+        }
 
         viewModel.updateChannels(new, old)
         advanceUntilIdle()
@@ -101,7 +96,7 @@ class RadioConfigViewModelChannelWriteTest : RadioConfigViewModelTestBase() {
         assertEquals(listOf(1, 2), writtenIndexes)
         assertEquals(1, maxConcurrentWrites)
         assertEquals(new, viewModel.radioConfigState.value.channelList)
-        verifySuspend(exactly(2)) { adminController.setRemoteChannel(123, any()) }
+        assertEquals(2, adminController.callsTo(AdminController::setRemoteChannel).count { it[0] == 123 })
     }
 
     @Test
@@ -117,10 +112,9 @@ class RadioConfigViewModelChannelWriteTest : RadioConfigViewModelTestBase() {
         val new = listOf(channelA, channelC, channelB)
         val writeReplies = mutableListOf<CompletableDeferred<AdminResult<Unit>>>()
 
-        everySuspend { adminController.setRemoteChannel(any(), any()) } calls
-            {
-                CompletableDeferred<AdminResult<Unit>>().also { reply -> writeReplies += reply }.await()
-            }
+        adminController.onSetRemoteChannel = { _, _ ->
+            CompletableDeferred<AdminResult<Unit>>().also { reply -> writeReplies += reply }.await()
+        }
 
         viewModel.updateChannels(new, old)
         runCurrent()
@@ -158,12 +152,10 @@ class RadioConfigViewModelChannelWriteTest : RadioConfigViewModelTestBase() {
         nodeRepository.setNodes(listOf(node))
         viewModel = createViewModel()
 
-        everySuspend { adminController.setRemoteChannel(any(), any()) } calls
-            {
-                val channel = it.args[1] as Channel
-                writtenIndexes += channel.index
-                firstWriteReply.await()
-            }
+        adminController.onSetRemoteChannel = { _, channel ->
+            writtenIndexes += channel.index
+            firstWriteReply.await()
+        }
 
         viewModel.updateChannels(new, old)
         runCurrent()
@@ -195,11 +187,10 @@ class RadioConfigViewModelChannelWriteTest : RadioConfigViewModelTestBase() {
         nodeRepository.setNodes(listOf(node))
         viewModel = createViewModel()
 
-        everySuspend { adminController.setRemoteChannel(any(), any()) } calls
-            {
-                writtenIndexes += (it.args[1] as Channel).index
-                firstWriteReply.await()
-            }
+        adminController.onSetRemoteChannel = { _, channel ->
+            writtenIndexes += channel.index
+            firstWriteReply.await()
+        }
 
         viewModel.updateChannels(firstUpdate, old)
         runCurrent()
@@ -223,21 +214,19 @@ class RadioConfigViewModelChannelWriteTest : RadioConfigViewModelTestBase() {
         val partiallyApplied = listOf(channelA, channelD, old[2], old[3])
         val writtenIndexes = mutableListOf<Int>()
 
-        // Kept on a mock: the fake applies replaceAllSettings to channelSetFlow, which re-derives channelList, so the
+        // Kept off the fake: it applies replaceAllSettings to channelSetFlow, which re-derives channelList, so the
         // channelList assertion below could no longer tell whether the view model committed it itself.
         val repository =
-            autofillRadioConfigRepository(channelSet = ChannelSet.Builder().also { wb -> wb.settings = old }.build())
+            FakeStaticRadioConfigRepository(channelSet = ChannelSet.Builder().also { wb -> wb.settings = old }.build())
         nodeRepository.setNodes(listOf(node))
         nodeRepository.setMyNodeInfo(myNodeInfo(myNodeNum = 123))
         viewModel = createViewModel(radioConfigRepository = repository)
         runCurrent()
 
-        everySuspend { adminController.setRemoteChannel(any(), any()) } calls
-            {
-                val channel = it.args[1] as Channel
-                writtenIndexes.add(channel.index)
-                if (channel.index == 1) AdminResult.Success(Unit) else AdminResult.Failed(Routing.Error.NO_CHANNEL)
-            }
+        adminController.onSetRemoteChannel = { _, channel ->
+            writtenIndexes.add(channel.index)
+            if (channel.index == 1) AdminResult.Success(Unit) else AdminResult.Failed(Routing.Error.NO_CHANNEL)
+        }
 
         viewModel.updateChannels(new, old)
         advanceUntilIdle()
@@ -246,7 +235,7 @@ class RadioConfigViewModelChannelWriteTest : RadioConfigViewModelTestBase() {
         assertEquals(partiallyApplied, viewModel.radioConfigState.value.channelList)
         assertTrue(viewModel.radioConfigState.value.responseState is ResponseState.Error)
         // replaceAllSettings re-keys the conversations itself, so the partial set must still reach it.
-        verifySuspend { repository.replaceAllSettings(partiallyApplied) }
+        assertContains(repository.replacedSettings, partiallyApplied)
     }
 
     // Regression: a write counted as applied once it was launched, so a refused write reached the channel list and
@@ -259,13 +248,13 @@ class RadioConfigViewModelChannelWriteTest : RadioConfigViewModelTestBase() {
         val writeReply = CompletableDeferred<AdminResult<Unit>>()
 
         val repository =
-            autofillRadioConfigRepository(channelSet = ChannelSet.Builder().also { wb -> wb.settings = old }.build())
+            FakeStaticRadioConfigRepository(channelSet = ChannelSet.Builder().also { wb -> wb.settings = old }.build())
         nodeRepository.setNodes(listOf(node))
         nodeRepository.setMyNodeInfo(myNodeInfo(myNodeNum = 123))
         viewModel = createViewModel(radioConfigRepository = repository)
         runCurrent()
 
-        everySuspend { adminController.setRemoteChannel(any(), any()) } calls { writeReply.await() }
+        adminController.onSetRemoteChannel = { _, _ -> writeReply.await() }
 
         viewModel.updateChannels(listOf(channelA, channelD), old)
         runCurrent()
@@ -274,7 +263,7 @@ class RadioConfigViewModelChannelWriteTest : RadioConfigViewModelTestBase() {
 
         assertEquals(old, viewModel.radioConfigState.value.channelList)
         assertTrue(viewModel.radioConfigState.value.responseState is ResponseState.Error)
-        verifySuspend(exactly(0)) { repository.replaceAllSettings(any()) }
+        assertEquals(emptyList(), repository.replacedSettings)
     }
 
     @Test
@@ -285,10 +274,9 @@ class RadioConfigViewModelChannelWriteTest : RadioConfigViewModelTestBase() {
         val (channelA, channelB, channelC) = fourChannelFixture()
         val writeReplies = mutableListOf<CompletableDeferred<AdminResult<Unit>>>()
 
-        everySuspend { adminController.setRemoteChannel(any(), any()) } calls
-            {
-                CompletableDeferred<AdminResult<Unit>>().also { reply -> writeReplies += reply }.await()
-            }
+        adminController.onSetRemoteChannel = { _, _ ->
+            CompletableDeferred<AdminResult<Unit>>().also { reply -> writeReplies += reply }.await()
+        }
 
         viewModel.updateChannels(listOf(channelA, channelC, channelB), listOf(channelA, channelB, channelC))
         runCurrent()
@@ -308,18 +296,17 @@ class RadioConfigViewModelChannelWriteTest : RadioConfigViewModelTestBase() {
         val writtenIndexes = mutableListOf<Int>()
 
         val repository =
-            autofillRadioConfigRepository(channelSet = ChannelSet.Builder().also { wb -> wb.settings = old }.build())
+            FakeStaticRadioConfigRepository(channelSet = ChannelSet.Builder().also { wb -> wb.settings = old }.build())
         nodeRepository.setNodes(listOf(node))
         nodeRepository.setMyNodeInfo(myNodeInfo(myNodeNum = 123))
         viewModel = createViewModel(radioConfigRepository = repository)
         runCurrent()
 
-        everySuspend { adminController.setRemoteChannel(any(), any()) } calls
-            {
-                writtenIndexes += (it.args[1] as Channel).index
-                if (writtenIndexes.size == 2) CompletableDeferred<AdminResult<Unit>>().await()
-                AdminResult.Success(Unit)
-            }
+        adminController.onSetRemoteChannel = { _, channel ->
+            writtenIndexes += channel.index
+            if (writtenIndexes.size == 2) CompletableDeferred<AdminResult<Unit>>().await()
+            AdminResult.Success(Unit)
+        }
 
         viewModel.updateChannels(listOf(channelA, channelD), old)
         runCurrent()
@@ -329,7 +316,7 @@ class RadioConfigViewModelChannelWriteTest : RadioConfigViewModelTestBase() {
         assertEquals(listOf(1, 2), writtenIndexes)
         assertEquals(partiallyApplied, viewModel.radioConfigState.value.channelList)
         assertEquals(timeoutError, viewModel.radioConfigState.value.responseState)
-        verifySuspend { repository.replaceAllSettings(partiallyApplied) }
+        assertContains(repository.replacedSettings, partiallyApplied)
 
         viewModel.updateChannels(listOf(channelA, channelC), partiallyApplied)
         advanceUntilIdle()
@@ -347,8 +334,8 @@ class RadioConfigViewModelChannelWriteTest : RadioConfigViewModelTestBase() {
         val (channelA, channelB, channelC) = fourChannelFixture()
         val writeReply = CompletableDeferred<AdminResult<Unit>>()
 
-        everySuspend { adminController.setRemoteChannel(any(), any()) } calls { writeReply.await() }
-        everySuspend { adminController.setConfig(any(), any()) } returns AdminResult.Success(Unit)
+        adminController.onSetRemoteChannel = { _, _ -> writeReply.await() }
+        adminController.onSetConfig = { _, _ -> AdminResult.Success(Unit) }
 
         viewModel.updateChannels(listOf(channelA, channelC, channelB), listOf(channelA, channelB, channelC))
         runCurrent()
@@ -379,12 +366,11 @@ class RadioConfigViewModelChannelWriteTest : RadioConfigViewModelTestBase() {
         nodeRepository.setNodes(listOf(localNode, remoteNode))
         nodeRepository.setMyNodeInfo(myNodeInfo(myNodeNum = 100))
         viewModel = createViewModel(destNum = 456)
-        everySuspend { adminController.setRemoteChannel(any(), any()) } calls
-            {
-                writtenIndexes += (it.args[1] as Channel).index
-                AdminResult.Success(Unit)
-            }
-        everySuspend { adminController.getConfig(any(), any()) } returns AdminResult.Success(Config.Builder().build())
+        adminController.onSetRemoteChannel = { _, channel ->
+            writtenIndexes += channel.index
+            AdminResult.Success(Unit)
+        }
+        adminController.onGetConfig = { _, _ -> AdminResult.Success(Config.Builder().build()) }
 
         viewModel.updateChannels(new, old)
         runCurrent()
@@ -410,11 +396,10 @@ class RadioConfigViewModelChannelWriteTest : RadioConfigViewModelTestBase() {
         nodeRepository.setNodes(listOf(node))
         viewModel = createViewModel()
         runCurrent()
-        everySuspend { adminController.setRemoteChannel(any(), any()) } calls
-            {
-                writtenIndexes += (it.args[1] as Channel).index
-                AdminResult.NodeUnreachable
-            }
+        adminController.onSetRemoteChannel = { _, channel ->
+            writtenIndexes += channel.index
+            AdminResult.NodeUnreachable
+        }
 
         nodeRestartTracker.expectRestart()
         viewModel.updateChannels(listOf(channelA, channelC, channelB), old)
@@ -440,15 +425,14 @@ class RadioConfigViewModelChannelWriteTest : RadioConfigViewModelTestBase() {
         val writeReplies = mutableListOf<CompletableDeferred<AdminResult<Unit>>>()
 
         val repository =
-            autofillRadioConfigRepository(channelSet = ChannelSet.Builder().also { wb -> wb.settings = old }.build())
+            FakeStaticRadioConfigRepository(channelSet = ChannelSet.Builder().also { wb -> wb.settings = old }.build())
         nodeRepository.setNodes(listOf(node))
         nodeRepository.setMyNodeInfo(myNodeInfo(myNodeNum = 123))
         viewModel = createViewModel(radioConfigRepository = repository)
         runCurrent()
-        everySuspend { adminController.setRemoteChannel(any(), any()) } calls
-            {
-                CompletableDeferred<AdminResult<Unit>>().also { reply -> writeReplies += reply }.await()
-            }
+        adminController.onSetRemoteChannel = { _, _ ->
+            CompletableDeferred<AdminResult<Unit>>().also { reply -> writeReplies += reply }.await()
+        }
         // Dismisses the dialog as the second acknowledgement lands, before the batch resumes from it.
         backgroundScope.launch {
             viewModel.radioConfigState.first { (it.responseState as? ResponseState.Loading)?.completed == 2 }
@@ -466,7 +450,7 @@ class RadioConfigViewModelChannelWriteTest : RadioConfigViewModelTestBase() {
 
         assertEquals(2, writeReplies.size)
         assertEquals(reconciled, viewModel.radioConfigState.value.channelList)
-        verifySuspend { repository.replaceAllSettings(reconciled) }
+        assertContains(repository.replacedSettings, reconciled)
     }
 
     @Test
@@ -484,16 +468,14 @@ class RadioConfigViewModelChannelWriteTest : RadioConfigViewModelTestBase() {
         viewModel = createViewModel()
         runCurrent()
 
-        everySuspend { adminController.setRemoteChannel(any(), any()) } calls
-            {
-                val channel = it.args[1] as Channel
-                writtenChannels.add("${channel.index}:${channel.role}:${channel.settings?.name.orEmpty()}")
-                if (firstWrite) {
-                    firstWrite = false
-                    delay(10_000)
-                }
-                AdminResult.Success(Unit)
+        adminController.onSetRemoteChannel = { _, channel ->
+            writtenChannels.add("${channel.index}:${channel.role}:${channel.settings?.name.orEmpty()}")
+            if (firstWrite) {
+                firstWrite = false
+                delay(10_000)
             }
+            AdminResult.Success(Unit)
+        }
 
         viewModel.updateChannels(firstNew, old)
         runCurrent()
@@ -514,7 +496,7 @@ class RadioConfigViewModelChannelWriteTest : RadioConfigViewModelTestBase() {
         val new = listOf(ChannelSettings.Builder().also { wb -> wb.name = "New" }.build())
 
         val ownerReply = CompletableDeferred<AdminResult<User>>()
-        everySuspend { adminController.getOwner(any()) } calls { ownerReply.await() }
+        adminController.onGetOwner = { ownerReply.await() }
 
         viewModel.setResponseStateLoading(ConfigRoute.USER)
         runCurrent()
@@ -524,7 +506,7 @@ class RadioConfigViewModelChannelWriteTest : RadioConfigViewModelTestBase() {
 
         assertEquals(ConfigRoute.USER.name, viewModel.radioConfigState.value.route)
         assertTrue(viewModel.radioConfigState.value.responseState is ResponseState.Loading)
-        verifySuspend(exactly(0)) { adminController.setRemoteChannel(any(), any()) }
+        assertEquals(0, adminController.callsTo(AdminController::setRemoteChannel).size)
 
         advanceUntilIdle()
     }
@@ -546,24 +528,23 @@ class RadioConfigViewModelChannelWriteTest : RadioConfigViewModelTestBase() {
 
         nodeRepository.setNodes(listOf(node))
         nodeRepository.setMyNodeInfo(myNodeInfo(myNodeNum = 123))
-        // Kept on a mock: the fake's replaceAllSettings cannot throw or call back into the view model.
-        val repository = autofillRadioConfigRepository()
+        // Kept off the fake: its replaceAllSettings cannot throw or call back into the view model.
+        val repository = FakeStaticRadioConfigRepository()
         viewModel = createViewModel(radioConfigRepository = repository)
 
-        everySuspend { adminController.getOwner(any()) } calls { ownerReply.await() }
-        everySuspend { adminController.setRemoteChannel(any(), any()) } returns AdminResult.Success(Unit)
+        adminController.onGetOwner = { ownerReply.await() }
+        adminController.onSetRemoteChannel = { _, _ -> AdminResult.Success(Unit) }
         // The batch aborts after its writes were issued, with an owner read registered in the meantime.
-        everySuspend { repository.replaceAllSettings(any()) } calls
-            {
-                viewModel.setResponseStateLoading(ConfigRoute.USER)
-                throw IllegalStateException("boom")
-            }
+        repository.onReplaceAllSettings = {
+            viewModel.setResponseStateLoading(ConfigRoute.USER)
+            throw IllegalStateException("boom")
+        }
 
         viewModel.updateChannels(new, old)
         runCurrent()
         advanceTimeBy(2 * MANUAL_CHANNEL_WRITE_DELAY.inWholeMilliseconds)
         runCurrent()
-        verifySuspend { adminController.getOwner(123) }
+        assertContains(adminController.callsTo(AdminController::getOwner), listOf(123))
 
         ownerReply.complete(AdminResult.Success(owner))
         runCurrent()

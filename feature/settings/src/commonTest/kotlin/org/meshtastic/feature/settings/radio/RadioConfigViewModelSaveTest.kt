@@ -17,15 +17,6 @@
 package org.meshtastic.feature.settings.radio
 
 import app.cash.turbine.test
-import dev.mokkery.answering.calls
-import dev.mokkery.answering.returns
-import dev.mokkery.every
-import dev.mokkery.everySuspend
-import dev.mokkery.matcher.any
-import dev.mokkery.matcher.capture.capture
-import dev.mokkery.verify
-import dev.mokkery.verify.VerifyMode.Companion.exactly
-import dev.mokkery.verifySuspend
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
@@ -34,10 +25,12 @@ import kotlinx.coroutines.test.runCurrent
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.Position
 import org.meshtastic.core.model.util.MalformedMeshtasticUrlException
+import org.meshtastic.core.repository.AdminController
 import org.meshtastic.core.repository.RadioSessionContext
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.UiText
 import org.meshtastic.core.resources.transparent_mode_unsupported
+import org.meshtastic.core.ui.util.SnackbarManager
 import org.meshtastic.feature.settings.radio.component.LoraSaveTransparentMode
 import org.meshtastic.feature.settings.radio.component.saveLora
 import org.meshtastic.proto.Config
@@ -49,7 +42,9 @@ import org.meshtastic.proto.ModuleConfig.MeshBeaconConfig
 import org.meshtastic.proto.User
 import org.meshtastic.sdk.AdminResult
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -58,24 +53,23 @@ class RadioConfigViewModelSaveTest : RadioConfigViewModelTestBase() {
     fun `a follow-up to a local save runs only after the write has its answer`() = runTest {
         nodeRepository.setMyNodeInfo(myNodeInfo(myNodeNum = 123))
         val events = mutableListOf<String>()
-        everySuspend { adminController.setLocalConfigOn(any(), any()) } calls
-            {
-                events += "write answered"
-                AdminResult.Success(Unit)
-            }
+        adminController.onSetLocalConfigOn = { _, _ ->
+            events += "write answered"
+            AdminResult.Success(Unit)
+        }
         viewModel = createViewModel()
 
         viewModel.setLocalConfig(Config.Builder().build(), SAVE_SESSION) { events += "follow-up" }
         runCurrent()
 
         assertEquals(listOf("write answered", "follow-up"), events)
-        verifySuspend { adminController.setLocalConfigOn(SAVE_SESSION, any()) }
+        assertTrue(adminController.callsTo(AdminController::setLocalConfigOn).any { it[0] == SAVE_SESSION })
     }
 
     @Test
     fun `a local save the session refuses runs no follow-up`() = runTest {
         nodeRepository.setMyNodeInfo(myNodeInfo(myNodeNum = 123))
-        everySuspend { adminController.setLocalConfigOn(any(), any()) } returns AdminResult.NodeUnreachable
+        adminController.onSetLocalConfigOn = { _, _ -> AdminResult.NodeUnreachable }
         viewModel = createViewModel()
         var followUps = 0
 
@@ -121,16 +115,14 @@ class RadioConfigViewModelSaveTest : RadioConfigViewModelTestBase() {
     ) {
         nodeRepository.setNodes(listOf(Node(num = 123, user = User.Builder().also { wb -> wb.id = "!123" }.build())))
         nodeRepository.setMyNodeInfo(myNodeInfo(myNodeNum = 123))
-        everySuspend { adminController.setConfig(any(), any()) } calls
-            {
-                events += "write sent"
-                AdminResult.Success(Unit)
-            }
-        everySuspend { adminController.setLocalConfigOn(any(), any()) } calls
-            {
-                events += "write sent on its session"
-                AdminResult.Success(Unit)
-            }
+        adminController.onSetConfig = { _, _ ->
+            events += "write sent"
+            AdminResult.Success(Unit)
+        }
+        adminController.onSetLocalConfigOn = { _, _ ->
+            events += "write sent on its session"
+            AdminResult.Success(Unit)
+        }
         viewModel = createViewModel()
 
         saveLora(viewModel, transparentMode, isLocal = true, reported = reported, saved = saved)
@@ -143,12 +135,11 @@ class RadioConfigViewModelSaveTest : RadioConfigViewModelTestBase() {
         val transparentMode = CountingTransparentMode(events)
         val writtenOn = mutableListOf<RadioSessionContext>()
         nodeRepository.setMyNodeInfo(myNodeInfo(myNodeNum = 123))
-        everySuspend { adminController.setLocalConfigOn(any(), any()) } calls
-            {
-                writtenOn += it.args[0] as RadioSessionContext
-                transparentMode.session = RadioSessionContext(SAVE_SESSION.generation + 1, SAVE_SESSION.address)
-                AdminResult.Success(Unit)
-            }
+        adminController.onSetLocalConfigOn = { session, _ ->
+            writtenOn += session
+            transparentMode.session = RadioSessionContext(SAVE_SESSION.generation + 1, SAVE_SESSION.address)
+            AdminResult.Success(Unit)
+        }
         viewModel = createViewModel()
 
         saveLora(
@@ -255,25 +246,21 @@ class RadioConfigViewModelSaveTest : RadioConfigViewModelTestBase() {
             cancelAndIgnoreRemainingEvents()
         }
 
-        verifySuspend { adminController.setConfig(123, config) }
+        assertContains(adminController.callsTo(AdminController::setConfig), listOf(123, config))
     }
 
     @Test
     fun `toggleAnalyticsAllowed delegates to the prefs toggle`() {
-        every { analyticsPrefs.toggleAnalyticsAllowed() } returns Unit
-
         viewModel.toggleAnalyticsAllowed()
 
-        verify { analyticsPrefs.toggleAnalyticsAllowed() }
+        assertTrue(analyticsPrefs.analyticsAllowed.value)
     }
 
     @Test
     fun `toggleHomoglyphCharactersEncodingEnabled delegates to the prefs toggle`() {
-        every { homoglyphEncodingPrefs.toggleHomoglyphEncodingEnabled() } returns Unit
-
         viewModel.toggleHomoglyphCharactersEncodingEnabled()
 
-        verify { homoglyphEncodingPrefs.toggleHomoglyphEncodingEnabled() }
+        assertTrue(homoglyphEncodingPrefs.homoglyphEncodingEnabled.value)
     }
 
     @Test
@@ -296,7 +283,7 @@ class RadioConfigViewModelSaveTest : RadioConfigViewModelTestBase() {
 
         viewModel.setOwner(user)
 
-        verifySuspend { adminController.setOwner(123, user) }
+        assertContains(adminController.callsTo(AdminController::setOwner), listOf(123, user))
     }
 
     @Test
@@ -317,8 +304,9 @@ class RadioConfigViewModelSaveTest : RadioConfigViewModelTestBase() {
 
         viewModel.saveUserConfig(user)
 
-        verifySuspend {
-            adminController.setHamMode(
+        assertContains(
+            adminController.callsTo(AdminController::setHamMode),
+            listOf(
                 123,
                 HamParameters.Builder()
                     .also { wb ->
@@ -326,9 +314,9 @@ class RadioConfigViewModelSaveTest : RadioConfigViewModelTestBase() {
                         wb.short_name = "KK7A"
                     }
                     .build(),
-            )
-        }
-        verifySuspend(exactly(0)) { adminController.setOwner(any(), any()) }
+            ),
+        )
+        assertEquals(0, adminController.callsTo(AdminController::setOwner).size)
     }
 
     @Test
@@ -350,8 +338,9 @@ class RadioConfigViewModelSaveTest : RadioConfigViewModelTestBase() {
 
         viewModel.saveUserConfig(user)
 
-        verifySuspend {
-            adminController.setHamMode(
+        assertContains(
+            adminController.callsTo(AdminController::setHamMode),
+            listOf(
                 123,
                 HamParameters.Builder()
                     .also { wb ->
@@ -360,8 +349,8 @@ class RadioConfigViewModelSaveTest : RadioConfigViewModelTestBase() {
                         wb.long_name = "Attic Heltec"
                     }
                     .build(),
-            )
-        }
+            ),
+        )
     }
 
     @Test
@@ -381,8 +370,8 @@ class RadioConfigViewModelSaveTest : RadioConfigViewModelTestBase() {
 
         viewModel.saveUserConfig(user)
 
-        verifySuspend { adminController.setOwner(123, user) }
-        verifySuspend(exactly(0)) { adminController.setHamMode(any(), any()) }
+        assertContains(adminController.callsTo(AdminController::setOwner), listOf(123, user))
+        assertEquals(0, adminController.callsTo(AdminController::setHamMode).size)
     }
 
     @Test
@@ -404,8 +393,8 @@ class RadioConfigViewModelSaveTest : RadioConfigViewModelTestBase() {
 
         viewModel.saveUserConfig(user)
 
-        verifySuspend { adminController.setOwner(456, user) }
-        verifySuspend(exactly(0)) { adminController.setHamMode(any(), any()) }
+        assertContains(adminController.callsTo(AdminController::setOwner), listOf(456, user))
+        assertEquals(0, adminController.callsTo(AdminController::setHamMode).size)
     }
 
     @Test
@@ -430,8 +419,8 @@ class RadioConfigViewModelSaveTest : RadioConfigViewModelTestBase() {
         val edited = user.newBuilder().also { wb -> wb.short_name = "KK7B" }.build()
         viewModel.saveUserConfig(edited)
 
-        verifySuspend(exactly(1)) { adminController.setHamMode(any(), any()) }
-        verifySuspend { adminController.setOwner(123, edited) }
+        assertEquals(1, adminController.callsTo(AdminController::setHamMode).size)
+        assertContains(adminController.callsTo(AdminController::setOwner), listOf(123, edited))
     }
 
     @Test
@@ -451,8 +440,8 @@ class RadioConfigViewModelSaveTest : RadioConfigViewModelTestBase() {
 
         viewModel.saveUserConfig(user)
 
-        verifySuspend { adminController.setOwner(123, user) }
-        verifySuspend(exactly(0)) { adminController.setHamMode(any(), any()) }
+        assertContains(adminController.callsTo(AdminController::setOwner), listOf(123, user))
+        assertEquals(0, adminController.callsTo(AdminController::setHamMode).size)
     }
 
     @Test
@@ -461,12 +450,10 @@ class RadioConfigViewModelSaveTest : RadioConfigViewModelTestBase() {
         nodeRepository.setNodes(listOf(node))
         viewModel = createViewModel()
 
-        everySuspend { adminController.setRingtone(any(), any()) } returns Unit
-
         viewModel.setRingtone("ringtone.mp3")
 
         assertEquals("ringtone.mp3", viewModel.radioConfigState.value.ringtone)
-        verifySuspend { adminController.setRingtone(123, "ringtone.mp3") }
+        assertContains(adminController.callsTo(AdminController::setRingtone), listOf(123, "ringtone.mp3"))
     }
 
     @Test
@@ -475,11 +462,9 @@ class RadioConfigViewModelSaveTest : RadioConfigViewModelTestBase() {
         nodeRepository.setNodes(listOf(node))
         viewModel = createViewModel()
 
-        everySuspend { adminController.playRingtone(any()) } returns Unit
-
         viewModel.playRingtone()
 
-        verifySuspend { adminController.playRingtone(123) }
+        assertContains(adminController.callsTo(AdminController::playRingtone), listOf(123))
     }
 
     @Test
@@ -488,12 +473,10 @@ class RadioConfigViewModelSaveTest : RadioConfigViewModelTestBase() {
         nodeRepository.setNodes(listOf(node))
         viewModel = createViewModel()
 
-        everySuspend { adminController.setCannedMessages(any(), any()) } returns Unit
-
         viewModel.setCannedMessages("Hello|World")
 
         assertEquals("Hello|World", viewModel.radioConfigState.value.cannedMessageMessages)
-        verifySuspend { adminController.setCannedMessages(123, "Hello|World") }
+        assertContains(adminController.callsTo(AdminController::setCannedMessages), listOf(123, "Hello|World"))
     }
 
     @Test
@@ -512,7 +495,7 @@ class RadioConfigViewModelSaveTest : RadioConfigViewModelTestBase() {
 
         viewModel.setModuleConfig(config)
 
-        verifySuspend { adminController.setModuleConfig(123, config) }
+        assertContains(adminController.callsTo(AdminController::setModuleConfig), listOf(123, config))
         assertEquals(true, viewModel.radioConfigState.value.moduleConfig.mqtt?.enabled)
     }
 
@@ -536,11 +519,10 @@ class RadioConfigViewModelSaveTest : RadioConfigViewModelTestBase() {
         viewModel = createViewModel()
 
         val pos = org.meshtastic.core.model.Position(latitude = 1.0, longitude = 2.0, altitude = 0)
-        everySuspend { adminController.setFixedPosition(any(), any()) } returns Unit
 
         viewModel.setFixedPosition(pos)
 
-        verifySuspend { adminController.setFixedPosition(123, pos) }
+        assertContains(adminController.callsTo(AdminController::setFixedPosition), listOf(123, pos))
     }
 
     @Test
@@ -549,13 +531,11 @@ class RadioConfigViewModelSaveTest : RadioConfigViewModelTestBase() {
         nodeRepository.setNodes(listOf(node))
         viewModel = createViewModel()
 
-        val sent = mutableListOf<Position>()
-        everySuspend { adminController.setFixedPosition(any(), capture(sent)) } returns Unit
-
         viewModel.removeFixedPosition()
 
-        verifySuspend { adminController.setFixedPosition(123, any()) }
-        assertTrue(sent.single().isFixedPositionRemoval())
+        val sent = adminController.callsTo(AdminController::setFixedPosition).single()
+        assertEquals(123, sent[0])
+        assertTrue((sent[1] as Position).isFixedPositionRemoval())
     }
 
     @Test
@@ -565,11 +545,13 @@ class RadioConfigViewModelSaveTest : RadioConfigViewModelTestBase() {
         viewModel = createViewModel()
 
         val profile = DeviceProfile.Builder().build()
-        everySuspend { installProfileUseCase(any(), any(), any(), any(), any()) } returns Unit
-
         viewModel.installProfile(profile)
 
-        verifySuspend { installProfileUseCase(123, profile, any(), null, true) }
+        val install = installProfileUseCase.installs.single()
+        assertEquals(123, install.destNum)
+        assertEquals(profile, install.profile)
+        assertNull(install.currentLoraConfig)
+        assertTrue(install.isLocal)
     }
 
     @Test
@@ -578,16 +560,16 @@ class RadioConfigViewModelSaveTest : RadioConfigViewModelTestBase() {
         nodeRepository.setNodes(listOf(node))
         viewModel = createViewModel()
         val profile = DeviceProfile.Builder().also { wb -> wb.channel_url = "not-a-channel-url" }.build()
-        everySuspend { installProfileUseCase(any(), any(), any(), any(), any()) } calls
-            {
-                throw MalformedMeshtasticUrlException("bad profile")
-            }
+        installProfileUseCase.onInvoke = { throw MalformedMeshtasticUrlException("bad profile") }
         val snackbar = snackbarShown()
 
         viewModel.installProfile(profile)
         snackbar.await()
 
-        verify { snackbarManager.showSnackbar(message = "This Channel URL is invalid and can not be used") }
+        assertContains(
+            snackbarManager.shown,
+            SnackbarManager.SnackbarEvent(message = "This Channel URL is invalid and can not be used"),
+        )
     }
 
     @Test
@@ -599,7 +581,7 @@ class RadioConfigViewModelSaveTest : RadioConfigViewModelTestBase() {
         nodeRepository.setNodes(listOf(node))
         nodeRepository.setMyNodeInfo(myNodeInfo(myNodeNum = 123))
         val saveReply = CompletableDeferred<AdminResult<Unit>>()
-        everySuspend { adminController.setConfig(any(), any()) } calls { saveReply.await() }
+        adminController.onSetConfig = { _, _ -> saveReply.await() }
         radioConfigRepository.setLocalConfigDirect(
             LocalConfig.Builder()
                 .also { wb ->
@@ -630,7 +612,7 @@ class RadioConfigViewModelSaveTest : RadioConfigViewModelTestBase() {
         runCurrent()
 
         assertTrue(viewModel.radioConfigState.value.responseState is ResponseState.Success)
-        verifySuspend(exactly(0)) { adminController.getConfig(any(), any()) }
+        assertEquals(0, adminController.callsTo(AdminController::getConfig).size)
     }
 }
 

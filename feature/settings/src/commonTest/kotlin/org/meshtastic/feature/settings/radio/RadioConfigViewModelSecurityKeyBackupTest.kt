@@ -16,20 +16,17 @@
  */
 package org.meshtastic.feature.settings.radio
 
-import dev.mokkery.answering.returns
-import dev.mokkery.every
-import dev.mokkery.matcher.any
-import dev.mokkery.verify
-import dev.mokkery.verify.VerifyMode.Companion.exactly
-import dev.mokkery.verifySuspend
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import okio.ByteString.Companion.encodeUtf8
 import org.meshtastic.core.model.Node
+import org.meshtastic.core.repository.AdminController
 import org.meshtastic.core.repository.StoredSecurityKeys
 import org.meshtastic.proto.Config
 import org.meshtastic.proto.User
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -46,7 +43,7 @@ class RadioConfigViewModelSecurityKeyBackupTest : RadioConfigViewModelTestBase()
         viewModel.backupSecurityKeys(Config.SecurityConfig.Builder().build())
         snackbar.await()
 
-        verify(exactly(0)) { securityKeyBackupStore.save(any(), any(), any(), any(), any()) }
+        assertEquals(emptyList(), securityKeyBackupStore.saves)
     }
 
     @Test
@@ -77,7 +74,11 @@ class RadioConfigViewModelSecurityKeyBackupTest : RadioConfigViewModelTestBase()
         snackbar.await()
 
         // Pin the exact base64 so a public/private swap or encoding change is caught.
-        verify { securityKeyBackupStore.save(123, "cHVi", "cHJpdg==", any(), "Base Station") }
+        val saved = securityKeyBackupStore.saves.single()
+        assertEquals(123, saved.first)
+        assertEquals("cHVi", saved.second.publicKeyBase64)
+        assertEquals("cHJpdg==", saved.second.privateKeyBase64)
+        assertEquals("Base Station", saved.second.longName)
     }
 
     @Test
@@ -85,13 +86,12 @@ class RadioConfigViewModelSecurityKeyBackupTest : RadioConfigViewModelTestBase()
         val node = Node(num = 123, user = User.Builder().also { wb -> wb.id = "!123" }.build())
         nodeRepository.setNodes(listOf(node))
         viewModel = createViewModel()
-        every { securityKeyBackupStore.get(123) } returns null
 
         val snackbar = snackbarShown()
         viewModel.restoreSecurityKeys()
         snackbar.await()
 
-        verifySuspend(exactly(0)) { adminController.setConfig(any(), any()) }
+        assertEquals(0, adminController.callsTo(AdminController::setConfig).size)
     }
 
     @Test
@@ -108,16 +108,17 @@ class RadioConfigViewModelSecurityKeyBackupTest : RadioConfigViewModelTestBase()
                     wb.private_key = "priv".encodeUtf8()
                 }
                 .build()
-        every { securityKeyBackupStore.get(123) } returns stored
-        every { importSecurityConfigUseCase(stored) } returns Result.success(decoded)
+        securityKeyBackupStore.put(123, stored)
+        importSecurityConfigUseCase.answers[stored] = Result.success(decoded)
 
         val snackbar = snackbarShown()
         viewModel.restoreSecurityKeys()
         snackbar.await()
 
-        verifySuspend {
-            adminController.setConfig(123, Config.Builder().also { wb -> wb.security = decoded }.build())
-        }
+        assertContains(
+            adminController.callsTo(AdminController::setConfig),
+            listOf(123, Config.Builder().also { wb -> wb.security = decoded }.build()),
+        )
     }
 
     @Test
@@ -128,16 +129,17 @@ class RadioConfigViewModelSecurityKeyBackupTest : RadioConfigViewModelTestBase()
 
         val stored = StoredSecurityKeys(publicKeyBase64 = "cHVi", privateKeyBase64 = "cHJpdg==", timestamp = 1L)
         val decoded = Config.SecurityConfig.Builder().also { wb -> wb.public_key = "pub".encodeUtf8() }.build()
-        every { securityKeyBackupStore.get(456) } returns stored
-        every { importSecurityConfigUseCase(stored) } returns Result.success(decoded)
+        securityKeyBackupStore.put(456, stored)
+        importSecurityConfigUseCase.answers[stored] = Result.success(decoded)
 
         val snackbar = snackbarShown()
         viewModel.restoreSecurityKeys(fromNodeNum = 456)
         snackbar.await()
 
-        verifySuspend {
-            adminController.setConfig(123, Config.Builder().also { wb -> wb.security = decoded }.build())
-        }
+        assertContains(
+            adminController.callsTo(AdminController::setConfig),
+            listOf(123, Config.Builder().also { wb -> wb.security = decoded }.build()),
+        )
     }
 
     @Test
@@ -156,13 +158,13 @@ class RadioConfigViewModelSecurityKeyBackupTest : RadioConfigViewModelTestBase()
             )
         nodeRepository.setNodes(listOf(node, oldSelf))
         viewModel = createViewModel()
-        every { securityKeyBackupStore.all() } returns
-            mapOf(
-                456 to StoredSecurityKeys("a", "b", timestamp = 3L),
-                789 to StoredSecurityKeys("c", "d", timestamp = 5L, longName = "Saved Name"),
-                321 to StoredSecurityKeys("g", "h", timestamp = 2L),
-                123 to StoredSecurityKeys("e", "f", timestamp = 1L),
-            )
+        mapOf(
+            456 to StoredSecurityKeys("a", "b", timestamp = 3L),
+            789 to StoredSecurityKeys("c", "d", timestamp = 5L, longName = "Saved Name"),
+            321 to StoredSecurityKeys("g", "h", timestamp = 2L),
+            123 to StoredSecurityKeys("e", "f", timestamp = 1L),
+        )
+            .forEach { (nodeNum, keys) -> securityKeyBackupStore.put(nodeNum, keys) }
 
         val backups = viewModel.securityKeyBackups()
 
@@ -183,7 +185,7 @@ class RadioConfigViewModelSecurityKeyBackupTest : RadioConfigViewModelTestBase()
         viewModel.deleteSecurityKeyBackup(backupNodeNum = 456)
         snackbar.await()
 
-        verify { securityKeyBackupStore.delete(456) }
-        verify(exactly(0)) { securityKeyBackupStore.delete(123) }
+        assertContains(securityKeyBackupStore.deletedNodeNums, 456)
+        assertFalse(123 in securityKeyBackupStore.deletedNodeNums)
     }
 }
