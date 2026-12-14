@@ -21,6 +21,7 @@ import androidx.test.core.app.ApplicationProvider
 import dev.zacsweers.metro.createGraphFactory
 import org.junit.runner.RunWith
 import org.meshtastic.app.map.MapViewModel
+import org.meshtastic.core.common.ContextServices
 import org.meshtastic.core.ui.viewmodel.ConnectionsViewModel
 import org.meshtastic.core.ui.viewmodel.UIViewModel
 import org.meshtastic.feature.connections.ScannerViewModel
@@ -55,7 +56,10 @@ import kotlin.test.assertTrue
 class AndroidAppGraphTest {
 
     private val graph: AndroidAppGraph by lazy {
-        createGraphFactory<AndroidAppGraph.Factory>().create(ApplicationProvider.getApplicationContext())
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        // MeshUtilApplication.onCreate sets this before building the graph; some providers read it at construction.
+        ContextServices.app = app
+        createGraphFactory<AndroidAppGraph.Factory>().create(app)
     }
 
     @Test
