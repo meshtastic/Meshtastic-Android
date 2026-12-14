@@ -31,7 +31,6 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import okio.FileSystem
 import okio.Path
@@ -40,6 +39,7 @@ import org.meshtastic.core.database.di.DatabaseDataStore
 import org.meshtastic.core.database.di.asDatabaseDataStore
 import org.meshtastic.core.database.entity.MyNodeEntity
 import org.meshtastic.core.di.CoroutineDispatchers
+import org.meshtastic.core.testing.runRealTimeTest
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -81,7 +81,7 @@ class DatabaseManagerAbandonedWriterJvmTest {
     }
 
     @AfterTest
-    fun tearDown() = runBlocking {
+    fun tearDown() = runRealTimeTest {
         manager.close()
         dataStoreScope.cancel()
         FileSystem.SYSTEM.deleteRecursively(tmpDir)
@@ -93,7 +93,7 @@ class DatabaseManagerAbandonedWriterJvmTest {
      * IMMEDIATE`, and SQLITE_BUSY there is uncaught.
      */
     @Test
-    fun abandonedBlockHoldingTheWriteLockLeavesTheActiveDatabaseUsable() = runBlocking {
+    fun abandonedBlockHoldingTheWriteLockLeavesTheActiveDatabaseUsable() = runRealTimeTest {
         manager.switchActiveDatabase("addrA")
         manager.withDb { it.nodeInfoDao().setMyNodeInfo(myNode(firmwareVersion = "seed")) }
         val original = manager.currentDb.value
@@ -140,7 +140,7 @@ class DatabaseManagerAbandonedWriterJvmTest {
 
     /** A block stuck before SQLite holds no lock, so recovery must still publish a replacement that can write. */
     @Test
-    fun abandonedBlockHoldingNoLockIsReplacedByAWritablePool() = runBlocking {
+    fun abandonedBlockHoldingNoLockIsReplacedByAWritablePool() = runRealTimeTest {
         manager.switchActiveDatabase("addrA")
         manager.withDb { it.nodeInfoDao().setMyNodeInfo(myNode(firmwareVersion = "seed")) }
         val original = manager.currentDb.value
@@ -183,7 +183,7 @@ class DatabaseManagerAbandonedWriterJvmTest {
      * fails on the lock before the probe's transaction runs. That is the same verdict: the pool is busy, not wedged.
      */
     @Test
-    fun abandonedBlockHoldingAnExclusiveLockKeepsThePoolAdmittingWrites() = runBlocking {
+    fun abandonedBlockHoldingAnExclusiveLockKeepsThePoolAdmittingWrites() = runRealTimeTest {
         manager.journalMode = RoomDatabase.JournalMode.TRUNCATE
         manager.switchActiveDatabase("addrA")
         manager.withDb { it.nodeInfoDao().setMyNodeInfo(myNode(firmwareVersion = "seed")) }

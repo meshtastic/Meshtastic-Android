@@ -17,7 +17,6 @@
 package org.meshtastic.core.data.repository
 
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import org.meshtastic.core.data.datasource.DeviceLinkLocalDataSource
 import org.meshtastic.core.di.CoroutineDispatchers
@@ -25,6 +24,7 @@ import org.meshtastic.core.model.NetworkDeviceLink
 import org.meshtastic.core.model.NetworkDeviceLinksResponse
 import org.meshtastic.core.network.DeviceLinksRemoteDataSource
 import org.meshtastic.core.testing.FakeDatabaseProvider
+import org.meshtastic.core.testing.runRealTimeTest
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -35,7 +35,8 @@ class DeviceLinkRepositoryImplTest {
 
     private val json = Json { ignoreUnknownKeys = true }
 
-    // Real dispatchers + runBlocking (per test), NOT runTest/UnconfinedTestDispatcher. reconcile() guards its network
+    // Real dispatchers via runRealTimeTest (per test), not the virtual-time test dispatcher. reconcile() guards its
+    // network
     // fetch with withTimeoutOrNull, whose deadline follows the calling coroutine's clock. Under runTest that clock is
     // virtual and runTest fast-forwards it while the coroutine parks on Room's real IO dispatcher; under load the 5s
     // budget "elapsed" in virtual time, so the fetch was treated as timed out, store() was skipped, and the cache kept
@@ -91,7 +92,7 @@ class DeviceLinkRepositoryImplTest {
     @AfterTest fun tearDown() = dbProvider.close()
 
     @Test
-    fun seedsFromBundledJsonWhenEmptyAndDropsInternalLinks() = runBlocking {
+    fun seedsFromBundledJsonWhenEmptyAndDropsInternalLinks() = runRealTimeTest {
         val vendor = link("rak4631", targets = listOf("rak4631"))
         seedLinks(listOf(vendor, link("github", type = NetworkDeviceLink.TYPE_INTERNAL)))
         repository.ensureImported()
@@ -100,7 +101,7 @@ class DeviceLinkRepositoryImplTest {
     }
 
     @Test
-    fun ensureImportedSeedsOnlyWhenEmpty() = runBlocking {
+    fun ensureImportedSeedsOnlyWhenEmpty() = runRealTimeTest {
         val first = listOf(link("rak4631", targets = listOf("rak4631")))
         seedLinks(first)
         repository.ensureImported()
@@ -113,7 +114,7 @@ class DeviceLinkRepositoryImplTest {
     }
 
     @Test
-    fun getLinksForTargetFiltersByTargetAndRegionVendorFirst() = runBlocking {
+    fun getLinksForTargetFiltersByTargetAndRegionVendorFirst() = runRealTimeTest {
         serveLinks(
             link(
                 "rokland-rak4631",
@@ -140,7 +141,7 @@ class DeviceLinkRepositoryImplTest {
     }
 
     @Test
-    fun worldwideLinksShowRegardlessOfRegion() = runBlocking {
+    fun worldwideLinksShowRegardlessOfRegion() = runRealTimeTest {
         serveLinks(link("ww", type = NetworkDeviceLink.TYPE_MARKETPLACE, targets = listOf("t"), regions = null))
         repository.reconcile()
 
@@ -148,7 +149,7 @@ class DeviceLinkRepositoryImplTest {
     }
 
     @Test
-    fun reconcilePrunesShortCodesNoLongerInCatalog() = runBlocking {
+    fun reconcilePrunesShortCodesNoLongerInCatalog() = runRealTimeTest {
         serveLinks(link("a", targets = listOf("t")), link("b", targets = listOf("t")))
         repository.reconcile()
         assertEquals(2, local.count())
@@ -159,7 +160,7 @@ class DeviceLinkRepositoryImplTest {
     }
 
     @Test
-    fun emptyResponseLeavesCacheUntouched() = runBlocking {
+    fun emptyResponseLeavesCacheUntouched() = runRealTimeTest {
         serveLinks(link("a", targets = listOf("t")))
         repository.reconcile()
         assertEquals(1, local.count())

@@ -21,14 +21,18 @@ import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.http.HttpStatusCode
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import org.meshtastic.feature.map.terrain.MapterhornElevationTiles
 import org.meshtastic.feature.map.terrain.terrainDefaults
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 class TerrainHttpTest {
     @Test
@@ -52,7 +56,7 @@ class TerrainHttpTest {
     }
 
     @Test
-    fun `a timed out request is retried before the tile is read`() = runBlocking {
+    fun `a timed out request is retried before the tile is read`() = runRealTimeTest {
         var requests = 0
         val engine = MockEngine {
             requests++
@@ -77,3 +81,6 @@ class TerrainHttpTest {
         assertEquals(2, requests)
     }
 }
+
+private fun runRealTimeTest(timeout: Duration = 30.seconds, block: suspend CoroutineScope.() -> Unit) =
+    runTest(timeout = timeout) { withContext(Dispatchers.Default) { block() } }

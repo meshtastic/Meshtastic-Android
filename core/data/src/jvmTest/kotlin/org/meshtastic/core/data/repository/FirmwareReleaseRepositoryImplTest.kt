@@ -21,7 +21,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.yield
 import kotlinx.serialization.json.Json
@@ -38,6 +37,7 @@ import org.meshtastic.core.model.NetworkFirmwareReleases
 import org.meshtastic.core.model.Releases
 import org.meshtastic.core.network.FirmwareReleaseRemoteDataSource
 import org.meshtastic.core.testing.FakeDatabaseProvider
+import org.meshtastic.core.testing.runRealTimeTest
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -46,7 +46,8 @@ import kotlin.test.assertTrue
 
 class FirmwareReleaseRepositoryImplTest {
 
-    // Real dispatchers + runBlocking, NOT runTest — see DeviceLinkRepositoryImplTest for why (Room + virtual time).
+    // Real dispatchers via runRealTimeTest, not virtual time — see DeviceLinkRepositoryImplTest for why (Room + virtual
+    // time).
     private val unconfined = Dispatchers.Unconfined
     private val dispatchers = CoroutineDispatchers(main = unconfined, io = unconfined, default = unconfined)
 
@@ -91,7 +92,7 @@ class FirmwareReleaseRepositoryImplTest {
     @AfterTest fun tearDown() = dbProvider.close()
 
     @Test
-    fun refreshPrunesRemovedAndReclassifiedReleases() = runBlocking {
+    fun refreshPrunesRemovedAndReclassifiedReleases() = runRealTimeTest {
         // Old snapshot: 2.7.26 was published as alpha, 9.9.9 was pulled entirely upstream.
         dao.insert(staleRow("v2.7.15.567b8ea", FirmwareReleaseType.STABLE))
         dao.insert(staleRow("v2.7.26.54e0d8d", FirmwareReleaseType.ALPHA))
@@ -116,7 +117,7 @@ class FirmwareReleaseRepositoryImplTest {
     }
 
     @Test
-    fun `manifest board targets are fetched once and cached by release URL`() = runBlocking {
+    fun `manifest board targets are fetched once and cached by release URL`() = runRealTimeTest {
         val release = FirmwareRelease(id = "v2.8.0", zipUrl = "https://example.com/manifest")
         api.firmwareReleaseManifest = {
             FirmwareReleaseManifest(
@@ -131,7 +132,7 @@ class FirmwareReleaseRepositoryImplTest {
     }
 
     @Test
-    fun refreshLeavesLocalRowsUntouched() = runBlocking {
+    fun refreshLeavesLocalRowsUntouched() = runRealTimeTest {
         dao.insert(staleRow("v2.7.15.567b8ea", FirmwareReleaseType.STABLE))
         dao.insert(staleRow("local-import", FirmwareReleaseType.LOCAL))
         serveReleases(NetworkFirmwareReleases(releases = Releases(stable = listOf(release("v2.7.26.54e0d8d")))))
@@ -142,7 +143,7 @@ class FirmwareReleaseRepositoryImplTest {
     }
 
     @Test
-    fun emptyResponseLeavesCacheUntouched() = runBlocking {
+    fun emptyResponseLeavesCacheUntouched() = runRealTimeTest {
         dao.insert(staleRow("v2.7.15.567b8ea", FirmwareReleaseType.STABLE))
         serveReleases(NetworkFirmwareReleases())
 
@@ -153,7 +154,7 @@ class FirmwareReleaseRepositoryImplTest {
     }
 
     @Test
-    fun emptyCacheSeedsFromBundledSnapshot() = runBlocking {
+    fun emptyCacheSeedsFromBundledSnapshot() = runRealTimeTest {
         seedBundled(Releases(stable = listOf(release("v2.7.15.567b8ea")), alpha = listOf(release("v2.7.25.104df5f"))))
 
         val emissions = repository.stableRelease.toList()
@@ -163,7 +164,7 @@ class FirmwareReleaseRepositoryImplTest {
     }
 
     @Test
-    fun failedBundledDecodeIsNotRetried() = runBlocking {
+    fun failedBundledDecodeIsNotRetried() = runRealTimeTest {
         // A broken bundled asset is a permanent failure — retrying on every collection just burns I/O.
         seed.failuresBeforeSuccess = 1
         seedBundled(Releases(stable = listOf(release("v2.7.15.567b8ea"))))
@@ -177,7 +178,7 @@ class FirmwareReleaseRepositoryImplTest {
     }
 
     @Test
-    fun reSeedsWhenActiveDatabaseSwitches() = runBlocking {
+    fun reSeedsWhenActiveDatabaseSwitches() = runRealTimeTest {
         // Reproduces the original bug: the active Room DB switches per selected device. A process-wide
         // seed gate set during the first collection (against the default DB) skipped seeding the newly
         // activated device DB, leaving the firmware picker empty.
@@ -198,7 +199,7 @@ class FirmwareReleaseRepositoryImplTest {
     }
 
     @Test
-    fun newerBundledSnapshotReplacesOlderCache() = runBlocking {
+    fun newerBundledSnapshotReplacesOlderCache() = runRealTimeTest {
         // App update ships a fresher bundle than what a network-starved user has cached.
         dao.insert(FirmwareReleaseEntity(id = "v2.7.15.567b8ea", releaseType = FirmwareReleaseType.STABLE))
         seedBundled(Releases(stable = listOf(release("v2.7.26.54e0d8d"))))
@@ -209,7 +210,7 @@ class FirmwareReleaseRepositoryImplTest {
     }
 
     @Test
-    fun partialBundleLeavesTypesItDoesNotShipUntouched() = runBlocking {
+    fun partialBundleLeavesTypesItDoesNotShipUntouched() = runRealTimeTest {
         // Cache has data for both types; the bundle ships only a newer stable list.
         dao.insert(FirmwareReleaseEntity(id = "v2.7.15.567b8ea", releaseType = FirmwareReleaseType.STABLE))
         dao.insert(FirmwareReleaseEntity(id = "v2.7.25.104df5f", releaseType = FirmwareReleaseType.ALPHA))
@@ -226,7 +227,7 @@ class FirmwareReleaseRepositoryImplTest {
     }
 
     @Test
-    fun alphaChannelNeverOffersVersionBelowStable() = runBlocking {
+    fun alphaChannelNeverOffersVersionBelowStable() = runRealTimeTest {
         // After a promotion the newest alpha (2.7.25) is older than stable (2.7.26) — offer stable instead.
         dao.insert(FirmwareReleaseEntity(id = "v2.7.26.54e0d8d", releaseType = FirmwareReleaseType.STABLE))
         dao.insert(FirmwareReleaseEntity(id = "v2.7.25.104df5f", releaseType = FirmwareReleaseType.ALPHA))
@@ -238,7 +239,7 @@ class FirmwareReleaseRepositoryImplTest {
     }
 
     @Test
-    fun nightlyFlowMapsPublishedIndex() = runBlocking {
+    fun nightlyFlowMapsPublishedIndex() = runRealTimeTest {
         api.nightlyFirmware = { NetworkFirmwareNightly(version = "2.8.0.f52e2ea", commit = "f52e2ea8efa096a") }
 
         val emissions = repository.nightlyRelease.toList()
@@ -251,7 +252,7 @@ class FirmwareReleaseRepositoryImplTest {
     }
 
     @Test
-    fun unpublishedNightlyClearsStaleRow() = runBlocking {
+    fun unpublishedNightlyClearsStaleRow() = runRealTimeTest {
         // A nightly was cached, then unpublished upstream (index.json now 404s).
         dao.insert(staleRow("v2.8.0.f52e2ea", FirmwareReleaseType.NIGHTLY))
         api.nightlyFirmware = { null }
@@ -264,7 +265,7 @@ class FirmwareReleaseRepositoryImplTest {
     }
 
     @Test
-    fun unreachableNightlyIndexLeavesCacheUntouched() = runBlocking {
+    fun unreachableNightlyIndexLeavesCacheUntouched() = runRealTimeTest {
         dao.insert(staleRow("v2.8.0.f52e2ea", FirmwareReleaseType.NIGHTLY))
         api.nightlyFirmware = { error("nightly index unreachable") }
 
@@ -274,7 +275,7 @@ class FirmwareReleaseRepositoryImplTest {
     }
 
     @Test
-    fun nightlyIsExemptFromBelowStableGuard() = runBlocking {
+    fun nightlyIsExemptFromBelowStableGuard() = runRealTimeTest {
         // Unlike alpha, an explicitly selected nightly is offered even when stable is ahead of it.
         dao.insert(FirmwareReleaseEntity(id = "v2.9.0.abc1234", releaseType = FirmwareReleaseType.STABLE))
         dao.insert(FirmwareReleaseEntity(id = "v2.8.0.f52e2ea", releaseType = FirmwareReleaseType.NIGHTLY))
@@ -283,7 +284,7 @@ class FirmwareReleaseRepositoryImplTest {
     }
 
     @Test
-    fun cachedEmissionIsNotBlockedByAnotherFlowsInFlightRefresh() = runBlocking {
+    fun cachedEmissionIsNotBlockedByAnotherFlowsInFlightRefresh() = runRealTimeTest {
         // Regression for the api.meshtastic.org outage of 2026-07: the stable flow's refresh held a lock for the
         // full request+retry window (minutes), wedging the alpha flow's *cached* emission behind it — and with it
         // the node detail screen, which combines both flows into its first UI state.
@@ -306,7 +307,7 @@ class FirmwareReleaseRepositoryImplTest {
     }
 
     @Test
-    fun concurrentCollectorsShareOneNetworkRefresh() = runBlocking {
+    fun concurrentCollectorsShareOneNetworkRefresh() = runRealTimeTest {
         dao.insert(staleRow("v2.7.26.54e0d8d", FirmwareReleaseType.STABLE))
         dao.insert(staleRow("v2.7.27.abc1234", FirmwareReleaseType.ALPHA))
         val gate = CompletableDeferred<Unit>()
@@ -333,7 +334,7 @@ class FirmwareReleaseRepositoryImplTest {
     }
 
     @Test
-    fun olderBundledSnapshotNeverRegressesCache() = runBlocking {
+    fun olderBundledSnapshotNeverRegressesCache() = runRealTimeTest {
         // A successful network refresh left the cache newer than the (weekly) bundle.
         dao.insert(FirmwareReleaseEntity(id = "v2.8.0.abc1234", releaseType = FirmwareReleaseType.STABLE))
         seedBundled(Releases(stable = listOf(release("v2.7.26.54e0d8d"))))
