@@ -27,28 +27,29 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withContext
+import org.meshtastic.core.model.DataPacket
 import org.meshtastic.core.repository.ActiveConversationTracker
-import org.meshtastic.core.repository.PersistedPacketId
 import org.meshtastic.core.repository.ConnectionIdentity
+import org.meshtastic.core.repository.PersistedPacketId
 import org.meshtastic.core.repository.TransparentModeController
 import org.meshtastic.core.repository.usecase.SendMessageOutcome
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.UiText
 import org.meshtastic.core.resources.transparent_mode_send_blocked
 import org.meshtastic.core.testing.FakeCustomEmojiPrefs
+import org.meshtastic.core.testing.FakeFilterPrefs
 import org.meshtastic.core.testing.FakeHomoglyphPrefs
+import org.meshtastic.core.testing.FakeMeshNotificationManager
 import org.meshtastic.core.testing.FakeMessagingController
 import org.meshtastic.core.testing.FakeNodeManager
+import org.meshtastic.core.testing.FakeNodeRepository
 import org.meshtastic.core.testing.FakePacketRepository
 import org.meshtastic.core.testing.FakeQuickChatActionRepository
-import org.meshtastic.core.testing.FakeSendMessageUseCase
-import org.meshtastic.core.testing.FakeUiPrefs
-import org.meshtastic.core.testing.FakeFilterPrefs
-import org.meshtastic.core.testing.FakeMeshNotificationManager
-import org.meshtastic.core.testing.FakeNodeRepository
 import org.meshtastic.core.testing.FakeRadioConfigRepository
 import org.meshtastic.core.testing.FakeRadioController
+import org.meshtastic.core.testing.FakeSendMessageUseCase
 import org.meshtastic.core.testing.FakeServiceRepository
+import org.meshtastic.core.testing.FakeUiPrefs
 import org.meshtastic.core.testing.TestDataFactory
 import org.meshtastic.core.ui.util.SnackbarManager
 import org.meshtastic.proto.Config
@@ -394,7 +395,9 @@ class MessageViewModelTest {
 
     @Test
     fun testUnreadCount() = runTest {
-        repeat(5) { packetRepository.seedPacket(PersistedPacketId(1, it + 1L), "new_contact", textPacket(), read = false) }
+        repeat(5) {
+            packetRepository.seedPacket(PersistedPacketId(1, it + 1L), "new_contact", textPacket(), read = false)
+        }
 
         viewModel.setContactKey("new_contact")
 

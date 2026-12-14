@@ -21,12 +21,15 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import org.meshtastic.core.repository.TakServerIntegration
 
-/** Counting [TakServerIntegration]: [isRunning] only changes when a test assigns it, as a failed start would leave it. */
+/**
+ * Counting [TakServerIntegration]: [isRunning] only changes when a test assigns it, as a failed start would leave it.
+ */
 class FakeTakServerIntegration : TakServerIntegration {
     override var isRunning: StateFlow<Boolean> = MutableStateFlow(false)
 
     var startCount = 0
         private set
+
     var stopCount = 0
         private set
 

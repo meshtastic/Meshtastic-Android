@@ -195,14 +195,13 @@ class ScannerViewModelTest {
     @Test
     fun `scan startup failure cooldown prevents immediate retry and allows later manual retry`() = runTest {
         var scanAttempts = 0
-        bleScanner.defaultScan =
-            flow {
-                scanAttempts += 1
-                throw BleScanStartException(
-                    reason = BleScanStartFailureReason.ApplicationRegistrationFailed,
-                    cause = IllegalStateException("Failed to start scan as app cannot be registered"),
-                )
-            }
+        bleScanner.defaultScan = flow {
+            scanAttempts += 1
+            throw BleScanStartException(
+                reason = BleScanStartFailureReason.ApplicationRegistrationFailed,
+                cause = IllegalStateException("Failed to start scan as app cannot be registered"),
+            )
+        }
 
         viewModel.startBleScan()
         assertEquals(1, scanAttempts)
@@ -223,14 +222,13 @@ class ScannerViewModelTest {
         // No cooldown for preconditions the user clears with a system toggle — a dead scan button right after they
         // switched Bluetooth back on reads as a broken app.
         var scanAttempts = 0
-        bleScanner.defaultScan =
-            flow {
-                scanAttempts += 1
-                throw BleScanStartException(
-                    reason = BleScanStartFailureReason.BluetoothDisabled,
-                    cause = IllegalStateException("Bluetooth disabled"),
-                )
-            }
+        bleScanner.defaultScan = flow {
+            scanAttempts += 1
+            throw BleScanStartException(
+                reason = BleScanStartFailureReason.BluetoothDisabled,
+                cause = IllegalStateException("Bluetooth disabled"),
+            )
+        }
 
         viewModel.startBleScan()
         assertEquals(1, scanAttempts)
@@ -248,14 +246,13 @@ class ScannerViewModelTest {
     fun `location-services-disabled failure allows an immediate retry`() = runTest {
         warmScanFailureStrings()
         var scanAttempts = 0
-        bleScanner.defaultScan =
-            flow {
-                scanAttempts += 1
-                throw BleScanStartException(
-                    reason = BleScanStartFailureReason.LocationServicesDisabled,
-                    cause = IllegalStateException("Location services are required for scanning but are disabled"),
-                )
-            }
+        bleScanner.defaultScan = flow {
+            scanAttempts += 1
+            throw BleScanStartException(
+                reason = BleScanStartFailureReason.LocationServicesDisabled,
+                cause = IllegalStateException("Location services are required for scanning but are disabled"),
+            )
+        }
 
         viewModel.startBleScan()
         assertEquals(1, scanAttempts)
@@ -269,13 +266,12 @@ class ScannerViewModelTest {
     @Test
     fun `missing scan permission raises no modal but flags a refusal`() = runTest {
         warmScanFailureStrings()
-        bleScanner.defaultScan =
-            flow {
-                throw BleScanStartException(
-                    reason = BleScanStartFailureReason.MissingScanPermission,
-                    cause = IllegalStateException("Bluetooth scan permission missing"),
-                )
-            }
+        bleScanner.defaultScan = flow {
+            throw BleScanStartException(
+                reason = BleScanStartFailureReason.MissingScanPermission,
+                cause = IllegalStateException("Bluetooth scan permission missing"),
+            )
+        }
 
         viewModel.startBleScan()
 
@@ -292,13 +288,12 @@ class ScannerViewModelTest {
     @Test
     fun `a scan that starts clears a stale permission refusal`() = runTest {
         warmScanFailureStrings()
-        bleScanner.defaultScan =
-            flow {
-                throw BleScanStartException(
-                    reason = BleScanStartFailureReason.MissingScanPermission,
-                    cause = IllegalStateException("Bluetooth scan permission missing"),
-                )
-            }
+        bleScanner.defaultScan = flow {
+            throw BleScanStartException(
+                reason = BleScanStartFailureReason.MissingScanPermission,
+                cause = IllegalStateException("Bluetooth scan permission missing"),
+            )
+        }
         viewModel.startBleScan()
         assertEquals(true, viewModel.blePermissionRefusal.value)
 
@@ -314,15 +309,14 @@ class ScannerViewModelTest {
     fun `scan quota failure honors retry-after cooldown`() = runTest {
         warmScanFailureStrings()
         var scanAttempts = 0
-        bleScanner.defaultScan =
-            flow {
-                scanAttempts += 1
-                throw BleScanStartException(
-                    reason = BleScanStartFailureReason.ScanningTooFrequently,
-                    cause = IllegalStateException("Android BLE scan-start quota exhausted"),
-                    retryAfter = 30.seconds + 1.milliseconds,
-                )
-            }
+        bleScanner.defaultScan = flow {
+            scanAttempts += 1
+            throw BleScanStartException(
+                reason = BleScanStartFailureReason.ScanningTooFrequently,
+                cause = IllegalStateException("Android BLE scan-start quota exhausted"),
+                retryAfter = 30.seconds + 1.milliseconds,
+            )
+        }
 
         viewModel.startBleScan()
         assertEquals(1, scanAttempts)

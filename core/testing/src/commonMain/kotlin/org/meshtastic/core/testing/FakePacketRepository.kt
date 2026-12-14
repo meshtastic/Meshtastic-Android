@@ -189,6 +189,15 @@ class FakePacketRepository :
         rows.update { it + StoredPacket(id, contactKey, packet.copy(), receivedTime, read, filtered) }
     }
 
+    /** Seeds several rows in one update, so a collector sees them arrive together. */
+    fun seedPackets(packets: List<Triple<PersistedPacketId, String, DataPacket>>) {
+        packets.forEach { (id, _, _) -> nextUuid = maxOf(nextUuid, id.uuid + 1) }
+        rows.update { current ->
+            current +
+                packets.map { (id, key, packet) -> StoredPacket(id, key, packet.copy(), packet.time, true, false) }
+        }
+    }
+
     /** Seeds a reaction row. */
     fun seedReaction(reaction: Reaction, myNodeNum: Int = 0) {
         reactions.update { it + StoredReaction(myNodeNum, reaction) }

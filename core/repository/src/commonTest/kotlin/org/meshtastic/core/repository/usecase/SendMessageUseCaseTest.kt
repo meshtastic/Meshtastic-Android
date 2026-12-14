@@ -31,9 +31,9 @@ import org.meshtastic.core.repository.TransparentModeController
 import org.meshtastic.core.testing.FakeAppPreferences
 import org.meshtastic.core.testing.FakeMessageQueue
 import org.meshtastic.core.testing.FakeNodeManager
+import org.meshtastic.core.testing.FakeNodeRepository
 import org.meshtastic.core.testing.FakePacketRepository
 import org.meshtastic.core.testing.FakePlatformAnalytics
-import org.meshtastic.core.testing.FakeNodeRepository
 import org.meshtastic.core.testing.FakeRadioConfigRepository
 import org.meshtastic.core.testing.FakeRadioController
 import org.meshtastic.core.testing.FakeServiceRepository
@@ -44,8 +44,8 @@ import org.meshtastic.proto.User
 import org.meshtastic.sdk.ConnectionState
 import kotlin.test.BeforeTest
 import kotlin.test.Test
-import kotlin.test.assertFailsWith
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
@@ -234,7 +234,6 @@ class SendMessageUseCaseTest {
 
     @Test
     fun `resend of a row that no longer exists is refused`() = runTest {
-
         useCase.resend(77L, "0${NodeAddress.ID_BROADCAST}") shouldBe SendMessageOutcome.Refused
     }
 
@@ -261,7 +260,11 @@ class SendMessageUseCaseTest {
 
     @Test
     fun `resend propagates a repository failure`() = runTest {
-        packetRepository.seedPacket(PersistedPacketId(myNodeNum = 1, uuid = 77L), "0${NodeAddress.ID_BROADCAST}", sentPacket())
+        packetRepository.seedPacket(
+            PersistedPacketId(myNodeNum = 1, uuid = 77L),
+            "0${NodeAddress.ID_BROADCAST}",
+            sentPacket(),
+        )
         messageQueue.failure = IllegalStateException("queue refused")
 
         assertFailsWith<IllegalStateException> { useCase.resend(77L, "0${NodeAddress.ID_BROADCAST}") }

@@ -70,6 +70,7 @@ class RecordingPendingFirmwareRecoverySource : PendingFirmwareRecoverySource {
     val promoted = mutableListOf<String>()
     var dismissCount = 0
         private set
+
     var clearCount = 0
         private set
 

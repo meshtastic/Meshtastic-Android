@@ -16,16 +16,16 @@
  */
 package org.meshtastic.desktop.mcp
 
-import java.io.BufferedReader
-import java.io.InputStreamReader
-import java.net.ServerSocket
-import java.net.Socket
 import org.meshtastic.core.testing.FakeNodeRepository
 import org.meshtastic.core.testing.FakePacketRepository
 import org.meshtastic.core.testing.FakeRadioController
 import org.meshtastic.core.testing.FakeRadioInterfaceService
 import org.meshtastic.core.testing.FakeSendMessageUseCase
 import org.meshtastic.core.testing.FakeServiceRepository
+import java.io.BufferedReader
+import java.io.InputStreamReader
+import java.net.ServerSocket
+import java.net.Socket
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals

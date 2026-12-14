@@ -45,9 +45,9 @@ import org.meshtastic.feature.connections.model.GetDiscoveredDevicesUseCase
  * Reusable construction harness for [ScannerViewModel] (and its platform subclasses).
  *
  * Bundles the ~10 collaborators the ViewModel needs as in-repo fakes, plus the common init-time state, so a test only
- * writes the bits it actually asserts on. Lives in `commonTest` so both the
- * platform-neutral test and the `androidHostTest` subclass tests can reuse it (the KMP default hierarchy makes
- * `androidHostTest` depend on `commonTest`).
+ * writes the bits it actually asserts on. Lives in `commonTest` so both the platform-neutral test and the
+ * `androidHostTest` subclass tests can reuse it (the KMP default hierarchy makes `androidHostTest` depend on
+ * `commonTest`).
  *
  * Usage: construct the harness, `Dispatchers.setMain(harness.testDispatcher)`, then [buildBase] (platform-neutral) or
  * build a platform subclass from the exposed collaborators (see `AndroidScannerViewModelBondingTest`).

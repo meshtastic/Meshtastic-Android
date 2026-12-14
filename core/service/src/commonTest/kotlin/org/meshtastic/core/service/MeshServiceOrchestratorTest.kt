@@ -153,17 +153,17 @@ class MeshServiceOrchestratorTest {
         // lifecycle sequence rather than every call the orchestrator happens to make.
         var started = false
         takServerIntegration.onStart = {
-                if (!started) {
-                    started = true
-                    lifecycleEvents += "start"
-                }
+            if (!started) {
+                started = true
+                lifecycleEvents += "start"
             }
+        }
         takServerIntegration.onStop = {
-                if (started) {
-                    started = false
-                    lifecycleEvents += "stop"
-                }
+            if (started) {
+                started = false
+                lifecycleEvents += "stop"
             }
+        }
         val orchestrator = createOrchestrator(takRunningFlow = takRunningFlow)
 
         orchestrator.start()
@@ -187,17 +187,17 @@ class MeshServiceOrchestratorTest {
         // TAKMeshIntegration's own start()/stop() re-entrancy guard.
         var started = false
         takServerIntegration.onStart = {
-                if (!started) {
-                    started = true
-                    lifecycleEvents += "start"
-                }
+            if (!started) {
+                started = true
+                lifecycleEvents += "start"
             }
+        }
         takServerIntegration.onStop = {
-                if (started) {
-                    started = false
-                    lifecycleEvents += "stop"
-                }
+            if (started) {
+                started = false
+                lifecycleEvents += "stop"
             }
+        }
         val orchestrator = createOrchestrator(takRunningFlow = takRunningFlow)
 
         orchestrator.start()
