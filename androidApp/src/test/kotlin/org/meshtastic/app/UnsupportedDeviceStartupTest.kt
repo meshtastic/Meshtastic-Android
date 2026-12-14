@@ -16,7 +16,6 @@
  */
 package org.meshtastic.app
 
-import android.content.ComponentName
 import android.content.pm.PackageManager
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -25,20 +24,20 @@ import kotlin.test.assertSame
 
 class UnsupportedDeviceStartupTest {
 
-    private class FakeComponentEnabler(entryPoints: List<ComponentName>) : ComponentEnabler {
+    private class FakeComponentEnabler(entryPoints: List<String>) : ComponentEnabler {
         val states = entryPoints.associateWith { PackageManager.COMPONENT_ENABLED_STATE_DEFAULT }.toMutableMap()
 
-        override fun enabledSetting(component: ComponentName) = states.getValue(component)
+        override fun enabledSetting(className: String) = states.getValue(className)
 
-        override fun setEnabledSetting(component: ComponentName, state: Int) {
-            states[component] = state
+        override fun setEnabledSetting(className: String, state: Int) {
+            states[className] = state
         }
     }
 
     private val entryPoints =
         listOf(
-            ComponentName("org.meshtastic.app", "org.meshtastic.core.service.MeshService"),
-            ComponentName("org.meshtastic.app", "org.meshtastic.core.service.BootCompleteReceiver"),
+            "org.meshtastic.core.service.MeshService",
+            "org.meshtastic.core.service.BootCompleteReceiver",
         )
 
     @Test
@@ -61,7 +60,7 @@ class UnsupportedDeviceStartupTest {
         assertEquals(0, graphsCreated)
         assertEquals(emptyList(), published)
         entryPoints.forEach {
-            assertEquals(PackageManager.COMPONENT_ENABLED_STATE_DISABLED, components.states.getValue(it), it.className)
+            assertEquals(PackageManager.COMPONENT_ENABLED_STATE_DISABLED, components.states.getValue(it), it)
         }
     }
 
@@ -82,7 +81,7 @@ class UnsupportedDeviceStartupTest {
         assertSame(created, graph)
         assertEquals(listOf(created), published)
         entryPoints.forEach {
-            assertEquals(PackageManager.COMPONENT_ENABLED_STATE_DEFAULT, components.states.getValue(it), it.className)
+            assertEquals(PackageManager.COMPONENT_ENABLED_STATE_DEFAULT, components.states.getValue(it), it)
         }
     }
 }

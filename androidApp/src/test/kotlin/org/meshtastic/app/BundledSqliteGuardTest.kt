@@ -16,7 +16,6 @@
  */
 package org.meshtastic.app
 
-import android.content.ComponentName
 import android.content.pm.PackageManager
 import org.meshtastic.app.manifest.ComponentKind
 import org.meshtastic.app.manifest.MergedManifest
@@ -80,18 +79,18 @@ class BundledSqliteGuardTest {
         assertEquals(expected, declared)
     }
 
-    private class FakeComponentEnabler(initial: Map<ComponentName, Int>) : ComponentEnabler {
+    private class FakeComponentEnabler(initial: Map<String, Int>) : ComponentEnabler {
         val states = initial.toMutableMap()
 
-        override fun enabledSetting(component: ComponentName) = states.getValue(component)
+        override fun enabledSetting(className: String) = states.getValue(className)
 
-        override fun setEnabledSetting(component: ComponentName, state: Int) {
-            states[component] = state
+        override fun setEnabledSetting(className: String, state: Int) {
+            states[className] = state
         }
     }
 
-    private val meshService = ComponentName("org.meshtastic.app", "org.meshtastic.core.service.MeshService")
-    private val bootReceiver = ComponentName("org.meshtastic.app", "org.meshtastic.core.service.BootCompleteReceiver")
+    private val meshService = "org.meshtastic.core.service.MeshService"
+    private val bootReceiver = "org.meshtastic.core.service.BootCompleteReceiver"
     private val entryPoints = listOf(meshService, bootReceiver)
 
     @Test
@@ -101,12 +100,12 @@ class BundledSqliteGuardTest {
 
         disableAppEntryPoints(entryPoints, components)
         entryPoints.forEach {
-            assertEquals(PackageManager.COMPONENT_ENABLED_STATE_DISABLED, components.states.getValue(it), it.className)
+            assertEquals(PackageManager.COMPONENT_ENABLED_STATE_DISABLED, components.states.getValue(it), it)
         }
 
         restoreAppEntryPoints(entryPoints, components)
         entryPoints.forEach {
-            assertEquals(PackageManager.COMPONENT_ENABLED_STATE_DEFAULT, components.states.getValue(it), it.className)
+            assertEquals(PackageManager.COMPONENT_ENABLED_STATE_DEFAULT, components.states.getValue(it), it)
         }
     }
 

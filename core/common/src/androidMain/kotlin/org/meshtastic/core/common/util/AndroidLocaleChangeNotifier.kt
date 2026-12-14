@@ -25,9 +25,11 @@ import androidx.core.content.ContextCompat
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.flowOn
 
 /**
  * Listens for `ACTION_LOCALE_CHANGED`, which the platform also broadcasts when the user edits the Android 14+ regional
@@ -57,4 +59,8 @@ class AndroidLocaleChangeNotifier(context: Application) : LocaleChangeNotifier {
         )
         awaitClose { context.unregisterReceiver(receiver) }
     }
+        // Registration waits for a running main loop, so the eager unit flows do not touch the platform while a graph
+        // is
+        // only being built.
+        .flowOn(@Suppress("InjectDispatcher") Dispatchers.Main)
 }
