@@ -17,7 +17,6 @@
 package org.meshtastic.core.data.repository
 
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import org.meshtastic.core.data.datasource.BootloaderOtaQuirksLocalDataSource
 import org.meshtastic.core.di.CoroutineDispatchers
@@ -25,6 +24,7 @@ import org.meshtastic.core.model.BootloaderOtaQuirk
 import org.meshtastic.core.model.BootloaderOtaQuirksResponse
 import org.meshtastic.core.network.BootloaderOtaQuirksRemoteDataSource
 import org.meshtastic.core.testing.FakeDatabaseProvider
+import org.meshtastic.core.testing.runRealTimeTest
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -36,7 +36,8 @@ class BootloaderOtaQuirksRepositoryImplTest {
 
     private val json = Json { ignoreUnknownKeys = true }
 
-    // Real dispatchers + runBlocking, not runTest — reconcile() has no virtual-time interaction to worry about, but
+    // Real dispatchers via runRealTimeTest, not virtual time — reconcile() has no virtual-time interaction to worry
+    // about, but
     // this matches DeviceLinkRepositoryImplTest's rationale for staying off runTest's virtual clock near Room.
     private val unconfined = Dispatchers.Unconfined
     private val dispatchers = CoroutineDispatchers(main = unconfined, io = unconfined, default = unconfined)
@@ -69,7 +70,7 @@ class BootloaderOtaQuirksRepositoryImplTest {
     @AfterTest fun tearDown() = dbProvider.close()
 
     @Test
-    fun getSnapshotSeedsFromBundledJsonWhenCacheIsEmpty() = runBlocking {
+    fun getSnapshotSeedsFromBundledJsonWhenCacheIsEmpty() = runRealTimeTest {
         seed.put(QUIRKS_ASSET, BootloaderOtaQuirksResponse(devices = listOf(quirk(hwModel = 9))), json)
 
         val snapshot = repository.getSnapshot()
@@ -78,7 +79,7 @@ class BootloaderOtaQuirksRepositoryImplTest {
     }
 
     @Test
-    fun getSnapshotSeedsOnlyWhenCacheIsEmpty() = runBlocking {
+    fun getSnapshotSeedsOnlyWhenCacheIsEmpty() = runRealTimeTest {
         seed.put(QUIRKS_ASSET, BootloaderOtaQuirksResponse(devices = listOf(quirk(hwModel = 9))), json)
         repository.getSnapshot()
         assertEquals(1, local.count())
@@ -96,14 +97,14 @@ class BootloaderOtaQuirksRepositoryImplTest {
     }
 
     @Test
-    fun getSnapshotIsEmptyWhenNoSeedAndNoCache() = runBlocking {
+    fun getSnapshotIsEmptyWhenNoSeedAndNoCache() = runRealTimeTest {
         val snapshot = repository.getSnapshot()
 
         assertEquals(BootloaderOtaQuirksResponse(), snapshot)
     }
 
     @Test
-    fun reconcileUpdatesCacheFromTheNetwork() = runBlocking {
+    fun reconcileUpdatesCacheFromTheNetwork() = runRealTimeTest {
         api.bootloaderOtaQuirks = { BootloaderOtaQuirksResponse(devices = listOf(quirk(hwModel = 18))) }
         repository.reconcile()
 
@@ -113,7 +114,7 @@ class BootloaderOtaQuirksRepositoryImplTest {
     }
 
     @Test
-    fun emptyNetworkResponseLeavesCacheUntouched() = runBlocking {
+    fun emptyNetworkResponseLeavesCacheUntouched() = runRealTimeTest {
         api.bootloaderOtaQuirks = { BootloaderOtaQuirksResponse(devices = listOf(quirk(hwModel = 9))) }
         repository.reconcile()
         assertEquals(1, local.count())

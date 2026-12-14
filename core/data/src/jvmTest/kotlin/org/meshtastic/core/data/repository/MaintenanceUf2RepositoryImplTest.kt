@@ -17,7 +17,6 @@
 package org.meshtastic.core.data.repository
 
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import org.meshtastic.core.data.datasource.MaintenanceUf2LocalDataSource
 import org.meshtastic.core.di.CoroutineDispatchers
@@ -27,6 +26,7 @@ import org.meshtastic.core.model.MaintenanceUf2Manifest
 import org.meshtastic.core.model.OtafixAssetEntry
 import org.meshtastic.core.network.MaintenanceUf2RemoteDataSource
 import org.meshtastic.core.testing.FakeDatabaseProvider
+import org.meshtastic.core.testing.runRealTimeTest
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -36,7 +36,8 @@ class MaintenanceUf2RepositoryImplTest {
 
     private val json = Json { ignoreUnknownKeys = true }
 
-    // Real dispatchers + runBlocking, not runTest — matches BootloaderOtaQuirksRepositoryImplTest's rationale for
+    // Real dispatchers via runRealTimeTest, not virtual time — matches BootloaderOtaQuirksRepositoryImplTest's
+    // rationale for
     // staying off runTest's virtual clock near Room.
     private val unconfined = Dispatchers.Unconfined
     private val dispatchers = CoroutineDispatchers(main = unconfined, io = unconfined, default = unconfined)
@@ -92,7 +93,7 @@ class MaintenanceUf2RepositoryImplTest {
     @AfterTest fun tearDown() = dbProvider.close()
 
     @Test
-    fun getSnapshotSeedsFromBundledJsonWhenCacheIsEmpty() = runBlocking {
+    fun getSnapshotSeedsFromBundledJsonWhenCacheIsEmpty() = runRealTimeTest {
         seedManifest(manifestWithBoard("HT-n5262"))
 
         val snapshot = repository.getSnapshot()
@@ -101,7 +102,7 @@ class MaintenanceUf2RepositoryImplTest {
     }
 
     @Test
-    fun getSnapshotSeedsOnlyWhenCacheIsEmpty() = runBlocking {
+    fun getSnapshotSeedsOnlyWhenCacheIsEmpty() = runRealTimeTest {
         seedManifest(manifestWithBoard("HT-n5262"))
         repository.getSnapshot()
         assertEquals(1, local.count())
@@ -122,14 +123,14 @@ class MaintenanceUf2RepositoryImplTest {
     }
 
     @Test
-    fun getSnapshotIsEmptyWhenNoSeedAndNoCache() = runBlocking {
+    fun getSnapshotIsEmptyWhenNoSeedAndNoCache() = runRealTimeTest {
         val snapshot = repository.getSnapshot()
 
         assertEquals(MaintenanceUf2Manifest(), snapshot)
     }
 
     @Test
-    fun reconcileUpdatesCacheFromTheNetwork() = runBlocking {
+    fun reconcileUpdatesCacheFromTheNetwork() = runRealTimeTest {
         serveManifest(manifestWithErase("7.3.0"))
         repository.reconcile()
 
@@ -144,7 +145,7 @@ class MaintenanceUf2RepositoryImplTest {
     }
 
     @Test
-    fun aManifestWithoutTheBootloaderEraseEntryStillDecodes() = runBlocking {
+    fun aManifestWithoutTheBootloaderEraseEntryStillDecodes() = runRealTimeTest {
         // Every manifest published before the entry existed, and every cache row written from one.
         serveManifest(
             manifestWithErase("7.3.0").copy(erase = manifestWithErase("7.3.0").erase?.copy(nrf52Bootloader = null)),
@@ -155,7 +156,7 @@ class MaintenanceUf2RepositoryImplTest {
     }
 
     @Test
-    fun emptyNetworkResponseLeavesCacheUntouched() = runBlocking {
+    fun emptyNetworkResponseLeavesCacheUntouched() = runRealTimeTest {
         serveManifest(manifestWithBoard("HT-n5262"))
         repository.reconcile()
         assertEquals(1, local.count())

@@ -17,7 +17,6 @@
 package org.meshtastic.core.data.repository
 
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import org.meshtastic.core.data.datasource.MqttRootsLocalDataSource
 import org.meshtastic.core.di.CoroutineDispatchers
@@ -25,6 +24,7 @@ import org.meshtastic.core.model.MqttRootsEntry
 import org.meshtastic.core.model.MqttRootsResponse
 import org.meshtastic.core.network.MqttRootsRemoteDataSource
 import org.meshtastic.core.testing.FakeDatabaseProvider
+import org.meshtastic.core.testing.runRealTimeTest
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -34,7 +34,8 @@ class MqttRootsRepositoryImplTest {
 
     private val json = Json { ignoreUnknownKeys = true }
 
-    // Real dispatchers + runBlocking, not runTest, as in MaintenanceUf2RepositoryImplTest: stays off the virtual clock
+    // Real dispatchers via runRealTimeTest, not virtual time, as in MaintenanceUf2RepositoryImplTest: stays off the
+    // virtual clock
     // near Room.
     private val unconfined = Dispatchers.Unconfined
     private val dispatchers = CoroutineDispatchers(main = unconfined, io = unconfined, default = unconfined)
@@ -76,19 +77,19 @@ class MqttRootsRepositoryImplTest {
     @AfterTest fun tearDown() = dbProvider.close()
 
     @Test
-    fun getSnapshotSeedsFromBundledJsonWhenCacheIsEmpty() = runBlocking {
+    fun getSnapshotSeedsFromBundledJsonWhenCacheIsEmpty() = runRealTimeTest {
         assertEquals(seeded, repository.getSnapshot())
     }
 
     @Test
-    fun getSnapshotIsEmptyWhenNoSeedAndNoCache() = runBlocking {
+    fun getSnapshotIsEmptyWhenNoSeedAndNoCache() = runRealTimeTest {
         seed.remove("mqtt_roots.json")
 
         assertEquals(MqttRootsResponse(), repository.getSnapshot())
     }
 
     @Test
-    fun reconcileReplacesTheSeedWithTheFetchedDirectory() = runBlocking {
+    fun reconcileReplacesTheSeedWithTheFetchedDirectory() = runRealTimeTest {
         api.mqttRoots = { fetched }
 
         repository.reconcile()
@@ -98,7 +99,7 @@ class MqttRootsRepositoryImplTest {
     }
 
     @Test
-    fun aFailedFetchKeepsTheSeed() = runBlocking {
+    fun aFailedFetchKeepsTheSeed() = runRealTimeTest {
         repository.getSnapshot()
         api.mqttRoots = { error("HTTP 503") }
 
@@ -108,7 +109,7 @@ class MqttRootsRepositoryImplTest {
     }
 
     @Test
-    fun aMalformedFetchKeepsTheSeed() = runBlocking {
+    fun aMalformedFetchKeepsTheSeed() = runRealTimeTest {
         repository.getSnapshot()
         api.mqttRoots = { json.decodeFromString<MqttRootsResponse>("""{"entries": [{"name": "no root"}]}""") }
 
@@ -118,7 +119,7 @@ class MqttRootsRepositoryImplTest {
     }
 
     @Test
-    fun anEmptyFetchLeavesTheCacheUntouched() = runBlocking {
+    fun anEmptyFetchLeavesTheCacheUntouched() = runRealTimeTest {
         api.mqttRoots = { fetched }
         repository.reconcile()
 
@@ -129,7 +130,7 @@ class MqttRootsRepositoryImplTest {
     }
 
     @Test
-    fun aFetchWhoseSegmentMapsAreAllEmptyKeepsTheSeed() = runBlocking {
+    fun aFetchWhoseSegmentMapsAreAllEmptyKeepsTheSeed() = runRealTimeTest {
         repository.getSnapshot()
         api.mqttRoots = {
             json.decodeFromString<MqttRootsResponse>(
@@ -143,7 +144,7 @@ class MqttRootsRepositoryImplTest {
     }
 
     @Test
-    fun aFetchWithEntriesButNoSegmentsKeepsTheCache() = runBlocking {
+    fun aFetchWithEntriesButNoSegmentsKeepsTheCache() = runRealTimeTest {
         api.mqttRoots = { fetched }
         repository.reconcile()
 
@@ -154,7 +155,7 @@ class MqttRootsRepositoryImplTest {
     }
 
     @Test
-    fun aFailedCacheWriteKeepsTheSeedWithoutThrowing() = runBlocking {
+    fun aFailedCacheWriteKeepsTheSeedWithoutThrowing() = runRealTimeTest {
         repository.getSnapshot()
         api.mqttRoots = { fetched }
         dbProvider.beforeWithDb = { error("disk I/O error") }

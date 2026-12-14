@@ -19,7 +19,6 @@ package org.meshtastic.core.data.repository
 import app.cash.turbine.test
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import org.meshtastic.core.data.datasource.EventFirmwareEditionLocalDataSource
 import org.meshtastic.core.di.CoroutineDispatchers
@@ -31,6 +30,7 @@ import org.meshtastic.core.model.EventFirmwareTheme
 import org.meshtastic.core.model.EventFirmwareThemeColors
 import org.meshtastic.core.network.EventFirmwareRemoteDataSource
 import org.meshtastic.core.testing.FakeDatabaseProvider
+import org.meshtastic.core.testing.runRealTimeTest
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -43,7 +43,7 @@ class EventFirmwareRepositoryImplTest {
 
     private val json = Json { ignoreUnknownKeys = true }
 
-    // Real dispatchers + runBlocking (per test), NOT runTest/UnconfinedTestDispatcher — see the comment in
+    // Real dispatchers via runRealTimeTest (per test), not the virtual-time test dispatcher — see the comment in
     // DeviceLinkRepositoryImplTest for why runTest's virtual clock flakes the withTimeoutOrNull-bounded refresh.
     private val unconfined = Dispatchers.Unconfined
     private val dispatchers = CoroutineDispatchers(main = unconfined, io = unconfined, default = unconfined)
@@ -85,7 +85,7 @@ class EventFirmwareRepositoryImplTest {
     @AfterTest fun tearDown() = dbProvider.close()
 
     @Test
-    fun getEditionReturnsMatchingRecordByEnumName() = runBlocking {
+    fun getEditionReturnsMatchingRecordByEnumName() = runRealTimeTest {
         seedEditions(listOf(edition("HAMVENTION"), edition("DEFCON")))
 
         assertEquals("hamvention", repository.getEdition("HAMVENTION")?.displayName)
@@ -93,14 +93,14 @@ class EventFirmwareRepositoryImplTest {
     }
 
     @Test
-    fun getEditionReturnsNullForUnknownEdition() = runBlocking {
+    fun getEditionReturnsNullForUnknownEdition() = runRealTimeTest {
         seedEditions(listOf(edition("HAMVENTION")))
 
         assertNull(repository.getEdition("VANILLA"))
     }
 
     @Test
-    fun observeEditionReEmitsWhenTheCacheIsRefreshed() = runBlocking {
+    fun observeEditionReEmitsWhenTheCacheIsRefreshed() = runRealTimeTest {
         // The point of the observable: an edition absent at connect time — because the bundled seed predates it —
         // must reach the UI when the refresh lands, without the caller re-subscribing. The new value therefore has to
         // arrive *through the refresh path*; writing it into the cache by hand would still pass if observeEdition
@@ -123,21 +123,21 @@ class EventFirmwareRepositoryImplTest {
     }
 
     @Test
-    fun observeEditionEmitsNullForUnknownEdition() = runBlocking {
+    fun observeEditionEmitsNullForUnknownEdition() = runRealTimeTest {
         seedEditions(listOf(edition("HAMVENTION")))
 
         assertNull(repository.observeEdition("VANILLA").first())
     }
 
     @Test
-    fun absentAssetYieldsNullWithoutCrashing() = runBlocking {
+    fun absentAssetYieldsNullWithoutCrashing() = runRealTimeTest {
         seed.remove(EVENT_ASSET)
 
         assertNull(repository.getEdition("HAMVENTION"))
     }
 
     @Test
-    fun seedsFromBundledJsonOnlyWhenTableEmpty() = runBlocking {
+    fun seedsFromBundledJsonOnlyWhenTableEmpty() = runRealTimeTest {
         val first = listOf(edition("HAMVENTION"))
         seedEditions(first)
         repository.getEdition("HAMVENTION")
@@ -150,7 +150,7 @@ class EventFirmwareRepositoryImplTest {
     }
 
     @Test
-    fun networkRefreshReplacesBundledSnapshot() = runBlocking {
+    fun networkRefreshReplacesBundledSnapshot() = runRealTimeTest {
         seedEditions(listOf(edition("HAMVENTION")))
         serveEditions(listOf(edition("DEFCON")))
 
@@ -160,7 +160,7 @@ class EventFirmwareRepositoryImplTest {
     }
 
     @Test
-    fun emptyNetworkResponseLeavesBundledSnapshotInPlace() = runBlocking {
+    fun emptyNetworkResponseLeavesBundledSnapshotInPlace() = runRealTimeTest {
         seedEditions(listOf(edition("HAMVENTION")))
         serveEditions(emptyList())
 
@@ -168,7 +168,7 @@ class EventFirmwareRepositoryImplTest {
     }
 
     @Test
-    fun failedRefreshDoesNotRetryOnEveryCall() = runBlocking {
+    fun failedRefreshDoesNotRetryOnEveryCall() = runRealTimeTest {
         // Empty response never advances the success timestamp; without the retry cooldown the second call would
         // re-enter the stale branch and fetch again. The cooldown (minutes) means a second immediate call skips it.
         seedEditions(listOf(edition("HAMVENTION")))
@@ -181,7 +181,7 @@ class EventFirmwareRepositoryImplTest {
     }
 
     @Test
-    fun v2FieldsRoundTripThroughCache() = runBlocking {
+    fun v2FieldsRoundTripThroughCache() = runRealTimeTest {
         seedEditions(
             listOf(
                 EventFirmwareEdition(
@@ -216,7 +216,7 @@ class EventFirmwareRepositoryImplTest {
     }
 
     @Test
-    fun persistsAcrossRepositoryInstancesBackedByTheSameDb() = runBlocking {
+    fun persistsAcrossRepositoryInstancesBackedByTheSameDb() = runRealTimeTest {
         seedEditions(listOf(edition("HAMVENTION")))
         repository.getEdition("HAMVENTION")
 

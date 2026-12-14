@@ -23,7 +23,6 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.meshtastic.core.data.radio.BaseRadioLinks
 import org.meshtastic.core.data.radio.RadioSessionPipeline
@@ -31,6 +30,7 @@ import org.meshtastic.core.model.DeviceType
 import org.meshtastic.core.repository.RadioLink
 import org.meshtastic.core.repository.TransportDisconnectReason
 import org.meshtastic.core.testing.FakeBluetoothRepository
+import org.meshtastic.core.testing.runRealTimeTest
 import org.meshtastic.sdk.ConnectionState
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -40,14 +40,14 @@ import kotlin.time.Duration.Companion.seconds
 class SdkWebSocketSessionTest {
 
     @Test
-    fun `a radio that gives its WebSocket to another client stops the link with that reason`() = runBlocking {
+    fun `a radio that gives its WebSocket to another client stops the link with that reason`() = runRealTimeTest {
         // Firmware's WS_CLOSE_REPLACED.
         val (state, reason) = endOf(PeerScript.CloseWith(4001)) { it is ConnectionState.Failed }
         assertEquals(TransportDisconnectReason.ReplacedByAnotherClient, reason, "$state")
     }
 
     @Test
-    fun `a radio without the WebSocket phone API is named as such and retried`() = runBlocking {
+    fun `a radio without the WebSocket phone API is named as such and retried`() = runRealTimeTest {
         val (state, reason) = endOf(PeerScript.RefuseUpgrade(404)) { it is ConnectionState.Reconnecting }
         assertEquals(TransportDisconnectReason.WebSocketNotSupported, reason, "$state")
     }

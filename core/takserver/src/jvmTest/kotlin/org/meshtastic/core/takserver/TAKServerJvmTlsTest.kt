@@ -21,11 +21,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.repository.TakCertificateMaterial
 import org.meshtastic.core.repository.TakCertificateStore
+import org.meshtastic.core.testing.runRealTimeTest
 import java.io.ByteArrayInputStream
 import java.security.KeyStore
 import java.security.cert.CertificateFactory
@@ -56,7 +56,7 @@ class TAKServerJvmTlsTest {
     private lateinit var server: TAKServerJvm
 
     @BeforeTest
-    fun setUp() = runBlocking {
+    fun setUp() = runRealTimeTest {
         scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         store = InMemoryStore()
         manager = TakCertificateManager(store)
@@ -77,7 +77,7 @@ class TAKServerJvmTlsTest {
         get() = checkNotNull(store.saved)
 
     @Test
-    fun `issued client is accepted and counted`() = runBlocking {
+    fun `issued client is accepted and counted`() = runRealTimeTest {
         clientContext(material.clientP12, material.password, material.truststoreP12).connect().use { socket ->
             socket.startHandshake()
             awaitCount { server.connectionCount.value == 1 }
@@ -86,7 +86,7 @@ class TAKServerJvmTlsTest {
     }
 
     @Test
-    fun `client without a certificate is rejected`() = runBlocking {
+    fun `client without a certificate is rejected`() = runRealTimeTest {
         val anonymous =
             SSLContext.getInstance("TLS").apply {
                 init(null, trustManagers(material.truststoreP12, material.password), null)
@@ -95,7 +95,7 @@ class TAKServerJvmTlsTest {
     }
 
     @Test
-    fun `client identity from an earlier build is rejected`() = runBlocking {
+    fun `client identity from an earlier build is rejected`() = runRealTimeTest {
         val legacyClient = resource("legacy_tak_certs/client.p12")
         val legacyCa = resource("legacy_tak_certs/ca.pem")
         // Trust both CAs on the client side so the only thing under test is the server's decision.
@@ -104,18 +104,18 @@ class TAKServerJvmTlsTest {
     }
 
     @Test
-    fun `another install's client identity is rejected`() = runBlocking {
+    fun `another install's client identity is rejected`() = runRealTimeTest {
         val other = TakCertificateGenerator.generate()
         assertRejected(clientContext(other.clientP12, other.password, material.truststoreP12))
     }
 
     @Test
-    fun `this install's server certificate used as a client is rejected`() = runBlocking {
+    fun `this install's server certificate used as a client is rejected`() = runRealTimeTest {
         assertRejected(clientContext(material.serverP12, material.password, material.truststoreP12))
     }
 
     @Test
-    fun `regenerate swaps the accepted client and keeps listening`() = runBlocking {
+    fun `regenerate swaps the accepted client and keeps listening`() = runRealTimeTest {
         val old = material
         server.certificates.regenerate().getOrThrow()
         val new = material
@@ -130,7 +130,7 @@ class TAKServerJvmTlsTest {
     }
 
     @Test
-    fun `store failure fails closed`() = runBlocking {
+    fun `store failure fails closed`() = runRealTimeTest {
         server.stop()
         val broken =
             object : TakCertificateStore {

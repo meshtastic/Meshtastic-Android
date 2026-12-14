@@ -19,14 +19,14 @@ package org.meshtastic.core.data.util
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.yield
+import org.meshtastic.core.testing.runRealTimeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 
-// Real dispatchers + runBlocking, NOT runTest — the refresher's detached scope must interleave with the
+// Real dispatchers via runRealTimeTest, not virtual time — the refresher's detached scope must interleave with the
 // callers on real coroutine semantics, and Unconfined keeps the interleaving deterministic.
 class SingleFlightRefresherTest {
 
@@ -43,7 +43,7 @@ class SingleFlightRefresherTest {
     }
 
     @Test
-    fun concurrentCallersShareOneFlight() = runBlocking {
+    fun concurrentCallersShareOneFlight() = runRealTimeTest {
         val work = GatedWork()
         val refresher = SingleFlightRefresher(Dispatchers.Unconfined, "test") { work.run() }
 
@@ -60,7 +60,7 @@ class SingleFlightRefresherTest {
     }
 
     @Test
-    fun timedOutCallerFallsBackWhileRefreshRunsToCompletion() = runBlocking {
+    fun timedOutCallerFallsBackWhileRefreshRunsToCompletion() = runRealTimeTest {
         val work = GatedWork()
         val refresher = SingleFlightRefresher(Dispatchers.Unconfined, "test") { work.run() }
 
@@ -75,7 +75,7 @@ class SingleFlightRefresherTest {
     }
 
     @Test
-    fun callerCancellationDoesNotAbortTheSharedRefresh() = runBlocking {
+    fun callerCancellationDoesNotAbortTheSharedRefresh() = runRealTimeTest {
         val work = GatedWork()
         val refresher = SingleFlightRefresher(Dispatchers.Unconfined, "test") { work.run() }
 
@@ -90,7 +90,7 @@ class SingleFlightRefresherTest {
     }
 
     @Test
-    fun failureIsContainedAndTheNextRefreshStartsANewFlight() = runBlocking {
+    fun failureIsContainedAndTheNextRefreshStartsANewFlight() = runRealTimeTest {
         var attempts = 0
         val refresher =
             SingleFlightRefresher(Dispatchers.Unconfined, "test") {

@@ -63,3 +63,11 @@ suspend fun TestScope.runUntilSettled(timeout: Duration = 10.seconds, isSettled:
         withContext(Dispatchers.Default) { delay(SETTLE_POLL_INTERVAL) }
     }
 }
+
+/**
+ * Runs [block] on a real dispatcher inside [runTest], bounded by [timeout]. For tests that need real time, threads or
+ * I/O (Room on a bundled driver, sockets, TLS) where virtual time would skip what they check.
+ */
+@Suppress("InjectDispatcher") // real time is the point
+fun runRealTimeTest(timeout: Duration = 30.seconds, block: suspend CoroutineScope.() -> Unit) =
+    runTest(timeout = timeout) { withContext(Dispatchers.Default) { block() } }

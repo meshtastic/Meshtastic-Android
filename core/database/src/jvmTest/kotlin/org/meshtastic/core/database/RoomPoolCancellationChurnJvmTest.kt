@@ -27,11 +27,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.meshtastic.core.database.MeshtasticDatabase.Companion.configureCommon
 import org.meshtastic.core.database.entity.MeshLog
 import org.meshtastic.core.database.entity.NodeEntity
+import org.meshtastic.core.testing.runRealTimeTest
 import org.meshtastic.proto.User
 import java.nio.file.Files
 import java.util.concurrent.atomic.AtomicInteger
@@ -70,7 +70,7 @@ class RoomPoolCancellationChurnJvmTest {
     )
 
     @Test
-    fun `the pool still serves reads after collectors are cancelled mid-query`() = runBlocking(Dispatchers.Default) {
+    fun `the pool still serves reads after collectors are cancelled mid-query`() = runRealTimeTest {
         val file = Files.createTempDirectory("pool-churn").resolve("churn.db").toFile()
         val database =
             Room.databaseBuilder<MeshtasticDatabase>(

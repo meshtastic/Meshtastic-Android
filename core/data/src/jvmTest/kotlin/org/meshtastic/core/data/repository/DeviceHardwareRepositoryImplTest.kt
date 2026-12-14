@@ -22,7 +22,6 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import org.meshtastic.core.common.util.safeCatching
@@ -38,6 +37,7 @@ import org.meshtastic.core.network.DeviceHardwareRemoteDataSource
 import org.meshtastic.core.repository.BootloaderOtaQuirksRepository
 import org.meshtastic.core.repository.DeviceLinkRepository
 import org.meshtastic.core.testing.FakeDatabaseProvider
+import org.meshtastic.core.testing.runRealTimeTest
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -150,7 +150,7 @@ class DeviceHardwareRepositoryImplTest {
     @AfterTest fun tearDown() = databaseProvider.close()
 
     @Test
-    fun repeatedLookupOfAKnownModelReadsTheDatabaseOnce() = runBlocking {
+    fun repeatedLookupOfAKnownModelReadsTheDatabaseOnce() = runRealTimeTest {
         val lookups = List(3) { repository.getDeviceHardwareByModel(hwModel = knownHardware.hwModel).getOrThrow() }
 
         assertEquals(listOf("Known", "Known", "Known"), lookups.map { it?.displayName })
@@ -158,7 +158,7 @@ class DeviceHardwareRepositoryImplTest {
     }
 
     @Test
-    fun repeatedLookupOfAMissingModelReadsTheDatabaseOnce() = runBlocking {
+    fun repeatedLookupOfAMissingModelReadsTheDatabaseOnce() = runRealTimeTest {
         repeat(3) { assertNull(repository.getDeviceHardwareByModel(hwModel = 37).getOrThrow()) }
 
         assertEquals(1, quirks.snapshotCalls)
@@ -166,7 +166,7 @@ class DeviceHardwareRepositoryImplTest {
     }
 
     @Test
-    fun failedSeedIsRetriedOnTheNextLookupWithoutARefresh() = runBlocking {
+    fun failedSeedIsRetriedOnTheNextLookupWithoutARefresh() = runRealTimeTest {
         assetReader.failuresBeforeSuccess = 1
         api.deviceHardware = { emptyList() }
         assertNull(repository.getDeviceHardwareByModel(hwModel = knownHardware.hwModel).getOrThrow())
@@ -178,7 +178,7 @@ class DeviceHardwareRepositoryImplTest {
     }
 
     @Test
-    fun repeatedLookupWithNoBundledCatalogReadsTheDatabaseOnce() = runBlocking {
+    fun repeatedLookupWithNoBundledCatalogReadsTheDatabaseOnce() = runRealTimeTest {
         assetReader.remove("device_hardware.json")
         api.deviceHardware = { emptyList() }
 
@@ -189,7 +189,7 @@ class DeviceHardwareRepositoryImplTest {
     }
 
     @Test
-    fun targetsOfOneModelResolveSeparately() = runBlocking {
+    fun targetsOfOneModelResolveSeparately() = runRealTimeTest {
         repository.getDeviceHardwareByModel(hwModel = knownHardware.hwModel)
         val withTarget = repository.getDeviceHardwareByModel(hwModel = knownHardware.hwModel, target = "other")
 
@@ -198,7 +198,7 @@ class DeviceHardwareRepositoryImplTest {
     }
 
     @Test
-    fun catalogRefreshResolvesEveryModelAgain() = runBlocking {
+    fun catalogRefreshResolvesEveryModelAgain() = runRealTimeTest {
         assertNull(repository.getDeviceHardwareByModel(hwModel = remoteOnlyHardware.hwModel).getOrThrow())
         assertNull(repository.getDeviceHardwareByModel(hwModel = remoteOnlyHardware.hwModel).getOrThrow())
         assertEquals(1, quirks.snapshotCalls)
@@ -214,7 +214,7 @@ class DeviceHardwareRepositoryImplTest {
     }
 
     @Test
-    fun databaseSwitchResolvesTheModelAgain() = runBlocking {
+    fun databaseSwitchResolvesTheModelAgain() = runRealTimeTest {
         api.deviceHardware = { listOf(remoteOnlyHardware) }
         val beforeSwitch = repository.getDeviceHardwareByModel(hwModel = remoteOnlyHardware.hwModel).getOrThrow()
         assertEquals(remoteOnlyHardware.displayName, beforeSwitch?.displayName)
@@ -227,7 +227,7 @@ class DeviceHardwareRepositoryImplTest {
     }
 
     @Test
-    fun repeatedMissingModelUsesOneSuccessfulCatalogRefresh() = runBlocking {
+    fun repeatedMissingModelUsesOneSuccessfulCatalogRefresh() = runRealTimeTest {
         // The second lookup runs to completion while the first fetch is held open, so the success TTL cannot be
         // what stops it from fetching again.
         val fetchStarted = CompletableDeferred<Unit>()
@@ -250,7 +250,7 @@ class DeviceHardwareRepositoryImplTest {
     }
 
     @Test
-    fun reconciliationFailureDoesNotTriggerAnotherCatalogRefresh() = runBlocking {
+    fun reconciliationFailureDoesNotTriggerAnotherCatalogRefresh() = runRealTimeTest {
         // The refresher records catalog success BEFORE calling reconcile(), so a reconcile failure must not
         // poison the success TTL window. A subsequent missing-model lookup must NOT cause another hardware
         // fetch, because the catalog was already recorded as fresh.
@@ -265,7 +265,7 @@ class DeviceHardwareRepositoryImplTest {
     }
 
     @Test
-    fun forceRefreshBypassesRecentSuccessfulCatalogRefresh() = runBlocking {
+    fun forceRefreshBypassesRecentSuccessfulCatalogRefresh() = runRealTimeTest {
         val _ = repository.getDeviceHardwareByModel(hwModel = 37).getOrThrow()
         val _ = repository.getDeviceHardwareByModel(hwModel = 37, forceRefresh = true).getOrThrow()
 
@@ -274,7 +274,7 @@ class DeviceHardwareRepositoryImplTest {
     }
 
     @Test
-    fun emptyForcedRefreshPreservesPreviouslyCachedRemoteCatalog() = runBlocking {
+    fun emptyForcedRefreshPreservesPreviouslyCachedRemoteCatalog() = runRealTimeTest {
         api.deviceHardware = { listOf(remoteOnlyHardware) }
         val initial = repository.getDeviceHardwareByModel(hwModel = remoteOnlyHardware.hwModel).getOrThrow()
         assertEquals(remoteOnlyHardware.displayName, initial?.displayName)
@@ -325,7 +325,7 @@ class DeviceHardwareRepositoryImplTest {
         nrfRepository(nrfHardware(), nrfHardware(target = "rak4631_v2", softDevice = "7.3.0"))
 
     @Test
-    fun softDeviceResolvesFromTheReportedTargetsRow() = runBlocking {
+    fun softDeviceResolvesFromTheReportedTargetsRow() = runRealTimeTest {
         val repo = ambiguousRepository()
 
         assertEquals(
@@ -339,7 +339,7 @@ class DeviceHardwareRepositoryImplTest {
     }
 
     @Test
-    fun softDeviceResolvesFromTheExactCaseRowWhenTargetsDifferOnlyInCase() = runBlocking {
+    fun softDeviceResolvesFromTheExactCaseRowWhenTargetsDifferOnlyInCase() = runRealTimeTest {
         val repo = nrfRepository(nrfHardware(), nrfHardware(target = "RAK4631", softDevice = "7.3.0"))
 
         assertEquals(
@@ -353,7 +353,7 @@ class DeviceHardwareRepositoryImplTest {
     }
 
     @Test
-    fun aCacheWrittenBeforeRowsCarriedASoftDeviceReseedsFromTheBundledCatalog() = runBlocking {
+    fun aCacheWrittenBeforeRowsCarriedASoftDeviceReseedsFromTheBundledCatalog() = runRealTimeTest {
         // An install upgraded past the 70→71 migration, offline: only the bundled catalog can supply the SoftDevice.
         val repo = nrfRepository(nrfHardware(), remote = { error("offline") })
         DeviceHardwareLocalDataSource(databaseProvider).insertAllDeviceHardware(listOf(nrfHardware(softDevice = null)))
@@ -364,7 +364,7 @@ class DeviceHardwareRepositoryImplTest {
     }
 
     @Test
-    fun softDeviceIsNullWhenTheRowCarriesNone() = runBlocking {
+    fun softDeviceIsNullWhenTheRowCarriesNone() = runRealTimeTest {
         val repo = nrfRepository(nrfHardware(softDevice = null))
 
         val hardware = repo.getDeviceHardwareByModel(hwModel = 9, target = "rak4631").getOrNull()
@@ -374,7 +374,7 @@ class DeviceHardwareRepositoryImplTest {
     }
 
     @Test
-    fun softDeviceIsNullWhenTheReportedTargetIsNotInTheCatalog() = runBlocking {
+    fun softDeviceIsNullWhenTheReportedTargetIsNotInTheCatalog() = runRealTimeTest {
         // The dangerous case: hwModel matches but the device reports a build the catalog does not list. disambiguate()
         // falls back to the model's first row for display; borrowing that row's SoftDevice would write an erase image
         // into the wrong one.
@@ -387,7 +387,7 @@ class DeviceHardwareRepositoryImplTest {
     }
 
     @Test
-    fun softDeviceIsNullWhenOnlyAnotherModelsRowMatchesTheTarget() = runBlocking {
+    fun softDeviceIsNullWhenOnlyAnotherModelsRowMatchesTheTarget() = runRealTimeTest {
         // An hwModel the catalog lacks falls back to a target-only lookup, which can return another model's row.
         val repo = nrfRepository(nrfHardware())
 
@@ -398,7 +398,7 @@ class DeviceHardwareRepositoryImplTest {
     }
 
     @Test
-    fun softDeviceResolvesWithoutAReportedTargetWhenTheModelIsUnambiguous() = runBlocking {
+    fun softDeviceResolvesWithoutAReportedTargetWhenTheModelIsUnambiguous() = runRealTimeTest {
         val repo = nrfRepository(nrfHardware())
 
         val hardware = repo.getDeviceHardwareByModel(hwModel = 9, target = null).getOrNull()
@@ -407,7 +407,7 @@ class DeviceHardwareRepositoryImplTest {
     }
 
     @Test
-    fun softDeviceIsNullWithoutAReportedTargetWhenTheModelHasMultipleVariants() = runBlocking {
+    fun softDeviceIsNullWithoutAReportedTargetWhenTheModelHasMultipleVariants() = runRealTimeTest {
         // Without a device-reported build target, platformioTarget may be disambiguate()'s arbitrary pick — it
         // must not choose between rows whose SoftDevices differ.
         val repo = ambiguousRepository()
@@ -418,7 +418,7 @@ class DeviceHardwareRepositoryImplTest {
     }
 
     @Test
-    fun softDeviceTreatsABlankReportedTargetAsAbsent() = runBlocking {
+    fun softDeviceTreatsABlankReportedTargetAsAbsent() = runRealTimeTest {
         val repo = ambiguousRepository()
 
         val hardware = repo.getDeviceHardwareByModel(hwModel = 9, target = "").getOrNull()
@@ -427,7 +427,7 @@ class DeviceHardwareRepositoryImplTest {
     }
 
     @Test
-    fun softDeviceIsNullWhenTheValueIsUnrecognised() = runBlocking {
+    fun softDeviceIsNullWhenTheValueIsUnrecognised() = runRealTimeTest {
         val repo = nrfRepository(nrfHardware(softDevice = "6.1.2"))
 
         val hardware = repo.getDeviceHardwareByModel(hwModel = 9, target = "rak4631").getOrNull()
