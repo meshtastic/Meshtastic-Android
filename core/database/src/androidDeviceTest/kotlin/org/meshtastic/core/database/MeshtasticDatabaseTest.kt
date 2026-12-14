@@ -34,9 +34,9 @@ import java.io.IOException
  * The exported schema JSONs are made available to this test via the `androidDeviceTest/assets` symlink into the
  * module's `schemas/` directory; the android [MigrationTestHelper] loads them from the test APK assets.
  *
- * NOTE: `androidDeviceTest` (instrumented) tasks are not run by the PR pipeline — only `allTests` (JVM + Robolectric)
- * is — so migration coverage in CI comes from [MeshtasticDatabaseMigrationTest]; this test adds real-device coverage
- * when run locally via `connectedAndroidTest`.
+ * NOTE: `androidDeviceTest` (instrumented) tasks are not run by the PR pipeline — only `allTests` (JVM host tests) is,
+ * so migration coverage in CI comes from [MeshtasticDatabaseMigrationTest]; this test adds real-device coverage when
+ * run locally via `connectedAndroidTest`.
  */
 @RunWith(AndroidJUnit4::class)
 class MeshtasticDatabaseTest {

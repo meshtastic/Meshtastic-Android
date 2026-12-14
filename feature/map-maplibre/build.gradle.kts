@@ -33,7 +33,7 @@ kotlin {
     android {
         namespace = "org.meshtastic.feature.map.maplibre"
         androidResources.enable = false
-        withHostTest { isIncludeAndroidResources = true }
+        withHostTest {}
     }
 
     sourceSets {
@@ -69,7 +69,7 @@ kotlin {
         commonTest.dependencies { implementation(libs.okio.fakefilesystem) }
 
         // Compose UI tests live in jvmTest, not commonTest: this module enables Android host tests, and
-        // `runComposeUiTest` has no Robolectric host there — the same tests NPE the moment they run under it.
+        // `runComposeUiTest` has no Android host on the stub android.jar, so the same tests NPE there.
         jvmTest.dependencies {
             implementation(libs.compose.multiplatform.ui.test)
             implementation(compose.desktop.currentOs)

@@ -88,8 +88,8 @@ internal fun Project.configureTestOptions() {
 
     val isCi = providers.gradleProperty("ci").map { it.toBoolean() }.getOrElse(false)
 
-    // KMP androidHostTest (Robolectric) runs JUnit 4 natively; Platform there forces kotlin-test-junit5,
-    // which conflicts with the kotlin-test-junit that Kotlin selects for @RunWith tests.
+    // KMP androidHostTest runs JUnit 4 natively; Platform there forces kotlin-test-junit5,
+    // which conflicts with the kotlin-test-junit that Kotlin selects for the host test target.
     pluginManager.withPlugin("com.android.kotlin.multiplatform.library") {
         extensions.configure<KotlinMultiplatformAndroidComponentsExtension> {
             onVariants { variant ->
@@ -110,7 +110,7 @@ internal fun Project.configureTestOptions() {
             }
         maxHeapSize = "2g"
 
-        // Keep forked test JVMs headless: Robolectric/Compose tests otherwise initialize
+        // Keep forked test JVMs headless: Compose tests otherwise initialize
         // AWT on macOS, spawning a Dock icon per fork and stealing window focus.
         // apple.awt.UIElement covers anything that flips headless back off.
         systemProperty("java.awt.headless", "true")

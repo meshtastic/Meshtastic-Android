@@ -23,7 +23,7 @@ plugins {
 }
 
 kotlin {
-    android { withHostTest { isIncludeAndroidResources = true } }
+    android { withHostTest {} }
 
     compilerOptions { freeCompilerArgs.add("-Xexpect-actual-classes") }
 

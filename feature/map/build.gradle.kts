@@ -26,7 +26,7 @@ kotlin {
     // :feature:map-maplibre renders them on the JVM target.
     jvm()
 
-    android { withHostTest { isIncludeAndroidResources = true } }
+    android { withHostTest {} }
 
     sourceSets {
         commonMain.dependencies {
@@ -62,7 +62,7 @@ kotlin {
         commonTest.dependencies { implementation(libs.androidx.paging.common) }
 
         // Compose UI tests live in jvmTest, not commonTest: this module enables Android host tests, and
-        // `runComposeUiTest` has no Robolectric host there — the same tests NPE the moment they run under it.
+        // `runComposeUiTest` has no Android host on the stub android.jar, so the same tests NPE there.
         jvmTest.dependencies {
             implementation(libs.compose.multiplatform.ui.test)
             implementation(compose.desktop.currentOs)

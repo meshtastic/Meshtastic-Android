@@ -24,8 +24,6 @@ plugins {
 
 configure<LibraryExtension> {
     namespace = "org.meshtastic.core.barcode"
-
-    testOptions { unitTests { isIncludeAndroidResources = true } }
 }
 
 dependencies {

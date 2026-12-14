@@ -49,8 +49,6 @@ kotlin {
         jvmMain.dependencies { api(libs.junit) }
         androidMain.dependencies {
             api(libs.junit)
-            api(libs.androidx.test.core)
-            api(libs.robolectric)
         }
     }
 }

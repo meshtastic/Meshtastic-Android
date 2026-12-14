@@ -163,6 +163,8 @@ configure<ApplicationExtension> {
     }
     bundle { language { enableSplit = false } }
 
+    // AGP writes test_config.properties (merged manifest and resource paths) only with this on; the manifest tests read
+    // it.
     testOptions { unitTests { isIncludeAndroidResources = true } }
 }
 
@@ -287,7 +289,6 @@ dependencies {
     implementation(libs.kermit)
     implementation(libs.kotlinx.datetime)
 
-    debugImplementation(libs.androidx.compose.ui.test.manifest)
     debugImplementation(libs.androidx.glance.preview)
     // LeakCanary auto-installs via a manifest-declared ContentProvider -- no init code needed.
     // Debug-only (0 method count in release, per LeakCanary's own design). Added after adversarial
@@ -346,12 +347,8 @@ dependencies {
     testImplementation(libs.androidx.work.testing)
     testImplementation(projects.core.testing)
     testRuntimeOnly(libs.junit.vintage.engine)
-    testImplementation(libs.kotlinx.coroutines.test)
-    testImplementation(libs.robolectric)
-    testImplementation(libs.androidx.test.core)
-    testImplementation(libs.compose.multiplatform.ui.test)
-    testImplementation(libs.androidx.test.ext.junit)
-    testImplementation(libs.androidx.glance.appwidget)
-    // JVM variant provides the host-platform native library for BundledSQLiteDriver under Robolectric
+    // The JVM variant carries the host native library BundledSQLiteDriver loads in host tests.
     testRuntimeOnly(libs.androidx.sqlite.bundled.jvm)
+    testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.androidx.glance.appwidget)
 }

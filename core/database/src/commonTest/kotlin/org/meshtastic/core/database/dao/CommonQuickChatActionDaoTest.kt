@@ -22,7 +22,6 @@ import kotlinx.coroutines.test.runTest
 import org.meshtastic.core.database.MeshtasticDatabase
 import org.meshtastic.core.database.entity.QuickChatAction
 import org.meshtastic.core.database.getInMemoryDatabaseBuilder
-import org.meshtastic.core.testing.setupTestContext
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -33,7 +32,6 @@ abstract class CommonQuickChatActionDaoTest {
     private lateinit var dao: QuickChatActionDao
 
     suspend fun createDb() {
-        setupTestContext()
         database = getInMemoryDatabaseBuilder().build()
         dao = database.quickChatActionDao()
     }

@@ -31,7 +31,8 @@ import kotlin.test.assertTrue
  * AppSearch reads the v2 XML only when it supports dynamic schemas and falls back to the v1 XML otherwise, so the
  * service must name both and each must list every function the state sync writes.
  *
- * Robolectric cannot resolve `<property>` tags, so this reads the merged manifest AGP hands to unit tests.
+ * The `<property>` tags are not resolvable on the stub android.jar, so this reads the merged manifest AGP hands to unit
+ * tests.
  */
 class AppFunctionServiceManifestTest {
 

@@ -22,7 +22,7 @@ plugins {
 }
 
 kotlin {
-    android { withHostTest { isIncludeAndroidResources = true } }
+    android { withHostTest {} }
 
     sourceSets {
         commonMain.dependencies {

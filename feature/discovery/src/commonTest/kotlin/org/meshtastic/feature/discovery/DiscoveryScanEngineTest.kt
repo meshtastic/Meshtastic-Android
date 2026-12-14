@@ -459,8 +459,7 @@ class DiscoveryScanEngineTest {
      * ([DiscoveryDao.insertDwellIfSessionExists]) rather than a check followed by an insert.
      *
      * Real-database coverage of the transaction itself lives in `SwitchingDiscoveryDaoTest`, which can switch two Room
-     * instances deterministically; this module's tests share an in-memory fake and its Robolectric source set has no
-     * bundled-SQLite native library.
+     * instances deterministically; this module's tests share an in-memory fake.
      */
     @Test
     fun dwellPersistenceIsSkippedWhenTheSessionLeavesTheActiveDatabase() = runTest {

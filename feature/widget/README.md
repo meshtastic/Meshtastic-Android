@@ -203,7 +203,7 @@ feature:widget (Android only)
 
 ## Testing
 
-This is a plain Android library, so its unit tests run under `./gradlew :feature:widget:testDebugUnitTest` (or the root `test` task), with Robolectric and Glance's testing artifacts.
+This is a plain Android library, so its unit tests run under `./gradlew :feature:widget:testDebugUnitTest` (or the root `test` task), on the JVM with no Android runtime.
 
 <!--region graph-->
 ```mermaid
