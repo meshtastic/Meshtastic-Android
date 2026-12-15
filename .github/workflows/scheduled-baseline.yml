@@ -39,7 +39,9 @@ jobs:
           key-suffix: android
 
       # The release build with the release id, unobfuscated so the rules name real classes. Shrinking and optimization
-      # stay on: without them the build crashes at startup on a resource id R8 never rewrote. None of it is committed.
+      # stay on: without them the build crashes at startup on a resource id R8 never rewrote. The profile is emptied so
+      # profileinstaller doesn't install the committed one, which would carry its rules into the dump. None of it is
+      # committed.
       - name: Build the profiling APK
         env:
           MESHTASTIC_BUILD_LABEL: 0.0.0
@@ -48,6 +50,7 @@ jobs:
         run: |
           scripts/stamp-build.sh "$MESHTASTIC_BUILD_LABEL" "$MESHTASTIC_BUILD_CODE" release
           echo -dontobfuscate >> apps/android-google/proguard-rules.pro
+          : > androidApp/src/main/generated/baselineProfiles/baseline-prof.txt
           ./kotlin build -m android-google -p android -v release
           mapfile -t found < <(find build/tasks -maxdepth 2 -path '*android-google*' -name '*.apk' | sort)
           [ "${#found[@]}" -eq 1 ] || { echo "::error::expected one android-google APK, found ${#found[@]}"; exit 1; }
@@ -56,7 +59,7 @@ jobs:
             -keyalg RSA -validity 1 -dname CN=profile >/dev/null 2>&1
           "$tools/zipalign" -f 4 "${found[0]}" "$RUNNER_TEMP/aligned.apk"
           "$tools/apksigner" sign --ks "$RUNNER_TEMP/profile.jks" --ks-pass pass:profile --out "$RUNNER_TEMP/profile.apk" "$RUNNER_TEMP/aligned.apk"
-          git checkout -- apps android-app.module-template.yaml
+          git checkout -- apps android-app.module-template.yaml androidApp/src/main/generated/baselineProfiles/baseline-prof.txt
 
       - name: Enable KVM (for the emulator)
         run: |
@@ -101,6 +104,15 @@ jobs:
           name: baseline-prof
           path: androidApp/src/main/generated/baselineProfiles/baseline-prof.txt
           retention-days: 7
+
+      # Nothing else builds a release before the PR auto-merges, so prove the release build compiles the new profile.
+      - name: Build the release with the new profile
+        if: steps.baseline.outputs.status == 'updated'
+        run: |
+          ./kotlin build -m android-google -p android -v release
+          apk=build/tasks/_android-google_buildAndroidRelease/gradle-project-release-unsigned.apk
+          unzip -l "$apk" assets/dexopt/baseline.prof | grep -q baseline.prof \
+            || { echo "::error::the release APK has no assets/dexopt/baseline.prof"; exit 1; }
 
       # Only a run on main opens the PR; a dispatch on another branch leaves the profile in the artifact.
       # GitHub refuses a push to the head branch of a queued PR (GH006), so a queued PR is left to land.

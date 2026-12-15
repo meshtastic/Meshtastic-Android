@@ -8,12 +8,14 @@
 # The APK must be an unobfuscated release build (scheduled-baseline.yml appends -dontobfuscate), so the rules name the
 # source's classes. Its R8 still shrinks and inlines, so the profile names only methods a release build keeps.
 # The journey is cold start only: CI has no radio to connect to.
-# BASELINE_RUNS sets the number of cold starts (default 5).
+# BASELINE_RUNS sets the number of cold starts (default 5); BASELINE_MIN_OWN_RULES the fewest org/meshtastic
+# rules a good run dumps (default 1000; cold starts dump about 3,000).
 set -euo pipefail
 
 apk=$1
 out=$2
 runs=${BASELINE_RUNS:-5}
+min_own=${BASELINE_MIN_OWN_RULES:-1000}
 
 sdk=${ANDROID_HOME:?ANDROID_HOME is unset}
 tools="$sdk/build-tools/$(find "$sdk/build-tools" -mindepth 1 -maxdepth 1 -exec basename {} \; | sort -V | tail -1)"
@@ -40,7 +42,9 @@ for run in $(seq "$runs"); do
   sleep 10
   # am start reports ok for an app that then crashes, which leaves ART nothing to record.
   [ -n "$(sh_out pidof "$pkg")" ] || { adb logcat -d -b crash >&2; echo "::error::$pkg died after cold start $run" >&2; exit 1; }
-  adb shell am broadcast -a androidx.profileinstaller.action.SAVE_PROFILE "$pkg/androidx.profileinstaller.ProfileInstallReceiver" >/dev/null
+  # profileinstaller answers 12 (RESULT_SAVE_PROFILE_SIGNALLED) once it has asked ART to write the profile.
+  saved=$(sh_out am broadcast -a androidx.profileinstaller.action.SAVE_PROFILE "$pkg/androidx.profileinstaller.ProfileInstallReceiver")
+  grep -q 'result=12' <<<"$saved" || { echo "$saved" >&2; echo "::error::profileinstaller did not save the profile after cold start $run" >&2; exit 1; }
   sleep 2
 done
 adb shell am force-stop "$pkg"
@@ -53,6 +57,6 @@ sh_out cat "/data/misc/profman/$pkg-primary.prof.txt" > "$raw"
 rules=$(grep -c . "$raw" || true)
 own=$(grep -c '^[HSP]*Lorg/meshtastic/' "$raw" || true)
 log "dumped $rules rules, $own of them in org/meshtastic"
-# A profile with no rules for the app's own code means ART recorded nothing useful; keep the committed one.
-[ "$own" -gt 0 ] || { echo "::error::the dumped profile has no org/meshtastic rules" >&2; exit 1; }
+# Too few rules for the app's own code means ART recorded a broken start; keep the committed profile.
+[ "$own" -ge "$min_own" ] || { echo "::error::the dumped profile has $own org/meshtastic rules, under $min_own" >&2; exit 1; }
 mv "$raw" "$out"
