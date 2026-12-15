@@ -33,6 +33,8 @@ jobs:
       run_unit_tests: true
       run_desktop_builds: true
       run_ios_compile: true
+      run_web_build: true
+      run_web_tests: true
       upload_artifacts: true
     secrets: inherit
 

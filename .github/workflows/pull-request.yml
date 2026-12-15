@@ -11,10 +11,6 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
-env:
-  # The wasmJs tests of these modules run in web-tests; web-check runs the rest.
-  WASM_CORE_MODULES: -m common -m di -m navigation -m datastore -m model -m network -m data -m repository -m service -m testing
-
 jobs:
   # 1. CHANGE DETECTION: Prevents unnecessary builds.
   check-changes:
@@ -198,108 +194,30 @@ jobs:
             desktopApp/packaging/linux/org.meshtastic.MeshtasticDesktop.metainfo.xml
 
   # 2. VALIDATION & BUILD: Delegate to reusable-check.yml
-  # Lint and tests run on every PR; no coverage is collected (Kover is not vendored yet).
-  # from main-check. Desktop *compilation* is covered on every PR by :desktopApp:test in the
-  # shard-app shard, so the desktop matrix here is about packaging — the jpackage/WiX path
-  # that compilation never reaches — and only runs when the desktop filter matches.
+  # No coverage is collected (Kover is not vendored yet). Desktop compilation is covered by Tests (jvm), so the
+  # desktop matrix is about packaging and only runs when the desktop filter matches. A change only the web filter
+  # matches (kotlin-js-store, the web scripts) runs the web jobs alone.
   validate-and-build:
     name: Build
     needs: check-changes
-    # `desktop` as well as `android`: scripts/build-appimage.sh is in the desktop filter but
-    # deliberately not the android one, so gating on android alone would skip this whole
-    # workflow for an AppImage-only change and the desktop matrix would never run.
-    if: needs.check-changes.outputs.android == 'true' || needs.check-changes.outputs.desktop == 'true'
+    # `desktop` as well as `android`: scripts/build-appimage.sh is in the desktop filter but deliberately not the
+    # android one, and `web` for the paths only the web filter has.
+    if: needs.check-changes.outputs.android == 'true' || needs.check-changes.outputs.desktop == 'true' || needs.check-changes.outputs.web == 'true'
     uses: ./.github/workflows/reusable-check.yml
     permissions:
       contents: read
     with:
-      run_lint: true
-      run_unit_tests: true
+      run_lint: ${{ needs.check-changes.outputs.android == 'true' || needs.check-changes.outputs.desktop == 'true' }}
+      run_unit_tests: ${{ needs.check-changes.outputs.android == 'true' || needs.check-changes.outputs.desktop == 'true' }}
+      run_android_build: ${{ needs.check-changes.outputs.android == 'true' || needs.check-changes.outputs.desktop == 'true' }}
       # The desktop executable jar uploads on every run that builds it, so reviewers can run a PR's desktop build.
       run_desktop_builds: ${{ needs.check-changes.outputs.desktop == 'true' }}
       # The only iOS compile any job gets; ci-scope skips it for a PR whose changes the iOS build never reads.
-      run_ios_compile: true
+      run_ios_compile: ${{ needs.check-changes.outputs.android == 'true' || needs.check-changes.outputs.desktop == 'true' }}
+      run_web_build: ${{ needs.check-changes.outputs.web == 'true' }}
+      run_web_tests: ${{ needs.check-changes.outputs.web == 'true' }}
       upload_artifacts: true
     secrets: inherit
-
-  # 2b. WEB: the wasmJs platform. Only a PR checks the web target; the merge queue never builds it, and main builds it
-  # only to deploy the snapshot site (web-snapshot.yml). The production executable link is where Kotlin/Wasm IR
-  # failures surface; the wasmJs tests are web-tests.
-  web-check:
-    name: Web build
-    needs: check-changes
-    if: needs.check-changes.outputs.web == 'true'
-    runs-on: ubuntu-26.04
-    timeout-minutes: 45
-    permissions:
-      contents: read
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Kotlin Toolchain setup
-        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-setup@8a837e6f17a87df6b015fadcffe05675f58189e4 # v0.3.2
-        with:
-          konan: false
-          key-suffix: web
-
-      - name: Build the web app
-        run: scripts/build-web.sh --debug
-
-      # The web app's scripts that no klib brings (sqlite worker, jsQR, maplibre-gl) are vendored under
-      # webApp/resources/lib: load the built site in the runner's Chrome and fail on a missing or unresolvable one.
-      - name: Vendored web assets are current
-        run: scripts/vendor-web-assets.sh --check
-
-      - name: Web smoke test
-        run: scripts/web-smoke.sh
-
-      # Every module's wasmJs tests but web-tests' core ones, and none for webApp and appShell, which have no tests but
-      # would still link a browser test executable each (six minutes for webApp). Fails on ERROR lines as web-tests does.
-      - name: Tests (wasmJs)
-        run: |
-          MODULES="${WASM_CORE_MODULES//-m /--exclude-module } --exclude-module webApp --exclude-module appShell"
-          set -o pipefail
-          # shellcheck disable=SC2086
-          scripts/kotlin-wasm.sh test -p wasmJs $MODULES 2>&1 | tee wasm-test.log
-          if grep -vE '^(Started|Passed) ' wasm-test.log | grep -E '(^|[^A-Za-z])ERROR([^A-Za-z]|$)'; then
-            echo "::error::The wasmJs run printed ERROR lines (see above), which a passing exit status hides"
-            exit 1
-          fi
-
-  # The core modules' wasmJs tests, beside web-check: they need little of the app compiled, so a second runner finishes
-  # them while web-check builds. web-check runs every other module's, reusing the compile its build just did.
-  web-tests:
-    name: Tests (wasmJs core)
-    needs: check-changes
-    if: needs.check-changes.outputs.web == 'true'
-    runs-on: ubuntu-26.04
-    timeout-minutes: 30
-    permissions:
-      contents: read
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Kotlin Toolchain setup
-        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-setup@8a837e6f17a87df6b015fadcffe05675f58189e4 # v0.3.2
-        with:
-          konan: false
-          key-suffix: web
-
-      # The browser runner stops a run at 30 s and reports it as an ERROR line, so fail on any ERROR line outside a test
-      # name as well as on a failed test.
-      - name: Tests (wasmJs core)
-        env:
-          MODULES: ${{ env.WASM_CORE_MODULES }}
-        run: |
-          set -o pipefail
-          # shellcheck disable=SC2086
-          scripts/kotlin-wasm.sh test -p wasmJs $MODULES 2>&1 | tee wasm-test.log
-          if grep -vE '^(Started|Passed) ' wasm-test.log | grep -E '(^|[^A-Za-z])ERROR([^A-Za-z]|$)'; then
-            echo "::error::The wasmJs run printed ERROR lines (see above), which a passing exit status hides"
-            exit 1
-          fi
 
   # 3. WORKFLOW STATUS: Ensures required checks are satisfied
   # Pure gate job: no checkout, no toolchain, just reads `needs` results. It is the required
@@ -310,7 +228,7 @@ jobs:
     runs-on: ubuntu-26.04-arm
     timeout-minutes: 5
     permissions: {}
-    needs: [check-changes, check-metadata, validate-and-build, web-check, web-tests]
+    needs: [check-changes, check-metadata, validate-and-build]
     if: always()
     steps:
       - name: Check Workflow Status
@@ -326,20 +244,9 @@ jobs:
             exit 1
           fi
 
-          # skipped means neither the android nor the desktop filter matched
+          # skipped means no android, desktop or web filter matched; the web jobs report through Build
           if [[ "${{ needs.validate-and-build.result }}" == "failure" || "${{ needs.validate-and-build.result }}" == "cancelled" ]]; then
             echo "::error::Build failed"
-            exit 1
-          fi
-          
-          # skipped means the web filter did not match
-          if [[ "${{ needs.web-check.result }}" == "failure" || "${{ needs.web-check.result }}" == "cancelled" ]]; then
-            echo "::error::Web build failed"
-            exit 1
-          fi
-
-          if [[ "${{ needs.web-tests.result }}" == "failure" || "${{ needs.web-tests.result }}" == "cancelled" ]]; then
-            echo "::error::Tests (wasmJs) failed"
             exit 1
           fi
 
