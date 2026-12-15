@@ -200,7 +200,7 @@
       "description": "Compose Multiplatform in settings.compose.version, which versions every $compose.* library; it shares the compose-multiplatform group with the catalog's Compose entries.",
       "managerFilePatterns": [
         "/(^|/)[^/]*\\.module-template\\.yaml$/",
-        "/(^|/)desktopApp/module\\.yaml$/"
+        "/(^|/)(desktopApp|webApp)/module\\.yaml$/"
       ],
       "matchStrings": [
         "compose:\\s*\\n\\s*(?:enabled:\\s*\\S+\\s*\\n\\s*)?version:\\s*(?<currentValue>\\d+\\.\\d+\\.\\d+)"
