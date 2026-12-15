@@ -20,7 +20,6 @@
     <string name="about">Um smáforrit</string>
     <string name="accept">Samþykkja</string>
     <!-- ACTION -->
-    <string name="action_delete_message">Eyða skilaboðum</string>
     <!-- ADD -->
     <string name="add">Bæta við</string>
     <string name="add_network_device">Bæta við</string>
@@ -108,10 +107,8 @@
     <!-- MAP -->
     <string name="map_cache_manager">Sýsla með skyndiminni</string>
     <string name="map_cache_size">Núverandi stærð skyndiminnis</string>
-    <string name="map_cache_tiles">%1$d reitar</string>
     <string name="map_clear_tiles">Hreinsa burt niðurhalaða reiti</string>
     <string name="map_download_complete">Niðurhali lokið!</string>
-    <string name="map_download_errors">Niðurhali lauk með %1$d villum</string>
     <string name="map_download_region">Niðurhala svæði</string>
     <string name="map_offline_manager">Sýsla með utankerfis kort</string>
     <string name="map_purge_fail">Hreinsun SQL skyndiminnis mistókts, sjá upplýsingar í logcat</string>
@@ -228,7 +225,6 @@
     <!-- WEBSOCKET -->
     <!-- WIDGET -->
     <!-- WIFI -->
-    <string name="wifi_provision_success_ip_address">IP Tala</string>
     <!-- WIND -->
     <!-- WRITE -->
     <!-- XR -->

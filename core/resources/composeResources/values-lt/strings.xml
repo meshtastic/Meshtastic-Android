@@ -22,7 +22,6 @@
     <string name="about">Apie</string>
     <string name="accept">Priimti</string>
     <!-- ACTION -->
-    <string name="action_delete_message">Ištrinti pranešimą</string>
     <!-- ADD -->
     <string name="add">Pridėti</string>
     <string name="add_network_device">Pridėti</string>
@@ -140,10 +139,8 @@
     <!-- MAP -->
     <string name="map_cache_manager">Talpyklos valdymas</string>
     <string name="map_cache_size">Dabartinis talpyklos dydis</string>
-    <string name="map_cache_tiles">%1$d plytelės</string>
     <string name="map_clear_tiles">Ištrinti atsisiųstas plyteles</string>
     <string name="map_download_complete">Atsiuntimas baigtas!</string>
-    <string name="map_download_errors">Atsiuntimas baigtas su %1$d klaidomis</string>
     <string name="map_download_region">Atsisiųsti regioną</string>
     <string name="map_offline_manager">Neprisijungusio režimo valdymas</string>
     <string name="map_purge_fail">SQL talpyklos išvalymas nepavyko, detales žiūrėkite logcat</string>
@@ -316,7 +313,6 @@
     <!-- WIDGET -->
     <string name="widget_packets_bad">Silpnas</string>
     <!-- WIFI -->
-    <string name="wifi_provision_success_ip_address">IP adresas</string>
     <!-- WIND -->
     <!-- WRITE -->
     <!-- XR -->

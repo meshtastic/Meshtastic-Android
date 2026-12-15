@@ -1,1 +1,0 @@
-../../../../../../../docs/ht/user/translate.md

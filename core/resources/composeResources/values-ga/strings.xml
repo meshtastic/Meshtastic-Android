@@ -22,7 +22,6 @@
     <string name="about">Maidir le</string>
     <string name="accept">Glac</string>
     <!-- ACTION -->
-    <string name="action_delete_message">Ar mhaith leat teachtaireacht a scriosadh</string>
     <!-- ADD -->
     <string name="add">Cuir leis</string>
     <string name="add_network_device">Cuir leis</string>
@@ -141,10 +140,8 @@
     <!-- MAP -->
     <string name="map_cache_manager">Bainisteoir Cásla</string>
     <string name="map_cache_size">Méid na Cásla Reatha</string>
-    <string name="map_cache_tiles">%1$d tíleanna</string>
     <string name="map_clear_tiles">Glan na Tíleanna Íoslódáilte</string>
     <string name="map_download_complete">Íoslódáil críochnaithe!</string>
-    <string name="map_download_errors">Íoslódáil críochnaithe le %1$d earráidí</string>
     <string name="map_download_region">Íoslódáil réigiún</string>
     <string name="map_offline_manager">Bainisteoir as líne</string>
     <string name="map_purge_fail">Teip ar ghlanadh Cásla SQL, féach logcat le haghaidh sonraí</string>
@@ -309,7 +306,6 @@
     <!-- WIDGET -->
     <string name="widget_packets_bad">Go dona</string>
     <!-- WIFI -->
-    <string name="wifi_provision_success_ip_address">Seoladh IP</string>
     <!-- WIND -->
     <!-- WRITE -->
     <!-- XR -->

@@ -116,6 +116,7 @@
     <string name="schema_device_disable_triple_click_description">Отключает горячую клавишу тройного нажатия пользовательской кнопки.</string>
     <string name="schema_device_double_tap_as_button_press">Двойное нажатие как кнопка</string>
     <string name="schema_device_double_tap_as_button_press_description">Рассматривать двойное нажатие на поддерживаемых акселерометрах как нажатие пользовательской кнопки.</string>
+    <string name="schema_device_led_heartbeat_disabled">Отключить пульс светодиода</string>
     <string name="schema_device_node_info_broadcast_secs">Интервал вещания передачи информации об узле</string>
     <string name="schema_device_rebroadcast_mode">Режим ретрансляции</string>
     <string name="schema_device_rebroadcastmode_all">Всё</string>

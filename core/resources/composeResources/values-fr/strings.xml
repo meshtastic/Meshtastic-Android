@@ -104,7 +104,6 @@
     <string name="apps">Applications</string>
     <!-- AQI -->
     <string name="aqi_good">Bon</string>
-    <string name="aqi_very_unhealthy"></string>
     <string name="are_you_sure">Êtes-vous sûr ?</string>
     <string name="are_you_sure_change_default">Êtes-vous sûr de vouloir passer au canal par défaut ?</string>
     <string name="audio">Audio</string>
@@ -321,7 +320,7 @@
     <string name="deep_link_disconnect_title">Se déconnecter de votre appareil ?</string>
     <string name="default_">Défaut</string>
     <!-- DELETE -->
-    <string name="delete">Supprimer</string>
+    <string name="delete">Effacer</string>
     <string name="delete_custom_tile_source">Supprimer le réseau de tuile personnalisée</string>
     <string name="delete_for_everyone">Supprimer pour tout le monde</string>
     <string name="delete_for_me">Supprimer pour moi</string>
@@ -460,6 +459,7 @@
     <string name="doc_title_nodes">Nœuds</string>
     <string name="doc_title_onboarding">Commencer</string>
     <string name="doc_title_tak">Intégration TAK</string>
+    <string name="doc_title_translate">Traduire l'application</string>
     <string name="documentation">Documentation</string>
     <string name="done">Terminé</string>
     <string name="dont_show_again_for_device">Ne plus afficher pour cet appareil</string>
@@ -778,7 +778,6 @@
     <string name="map_cache_tiles">%1$d tuiles</string>
     <string name="map_clear_tiles">Effacer les vignettes inutiles</string>
     <string name="map_download_complete">Téléchargement terminé !</string>
-    <string name="map_download_errors">Téléchargement terminé avec %1$d erreurs</string>
     <string name="map_download_region">Télécharger la région</string>
     <string name="map_download_status_complete">Complété</string>
     <string name="map_filter">Filtre de carte\n</string>
@@ -948,7 +947,6 @@
     <string name="nodes_empty_disconnected_title">Aucun appareil connecté</string>
     <string name="nodes_empty_searching_hint">Les nœuds à proximité apparaîtront ici quand ils seront découverts.</string>
     <string name="nodes_empty_searching_title">Recherche de nœuds en cours</string>
-    <string name="nodes_queued_for_deletion">%1$d nœuds en attente de suppression :</string>
     <string name="nodes_unheard_remove">Supprimer</string>
     <string name="none">Aucun (désactivé)</string>
     <string name="none_quality">Aucun</string>
@@ -1245,6 +1243,7 @@
     <string name="tak_server_enabled">Activer le serveur TAK local</string>
     <string name="tak_server_regenerate_certs_confirm">Régénérer</string>
     <string name="tak_server_section">Serveur</string>
+    <string name="tak_server_status">Statut</string>
     <string name="tak_server_status_off">Éteint</string>
     <string name="telemetry">Télémétrie</string>
     <string name="telemetry_config">Configuration de la Télémétrie</string>

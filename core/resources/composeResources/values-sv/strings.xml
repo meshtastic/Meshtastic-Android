@@ -34,7 +34,6 @@
     <string name="acknowledgements">Bekräftelser</string>
     <!-- ACTION -->
     <string name="action_copy_message">Kopiera meddelande</string>
-    <string name="action_delete_message">Ta bort meddelande</string>
     <string name="action_react_with_emoji">Reagera med emoji</string>
     <string name="action_select_device">Välj enhet</string>
     <string name="action_select_message">Välj meddelanden</string>
@@ -71,7 +70,6 @@
     <string name="ambient_lighting_config">Inställningar för omgivande belysning</string>
     <string name="analytics_notice">Mätdata samlas in för att hjälpa oss att förbättra Android-appen (tack), vi kommer att få anonymiserad information om användarnas beteende. Detta inkluderar kraschrapporter, skärmar som används i appen etc.</string>
     <string name="analytics_okay">Tillåt analys och kraschrapportering.</string>
-    <string name="analytics_platforms">Analysplattformar:</string>
     <string name="any">Valfri</string>
     <!-- APP -->
     <string name="app_functions_get_node_list">Hämta nod-lista</string>
@@ -124,11 +122,6 @@
     <string name="channel_1">Kanal 1</string>
     <string name="channel_2">Kanal 2</string>
     <string name="channel_3">Kanal 3</string>
-    <string name="channel_4">Kanal 4</string>
-    <string name="channel_5">Kanal 5</string>
-    <string name="channel_6">Kanal 6</string>
-    <string name="channel_7">Kanal 7</string>
-    <string name="channel_8">Kanal 8</string>
     <string name="channel_features">Kanalfunktioner</string>
     <string name="channel_invalid">Denna kanal-URL är ogiltig och kan inte användas</string>
     <string name="channel_name">Kanalnamn</string>
@@ -517,7 +510,6 @@
     <!-- KEY -->
     <!-- LABEL -->
     <string name="label_print_print">Skriv ut</string>
-    <string name="last_heard_filter_label">Filtrera på senaste kontakt: %1$s</string>
     <string name="last_position_update">Senaste positionsuppdatering</string>
     <string name="latest_alpha_firmware">Senaste alfa</string>
     <string name="latest_stable_firmware">Senaste stabila</string>
@@ -585,7 +577,6 @@
     <string name="lora_field_modem_preset">Modem-förinställningar</string>
     <string name="lora_value_none">Ingen</string>
     <string name="low_battery">Lågt batteri</string>
-    <string name="low_battery_message">Noden %1$s har ett lågt batteri (%2$d%)</string>
     <string name="low_battery_title">Lågt batteri: %1$s</string>
     <string name="low_entropy_key_title">Upptäckte svag krypteringsnyckel</string>
     <string name="lux">Lux</string>
@@ -599,7 +590,6 @@
     <string name="map_cache_tiles">%1$d kartdelar</string>
     <string name="map_clear_tiles">Rensa hämtade kartdelar</string>
     <string name="map_download_complete">Nedladdningen slutförd!</string>
-    <string name="map_download_errors">Nedladdning slutförd med %1$d fel</string>
     <string name="map_download_region">Ladda ner region</string>
     <string name="map_download_status_complete">Komplett</string>
     <string name="map_filter">Kartfilter\n</string>
@@ -693,8 +683,6 @@
     <string name="mute_remove">Aktivera aviseringar i '%1$s'?</string>
     <string name="mute_selected">Tysta markerade</string>
     <string name="mute_status_always">Alltid tystad</string>
-    <string name="mute_status_muted_for_days">Tystad i %1$d dagar och %2$s timmar</string>
-    <string name="mute_status_muted_for_hours">Tystad i %1$s timmar</string>
     <string name="mute_status_unmuted">Inte tystad</string>
     <string name="name">Namn</string>
     <string name="name_cannot_be_empty">Namn kan inte vara tomt.</string>
@@ -1165,7 +1153,6 @@
     <string name="unmute">Ljud på</string>
     <string name="unrecognized">Okänd</string>
     <string name="unset">Odefinierad - 0</string>
-    <string name="updated">Uppdaterad</string>
     <string name="uplink_feature_description">Meddelanden från mesh-nätet kommer att skickas till internet via vilken nod som helst som är konfigurerad som gateway.</string>
     <string name="uptime">Upptid</string>
     <!-- URL -->

@@ -261,7 +261,6 @@
     <string name="schema_serial_echo">Echo е активирано</string>
     <string name="schema_serial_enabled">Серийната връзка е активирана</string>
     <string name="schema_serial_mode">Режим</string>
-    <string name="schema_serial_rxd"></string>
     <string name="schema_serial_serial_baud_baud_110">110 Baud</string>
     <string name="schema_serial_serial_baud_baud_115200">115200 Baud</string>
     <string name="schema_serial_serial_baud_baud_1200">1200 Baud</string>

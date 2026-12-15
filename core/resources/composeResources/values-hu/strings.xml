@@ -23,7 +23,6 @@
     <string name="accept">Elfogadni</string>
     <string name="acknowledgements">Visszaigazolások (ACK-ek)</string>
     <!-- ACTION -->
-    <string name="action_delete_message">Töröljem az üzenetet</string>
     <string name="actions">Műveletek</string>
     <string name="adc_multiplier_override">ADC szorzó felülbírálása</string>
     <!-- ADD -->
@@ -51,7 +50,6 @@
     <string name="ambient_lighting_config">Környezeti világítás beállításai</string>
     <string name="analytics_notice">Analitikai adatokat gyűjtünk az Android alkalmazás fejlesztésének segítésére (köszönjük). Anonimizált információkat kapunk a felhasználói viselkedésről, beleértve a hibajelentéseket, a használt képernyőket stb.</string>
     <string name="analytics_okay">Analitika és hibajelentések engedélyezése.</string>
-    <string name="analytics_platforms">Analitikai platformok:</string>
     <string name="any">Bármely</string>
     <!-- APP -->
     <string name="app_notifications">Alkalmazás-értesítések</string>
@@ -88,11 +86,6 @@
     <string name="channel_1">1. csatorna</string>
     <string name="channel_2">2. csatorna</string>
     <string name="channel_3">3. csatorna</string>
-    <string name="channel_4">4. csatorna</string>
-    <string name="channel_5">5. csatorna</string>
-    <string name="channel_6">6. csatorna</string>
-    <string name="channel_7">7. csatorna</string>
-    <string name="channel_8">8. csatorna</string>
     <string name="channel_features">Csatorna funkciók</string>
     <string name="channel_invalid">Ez a csatorna URL érvénytelen, ezért nem használható.</string>
     <string name="channel_name">Csatorna neve</string>
@@ -216,6 +209,7 @@
     <string name="distance_measurements_description">Megjeleníti a távolságot a telefonod és más, pozícióval rendelkező Meshtastic csomópontok között.</string>
     <!-- DOC -->
     <string name="doc_clear_search">Keresés törlése</string>
+    <string name="doc_title_debug_logs">Hibakeresési napló API engedélyezve</string>
     <string name="doc_title_mqtt">MQTT</string>
     <string name="doc_title_nodes">Csomópontok</string>
     <string name="downlink_feature_description">A nyilvános internetes átjáróból érkező üzenetek továbbításra kerülnek a helyi mesh hálózatra. A zéró-ugrási szabály miatt az alapértelmezett MQTT szerver forgalma nem terjed tovább ennél az eszköznél.</string>
@@ -246,7 +240,6 @@
     <string name="external_notification_config">Külső értesítés beállításai</string>
     <string name="factory_reset">Gyári beállítások visszaállítása</string>
     <string name="fair">Megfelelő</string>
-    <string name="fallback_node_name">Meshtastic %1$s</string>
     <string name="favorite">Kedvenc</string>
     <string name="favorite_add">Hozzáadod „%1$s”-t kedvenc csomópontként?</string>
     <string name="favorite_remove">Eltávolítod „%1$s”-t a kedvencek közül?</string>
@@ -353,7 +346,6 @@
     <string name="lora_field_modem_preset">Modem-előbeállítás</string>
     <string name="lora_value_none">Semmi</string>
     <string name="low_battery">Alacsony töltöttség</string>
-    <string name="low_battery_message">A %1$s csomópont akkumulátora alacsony (%2$d%)</string>
     <string name="low_battery_title">Alacsony töltöttség: %1$s</string>
     <string name="lux">Lux</string>
     <string name="manage_custom_tile_sources">Egyéni csempeforrások kezelése</string>
@@ -363,10 +355,8 @@
     <string name="map">Mesh-térkép</string>
     <string name="map_cache_manager">Gyorsítótár kezelő</string>
     <string name="map_cache_size">Gyorsítótár mérete jelenleg</string>
-    <string name="map_cache_tiles">%1$d csempe</string>
     <string name="map_clear_tiles">Letöltött csempék törlése</string>
     <string name="map_download_complete">A letöltés befejeződött!</string>
-    <string name="map_download_errors">A letöltés %1$d hibával fejeződött be</string>
     <string name="map_download_region">Letöltési régió</string>
     <string name="map_filter">Térkép szűrő\n</string>
     <string name="map_filter_all_roles">Összes</string>
@@ -437,8 +427,6 @@
     <string name="mute_always">Mindig</string>
     <string name="mute_notifications">Értesítések némítása</string>
     <string name="mute_status_always">Mindig némítva</string>
-    <string name="mute_status_muted_for_days">Némítva ennyi ideig: %1$d nap, %2$s óra</string>
-    <string name="mute_status_muted_for_hours">Némítva: %1$s óra</string>
     <string name="mute_status_unmuted">Nincs némítva</string>
     <string name="name">Név</string>
     <string name="name_cannot_be_empty">A név nem lehet üres.</string>
@@ -483,7 +471,6 @@
     <!-- NODES -->
     <string name="nodes">Csomópontok</string>
     <string name="nodes_at_this_location">Csomópontok ezen a helyen</string>
-    <string name="nodes_queued_for_deletion">%1$d csomópont vár törlésre:</string>
     <string name="nodes_unheard_remove">Törlés</string>
     <string name="none">Egyik sem (letiltás)</string>
     <string name="none_quality">Semmi</string>
@@ -782,7 +769,6 @@
     <string name="widget_packets_bad">Rossz</string>
     <string name="widget_telemetry_title">Telemetria</string>
     <!-- WIFI -->
-    <string name="wifi_provision_success_ip_address">IP cím</string>
     <string name="wifi_provision_success_username">Felhasználónév</string>
     <!-- WIND -->
     <string name="wind">Szél</string>

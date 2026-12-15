@@ -20,7 +20,6 @@
     <string name="about">אודות</string>
     <string name="accept">אישור</string>
     <!-- ACTION -->
-    <string name="action_delete_message">מחק הודעה</string>
     <!-- ADD -->
     <string name="add">הוסף</string>
     <string name="add_network_device">הוסף</string>
@@ -116,10 +115,8 @@
     <!-- MAP -->
     <string name="map_cache_manager">ניהול מטמון</string>
     <string name="map_cache_size">גודל מטמון נוכחי</string>
-    <string name="map_cache_tiles">%1$d אזורי מפה</string>
     <string name="map_clear_tiles">מחק אזורי מפה שהורדו</string>
     <string name="map_download_complete">ההורדה הושלמה!</string>
-    <string name="map_download_errors">ההורדה הושלמה עם %1$d שגיאות</string>
     <string name="map_download_region">הורד מפה אזורי</string>
     <string name="map_offline_manager">ניהול מפות שמורות</string>
     <string name="map_purge_fail">נכשל איפוס מטמון SQL, ראה logcat לפרטים</string>

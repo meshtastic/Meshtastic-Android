@@ -15,12 +15,12 @@ aliases:
 
 ## Что переводится
 
-| Ресурс                            | Исходное местоположение                                                    | Заметки                                                                          |
-| --------------------------------- | -------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| Строки интерфейса                 | `core/resources/src/commonMain/composeResources/values/strings.xml`        | Кнопки, ярлыки, сообщения и весь видимый пользователю текст                      |
-| Название настройки                | `core/resources/src/commonMain/composeResources/values/schema_strings.xml` | Настройка имени и описания ноды, сгенерированные на основе протобуфов Meshtastic |
-| Страницы руководства пользователя | `docs/en/user/*.md`                                                        | Встроенная документация, отображаемая в разделе «Справка и документация»         |
-| Метаданные Fastlane               | `fastlane/metadata/android/en-US/`                                         | Название, описание и журналы изменений в Google Play                             |
+| Ресурс                            | Исходное местоположение                                     | Заметки                                                                          |
+| --------------------------------- | ----------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| Строки интерфейса                 | `core/resources/composeResources/values/strings.xml`        | Кнопки, ярлыки, сообщения и весь видимый пользователю текст                      |
+| Название настройки                | `core/resources/composeResources/values/schema_strings.xml` | Настройка имени и описания ноды, сгенерированные на основе протобуфов Meshtastic |
+| Страницы руководства пользователя | `docs/en/user/*.md`                                         | Встроенная документация, отображаемая в разделе «Справка и документация»         |
+| Метаданные Fastlane               | `fastlane/metadata/android/en-US/`                          | Название, описание и журналы изменений в Google Play                             |
 
 > ℹ️ **Примечание:** Страницы Руководства разработчика только на английском. Документация, ориентированная на код и для участников, не переводится.
 
@@ -46,7 +46,7 @@ aliases:
 Приложение для Android использует **Compose Multiplatform resources** для всех строк, видимых пользователю:
 
 ```text
-core/resources/src/commonMain/composeResources/
+core/resources/composeResources/
 ├── values/              ← English (default)
 │   └── strings.xml
 ├── values-de/           ← German
@@ -71,7 +71,7 @@ docs/
 └── ...
 ```
 
-В строках приложения и на страницах документации используются одни и те же названия локалей, поэтому в `values-de` и `docs/de` указан один и тот же язык. Большинство из них являются простыми языками, которые охватывают все регионы этого языка. A few name a region or script where the language needs it: `pt-rBR` (Portuguese, Brazil), `zh-rTW` (Chinese, Traditional, where plain `zh` is Simplified), and `b+sr+Latn` for Serbian in Latin script, where plain `sr` is Cyrillic. Норвежский букмол — это `nb`.
+В строках приложения и на страницах документации используются одни и те же названия локалей, поэтому в `values-de` и `docs/de` указан один и тот же язык. Большинство из них являются простыми языками, которые охватывают все регионы этого языка. A few name a region or script where the language needs it: `pt-rBR` (Portuguese, Brazil), `zh-rTW` (Chinese, Traditional, where plain `zh` is Simplified), and `b+sr+Latn` for Serbian in Latin script, where plain `sr` is Cyrillic. Serbian Latin app strings are on hold for now; its doc pages are translated as usual. Норвежский букмол — это `nb`.
 
 Приложение следит за языком твоего телефона, если ты не выбрал **Язык** в настройках приложения.
 

@@ -69,11 +69,6 @@
     <string name="channel_1">채널 1</string>
     <string name="channel_2">채널 2</string>
     <string name="channel_3">채널 3</string>
-    <string name="channel_4">채널 4</string>
-    <string name="channel_5">채널 5</string>
-    <string name="channel_6">채널 6</string>
-    <string name="channel_7">채널 7</string>
-    <string name="channel_8">채널 8</string>
     <string name="channel_invalid">이 채널 URL은 유효하지 않으며 사용할 수 없습니다.</string>
     <string name="channel_name">채널명</string>
     <string name="channels">채널</string>
@@ -165,7 +160,6 @@
     <string name="external_notification_config">외부 알림 설정</string>
     <string name="factory_reset">공장초기화</string>
     <string name="fair">보통</string>
-    <string name="fallback_node_name">Meshtastic %1$s</string>
     <string name="favorite">즐겨찾기</string>
     <string name="favorite_add">'%1$s'를 즐겨찾기 하시겠습니까?</string>
     <string name="favorite_remove">'%1$s'를 즐겨찾기 취소하시겠습니까?</string>
@@ -243,17 +237,14 @@
     <string name="lora_field_frequency_offset">주파수 오프셋</string>
     <string name="lora_field_modem_preset">모뎀 프리셋</string>
     <string name="lora_value_none">없음</string>
-    <string name="low_battery_message">%1$s 노드의 배터리가 낮습니다. (%2$d%)</string>
     <string name="low_battery_title">배터리  부족: %1$s</string>
     <string name="lux">조도</string>
     <string name="manual_position_request">수동 위치 요청 필요함</string>
     <!-- MAP -->
     <string name="map_cache_manager">캐시 관리자</string>
     <string name="map_cache_size">현재 캐시 크기</string>
-    <string name="map_cache_tiles">%1$d 타일</string>
     <string name="map_clear_tiles">다운로드한 타일 지우기</string>
     <string name="map_download_complete">다운로드 완료!</string>
-    <string name="map_download_errors">%1$d 에러로 다운로드 완료되지 않았습니다.</string>
     <string name="map_download_region">다운로드 지역</string>
     <string name="map_filter">맵 필터\n</string>
     <string name="map_filter_all_roles">All</string>
@@ -422,6 +413,7 @@
     <string name="resend">재전송</string>
     <string name="reset">초기화</string>
     <string name="reset_to_defaults">기본값으로 재설정</string>
+    <string name="retry">재시도</string>
     <!-- RINGTONE -->
     <string name="ringtone">벨소리</string>
     <!-- ROLE -->

@@ -164,11 +164,6 @@
     <string name="channel_1">频道 1</string>
     <string name="channel_2">频道 2</string>
     <string name="channel_3">频道 3</string>
-    <string name="channel_4">频道 4</string>
-    <string name="channel_5">频道 5</string>
-    <string name="channel_6">频道 6</string>
-    <string name="channel_7">频道 7</string>
-    <string name="channel_8">频道 8</string>
     <string name="channel_features">频道特征</string>
     <string name="channel_invalid">此频道 URL 无效，无法使用</string>
     <string name="channel_name">频道名称</string>
@@ -236,7 +231,7 @@
     <string name="config_device_use_phone_tz">使用手机的地方时区</string>
     <string name="config_lora_modem_preset_licensed_summary">该地区的预设参数仅供持证 (业余无线电) 仅限操作员使用.请启用持证业余无线电模式 (Ham) 在用户配置中进行选择。</string>
     <string name="config_lora_modem_preset_summary">可用的调制解调器预置，默认为 “Long Fast”。</string>
-    <string name="config_lora_region_summary">使用电台的地区。</string>
+    <string name="config_lora_region_summary">无线电配置许可区域</string>
     <string name="config_network_udp_enabled_summary">在本地网络上启用通过 UDP广播数据包。</string>
     <string name="config_saved_restarting">该节点正在重启，将在短时间内无法连接。</string>
     <string name="config_security_private_key">用来创建远程设备共享密钥</string>
@@ -348,10 +343,8 @@
     <string name="device_links_i_want_one">我想要一个</string>
     <string name="device_links_open_in_browser">在浏览器中打开</string>
     <string name="device_metrics_label_value">%1$s: %2$s</string>
-    <string name="device_metrics_log">设备指标</string>
+    <string name="device_metrics_log">设备数据</string>
     <string name="device_metrics_numeric_value">%1$s</string>
-    <string name="device_metrics_percent_value">%1$s: %2$s%%</string>
-    <string name="device_metrics_voltage_value">%1$s: %2$s V</string>
     <string name="device_sleeping">设备休眠中</string>
     <string name="device_storage_ui_title">设备存储&amp; UI (Read-Only)</string>
     <string name="device_theme_language">主题: %1$s, 语言: %2$s</string>
@@ -534,7 +527,6 @@
     <string name="external_notification_config">外部通知设置</string>
     <string name="factory_reset">恢复出厂设置</string>
     <string name="fair">一般</string>
-    <string name="fallback_node_name">Meshtastic %1$s</string>
     <string name="favorite">收藏</string>
     <string name="favorite_add">添加 '%1$s'到收藏？</string>
     <string name="favorite_remove">不再把'%1$s'添加到收藏？</string>
@@ -724,7 +716,7 @@
     <string name="key_verification_title">密钥验证</string>
     <!-- LABEL -->
     <string name="label_print_print">打印</string>
-    <string name="last_heard_filter_label">按最后听到时间筛选：%1$s</string>
+    <string name="last_heard_filter_label">按最后活跃时间筛选：%1$s</string>
     <string name="last_position_update">最后位置更新</string>
     <string name="latest_alpha_firmware">最新测试版</string>
     <string name="latest_stable_firmware">最新稳定版</string>
@@ -756,7 +748,6 @@
     <!-- LOCAL -->
     <string name="local_mbtiles_file">本地MBTiles 文件</string>
     <string name="local_stats_bad">错误 %1$d</string>
-    <string name="local_stats_battery">电量: %1$d%</string>
     <string name="local_stats_diagnostics_prefix">诊断： %1$s</string>
     <string name="local_stats_dropped">丢弃 %1$d</string>
     <string name="local_stats_heap">空闲</string>
@@ -822,7 +813,6 @@
     <string name="lora_field_modem_preset">调制解调器预设</string>
     <string name="lora_value_none">无</string>
     <string name="low_battery">电池电量低</string>
-    <string name="low_battery_message">节点 %1$s 电量低(%2$d%)</string>
     <string name="low_battery_title">电池电量低: %1$s</string>
     <string name="low_entropy_key_title">检测到弱加密密钥</string>
     <string name="lux">照度</string>
@@ -981,8 +971,6 @@
     <string name="mute_remove">是否静音通知 '%1$s？</string>
     <string name="mute_selected">已选择静音</string>
     <string name="mute_status_always">始终静音</string>
-    <string name="mute_status_muted_for_days">%1$d 天静音， %2$s 小时</string>
-    <string name="mute_status_muted_for_hours">%1$s 小时静音</string>
     <string name="mute_status_unmuted">非静音</string>
     <string name="name">名称</string>
     <string name="name_cannot_be_empty">名称不能为空。</string>
@@ -1017,13 +1005,13 @@
     <string name="node_count_shown">%1$d 显示</string>
     <string name="node_count_template">(%1$d 在线 / %2$d 显示 / %3$d 总计)</string>
     <string name="node_count_total">%1$d 总计</string>
-    <string name="node_filter_exclude_infrastructure">排除公共节点</string>
+    <string name="node_filter_exclude_infrastructure">排除中继节点</string>
     <string name="node_filter_exclude_mqtt">排除MQTT</string>
     <string name="node_filter_ignored">您正在查看被忽略的节点，\n点击返回到节点列表。</string>
     <string name="node_filter_include_unknown">包括未知内容</string>
     <string name="node_filter_only_direct">仅显示直连节点</string>
     <string name="node_filter_only_online">隐藏离线节点</string>
-    <string name="node_filter_placeholder">筛选器csvfganw</string>
+    <string name="node_filter_placeholder">搜索节点</string>
     <string name="node_filter_show_ignored">仅显示忽略的节点</string>
     <string name="node_filter_title">筛选条件</string>
     <string name="node_id">节点ID</string>
@@ -1057,7 +1045,7 @@
     <string name="node_sort_hops_away">跃点数</string>
     <string name="node_sort_last_heard">上次连接时间</string>
     <string name="node_sort_title">排序规则</string>
-    <string name="node_sort_via_favorite">通过收藏夹</string>
+    <string name="node_sort_via_favorite">收藏夹</string>
     <string name="node_sort_via_mqtt">通过 MQTT</string>
     <string name="nodedb_reset">重置节点数据库</string>
     <!-- NODES -->
@@ -1095,7 +1083,7 @@
     <string name="one_month">1M</string>
     <string name="one_week">1 周</string>
     <string name="one_wire_temperature">1-Wire 温度传感器</string>
-    <string name="only_favorites">仅收藏的</string>
+    <string name="only_favorites">只看收藏</string>
     <!-- OPEN -->
     <string name="open_bluetooth_settings">打开蓝牙设置</string>
     <string name="open_compass">打开指南针...</string>
@@ -1122,7 +1110,7 @@
     <string name="pax">PAX</string>
     <string name="pax_ble_format">B:%1$d</string>
     <string name="pax_ble_marker">蓝牙: %1$s</string>
-    <string name="pax_metrics_log">PAX 计量日志</string>
+    <string name="pax_metrics_log">PAX 计量</string>
     <string name="pax_total_format">人员: %1$d</string>
     <string name="pax_total_marker">人员: %1$s</string>
     <string name="pax_wifi_format">W:%1$d</string>
@@ -1188,13 +1176,13 @@
     <string name="public_key_changed">公钥已更改</string>
     <string name="qr_code">QR 码</string>
     <!-- QUICK -->
-    <string name="quick_chat">快速聊天选项</string>
+    <string name="quick_chat">预设消息</string>
     <string name="quick_chat_append">附加到消息中</string>
     <string name="quick_chat_edit">编辑快速聊天</string>
-    <string name="quick_chat_hide">隐藏快速聊天菜单</string>
+    <string name="quick_chat_hide">隐藏预设消息</string>
     <string name="quick_chat_instant">立即发送</string>
     <string name="quick_chat_new">新的快速聊天</string>
-    <string name="quick_chat_show">显示快速聊天菜单</string>
+    <string name="quick_chat_show">显示预设消息</string>
     <string name="radiation">辐射</string>
     <!-- RADIO -->
     <string name="radio_configuration">设备配置</string>
@@ -1242,15 +1230,15 @@
     <string name="report">报告</string>
     <!-- REQUEST -->
     <string name="request">请求</string>
-    <string name="request_air_quality_metrics">空气质量日志</string>
-    <string name="request_device_metrics">设备指标</string>
+    <string name="request_air_quality_metrics">空气质量</string>
+    <string name="request_device_metrics">设备数据</string>
     <string name="request_environment_metrics">传感器指标</string>
     <string name="request_host_metrics">主机测量</string>
     <string name="request_local_stats">本地统计数据</string>
     <string name="request_metadata">元数据</string>
     <string name="request_pax_metrics">Pax 计量</string>
     <string name="request_position">请求位置</string>
-    <string name="request_power_metrics">电源计量日志</string>
+    <string name="request_power_metrics">电源计量</string>
     <string name="request_telemetry">请求远程操作</string>
     <string name="requesting_from">正在从 %2$s 请求 %1$s</string>
     <string name="resend">重新发送</string>
@@ -1455,7 +1443,7 @@
     <string name="traceroute_endpoint_missing">无法显示路由跟踪地图，因为起始节点或目标节点没有位置信息</string>
     <string name="traceroute_forward_hops">转发跳数</string>
     <plurals name="traceroute_hops">
-        <item quantity="other">%d 越点数</item>
+        <item quantity="other">%1$d 越点数</item>
     </plurals>
     <string name="traceroute_log">追踪器</string>
     <string name="traceroute_map_no_data">此轨迹追踪器还没有任何可映射的节点。</string>
@@ -1508,7 +1496,7 @@
     <string name="two_days">48 小时</string>
     <string name="two_weeks">2 周</string>
     <string name="type">类型</string>
-    <string name="type_a_message">输入一条消息</string>
+    <string name="type_a_message">打一个招呼吧</string>
     <string name="udp_enabled">UDP 广播</string>
     <string name="unit_dbm">dBm</string>
     <string name="unit_meters">m</string>
@@ -1579,7 +1567,6 @@
     <string name="wifi_provision_no_networks">未发现网络</string>
     <string name="wifi_provision_scanning_ble">正在搜索设备…</string>
     <string name="wifi_provision_scanning_wifi">正在扫描…</string>
-    <string name="wifi_provision_signal_strength">%1$d%</string>
     <string name="wifi_provision_ssid_placeholder">输入或选择一个网络</string>
     <string name="wifi_provision_success_description">您的 mPWRD-OS 设备已经加入 Wi-Fi 网络。</string>
     <string name="wifi_provision_success_device_connected">设备已连接</string>

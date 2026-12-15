@@ -22,7 +22,6 @@
     <string name="about">Om</string>
     <string name="accept">Godta</string>
     <!-- ACTION -->
-    <string name="action_delete_message">Slett meldingen</string>
     <!-- ADD -->
     <string name="add">Legg til</string>
     <string name="add_network_device">Legg til</string>
@@ -141,10 +140,8 @@
     <!-- MAP -->
     <string name="map_cache_manager">Mellomlagerbehandler</string>
     <string name="map_cache_size">Nåværende størrelse for mellomlager</string>
-    <string name="map_cache_tiles">%1$d fliser</string>
     <string name="map_clear_tiles">Tøm nedlastede fliser</string>
     <string name="map_download_complete">Nedlastingen er fullført!</string>
-    <string name="map_download_errors">Nedlasting fullført med %1$d feil</string>
     <string name="map_download_region">Nedlastings Region</string>
     <string name="map_offline_manager">Offlinemodus</string>
     <string name="map_purge_fail">Tømming av SQL-mellomlager feilet, se logcat for detaljer</string>
@@ -315,7 +312,6 @@
     <!-- WIDGET -->
     <string name="widget_packets_bad">Dårlig</string>
     <!-- WIFI -->
-    <string name="wifi_provision_success_ip_address">IP-adresse</string>
     <!-- WIND -->
     <!-- WRITE -->
     <!-- XR -->

@@ -45,11 +45,6 @@
     <string name="channel_1">Канал 1</string>
     <string name="channel_2">Канал 2</string>
     <string name="channel_3">Канал 3</string>
-    <string name="channel_4">Канал 4</string>
-    <string name="channel_5">Канал 5</string>
-    <string name="channel_6">Канал 6</string>
-    <string name="channel_7">Канал 7</string>
-    <string name="channel_8">Канал 8</string>
     <string name="channel_name">Назва канала</string>
     <string name="channels">Каналы</string>
     <!-- CHIRPY -->
@@ -86,7 +81,7 @@
     <!-- DESKTOP -->
     <string name="desktop_notification_title">Meshtastic</string>
     <!-- DEVICE -->
-    <string name="device">Прылада</string>
+    <string name="device">Устройство</string>
     <string name="device_gps">GPS на прыладзе</string>
     <string name="device_sleeping">Прылада спіць</string>
     <string name="direct_message">Прыватнае паведамленне</string>
@@ -110,7 +105,6 @@
     <string name="error">Памылка</string>
     <string name="ethernet_ip">Ethernet IP:</string>
     <!-- EXPORT -->
-    <string name="fallback_node_name">Meshtastic %1$s</string>
     <!-- FILTER -->
     <string name="filter_icon">Фільтраваць</string>
     <!-- FIRMWARE -->
@@ -281,7 +275,6 @@
     <!-- SERIAL -->
     <string name="serial">Паслядоўны</string>
     <string name="set_your_region">Выберыце ваш рэгіён</string>
-    <string name="settings">налады</string>
     <!-- SHARE -->
     <string name="share">Падзяліцца</string>
     <!-- SHOW -->
@@ -322,7 +315,6 @@
     <!-- WIDGET -->
     <string name="widget_telemetry_title">Тэлеметрыя</string>
     <!-- WIFI -->
-    <string name="wifi_provision_success_ip_address">IP-адрас</string>
     <string name="wifi_provision_success_username">Імя карыстальніка</string>
     <!-- WIND -->
     <!-- WRITE -->

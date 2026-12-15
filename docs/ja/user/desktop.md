@@ -23,7 +23,7 @@ aliases:
 - `.deb` は、`fonts-noto-color-emoji` パッケージを推奨パッケージにしています。絵文字はシステムのフォントで描かれるため、Raspberry Pi OS のようなカラー絵文字のフォントがない最小構成のデスクトップでは、これをインストールしないと絵文字が四角で表示されます。 `.rpm` と `.AppImage` には、このような推奨はありません。
 - AppImage には独自の更新情報が含まれているため、AppImageUpdate など zsync ベースの更新ツールで、最新の正式リリースにその場で更新できます。
 - または、Flathub からインストールします：`flatpak install flathub org.meshtastic.MeshtasticDesktop`
-- または、`./gradlew :desktopApp:run` を使ってソースからビルドします
+- Or build from source using `./kotlin run -m desktopApp`
 
 ### macOS
 
@@ -128,13 +128,12 @@ aliases:
 ```shell
 git clone https://github.com/meshtastic/Meshtastic-Android.git
 cd Meshtastic-Android
-./gradlew :desktopApp:run
+./kotlin run -m desktopApp
 ```
 
 要件：
 
-- Gradle を実行するための JDK 25（Gradle が foojay で自動で用意できます）
-- Gradle のツールチェーンの検出で見つかる場所に、JetBrains Runtime（JBR）25 がインストールされていること。デスクトップアプリはこれを対象にコンパイルして同梱しますが、foojay では提供されていないため、Gradle はダウンロードできません
+- Nothing to install for the JDK: the `./kotlin` wrapper downloads the Kotlin Toolchain and provisions its own JDK
 - デスクトップのみのビルドに Android SDK は不要です
 
 ## 既知の制限

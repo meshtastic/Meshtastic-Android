@@ -41,6 +41,7 @@
     <string name="schema_detectionsensor_name">Přezdívka</string>
     <string name="schema_detectionsensor_send_bell">Poslat zvonek s výstražnou zprávou</string>
     <string name="schema_detectionsensor_triggertype_logic_high">Vysoká</string>
+    <string name="schema_detectionsensor_triggertype_logic_low">Nízký</string>
     <string name="schema_device_button_gpio">Tlačítko GPIO</string>
     <string name="schema_device_buzzer_gpio">Bzučák GPIO</string>
     <string name="schema_device_double_tap_as_button_press">Dvojité klepnutí jako stisk tlačítka</string>
