@@ -2,7 +2,7 @@
 title: Measurement & Formatting
 parent: Developer Guide
 nav_order: 9
-last_updated: 2026-10-21
+last_updated: 2026-12-15
 description: How MetricFormatter and NumberFormatter format measurements, and how the app resolves metric or imperial units from locale and user preference.
 aliases:
   - measurement

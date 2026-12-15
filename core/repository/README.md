@@ -2,9 +2,9 @@
 
 ## Overview
 
-The `:core:repository` module defines the **data and infrastructure contracts** for the Meshtastic KMP architecture. It is almost entirely interfaces — concrete implementations live in `:core:data`, `:core:service`, and platform modules. Consumers receive `:core:model` and the `org.meshtastic:protobufs` Maven artifact transitively because both are `api()`-exported.
+The `:core:repository` module defines the **data and infrastructure contracts** for the Meshtastic KMP architecture. It is almost entirely interfaces — concrete implementations live in `:core:data`, `:core:service`, and platform modules. Consumers receive `:core:model` and the `org.meshtastic:protobufs` Maven artifact transitively because both are `exported` in its `module.yaml`.
 
-**Targets:** Android · JVM · iOS (via `meshtastic.kmp.library` convention plugin)
+**Targets:** Android · JVM · iOS · wasmJs (`platforms` in `module.yaml`, which applies `kmp-library.module-template.yaml`)
 
 ## Key Responsibilities
 
@@ -20,8 +20,8 @@ The `:core:repository` module defines the **data and infrastructure contracts** 
 ## Source Structure
 
 ```text
-src/
-├── commonMain/kotlin/org/meshtastic/core/repository/
+core/repository/
+├── src/org/meshtastic/core/repository/
 │   ├── RadioLinks.kt                  ← interfaces: RadioLinks (address → SDK client), RadioLink, RadioSessionHost
 │   ├── ServiceRepository.kt           ← interface: service ↔ UI bridge (extends all providers)
 │   ├── ConnectionStateProvider.kt     ← interface: read-only connection state
@@ -60,7 +60,7 @@ src/
 │   ├── TracerouteHandler.kt / TracerouteSnapshotRepository.kt
 │   └── usecase/
 │       └── SendMessageUseCase.kt
-└── commonTest/kotlin/
+└── test/
 ```
 
 The module has no platform source sets. Platform implementations such as the Android `LocationRepositoryImpl` live in `:core:data` and the app hosts.

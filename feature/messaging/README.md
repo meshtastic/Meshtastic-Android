@@ -33,7 +33,7 @@ Uses `HomoglyphCharacterStringTransformer` (from `:core:common`) to optionally r
 
 ## Testing
 
-`./gradlew :feature:messaging:allTests`. There are no Android host tests (`commonTest` holds Compose UI tests), so this runs the suite on JVM.
+`./kotlin test -m messaging -p jvm`. The tests live in `test@nonAndroid` and `test@jvmIos` because many are Compose UI tests, so there are no Android host tests.
 
 
 ## Dependency Graph

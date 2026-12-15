@@ -4,12 +4,12 @@
 
 The `:feature:docs` module is an **in-app documentation browser** with Compose Multiplatform UI. It bundles the Meshtastic user guide and developer guide as Compose resources at build time, provides full-text keyword search, Crowdin-backed multilingual content, optional ML Kit runtime translation (Google Play flavor), and a "Chirpy" AI Q&A assistant (Gemini Nano on Google Play; keyword fallback on F-Droid and Desktop).
 
-**Targets:** Android · JVM (Desktop) · iOS (via `meshtastic.kmp.feature`) · wasmJs (via `meshtastic.kmp.web`, only with `-Pmeshtastic.web=true`)
+**Targets:** Android · JVM (Desktop) · iOS · wasmJs (`platforms` in `module.yaml`, which applies `kmp-feature.module-template.yaml`)
 
 ## Key Responsibilities
 
-- Bundle `docs/en/user/**/*.md` and `docs/en/developer/**/*.md` as Compose resources at build time
-- Sync Crowdin-translated locales into `composeResources/files/{locale}/docs/`, leaving out a page that is 90% or more English (`UNTRANSLATED_DOC_THRESHOLD`); the loader shows the English page for it
+- Bundle `docs/en/user/**/*.md` and `docs/en/developer/**/*.md` as Compose resources, through links committed under `composeResources/files/docs/`
+- Link Crowdin-translated locales into `composeResources/files/{locale}/docs/`, leaving out a page that is mostly English by the measure in `scripts/spike-sync-docs-resources.sh`; the loader shows the English page for it
 - Weighted keyword search across the full doc bundle (title, then keyword, alias and page-id matches)
 - Locale-aware content loading with Crowdin → ML Kit fallback chain
 - Adaptive list/detail layout (single pane on phones, split pane on tablets/desktop)
@@ -18,7 +18,7 @@ The `:feature:docs` module is an **in-app documentation browser** with Compose M
 ## Source Structure
 
 ```text
-src/commonMain/kotlin/org/meshtastic/feature/docs/
+src/org/meshtastic/feature/docs/
 ├── ai/
 │   ├── AIDocAssistant.kt            ← interface (Gemini Nano / keyword fallback)
 │   ├── ChirpySessionHolder.kt
@@ -107,11 +107,12 @@ data class ChirpyMessage(
 )
 ```
 
-## Gradle Tasks
+## The docs bundle
 
-`syncDocsToComposeResources` builds this module's commonMain compose-resources directory under
-`build/generated/docsComposeResources/` and registers it with `compose.resources { customDirectory(...) }`, so every
-Compose resource task depends on it and a normal build needs no manual invocation:
+The Toolchain reads Compose resources only from `feature/docs/composeResources`, so
+`scripts/spike-sync-docs-resources.sh` links each page and screenshot into it file by file and the links are
+committed; a plain `./kotlin build` needs no pre-step. Rerun the script after adding or removing a page or screenshot.
+`--check` reports a stale bundle, and `pull-request.yml` runs it on every pull request.
 
 | Source | Resource path |
 |---|---|
@@ -122,15 +123,7 @@ Compose resource task depends on it and a normal build needs no manual invocatio
 The `{locale}` directory keeps Crowdin's name, which already matches the `values-*` qualifiers (for example `pt-rBR`,
 `b+sr+Latn`).
 
-The root project's `meshtastic.docs` convention plugin (`DocsTasks.kt` in `build-logic`) adds three tasks for the published site. They don't feed the in-app bundle:
-
-| Task | Description |
-|---|---|
-| `generateDocsBundle` | Renders `docs/en/{user,developer}/*.md` and `docs/{locale}/user/*.md` to HTML under `build/generated/docs/common/`, with an `index.json` keyword index, `locales.json`, and a stylesheet. `-Pdocs.channel` and `-Pdocs.version` default to `beta`. |
-| `validateDocsBundle` | Runs `generateDocsBundle`, then fails if `index.json` is missing or not a JSON array, if a `resourcePath` it lists has no file, or if the bundle exceeds 20 MB (warning above 16 MB). |
-| `publishDocsSite` | Assembles the Jekyll source tree for one GitHub Pages channel into `build/_site/`. |
-
-`docs-deploy.yml` and `docs-release.yml` run all three. Before a docs pull request, run `./gradlew generateDocsBundle validateDocsBundle`.
+The published site does not use the in-app bundle: `scripts/docs/publish-site.sh` assembles the Jekyll source tree for one GitHub Pages channel under `build/_site/`, and `docs-deploy.yml` and `docs-release.yml` run it. No check limits the bundle's size. Before a docs pull request, run `node scripts/validate-doc-links.js docs/en` and `node scripts/check-doc-aliases.js .` (two of the `docs-quality.yml` checks) and `scripts/spike-sync-docs-resources.sh --check`.
 
 ## Navigation
 

@@ -26,8 +26,8 @@ SitePlannerParams -> Site + ElevationSource -> LocalCoverage.sweepGrid() -> Cove
                                                        +-- org.meshtastic:kp1812 (ITU-R P.1812)
 ```
 
-The model, the `ElevationSource` seam, and the GeoJSON export live in `commonMain`. The `jvmMain`
-source set holds the `java.awt` demo renderer `CoverageDemo`. `MapterhornElevation` reads tiles through
+The model, the `ElevationSource` seam, and the GeoJSON export live in the common `src`. `src@jvm`
+holds the `java.awt` demo renderer `CoverageDemo`. `MapterhornElevation` reads tiles through
 `feature:map-terrain`'s `MapterhornElevationTiles`, which owns the download, decode and region stand-ins, and
 caches them in `mapterhornTileCache()` under `terrain/coverage` in the app's storage (`~/.meshtastic/terrain/coverage`
 on Desktop), apart from downloaded offline map regions. Decoded tiles are about 1 MB each, so `SharedTerrain` holds them process-wide only while an estimate runs and drops them when the last one ends; the disk store makes the next estimate a decode, not a download. Contour coordinates are written to six decimals. `ElevationSource` is a single suspend method: the app
@@ -53,6 +53,6 @@ check that this module drives it correctly:
 - The terrain zoom drops for a wide disc, so its tiles fit the cache.
 - A canceled terrain fetch restarts for a caller that is still waiting.
 
-Run them with `./gradlew :feature:coverage:allTests`. `./gradlew :feature:coverage:coverageDemo`
-runs a real prediction against Mapterhorn terrain and writes a PNG and the GeoJSON; pass its
-arguments with `-PdemoArgs="..."`.
+They live in `test@nonAndroid`; run them with `./kotlin test -m coverage -p jvm`. `CoverageDemo`'s
+`main` runs a real prediction against Mapterhorn terrain and writes a PNG and the GeoJSON. This module
+is a library, and the Toolchain build has no task that runs it.

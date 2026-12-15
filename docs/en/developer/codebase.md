@@ -2,7 +2,7 @@
 title: Codebase
 parent: Developer Guide
 nav_order: 2
-last_updated: 2026-11-20
+last_updated: 2026-12-15
 description: Repository layout, package namespacing, and the Kotlin Toolchain build — module files, templates, the two Android apps, and key commands.
 aliases:
   - repository-layout
@@ -23,7 +23,7 @@ Meshtastic-Android/
 │   ├── android-google/     # Google Play app (proprietary Google integrations — Gemini, Maps, Play services)
 │   └── android-foss/       # F-Droid app (FOSS-only)
 ├── desktopApp/             # Desktop JVM application
-├── webApp/                 # Kotlin/Wasm browser application, opt-in (webApp/README.md)
+├── webApp/                 # Kotlin/Wasm browser application (webApp/README.md)
 ├── appShell/               # The main screen and navigation graph every host shows
 ├── feature/                # Feature modules (KMP, except widget and xr)
 │   ├── intro/
@@ -38,11 +38,13 @@ Meshtastic-Android/
 │   ├── firmware/
 │   ├── docs/
 │   ├── wifi-provision/
-│   ├── widget/             # Android library
-│   ├── xr/                 # Android library
+│   ├── widget/             # Android sources linked into both apps (no module.yaml)
+│   ├── xr/                 # Android only (platforms: [android])
 │   └── discovery/
-├── core/                   # Core infrastructure modules (KMP, except barcode and nfc)
-│   ├── barcode/            # Android library
+├── core/                   # Core infrastructure modules (KMP, except the barcode modules and nfc)
+│   ├── barcode/            # Android only: the QR scanner dialog
+│   ├── barcode-mlkit/      # Android only: the google app's QR decoder
+│   ├── barcode-zxing/      # Android only: the fdroid app's QR decoder
 │   ├── ble/
 │   ├── common/
 │   ├── data/
@@ -54,7 +56,7 @@ Meshtastic-Android/
 │   ├── model/
 │   ├── navigation/
 │   ├── network/
-│   ├── nfc/                # Android library
+│   ├── nfc/                # Android only
 │   ├── prefs/
 │   ├── repository/
 │   ├── resources/
@@ -146,7 +148,7 @@ Each is an `android/app` module with its own flavor code, res and manifest overl
 ./kotlin package -m desktopApp -f executable-jar
 ```
 
-Native installers (DMG, MSI, DEB, AppImage) and Dokka are not wired to the Toolchain yet.
+`scripts/package-desktop.sh` wraps that jar in the host OS's native installers (DMG on macOS, MSI and EXE on Windows, DEB, RPM and AppImage on Linux), as `release.yml` does. Dokka is not wired to the Toolchain yet.
 
 ## Version Catalog Highlights
 

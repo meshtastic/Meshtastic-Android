@@ -17,7 +17,7 @@ Host card emulation: while `NfcEmulatorEffect` is composed, `NfcTagEmulation` ho
 ### 4. Tags that open the app
 A tag whose first NDEF record is a `meshtastic://meshtastic` link, a node's connect link included, reaches `MainActivity` as an `NDEF_DISCOVERED` intent through `androidApp`'s manifest filters, not through `NfcScannerEffect`. Only the first record is routed.
 
-### 5. Composition locals (core:ui/commonMain)
+### 5. Composition locals (core:ui, common `src`)
 `LocalNfcScannerProvider`, `LocalNfcWriterProvider` and `LocalNfcEmulatorProvider` carry the three effects into shared code, with `LocalNfcScannerSupported` and `LocalNfcEmulationSupported` as capability flags. `MainActivity` provides them.
 
 

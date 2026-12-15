@@ -7,7 +7,7 @@ The `:feature:xr` module holds the Android XR support on Jetpack XR (`androidx.x
 - `SpatialShell` wraps `MainScreen`. In Home Space it draws the app as is, plus a button at the bottom start of the window that enters Full Space. In Full Space it keeps the app as the main panel at its Home Space size and adds an orbiter below it with a button to go back and one for the terrain map.
 - Phones, tablets and desktop see no change: everything is gated on `LocalSpatialCapabilities` and `LocalSession`.
 
-**Target: Android only, google flavor only** (not KMP — uses the `meshtastic.android.library` + `meshtastic.android.library.compose` convention plugins). Jetpack XR depends on ARCore (`com.google.ar:core`) and a prebuilt native renderer (`com.google.ar:impress`), so `androidApp` takes this module with `googleImplementation` and the fdroid flavor's `AppSpatialShell` is a pass-through.
+**Target: Android only, `android-google` only** (a `kmp/lib` with `platforms: [android]`, applying the `kmp-library` and `kmp-compose` templates). Jetpack XR depends on ARCore (`com.google.ar:core`) and a prebuilt native renderer (`com.google.ar:impress`), so only `apps/android-google` depends on this module, and `android-foss`'s `AppSpatialShell` is a pass-through.
 
 ## Device model in your space
 

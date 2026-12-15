@@ -1,37 +1,38 @@
 # `:core:barcode`
 
 ## Overview
-The `:core:barcode` module provides barcode and QR code scanning capabilities using CameraX and flavor-specific decoding engines. It is used for scanning channel sets, shared contacts, connect codes (`meshtastic://meshtastic/connections?address=…`, checked by `connectLinkFrom` in `:feature:connections`), and Wi-Fi credentials.
+The `:core:barcode` module provides barcode and QR code scanning capabilities using CameraX, with the decoder supplied by each app. It is used for scanning channel sets, shared contacts, connect codes (`meshtastic://meshtastic/connections?address=…`, checked by `connectLinkFrom` in `:feature:connections`), and Wi-Fi credentials.
 
-The shared contract (`BarcodeScanner` interface + `LocalBarcodeScannerProvider`) lives in `core:ui/commonMain`, keeping this module Android-only.
+The shared contract (`BarcodeScanner` interface + `LocalBarcodeScannerProvider`) lives in `core:ui`'s common `src`, keeping this module Android-only.
 
 ## Key Components
 
 ### 1. `rememberBarcodeScanner`
-A Composable function (in `main/`) that provides camera permission handling, a full-screen scanner dialog with live preview and reticule overlay, and returns a `BarcodeScanner` instance.
+A Composable function that provides camera permission handling, a full-screen scanner dialog with live preview and reticule overlay, and returns a `BarcodeScanner` instance.
 
 - **Technology:** Uses **CameraX** for camera lifecycle management.
-- **Flavors:** Barcode decoding is the only flavor-specific code:
-  - `google/` — **ML Kit** (`BarcodeScanning` + `InputImage`) via `createBarcodeAnalyzer()`
-  - `fdroid/` — **ZXing** (`MultiFormatReader` + `PlanarYUVLuminanceSource`) via `createBarcodeAnalyzer()`
-- All shared UI (dialog, reticule, permissions, camera lifecycle) lives in `main/`.
+- **Decoders:** Barcode decoding is the only app-specific code. Each decoder module defines `createBarcodeAnalyzer()` in the same package, and each app depends on one of them:
+  - `core/barcode-mlkit` (`android-google`): **ML Kit** (`BarcodeScanning` + `InputImage`)
+  - `core/barcode-zxing` (`android-foss`): **ZXing** (`MultiFormatReader` + `PlanarYUVLuminanceSource`)
+- All shared UI (dialog, reticule, permissions, camera lifecycle) lives in this module.
 
 ## Source Layout
 
 ```text
-src/
-├── main/        BarcodeScannerProvider.kt (shared UI), SingleScanResultGate.kt
-├── google/      BarcodeAnalyzerFactory.kt (ML Kit decoder)
-├── fdroid/      BarcodeAnalyzerFactory.kt (ZXing decoder)
-├── test/        Unit tests
-└── testFdroid/  fdroid-flavor unit tests
+core/barcode/
+├── src/    BarcodeScannerProvider.kt (shared UI), SingleScanResultGate.kt
+└── test/   Unit tests
+core/barcode-mlkit/src/   BarcodeAnalyzerFactory.kt (ML Kit decoder)
+core/barcode-zxing/
+├── src/    BarcodeAnalyzerFactory.kt (ZXing decoder)
+└── test/   ZXing decoder tests
 ```
 
 ## Usage
 
 ```kotlin
-// In a Composable (typically wired via LocalBarcodeScannerProvider in androidApp/)
-val scanner = rememberBarcodeScanner { result ->
+// In a Composable (MainActivity wires it through LocalBarcodeScannerProvider)
+val scanner = rememberBarcodeScanner(::createBarcodeAnalyzer) { result ->
     // Handle scanned QR code string (or null on dismiss)
 }
 scanner.startScan()

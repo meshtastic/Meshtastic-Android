@@ -2,7 +2,7 @@
 title: Adding a Feature Module
 parent: Developer Guide
 nav_order: 3
-last_updated: 2026-11-20
+last_updated: 2026-12-15
 description: Step-by-step guide for creating a new KMP feature module — module directory, module.yaml, DI, routes, navigation entries, and the checklist.
 aliases:
   - new-module
@@ -86,7 +86,7 @@ A composable gets its dependencies through a ViewModel: inject them into the Vie
 
 Each host's `@DependencyGraph` (`AndroidAppGraph`, `DesktopAppGraph`, `WebAppGraph`) aggregates contributions from its classpath, so the module only has to be a dependency of the host:
 - `appShell/module.yaml`, `desktopApp/module.yaml` and `android-app.module-template.yaml` (the template both Android apps share), each with a `- //feature/my-feature` line
-- `webApp/module.yaml`, only for a module that targets `wasmJs`, and its directory in the `web` filter in `.github/workflows/pull-request.yml`
+- `webApp/module.yaml`, only for a module whose `platforms:` include `wasmJs`; the `web` path filter in `.github/workflows/pull-request.yml` already covers every directory under `core/` and `feature/`
 
 ## Add Navigation Routes
 

@@ -56,7 +56,7 @@ Replies are decoded against what the device service writes, not the nymea README
 
 ## Testing
 
-`./gradlew :feature:wifi-provision:allTests` covers the packet codec, the protocol JSON, the service against a fake BLE connection, SSID deduplication, and the ViewModel, including that no connection is made before the user chooses or confirms.
+`./kotlin test -m wifi-provision -p jvm -p android` covers the packet codec, the protocol JSON, the service against a fake BLE connection, SSID deduplication, and the ViewModel, including that no connection is made before the user chooses or confirms.
 
 ## Dependency Graph
 

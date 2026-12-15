@@ -10,18 +10,18 @@ Four modules consume it:
 
 | Consumer | What it does with the terrain |
 |---|---|
-| `androidApp` (`google` flavor only, `googleImplementation`) | Pre-rendered hillshade tiles and polyline contours on Google Maps (`app/map/offline/terrain/`) |
+| `apps/android-google` (the `fdroid` app takes it through `:feature:map-maplibre`) | Pre-rendered hillshade tiles and polyline contours on Google Maps (`app/map/offline/terrain/`) |
 | `:feature:map-maplibre` | Native raster-DEM hillshade and GeoJSON contours for the `fdroid` flavor and Desktop |
 | `:feature:coverage` | Elevation for the Site Planner's on-device coverage estimate, through `MapterhornElevationTiles` |
 | `:feature:xr` | The heightfield, zoom and wheel math behind the Android XR terrain table (`terrain/spatial/`), sampled through `MapterhornTileSource` |
 
-The build declares `jvm()` and `android()`. The `meshtastic.kmp.feature` convention plugin also adds the iOS
-simulator target, so the `nativeMain` actuals of `decodeTerrariumTile` and `TerrainTileFetcher` exist only to compile,
-and throw if called.
+`module.yaml` declares `jvm`, `android`, `iosSimulatorArm64` and `wasmJs`. Terrain works on the JVM and Android
+(`src@jvmAndroid`); the `src@native` actuals of `decodeTerrariumTile` and `TerrainTileFetcher` exist only to compile
+for iOS, and the `src@wasmJs` ones return no fetcher and no tile store, and throw on decode.
 
 ## Structure
 
-All in `commonMain` unless noted; the `spatial/` package holds the XR table's model (area, height grid, mesh, zoom, wheel, volume fit):
+All in the common `src` unless noted; the `spatial/` package holds the XR table's model (area, height grid, mesh, zoom, wheel, volume fit):
 
 | File | Role |
 |---|---|
@@ -31,8 +31,8 @@ All in `commonMain` unless noted; the `spatial/` package holds the XR table's mo
 | `ContourIntervals.kt` | The zoom-banded minor/index interval table, in metric or feet-derived round numbers; every fifth line is an index line. |
 | `ContourStyle.kt` | Contour stroke color, width and opacity as simplestyle-spec values, which both renderers already apply to imported layers. |
 | `MapterhornEndpoints.kt` | Mapterhorn's two-tier PMTiles layout: a global archive up to z12 and per-region high-resolution archives (z13 to z18) keyed by their z6 tile, plus the attribution string. |
-| `TerrainTileFetcher.kt` | Range-request reads of single tiles from a remote PMTiles archive; opening one the host doesn't have returns `null`. The `jvmAndroidMain` actual wraps the `pmtiles-reader` Java library. |
-| `RangeCheckedHttpChannel.kt`, `BoundedGunzip.kt` (`jvmAndroidMain`) | The HTTP channel both offline extractors read PMTiles through: it rejects a 200 that ignored the Range header and a 206 for other bytes, and throws `ArchiveChangedException` when the ETag changes mid-download, which each extractor answers by starting over once. Tile inflation with an output cap. |
+| `TerrainTileFetcher.kt` | Range-request reads of single tiles from a remote PMTiles archive; opening one the host doesn't have returns `null`. The `src@jvmAndroid` actual wraps the `pmtiles-reader` Java library. |
+| `RangeCheckedHttpChannel.kt`, `BoundedGunzip.kt` (`src@jvmAndroid`) | The HTTP channel both offline extractors read PMTiles through: it rejects a 200 that ignored the Range header and a 206 for other bytes, and throws `ArchiveChangedException` when the ETag changes mid-download, which each extractor answers by starting over once. Tile inflation with an output cap. |
 | `TerrainRegionExtractor.kt` | Downloads a region: the global layer always, plus the regional layer from every z6 archive the bounds touch. A z6 tile with no archive (404) is skipped, not an error. Reports `TerrainDownloadState` and fails with `TILE_LIMIT_EXCEEDED` above `MAX_TILES` (3,000). The `Complete` state carries the source archives (URL and ETag) so the caller can record where the tiles came from. |
 | `TerrainTileStore.kt` | Raw WebP tiles as plain files under `<baseDir>/<global or regional>/<zoom>/<x>/<y>.webp`, through Okio so it works on Desktop too. The caller decides where `baseDir` lives. |
 | `MapterhornHttp.kt` | `terrainDefaults()`: the shared timeouts and retry policy every Mapterhorn client installs. Ktor retries a 429, a 5xx and a connection failure with backoff, and a timeout only early on; any other status, a 403 included, is not retried. Nothing else retries. |
@@ -54,7 +54,7 @@ All in `commonMain` unless noted; the `spatial/` package holds the XR table's mo
 
 ## Testing
 
-`./gradlew :feature:map-terrain:allTests` runs the pure-logic suite on JVM and as Android host tests: Terrarium
+`./kotlin test -m map-terrain -p jvm -p android` runs the pure-logic suite on the JVM and as Android host tests: Terrarium
 decoding, hillshade, contour generation and intervals, endpoint selection, tile math and counts, region extraction,
 the tile store against Okio's `FakeFileSystem`, and the Mapterhorn tile client against a mock engine: disk write-back, 404 versus failure, no client-side retry beyond `terrainDefaults()`, corrupt-tile re-download, region stand-ins and the offline latch.
 

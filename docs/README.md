@@ -3,7 +3,7 @@
 This directory contains the source documentation for the Meshtastic Android and Desktop app.
 It serves three consumers:
 
-1. **In-app docs browser** — bundled via Compose Resources at build time
+1. **In-app docs browser** — bundled as Compose Resources through links committed under `feature/docs/composeResources`
 2. **Jekyll site** — GitHub Pages (this directory is the Jekyll source root)
 3. **meshtastic.org** — Docusaurus sync (upstream consumption)
 
@@ -42,8 +42,10 @@ docs/
   by [Crowdin](https://crowdin.com/project/meshtastic-android) and will be overwritten on sync.
   Contribute translations via Crowdin instead.
 - **Adding a page**: Create the `.md` file in `docs/en/user/` or `docs/en/developer/`, then
-  register it in `feature/docs/.../DocBundleLoader.kt` for in-app bundling. The `docs-quality.yml`
-  workflow fails a pull request when a page and the loader disagree.
+  register it in `feature/docs/.../DocBundleLoader.kt` and rerun
+  `scripts/spike-sync-docs-resources.sh` for in-app bundling (rerun it after adding or removing a
+  page or screenshot). The `docs-quality.yml` workflow fails a pull request when a page and the
+  loader disagree, and `pull-request.yml` when the bundle is stale.
 
 ## How Translations Work
 
@@ -68,7 +70,7 @@ channels (GitHub Pages must be configured to serve from that branch):
 | `/vX.Y.Z-open.N/` | Per-tag open-testing snapshot | `docs-release.yml` on `vX.Y.Z-open.N` tags, dispatched by `promote.yml` |
 | `/vX.Y.Z-closed.N/` | Per-tag closed-testing snapshot | `docs-release.yml` on `vX.Y.Z-closed.N` tags, dispatched by `promote.yml` |
 | `/main/` | Snapshot of the `main` branch | `docs-deploy.yml` on pushes to `main` that touch the site |
-| `/api/` | Dokka API reference | `docs-deploy.yml` daily, plus production releases |
+| `/api/` | Dokka API reference (not rebuilt while no module enables the kmp-toolchain Dokka plugin; keeps the last Gradle-built reference) | `docs-deploy.yml` daily, plus production releases |
 | `/versions.json` | Version manifest for the site's version switcher | regenerated on every deploy |
 
 `promote.yml` dispatches `docs-release.yml` after every open, closed and
@@ -89,7 +91,7 @@ defaults to a dry run.
 
 Only production releases own `/` and rebuild `/api/`. Prerelease tags publish
 their own directory only, since `/api/` is unversioned and `docs-deploy.yml`
-rebuilds it from `main` every day. Until a production release exists, `/` redirects to the
+rebuilds it from `main` every day (once a module enables Dokka). Until a production release exists, `/` redirects to the
 best available channel — newest open, then newest closed, then `/main/` — and
 upgrades automatically as better channels appear. Real release content at the
 root is never overwritten by that fallback.
