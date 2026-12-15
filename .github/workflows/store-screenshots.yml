@@ -38,17 +38,17 @@ jobs:
             module: android-google
             label: google
             form-factors: phone
-            image: system-images/android-36/google_apis_playstore/x86_64
+            image: system-images/android-34/google_apis/x86_64
           - flavor: fdroid
             module: android-foss
             label: fdroid
             form-factors: phone
-            image: system-images/android-36/google_apis_playstore/x86_64
+            image: system-images/android-34/google_apis/x86_64
           - flavor: google
             module: android-google
             label: google-tv
             form-factors: tv
-            image: system-images/android-36/google-tv/x86_64
+            image: system-images/android-36/android-tv/x86_64
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

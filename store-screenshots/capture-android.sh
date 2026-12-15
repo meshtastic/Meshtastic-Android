@@ -45,7 +45,7 @@ case "$GROUP" in
   phone)
     NAME=$FLAVOR
     AVD=${STORE_AVD:-store-phone}
-    IMAGE=${STORE_IMAGE:-system-images;android-36;google_apis_playstore;x86_64}
+    IMAGE=${STORE_IMAGE:-system-images;android-34;google_apis;x86_64}
     PROFILE=pixel_6
     # <fastlane folder> <width> <height> <density>
     FORM_FACTORS=("phoneScreenshots 1080 1920 400" "sevenInchScreenshots 1080 1920 288" "tenInchScreenshots 2560 1440 320")
@@ -53,7 +53,7 @@ case "$GROUP" in
   tv)
     NAME=$FLAVOR-tv
     AVD=${STORE_AVD:-store-tv}
-    IMAGE=${STORE_IMAGE:-system-images;android-36;google-tv;x86_64}
+    IMAGE=${STORE_IMAGE:-system-images;android-36;android-tv;x86_64}
     PROFILE=tv_1080p
     FORM_FACTORS=("tvScreenshots 1920 1080 320")
     ;;
