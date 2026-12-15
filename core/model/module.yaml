@@ -50,7 +50,4 @@ settings:
 
 # takpacket-sdk requires the same protobufs as the catalog pin (2.8.3), so no exclusion is needed; the Toolchain has none
 # (KTC-923). A takpacket-sdk bump that requires a different protobufs shows in `./kotlin show dependencies -m android-foss`.
-# TODO: androidDeviceTest: implementation(libs.androidx.test.ext.junit) - source set unsupported
-# TODO: androidDeviceTest: implementation(libs.androidx.test.runner) - source set unsupported
 # TODO: review: uses browserTestExclusions
-# TODO: review: uses withDeviceTest

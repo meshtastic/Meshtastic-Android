@@ -58,10 +58,6 @@ settings:
       apiLevel: 37
       minorApiLevel: 2
 
-# TODO: androidDeviceTest: implementation(libs.androidx.room.testing) - source set unsupported
-# TODO: androidDeviceTest: implementation(libs.androidx.test.ext.junit) - source set unsupported
-# TODO: androidDeviceTest: implementation(libs.androidx.test.runner) - source set unsupported
 # TODO: review: uses browserTestExclusions
-# TODO: review: uses withDeviceTest
 # TODO: review: uses ksp
 # TODO: review: uses room
