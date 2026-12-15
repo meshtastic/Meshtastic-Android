@@ -52,7 +52,7 @@ jobs:
         uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-setup@8a837e6f17a87df6b015fadcffe05675f58189e4 # v0.3.2
         with:
           konan: false
-          # The key pull-request.yml's web jobs restore.
+          # The key reusable-check.yml's web jobs restore; they save none of their own.
           key-suffix: web
 
       - name: Build the web distribution

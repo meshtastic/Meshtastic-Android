@@ -124,12 +124,12 @@ feature/my-feature/
 ## CI integration
 
 Tests run automatically on:
-- Pull requests whose changes match the `android` or `desktop` path filter (`pull-request.yml`)
+- Pull requests whose changes match the `android`, `desktop` or `web` path filter (`pull-request.yml`)
 - The merge queue (`merge-queue.yml`)
 - Pushes to `main` (`main-check.yml`)
 
-Each of these calls `reusable-check.yml`, whose `test` job runs `./kotlin test` per platform (jvm, android). CI fails on Kotlin compiler warnings, so fix any your change adds.
+Each of these calls `reusable-check.yml`, whose `test` and `android` jobs run `./kotlin test` for jvm and android. CI fails on Kotlin compiler warnings, so fix any your change adds.
 
-A pull request whose changes match the `web` path filter also runs `web-check` in `pull-request.yml`. The merge queue never builds the web target; on `main` only `web-snapshot.yml` does, to deploy app-snapshot.meshtastic.org.
+The web target's jobs are in `reusable-check.yml` too: `web-check` builds and smoke-tests the web app and runs most wasmJs tests, and `web-tests` runs the core modules' wasmJs tests. A pull request runs both when its changes match the `web` path filter, `main` runs both, and the merge queue runs `web-tests` only.
 
-Single-runner jobs in `reusable-check.yml` run on the pinned Ubuntu LTS x64 label with JDK 25 and the Toolchain's caches. Two jobs use a matrix: `test` splits by platform, and `build-desktop` runs across macOS, Windows and Linux x64 and arm64, on the labels its own matrix lists. Flatpak verification is its own workflow, not a job here. The pinned Ubuntu LTS arm label and the container-backed `ubuntu-slim` runners carry the lightweight jobs. `.skills/testing-ci/SKILL.md` has the four-tier rule.
+Single-runner jobs in `reusable-check.yml` run on the pinned Ubuntu LTS x64 label with the Toolchain's caches. One job uses a matrix: `build-desktop` runs across macOS, Windows and Linux x64 and arm64, on the labels its own matrix lists. Flatpak verification is its own workflow, not a job here. The pinned Ubuntu LTS arm label and the container-backed `ubuntu-slim` runners carry the lightweight jobs. `.skills/testing-ci/SKILL.md` has the four-tier rule.

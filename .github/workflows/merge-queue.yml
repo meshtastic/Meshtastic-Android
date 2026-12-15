@@ -83,12 +83,14 @@ jobs:
     with:
       run_lint: true
       run_unit_tests: true
-      # The PR already assembled these APKs and main-check rebuilds them for the snapshot release; a
-      # merge-combination packaging break would surface there minutes later. Skipping saves a runner slot per
-      # queue entry.
+      # Tests (android) still runs and assembles both apps, since run_unit_tests reads the merged manifests the
+      # build writes; false only records that the queue needs no packaging of its own.
       run_android_build: false
       # The queue is the final gate for what pull requests skipped (ci-scope always runs on merge_group).
       run_ios_compile: true
+      # The core modules' wasmJs tests only, which finish within Tests (android); the web build runs on the PR and main.
+      # The queue's diff has no web filter, so they run whenever the android one matches.
+      run_web_tests: true
       upload_artifacts: false
     secrets: inherit
 
