@@ -260,7 +260,12 @@ function convertCallouts(content) {
         const label = (house || dash)[1];
         const first = house ? house[2] : [dash[2].trim(), dash[3]].filter(Boolean).join(" ");
         const body = [first];
-        while (i + 1 < lines.length && lines[i + 1].startsWith(">")) {
+        while (
+            i + 1 < lines.length &&
+            lines[i + 1].startsWith(">") &&
+            !HOUSE_CALLOUT.test(lines[i + 1]) &&
+            !DASH_CALLOUT.test(lines[i + 1])
+        ) {
             body.push(lines[++i].replace(/^>\s?/, ""));
         }
         const type = ADMONITIONS[label];

@@ -117,7 +117,7 @@ jobs:
 
           work="$(mktemp -d)"
           rmdir "$work"
-          git worktree add --quiet --detach "$work"
+          git worktree add --quiet --no-checkout --detach "$work"
           trap 'git worktree remove --force "$work" 2>/dev/null || true' EXIT
 
           # docs-deploy.yml and docs-release.yml push gh-pages from other concurrency groups, so a
