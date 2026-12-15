@@ -1,5 +1,6 @@
 ---
 title: Units, Measurement & Locale
+parent: User Guide
 nav_order: 16
 last_updated: 2026-10-21
 description: How the app formats temperature, distance, speed, and other measurements based on your device locale.
@@ -9,7 +10,6 @@ aliases:
   - locale
   - metric
   - imperial
-search_exclude: true
 ---
 
 # Units, Measurement & Locale

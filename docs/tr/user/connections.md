@@ -1,5 +1,6 @@
 ---
 title: Bağlantılar
+parent: User Guide
 nav_order: 2
 last_updated: 2026-12-11
 description: Connect your phone, desktop or browser to a Meshtastic node over Bluetooth, USB, TCP/IP or WebSocket.
@@ -9,7 +10,6 @@ aliases:
   - tcp
   - websocket
   - pairing
-search_exclude: true
 ---
 
 # Bağlantılar

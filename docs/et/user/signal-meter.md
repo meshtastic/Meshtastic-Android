@@ -1,5 +1,6 @@
 ---
 title: Kuidas Meshtastic signaalimõõtur töötab
+parent: Kasutusjuhend
 nav_order: 15
 last_updated: 2026-12-02
 description: How the signal meter rates quality from SNR relative to the LoRa modem preset — spread spectrum, presets, and what the bars really mean.
@@ -8,7 +9,6 @@ aliases:
   - signaali-mõõtur
   - snr
   - rssi
-search_exclude: true
 ---
 
 # Kuidas Meshtastic signaalimõõtur töötab

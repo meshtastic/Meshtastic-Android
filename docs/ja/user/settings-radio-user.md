@@ -1,5 +1,6 @@
 ---
 title: 設定：無線機とユーザー
+parent: User Guide
 nav_order: 7
 last_updated: 2026-11-27
 description: ノードのハードウェア、LoRa プリセット、ユーザープロファイル、位置の共有、電源管理、セキュリティを設定します。

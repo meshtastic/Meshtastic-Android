@@ -1,5 +1,6 @@
 ---
 title: Notifications
+parent: Användarguide
 nav_order: 18
 last_updated: 2026-11-04
 description: What each Meshtastic notification is for, how to silence one kind without the others, and what you can do from a message notification or a watch.
@@ -8,7 +9,6 @@ aliases:
   - notification-channels
   - wear-os
   - smartwatch
-search_exclude: true
 ---
 
 # Notifications

@@ -1,5 +1,6 @@
 ---
 title: ヘルプとアプリ内ドキュメント
+parent: User Guide
 nav_order: 21
 last_updated: 2026-10-21
 description: このドキュメントをアプリ内で閲覧・検索し、オンデバイスの AI アシスタント Chirpy に Meshtastic について質問できます。

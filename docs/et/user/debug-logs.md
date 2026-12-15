@@ -1,5 +1,6 @@
 ---
 title: Arendaja logid
+parent: Kasutaja juhis
 nav_order: 22
 last_updated: 2026-11-15
 description: Vaata ja ekspordi rakenduse arendajalogi rakenduse seest ning lisa GitHubi probleemile jäädvustus vigade diagnoosimiseks – adb-d pole vaja.
@@ -8,7 +9,6 @@ aliases:
   - logcat
   - app-logs
   - bug-report
-search_exclude: true
 ---
 
 # Arendaja logid

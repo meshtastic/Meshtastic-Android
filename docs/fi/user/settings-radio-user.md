@@ -1,5 +1,6 @@
 ---
 title: Asetukset — Radio ja käyttäjä
+parent: Käyttöopas
 nav_order: 7
 last_updated: 2026-11-27
 description: Configure your node hardware, LoRa presets, user profile, position sharing, power management, and security.
@@ -8,7 +9,6 @@ aliases:
   - radion asetukset
   - käyttäjän asetukset
   - lora
-search_exclude: true
 ---
 
 # Asetukset — Radio ja käyttäjä

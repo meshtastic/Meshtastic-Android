@@ -1,5 +1,6 @@
 ---
 title: Sovellustoiminnot
+parent: Käyttöopas
 nav_order: 19
 last_updated: 2026-10-21
 description: Expose mesh capabilities to the Android system and on-device AI assistants such as Gemini, so they can run mesh workflows without opening the app.

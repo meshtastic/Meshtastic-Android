@@ -1,5 +1,6 @@
 ---
 title: Ühikud, mõõtühikud ja lokaat
+parent: Kasutusjuhend
 nav_order: 16
 last_updated: 2026-10-21
 description: Kuidas rakendus vormindab temperatuuri, vahemaad, kiirust ja muid mõõtmisi vastavalt seadme lokaadile.
@@ -9,7 +10,6 @@ aliases:
   - locale
   - metric
   - imperial
-search_exclude: true
 ---
 
 # Ühikud, mõõtühikud ja lokaat

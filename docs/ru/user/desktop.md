@@ -1,5 +1,6 @@
 ---
 title: Настольное приложение
+parent: Руководство пользователя
 nav_order: 14
 last_updated: 2026-11-15
 description: Установка и использование приложения Meshtastic Desktop на Linux, macOS и Windows — подключения, функционал и сочетания клавиш.

@@ -1,5 +1,6 @@
 ---
 title: MQTT
+parent: Ръководство за потребители
 nav_order: 11
 last_updated: 2026-11-20
 description: Bridge your mesh to the internet — MQTT broker setup, encryption layers, and map reporting.
@@ -7,7 +8,6 @@ aliases:
   - mqtt
   - internet-bridge
   - broker
-search_exclude: true
 ---
 
 # MQTT

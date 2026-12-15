@@ -1,5 +1,6 @@
 ---
 title: MQTT
+parent: Руководство пользователя
 nav_order: 11
 last_updated: 2026-11-20
 description: Подключите свою mesh-сеть к интернету — настройка MQTT-брокера, уровни шифрования и отчётность на карте.
@@ -7,7 +8,6 @@ aliases:
   - mqtt
   - internet-bridge
   - broker
-search_exclude: true
 ---
 
 # MQTT

@@ -1,5 +1,6 @@
 ---
 title: Yhteydet
+parent: Käyttöopas
 nav_order: 2
 last_updated: 2026-12-11
 description: Connect your phone, desktop or browser to a Meshtastic node over Bluetooth, USB, TCP/IP or WebSocket.
@@ -9,7 +10,6 @@ aliases:
   - tcp
   - websocket
   - pariliitos
-search_exclude: true
 ---
 
 # Yhteydet

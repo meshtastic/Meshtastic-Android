@@ -1,5 +1,6 @@
 ---
 title: TAK-integraatio
+parent: Käyttöopas
 nav_order: 10
 last_updated: 2026-11-15
 description: ATAK:n ja WinTAK:n yhteentoimivuus — CoT-sijaintijako, TAK-roolit ja lisäosien käyttöönotto.
@@ -7,7 +8,6 @@ aliases:
   - tak
   - atak
   - team awareness kit
-search_exclude: true
 ---
 
 # TAK-integraatio

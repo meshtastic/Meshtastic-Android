@@ -1,5 +1,6 @@
 ---
 title: Laitteet
+parent: Käyttöopas
 nav_order: 4
 last_updated: 2026-12-14
 description: Selaa, suodata ja lajittele verkon radioita — tarkastele tietoja, signaalin laatua, rooleja ja pikatoimintoja.
@@ -10,7 +11,6 @@ aliases:
   - Hyppymääräjakauma
   - remote-shell
   - terminal
-search_exclude: true
 ---
 
 # Laitteet

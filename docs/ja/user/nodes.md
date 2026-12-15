@@ -1,5 +1,6 @@
 ---
 title: ノード
+parent: User Guide
 nav_order: 4
 last_updated: 2026-12-14
 description: メッシュノードの閲覧・絞り込み・並べ替え。詳細、信号品質、役割、クイック操作を確認できます。

@@ -1,5 +1,6 @@
 ---
 title: Sõlme mõõdikud
+parent: Kasutusjuhend
 nav_order: 5
 last_updated: 2026-12-03
 description: Telemeetria armatuurlauad iga võrgusõlme kohta – seadme tervis, keskkonnaandurid, õhu kvaliteet, signaali kvaliteet, võimsus, marsruut ja asukoha ajalugu.
@@ -8,7 +9,6 @@ aliases:
   - telemeetria
   - sõlme-mõõdikud
   - signaal
-search_exclude: true
 ---
 
 # Sõlme mõõdikud

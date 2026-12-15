@@ -1,5 +1,6 @@
 ---
 title: Help & In-App Docs
+parent: Kasutaja juhis
 nav_order: 21
 last_updated: 2026-10-21
 description: Sirvi seda dokumentatsiooni rakenduses, otsi seda ja küsi Chirpylt – seadmesisesele TI assistendile – küsimusi Meshtasticu kohta.
@@ -8,7 +9,6 @@ aliases:
   - docs-browser
   - chirpy
   - assistent
-search_exclude: true
 ---
 
 # Help & In-App Docs

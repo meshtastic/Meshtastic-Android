@@ -1,5 +1,6 @@
 ---
 title: テレメトリとセンサー
+parent: User Guide
 nav_order: 9
 last_updated: 2026-11-15
 description: メッシュ上のセンサーデータ。対応する環境・大気質・電力センサーと、設定・表示のガイドを説明します。

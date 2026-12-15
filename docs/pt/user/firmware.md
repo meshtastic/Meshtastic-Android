@@ -1,5 +1,6 @@
 ---
 title: Atualização de Firmware
+parent: Manual do Utilizador
 nav_order: 13
 last_updated: 2026-12-07
 description: Atualize seu firmware do nó através do Bluetooth, Wi-Fi ou USB - processo OTA, canais de versão, verificações de pré-voo e recuperação.
@@ -8,7 +9,6 @@ aliases:
   - atualizar
   - ota
   - flash
-search_exclude: true
 ---
 
 # Atualização de Firmware

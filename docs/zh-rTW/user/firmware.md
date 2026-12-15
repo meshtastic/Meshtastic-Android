@@ -1,5 +1,6 @@
 ---
 title: 韌體更新
+parent: 使用者指南
 nav_order: 13
 last_updated: 2026-12-07
 description: Update your node's firmware over Bluetooth, Wi-Fi, or USB — OTA process, version channels, pre-flight checks, and recovery.
@@ -8,7 +9,6 @@ aliases:
   - 更新
   - OTA（空中升级）
   - 記憶體
-search_exclude: true
 ---
 
 # 韌體更新

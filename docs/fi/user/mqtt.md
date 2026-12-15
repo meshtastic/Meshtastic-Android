@@ -1,5 +1,6 @@
 ---
 title: MQTT
+parent: Käyttöopas
 nav_order: 11
 last_updated: 2026-11-20
 description: Siltaa mesh-verkko internetiin — MQTT-välityspalvelimen käyttöönotto, salauskerrokset ja karttadatan välitys.
@@ -7,7 +8,6 @@ aliases:
   - mqtt
   - internet-silta
   - välityspalvelin
-search_exclude: true
 ---
 
 # MQTT

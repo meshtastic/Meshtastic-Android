@@ -1,5 +1,6 @@
 ---
 title: Yksiköt, mittaus ja kieli- ja alueasetukset
+parent: Käyttöopas
 nav_order: 16
 last_updated: 2026-10-21
 description: Miten sovellus muotoilee lämpötilan, etäisyyden, nopeuden ja muut mittayksiköt laitteesi alueasetusten perusteella.

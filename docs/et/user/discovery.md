@@ -1,5 +1,6 @@
 ---
 title: Kohalik kärgvõrgu avastaja
+parent: Kasutusjuhend
 nav_order: 12
 last_updated: 2026-12-03
 description: Avasta oma kärgvõrku – kohalik kärgvõrgu avastaja skanner, traceroute'i teed, naabri-kaardid ja sõlmede avastamise tööriistad.
@@ -11,7 +12,6 @@ aliases:
   - võrguskannimine
   - traceroute
   - naabri-info
-search_exclude: true
 ---
 
 # Kohalik kärgvõrgu avastaja

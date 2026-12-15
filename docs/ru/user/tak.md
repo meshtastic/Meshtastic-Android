@@ -1,5 +1,6 @@
 ---
 title: Интеграция TAK
+parent: Руководство пользователя
 nav_order: 10
 last_updated: 2026-11-15
 description: Взаимодействие с ATAK и WinTAK — передача данных CoT о местоположении, роли TAK и настройка плагина.
@@ -7,7 +8,6 @@ aliases:
   - tak
   - atak
   - team-awareness-kit
-search_exclude: true
 ---
 
 # Интеграция TAK

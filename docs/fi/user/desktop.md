@@ -1,5 +1,6 @@
 ---
 title: Työpöytäsovellus
+parent: Käyttöopas
 nav_order: 14
 last_updated: 2026-11-15
 description: Asenna ja käytä Meshtastic-työpöytäsovellusta Linuxilla, macOS:llä ja Windowsilla — yhteydet, ominaisuuksien yhtenevyys ja pikanäppäimet.
@@ -9,7 +10,6 @@ aliases:
   - macos
   - windows
   - jvm
-search_exclude: true
 ---
 
 # Työpöytäsovellus

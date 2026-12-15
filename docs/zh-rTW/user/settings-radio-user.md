@@ -1,5 +1,6 @@
 ---
 title: Settings — Radio & User
+parent: User Guide
 nav_order: 7
 last_updated: 2026-11-27
 description: Configure your node hardware, LoRa presets, user profile, position sharing, power management, and security.
@@ -8,7 +9,6 @@ aliases:
   - radio-config
   - user-config
   - LoRa
-search_exclude: true
 ---
 
 # Settings — Radio & User

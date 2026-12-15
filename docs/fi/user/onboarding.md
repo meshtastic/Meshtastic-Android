@@ -1,5 +1,6 @@
 ---
 title: Aloittaminen
+parent: Käyttöopas
 nav_order: 1
 last_updated: 2026-11-15
 description: First-launch setup — permissions, onboarding flow, and next steps after connecting your node.

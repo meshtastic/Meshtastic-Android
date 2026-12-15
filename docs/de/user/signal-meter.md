@@ -1,5 +1,6 @@
 ---
 title: Wie das Meshtastic Signal Meter funktioniert
+parent: User Guide
 nav_order: 15
 last_updated: 2026-12-02
 description: Wie das Signal Meter die Qualität von SNR relativ zum Modem preset bewertet - spread spectrum, presets, und was die Balken wirklich bedeuten.
@@ -8,7 +9,6 @@ aliases:
   - Signal-Meter
   - snr
   - rssi
-search_exclude: true
 ---
 
 # Wie das Meshtastic Signal Meter funktioniert

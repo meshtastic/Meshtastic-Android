@@ -1,5 +1,6 @@
 ---
 title: Sätted - moodulid & admin
+parent: Kasutusjuhend
 nav_order: 8
 last_updated: 2026-11-25
 description: Muuda valikulisi funktsioonimooduleid (MQTT, telemeetria, salvestatud sõnumid, TAK ja palju muud) ja teosta seadme haldamist.
@@ -7,7 +8,6 @@ aliases:
   - moodul
   - mooduli sätted
   - administratsioon
-search_exclude: true
 ---
 
 # Sätted - moodulid & admin

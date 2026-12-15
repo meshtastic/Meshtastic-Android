@@ -1,5 +1,6 @@
 ---
 title: Ноды
+parent: Руководство пользователя
 nav_order: 4
 last_updated: 2026-12-14
 description: Просматривайте, фильтруйте и сортируйте ноды сети — просматривайте подробности, качество сигнала, роли и быстрые действия.
@@ -10,7 +11,6 @@ aliases:
   - hop-histogram
   - remote-shell
   - terminal
-search_exclude: true
 ---
 
 # Ноды

@@ -1,5 +1,6 @@
 ---
 title: Локальное обнаружение сети
+parent: Руководство пользователя
 nav_order: 12
 last_updated: 2026-12-03
 description: Исследуйте свою mesh-сеть — сканер локального обнаружения mesh-сети, трассировка путей, карты соседей и инструменты обнаружения нодов.
@@ -11,7 +12,6 @@ aliases:
   - network-scan
   - traceroute
   - neighbor-info
-search_exclude: true
 ---
 
 # Локальное обнаружение сети
