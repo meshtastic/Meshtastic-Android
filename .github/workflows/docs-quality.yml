@@ -14,7 +14,7 @@ on:
     paths:
       - "docs/en/**"
       - "docs/**/*.md"
-      - "feature/docs/src/commonMain/kotlin/org/meshtastic/feature/docs/data/DocBundleLoader.kt"
+      - "feature/docs/src/org/meshtastic/feature/docs/data/DocBundleLoader.kt"
       - "scripts/docs/sync-locale-front-matter.py"
       - "scripts/check-doc-aliases.js"
       - "scripts/check-doc-coverage.js"
@@ -70,7 +70,7 @@ jobs:
         #   page with no entry   -> the page ships in the bundle but is unreachable in-app
         #   entry with no page   -> the in-app index offers a link that resolves to nothing
         run: |
-          loader="feature/docs/src/commonMain/kotlin/org/meshtastic/feature/docs/data/DocBundleLoader.kt"
+          loader="feature/docs/src/org/meshtastic/feature/docs/data/DocBundleLoader.kt"
           status=0
 
           # Match the page's own resourcePath, not the bare slug: every page also carries an

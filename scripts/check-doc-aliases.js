@@ -25,7 +25,7 @@ const { parseFrontmatter, parseListField, forEachDocPage } = require("./lib/fron
 const REPO_ROOT = path.resolve(process.argv[2] || ".");
 const DOCS_DIR = path.join(REPO_ROOT, "docs", "en");
 const LOADER_REL = path.join(
-    "feature", "docs", "src", "commonMain", "kotlin", "org", "meshtastic", "feature", "docs", "data",
+    "feature", "docs", "src", "org", "meshtastic", "feature", "docs", "data",
     "DocBundleLoader.kt",
 );
 const LOADER_PATH = path.join(REPO_ROOT, LOADER_REL);

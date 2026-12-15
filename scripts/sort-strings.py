@@ -96,8 +96,8 @@ def sort_strings(xml_path, index_path, schema_xml_path=None):
     print(f"Successfully regenerated {index_path}")
 
 if __name__ == "__main__":
-    xml_file = 'core/resources/src/commonMain/composeResources/values/strings.xml'
-    schema_xml_file = 'core/resources/src/commonMain/composeResources/values/schema_strings.xml'
+    xml_file = 'core/resources/composeResources/values/strings.xml'
+    schema_xml_file = 'core/resources/composeResources/values/schema_strings.xml'
     index_file = '.skills/compose-ui/strings-index.txt'
 
     if os.path.exists(xml_file):

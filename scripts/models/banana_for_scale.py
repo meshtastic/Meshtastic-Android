@@ -21,7 +21,7 @@ and the rendered drawing is laid on its front (+Z) and back. The front carries a
 label with the Meshtastic logo, like a grocery store sticker. Y is up, units are meters and the
 banana stands on y = 0, like the flasher's device models. The credit goes in the file's
 asset.copyright, which the viewer shows. It writes
-core/resources/src/commonMain/composeResources/files/models/banana_for_scale.glb.
+core/resources/composeResources/files/models/banana_for_scale.glb.
 
 The same banana as the Apple app's (Meshtastic-Apple scripts/cinema/banana_for_scale.py), written
 as a GLB instead of a USDZ.
@@ -45,7 +45,7 @@ ROOT = os.path.normpath(os.path.join(HERE, "..", ".."))
 DRAWING = os.path.join(HERE, "drawings", "banana_icon.svg")
 LOGO = os.path.join(HERE, "drawings", "meshtastic_logo_black.svg")
 OUT = os.path.join(
-    ROOT, "core", "resources", "src", "commonMain", "composeResources", "files", "models", "banana_for_scale.glb"
+    ROOT, "core", "resources", "composeResources", "files", "models", "banana_for_scale.glb"
 )
 
 # Tip to the top of the stem, standing up: a medium banana.

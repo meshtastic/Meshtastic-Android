@@ -1,0 +1,1 @@
+../../../../../../../docs/sk/user/translate.md

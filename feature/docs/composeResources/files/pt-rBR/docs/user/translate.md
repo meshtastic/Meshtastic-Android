@@ -1,0 +1,1 @@
+../../../../../../../docs/pt-rBR/user/translate.md
