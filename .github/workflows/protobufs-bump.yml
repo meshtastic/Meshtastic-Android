@@ -53,7 +53,7 @@ jobs:
 
       - name: Kotlin Toolchain setup
         if: steps.pin.outputs.changed == 'true'
-        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-setup@071f7c468d0a397fe98aaab7152a9351f3c656eb # v0.3.0
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-setup@ecc35d80182d35ada8ab747843495c72c721cfc5 # v0.3.1
         with:
           konan: false
 
