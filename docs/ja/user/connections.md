@@ -2,7 +2,7 @@
 title: コネクション
 nav_order: 2
 last_updated: 2026-12-11
-description: Connect your phone, desktop or browser to a Meshtastic node over Bluetooth, USB, TCP/IP or WebSocket.
+description: スマートフォン、デスクトップ、ブラウザを、Bluetooth、USB、TCP/IP、WebSocket で Meshtastic ノードに接続します。
 aliases:
   - bluetooth
   - usb
@@ -13,102 +13,102 @@ aliases:
 
 # コネクション
 
-Meshtastic supports multiple transport methods to communicate between your phone or desktop and a node.
+Meshtastic は、スマートフォン／デスクトップとノードの間の通信に、複数の接続方式をサポートしています。
 
 ## Bluetooth（BLE）
 
 Bluetooth Low Energy は、Android で標準的かつ最も一般的な接続方法です。
 
-### Pairing a Radio
+### 無線機をペアリングする
 
-1. Power on your node. Most nodes advertise over Bluetooth as soon as they boot, so there is no pairing mode to enter. Nodes with a color touchscreen ship with Bluetooth switched off, so turn it on from the node's own on-screen menu first.
+1. ノードの電源を入れます。ほとんどのノードは起動するとすぐに Bluetooth で告知を始めるため、ペアリングモードに入る必要はありません。カラーのタッチスクリーンを備えたノードは Bluetooth がオフの状態で出荷されるため、まずノード本体の画面のメニューからオンにしてください。
 2. アプリを開き、「**接続**」タブに移動します。
-3. Tap **Scan for Bluetooth devices**. Nearby Meshtastic nodes appear in the list.
-4. Select your node from the list.
-5. Android asks you to pair. If your node has a screen, it shows a six-digit PIN. Type that into the Android dialog. If your node has no screen, the PIN is `123456`.
+3. 「**Bluetooth デバイスをスキャン**」をタップします。近くの Meshtastic ノードがリストに表示されます。
+4. リストからノードを選びます。
+5. Android がペアリングを求めます。ノードに画面がある場合は、6 桁の PIN が表示されます。それを Android のダイアログに入力します。ノードに画面がない場合、PIN は `123456` です。
 
-![Scanning for Bluetooth devices, with a discovered node in the list](../../assets/screenshots/connections_bluetooth_scan.png)
+![Bluetooth デバイスをスキャンし、見つかったノードがリストに表示されている様子](../../assets/screenshots/connections_bluetooth_scan.png)
 
-### Connecting from a QR code or NFC tag
+### QR コードや NFC タグから接続する
 
-Some nodes come with a connect code, printed on a label or shown on the node's screen. Scan it with your phone's camera, or open the floating button on the **Connect** tab, tap **Scan Connect Code QR Code** and point it at the code. The same button takes the link pasted as a URL. A code can also come from an NFC tag: hold the phone to a tag holding the `meshtastic://meshtastic/connections` form of the link, or pick **Scan Connect Code NFC** from the button first. The app asks whether to connect and shows the node's address, plus its pairing PIN when the code has one. Tap **Connect** and the app copies the PIN and pairs. Up to Android 16 the app enters the PIN for you, and if Android refuses that, the pairing dialog asks instead; on Android 17 the pairing dialog asks, and you paste it.
+一部のノードには、ラベルに印刷されているか、ノードの画面に表示される接続コードがあります。スマートフォンのカメラでスキャンするか、「**接続**」タブのフローティングボタンを開き、「**接続コードの QR コードをスキャン**」をタップしてコードに向けます。同じボタンから、リンクを URL として貼り付けることもできます。コードは NFC タグから読み取ることもできます。`meshtastic://meshtastic/connections` 形式のリンクを保存したタグにスマートフォンをかざすか、先にボタンから「**接続コードの NFC をスキャン**」を選びます。アプリは接続するかどうかを確認し、ノードのアドレスと、コードに含まれている場合はペアリング PIN を表示します。「**接続**」をタップすると、アプリが PIN をコピーしてペアリングします。 Android 16 までは、アプリが PIN を自動で入力し、Android がそれを拒否した場合は、代わりにペアリングのダイアログで PIN を求められます。Android 17 ではペアリングのダイアログで PIN を求められるので、貼り付けます。
 
-A scanned code that isn't a Meshtastic connect code, or one with an address the app can't use, shows "That code isn't a Meshtastic connect code." and connects to nothing. A network address needs a host, and a USB address needs a port name. A PIN in the code that isn't six digits from 100000 to 999999 (so no leading zero) is ignored, and pairing asks for it as usual.
+スキャンしたコードが Meshtastic の接続コードでない場合や、アプリが使えないアドレスのコードの場合は、「Meshtastic の接続コードではありません。」と表示され、どこにも接続しません。ネットワークのアドレスにはホストが、USB のアドレスにはポート名が必要です。コード内の PIN が 100000〜999999 の 6 桁（先頭が 0 でない）でない場合は無視され、ペアリング時に通常どおり PIN を求められます。
 
-To make a connect code for the node you are connected to, tap **Print label** on the connection card. It prints a connect label on a Niimbot D110 or B1 label printer, the same way a [contact prints as a name tag](nodes#printing-a-name-tag), with the node's names beside the code under a SCAN TO CONNECT band on every label length. The bottom line says how scanning connects (Bluetooth, Wi-Fi or Ethernet, with "PIN" when the code carries one) and adds the node ID where it fits; a B1's card has the node ID on a line of its own. The button appears on an Android phone with Bluetooth, for a node connected over Bluetooth or the network; a USB connection has no code to share.
+接続中のノードの接続コードを作るには、接続カードの「**ラベルを印刷**」をタップします。[連絡先を名札として印刷する](nodes#printing-a-name-tag)のと同じように、Niimbot D110 または B1 のラベルプリンターで接続ラベルを印刷します。どのラベルの長さでも、「スキャンして接続」の帯の下で、コードの横にノードの名前が入ります。一番下の行には、スキャンでどう接続するか（Bluetooth、Wi-Fi、Ethernet。コードに PIN が含まれる場合は「PIN」）が表示され、収まる場合はノード ID も入ります。B1 のカードでは、ノード ID が独立した行に入ります。このボタンは、Bluetooth を備えた Android スマートフォンで、Bluetooth またはネットワークで接続したノードに対して表示されます。USB 接続には共有できるコードはありません。
 
-> 🔒 **Security:** When the node is connected over Bluetooth and pairs with a fixed PIN from 100000 to 999999, the code carries that PIN, and anyone who scans the label can pair with the node. Turn off **Include the pairing PIN** in the print sheet to print the address alone. The PIN is never printed as text, and the app never sets or changes it. A node connected over the network, or one that pairs with a random PIN or none, gets a code with no PIN.
+> 🔒 **セキュリティ：** ノードが Bluetooth で接続され、100000〜999999 の固定 PIN でペアリングする場合、コードにはその PIN が含まれ、ラベルをスキャンした人は誰でもノードとペアリングできます。アドレスだけを印刷するには、印刷シートで「**ペアリング PIN を含める**」をオフにします。 PIN が文字として印刷されることはなく、アプリが PIN を設定したり変更したりすることもありません。ネットワークで接続したノードや、ランダム PIN または PIN なしでペアリングするノードには、PIN を含まないコードが作られます。
 
-To change the pairing method, or to turn Bluetooth on for a node that ships with it off, open **Settings → Device configuration → Bluetooth**. See [Settings — Radio & User](settings-radio-user). For more information, see [Bluetooth configuration](https://meshtastic.org/docs/configuration/radio/bluetooth) on meshtastic.org.
+ペアリングの方法を変更したり、Bluetooth がオフで出荷されたノードで Bluetooth をオンにしたりするには、「**設定 → デバイス設定 → Bluetooth**」を開きます。[設定：無線機とユーザー](settings-radio-user)を参照してください。詳しくは、meshtastic.org の [Bluetooth の設定](https://meshtastic.org/docs/configuration/radio/bluetooth)を参照してください。
 
 接続カードの下にあるセグメント化されたボタン列（接続方式のセレクター）を使って、Bluetooth・ネットワーク・USB の接続方式を切り替えます（一度に 1 つが有効になります）：
 
-![Connections screen with the transport selector showing Bluetooth, Network, and USB](../../assets/screenshots/connections_transport_filters.png)
+![Bluetooth、ネットワーク、USB の接続方式セレクターが表示された接続画面](../../assets/screenshots/connections_transport_filters.png)
 
-On hardware with no Bluetooth LE the selector leaves out **Bluetooth**, and on hardware with no USB host it leaves out **USB**. With **Network** as the only transport left, the selector is hidden.
+Bluetooth LE のないハードウェアではセレクターに「**Bluetooth**」が、USB ホストのないハードウェアでは「**USB**」が表示されません。残る接続方式が「**ネットワーク**」だけの場合、セレクターは表示されません。
 
-> 💡 **Tip:** If your node doesn't appear, check that it isn't already connected to another phone, or out of range.
+> 💡 **ヒント：** ノードが表示されない場合は、別のスマートフォンにすでに接続されていないか、範囲外にないかを確認してください。
 
-The screen names anything on the app's side that is blocking a scan, with the fix attached:
+画面には、アプリ側でスキャンを妨げているものが、解決方法とともに表示されます：
 
-| What you see                                                | 意味                                                                                                                                                                         |
-| ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A card asking for **Nearby devices**                        | The permission has not been granted. **Grant permission** requests it; once Android stops prompting, the button becomes **Open settings**. |
-| **Bluetooth is off**                                        | The adapter is disabled — the card opens Bluetooth settings.                                                                                               |
-| **Bluetooth scanning also needs location services**         | Android 11 and older only: the permission is held but the system location toggle is off.                                                   |
-| No card, and **No Bluetooth devices seen** under the header | Nothing on this side is blocking the scan. The node is out of range, off, or already connected elsewhere.                                  |
+| 表示される内容                                   | 意味                                                                            |
+| ----------------------------------------- | ----------------------------------------------------------------------------- |
+| 「**付近のデバイス**」を求めるカード                      | 権限が許可されていません。「**権限を許可**」で権限を要求します。Android が確認を表示しなくなると、ボタンは「**設定を開く**」に変わります。 |
+| **Bluetooth がオフです**                       | アダプターが無効です。カードから Bluetooth の設定が開きます。                                          |
+| **Bluetooth のスキャンには位置情報サービスも必要です**        | Android 11 以前のみ：権限は許可されていますが、システムの位置情報の切り替えがオフになっています。                        |
+| カードがなく、見出しの下に「**Bluetooth デバイスが見つかりません**」 | こちら側でスキャンを妨げているものはありません。ノードが範囲外にあるか、電源が切れているか、すでに別の場所で接続されています。               |
 
-The explanation lives in that card, not in the scan control: tapping **Scan for Bluetooth devices** after you have declined once asks Android again directly.
+説明はスキャンの操作ではなく、そのカードに表示されます。一度拒否した後で「**Bluetooth デバイスをスキャン**」をタップすると、Android に直接もう一度権限を求めます。
 
 ### 接続ステータス
 
-The **Connect** tab icon in the navigation bar shows the connection state by color:
+ナビゲーションバーの「**接続**」タブのアイコンは、接続状態を色で示します：
 
-| アイコン | 状態            | 説明                                                                                                                                    |
-| ---- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| 🟢   | 接続済           | Active link to the node. The badge shows the transport in use: Bluetooth, Wi-Fi, or USB               |
-| 🟠   | 接続中           | Connecting, loading the node's config and node list, or reconnecting after a drop with a countdown to the next attempt                |
-| 🔴   | 切断            | No active connection, or the app stopped trying after a failure. Tap **Connect** to try again                         |
-| 🟡   | デバイスはスリープ状態です | A power-saving node dropped its Bluetooth link to sleep. The app is waiting for it to wake and reconnect, not failing |
+| アイコン | 状態            | 説明                                                                            |
+| ---- | ------------- | ----------------------------------------------------------------------------- |
+| 🟢   | 接続済           | ノードとのリンクが有効です。バッジに、使用中の接続方式（Bluetooth、Wi-Fi、USB）が表示されます                       |
+| 🟠   | 接続中           | 接続中、ノードの設定とノードリストを読み込み中、または切断後に次の試行までのカウントダウンとともに再接続中                         |
+| 🔴   | 切断            | 有効な接続がないか、失敗した後にアプリが接続の試行をやめました。もう一度試すには「**接続**」をタップします                       |
+| 🟡   | デバイスはスリープ状態です | 省電力のノードが、スリープするために Bluetooth のリンクを切りました。アプリはノードが起動して再接続するのを待っている状態で、失敗ではありません |
 
-These are the four states the app models. "Device sleeping" is normal on power-saving configurations and needs no action.
+アプリが扱う状態は、この 4 つです。「デバイスはスリープ状態です」は、省電力の設定では通常の状態で、対応は不要です。
 
-When connecting, a status indicator shows the current connection state — tap **Stop Connecting** to abandon the attempt:
+接続時には、ステータスインジケーターが現在の接続状態を表示します。接続をやめるには「**接続を停止**」をタップします：
 
 ![接続中のステータス](../../assets/screenshots/connections_connecting.png)
 
-The status line names the step in progress: connecting to the radio, then loading its config and its node list. A step that lasts under half a second is skipped rather than flashed. After a drop it counts down to the next attempt. When an attempt fails, a line under it says why:
+ステータスの行には、進行中のステップ（無線機への接続、その後の設定とノードリストの読み込み）が表示されます。 0.5 秒未満で終わるステップは、一瞬だけ表示されることはなく、省略されます。切断後は、次の試行までのカウントダウンを表示します。試行が失敗すると、その下の行に理由が表示されます：
 
-| メッセージ                                | What to do                                                                                                                                                             |
-| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Radio not found                      | Turn the node on and move closer.                                                                                                                      |
-| Could not connect                    | Disconnect the node from any other app or device. Otherwise move closer, or forget the node in your Bluetooth settings and pair again. |
-| The radio needs pairing              | Pair when the system asks, with the PIN on the node's screen, or its fixed PIN if one is set.                                                          |
-| The radio turned the connection down | Usually a missing pairing: try again and enter the PIN when asked.                                                                     |
-| Pairing failed                       | Check the PIN and pair again.                                                                                                                          |
-| The connection dropped               | Move closer. The app keeps retrying.                                                                                                   |
-| Bluetooth is off                     | Turn it on. On Android 11 and older the message also names location services, which scanning needs there.                              |
+| メッセージ         | 対処方法                                                                                   |
+| ------------- | -------------------------------------------------------------------------------------- |
+| 無線機が見つからない    | ノードの電源を入れて、近づいてください。                                                                   |
+| 接続できない        | ノードを他のアプリやデバイスから切断してください。それでも接続できない場合は、近づくか、Bluetooth の設定でノードの登録を解除して、もう一度ペアリングしてください。 |
+| 無線機にペアリングが必要  | システムに求められたら、ノードの画面に表示されている PIN、または設定されている場合は固定 PIN でペアリングしてください。                       |
+| 無線機が接続を拒否した   | たいていはペアリングされていないことが原因です。もう一度試して、求められたら PIN を入力してください。                                  |
+| ペアリングに失敗した    | PIN を確認して、もう一度ペアリングしてください。                                                             |
+| 接続が切れた        | 近づいてください。アプリは再試行を続けます。                                                                 |
+| Bluetooth がオフ | オンにしてください。 Android 11 以前では、スキャンに位置情報サービスが必要なため、メッセージにはそれも表示されます。                       |
 
-The platform's own error text goes to the app log, not the card.
+プラットフォーム自体のエラーテキストは、カードではなくアプリのログに記録されます。
 
-Once connected, the connection card shows the node's name and firmware version, its signal strength over Bluetooth, and its LoRa modem preset and region, for example "Long Range - Fast · United States". A node on custom modem settings shows **Custom** in place of the preset. Tap the preset row to open the LoRa screen.
+接続すると、接続カードにノードの名前とファームウェアのバージョン、Bluetooth の信号強度、LoRa のモデムプリセットとリージョンが表示されます（例：「長距離・高速 · アメリカ合衆国」）。モデムを独自に設定しているノードでは、プリセットの代わりに「**カスタム**」と表示されます。プリセットの行をタップすると、LoRa の画面が開きます。
 
-With no node chosen yet, the connection card reads **No device selected**. A pane with nothing to list says so under its header, with a hint:
+まだノードを選んでいない場合、接続カードには「**デバイスが選択されていません**」と表示されます。表示するものがないペインでは、見出しの下にその旨とヒントが表示されます：
 
-| Pane      | What it shows                                                                                                                                                                                                                                                                |
-| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Bluetooth | **No Bluetooth devices seen**, and "Ensure you're within range of the device." Start a scan from the header.                                                                                                                                 |
-| ネットワーク    | **No network devices seen**, and "Ensure you're connected to the same network as the device." Shown only while nothing has been discovered and **Recent Network Devices** is empty. **Add device manually…** stays below it. |
-| USB       | **No USB devices detected**, and "Connect a device with a USB data cable to use serial." In a browser, **No serial devices added**, pointing at **Add serial device…**.                                                                      |
+| ペイン       | 表示内容                                                                                                                                      |
+| --------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Bluetooth | 「**Bluetooth デバイスが見つかりません**」と「デバイスの通信範囲内にいることを確認してください。」見出しからスキャンを開始します。                                                                  |
+| ネットワーク    | 「**ネットワークデバイスが見つかりません**」と「デバイスと同じネットワークに接続していることを確認してください。」何も見つかっておらず、「**最近のネットワークデバイス**」が空のときにのみ表示されます。その下には「**手動でデバイスを追加…**」が表示されたままです。 |
+| USB       | 「**USB デバイスが検出されません**」と「シリアルを使用するには、USB データケーブルでデバイスを接続してください。」ブラウザでは「**シリアルデバイスが追加されていません**」と表示され、「**シリアルデバイスを追加…**」が案内されます。             |
 
 ### Bluetooth のトラブルシューティング
 
-- **Node not found:** Turn Bluetooth off and back on. On Android 11 and older, also check that system location services are switched on. Those releases do not return scan results without them.
-- **Bluetooth scan couldn't start:** Try again, and toggle Bluetooth off and on if it repeats.
-- **Connection drops:** Move closer to the node; check for interference.
-- **Pairing failed, or pairing did not complete:** Check that the **Nearby devices** permission is granted, then pair again.
+- **ノードが見つからない：** Bluetooth をオフにしてから、もう一度オンにします。 Android 11 以前では、システムの位置情報サービスがオンになっていることも確認してください。これらのバージョンでは、位置情報サービスがオフだとスキャン結果が返りません。
+- **Bluetooth のスキャンを開始できない：** もう一度試してください。繰り返し起きる場合は、Bluetooth をオフにしてからオンにします。
+- **接続が切れる：** ノードに近づき、電波干渉がないか確認します。
+- **ペアリングに失敗した、またはペアリングが完了しない：** 「**付近のデバイス**」の権限が許可されていることを確認してから、もう一度ペアリングします。
 - **ペアリングが拒否される：** Android の Bluetooth 設定でデバイスの登録を解除し、やり直します。
-- **Could not establish a stable connection after repeated attempts:** The app stopped retrying after three failed handshakes. A node that keeps failing here is usually crashing on reconnect. Power-cycle the node, then tap it again on the **Connect** tab to start a fresh attempt.
+- **何度試しても安定した接続を確立できない：** ハンドシェイクに 3 回失敗したため、アプリは再試行をやめました。ここで失敗し続けるノードは、たいてい再接続時にクラッシュしています。ノードの電源を入れ直してから、「**接続**」タブでもう一度タップして、新たに接続を試します。
 
 ## USB シリアル
 
@@ -116,121 +116,120 @@ USB 接続は有線での代替手段で、デスクトップや Bluetooth が�
 
 ### セットアップ
 
-1. Connect your node to your phone with a USB data cable. Charge-only cables carry no data lines, and a node on one never appears in the list.
-2. The app prompts for USB permission. Tap **Allow**.
+1. USB データケーブルで、ノードをスマートフォンに接続します。充電専用のケーブルにはデータ線がないため、そのケーブルで接続したノードはリストに表示されません。
+2. アプリが USB の使用許可を求めます。「**許可**」をタップします。
 3. 接続が自動的に確立されます。
 
-> ℹ️ **Note:** USB connections require OTG support on Android devices.
+> ℹ️ **注意：** USB 接続には、Android デバイスの OTG 対応が必要です。
 
-### Troubleshooting USB
+### USB のトラブルシューティング
 
-- **USB permission denied:** Unplug the node and plug it back in. Android asks again on reconnect.
-- **No node in the list:** Check that the cable carries data rather than only power, and that the phone supports OTG.
+- **USB の使用許可が拒否された：** ノードのケーブルを抜いて、もう一度差し込みます。再接続すると、Android がもう一度許可を求めます。
+- **リストにノードがない：** ケーブルが充電専用ではなくデータ通信に対応していることと、スマートフォンが OTG に対応していることを確認してください。
 
 ## TCP/IP（ネットワーク）
 
-Some Meshtastic nodes support Wi-Fi/Ethernet connectivity, allowing TCP-based connections over your local network. Get the node onto your network first. Connect to it over Bluetooth or USB, open **Settings → Device configuration → Network**, and under **Wi-Fi Options** turn on **WiFi Enabled** and enter the **SSID** and **Password**. The Network screen appears only for nodes whose hardware supports Wi-Fi or Ethernet. Once the node has an address, come back and connect to it over the network.
+一部の Meshtastic ノードは Wi-Fi／Ethernet 接続に対応しており、ローカルネットワーク経由の TCP 接続が可能です。まず、ノードをネットワークに接続します。 Bluetooth か USB でノードに接続し、「**設定 → デバイス設定 → ネットワーク**」を開いて、「**Wi-Fi オプション**」で「**WiFi を有効化**」をオンにし、「**SSID**」と「**パスワード**」を入力します。ネットワークの画面は、ハードウェアが Wi-Fi または Ethernet に対応しているノードでのみ表示されます。ノードにアドレスが割り当てられたら、ここに戻ってネットワーク経由で接続します。
 
 ### ネットワーク経由で接続する
 
-1. Make sure the node is on the same local network as your phone or desktop.
-2. On the **Connect** tab, select **Network** in the transport selector.
-3. Choose the node one of two ways:
-   - **Scan for network devices**: toggle this on to auto-discover nodes that advertise themselves on the local network (mDNS / `_meshtastic._tcp`). 見つかったデバイスがリストに表示されるので、タップして接続します。
-   - **Add device manually…**: enter the node's IP address (or hostname) and port (default: `4403`), or a `ws://` or `wss://` URL to reach it over WebSocket (below).
-4. Previously used network addresses are remembered under **Recent Network Devices** for reconnection (touch & hold to remove one).
+1. ノードがスマートフォン／デスクトップと同じローカルネットワーク上にあることを確認します。
+2. 「**接続**」タブで、接続方式セレクターの「**ネットワーク**」を選びます。
+3. ノードは次の 2 通りの方法で選べます：
+   - **ネットワークデバイスをスキャン**：これをオンにすると、ローカルネットワーク上で自身を告知しているノード（mDNS／`_meshtastic._tcp`）を自動的に探索します。見つかったデバイスがリストに表示されるので、タップして接続します。
+   - **手動でデバイスを追加…**：ノードの IP アドレス（またはホスト名）とポート（デフォルト：`4403`）、または WebSocket で接続する場合は `ws://` か `wss://` の URL を入力します（後述）。
+4. 以前使用したネットワークアドレスは「**最近のネットワークデバイス**」に記憶され、再接続に使えます（長押しで削除できます）。
 
 ### WebSocket
 
-A node whose firmware serves the WebSocket phone API answers at `/api/v1/ws`. Released firmware does not serve it yet. Enter its address as a URL, such as `ws://192.168.1.50` or `wss://meshtastic.local:9443`. The path defaults to `/api/v1/ws`, and the port goes in the URL, so the port field is not used. Nodes use a self-signed certificate that the app doesn't trust, so on Android and desktop connect with `ws://`.
+ファームウェアが WebSocket 版のスマートフォン向け API を提供しているノードは、`/api/v1/ws` で応答します。リリース済みのファームウェアは、まだこれを提供していません。アドレスは、`ws://192.168.1.50` や `wss://meshtastic.local:9443` のような URL で入力します。パスのデフォルトは `/api/v1/ws` で、ポートは URL に含めるため、ポートの欄は使いません。ノードはアプリが信頼しない自己署名証明書を使うため、Android とデスクトップでは `ws://` で接続してください。
 
-If the node has nothing at `/api/v1/ws`, the app says its firmware doesn't support WebSocket connections yet and to update the firmware or connect over TCP. If it refuses the connection for another reason, or the address has a different path, the app says to check that the path is `/api/v1/ws` and that the node's firmware has the WebSocket API. The app refuses a WebSocket address on port `4403`, the node's TCP API, and one whose scheme doesn't fit the port: `ws://` on `443` or `9443`, the ports firmware serves TLS on. Addresses that differ only in the letter case of the scheme or host, or in a default port (`80` for `ws://`, `443` for `wss://`) are the same device.
+ノードの `/api/v1/ws` に何もない場合、アプリは、そのファームウェアがまだ WebSocket 接続に対応していないため、ファームウェアを更新するか TCP で接続するよう表示します。それ以外の理由で接続が拒否された場合や、アドレスのパスが異なる場合は、パスが `/api/v1/ws` であることと、ノードのファームウェアに WebSocket API があることを確認するよう表示します。アプリは、ノードの TCP API であるポート `4403` の WebSocket アドレスと、スキームがポートに合わないアドレス（ファームウェアが TLS を提供するポート `443` または `9443` での `ws://`）を拒否します。スキームやホストの大文字・小文字、またはデフォルトのポート（`ws://` では `80`、`wss://` では `443`）だけが異なるアドレスは、同じデバイスとして扱われます。
 
-Network discovery uses mDNS, which only works when both your phone and the node are on the same subnet. If the phone is not on Wi-Fi at all, the app warns that a network scan may find nothing. On Android 17 and newer, the app needs the **Local network permission** to reach a node on your own Wi-Fi at all, not only to discover it, so typing the address by hand does not work around a denied permission. Grant it from the card on the Network pane, or from the **Permissions** section of **Settings**. A node on a public address, or one reached over a VPN, needs no permission.
+ネットワークの探索には mDNS を使うため、スマートフォンとノードの両方が同じサブネット上にある場合にのみ機能します。スマートフォンが Wi-Fi にまったく接続されていない場合、アプリはネットワークのスキャンで何も見つからない可能性があると警告します。 Android 17 以降では、自分の Wi-Fi 上のノードを探索するだけでなく、そもそもノードに接続するためにも、アプリに「**ローカルネットワークの権限**」が必要です。そのため、権限が拒否されている場合は、アドレスを手動で入力しても接続できません。ネットワークのペインのカード、または「**設定**」の「**権限**」セクションから許可してください。パブリックなアドレスのノードや、VPN 経由で接続するノードには、権限は必要ありません。
 
 ### TCP を使う場面
 
-- Node is on the same local network
-- Testing with a simulated node
+- ノードが同じローカルネットワーク上にある
+- シミュレートされたノードでテストする
 - Bluetooth の電波干渉が問題になる環境
 
 ### mPWRD-OS の Wi-Fi プロビジョニング
 
-**Settings → Wi-Fi Provisioning for mPWRD-OS** is a separate, narrower tool. It sends Wi-Fi credentials over Bluetooth to **mPWRD-OS** devices only, using their own protocol. It does not configure Wi-Fi on an ordinary Meshtastic node. It is available on Android, desktop and web.
+「**設定 → mPWRD-OS の Wi-Fi プロビジョニング**」は、用途の限られた別のツールです。 Bluetooth 経由で、**mPWRD-OS** デバイスにのみ、そのデバイス独自のプロトコルで Wi-Fi の認証情報を送信します。通常の Meshtastic ノードの Wi-Fi は設定しません。 Android、デスクトップ、ウェブで利用できます。
 
-1. Open the screen and wait while the app searches over Bluetooth, then tap your device in the list. Each row shows the device's name and signal strength, and its Bluetooth address where the platform reports one (Android, and desktop on Linux). On macOS, iOS and in the browser the platform hides the address, so choose by name. Tap **Scan again** if the device is not listed. In a browser, **Choose device** opens the browser's own list.
-2. A link that names a device by address shows that address and **Connect** and **Cancel** buttons first. Compare the address with the one on the device, then tap **Connect**. Where the platform does not report addresses, the link can't be used: the screen says so and you choose the device yourself.
-3. Tap **Scan for networks**, then pick a network from **Available networks**, or turn on **Hidden network** and type the name into **Network name (SSID)**.
-4. Enter the **Password** and tap **Apply**.
-When the device joins the network, the screen shows **Device Connected** with its **IP Address** (**IP unavailable** when it didn't report one), and a **Complete Device Setup** card with the default sign-in and an **Open SSH Client** button. SSH でサインインして、デフォルトのユーザー名とパスワードを変更してください。
+1. 画面を開き、アプリが Bluetooth で検索するのを待ってから、リストのデバイスをタップします。各行にはデバイスの名前と信号強度が表示され、プラットフォームが報告する場合（Android、Linux のデスクトップ）は Bluetooth アドレスも表示されます。 macOS、iOS、ブラウザではプラットフォームがアドレスを隠すため、名前で選んでください。デバイスが表示されない場合は、「**もう一度スキャン**」をタップします。ブラウザでは、「**デバイスを選択**」でブラウザ自体のリストが開きます。
+2. アドレスでデバイスを指定したリンクでは、最初にそのアドレスと「**接続**」「**キャンセル**」ボタンが表示されます。そのアドレスがデバイスに表示されているものと一致することを確かめてから、「**接続**」をタップします。プラットフォームがアドレスを報告しない場合はリンクを使えません。画面にその旨が表示されるので、デバイスを自分で選んでください。
+3. 「**ネットワークをスキャン**」をタップし、「**利用可能なネットワーク**」からネットワークを選ぶか、「**非表示のネットワーク**」をオンにして「**ネットワーク名（SSID）**」に名前を入力します。
+4. 「**パスワード**」を入力し、「**適用**」をタップします。デバイスがネットワークに参加すると、画面に「**デバイスが接続されました**」と「**IP アドレス**」（報告されなかった場合は「**IP は利用できません**」）が表示され、デフォルトのログイン情報と「**SSH クライアントを開く**」ボタンのある「**デバイスのセットアップを完了**」カードが表示されます。 SSH でサインインして、デフォルトのユーザー名とパスワードを変更してください。
 
-If the scan reports **No networks found** or fails outright, move the phone closer to the device and scan again. If **Failed to apply Wi-Fi configuration** comes back, check the password and try again.
+スキャンで「**ネットワークが見つかりません**」と表示されるか、スキャン自体が失敗する場合は、スマートフォンをデバイスに近づけて、もう一度スキャンします。 「**Wi-Fi 設定の適用に失敗しました**」と表示された場合は、パスワードを確認して、もう一度試してください。
 
-## After Your First Connection
+## 最初の接続の後
 
-Being connected is not the same as being able to transmit.
+接続できていても、送信できるとは限りません。
 
-A node leaves the factory with no LoRa region set, and it does not transmit until you set one. The first time you connect such a node, the app opens a guided setup, and the **Connect** tab shows a **Set your region** card that reopens it. The setup opens on an introduction (**Next**, or **Not now** to leave) and takes you through four choices before a summary:
+ノードは LoRa のリージョンが未設定の状態で出荷され、リージョンを設定するまで送信しません。このようなノードに初めて接続すると、アプリはガイド付きのセットアップを開きます。また「**接続**」タブには、セットアップを再び開く「**リージョンを設定**」のカードが表示されます。セットアップは紹介の画面から始まり（「**次へ**」、または終了するには「**後で**」）、4 つの選択を経て、最後に概要が表示されます：
 
-1. **Region.** Search the list for the region you are in. The app suggests the one that matches your phone's region setting; confirm it or pick another. **Next** stays unavailable until a region is chosen.
-2. **Preset.** The modem preset sets the range and speed of the mesh, and everyone on a mesh uses the same one. **Save** writes the region and the preset together. On firmware older than 2.8 the node restarts after saving, and the setup continues once it reconnects.
-3. **Name.** Enter the names other people see in their node lists and on their maps. On firmware that offers it, the page also has a **Status Message**. **Save** writes the names, and **Skip** moves on without saving. Licensed operators skip this page.
-4. **Nearby meshes.** On a node with the [Mesh Beacon](discovery#mesh-beacon) module, turn on **Listen for beacons** to keep invitations from nearby meshes, then tap **Join** or **Add channel** on one you have heard.
+1. **リージョン。** リストから、今いるリージョンを検索します。アプリはスマートフォンの地域設定に合うものを提案するので、それを確定するか、別のものを選びます。リージョンを選ぶまで、「**次へ**」は使えません。
+2. **プリセット。** モデムプリセットはメッシュの通信距離と速度を決めるもので、同じメッシュの全員が同じプリセットを使います。「**保存**」で、リージョンとプリセットを一緒に書き込みます。 2.8 より前のファームウェアでは、保存後にノードが再起動し、再接続するとセットアップが続きます。
+3. **名前。** 他の人のノードリストやマップに表示される名前を入力します。対応するファームウェアでは、このページに「**ステータスメッセージ**」もあります。「**保存**」で名前を書き込み、「**スキップ**」で保存せずに次に進みます。免許を持つ運用者の場合、このページは表示されません。
+4. **付近のメッシュ。** [メッシュビーコン](discovery#mesh-beacon)モジュールを備えたノードでは、「**ビーコンを受信**」をオンにすると、付近のメッシュからの招待を保持します。受信した招待で「**参加**」または「**チャンネルを追加**」をタップします。
 
-The setup writes only to the node you are connected to, and only while that connection holds. If you close the setup, the app doesn't open it for that node again on its own. Once the region is set, the card reads **Edit radio settings**. The **Settings** screen has a row for your own node that reads **Set up radio** until the region is set and **Edit radio settings** after.
+セットアップは、接続中のノードにだけ、その接続が続いている間だけ書き込みます。セットアップを閉じると、そのノードについてアプリが自動でもう一度開くことはありません。リージョンを設定すると、カードの表示は「**無線機の設定を編集**」に変わります。「**設定**」画面には自分のノードの行があり、リージョンを設定するまでは「**無線機のセットアップ**」、設定した後は「**無線機の設定を編集**」と表示されます。
 
-Once the region is set, the tab also warns you if the node is receive-only: a **Transmit is disabled** card, reading "This device can receive but will not send anything over LoRa." Tap it to open the LoRa screen and turn **Transmit Enabled** back on. An unset region already stops the node transmitting, so the app names that first and holds the transmit card back until you have set a region.
+リージョンを設定すると、ノードが受信専用になっている場合もタブで警告されます。「**送信は無効です**」のカードに「このデバイスは受信できますが、LoRa で何も送信しません。」と表示されます。カードをタップすると LoRa の画面が開くので、「**送信を有効化**」を再びオンにします。リージョンが未設定のままでもノードは送信しないため、アプリはまずそれを示し、リージョンを設定するまで送信のカードを表示しません。
 
-These cards appear only for the node you are connected to when it is not in managed mode and its settings are writable.
+これらのカードは、接続中のノードが管理モードではなく、設定を書き込める場合にのみ表示されます。
 
-For more information, see [Settings — Radio & User](settings-radio-user#lora-config).
+詳しくは、[設定：無線機とユーザー](settings-radio-user#lora-config)を参照してください。
 
-### Transparent mode
+### 透過モード
 
-A node in transparent mode is the radio for another program, such as meshtasticd. It passes raw LoRa frames to that program and does nothing else, so messaging, positions, node updates and remote admin do not work from the app.
+透過モードのノードは、meshtasticd など別のプログラムの無線機として動作します。生の LoRa フレームをそのプログラムに渡すだけでほかには何もしないため、メッセージ、位置、ノードの更新、リモート管理はアプリから使えません。
 
-When you connect to a node that has transparent mode on, the app shows a notice with two choices:
+透過モードがオンのノードに接続すると、アプリは 2 つの選択肢のある通知を表示します：
 
-- **Turn off** clears transparent mode and leaves every other LoRa setting as it was. This stops any host that is using the node as its radio. The app reports success once the node confirms the setting is off. If the node still reports it on, or does not answer, the notice says so and offers **Retry**.
-- **Leave on** closes the notice. A **Transparent mode is on** card stays on the **Connections** tab for the rest of the connection; tap it to open the notice again. The notice also returns the next time you connect to the node.
+- 「**オフにする**」は透過モードを解除し、その他の LoRa 設定はすべてそのままにします。これにより、このノードを無線機として使っているホストは停止します。ノードが設定のオフを確認すると、アプリは成功を表示します。ノードがまだオンと報告する場合や応答しない場合は、通知にその旨が表示され、「**再試行**」が表示されます。
+- 「**オンのままにする**」は通知を閉じます。接続が続く間、「**接続**」タブに「**透過モードがオンです**」のカードが表示されたままになります。タップすると通知がもう一度開きます。次にノードに接続したときにも、通知がもう一度表示されます。
 
-While transparent mode is on, the message composer is replaced by a line saying that sending is off, and a resend or a reaction is refused with the same reason. A reply typed into a message notification is refused too, and a notification says why.
+透過モードがオンの間は、メッセージの入力欄が、送信がオフであることを示す行に置き換わり、再送信やリアクションも同じ理由で拒否されます。メッセージの通知から入力した返信も拒否され、その理由が通知で表示されます。
 
-You can also change the setting on **Settings → LoRa**, on the **Advanced** card, for the node you are connected to. Turning it off there is confirmed the same way: the notice reads the setting back and reports the result. Turning it on is confirmed too: the save finishes once the node reports transparent mode on. Firmware that does not support transparent mode ignores the setting, and the save then says so.
+接続中のノードについては、「**設定 → LoRa**」の「**詳細設定**」カードでも、この設定を変更できます。そこでオフにした場合も同じ方法で確認されます。通知が設定を読み戻して、結果を表示します。オンにした場合も確認されます。ノードが透過モードのオンを報告すると、保存が完了します。透過モードに対応していないファームウェアは設定を無視し、保存時にその旨が表示されます。
 
-## Live Update
+## ライブアップデート
 
-On Android 16 and newer, the **Connect** tab has a **Live Update** row while you are connected. It puts one thing you choose in the status bar and in the Meshtastic notification in the notification shade; nothing changes inside the app:
+Android 16 以降では、接続中は「**接続**」タブに「**ライブアップデート**」の行が表示されます。選んだ 1 つの情報を、ステータスバーと、通知パネルの Meshtastic の通知に表示します。アプリ内では何も変わりません：
 
-- **Mesh status:** the connection, how many nodes are online, your unread messages and your node's battery. The status bar shows the nodes online, such as `5/12`.
-- **Track a node:** one node's battery, signal, when it was last heard, its hops and its distance from your node. The status bar shows its battery, or how long ago it was heard when it reports no battery. Pick the node from a list with favorites first, then the most recently heard, or search it by name.
+- **メッシュの状態：** 接続、オンラインのノードの数、未読のメッセージ、自分のノードのバッテリー。ステータスバーには、オンラインのノード数が `5/12` のように表示されます。
+- **ノードを追跡：** 1 つのノードのバッテリー、信号、最後に受信した時刻、ホップ数、自分のノードからの距離。ステータスバーにはそのノードのバッテリーが表示され、バッテリーを報告しないノードでは、最後に受信してからの時間が表示されます。ノードは、お気に入り、最近受信したものの順に並ぶリストから選ぶか、名前で検索します。
 
-Tap the row to start one or switch to the other. Only one runs at a time, and it is off until you start it. On a node's details, **Track in Live Update** starts tracking that node directly.
+行をタップすると、どちらかを開始したり、もう一方に切り替えたりできます。同時に動作するのは 1 つだけで、開始するまではオフです。ノードの詳細で「**ライブアップデートで追跡**」をタップすると、そのノードの追跡を直接開始します。
 
-While one runs, the row says what it shows and has a **Stop** button, and the notification itself has a **Stop Live Update** action. Either ends it and leaves the radio connected; the notification goes back to its usual connection state and mesh statistics.
+動作中は、行に表示内容と「**停止**」ボタンが表示され、通知自体にも「**ライブアップデートを停止**」の操作があります。どちらを使っても、無線機は接続したまま停止します。通知は、通常の接続状態とメッシュの統計の表示に戻ります。
 
-A dropped link keeps it running and shows the connection state until the node is back. Disconnecting, switching nodes, or deleting or ignoring the tracked node stops it. If the row says Live Updates are turned off for Meshtastic, Android shows it as an ordinary notification until you allow them in system settings.
+リンクが切れても動作は続き、ノードが戻るまで接続状態を表示します。切断する、ノードを切り替える、追跡中のノードを削除または無視すると、停止します。行に Meshtastic のライブアップデートがオフになっていると表示される場合、システム設定で許可するまで、Android はそれを通常の通知として表示します。
 
 ## 再接続の動作
 
-The app reconnects to the last selected node on startup. You can switch transports from the **Connect** tab at any time.
+アプリは起動時に、最後に選択したノードへ再接続します。接続方式は、「**接続**」タブからいつでも切り替えられます。
 
-A node serves one WebSocket connection at a time. When another app takes it ("Another app took this radio's WebSocket connection"), or the node closes it over a message that was too large, the app does not reconnect on its own, even when the network comes back. Connect again from the **Connect** tab to take it back.
+ノードが同時に受け付ける WebSocket 接続は 1 つだけです。別のアプリが接続を引き継いだ場合（「別のアプリがこの無線機の WebSocket 接続を引き継ぎました」）や、メッセージが大きすぎてノードが接続を閉じた場合、ネットワークが戻っても、アプリは自動では再接続しません。取り戻すには、「**接続**」タブからもう一度接続してください。
 
-To disconnect, tap the disconnect button on the **Connect** tab:
+切断するには、「**接続**」タブの切断ボタンをタップします：
 
-![Disconnect from the node](../../assets/screenshots/connections_disconnect.png)
+![ノードから切断](../../assets/screenshots/connections_disconnect.png)
 
-## Quick Settings Tile
+## クイック設定タイル
 
-On Android you can add a **Meshtastic** tile to Quick Settings: pull down the notification shade, tap the edit (pencil) button, and drag the tile into place.
+Android では、クイック設定に「**Meshtastic**」のタイルを追加できます。通知パネルを引き下ろし、編集（鉛筆）ボタンをタップして、タイルを好きな場所にドラッグします。
 
-- **Connected** - the tile is on and shows your node's short name. Tap it to disconnect, the same as the disconnect button on the **Connect** tab.
-- **Connecting** - the tile is on and reads "Connecting". Tap it to cancel.
-- **Disconnected** or **Device sleeping** - the tile is off. Tap it to reconnect to the node you last selected.
-- **No device selected** - tap the tile to open the **Connect** tab and pick a node.
+- **接続済**：タイルがオンになり、ノードの短縮名が表示されます。タップすると、「**接続**」タブの切断ボタンと同じように切断します。
+- **接続中**：タイルがオンになり、「接続中」と表示されます。タップするとキャンセルします。
+- **切断**または**デバイスはスリープ状態です**：タイルはオフになります。タップすると、最後に選択したノードに再接続します。
+- **デバイスが選択されていません**：タイルをタップすると「**接続**」タブが開くので、ノードを選びます。
 
-Disconnecting forgets the selected node, so after a disconnect the tile opens the **Connect** tab. If Android does not let the app reconnect in the background, the tile opens the app instead and the connection starts from there. On a locked phone the tile asks you to unlock first.
+切断すると選択したノードは記憶されないため、切断した後は、タイルをタップすると「**接続**」タブが開きます。 Android がバックグラウンドでの再接続を許可しない場合は、代わりにタイルがアプリを開き、そこから接続が始まります。スマートフォンがロックされている場合、タイルはまずロックの解除を求めます。
 
 ## デスクトップでの接続
 
@@ -238,31 +237,31 @@ Disconnecting forgets the selected node, so after a disconnect the tile opens th
 
 - **Bluetooth（BLE）：** Kable ライブラリを使用。macOS、Linux、Windows で動作します
 - **USB シリアル：** 主要な有線接続方法
-- **TCP/IP** — for network-connected nodes, or [WebSocket](#websocket) with a `ws://` URL
+- **TCP/IP：** ネットワーク接続されたノード向け。`ws://` の URL で [WebSocket](#websocket) も使えます
 
 プラットフォームごとの詳細やキーボードショートカットについては、[デスクトップアプリ](desktop) を参照してください。
 
-## Web Connections
+## ウェブでの接続
 
-The web app reaches a radio through the browser's own Bluetooth and serial APIs, and over [WebSocket](#websocket) on the network, so what it offers depends on the browser:
+ウェブアプリは、ブラウザ自体の Bluetooth とシリアルの API、およびネットワーク上の [WebSocket](#websocket) で無線機に接続するため、使える機能はブラウザによって異なります：
 
-| 接続方式       | Works in                                                                                                                                                                           |
-| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Bluetooth  | Chrome, Edge and Opera on Windows, macOS, ChromeOS and Android. Chrome on Linux needs `chrome://flags/#enable-experimental-web-platform-features`. |
-| USB serial | Chrome, Edge and Opera on a computer.                                                                                                                              |
-| ネットワーク     | Every browser, to a node that serves the WebSocket phone API. A browser cannot open the TCP connection on port `4403`.                             |
+| 接続方式      | 対応環境                                                                                                                                     |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Bluetooth | Windows、macOS、ChromeOS、Android の Chrome、Edge、Opera。 Linux の Chrome では `chrome://flags/#enable-experimental-web-platform-features` が必要です。 |
+| USB シリアル  | パソコンの Chrome、Edge、Opera。                                                                                                                 |
+| ネットワーク    | すべてのブラウザ（WebSocket 版のスマートフォン向け API を提供するノードへの接続）。ブラウザは、ポート `4403` の TCP 接続を開けません。                                                        |
 
-The selector shows only the transports this browser has, and a card names what is missing and which browsers have it. Firefox and Safari have neither Bluetooth nor serial, so they offer only **Network**.
+セレクターには、そのブラウザで使える接続方式だけが表示され、使えないものと、それに対応するブラウザがカードで示されます。 Firefox と Safari には Bluetooth もシリアルもないため、「**ネットワーク**」だけが使えます。
 
-- **Bluetooth:** **Scan for Bluetooth devices** opens the browser's device chooser. Picking a node there is the selection, and the app connects at once. A node that needs pairing makes the system ask for its PIN, the one on the node's screen or its fixed PIN.
-- **USB serial:** the browser lists only the ports you have allowed this site to use, so a plugged-in node does not appear on its own. **Add serial device…** opens the browser's port chooser, filtered to the USB serial chips and boards Meshtastic nodes use, and connects to the port you pick. **Show all serial ports…** opens it unfiltered. A known board shows by name, such as RAK4631, and other ports by their chip or USB ID.
-- **Network:** **Add device manually…** takes a `ws://` or `wss://` URL, or a bare host. A bare host on port `443` or `9443`, the ports firmware serves TLS on, connects with `wss://`, and on port `80` with `ws://`; on any other port it uses `wss://` when the page itself was opened over `https://` and `ws://` otherwise. On meshtasticd use port `9443`: its plain `HTTPPort` listens only on the node itself unless `HTTPBindAll` is set. An IPv6 address goes in brackets, such as `[fd00::1]`. There is no network scan in a browser. A `wss://` address needs the node's certificate accepted first: open `https://` and the node's address and port in a tab, such as `https://192.168.1.50:9443`, and accept the warning. Chrome asks to allow local network access the first time a page opened over `https://` reaches a node; some browsers block a `ws://` address from such a page, so use `wss://` there. A browser does not tell the page why a WebSocket failed, so the app's message lists what to check for the address it tried.
+- **Bluetooth：** 「**Bluetooth デバイスをスキャン**」でブラウザのデバイス選択画面が開きます。そこでノードを選ぶとそれが選択となり、アプリはすぐに接続します。ペアリングが必要なノードでは、システムが PIN（ノードの画面に表示されている PIN または固定 PIN）を求めます。
+- **USB シリアル：** ブラウザには、このサイトに使用を許可したポートだけが表示されるため、接続したノードが自動で表示されることはありません。「**シリアルデバイスを追加…**」は、Meshtastic ノードが使う USB シリアルのチップとボードに絞り込んだ、ブラウザのポート選択画面を開き、選んだポートに接続します。「**すべてのシリアルポートを表示…**」は、絞り込まずに開きます。既知のボードは RAK4631 のように名前で、それ以外のポートはチップまたは USB ID で表示されます。
+- **ネットワーク：** 「**手動でデバイスを追加…**」には、`ws://` か `wss://` の URL、またはホストだけを入力できます。ホストだけを入力した場合、ファームウェアが TLS を提供するポート `443` または `9443` では `wss://` で、ポート `80` では `ws://` で接続します。それ以外のポートでは、ページ自体が `https://` で開かれていれば `wss://`、そうでなければ `ws://` を使います。 meshtasticd ではポート `9443` を使ってください。通常の `HTTPPort` は、`HTTPBindAll` を設定しない限り、ノード自身でしか待ち受けません。 IPv6 アドレスは `[fd00::1]` のように角かっこで囲みます。ブラウザにはネットワークのスキャンはありません。 `wss://` のアドレスを使うには、先にノードの証明書を受け入れる必要があります。`https://192.168.1.50:9443` のように、`https://` とノードのアドレスとポートをタブで開き、警告を受け入れてください。 `https://` で開いたページが初めてノードに接続するとき、Chrome はローカルネットワークへのアクセスの許可を求めます。ブラウザによっては、そのようなページからの `ws://` のアドレスをブロックするため、その場合は `wss://` を使ってください。ブラウザは WebSocket が失敗した理由をページに伝えないため、アプリのメッセージには、試したアドレスについて確認すべき点が一覧で表示されます。
 
 ## 関連トピック
 
 - [はじめに](onboarding)：初回起動時のセットアップと権限
-- [Settings — Radio & User](settings-radio-user) — Bluetooth, region, and network configuration
-- [Messages & Channels](messages-and-channels) — send your first message once the node is connected
-- [Nodes](nodes) — see who else is on your mesh
+- [設定：無線機とユーザー](settings-radio-user)：Bluetooth、リージョン、ネットワークの設定
+- [メッセージとチャンネル](messages-and-channels)：ノードに接続したら、最初のメッセージを送信する
+- [ノード](nodes)：メッシュに他に誰がいるかを確認する
 - [デスクトップアプリ](desktop)：デスクトップ固有の接続に関する詳細
-- [Supported devices](https://meshtastic.org/docs/hardware/devices) — full list of compatible nodes on meshtastic.org
+- [対応デバイス](https://meshtastic.org/docs/hardware/devices)：meshtastic.org にある互換ノードの一覧

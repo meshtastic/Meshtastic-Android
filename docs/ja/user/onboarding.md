@@ -2,7 +2,7 @@
 title: はじめに
 nav_order: 1
 last_updated: 2026-11-15
-description: First-launch setup — permissions, onboarding flow, and next steps after connecting your node.
+description: 初回起動時のセットアップ：権限、オンボーディングの流れ、ノードを接続した後の次のステップ。
 aliases:
   - 初回起動
   - セットアップ
@@ -11,23 +11,23 @@ aliases:
 
 # はじめに
 
-This page covers the first-launch flow of the Meshtastic Android app, what each permission is for, and how to revisit them later.
+このページでは、Meshtastic Android アプリの初回起動時の流れ、各権限の目的、後から権限を見直す方法を説明します。
 
 ## 初回起動
 
-When you open the app for the first time, the app guides you through an introductory flow that configures essential permissions and settings. Complete each step in order or skip it — nothing here is a one-time offer. Every permission can be reviewed and granted later from the **Permissions** section of **Settings** inside the app.
+アプリを初めて開くと、必要な権限と設定を構成するための導入フローが案内されます。各ステップは順番に完了することも、スキップすることもできます。どれも後からやり直せます。どの権限も、後からアプリ内の「**設定**」の「**権限**」セクションで確認・許可できます。
 
 ### ようこそ画面
 
-The welcome screen introduces Meshtastic with three feature rows:
+ようこそ画面では、3 つの機能の行で Meshtastic を紹介します：
 
-|                               |                                                      |
-| ----------------------------- | ---------------------------------------------------- |
-| **Stay Connected Anywhere**   | 携帯電話の電波がなくても、友人やコミュニティとオフグリッドで通信できます。                |
-| **Create Your Own Networks**  | 遠隔地での安全で信頼性の高い通信のために、プライベートメッシュネットワークを簡単にセットアップできます。 |
-| **Track and Share Locations** | 統合された GPS 機能で位置情報をリアルタイムに共有し、グループの連携を保ちます。           |
+|                  |                                                      |
+| ---------------- | ---------------------------------------------------- |
+| **どこでもつながる**     | 携帯電話の電波がなくても、友人やコミュニティとオフグリッドで通信できます。                |
+| **独自のネットワークを作成** | 遠隔地での安全で信頼性の高い通信のために、プライベートメッシュネットワークを簡単にセットアップできます。 |
+| **位置情報を追跡して共有**  | 統合された GPS 機能で位置情報をリアルタイムに共有し、グループの連携を保ちます。           |
 
-Tap **Get started** to proceed through the setup flow.
+「**開始する**」をタップして、セットアップの流れを進めます。
 
 ![ようこそ画面](../../assets/screenshots/onboarding_welcome.png)
 
@@ -37,16 +37,16 @@ Tap **Get started** to proceed through the setup flow.
 
 ### Bluetooth の権限
 
-Bluetooth is the primary connection method between your phone and a Meshtastic node. The **Bluetooth** screen shows what the permission buys you:
+Bluetooth は、スマートフォンと Meshtastic ノードの主な接続方法です。 「**Bluetooth**」の画面には、この権限で何ができるかが表示されます：
 
-- **Discovery** — find and identify Meshtastic devices near you.
-- **Configuration** — wirelessly manage your device settings and channels.
+- **探索**：近くの Meshtastic デバイスを見つけて識別します。
+- **設定**：デバイスの設定とチャンネルをワイヤレスで管理します。
 
-On Android 12 and newer, Android asks once, for **Nearby devices**, and that one grant covers both scanning and connecting. Without it, you'll need to use USB or TCP connections instead. On hardware with no Bluetooth LE, setup skips this screen.
+Android 12 以降では、Android は「**付近のデバイス**」の権限を 1 回だけ求め、その 1 回の許可でスキャンと接続の両方ができます。この権限がない場合は、代わりに USB または TCP で接続する必要があります。 Bluetooth LE のないハードウェアでは、セットアップでこの画面は表示されません。
 
 ### 位置情報の権限
 
-> ℹ️ **Note:** Location is not required for Bluetooth on Android 12 and newer. **Android 11 and older** show one location step, on the Bluetooth screen, rather than two — those releases treat a Bluetooth scan as a location capability, so the app asks for Location instead of "Nearby devices". Asking twice would push you toward the point where Android stops offering the dialog at all (a second denial on Android 11; the "Don't ask again" checkbox on Android 10 and older). On **Android 12 and newer** the two are separate: "Nearby devices" is declared `neverForLocation`, and declining Location does not stop you finding or connecting to a node.
+> ℹ️ **注意：** Android 12 以降では、Bluetooth に位置情報は必要ありません。 **Android 11 以前**では、位置情報のステップは 2 つではなく、Bluetooth の画面の 1 つだけです。これらのバージョンでは Bluetooth のスキャンが位置情報の機能として扱われるため、アプリは「付近のデバイス」の代わりに位置情報の権限を求めます。 2 回確認すると、Android がダイアログをまったく表示しなくなる状態に近づいてしまいます（Android 11 では 2 回目の拒否、Android 10 以前では「今後表示しない」のチェックボックス）。 **Android 12 以降**では、この 2 つは別々です。「付近のデバイス」は `neverForLocation` として宣言されており、位置情報を拒否しても、ノードを見つけたり接続したりできます。
 
 Meshtastic は、次の目的でも位置情報を使用します：
 
@@ -54,11 +54,11 @@ Meshtastic は、次の目的でも位置情報を使用します：
 - 他のノードまでの距離を計算する
 - 他のメッシュメンバーと GPS 座標を共有する（有効な場合）
 
-On Android 12 and newer, choose **Precise** to share your position with the mesh: an approximate grant still shows you on the map, but position sharing needs precise location.
+Android 12 以降では、メッシュと位置を共有するには「**正確**」を選んでください。おおよその位置情報の許可でもマップに自分は表示されますが、位置の共有には正確な位置情報が必要です。
 
-Grant **"While using the app"**. The app does not request background location — `ACCESS_BACKGROUND_LOCATION` is not in its manifest — so Android will not offer an "Always" option, and position updates happen while the app is in the foreground or running its foreground service.
+「**アプリの使用中のみ**」を許可してください。アプリはバックグラウンドでの位置情報を要求しません（マニフェストに `ACCESS_BACKGROUND_LOCATION` がありません）。そのため Android は「常に許可」の選択肢を表示せず、位置の更新は、アプリがフォアグラウンドにあるときか、フォアグラウンドサービスを実行しているときに行われます。
 
-Declining leaves the rest of the app working: on Android 12 and newer, Bluetooth is unaffected and only the map position and position sharing are disabled. On Android 11 and older, Bluetooth scanning also stops, because that is the permission Android gates it behind — and system **Location Services** must also be switched on for a scan to return anything.
+拒否しても、アプリのそれ以外の機能は使えます。Android 12 以降では Bluetooth に影響はなく、マップ上の自分の位置と位置の共有だけが無効になります。 Android 11 以前では、Bluetooth のスキャンもこの権限で制限されているため、スキャンも止まります。また、スキャンで何かが見つかるには、システムの「**位置情報サービス**」もオンにする必要があります。
 
 ### 通知の権限
 
@@ -68,45 +68,45 @@ Declining leaves the rest of the app working: on Android 12 and newer, Bluetooth
 - メッシュに参加する新しいノード
 - リモートノードのバッテリー低下
 
-Notification preferences can be fine-tuned later in Android system settings — the app creates a separate notification channel per category (plus a few internal ones, like the background service), so you can enable or silence them individually.
+通知の設定は、後から Android のシステム設定で細かく調整できます。アプリはカテゴリごとに個別の通知チャンネル（さらに、バックグラウンドサービスなどの内部用のものがいくつか）を作成するため、個別に有効にしたりミュートしたりできます。
 
 ### 重要なアラートの権限
 
-Critical alerts are high-priority notifications that break through Do Not Disturb — for emergency mesh alerts and urgent messages.
+重要なアラートは、サイレントモードを突破する優先度の高い通知で、メッシュの緊急アラートや至急のメッセージに使われます。
 
-This step is not a runtime permission prompt. There is no grant/deny dialog: the button opens the Android system settings page for the app's **Alert notifications** channel, where you turn the breakthrough behavior on yourself. Tap **Configure Critical Alerts** to open that page, or **Skip** to move on — you can reach the same page later from Android's notification settings for Meshtastic. This step appears only if you granted notifications on the previous screen — skip or decline them and setup ends there.
+このステップは、実行時の権限の確認ではありません。許可・拒否のダイアログはありません。ボタンを押すと、アプリの「**アラート通知**」チャンネルの Android システム設定画面が開くので、そこでサイレントモードを突破する動作を自分でオンにします。「**重要なアラートを設定**」をタップするとその画面が開き、「**スキップ**」をタップすると次に進みます。同じ画面には、後から Android の Meshtastic の通知設定からも移動できます。このステップは、前の画面で通知を許可した場合にのみ表示されます。通知をスキップまたは拒否すると、セットアップはそこで終わります。
 
-### Reviewing permissions later
+### 後から権限を確認する
 
-The **Permissions** section of **Settings** summarizes where every runtime permission stands. On Android 12 and newer it lists five: **Nearby devices permission** (Bluetooth), **Location permission**, **App Notifications**, **Camera permission** (scanning channel, contact and connect-code QR codes) and **Local network permission** (finding and reaching nodes on your Wi-Fi network). On hardware with no Bluetooth LE the **Nearby devices permission** row is left out. On Android 11 and older a single **Location permission** row covers both Bluetooth and location, so there are four. The last two are never asked for during setup, only when a feature first needs them.
+「**設定**」の「**権限**」セクションには、すべての実行時の権限の状態がまとめて表示されます。 Android 12 以降では 5 つが表示されます：**「付近のデバイス」の権限**（Bluetooth）、**位置情報の権限**、**アプリ通知**、**カメラの権限**（チャンネル、連絡先、接続コードの QR コードのスキャン）、**ローカルネットワークの権限**（Wi-Fi ネットワーク上のノードの探索と接続）。 Bluetooth LE のないハードウェアでは、**「付近のデバイス」の権限**の行は表示されません。 Android 11 以前では、1 つの「**位置情報の権限**」の行が Bluetooth と位置情報の両方を兼ねるため、4 つになります。最後の 2 つはセットアップ中には求められず、機能が初めて必要とするときにだけ求められます。
 
-The section reads _All allowed_ when every permission is granted, _Nothing needs your attention_ when some have never been asked for, and names a count when one is denied — in which case it expands itself. Tap the row to expand or collapse it at any time:
+このセクションには、すべての権限が許可されていると _すべて許可済み_、まだ確認していない権限があると _確認が必要なものはありません_ と表示されます。拒否された権限がある場合はその数が表示され、セクションが自動的に展開されます。行をタップすると、いつでも展開したり折りたたんだりできます：
 
-| 状態                                          | What tapping the row does                                                                                                                           |
-| ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Allowed**                                 | Opens the system page, so you can review or revoke it                                                                                               |
-| **Not asked yet**                           | Requests it                                                                                                                                         |
-| **Denied — tap to allow**                   | Explains what the permission is for, then asks again if you agree                                                                                   |
-| **Blocked — tap to open system settings**   | Android will no longer show its dialog, so this opens the page where you can turn it back on                                                        |
-| **Not required on this version of Android** | Nothing — the permission does not exist on your device                                                                                              |
-| **Approximate only**                        | Shown on the location row while position sharing is on and Android grants only approximate location. Sharing needs precise location |
+| 状態                          | 行をタップしたときの動作                                                            |
+| --------------------------- | ----------------------------------------------------------------------- |
+| **許可済み**                    | システムの画面を開き、権限を確認したり取り消したりできます                                           |
+| **まだ確認していません**              | 権限を要求します                                                                |
+| **拒否：タップして許可**              | 権限の目的を説明し、同意すればもう一度要求します                                                |
+| **ブロック中：タップしてシステム設定を開く**    | Android がダイアログを表示しなくなっているため、権限を再びオンにできる画面を開きます                          |
+| **このバージョンの Android では不要です** | 何もしません。この権限はお使いのデバイスには存在しません                                            |
+| **おおよそのみ**                  | 位置の共有がオンで、Android がおおよその位置情報しか許可していないときに、位置情報の行に表示されます。共有には正確な位置情報が必要です |
 
-This matters most for notifications. If you decline them during setup, this row is the way back: Android stops showing the dialog once you have declined firmly (a second denial), at which point this row switches to **Blocked** and sends you to the system settings page instead. The notification prompt exists only on Android 13 and newer — on older versions notifications are on by default and managed from Android's own settings.
+これが最も重要なのは通知です。セットアップ中に拒否した場合は、この行から戻れます。はっきり拒否すると（2 回目の拒否）、Android はダイアログを表示しなくなります。その時点でこの行は「**ブロック中**」に変わり、代わりにシステム設定の画面に移動します。通知の確認は Android 13 以降にのみあります。それより前のバージョンでは、通知はデフォルトでオンになっており、Android 自体の設定で管理します。
 
 ## セットアップ後
 
-After you grant permissions, the app opens the main interface. Your first action should be connecting to a Meshtastic node — see [Connections](connections) for detailed instructions. A node that has no LoRa region yet opens a guided setup the first time you connect it — see [After your first connection](connections#after-your-first-connection).
+権限を許可すると、アプリはメイン画面を開きます。最初に、Meshtastic ノードに接続しましょう。詳しい手順は[接続](connections)を参照してください。 LoRa のリージョンがまだ設定されていないノードでは、初めて接続したときにガイド付きのセットアップが開きます。[最初の接続の後](connections#after-your-first-connection)を参照してください。
 
-> 💡 **Tip:** If you skipped any permissions during setup, open the **Permissions** section of **Settings** in the app. Every runtime permission is listed there with its current state and a way back to it — including notifications, which the system will not prompt for a second time on its own.
+> 💡 **ヒント：** セットアップ中に権限をスキップした場合は、アプリの「**設定**」の「**権限**」セクションを開いてください。そこには、すべての実行時の権限が現在の状態とともに一覧表示され、各権限の設定に戻れます。システムが自分から 2 回目の確認をしない通知も含まれます。
 
-Features also ask in context. On the **Connect** tab, a card above the device list explains what the Bluetooth permission is for and offers **Grant permission**; once Android stops prompting, that button becomes **Open settings**.
+各機能も、必要な場面で権限を求めます。「**接続**」タブでは、デバイスリストの上のカードで Bluetooth の権限の目的が説明され、「**権限を許可**」ボタンが表示されます。Android が確認を表示しなくなると、このボタンは「**設定を開く**」に変わります。
 
-Meshtastic は初めてですか？ The [getting started guide](https://meshtastic.org/docs/getting-started) on meshtastic.org covers hardware selection, initial node configuration, and your first mesh setup.
+Meshtastic は初めてですか？ meshtastic.org の[入門ガイド](https://meshtastic.org/docs/getting-started)では、ハードウェアの選び方、ノードの初期設定、最初のメッシュのセットアップを説明しています。
 
 ## 関連トピック
 
-- [Connections](connections) — pair your first node
+- [接続](connections)：最初のノードをペアリングする
 - [メッセージとチャンネル](messages-and-channels)：最初のメッセージを送信する
-- [Nodes](nodes) — see who else is on your mesh
+- [ノード](nodes)：メッシュに他に誰がいるかを確認する
 - [マップとウェイポイント](map-and-waypoints)：ノードの位置を表示する
-- [Settings — Radio & User](settings-radio-user) — configure your node and user profile
+- [設定：無線機とユーザー](settings-radio-user)：ノードとユーザープロフィールを設定する

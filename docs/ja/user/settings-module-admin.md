@@ -13,398 +13,347 @@ aliases:
 
 オプションの機能モジュールを設定し、デバイスの管理を行います。モジュールは、専用の機能で Meshtastic を拡張します。それぞれ個別に有効・無効を切り替えられます。
 
-Enable only the modules you use. 使わないモジュールを無効にすると、電波利用時間が減り、バッテリーを節約でき、設定もシンプルになります。 A module you expect can be missing for three reasons: your node's role doesn't enable it, your firmware is older than the release that added it, or the firmware build excludes it for this hardware.
+使うモジュールだけを有効にしてください。使わないモジュールを無効にすると、電波利用時間が減り、バッテリーを節約でき、設定もシンプルになります。使えるはずのモジュールが見つからない理由は 3 つあります：ノードの役割で有効にならない、ファームウェアがそのモジュールの追加より古い、またはそのハードウェア用のファームウェアのビルドに含まれていない、のいずれかです。
 
 モジュールの設定は、トグルスイッチ、ドロップダウン、テキストフィールド、スライダーを備えたカード形式のレイアウトを使用します：
 
-![A toggle setting in the on position](../../assets/screenshots/settings_switch.png)
+![オンになっているトグルの設定](../../assets/screenshots/settings_switch.png)
 
-![A dropdown setting, expanded to show its list of options](../../assets/screenshots/settings_dropdown.png)
+![選択肢の一覧を開いたドロップダウンの設定](../../assets/screenshots/settings_dropdown.png)
 
-![A text field setting with a value entered](../../assets/screenshots/settings_text_field.png)
+![値を入力したテキストフィールドの設定](../../assets/screenshots/settings_text_field.png)
 
-![A module settings card with its title and grouped controls](../../assets/screenshots/settings_titled_card.png)
+![タイトルとまとめられたコントロールがあるモジュールの設定カード](../../assets/screenshots/settings_titled_card.png)
 
 ## 追加機能の設定
 
-Every module lives under **Settings → Module configuration**.
+モジュールはすべて「**設定 → 追加機能の設定**」にあります。
 
-Saving a module screen restarts the node: the button reads **Save & restart**, and the node is unreachable for a few seconds afterwards. External Notification and Mesh Beacon are the exceptions: their button reads **Save**. External Notification may still restart the node for some changes, while a Mesh Beacon change applies without a restart.
+モジュールの画面を保存するとノードが再起動します。ボタンは「**保存して再起動**」になり、その後数秒間はノードに接続できません。例外は外部通知とメッシュビーコンで、ボタンは「**保存**」になります。外部通知は、変更によってはノードが再起動することがありますが、メッシュビーコンの変更は再起動せずに適用されます。
 
-### MQTT module
+### MQTT モジュール
 
-インターネット接続のために、メッシュのメッセージを MQTT サーバーとの間で橋渡しします。 This is how you extend your mesh beyond LoRa range or integrate with home automation systems.
+インターネット接続のために、メッシュのメッセージを MQTT サーバーとの間で橋渡しします。 LoRa の通信範囲を超えてメッシュを広げたり、ホームオートメーションのシステムと連携したりするための方法です。
 
-| 設定項目                   | 説明                                                                                                                                                                                                                                                                               | デフォルト                 |
-| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
-| アドレス                   | MQTT サーバーのアドレス                                                                                                                                                                                                                                                                   | `mqtt.meshtastic.org` |
-| 暗号化の有効化                | Publish packets still encrypted with the channel key                                                                                                                                                                                                                             | On                    |
-| JSON Output Enabled    | Publish and consume MQTT messages as JSON. Shown only for a node on firmware older than 2.8, which removed JSON support, or while the setting is still on                                                                                        | オフ                    |
-| マップ報告                  | Publish position to the public map — see the map reporting card that follows                                                                                                                                                                                                     | オフ                    |
-| クライアントへのプロキシの有効化       | Let the connected app carry the node's MQTT traffic, instead of the node reaching the broker itself                                                                                                                                                                              | オフ                    |
-| MQTTを有効化               | Turn the MQTT bridge on                                                                                                                                                                                                                                                          | オフ                    |
-| MQTT proxy in this app | The app-side half of **MQTT Client Proxy**: whether this app acts as that relay. It shows whether the relay is running, and can be turned on only while **MQTT Enabled** and **MQTT Client Proxy** are both on. See [MQTT](mqtt) | —                     |
-| パスワード                  | 認証用のパスワード                                                                                                                                                                                                                                                                        | The public broker's   |
-| ルート トピック               | MQTT のベーストピックパス                                                                                                                                                                                                                                                                  | `msh`                 |
-| TLS Enabled            | Use a secure connection                                                                                                                                                                                                                                                          | オフ                    |
-| ユーザー名                  | 認証用のユーザー名                                                                                                                                                                                                                                                                        | The public broker's   |
+| 設定項目             | 説明                                                                                                                                                  | デフォルト                 |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
+| アドレス             | MQTT サーバーのアドレス                                                                                                                                      | `mqtt.meshtastic.org` |
+| 暗号化の有効化          | チャンネルの鍵で暗号化したままパケットを公開します                                                                                                                           | オン                    |
+| JSON 出力を有効化      | MQTT のメッセージを JSON で公開・受信します。 JSON への対応が削除されたファームウェア 2.8 より古いノード、またはこの設定がまだオンの場合にのみ表示されます                                            | オフ                    |
+| マップ報告            | 公開マップに位置を公開します。続くマップ報告のカードを参照してください                                                                                                                 | オフ                    |
+| クライアントへのプロキシの有効化 | ノードが自分でサーバーに接続する代わりに、接続中のアプリにノードの MQTT トラフィックを中継させます                                                                                                | オフ                    |
+| MQTTを有効化         | MQTT のブリッジをオンにします                                                                                                                                   | オフ                    |
+| このアプリの MQTT プロキシ | 「**クライアントへのプロキシの有効化**」のアプリ側の半分：このアプリがその中継役を務めるかどうか。中継が動作しているかどうかを表示し、「**MQTTを有効化**」と「**クライアントへのプロキシの有効化**」が両方オンのときだけオンにできます。 [MQTT](mqtt) を参照してください | —                     |
+| パスワード            | 認証用のパスワード                                                                                                                                           | 公開サーバーのもの             |
+| ルート トピック         | MQTT のベーストピックパス                                                                                                                                     | `msh`                 |
+| TLS を有効化         | 安全な接続を使います                                                                                                                                          | オフ                    |
+| ユーザー名            | 認証用のユーザー名                                                                                                                                           | 公開サーバーのもの             |
 
-Turning **Map Reporting** on reveals a consent card headed _Consent to Share Unencrypted Node Data
-via MQTT_, with an **I agree.** switch under it. The rest of the card doesn't exist on screen
-until you agree:
+「**マップ報告**」をオンにすると、「_MQTT 経由で暗号化されていないノードデータの共有に同意する_」という見出しの同意のカードが表示され、その下に「**同意します。**」のスイッチがあります。同意するまで、カードの残りの部分は画面に表示されません：
 
-| 設定項目                 | 説明                                                                                                                                                                                       |
-| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 同意します。               | Explicit consent to transmit your node data, including an approximate position, unencrypted. Map reporting doesn't start without it                                      |
-| Map Publish Interval | How often to report. A dropdown of fixed intervals from 1 hour to 72 hours — nothing shorter is offered                                                                  |
-| Precision slider     | The slider has no label of its own. It sets how coarsely your position is published, from 12 to 15; the line beneath reads _±_ the resulting distance, in your own units |
+| 設定項目     | 説明                                                                                   |
+| -------- | ------------------------------------------------------------------------------------ |
+| 同意します。   | おおよその位置を含むノードのデータを、暗号化せずに送信することへの明示的な同意。同意しないと、マップ報告は始まりません                          |
+| マップの公開間隔 | 報告する頻度。決まった間隔のドロップダウン（1〜72 時間）。それより短い間隔はありません                                        |
+| 精度のスライダー | このスライダーには、専用のラベルはありません。位置を公開するときの粗さを 12〜15 で設定します。その下の行には、結果の距離が自分の単位で _±_ 付きで表示されます |
 
 暗号化、プライバシー、サーバーの設定を含む詳しい使い方は、[MQTT](mqtt) を参照してください。
 
-### Serial module
+### シリアルモジュール
 
 外部デバイスとの連携（GPS モジュール、センサー、カスタムハードウェア）のために、シリアルポート通信を有効にします。有効にすると、ノードのシリアルポートで protobuf またはテキストデータを送受信でき、外部のマイコンやコンピューターがメッシュとやり取りできるようになります。
 
-| 設定項目                                                                                             | 説明                                                                                                                                                                                                                                  | デフォルト |
-| ------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- |
-| シリアルボーレイト                                                                                        | Port speed, from **110 Baud** to **921600 Baud**                                                                                                                                                                                    | デフォルト |
-| Echoを有効化                                                                                         | Echo packets you send back over the serial port                                                                                                                                                                                     | オフ    |
-| シリアルモード                                                                                          | Which protocol the port speaks: **Default**, **Simple**, **Protobufs**, **Text Message**, **NMEA Positions**, or **CalTopo**, plus `WS85`, `VE_DIRECT`, `MS_CONFIG`, `LOG` and `LOGTEXT` under their firmware names | デフォルト |
-| Override Console Serial Port                                                                     | Take over the port the debug console normally uses                                                                                                                                                                                  | オフ    |
-| Receive data (rxd) GPIO pin / Transmit data (txd) GPIO pin | GPIO pins for the serial connection                                                                                                                                                                                                 | 0     |
-| シリアル通信を有効化                                                                                       | Turn serial communication on                                                                                                                                                                                                        | オフ    |
-| タイムアウト                                                                                           | How long to wait before treating received data as a complete packet. 0 uses 250 ms                                                                                                                                  | 0     |
+| 設定項目              | 説明                                                                                                                                                         | デフォルト |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- |
+| シリアルボーレイト         | ポートの速度。「**110 ボー**」〜「**921600 ボー**」                                                                                                                        | デフォルト |
+| Echoを有効化          | 送信したパケットをシリアルポートにエコーで返します                                                                                                                                  | オフ    |
+| シリアルモード           | ポートが使うプロトコル：「**デフォルト**」「**シンプル**」「**Protobuf**」「**テキストメッセージ**」「**NMEA 位置**」「**CalTopo**」、およびファームウェアでの名前のままの `WS85`、`VE_DIRECT`、`MS_CONFIG`、`LOG`、`LOGTEXT` | デフォルト |
+| コンソールのシリアルポートを上書き | 通常はデバッグコンソールが使うポートを引き継ぎます                                                                                                                                  | オフ    |
+| RX／TX             | シリアル接続用の GPIO ピン                                                                                                                                           | 0     |
+| シリアル通信を有効化        | シリアル通信をオンにします                                                                                                                                              | オフ    |
+| タイムアウト            | 受信したデータを 1 つのパケットとして扱うまでに待つ時間。 0 の場合は 250 ms                                                                                                               | 0     |
 
-### External Notification module
+### 外部通知モジュール
 
-Controls buzzer, LED, or vibration alerts on your node hardware. メッセージ到着時に物理的に知らせる必要があるデバイスに便利です。特に無人設置や屋外設置で役立ちます。
+ノードのハードウェアのブザー、LED、バイブレーションによる通知を制御します。メッセージ到着時に物理的に知らせる必要があるデバイスに便利です。特に無人設置や屋外設置で役立ちます。
 
-There are two independent triggers — an incoming **message**, and a received **bell** character —
-and each can drive the LED, the buzzer and the vibration motor separately, giving six toggles. The
-firmware turns the module on, and picks the outputs, on hardware that has a buzzer, vibration motor
-or notification LED; elsewhere everything starts off.
+トリガーは 2 つあり、それぞれ独立しています。**メッセージ**の受信と、**ベル**文字の受信です。どちらも LED、ブザー、バイブレーションモーターを個別に動かせるため、スイッチは 6 つになります。ブザー、バイブレーションモーター、通知用 LED のあるハードウェアでは、ファームウェアがモジュールをオンにして出力を選びます。それ以外では、すべてオフで始まります。
 
-| 設定項目                                                                                                                 | 説明                                                                                                                                     |
-| -------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| LED出力 アクティブハイ                                                                                                        | Whether the LED pin is active high or low. Shown once **Output pin GPIO** is set                                       |
-| Alert when receiving a bell / Alert GPIO buzzer when receiving a bell / Alert GPIO vibra motor when receiving a bell | Which outputs fire on a received bell character                                                                                        |
-| Alert when receiving a message / Alert GPIO buzzer when receiving a message / Vibra Motor Alert                      | Which outputs fire on an incoming message                                                                                              |
-| 外部通知を有効化                                                                                                             | Master toggle for the module                                                                                                           |
-| GPIO Output Duration                                                                                                 | How long a single alert lasts                                                                                                          |
-| Nag Timeout                                                                                                          | Keep repeating the alert for this long until it is acknowledged. **Unset** disables nagging                            |
-| LED出力 (GPIO)                                                                                      | Pin the LED is wired to                                                                                                                |
-| ブザー出力(GPIO)                                                                                       | Pin the buzzer is wired to                                                                                                             |
-| バイブレーション出力 (GPIO)                                                                                 | Pin the vibration motor is wired to                                                                                                    |
-| 着信音                                                                                                                  | The tone played on a PWM buzzer, in RTTTL. Can be imported from a file                                                 |
-| I2Sをブザーとして使用                                                                                                         | Send the alert through an I2S audio output instead                                                                                     |
-| PWMブザーを使用                                                                                                            | Drive the buzzer with PWM, which allows tones rather than a single pitch. Shown once **Output pin buzzer GPIO** is set |
+| 設定項目                                 | 説明                                                                                    |
+| ------------------------------------ | ------------------------------------------------------------------------------------- |
+| LED出力 アクティブハイ                        | LED のピンをアクティブハイにするか、アクティブローにするか。 「**LED出力 (GPIO)**」を設定すると表示されます    |
+| LED／ブザー／バイブレーション（ベルの受信時）             | ベル文字の受信時に動作する出力                                                                       |
+| LED／ブザー／バイブレーション（メッセージの受信時）          | メッセージの受信時に動作する出力                                                                      |
+| 外部通知を有効化                             | モジュール全体のオン・オフ                                                                         |
+| GPIO の出力時間                           | 1 回の通知が続く時間                                                                           |
+| 通知の繰り返し時間                            | 確認されるまで、この時間のあいだ通知を繰り返します。「**未設定**」で繰り返しが無効になります                                      |
+| LED出力 (GPIO)      | LED が接続されているピン                                                                        |
+| ブザー出力(GPIO)       | ブザーが接続されているピン                                                                         |
+| バイブレーション出力 (GPIO) | バイブレーションモーターが接続されているピン                                                                |
+| 着信音                                  | PWM ブザーで鳴らす音色（RTTTL 形式）。ファイルからインポートできます                                               |
+| I2Sをブザーとして使用                         | 代わりに I2S のオーディオ出力で通知します                                                               |
+| PWMブザーを使用                            | ブザーを PWM で駆動し、単一の音程ではなく音色を鳴らせるようにします。「**ブザー出力(GPIO)**」を設定すると表示されます |
 
-### Store & Forward module
+### ストアアンドフォワードモジュール
 
-一時的にオフラインだったノードのためにメッセージをバッファリングし、それらのノードが再接続したときに再送します。ノードが頻繁に圏内・圏外を行き来するメッシュに不可欠です。短時間の切断中にメッセージが失われないようにします。 A server needs an ESP32 with PSRAM or a Linux `meshtasticd` node. A node in the Router or Router Late role acts as a server even with the server setting off.
+一時的にオフラインだったノードのためにメッセージをバッファリングし、それらのノードが再接続したときに再送します。ノードが頻繁に圏内・圏外を行き来するメッシュに不可欠です。短時間の切断中にメッセージが失われないようにします。サーバーには、PSRAM を搭載した ESP32 か、Linux の `meshtasticd` のノードが必要です。ルーターまたはルーター・レイトの役割のノードは、サーバーの設定がオフでもサーバーとして動作します。
 
-| 設定項目                                                   | 説明                                                                                 | デフォルト |
-| ------------------------------------------------------ | ---------------------------------------------------------------------------------- | ----- |
-| リクエスト可能な最大の履歴件数                                        | Most stored messages returned per request. 0 uses 25               | 0     |
-| リクエスト可能な履歴の期間  (分)                  | How far back, in minutes, stored messages are returned. 0 uses 240 | 0     |
-| サーバーの最大保管レコード数  (デフォルト 約11,000レコード) | Most messages to store. 0 uses three quarters of the free PSRAM    | 0     |
-| ハートビート                                                 | Periodically announce that this node is a store-and-forward server                 | オフ    |
-| サーバー                                                   | Act as a store-and-forward server for the mesh                                     | オフ    |
-| ストアアンドフォワード有効                                          | Turn store and forward on                                                          | オフ    |
+| 設定項目                                  | 説明                                     | デフォルト |
+| ------------------------------------- | -------------------------------------- | ----- |
+| リクエスト可能な最大の履歴件数                       | 1 回のリクエストで返す、保存済みメッセージの最大数。 0 の場合は 25  | 0     |
+| リクエスト可能な履歴の期間  (分) | 保存済みメッセージを、何分前までさかのぼって返すか。 0 の場合は 240  | 0     |
+| 保存するレコード数                             | 保存するメッセージの最大数。 0 の場合は空き PSRAM の 4 分の 3 | 0     |
+| ハートビート                                | このノードがストアアンドフォワードのサーバーであることを定期的に通知します  | オフ    |
+| サーバー                                  | メッシュのストアアンドフォワードのサーバーとして動作します          | オフ    |
+| ストアアンドフォワード有効                         | ストアアンドフォワードをオンにします                     | オフ    |
 
-### Range Test module
+### レンジテストモジュール
 
 ノード間のリンク品質を評価するための、自動レンジテストツールです。有効にすると、ノードはカウンターを増やしながらテストメッセージを定期的に送信します。受信側のノードがこれらのメッセージを記録するため、歩いたり車で移動したりして、後からどの距離でメッセージが届かなくなったかを分析できます。
 
-Range Test only works on a secured primary channel. As long as your primary channel still uses the
-default channel key, the interval and CSV controls stay disabled — you can still switch an
-already-enabled module off — and saving force-disables the module if the channel has reverted to
-public.
+レンジテストは、安全なプライマリチャンネルでのみ動作します。プライマリチャンネルがデフォルトのチャンネル鍵を使っている間は、間隔と CSV のコントロールは無効のままです（すでに有効なモジュールをオフにすることはできます）。また、チャンネルが公開の状態に戻っていると、保存したときにモジュールは強制的に無効になります。
 
-| 設定項目                                         | 説明                                                                                                                  | デフォルト |
-| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ----- |
-| レンジテストを有効化                                   | Turn range testing on                                                                                               | オフ    |
-| ストレージにCSVファイルを保存(ESP32のみ) | Log received test data as a CSV on the node's own filesystem. ESP32 nodes only                      | オフ    |
-| Sender Interval                              | Time between test transmissions, chosen from a dropdown of fixed intervals. **Unset** stops sending | 未設定   |
+| 設定項目                                         | 説明                                                    | デフォルト |
+| -------------------------------------------- | ----------------------------------------------------- | ----- |
+| レンジテストを有効化                                   | レンジテストをオンにします                                         | オフ    |
+| ストレージにCSVファイルを保存(ESP32のみ) | 受信したテストのデータを、ノード自体のファイルシステムに CSV で記録します。 ESP32 のノードのみ | オフ    |
+| 送信間隔                                         | テスト送信の間隔。決まった間隔のドロップダウンから選びます。「**未設定**」で送信を止めます       | 未設定   |
 
-### Telemetry module
+### テレメトリモジュール
 
 ノードがメッシュと共有するテレメトリデータを制御します。テレメトリには、デバイスの状態（バッテリー、連続稼働時間）と環境センサーのデータ（温度、湿度、気圧）が含まれます。
 
-Each of the four metric groups has its own enable toggle and its own interval, so you can report
-battery health often and sensors rarely. The intervals run from 30 minutes to 72 hours.
+4 つのメトリクスのグループには、それぞれ専用の有効化スイッチと間隔があるため、バッテリーの状態は頻繁に、センサーはまれに報告する、といった設定ができます。間隔は 30 分〜72 時間です。
 
-| 設定項目                              | 説明                                                                                                                                                                                          | デフォルト |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- |
-| 空気品質測定モジュールを有効化                   | Report particulate and CO₂ sensor data                                                                                                                                                      | オフ    |
-| 空気品質メトリクスの更新間隔                    | How often to report them                                                                                                                                                                    | —     |
-| デバイステレメトリを送信                      | Send device metrics to the mesh. When it is off, they go only to connected clients. Only shown on firmware 2.7.13 and newer | オフ    |
-| デバイスメトリクスの更新間隔                    | How often to report battery, uptime and channel utilization                                                                                                                                 | —     |
-| 環境メトリクスは華氏を使用                     | Use °F on the device's display. This is the node's screen only — the app follows your phone's locale, see [Units & Locale](units-and-locale)            | オフ    |
-| 環境メトリクスモジュールを有効化                  | Report the attached environment sensors                                                                                                                                                     | オフ    |
-| 環境メトリクスの更新間隔                      | How often to report them                                                                                                                                                                    | —     |
-| 電源メトリクスモジュール有効                    | Report the per-channel voltage and current readings                                                                                                                                         | オフ    |
-| 電源メトリクスの更新間隔                      | How often to report them                                                                                                                                                                    | —     |
-| 電源メトリクスを画面上で有効化                   | Also show power readings on the device's display                                                                                                                                            | オフ    |
-| Show air quality on device screen | Also show air quality readings on the device's display. Shown for firmware 2.7.18 and later                                                 | オフ    |
-| Show environment on device screen | Also show environment readings on the device's display                                                                                                                                      | オフ    |
+| 設定項目             | 説明                                                                                                         | デフォルト |
+| ---------------- | ---------------------------------------------------------------------------------------------------------- | ----- |
+| 空気品質測定モジュールを有効化  | 粒子状物質と CO₂ のセンサーのデータを報告します                                                                                 | オフ    |
+| 空気品質メトリクスの更新間隔   | それらを報告する頻度                                                                                                 | —     |
+| デバイステレメトリを送信     | デバイスのメトリクスをメッシュに送信します。オフの場合は、接続中のクライアントにだけ送られます。ファームウェア 2.7.13 以降でのみ表示されます | オフ    |
+| デバイスメトリクスの更新間隔   | バッテリー、稼働時間、チャンネルの使用率を報告する頻度                                                                                | —     |
+| 環境メトリクスは華氏を使用    | デバイスの画面で °F を使います。これはノードの画面だけの設定です。アプリはスマートフォンのロケールに従います。[単位・計測・ロケール](units-and-locale)を参照してください           | オフ    |
+| 環境メトリクスモジュールを有効化 | 接続した環境センサーの値を報告します                                                                                         | オフ    |
+| 環境メトリクスの更新間隔     | それらを報告する頻度                                                                                                 | —     |
+| 電源メトリクスモジュール有効   | チャンネルごとの電圧と電流の測定値を報告します                                                                                    | オフ    |
+| 電源メトリクスの更新間隔     | それらを報告する頻度                                                                                                 | —     |
+| 電源メトリクスを画面上で有効化  | 電力の測定値もデバイスの画面に表示します                                                                                       | オフ    |
+| デバイスの画面に大気質を表示   | 大気質の測定値もデバイスの画面に表示します。ファームウェア 2.7.18 以降で表示されます                             | オフ    |
+| デバイスの画面に環境を表示    | 環境の測定値もデバイスの画面に表示します                                                                                       | オフ    |
 
 対応センサーと設定の推奨事項については、[テレメトリとセンサー](telemetry-and-sensors) を参照してください。
 
-### Canned Message module
+### 定型メッセージモジュール
 
-Pre-configured messages accessible from the node's physical buttons (for nodes with rotary encoders, keypads, or similar input hardware). スマートフォンを接続していなくても送信できる、クイック送信メッセージのリストを定義します。フィールドでの使用に最適です。
+ノードの物理ボタンから使える、事前に設定したメッセージ（ロータリーエンコーダー、キーパッドなどの入力ハードウェアがあるノード向け）。スマートフォンを接続していなくても送信できる、クイック送信メッセージのリストを定義します。フィールドでの使用に最適です。
 
-| 設定項目                                                                         | 説明                                                                                                                                                 | デフォルト |
-| ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ----- |
-| Clockwise Rotary Event / Counterclockwise Rotary Event / Encoder Press Event | Which key event each encoder action produces: **None**, **Up**, **Down**, **Left**, **Right**, **Select**, **Back**, or **Cancel** | なし    |
-| メッセージ                                                                        | 改行で区切ったメッセージのリスト                                                                                                                                   | Empty |
-| Pin A / Pin B / Press Pin                                                    | The three pins the rotary encoder is wired to                                                                                                      | 0     |
-| ロータリーエンコーダー                                                                  | Use a rotary encoder as the input device                                                                                                           | オフ    |
-| アラートメッセージ付きのベルを送信                                                            | Send a bell character alongside the message, so a receiving node's External Notification module can sound                                          | オフ    |
-| Up/Down/Select Input                                                         | A separate, simpler input scheme using up/down/select buttons rather than an encoder                                                               | オフ    |
+| 設定項目                                   | 説明                                                                                         | デフォルト |
+| -------------------------------------- | ------------------------------------------------------------------------------------------ | ----- |
+| 時計回りの回転イベント／反時計回りの回転イベント／エンコーダーの押下イベント | エンコーダーの各操作で発生するキーイベント：「**なし**」「**上**」「**下**」「**左**」「**右**」「**選択**」「**戻る**」「**キャンセル**」のいずれか | なし    |
+| メッセージ                                  | 改行で区切ったメッセージのリスト                                                                           | 空     |
+| ピン A／ピン B／押下ピン                         | ロータリーエンコーダーが接続されている 3 つのピン                                                                 | 0     |
+| ロータリーエンコーダー                            | ロータリーエンコーダーを入力デバイスとして使います                                                                  | オフ    |
+| アラートメッセージ付きのベルを送信                      | メッセージと一緒にベル文字を送り、受信側のノードの外部通知モジュールが鳴るようにします                                                | オフ    |
+| 上／下／選択の入力                              | エンコーダーではなく、上／下／選択のボタンを使う、別のシンプルな入力方式                                                       | オフ    |
 
-Some boards with built-in encoders or keys come with the input settings filled in. Two older
-fields, **Canned message enabled** and **Allow input source**, appear only for a node on firmware
-older than 2.7, or while they still hold a value.
+エンコーダーやキーを内蔵した一部のボードでは、入力の設定があらかじめ入力されています。古い 2 つの項目「**定型メッセージを有効化**」と「**入力ソースを許可**」は、ファームウェアが 2.7 より古いノード、またはまだ値が入っている場合にのみ表示されます。
 
-### Audio module
+### オーディオモジュール
 
-メッシュ上での低帯域幅の音声通信のための、Codec2 音声サポートです。これは、Codec2 コーデックを使って音声を非常に小さなデータパケットにエンコードする、**実験的**な機能です。 It needs specific hardware, an I2S microphone and speaker, and the voice quality is low.
+メッシュ上での低帯域幅の音声通信のための、Codec2 音声サポートです。これは、Codec2 コーデックを使って音声を非常に小さなデータパケットにエンコードする、**実験的**な機能です。特定のハードウェア（I2S のマイクとスピーカー）が必要で、音質は低めです。
 
-| 設定項目                | 説明                                                                                                                     | デフォルト |
-| ------------------- | ---------------------------------------------------------------------------------------------------------------------- | ----- |
-| CODEC2 サンプルレート      | Codec2 bitrate, from **450 bps** to **3200 bps**. Lower rates use less bandwidth and give poorer audio | デフォルト |
-| CODEC 2 を有効化        | Turn the audio module on                                                                                               | オフ    |
-| I2S Clock Pin       | GPIO pin for the I2S bit clock                                                                                         | 0     |
-| I2S Data In Pin     | GPIO pin for I2S data in                                                                                               | 0     |
-| I2S Data Out Pin    | GPIO pin for I2S data out                                                                                              | 0     |
-| I2S Word Select Pin | GPIO pin for I2S word select                                                                                           | 0     |
-| PTT端子               | GPIO pin for the push-to-talk button. 0 uses GPIO 39                                                   | 0     |
+| 設定項目           | 説明                                                                        | デフォルト |
+| -------------- | ------------------------------------------------------------------------- | ----- |
+| CODEC2 サンプルレート | Codec2 のビットレート。「**450 bps**」〜「**3200 bps**」。レートが低いほど帯域幅は少なくなりますが、音質は下がります | デフォルト |
+| CODEC 2 を有効化   | オーディオモジュールをオンにします                                                         | オフ    |
+| I2S クロックピン     | I2S のビットクロック用の GPIO ピン                                                    | 0     |
+| I2S データ入力ピン    | I2S のデータ入力用の GPIO ピン                                                      | 0     |
+| I2S データ出力ピン    | I2S のデータ出力用の GPIO ピン                                                      | 0     |
+| I2S ワードセレクトピン  | I2S のワードセレクト用の GPIO ピン                                                    | 0     |
+| PTT端子          | プッシュ・トゥ・トークのボタン用の GPIO ピン。 0 の場合は GPIO 39                                 | 0     |
 
-### Remote Hardware module
+### リモートハードウェアモジュール
 
 メッシュネットワーク経由での GPIO 制御です。リモートのノードが、別のノードの GPIO ピンを読み書きできるようにします。リレーの作動、スイッチの読み取り、離れた場所からの外部ハードウェア制御に便利です。
 
-> ⚠️ **Warning:** Turning on **Allow undefined pin access** gives remote nodes access to all GPIO pins, which could interfere with the node's own hardware. Turn it on only on dedicated GPIO nodes.
+> ⚠️ **警告：** 「**未定義のピンへのアクセスを許可**」をオンにすると、リモートのノードがすべての GPIO ピンにアクセスできるようになり、ノード自体のハードウェアに干渉するおそれがあります。 GPIO 専用のノードでのみオンにしてください。
 
 | 設定項目            | 説明                                    | デフォルト |
 | --------------- | ------------------------------------- | ----- |
 | 未定義のピンへのアクセスを許可 | 任意の GPIO ピンへのアクセスを許可（セキュリティリスク）       | オフ    |
 | 使用可能な端子         | このノードがリモートの読み書き用に公開する GPIO ピン（最大 4 個） | なし    |
-| リモートハードウェアを有効化  | Turn remote GPIO access on            | オフ    |
+| リモートハードウェアを有効化  | GPIO へのリモートアクセスをオンにします                | オフ    |
 
-### Neighbor Info module
+### 隣接ノード情報モジュール
 
 直接受信した隣接ノードの情報をブロードキャストし、メッシュのトポロジーマッピングを可能にします。有効にした各ノードは、受信できる他のノードとその信号品質のリストを定期的に共有します。
 
-| 設定項目        | 説明                                                                                                                           | デフォルト                                   |
-| ----------- | ---------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
-| 近隣ノード情報を有効化 | Turn neighbor broadcasting on                                                                                                | オフ                                      |
-| LoRaで送信     | Also broadcast neighbor info over LoRa, not just MQTT and the connected app. デフォルトの鍵と名前を使用しているチャンネルでは利用できません | オフ                                      |
-| GPS ポーリング間隔 | How often to broadcast the neighbor list, in seconds. Minimum 4 hours                                        | 0 (firmware default) |
+| 設定項目        | 説明                                                                            | デフォルト            |
+| ----------- | ----------------------------------------------------------------------------- | ---------------- |
+| 近隣ノード情報を有効化 | 隣接ノード情報のブロードキャストをオンにします                                                       | オフ               |
+| LoRaで送信     | MQTT と接続中のアプリだけでなく、LoRa でも隣接ノード情報をブロードキャストします。デフォルトの鍵と名前を使用しているチャンネルでは利用できません | オフ               |
+| 更新間隔        | 隣接ノードの一覧をブロードキャストする間隔（秒）。最小 4 時間                                              | 0（ファームウェアのデフォルト） |
 
-See [Local Mesh Discovery](discovery) for how to use neighbor data for mesh topology exploration.
+隣接ノードのデータを使ってメッシュのトポロジーを探る方法は、[ローカルメッシュの探索](discovery)を参照してください。
 
-### Ambient Lighting module
+### 環境照明モジュール
 
 対応ハードウェア上の、オンボードの NeoPixel やその他のアドレサブル RGB LED を制御します。視覚的なステータス表示、通知ライト、装飾的な演出に使用できます。
 
-Pick the color with the swatch's **Preset colors** row or the **Red**, **Green** and **Blue** sliders.
-**Advanced** opens number fields for the same three values.
+色は、色見本の「**プリセットの色**」の行か、「**赤**」「**緑**」「**青**」のスライダーで選びます。「**詳細設定**」を開くと、同じ 3 つの値の数値欄が表示されます。
 
-| 設定項目   | 説明                                        | デフォルト                        |
-| ------ | ----------------------------------------- | ---------------------------- |
-| 電流     | LED drive current, 0 to 31                | 10                           |
-| LEDの状態 | LED のオン／オフを切り替え                           | オフ                           |
-| 赤／緑／青  | Individual color channel values, 0 to 255 | Derived from the node number |
+| 設定項目   | 説明                | デフォルト     |
+| ------ | ----------------- | --------- |
+| 電流     | LED の駆動電流。0〜31    | 10        |
+| LEDの状態 | LED のオン／オフを切り替え   | オフ        |
+| 赤／緑／青  | 色のチャンネルごとの値。0〜255 | ノード番号から算出 |
 
-### Detection Sensor module
+### 検出センサーモジュール
 
 ノードを、動きやドアを検知するセンサーアラートシステムに変えます。 GPIO ピンが状態の変化（動きの検知、ドアの開放）を検出すると、ノードはメッシュ経由でアラートメッセージをブロードキャストします。
 
-| 設定項目                                      | 説明                                                                                                                                                                | デフォルト                                                                                |
-| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| 検出センサーを有効化                                | Turn the detection sensor on. It also has to be on for nodes that receive its alerts or chart its log                                             | オフ                                                                                   |
-| モニターのGPIOピン                               | GPIO pin connected to the sensor. 0 disables the module                                                                                           | 0                                                                                    |
-| Minimum time between detection broadcasts | アラートのブロードキャスト間の最小時間                                                                                                                                               | 0, which the firmware treats as 1 hour (12 hours on Router roles) |
-| 名前                                        | Custom name for this sensor, used in its messages                                                                                                                 | Empty                                                                                |
-| アラートメッセージ付きのベルを送信                         | Include a bell character in alerts                                                                                                                                | オフ                                                                                   |
-| State Broadcast Interval                  | How often to send the sensor's state whether or not anything was detected. **Unset** sends only on detection                                      | 未設定                                                                                  |
-| Trigger Type                              | How the pin's state maps to a detection event: **High**, **Low**, **Rising Edge**, **Falling Edge**, **Either Edge High**, or **Either Edge Low** | 高                                                                                    |
-| Use Internal Pull-up                      | ピンの内蔵プルアップ抵抗を有効にする                                                                                                                                                | オフ                                                                                   |
+| 設定項目              | 説明                                                                                                 | デフォルト                                    |
+| ----------------- | -------------------------------------------------------------------------------------------------- | ---------------------------------------- |
+| 検出センサーを有効化        | 検出センサーをオンにします。アラートを受信したりログをグラフにしたりするノードでも、オンにする必要があります                                             | オフ                                       |
+| モニターのGPIOピン       | センサーに接続した GPIO ピン。 0 でモジュールが無効になります                                                                | 0                                        |
+| 検知のブロードキャストの最小間隔  | アラートのブロードキャスト間の最小時間                                                                                | 0（ファームウェアは 1 時間として扱います。ルーター系の役割では 12 時間） |
+| 名前                | このセンサーのカスタム名。メッセージで使われます                                                                           | 空                                        |
+| アラートメッセージ付きのベルを送信 | アラートにベル文字を含めます                                                                                     | オフ                                       |
+| 状態のブロードキャスト間隔     | 検知の有無にかかわらず、センサーの状態を送る頻度。「**未設定**」では検知したときだけ送ります                                                   | 未設定                                      |
+| トリガーの種類           | ピンの状態を検知のイベントにどう対応させるか：「**高**」「**低**」「**立ち上がりエッジ**」「**立ち下がりエッジ**」「**両エッジ（ハイ）**」「**両エッジ（ロー）**」のいずれか | 高                                        |
+| 内蔵プルアップを使用        | ピンの内蔵プルアップ抵抗を有効にする                                                                                 | オフ                                       |
 
-### Paxcounter module
+### Paxcounter モジュール
 
-People counter using Wi-Fi and BLE probe requests. スマートフォンやノートパソコンがネットワークを探すときに発するプローブ要求を受動的に受信して、近くのデバイスを数えます。 ESP32 デバイスでのみ利用できます。 Counts are approximate, since one person may carry several devices, so the module suits estimating foot traffic at trailheads or event venues.
+Wi-Fi と BLE のプローブ要求を使って人数を数えます。スマートフォンやノートパソコンがネットワークを探すときに発するプローブ要求を受動的に受信して、近くのデバイスを数えます。 ESP32 デバイスでのみ利用できます。 1 人が複数のデバイスを持っていることもあるため、カウントはおおよその値です。登山口やイベント会場などの人出の推定に向いています。
 
-| 設定                                      | 説明                                                                                                       | デフォルト                                   |
-| --------------------------------------- | -------------------------------------------------------------------------------------------------------- | --------------------------------------- |
-| BLE Threshold (dBm)  | The same cut-off for BLE advertisements                                                                  | 0, which the firmware treats as −80 dBm |
-| Paxcounter を有効化                         | Turn people counting on. Wi-Fi and Bluetooth must both be off on the node for it to work | オフ                                      |
-| GPS ポーリング間隔                             | カウントを報告する頻度                                                                                              | —                                       |
-| WiFi Threshold (dBm) | Ignore Wi-Fi probes weaker than this, so distant devices aren't counted                                  | 0, which the firmware treats as −80 dBm |
+| 設定              | 説明                                                            | デフォルト                       |
+| --------------- | ------------------------------------------------------------- | --------------------------- |
+| BLE のしきい値（dBm）  | BLE のアドバタイズに対する同様のしきい値                                        | 0（ファームウェアは −80 dBm として扱います） |
+| Paxcounter を有効化 | 人数のカウントをオンにします。動作させるには、ノードの Wi-Fi と Bluetooth を両方オフにする必要があります | オフ                          |
+| 更新間隔            | カウントを報告する頻度                                                   | —                           |
+| WiFi のしきい値（dBm） | これより弱い Wi-Fi のプローブは無視し、遠くのデバイスを数えないようにします                     | 0（ファームウェアは −80 dBm として扱います） |
 
-### Status Message module
+### ステータスメッセージモジュール
 
-The status message has no module screen. It is edited with the rest of the node's identity, on
-[Settings — Radio & User](settings-radio-user#user-profile).
+ステータスメッセージには、モジュールの画面はありません。ノードの他の識別情報と一緒に、[設定：無線機とユーザー](settings-radio-user#user-profile)で編集します。
 
-### Mesh Beacon module
+### メッシュビーコンモジュール
 
-Broadcasts an invitation to your mesh, and receives invitations from others. The entry appears only
-on nodes running firmware 2.8.0 or newer. See [Local Mesh Discovery](discovery) for the full
-walkthrough.
+メッシュに招待をブロードキャストし、他のメッシュからの招待を受信します。この項目は、ファームウェア 2.8.0 以降のノードでのみ表示されます。詳しい手順は、[ローカルメッシュの探索](discovery)を参照してください。
 
-### TAK module
+### TAK モジュール
 
-ATAK および WinTAK と相互運用するための、Team Awareness Kit 連携です。 The entry is labeled
-**TAK (ATAK)**. Two things have to be true before it appears in the module list: the node runs
-firmware 2.8.0 or newer, and its **Device Role** on **Settings → Device configuration → Device** is
-set to **TAK** or **TAK Tracker**. 詳しい設定と使い方は、[TAK 連携](tak) を参照してください。
+ATAK および WinTAK と相互運用するための、Team Awareness Kit 連携です。この項目は「**TAK (ATAK)**」と表示されます。モジュールの一覧に表示されるには、2 つの条件を満たす必要があります：ノードがファームウェア 2.8.0 以降で動作していること、そして「**設定 → デバイス設定 → デバイス**」の「**デバイスの役割**」が「**TAK**」または「**TAK Tracker**」に設定されていることです。詳しい設定と使い方は、[TAK 連携](tak) を参照してください。
 
 ## 管理
 
 ### リモート管理
 
-Remote administration changes another node's settings over the mesh. The target node must list your node's public key as one of its **Admin Key** entries, set on its **Settings → Security** screen.
+リモート管理では、メッシュ経由で別のノードの設定を変更します。対象のノードの「**設定 → セキュリティ**」画面で、自分のノードの公開鍵が「**管理者鍵**」の 1 つとして登録されている必要があります。
 
-1. Tap the target node in the node list to open its detail screen.
-2. In the **Administration** card, tap **Remote Administration**. The app first establishes a session with the node, showing _Establishing remote session…_, then opens its **Settings**.
+1. ノードリストで対象のノードをタップして、詳細画面を開きます。
+2. 「**管理**」カードで「**リモート管理**」をタップします。アプリはまずノードとのセッションを確立し、その間「_リモートセッションを確立しています…_」と表示してから、そのノードの「**設定**」を開きます。
 3. 設定を変更します。
-4. Tap **Save** or **Save & restart**. The changes are sent over the mesh.
+4. 「**保存**」または「**保存して再起動**」をタップします。変更がメッシュ経由で送信されます。
 
-#### Contacts and favorites on a remote node
+#### リモートノードの連絡先とお気に入り
 
-A remote node's **Settings** has a **Contacts and favorites** row that edits that node's own node database, not your radio's. It lists the nodes your radio knows, with your own node first, then your favorites, then the most recently heard. Each has buttons for **Send contact & favorite**, **Unfavorite**, **Ignore**, **Unignore** and **Remove**. **Ignore** and **Remove** ask before sending. To send a node your radio doesn't know, paste its contact URL and use the same button there.
+リモートノードの「**設定**」には「**連絡先とお気に入り**」の行があり、自分の無線機ではなく、そのノード自体のノードデータベースを編集します。自分の無線機が知っているノードが、自分のノード、お気に入り、最近受信した順に一覧表示されます。それぞれに「**連絡先とお気に入りを送信**」「**お気に入りを解除**」「**無視**」「**無視を解除**」「**削除**」のボタンがあります。「**無視**」と「**削除**」は、送信する前に確認されます。自分の無線機が知らないノードを送るには、その連絡先の URL を貼り付けて、そこで同じボタンを使います。
 
-- **Send contact & favorite** gives the remote node that node's public key, so the two can exchange direct messages, and favorites it there. It is the only way to favorite a node on the remote node, because a favorite sent on its own does nothing for a node the remote node doesn't know.
-- On a **Client Base** remote node, **Send contact & favorite** sends the contact, waits for the remote node to confirm it, then sends the favorite. If the contact isn't confirmed, the favorite isn't sent. Favorites change what a Client Base rebroadcasts.
-- A node your radio has no trusted public key for stays in the list, but its **Send contact & favorite** button is disabled. It can still be unfavorited, ignored, unignored and removed.
-- **Ignore** makes the remote node drop that node's packets and delete what it stored from it. **Unignore** lifts the block.
-- **Remove** deletes the node from the remote node's database until it hears from it again.
-- The remote node can't report which favorites or contacts it already holds, so the list shows your radio's nodes, not its.
+- 「**連絡先とお気に入りを送信**」は、リモートノードにそのノードの公開鍵を渡して両者がダイレクトメッセージをやり取りできるようにし、そこでお気に入りに登録します。リモートノードでノードをお気に入りにする方法はこれだけです。リモートノードが知らないノードには、お気に入りだけを送っても何も起こらないためです。
+- リモートノードが「**クライアント・ベース**」の場合、「**連絡先とお気に入りを送信**」は連絡先を送り、リモートノードが確認するのを待ってから、お気に入りを送ります。連絡先が確認されない場合、お気に入りは送られません。お気に入りは、クライアント・ベースが再ブロードキャストするものを変えます。
+- 自分の無線機が信頼できる公開鍵を持っていないノードも一覧には残りますが、その「**連絡先とお気に入りを送信**」ボタンは無効になります。お気に入りの解除、無視、無視の解除、削除は引き続きできます。
+- 「**無視**」は、リモートノードにそのノードのパケットを破棄させ、そのノードから保存したものを削除させます。「**無視を解除**」でブロックを解除します。
+- 「**削除**」は、リモートノードがそのノードから再び受信するまで、リモートノードのデータベースからそのノードを削除します。
+- リモートノードは、すでに持っているお気に入りや連絡先を報告できないため、一覧にはリモートノードではなく自分の無線機のノードが表示されます。
 
-Each button shows the result under the node: acknowledged, or no confirmation.
+各ボタンの結果が、ノードの下に表示されます：確認済み、または確認なし。
 
-### Device Actions
+### デバイスの操作
 
-**Settings → Administration** holds one-shot actions, each behind a confirmation dialog:
+「**設定 → 管理**」には、1 回ごとに実行する操作がまとまっており、それぞれ確認のダイアログが表示されます：
 
-| 操作                   | 内容                                                                                                                                                                                                                                                                                                                      |
-| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 時刻を設定                | Sends your phone's clock to the node                                                                                                                                                                                                                                                                                    |
-| 再起動                  | Restarts the node                                                                                                                                                                                                                                                                                                       |
-| Reboot into DFU mode | Restarts an nRF52 node into its bootloader, where it stays off the mesh until new firmware is flashed or it is reset. On bootloader 2.6.0 and later it boots the installed firmware after 6 minutes with no update activity. Shown only for nRF52 nodes |
-| シャットダウン              | Powers the node down                                                                                                                                                                                                                                                                                                    |
-| 出荷時にリセット             | Returns every setting to its factory default                                                                                                                                                                                                                                                                            |
-| NodeDBをリセット          | Clears the node database. This dialog carries a **Preserve Favorites?** switch                                                                                                                                                                                                                          |
+| 操作          | 内容                                                                                                                                                                                    |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 時刻を設定       | スマートフォンの時刻をノードに送ります                                                                                                                                                                   |
+| 再起動         | ノードを再起動します                                                                                                                                                                            |
+| DFU モードで再起動 | nRF52 のノードをブートローダーで再起動します。新しいファームウェアを書き込むかリセットするまで、ノードはメッシュから外れたままです。ブートローダー 2.6.0 以降では、更新の操作がないまま 6 分たつと、インストール済みのファームウェアを起動します。 nRF52 のノードでのみ表示されます |
+| シャットダウン     | ノードの電源を切ります                                                                                                                                                                           |
+| 出荷時にリセット    | すべての設定を工場出荷時のデフォルトに戻します                                                                                                                                                               |
+| NodeDBをリセット | ノードデータベースを消去します。このダイアログには「**お気に入りを保持しますか？**」のスイッチがあります                                                                                                                                |
 
-> ⚠️ **Warning:** Factory reset erases all settings, channels, and keys, and cannot be undone. Before you reset, use **Export configuration** to save the node's settings and **Backup Keys** on the Security screen to save its keys, so you can put both back afterwards.
+> ⚠️ **警告：** 出荷時リセットでは、すべての設定、チャンネル、鍵が消去され、元に戻すことはできません。リセットする前に、「**設定をエクスポート**」でノードの設定を、セキュリティ画面の「**鍵をバックアップ**」で鍵を保存しておくと、後で両方を元に戻せます。
 
 ### バックアップと復元
 
-**Settings → Backup & Restore** writes the connected node's whole configuration to a file with
-**Export configuration**, and reads a saved file back in with **Import configuration**.
-Traffic Management settings are exported but not applied on import. Export before a factory
-reset, or to copy one node's setup onto another. The section is shown for your
-own node only, not over remote admin.
+「**設定 → バックアップと復元**」では、「**設定をエクスポート**」で接続中のノードの設定全体をファイルに書き出し、「**設定をインポート**」で保存したファイルを読み込みます。トラフィック管理の設定はエクスポートされますが、インポート時には適用されません。出荷時リセットの前や、あるノードの設定を別のノードにコピーするときにエクスポートしてください。このセクションは自分のノードでのみ表示され、リモート管理では表示されません。
 
-The same section backs up the app's own data for a node: its messages and nodes as stored in the
-app, not the node's settings.
+同じセクションでは、ノードに関するアプリ自体のデータもバックアップできます。アプリに保存されたメッセージとノードで、ノードの設定ではありません。
 
-- **Back up app data** saves that data to a file named after the node and the date.
-- **Restore app data** replaces the app's messages and nodes for that node with a backup, after a
-  confirmation. It accepts only an undamaged backup made by an app with the same database version.
-  The restore takes effect after you restart the app and reconnect to that node.
+- 「**アプリのデータをバックアップ**」は、そのデータをノード名と日付の付いたファイルに保存します。
+- 「**アプリのデータを復元**」は、確認のうえ、そのノードについてのアプリのメッセージとノードをバックアップで置き換えます。受け付けるのは、同じデータベースのバージョンのアプリで作成された、破損していないバックアップだけです。復元は、アプリを再起動してそのノードに再接続した後に反映されます。
 
-Both disconnect the node first, after asking, and act on the data of the node that was connected.
-With no node connected they act on the most recently connected node. They stay disabled, with
-the line _Connect to a radio first. There is no app data to back up or restore yet._, until the
-app has stored data for some node.
+どちらも、確認のうえで先にノードを切断し、接続していたノードのデータを対象にします。ノードが接続されていない場合は、最後に接続したノードが対象になります。アプリがいずれかのノードのデータを保存するまでは、どちらも無効のままで、「_先に無線機に接続してください。まだバックアップや復元するアプリのデータがありません。_」という行が表示されます。
 
 ### 詳細設定
 
-**Settings → Advanced** collects the tools that read or rewrite local state, and is likewise shown
-for your own node only: **Firmware Update** on OTA-capable hardware, **Clean Node Database**,
-**TAK Server**, **Local Mesh Discovery**, and the **Debug Panel**.
+「**設定 → 詳細設定**」には、ローカルの状態を読み取ったり書き換えたりするツールがまとまっており、こちらも自分のノードでのみ表示されます：OTA に対応したハードウェアでの「**ファームウェアの更新**」、「**ノードデータベースをクリーンアップ**」、「**TAK サーバー**」、「**ローカルメッシュ探索**」、「**デバッグ**」パネルです。
 
 #### ノードデータベースの整理
 
-Prunes nodes from your node database — from the app's copy _and_ from the node's own, so this is
-not a display-only cleanup. The two filters combine rather than acting separately; the screen puts
-it as _Selections are additive_.
+ノードデータベースからノードを削除します。アプリのコピーか&#x3089;_&#x3082;_&#x30CE;ード自体のデータベースからも削除するため、表示だけの整理ではありません。 2 つの絞り込みは別々に働くのではなく、組み合わせて適用されます。画面では「_選択は累積されます_」と表示されます。
 
-- **Clean up nodes last seen older than N days** — always applied. The slider runs from 7 days to
-  365 and starts at 30; with **Clean up only unknown nodes** turned on, its floor drops to 0.
-- **Clean up only unknown nodes** — narrows the same purge to nodes that never sent their user
-  info. The age limit still applies on top of it.
+- 「**最終確認が N 日より前のノードをクリーンアップ**」：常に適用されます。スライダーは 7〜365 日で、初期値は 30 です。「**不明なノードのみをクリーンアップ**」をオンにすると、下限が 0 になります。
+- 「**不明なノードのみをクリーンアップ**」：同じ削除の対象を、ユーザー情報を送ってこなかったノードに絞り込みます。その場合も、経過日数の制限は適用されます。
 
-The screen lists the nodes queued for deletion as you move the filters. **Clean Now** carries the
-purge out, after one more confirmation, and it can't be undone. Favorited nodes, ignored nodes,
-and nodes with a public key heard in the last seven days are never removed, whatever the filters
-say — that is why the queued list can be shorter than you expect.
+絞り込みを動かすと、削除の対象になるノードが画面に一覧表示されます。「**今すぐクリーンアップ**」で、もう一度確認したうえで削除を実行します。元に戻すことはできません。お気に入りのノード、無視したノード、過去 7 日以内に受信した公開鍵のあるノードは、絞り込みにかかわらず削除されません。そのため、対象の一覧が思ったより短くなることがあります。
 
 #### デバッグ
 
 診断出力の表示・絞り込み・エクスポートを行う「**パケット**」タブと「**アプリログ**」タブを開きます。詳しい手順は、[デバッグログ](debug-logs) を参照してください。
 
-### App Settings
+### アプリの設定
 
-The **App** section of the **Settings** screen configures the app rather than the node, and
-appears only when your own node is selected. It holds, in order:
+「**設定**」画面の「**アプリ**」セクションでは、ノードではなくアプリ自体を設定します。自分のノードを選んでいるときにのみ表示されます。含まれる項目は、順に次のとおりです：
 
-- **Allow analytics and crash reporting.** — opt in or out of diagnostics. Google Play build only.
-- **Provide phone location to mesh** — share this phone's position when the node has no GPS fix.
-  It needs precise location: with approximate location allowed, turning it on asks for precise.
-  While the phone lies still its GPS rests: after three fixes in a row in the same area, at the precision your node shares its position at, the app stops asking for location until the phone moves, and the node keeps broadcasting the last position. The GPS stays on when no channel shares a position, at full precision, on the Lost and Found role, or on a phone with no motion sensor.
-- **Compact encoding for Cyrillic** — how look-alike characters in names are handled.
-- **Language**, **Theme**, and **Units**. **Units** is metric, imperial, or follow the system, and
-  is the entry [Units & Locale](units-and-locale) sends you to.
-- **Show full message timestamps**.
-- **Device DB cache limit**, which sets how much history is kept.
-- **Export rangetest packets**, **Export all packets** and **Export node database**.
-- **Node Layout** — how much detail each row of the node list shows.
-- **Wi-Fi Provisioning for mPWRD-OS** — see [Connections](connections).
-- **Message Filter** — hides incoming messages that contain words you list. With no words
-  configured it does nothing.
-- **System AI** — appears only where app functions are available; see
-  [App Functions](app-functions).
+- 「**分析とクラッシュレポートを許可する。**」：診断データの送信を許可するかどうか。 Google Play 版のみ。
+- 「**メッシュネットワークにスマホの位置情報を提供**」：ノードが GPS で測位できていないときに、このスマートフォンの位置を共有します。正確な位置情報が必要です。おおよその位置情報しか許可していない場合は、オンにすると正確な位置情報を求められます。スマートフォンが静止している間は GPS を休ませます。ノードが位置を共有する精度で、同じエリアで 3 回続けて測位すると、スマートフォンが動くまでアプリは位置情報を求めなくなり、ノードは最後の位置をブロードキャストし続けます。位置を共有するチャンネルがない場合、完全な精度で共有している場合、紛失モードの役割の場合、モーションセンサーのないスマートフォンの場合は、GPS はオンのままです。
+- 「**キリル文字向けのコンパクトエンコーディング**」：名前の中の似た形の文字の扱い。
+- 「**言語設定**」「**テーマ**」「**単位**」。「**単位**」はメートル法、ヤード・ポンド法、またはシステムに従うのいずれかで、[単位・計測・ロケール](units-and-locale)から案内される項目です。
+- 「**メッセージの日時を常に表示**」。
+- 「**デバイス DB キャッシュの上限**」：保持する履歴の量を設定します。
+- 「**レンジテストのパケットをエクスポート**」「**すべてのパケットをエクスポート**」「**ノードデータベースをエクスポート**」。
+- 「**ノードレイアウト**」：ノードリストの各行に表示する情報の量。
+- 「**mPWRD-OS の Wi-Fi プロビジョニング**」：[接続](connections)を参照してください。
+- 「**メッセージフィルター**」：指定した言葉を含む受信メッセージを非表示にします。言葉を設定していなければ、何もしません。
+- 「**システム AI**」：アプリ機能を利用できる場合にのみ表示されます。[アプリ機能](app-functions)を参照してください。
 
-A **Permissions** section sits above **App**, so a user who skipped a permission during
-onboarding can get back to it. **Information** sits below it, with **Show Introduction**,
-**App Notifications**, **System Settings**, **About**, the app version, and **Chirpy Hop**,
-the runner game. **Help & Documentation** closes the screen.
+「**アプリ**」の上には「**権限**」セクションがあるため、導入時に許可をスキップしたユーザーも後から設定できます。その下には「**情報**」があり、「**導入ガイドを表示**」「**アプリ通知**」「**システム設定**」「**概要**」、アプリのバージョン、ランゲームの「**Chirpy Hop**」が並んでいます。最後は「**ヘルプとドキュメント**」です。
 
 ### 概要
 
-**Settings → About** carries the app's own identity rather than the node's, in three sections:
+「**設定 → 概要**」には、ノードではなくアプリ自体の情報が、3 つのセクションに分かれて表示されます：
 
-- **What is Meshtastic?** — a short description of the project.
-- **Apps** — opens with **Need Hardware?**, a rotating carousel of popular devices that links out
-  to where to buy one. It also lists the GitHub repository, the running app version, and
-  **Acknowledgements** (see the next section).
-- **Project information** — links to the website, to this documentation, and to the GNU GPL v3
-  license the app is released under.
+- 「**Meshtastic とは？**」：プロジェクトの短い説明。
+- 「**アプリ**」：最初に「**ハードウェアが必要ですか？**」があり、人気のデバイスが切り替わるカルーセルから購入先にリンクします。また、GitHub のリポジトリ、実行中のアプリのバージョン、「**謝辞**」（次のセクションを参照）も表示します。
+- 「**プロジェクト情報**」：ウェブサイト、このドキュメント、アプリが公開されている GNU GPL v3 ライセンスへのリンク。
 
-The footer states the copyright and that the app is free software with no warranty, which you
-may redistribute under the same license.
+フッターには、著作権と、アプリが無保証のフリーソフトウェアであり、同じライセンスのもとで再配布できることが記載されています。
 
 ### 謝辞
 
-Reached from **About**, this lists every open-source library the app ships, with its license,
-generated at build time by AboutLibraries.
+「**概要**」から開く画面で、アプリに含まれるすべてのオープンソースライブラリとそのライセンスを一覧表示します。一覧はビルド時に AboutLibraries で生成されます。
 
-### Troubleshooting remote admin
+### リモート管理のトラブルシューティング
 
-- **"Could not reach node — try again or move closer."** The target may be out of range or offline, or it doesn't list your node's public key as an admin key. Check the **Admin Key** entries on the target node.
-- **"Connect to a radio to administer remote nodes."** Your own node isn't connected. Reconnect it from the [Connections](connections) screen.
+- 「**ノードに到達できませんでした。もう一度試すか、近づいてください。**」：対象が圏外またはオフラインか、自分のノードの公開鍵が管理者鍵として登録されていない可能性があります。対象のノードの「**管理者鍵**」を確認してください。
+- 「**リモートノードを管理するには、無線機に接続してください。**」：自分のノードが接続されていません。[接続](connections)画面から再接続してください。
 - **変更が適用されない**：一部の設定は、反映に再起動が必要です。保存後に「再起動」を実行してみてください。
-- **"No confirmation from …"** on **Contacts and favorites.** The acknowledgement can be lost on a busy mesh even when the change applied. These changes are safe to send again.
-- **A node removed from a remote node still shows in an app connected to it.** The remote node's firmware doesn't tell its connected clients about the removal, so they keep showing the removed node.
+- 「**… から確認応答がありません**」（「**連絡先とお気に入り**」）：混雑したメッシュでは、変更が適用されていても確認応答が失われることがあります。これらの変更は、もう一度送っても問題ありません。
+- **リモートノードから削除したノードが、そのノードに接続しているアプリにまだ表示される。** リモートノードのファームウェアは削除したことを接続中のクライアントに伝えないため、削除したノードが表示され続けます。
 
 ## 関連トピック
 
-- [Settings — Radio & User](settings-radio-user) — core node and user profile settings
+- [設定：無線機とユーザー](settings-radio-user)：ノードとユーザープロファイルの基本の設定
 - [モジュール設定リファレンス](https://meshtastic.org/docs/configuration/module)：meshtastic.org にある詳細なモジュールのドキュメント
 - [FAQ](https://meshtastic.org/docs/faq/)：meshtastic.org のよくある質問

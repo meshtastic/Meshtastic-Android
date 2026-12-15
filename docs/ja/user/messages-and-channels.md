@@ -20,173 +20,160 @@ Meshtastic は、**チャンネルブロードキャスト**と**ダイレクト
 
 ### デフォルトチャンネル
 
-Every Meshtastic node comes with a default **LongFast** channel. It is encrypted with a well-known default key, so anyone running Meshtastic on the same preset can read it.
+どの Meshtastic ノードにも、デフォルトの **LongFast** チャンネルがあります。広く知られたデフォルトの鍵で暗号化されているため、同じプリセットで Meshtastic を使っている人なら誰でも読めます。
 
 ### チャンネルのセキュリティ
 
-Each channel carries a lock icon that shows how well it is protected. Tap the icon to see the same explanation inside the app.
+各チャンネルには、どの程度保護されているかを示すロックのアイコンが表示されます。アイコンをタップすると、アプリ内でも同じ説明が表示されます。
 
-| アイコン                               | 意味                                                                                                                                                    |
-| ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Green closed lock                  | The channel is securely encrypted, with either a 128-bit or a 256-bit AES key.                                                        |
-| Yellow open lock                   | The channel is not securely encrypted — it uses no key at all, or a well-known one-byte key — and it does not carry precise location. |
-| Red open lock                      | Not securely encrypted, and the channel carries precise location data.                                                                |
-| Red open lock with a warning badge | Not securely encrypted, carrying precise location data, and uplinking that data to the internet over MQTT.                            |
+| アイコン             | 意味                                                              |
+| ---------------- | --------------------------------------------------------------- |
+| 緑の閉じたロック         | チャンネルは、128 ビットまたは 256 ビットの AES 鍵で安全に暗号化されています。                  |
+| 黄色の開いたロック        | チャンネルは安全に暗号化されておらず（鍵がまったくないか、広く知られた 1 バイトの鍵を使用）、正確な位置情報は送信しません。 |
+| 赤の開いたロック         | 安全に暗号化されておらず、チャンネルで正確な位置情報を送信します。                               |
+| 警告バッジ付きの赤の開いたロック | 安全に暗号化されておらず、正確な位置情報を送信し、そのデータを MQTT でインターネットにアップリンクしています。      |
 
-Key length alone does not change the icon: a 128-bit key and a 256-bit key both show the green lock.
+鍵の長さだけではアイコンは変わりません。128 ビットの鍵も 256 ビットの鍵も、緑のロックが表示されます。
 
-> 🔒 **Security:** Always configure a unique PSK for private communications. デフォルトチャンネルは、新規ユーザーがメッシュを見つけられるよう意図的にオープンになっています。ただし、機密性の高い内容には別途、暗号化されたチャンネルを作成してください。
+> 🔒 **セキュリティ：** プライベートな通信には、必ず固有の PSK を設定してください。デフォルトチャンネルは、新規ユーザーがメッシュを見つけられるよう意図的にオープンになっています。ただし、機密性の高い内容には別途、暗号化されたチャンネルを作成してください。
 
 ### チャンネルを追加する
 
-1. Connect to your node. The **Channels** row stays grayed out until the app has a connection — see [Connections](connections).
-2. Go to **Settings**, then tap **Channels** under **Configuration**.
-3. Tap the **+** button to add a channel. The editor opens on the new entry.
-4. Set the channel name and the **PSK**, and choose whether the channel uses MQTT uplink and downlink. Naming a new channel generates a fresh 256-bit key for you; the refresh icon beside **PSK** generates another one.
-5. Tap **Save** to close the editor. The change is still only on your phone.
-6. Tap **Send** at the bottom of the channel list to write the changes to the node. **Cancel**, or leaving the screen without tapping **Send**, throws them away.
-7. Optional: share the channels with the people who need access — see [Sharing and importing channels](#sharing-and-importing-channels).
+1. ノードに接続します。アプリが接続されるまで、「**チャンネル**」の行はグレー表示のままです。[接続](connections)を参照してください。
+2. 「**設定**」を開き、「**設定**」の下の「**チャンネル**」をタップします。
+3. 「**+**」ボタンをタップして、チャンネルを追加します。新しい項目でエディターが開きます。
+4. チャンネル名と「**PSK**」を設定し、チャンネルで MQTT のアップリンクとダウンリンクを使うかどうかを選びます。新しいチャンネルに名前を付けると、新しい 256 ビットの鍵が生成されます。「**PSK**」の横の更新アイコンで、別の鍵を生成できます。
+5. 「**保存**」をタップしてエディターを閉じます。この時点では、変更はまだスマートフォン上にしかありません。
+6. チャンネルリストの下部にある「**送信**」をタップして、変更をノードに書き込みます。「**キャンセル**」をタップするか、「**送信**」をタップせずに画面を離れると、変更は破棄されます。
+7. 必要に応じて、アクセスが必要な人とチャンネルを共有します。[チャンネルの共有とインポート](#sharing-and-importing-channels)を参照してください。
 
-Tapping an existing channel opens the same editor, where you can change the name, the PSK, MQTT uplink and downlink, and position precision. On a channel that is not securely encrypted, **Precise location** is disabled and the precision slider stops at 15 bits. Every edit on this screen — adding, editing, deleting, or dragging a channel into a new order — waits on **Send** the same way.
+既存のチャンネルをタップすると同じエディターが開き、名前、PSK、MQTT のアップリンクとダウンリンク、位置の精度を変更できます。安全に暗号化されていないチャンネルでは、「**正確な位置情報**」は無効になり、精度のスライダーは 15 ビットまでになります。この画面での編集（追加、編集、削除、ドラッグによる並べ替え）は、どれも同じように「**送信**」を押すまで反映されません。
 
-### Sharing and importing channels
+### チャンネルの共有とインポート
 
-On the **Channels** screen, tap **Share Channels** to show a QR code and a link for the channels on your node. Choose what the code does on the other person's node before you hand it out:
+「**チャンネル**」画面で「**チャンネルを共有**」をタップすると、ノード上のチャンネルの QR コードとリンクが表示されます。渡す前に、コードが相手のノードで何をするかを選びます：
 
-- **Replace** overwrites every channel on their node with yours and applies your LoRa settings.
-- **Add** keeps their channels and LoRa settings and appends yours.
+- 「**置き換え**」は、相手のノードのすべてのチャンネルを自分のもので上書きし、自分の LoRa 設定を適用します。
+- 「**追加**」は、相手のチャンネルと LoRa 設定を保ったまま、自分のチャンネルを追加します。
 
-On an Android phone with Bluetooth, **Print label** in that dialog prints the code as a channel label on a Niimbot D110 or B1 label printer, the same way a [contact prints as a name tag](nodes#printing-a-name-tag). The label names the first channel, its region and preset, and says whether scanning it adds channels or replaces them. A set of channels whose QR code would be too dense to scan from the label is not printed; share fewer channels to print one.
+Bluetooth を備えた Android スマートフォンでは、そのダイアログの「**ラベルを印刷**」で、[連絡先を名札として印刷する](nodes#printing-a-name-tag)のと同じように、Niimbot D110 または B1 のラベルプリンターでコードをチャンネルのラベルとして印刷できます。ラベルには、最初のチャンネル名、そのリージョンとプリセット、スキャンするとチャンネルが追加されるのか置き換えられるのかが表示されます。 QR コードが密になりすぎてラベルからスキャンできないチャンネルのセットは印刷されません。印刷するには、共有するチャンネルを減らしてください。
 
-To take in someone else's channels, use the import button on the same screen: **Scan Shared Channels QR Code**, **Input Shared Channels URL**, or, on a phone with NFC, **Scan Shared Channels NFC**. The **Import channels** dialog lists the incoming channels. A code made with **Replace** opens with **Replace** selected, a code made with **Add** offers only **Add**, and the **Replace** and **Add** control only picks the mode: nothing changes on your node until you tap **Replace channels** or **Add channels**. A channel that forwards messages to or from MQTT, or shares your location, says so on its row.
+他の人のチャンネルを取り込むには、同じ画面のインポートボタンを使います：「**共有チャンネルの QR コードをスキャン**」「**共有チャンネルの URL を入力**」、または NFC のあるスマートフォンでは「**共有チャンネルの NFC をスキャン**」。「**チャンネルをインポート**」のダイアログには、受け取るチャンネルが一覧表示されます。「**置き換え**」で作ったコードは「**置き換え**」が選ばれた状態で開き、「**追加**」で作ったコードは「**追加**」だけが選べます。「**置き換え**」と「**追加**」の切り替えはモードを選ぶだけで、「**チャンネルを置き換え**」または「**チャンネルを追加**」をタップするまで、ノードでは何も変わりません。 MQTT との間でメッセージを転送するチャンネルや、位置情報を共有するチャンネルは、行にその旨が表示されます。
 
-- **Replace** removes the channels on your node, then lists every LoRa setting that will change. Changes to sending and receiving, such as turning transmit off, come first in their own group.
-- **Add** keeps your node's channels and LoRa settings, lets you select the incoming channels you want, and shows how many channel slots are in use. If the selection doesn't fit, a line says how many new channels to uncheck. Only when your node is full can you uncheck a channel already on it to make room, and a red line then says how many of your channels will be removed. An incoming channel with the same name as one of yours but a different key is marked on its row.
+- 「**置き換え**」は、ノード上のチャンネルを削除し、変更されるすべての LoRa 設定を一覧表示します。送信をオフにするなど、送受信に関わる変更は、独立したグループとして最初に表示されます。
+- 「**追加**」は、ノードのチャンネルと LoRa 設定を保ったまま、受け取るチャンネルから必要なものを選べるようにし、使用中のチャンネルのスロット数を表示します。選択したものが収まらない場合は、新しいチャンネルをいくつ外せばよいかが表示されます。ノードがいっぱいのときに限り、すでにノード上にあるチャンネルのチェックを外して空きを作ることができ、その場合は自分のチャンネルがいくつ削除されるかが赤い行で表示されます。自分のチャンネルと同じ名前で鍵が異なる、受け取るチャンネルには、行に印が付きます。
 
-The title and the **Cancel** and confirm buttons stay in view while the list scrolls. If the import fails, for example because the node disconnected, a message says so with a **Retry** button. Until the app has read your node's channels, the dialog says so and neither confirm button can be tapped.
+リストをスクロールしても、タイトルと「**キャンセル**」ボタン、確定ボタンは表示されたままです。ノードの切断などでインポートに失敗した場合は、その旨と「**再試行**」ボタンが表示されます。アプリがノードのチャンネルを読み込むまでは、ダイアログにその旨が表示され、どちらの確定ボタンもタップできません。
 
-A channel link shared into Meshtastic from another app, on its own, opens the same **Import channels** dialog. Any other shared text opens as a message to send.
+他のアプリから Meshtastic にチャンネルのリンクだけを共有した場合も、同じ「**チャンネルをインポート**」のダイアログが開きます。それ以外の共有されたテキストは、送信するメッセージとして開きます。
 
-### Archived Channels
+### アーカイブされたチャンネル
 
-A conversation belongs to the channel it was held on, not to the slot that channel occupied. When a channel leaves your node — you scan a different channel QR, replace a channel's key, or switch the modem preset — its conversation is **archived** rather than deleted or merged into whatever takes the slot.
+会話は、そのチャンネルが入っていたスロットではなく、会話が行われたチャンネルに属します。チャンネルがノードから外れると（別のチャンネルの QR をスキャンした、チャンネルの鍵を置き換えた、モデムプリセットを切り替えた場合）、その会話は削除されたり、そのスロットに入るものと統合されたりするのではなく、**アーカイブ**されます。
 
-An archived conversation:
+アーカイブされた会話は：
 
-- stays in the **Channels** list under the name the channel had, below the channels on your node, marked with a history icon;
-- keeps its full message history, searchable as usual;
-- is read-only — you cannot send, reply, or react, because the channel is no longer on the node to send on, and it is not offered as a share target;
-- comes back automatically if you re-add that exact channel, taking its messages back to the live slot.
+- 「**チャンネル**」リストの、ノード上のチャンネルの下に、チャンネルが持っていた名前のまま、履歴のアイコン付きで残ります。
+- メッセージの履歴をすべて保持し、通常どおり検索できます。
+- 読み取り専用です。チャンネルがもうノード上にないため、送信、返信、リアクションはできず、共有先としても表示されません。
+- まったく同じチャンネルを再び追加すると自動的に戻り、メッセージも有効なスロットに戻ります。
 
-Changing the modem preset archives the channel too: the preset is part of a default channel's identity, so **LongFast** and **MediumFast** are different channels even though neither the name nor the key changed. Changing only the region does not archive anything.
+モデムプリセットを変更した場合もチャンネルはアーカイブされます。プリセットはデフォルトのチャンネルを識別する要素の一部なので、名前も鍵も変わっていなくても、**LongFast** と **MediumFast** は別のチャンネルです。リージョンだけを変更しても、何もアーカイブされません。
 
-To remove an archived conversation for good, swipe it left in the conversation list, or touch & hold it and delete it from the action bar.
+アーカイブされた会話を完全に削除するには、会話リストで左にスワイプするか、長押ししてアクションバーから削除します。
 
 ## ダイレクトメッセージ
 
-Direct messages (DMs) go to one specific node. When both nodes hold each other's public keys, your node encrypts the message to the other node's public key, so no one else on the mesh can read it — not even nodes that share your channel. A licensed (Ham) node never encrypts: its direct messages go out unencrypted, readable by anyone in range, and only a licensed node accepts them.
+ダイレクトメッセージ（DM）は、特定の 1 つのノードに送られます。両方のノードが互いの公開鍵を持っている場合、自分のノードは相手のノードの公開鍵でメッセージを暗号化するため、メッシュ上の他の誰も、チャンネルを共有しているノードでさえも、読むことはできません。免許（アマチュア無線）モードのノードは暗号化をしません。ダイレクトメッセージは暗号化されずに送信されて範囲内の誰でも読むことができ、受け付けるのは免許モードのノードだけです。
 
-Unless your node is licensed, it must already hold the other node's public key before it can send a DM. Keys travel inside node info, which nodes broadcast periodically, so the key usually arrives on its own once you have heard from that node. Until it does, a node that has its own key pair — the default — refuses the send rather than falling back to channel encryption, and the message shows **Recipient key unavailable**.
+自分のノードが免許モードでない限り、ダイレクトメッセージを送るには、自分のノードが相手のノードの公開鍵をすでに持っている必要があります。鍵はノードが定期的にブロードキャストするノード情報に含まれているため、そのノードから受信すれば、たいてい鍵も自然に届きます。鍵が届くまでは、自分の鍵ペアを持つノード（デフォルト）は、チャンネルの暗号化に切り替えて送信することはせずに送信を拒否し、メッセージには「**受信者の鍵を利用できません**」と表示されます。
 
-A public-key conversation carries an encryption icon in its top bar. A green closed lock means the direct message is protected by public-key encryption; a red crossed-out key means the node's public key changed and no longer matches the one your node stored. Tap the icon for the details. This icon describes the conversation's encryption, so it keeps the locks at every firmware version rather than showing the signed or verified badges from the node list. A reply that arrives encrypted with a channel key instead of public-key encryption stays in the same conversation and carries a yellow open lock beside its signal details; anyone with that channel key can read it. Long-press the message for the details.
+公開鍵による会話では、上部バーに暗号化のアイコンが表示されます。緑の閉じたロックは、ダイレクトメッセージが公開鍵暗号化で保護されていることを示します。赤の斜線の入った鍵は、ノードの公開鍵が変わり、自分のノードが保存しているものと一致しなくなったことを示します。アイコンをタップすると詳細が表示されます。このアイコンは会話の暗号化を表すため、ノードリストの署名済みや確認済みのバッジではなく、どのファームウェアのバージョンでもロックを表示します。公開鍵暗号化ではなくチャンネルの鍵で暗号化されて届いた返信は、同じ会話に表示され、信号の詳細の横に黄色の開いたロックが付きます。そのチャンネルの鍵を持つ人なら誰でも読めます。詳細はメッセージを長押しすると表示されます。
 
 ### ダイレクトメッセージを送信する
 
-1. Open the **Messages** tab and select a conversation, or touch & hold a node in the node list and choose **Message**.
+1. 「**メッセージ**」タブを開いて会話を選ぶか、ノードリストでノードを長押しして「**メッセージ**」を選びます。
 2. メッセージを入力し、「**送信**」をタップします。
 
-On a hardware keyboard, Enter sends the message and Shift+Enter starts a new line. The on-screen keyboard's Enter key always starts a new line.
+ハードウェアキーボードでは、Enter でメッセージを送信し、Shift+Enter で改行します。画面上のキーボードの Enter キーは、常に改行します。
 
-### Managing the Conversation List
+### 会話リストを管理する
 
-The **Messages** tab lists your conversations. Each row shows what you need at a glance, and you
-can act on it directly:
+「**メッセージ**」タブには、会話が一覧表示されます。各行には必要な情報がひと目でわかるように表示され、そのまま操作できます：
 
-- **Unsent drafts survive.** Type into a conversation and leave without sending, and the text is
-  still there when you come back. The row shows it as `Draft: …` in place of the last message —
-  an unsent draft is the thing the row is waiting on _you_ for.
-- **Unread badge.** A count sits on the row until you open the conversation.
-- **Swipe right to mute** (swipe again to unmute) and **swipe left to delete**. A swipe mutes
-  until you unmute. Deleting asks first; muting shows a snackbar with **Undo**.
-- **Touch & hold to select** one or more conversations, then use the action bar to **Pin**,
-  **Mark unread**, mute or delete them together. The action bar's mute opens **Mute notifications**,
-  where you choose **8 hours**, **1 week**, or **Always**, or **Unmute**. When every selected conversation is already
-  pinned, **Pin** becomes **Unpin**. Pinned conversations carry a pin marker and rise to the top
-  of **their own section**.
-- **The list is split into Channels and Direct Messages**, each with a collapsible header and each
-  sorted independently — so a pinned direct message rises within its own section, not above the
-  Channels one.
+- **送信していない下書きは残ります。** 会話に入力して送信せずに離れても、戻ったときにテキストは残っています。行には、最後のメッセージの代わりに `下書き：…` と表示されます。送信していない下書きは、_あな&#x305F;_&#x306E;対応を待っているものだからです。
+- **未読バッジ。** 会話を開くまで、行に件数が表示されます。
+- **右にスワイプしてミュート**（もう一度スワイプでミュート解除）、**左にスワイプして削除**します。スワイプによるミュートは、解除するまで続きます。削除の前には確認があり、ミュートすると「**元に戻す**」付きのスナックバーが表示されます。
+- **長押しで選択**して 1 つ以上の会話を選び、アクションバーで「**ピン留め**」「**未読にする**」、ミュート、削除をまとめて行えます。アクションバーのミュートでは「**通知をミュート**」が開き、「**8時間**」「**1週間**」「**常時**」、または「**ミュート解除**」を選びます。選択した会話がすべてピン留め済みの場合は、「**ピン留め**」が「**ピン留めを解除**」に変わります。ピン留めした会話にはピンのマークが付き、**それぞれのセクション**の先頭に移動します。
+- **リストはチャンネルとダイレクトメッセージに分かれており**、それぞれに折りたたみ可能な見出しがあり、別々に並べ替えられます。そのため、ピン留めしたダイレクトメッセージは自分のセクション内で上に移動し、チャンネルのセクションより上には来ません。
 
-### Conversation Bubbles
+### 会話のバブル
 
-On Android 11 and later, a message notification can be opened as a floating **bubble** that
-stays on top of whatever else you are doing. Tap the bubble icon on the notification to promote
-a conversation; Android remembers the choice per conversation, and the system Bubbles settings
-control whether they are offered at all.
+Android 11 以降では、メッセージの通知を、他の操作中も手前に表示されるフローティングの**バブル**として開けます。通知のバブルのアイコンをタップすると、会話をバブルにできます。Android は会話ごとにこの選択を記憶し、そもそもバブルを表示するかどうかは、システムのバブルの設定で決まります。
 
 ### メッセージの状態
 
 ステータスラベルは、**自分が**送信したメッセージの下にのみ表示されます（他のユーザーからの受信メッセージにはステータスラベルは表示されません）：
 
-| 状態                              | 意味                                                                                                                                                                                                                                       |
-| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 送信中…                            | Queued or already handed to your node, not yet resolved either way. Both stages share this text, but the icon and color change as it progresses — a yellow upload cloud while queued, a blue arrow once your node has it |
-| 受信者に配信済み                        | An acknowledgment came back for a direct message                                                                                                                                                                                         |
-| Delivered to recipient · proven | The strongest confirmation. The acknowledgment carried a proof that only the recipient could have produced. Needs firmware 2.8.1 or newer                                |
-| Delivery proof failed           | Something acknowledged the message without the key only the recipient holds, so the acknowledgment doesn't show that the recipient received it                                                                                           |
-| メッシュに配信済み                       | チャンネルブロードキャストでは、メッセージがメッシュに届いたことを示します（ブロードキャストには受信者ごとの確認応答はありません）                                                                                                                                                                        |
-| 中継済み、受信者による確認なし                 | ダイレクトメッセージでは警告色で表示されます。メッセージは中継されましたが、まだ受信確認が返ってきていません                                                                                                                                                                                   |
-| SF++ チェーン経由でルーティング中…            | Store & Forward Plus Plus チェーンによってルーティング／バッファリングされています                                                                                                                                                               |
-| SF++ チェーンで確認済み                  | SF++ チェーン経由で配信が確認されました                                                                                                                                                                                                                   |
-| エラー                             | Delivery failed — tap the status for the specific reason (see [Delivery Errors](#delivery-errors))                                                                                                                    |
+| 状態                   | 意味                                                                                                                    |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| 送信中…                 | 送信待ち、またはすでに自分のノードに渡されていて、まだ結果が出ていない状態です。両方の段階でこのテキストを共有しますが、進行に応じてアイコンと色が変わります。送信待ちの間は黄色のアップロードの雲、自分のノードに渡ると青の矢印になります |
+| 受信者に配信済み             | ダイレクトメッセージの確認応答が返ってきました                                                                                               |
+| 受信者に配信済み · 証明済み      | 最も強い確認です。確認応答には、受信者しか作れない証明が含まれていました。ファームウェア 2.8.1 以降が必要です                            |
+| 配信の証明に失敗しました         | 受信者しか持たない鍵を使わずにメッセージが確認応答されたため、その確認応答は受信者が受け取ったことを示しません                                                               |
+| メッシュに配信済み            | チャンネルブロードキャストでは、メッセージがメッシュに届いたことを示します（ブロードキャストには受信者ごとの確認応答はありません）                                                     |
+| 中継済み、受信者による確認なし      | ダイレクトメッセージでは警告色で表示されます。メッセージは中継されましたが、まだ受信確認が返ってきていません                                                                |
+| SF++ チェーン経由でルーティング中… | Store & Forward Plus Plus チェーンによってルーティング／バッファリングされています                                            |
+| SF++ チェーンで確認済み       | SF++ チェーン経由で配信が確認されました                                                                                                |
+| エラー                  | 配信に失敗しました。ステータスをタップすると具体的な理由が表示されます（[配信エラー](#delivery-errors)を参照）                                                     |
 
-Tap the status under any message you sent to open its delivery details. For a failed message, or a direct message marked **Relayed, not confirmed by recipient**, choose **Resend** to send it again. The message keeps its place in the conversation and its status starts over. **Resend** isn't offered for **Channel/key mismatch** or **Message is too large to send**, which a second attempt can't fix, or in an archived conversation.
+送信したメッセージの下のステータスをタップすると、配信の詳細が開きます。失敗したメッセージや、「**中継済み、受信者による確認なし**」となったダイレクトメッセージは、「**再送信**」でもう一度送信できます。メッセージは会話内の位置を保ったまま、ステータスが最初からやり直しになります。「**チャンネル／鍵の不一致**」と「**メッセージが大きすぎて送信できません**」は再試行しても解決しないため「**再送信**」は表示されず、アーカイブされた会話でも表示されません。
 
-The same dialog names the relaying node: for a channel message the node that relayed it, and for a direct message the node that relayed the acknowledgment back, such as **Ack relayed by Ridge (0x5A)**. A packet carries only the last byte of the relay's node ID, so the name is the app's best match among the nodes it knows and can be wrong. No line appears when no relay was recorded, when the acknowledgment came straight back from the recipient, or when your node got it over MQTT. An acknowledgment that crossed an MQTT bridge and then reached your node over LoRa names its last LoRa relay, if your node runs firmware 2.7.5 or later.
+同じダイアログには中継したノードの名前も表示されます。チャンネルのメッセージではメッセージを中継したノード、ダイレクトメッセージでは確認応答を中継して戻したノードで、たとえば「**Ridge (0x5A) が確認応答を中継**」のように表示されます。パケットには中継したノードの ID の最後の 1 バイトしか含まれないため、表示される名前は、アプリが知っているノードの中で最も一致するもので、間違っていることもあります。中継が記録されなかった場合、確認応答が受信者から直接戻ってきた場合、自分のノードが MQTT で受け取った場合は、行は表示されません。 MQTT のブリッジを経由した後に LoRa で自分のノードに届いた確認応答では、自分のノードがファームウェア 2.7.5 以降であれば、最後の LoRa の中継が表示されます。
 
 ### 配信エラー
 
 メッセージの配信に失敗すると、エラーインジケーターが何が問題だったかを示します：
 
-| エラー                      | 意味                                                                                                                                                                                                                                                                                                                                        | 対処方法                                                                                                                                  |
-| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| ルートがありません                | 宛先ノードへの経路が存在しません                                                                                                                                                                                                                                                                                                                          | 受信者がオフラインか、メッシュの範囲外の可能性があります。時間をおくか、距離を縮めてください。                                                                                       |
-| No radio interface       | 送信に使える無線インターフェースがありません                                                                                                                                                                                                                                                                                                                    | Check that your node is connected and available.                                                                      |
-| メッシュへの配信に失敗しました          | Retries exhausted. The same label covers three underlying causes — a relay refusing (NAK), a plain timeout, and running out of retransmits. A message a relay already acknowledged keeps **Delivered to mesh** or **Relayed, not confirmed by recipient** when its retransmits run out | Move closer, improve signal, or wait for conditions to improve. Tap the error for the specific cause. |
-| Rate limited             | The mesh is throttling you for sending too fast                                                                                                                                                                                                                                                                                           | Wait before sending again.                                                                                            |
-| Not authorized           | The destination refused the request                                                                                                                                                                                                                                                                                                       | Check you have the right channel and keys for that node.                                                              |
-| 受信者にあなたの鍵が必要です           | Direct-message encryption could not complete because the other node does not have your public key yet                                                                                                                                                                                                                                     | Exchange node info — the key travels with it. Common on a first DM to a new contact.                  |
-| 受信者の鍵を利用できません            | You do not have the recipient's public key                                                                                                                                                                                                                                                                                                | Wait for their node info to arrive, or ask them to broadcast it.                                                      |
-| 暗号化メッセージを送信できませんでした      | Encryption failed for this direct message                                                                                                                                                                                                                                                                                                 | Verify both nodes have exchanged keys and are on compatible firmware.                                                 |
-| Admin session expired    | A remote-admin session timed out                                                                                                                                                                                                                                                                                                          | Reopen the remote node's settings to start a new session.                                                             |
-| Admin key not authorized | The target node does not accept your admin key                                                                                                                                                                                                                                                                                            | 両方のノードで管理者鍵が一致しているか確認してください。                                                                                                          |
-| Channel/key mismatch     | Destination channel/key does not match                                                                                                                                                                                                                                                                                                    | Verify both nodes share the same channel and PSK.                                                                     |
-| メッセージが大きすぎて送信できません       | メッセージが最大ペイロードサイズを超えています                                                                                                                                                                                                                                                                                                                   | Shorten the message and try again.                                                                                    |
-| No app response          | App or plugin did not respond to the request                                                                                                                                                                                                                                                                                              | Retry or check the destination app or module state.                                                                   |
-| Duty cycle limit         | 地域ごとの電波利用時間の上限に達しました                                                                                                                                                                                                                                                                                                                      | Wait for the duty cycle window to reset.                                                                              |
-| Invalid request          | Malformed or invalid request                                                                                                                                                                                                                                                                                                              | Retry after updating or restarting the app if this persists.                                                          |
+| エラー                 | 意味                                                                                                                                        | 対処方法                                                          |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| ルートがありません           | 宛先ノードへの経路が存在しません                                                                                                                          | 受信者がオフラインか、メッシュの範囲外の可能性があります。時間をおくか、距離を縮めてください。               |
+| 無線インターフェースがありません    | 送信に使える無線インターフェースがありません                                                                                                                    | ノードが接続されていて利用できることを確認してください。                                  |
+| メッシュへの配信に失敗しました     | 再試行の上限に達しました。同じラベルで、3 つの原因を表します：中継による拒否（NAK）、単純なタイムアウト、再送信の使い切り。中継がすでに確認応答したメッセージは、再送信を使い切っても「**メッシュに配信済み**」または「**中継済み、受信者による確認なし**」のままです | 近づく、信号を改善する、または状況がよくなるまで待ってください。エラーをタップすると、具体的な原因が表示されます。     |
+| 送信回数の制限             | 送信が速すぎるため、メッシュが送信を抑制しています                                                                                                                 | 少し待ってから、もう一度送信してください。                                         |
+| 承認されていません           | 宛先が要求を拒否しました                                                                                                                              | そのノード用の正しいチャンネルと鍵を持っていることを確認してください。                           |
+| 受信者にあなたの鍵が必要です      | 相手のノードがまだあなたの公開鍵を持っていないため、ダイレクトメッセージの暗号化を完了できませんでした                                                                                       | ノード情報を交換してください。鍵はノード情報と一緒に届きます。新しい連絡先への最初のダイレクトメッセージでよく起こります。 |
+| 受信者の鍵を利用できません       | 受信者の公開鍵を持っていません                                                                                                                           | 相手のノード情報が届くのを待つか、ノード情報をブロードキャストするよう相手に頼んでください。                |
+| 暗号化メッセージを送信できませんでした | このダイレクトメッセージの暗号化に失敗しました                                                                                                                   | 両方のノードが鍵を交換済みで、互換性のあるファームウェアであることを確認してください。                   |
+| 管理セッションの期限切れ        | リモート管理のセッションがタイムアウトしました                                                                                                                   | リモートノードの設定を開き直して、新しいセッションを開始してください。                           |
+| 管理者鍵が承認されていません      | 対象のノードがあなたの管理者鍵を受け付けません                                                                                                                   | 両方のノードで管理者鍵が一致しているか確認してください。                                  |
+| チャンネル／鍵の不一致         | 宛先のチャンネル／鍵が一致しません                                                                                                                         | 両方のノードが同じチャンネルと PSK を共有していることを確認してください。                       |
+| メッセージが大きすぎて送信できません  | メッセージが最大ペイロードサイズを超えています                                                                                                                   | メッセージを短くして、もう一度試してください。                                       |
+| アプリの応答なし            | アプリまたはプラグインが要求に応答しませんでした                                                                                                                  | 再試行するか、宛先のアプリやモジュールの状態を確認してください。                              |
+| デューティサイクル制限         | 地域ごとの電波利用時間の上限に達しました                                                                                                                      | デューティサイクルの期間がリセットされるまで待ってください。                                |
+| 無効な要求               | 不正な形式、または無効な要求                                                                                                                            | 繰り返し起きる場合は、アプリを更新または再起動してから再試行してください。                         |
 
-> 💡 **ヒント：** ほとんどの配信エラーは自然に解消します。ノードに断続的に到達できる場合、メッシュは再試行します。 For persistent **No route** errors, check that intermediate Router nodes are online.
+> 💡 **ヒント：** ほとんどの配信エラーは自然に解消します。ノードに断続的に到達できる場合、メッシュは再試行します。「**ルートがありません**」のエラーが続く場合は、途中のルーターのノードがオンラインかどうかを確認してください。
 
 ## メッセージの機能
 
 ### クイックチャット
 
-Pre-configured messages for rapid communication, useful when typing is impractical (gloves, small screen, urgent):
+すばやく連絡するための定型メッセージです。入力しにくいとき（手袋、小さな画面、緊急時）に便利です：
 
-- The quick chat row is hidden until you turn it on. Open a conversation, tap the overflow menu in the top bar, then tap **Show quick chat menu**. **Hide quick chat menu** puts the row away again.
-- The row carries one built-in entry, the 🔔 alert bell. It appends an alert message that includes a bell character, which clients that support it flag as an alert. Every other button on the row is one you created.
-- Add, edit, reorder, and delete your own entries from the same overflow menu — tap **Quick chat options**.
+- クイックチャットの行は、オンにするまで表示されません。会話を開き、上部バーのオーバーフローメニューをタップしてから、「**クイックチャットメニューを表示**」をタップします。「**クイックチャットメニューを非表示**」で、行を再び隠します。
+- 行には、組み込みの項目として 🔔 アラートベルが 1 つあります。ベル文字を含むアラートメッセージを追加し、対応するクライアントはそれをアラートとして表示します。行にあるそれ以外のボタンは、すべて自分で作成したものです。
+- 自分の項目の追加、編集、並べ替え、削除は、同じオーバーフローメニューの「**クイックチャット設定**」から行います。
 
 ![クイックチャットのオプション](../../assets/screenshots/messages_quick_chat.png)
 
-Each quick chat entry has a **Name** — the button label, capped at five characters, forced to uppercase, and filled in for you from the message text — and the **Message** it carries. A switch decides what tapping the button does. A new entry starts on **Instantly send**, so a tap sends the message straight away; turn the switch off and the label changes to **Append to message**, which puts the text in the input field for you to edit first.
+クイックチャットの各項目には、「**名前**」（ボタンのラベル。5 文字まで、大文字に変換され、メッセージのテキストから自動で入力されます）と、送る「**メッセージ**」があります。ボタンをタップしたときの動作は、スイッチで決まります。新しい項目は「**すぐに送信**」で始まり、タップするとメッセージがすぐに送信されます。スイッチをオフにするとラベルが「**メッセージに追加**」に変わり、テキストが入力欄に入るので、先に編集できます。
 
 ![名前・メッセージ・即時送信トグルを備えた新規クイックチャットのダイアログ](../../assets/screenshots/messages_edit_quick_chat.png)
 
 ### メッセージを検索する
 
-Search covers the full history of any conversation, from the chat screen:
+検索は、チャット画面からどの会話の履歴全体も対象にできます：
 
 1. 会話（チャンネルまたはダイレクトメッセージ）を開きます。
 2. 上部バーの**検索アイコン**をタップします。
@@ -195,11 +182,11 @@ Search covers the full history of any conversation, from the chat screen:
 
 ![結果カウンターと前へ／次への矢印を備えたメッセージ検索バー](../../assets/screenshots/messages_search_bar.png)
 
-Search stays within the conversation you opened it from and doesn't reach other channels or contacts. It matches the messages stored on your phone, so it works offline.
+検索は開いた会話の中だけで行われ、他のチャンネルや連絡先には及びません。スマートフォンに保存されたメッセージを対象にするため、オフラインでも使えます。
 
-### Message filter
+### メッセージフィルター
 
-The conversation's overflow menu also reaches the message filter, which hides messages containing words you list. **Message Filter** opens its settings, **Show N filtered** reveals what it hid in this conversation, and **Disable filter here** turns it off for this conversation alone. See [Settings — Modules & Admin](settings-module-admin) for the word list.
+会話のオーバーフローメニューからは、指定した単語を含むメッセージを非表示にするメッセージフィルターも使えます。「**メッセージフィルター**」で設定を開き、「**フィルター済み N 件を表示**」でこの会話で隠したメッセージを表示し、「**ここでフィルターを無効にする**」でこの会話だけフィルターをオフにします。単語のリストについては、[設定：モジュールと管理](settings-module-admin)を参照してください。
 
 ### メッセージの吹き出し
 
@@ -217,9 +204,9 @@ The conversation's overflow menu also reaches the message filter, which hides me
 | インラインコード | `` `code` ``                   | 等幅の `code`    |
 | リンク      | `[label](https://example.com)` | タップできる**ラベル** |
 
-メッセージを作成するときは、入力欄にフォーカスして 3 文字以上入力すると、入力欄の下に**書式ツールバー**が表示されます。テキストを選択してスタイルをタップすると、そのテキストが囲まれます（もう一度タップすると解除されます）。選択していない場合は、空のペアが挿入され、カーソルがマーカーの間に置かれます。リンクボタンをタップすると、URL を入力するダイアログが開きます。 As you type, the field shows the styled text, but the message you send still contains the Markdown characters.
+メッセージを作成するときは、入力欄にフォーカスして 3 文字以上入力すると、入力欄の下に**書式ツールバー**が表示されます。テキストを選択してスタイルをタップすると、そのテキストが囲まれます（もう一度タップすると解除されます）。選択していない場合は、空のペアが挿入され、カーソルがマーカーの間に置かれます。リンクボタンをタップすると、URL を入力するダイアログが開きます。入力中は欄に書式付きのテキストが表示されますが、送信するメッセージには Markdown の記号がそのまま含まれます。
 
-Formatting is carried as literal characters on the mesh, the same bytes the Apple client sends. Clients that don't support Markdown (older apps, plain firmware clients) show the raw `**`/`~~` characters. URLs, email addresses, and phone numbers are auto-linked whether or not you use Markdown.
+書式は、Apple 版のクライアントが送るのと同じバイト列で、メッシュ上ではそのままの文字として送られます。 Markdown に対応していないクライアント（古いアプリ、ファームウェアの単純なクライアント）では、`**`／`~~` の記号がそのまま表示されます。 URL、メールアドレス、電話番号は、Markdown を使うかどうかにかかわらず自動でリンクになります。
 
 ### メンション
 
@@ -229,68 +216,47 @@ Formatting is carried as literal characters on the mesh, the same bytes the Appl
 
 絵文字でメッセージにリアクションできます：
 
-- **Touch & hold** a message — or double-tap it — to raise a quick reaction bar above the bubble. Opening the bar sends nothing.
-- Tap an emoji in the bar to send it; tap **More reactions** to open the full picker, or anywhere outside
-  the bar to dismiss it without sending. A reaction is a real mesh packet, so it only goes out
-  when you pick an emoji.
+- メッセージを**長押し**（またはダブルタップ）すると、吹き出しの上にクイックリアクションのバーが表示されます。バーを開いただけでは何も送信されません。
+- バーの絵文字をタップすると送信されます。「**その他のリアクション**」をタップするとすべての絵文字の選択画面が開き、バーの外側をタップすると送信せずに閉じます。リアクションは実際のメッシュのパケットなので、絵文字を選んだときにだけ送信されます。
 - リアクションはメッセージの吹き出しの下に表示されます
 - 複数のユーザーが同じメッセージにリアクションできます
 - 自分のメッセージにも、他の人のメッセージにもリアクションできます
-- Tap a reaction badge to see who reacted. A received reaction names the node that relayed it, and the delivery details of your own reaction name the relay the same way a sent message does
+- リアクションのバッジをタップすると、誰がリアクションしたかが表示されます。受信したリアクションには中継したノードが表示され、自分のリアクションの配信の詳細にも、送信したメッセージと同じように中継が表示されます
 
 ![メッセージの下に表示された絵文字リアクションのバッジ](../../assets/screenshots/messages_reaction.png)
 
-Reactions use less mesh bandwidth than full text messages.
+リアクションは、通常のテキストメッセージよりメッシュの帯域を使いません。
 
-### Replying
+### 返信
 
-**Swipe a message to the right** to reply to it — the composer opens with that message quoted.
-Swiping past the reply threshold arms the action; releasing before it springs back with nothing sent.
-Reply is also in the actions sheet, reached by touching & holding and then tapping **More message actions**.
+**メッセージを右にスワイプ**すると返信できます。そのメッセージを引用した状態で入力欄が開きます。返信のしきい値を越えてスワイプすると操作が有効になり、その前に指を離すと元に戻って何も送信されません。返信は、長押ししてから「**その他のメッセージ操作**」をタップして開く操作シートにもあります。
 
-### Day Separators
+### 日付の区切り
 
-Messages are grouped by day. The separator above the first message of each day reads **Today**
-or **Yesterday** for the two most recent days, and the date itself for older ones.
+メッセージは日ごとにまとめられます。各日の最初のメッセージの上の区切りには、直近の 2 日は「**今日**」または「**昨日**」、それより前は日付そのものが表示されます。
 
-### Jump to Latest
+### 最新へ移動
 
-Scrolling back through a conversation raises a jump-to-latest control. When messages arrive
-while you are scrolled up, it names the most recent sender and adds a count of the other unread
-messages. That count is messages, not people — five unread from one person reads as their name
-**+4**.
+会話をさかのぼってスクロールすると、最新へ移動するボタンが表示されます。上にスクロールしている間にメッセージが届くと、最新の送信者の名前と、その他の未読メッセージの件数が表示されます。この件数は人数ではなくメッセージの数です。1 人から未読が 5 件ある場合は、その人の名前と **+4** が表示されます。
 
 ### メッセージの操作
 
-Touch & hold or double-tap a message to open the quick reaction bar, then tap **More message actions**
-(the overflow icon on that bar) to open the actions sheet. The emoji row runs across the top of the
-sheet — that is where reactions live. Beneath it, **Signed · verified** appears on a message whose
-signature your node checked against the sender's key, and **Delivery proven**, **Delivery proof
-failed**, or **Delivery proof unchecked** appears when the acknowledgment for your message carried
-a delivery proof. The message's timestamp and delivery status follow, and for a received message
-the node that relayed it to you, such as **Relayed by Ridge (0x5A)**. No relay shows for a message
-heard directly from its sender or one your node got over MQTT. A message that crossed an MQTT bridge
-and then reached your node over LoRa shows its last LoRa relay, if your node runs firmware 2.7.5 or
-later. Then these actions:
+メッセージを長押しまたはダブルタップしてクイックリアクションのバーを開き、「**その他のメッセージ操作**」（バーのオーバーフローアイコン）をタップすると、操作シートが開きます。シートの上部には絵文字の行があり、リアクションはそこにあります。その下には、自分のノードが送信者の鍵で署名を確認したメッセージに「**署名済み・検証済み**」が表示され、自分のメッセージの確認応答に配信の証明が含まれていた場合は、「**配信を証明済み**」「**配信の証明に失敗しました**」「**配信の証明は未確認**」のいずれかが表示されます。続いてメッセージのタイムスタンプと配信ステータスが表示され、受信したメッセージでは、「**Ridge (0x5A) が中継**」のように、自分に中継したノードも表示されます。送信者から直接受信したメッセージや、自分のノードが MQTT で受け取ったメッセージには、中継は表示されません。 MQTT のブリッジを経由した後に LoRa で自分のノードに届いたメッセージでは、自分のノードがファームウェア 2.7.5 以降であれば、最後の LoRa の中継が表示されます。その後に、次の操作があります：
 
 - **返信：** そのメッセージを引用して返信します
-- **Copy** — copy the message text to the clipboard
-- **Translate** — translate a received message into your device language, and toggle between the original and translated text (Google Play build only; uses on-device translation). The first translation into a language asks to download a one-time language model and tells you its size, then translates once the download finishes. If the download fails, or the message is already in your language, the app says so instead of translating
-- **Select** — start multi-select, so you can act on several messages at once
-- **Delete** — remove the message from this phone. It works on any message in the conversation, yours or not, and does not remove it from anyone else's node or phone
+- 「**コピー**」：メッセージのテキストをクリップボードにコピーします
+- 「**翻訳**」：受信したメッセージを端末の言語に翻訳し、原文と翻訳を切り替えます（Google Play 版のみ。端末上の翻訳を使用）。ある言語への最初の翻訳では、1 回だけの言語モデルのダウンロードを求められ、そのサイズが表示されます。ダウンロードが終わると翻訳します。ダウンロードに失敗した場合や、メッセージがすでに自分の言語の場合は、翻訳せずにその旨が表示されます
+- 「**選択**」：複数選択を開始し、複数のメッセージをまとめて操作できます
+- 「**削除**」：このスマートフォンからメッセージを削除します。自分のものかどうかにかかわらず、会話内のどのメッセージにも使えます。他の人のノードやスマートフォンからは削除されません
 
 ### メッセージの優先度
 
-The app sends every message you compose at the same, default priority — there is no
-emergency or alert tier to choose, and nothing in the app raises a direct message above a
-channel broadcast. Any prioritizing between them happens in firmware, not here. (The app
-does mark some of its own internal traffic, such as admin and traceroute packets, as
-reliable or background, but that is not something you control from the message composer.)
+アプリは、入力したメッセージをすべて同じデフォルトの優先度で送信します。緊急やアラートの段階を選ぶことはできず、アプリでダイレクトメッセージの優先度をチャンネルのブロードキャストより上げる方法もありません。それらの間の優先順位付けは、ここではなくファームウェアで行われます。（アプリは、管理やルート追跡のパケットなど、自身の内部の通信の一部を高信頼や低優先として扱いますが、メッセージの入力欄から操作できるものではありません。）
 
 ### メッセージの制限
 
 - **最大長：** 200 バイト（ASCII テキストで約 200 文字）
-- The 200-byte cap applies to the in-app composer — the mesh payload limit itself is 233 bytes, so messages from other senders (e.g., App Functions) may arrive slightly longer
+- 200 バイトの上限はアプリ内の入力欄に適用されます。メッシュのペイロードの上限自体は 233 バイトのため、他の送信元（App Functions など）からのメッセージは少し長いことがあります
 - **レート制限：** メッシュは電波利用時間の公平性を確保するため、大量のメッセージは制限されることがあります
 - **配信：** 受信確認がない場合、メッセージは自動的に再送されます
 

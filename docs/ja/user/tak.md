@@ -11,7 +11,7 @@ aliases:
 
 # TAK 連携
 
-Meshtastic integrates with the Team Awareness Kit (TAK) ecosystem, enabling interoperability between Meshtastic nodes and TAK applications like ATAK and WinTAK.
+Meshtastic は Team Awareness Kit（TAK）のエコシステムと連携し、Meshtastic のノードと、ATAK や WinTAK などの TAK アプリとの相互運用を可能にします。
 
 ## 概要
 
@@ -25,63 +25,50 @@ TAK モジュールを使うと、Meshtastic のノードは次のことがで�
 
 ### 前提条件
 
-- ATAK (Android Team Awareness Kit), iTAK, or WinTAK installed
-- Your node's **Device Role** (Device configuration) set to **TAK** or **TAK Tracker** — this is what makes the
-  TAK module appear in Module configuration at all
-- Firmware 2.8.0 or newer on the node. Earlier firmware accepts a TAK config write and never
-  stores it, so the app hides the TAK module entry below that version even when the role is set
-  correctly. See [Firmware Updates](firmware)
+- ATAK（Android Team Awareness Kit）、iTAK、または WinTAK がインストールされていること
+- ノードの「**デバイスの役割**」（デバイス設定）が「**TAK**」または「**TAK Tracker**」に設定されていること。これによって、TAK モジュールが追加機能の設定に表示されるようになります
+- ノードのファームウェアが 2.8.0 以降であること。それより前のファームウェアは、TAK の設定の書き込みを受け付けても保存しないため、そのバージョン未満では、役割が正しく設定されていてもアプリは TAK モジュールの項目を表示しません。[ファームウェア更新](firmware)を参照してください
 
-> ⚠️ **Warning:** The old **Meshtastic ATAK Plugin** is no longer part of this path and cannot
-> work. It bridged through the cross-process AIDL API, which was removed in app 2.8.0; the mesh
-> service runs in-process only. Do not install it. Interop runs over the app's own local
-> TAK server plus the Mesh to CoT Converter, both described in the following sections, with stock ATAK on the same phone or WinTAK on the same computer.
+> ⚠️ **警告：** 従来の **Meshtastic ATAK プラグイン**は、この方法では使われなくなり、動作しません。このプラグインはプロセス間の AIDL API で橋渡ししていましたが、この API はアプリ 2.8.0 で削除され、メッシュのサービスは同じプロセス内でのみ動作します。インストールしないでください。相互運用は、アプリ自身のローカル TAK サーバーと Mesh から CoT への変換（どちらも以下のセクションで説明）を通じて、同じスマートフォンの標準の ATAK、または同じパソコンの WinTAK との間で行われます。
 
 ### 設定
 
-Navigate to **Settings → Module configuration → TAK (ATAK)**. The module's own settings are your TAK identity —
-there is no separate enable switch here, because the **Device Role** setting in Device configuration is what
-turns TAK on. Your node broadcasts this identity, which appears on TAK maps.
+「**設定 → 追加機能の設定 → TAK (ATAK)**」に移動します。モジュール自体の設定は、TAK での自分の識別情報です。TAK を有効にするのはデバイス設定の「**デバイスの役割**」なので、ここには別の有効化スイッチはありません。ノードはこの識別情報をブロードキャストし、それが TAK のマップに表示されます。
 
-| 設定項目 | 説明                                                                                                                             | デフォルト                                    |
-| ---- | ------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------- |
-| 役割   | Your operational role within the team: Team Member, Team Lead, HQ, Sniper, Medic, Forward Observer, RTO, or K9 | Default (Team Member) |
-| Team | Your team color on the TAK map, one of the 14 standard TAK team colors such as Blue, Red, Cyan, or Green                       | Default (Cyan)        |
+| 設定項目 | 説明                                                                              | デフォルト          |
+| ---- | ------------------------------------------------------------------------------- | -------------- |
+| 役割   | チーム内での自分の役割：Team Member、Team Lead、HQ、Sniper、Medic、Forward Observer、RTO、K9 のいずれか | デフォルト（チームメンバー） |
+| チーム  | TAK のマップ上のチームの色。Blue、Red、Cyan、Green など、14 色の標準の TAK チームカラーのいずれか                 | デフォルト（シアン）     |
 
-Your TAK callsign isn't a separate setting. The firmware uses your node's long name.
+TAK のコールサインは、別の設定ではありません。ファームウェアは、ノードの正式名称を使います。
 
-Team colors are the standard TAK team colors, so coordinate with your TAK team to use consistent team assignments.
+チームの色は標準の TAK チームカラーなので、TAK のチームと調整して、チームの割り当てをそろえてください。
 
 ### ローカル TAK サーバー
 
-The app can also run a **local TAK server** so ATAK on the **same phone**, or WinTAK on the same computer running the desktop app, can connect directly without a remote TAK server. サーバーは localhost のみ（`127.0.0.1:8089`）にバインドし、相互証明書認証（mTLS）による TLS を使用するため、ネットワーク上の他のデバイスからは到達できません。
+アプリは**ローカル TAK サーバー**も実行できるため、**同じスマートフォン**の ATAK や、デスクトップアプリを実行している同じパソコンの WinTAK が、リモートの TAK サーバーなしで直接接続できます。サーバーは localhost のみ（`127.0.0.1:8089`）にバインドし、相互証明書認証（mTLS）による TLS を使用するため、ネットワーク上の他のデバイスからは到達できません。
 
-Open **Settings → Advanced → TAK Server**. These are app settings stored on this phone, which is why they sit next to **Firmware Update** and **Debug Panel** rather than under the TAK module config — and why they need neither a TAK role nor firmware 2.8.0. On Android 17 and newer, turning the server on asks for the local network permission it needs to open its socket, and explains why first if you declined once. If Android will not ask again, the app turns the server back off and offers to open app settings:
+「**設定 → 詳細設定 → TAK サーバー**」を開きます。これらはこのスマートフォンに保存されるアプリの設定です。そのため、TAK モジュールの設定ではなく「**ファームウェアの更新**」や「**デバッグ**」の隣にあり、TAK の役割もファームウェア 2.8.0 も必要ありません。 Android 17 以降では、サーバーをオンにすると、ソケットを開くのに必要なローカルネットワークの権限を求められます。一度拒否した場合は、先に理由が説明されます。 Android が再び尋ねない場合、アプリはサーバーをオフに戻し、アプリの設定を開くよう案内します：
 
 ![有効化トグルとエクスポートオプションを備えたローカル TAK サーバーの設定](../../assets/screenshots/tak_server_enabled.png)
 
-- **Enable Local TAK Server** — starts the loopback-only mTLS server on port **8089** for ATAK connections from the same device. **Mesh to CoT Converter**, **TAK Mesh Channel**, **Export** and **Regenerate Certificates** appear only while it is on.
-- **Status** — under the toggle: _Off_, _Starting TAK Server_, _Listening on 127.0.0.1:8089 — waiting for ATAK_, the count of local client connections, _TAK Server is not running_, or _Unable to start TAK Server. Turn it off and on to retry._ If a client is turned away because its certificate does not belong to this install, a warning appears under the status; export the data package again and import it in ATAK.
-- **Mesh to CoT Converter** — off by default. With the server
-  running, this synthesizes a CoT contact for every node in your node database, so ordinary
-  Meshtastic nodes appear on the ATAK map as contacts. **This is what replaced the old plugin's
-  node visibility** — without it, only TAK-role nodes show up. When the connected node runs
-  firmware older than 2.8.0 and the switch is on, a notice under it says that only location and chat messages
-  bridge to ATAK.
-- **TAK Mesh Channel** — selects which Meshtastic channel outgoing TAK traffic is sent on (default: the primary channel, index 0). Incoming TAK traffic is accepted from any channel. Matches the equivalent setting on iOS and in the legacy ATAK plugin.
-- **Export TAK Data Package** — generates a `.zip` data package that ATAK can import to connect to this server. The share icon in the top bar does the same. The certificates in the package are unique to this install.
-- **Regenerate Certificates** — issues a new server and client identity after you confirm. Every package you exported before stops working, so export it again and re-import it in ATAK.
+- 「**ローカル TAK サーバーを有効化**」：同じデバイスの ATAK から接続するための、ループバック専用の mTLS サーバーをポート **8089** で起動します。 「**Mesh から CoT への変換**」「**TAK メッシュチャンネル**」「**エクスポート**」「**証明書を再生成**」は、オンの間だけ表示されます。
+- 「**ステータス**」：トグルの下に、_オフ_、_TAK サーバーを起動しています_、_127.0.0.1:8089 で待機中：ATAK の接続を待っています_、ローカルのクライアントの接続数、_TAK サーバーは実行されていません_、_TAK サーバーを起動できません。オフにしてからオンにして、再試行してください。_ このインストールのものではない証明書のためにクライアントが拒否された場合は、ステータスの下に警告が表示されます。データパッケージをもう一度エクスポートし、ATAK でインポートしてください。
+- 「**Mesh から CoT への変換**」：デフォルトはオフです。サーバーの実行中は、ノードデータベースのすべてのノードについて CoT の連絡先を作成するため、通常の Meshtastic のノードも ATAK のマップに連絡先として表示されます。**これが、従来のプラグインのノード表示に代わるものです。** これがないと、TAK の役割のノードだけが表示されます。接続中のノードのファームウェアが 2.8.0 より古く、スイッチがオンの場合は、位置とチャットのメッセージだけが ATAK に橋渡しされることが、その下に表示されます。
+- 「**TAK メッシュチャンネル**」：送信する TAK のトラフィックを、どの Meshtastic のチャンネルで送るかを選びます（デフォルト：プライマリチャンネル、インデックス 0）。受信する TAK のトラフィックは、どのチャンネルからでも受け付けます。 iOS 版と、従来の ATAK プラグインにある同等の設定に対応します。
+- 「**TAK データパッケージをエクスポート**」：このサーバーに接続するために ATAK がインポートできる `.zip` のデータパッケージを生成します。上部バーの共有アイコンでも同じことができます。パッケージに含まれる証明書は、このインストール専用です。
+- 「**証明書を再生成**」：確認のうえ、新しいサーバーとクライアントの識別情報を発行します。以前にエクスポートしたパッケージはすべて使えなくなるため、もう一度エクスポートして ATAK でインポートし直してください。
 
 ## TAK の役割
 
 TAK 関連の役割を設定したノードは、標準のクライアントとは動作が異なります：
 
-| 役割              | 説明                                                                                                                                                                                                                                |
-| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **TAK**         | For a node paired with an ATAK device. Turns off many routine broadcasts to favor the CoT packet stream.                                                                                          |
-| **TAK Tracker** | Broadcasts TAK PLI automatically, at the interval set by the position configuration, and turns off many routine broadcasts. Suited to unattended position beacons such as vehicles and equipment. |
+| 役割              | 説明                                                                                         |
+| --------------- | ------------------------------------------------------------------------------------------ |
+| **TAK**         | ATAK のデバイスとペアにしたノード向け。多くの定期的なブロードキャストをオフにして、CoT のパケットの流れを優先します。                            |
+| **TAK Tracker** | 位置の設定で決めた間隔で TAK の PLI を自動でブロードキャストし、多くの定期的なブロードキャストをオフにします。車両や機材など、無人で位置を発信するビーコンに向いています。 |
 
-> 💡 **Tip:** Use **TAK Tracker** for devices that only need to report position (e.g., a node mounted in a vehicle). ユーザーが TAK の運用に積極的に参加するデバイスには **TAK** を使用します。
+> 💡 **ヒント：** 位置を報告するだけでよいデバイス（例：車両に取り付けたノード）には、**TAK Tracker** を使ってください。ユーザーが TAK の運用に積極的に参加するデバイスには **TAK** を使用します。
 
 ### CoT（Cursor on Target）形式
 
@@ -89,7 +76,7 @@ TAK のメッセージは Cursor on Target の XML 形式を使用します。�
 
 ## ワイヤ形式（V1／V2）
 
-Meshtastic supports two TAK wire formats, chosen automatically based on the connected node's firmware — no manual configuration needed:
+Meshtastic は 2 つの TAK のワイヤ形式に対応しており、接続中のノードのファームウェアに応じて自動で選ばれます。手動での設定は必要ありません：
 
 | 形式       | 互換性                                              | 機能                                                                                          |
 | -------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------- |
@@ -106,25 +93,23 @@ Meshtastic supports two TAK wire formats, chosen automatically based on the conn
 - チャットメッセージを、メッシュと TAK ネットワークの間で橋渡しできます
 - 位置の更新が、Meshtastic と TAK の間で双方向に流れます
 - TAK Tracker のノードは自動的に PLI をブロードキャストします。ATAK 側の設定なしで、その位置が ATAK のマップに表示されます
-- On Android, routes received from the mesh are also saved as a data package (`.zip`) in **Downloads**; import it in ATAK to add the route. An update to the same route overwrites its file rather than adding a copy. After the app is reinstalled, the first update to a route saves one renamed copy, and later updates overwrite that. On Android 9 and older the file goes to the app's own folder under `Android/data` instead. The desktop app doesn't save route files
+- Android では、メッシュから受信したルートも、データパッケージ（`.zip`）として「**ダウンロード**」に保存されます。ATAK でインポートすると、ルートを追加できます。同じルートが更新されると、コピーを追加するのではなくファイルを上書きします。アプリを再インストールした後、ルートの最初の更新では名前を変えたコピーが 1 つ保存され、その後の更新はそれを上書きします。 Android 9 以前では、代わりに `Android/data` の下にあるアプリ専用のフォルダーにファイルが保存されます。デスクトップアプリは、ルートのファイルを保存しません
 
-> ℹ️ **Note:** TAK integration requires specific node roles. Standard client nodes don't automatically participate in TAK operations — though with **Mesh to CoT Converter** enabled they still appear on the ATAK map as contacts.
+> ℹ️ **注意：** TAK 連携には、特定のノードの役割が必要です。標準のクライアントのノードは、自動的には TAK の運用に参加しません。ただし、「**Mesh から CoT への変換**」を有効にすると、ATAK のマップに連絡先として表示されます。
 
 ## トラブルシューティング
 
-| 問題                        | 原因                                                                    | 解決策                                                                                                                                                                                                                    |
-| ------------------------- | --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| ノードが ATAK のマップに表示されない     | Wrong Device Role setting, or Mesh to CoT Converter off               | Set the node's **Device Role** to TAK or TAK Tracker. For ordinary (non-TAK-role) nodes to appear, also enable **Mesh to CoT Converter** under **Settings → Advanced → TAK Server** |
-| 位置の更新が古い                  | GPS 測位が失われた、または間隔が長すぎる                                                | GPS の状態を確認し、位置情報設定で位置のブロードキャスト間隔を短くする                                                                                                                                                                                  |
-| ATAK shows "disconnected" | The local TAK server is off, or ATAK is pointed elsewhere             | Check **Enable Local TAK Server** is on, and that ATAK is connecting to `127.0.0.1:8089` — re-import the exported data package if unsure                                                                               |
-| 図形、マーカー、ルートが橋渡しされない       | 送信側のノードがレガシーな V1（ファームウェア 2.7.x 以前）である | V2 ワイヤ形式にするため、送信側のノードのファームウェアを 2.8.0 以降に更新する                                                                                                                                           |
-| CoT データが流れない              | チャンネルの不一致                                                             | すべての TAK ノードが、暗号化が一致した同じチャンネル上にある必要がある                                                                                                                                                                                 |
+| 問題                         | 原因                                                                    | 解決策                                                                                                                             |
+| -------------------------- | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| ノードが ATAK のマップに表示されない      | デバイスの役割の設定が違う、または Mesh から CoT への変換がオフになっている                           | ノードの「**デバイスの役割**」を TAK または TAK Tracker に設定する。通常の（TAK の役割ではない）ノードも表示するには、「**設定 → 詳細設定 → TAK サーバー**」で「**Mesh から CoT への変換**」も有効にする |
+| 位置の更新が古い                   | GPS 測位が失われた、または間隔が長すぎる                                                | GPS の状態を確認し、位置情報設定で位置のブロードキャスト間隔を短くする                                                                                           |
+| ATAK に「disconnected」と表示される | ローカル TAK サーバーがオフになっている、または ATAK が別の場所を指している                           | 「**ローカル TAK サーバーを有効化**」がオンになっていて、ATAK が `127.0.0.1:8089` に接続していることを確認する。不明な場合は、エクスポートしたデータパッケージをインポートし直す                        |
+| 図形、マーカー、ルートが橋渡しされない        | 送信側のノードがレガシーな V1（ファームウェア 2.7.x 以前）である | V2 ワイヤ形式にするため、送信側のノードのファームウェアを 2.8.0 以降に更新する                                                    |
+| CoT データが流れない               | チャンネルの不一致                                                             | すべての TAK ノードが、暗号化が一致した同じチャンネル上にある必要がある                                                                                          |
 
 ## セキュリティに関する注意
 
-> 🔒 **Privacy:** TAK data shares your position and callsign information. The TAK module respects
-> the same channel encryption as other Meshtastic messages — in sensitive environments, use a
-> channel with a non-default key.
+> 🔒 **プライバシー：** TAK のデータでは、位置とコールサインの情報が共有されます。 TAK モジュールは、他の Meshtastic のメッセージと同じチャンネルの暗号化に従います。機密性の高い環境では、デフォルト以外の鍵のチャンネルを使ってください。
 
 ## 関連トピック
 

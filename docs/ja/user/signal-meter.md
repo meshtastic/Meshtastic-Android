@@ -12,54 +12,54 @@ aliases:
 
 # Meshtastic の信号メーターの仕組み
 
-The Meshtastic signal meter — the bars or status color next to a node — is calculated differently from the bars on a cell phone or Wi-Fi router. This page explains what it measures and why the same reading can mean something different on another preset.
+Meshtastic の信号メーター（ノードの横に表示されるバーやステータスの色）は、携帯電話や Wi-Fi ルーターのバーとは計算方法が異なります。このページでは、何を測っているのか、そして同じ測定値でもプリセットによって意味が変わる理由を説明します。
 
-## RSSI and SNR
+## RSSI と SNR
 
-Every time the LoRa radio receives a message, it reports two measurements:
+LoRa の無線機は、メッセージを受信するたびに 2 つの測定値を報告します：
 
-- **RSSI (Received Signal Strength Indicator)** — the raw power hitting the antenna.
-- **SNR (Signal-to-Noise Ratio)** — how far the signal stands above the background noise.
+- **RSSI（受信信号強度）**：アンテナに届く電力そのもの。
+- **SNR（信号対雑音比）**：信号が背景のノイズをどれだけ上回っているか。
 
-> 💡 **Tip:** Think of RSSI as how loud a friend is talking and SNR as how easily you can pick their voice out of the noise in the room. A friend shouting at a rock concert can be loud (high RSSI) yet unintelligible (bad SNR), while a whisper in a quiet library is faint (low RSSI) yet perfectly clear (great SNR).
+> 💡 **ヒント：** RSSI は友人の声の大きさ、SNR は部屋の騒音の中からその声をどれだけ聞き分けやすいか、と考えてください。ロックコンサートで叫ぶ友人の声は大きくても（RSSI が高い）聞き取れない（SNR が悪い）ことがあり、静かな図書館でのささやきは小さくても（RSSI が低い）はっきり聞こえます（SNR が非常に良い）。
 
-## Decoding Below the Noise Floor
+## ノイズフロアより下での復調
 
-Standard radios such as FM or Wi-Fi lose a signal to static once the background noise is louder than it (a negative SNR). LoRa's spread spectrum modulation lets the radio pull a signal out of the noise even when the noise is louder, so negative SNR values are common and expected in Meshtastic — for example, −10 dB means the signal is 10 decibels weaker than the background noise.
+FM や Wi-Fi などの一般的な無線は、背景のノイズが信号より大きくなる（SNR が負になる）と、信号が雑音に埋もれてしまいます。 LoRa のスペクトラム拡散変調では、ノイズのほうが大きくても無線機がノイズの中から信号を取り出せるため、Meshtastic では負の SNR はよくあることで、想定どおりです。たとえば −10 dB は、信号が背景のノイズより 10 デシベル弱いことを意味します。
 
-Each modem preset has an SNR limit: the lowest SNR at which that preset can still decode a message. Slower presets tolerate a weaker, noisier signal (a more negative limit, longer range); faster presets need a stronger signal (a less negative limit, shorter range). The limit is set by the spreading factor alone, from −7.5 dB at SF7 to −20 dB at SF12. With custom LoRa settings (**Use modem preset** off), the limit is the one for the spreading factor you set.
+モデムプリセットにはそれぞれ SNR 限界があります。そのプリセットがメッセージを復調できる最低の SNR です。遅いプリセットはより弱くノイズの多い信号に耐え（限界がより負で、距離が長い）、速いプリセットはより強い信号を必要とします（限界の負の値が小さく、距離が短い）。限界は拡散率だけで決まり、SF7 の −7.5 dB から SF12 の −20 dB までです。カスタムの LoRa 設定（「**プリセットを使用**」がオフ）では、設定した拡散率の限界が使われます。
 
-## Rating Signal Quality
+## 信号品質の評価
 
-The app rates signal quality (None, Bad, Fair, or Good) from SNR relative to your radio's SNR limit: its preset's, or its spreading factor's on custom LoRa settings. When RSSI and a noise-floor reading are both available, it also rates the difference between them against that limit and uses the worse rating. Otherwise, it uses SNR alone.
+アプリは、無線機の SNR 限界（プリセットの限界、またはカスタムの LoRa 設定では拡散率の限界）を基準にした SNR から、信号品質（なし、不良、普通、良）を評価します。 RSSI とノイズフロアの測定値の両方がある場合は、その差もその限界と比べて評価し、悪いほうの評価を使います。それ以外の場合は、SNR だけを使います。
 
-Because the rating is relative to the preset, the same SNR rates differently on different presets. An SNR of −16 dB rates Good on Long Fast (SNR limit −17.5 dB) but None on Short Fast (SNR limit −7.5 dB). Let `limit` be your radio's SNR limit:
+評価はプリセットを基準にするため、同じ SNR でもプリセットによって評価が変わります。 −16 dB の SNR は、Long Fast（SNR 限界 −17.5 dB）では良ですが、Short Fast（SNR 限界 −7.5 dB）ではなしになります。無線機の SNR 限界を `limit` とします：
 
-| レベル | バー   | 基準                                                             | 意味                                                                                                  |
-| --- | ---- | -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| 良   | Full | SNR above `limit`                                              | Comfortably above the demodulation floor — a healthy connection.                    |
-| 普通  | 3    | less than 5.5 dB below `limit`                 | Decodable, but approaching the floor.                                               |
-| 不良  | 2    | 5.5 dB to 7.5 dB below `limit` | At the edge of what the preset can recover.                                         |
-| なし  | 1    | more than 7.5 dB below `limit`                 | Far below the preset's floor; further packets from this node are likely to be lost. |
+| レベル | バー | 基準                                                           | 意味                                                |
+| --- | -- | ------------------------------------------------------------ | ------------------------------------------------- |
+| 良   | 満  | SNR が `limit` を上回る                                           | 復調の下限を十分に上回っています。良好な接続です。                         |
+| 普通  | 3  | `limit` を下回る幅が 5.5 dB 未満                     | 復調できますが、下限に近づいています。                               |
+| 不良  | 2  | `limit` を下回る幅が 5.5 dB〜7.5 dB | プリセットが復元できる限界にあります。                               |
+| なし  | 1  | `limit` を下回る幅が 7.5 dB を超える                   | プリセットの下限を大きく下回っています。このノードからのパケットは、今後失われる可能性が高いです。 |
 
-The icon never goes blank, so count the bars carefully: a single bar means None, not a weak but usable link, and Good is a solid wedge rather than a set of bars. A gray three-bar icon labeled Unknown is a different state again — the packet carried no SNR measurement at all, which is not the same as measuring one and finding it too weak.
+アイコンが空になることはないため、バーの数は注意して数えてください。バー 1 本は、弱くても使えるリンクではなく「なし」を意味し、良はバーの集まりではなく塗りつぶされたくさび形です。「不明」と表示される灰色の 3 本バーのアイコンは、また別の状態です。パケットに SNR の測定値がまったく含まれていなかったことを示し、測定した結果弱すぎた場合とは異なります。
 
-> ℹ️ **Note:** Traceroute and neighbor-info SNR colors use the same limit. RSSI text has separate strength colors: green above −115 dBm, yellow above −120 dBm, orange above −126 dBm, and red at or below −126 dBm.
+> ℹ️ **注意：** ルート追跡と隣接ノード情報の SNR の色も、同じ限界を使います。 RSSI のテキストには、強さを示す専用の色があります：−115 dBm より上は緑、−120 dBm より上は黄、−126 dBm より上はオレンジ、−126 dBm 以下は赤です。
 
-## Diagnosing Local Interference
+## 近くの干渉を診断する
 
-A great RSSI paired with a one- or two-bar rating (None or Bad) points to local interference, not distance. A cheap power supply, a noisy computer, or a nearby transmitter can create enough static to drown out an otherwise strong signal.
+RSSI は非常に良いのに評価がバー 1〜2 本（なし、または不良）の場合は、距離ではなく近くの干渉が原因であることを示しています。安価な電源、ノイズの多いパソコン、近くの送信機などが、本来は強い信号をかき消すほどの雑音を出すことがあります。
 
 ## 信号情報が表示される場所
 
-In the app, signal data appears in several places:
+アプリでは、信号のデータが何か所かに表示されます：
 
-- **Node list** — a signal-bars icon, shown only for nodes your node heard directly over LoRa. A node reached through a relay shows its hop count instead, because the SNR your node measured describes the last hop, not the whole path
-- **Node detail** — SNR, RSSI, and the quality word in the **Details** card at the top of the screen
+- **ノードリスト**：信号バーのアイコン。自分のノードが LoRa で直接受信したノードにのみ表示されます。中継を経由したノードでは、代わりにホップ数が表示されます。自分のノードが測定した SNR は、経路全体ではなく最後のホップを表すためです
+- **ノードの詳細**：画面上部の「**詳細**」カードにある SNR、RSSI、品質を表す言葉
 - **ルート追跡**：各中継ノードの、ホップごとの信号品質
-- **Signal Quality** — historical SNR and RSSI data in the metrics charts
+- 「**信号品質**」：メトリクスのグラフにある SNR と RSSI の履歴
 
-![Node list entry showing a Good signal rating: 12.5 dB SNR, −42 dBm RSSI, and the green signal-strength icon](../../assets/screenshots/nodes_signal_info.png)
+![良の信号評価を表示しているノードリストの項目：SNR 12.5 dB、RSSI −42 dBm、緑の信号強度のアイコン](../../assets/screenshots/nodes_signal_info.png)
 
 ## 関連トピック
 

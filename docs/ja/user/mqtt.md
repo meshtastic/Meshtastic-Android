@@ -25,89 +25,64 @@ MQTT モジュールは、ノードを MQTT サーバーに接続し、次のこ
 ## 仕組み
 
 ```text
-[Your Node] → Radio → [Gateway Node with Wi-Fi] → MQTT Broker → [Remote Gateway] → Radio → [Remote Node]
+[自分のノード] → 無線 → [Wi-Fi のあるゲートウェイノード] → MQTT サーバー → [リモートのゲートウェイ] → 無線 → [リモートのノード]
 ```
 
-A gateway node with internet access (Wi-Fi or Ethernet) publishes mesh messages to an MQTT topic. 同じトピックを購読しているリモートのゲートウェイが、それらのメッセージを自分のローカルメッシュに取り込みます。
+インターネットにアクセスできる（Wi-Fi またはイーサネットの）ゲートウェイノードが、メッシュのメッセージを MQTT のトピックに公開します。同じトピックを購読しているリモートのゲートウェイが、それらのメッセージを自分のローカルメッシュに取り込みます。
 
 ## 設定
 
 ### MQTT を有効にする
 
-1. Navigate to **Settings → Module configuration → MQTT**.
-2. Turn on **MQTT Enabled**.
+1. 「**設定 → 追加機能の設定 → MQTT**」に移動します。
+2. 「**MQTTを有効化**」をオンにします。
 3. サーバーへの接続を設定します：
 
-| 設定項目                    | 説明                                                                                                                                                          | デフォルト                                                                                                  |
-| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| **Address**             | MQTT broker hostname. Empty means the public broker                                                                                         | mqtt.meshtastic.org                                                    |
-| **Username**            | サーバーの認証                                                                                                                                                     | meshdev                                                                                                |
-| **Password**            | サーバーの認証                                                                                                                                                     | large4cats                                                                                             |
-| **Encryption Enabled**  | Publish packets still encrypted with the channel key                                                                                                        | 有効                                                                                                     |
-| **JSON Output Enabled** | Shown only for a node on firmware older than 2.8, or while the setting is still on. See [Message Formats](#message-formats) | 無効                                                                                                     |
-| **TLS Enabled**         | サーバーへのセキュアな接続                                                                                                                                               | 無効                                                                                                     |
-| **Root Topic**          | Base topic for messages. Letters in any script are accepted. An empty field uses the firmware default                       | `msh`, which the node rewrites to `msh/<REGION>` when you set a region while it uses the public broker |
-| **MQTT Client Proxy**   | Relay MQTT through the connected app                                                                                                                        | 無効                                                                                                     |
-| **Map Reporting**       | 公開マップに位置を報告                                                                                                                                                 | 無効                                                                                                     |
+| 設定項目                   | 説明                                                                                                 | デフォルト                                                          |
+| ---------------------- | -------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| 「**アドレス**」             | MQTT サーバーのホスト名。空の場合は公開サーバー                                                                         | mqtt.meshtastic.org            |
+| 「**ユーザー名**」            | サーバーの認証                                                                                            | meshdev                                                        |
+| 「**パスワード**」            | サーバーの認証                                                                                            | large4cats                                                     |
+| 「**暗号化の有効化**」          | チャンネルの鍵で暗号化したままパケットを公開します                                                                          | 有効                                                             |
+| 「**JSON 出力を有効化**」      | ファームウェアが 2.8 より古いノード、またはこの設定がまだオンの場合にのみ表示されます。[メッセージ形式](#message-formats)を参照してください | 無効                                                             |
+| 「**TLS を有効化**」         | サーバーへのセキュアな接続                                                                                      | 無効                                                             |
+| 「**ルート トピック**」         | メッセージのベーストピック。どの文字体系の文字も使えます。空欄の場合は、ファームウェアのデフォルトを使います                                             | `msh`。公開サーバーを使っている間にリージョンを設定すると、ノードがこれを `msh/<REGION>` に書き換えます |
+| 「**クライアントへのプロキシの有効化**」 | 接続中のアプリを通して MQTT を中継する                                                                             | 無効                                                             |
+| 「**マップ報告**」            | 公開マップに位置を報告                                                                                        | 無効                                                             |
 
-A root the node would reject turns the field red and blocks **Save**: spaces or control characters, `+` or `#`, a trailing slash, two slashes in a row, or a last segment of `2`. The field takes at most 31 bytes (æ, ø and å count as two) and ignores typing past that.
+ノードが受け付けないルートを入力すると、欄が赤くなり「**保存**」できなくなります。空白や制御文字、`+` や `#`、末尾のスラッシュ、連続した 2 つのスラッシュ、最後の区切りが `2` の場合です。この欄は最大 31 バイト（æ、ø、å は 2 バイト）で、それを超える入力は無視されます。
 
-### Connection Status and Test Connection
+### 接続状態と接続のテスト
 
-The top of the MQTT settings screen shows the status of the relay this app runs:
-**Connected**, **Connecting…**, **Reconnecting…**, **Disconnected**, or **Inactive**. It reads
-**Inactive** whenever the app is not relaying, which includes the normal case of a node
-reaching the broker over its own Wi-Fi or Ethernet. The node's own connection to the broker is
-not reported here.
+MQTT の設定画面の上部には、このアプリが実行する中継の状態が表示されます：「**接続済**」「**接続しています…**」「**再接続しています…**」「**切断**」「**非アクティブ**」のいずれかです。アプリが中継していないときは常に「**非アクティブ**」と表示されます。ノードが自分の Wi-Fi やイーサネットでサーバーに接続する通常の場合も含みます。ノード自体のサーバーへの接続は、ここには表示されません。
 
-When the broker accepts the connection but refuses a subscription, the status names the refused
-topics and the broker's reason: _Connected, but the broker refused every topic_ when nothing was
-granted, or _Connected, but the broker refused_ followed by the topics when only some were. A
-broker's access-control list is the usual cause.
+サーバーが接続を受け付けても購読を拒否した場合、ステータスには拒否されたトピックとサーバーの理由が表示されます。何も許可されなかった場合は「_接続しましたが、サーバーがすべてのトピックを拒否しました_」、一部だけの場合は「_接続しましたが、サーバーが拒否しました_」の後にトピックが表示されます。通常は、サーバーのアクセス制御リストが原因です。
 
-**Test connection** probes the broker before you commit the settings to the node, and
-distinguishes the failure modes: the hostname not resolving, the TCP connection being refused,
-TLS failing, the attempt timing out, or the broker rejecting your credentials with a reason.
+「**接続をテスト**」は、設定をノードに書き込む前にサーバーを確認し、失敗の種類を区別します：ホスト名を解決できない、TCP 接続が拒否された、TLS が失敗した、タイムアウトした、サーバーが理由を付けて認証情報を拒否した、のいずれかです。
 
-In the web app, the browser reaches a broker only over WebSocket. With a bare broker address,
-the default `mqtt.meshtastic.org` included, **Test connection** and **Find topics near you** stop
-with "A browser reaches MQTT only over WebSocket. Set the broker address to its wss:// URL.", and
-so does the status once **MQTT Client Proxy** has the app relay; without it the status stays
-**Inactive**. This covers only what the app itself connects to; a node reaching the broker over
-its own Wi-Fi is unaffected.
+ウェブアプリでは、ブラウザーは WebSocket 経由でしかサーバーに接続できません。デフォルトの `mqtt.meshtastic.org` を含め、サーバーのアドレスだけを指定した場合、「**接続をテスト**」と「**近くのトピックを探す**」は「ブラウザから MQTT に接続できるのは WebSocket 経由のみです。サーバーのアドレスを wss:// の URL に設定してください。」と表示して止まります。「**クライアントへのプロキシの有効化**」でアプリが中継している場合はステータスにも同じ表示が出て、そうでない場合、ステータスは「**非アクティブ**」のままです。これはアプリ自体が接続する先だけに関係し、ノードが自分の Wi-Fi でサーバーに接続する場合は影響を受けません。
 
-### Find Topics Near You
+### 近くのトピックを探す
 
-The region topic (`msh/US`) carries every gateway in the region. **Find topics near you**, under
-the root topic field, listens to the broker for one minute and lists the narrower roots in use
-around you, with the number of nodes heard on each.
+リージョンのトピック（`msh/US`）には、そのリージョンのすべてのゲートウェイが集まります。ルートトピック欄の下にある「**近くのトピックを探す**」は、サーバーを 1 分間受信し、周辺で使われているより狭いルートを、それぞれで受信したノードの数とともに一覧表示します。
 
-- **Near you** lists the region, then the country when the broker shows it in use (`msh/EU_868/DE`),
-  then your state or province and city, named from the node's position or, failing that, the
-  phone's location. The phone's geocoder turns the location into place names; the location itself
-  never reaches the broker. Community roots whose names don't say where they are (`msh/US/DMV`)
-  follow when they serve your area, from a directory the app refreshes from the Meshtastic API.
-- **Active topics** lists every other root heard. Roots under your state or city come first, then
-  roots in neighboring states, then the rest.
-- **Custom topic** takes any root the node accepts: up to 31 bytes (letters like æ, ø and å take
-  two), no trailing slash, no `+` or `#`. Suggestions keep your place's own letters, so
-  a root like `msh/EU_868/NO/Østlandet` is offered and saved as written.
+- 「**現在地付近**」には、リージョン、サーバーで使われている場合は国（`msh/EU_868/DE`）、続いて都道府県や州と市が表示されます。名前はノードの位置から、それがなければスマートフォンの位置から決まります。スマートフォンのジオコーダーが位置を地名に変換するため、位置そのものがサーバーに届くことはありません。名前から場所がわからないコミュニティのルート（`msh/US/DMV`）は、自分の地域を対象にしている場合に、アプリが Meshtastic API から更新するディレクトリをもとにその後に表示されます。
+- 「**使用中のトピック**」には、受信したその他のすべてのルートが表示されます。自分の州や市の下のルートが最初に、続いて隣接する州のルート、その後に残りが表示されます。
+- 「**カスタムトピック**」には、ノードが受け付ける任意のルートを入力できます：最大 31 バイト（æ、ø、å などの文字は 2 バイト）、末尾のスラッシュなし、`+` や `#` なし。候補はその場所の文字をそのまま使うため、`msh/EU_868/NO/Østlandet` のようなルートも、書かれたとおりに提示・保存されます。
 
-The finder only subscribes and publishes nothing. Picking a topic fills in the root topic field,
-and nothing reaches the node until you save. It needs the LoRa region to be set. Without a
-location, or on desktop, it still lists the region and every root it hears.
+検索は購読するだけで、何も公開しません。トピックを選ぶとルートトピック欄に入力されますが、保存するまでノードには何も送られません。 LoRa のリージョンが設定されている必要があります。位置がない場合やデスクトップでも、リージョンと受信したすべてのルートは表示されます。
 
-### MQTT Proxy in This App
+### このアプリの MQTT プロキシ
 
-If your node has no internet access of its own, it can use the app as its MQTT gateway. Turn on **MQTT Enabled** and **MQTT Client Proxy** in the module config. The app then relays MQTT traffic between the node and the broker over your phone's or computer's internet connection.
+ノード自体がインターネットにアクセスできない場合は、アプリを MQTT のゲートウェイとして使えます。モジュールの設定で、「**MQTTを有効化**」と「**クライアントへのプロキシの有効化**」をオンにします。すると、アプリがスマートフォンまたはパソコンのインターネット接続を使って、ノードとサーバーの間の MQTT のトラフィックを中継します。
 
-The **MQTT proxy in this app** toggle at the top of the MQTT settings screen shows whether this relay is running and lets you cut it off (or restart it) immediately, without editing and re-saving the node's MQTT configuration. A root topic containing `+` or `#` stops the relay with **MQTT stopped: the root topic contains + or #. Remove it in MQTT settings.** Remove the character, save the MQTT settings, and turn the relay back on once the node reconnects.
+MQTT の設定画面の上部にある「**このアプリの MQTT プロキシ**」のトグルは、この中継が動作しているかどうかを表示し、ノードの MQTT の設定を編集・保存し直さずに、すぐに止めたり再開したりできます。 `+` または `#` を含むルートトピックでは、中継が「**MQTT が停止しました：ルートトピックに + または # が含まれています。 MQTT の設定で削除してください。**」と表示して止まります。その文字を削除して MQTT の設定を保存し、ノードが再接続したら中継をオンに戻してください。
 
 ### デフォルトの Meshtastic サーバー
 
 コミュニティが `mqtt.meshtastic.org` で公開サーバーを運用しています。これは一般的な利用やテストを目的としています。
 
-When this app relays MQTT for the node, connections to that broker always use TLS on port 8883 even if **TLS Enabled** is off. That upgrade is the app's own, and the switch says so. A node that reaches the broker over its own Wi-Fi or Ethernet forces nothing: it uses **TLS Enabled** as stored, so turn it on yourself or the node connects in the clear on port 1883. For any other broker the toggle decides in both cases. A port written in the address, as in `broker.example.com:8884`, is kept; without one, TLS uses port 8883 and plain connections use 1883.
+このアプリがノードの MQTT を中継する場合、そのサーバーへの接続は、「**TLS を有効化**」がオフでも常にポート 8883 で TLS を使います。この切り替えはアプリ自身によるもので、スイッチにもその旨が表示されます。自分の Wi-Fi やイーサネットでサーバーに接続するノードには何も強制されず、保存されている「**TLS を有効化**」に従います。そのため、自分でオンにしないと、ノードはポート 1883 で暗号化せずに接続します。それ以外のサーバーでは、どちらの場合もトグルで決まります。 `broker.example.com:8884` のようにアドレスにポートを書いた場合はそれを使います。書いていない場合、TLS はポート 8883、暗号化しない接続は 1883 を使います。
 
 > 🔒 **プライバシー：** 公開サーバー上のメッセージは、購読している誰もが読めます。プライベートな通信には、必ずチャンネルの暗号化を使用してください。
 
@@ -123,13 +98,13 @@ When this app relays MQTT for the node, connections to that broker always use TL
 
 ## マップ報告
 
-When **Map Reporting** is on, your node periodically publishes a map report to the broker. The report goes out unencrypted, whatever keys your channels use, and carries your node id, long and short name, approximate location, hardware model, role, firmware version, LoRa region, modem preset, and primary channel name.
+「**マップ報告**」がオンの場合、ノードは定期的にマップの報告をサーバーに公開します。報告は、チャンネルがどの鍵を使っていても暗号化されずに送られ、ノード ID、正式名称と短縮名、おおよその位置、ハードウェアのモデル、役割、ファームウェアのバージョン、LoRa のリージョン、モデムプリセット、プライマリチャンネルの名前が含まれます。
 
-Turning it on opens a consent card. Turn on **I agree.** and choose a **Map Publish Interval** of one hour or more — the screen will not save until you do. A slider, with no label of its own, sets the position precision from 12 to 15, and the app shows the resulting accuracy as a ± distance, so you can publish an approximate location rather than an exact one.
+オンにすると、同意のカードが開きます。「**同意します。**」をオンにし、「**マップの公開間隔**」を 1 時間以上にしてください。そうしないと画面を保存できません。専用のラベルのないスライダーで位置の精度を 12〜15 に設定でき、アプリは結果の精度を ± の距離で表示します。正確な位置ではなく、おおよその位置を公開できます。
 
-Reports appear at [meshmap.net](https://meshmap.net) and similar community map services.
+報告は [meshmap.net](https://meshmap.net) などのコミュニティのマップサービスに表示されます。
 
-> 🔒 **Privacy:** A map report is readable by anyone subscribed to the broker. Leave **Map Reporting** off if you do not want your approximate location published.
+> 🔒 **プライバシー：** マップの報告は、サーバーを購読している誰でも読めます。おおよその位置を公開したくない場合は、「**マップ報告**」をオフのままにしてください。
 
 ## アップリンクとダウンリンク
 
@@ -138,28 +113,28 @@ Reports appear at [meshmap.net](https://meshmap.net) and similar community map s
 | **アップリンク** | メッシュ → MQTT サーバーへのメッセージ |
 | **ダウンリンク** | MQTT サーバー → メッシュへのメッセージ |
 
-Uplink and downlink are per-channel settings, not MQTT module settings. Open **Settings → Channels**, tap the channel, and use **MQTT Uplink Enabled** and **MQTT Downlink Enabled**. Every channel you want bridged out needs uplink on, and every channel you want MQTT traffic injected into needs downlink on.
+アップリンクとダウンリンクは、MQTT モジュールの設定ではなく、チャンネルごとの設定です。「**設定 → チャンネル**」を開いてチャンネルをタップし、「**MQTT アップリンクを有効化**」と「**MQTT ダウンリンクを有効化**」を使います。外に橋渡ししたいチャンネルにはアップリンクを、MQTT のトラフィックを取り込みたいチャンネルにはダウンリンクを、それぞれオンにする必要があります。
 
 ## メッセージ形式
 
-Gateways publish packets as binary Meshtastic protobufs on the `/2/e/` topic, which is what node-to-node mesh bridging uses.
+ゲートウェイは、パケットをバイナリの Meshtastic の protobuf として `/2/e/` トピックに公開します。ノード間のメッシュの橋渡しに使われるのはこちらです。
 
-Firmware 2.7 and older can also publish human-readable JSON on the `/2/json/` topic for consumers outside the mesh, such as dashboards and home automation, when `json_enabled` is on. Firmware 2.8 removed JSON support and ignores the field. The app shows **JSON Output Enabled** only for a node on older firmware, or while the setting is still on, and while it is on the app's own MQTT proxy also subscribes to the `/2/json/` topic and decodes those payloads.
+ファームウェア 2.7 以前では、`json_enabled` がオンの場合、ダッシュボードやホームオートメーションなどメッシュの外の利用者向けに、人が読める JSON を `/2/json/` トピックに公開することもできます。ファームウェア 2.8 では JSON への対応が削除され、この項目は無視されます。アプリが「**JSON 出力を有効化**」を表示するのは、古いファームウェアのノード、またはこの設定がまだオンの場合だけです。オンの間は、アプリ自身の MQTT プロキシも `/2/json/` トピックを購読して、そのペイロードをデコードします。
 
 ## 暗号化とプライバシー
 
 階層化された暗号化モデルを理解する：
 
 1. **チャンネルの暗号化**は、MQTT &#x306E;_&#x524D;&#x306B;_&#x30E1;ッシュ上で行われます。チャンネルに PSK が設定されている場合、MQTT ペイロードはすでに暗号化されています。サーバーや購読者には暗号文しか見えません。
-2. **Encryption Enabled** (the module setting) decides which copy of the packet the gateway publishes — it is not an extra layer. Leave it on and the broker receives the packet still encrypted with your channel key. Turn it off and the gateway publishes the decrypted packet, so anyone subscribed to the topic reads your messages in the clear. Turn it off only when you own the broker and want plain payloads for a dashboard.
+2. 「**暗号化の有効化**」（モジュールの設定）は、ゲートウェイがパケットのどちらのコピーを公開するかを決めるもので、追加の暗号化のレイヤーではありません。オンのままにすると、サーバーはチャンネルの鍵で暗号化されたままのパケットを受け取ります。オフにすると、ゲートウェイは復号したパケットを公開するため、トピックを購読している誰もがメッセージを平文で読めます。オフにするのは、自分がサーバーを管理していて、ダッシュボード用に平文のペイロードが必要な場合だけにしてください。
 3. **TLS** はサーバーへの TCP 接続自体を暗号化し、ネットワークレベルの盗聴を防ぎます。
 
-> 🔒 **Security:** The default public channel has a well-known key. デフォルトチャンネルで MQTT 経由で送信されるメッセージは、実質的に**暗号化されていません**。誰でも解読できます。プライベートな通信には、必ずカスタムの PSK を使用してください。
+> 🔒 **セキュリティ：** デフォルトの公開チャンネルの鍵は広く知られています。デフォルトチャンネルで MQTT 経由で送信されるメッセージは、実質的に**暗号化されていません**。誰でも解読できます。プライベートな通信には、必ずカスタムの PSK を使用してください。
 
 ## ベストプラクティス
 
 - MQTT に橋渡しするチャンネルでは、チャンネルレベルの暗号化（PSK）を使用します
-- Don't enable MQTT on a node with no internet access of its own unless **MQTT Client Proxy** is on (the node queues messages it can't send and wastes memory)
+- 「**クライアントへのプロキシの有効化**」がオンでない限り、インターネットにアクセスできないノードでは MQTT を有効にしないでください（ノードは送れないメッセージをためてしまい、メモリを無駄にします）
 - 機密性の高い運用にはプライベートサーバーを使用します
 - 混雑した MQTT トピックからメッセージをダウンリンクする際は、電波利用時間に注意してください。ダウンリンクされたメッセージはすべて、ローカルメッシュの無線の電波利用時間を消費します
 - メッセージを送り返さず、リモートでメッシュを監視するだけでよい場合は、アップリンクのみを有効にすることを検討してください
@@ -168,18 +143,18 @@ Firmware 2.7 and older can also publish human-readable JSON on the `/2/json/` to
 
 ### MQTT が接続できない
 
-- **Check Wi-Fi** — the gateway node must have an active internet connection (Wi-Fi or Ethernet). MQTT は LoRa の無線リンク自体では動作しません。
-- **Verify credentials** — with incorrect credentials, most brokers fail silently — double-check for trailing spaces.
-- **Firewall** — port 1883 (MQTT) or 8883 (MQTT over TLS) must be reachable. Some networks allow only web traffic (ports 80 and 443).
+- **Wi-Fi を確認する**：ゲートウェイノードには、有効なインターネット接続（Wi-Fi またはイーサネット）が必要です。 MQTT は LoRa の無線リンク自体では動作しません。
+- **認証情報を確認する**：認証情報が間違っていても、ほとんどのサーバーは何も知らせずに失敗します。末尾に空白がないか確認してください。
+- **ファイアウォール**：ポート 1883（MQTT）または 8883（TLS 経由の MQTT）に到達できる必要があります。ウェブのトラフィック（ポート 80 と 443）しか許可しないネットワークもあります。
 - **DNS 解決：** カスタムのサーバーホスト名を使う場合は、ノードがそれを解決できるか確認してください。サーバーの IP アドレスを直接試してみてください。
 
 ### メッセージが橋渡しされない
 
 - **アップリンク／ダウンリンクの設定を確認：** アップリンクのみが有効な場合、メッセージはメッシュから MQTT へ流れますが、戻ってきません。受信側のゲートウェイでダウンリンクを有効にしてください。
 - **チャンネルの不一致：** 両方のゲートウェイが、同じ PSK を持つ同じチャンネルを共有している必要があります。不一致の場合、メッセージは異なる鍵で暗号化され、判読できないデータとして表示されます。
-- **Topic mismatch** — both gateways must use exactly the same root topic. On the public broker, setting a region rewrites a default root to `msh/<REGION>` (for example `msh/US`), so gateways in different regions do not meet until you give both the same explicit root. Firmware 2.8.0 and older also rewrite a root starting with `msh` on a private broker.
-- **Ignore MQTT is on** — in a region with a duty-cycle limit, the node turns on **Ignore MQTT** (LoRa config, **Advanced**) when you set the region, and then drops every packet that reached it via MQTT. Turn it off on the receiving nodes, not only on the gateway.
-- **OK to MQTT is off** — on a public broker a gateway uplinks other nodes' packets only when the sending node has **OK to MQTT** (LoRa config, **Advanced**) on. Your own traffic bridges either way; your neighbors' does not until they opt in.
+- **トピックの不一致**：両方のゲートウェイが、まったく同じルートトピックを使う必要があります。公開サーバーでは、リージョンを設定するとデフォルトのルートが `msh/<REGION>`（例：`msh/US`）に書き換えられるため、両方に同じルートを明示的に設定しない限り、異なるリージョンのゲートウェイはつながりません。ファームウェア 2.8.0 以前では、プライベートサーバーでも `msh` で始まるルートが書き換えられます。
+- **MQTT を無視がオン**：デューティサイクルの制限があるリージョンでは、リージョンを設定するとノードが「**MQTT を無視**」（LoRa の設定の「**詳細設定**」）をオンにし、MQTT 経由で届いたすべてのパケットを破棄します。ゲートウェイだけでなく、受信側のノードでもオフにしてください。
+- **MQTTを許可がオフ**：公開サーバーでは、ゲートウェイが他のノードのパケットをアップリンクするのは、送信元のノードで「**MQTTを許可**」（LoRa の設定の「**詳細設定**」）がオンの場合だけです。自分のトラフィックはどちらでも橋渡しされますが、周りのノードのトラフィックは、そのノードが許可するまで橋渡しされません。
 
 ## 関連トピック
 
