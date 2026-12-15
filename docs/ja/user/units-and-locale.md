@@ -13,23 +13,23 @@ aliases:
 
 # 単位・計測・ロケール
 
-The Meshtastic app automatically displays temperatures, distances, speeds, and times in the units your device is configured to use. If your device's settings can't express the units you want, an in-app **Units** setting overrides them.
+Meshtastic アプリは、温度、距離、速度、時刻を、デバイスで設定されている単位で自動的に表示します。デバイスの設定で希望の単位を表現できない場合は、アプリ内の「**単位**」の設定で上書きできます。
 
 ## 仕組み
 
-Meshtastic nodes always transmit data in **metric units** (meters, °C, m/s, hPa, etc.). アプリはこのデータを受信すると、デバイスのロケールで指定された単位系に変換して値を表示します。
+Meshtastic のノードは、常に**メートル法の単位**（メートル、°C、m/s、hPa など）でデータを送信します。アプリはこのデータを受信すると、デバイスのロケールで指定された単位系に変換して値を表示します。
 
 Android では、計測の設定はシステムの**言語と地域**の設定によって決まります。デスクトップ（JVM）では、アプリは JVM のデフォルトの `Locale` を使用します。
 
-Units follow your device's **region**, not the display language. Plain languages — like **English** in the app's own Language setting or Android's per-app language — keep the region your device is set to. A choice that names a region of its own, like **English (Canada)**, overrides it and brings that region's units with it. On Android 16+, the system-wide **Measurement system** preference overrides the region for distance, speed, and the other measurements — but not for temperature, which keeps following the region.
+単位は、表示言語ではなく、デバイスの**地域**に従います。アプリ自体の言語設定や Android のアプリごとの言語で選ぶ **English** のような地域のない言語では、デバイスに設定されている地域がそのまま使われます。 **English (Canada)** のように地域を含む選択肢は、デバイスの地域を上書きし、その地域の単位も適用します。 Android 16 以降では、システム全体の「**単位系**」の設定が、距離、速度、その他の計測値について地域より優先されます。ただし温度は例外で、引き続き地域に従います。
 
-> 💡 **Tip:** By default there is nothing to configure — change your system measurement preferences and every screen in Meshtastic updates automatically. If your device offers no working region or measurement setting (some manufacturer builds don't), set **Settings → Units** in the app instead.
+> 💡 **ヒント：** デフォルトでは何も設定する必要はありません。システムの計測の設定を変えると、Meshtastic のすべての画面が自動で更新されます。デバイスに使える地域や計測の設定がない場合（一部のメーカーのビルドにはありません）は、代わりにアプリで「**設定 → 単位**」を設定してください。
 
-## The node's own screen is separate
+## ノード自体の画面は別の設定です
 
-**Settings → Device configuration → Display → Display Units** configures the screen on the node, not the app. The **12 Hour Clock** setting does too, and both apply to the node's display only. Temperature on that screen has its own setting, **Display Fahrenheit**, on the node's Telemetry module. See the [Telemetry module reference](https://meshtastic.org/docs/configuration/module/telemetry#display-fahrenheit) on meshtastic.org.
+「**設定 → デバイス設定 → 表示 → 表示単位**」は、アプリではなくノードの画面を設定します。 「**12時間の時計形式を使用**」の設定も同様で、どちらもノードのディスプレイにのみ適用されます。その画面の温度には、ノードのテレメトリモジュールに専用の設定「**環境メトリクスは華氏を使用**」があります。 meshtastic.org の [テレメトリモジュールのリファレンス](https://meshtastic.org/docs/configuration/module/telemetry#display-fahrenheit)を参照してください。
 
-If your node list shows miles while the node's screen shows kilometers, this is why: the two are set in different places. Changing the node's setting never alters what the app displays. See the [Display Config](https://meshtastic.org/docs/configuration/radio/display) guide on meshtastic.org for the device-side options.
+ノードリストがマイルで表示され、ノードの画面がキロメートルで表示されるのはこのためです。2 つは別の場所で設定されます。ノードの設定を変えても、アプリの表示が変わることはありません。デバイス側のオプションについては、meshtastic.org の [Display Config](https://meshtastic.org/docs/configuration/radio/display) ガイドを参照してください。
 
 ## 温度
 
@@ -44,7 +44,7 @@ If your node list shows miles while the node's screen shows kilometers, this is 
 
 これは、アプリ全体のすべての温度表示に影響します：ノードの環境テレメトリ、土壌温度、露点、テレメトリグラフの軸。
 
-Temperature follows your locale's **temperature preference**, independent of the distance system. Locales that mix systems work correctly — a UK phone shows miles for distance but **°C** for temperature. On Android 14+, the **Temperature** regional preference (Settings → System → Languages → Regional preferences) overrides the locale default.
+温度は、距離の単位系とは別に、ロケールの**温度の設定**に従います。単位系が混在するロケールも正しく扱われます。たとえば英国のスマートフォンでは、距離はマイルで、温度は **°C** で表示されます。 Android 14 以降では、「**温度**」の地域の設定（設定 → システム → 言語 → 地域の設定）が、ロケールのデフォルトより優先されます。
 
 ## 距離と標高
 
@@ -57,7 +57,7 @@ Temperature follows your locale's **temperature preference**, independent of the
 | メートル法        | 350 m    | 2.5 km | 1,200 m  |
 | ヤード・ポンド法（米国） | 1,148 ft | 1.6 mi | 3,937 ft |
 
-The app uses natural scaling — short distances stay in meters or feet, while longer distances switch to kilometers or miles automatically.
+アプリは自然な単位の切り替えを使います。短い距離はメートルやフィートのまま、長い距離は自動的にキロメートルやマイルに切り替わります。
 
 ### 表示される場所
 
@@ -77,18 +77,18 @@ GPS の対地速度は、ロケールで優先される速度単位で表示さ�
 
 ## 風力
 
-Wind speed, gust and lull are transmitted by the sensor as **m/s** and converted for display — the app shows the unit weather forecasts use in your region, not the raw sensor unit.
+風速、最大瞬間風速、最小風速は、センサーから **m/s** で送信され、表示用に変換されます。アプリは、センサーの生の単位ではなく、その地域の天気予報で使われる単位で表示します。
 
 | あなたの設定       | 表示                        |
 | ------------ | ------------------------- |
 | メートル法        | 18.0 km/h |
 | ヤード・ポンド法（米国） | 11.2 mph  |
 
-All three read in the same unit wherever they appear: the Node Detail environment section, the Environment Telemetry log, and the charts.
+3 つとも、ノードの詳細の環境セクション、環境テレメトリのログ、グラフのどこでも同じ単位で表示されます。
 
 ## 重さ
 
-Readings from a connected scale are transmitted in **kg** and converted for display.
+接続したはかりの測定値は **kg** で送信され、表示用に変換されます。
 
 | あなたの設定       | 表示                      |
 | ------------ | ----------------------- |
@@ -108,14 +108,14 @@ Readings from a connected scale are transmitted in **kg** and converted for disp
 
 一部の単位は国際標準であり、ロケールに関係なく同じように表示されます：
 
-| 計測項目                          | 単位                                                                                  | 理由                                                                                            |
-| ----------------------------- | ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| 大気圧                           | hPa                                                                                 | 国際的な気象標準                                                                                      |
-| 方位／進行方向                       | °（度）                                                                                | 普遍的な航法の慣例                                                                                     |
-| 放射線                           | µR/h                                                                                | 標準的な線量測定の単位                                                                                   |
-| GPS 座標                        | 十進法の度                                                                               | 普遍的な地理標準                                                                                      |
-| 湿度、バッテリー、土壌水分                 | %                                                                                   | 普遍的                                                                                           |
-| Data sizes and transfer rates | B, kB, MB, GB (decimal: 1 MB is 1,000,000 bytes) | Matches the storage figures Android shows; the number itself follows your locale's formatting |
+| 計測項目          | 単位                                     | 理由                                           |
+| ------------- | -------------------------------------- | -------------------------------------------- |
+| 大気圧           | hPa                                    | 国際的な気象標準                                     |
+| 方位／進行方向       | °（度）                                   | 普遍的な航法の慣例                                    |
+| 放射線           | µR/h                                   | 標準的な線量測定の単位                                  |
+| GPS 座標        | 十進法の度                                  | 普遍的な地理標準                                     |
+| 湿度、バッテリー、土壌水分 | %                                      | 普遍的                                          |
+| データサイズと転送速度   | B、kB、MB、GB（10 進数：1 MB は 1,000,000 バイト） | Android が表示するストレージの数値と同じです。数値自体の書式はロケールに従います |
 
 ## 日付と時刻
 
@@ -126,40 +126,36 @@ Readings from a connected scale are transmitted in **kg** and converted for disp
 | **24 時間表示** | 時刻の形式  | 14:30 vs 2:30 PM |
 | **日付形式**    | 日付の並び順 | 09/05/2026 vs 05/09/2026                         |
 
-The app also uses **relative time** where it makes sense — for example, "5 min ago" or "2 hours ago" in the node list — which is automatically localized into your device language.
+アプリは、適した場所では**相対時間**も使います（ノードリストの「5 分前」「2 時間前」など）。これはデバイスの言語に自動的に翻訳されます。
 
-## Changing Your Measurement System
+## 単位系を変更する
 
-By default the app follows your device, and your measurement system (metric vs imperial) is tied to your region setting:
+デフォルトでは、アプリはデバイスに従い、単位系（メートル法かヤード・ポンド法か）は地域の設定に結び付いています：
 
 1. 「**Android の設定 → システム → 言語と地域**」を開きます
-2. Change your **Region**
+2. 「**地域**」を変更します
 3. Meshtastic に戻ります。値がすぐに更新されます
 
-On Android 16+, the system-wide **Measurement system** preference overrides the region for distance, speed, and the other measurements — but not for temperature. Temperature is resolved separately, and on Android 14+ you override it on its own under **Regional preferences → Temperature**.
+Android 16 以降では、システム全体の「**単位系**」の設定が、距離、速度、その他の計測値について地域より優先されます。ただし温度は例外です。温度は別に決まり、Android 14 以降では「**地域の設定 → 温度**」で個別に上書きします。
 
-Not every English region is fully metric. **English (United Kingdom)** uses miles and feet for distance, so the node list shows miles and altitude in feet. For metric distances, set the app's **Units** setting to Metric (see [Overriding the Units in the App](#overriding-the-units-in-the-app)), or choose a fully metric region such as English (Canada), English (Ireland), or English (New Zealand).
+英語の地域がすべて完全なメートル法というわけではありません。\*\*英語（イギリス）\*\*は距離にマイルとフィートを使うため、ノードリストにはマイルが、標高はフィートで表示されます。距離をメートル法で表示するには、アプリの「**単位**」の設定をメートル法にする（[アプリで単位を上書きする](#overriding-the-units-in-the-app)を参照）か、英語（カナダ）、英語（アイルランド）、英語（ニュージーランド）など、完全なメートル法の地域を選んでください。
 
-Some phones do not offer the **Regional preferences** menu at all and list only English (United States). On those devices, use the app's **Units** setting (see [Overriding the Units in the App](#overriding-the-units-in-the-app)).
+「**地域の設定**」メニュー自体がなく、英語（米国）しか表示されないスマートフォンもあります。そのようなデバイスでは、アプリの「**単位**」の設定を使ってください（[アプリで単位を上書きする](#overriding-the-units-in-the-app)を参照）。
 
-### Overriding the units in the app
+### アプリで単位を上書きする
 
-Not every device can express every preference — some manufacturer builds ship no regional preferences at all, some
-offer only one English variant, and UK regions are imperial for distance even if you'd rather read altitude in
-meters. For those cases the app has its own switch:
+すべてのデバイスですべての設定を表現できるわけではありません。地域の設定がまったくないメーカーのビルドや、英語の種類が 1 つしかないビルドもあり、英国の地域では、標高をメートルで読みたくても距離はヤード・ポンド法になります。そのような場合のために、アプリには専用の切り替えがあります：
 
-1. In Meshtastic, open **Settings → Units**
-2. Choose **System default**, **Metric**, or **Imperial**
-3. Every screen updates immediately — no restart needed
+1. Meshtastic で「**設定 → 単位**」を開きます
+2. 「**システムのデフォルト**」「**メートル法**」「**ヤード・ポンド法**」のいずれかを選びます
+3. すべての画面がすぐに更新されます。再起動は必要ありません
 
-**System default** follows your phone's or computer's region and measurement settings. Forcing **Metric** or **Imperial** applies to
-everything, temperature included (metric → °C, imperial → °F), even where the system's own regional preferences say
-otherwise. The setting exists on Android and Desktop alike.
+「**システムのデフォルト**」は、スマートフォンまたはパソコンの地域と計測の設定に従います。「**メートル法**」または「**ヤード・ポンド法**」を指定すると、システム自体の地域の設定と異なる場合でも、温度を含むすべてに適用されます（メートル法 → °C、ヤード・ポンド法 → °F）。この設定は、Android でもデスクトップでも同じようにあります。
 
 ## 関連トピック
 
 - [ノードメトリクス](node-metrics)：温度・距離・センサー値が表示される場所
 - [テレメトリとセンサー](telemetry-and-sensors)：これらの計測値を生成するセンサー
 - [計測と書式](../developer/measurement)：書式ユーティリティの開発者向けリファレンス
-- [Settings — Radio & User](settings-radio-user) — the Display config that sets units on the node's own screen
-- [Display Config](https://meshtastic.org/docs/configuration/radio/display) — units, clock, and compass settings for the node's own screen, on meshtastic.org
+- [設定：無線機とユーザー](settings-radio-user)：ノード自体の画面の単位を設定する表示の設定
+- [Display Config](https://meshtastic.org/docs/configuration/radio/display)：meshtastic.org にある、ノード自体の画面の単位、時計、コンパスの設定

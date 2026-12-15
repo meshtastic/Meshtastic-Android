@@ -2,7 +2,7 @@
 title: 通知
 nav_order: 18
 last_updated: 2026-11-04
-description: What each Meshtastic notification is for, how to silence one kind without the others, and what you can do from a message notification or a watch.
+description: Meshtastic の各通知の目的、特定の種類だけをミュートする方法、メッセージの通知やウォッチからできる操作を説明します。
 aliases:
   - notifications
   - notification-channels
@@ -12,62 +12,62 @@ aliases:
 
 # 通知
 
-Meshtastic posts a notification when something on the mesh needs you while the app is out of sight: a message, a new node, a low battery, or a notice from your node. Each kind is its own Android notification category, so you can silence one and keep the rest.
+アプリが画面に表示されていないときにメッシュで対応が必要なこと（メッセージ、新しいノード、バッテリーの低下、自分のノードからのお知らせ）があると、Meshtastic は通知を表示します。種類ごとに Android の通知カテゴリーが分かれているため、1 つをミュートして残りはそのままにできます。
 
-## Notification categories
+## 通知カテゴリー
 
-To see the categories, tap **App Notifications** in the **Information** section of **Settings**. It opens Android's notification settings for Meshtastic, where the categories sit in three groups.
+カテゴリーを確認するには、「**設定**」の「**情報**」セクションで「**アプリ通知**」をタップします。 Android の Meshtastic の通知設定が開き、カテゴリーが 3 つのグループに分かれて表示されます。
 
-| Group | Category                                  | Posted for                                                                      | Tapping it opens                |
-| ----- | ----------------------------------------- | ------------------------------------------------------------------------------- | ------------------------------- |
-| メッセージ | ダイレクトメッセージの通知                             | A message sent directly to you                                                  | The conversation                |
-| メッセージ | ブロードキャストメッセージの通知                          | A message on one of your channels                                               | The channel                     |
-| メッセージ | Reaction notifications                    | An emoji reaction to a message in one of your conversations                     | The conversation                |
-| メッセージ | ウェイポイントの通知                                | A waypoint shared on the mesh, or a geofence crossing                           | The waypoint on the map         |
-| メッセージ | アラート通知                                    | A critical alert from a node                                                    | The conversation                |
-| メッシュ  | 新しいノードの通知                                 | A node heard for the first time                                                 | The node's details              |
-| メッシュ  | メッシュ招待の通知                                 | An invitation to join a nearby mesh                                             | ローカルメッシュ探索                      |
-| メッシュ  | バッテリー残量低下通知 (お気に入りノード) | A favorite node's battery running low                                           | The node's details              |
-| デバイス  | サービス通知                                    | The connection to your node while the app runs in the background                | The app                         |
-| デバイス  | バッテリー残量低下通知                               | Your node's battery running low                                                 | The node's details              |
-| デバイス  | Radio notifications                       | Notices from your node, such as key verification requests and security warnings | The app                         |
-| デバイス  | Update and connection notifications       | A firmware update for your node, or a problem reconnecting to it                | Firmware update, or Connections |
+| グループ  | カテゴリー                                     | 通知の内容                             | タップして開くもの        |
+| ----- | ----------------------------------------- | --------------------------------- | ---------------- |
+| メッセージ | ダイレクトメッセージの通知                             | 自分宛てに直接送られたメッセージ                  | その会話             |
+| メッセージ | ブロードキャストメッセージの通知                          | 自分のチャンネルのいずれかへのメッセージ              | そのチャンネル          |
+| メッセージ | リアクションの通知                                 | 自分の会話のメッセージへの絵文字のリアクション           | その会話             |
+| メッセージ | ウェイポイントの通知                                | メッシュで共有されたウェイポイント、またはジオフェンスの通過    | マップ上のそのウェイポイント   |
+| メッセージ | アラート通知                                    | ノードからの重要なアラート                     | その会話             |
+| メッシュ  | 新しいノードの通知                                 | 初めて受信したノード                        | そのノードの詳細         |
+| メッシュ  | メッシュ招待の通知                                 | 付近のメッシュへの参加の招待                    | ローカルメッシュ探索       |
+| メッシュ  | バッテリー残量低下通知 (お気に入りノード) | お気に入りのノードのバッテリーの低下                | そのノードの詳細         |
+| デバイス  | サービス通知                                    | アプリがバックグラウンドで動作している間の、自分のノードとの接続  | アプリ              |
+| デバイス  | バッテリー残量低下通知                               | 自分のノードのバッテリーの低下                   | そのノードの詳細         |
+| デバイス  | 無線機の通知                                    | 鍵の確認の要求やセキュリティの警告など、自分のノードからのお知らせ | アプリ              |
+| デバイス  | 更新と接続の通知                                  | 自分のノードのファームウェアの更新、またはノードへの再接続の問題  | ファームウェアの更新、または接続 |
 
-By default, direct messages, alerts and notices from your node pop up on screen, mesh invitations and the service notification arrive without a sound, and the rest make a sound. Android keeps whatever you change on a category, and the app cannot change it back.
+デフォルトでは、ダイレクトメッセージ、アラート、自分のノードからのお知らせは画面にポップアップ表示され、メッシュの招待とサービスの通知は音を鳴らさずに届き、それ以外は音が鳴ります。カテゴリーに加えた変更は Android が保持し、アプリが元に戻すことはできません。
 
-Alert notifications play an alarm sound. To let them through Do Not Disturb as well, open the category and allow it to override Do Not Disturb, which is the step [Getting Started](onboarding#critical-alerts-permission) offers during setup.
+アラートの通知では、アラーム音が鳴ります。サイレントモードでも通知させるには、カテゴリーを開いてサイレントモードの無視を許可します。これは、セットアップ中に[はじめに](onboarding#critical-alerts-permission)で案内される手順です。
 
-The service notification stays in the shade while Meshtastic is connected in the background. It shows the connection state, and also shows progress while a firmware update or a preset scan runs. On Android 16 and newer you can turn it into a [Live Update](connections#live-update) that shows your mesh or one node in the status bar and in this notification, with a **Stop Live Update** action to end it.
+Meshtastic がバックグラウンドで接続している間は、サービスの通知が通知パネルに表示されたままになります。接続状態を表示し、ファームウェアの更新やプリセットのスキャンの実行中は進捗も表示します。 Android 16 以降では、これを[ライブアップデート](connections#live-update)にして、メッシュまたは 1 つのノードをステータスバーとこの通知に表示できます。終了するには「**ライブアップデートを停止**」の操作を使います。
 
-> ℹ️ **Note:** The Desktop app has no notification categories. It switches notifications from its own settings instead, described in [Notification Preferences](desktop#notification-preferences).
+> ℹ️ **注意：** デスクトップ版のアプリには、通知カテゴリーはありません。代わりに、アプリ自体の設定で通知を切り替えます。[通知の設定](desktop#notification-preferences)を参照してください。
 
-## When a message notifies you
+## メッセージが通知されるとき
 
-One notification collects each conversation's recent messages. Whether a new message adds to it depends on where you are:
+1 つの通知に、会話ごとの最近のメッセージがまとめられます。新しいメッセージが通知に加わるかどうかは、いまいる場所によって異なります：
 
-- **Reading that conversation:** nothing is posted, since the message is already on screen.
-- **In the app, on another screen:** the notification updates without a sound.
-- **Anywhere else:** the notification updates and alerts you as its category is set to.
+- **その会話を読んでいるとき：** メッセージはすでに画面に表示されているため、何も通知されません。
+- **アプリ内の別の画面にいるとき：** 通知は音を鳴らさずに更新されます。
+- **それ以外：** 通知が更新され、カテゴリーの設定どおりに知らせます。
 
-Muting a conversation or a channel stops its notifications, except for a message that mentions you. Muting a node stops its notifications even when it mentions you. How to mute is in [Messages & Channels](messages-and-channels). A critical alert still alerts you while you are reading its conversation, and only muting silences it.
+会話やチャンネルをミュートすると、自分が言及されたメッセージを除き、その通知は止まります。ノードをミュートすると、自分が言及された場合でも、そのノードの通知は止まります。ミュートの方法は[メッセージとチャンネル](messages-and-channels)にあります。重要なアラートは、その会話を読んでいる間も知らせ、止められるのはミュートだけです。
 
-## Acting from a notification
+## 通知から操作する
 
-A message notification has three actions:
+メッセージの通知には 3 つの操作があります：
 
-- **Reply** sends a message to that conversation without opening the app. The notification then updates to show your reply.
-- **Mark as read** clears the conversation's unread count and dismisses the notification.
-- **👍** reacts to the newest message with a thumbs-up.
+- 「**返信**」は、アプリを開かずにその会話にメッセージを送ります。その後、通知が更新されて返信が表示されます。
+- 「**既読にする**」は、会話の未読の数を消して、通知を閉じます。
+- **👍** は、最新のメッセージに「いいね」のリアクションをします。
 
-On Android 11 and newer, a message notification can also open as a floating bubble, described in [Conversation Bubbles](messages-and-channels#conversation-bubbles).
+Android 11 以降では、メッセージの通知をフローティングのバブルとして開くこともできます。[会話のバブル](messages-and-channels#conversation-bubbles)を参照してください。
 
-## On a watch
+## ウォッチで
 
-A Wear OS watch paired with your phone shows every Meshtastic notification except the service notification, which Android keeps on the phone because it never goes away. A message notification keeps its actions on the watch, and **Reply** there can offer suggested replies. The watch's own notification settings decide whether Meshtastic appears on it at all.
+スマートフォンとペアリングした Wear OS のウォッチには、サービスの通知を除くすべての Meshtastic の通知が表示されます。サービスの通知は消えることがないため、Android がスマートフォンにとどめます。メッセージの通知はウォッチでも操作が使え、そこでの「**返信**」では返信の候補が表示されることがあります。そもそも Meshtastic をウォッチに表示するかどうかは、ウォッチ自体の通知設定で決まります。
 
 ## 関連トピック
 
-- [Messages & Channels](messages-and-channels) — muting conversations and nodes, bubbles, and message states
-- [Getting Started](onboarding) — the notification and critical alert steps of setup
-- [Firmware Updates](firmware) — the screen an update notification opens
-- [Local Mesh Discovery](discovery) — what a mesh invitation offers
+- [メッセージとチャンネル](messages-and-channels)：会話とノードのミュート、バブル、メッセージの状態
+- [はじめに](onboarding)：セットアップでの通知と重要なアラートの手順
+- [ファームウェア更新](firmware)：更新の通知から開く画面
+- [ローカルメッシュの探索](discovery)：メッシュの招待でできること

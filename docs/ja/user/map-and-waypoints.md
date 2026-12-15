@@ -2,7 +2,7 @@
 title: マップとウェイポイント
 nav_order: 6
 last_updated: 2026-11-15
-description: View node positions on the map, create and share waypoints, manage map layers, Site Planner and signal surveys, and control position sharing and privacy.
+description: マップ上でノードの位置を表示し、ウェイポイントを作成・共有し、マップのレイヤー、サイトプランナー、信号調査を管理し、位置の共有とプライバシーを設定します。
 aliases:
   - map
   - waypoints
@@ -29,84 +29,84 @@ aliases:
 
 ### ノードのマーカー
 
-位置を報告している各ノードは、そのノードの短縮名を表示する**ノードチップ**マーカーとして表示されます。チップは、そのノード固有のアイデンティティカラー（ノード番号から導かれる一定の色）で色付けされます。ノードリストで使われるのと同じチップなので、どこでも同じ見た目になります。マーカーの色は、オンライン／オフラインの状態を**表しません**。ノードの位置がライブで更新されると、そのマーカーが短く脈打つように点滅します。 Tapping a chip opens that node's details.
+位置を報告している各ノードは、そのノードの短縮名を表示する**ノードチップ**マーカーとして表示されます。チップは、そのノード固有のアイデンティティカラー（ノード番号から導かれる一定の色）で色付けされます。ノードリストで使われるのと同じチップなので、どこでも同じ見た目になります。マーカーの色は、オンライン／オフラインの状態を**表しません**。ノードの位置がライブで更新されると、そのマーカーが短く脈打つように点滅します。チップをタップすると、そのノードの詳細が開きます。
 
-Nodes within 5 m of each other, which is common when they share a reduced position precision or sit at one site, are drawn as one chip with a count on its corner, showing a favorite or your own node when one is there. Tapping it lists every node at that spot, favorites first. 縮小すると、近くのマーカーはまとめて表示（クラスタリング）されます。 Tapping a cluster zooms in to fit its nodes, and a cluster whose nodes all share one spot lists them instead. With **Show Precision Circles** on, each spot's circle stays visible inside a cluster too.
+互いに 5 m 以内にあるノードは（位置の精度を下げて共有している場合や、同じ場所に設置されている場合によくあります）、角に数が付いた 1 つのチップとして描かれ、お気に入りや自分のノードがあればそれが表示されます。タップすると、その場所のすべてのノードがお気に入りを先頭に一覧表示されます。縮小すると、近くのマーカーはまとめて表示（クラスタリング）されます。クラスターをタップすると、そのノードが収まるようにズームインし、すべてのノードが同じ場所にあるクラスターでは、代わりに一覧が表示されます。「**精度サークルを表示**」がオンの場合は、クラスターの中でも各地点の円が表示されたままです。
 
 ### マップの操作
 
 - **ズーム：** ピンチ操作、または +/− ボタンを使います
 - **移動：** ドラッグして見て回ります
-- **Center** — tap the location button to follow your position
+- 「**中心**」：位置のボタンをタップすると、自分の位置を追従します
 - **ノードのタップ：** ノードのマーカーをタップすると詳細を表示します
 
-The floating toolbar provides quick access to the compass, the map type and layers pickers, node filters, Site Planner, and location tracking. Tap the compass to reorient north-up, or tap the location button to follow your current position. While the map follows you, the compass instead turns heading lock on and off, so the map rotates with the phone. On **Google Play** builds a refresh button joins them while a network layer is showing; on **F-Droid** and **Desktop**, refresh a network layer from its own row in the layers sheet instead.
+フローティングツールバーから、コンパス、マップの種類とレイヤーの選択、ノードの絞り込み、サイトプランナー、位置の追跡にすばやくアクセスできます。コンパスをタップすると北が上に戻り、位置のボタンをタップすると現在の位置を追従します。マップが自分を追従している間は、コンパスをタップすると進行方向のロックのオンとオフが切り替わり、マップがスマートフォンと一緒に回転します。 **Google Play** 版では、ネットワークレイヤーを表示している間は更新ボタンも加わります。**F-Droid** 版と**デスクトップ**版では、代わりにレイヤーシートのそのレイヤーの行から更新します。
 
-![Map floating toolbar with compass, filter, refresh, and location controls](../../assets/screenshots/map_controls_overlay.png)
+![コンパス、絞り込み、更新、位置のボタンがあるマップのフローティングツールバー](../../assets/screenshots/map_controls_overlay.png)
 
-### Filtering the Map
+### マップを絞り込む
 
-Tap the filter button in the floating toolbar to open **Filter map**. **Display** controls what is drawn: **Only Favorites**, **Show Waypoints**, **Show Precision Circles**, and a slider that hides nodes not heard from recently. **Node roles** is a chip per device role, plus **All** to show every role; a selected chip means that role is shown. **Nodes** narrows the set further with **Hide offline nodes**, **Only show direct nodes**, **Signed only**, **Encrypted only**, **Exclude MQTT**, **Show ignored nodes**, and **Include unknown** — the same rules as the node list's [filter toggles](nodes).
+フローティングツールバーの絞り込みボタンをタップすると、「**マップを絞り込む**」が開きます。「**表示**」では、何を描くかを決めます：「**お気に入りのみ**」「**ウェイポイントを表示**」「**精度サークルを表示**」と、最近受信していないノードを非表示にするスライダーがあります。「**ノードの役割**」には、デバイスの役割ごとのチップと、すべての役割を表示する「**すべて**」があります。選択したチップの役割が表示されます。「**ノード**」では、「**オフラインノードを非表示**」「**ダイレクトノードのみ表示**」「**署名されたもののみ**」「**暗号化されたもののみ**」「**MQTT を除外**」「**無視したノードを表示**」「**不明なものを含める**」で、さらに絞り込めます。ノードリストの[絞り込みの切り替え](nodes)と同じルールです。
 
-A dot on the filter button means at least one filter is hiding nodes — check it before concluding the mesh is quiet. Turning **Show Waypoints** off hides every waypoint, including your own. **Show ignored nodes** adds them to the map rather than showing only them — unlike the node list's **Only show ignored Nodes**.
+絞り込みボタンに点が付いている場合は、少なくとも 1 つの絞り込みがノードを隠しています。メッシュが静かだと判断する前に確認してください。「**ウェイポイントを表示**」をオフにすると、自分のものも含めてすべてのウェイポイントが非表示になります。「**無視したノードを表示**」は、ノードリストの「**無視されたノードのみ表示**」とは異なり、無視したノードだけを表示するのではなく、マップに追加します。
 
-## AR mesh view
+## AR メッシュビュー
 
-The mesh view draws nodes and waypoints over the phone's camera, each in the direction and at the height where it stands, with its distance and the age of its position. It needs a back camera and an orientation sensor, so it appears only on Android phones that have both, on Google Play and F-Droid builds alike. It isn't available on Desktop. On opening, it asks for camera access and then location.
+メッシュビューは、スマートフォンのカメラの映像の上に、ノードとウェイポイントをそれぞれの方向と高さに、距離と位置の経過時間とともに表示します。背面カメラと向きのセンサーが必要なため、両方を備えた Android スマートフォンでのみ表示されます。Google Play 版でも F-Droid 版でも同じです。デスクトップ版では使えません。開くと、カメラへのアクセスを求め、続いて位置情報を求めます。
 
-Tap the mesh view button (**Open mesh view**) in the map's top bar to see the whole mesh, filtered by the same **Filter map** settings as the map. The node list's touch & hold menu, a node's detail page, its compass sheet, its position log, and a traceroute map open the view too. Opened from a node, it shows only that node, plus the track or route you came from.
+マップの上部バーにあるメッシュビューのボタン（「**メッシュビューを開く**」）をタップすると、メッシュ全体を表示します。マップと同じ「**マップを絞り込む**」の設定で絞り込まれます。ノードリストの長押しメニュー、ノードの詳細ページ、そのコンパスのシート、位置の履歴、ルート追跡のマップからも開けます。ノードから開いた場合は、そのノードと、たどってきた軌跡またはルートだけが表示されます。
 
-- **Tap** a node to open its detail page, or a waypoint to open its info.
-- **Touch & hold** a node or waypoint to find it. The view says how far to turn and tilt, the phone ticks as you turn closer, and it pulses once you are on target.
-- A node whose position uncertainty covers your own spot has no meaningful direction, so it goes on the radar at the bottom instead. Point the phone down to enlarge the radar.
-- Waypoint geofences are outlined, and the view says when you are inside one.
-- [Signal survey](#signal-survey) sessions shown on the map are painted on the ground around you, in the same colors, out to about 300 m. While a survey records, the view says so with its reading count, so you can walk a route and watch coverage fill in.
+- ノードを**タップ**すると詳細ページが、ウェイポイントをタップするとその情報が開きます。
+- ノードやウェイポイントを**長押し**すると、その場所を探せます。どれだけ向きを変えて傾ければよいかが表示され、近づくとスマートフォンが小さく振動し、目標に合うと脈打つように振動します。
+- 位置の不確かさが自分の場所を含んでいるノードには意味のある方向がないため、代わりに下部のレーダーに表示されます。スマートフォンを下に向けると、レーダーが大きくなります。
+- ウェイポイントのジオフェンスは輪郭で表示され、その中にいるときは画面に表示されます。
+- マップに表示している[信号調査](#signal-survey)のセッションは、同じ色で、周囲約 300 m までの地面に描かれます。調査の記録中は、その旨と測定値の数が表示されるため、ルートを歩きながらカバレッジが埋まっていく様子を見られます。
 
-When your phone's position has no altitude, targets sit level with you and the view says elevation is approximate. Without camera access, or while the phone is too hot, the view carries on as a compass.
+スマートフォンの位置に高度がない場合、目標は自分と同じ高さに置かれ、標高はおおよそであると表示されます。カメラにアクセスできない場合や、スマートフォンが熱くなりすぎている間は、コンパスとして動作し続けます。
 
-## 3D map on Android XR
+## Android XR での 3D マップ
 
-On an Android XR headset, the Google Play build adds a **Full Space** button. Full Space is the headset mode in which the app shares the room with 3D content. There the app stays as its own panel and gains **Home Space** and **3D map** buttons. F-Droid builds run on a headset as the flat app only.
+Android XR のヘッドセットでは、Google Play 版に「**フルスペース**」ボタンが加わります。フルスペースは、アプリが 3D のコンテンツと空間を共有するヘッドセットのモードです。そこではアプリは独立したパネルとして残り、「**ホームスペース**」と「**3D マップ**」のボタンが加わります。 F-Droid 版は、ヘッドセットでは平面のアプリとしてのみ動作します。
 
-**3D map** stands a terrain table beside the app, built from the positions your nodes have shared and anchored on your connected node. The table shows:
+「**3D マップ**」は、ノードが共有した位置から作られ、接続中のノードを基準に配置された地形のテーブルを、アプリの横に置きます。テーブルには次のものが表示されます：
 
-- the terrain in relief, with any of the 2D map's raster base maps draped over it, satellite first, or in elevation colors when you pick **Elevation**
-- elevation contours when you turn on **Contours**, in meters or feet by your [units setting](units-and-locale)
-- buildings, where a downloaded offline region reaches zoom 13 or closer
-- nodes as chips like the 2D map's, with routers and other infrastructure nodes standing as towers
-- comets that fly along the links from each node your node hears, colored by signal quality, and along both directions of the last traceroute that had a route
+- 起伏のある地形。2D マップのラスターのベースマップ（衛星が先頭）を重ねるか、「**標高**」を選ぶと標高の色で表示します
+- 「**等高線**」をオンにしたときの等高線。[単位の設定](units-and-locale)に従ってメートルまたはフィートで表示します
+- 建物（ダウンロードしたオフラインのリージョンがズーム 13 以上に達している場所）
+- 2D マップと同じようなチップで表示されるノード。ルーターなどのインフラのノードは塔として表示されます
+- 自分のノードが受信する各ノードからのリンクに沿って飛ぶ彗星（信号品質で色分け）、および、ルートが得られた最後のルート追跡の両方向に沿って飛ぶ彗星
 
-The table's control panel holds the base map and **Elevation** chips, **Contours**, **Buildings** and a **Zoom** slider, plus the credits for what is on the table. **Buildings** appears only when a downloaded region has them. The terrain downloads as the table builds, so it needs a network connection; if that fails the app says the terrain could not be loaded. With no positioned nodes there is no area to show. Where no terrain data exists, the ground is drawn flat.
+テーブルのコントロールパネルには、ベースマップと「**標高**」のチップ、「**等高線**」「**建物**」と「**ズーム**」のスライダー、テーブル上のもののクレジットがあります。「**建物**」は、ダウンロードしたリージョンに建物がある場合にのみ表示されます。地形はテーブルを作るときにダウンロードされるため、ネットワーク接続が必要です。失敗した場合は、地形を読み込めなかったと表示されます。位置のあるノードがない場合は、表示するエリアがありません。地形のデータがない場所では、地面は平らに描かれます。
 
 ## ウェイポイント
 
-Waypoints are shared points of interest, visible to everyone on your mesh.
+ウェイポイントは、メッシュの全員に見える、共有された地点です。
 
 ### ウェイポイントを作成する
 
-Your node must be connected — the map ignores a touch & hold while it is not, because saving a waypoint means broadcasting it.
+ノードが接続されている必要があります。ウェイポイントを保存するとブロードキャストされるため、接続していない間はマップを長押ししても反応しません。
 
-1. Touch & hold the map at the desired location.
+1. マップ上の目的の場所を長押しします。
 2. 名前と、任意で説明を入力します。
 3. ウェイポイントのアイコン／絵文字を選びます。
 4. 「**送信**」をタップしてメッシュに共有します。
 
-Waypoints always broadcast to the whole mesh on the primary channel. Unlike a message, a waypoint cannot be addressed to one channel or sent as a direct message.
+ウェイポイントは、常にプライマリチャンネルでメッシュ全体にブロードキャストされます。メッセージとは異なり、ウェイポイントを 1 つのチャンネルに宛てたり、ダイレクトメッセージとして送ったりすることはできません。
 
 ### ウェイポイントのプロパティ
 
-| プロパティ  | 説明                                                                             |
-| ------ | ------------------------------------------------------------------------------ |
-| 名前     | 短い識別子（最大 29 文字）                                                                |
-| 説明     | 任意の、より詳しい説明                                                                    |
-| アイコン   | マップ上の視覚的なマーカー絵文字                                                               |
-| ロック済み  | ロックすると、作成者だけが編集・削除できます                                                         |
-| 有効期限   | 任意の、自動削除する日時                                                                   |
-| ジオフェンス | Optional enter/exit alert area — see [Waypoint Geofences](#waypoint-geofences) |
+| プロパティ  | 説明                                                             |
+| ------ | -------------------------------------------------------------- |
+| 名前     | 短い識別子（最大 29 文字）                                                |
+| 説明     | 任意の、より詳しい説明                                                    |
+| アイコン   | マップ上の視覚的なマーカー絵文字                                               |
+| ロック済み  | ロックすると、作成者だけが編集・削除できます                                         |
+| 有効期限   | 任意の、自動削除する日時                                                   |
+| ジオフェンス | 任意で、出入りを通知するエリア。[ウェイポイントのジオフェンス](#waypoint-geofences)を参照してください |
 
 ### ウェイポイントの有効期限
 
-A waypoint stays until it is deleted unless you turn on **Expires** in the waypoint editor. The switch starts the expiry eight hours out; change it with the **Date** and **Time** pickers. Once that time passes, the waypoint is removed, which suits temporary markers such as rally points, hazards, or meeting locations.
+ウェイポイントのエディターで「**有効期限**」をオンにしない限り、ウェイポイントは削除されるまで残ります。スイッチをオンにすると、有効期限は 8 時間後に設定されます。「**日付**」と「**時刻**」で変更できます。その時刻を過ぎるとウェイポイントは削除されるため、集合場所、危険箇所、待ち合わせ場所などの一時的な目印に向いています。
 
 期限切れのウェイポイントは、表示が煩雑にならないよう、自動的にマップから隠されます。有効期限のカウントダウンは、指定した絶対時刻を基準とし、ウェイポイントが作成または受信されてからの経過時間ではありません。
 
@@ -118,49 +118,49 @@ A waypoint stays until it is deleted unless you turn on **Expires** in the waypo
 2. エリアを設定したら、「**進入時に通知**」や「**退出時に通知**」を切り替えます。
 3. 任意で「**お気に入りのみ**」を有効にすると、通知をお気に入りのノードに限定できます。
 
-ウェイポイント（およびそのジオフェンス）はメッシュ全体にブロードキャストされるため、デフォルトでは**作成者**だけに通知されます。 If someone else shares a geofenced waypoint with you, its detail view offers a **Notify me of crossings** opt-in so you can also receive enter/exit alerts for it.
+ウェイポイント（およびそのジオフェンス）はメッシュ全体にブロードキャストされるため、デフォルトでは**作成者**だけに通知されます。他の人がジオフェンス付きのウェイポイントを共有した場合、その詳細画面に「**通過を通知する**」の選択肢があり、オンにするとそのウェイポイントの出入りの通知も受け取れます。
 
 ### ウェイポイントを管理する
 
-- Tap a waypoint to see its name, description, and geofence radius. On **Google Play** builds the first tap opens the marker's info bubble — tap the bubble to open the waypoint itself
-- **Locked waypoints** can only be changed on the mesh by the node that locked them
-- Unlocked waypoints can be edited by any mesh member while connected to a node — saving re-broadcasts the waypoint
-- Confirming a delete removes your own copy. To remove it from everyone else's map too, select **Delete for everyone** in the delete dialog; that box appears only for a waypoint you may change (unlocked, or locked by you) and only while you are connected
+- ウェイポイントをタップすると、名前、説明、ジオフェンスの半径が表示されます。 **Google Play** 版では、最初のタップでマーカーの情報の吹き出しが開きます。吹き出しをタップすると、ウェイポイント自体が開きます
+- **ロックされたウェイポイント**は、ロックしたノードだけがメッシュ上で変更できます
+- ロックされていないウェイポイントは、ノードに接続していればメッシュの誰でも編集でき、保存するとウェイポイントが再びブロードキャストされます
+- 削除を確定すると、自分のコピーが削除されます。他の全員のマップからも削除するには、削除のダイアログで「**全員のデバイスから削除**」を選びます。このボックスは、自分が変更できるウェイポイント（ロックされていないもの、または自分がロックしたもの）で、接続している間だけ表示されます
 
 ## マップレイヤー
 
-Tap the layers icon on the map to open **Manage Map Layers**. It imports your own overlays in `.kml`, `.kmz`, or GeoJSON format, including KMZ ground overlays (georeferenced images, such as exported topo or aerial tiles), which drape at their stated bounds. Add one by picking a file with **Add Layer**, opening a file with Meshtastic, or sharing it into the app from another app. A file opened or shared this way is refused if it is over 50 MB (10 MB for GeoJSON). **Add Network Layer** instead takes a name and an `https://` URL pointing at a KML or GeoJSON file (`http://` also works on Desktop, but on Android only for `localhost`); that layer then carries its own refresh button in the sheet. The sheet scrolls as one page, so the layer list stays reachable under a long list of downloaded regions. On **Google Play** builds the toolbar's refresh button re-fetches every visible network layer at once.
+マップのレイヤーのアイコンをタップすると、「**マップレイヤーを管理**」が開きます。独自のオーバーレイを `.kml`、`.kmz`、GeoJSON 形式でインポートできます。KMZ のグラウンドオーバーレイ（書き出した地形図や航空写真のタイルなど、位置情報付きの画像）も含まれ、指定された範囲に重ねて表示されます。レイヤーを追加するには、「**レイヤーを追加**」でファイルを選ぶか、Meshtastic でファイルを開くか、他のアプリからこのアプリにファイルを共有します。この方法で開いたり共有したりしたファイルは、50 MB（GeoJSON は 10 MB）を超えると拒否されます。「**ネットワークレイヤーを追加**」では、代わりに名前と、KML または GeoJSON のファイルを指す `https://` の URL を入力します（`http://` はデスクトップでも使えますが、Android では `localhost` のみ）。そのレイヤーには、シート内に専用の更新ボタンが付きます。シートは 1 つのページとしてスクロールするため、ダウンロードしたリージョンのリストが長くても、レイヤーのリストに届きます。 **Google Play** 版では、ツールバーの更新ボタンで、表示中のすべてのネットワークレイヤーを一度に再取得します。
 
-A layer's size is capped to protect memory: a GeoJSON layer over 10 MB and a KML or KMZ over 50 MB are refused at import and not drawn, and a `.json` file that isn't GeoJSON is refused. On **Google Play** builds, a layer with more detail than the map has room to draw is left undrawn, and a message names the layer.
+メモリを守るため、レイヤーのサイズには上限があります。10 MB を超える GeoJSON のレイヤーと、50 MB を超える KML または KMZ はインポート時に拒否されて描画されず、GeoJSON ではない `.json` ファイルも拒否されます。 **Google Play** 版では、マップで描画できる量より詳細なレイヤーは描画されず、そのレイヤーの名前を示すメッセージが表示されます。
 
-インポートしたレイヤーは、それぞれ表示／非表示を切り替えるトグルと、削除するオプションとともに一覧表示されます。 Each layer — imported or built-in overlay — carries its own opacity slider while it is switched on, so an overlay can be faded back rather than only switched off. This works on the Google Play build, the F-Droid build, and **Desktop**, which shares the same layer store and file picker.
+インポートしたレイヤーは、それぞれ表示／非表示を切り替えるトグルと、削除するオプションとともに一覧表示されます。各レイヤー（インポートしたものも組み込みのオーバーレイも）には、オンの間は専用の不透明度のスライダーがあるため、オーバーレイをオフにするだけでなく、薄くすることもできます。これは Google Play 版、F-Droid 版、そして同じレイヤーの保存場所とファイル選択を共有する**デスクトップ**版で使えます。
 
 ### サイトプランナー
 
-**サイトプランナー**は、送信機の RF カバレッジを推定し、色分けされたオーバーレイとしてマップに描画します。 Open it from the Site Planner button in the map toolbar, or from a node's detail page with **Estimate coverage** (shown only for nodes with a known position). The form has four sections:
+**サイトプランナー**は、送信機の RF カバレッジを推定し、色分けされたオーバーレイとしてマップに描画します。マップのツールバーのサイトプランナーのボタンか、ノードの詳細ページの「**カバレッジを推定**」（位置がわかっているノードにのみ表示）から開きます。フォームには 4 つのセクションがあります：
 
-- **Site / Transmitter**: name, latitude and longitude, **TX power (W)**, **Frequency (MHz)**, **Antenna height (m)**, and **Antenna gain (dBi)**. Chips such as **Use current node location** and **Use map center** fill in the coordinates.
-- **Receiver**: **Receiver sensitivity (dBm)** and **Receiver height (m)**.
-- **Simulation Options**: **Max range (km)**, from 1 to 150.
-- **Display**: **Color palette**.
+- 「**サイト／送信機**」：名前、緯度と経度、「**送信出力（W）**」「**周波数（MHz）**」「**アンテナの高さ（m）**」「**アンテナ利得（dBi）**」。「**現在のノードの位置を使用**」や「**マップの中心を使用**」などのチップで、座標を入力できます。
+- 「**受信機**」：「**受信機の感度（dBm）**」と「**受信機の高さ（m）**」。
+- 「**シミュレーションのオプション**」：「**最大範囲（km）**」（1〜150）。
+- 「**表示**」：「**カラーパレット**」。
 
-Tap **Estimate coverage** to run it. The app computes the estimate itself, using the ITU-R P.1812 propagation model over Mapterhorn terrain, on Google Play, F-Droid, and Desktop alike. The terrain downloads the first time an area is estimated, so that step needs a network connection; if it fails, the form comes back with a note to check your connection. The finished estimate is added under **Manage Map Layers** as a coverage estimate layer, and the map moves to it.
+「**カバレッジを推定**」をタップして実行します。推定はアプリ自身が、Mapterhorn の地形の上で ITU-R P.1812 の伝搬モデルを使って計算します。Google Play 版、F-Droid 版、デスクトップ版で同じです。地形はそのエリアを初めて推定するときにダウンロードされるため、その段階ではネットワーク接続が必要です。失敗した場合は、接続を確認するよう促すメモとともにフォームに戻ります。完了した推定は、「**マップレイヤーを管理**」にカバレッジの推定のレイヤーとして追加され、マップがその場所に移動します。
 
-### Signal Survey
+### 信号調査
 
-Site Planner predicts coverage; **Signal survey** measures it. Turn on **Record** at the bottom of the layers sheet, then walk or drive with your radio. Each packet the radio hears over LoRa is logged with its signal strength (RSSI and SNR) and your phone's location at that moment. The survey only listens: it sends nothing onto the mesh.
+サイトプランナーはカバレッジを予測し、「**信号調査**」は実際に測定します。レイヤーシートの下部で「**記録**」をオンにしてから、無線機を持って歩くか車で移動します。無線機が LoRa で受信した各パケットが、信号強度（RSSI と SNR）と、その時点のスマートフォンの位置とともに記録されます。調査は受信するだけで、メッシュには何も送信しません。
 
-![Signal survey controls recording a session, with the color legend, the heatmap switch, and two sessions listed](../../assets/screenshots/map_signal_survey.png)
+![信号調査でセッションを記録中のコントロール。色の凡例、ヒートマップのスイッチ、2 つのセッションの一覧](../../assets/screenshots/map_signal_survey.png)
 
-Each time you turn **Record** on starts a new session, and turning it off ends it. The session draws on the map as it records: colored squares along your route, each standing for the clearest reading taken inside it. Squares are about 50 m across at street level and grow as you zoom out, so a survey stays visible at city scale.
+「**記録**」をオンにするたびに新しいセッションが始まり、オフにすると終わります。セッションは記録しながらマップに描かれます。ルートに沿った色付きの四角で、それぞれ、その中で得られた最も良い測定値を表します。四角は道路の縮尺で約 50 m 四方で、ズームアウトすると大きくなるため、市街の縮尺でも調査が見えるままです。
 
-- **Colors** rate the square's best SNR against the modem preset the session was recorded on, the same rating the signal meter uses: green is good, yellow fair, orange bad, and red too weak to rely on. See [How the Signal Meter Works](signal-meter).
-- **Tap a square** for its SNR and RSSI, how many readings it holds, how many nodes were heard there, and when the last one arrived. Lines run from the square to each node heard there directly, in the color of that node's signal, so you can see which node covers which street. A line ends where the node reports its position, at the precision it shares; a node that shares no position gets no line.
-- **Show as heatmap** swaps the squares for a smooth glow in the same colors. Each color glows where the route passed through squares of that rating, so a spot you stood at for a while glows no brighter than one you drove past. Squares cannot be tapped while the heatmap shows.
-- **In the [AR mesh view](#ar-mesh-view)** the visible sessions are painted on the ground around you.
-- **Sessions** are listed under the switch, newest first. The eye shows or hides a session on the map, the download button exports its readings as CSV to a file you choose, and the trash deletes it.
+- **色**は、四角の最も良い SNR を、セッションを記録したときのモデムプリセットを基準に評価したもので、信号メーターと同じ評価です。緑は良好、黄はまずまず、オレンジは不良、赤は弱すぎて頼れません。[信号メーターの仕組み](signal-meter)を参照してください。
+- **四角をタップ**すると、その SNR と RSSI、含まれる測定値の数、そこで受信したノードの数、最後の測定値が届いた時刻が表示されます。四角から、そこで直接受信した各ノードへ、そのノードの信号の色で線が引かれるため、どのノードがどの通りをカバーしているかがわかります。線は、ノードが共有している精度で、ノードが報告した位置で終わります。位置を共有していないノードには線は引かれません。
+- 「**ヒートマップで表示**」で、四角が同じ色のなめらかな光に変わります。各色は、その評価の四角をルートが通った場所で光るため、しばらく立ち止まった場所が、車で通り過ぎた場所より明るく光ることはありません。ヒートマップの表示中は、四角をタップできません。
+- **[AR メッシュビュー](#ar-mesh-view)では**、表示中のセッションが周囲の地面に描かれます。
+- **セッション**はスイッチの下に、新しい順に一覧表示されます。目のアイコンでセッションのマップへの表示を切り替え、ダウンロードボタンで測定値を CSV として選んだファイルに書き出し、ごみ箱で削除します。
 
-Recording is off until you turn it on, and stays on until you turn it off or the app shuts down, so it keeps using location while the app runs in the background. Readings are kept per radio. They stay on your device unless you export them, and they are included in a database backup. A reading is placed where the radio is: by the radio's own GPS while its last fix is under 15 seconds old, otherwise by your phone's fix if that is under 15 seconds old and accurate to 50 m, or reports no accuracy at all. A radio with a fixed position, or a GPS reporting it is standing still, is placed at that position. For a radio connected over the network the phone's location is used only while the radio reports no position of its own, since the radio may be somewhere else. With neither, nothing is logged; the line under **Record** says what is missing, with a button to grant access or open location settings. Recording is also paused while no radio is connected and for the first 15 seconds after connecting. Signal survey is on Android only.
+記録はオンにするまでオフで、オフにするかアプリが終了するまでオンのままです。そのため、アプリがバックグラウンドで動作している間も位置情報を使い続けます。測定値は無線機ごとに保存されます。書き出さない限り端末に保存されたままで、データベースのバックアップに含まれます。測定値は無線機のある場所に置かれます。無線機自身の GPS の最後の測位が 15 秒以内であればその位置、そうでなければ、スマートフォンの測位が 15 秒以内で精度が 50 m 以内、または精度を報告していない場合はスマートフォンの位置を使います。位置を固定している無線機や、GPS が静止していると報告している無線機は、その位置に置かれます。ネットワークで接続している無線機は別の場所にある可能性があるため、スマートフォンの位置は、無線機が自身の位置を報告していない間だけ使われます。どちらもない場合は何も記録されず、「**記録**」の下の行に何が足りないかが、アクセスを許可するか位置情報の設定を開くボタンとともに表示されます。無線機が接続されていない間と、接続後の最初の 15 秒間も、記録は一時停止します。信号調査は Android のみで使えます。
 
 ## 位置の共有
 
@@ -168,98 +168,67 @@ Recording is off until you turn it on, and stays on until you turn it off or the
 
 ノードは、次のいずれかに基づいて GPS 位置を共有します：
 
-- **Broadcast Interval** — share the position on a fixed timer
-- **Smart Position** — share only once you have moved far enough; **Minimum Interval** sets the shortest gap between broadcasts and **Minimum Distance** how far you must move
-- **Fixed Position** — publish a latitude, longitude, and altitude you enter by hand instead of the GPS reading
-- **GPS Mode** — **Enabled**, **Disabled**, or **Not Present** on this hardware; offered only while **Fixed Position** is off
+- 「**ブロードキャスト間隔**」：一定の間隔で位置を共有します
+- 「**スマート位置情報**」：十分に移動したときだけ共有します。「**最小間隔**」でブロードキャストの最短の間隔を、「**最小距離**」で移動が必要な距離を設定します
+- 「**固定位置**」：GPS の測定値の代わりに、手動で入力した緯度、経度、高度を公開します
+- 「**GPS モード**」：「**有効**」「**無効**」、またはこのハードウェアにない場合は「**なし**」。「**固定位置**」がオフのときだけ表示されます
 
-Configure position behavior in **Settings → Device configuration → Position**, and saving it reboots the node. Without a connection the screen opens read-only, with a prompt to connect before changing anything. For the full field list, see [Settings — Radio & User](settings-radio-user).
+位置の動作は「**設定 → デバイス設定 → 位置**」で設定します。保存するとノードが再起動します。接続していない場合、画面は読み取り専用で開き、変更する前に接続するよう促されます。すべての項目については、[設定：無線機とユーザー](settings-radio-user)を参照してください。
 
 ### プライバシーに関する注意
 
-> 🔒 **プライバシー：** 位置データは、チャンネル上のすべてのノードにブロードキャストされます。 If you don't want your location shared, set **GPS Mode** to **Disabled**, or use a **Fixed Position** somewhere else. To keep sharing a position without pinpointing yourself, edit the channel in **Settings → Channels**, turn **Precise location** off, and set the slider beneath it — the channel then publishes an approximate area, shown as ± a distance, instead of an exact point. A channel that is not securely encrypted (a one-byte key, the default key, or no key on the primary channel or on a secondary whose primary is one of these) cannot carry precise location: the switch is disabled with "Not available on a channel that is not securely encrypted", and the slider stops at 15 bits.
+> 🔒 **プライバシー：** 位置データは、チャンネル上のすべてのノードにブロードキャストされます。位置を共有したくない場合は、「**GPS モード**」を「**無効**」にするか、別の場所を「**固定位置**」にしてください。正確な場所を知られずに位置の共有を続けるには、「**設定 → チャンネル**」でチャンネルを編集し、「**正確な位置情報**」をオフにして、その下のスライダーを設定します。するとチャンネルは正確な地点ではなく、± の距離で示されるおおよその範囲を公開します。安全に暗号化されていないチャンネル（1 バイトの鍵、デフォルトの鍵、またはプライマリチャンネル、もしくはプライマリがそれらのいずれかであるセカンダリチャンネルで鍵がない場合）では、正確な位置情報は送れません。スイッチは「安全に暗号化されていないチャンネルでは利用できません」と表示されて無効になり、スライダーは 15 ビットまでになります。
 
 ## マップソース
 
-Every build offers a base map picker from the map toolbar. **Google Play** builds open on Google's own
-map types; **F-Droid** and **Desktop** builds open on MapLibre's vector styles. Further down the base map
-picker, all three offer the same raster base maps:
+どのビルドでも、マップのツールバーからベースマップを選べます。 **Google Play** 版は Google 独自のマップの種類で、**F-Droid** 版と**デスクトップ**版は MapLibre のベクタースタイルで開きます。ベースマップの選択画面をさらに下に進むと、3 つとも同じラスターのベースマップを選べます：
 
-| Base map                              | 備考                                                                                                    |
-| ------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| Normal / Satellite / Terrain / Hybrid | Google Play only — Google's own map types                                                             |
-| Liberty                               | Default on F-Droid and Desktop. Vector street map                                     |
-| Positron                              | F-Droid and Desktop only. Low-contrast vector map; keeps node markers legible over it |
-| ダーク                                   | F-Droid and Desktop only. Vector map suited to dark themes                            |
-| OpenStreetMap                         | Classic raster street tiles                                                                           |
-| OpenTopoMap                           | Raster topographic                                                                                    |
-| USGS Topo / USGS Imagery              | US coverage only                                                                                      |
-| Esri Topo / Esri Imagery              | Topographic and satellite imagery                                                                     |
+| ベースマップ                 | 備考                                                       |
+| ---------------------- | -------------------------------------------------------- |
+| 標準／衛星／地形／ハイブリッド        | Google Play のみ。Google 独自のマップの種類                          |
+| Liberty                | F-Droid とデスクトップのデフォルト。ベクターの道路地図                          |
+| Positron               | F-Droid とデスクトップのみ。コントラストの低いベクター地図。上に重ねたノードのマーカーが見やすくなります |
+| ダーク                    | F-Droid とデスクトップのみ。ダークテーマに適したベクター地図                       |
+| OpenStreetMap          | 従来のラスターの道路地図タイル                                          |
+| OpenTopoMap            | ラスターの地形図                                                 |
+| USGS Topo／USGS Imagery | 米国のみ対応                                                   |
+| Esri Topo／Esri Imagery | 地形図と衛星画像                                                 |
 
-Overlays can be toggled on top of any base map, from the layers sheet:
+レイヤーシートから、どのベースマップの上にもオーバーレイを重ねて表示できます：
 
-- **Weather radar** — NOAA NEXRAD reflectivity (US coverage)
-- **Hillshade** — terrain relief from an online tile source, on **F-Droid** and **Desktop** only; Google
-  Play draws hillshade from downloaded offline terrain instead. Useful for understanding why a link
-  fails, since LoRa range is limited by terrain
+- **気象レーダー**：NOAA NEXRAD の反射強度（米国のみ）
+- **陰影起伏**：オンラインのタイルソースからの地形の起伏。**F-Droid** 版と**デスクトップ**版のみで、Google Play 版では代わりにダウンロードしたオフラインの地形から陰影起伏を描きます。 LoRa の通信距離は地形に制限されるため、リンクが失敗する理由を理解するのに役立ちます
 
-### Adding your own tile source
+### 独自のタイルソースを追加する
 
-Any XYZ tile endpoint can be added as a base map, on every flavor and on desktop. Open **Manage Custom
-Tile Sources** at the foot of the base map picker and paste a URL template using `{z}`, `{x}` and `{y}`
-— plus `{s}` if the provider uses rotating subdomains. A national mapping service, for example:
+どの XYZ タイルのエンドポイントも、すべてのビルドとデスクトップでベースマップとして追加できます。ベースマップの選択画面の下部にある「**カスタムタイルソースを管理**」を開き、`{z}`、`{x}`、`{y}`（プロバイダーがサブドメインを切り替える場合は `{s}` も）を使った URL テンプレートを貼り付けます。たとえば、国の地図サービス：
 
 ```text
 https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.pixelkarte-farbe/default/current/3857/{z}/{x}/{y}.jpeg
 ```
 
-On **Android** the template must use `https://`; plain `http://` works only for `localhost`.
+**Android** では、テンプレートに `https://` を使う必要があります。通常の `http://` は `localhost` でのみ使えます。
 
-Tiles are cached on disk, so panning does not re-download what you were just looking at.
+タイルはディスクにキャッシュされるため、パンしても直前に見ていた部分を再ダウンロードすることはありません。
 
-On **Android**, the same screen also imports a local `.mbtiles` archive for fully offline use.
+**Android** では、同じ画面から、完全にオフラインで使うためのローカルの `.mbtiles` アーカイブもインポートできます。
 
-On **F-Droid**, select a vector base map first — Liberty, Positron, or Dark — since a download is defined
-against a vector style and **Start Download** stays disabled over a raster one. Frame the area you want on
-screen, then tap **Start Download** in the layers sheet's **Cache Manager** section: that creates a paused pack
-covering the current zoom plus two levels deeper. Press play on the pack's row to download it. While the offline
-database opens, the section shows a progress bar. If it cannot be opened, the section reads **Offline maps are
-unavailable on this device** and **Start Download** stays disabled. If the area cannot be saved, the section
-reads **Couldn't save this area for offline use**.
+**F-Droid** 版では、先にベクターのベースマップ（Liberty、Positron、Dark）を選んでください。ダウンロードはベクタースタイルを基準に定義されるため、ラスターのベースマップでは「**ダウンロード開始**」は使えません。必要なエリアを画面に収めてから、レイヤーシートの「**キャッシュの管理**」セクションで「**ダウンロード開始**」をタップします。現在のズームとその 2 段階先までをカバーする一時停止中のパックが作成されます。パックの行の再生ボタンを押すと、ダウンロードが始まります。オフラインのデータベースを開いている間は、セクションに進捗バーが表示されます。開けない場合は、セクションに「**このデバイスではオフラインマップを利用できません**」と表示され、「**ダウンロード開始**」は使えません。エリアを保存できない場合は、セクションに「**このエリアをオフライン用に保存できませんでした**」と表示されます。
 
-On **Google Play**, the layers sheet's **Offline Manager** section downloads its own offline regions instead
-— water, roads and administrative boundaries extracted from the public Protomaps basemap dataset, drawn
-directly as map shapes rather than raster tiles. Frame the area you want, tap **Start Download**, and once
-it finishes turn on **Show on map** to draw it. The switch is off by default, so a download never covers up the
-live map unasked. With no network it also names the places and bodies of water in view. **Desktop** has no offline base map downloads, though the offline terrain described next
-does work there.
+**Google Play** 版では、代わりにレイヤーシートの「**オフライン地図の管理**」セクションで独自のオフラインのリージョンをダウンロードします。公開されている Protomaps のベースマップのデータから取り出した水域、道路、行政界を、ラスタータイルではなく図形として直接描きます。必要なエリアを画面に収めて「**ダウンロード開始**」をタップし、完了したら「**マップに表示**」をオンにして描画します。このスイッチはデフォルトでオフなので、ダウンロードしたものが勝手にライブのマップを覆うことはありません。ネットワークがない場合は、表示されている地名や水域の名前も表示します。**デスクトップ**版にはオフラインのベースマップのダウンロードはありませんが、次に説明するオフラインの地形は使えます。
 
-### Offline terrain
+### オフラインの地形
 
-Hillshade and elevation contours can be downloaded for offline use as well, so a downloaded area still
-shows why a link fails when there is no network. The terrain data comes from Mapterhorn and is credited on
-the map. On **Google Play**, each downloaded region in the **Offline Manager** list has a **Download Terrain**
-button. Terrain attaches to that region and shares its storage limit, and an area too large for terrain asks
-you to zoom in or pick a smaller region. Once the terrain is downloaded, the button gives way to **Hillshade**
-and **Contours** switches, both off until you turn them on. Hillshade draws at full strength to one zoom level past
-the deepest terrain downloaded for that spot, fades to half strength at two levels past and is gone at three; contours keep drawing.
-On **Google Play**, turning on **Hillshade** also offers **Shade Valleys**, off by default, which darkens valleys and
-gorges by how little sky they see, whichever way they face the light. On **F-Droid** and **Desktop**, the layers sheet
-has an **Offline Terrain** section of its own: frame the area, tap **Start Download**, and the hillshade and
-contours draw automatically from then on, whenever the downloaded area is in view.
+陰影起伏と等高線もオフライン用にダウンロードできるため、ネットワークがなくても、ダウンロードしたエリアでリンクが失敗する理由がわかります。地形のデータは Mapterhorn から取得しており、マップ上にクレジットが表示されます。 **Google Play** 版では、「**オフライン地図の管理**」のリストにある、ダウンロードした各リージョンに「**地形をダウンロード**」ボタンがあります。地形はそのリージョンに付属して保存容量の上限を共有し、地形には大きすぎるエリアでは、ズームインするか、より小さなリージョンを選ぶよう求められます。地形をダウンロードすると、ボタンが「**陰影起伏**」と「**等高線**」のスイッチに変わります。どちらもオンにするまではオフです。陰影起伏は、その場所でダウンロードした最も詳細な地形より 1 段階先のズームまでは最大の濃さで描かれ、2 段階先で半分の濃さになり、3 段階先で消えます。等高線は描かれ続けます。
+**Google Play** 版では、「**陰影起伏**」をオンにすると「**谷に陰影を付ける**」（デフォルトはオフ）も選べます。光に向いている方向にかかわらず、空が見える範囲の狭さに応じて谷や峡谷を暗くします。 **F-Droid** 版と**デスクトップ**版では、レイヤーシートに専用の「**オフライン地形**」セクションがあります。エリアを画面に収めて「**ダウンロード開始**」をタップすると、それ以降はダウンロードしたエリアが表示されるたびに、陰影起伏と等高線が自動で描かれます。
 
-### Going offline
+### オフラインで使う
 
-A pill reading **Offline — showing cached map data** appears over the map whenever the device has no network connection. On **Google Play**
-builds, if you've imported a local `.mbtiles` archive, the map switches to it automatically the moment the
-network drops — no toggle to remember — and switches back once you're reconnected, as long as you haven't
-picked a different base map yourself in between. On **F-Droid**, a downloaded offline area keeps rendering on
-its own; the pill is purely informational there. **Desktop** downloads offline terrain but no base-map
-packs, so the pill is informational there too.
+デバイスがネットワークに接続していないときは、マップの上に「**オフライン：キャッシュ済みのマップデータを表示しています**」という表示が出ます。 **Google Play** 版では、ローカルの `.mbtiles` アーカイブをインポートしている場合、ネットワークが切れた瞬間にマップが自動的にそれに切り替わり（オンにする必要はありません）、その間に自分で別のベースマップを選んでいなければ、再接続したときに元に戻ります。 **F-Droid** 版では、ダウンロードしたオフラインのエリアはそのまま表示され続けます。表示はあくまで情報のためのものです。**デスクトップ**版はオフラインの地形をダウンロードしますが、ベースマップのパックはダウンロードしないため、ここでも表示は情報のためのものです。
 
 ## 関連トピック
 
 - [ノード](nodes)：ノードリストの表示と絞り込み
 - [ノードメトリクス](node-metrics)：各ノードの信号品質と位置履歴
-- [Local Mesh Discovery](discovery) — traceroute and neighbor info for understanding mesh topology
+- [ローカルメッシュの探索](discovery)：メッシュのトポロジーを理解するためのルート追跡と隣接ノード情報
 - [単位とロケール](units-and-locale)：距離と座標の表示形式

@@ -2,7 +2,7 @@
 title: ホーム画面ウィジェット
 nav_order: 20
 last_updated: 2026-11-20
-description: Add Meshtastic home screen widgets to glance at your connected node's local stats, keep an eye on one node you pick, or read one node's sensors, without opening the app.
+description: Meshtastic のホーム画面ウィジェットを追加すると、アプリを開かずに、接続中のノードのローカル統計を確認したり、選んだ 1 つのノードを見守ったり、1 つのノードのセンサーの値を読んだりできます。
 aliases:
   - widget
   - home-screen-widget
@@ -13,98 +13,98 @@ aliases:
 
 # ホーム画面ウィジェット
 
-On Android, Meshtastic provides three home screen **widgets**:
+Android では、Meshtastic は 3 種類のホーム画面の**ウィジェット**を提供しています：
 
-- **Meshtastic** shows live local statistics from your connected node.
-- **Node Tracker** follows one node you choose: its battery, signal, when it was last heard, how many hops away it is, and how far it is from your connected node.
-- **Telemetry** shows one node's environment, air quality and power readings as tiles.
+- 「**Meshtastic**」は、接続中のノードのローカル統計をリアルタイムで表示します。
+- 「**ノードトラッカー**」は、選んだ 1 つのノードを追跡します。バッテリー、信号、最後に受信した時刻、何ホップ先か、接続中のノードからの距離を表示します。
+- 「**テレメトリ**」は、1 つのノードの環境、大気質、電力の測定値をタイルで表示します。
 
-You can place as many of each as you like. Each Node Tracker and Telemetry widget remembers its own node.
+どちらも、好きなだけ配置できます。ノードトラッカーとテレメトリのウィジェットは、それぞれ自分のノードを記憶します。
 
 ## ローカル統計
 
-The **Meshtastic** widget displays the **connected node's** current local stats:
+「**Meshtastic**」ウィジェットは、**接続中のノード**の現在のローカル統計を表示します：
 
-- A **node chip** carrying the node's short name in its own colors, with the **battery** level beside it, or _Powered_ when running on external power
+- ノードの短縮名をそのノードの色で表示する**ノードのチップ**と、その横の**バッテリー**残量。外部電源で動作している場合は「_給電_」
 - **ChUtil**：チャンネル利用率（LoRa チャンネルがどれだけ混雑しているかを割合で表示）
-- **AirUtil** — the percentage of airtime this node used transmitting in the last hour
-- **Nodes** — how many nodes are online, out of the total known
-- **Uptime** — how long the node has been running since its last reboot
-- **Sent** and **Received** — the node's packet counters
-- **Noise floor** — the background noise level in dBm
-- **Free memory** — memory the node has left
-- **Relayed** — packets the node relayed for others
-- **Bad** — corrupt packets received
-- **Dropped** — packets the node discarded
-- **Relays canceled** — relays the node started and then canceled
-- **Updated** — the time the stats last refreshed, along the foot of a three-row widget
+- 「**AirUtil**」：このノードが過去 1 時間に送信に使った電波利用時間の割合
+- 「**ノード**」：既知のノードの総数のうち、オンラインのノードの数
+- 「**連続稼働時間**」：最後に再起動してからノードが動作している時間
+- 「**送信**」と「**受信**」：ノードのパケットのカウンター
+- 「**ノイズフロア**」：背景のノイズのレベル（dBm）
+- 「**空きメモリ**」：ノードに残っているメモリ
+- 「**中継**」：ノードが他のノードのために中継したパケット
+- 「**不良**」：受信した破損パケット
+- 「**破棄**」：ノードが破棄したパケット
+- 「**中継のキャンセル**」：ノードが始めてからキャンセルした中継
+- 「**更新済み**」：統計が最後に更新された時刻。3 行のウィジェットの下部に表示されます
 
-The widget shows as many of those as its size holds, in that order, so a small widget keeps the readings people glance at most. A two-by-two widget shows the node, battery, utilization and the first few readings; four cells wide lays the readings out in two columns, and a taller widget adds lines until every reading is on screen.
+ウィジェットはサイズに収まる分だけ、この順番で表示するため、小さなウィジェットでも、よく見る値が残ります。 2×2 のウィジェットではノード、バッテリー、利用率と最初のいくつかの値が表示されます。幅が 4 セルになると値が 2 列に並び、高さを増やすと、すべての値が収まるまで行が追加されます。
 
 ウィジェットをタップするとアプリが開きます。更新コントロールを使うと、最新の統計を要求できます。
 
-> ℹ️ **Note:** The values reflect the connected node. If the node disconnects, the widget replaces the stats with a status line: **Disconnected**, **Connecting**, or **Device sleeping**. It does not keep the last-known numbers on screen.
+> ℹ️ **注意：** 値は接続中のノードのものです。ノードの接続が切れると、ウィジェットは統計の代わりに、「**切断**」「**接続中**」「**デバイスはスリープ状態です**」のいずれかのステータスを表示します。最後にわかっている数値を画面に残すことはありません。
 
-## Node Tracker
+## ノードトラッカー
 
-The **Node Tracker** widget shows one node from your node list:
+「**ノードトラッカー**」ウィジェットは、ノードリストの 1 つのノードを表示します：
 
-- The node's **chip** and **long name**
-- **Battery**: the node's last reported battery level, or _Powered_ on external power
-- **Last heard**: the time your connected node last heard it, or the date if it was more than a day ago
+- ノードの**チップ**と**正式名称**
+- 「**バッテリー**」：ノードが最後に報告したバッテリー残量、または外部電源の場合は「_給電_」
+- 「**最後の通信**」：接続中のノードが最後にそのノードを受信した時刻。1 日以上前の場合は日付
 
-From two rows tall it adds, in this order, as many as fit (a wide widget under two rows tall shows Hops Away beside the name):
+高さが 2 行以上になると、収まる分だけ次の順番で追加されます（高さが 2 行未満の横長のウィジェットでは、名前の横にホップ数が表示されます）：
 
-- **Hops Away**: how many hops away the node is, or _Direct_
-- **Distance**: how far the node is from your connected node. It appears only while you are connected and both nodes have a position
-- **SNR** and **RSSI**: the signal of the node's last packet, shown only when the node is heard directly rather than through other nodes or MQTT
+- 「**ホップ数**」：ノードが何ホップ先にあるか、または「_直接_」
+- 「**距離**」：接続中のノードからそのノードまでの距離。接続中で、両方のノードに位置がある場合にのみ表示されます
+- 「**SN比**」と「**RSSI**」：ノードの最後のパケットの信号。他のノードや MQTT を経由せず、直接受信した場合にのみ表示されます
 
-Four cells wide lays the readings out in two columns, so at the default font size every one fits in a two-row widget. A larger font size drops readings from the end of that list, RSSI first.
+幅が 4 セルになると値が 2 列に並ぶため、デフォルトのフォントサイズでは、2 行のウィジェットにすべての値が収まります。フォントサイズを大きくすると、この一覧の最後から順に（まず RSSI から）値が表示されなくなります。
 
-When a node has not been heard within the last two hours, the widget dims its readings so they do not read as current. Tap the widget to open that node's details in the app.
+過去 2 時間以内に受信していないノードでは、現在の値と誤解されないよう、ウィジェットが測定値を薄く表示します。ウィジェットをタップすると、アプリでそのノードの詳細が開きます。
 
-After you disconnect from your node in the app, the widget keeps the tracked node's last readings on screen, dimmed, until you reconnect.
+アプリでノードとの接続を切った後も、ウィジェットは再接続するまで、追跡中のノードの最後の測定値を薄く表示し続けます。
 
-If your node list does not include the node you picked, because you removed it or connected to a different node, the widget says **Node not found**. Tap it to choose another node.
+選んだノードがノードリストにない場合（削除した、または別のノードに接続した場合）は、ウィジェットに「**ノードが見つかりません**」と表示されます。タップすると、別のノードを選べます。
 
 ## テレメトリ
 
-The **Telemetry** widget shows one node's sensor readings as tiles, the same tiles the node's details show, with the same units and precision:
+「**テレメトリ**」ウィジェットは、1 つのノードのセンサーの測定値を、ノードの詳細と同じタイル、同じ単位と精度で表示します：
 
-- **Environment**: temperature, humidity, pressure, dew point, IAQ, gas resistance, light, wind, rain, soil temperature, soil moisture, radiation and weight
-- **Air quality**: AQI, VOC index, NOx index, CO₂, PM2.5, PM1.0 and PM10
-- **Power**: voltage and current for each channel, named with the labels you gave the channels
+- 「**環境**」：温度、湿度、気圧、露点、IAQ、ガス抵抗、照度、風、雨、土壌温度、土壌水分、放射線、重さ
+- 「**大気質**」：AQI、VOC 指数、NOx 指数、CO₂、PM2.5、PM1.0、PM10
+- 「**電源**」：チャンネルごとの電圧と電流。チャンネルに付けたラベルで表示されます
 
-The humidity tile also shows the dew point under the percentage when the node reports both temperature and humidity.
+ノードが温度と湿度の両方を報告している場合、湿度のタイルには、割合の下に露点も表示されます。
 
-The AQI, VOC, NOx and IAQ tiles show the band name and a gradient bar with a dot at the value. The AQI is worked out from the node's PM2.5 readings and shows only while it is current; when it lapses, the widget redraws within a few minutes and its tile goes.
+AQI、VOC、NOx、IAQ のタイルには、区分の名前と、値の位置に点が付いたグラデーションのバーが表示されます。 AQI はノードの PM2.5 の測定値から算出し、最新の間だけ表示します。古くなると、数分以内にウィジェットが再描画され、そのタイルは消えます。
 
-It shows every reading the node reports, in that order, and you can hide any of them. While an index shows, the raw readings it comes from are left out: PM1.0, PM2.5 and PM10 behind the AQI, and gas resistance behind IAQ. Turn on **Raw readings** in the setup screen to show them too. The node's chip sits beside the readings, and the line under them says when the newest reading arrived.
+ノードが報告するすべての測定値をこの順番で表示し、どれでも非表示にできます。指数が表示されている間は、そのもとになる生の測定値（AQI のもとの PM1.0、PM2.5、PM10、IAQ のもとのガス抵抗）は表示されません。それらも表示するには、設定画面で「**生の測定値**」をオンにします。測定値の横にはノードのチップがあり、その下の行には最新の測定値が届いた時刻が表示されます。
 
-- A widget narrower than two columns shows the first reading.
-- A widget under two rows tall shows the first readings in a row: two up to three columns wide, four from four columns.
-- A widget at least two columns by two rows shows four at a time in a grid. With more than four readings, tap the page button in its corner, such as **1/2**, to see the next four.
+- 幅が 2 列未満のウィジェットでは、最初の測定値が表示されます。
+- 高さが 2 行未満のウィジェットでは、最初の測定値が 1 行に並びます。幅が 3 列までなら 2 つ、4 列以上なら 4 つです。
+- 2 列×2 行以上のウィジェットでは、一度に 4 つがグリッドで表示されます。測定値が 4 つより多い場合は、角にある **1/2** などのページボタンをタップすると、次の 4 つが表示されます。
 
-A reading the node has stopped sending shows a dash, while a reading of zero shows 0. Once the newest reading is more than two hours old, the line under the tiles says **Over 2 hours old**. The age comes from the app's packet log, so with logging turned off the widget can't tell when a reading arrived: it shows no age, and says **Over 2 hours old** only once the node itself has not been heard for two hours.
+ノードが送らなくなった測定値はダッシュで、値が 0 の測定値は 0 で表示されます。最新の測定値が 2 時間より古くなると、タイルの下の行に「**2 時間以上前**」と表示されます。経過時間はアプリのパケットのログから求めるため、ログをオフにしていると、ウィジェットは測定値が届いた時刻がわかりません。経過時間は表示されず、ノード自体を 2 時間受信していない場合にだけ「**2 時間以上前**」と表示されます。
 
-The widget shows readings the app has already saved, so it works with no radio connected, and it never sends anything over the mesh. Tap it to open the node's metrics in the app. If its node is no longer in your node list, it says **No node chosen. Tap to choose one.**, and tapping it opens the widget's setup screen, where **Change node** opens the node picker.
+ウィジェットはアプリがすでに保存した測定値を表示するため、無線機が接続されていなくても動作し、メッシュに何かを送ることはありません。タップすると、アプリでそのノードのメトリクスが開きます。そのノードがノードリストにない場合は、「**ノードが選択されていません。タップして選んでください。**」と表示され、タップするとウィジェットの設定画面が開きます。そこで「**ノードを変更**」を押すと、ノードの選択画面が開きます。
 
-## Adding a Widget
+## ウィジェットを追加する
 
-1. Touch & hold an empty area of your Android home screen.
-2. Tap **Widgets**, then find **Meshtastic** in the list.
-3. Drag the **Meshtastic** (local stats), **Node Tracker** or **Telemetry** widget to your home screen.
-4. For a Node Tracker, pick the node to follow. Your favorites are listed first, then the most recently heard nodes; type in the search field to filter by name or node ID. Backing out without picking cancels the widget.
-5. For a Telemetry widget, the setup screen starts on your connected node when it reports any of these readings. Tap **Change node** to pick another; only nodes that have sent environment, air quality or power readings are listed, and the search field filters them by name or node ID. Turn off any reading you don't want, then tap **Save**.
+1. Android のホーム画面の空いている場所を長押しします。
+2. **ウィジェット**をタップし、一覧で **Meshtastic** を探します。
+3. 「**Meshtastic**」（ローカル統計）、「**ノードトラッカー**」、「**テレメトリ**」のいずれかのウィジェットを、ホーム画面にドラッグします。
+4. ノードトラッカーの場合は、追跡するノードを選びます。お気に入りが先頭に、続いて最近受信したノードが表示されます。検索欄に入力すると、名前またはノード ID で絞り込めます。選ばずに戻ると、ウィジェットの追加は取り消されます。
+5. テレメトリのウィジェットでは、接続中のノードがこれらの測定値のいずれかを報告している場合、設定画面はそのノードで始まります。別のノードを選ぶには「**ノードを変更**」をタップします。環境、大気質、電力の測定値を送ったノードだけが一覧表示され、検索欄で名前またはノード ID で絞り込めます。不要な測定値をオフにしてから、「**保存**」をタップします。
 6. 必要に応じてサイズを変更します。レイアウトは利用可能なスペースに合わせて調整されます。
 
-To track a different node or change the readings later, touch & hold the widget and choose the widget's settings or reconfigure option. The exact wording depends on your launcher.
+後で追跡するノードや測定値を変えるには、ウィジェットを長押しして、ウィジェットの設定または再設定の項目を選びます。正確な表記は、ランチャーによって異なります。
 
-> ℹ️ **Note:** The widgets are Android-only. They are not available in the desktop app.
+> ℹ️ **注意：** ウィジェットは Android のみです。デスクトップアプリでは使えません。
 
 ## 関連トピック
 
 - [ノードメトリクス](node-metrics)：アプリ内の完全な信号品質とローカル統計の履歴
-- [Nodes](nodes) — favorites, last heard, and node details
-- [Connections](connections) — connect to a node so the widgets have data to show
-- [Local Mesh Discovery](discovery) — channel and airtime utilization across the mesh
+- [ノード](nodes)：お気に入り、最後の通信、ノードの詳細
+- [接続](connections)：ウィジェットに表示するデータを得るために、ノードに接続します
+- [ローカルメッシュの探索](discovery)：メッシュ全体のチャンネルと電波の利用率

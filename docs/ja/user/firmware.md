@@ -2,7 +2,7 @@
 title: ファームウェア更新
 nav_order: 13
 last_updated: 2026-12-07
-description: Update your node's firmware over Bluetooth, Wi-Fi, or USB — OTA process, version channels, pre-flight checks, and recovery.
+description: ノードのファームウェアを Bluetooth、Wi-Fi、USB で更新します。OTA の手順、バージョンチャンネル、事前チェック、復旧について説明します。
 aliases:
   - firmware
   - update
@@ -12,21 +12,21 @@ aliases:
 
 # ファームウェア更新
 
-Keep your Meshtastic node up to date with the latest firmware for new features, bug fixes, and security improvements.
+新機能、バグ修正、セキュリティ改善のために、Meshtastic ノードを最新のファームウェアに保ちましょう。
 
 ## 更新を確認する
 
-1. Open **Settings** for the connected node and, under **Advanced**, tap **Firmware Update**. The entry appears only for OTA-capable nodes.
-2. The screen opens with a card for your radio: its picture and name, the firmware it runs, and either **Up to date** or **Version X is available** for the selected release. **Advanced** on the card shows the PlatformIO target and architecture, for support.
-3. Below the card, pick a release channel. The selected release's notes sit under the **Update** button.
+1. 接続中のノードの「**設定**」を開き、「**詳細設定**」で「**ファームウェアの更新**」をタップします。この項目は、OTA に対応したノードでのみ表示されます。
+2. 画面には、まず無線機のカードが表示されます。画像と名前、動作中のファームウェア、選んだリリースについて「**最新です**」または「**バージョン X が利用可能です**」が表示されます。カードの「**詳細設定**」には、サポート用に PlatformIO のターゲットとアーキテクチャが表示されます。
+3. カードの下で、リリースのチャンネルを選びます。選んだリリースのリリースノートは、「**更新**」ボタンの下にあります。
 
-![The radio card with an update available](../../assets/screenshots/firmware_radio_card.png)
+![更新が利用可能な無線機のカード](../../assets/screenshots/firmware_radio_card.png)
 
-The app also tells you when the connected node is behind the latest stable release. The **Connect** tab shows a **Firmware update available** card naming the installed and the stable version, and a notification says the same once per node and release. Its button reads **Update** when the app can update the node over the current connection, and opens the Firmware Update screen with the stable release selected. It reads **Open Meshtastic Flasher** when the app can't.
+接続中のノードが最新の安定版より古い場合も、アプリが知らせます。「**接続**」タブに、インストール済みのバージョンと安定版のバージョンを示す「**ファームウェアの更新があります**」のカードが表示され、ノードとリリースごとに 1 回、同じ内容の通知も届きます。アプリが現在の接続でノードを更新できる場合、ボタンは「**ファームウェアを更新**」となり、安定版のリリースを選んだ状態でファームウェア更新の画面が開きます。更新できない場合は「**Meshtastic Flasher を開く**」となります。
 
 ## 更新方法
 
-The Firmware Update screen picks the method from how the node is connected. Its **Update** button carries the method's icon: Bluetooth, Wi-Fi or USB.
+ファームウェア更新の画面は、ノードの接続方法から更新方法を選びます。「**更新**」ボタンには、方法のアイコン（Bluetooth、Wi-Fi、USB）が付きます。
 
 | 接続        | nRF52      | ESP32     | RP2040     |
 | --------- | ---------- | --------- | ---------- |
@@ -34,116 +34,116 @@ The Firmware Update screen picks the method from how the node is connected. Its 
 | ネットワーク    | —          | Wi-Fi OTA | —          |
 | USB       | USB ファイル転送 | —         | USB ファイル転送 |
 
-Where the table has no method, the screen says firmware updates are not supported over this connection. Connect another way, or use the [Web Flasher](https://flasher.meshtastic.org).
+表に方法がない場合、画面には、この接続ではファームウェアの更新に対応していないと表示されます。別の方法で接続するか、[Web Flasher](https://flasher.meshtastic.org) を使ってください。
 
 ### Bluetooth 経由の OTA（無線更新）
 
 Android ユーザーにとって最も一般的な更新方法です：
 
-> ⚠️ **Warning:** Interrupting a firmware update can leave the node unable to boot. Keep the phone nearby and both devices powered until the update completes.
+> ⚠️ **警告：** ファームウェアの更新を中断すると、ノードが起動できなくなることがあります。更新が完了するまで、スマートフォンを近くに置き、両方のデバイスの電源を入れたままにしてください。
 
-1. Ensure your node is connected via Bluetooth.
+1. ノードが Bluetooth で接続されていることを確認します。
 2. ファームウェア更新画面に移動します。
-3. Pick **Stable**, **Alpha**, **Nightly** or **Local File**, then select the desired firmware version.
-4. Check the **Before you update** list above the button: the radio is charged or plugged in, your phone stays close to it, and the app stays open until it finishes. Over Wi-Fi the second line reads "Your phone and radio stay on the same network", over USB "The cable stays plugged in".
-5. Tap **Update**. The update starts right away. With **Erase device during update** on, **Erase and update?** asks first. For **Local File** the button reads **Select Local File** and opens the file picker.
-6. Wait for the update to complete. The screen names the step it is on: **Getting your radio ready**, **Sending firmware**, then **Restarting your radio**. While the app is talking to the radio, **Details** shows what it is doing at that moment.
+3. 「**安定版**」「**アルファ版**」「**ナイトリー版**」「**ローカルファイル**」のいずれかを選び、目的のファームウェアのバージョンを選びます。
+4. ボタンの上の「**更新の前に**」のリストを確認してください：無線機が充電済みか電源につながっていること、スマートフォンを無線機の近くに置いておくこと、完了するまでアプリを開いたままにすること。 Wi-Fi では 2 行目が「スマートフォンと無線機を同じネットワークにつないだままにする」、USB では「ケーブルを接続したままにする」になります。
+5. 「**更新**」をタップします。更新がすぐに始まります。「**更新時にデバイスを消去**」がオンの場合は、先に「**消去して更新しますか？**」と確認されます。「**ローカルファイル**」では、ボタンは「**ローカルファイルを選択**」となり、ファイルの選択画面が開きます。
+6. 更新が完了するまで待ちます。画面には、進行中の段階が「**無線機を準備しています**」「**ファームウェアを送信しています**」「**無線機を再起動しています**」の順に表示されます。アプリが無線機と通信している間は、「**詳細**」でその時点の処理内容を確認できます。
 
-![The checklist above the Update button](../../assets/screenshots/firmware_checklist.png)
+![「更新」ボタンの上のチェックリスト](../../assets/screenshots/firmware_checklist.png)
 
-![Sending firmware, with the transfer's progress](../../assets/screenshots/firmware_sending.png)
+![転送の進捗とともにファームウェアを送信している様子](../../assets/screenshots/firmware_sending.png)
 
-While the update downloads, processes, uploads or verifies, the screen stays on. During an update, including the bootloader review, the system back button or gesture and the arrow in the top bar ask **Stop update?** with **Stop** and **Keep going**. A node that is mid-update stays in update mode until you finish or recover it. You can also tap **Play Chirpy Hop** to play a short runner game: tap to jump, swipe down to crouch. The update's progress stays visible above the game, and back returns to the update screen. When the update finishes or fails, the game stops and offers **Back to update**. Your best score is kept on this device.
+更新のダウンロード、処理、アップロード、検証の間は、画面はオンのままです。更新中は、ブートローダーの確認中も含め、システムの戻るボタンやジェスチャー、上部バーの矢印を使うと、「**停止**」と「**続ける**」のボタンとともに「**更新を中止しますか？**」と確認されます。更新の途中のノードは、完了するか復旧するまで更新モードのままです。 「**Chirpy Hop で遊ぶ**」をタップすると、短いランゲームも遊べます：タップでジャンプ、下にスワイプでしゃがみます。更新の進捗はゲームの上に表示されたままで、戻ると更新の画面に戻ります。更新が完了または失敗すると、ゲームは止まり、「**更新に戻る**」が表示されます。最高スコアはこの端末に保存されます。
 
 ![ファームウェアの更新を確認中](../../assets/screenshots/firmware_checking.png)
 
-Some boards ship with a bootloader that cannot take a Bluetooth update. For these, the screen shows a warning card before you start, with a hint for the board where one exists. **Don't show again for this device** hides it for that node. When a stock nRF bootloader limits how fast the upload can run, the screen says so during the upload, and again on the success screen, with a link to the Meshtastic nRF52 Bootloader, which makes Bluetooth updates much faster.
+一部のボードは、Bluetooth での更新を受け付けないブートローダーを搭載して出荷されています。そのようなボードでは、開始する前に警告のカードが表示され、ボードによってはヒントも表示されます。「**このデバイスでは今後表示しない**」で、そのノードでは表示されなくなります。標準の nRF ブートローダーがアップロードの速度を制限している場合は、アップロード中と成功の画面で、その旨と、Bluetooth での更新を大幅に速くする Meshtastic nRF52 Bootloader へのリンクが表示されます。
 
-#### Erase device during update
+#### 更新時にデバイスを消去
 
-Where the app offers it, an **Erase device during update** switch appears above the update button. It is a per-update opt-in and is never remembered.
+アプリが対応している場合は、更新ボタンの上に「**更新時にデバイスを消去**」のスイッチが表示されます。更新のたびに選ぶもので、記憶されることはありません。
 
-| Method          | What erasing does                                                                                                                      |
-| --------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| BLE / Wi-Fi OTA | Factory-resets the device once the update is verified. All settings and Bluetooth pairing are removed. |
-| USB             | Wipes the device's flash completely, then installs the selected firmware from scratch.                                 |
+| 方法            | 消去で行われること                                                     |
+| ------------- | ------------------------------------------------------------- |
+| BLE／Wi-Fi OTA | 更新を検証した後、デバイスを出荷時の状態にリセットします。すべての設定と Bluetooth のペアリングが削除されます。 |
+| USB           | デバイスのフラッシュを完全に消去してから、選んだファームウェアを最初からインストールします。                |
 
-It is not offered for a local firmware file, during a recovery update, or over USB in the desktop app — the USB erase runs the Android-only maintenance sequence below. Over USB it is offered for nRF52 and RP2040 nodes only, and when the app can't erase one safely, the switch is shown disabled with the reason. Afterwards the device needs setting up — and pairing — again.
+ローカルのファームウェアファイル、復旧のための更新、デスクトップ版アプリでの USB 接続では表示されません。USB での消去は、以下で説明する Android 専用の保守手順で行います。 USB では nRF52 と RP2040 のノードでのみ表示され、アプリが安全に消去できない場合は、スイッチが無効になって理由が表示されます。その後、デバイスのセットアップとペアリングをやり直す必要があります。
 
-### OTA via Wi-Fi (network-connected ESP32)
+### Wi-Fi による OTA（ネットワーク接続された ESP32）
 
-When an ESP32 node is connected over the network rather than Bluetooth, the app offers **Wi-Fi OTA**, which pushes the same update over TCP:
+ESP32 のノードが Bluetooth ではなくネットワークで接続されている場合、アプリは「**Wi-Fi OTA**」を表示し、同じ更新を TCP で送ります：
 
-1. Connect to the node over the network (see [Connections](connections)).
-2. Open the Firmware Update screen and pick a version.
-3. Tap **Update**. Keep the node and phone on the same network for the whole transfer.
+1. ネットワークでノードに接続します（[接続](connections)を参照）。
+2. ファームウェア更新の画面を開き、バージョンを選びます。
+3. 「**更新**」をタップします。転送が終わるまで、ノードとスマートフォンを同じネットワークにつないでおきます。
 
-Wi-Fi OTA installs the ESP32 app image, a `.bin` file, rather than the `.uf2` a USB update uses. The app selects the right file from the release for you.
+Wi-Fi OTA では、USB の更新で使う `.uf2` ではなく、ESP32 のアプリのイメージである `.bin` ファイルをインストールします。アプリがリリースから正しいファイルを選びます。
 
 ### アプリ内での USB 更新
 
-When your nRF52 or RP2040 node is connected over **USB/serial** (rather than Bluetooth), the Firmware Update screen offers **USB File Transfer**. The app restarts the device into update mode, then shows **Update over USB** as numbered steps: the first, putting the radio in update mode, is already done, and **Choose drive** asks for the device's drive, then the app writes the `.uf2` file onto it. On desktop that step reads **Save firmware** and saves the file through a file picker. This option appears only on a USB/serial connection. It is not available over Bluetooth, and ESP32 nodes have no USB update path in the app.
+nRF52 または RP2040 のノードが（Bluetooth ではなく）**USB／シリアル**で接続されている場合、ファームウェア更新の画面に「**USB ファイル転送**」が表示されます。アプリはデバイスを更新モードで再起動し、「**USB で更新**」を番号付きの手順で表示します。最初の手順（無線機を更新モードにする）はすでに完了しており、「**ドライブを選択**」でデバイスのドライブを選ぶと、アプリがそこに `.uf2` ファイルを書き込みます。デスクトップでは、この手順は「**ファームウェアを保存**」となり、ファイルの選択画面でファイルを保存します。この選択肢は、USB／シリアル接続でのみ表示されます。 Bluetooth では使えず、ESP32 のノードにはアプリでの USB の更新方法はありません。
 
-![Update over USB as numbered steps, as desktop shows them](../../assets/screenshots/firmware_usb_steps.png)
+![デスクトップで表示される、番号付きの手順の「USB で更新」](../../assets/screenshots/firmware_usb_steps.png)
 
-The web app runs the same update over Web Serial: it reboots the node into DFU mode and saves the `.uf2` through the browser's save dialog; pick the node's DFU drive there. Where the browser has no save dialog the file arrives as a download instead, and the update finishes only once you copy it to that drive. It is the only update the web app offers; Bluetooth updates and ESP32 nodes need the Android or desktop app, or the [Web Flasher](https://flasher.meshtastic.org). The release list downloads only on sites the firmware host allows, so a self-hosted copy of the web app updates from a local file.
+ウェブアプリは同じ更新を Web Serial で行います。ノードを DFU モードで再起動し、ブラウザの保存ダイアログで `.uf2` を保存するので、そこでノードの DFU ドライブを選びます。ブラウザに保存ダイアログがない場合はファイルがダウンロードとして届き、そのドライブにコピーするまで更新は完了しません。ウェブアプリで使える更新はこれだけです。Bluetooth での更新と ESP32 のノードには、Android 版かデスクトップ版のアプリ、または [Web Flasher](https://flasher.meshtastic.org) が必要です。リリースの一覧は、ファームウェアのホストが許可したサイトでのみダウンロードされるため、自分でホストしたウェブアプリはローカルファイルから更新します。
 
-A vendor nRF bootloader supplied as a `.zip` (e.g. RAK WisBlock RAK4631) can't be copied to the drive. Use the app's bootloader upgrade, or flash the `.zip` with a serial DFU tool such as `adafruit-nrfutil`. A bootloader supplied as an `update-....uf2` **can** be installed by copying it to the drive; that is how the app's own bootloader upgrade works. The app surfaces a hint when the serial-only route applies.
+`.zip` として提供されるベンダーの nRF ブートローダー（RAK WisBlock RAK4631 など）は、ドライブにコピーできません。アプリのブートローダーのアップグレードを使うか、`adafruit-nrfutil` などのシリアル DFU ツールで `.zip` を書き込んでください。 `update-....uf2` として提供されるブートローダーは、ドライブにコピーしてインストール**できます**。アプリ自身のブートローダーのアップグレードもこの方法で行います。シリアル専用の方法が必要な場合は、アプリにヒントが表示されます。
 
-### Factory Erase and Bootloader Upgrade
+### 出荷時の状態への消去とブートローダーのアップグレード
 
-On a **USB/serial** connection, nRF52 and RP2040 devices can be wiped as part of an update — that is the **Erase device during update** opt-in described earlier on this page. nRF52 devices additionally offer **Upgrade bootloader** where an upgraded bootloader is published for the board; RP2040 devices run no Adafruit bootloader, so they never see it. The upgrade installs the [Meshtastic nRF52 Bootloader](https://github.com/meshtastic/nRF52_Bootloader) release named on the card.
+**USB／シリアル**接続では、nRF52 と RP2040 のデバイスを更新の一部として消去できます。これが、このページで前に説明した「**更新時にデバイスを消去**」の選択肢です。 nRF52 のデバイスでは、ボード用にアップグレードされたブートローダーが公開されている場合、さらに「**ブートローダーをアップグレード**」が表示されます。RP2040 のデバイスは Adafruit のブートローダーを使わないため、表示されません。アップグレードでは、カードに示された [Meshtastic nRF52 Bootloader](https://github.com/meshtastic/nRF52_Bootloader) のリリースをインストールします。
 
-Both are Android-only. They depend on Android's update-drive checks, so the desktop app does not show them — use the [Web Flasher](https://flasher.meshtastic.org) there instead.
+どちらも Android のみです。 Android の更新ドライブのチェックに依存するため、デスクトップ版のアプリには表示されません。デスクトップでは代わりに [Web Flasher](https://flasher.meshtastic.org) を使ってください。
 
-Select a firmware version before either one: the app hides both until a release is chosen, because the firmware is reinstalled after the device is wiped or the new bootloader is written.
+どちらの前にも、ファームウェアのバージョンを選んでください。デバイスを消去したり新しいブートローダーを書き込んだりした後にファームウェアを再インストールするため、リリースを選ぶまで、アプリはどちらも表示しません。
 
-Both a USB erase and a bootloader upgrade write two files in turn, so you are asked to choose the device's update drive twice: once for the erase or bootloader image, then again for the firmware. Each pass shows its numbered steps. An erase starts as soon as you tap **Choose drive** and pick the drive; a bootloader upgrade first shows the installed and latest versions, and nothing is written until you tap **Install bootloader**. **Skip** reinstalls the firmware without it.
+USB での消去とブートローダーのアップグレードは、どちらも 2 つのファイルを順に書き込むため、デバイスの更新ドライブを 2 回選ぶよう求められます。1 回目は消去用またはブートローダーのイメージ、2 回目はファームウェアです。それぞれの回で、番号付きの手順が表示されます。消去は「**ドライブを選択**」をタップしてドライブを選ぶとすぐに始まります。ブートローダーのアップグレードでは、まずインストール済みと最新のバージョンが表示され、「**ブートローダーをインストール**」をタップするまで何も書き込まれません。「**スキップ**」では、ブートローダーをインストールせずにファームウェアを再インストールします。
 
-The app reads `INFO_UF2.TXT` from the drive you select to confirm it really is the device's update drive and to identify the board before writing anything.
+アプリは、選んだドライブから `INFO_UF2.TXT` を読み取り、本当にデバイスの更新ドライブであることを確かめてボードを識別してから、書き込みを行います。
 
-For a bootloader upgrade, the app also reads the installed bootloader version from `INFO_UF2.TXT` and shows it next to the latest release before writing anything. When the running firmware doesn't report its bootloader, the installed version appears only once the device has restarted into update mode. If the two match, the bootloader is left as it is: tap **Next** to reinstall the firmware. Otherwise choose **Install bootloader** to write it, or **Skip** to reinstall the firmware without changing it.
+ブートローダーのアップグレードでは、アプリは `INFO_UF2.TXT` からインストール済みのブートローダーのバージョンも読み取り、書き込む前に最新のリリースと並べて表示します。動作中のファームウェアがブートローダーを報告しない場合、インストール済みのバージョンは、デバイスが更新モードで再起動した後にのみ表示されます。 2 つが一致する場合、ブートローダーはそのままです。「**次へ**」をタップしてファームウェアを再インストールします。一致しない場合は、「**ブートローダーをインストール**」で書き込むか、「**スキップ**」で変更せずにファームウェアを再インストールします。
 
-![The installed and latest bootloader before anything is written](../../assets/screenshots/firmware_bootloader_review.png)
+![書き込み前の、インストール済みと最新のブートローダー](../../assets/screenshots/firmware_bootloader_review.png)
 
-On nRF52 the app must already know which Bluetooth stack your device uses before it starts, because it can't read the bootloader until the device has rebooted. If it can't confirm the stack, it refuses to erase and points you at the [Web Flasher](https://flasher.meshtastic.org) instead. In the Web Flasher, choosing the wrong Bluetooth stack can leave the node recoverable only with a hardware programmer.
+nRF52 では、デバイスが再起動するまでブートローダーを読めないため、アプリは開始する前に、デバイスがどの Bluetooth スタックを使っているかを知っている必要があります。スタックを確認できない場合、アプリは消去を拒否し、代わりに [Web Flasher](https://flasher.meshtastic.org) を案内します。 Web Flasher では、Bluetooth スタックの選択を間違えると、ノードをハードウェアのプログラマーでしか復旧できなくなることがあります。
 
-Once the drive is readable, how an nRF52 device is erased depends on its bootloader:
+ドライブが読み取れるようになった後、nRF52 のデバイスをどう消去するかは、ブートローダーによって異なります：
 
-- **Newer bootloaders erase themselves.** A bootloader that advertises factory-erase support in `INFO_UF2.TXT` (OTAFIX 2.4 and later) takes a single, board-agnostic erase file. The bootloader wipes your settings, channels, keys and the stored node list itself, leaves the installed firmware in place, and comes back as an update drive a second or two later for the firmware file. There is no Bluetooth-stack choice to get wrong on this path.
-- **Older bootloaders need a Bluetooth-stack-specific erase.** On these the app writes a small erase program matched to your device's Bluetooth stack, then starts it over the serial port. If the drive reports a different stack than expected, the app refuses rather than guessing.
+- **新しいブートローダーは自分で消去します。** `INFO_UF2.TXT` で出荷時の状態への消去に対応していると示すブートローダー（OTAFIX 2.4 以降）は、ボードに依存しない 1 つの消去用ファイルを受け付けます。ブートローダーが設定、チャンネル、鍵、保存されたノードリストを自分で消去し、インストール済みのファームウェアは残したまま、1〜2 秒後にファームウェアのファイル用の更新ドライブとして再び現れます。この方法では、Bluetooth スタックの選択を間違えることはありません。
+- **古いブートローダーでは、Bluetooth スタックに合わせた消去が必要です。** その場合、アプリはデバイスの Bluetooth スタックに合った小さな消去用プログラムを書き込み、シリアルポートから起動します。ドライブが報告したスタックが想定と異なる場合、アプリは推測せずに拒否します。
 
-The app picks the path from what the drive reports; you don't choose it.
+アプリはドライブが報告した内容から方法を選ぶため、自分で選ぶ必要はありません。
 
-### Bootloader version and upgrade over Bluetooth
+### ブートローダーのバージョンと Bluetooth でのアップグレード
 
-An nRF52 node on firmware that reports its bootloader version shows it while it runs. The device card on the firmware screen then shows a **Bootloader** row with the latest release beside it, on any connection. Every bootloader before 2.6.0 reports the same value, so those read **Bootloader: older than 2.6.0**. A node that reports no version shows no row. A node that reports the latest release isn't offered an upgrade.
+ブートローダーのバージョンを報告するファームウェアの nRF52 のノードでは、動作中に表示されます。その後、ファームウェアの画面のデバイスのカードに、どの接続でも「**ブートローダー**」の行が最新のリリースと並んで表示されます。 2.6.0 より前のブートローダーはすべて同じ値を報告するため、「**ブートローダー：2.6.0 より古い**」と表示されます。バージョンを報告しないノードでは、行は表示されません。最新のリリースを報告するノードには、アップグレードは表示されません。
 
-The screen offers **Upgrade bootloader** over Bluetooth when all of these hold:
+次の条件をすべて満たす場合、画面に Bluetooth での「**ブートローダーをアップグレード**」が表示されます：
 
-- the node is connected over Bluetooth
-- it reports a bootloader older than the latest release
-- a firmware version is selected
+- ノードが Bluetooth で接続されている
+- ノードが報告するブートローダーが最新のリリースより古い
+- ファームウェアのバージョンが選ばれている
 
-Unplug the USB cable before starting. With a cable attached, the new bootloader comes up as an update drive, not over Bluetooth, and the app cannot send the firmware.
+開始する前に USB ケーブルを抜いてください。ケーブルが接続されていると、新しいブートローダーは Bluetooth ではなく更新ドライブとして現れ、アプリはファームウェアを送れません。
 
-The app sends the new bootloader over Bluetooth, then reinstalls the selected firmware, because writing the bootloader erases it. The whole upgrade takes about 10 minutes. Afterward the **Bootloader** row shows the latest release.
+アプリは新しいブートローダーを Bluetooth で送り、続いて選んだファームウェアを再インストールします。ブートローダーを書き込むとファームウェアが消去されるためです。アップグレード全体には約 10 分かかります。完了すると、「**ブートローダー**」の行に最新のリリースが表示されます。
 
-Before writing, the app verifies the download and reads the board name from the bootloader. If the package fails verification, nothing is written. Over Bluetooth the upgrade works only on a bootloader that uses Legacy DFU. On any other the update stops with nothing written and the app tries to return the node to its firmware. If it stays in update mode, see [Update Stuck](#update-stuck). If the bootloader names a different board or none, nothing is written and the node restarts into its firmware.
+書き込む前に、アプリはダウンロードしたものを検証し、ブートローダーからボード名を読み取ります。パッケージの検証に失敗した場合は、何も書き込まれません。 Bluetooth でのアップグレードは、Legacy DFU を使うブートローダーでのみ動作します。それ以外では何も書き込まれずに更新が止まり、アプリはノードをファームウェアに戻そうとします。更新モードのままの場合は、[更新が止まった](#update-stuck)を参照してください。ブートローダーが別のボード名を示すか、何も示さない場合は、何も書き込まれず、ノードはファームウェアで再起動します。
 
-A node that doesn't come back over Bluetooth after the bootloader is written can be finished either way: install the firmware from its update drive over USB, or unplug it, reset it, and use **Resume firmware update** on the **Connect** tab.
+ブートローダーを書き込んだ後に Bluetooth で戻らないノードは、どちらの方法でも完了できます：USB で更新ドライブからファームウェアをインストールするか、ケーブルを抜いてリセットし、「**接続**」タブの「**ファームウェア更新を再開**」を使います。
 
-### What the nRF52 bootloader does
+### nRF52 ブートローダーの動作
 
-Version 2.6.0 and later of the Meshtastic nRF52 Bootloader does the following while the update drive is up.
+Meshtastic nRF52 Bootloader のバージョン 2.6.0 以降は、更新ドライブが表示されている間、次のように動作します。
 
-- **Backup.** `CURRENT.UF2` on the drive is a copy of the installed firmware. Copy it off to back up, or back onto the drive to reinstall.
-- **Screen.** On a node with a screen, the title reads BOOTLOADER, ERASE, WRONG FILE or NO FIRMWARE, and a progress bar shows the copy.
-- **Fault report.** After a fault the bootloader records it once, and the app shows **Bootloader reported a fault:** with the `id`, `pc` and `info` values the first time it reads the drive during a USB update.
-- **Wrong file.** A firmware file the board cannot take is refused as WRONG FILE.
-- **Interrupted copy.** If the cable is pulled mid-copy, the node has no firmware. Plug it in again and copy the firmware once more.
-- **Idle.** After 6 minutes with no update activity, a node with firmware boots it. A node with no firmware keeps waiting.
-- **Single-button boards.** The T1000-E and the MeshTracker X1 have no reset button. Hold the button for about 3 seconds while the node powers on to enter update mode. Eject the drive from the computer to leave without copying a file. The app's USB update needs no button.
+- **バックアップ。** ドライブ上の `CURRENT.UF2` は、インストール済みのファームウェアのコピーです。コピーして取り出せばバックアップになり、ドライブに戻せば再インストールできます。
+- **画面。** 画面のあるノードでは、タイトルに BOOTLOADER、ERASE、WRONG FILE、NO FIRMWARE のいずれかが表示され、進捗バーにコピーの進み具合が表示されます。
+- **障害の報告。** 障害が起きると、ブートローダーはそれを 1 回だけ記録し、アプリは USB での更新中に初めてドライブを読み取ったときに、`id`、`pc`、`info` の値とともに「**ブートローダーが障害を報告しました：**」と表示します。
+- **間違ったファイル。** ボードが受け付けられないファームウェアのファイルは、WRONG FILE として拒否されます。
+- **コピーの中断。** コピーの途中でケーブルを抜くと、ノードのファームウェアがなくなります。もう一度接続して、ファームウェアをコピーし直してください。
+- **待機。** 更新の操作がないまま 6 分たつと、ファームウェアのあるノードはそれを起動します。ファームウェアのないノードは待ち続けます。
+- **ボタンが 1 つのボード。** T1000-E と MeshTracker X1 にはリセットボタンがありません。ノードの電源を入れるときにボタンを約 3 秒押し続けると、更新モードに入ります。ファイルをコピーせずに終了するには、パソコンからドライブを取り出します。アプリの USB での更新には、ボタンの操作は不要です。
 
 ### その他の書き込み方法
 
@@ -154,34 +154,34 @@ Version 2.6.0 and later of the Meshtastic nRF52 Bootloader does the following wh
 
 ## バージョンチャンネル
 
-| チャンネル    | 説明                                                                                                                                                                                                |
-| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 安定版      | ほとんどのユーザーに推奨。テスト済みのリリース                                                                                                                                                                           |
-| アルファ版    | プレビューリリース。バグを含む場合があります                                                                                                                                                                            |
-| ローカルファイル | Flash a firmware file you select yourself, instead of a downloaded release. The button reads **Select Local File**, and the app asks you to confirm the file name before flashing |
+| チャンネル    | 説明                                                                                       |
+| -------- | ---------------------------------------------------------------------------------------- |
+| 安定版      | ほとんどのユーザーに推奨。テスト済みのリリース                                                                  |
+| アルファ版    | プレビューリリース。バグを含む場合があります                                                                   |
+| ローカルファイル | ダウンロードしたリリースではなく、自分で選んだファームウェアファイルを書き込みます。ボタンは「**ローカルファイルを選択**」となり、書き込む前にファイル名の確認が求められます |
 
 ## 更新前のチェックリスト
 
 更新する前に：
 
-- [ ] Battery above 50%, recommended. The app itself refuses to start an update only when the node reports 10% or less
-- [ ] A stable connection over the method you're updating with: Bluetooth, Wi-Fi, or USB
+- [ ] バッテリーは 50% 以上を推奨します。アプリ自体が更新の開始を拒否するのは、ノードが 10% 以下を報告している場合だけです
+- [ ] 更新に使う方法（Bluetooth、Wi-Fi、USB）での安定した接続
 - [ ] 現在の設定を控えておく（メジャーバージョンの変更時にリセットされることがあります）
 - [ ] 破壊的変更がないか、リリースノートを確認する
-- [ ] Update the Meshtastic app itself, before or alongside firmware updates, to ensure compatibility
+- [ ] 互換性を保つため、ファームウェアの更新の前か同時に、Meshtastic アプリ自体も更新してください
 
 ## 更新後
 
 ファームウェアの書き込み後、アプリは更新を検証し、デバイスが再びオンラインになるのを待ちます：
 
-![Restarting your radio while the app waits for it to reconnect](../../assets/screenshots/firmware_verifying.png)
+![アプリが再接続を待つ間、無線機を再起動している様子](../../assets/screenshots/firmware_verifying.png)
 
 更新が成功すると：
 
-- The node reboots automatically
-- The Bluetooth connection re-establishes
+- ノードが自動的に再起動します
+- Bluetooth 接続が再確立されます
 - 設定が保持されているか確認します
-- Confirm the new version on the radio card at the top of the Firmware Update screen — it's also shown on the node's detail page and the Connections screen
+- ファームウェア更新の画面の上部にある無線機のカードで、新しいバージョンを確認します。ノードの詳細ページと接続の画面にも表示されます
 
 ![ファームウェア更新の成功](../../assets/screenshots/firmware_success.png)
 
@@ -191,34 +191,34 @@ Version 2.6.0 and later of the Meshtastic nRF52 Bootloader does the following wh
 
 更新が固まったように見える場合：
 
-- Give it a minute. After writing the image the app waits up to **60 seconds** for the node to come back and report its new version, so a pause at the verify step is expected.
-- If it is still stuck after that, power-cycle the node.
-- Attempt the update again.
+- 1 分ほど待ってください。イメージを書き込んだ後、アプリはノードが戻って新しいバージョンを報告するまで最大 **60 秒**待つため、検証の段階で止まって見えるのは想定どおりです。
+- それでも止まったままの場合は、ノードの電源を入れ直してください。
+- もう一度更新を試します。
 
-The message **Verification timed out. Device did not reconnect in time.** means the image was written but the node did not come back within that window. **Try again** waits for the node again without writing anything, and **Done** leaves the screen. If the node still doesn't return, power-cycle it, then reopen the Firmware Update screen and check the version on the radio card before re-running the update.
+「**検証がタイムアウトしました。デバイスが時間内に再接続しませんでした。**」というメッセージは、イメージは書き込まれたものの、その時間内にノードが戻らなかったことを示します。「**もう一度試す**」は何も書き込まずにもう一度ノードを待ち、「**完了**」で画面を離れます。それでもノードが戻らない場合は、電源を入れ直してから、ファームウェア更新の画面を開き直し、更新をやり直す前に無線機のカードのバージョンを確認してください。
 
-### The update didn't finish
+### 更新が完了しなかった場合
 
-When an update stops, the screen reads **The update didn't finish** with what to do next. Where the only explanation is a technical error, it says the update stopped before it finished, and **Details** shows that error. **Try again** checks the node again; when a Bluetooth update left it waiting in update mode, the screen offers the recovery update instead.
+更新が止まると、画面に「**更新が完了しませんでした**」と、次に何をすればよいかが表示されます。技術的なエラーしか説明がない場合は、更新が完了する前に止まったと表示され、「**詳細**」でそのエラーを確認できます。「**もう一度試す**」はノードをもう一度確認します。Bluetooth の更新でノードが更新モードで待機したままになっている場合は、代わりに復旧のための更新が表示されます。
 
 ![ファームウェア更新のエラー](../../assets/screenshots/firmware_error.png)
 
-### Your radio didn't go into update mode
+### 無線機が更新モードに入らなかった場合
 
-An nRF52 radio on a bootloader older than 2.6.0 often restarts straight back into its firmware when a Bluetooth update asks it to wait in update mode. The screen says so when all of these hold: the radio took the Bluetooth update's restart request, no scan then found it in update mode, its bootloader is older than 2.6.0 or unreported, and the app has a newer bootloader for that board. Update the bootloader over USB, then try the Bluetooth update again: on Android, connect the radio to the app with a cable and tap **Upgrade bootloader** on **Firmware Updates**; from a computer, follow [Update the nRF52 bootloader](https://meshtastic.org/docs/getting-started/flashing-firmware/nrf52/update-nrf52-bootloader/), the guide **Learn more** opens. If the bootloader is already current, forget the radio in the phone's Bluetooth settings, pair it again and retry: a stale pairing can also keep it from going into update mode.
+2.6.0 より古いブートローダーの nRF52 の無線機は、Bluetooth の更新で更新モードでの待機を求められても、そのままファームウェアで再起動してしまうことがよくあります。次の条件をすべて満たすと、画面にその旨が表示されます：無線機が Bluetooth の更新の再起動要求を受け取った、その後のスキャンで更新モードの無線機が見つからなかった、ブートローダーが 2.6.0 より古いか報告されていない、アプリにそのボード用の新しいブートローダーがある。 USB でブートローダーを更新してから、もう一度 Bluetooth で更新してください。Android では、ケーブルで無線機をアプリに接続し、「**ファームウェア更新**」で「**ブートローダーをアップグレード**」をタップします。パソコンからは、「**詳細**」で開くガイド [nRF52 のブートローダーを更新する](https://meshtastic.org/docs/getting-started/flashing-firmware/nrf52/update-nrf52-bootloader/)に従ってください。ブートローダーがすでに最新の場合は、スマートフォンの Bluetooth の設定で無線機の登録を解除し、もう一度ペアリングしてから再試行してください。古いペアリング情報が原因で、更新モードに入らないこともあります。
 
-### Radio Won't Boot After Update
+### 更新後に無線機が起動しない
 
-A Bluetooth update that stops partway can leave the node waiting in bootloader mode. While the app is disconnected, the **Connect** tab then shows a **Finish updating** card naming the node. Tap **Resume firmware update** and keep the node nearby so the app can re-flash it, or dismiss the card if the update can't be finished from the phone.
+Bluetooth での更新が途中で止まると、ノードがブートローダーのモードで待機したままになることがあります。その場合、アプリが切断されている間は、「**接続**」タブにノード名を示す「**更新を完了**」のカードが表示されます。「**ファームウェア更新を再開**」をタップし、アプリが書き込み直せるようノードを近くに置いておくか、スマートフォンから更新を完了できない場合はカードを閉じます。
 
-If the app told you the Bluetooth update could not be finished, follow the instruction it gave: connect the node over USB and save the firmware onto its update drive. A serial DFU tool such as `adafruit-nrfutil` also works from a computer. A stock nRF bootloader cannot reliably complete an interrupted over-the-air update.
+Bluetooth の更新を完了できないとアプリに表示された場合は、その指示に従い、USB でノードに接続して、更新ドライブにファームウェアを保存してください。パソコンからは、`adafruit-nrfutil` などのシリアル DFU ツールも使えます。標準の nRF ブートローダーでは、中断された無線での更新を確実に完了できません。
 
-On the Meshtastic nRF52 Bootloader 2.6.0 and later, a dropped Bluetooth update can start over, and where the node waits depends on its power:
+Meshtastic nRF52 Bootloader 2.6.0 以降では、途切れた Bluetooth の更新をやり直せます。ノードがどこで待機するかは電源によって異なります：
 
-- On battery, it waits for the Bluetooth update, so **Resume firmware update** can reach it.
-- Plugged into a computer, it shows NO FIRMWARE and comes up as its update drive, not over Bluetooth. Copy your board's firmware `.uf2` onto the drive, or use the [Web Flasher](https://flasher.meshtastic.org). Unplug it to resume over Bluetooth. The app's USB update cannot start here.
+- バッテリーで動作している場合は Bluetooth の更新を待つため、「**ファームウェア更新を再開**」で接続できます。
+- パソコンに接続している場合は NO FIRMWARE と表示され、Bluetooth ではなく更新ドライブとして現れます。ボードのファームウェアの `.uf2` をドライブにコピーするか、[Web Flasher](https://flasher.meshtastic.org) を使ってください。ケーブルを抜くと、Bluetooth での更新を再開できます。この状態からは、アプリの USB での更新は開始できません。
 
-Otherwise, if your node fails to boot:
+それ以外で、ノードが起動しない場合：
 
 1. USB でコンピューターに接続してみる
 2. リカバリー／DFU モードで Web Flasher を使用する
@@ -227,15 +227,15 @@ Otherwise, if your node fails to boot:
 
 ### 互換性の警告
 
-On connecting, the app compares the node's firmware against two thresholds and reacts differently to each:
+接続すると、アプリはノードのファームウェアを 2 つのしきい値と比べ、それぞれで異なる対応をします：
 
-| ファームウェアバージョン                                                                                                    | What you see                                  | What happens                                                                                                                                                                                                                                                                                         |
-| --------------------------------------------------------------------------------------------------------------- | --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Below **2.3.15**                                                                | **Firmware update required.** | The app disconnects from the node. It does not operate against firmware this old.                                                                                                                                                                                    |
-| **2.3.15** up to, but not including, **2.5.14** | **Firmware update required**                  | The node stays connected, but the dialog blocks the rest of the app until the firmware is updated. It names the installed, minimum, and latest stable versions. **Update firmware** opens the Firmware Update screen; **Disconnect** drops the node. |
-| **2.5.14** or newer                                                             | Nothing                                       | —                                                                                                                                                                                                                                                                                                    |
+| ファームウェアバージョン                                                                                | 表示される内容              | 起こること                                                                                                                                     |
+| ------------------------------------------------------------------------------------------- | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| **2.3.15** 未満                                               | **ファームウェアの更新が必要です。** | アプリはノードから切断します。これほど古いファームウェアでは動作しません。                                                                                                     |
+| **2.3.15** 以上、**2.5.14** 未満 | **ファームウェアの更新が必要です**  | ノードは接続されたままですが、ファームウェアを更新するまで、ダイアログがアプリの他の部分を使えなくします。インストール済み、最小、最新の安定版のバージョンが表示されます。「**ファームウェアを更新**」でファームウェア更新の画面が開き、「**切断**」でノードを切断します。 |
+| **2.5.14** 以降                                               | なし                   | —                                                                                                                                         |
 
-A version string the app cannot parse is ignored rather than treated as too old, so a transient read never disconnects a working node.
+アプリが解析できないバージョンの文字列は、古すぎるとは扱われずに無視されるため、一時的な読み取りの不具合で、正常なノードが切断されることはありません。
 
 ## 関連トピック
 
