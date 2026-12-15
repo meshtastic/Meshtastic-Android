@@ -24,10 +24,10 @@ package org.meshtastic.core.ui.util
 import kotlinx.coroutines.await
 import kotlinx.coroutines.test.runTest
 import qrcode.QRCode
+import kotlin.js.Promise
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
-import kotlin.js.Promise
 
 class QrDecoderTest {
 
