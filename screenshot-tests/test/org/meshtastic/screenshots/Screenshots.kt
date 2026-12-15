@@ -53,6 +53,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.runSkikoComposeUiTest
 import androidx.compose.ui.tooling.preview.PreviewWrapperProvider
@@ -84,13 +85,15 @@ private const val TAG = "screenshot"
 
 /**
  * Renders [content] once per [variant] on the desktop test host and checks each against its golden, named
- * `<id>_<variant>.png`. A variant with no height wraps its content, as an auto-sized preview does.
+ * `<id>_<variant>.png`. A variant with no height wraps its content, as an auto-sized preview does. Content that
+ * finishes off the test clock (the markdown renderer parses on a background dispatcher) names a [readyText] to wait for.
  */
 @OptIn(ExperimentalTestApi::class, InternalComposeUiApi::class)
 fun capture(
     id: String,
     variants: List<Variant>,
     wrapper: PreviewWrapperProvider? = null,
+    readyText: String? = null,
     content: @Composable () -> Unit,
 ) {
     for (variant in variants) {
@@ -118,6 +121,14 @@ fun capture(
                 }
             }
             waitForIdle()
+            if (readyText != null) {
+                waitUntil(timeoutMillis = READY_TIMEOUT_MS) {
+                    mainClock.advanceTimeByFrame()
+                    onAllNodesWithText(readyText, substring = true, useUnmergedTree = true)
+                        .fetchSemanticsNodes()
+                        .isNotEmpty()
+                }
+            }
             mainClock.advanceTimeBy(SETTLE_MS)
             // A dialog draws in a root of its own, so the content box is empty and the capture is the largest root.
             val box = onAllNodesWithTag(TAG, useUnmergedTree = true).fetchSemanticsNodes().singleOrNull()?.size
@@ -140,3 +151,4 @@ fun capture(
 }
 
 private const val SETTLE_MS = 500L
+private const val READY_TIMEOUT_MS = 10_000L

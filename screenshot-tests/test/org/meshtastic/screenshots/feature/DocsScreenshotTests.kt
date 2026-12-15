@@ -57,7 +57,9 @@ class DocsScreenshotTests {
 
     @Test
     fun screenshotDocsPageContent() =
-        capture("DocsScreenshotTests/ScreenshotDocsPageContent", LightDark) { DocsPageContentPreview() }
+        capture("DocsScreenshotTests/ScreenshotDocsPageContent", LightDark, readyText = "First Launch") {
+            DocsPageContentPreview()
+        }
 
     @Test
     fun screenshotDocsPageNotFound() =
