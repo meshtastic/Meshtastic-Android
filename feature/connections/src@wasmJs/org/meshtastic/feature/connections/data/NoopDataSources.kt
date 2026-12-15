@@ -52,7 +52,7 @@ class WebRecentAddressesSource : RecentAddressesSource {
     private fun save(list: List<RecentAddress>) {
         val kept = list.take(MAX_RECENT)
         state.value = kept
-        runCatching { localStorage.setItem(KEY, Json.encodeToString(serializer, kept)) }
+        val _ = runCatching { localStorage.setItem(KEY, Json.encodeToString(serializer, kept)) }
     }
 
     private fun load(): List<RecentAddress> = runCatching {

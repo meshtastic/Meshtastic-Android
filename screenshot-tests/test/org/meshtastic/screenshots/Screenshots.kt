@@ -55,7 +55,7 @@ import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
-import androidx.compose.ui.test.runSkikoComposeUiTest
+import androidx.compose.ui.test.v2.runSkikoComposeUiTest
 import androidx.compose.ui.tooling.preview.PreviewWrapperProvider
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
@@ -85,6 +85,11 @@ private const val PHONE_WIDTH_PX = 1080
 private const val PHONE_HEIGHT_PX = 2400
 private const val TAG = "screenshot"
 
+// Compose 1.13 marks LocalSystemTheme deprecated with no replacement; it is the only way to pin isSystemInDarkTheme().
+@OptIn(InternalComposeUiApi::class)
+@Suppress("DEPRECATION")
+private fun systemTheme(dark: Boolean) = LocalSystemTheme provides if (dark) SystemTheme.Dark else SystemTheme.Light
+
 /**
  * Renders [content] once per [variant] on the desktop test host and checks each against its golden, named
  * `<id>_<variant>.png`. A variant with no height wraps its content, as an auto-sized preview does. Content that
@@ -108,7 +113,7 @@ fun capture(
             setContent {
                 val density = Density(DENSITY, variant.fontScale)
                 CompositionLocalProvider(
-                    LocalSystemTheme provides if (variant.dark) SystemTheme.Dark else SystemTheme.Light,
+                    systemTheme(variant.dark),
                     LocalDensity provides density,
                     LocalEventTheme provides Hermetic.eventTheme,
                     LocalMonospaceFontFamily provides Hermetic.robotoMono,

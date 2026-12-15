@@ -95,8 +95,8 @@ class WebSerialTransport(private val portId: String, private val registry: WebSe
         reader = null
         writer = null
         withTimeoutOrNull(CLOSE_TIMEOUT) { runCatching { input?.cancelSuspend() } }
-        runCatching { input?.releaseLock() }
-        runCatching { output?.releaseLock() }
+        val _ = runCatching { input?.releaseLock() }
+        val _ = runCatching { output?.releaseLock() }
         withTimeoutOrNull(CLOSE_TIMEOUT) { runCatching { opened?.closeSuspend() } }
         linkState.value = TransportState.Disconnected
     }

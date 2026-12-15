@@ -70,14 +70,15 @@ internal fun notificationPermission(): String = Notification.permission.asString
 
 /** Shows the browser's notification prompt; only reaches the user from inside a click. */
 internal fun requestNotificationPermission(onResult: (String) -> Unit) {
-    Notification.requestPermission()
-        .then(
-            {
-                onResult(it.asString())
-                null
-            },
-            { null },
-        )
+    val _ =
+        Notification.requestPermission()
+            .then(
+                {
+                    onResult(it.asString())
+                    null
+                },
+                { null },
+            )
 }
 
 /** The Notifications API's permission enum is a JS string. */

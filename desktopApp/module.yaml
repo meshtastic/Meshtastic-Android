@@ -109,3 +109,7 @@ test-settings:
       # DesktopAppGraphTest empties the directory before it builds the graph.
       extraEnvironment:
         MESHTASTIC_DATA_DIR: ../build/test-data/desktopApp
+      # JNA and the bundled SQLite driver load native libraries; the datastore protobuf reads sun.misc.Unsafe.
+      freeJvmArgs:
+        - --enable-native-access=ALL-UNNAMED
+        - --sun-misc-unsafe-memory-access=allow

@@ -25,7 +25,7 @@ dependencies:
   - $libs.ktor.client.core
 
 dependencies@android:
-  - $libs.guava.android
+  - $libs.guava
   - $libs.androidx.camera.camera2
   - $libs.androidx.camera.compose
   - $libs.androidx.camera.core

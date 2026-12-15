@@ -66,5 +66,5 @@ object CoreDatastoreWasmJsBindings {
 
 /** Drops a copy that an earlier version wrote; storage that is off, as in some private windows, has nothing to drop. */
 private fun removeStoredCopy(key: String) {
-    runCatching { localStorage.removeItem(key) }
+    val _ = runCatching { localStorage.removeItem(key) }
 }

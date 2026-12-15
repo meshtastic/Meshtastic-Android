@@ -228,7 +228,7 @@ sceneview = { module = "io.github.sceneview:sceneview", version.ref = "sceneview
 sceneview-compose = { module = "io.github.sceneview:sceneview-compose", version.ref = "sceneview" }
 arsceneview = { module = "io.github.sceneview:arsceneview", version.ref = "sceneview" }
 kotlin-test-junit = { module = "org.jetbrains.kotlin:kotlin-test-junit", version.ref = "kotlin" }
-guava-android = { module = "com.google.guava:guava", version = "33.2.1-android" }
+guava = { module = "com.google.guava:guava", version = "33.2.1-jre" }
 android-maps-utils = { module = "com.google.maps.android:android-maps-utils", version.ref = "android-maps-utils" }
 maplibre-compose = { module = "org.maplibre.compose:maplibre-compose", version.ref = "maplibre-compose" }
 maplibre-compose-material3 = { module = "org.maplibre.compose:maplibre-compose-material3", version.ref = "maplibre-compose" }

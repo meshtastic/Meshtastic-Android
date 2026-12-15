@@ -42,7 +42,7 @@ class WebBootloaderWarningSource : BootloaderWarningSource {
     override suspend fun dismiss(address: String) {
         if (address in dismissed) return
         dismissed = dismissed + address
-        runCatching { localStorage.setItem(KEY, Json.encodeToString(serializer, dismissed.toList())) }
+        val _ = runCatching { localStorage.setItem(KEY, Json.encodeToString(serializer, dismissed.toList())) }
     }
 
     private fun load(): Set<String> = runCatching {
