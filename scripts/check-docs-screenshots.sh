@@ -13,7 +13,7 @@ P="${P:+${P%/}/}"
 ALIASES="${P}screenshot-tests/docs-screenshot-aliases.properties"
 DOCS="${P}docs/assets/screenshots"
 GOLDENS="${P}screenshot-tests/goldens"
-FIX="SCREENSHOTS_RECORD=1 SCREENSHOTS_EXPORT_DOCS=1 ./kotlin test -m screenshot-tests"
+FIX="SCREENSHOTS_EXPORT_DOCS=1 ./kotlin test -m screenshot-tests --include-classes='*ExportDocsScreenshotsTest'"
 
 [ -f "$ALIASES" ] || { echo "::error::$ALIASES not found"; exit 2; }
 
