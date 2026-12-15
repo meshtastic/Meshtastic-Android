@@ -224,6 +224,15 @@ jobs:
             "$tools/apksigner" verify --print-certs "$apk" | grep -qi 'SHA-256 digest: 8840f9d2a4d7c98feee90a0342273e13bb3970551acc6e74a850d841f711df3d' \
               || { echo "::error::$apk is not signed with config/debug.keystore"; exit 1; }
           done
+          # The fdroid map loads lib<MAPLIBRE_JNI_LIBRARY>.so; a renamed library would show "Map unavailable" everywhere.
+          jni=$(sed -nE 's/.*MAPLIBRE_JNI_LIBRARY = "([^"]+)".*/\1/p' feature/map-maplibre/src@android/org/meshtastic/feature/map/maplibre/MapLibreRuntime.android.kt)
+          [ -n "$jni" ] || { echo "::error::no MAPLIBRE_JNI_LIBRARY in MapLibreRuntime.android.kt"; exit 1; }
+          entries=$(unzip -Z1 apks/androidApp-fdroid-debug.apk)
+          abis=$(sed -nE 's|^lib/([^/]+)/.*|\1|p' <<<"$entries" | sort -u)
+          [ -n "$abis" ] || { echo "::error::the fdroid APK carries no native libraries"; exit 1; }
+          for abi in $abis; do
+            grep -qxF "lib/$abi/lib$jni.so" <<<"$entries" || { echo "::error::the fdroid APK has no lib/$abi/lib$jni.so"; exit 1; }
+          done
 
       - name: Upload debug artifact
         if: ${{ inputs.upload_artifacts }}
