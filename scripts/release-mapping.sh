@@ -25,7 +25,7 @@ build_id=$(tr -d '[:space:]' < "$build_id_file")
 [[ $build_id =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]] || fail "datadog.buildId is not a UUID: '$build_id'"
 
 tools="$ANDROID_HOME/build-tools/$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -exec basename {} \; | sort -V | tail -1)"
-shipped=$("$tools/aapt2" dump resources "$apk" | grep -A1 'string/com.google.firebase.crashlytics.mapping_file_id$' | sed -nE 's/.*"([0-9a-f]{32})".*/\1/p')
+shipped=$("$tools/aapt2" dump resources "$apk" | grep -A1 'string/com.google.firebase.crashlytics.mapping_file_id$' | sed -nE 's/.*"([0-9a-f]{32})".*/\1/p' || true)
 [ "$shipped" = "$id" ] || fail "the APK's mapping_file_id is '$shipped', not the stamped $id"
 # resources.pb is protobuf, so the AAB is checked for the id's bytes rather than parsed.
 LC_ALL=C grep -aqF "$id" < <(unzip -p "$aab" base/resources.pb) || fail "the AAB does not carry mapping_file_id $id"

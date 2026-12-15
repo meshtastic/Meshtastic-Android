@@ -1,0 +1,9 @@
+{
+  "name": "meshtastic-mapping-tools",
+  "private": true,
+  "description": "The CLIs release.yml uploads the Google release's R8 mapping with.",
+  "dependencies": {
+    "@datadog/datadog-ci": "5.30.0",
+    "firebase-tools": "15.40.0"
+  }
+}
