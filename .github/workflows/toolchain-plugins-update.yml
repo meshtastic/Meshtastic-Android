@@ -1,0 +1,29 @@
+name: Update toolchain-plugins
+
+# Nightly: when meshtastic/kmp-toolchain has a newer release tag, re-vendors plugins/detekt and plugins/lint at that
+# tag and opens a pull request. Renovate cannot do it: the sync script rewrites the plugin sources and the lock
+# together. The steps live in meshtastic/kmp-toolchain's reusable workflow, which moves only a lock that pins a release
+# tag; a lock on a commit stays put until it is re-vendored at a tag by hand.
+#
+# A person merges the pull request after reading the release's changes.
+on:
+  schedule:
+    - cron: '53 7 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: toolchain-plugins-update
+  cancel-in-progress: false
+
+jobs:
+  update:
+    permissions:
+      contents: write
+      pull-requests: write
+    uses: meshtastic/kmp-toolchain/.github/workflows/toolchain-plugins-update.yml@8f5e9eae3e48eb737544e2e35bdd674d8ebb84b0
+    secrets:
+      # The PAT the other scheduled PRs use, so the pull request starts its checks.
+      TOKEN: ${{ secrets.CROWDIN_GITHUB_TOKEN }}

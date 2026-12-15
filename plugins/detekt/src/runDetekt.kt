@@ -68,9 +68,9 @@ private fun sourceDirs(moduleDir: Path, includeTests: Boolean, sourceSets: List<
         .sorted()
 }
 
-// `layout: maven-like` (JVM only) keeps both source sets under src/, as src/main and src/test.
+// `layout: maven-like` keeps every source set under src/: src/main, and tests as src/test or src/testFixtures.
 private fun mavenLikeSourceSets(src: Path, includeTests: Boolean): List<Path> = src.listDirectoryEntries()
-    .filter { it.isDirectory() && (includeTests || it.name != "test") }
+    .filter { it.isDirectory() && (includeTests || !it.name.startsWith("test")) }
 
 private fun runDetekt(
     settings: Settings,

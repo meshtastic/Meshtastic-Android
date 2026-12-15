@@ -66,6 +66,10 @@ jobs:
           save: ${{ env.KOTLIN_CACHE_SAVE }}
           key-suffix: lint
 
+      # plugins/detekt and plugins/lint are vendored from meshtastic/kmp-toolchain: change a plugin there, then re-sync.
+      - name: Vendored plugins match the lock and upstream
+        run: scripts/sync-toolchain-plugins.sh --verify
+
       # Two steps so each one's time shows: Android lint prints nothing for several minutes.
       - name: Detekt
         run: ./kotlin check detekt
