@@ -89,8 +89,3 @@ files:
     languages_mapping: *resource_locales
     excluded_target_languages: &resource_excluded
       - fr-CA
-  - source: /docs/en/index.md
-    translation: /docs/%two_letters_code%/%original_file_name%
-    type: md
-    languages_mapping: *resource_locales
-    excluded_target_languages: *resource_excluded

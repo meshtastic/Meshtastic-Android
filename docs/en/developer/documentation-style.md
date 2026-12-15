@@ -2,7 +2,7 @@
 title: Documentation Style
 parent: Developer Guide
 nav_order: 11
-last_updated: 2026-10-21
+last_updated: 2026-12-15
 description: How this repository's docs work, and the one prose rule the Meshtastic design standards leave to us.
 aliases:
   - style
@@ -17,7 +17,7 @@ Section 11 of the [Meshtastic Client Design Standards](https://github.com/meshta
 
 This page carries what Section 11 doesn't: how documentation works in this repository, two forms that differ here, and the one prose rule the standards leave open. Where the two ever disagree on something not listed here, Section 11 wins and this page is wrong.
 
-Pages under `docs/en/` ship to three places — the in-app docs browser, the GitHub Pages site, and meshtastic.org — so one page has to read well in all of them, and its English source is the translation base for 40+ locales on Crowdin. Section 11.1 describes the sync: user and developer pages land in `docs/software/android/` on the documentation site weekly, taken from the latest release. A CI guard there fails pull requests that touch those paths, and the next sync reverts any edit that gets through.
+Pages under `docs/en/` ship to two places, the in-app docs browser and meshtastic.org, so one page has to read well in both, and its English source is the translation base for 40+ locales on Crowdin. Section 11.1 describes the sync: user and developer pages land in `docs/software/android/` on the documentation site weekly, taken from the latest release. A CI guard there fails pull requests that touch those paths, and the next sync reverts any edit that gets through.
 
 Rules keep the IDs they had so review feedback and audit findings can still cite them. Rules that Section 11 now covers are retired, and their IDs aren't reused.
 
