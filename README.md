@@ -92,6 +92,7 @@ Both sites are published to GitHub Pages. The site root carries the docs of the 
 
 ```shell
 scripts/docs/publish-site.sh main
+BUNDLE_GEMFILE=docs/Gemfile bundle install
 BUNDLE_GEMFILE=docs/Gemfile bundle exec jekyll build --source build/_site/main --destination build/jekyll_site
 ```
 
@@ -168,7 +169,7 @@ The app includes a built-in local TAK server, turned on with **Enable Local TAK 
 > [!WARNING]
 > Debug and release builds install side by side to ease development, but don't run both at once — force-quit the one you are not using.
 
-Follow the [developer guide](docs/en/developer.md) to set up your environment. The build is the Kotlin Toolchain: `./kotlin build -m android-foss` builds the F-Droid app, `./kotlin build -m android-google` the Play app and `./kotlin run -m desktopApp` the desktop app; `./kotlin test` runs the tests and `./kotlin check detekt lint` the lint gate (`CONTRIBUTING.md`).
+Follow the [developer guide](docs/en/developer.md) to set up your environment. Android builds need an Android SDK with `ANDROID_HOME` set; the `./kotlin` wrapper provisions its own JDK. The build is the Kotlin Toolchain: `./kotlin build -m android-foss` builds the F-Droid app, `./kotlin build -m android-google` the Play app and `./kotlin run -m desktopApp` the desktop app; `./kotlin test` runs the tests and `./kotlin check detekt lint` the lint gate (`CONTRIBUTING.md`).
 
 Note: when building the `android-google` app locally (`./kotlin build -m android-google`) you will need a [Google Maps Android SDK API key](https://developers.google.com/maps/documentation/android-sdk/get-api-key) to use Google Maps. Replace `DEFAULT_API_KEY` in `apps/android-google/src/AndroidManifest.xml` with your key, and don't commit it. Without it the build still succeeds, but map tiles will not load.
 

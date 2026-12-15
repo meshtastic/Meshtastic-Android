@@ -27,7 +27,7 @@ Each flavor is its own `android/app` module, with its own code, res, tests and m
 | `apps/android-google` (`google`) | Google Maps, with offline vector regions (`src/.../map/offline/pmtiles/`) and terrain (`.../offline/terrain/`) | Play services location, Firebase Analytics and Crashlytics, Datadog, Firebase AI and ML Kit, AndroidX App Functions, ARCore for the device model viewer, Jetpack XR (`:feature:xr`) for the spatial shell, the ML Kit QR decoder (`:core:barcode-mlkit`) |
 | `apps/android-foss` (`fdroid`) | MapLibre, from `:feature:map-maplibre` | `:feature:map-maplibre` and the ZXing QR decoder (`:core:barcode-zxing`) |
 
-The committed application ID is `com.geeksville.mesh.<flavor>.debug`, so a local build installs beside a release build; `scripts/stamp-build.sh` sets the version and, for a release, the `com.geeksville.mesh` ID in CI. Builds are unsigned, and `scripts/sign-release.sh` signs a release after the build. Each app packages `armeabi-v7a` and `arm64-v8a` (`abiFilters`) in one APK; there are no per-ABI splits.
+The committed application ID is `com.geeksville.mesh.<flavor>.debug`, so a local build installs beside a release build; `scripts/stamp-build.sh` sets the version and, for a release, the `com.geeksville.mesh` ID in CI. Release builds are unsigned, and `scripts/sign-release.sh` signs a release after the build. Each app packages `armeabi-v7a` and `arm64-v8a` (`abiFilters`) in one APK; there are no per-ABI splits.
 
 ```shell
 ./kotlin build -m android-foss            # the F-Droid app

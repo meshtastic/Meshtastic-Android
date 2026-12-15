@@ -32,7 +32,7 @@ dependencies:
 - **`src`**: Contains the majority of domain models and logic.
 - **`src@jvmAndroid`**: `actual` implementations shared by Android and Desktop (date-time, POSIX time zones, random).
 - **`src@android`**: `UriBridge.kt`, which adapts `android.net.Uri` to the shared URL dispatch.
-- **`src@wasmJs`**: the date-time and random `actual`s for the browser; **`src@ios`**: no-op stubs.
+- **`src@wasmJs`**: the date-time and random `actual`s for the browser; **`src@ios`**: stubs, and `platformRandomBytes` throws, so `Channel.getRandomKey()` fails on iOS.
 - **`test`** / **`test@jvm`** / **`test@nonWeb`**: Unit tests, run by `./kotlin test -m model -p jvm -p android`.
 
 

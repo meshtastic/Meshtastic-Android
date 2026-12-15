@@ -27,10 +27,12 @@ fails when a copy and its golden differ.
 
 ## Updating Screenshots
 
-After changing a UI component, re-record the goldens and export the doc copies:
+After changing a UI component, re-record the goldens, then export the doc copies in a second run
+(one run does not order the export after the recording):
 
 ```shell
-SCREENSHOTS_RECORD=1 SCREENSHOTS_EXPORT_DOCS=1 ./kotlin test -m screenshot-tests   # on Linux
+SCREENSHOTS_RECORD=1 ./kotlin test -m screenshot-tests   # on Linux
+SCREENSHOTS_EXPORT_DOCS=1 ./kotlin test -m screenshot-tests --include-classes='*ExportDocsScreenshotsTest'
 ```
 
 The goldens render with bundled fonts and a pinned clock, and are compared on Linux only; CJK and emoji text falls back to the system's `fonts-noto-cjk` and `fonts-noto-color-emoji`, so a recording host needs both. The export copies **only** the light-mode goldens that have a semantic
@@ -46,7 +48,7 @@ Commit the refreshed PNGs together with the golden changes.
    timestamps, give it a `timeTextOverride`-style parameter so renders stay deterministic.
 2. Map the semantic name in `screenshot-tests/docs-screenshot-aliases.properties`:
    `{page-id}_{description}.png={TestClass}/{TestName}_Light.png`
-3. Run the record command above, then reference the image from the doc page and rerun
+3. Run the record and export commands above, then reference the image from the doc page and rerun
    `scripts/spike-sync-docs-resources.sh` so the in-app bundle links the new file.
 
 ## Naming Convention

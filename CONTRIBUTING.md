@@ -154,9 +154,11 @@ conditions, and renaming, moving files, or regenerating headers does not remove 
   trademark of Meshtastic LLC", say that your product is not affiliated with or endorsed by
   the Meshtastic project, and, as the policy asks, send the URL to trademark@meshtastic.org
   within seven days of first use.
-- **Use your own identity.** Change the application ID (`applicationId` in each
-  `apps/android-*/module.yaml`, under `settings.android` and the `android-build-config` plugin,
-  and `release_id` in `scripts/stamp-build.sh`), sign with your own key, and use your own
+- **Use your own identity.** Change the application ID: the debug ID `applicationId` in each
+  `apps/android-*/module.yaml`, under `settings.android` and the `android-build-config` plugin
+  (it must end in `.debug`), the release ID in `release_id` in `scripts/stamp-build.sh`,
+  `APPLICATION_ID` in `config.properties` (the Play promote and rollout workflows read it), and
+  the `com.geeksville.mesh` package checks in `.github/workflows/release.yml`. Sign with your own key, and use your own
   Firebase and Datadog projects; the tracked `apps/android-google/google-services.json` is
   a placeholder.
 
