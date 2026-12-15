@@ -104,6 +104,7 @@ internal fun stampBeaconConfigForSave(
     stored: MeshBeaconConfig,
     radioLora: Config.LoRaConfig,
     channelList: List<ChannelSettings>,
+    jpAribGrid: Boolean = false,
 ): MeshBeaconConfig = if (radioLora.use_preset) {
     val offerChannel =
         (form.broadcast_offer_channel ?: channelList.getOrNull(0))?.let {
@@ -121,7 +122,7 @@ internal fun stampBeaconConfigForSave(
             wb.broadcast_offer_preset = radioLora.modem_preset
             wb.broadcast_offer_channel = offerChannel
             wb.broadcast_offer_frequency_slot =
-                beaconOfferFrequencySlot(offerChannel, channelList.getOrNull(0), radioLora)
+                beaconOfferFrequencySlot(offerChannel, channelList.getOrNull(0), radioLora, jpAribGrid)
             wb.broadcast_targets =
                 form.broadcast_targets.map { target ->
                     target
@@ -133,6 +134,7 @@ internal fun stampBeaconConfigForSave(
                                     target.frequency_slot,
                                     radioLora.region,
                                     target.preset ?: radioLora.modem_preset,
+                                    jpAribGrid,
                                 )
                         }
                         .build()

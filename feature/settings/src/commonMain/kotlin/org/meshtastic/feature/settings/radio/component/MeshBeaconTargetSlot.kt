@@ -16,11 +16,11 @@
  */
 package org.meshtastic.feature.settings.radio.component
 
+import org.meshtastic.core.model.frequencyPlan
 import org.meshtastic.proto.Config
 import org.meshtastic.proto.Config.LoRaConfig.ModemPreset
 import org.meshtastic.proto.Config.LoRaConfig.RegionCode
 import org.meshtastic.proto.ModuleConfig.MeshBeaconConfig
-import org.meshtastic.sdk.LoRaFrequency
 
 private val EU_TRIO = setOf(RegionCode.EU_868, RegionCode.EU_866, RegionCode.EU_N_868)
 private val EU_868_PRESETS =
@@ -51,22 +51,29 @@ internal fun beaconTargetRegion(region: RegionCode, preset: ModemPreset): Region
  * [beaconTargetRegion], so two presets in one region (or across the EU trio) can differ; 0 for a region the app does
  * not know.
  */
-internal fun beaconTargetSlotCount(region: RegionCode, preset: ModemPreset): Int = Config.LoRaConfig.Builder()
-    .also { wb ->
-        wb.region = beaconTargetRegion(region, preset)
-        wb.use_preset = true
-        wb.modem_preset = preset
-    }
-    .build()
-    .let { LoRaFrequency.plan(it, "").numChannels }
+internal fun beaconTargetSlotCount(region: RegionCode, preset: ModemPreset, jpAribGrid: Boolean = false): Int =
+    Config.LoRaConfig.Builder()
+        .also { wb ->
+            wb.region = beaconTargetRegion(region, preset)
+            wb.use_preset = true
+            wb.modem_preset = preset
+        }
+        .build()
+        .frequencyPlan(jpAribGrid = jpAribGrid)
+        .numChannels
 
 /**
  * Keeps [slot] when it is addressable on [preset] in [region], clearing it to `null` when out of range so firmware does
  * not skip the target on TX. Leaves [slot] untouched when the region's slot count is unknown (0).
  */
-internal fun sanitizeBeaconTargetSlot(slot: Int?, region: RegionCode, preset: ModemPreset): Int? {
+internal fun sanitizeBeaconTargetSlot(
+    slot: Int?,
+    region: RegionCode,
+    preset: ModemPreset,
+    jpAribGrid: Boolean = false,
+): Int? {
     if (slot == null) return null
-    val slotCount = beaconTargetSlotCount(region, preset)
+    val slotCount = beaconTargetSlotCount(region, preset, jpAribGrid)
     return if (slotCount > 0 && slot !in 1..slotCount) null else slot
 }
 
@@ -79,11 +86,13 @@ internal fun selectBeaconTargetPreset(
     preset: ModemPreset?,
     currentPreset: ModemPreset,
     region: RegionCode,
+    jpAribGrid: Boolean = false,
 ): MeshBeaconConfig.BroadcastTarget = target
     .newBuilder()
     .also { wb ->
         wb.preset = preset
-        wb.frequency_slot = sanitizeBeaconTargetSlot(target.frequency_slot, region, preset ?: currentPreset)
+        wb.frequency_slot =
+            sanitizeBeaconTargetSlot(target.frequency_slot, region, preset ?: currentPreset, jpAribGrid)
     }
     .build()
 

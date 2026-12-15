@@ -697,6 +697,90 @@ class MeshBeaconConfigPolicyTest {
         assertEquals(48, stamped.broadcast_offer_frequency_slot)
     }
 
+    @Test
+    fun stampBeaconConfigForSave_jpGridFlagControlsAdvertisedSlot() {
+        val jpLongFastPinned6 =
+            Config.LoRaConfig.Builder()
+                .also { wb ->
+                    wb.region = RegionCode.JP
+                    wb.modem_preset = ModemPreset.LONG_FAST
+                    wb.use_preset = true
+                    wb.channel_num = 6
+                }
+                .build()
+        val defaultPrimary = ChannelSettings.Builder().also { wb -> wb.name = "LongFast" }.build()
+
+        // Legacy JP derives slot 12 for LongFast so slot 6 must be advertised; ARIB derives slot 6 so it is omitted.
+        val legacyStamped =
+            stampBeaconConfigForSave(
+                MeshBeaconConfig.Builder().build(),
+                MeshBeaconConfig.Builder().build(),
+                jpLongFastPinned6,
+                channelList = listOf(defaultPrimary),
+                jpAribGrid = false,
+            )
+        val aribStamped =
+            stampBeaconConfigForSave(
+                MeshBeaconConfig.Builder().build(),
+                MeshBeaconConfig.Builder().build(),
+                jpLongFastPinned6,
+                channelList = listOf(defaultPrimary),
+                jpAribGrid = true,
+            )
+
+        assertEquals(6, legacyStamped.broadcast_offer_frequency_slot)
+        assertNull(aribStamped.broadcast_offer_frequency_slot)
+    }
+
+    @Test
+    fun jpBeaconTargetSlots_followAribGridGate() {
+        assertEquals(12, beaconTargetSlotCount(RegionCode.JP, ModemPreset.LONG_FAST, jpAribGrid = false))
+        assertEquals(7, beaconTargetSlotCount(RegionCode.JP, ModemPreset.LONG_FAST, jpAribGrid = true))
+        assertEquals(6, beaconTargetSlotCount(RegionCode.JP, ModemPreset.SHORT_TURBO, jpAribGrid = false))
+        assertEquals(5, beaconTargetSlotCount(RegionCode.JP, ModemPreset.SHORT_TURBO, jpAribGrid = true))
+
+        val slot8Target = MeshBeaconConfig.BroadcastTarget.Builder().also { wb -> wb.frequency_slot = 8 }.build()
+        val legacySelected =
+            selectBeaconTargetPreset(
+                slot8Target,
+                ModemPreset.LONG_FAST,
+                ModemPreset.NARROW_SLOW,
+                RegionCode.JP,
+                jpAribGrid = false,
+            )
+        val aribSelected =
+            selectBeaconTargetPreset(
+                slot8Target,
+                ModemPreset.LONG_FAST,
+                ModemPreset.NARROW_SLOW,
+                RegionCode.JP,
+                jpAribGrid = true,
+            )
+        assertEquals(8, legacySelected.frequency_slot)
+        assertNull(aribSelected.frequency_slot)
+
+        val jpRadio = presetRadio.newBuilder().also { wb -> wb.region = RegionCode.JP }.build()
+        val form = MeshBeaconConfig.Builder().also { wb -> wb.broadcast_targets = listOf(slot8Target) }.build()
+        val legacySaved =
+            stampBeaconConfigForSave(
+                form,
+                MeshBeaconConfig.Builder().build(),
+                jpRadio,
+                listOf(primaryChannel),
+                jpAribGrid = false,
+            )
+        val aribSaved =
+            stampBeaconConfigForSave(
+                form,
+                MeshBeaconConfig.Builder().build(),
+                jpRadio,
+                listOf(primaryChannel),
+                jpAribGrid = true,
+            )
+        assertEquals(8, legacySaved.broadcast_targets.single().frequency_slot)
+        assertNull(aribSaved.broadcast_targets.single().frequency_slot)
+    }
+
     // Firmware: US is 902-928 MHz and LONG_FAST is 250 kHz wide.
     private val usLongFastSlots = 104
     private val longFastSlots = beaconTargetSlotCount(RegionCode.US, ModemPreset.LONG_FAST)
