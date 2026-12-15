@@ -85,6 +85,7 @@ CONNECT_TIMEOUT_S=90
 mkdir -p "$SHOTS" "$RESULTS"
 
 SERIAL=""
+LOGCAT_PID=""
 STARTED=false
 IS_TV=false
 [ "$GROUP" = tv ] && IS_TV=true
@@ -94,7 +95,7 @@ adbd() { adb -s "$SERIAL" "$@"; }
 # Shell output without the CRs adb adds.
 sh_out() { adbd shell "$@" | tr -d '\r'; }
 sh_run() { adbd shell "$@" >/dev/null; }
-layout() { "$ANDROID" layout --device "$SERIAL" --no-idle 2>/dev/null || true; }
+layout() { timeout 30 "$ANDROID" layout --device "$SERIAL" --no-idle 2>/dev/null || true; }
 
 # The CLI's stop talks to the emulator console and times out on a loaded host, so the console kill backs it up; the wait
 # makes sure nothing of ours outlives the script.
@@ -112,8 +113,13 @@ stop_emulator() {
 
 cleanup() {
   local status=$?
+  if [ -n "$LOGCAT_PID" ]; then kill "$LOGCAT_PID" 2>/dev/null || true; fi
+  if [ "$status" -ne 0 ]; then
+    # An emulator that died takes its logcat with it; the host says whether it was killed.
+    { adb devices -l; free -m; sudo -n dmesg 2>/dev/null | grep -iE 'out of memory|killed process|qemu' | tail -20; } \
+      > "$RESULTS/host.txt" 2>&1 || true
+  fi
   if [ -n "$SERIAL" ]; then
-    adbd logcat -d > "$RESULTS/logcat.txt" 2>/dev/null || true
     sh_run wm size reset || true
     sh_run wm density reset || true
     if [ "$IS_TV" = false ]; then
@@ -154,6 +160,9 @@ start_emulator() {
   log "emulator is $SERIAL"
   adbd wait-for-device
   until [ "$(sh_out getprop sys.boot_completed)" = 1 ]; do sleep 2; done
+  # Streamed rather than dumped at exit, so it survives an emulator that goes offline.
+  adbd logcat -v threadtime > "$RESULTS/logcat.txt" 2>&1 &
+  LOGCAT_PID=$!
   sh_run settings put global hide_error_dialogs 1
 }
 
@@ -201,6 +210,10 @@ connect_to_showcase() {
     open_link "connections?address=$SHOWCASE_ADDRESS" --activity-clear-task
     deadline=$((SECONDS + CONNECT_TIMEOUT_S))
     while [ "$SECONDS" -lt "$deadline" ]; do
+      if [ "$(adbd get-state 2>/dev/null)" != device ]; then
+        echo "::error::$SERIAL went offline on launch $attempt; see test-results/$NAME" >&2
+        exit 1
+      fi
       tree=$(layout)
       if grep -qF -- "$SHOWCASE_NODE_NAME" <<<"$tree"; then return; fi
       if grep -qF -- "$TRUST_DIALOG_TITLE" <<<"$tree"; then
