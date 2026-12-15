@@ -19,12 +19,12 @@ package org.meshtastic.feature.map.maplibre
 /**
  * The JNI shim MapLibre Compose loads before its first frame.
  *
- * Taken from the `jni/` listing of `org.maplibre.nativeffi:maplibre-native-ffi-android` and from the crash in #7001,
- * which names this exact file. It is the shim rather than the 13 MB engine because the shim's `DT_NEEDED` pulls the
- * engine in behind it, so one load answers for both. **Re-check this name when maplibre-compose is bumped** — a rename
- * upstream would make the probe fail closed and hide the map on every device.
+ * The name `org.maplibre.nativeffi.internal.c.Jni` loads, and the `jni/` entry of
+ * `org.maplibre.nativeffi:maplibre-native-ffi-android`. It is the shim rather than the 13 MB engine because the shim's
+ * `DT_NEEDED` pulls the engine in behind it, so one load answers for both. **Re-check this name when maplibre-compose
+ * is bumped** — a rename upstream would make the probe fail closed and hide the map on every device.
  */
-private const val MAPLIBRE_JNI_LIBRARY = "jniMaplibreNativeC"
+private const val MAPLIBRE_JNI_LIBRARY = "maplibre-native-ffi-jni"
 
 private val runtimeAvailable: Boolean by lazy {
     // System.loadLibrary is process-wide and idempotent, so MapLibre's own load later finds this one already done.
