@@ -1,0 +1,16 @@
+name: Save the Toolchain build directory
+description: Saves build/ under the key build-cache-restore computed, without the logs, which would pile up run after run.
+inputs:
+  key:
+    description: 'build-cache-restore''s key output'
+    required: true
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: rm -rf build/logs build/temp
+
+    - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: build
+        key: ${{ inputs.key }}

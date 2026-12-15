@@ -20,9 +20,9 @@ concurrency:
 jobs:
   # Every commit on main arrives via the merge queue, which already ran lint and the tests on this exact merge
   # commit. This workflow builds what the queue skips (the debug APKs for the snapshot release below, the desktop jars
-  # on every OS) and runs every other job too: main is the only ref that saves the Toolchain caches, and each job
-  # saves its own, so a job main skips leaves pull requests cold. The web jobs are the exception: they restore
-  # web-snapshot.yml's cache.
+  # on every OS) and runs every other job too: main is the only ref that saves the Toolchain caches, and each job but
+  # the uncached desktop builds saves its own, so a job main skips leaves pull requests cold. The web jobs are the
+  # exception: they restore web-snapshot.yml's cache.
   validate-and-build:
     name: Build
     if: github.repository == 'meshtastic/Meshtastic-Android'
@@ -38,6 +38,39 @@ jobs:
       run_web_tests: true
       upload_artifacts: true
     secrets: inherit
+
+  # Each save above supersedes an older main entry of the same cache (a new build-file hash, a new day), which would
+  # hold its share of the repo's 10 GB until evicted, and eviction takes the least recently used, not the oldest.
+  # The only job that can delete caches: it checks out nothing and runs no repo code.
+  prune-caches:
+    name: Prune superseded caches
+    needs: validate-and-build
+    if: github.repository == 'meshtastic/Meshtastic-Android' && !cancelled()
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Keep the newest main entry of each Toolchain cache
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # A family is the key minus its build-file hash, and for build/ caches minus the wrapper hash and day too.
+          # Also goes: any entry no run has read for two days, such as a cache a job no longer uses.
+          # shellcheck disable=SC2016
+          gh api "repos/$GITHUB_REPOSITORY/actions/caches?ref=refs/heads/main&per_page=100" --jq '
+            (now - 172800 | todate) as $stale
+            | .actions_caches
+            | map(select(.key | test("^(kotlin|ktc-build)-")))
+            | map(. + {family: (.key | if startswith("ktc-build-")
+                then sub("-[0-9a-f]+-[0-9]{4}-[0-9]{2}-[0-9]{2}$"; "") else sub("-[0-9a-f]+$"; "") end)})
+            | group_by(.family)
+            | map(sort_by(.created_at) | (.[:-1][]), (.[-1] | select(.last_accessed_at < $stale)))
+            | .[] | "\(.id) \(.key)"' > superseded.txt
+          while read -r id key; do
+            echo "Deleting $key"
+            gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/caches/$id" || echo "::warning::Could not delete $key"
+          done < superseded.txt
 
   # Republishes the debug APKs validate-and-build already produced as a rolling "snapshot"
   # prerelease that moves to HEAD on every push to main, so testers get a stable download

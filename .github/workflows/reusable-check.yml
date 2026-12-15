@@ -47,6 +47,9 @@ env:
   # (key-suffix), since jobs on one OS resolve different dependencies and an exact hit never saves again; the web jobs
   # share web-snapshot.yml's.
   KOTLIN_CACHE_SAVE: ${{ github.ref == 'refs/heads/main' && 'true' || 'false' }}
+  # Only main saves the build/ caches too (.github/actions/build-cache-*). Fork PRs restore main's entries, so the app
+  # modules' outputs, which carry the injected secrets, never go in.
+  BUILD_CACHE_SAVE: ${{ github.ref == 'refs/heads/main' && 'true' || 'false' }}
   # The wasmJs tests of these modules run in web-tests; web-check runs the rest.
   WASM_CORE_MODULES: -m common -m di -m navigation -m datastore -m model -m network -m data -m repository -m service -m testing
 
@@ -76,6 +79,12 @@ jobs:
           save: ${{ env.KOTLIN_CACHE_SAVE }}
           key-suffix: lint
 
+      - name: Restore the build directory
+        id: build-cache
+        uses: ./.github/actions/build-cache-restore
+        with:
+          suffix: lint
+
       # plugins/detekt and plugins/lint are vendored from meshtastic/kmp-toolchain: change a plugin there, then re-sync.
       - name: Vendored plugins match the lock and upstream
         run: scripts/sync-toolchain-plugins.sh --verify
@@ -86,6 +95,12 @@ jobs:
 
       - name: Android lint
         run: ./kotlin check lint
+
+      - name: Save the build directory
+        if: env.BUILD_CACHE_SAVE == 'true' && steps.build-cache.outputs.cache-hit != 'true'
+        uses: ./.github/actions/build-cache-save
+        with:
+          key: ${{ steps.build-cache.outputs.key }}
 
   # ── JVM tests ───────────────────────────────────────────────────────
   # The Toolchain runs every module's jvm tests in one invocation, screenshot-tests included: its goldens render with
@@ -109,6 +124,12 @@ jobs:
           save: ${{ env.KOTLIN_CACHE_SAVE }}
           key-suffix: jvm
 
+      - name: Restore the build directory
+        id: build-cache
+        uses: ./.github/actions/build-cache-restore
+        with:
+          suffix: jvm
+
       # The screenshots render with bundled Roboto, which has no CJK or emoji glyphs; those fall back to system fonts,
       # so the runner gets the same Noto packages the goldens were recorded with.
       - name: Install fallback fonts
@@ -119,6 +140,12 @@ jobs:
         with:
           title: jvm
           args: -p jvm
+
+      - name: Save the build directory
+        if: env.BUILD_CACHE_SAVE == 'true' && steps.build-cache.outputs.cache-hit != 'true'
+        uses: ./.github/actions/build-cache-save
+        with:
+          key: ${{ steps.build-cache.outputs.key }}
 
       - name: Upload screenshot diffs
         if: failure()
@@ -164,6 +191,13 @@ jobs:
           konan: false
           save: ${{ env.KOTLIN_CACHE_SAVE }}
           key-suffix: android
+
+      # Before any step below rewrites a tracked file.
+      - name: Restore the build directory
+        id: build-cache
+        uses: ./.github/actions/build-cache-restore
+        with:
+          suffix: android
 
       # apps/android-google/google-services.json is a tracked placeholder (project_id "xxx"); the real config only
       # ever landed via release.yml, so snapshot and PR debug APKs initialised Firebase against a project that does
@@ -273,6 +307,53 @@ jobs:
           title: android
           args: -p android
 
+      # The app modules rebuild on every run anyway (stamp-build.sh writes a new versionCode), and their outputs hold
+      # the injected secrets and the APKs the steps above check for, so they never go in the cache.
+      - name: Drop the app outputs and check build/ for secrets
+        id: build-scan
+        if: env.BUILD_CACHE_SAVE == 'true' && steps.build-cache.outputs.cache-hit != 'true'
+        env:
+          GSERVICES: ${{ secrets.GSERVICES }}
+          DATADOG_APPLICATION_ID: ${{ secrets.DATADOG_APPLICATION_ID }}
+          DATADOG_CLIENT_TOKEN: ${{ secrets.DATADOG_CLIENT_TOKEN }}
+          MAPS_API_KEY: ${{ secrets.GOOGLE_MAPS_API_KEY_DEBUG }}
+        run: |
+          rm -rf build/logs build/temp build/generated/android-foss build/generated/android-google
+          rm -rf build/tasks/_android-foss_* build/tasks/_android-google_* build/artifacts/*/android-foss* build/artifacts/*/android-google*
+          rm -rf build/incremental.state/*android-foss* build/incremental.state/*android-google*
+          values="$RUNNER_TEMP/secret-values"
+          python3 - > "$values" <<'PY'
+          import json, os
+          out = [os.environ.get(k, "") for k in ("DATADOG_APPLICATION_ID", "DATADOG_CLIENT_TOKEN", "MAPS_API_KEY")]
+          def walk(v):
+              if isinstance(v, dict):
+                  for k, x in v.items():
+                      if k in ("current_key", "mobilesdk_app_id", "client_id", "certificate_hash") and isinstance(x, str):
+                          out.append(x)
+                      walk(x)
+              elif isinstance(v, list):
+                  for x in v: walk(x)
+          try: walk(json.loads(os.environ.get("GSERVICES") or "{}"))
+          except ValueError: pass
+          values = [v for v in out if len(v) >= 16]
+          if values:
+              print("\n".join(values))
+          PY
+          if [ -s "$values" ] && hits=$(grep -rlF -f "$values" build); then
+            echo "::warning::Not saving the build cache: secret values remain in these files"
+            echo "$hits"
+            echo "clean=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "clean=true" >> "$GITHUB_OUTPUT"
+          fi
+          rm -f "$values"
+
+      - name: Save the build directory
+        if: steps.build-scan.outputs.clean == 'true'
+        uses: ./.github/actions/build-cache-save
+        with:
+          key: ${{ steps.build-cache.outputs.key }}
+
       - name: Upload JVM crash reports
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -346,9 +427,8 @@ jobs:
       - name: Kotlin Toolchain setup
         uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-setup@8a837e6f17a87df6b015fadcffe05675f58189e4 # v0.3.2
         with:
-          konan: false
-          save: ${{ env.KOTLIN_CACHE_SAVE }}
-          key-suffix: desktop
+          # Uncached: the repo's 10 GB goes to the android and iOS caches, and a cold desktop leg costs at most ~1.5 min.
+          cache: false
 
       - name: Package the desktop executable jar
         run: |
@@ -391,6 +471,12 @@ jobs:
           save: ${{ env.KOTLIN_CACHE_SAVE }}
           key-suffix: ios
 
+      - name: Restore the build directory
+        id: build-cache
+        uses: ./.github/actions/build-cache-restore
+        with:
+          suffix: ios
+
       # `build` also links a K/N test executable per module, which this gate doesn't need and which ran past the timeout
       # on slow runners. Every module's main and test compile task, from the task graph, type-checks the same code with
       # no link.
@@ -403,10 +489,15 @@ jobs:
           # shellcheck disable=SC2086
           ./kotlin task $tasks
 
+      - name: Save the build directory
+        if: env.BUILD_CACHE_SAVE == 'true' && steps.build-cache.outputs.cache-hit != 'true'
+        uses: ./.github/actions/build-cache-save
+        with:
+          key: ${{ steps.build-cache.outputs.key }}
+
   # ── Web ─────────────────────────────────────────────────────────────
   # The wasmJs platform. The production executable link is where Kotlin/Wasm IR failures surface. Both jobs restore the
-  # cache web-snapshot.yml saves on main (key-suffix web) and never save their own: the repo's caches already exceed
-  # GitHub's 10 GB limit.
+  # dependency cache web-snapshot.yml saves on main (key-suffix web) and never save their own; each keeps its own build/.
   web-check:
     name: Web build
     runs-on: ubuntu-26.04
@@ -424,6 +515,12 @@ jobs:
           konan: false
           save: false
           key-suffix: web
+
+      - name: Restore the build directory
+        id: build-cache
+        uses: ./.github/actions/build-cache-restore
+        with:
+          suffix: web
 
       - name: Build the web app
         run: scripts/build-web.sh --debug
@@ -449,6 +546,12 @@ jobs:
             exit 1
           fi
 
+      - name: Save the build directory
+        if: env.BUILD_CACHE_SAVE == 'true' && steps.build-cache.outputs.cache-hit != 'true'
+        uses: ./.github/actions/build-cache-save
+        with:
+          key: ${{ steps.build-cache.outputs.key }}
+
   # The core modules' wasmJs tests, beside web-check: they need little of the app compiled, so a second runner finishes
   # them while web-check builds. The merge queue runs only this one.
   web-tests:
@@ -469,6 +572,12 @@ jobs:
           save: false
           key-suffix: web
 
+      - name: Restore the build directory
+        id: build-cache
+        uses: ./.github/actions/build-cache-restore
+        with:
+          suffix: wasm-core
+
       # The browser runner stops a run at 30 s and reports it as an ERROR line, so fail on any ERROR line outside a test
       # name as well as on a failed test.
       - name: Tests (wasmJs core)
@@ -480,3 +589,9 @@ jobs:
             echo "::error::The wasmJs run printed ERROR lines (see above), which a passing exit status hides"
             exit 1
           fi
+
+      - name: Save the build directory
+        if: env.BUILD_CACHE_SAVE == 'true' && steps.build-cache.outputs.cache-hit != 'true'
+        uses: ./.github/actions/build-cache-save
+        with:
+          key: ${{ steps.build-cache.outputs.key }}
