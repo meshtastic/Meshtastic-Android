@@ -3,8 +3,10 @@
 # The list is each app's resolved runtime dependencies (`./kotlin show dependencies`), described by the POMs in the
 # Toolchain's Maven cache; a dependency whose own POM the cache lacks is fetched from Maven Central, Google or JitPack.
 # Run it after a dependency change and commit the result; CI runs it with --check, and renovate-aboutlibraries.yml
-# runs it on Renovate branches.
-#   scripts/aboutlibraries.sh [--check] [module...]     modules: android-foss android-google desktopApp (default: all)
+# runs it on Renovate branches. The web app's list also names the JS it ships: the libraries vendored under
+# webApp/resources/lib, from the VERSION file vendor-web-assets.sh writes beside each, and the npm packages the klibs
+# name, from the Toolchain's npm install.
+#   scripts/aboutlibraries.sh [--check] [module...]     modules: android-foss android-google desktopApp webApp (default: all)
 set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
@@ -13,7 +15,7 @@ modules=()
 for arg in "$@"; do
   if [ "$arg" = "--check" ]; then check=(--check); else modules+=("$arg"); fi
 done
-[ ${#modules[@]} -gt 0 ] || modules=(android-foss android-google desktopApp)
+[ ${#modules[@]} -gt 0 ] || modules=(android-foss android-google desktopApp webApp)
 
 if [ -n "${KOTLIN_SHARED_CACHE_DIR:-}" ]; then
   cache_home="$KOTLIN_SHARED_CACHE_DIR"
@@ -26,14 +28,47 @@ fi
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 
+# The shared config, config/aboutlibraries-web's licenses (every config license lands in a list, so web-only ones stay
+# out of the shared config) and one library definition per vendored JS library. A VERSION line reads
+# "<package> <version>[ (its <bundle> bundle)], <SPDX id>, <url>"; a bundle line names the library it carries.
+web_config() {
+  local dir=$tmp/web-config line version
+  cp -R "$root/config/aboutlibraries" "$dir"
+  cp "$root"/config/aboutlibraries-web/licenses/*.json "$dir/licenses/"
+  for f in "$root"/webApp/resources/lib/*/VERSION; do
+    line=$(head -n 1 "$f")
+    [[ $line =~ ^([^ ]+)\ ([^ ,]+)(\ \(its\ ([^ ]+)\ bundle\))?,\ ([^,]+),\ (https://[^ ]+)$ ]] \
+      || { echo "unreadable ${f#"$root"/}: $line" >&2; exit 1; }
+    local package=${BASH_REMATCH[1]} name=${BASH_REMATCH[4]:-${BASH_REMATCH[1]}}
+    version=${BASH_REMATCH[2]}
+    [ -z "${BASH_REMATCH[4]}" ] || version="$package $version"
+    jq -n --arg id "npm:$name" --arg v "$version" --arg n "$name" --arg web "${BASH_REMATCH[6]}" --arg lic "${BASH_REMATCH[5]}" \
+      '{uniqueId: $id, artifactVersion: $v, name: $n, website: $web, licenses: [$lic]}' \
+      > "$dir/libraries/npm-${name//[@\/]/-}.json"
+  done
+  # The npm packages the klibs name, which the Toolchain installs and copies into the site's vendors/.
+  (cd "$root" && ./kotlin task :webApp:npmInstallWasmJs) >&2
+  local npm=$root/build/tasks/_webApp_npmInstallWasmJs
+  for package in $(jq -r '.dependencies | keys[]' "$npm/package.json"); do
+    jq -e '.license | type == "string"' "$npm/node_modules/$package/package.json" >/dev/null \
+      || { echo "npm package $package has no SPDX license string" >&2; exit 1; }
+    jq '{uniqueId: ("npm:" + .name), artifactVersion: .version, name: .name,
+        website: (.homepage // ("https://www.npmjs.com/package/" + .name)), licenses: [.license]}' \
+      "$npm/node_modules/$package/package.json" > "$dir/libraries/npm-${package//[@\/]/-}.json"
+  done
+  echo "$dir"
+}
+
 for module in "${modules[@]}"; do
+  config=$root/config/aboutlibraries
   case "$module" in
     android-foss | android-google) platform=android out="$root/apps/$module/resources/aboutlibraries.json" ;;
     desktopApp) platform=jvm out="$root/desktopApp/src/main/resources/aboutlibraries.json" ;;
+    webApp) platform=wasmJs out="$root/webApp/resources/aboutlibraries.json" config=$(web_config) ;;
     *) echo "unknown module: $module" >&2; exit 2 ;;
   esac
   (cd "$root" && ./kotlin show dependencies -m "$module" -p "$platform" --scope runtime --exclude-tests) > "$tmp/$module.txt"
   (cd "$root" && ./kotlin run -m aboutlibraries -- \
-    --tree "$tmp/$module.txt" --cache "$cache_home/.m2.cache" --config "$root/config/aboutlibraries" \
+    --tree "$tmp/$module.txt" --cache "$cache_home/.m2.cache" --config "$config" \
     --out "$out" ${check[@]+"${check[@]}"})
 done

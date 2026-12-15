@@ -53,7 +53,7 @@ jobs:
         env:
           BRANCH: ${{ github.head_ref }}
         run: |
-          files=(apps/android-foss/resources/aboutlibraries.json apps/android-google/resources/aboutlibraries.json desktopApp/src/main/resources/aboutlibraries.json)
+          files=(apps/android-foss/resources/aboutlibraries.json apps/android-google/resources/aboutlibraries.json desktopApp/src/main/resources/aboutlibraries.json webApp/resources/aboutlibraries.json)
           if git diff --quiet -- "${files[@]}"; then
             echo "License lists unchanged"
             exit 0
