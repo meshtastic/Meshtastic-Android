@@ -47,6 +47,11 @@ env:
   # (key-suffix), since jobs on one OS resolve different dependencies and an exact hit never saves again; the web jobs
   # share web-snapshot.yml's.
   KOTLIN_CACHE_SAVE: ${{ github.ref == 'refs/heads/main' && 'true' || 'false' }}
+  # The Toolchain's incremental state in build/ holds absolute paths and OS-specific tools (KTC-5494), so it is reused
+  # only on the same OS and runner image at the fixed checkout path, after scripts/ci-stable-mtimes.py on both sides.
+  # main saves once a day; a new ./kotlin wrapper or runner image starts a fresh chain. Fork PRs restore main's
+  # entries, so the app modules' outputs, which carry the injected secrets, never go in.
+  BUILD_CACHE_SAVE: ${{ github.ref == 'refs/heads/main' && 'true' || 'false' }}
   # The wasmJs tests of these modules run in web-tests; web-check runs the rest.
   WASM_CORE_MODULES: -m common -m di -m navigation -m datastore -m model -m network -m data -m repository -m service -m testing
 
@@ -165,6 +170,24 @@ jobs:
           save: ${{ env.KOTLIN_CACHE_SAVE }}
           key-suffix: android
 
+      - name: Build cache key
+        id: build-key
+        run: |
+          prefix="ktc-build-$RUNNER_OS-$RUNNER_ARCH-$ImageOS-android-$(git hash-object kotlin | cut -c1-12)-"
+          { echo "prefix=$prefix"; echo "key=$prefix$(date -u +%F)"; } >> "$GITHUB_OUTPUT"
+
+      - name: Restore the build directory
+        id: build-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build
+          key: ${{ steps.build-key.outputs.key }}
+          restore-keys: ${{ steps.build-key.outputs.prefix }}
+
+      # Before any step below rewrites a tracked file, so only what really changed looks changed.
+      - name: Content-derived mtimes for build inputs
+        run: python3 scripts/ci-stable-mtimes.py "$KOTLIN_SHARED_CACHE_DIR"
+
       # apps/android-google/google-services.json is a tracked placeholder (project_id "xxx"); the real config only
       # ever landed via release.yml, so snapshot and PR debug APKs initialised Firebase against a project that does
       # not exist. Unset (fork PRs receive no secrets) leaves the placeholder.
@@ -272,6 +295,54 @@ jobs:
         with:
           title: android
           args: -p android
+
+      # The app modules rebuild on every run anyway (stamp-build.sh writes a new versionCode), and their outputs hold
+      # the injected secrets and the APKs the steps above check for, so they never go in the cache.
+      - name: Drop the app outputs and check build/ for secrets
+        id: build-scan
+        if: env.BUILD_CACHE_SAVE == 'true' && steps.build-cache.outputs.cache-hit != 'true'
+        env:
+          GSERVICES: ${{ secrets.GSERVICES }}
+          DATADOG_APPLICATION_ID: ${{ secrets.DATADOG_APPLICATION_ID }}
+          DATADOG_CLIENT_TOKEN: ${{ secrets.DATADOG_CLIENT_TOKEN }}
+          MAPS_API_KEY: ${{ secrets.GOOGLE_MAPS_API_KEY_DEBUG }}
+        run: |
+          rm -rf build/logs build/temp build/generated/android-foss build/generated/android-google
+          rm -rf build/tasks/_android-foss_* build/tasks/_android-google_* build/artifacts/*/android-foss* build/artifacts/*/android-google*
+          rm -rf build/incremental.state/*android-foss* build/incremental.state/*android-google*
+          values="$RUNNER_TEMP/secret-values"
+          python3 - > "$values" <<'PY'
+          import json, os
+          out = [os.environ.get(k, "") for k in ("DATADOG_APPLICATION_ID", "DATADOG_CLIENT_TOKEN", "MAPS_API_KEY")]
+          def walk(v):
+              if isinstance(v, dict):
+                  for k, x in v.items():
+                      if k in ("current_key", "mobilesdk_app_id", "client_id", "certificate_hash") and isinstance(x, str):
+                          out.append(x)
+                      walk(x)
+              elif isinstance(v, list):
+                  for x in v: walk(x)
+          try: walk(json.loads(os.environ.get("GSERVICES") or "{}"))
+          except ValueError: pass
+          values = [v for v in out if len(v) >= 16]
+          if values:
+              print("\n".join(values))
+          PY
+          if [ -s "$values" ] && hits=$(grep -rlF -f "$values" build); then
+            echo "::warning::Not saving the build cache: secret values remain in these files"
+            echo "$hits"
+            echo "clean=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "clean=true" >> "$GITHUB_OUTPUT"
+          fi
+          rm -f "$values"
+
+      - name: Save the build directory
+        if: steps.build-scan.outputs.clean == 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build
+          key: ${{ steps.build-cache.outputs.cache-primary-key }}
 
       - name: Upload JVM crash reports
         if: failure()
@@ -391,6 +462,23 @@ jobs:
           save: ${{ env.KOTLIN_CACHE_SAVE }}
           key-suffix: ios
 
+      - name: Build cache key
+        id: build-key
+        run: |
+          prefix="ktc-build-$RUNNER_OS-$RUNNER_ARCH-$ImageOS-ios-$(git hash-object kotlin | cut -c1-12)-"
+          { echo "prefix=$prefix"; echo "key=$prefix$(date -u +%F)"; } >> "$GITHUB_OUTPUT"
+
+      - name: Restore the build directory
+        id: build-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build
+          key: ${{ steps.build-key.outputs.key }}
+          restore-keys: ${{ steps.build-key.outputs.prefix }}
+
+      - name: Content-derived mtimes for build inputs
+        run: python3 scripts/ci-stable-mtimes.py "$KOTLIN_SHARED_CACHE_DIR"
+
       # `build` also links a K/N test executable per module, which this gate doesn't need and which ran past the timeout
       # on slow runners. Every module's main and test compile task, from the task graph, type-checks the same code with
       # no link.
@@ -402,6 +490,17 @@ jobs:
           echo "$tasks" | wc -l
           # shellcheck disable=SC2086
           ./kotlin task $tasks
+
+      - name: Drop logs from the build cache
+        if: env.BUILD_CACHE_SAVE == 'true' && steps.build-cache.outputs.cache-hit != 'true'
+        run: rm -rf build/logs build/temp
+
+      - name: Save the build directory
+        if: env.BUILD_CACHE_SAVE == 'true' && steps.build-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build
+          key: ${{ steps.build-cache.outputs.cache-primary-key }}
 
   # ── Web ─────────────────────────────────────────────────────────────
   # The wasmJs platform. The production executable link is where Kotlin/Wasm IR failures surface. Both jobs restore the
