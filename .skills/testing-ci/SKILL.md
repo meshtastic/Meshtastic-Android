@@ -111,7 +111,7 @@ Use this whenever driving the app from a fresh install/uninstall (screenshot tes
 CI lives in `.github/workflows/`; `reusable-check.yml` holds the checks every PR, the merge queue and `main` share, and the workflow files are the source of truth for job names, shards and path filters. Every build step is a `./kotlin` command, run through the kmp-toolchain composite actions (`kotlin-toolchain-setup`, `kotlin-toolchain-test`). Read the files rather than this page for the current job list; the groups are:
 
 - **`lint-check`** runs `./kotlin check detekt lint`.
-- **`test`** is a matrix over platform: `./kotlin test -p jvm`, `-p android` and `-p wasmJs` (the wasm leg also fails on any `ERROR` line).
+- **`test`** is a matrix over platform: `./kotlin test -p jvm` and `-p android`. The wasmJs tests run only in `pull-request.yml`'s `web-check`, on a PR whose `web` path filter matches; that step also fails on any `ERROR` line outside a test name.
 - **`android-check`** builds both Android apps (`android-foss`, `android-google`) and compiles jvm and android for every module.
 - **`ios-compile`** runs `./kotlin build -p iosSimulatorArm64`.
 - **`build-desktop`** packages `desktopApp`, on `main` and on a PR whose `desktop` path filter matches, never in the merge queue.

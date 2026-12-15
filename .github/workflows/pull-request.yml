@@ -225,13 +225,13 @@ jobs:
       - name: Web smoke test
         run: scripts/web-smoke.sh
 
-      # The browser runner stops a run at 30 s and reports it as an ERROR line, so fail on any ERROR line as well as
-      # on a failed test.
+      # The browser runner stops a run at 30 s and reports it as an ERROR line, so fail on any ERROR line outside a test
+      # name as well as on a failed test.
       - name: Web tests (wasmJs)
         run: |
           set -o pipefail
           scripts/kotlin-wasm.sh test -p wasmJs 2>&1 | tee wasm-test.log
-          if grep -E '(^|[^A-Za-z])ERROR([^A-Za-z]|$)' wasm-test.log; then
+          if grep -vE '^(Started|Passed) ' wasm-test.log | grep -E '(^|[^A-Za-z])ERROR([^A-Za-z]|$)'; then
             echo "::error::The wasmJs run printed ERROR lines (see above), which a passing exit status hides"
             exit 1
           fi

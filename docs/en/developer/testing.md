@@ -126,7 +126,7 @@ Tests run automatically on:
 - The merge queue (`merge-queue.yml`)
 - Pushes to `main` (`main-check.yml`)
 
-Each of these calls `reusable-check.yml`, whose `test` job runs `./kotlin test` per platform (jvm, android, wasmJs). CI fails on Kotlin compiler warnings, so fix any your change adds.
+Each of these calls `reusable-check.yml`, whose `test` job runs `./kotlin test` per platform (jvm, android). CI fails on Kotlin compiler warnings, so fix any your change adds.
 
 A pull request whose changes match the `web` path filter also runs `web-check` in `pull-request.yml`. The merge queue never builds the web target; on `main` only `web-snapshot.yml` does, to deploy app-snapshot.meshtastic.org.
 
