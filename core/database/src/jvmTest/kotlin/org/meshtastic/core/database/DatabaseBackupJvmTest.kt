@@ -28,7 +28,7 @@ import okio.Path.Companion.toOkioPath
 import okio.buffer
 import org.meshtastic.core.database.MeshtasticDatabase.Companion.configureCommon
 import org.meshtastic.core.database.entity.MyNodeEntity
-import org.meshtastic.core.testing.runRealTimeTest
+import org.meshtastic.core.testing.support.runRealTimeTest
 import java.io.RandomAccessFile
 import java.nio.file.Files
 import kotlin.test.AfterTest

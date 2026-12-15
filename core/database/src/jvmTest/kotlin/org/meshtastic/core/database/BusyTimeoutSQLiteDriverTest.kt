@@ -23,7 +23,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.meshtastic.core.testing.runRealTimeTest
+import org.meshtastic.core.testing.support.runRealTimeTest
 import java.io.File
 import kotlin.test.AfterTest
 import kotlin.test.Test
