@@ -39,7 +39,8 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 45
     env:
-      BUILD_SITE: ${{ github.event_name != 'schedule' }}
+      # /main/ is published only from main, so a manual run on another ref can't overwrite it.
+      BUILD_SITE: ${{ github.event_name != 'schedule' && github.ref == 'refs/heads/main' }}
       BUILD_API: ${{ github.event_name != 'push' }}
     steps:
       - name: Checkout
