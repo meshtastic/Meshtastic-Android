@@ -46,11 +46,8 @@ done
 
 SITE_DIR=$(mktemp -d)
 ORPHAN_PREFIX="gh-pages-publish-$$"
-cleanup() {
-    git worktree remove --force "$SITE_DIR" 2> /dev/null || rm -rf "$SITE_DIR"
-    git for-each-ref --format='%(refname:short)' "refs/heads/$ORPHAN_PREFIX-*" | xargs -r git branch -D --quiet
-}
-trap cleanup EXIT
+trap 'git worktree remove --force "$SITE_DIR" 2> /dev/null || rm -rf "$SITE_DIR"
+    git for-each-ref --format="%(refname:short)" "refs/heads/$ORPHAN_PREFIX-*" | xargs -r git branch -D --quiet' EXIT
 rmdir "$SITE_DIR"
 git worktree add --quiet --no-checkout --detach "$SITE_DIR"
 
