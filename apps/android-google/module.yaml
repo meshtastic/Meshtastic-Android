@@ -52,6 +52,9 @@ test-settings:
   jvm:
     test:
       systemProperties:
+        # A region-less default locale (CI's C.UTF-8) sends unit resolution to the unmocked Resources.getSystem.
+        user.language: en
+        user.country: US
         # sqliteJni for the host tests, extracted by the sqlite-host-test plugin.
         java.library.path: ../../build/tasks/_android-google_extractSqliteNatives@sqlite-host-test
         # AGP's debug merged manifest, written by `./kotlin build -m android-google`; the tests that read it fail until that has run.
