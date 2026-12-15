@@ -11,6 +11,10 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
+env:
+  # The wasmJs tests of these modules run in web-tests; web-check runs the rest.
+  WASM_CORE_MODULES: -m common -m di -m navigation -m datastore -m model -m network -m data -m repository -m service -m testing
+
 jobs:
   # 1. CHANGE DETECTION: Prevents unnecessary builds.
   check-changes:
@@ -234,25 +238,29 @@ jobs:
       - name: Web smoke test
         run: scripts/web-smoke.sh
 
-  # The wasmJs tests, in two shards beside web-check: the Toolchain runs a module's tests only after linking its browser
-  # test executable, so one job spent most of its time on links. The first shard names its modules and the second
-  # excludes the same ones, so a new module always runs in the second.
+      # Every module's wasmJs tests but web-tests' core ones, and none for webApp and appShell, which have no tests but
+      # would still link a browser test executable each (six minutes for webApp). Fails on ERROR lines as web-tests does.
+      - name: Tests (wasmJs)
+        run: |
+          MODULES="${WASM_CORE_MODULES//-m /--exclude-module } --exclude-module webApp --exclude-module appShell"
+          set -o pipefail
+          # shellcheck disable=SC2086
+          scripts/kotlin-wasm.sh test -p wasmJs $MODULES 2>&1 | tee wasm-test.log
+          if grep -vE '^(Started|Passed) ' wasm-test.log | grep -E '(^|[^A-Za-z])ERROR([^A-Za-z]|$)'; then
+            echo "::error::The wasmJs run printed ERROR lines (see above), which a passing exit status hides"
+            exit 1
+          fi
+
+  # The core modules' wasmJs tests, beside web-check: they need little of the app compiled, so a second runner finishes
+  # them while web-check builds. web-check runs every other module's, reusing the compile its build just did.
   web-tests:
-    name: Tests (wasmJs ${{ matrix.shard }})
+    name: Tests (wasmJs core)
     needs: check-changes
     if: needs.check-changes.outputs.web == 'true'
     runs-on: ubuntu-26.04
-    timeout-minutes: 45
+    timeout-minutes: 30
     permissions:
       contents: read
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [core, rest]
-    env:
-      CORE_MODULES: -m common -m di -m navigation -m datastore -m model -m network -m data -m repository -m service -m testing
-      # No tests, but `test` still links a browser test executable for each: six minutes for webApp alone.
-      NO_TESTS: --exclude-module webApp --exclude-module appShell
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -265,12 +273,13 @@ jobs:
 
       # The browser runner stops a run at 30 s and reports it as an ERROR line, so fail on any ERROR line outside a test
       # name as well as on a failed test.
-      - name: Tests (wasmJs ${{ matrix.shard }})
+      - name: Tests (wasmJs core)
+        env:
+          MODULES: ${{ env.WASM_CORE_MODULES }}
         run: |
           set -o pipefail
-          if [ "${{ matrix.shard }}" = core ]; then modules=$CORE_MODULES; else modules="${CORE_MODULES//-m /--exclude-module } $NO_TESTS"; fi
           # shellcheck disable=SC2086
-          scripts/kotlin-wasm.sh test -p wasmJs $modules 2>&1 | tee wasm-test.log
+          scripts/kotlin-wasm.sh test -p wasmJs $MODULES 2>&1 | tee wasm-test.log
           if grep -vE '^(Started|Passed) ' wasm-test.log | grep -E '(^|[^A-Za-z])ERROR([^A-Za-z]|$)'; then
             echo "::error::The wasmJs run printed ERROR lines (see above), which a passing exit status hides"
             exit 1

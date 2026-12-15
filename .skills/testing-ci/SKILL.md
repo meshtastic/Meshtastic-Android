@@ -110,12 +110,12 @@ Use this whenever driving the app from a fresh install/uninstall (screenshot tes
 
 CI lives in `.github/workflows/`; `reusable-check.yml` holds the checks every PR, the merge queue and `main` share, and the workflow files are the source of truth for job names, shards and path filters. Every build step is a `./kotlin` command, run through the kmp-toolchain composite actions (`kotlin-toolchain-setup`, `kotlin-toolchain-test`). Read the files rather than this page for the current job list; the groups are:
 
-Check names read `<workflow job> / <job>`: `Build / Lint`, `Build / Tests (jvm)`, `Build / Tests (android)`, `Build / Desktop (<os>)`, `Build / iOS compile`, then `Web build` and `Tests (wasmJs core|rest)` beside them.
+Check names read `<workflow job> / <job>`: `Build / Lint`, `Build / Tests (jvm)`, `Build / Tests (android)`, `Build / Desktop (<os>)`, `Build / iOS compile`, then `Web build` and `Tests (wasmJs core)` beside them.
 
 - **`lint-check`** (Lint) runs `./kotlin check detekt`, then `./kotlin check lint`, as two steps.
 - **`test`** (Tests (jvm)) runs `./kotlin test -p jvm`, screenshot-tests included.
 - **`android`** (Tests (android)) stamps the version, builds both Android apps (`android-foss`, `android-google`) once, checks the license list, uploads the APKs, then runs `./kotlin test -p android`.
-- **`web-check`** and **`web-tests`** (in `pull-request.yml`, on a PR whose `web` path filter matches) build and smoke-test the web app, and run the wasmJs tests in two module shards; a shard also fails on any `ERROR` line outside a test name.
+- **`web-check`** and **`web-tests`** (in `pull-request.yml`, on a PR whose `web` path filter matches) build and smoke-test the web app and run the wasmJs tests: `web-tests` runs the core modules' (`WASM_CORE_MODULES`) on its own runner, and `web-check` runs the rest after its build, reusing that compile; each also fails on any `ERROR` line outside a test name.
 - **`ios-compile`** runs every module's `compileIosSimulatorArm64Debug` and `compileIosSimulatorArm64TestDebug` task (`./kotlin task`, listed from `./kotlin show tasks`); a bare `./kotlin build -p iosSimulatorArm64` also links a test executable per module, which ran past the timeout on CI.
 - **`build-desktop`** packages `desktopApp`, on `main` and on a PR whose `desktop` path filter matches, never in the merge queue.
 - **`protobufs-bump`**, `verify-flatpak`, `web-snapshot` and the release workflows keep their own files.
