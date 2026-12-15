@@ -1,6 +1,26 @@
 <!--
 SYNC IMPACT REPORT
 ==================
+Version change: 1.5.0 → 1.5.1
+Modified principles:
+  - VI. Documentation Freshness: two consumers, not three. The GitHub Pages (Jekyll) site is
+    retired; meshtastic.org carries the web docs. The in-app consumer is described as the
+    committed bundle `scripts/spike-sync-docs-resources.sh` maintains. The locale front matter
+    check and `sync-locale-front-matter.py` are gone, since only Jekyll read locale front matter.
+    PATCH: the principle's rules are unchanged; a delivery channel and its check were removed.
+Added sections: none
+Removed sections: none
+Templates requiring updates:
+  - .specify/templates/* ✅ no reference to the Jekyll site or the locale front matter check
+Downstream references (Amendment Procedure step 3):
+  - .skills/speckit/SKILL.md ✅ updated (declared constitution version; principle VI summary)
+  - AGENTS.md ✅ no reference to the docs site
+Follow-up TODOs: none
+-->
+
+<!--
+SYNC IMPACT REPORT
+==================
 Version change: 1.4.2 → 1.5.0
 Modified principles:
   - I. Kotlin Multiplatform Core: the multiplatform library list names Metro 1.6+ in place of
@@ -240,14 +260,14 @@ All user-facing UI MUST conform to the Meshtastic Client Design Standards:
 ### VI. Documentation Freshness
 
 In-app documentation MUST remain accurate and current as the codebase evolves.
-Documentation changes propagate to **three consumers** — all three MUST be considered:
+Documentation changes propagate to **two consumers**, and both MUST be considered:
 
-1. **In-app docs browser** — `syncDocsToComposeResources` copies `docs/` into Compose
-   Resources at build time. Changes are bundled into the app automatically.
-2. **Jekyll site** (GitHub Pages) — `docs/` is served directly. The `docs-deploy.yml`
-   workflow rebuilds on push to `main`.
-3. **Docusaurus site** (meshtastic.org) — `scripts/sync-android-docs.js` transforms
-   `docs/` for the external site. Runs weekly via the `meshtastic/meshtastic` repo.
+1. **In-app docs browser**: `scripts/spike-sync-docs-resources.sh` links `docs/` pages into
+   the Compose Resources committed under `feature/docs/composeResources`, and
+   `pull-request.yml` fails a PR whose bundle is stale.
+2. **Docusaurus site** (meshtastic.org): `scripts/sync-android-docs.js` transforms
+   `docs/en/` for the external site. Runs weekly via the `meshtastic/meshtastic` repo,
+   from the latest production release.
 
 Governance rules:
 
@@ -259,13 +279,12 @@ Governance rules:
 - Every user-facing feature module MUST have a corresponding page under `docs/en/user/`
   or `docs/en/developer/`.
 - New doc pages MUST be registered in `DocBundleLoader.kt` (the in-app index) with a
-  `navOrder`. Jekyll picks new pages up automatically via `_config.yml` scope-based
-  defaults, and `sync-android-docs.js` discovers slugs from the source tree — neither
-  needs a manual registration step.
+  `navOrder`. `sync-android-docs.js` discovers slugs from the source tree and needs no
+  registration step.
 - Image references MUST use paths relative to the page
   (`../../assets/screenshots/filename.png`) — the authored form the in-app renderer
-  documents and every existing page uses. Jekyll resolves them directly, the in-app
-  renderer anchors on the `assets/` segment, and the sync script rewrites them to
+  documents and every existing page uses. The in-app renderer anchors on the `assets/`
+  segment, and the sync script rewrites them to
   Docusaurus paths automatically.
 - English pages are the only ones written by hand. `docs/<locale>/user/` is downloaded
   from Crowdin (`crowdin.yml`) — never hand-edit a locale page; deleting an English page
@@ -273,8 +292,7 @@ Governance rules:
 
 Verification tooling, also enforced in CI: `.github/workflows/docs-quality.yml` runs the
 link check, the coverage check, a two-way `DocBundleLoader.kt` registry check, the alias
-registration check, and a locale front matter check (`layout` and `nav_order` in every
-`docs/<locale>/` page match `docs/en/`) as a **blocking** gate on PRs touching `docs/en/**`
+registration check and the docs screenshot check as a **blocking** gate on PRs touching `docs/en/**`
 or any other `docs/**/*.md`, locale pages included (freshness stays advisory). Run locally
 before pushing docs changes:
 
@@ -282,10 +300,9 @@ before pushing docs changes:
 node scripts/check-doc-coverage.js    # every user-facing feature module has a page
 node scripts/validate-doc-links.js    # internal cross-references and image paths resolve
 node scripts/check-doc-aliases.js     # frontmatter aliases are registered in DocBundleLoader.kt
-python3 scripts/docs/sync-locale-front-matter.py --check  # locale layout/nav_order match docs/en; drop --check to restore
 node scripts/check-doc-freshness.js   # advisory: pages >180 days old, or missing last_updated
 ```
-<!-- Rationale: Documentation drift misleads users and increases support burden. Three distinct consumers means changes must be verified across all delivery channels. -->
+<!-- Rationale: Documentation drift misleads users and increases support burden. Two distinct consumers means changes must be verified across both delivery channels. -->
 
 ### VII. Verify Before Push
 
@@ -368,4 +385,4 @@ summary derived from this constitution. The files `.github/copilot-instructions.
 Constitution Check confirming all seven principles were evaluated. Complexity violations
 require explicit justification in the Complexity Tracking table of the plan document.
 
-**Version**: 1.5.0 | **Ratified**: 2026-05-07 | **Last Amended**: 2026-12-01
+**Version**: 1.5.1 | **Ratified**: 2026-05-07 | **Last Amended**: 2026-12-15

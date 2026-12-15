@@ -325,24 +325,15 @@ jobs:
           TAG: ${{ inputs.final_tag }}
         run: gh workflow run version-bump.yml --ref main -f "tag=$TAG"
 
-      # docs-release.yml's tag trigger never fires either: the release edit
-      # above creates the tag with GITHUB_TOKEN. Run it on the tag ref, which
-      # publishes /vX.Y.Z/ (plus the root and /api/ for production) or the
-      # /vX.Y.Z-open.N/ snapshot. The tag appears a moment after the undraft.
-      - name: Dispatch docs release
-        id: docs
-        if: ${{ inputs.channel != 'internal' }}
+      # Once vX.Y.Z ships, its internal/open/closed prereleases and tags are superseded.
+      - name: Dispatch post-release cleanup
+        id: cleanup
+        if: ${{ inputs.channel == 'production' }}
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ inputs.final_tag }}
-          REPO: ${{ github.repository }}
-        run: |
-          for _ in 1 2 3 4 5 6; do
-            gh api "repos/${REPO}/git/ref/tags/${TAG}" --silent && break
-            sleep 10
-          done
-          gh workflow run docs-release.yml --ref "$TAG"
+          BASE_VERSION: ${{ inputs.base_version }}
+        run: gh workflow run post-release-cleanup.yml --ref main -f "base_version=$BASE_VERSION" -f confirm_deletion=true
 
       # The Obtainium table in README.md follows the channel releases; this refreshes it
       # now rather than at the next scheduled run.
@@ -487,7 +478,7 @@ jobs:
           SHOTS_PR_OUTCOME: ${{ steps.shots_pr.outcome }}
           RELEASE: ${{ steps.release.outcome }}
           NOTES: ${{ steps.notes.outcome }}
-          DOCS: ${{ steps.docs.outcome }}
+          CLEANUP: ${{ steps.cleanup.outcome }}
           SCHED: ${{ steps.sched.outcome }}
           WINGET: ${{ steps.winget.outcome }}
           MSSTORE: ${{ steps.msstore.outcome }}
@@ -533,7 +524,6 @@ jobs:
             else
               row "Play listing validated (dry run)" "$LISTING"
             fi
-            row "Docs Release dispatched" "$DOCS"
             row "Scheduled Updates dispatched (Obtainium table)" "$SCHED"
             if [[ "$CHANNEL" == "production" ]]; then
               if [[ -n "$SHOTS_PR" ]]; then
@@ -559,7 +549,7 @@ jobs:
               store_row "Microsoft Store" "$MSSTORE" "$HAS_MSSTORE_PRODUCT_ID" MSSTORE_PRODUCT_ID
               row "Web deploy to app.meshtastic.org dispatched" "$WEB"
               row "Version bump dispatched" "$BUMP"
-              row "Post-Release Cleanup" "dispatched by Docs Release once /${TAG}/ is published"
+              row "Post-release cleanup dispatched" "$CLEANUP"
               if [[ "$HAS_HOMEBREW_TAP_TOKEN" == "true" ]]; then
                 row "Homebrew cask PR" "opened by the update-homebrew-cask job after this one"
               else

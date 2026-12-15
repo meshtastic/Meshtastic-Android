@@ -106,7 +106,6 @@ node scripts/validate-doc-links.js docs/en
 node scripts/check-doc-coverage.js .
 node scripts/check-doc-aliases.js .
 node scripts/check-doc-freshness.js docs/en --max-age-days=180
-python3 scripts/docs/sync-locale-front-matter.py --check
 bash scripts/check-docs-screenshots.sh
 ```
 

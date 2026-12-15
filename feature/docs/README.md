@@ -124,7 +124,7 @@ an edit can move a translation across the English-share threshold that decides w
 The `{locale}` directory keeps Crowdin's name, which already matches the `values-*` qualifiers (for example `pt-rBR`,
 `b+sr+Latn`).
 
-The published site does not use the in-app bundle: `scripts/docs/publish-site.sh` assembles the Jekyll source tree for one GitHub Pages channel under `build/_site/`, and `docs-deploy.yml` and `docs-release.yml` run it. No check limits the bundle's size. Before a docs pull request, run `node scripts/validate-doc-links.js docs/en` and `node scripts/check-doc-aliases.js .` (two of the `docs-quality.yml` checks) and `scripts/spike-sync-docs-resources.sh --check`.
+No check limits the bundle's size. Before a docs pull request, run `node scripts/validate-doc-links.js docs/en` and `node scripts/check-doc-aliases.js .` (two of the `docs-quality.yml` checks) and `scripts/spike-sync-docs-resources.sh --check`.
 
 ## Navigation
 

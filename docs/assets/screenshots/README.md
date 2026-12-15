@@ -3,9 +3,10 @@
 This directory is the **single source of truth** for screenshot assets referenced by the
 documentation pages. It is consumed by both:
 
-- the **Jekyll docs site** (markdown references `../../assets/screenshots/{name}.png`), and
 - the **in-app docs browser**: `scripts/spike-sync-docs-resources.sh` links each file into
-  `feature/docs/composeResources/files/docs/assets/screenshots/`, and the links are committed.
+  `feature/docs/composeResources/files/docs/assets/screenshots/`, and the links are committed, and
+- **meshtastic.org**: `scripts/sync-android-docs.js` copies the files and rewrites the pages'
+  `../../assets/screenshots/{name}.png` references.
 
 `DocImageWiringTest` (in `:feature:docs`) fails the build if a doc page references an image
 that is not present here.

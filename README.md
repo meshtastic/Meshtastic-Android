@@ -79,24 +79,7 @@ If you encounter any problems or have questions, [ask us on the discord](https:/
 
 ## Documentation
 
-Both sites are published to GitHub Pages. The site root carries the docs of the latest production release, and `/main/` is rebuilt from `main` whenever a push changes the docs. `/api/` keeps the last reference the Gradle build published: its Dokka build needs the kmp-toolchain Dokka plugin, which no module enables yet.
-
-| Site | URL | Contents |
-|---|---|---|
-| **User & Developer Docs** | [meshtastic.github.io/Meshtastic-Android](https://meshtastic.github.io/Meshtastic-Android/) | Jekyll site with the user and developer guides |
-| **API Reference** | [meshtastic.github.io/Meshtastic-Android/api](https://meshtastic.github.io/Meshtastic-Android/api/) | Dokka-generated KDoc for all public APIs |
-
-### Generating Locally
-
-`scripts/docs/publish-site.sh main` assembles the Jekyll source tree under `build/_site/main`, and `docs-deploy.yml` builds it with Jekyll and the bundle in `docs/Gemfile` (Ruby version in `.ruby-version`):
-
-```shell
-scripts/docs/publish-site.sh main
-BUNDLE_GEMFILE=docs/Gemfile bundle install
-BUNDLE_GEMFILE=docs/Gemfile bundle exec jekyll build --source build/_site/main --destination build/jekyll_site
-```
-
-No local command builds the API reference yet.
+The user and developer guides live in [`docs/en`](docs/en) and ship in the app's docs browser. A weekly workflow in [meshtastic/meshtastic](https://github.com/meshtastic/meshtastic) publishes them from the latest production release to [meshtastic.org/docs/software/android](https://meshtastic.org/docs/software/android/). [`docs/README.md`](docs/README.md) covers writing and translating them.
 
 ## Architecture
 

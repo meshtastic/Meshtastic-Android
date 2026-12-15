@@ -38,7 +38,7 @@ private const val ASSETS_SEGMENT = "assets/"
 /**
  * Maps a markdown image link to its bundled compose resource path, or `null` for external URLs.
  *
- * Authored pages use paths relative to the Jekyll source layout (`../../assets/screenshots/foo.png` from
+ * Authored pages use paths relative to the source layout (`../../assets/screenshots/foo.png` from
  * `docs/en/user/page.md`), while the compose resource tree drops the `en/` level (`files/docs/user/page.md` with
  * screenshots at `files/docs/assets/screenshots/`). Relative prefixes therefore cannot be resolved literally; instead,
  * anything from the `assets/` segment onward is anchored at `files/docs/`, which matches where

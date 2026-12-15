@@ -21,7 +21,7 @@ Module directory, namespacing conventions, environment setup, and troubleshootin
 | `androidApp/` | Main application module. Contains `MainActivity`, the `AndroidAppGraph` DI root, and app-level logic. Uses package `org.meshtastic.app`. |
 | `plugins/` | Local Toolchain plugins: `android-build-config` and `desktop-build-config` (BuildConfig), `supported-locales`, and the vendored kmp-toolchain `detekt` and `lint`. Shared module settings are the `*.module-template.yaml` files at the root. |
 | `config/` | Detekt rules (`config/detekt/detekt.yml`), the license header templates (`config/spotless/copyright.*`), shared ProGuard rules and the debug keystore. |
-| `docs/` | The user + developer documentation bundle, not agent docs. `docs/en/` is the English source (`user/`, `developer/`); `docs/<locale>/user/` are Crowdin translations; the rest is the Jekyll site scaffolding. Consumed three ways — in-app via `syncDocsToComposeResources`, GitHub Pages via `docs-deploy.yml`, and meshtastic.org via `scripts/sync-android-docs.js`. |
+| `docs/` | The user + developer documentation bundle, not agent docs. `docs/en/` is the English source (`user/`, `developer/`); `docs/<locale>/user/` are Crowdin translations; `assets/screenshots/` holds the shared images. Consumed two ways: in-app through the bundle `scripts/spike-sync-docs-resources.sh` commits under `feature/docs/composeResources`, and on meshtastic.org via `scripts/sync-android-docs.js`. |
 | `core/model` | Domain models and common data structures. |
 | `core:common` | Low-level utilities, I/O abstractions (Okio), and common types. |
 | `core:database` | Room KMP database implementation. |

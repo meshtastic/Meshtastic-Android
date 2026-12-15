@@ -7,8 +7,7 @@ normalized away, so Crowdin's reformatting of an untranslated page still counts
 as English. Front matter and fenced code blocks are not prose and are skipped.
 
 A page is translated when its share is under GATE. The in-app bundle
-(scripts/spike-sync-docs-resources.sh) and the site's search index and language
-switcher (scripts/docs/sync-locale-front-matter.py) both use is_translated().
+(scripts/spike-sync-docs-resources.sh) uses is_translated().
 """
 
 from __future__ import annotations

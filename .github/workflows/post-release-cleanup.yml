@@ -1,7 +1,7 @@
 name: Post-Release Cleanup
 
-# docs-release.yml dispatches this with confirm_deletion=true once a production tag's
-# /vX.Y.Z/ is on gh-pages. A manual dispatch is the retry path and defaults to a dry run.
+# promote.yml dispatches this with confirm_deletion=true once a production release ships.
+# A manual dispatch is the retry path and defaults to a dry run.
 on:
   workflow_dispatch:
     inputs:
@@ -26,15 +26,13 @@ concurrency:
 
 jobs:
   cleanup_prereleases:
-    # ubuntu-slim: gh + git + jq + stdlib python is the whole toolchain, and the gh-pages
-    # worktree needs no privileges. Slim is single-CPU (the full-history clone below is slower
-    # than on a VM) and its 15-minute platform cap is hard, matching the timeout already set
-    # here. Each step is independently re-runnable, so a capped run is retryable.
+    # ubuntu-slim: gh + git + jq is the whole toolchain. Its 15-minute platform cap is hard,
+    # matching the timeout set here; each step is independently re-runnable.
     runs-on: ubuntu-slim
     timeout-minutes: 15
     # Dispatch inputs reach the shell as environment variables rather than being
     # interpolated into the script text: base_version is free-form and feeds a
-    # regex that drives `rm -rf` and tag deletion, so a value containing quotes,
+    # regex that drives release and tag deletion, so a value containing quotes,
     # $(...) or a newline must not be able to break out of the assignment.
     env:
       BASE_VERSION: ${{ github.event.inputs.base_version }}
@@ -52,13 +50,12 @@ jobs:
           print
         }
     steps:
+      # The dangling-tag step pushes deletions through this checkout's origin.
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
 
       # Shared by every step below: reject anything that is not a bare X.Y.Z
-      # before it reaches a regex, a tag deletion or an rm -rf.
+      # before it reaches a regex or a tag deletion.
       - name: Validate base_version
         run: |
           set -euo pipefail
@@ -99,120 +96,6 @@ jobs:
               echo "$RELEASES_TO_DELETE"
             fi
           fi
-
-      # The docs site keeps a per-tag snapshot for every open/closed testing tag
-      # in a version cycle (see docs-release.yml). Once vX.Y.Z ships, /vX.Y.Z/
-      # supersedes them all, so reap them. Production copies older than the
-      # release before vX.Y.Z go too, to keep gh-pages under the Pages size limit.
-      - name: Cleanup superseded docs on gh-pages
-        run: |
-          set -euo pipefail
-          DRY_RUN=true
-          [[ "$CONFIRM_DELETION" == "true" ]] && DRY_RUN=false
-
-          if ! git ls-remote --exit-code --heads origin gh-pages >/dev/null 2>&1; then
-            echo "No gh-pages branch; nothing to clean."
-            exit 0
-          fi
-
-          work="$(mktemp -d)"
-          rmdir "$work"
-          git worktree add --quiet --no-checkout --detach "$work"
-          trap 'git worktree remove --force "$work" 2>/dev/null || true' EXIT
-
-          # docs-deploy.yml and docs-release.yml push gh-pages from other concurrency groups, so a
-          # rejected push refetches and redoes every check and removal on the new tip (never a
-          # rebase: versions.json and the root placeholder are derived from the tree).
-          max_attempts=3
-          for attempt in $(seq 1 "$max_attempts"); do
-            git fetch --quiet origin gh-pages
-            git -C "$work" checkout --quiet --force --detach "$(git rev-parse FETCH_HEAD)"
-            git -C "$work" clean -ffdxq
-
-            # Reaping is only sound because /vX.Y.Z/ supersedes these snapshots.
-            # If it is missing, the production docs never published (or this was
-            # dispatched for the wrong version) and deleting the snapshots would
-            # destroy the only docs for this version — and whatever the site root
-            # currently falls back to. Fail closed instead.
-            if [ ! -d "$work/v${BASE_VERSION}" ]; then
-              echo "Refusing to reap docs snapshots: /v${BASE_VERSION}/ is not published on gh-pages." >&2
-              echo "Run Docs Release against the v${BASE_VERSION} tag first." >&2
-              exit 1
-            fi
-
-            # Open/closed test-track snapshots are cut continuously across the whole
-            # dev cycle, including before the version-bump commit lands, so some may
-            # still be named after the PRIOR release (e.g. v2.7.14-open.3 built while
-            # working toward 2.8.0). Once /v${BASE_VERSION}/ is confirmed published
-            # above, every numbered open/closed snapshot at or below it is superseded,
-            # so match the snapshot-dir SHAPE capped by AT_OR_BELOW instead of a
-            # version prefix.
-            mapfile -t stale < <(
-              find "$work" -maxdepth 1 -mindepth 1 -type d \
-                -regextype posix-extended \
-                -regex ".*/v[0-9]+\.[0-9]+\.[0-9]+-(open|closed)\.[0-9]+" -printf '%f\n' \
-                | awk -v base="$BASE_VERSION" "$AT_OR_BELOW" | sort
-            )
-
-            # Production copies strictly below base_version, oldest first. The newest of them
-            # stays beside base_version; nothing above base_version is listed, so a backfill
-            # dispatch for an old version never deletes newer docs.
-            mapfile -t older < <(
-              find "$work" -maxdepth 1 -mindepth 1 -type d \
-                -regextype posix-extended \
-                -regex ".*/v[0-9]+\.[0-9]+\.[0-9]+" -printf '%f\n' \
-                | awk -v base="$BASE_VERSION" "$AT_OR_BELOW" \
-                | grep -vxF "v${BASE_VERSION}" | sort -V || true
-            )
-            culled=()
-            if [ ${#older[@]} -gt 1 ]; then
-              culled=("${older[@]:0:${#older[@]}-1}")
-            fi
-
-            if [ ${#stale[@]} -eq 0 ] && [ ${#culled[@]} -eq 0 ]; then
-              echo "No superseded docs found."
-              exit 0
-            fi
-
-            if [ ${#stale[@]} -gt 0 ]; then
-              printf 'Pre-release docs snapshots to reap:\n'
-              printf '  %s\n' "${stale[@]}"
-            fi
-            if [ ${#culled[@]} -gt 0 ]; then
-              printf 'Production docs older than %s to remove:\n' "${older[-1]}"
-              printf '  %s\n' "${culled[@]}"
-            fi
-
-            if [ "$DRY_RUN" = true ]; then
-              echo "DRY RUN: the directories above would be removed from gh-pages."
-              exit 0
-            fi
-
-            for d in "${stale[@]}" "${culled[@]}"; do
-              rm -rf "${work:?}/$d"
-            done
-
-            # Rebuild versions.json (and the root placeholder) from what remains,
-            # using the same generator the publisher runs.
-            python3 scripts/docs/regenerate-versions.py "$work"
-
-            git -C "$work" add -A
-            if git -C "$work" diff --cached --quiet; then
-              echo "gh-pages already clean."
-              exit 0
-            fi
-            git -C "$work" \
-                -c user.name='github-actions[bot]' \
-                -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
-                commit -q -m "docs: reap superseded docs for ${BASE_VERSION}"
-            if git -C "$work" push --quiet origin HEAD:refs/heads/gh-pages; then
-              echo "Removed ${#stale[@]} pre-release and ${#culled[@]} production docs directories from gh-pages."
-              exit 0
-            fi
-            echo "::warning::gh-pages push rejected (attempt $attempt of $max_attempts)"
-          done
-          echo "::error::gh-pages push still rejected after $max_attempts attempts" >&2
-          exit 1
 
       - name: Cleanup dangling pre-release tags
         env:

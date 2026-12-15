@@ -113,14 +113,14 @@ specs/
 The project constitution at `.specify/memory/constitution.md` defines non-negotiable principles.
 All specs, plans, and tasks are validated against it during `/speckit.analyze`.
 
-Current constitution (v1.5.0) enforces 7 principles:
+Current constitution (v1.5.1) enforces 7 principles:
 
 1. **KMP Core** — Business logic in `src` only
 2. **Zero Lint Tolerance** — `./kotlin check detekt lint` must pass
 3. **Compose Multiplatform UI** — CMP, not Android-only Compose
 4. **Privacy First** — No PII/location/key exposure
 5. **Design Standards Compliance** — Review against Meshtastic design standards; cross-platform features must reference an upstream spec from `meshtastic/design/features/`
-6. **Documentation Freshness** — User-facing changes update `docs/en/` (in-app browser, Jekyll, Docusaurus) with `last_updated` frontmatter; links, coverage, the DocBundleLoader registry, and locale `layout`/`nav_order` matching `docs/en/` with no locale `parent` are a blocking CI gate (`docs-quality.yml`) on PRs touching `docs/**/*.md`, freshness advisory
+6. **Documentation Freshness** — User-facing changes update `docs/en/` (in-app browser, meshtastic.org) with `last_updated` frontmatter; links, coverage, the DocBundleLoader registry and the docs screenshots are a blocking CI gate (`docs-quality.yml`) on PRs touching `docs/**/*.md`, freshness advisory
 7. **Verify Before Push** — Local verification before any `git push`
 
 ## Extension Hooks
