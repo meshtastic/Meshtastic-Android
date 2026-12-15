@@ -24,7 +24,7 @@ dependencies:
   - $libs.androidx.camera.lifecycle
   - $libs.androidx.camera.compose
   # CameraX's API returns guava's ListenableFuture.
-  - $libs.guava.camerax: compile-only
+  - $libs.guava.android: compile-only
 
 settings:
   android:
