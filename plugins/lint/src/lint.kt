@@ -129,7 +129,7 @@ private fun settleKtfmt(
     val settled = mutableMapOf<Path, String>()
     var pending = files
     repeat(MAX_SETTLE_STEPS) {
-        if (pending.isEmpty()) return settled
+        if (pending.isEmpty()) return settled.filter { (file, text) -> text != file.readText() }
         val batch = pending.map { copies.getValue(it) }
         runKtfmt(ktfmtClasspath, styleFlag, batch, workDir)
         val (_, output) = runKtlint(ktlintClasspath, copyRoot, batch, format = true)
@@ -152,7 +152,7 @@ private fun settleKtfmt(
     check(pending.isEmpty()) {
         "ktfmt and ktlint never settle on ${pending.joinToString { it.relativeTo(moduleDir).toString() }}"
     }
-    return settled
+    return settled.filter { (file, text) -> text != file.readText() }
 }
 
 private const val MAX_SETTLE_STEPS = 10
