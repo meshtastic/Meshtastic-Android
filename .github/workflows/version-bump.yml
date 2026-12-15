@@ -98,6 +98,8 @@ jobs:
           branch: ${{ steps.next.outputs.branch }}
           add-paths: |
             config.properties
+            apps/android-foss/module.yaml
+            apps/android-google/module.yaml
             desktopApp/packaging/linux/org.meshtastic.MeshtasticDesktop.metainfo.xml
             fastlane/metadata/android/en-US/changelogs/default.txt
           labels: |

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Open the next version line: VERSION_NAME_BASE plus everything pull-request.yml requires with it.
 
-That is the static versionName in the Android template and each app's android-build-config settings (the
+That is the base of the versionName in each app's settings and android-build-config settings (the
 desktop build reads VERSION_NAME_BASE from config.properties), the AppStream <release> entry in metainfo.xml, its five <image> URLs moved to the
 new version's release assets, and the Play what's-new rendered from the entry by
 sync-play-changelog.py. The entry's paragraph is a placeholder; rewrite it and re-run
@@ -20,7 +20,6 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent.parent
 CONFIG = REPO_ROOT / "config.properties"
 VERSION_NAME_YAMLS = [
-    REPO_ROOT / "android-app.module-template.yaml",
     REPO_ROOT / "apps/android-foss/module.yaml",
     REPO_ROOT / "apps/android-google/module.yaml",
 ]
@@ -38,9 +37,10 @@ def bump_config(v: str) -> None:
 
 def bump_version_name_yamls(v: str) -> None:
     for path in VERSION_NAME_YAMLS:
-        text, n = re.subn(r"^([ \t]+versionName: ).*$", rf"\g<1>{v}", path.read_text(), flags=re.M)
-        if n == 0:
-            sys.exit(f"no versionName line in {path.relative_to(REPO_ROOT)}")
+        # Only the base changes: the " (<code>) <flavor>" suffix is what the release stamps and the generator checks.
+        text, n = re.subn(r"^([ \t]+versionName: )\S+( \(\d+\) \w+)$", rf"\g<1>{v}\g<2>", path.read_text(), flags=re.M)
+        if n != 2:
+            sys.exit(f"expected two versionName lines in {path.relative_to(REPO_ROOT)}, found {n}")
         path.write_text(text)
 
 
