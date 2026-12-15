@@ -48,7 +48,6 @@ import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.isSensitiveData
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
@@ -108,6 +107,7 @@ import org.meshtastic.core.ui.icon.Person
 import org.meshtastic.core.ui.icon.Rssi
 import org.meshtastic.core.ui.icon.Snr
 import org.meshtastic.core.ui.icon.role
+import org.meshtastic.core.ui.theme.LocalMonospaceFontFamily
 import org.meshtastic.core.ui.theme.StatusColors.StatusYellow
 import org.meshtastic.core.ui.util.LocalNoiseFloor
 import org.meshtastic.core.ui.util.LocalSnrLimit
@@ -470,7 +470,7 @@ private fun PublicKeyItem(publicKeyBytes: ByteArray, labelRes: StringResource, i
         Spacer(Modifier.height(4.dp))
         Text(
             text = publicKeyBase64,
-            style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+            style = MaterialTheme.typography.bodySmall.copy(fontFamily = LocalMonospaceFontFamily.current),
             color = if (isMismatch) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
         )
     }

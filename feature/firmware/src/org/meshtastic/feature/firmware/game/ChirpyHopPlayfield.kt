@@ -48,7 +48,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -77,6 +76,7 @@ import org.meshtastic.core.resources.img_chirpy_hop_run_7
 import org.meshtastic.core.resources.img_chirpy_hop_run_8
 import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.core.ui.icon.Refresh
+import org.meshtastic.core.ui.theme.LocalMonospaceFontFamily
 
 private val ChirpyMutedInk = Color(0xFF7A7A7A)
 
@@ -235,14 +235,14 @@ private fun ChirpyHud(phase: ChirpyHopPhase, score: Int, bestScore: Int) {
             Text(
                 text = score.toString().padStart(SCORE_DIGITS, '0'),
                 color = ChirpyInk,
-                fontFamily = FontFamily.Monospace,
+                fontFamily = LocalMonospaceFontFamily.current,
                 fontWeight = FontWeight.Bold,
                 fontSize = 28.sp,
             )
             Text(
                 text = stringResource(Res.string.chirpy_hop_best, bestScore.toString().padStart(SCORE_DIGITS, '0')),
                 color = ChirpyMutedInk,
-                fontFamily = FontFamily.Monospace,
+                fontFamily = LocalMonospaceFontFamily.current,
                 fontSize = 13.sp,
             )
         }
@@ -251,7 +251,7 @@ private fun ChirpyHud(phase: ChirpyHopPhase, score: Int, bestScore: Int) {
                 Text(
                     text = stringResource(Res.string.chirpy_hop_tap_to_start),
                     color = ChirpyInk,
-                    fontFamily = FontFamily.Monospace,
+                    fontFamily = LocalMonospaceFontFamily.current,
                     fontWeight = FontWeight.Bold,
                     fontSize = 17.sp,
                     modifier = Modifier.align(PromptAlignment),
@@ -262,7 +262,7 @@ private fun ChirpyHud(phase: ChirpyHopPhase, score: Int, bestScore: Int) {
                     Text(
                         text = stringResource(Res.string.chirpy_hop_game_over),
                         color = ChirpyInk,
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = LocalMonospaceFontFamily.current,
                         fontWeight = FontWeight.Bold,
                         fontSize = 26.sp,
                     )

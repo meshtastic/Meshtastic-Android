@@ -83,7 +83,7 @@ Android Lint is not wired into the Toolchain CLI.
 
 ## 3b) Screenshot testing
 
-Compose Preview Screenshot Testing needs AGP's layoutlib plugin, which the Toolchain does not drive. The `screenshot-tests`, `docs-screenshots` and `store-screenshots` modules are not in `project.yaml`, so nothing validates or regenerates `docs/assets/screenshots/` today. `docs/assets/screenshots/README.md` describes the references and the doc-image copies; edit those PNGs only with a replacement route in place.
+`./kotlin test -m screenshot-tests` renders the shared previews on the Compose Desktop test host with bundled fonts, a pinned clock and UTC, and compares them with `screenshot-tests/goldens/` on Linux only (other hosts skip the compare unless `SCREENSHOTS_ANY_OS=1`). Record on Linux with `SCREENSHOTS_RECORD=1 SCREENSHOTS_EXPORT_DOCS=1 ./kotlin test -m screenshot-tests`; the export step refreshes `docs/assets/screenshots/`, which `scripts/check-docs-screenshots.sh` compares byte for byte. The `docs-screenshots` and `store-screenshots` modules are not in `project.yaml`.
 
 ## 3c) Fresh-install manual/agent testing: skip onboarding
 

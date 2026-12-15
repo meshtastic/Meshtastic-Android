@@ -78,6 +78,7 @@ import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.common.util.DateFormatter
 import org.meshtastic.core.common.util.MeasurementSystem
+import org.meshtastic.core.common.util.nowInstant
 import org.meshtastic.core.common.util.systemTimeZone
 import org.meshtastic.core.model.geofence.GeofenceRadiusPresets
 import org.meshtastic.core.model.isLocked
@@ -112,7 +113,6 @@ import org.meshtastic.core.ui.icon.CalendarMonth
 import org.meshtastic.core.ui.icon.Lock
 import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.proto.Waypoint
-import kotlin.time.Clock
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
 
@@ -632,7 +632,7 @@ internal fun Int.isExpirySet(): Boolean = this != 0 && this != Int.MAX_VALUE
  * the same fallback, so it could drift in one of the three.
  */
 internal fun Int.expiryInstantOrDefault(): Instant =
-    if (isExpirySet()) Instant.fromEpochSeconds(toLong()) else Clock.System.now() + DEFAULT_EXPIRY
+    if (isExpirySet()) Instant.fromEpochSeconds(toLong()) else nowInstant + DEFAULT_EXPIRY
 
 /** How far ahead a newly enabled expiry is set. */
 private val DEFAULT_EXPIRY = 8.hours

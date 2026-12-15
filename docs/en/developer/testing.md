@@ -63,7 +63,9 @@ Located in `test` or `test@jvm`.
 
 ### Screenshot tests, store screenshots and baseline profiles
 
-Compose Preview Screenshot Testing, the instrumented store-screenshot capture and Macrobenchmark baseline-profile generation depend on AGP plugins the Toolchain CLI does not run, so none of them is wired today. `docs/assets/screenshots/` holds the recorded references and the doc-image copies, and `androidApp/src/main/generated/baselineProfiles/` the committed profile; both stay as they are until a Toolchain route exists. `docs/assets/screenshots/README.md` describes the layout.
+`./kotlin test -m screenshot-tests` renders each shared preview on the Compose Desktop test host and compares it with a golden under `screenshot-tests/goldens/`. The renders use bundled Roboto and Roboto Mono (`screenshot-tests/testResources/fonts`), a pinned clock and UTC, so the goldens are the same on every host; they are compared on Linux only (CI runs the `screenshot-check` job on Linux), and other hosts skip the compare unless `SCREENSHOTS_ANY_OS=1`. Re-record on Linux with `SCREENSHOTS_RECORD=1 SCREENSHOTS_EXPORT_DOCS=1 ./kotlin test -m screenshot-tests`, which also refreshes the doc-image copies in `docs/assets/screenshots/`.
+
+The instrumented store-screenshot capture and Macrobenchmark baseline-profile generation depend on AGP plugins the Toolchain CLI does not run, so neither is wired today. `androidApp/src/main/generated/baselineProfiles/` holds the committed profile and stays as it is until a Toolchain route exists. `docs/assets/screenshots/README.md` describes the layout.
 
 ### SDK session tests
 

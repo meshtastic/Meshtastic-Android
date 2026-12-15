@@ -77,10 +77,10 @@ jobs:
         run: scripts/spike-sync-docs-resources.sh --check
 
   # ── Screenshot Test Validation ──────────────────────────────────────
-  # The goldens under screenshot-tests/goldens are rendered on macOS (system fonts), so this is the one job that
-  # compares them; the Linux test legs skip the compare. Refresh them with SCREENSHOTS_RECORD=1 on a Mac.
+  # The goldens under screenshot-tests/goldens render with bundled fonts and a pinned clock and are compared on Linux
+  # only, so this is the one job that compares them. Refresh them with SCREENSHOTS_RECORD=1 on Linux.
   screenshot-check:
-    runs-on: macos-latest
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
     timeout-minutes: 30

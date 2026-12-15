@@ -47,7 +47,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -63,6 +62,7 @@ import org.meshtastic.core.ui.component.MeshtasticResourceDialog
 import org.meshtastic.core.ui.icon.FileDownload
 import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.core.ui.icon.Refresh
+import org.meshtastic.core.ui.theme.LocalMonospaceFontFamily
 
 /** Logcat priority levels the user can toggle. Fatal/assert lines carry an unknown code and are always shown. */
 enum class LogLevel(val code: Char) {
@@ -176,7 +176,8 @@ fun LogcatContent(modifier: Modifier = Modifier) {
                         Text(
                             text = line,
                             color = logcatLineColor(line),
-                            style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                            style =
+                            MaterialTheme.typography.bodySmall.copy(fontFamily = LocalMonospaceFontFamily.current),
                             modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
                         )
                         HorizontalDivider()

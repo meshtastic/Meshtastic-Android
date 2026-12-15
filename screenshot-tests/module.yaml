@@ -1,6 +1,7 @@
 # Visual regression for the shared Compose UI: each preview composable renders through Compose Multiplatform's
 # desktop test host (skiko) and is compared with a golden PNG under goldens/. Run with `./kotlin test -m
-# screenshot-tests`; record or refresh goldens with SCREENSHOTS_RECORD=1. Goldens are rendered on macOS.
+# screenshot-tests`; record or refresh goldens with SCREENSHOTS_RECORD=1.
+# Goldens render on Linux with bundled fonts and a pinned clock.
 product: jvm/lib
 
 apply:
@@ -52,6 +53,7 @@ test-settings:
         apple.awt.UIElement: "true"
         user.language: en
         user.country: US
+        user.timezone: UTC
       freeJvmArgs:
         - --enable-native-access=ALL-UNNAMED
         - --sun-misc-unsafe-memory-access=allow

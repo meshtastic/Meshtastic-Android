@@ -58,7 +58,6 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -92,6 +91,7 @@ import org.meshtastic.core.ui.component.SwitchPreference
 import org.meshtastic.core.ui.icon.Delete
 import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.core.ui.theme.AnnotationColor
+import org.meshtastic.core.ui.theme.LocalMonospaceFontFamily
 import org.meshtastic.feature.settings.debugging.DebugViewModel.UiMeshLog
 
 // No end-of-line anchor: Wire's toString is single-line, so annotations land mid-line
@@ -310,7 +310,7 @@ internal fun DebugItem(
                     style =
                     TextStyle(
                         fontSize = if (isSelected) 12.sp else 9.sp,
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = LocalMonospaceFontFamily.current,
                         color = colorScheme.onSurface,
                     ),
                 )
@@ -455,7 +455,7 @@ private fun DecodedPayloadBlock(
             style =
             TextStyle(
                 fontSize = if (isSelected) 10.sp else 8.sp,
-                fontFamily = FontFamily.Monospace,
+                fontFamily = LocalMonospaceFontFamily.current,
                 color = colorScheme.onSurface.copy(alpha = 0.8f),
             ),
             modifier = Modifier.padding(start = 16.dp, bottom = 0.dp),

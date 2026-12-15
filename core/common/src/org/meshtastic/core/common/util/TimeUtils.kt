@@ -30,9 +30,12 @@ const val MIN_PLAUSIBLE_EPOCH_SECONDS = 1577836800
 val nowMillis: Long
     get() = nowInstant.toEpochMilliseconds()
 
+/** The clock behind [nowInstant]. Test-only seam: screenshot tests pin it so relative times read the same every day. */
+var appClock: Clock = Clock.System
+
 /** Accessor for the current time as a stable [Instant]. */
 val nowInstant: Instant
-    get() = Clock.System.now()
+    get() = appClock.now()
 
 /** Accessor for the current time in seconds. */
 val nowSeconds: Long

@@ -37,6 +37,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
 import org.meshtastic.core.model.MENTION_TOKEN_REGEX
+import org.meshtastic.core.ui.theme.LocalMonospaceFontFamily
 import org.meshtastic.core.ui.theme.link
 
 @Composable
@@ -81,9 +82,12 @@ fun AutoLinkText(
     // Keep the click handler out of the annotated-string cache key so a fresh lambda per recomposition
     // doesn't force a rebuild; only text/name changes should.
     val currentOnMentionClick by rememberUpdatedState(onMentionClick)
+    val monospace = LocalMonospaceFontFamily.current
     val annotatedString =
-        remember(text, linkStyles, mentionName) {
-            buildAnnotatedStringWithLinks(text, linkStyles, mentionName) { id -> currentOnMentionClick?.invoke(id) }
+        remember(text, linkStyles, mentionName, monospace) {
+            buildAnnotatedStringWithLinks(text, linkStyles, mentionName, monospace) { id ->
+                currentOnMentionClick?.invoke(id)
+            }
         }
     Text(text = annotatedString, modifier = modifier, style = style.copy(color = color), textAlign = textAlign)
 }
@@ -107,11 +111,11 @@ private fun Int.shiftedBy(replacements: List<MentionReplacement>): Int {
 private fun IntRange.shiftedBy(replacements: List<MentionReplacement>): IntRange =
     first.shiftedBy(replacements) until (last + 1).shiftedBy(replacements)
 
-private fun InlineStyle.toSpanStyle(): SpanStyle = when (this) {
+private fun InlineStyle.toSpanStyle(monospace: FontFamily): SpanStyle = when (this) {
     InlineStyle.Bold -> SpanStyle(fontWeight = FontWeight.Bold)
     InlineStyle.Italic -> SpanStyle(fontStyle = FontStyle.Italic)
     InlineStyle.Strikethrough -> SpanStyle(textDecoration = TextDecoration.LineThrough)
-    InlineStyle.Code -> SpanStyle(fontFamily = FontFamily.Monospace)
+    InlineStyle.Code -> SpanStyle(fontFamily = monospace)
     InlineStyle.Link -> SpanStyle()
 }
 
@@ -122,6 +126,7 @@ internal fun buildAnnotatedStringWithLinks(
     text: String,
     linkStyles: TextLinkStyles,
     mentionName: ((String) -> String?)?,
+    monospace: FontFamily = FontFamily.Monospace,
     onMentionClick: (String) -> Unit,
 ): AnnotatedString {
     // 1) Inline markdown over the raw text. Mention tokens (`@!<hex>`) contain no markdown delimiters, so they
@@ -163,7 +168,7 @@ internal fun buildAnnotatedStringWithLinks(
         for ((range, style) in styleSpans) {
             val end = range.last + 1
             if (range.first in display.indices && range.first < end && end <= display.length) {
-                addStyle(style.toSpanStyle(), range.first, end)
+                addStyle(style.toSpanStyle(monospace), range.first, end)
             }
         }
 

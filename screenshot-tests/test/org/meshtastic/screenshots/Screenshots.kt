@@ -60,6 +60,8 @@ import androidx.compose.ui.tooling.preview.PreviewWrapperProvider
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import org.meshtastic.core.ui.theme.LocalEventTheme
+import org.meshtastic.core.ui.theme.LocalMonospaceFontFamily
 import java.awt.image.BufferedImage
 
 /**
@@ -100,6 +102,7 @@ fun capture(
     for (variant in variants) {
         val widthPx = variant.widthDp?.let { Math.round(it * DENSITY) } ?: PHONE_WIDTH_PX
         val heightPx = variant.heightDp?.let { Math.round(it * DENSITY) } ?: PHONE_HEIGHT_PX
+        Hermetic.pinClock()
         runSkikoComposeUiTest(size = Size(widthPx.toFloat(), heightPx.toFloat()), density = Density(DENSITY)) {
             mainClock.autoAdvance = false
             setContent {
@@ -107,6 +110,8 @@ fun capture(
                 CompositionLocalProvider(
                     LocalSystemTheme provides if (variant.dark) SystemTheme.Dark else SystemTheme.Light,
                     LocalDensity provides density,
+                    LocalEventTheme provides Hermetic.eventTheme,
+                    LocalMonospaceFontFamily provides Hermetic.robotoMono,
                 ) {
                     Box(Modifier.wrapContentSize(Alignment.TopStart)) {
                         val size =

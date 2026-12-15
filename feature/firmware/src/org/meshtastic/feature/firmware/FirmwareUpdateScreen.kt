@@ -79,7 +79,6 @@ import androidx.compose.ui.semantics.expand
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -209,6 +208,7 @@ import org.meshtastic.core.ui.icon.Refresh
 import org.meshtastic.core.ui.icon.Usb
 import org.meshtastic.core.ui.icon.Warning
 import org.meshtastic.core.ui.icon.Wifi
+import org.meshtastic.core.ui.theme.LocalMonospaceFontFamily
 import org.meshtastic.core.ui.util.KeepScreenOn
 import org.meshtastic.core.ui.util.rememberOpenDocumentTreeLauncher
 import org.meshtastic.core.ui.util.rememberOpenFileLauncher
@@ -378,7 +378,7 @@ private fun LocalFirmwareFileConfirmationDialog(
                         text = pendingFile.fileName,
                         modifier = Modifier.fillMaxWidth(),
                         style = MaterialTheme.typography.bodyMedium,
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = LocalMonospaceFontFamily.current,
                     )
                 }
                 Spacer(Modifier.height(12.dp))
@@ -1228,7 +1228,7 @@ internal fun BootloaderFaultLine(fault: BootloaderFault) {
         stringResource(Res.string.firmware_maintenance_bootloader_last_fault, fault.toString()),
         modifier = Modifier.padding(top = 16.dp),
         style = MaterialTheme.typography.bodySmall,
-        fontFamily = FontFamily.Monospace,
+        fontFamily = LocalMonospaceFontFamily.current,
         color = MaterialTheme.colorScheme.error,
         textAlign = TextAlign.Center,
     )
@@ -1280,12 +1280,12 @@ internal fun BootloaderReviewState(versions: BootloaderVersions, onUpgrade: () -
                     versions.installed ?: stringResource(Res.string.unknown),
                 ),
                 style = MaterialTheme.typography.bodyMedium,
-                fontFamily = FontFamily.Monospace,
+                fontFamily = LocalMonospaceFontFamily.current,
             )
             Text(
                 stringResource(Res.string.firmware_maintenance_bootloader_available, versions.available),
                 style = MaterialTheme.typography.bodyMedium,
-                fontFamily = FontFamily.Monospace,
+                fontFamily = LocalMonospaceFontFamily.current,
             )
             if (versions.isCurrent) {
                 Button(onClick = onSkip) { Text(stringResource(Res.string.next)) }

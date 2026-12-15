@@ -28,12 +28,10 @@ Doc screenshots come from Compose Preview Screenshot Testing references in **two
 After changing a UI component, regenerate references for whichever module owns the wrapper, then copy:
 
 ```shell
-./gradlew :screenshot-tests:updateDebugScreenshotTest    # regression references
-./gradlew :docs-screenshots:updateDebugScreenshotTest    # doc-framed composition references
-./gradlew :screenshot-tests:copyDocsScreenshots          # refresh this directory from both
+SCREENSHOTS_RECORD=1 SCREENSHOTS_EXPORT_DOCS=1 ./kotlin test -m screenshot-tests   # on Linux
 ```
 
-`copyDocsScreenshots` copies **only** the light-mode reference images that have a semantic
+The goldens render with bundled fonts and a pinned clock, and are compared on Linux only. The export copies **only** the light-mode reference images that have a semantic
 alias in `screenshot-tests/docs-screenshot-aliases.properties`, renaming them on the way.
 Commit the refreshed PNGs together with the reference-image changes.
 

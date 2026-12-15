@@ -44,8 +44,9 @@ import kotlin.math.abs
  *
  * Goldens live in `screenshot-tests/goldens/<id>.png`. With `SCREENSHOTS_RECORD=1` (or `-Dscreenshots.record=true`) a
  * missing or differing golden is rewritten and the case passes; otherwise a difference fails the case and writes
- * `<id>_actual.png` and `<id>_diff.png` under `screenshot-tests/build/screenshots/`. Off macOS the compare is skipped
- * unless `SCREENSHOTS_ANY_OS=1`, so the Linux test legs stay green; the macOS CI job is the gate.
+ * `<id>_actual.png` and `<id>_diff.png` under `screenshot-tests/build/screenshots/`. Goldens render with bundled fonts
+ * and a pinned clock (`Hermetic`), and the Linux CI job is the gate; elsewhere the compare is skipped unless
+ * `SCREENSHOTS_ANY_OS=1`.
  */
 object Golden {
     /** A pixel differs when any channel is further than this from the golden (of 255); absorbs anti-aliasing noise. */
@@ -70,9 +71,9 @@ object Golden {
     val goldenDir: File
         get() = moduleDir.resolve("goldens")
 
-    /** Goldens are rendered with macOS fonts; elsewhere a compare would only report font differences. */
+    /** Goldens are rendered on Linux; the rasterizer differs elsewhere, so a compare there would only report noise. */
     private val comparable: Boolean =
-        System.getProperty("os.name").startsWith("Mac") || System.getenv("SCREENSHOTS_ANY_OS") == "1"
+        System.getProperty("os.name").startsWith("Linux") || System.getenv("SCREENSHOTS_ANY_OS") == "1"
 
     fun assertMatches(id: String, actual: BufferedImage) {
         if (!comparable && !record) return

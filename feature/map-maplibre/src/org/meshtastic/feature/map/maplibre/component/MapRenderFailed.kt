@@ -33,7 +33,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -47,6 +46,7 @@ import org.meshtastic.core.resources.map_render_failed_renderer
 import org.meshtastic.core.resources.map_render_failed_vulkan_import
 import org.meshtastic.core.ui.icon.ErrorOutline
 import org.meshtastic.core.ui.icon.MeshtasticIcons
+import org.meshtastic.core.ui.theme.LocalMonospaceFontFamily
 import org.meshtastic.feature.map.component.MapEngineUnavailable
 import org.meshtastic.feature.map.maplibre.MapRenderFailureCause
 import org.meshtastic.feature.map.maplibre.MapRenderFailures
@@ -126,7 +126,7 @@ internal fun MapRenderFailed(cause: MapRenderFailureCause, report: String, modif
             Text(
                 text = report,
                 style = MaterialTheme.typography.bodySmall,
-                fontFamily = FontFamily.Monospace,
+                fontFamily = LocalMonospaceFontFamily.current,
                 textAlign = TextAlign.Center,
                 color = MaterialTheme.colorScheme.outline,
             )

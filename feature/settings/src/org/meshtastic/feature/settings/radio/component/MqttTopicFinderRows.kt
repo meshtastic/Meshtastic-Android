@@ -38,7 +38,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -78,6 +77,7 @@ import org.meshtastic.core.resources.mqtt_topic_finder_nodes
 import org.meshtastic.core.resources.mqtt_topic_finder_use
 import org.meshtastic.core.ui.icon.Check
 import org.meshtastic.core.ui.icon.MeshtasticIcons
+import org.meshtastic.core.ui.theme.LocalMonospaceFontFamily
 import org.meshtastic.core.ui.util.LocalMeasurementSystem
 
 private const val MAX_CHANNELS_SHOWN = 3
@@ -117,7 +117,7 @@ internal fun TopicRow(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Column(modifier = Modifier.weight(1f)) {
-            Text(topic, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodyMedium)
+            Text(topic, fontFamily = LocalMonospaceFontFamily.current, style = MaterialTheme.typography.bodyMedium)
             title?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
             subtitle?.let {
                 Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -156,9 +156,12 @@ internal fun CustomTopic(onPick: (String) -> Unit) {
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
             placeholder = {
-                Text(stringResource(Res.string.mqtt_topic_finder_custom_example), fontFamily = FontFamily.Monospace)
+                Text(
+                    stringResource(Res.string.mqtt_topic_finder_custom_example),
+                    fontFamily = LocalMonospaceFontFamily.current,
+                )
             },
-            textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
+            textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = LocalMonospaceFontFamily.current),
             isError = custom.isNotEmpty() && problem != null,
             supportingText = {
                 Text(

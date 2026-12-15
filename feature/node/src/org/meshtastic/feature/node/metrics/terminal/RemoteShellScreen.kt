@@ -82,7 +82,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -125,6 +124,7 @@ import org.meshtastic.core.ui.icon.Send
 import org.meshtastic.core.ui.input.RemoteKey
 import org.meshtastic.core.ui.input.RemoteKeyHandler
 import org.meshtastic.core.ui.input.RemoteKeyboardSink
+import org.meshtastic.core.ui.theme.LocalMonospaceFontFamily
 import org.meshtastic.core.ui.util.readPlainText
 import org.meshtastic.feature.node.metrics.terminal.RemoteShellViewModel.InputMode
 import org.meshtastic.feature.node.metrics.terminal.RemoteShellViewModel.SessionState
@@ -329,7 +329,8 @@ internal fun TerminalPane(screen: TerminalScreenState, fontSizeSp: Int, showCurs
     }
     LaunchedEffect(screen) { if (follow && screen.lines.isNotEmpty()) listState.scrollToItem(screen.lines.lastIndex) }
 
-    val textStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = fontSizeSp.sp, color = palette.foreground)
+    val textStyle =
+        TextStyle(fontFamily = LocalMonospaceFontFamily.current, fontSize = fontSizeSp.sp, color = palette.foreground)
     SelectionContainer {
         LazyColumn(
             state = listState,
@@ -376,7 +377,7 @@ private fun CommandComposer(composer: String, history: List<String>, masked: Boo
             items(chips) { command ->
                 AssistChip(
                     onClick = { actions.onInsert(command) },
-                    label = { Text(command, fontFamily = FontFamily.Monospace, maxLines = 1) },
+                    label = { Text(command, fontFamily = LocalMonospaceFontFamily.current, maxLines = 1) },
                 )
             }
         }
@@ -411,7 +412,7 @@ private fun ComposerField(composer: String, masked: Boolean, actions: ComposerAc
             .onFocusChanged { focused = it.isFocused }
             .onPreviewKeyEvent { event -> composerKey(event, actions) }
     val placeholder: @Composable () -> Unit = { Text(stringResource(Res.string.remote_shell_command_hint)) }
-    val textStyle = TextStyle(fontFamily = FontFamily.Monospace)
+    val textStyle = TextStyle(fontFamily = LocalMonospaceFontFamily.current)
     val onKeyboardAction = KeyboardActionHandler { actions.onSubmit() }
     if (masked) {
         // At a password prompt the answer must not be readable or copyable, nor offered to the keyboard's suggestions.
@@ -567,9 +568,10 @@ private fun StatusRow(text: String, modifier: Modifier = Modifier, trailing: @Co
 @Composable
 private fun rememberTerminalGrid(size: IntSize, fontSizeSp: Int): Pair<Int, Int> {
     val textMeasurer = rememberTextMeasurer()
+    val monospace = LocalMonospaceFontFamily.current
     val cell =
-        remember(textMeasurer, fontSizeSp) {
-            textMeasurer.measure("0", TextStyle(fontFamily = FontFamily.Monospace, fontSize = fontSizeSp.sp)).size
+        remember(textMeasurer, fontSizeSp, monospace) {
+            textMeasurer.measure("0", TextStyle(fontFamily = monospace, fontSize = fontSizeSp.sp)).size
         }
     if (cell.width <= 0 || cell.height <= 0) return 0 to 0
     return (size.width / cell.width) to (size.height / cell.height)
