@@ -21,7 +21,8 @@ jobs:
   # Every commit on main arrives via the merge queue, which already ran lint and the tests on this exact merge
   # commit. This workflow builds what the queue skips (the debug APKs for the snapshot release below, the desktop jars
   # on every OS) and runs every other job too: main is the only ref that saves the Toolchain caches, and each job
-  # saves its own, so a job main skips leaves pull requests cold.
+  # saves its own, so a job main skips leaves pull requests cold. The web jobs are the exception: they restore
+  # web-snapshot.yml's cache.
   validate-and-build:
     name: Build
     if: github.repository == 'meshtastic/Meshtastic-Android'

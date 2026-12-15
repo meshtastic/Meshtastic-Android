@@ -44,7 +44,8 @@ on:
 
 env:
   # Only main writes the Toolchain caches; pull requests and the merge queue restore main's. Each job keys its own
-  # (key-suffix), since jobs on one OS resolve different dependencies and an exact hit never saves again.
+  # (key-suffix), since jobs on one OS resolve different dependencies and an exact hit never saves again; the web jobs
+  # share web-snapshot.yml's.
   KOTLIN_CACHE_SAVE: ${{ github.ref == 'refs/heads/main' && 'true' || 'false' }}
   # The wasmJs tests of these modules run in web-tests; web-check runs the rest.
   WASM_CORE_MODULES: -m common -m di -m navigation -m datastore -m model -m network -m data -m repository -m service -m testing
@@ -392,7 +393,7 @@ jobs:
   # ── Web ─────────────────────────────────────────────────────────────
   # The wasmJs platform. The production executable link is where Kotlin/Wasm IR failures surface. Both jobs restore the
   # cache web-snapshot.yml saves on main (key-suffix web) and never save their own: the repo's caches already exceed
-  # GitHub's 10 GB limit, and the snapshot's release build resolves what these debug builds and tests need.
+  # GitHub's 10 GB limit.
   web-check:
     name: Web build
     runs-on: ubuntu-26.04
