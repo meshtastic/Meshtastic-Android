@@ -111,8 +111,11 @@ jobs:
         run: |
           ./kotlin build -m android-google -p android -v release
           apk=build/tasks/_android-google_buildAndroidRelease/gradle-project-release-unsigned.apk
-          unzip -l "$apk" assets/dexopt/baseline.prof | grep -q baseline.prof \
-            || { echo "::error::the release APK has no assets/dexopt/baseline.prof"; exit 1; }
+          # The profiling APK's baseline.prof holds only the libraries' rules; the app's must add to it.
+          size() { unzip -p "$1" assets/dexopt/baseline.prof | wc -c; }
+          new=$(size "$apk") libs=$(size "$RUNNER_TEMP/profile.apk")
+          echo "baseline.prof: $new bytes, libraries alone $libs"
+          [ "$new" -gt "$libs" ] || { echo "::error::the release's baseline.prof has no rules beyond the libraries'"; exit 1; }
 
       # Only a run on main opens the PR; a dispatch on another branch leaves the profile in the artifact.
       # GitHub refuses a push to the head branch of a queued PR (GH006), so a queued PR is left to land.
