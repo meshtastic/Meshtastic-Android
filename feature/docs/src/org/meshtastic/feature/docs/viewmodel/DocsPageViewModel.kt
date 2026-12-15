@@ -93,7 +93,7 @@ class DocsPageViewModel(
         if (!wasCrowdinLocalized && locale != "en" && loaded != null) {
             val result =
                 withContext(dispatchers.io) {
-                    translationService.translatePage(pageId, loaded.markdown.orEmpty(), locale)
+                    translationService.translatePage(loaded.page.id, loaded.markdown.orEmpty(), locale)
                 }
             if (result is TranslationResult.Success) {
                 _uiState.value =

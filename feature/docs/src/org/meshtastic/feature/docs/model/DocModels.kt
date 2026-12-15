@@ -78,7 +78,10 @@ data class DocBundle(
     val bundleVersion: String,
     val generatedAt: String,
     val totalBytes: Long,
-)
+) {
+    /** The page with id [idOrAlias], or else the first page that lists it as an alias. */
+    fun findPage(idOrAlias: String): DocPage? = pageIndex[idOrAlias] ?: pages.firstOrNull { idOrAlias in it.aliases }
+}
 
 /** Build-time keyword index entry decoded at runtime. */
 @Serializable

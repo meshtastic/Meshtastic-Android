@@ -121,7 +121,7 @@ class DefaultDocBundleLoader : DocBundleLoader {
 
     override suspend fun readPage(pageId: String): DocPageContent? {
         val bundle = load()
-        val page = bundle.pageIndex[pageId] ?: return null
+        val page = bundle.findPage(pageId) ?: return null
 
         val markdown = loadMarkdownContent(page)
         return DocPageContent(page = page, markdown = markdown, cssPath = null)
@@ -134,7 +134,7 @@ class DefaultDocBundleLoader : DocBundleLoader {
     @Suppress("ReturnCount")
     suspend fun readPageLocalized(pageId: String, locale: String): Pair<DocPageContent?, Boolean> {
         val bundle = load()
-        val page = bundle.pageIndex[pageId] ?: return null to false
+        val page = bundle.findPage(pageId) ?: return null to false
 
         if (locale != "en") {
             val localizedMarkdown = loadLocalizedMarkdownContent(page, locale)
@@ -169,7 +169,7 @@ class DefaultDocBundleLoader : DocBundleLoader {
 
     override suspend fun hasTranslatedResource(pageId: String, locale: String): Boolean {
         val bundle = load()
-        val page = bundle.pageIndex[pageId] ?: return false
+        val page = bundle.findPage(pageId) ?: return false
         val section =
             when (page.section) {
                 DocSection.UserGuide -> "user"
