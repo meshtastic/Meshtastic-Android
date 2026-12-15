@@ -152,7 +152,8 @@ def write_locales_config(out: Path) -> None:
 
 
 def write_crashlytics_values(out: Path) -> None:
-    """What the Crashlytics Gradle plugin injects for a debug build: no mapping file, no version-control info."""
+    """What the Crashlytics Gradle plugin injects for a debug build: no mapping file, no version-control info. A release
+    build gets a fresh mapping_file_id from release.yml, which uploads its mapping under it."""
     values = out / "res" / "values"
     (values / "com_google_firebase_crashlytics_mappingfileid.xml").write_text(
         '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n'

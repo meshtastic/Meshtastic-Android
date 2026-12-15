@@ -128,6 +128,17 @@ jobs:
           MAPS_API_KEY: ${{ secrets.GOOGLE_MAPS_API_KEY }}
         run: scripts/stamp-build.sh "$VERSION_NAME" "$VERSION_CODE" release
 
+      - name: Install the mapping upload tools
+        run: npm install --no-save --no-audit --no-fund --prefix "$RUNNER_TEMP/mapping-tools" firebase-tools@15.40.0 @datadog/datadog-ci@5.30.0
+
+      # Crashlytics and Datadog find a crash's R8 mapping by an id the app ships, so every build gets fresh ones: the
+      # Crashlytics mapping_file_id resource (the generator commits all zeros) and Datadog's assets/datadog.buildId.
+      - name: Stamp the mapping ids
+        run: |
+          "$RUNNER_TEMP/mapping-tools/node_modules/.bin/firebase" crashlytics:mappingfile:generateid --non-interactive \
+            --resource-file=apps/android-google/res/values/com_google_firebase_crashlytics_mappingfileid.xml
+          cat /proc/sys/kernel/random/uuid > apps/android-google/assets/datadog.buildId
+
       # Build only: publish-play uploads the bundle once every leg has built.
       - name: Build the Google release
         env:
@@ -176,19 +187,37 @@ jobs:
           scripts/verify-release-signing.sh out/androidApp-google-release.apk
           scripts/verify-release-signing.sh out/androidApp-google-release.aab
 
-      # The Datadog Gradle plugin uploaded the R8 mapping under Gradle; nothing replaces it on the Toolchain.
-      # TODO: upload the mapping to Datadog from this step once there is a supported route, with DATADOG_API_KEY.
-      - name: Keep the R8 mapping
+      - name: Check the mapping ids and extract the R8 mapping
         env:
           VERSION_CODE: ${{ inputs.version_code }}
         run: |
-          mapping=$(find build -name mapping.txt -path '*google*' | head -n 1)
-          if [ -n "$mapping" ]; then
-            gzip -c "$mapping" > "mapping-google-$VERSION_CODE.txt.gz"
-          else
-            echo "::warning::no R8 mapping.txt found under build/; this release has none to attach or upload to Datadog"
+          scripts/release-mapping.sh out/androidApp-google-release.apk out/androidApp-google-release.aab "$RUNNER_TEMP/mapping.txt"
+          gzip -c "$RUNNER_TEMP/mapping.txt" > "mapping-google-$VERSION_CODE.txt.gz"
+
+      # Both read the ids the app ships from the files the build used. A dry run hands Datadog's upload --dry-run and
+      # skips Crashlytics, whose CLI has no dry run; its upload is keyed by the app id alone and needs no login.
+      - name: Upload the R8 mapping to Crashlytics and Datadog
+        env:
+          DRY_RUN: ${{ inputs.dry_run }}
+          DATADOG_API_KEY: ${{ secrets.DATADOG_API_KEY }}
+          VERSION_NAME: ${{ inputs.version_name }}
+          VERSION_CODE: ${{ inputs.version_code }}
+        run: |
+          bin="$RUNNER_TEMP/mapping-tools/node_modules/.bin"
+          app=apps/android-google
+          app_id=$(jq -r '.client[] | select(.client_info.android_client_info.package_name == "com.geeksville.mesh") | .client_info.mobilesdk_app_id' "$app/google-services.json")
+          [[ $app_id =~ ^1:[0-9]+:android:[0-9a-f]+$ ]] || { echo "::error::no Firebase app id for com.geeksville.mesh in google-services.json: '$app_id'"; exit 1; }
+          dd=(jvm-mappings upload "$RUNNER_TEMP/mapping.txt" --build-id-file "$app/assets/datadog.buildId"
+            --service-name org.meshtastic --version "$VERSION_NAME ($VERSION_CODE) google" --variant google)
+          if [ "$DRY_RUN" = true ]; then
+            DD_SITE=us5.datadoghq.com "$bin/datadog-ci" "${dd[@]}" --dry-run
+            echo "::notice::dry run: the mapping was not uploaded to Crashlytics ($app_id) or Datadog"
+            exit 0
           fi
-          echo "::warning::the R8 mapping is not uploaded to Datadog: no Toolchain step does it yet"
+          [ -n "$DATADOG_API_KEY" ] || { echo "::error::DATADOG_API_KEY is unset, so Datadog could not read this release's crashes"; exit 1; }
+          DD_API_KEY="$DATADOG_API_KEY" DD_SITE=us5.datadoghq.com "$bin/datadog-ci" "${dd[@]}"
+          "$bin/firebase" crashlytics:mappingfile:upload --non-interactive --app="$app_id" \
+            --resource-file="$app/res/values/com_google_firebase_crashlytics_mappingfileid.xml" "$RUNNER_TEMP/mapping.txt"
 
       - name: Remove the signing files
         if: always()
@@ -217,7 +246,7 @@ jobs:
           name: google-mapping
           path: mapping-google-*.txt.gz
           retention-days: 1
-          if-no-files-found: warn
+          if-no-files-found: error
 
       - name: Attest Google AAB provenance
         if: ${{ success() && !inputs.dry_run }}
