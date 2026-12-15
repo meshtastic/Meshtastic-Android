@@ -71,6 +71,8 @@ RESULTS="$OUT/test-results/$NAME"
 # Demo Mode's hidden showcase mesh (MockScenario.SHOWCASE in :core:data) and the nodes the detail shots open.
 SHOWCASE_ADDRESS=mshowcase
 SHOWCASE_NODE_NAME="Base Camp"
+# MockRadioTransport's log line once it has sent the node database.
+SHOWCASE_NODES_SENT="Mock transport answering node-info stage"
 RIDGE_TOP_NUM=$((0xe1e22a35 - 0x100000000))
 SUMMIT_SOLAR_NUM=$((0x13f09802))
 LAUNCHER=com.google.android.apps.nexuslauncher
@@ -207,12 +209,20 @@ connect_to_showcase() {
   local attempt deadline tree
   for attempt in $(seq "$CONNECT_ATTEMPTS"); do
     sh_run am force-stop "$APP_ID"
+    adbd logcat -c
     open_link "connections?address=$SHOWCASE_ADDRESS" --activity-clear-task
     deadline=$((SECONDS + CONNECT_TIMEOUT_S))
     while [ "$SECONDS" -lt "$deadline" ]; do
       if [ "$(adbd get-state 2>/dev/null)" != device ]; then
         echo "::error::$SERIAL went offline on launch $attempt; see test-results/$NAME" >&2
         exit 1
+      fi
+      # A layout dump of the TV app never returns on a hosted runner's emulator, so the TV waits for the mock radio
+      # to hand over the showcase's nodes; capture_stable then waits for the screen to settle.
+      if [ "$IS_TV" = true ]; then
+        if grep -qF "$SHOWCASE_NODES_SENT" < <(sh_out logcat -d); then return; fi
+        sleep 1
+        continue
       fi
       tree=$(layout)
       if grep -qF -- "$SHOWCASE_NODE_NAME" <<<"$tree"; then return; fi
