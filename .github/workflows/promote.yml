@@ -591,10 +591,11 @@ jobs:
     timeout-minutes: 15
     needs: [ update-github-release ]
     steps:
+      # final_tag, not tag_name: the cleanup deletes the promoted -closed.N tag, so a re-run would miss it.
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.tag_name }}
+          ref: ${{ inputs.final_tag }}
 
       - name: Render cask and open PR against meshtastic/homebrew-tap
         env:
