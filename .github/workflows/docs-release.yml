@@ -43,6 +43,8 @@ on:
 permissions:
   contents: write
 
+# Release publishes serialize with each other and are never canceled. docs-deploy.yml and
+# post-release-cleanup.yml use their own groups; every gh-pages writer retries on a rejected push.
 concurrency:
   group: pages
   cancel-in-progress: false
@@ -167,8 +169,12 @@ jobs:
           channels="v${DOCS_VERSION}"
           if [ "$IS_PRODUCTION" = "true" ]; then
             cp -r build/jekyll_root build/pages_staging/root
-            cp -r build/api build/pages_staging/api
-            channels="root $channels api"
+            channels="root $channels"
+            # build-api.sh writes nothing while no module enables dokka; /api/ then keeps its last content.
+            if [ -f build/api/index.html ]; then
+              cp -r build/api build/pages_staging/api
+              channels="$channels api"
+            fi
           fi
           echo "channels=$channels" >> "$GITHUB_OUTPUT"
 

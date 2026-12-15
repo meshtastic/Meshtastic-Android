@@ -2,15 +2,16 @@ name: Deploy Documentation
 
 # Publishes the main-branch docs to the persistent gh-pages branch: the site
 # snapshot at /main/ on pushes that touch a site input, and the Dokka reference
-# at /api/ (one output per module that enables the dokka plugin, scripts/docs/build-api.sh) on the daily schedule. A manual run rebuilds both. The site root and
-# /vX.Y.Z/ folders are owned by docs-release.yml and are left untouched.
+# at /api/ (scripts/docs/build-api.sh) on the daily schedule. A manual run
+# rebuilds both. While no module enables the dokka plugin, build-api.sh writes
+# nothing and /api/ keeps its last content. The site root and /vX.Y.Z/ folders
+# are owned by docs-release.yml and are left untouched.
 
 on:
   push:
     branches: [main]
     paths:
       - 'docs/**'
-      - 'specs/20260507-161858-app-docs-markdown/contracts/keyword-index-schema.json'
       - 'scripts/docs/**'
       - '.ruby-version'
       - '.github/workflows/docs-deploy.yml'
@@ -23,12 +24,14 @@ on:
 permissions:
   contents: write
 
-# Shares the group with docs-release.yml so gh-pages pushes serialize.
-# cancel-in-progress must stay false: a snapshot deploy must never cancel an
-# in-flight release publish (GitHub still coalesces queued runs to one).
+# One group per event, apart from docs-release.yml's `pages`, so a burst of
+# pushes never evicts a queued release publish or the scheduled API rebuild.
+# A newer push supersedes an older one; scheduled and manual runs are never
+# canceled. publish-to-gh-pages.sh refetches and retries when another
+# workflow's push lands first.
 concurrency:
-  group: pages
-  cancel-in-progress: false
+  group: docs-deploy-${{ github.event_name }}
+  cancel-in-progress: ${{ github.event_name == 'push' }}
 
 jobs:
   publish:
@@ -91,11 +94,12 @@ jobs:
             cp -r build/jekyll_site build/pages_staging/main
             channels="main"
           fi
-          if [ "$BUILD_API" = "true" ]; then
+          if [ "$BUILD_API" = "true" ] && [ -f build/api/index.html ]; then
             cp -r build/api build/pages_staging/api
             channels="${channels:+$channels }api"
           fi
           echo "channels=$channels" >> "$GITHUB_OUTPUT"
 
       - name: Publish to gh-pages
+        if: steps.stage.outputs.channels != ''
         run: scripts/docs/publish-to-gh-pages.sh build/pages_staging ${{ steps.stage.outputs.channels }}
