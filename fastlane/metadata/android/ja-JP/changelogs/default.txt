@@ -1,3 +1,3 @@
-Google TV with a remote. Print name tags and channel labels on a Niimbot printer. A warning when your node is in transparent mode. Custom durations in settings. Nightly firmware without the hidden-features unlock. Screen reader labels. Maps on web.
+Google TV でリモコン操作に対応。 Niimbot プリンターで名札とチャンネルのラベルを印刷。ノードが透過モードのときに警告を表示。設定で任意の時間を指定可能に。隠し機能のロック解除なしでナイトリー版ファームウェアを利用可能に。スクリーンリーダー用のラベル。ウェブ版でマップに対応。
 
-Full release notes: https://github.com/meshtastic/Meshtastic-Android/releases
+詳しいリリースノート：https://github.com/meshtastic/Meshtastic-Android/releases

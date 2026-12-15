@@ -54,9 +54,13 @@ graph TB
   :core:testing[testing]:::kmp-library
   :core:testing --> :core:model
   :core:testing --> :core:repository
+  :core:testing -.-> :core:common
   :core:testing -.-> :core:database
+  :core:testing -.-> :core:domain
   :core:testing -.-> :core:ble
   :core:testing -.-> :core:datastore
+  :core:testing -.-> :core:network
+  :core:testing -.-> :core:resources
 
 classDef android-application fill:#CAFFBF,stroke:#000,stroke-width:2px,color:#000;
 classDef android-application-compose fill:#CAFFBF,stroke:#000,stroke-width:2px,color:#000;

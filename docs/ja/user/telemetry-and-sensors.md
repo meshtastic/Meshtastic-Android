@@ -12,19 +12,19 @@ aliases:
 
 # テレメトリとセンサー
 
-Meshtastic のノードは、メッシュネットワーク全体でセンサーデータを収集・共有できます。 Telemetry allows nodes equipped with sensors to broadcast environmental, power, and device health information, visible on the node detail screen and logged over time.
+Meshtastic のノードは、メッシュネットワーク全体でセンサーデータを収集・共有できます。テレメトリを使うと、センサーを搭載したノードが、環境、電力、デバイスの状態の情報をブロードキャストできます。これらはノードの詳細画面に表示され、時系列で記録されます。
 
 ## デバイステレメトリ
 
 すべての Meshtastic ノードは、基本的なデバイステレメトリを報告します：
 
-| メトリクス   | 説明                                              | 標準的な範囲                                                             |
-| ------- | ----------------------------------------------- | ------------------------------------------------------------------ |
-| バッテリー残量 | 充電の割合                                           | 0–100%                                                             |
-| 電圧      | バッテリー電圧                                         | 3.0–4.2V (LiPo) |
-| ChUtil  | % of local airtime in use                       | 0–100%                                                             |
-| AirUtil | % of the last hour this node spent transmitting | 0–100%                                                             |
-| 連続稼働時間  | 前回の起動からの経過秒数                                    | 可変                                                                 |
+| メトリクス   | 説明                              | 標準的な範囲                                                             |
+| ------- | ------------------------------- | ------------------------------------------------------------------ |
+| バッテリー残量 | 充電の割合                           | 0–100%                                                             |
+| 電圧      | バッテリー電圧                         | 3.0–4.2V (LiPo) |
+| ChUtil  | 使用中のローカルの電波利用時間の割合（%）           | 0–100%                                                             |
+| AirUtil | 過去 1 時間のうち、このノードが送信に使った時間の割合（%） | 0–100%                                                             |
+| 連続稼働時間  | 前回の起動からの経過秒数                    | 可変                                                                 |
 
 ## 環境センサー
 
@@ -42,23 +42,23 @@ Meshtastic のノードは、メッシュネットワーク全体でセンサー
 
 ### 大気質
 
-| センサー     | メトリクス                                              | 備考                                                                                                                                                                                                                         |
-| -------- | -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| BME680   | ガス抵抗／IAQ                                           | 揮発性有機化合物                                                                                                                                                                                                                   |
-| PMSA003I | PM1.0, PM2.5, PM10 | See [Air Quality Metrics](#air-quality-metrics)                                                                                                                                                                            |
-| SEN55    | PM, VOC, NOx, Temp, Humidity                       | Multi-sensor. Its VOC and NOx indexes show as cards and chart series                                                                                                                                       |
-| SEN6x    | PM, CO₂, Temp, Humidity                            | Its status register is always exported; when it reports a fault (fan, RH&T, gas, CO₂, HCHO or PM), the fault names appear as a Sensor Status card and on each Air Quality log entry |
+| センサー     | メトリクス                                              | 備考                                                                                                               |
+| -------- | -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| BME680   | ガス抵抗／IAQ                                           | 揮発性有機化合物                                                                                                         |
+| PMSA003I | PM1.0, PM2.5, PM10 | [大気質メトリクス](#air-quality-metrics)を参照してください                                                                        |
+| SEN55    | PM、VOC、NOx、温度、湿度                                   | マルチセンサー。 VOC と NOx の指数は、カードとグラフの系列として表示されます                                                                      |
+| SEN6x    | PM、CO₂、温度、湿度                                       | ステータスレジスタは常に出力されます。障害（ファン、RH&T、ガス、CO₂、HCHO、PM）を報告すると、障害の名前がセンサーのステータスのカードと、大気質のログの各項目に表示されます |
 
-### Soil
+### 土壌
 
-| メートル法 | 単位      | 備考                                              |
-| ----- | ------- | ----------------------------------------------- |
-| 土壌温度  | °C / °F | Reported alongside soil moisture by soil probes |
-| 土壌水分  | %       | Volumetric water content                        |
+| メートル法 | 単位      | 備考                    |
+| ----- | ------- | --------------------- |
+| 土壌温度  | °C / °F | 土壌プローブが、土壌水分と一緒に報告します |
+| 土壌水分  | %       | 体積含水率                 |
 
-Both appear as info cards on the node detail screen, next to the other environment readings.
+どちらも、ノードの詳細画面に、他の環境の測定値と並んで情報カードとして表示されます。
 
-Soil probe and water-quality sonde chemistry (pH, conductivity, salinity, NPK, dissolved oxygen, ORP, turbidity, nitrate, ammonium, oxygen demand, solar irradiance) appears as a **Soil & Water** row of info cards on the node detail screen once a node reports any of it, and is included in the node database export. It has no chart or log screen, and the row has no request button.
+土壌プローブや水質ゾンデの化学的な測定値（pH、導電率、塩分濃度、NPK、溶存酸素、ORP、濁度、硝酸塩、アンモニウム、酸素要求量、日射量）は、ノードがいずれかを報告すると、ノードの詳細画面に「**土壌と水**」の情報カードの行として表示され、ノードデータベースのエクスポートにも含まれます。グラフやログの画面はなく、行にリクエストのボタンもありません。
 
 ### 光と UV
 
@@ -68,66 +68,62 @@ Soil probe and water-quality sonde chemistry (pH, conductivity, salinity, NPK, d
 | VEML7700 | 周囲の明るさ（ルクス） |
 | LTR390   | UV 指数       |
 
-### Weather and Other Readings
+### 気象とその他の測定値
 
-| メトリクス                                                  | 単位                   | Where it appears                                                                                                                                                                                                              |
-| ------------------------------------------------------ | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Wind speed                                             | km/h or mph          | Card and chart. Sensors report meters per second; the app converts to match your unit setting, and the chart uses the same unit as the card                                                                   |
-| Wind direction, gust, and lull                         | degrees, km/h or mph | Listed with each reading on the Environment Metrics screen; not charted                                                                                                                                                       |
-| Rainfall, last hour and last 24 hours                  | mm or in             | Listed with each reading on the Environment Metrics screen; not charted                                                                                                                                                       |
-| Lightning, strikes in the last hour and storm distance | count, km or mi      | Card and listed with each reading on the Environment Metrics screen; not charted. From an AS3935 detector. Storm distance is always in km or mi, since the detector resolves whole kilometers |
-| 放射線                                                    | µR/h                 | Card and chart                                                                                                                                                                                                                |
-| 重さ                                                     | kg or lb             | Card only — load cells, such as a beehive scale                                                                                                                                                                               |
-| 距離                                                     | mm or in             | Card only — water level, from a distance sensor                                                                                                                                                                               |
-| Dew point                                              | °C or °F             | Card only — computed from temperature and humidity                                                                                                                                                                            |
-| 1-Wire temperature                                     | °C or °F             | Card and chart, up to eight DS18B20-style probes                                                                                                                                                                              |
-| ADC voltage                                            | V                    | Card and chart, up to eight raw analog channels                                                                                                                                                                               |
+| メトリクス                  | 単位             | 表示される場所                                                                                                     |
+| ---------------------- | -------------- | ----------------------------------------------------------------------------------------------------------- |
+| 風速                     | km/h または mph   | カードとグラフ。センサーはメートル毎秒で報告します。アプリは単位の設定に合わせて変換し、グラフもカードと同じ単位を使います                                               |
+| 風向、最大瞬間風速、最小風速         | 度、km/h または mph | 環境メトリクスの画面で、各測定値と一緒に一覧表示されます。グラフにはなりません                                                                     |
+| 降水量（過去 1 時間と過去 24 時間）  | mm または in      | 環境メトリクスの画面で、各測定値と一緒に一覧表示されます。グラフにはなりません                                                                     |
+| 雷：過去 1 時間の落雷数と、雷雲までの距離 | 回数、km または mi   | カードと、環境メトリクスの画面の各測定値と一緒に一覧表示されます。グラフにはなりません。 AS3935 の検出器から。検出器は 1 km 単位で判定するため、雷雲までの距離は常に km または mi で表示されます |
+| 放射線                    | µR/h           | カードとグラフ                                                                                                     |
+| 重さ                     | kg または lb      | カードのみ。巣箱のはかりなどのロードセル                                                                                        |
+| 距離                     | mm または in      | カードのみ。距離センサーによる水位                                                                                           |
+| 露点                     | °C または °F      | カードのみ。温度と湿度から算出                                                                                             |
+| 1-Wire の温度             | °C または °F      | カードとグラフ。DS18B20 タイプのプローブを最大 8 つ                                                                             |
+| ADC の電圧                | V              | カードとグラフ。生のアナログチャンネルを最大 8 つ                                                                                  |
 
 ## 電力メトリクス
 
 INA シリーズの電力センサーを搭載したノードは、次を報告できます：
 
-| メートル法 | 説明                              |
-| ----- | ------------------------------- |
-| 電圧    | Per-channel voltage reading     |
-| 電流    | Per-channel current draw, in mA |
+| メートル法 | 説明               |
+| ----- | ---------------- |
+| 電圧    | チャンネルごとの電圧の測定値   |
+| 電流    | チャンネルごとの消費電流（mA） |
 
-The node detail screen shows read-only cards for every channel that reported data, up to eight. Use the chart button on the **Power Metrics** row to open the chart screen, which lists a chip for every channel that reported data — up to eight — and charts the one you select. Rename a channel there, in the label field under the chips, to something like Solar or Battery. There is no separate wattage reading; the app charts voltage and current, and does not compute power from them.
+ノードの詳細画面には、データを報告したすべてのチャンネル（最大 8 つ）の読み取り専用のカードが表示されます。「**電源メトリクス**」の行のグラフボタンでグラフの画面を開くと、データを報告したすべてのチャンネル（最大 8 つ）のチップが表示され、選んだチャンネルがグラフになります。そこでチップの下のラベル欄から、チャンネルの名前を「ソーラー」や「バッテリー」などに変更できます。ワット数の測定値は別にありません。アプリは電圧と電流をグラフにしますが、そこから電力は計算しません。
 
 リモートノードの太陽光充電やバッテリーの状態を監視するのに便利です。
 
 ## テレメトリを設定する
 
-1. Navigate to **Settings → Module configuration → Telemetry**.
-2. Each metric group has its own enable toggle and its own interval:
+1. 「**設定 → 追加機能の設定 → テレメトリ**」に移動します。
+2. メトリクスのグループごとに、専用の有効化トグルと間隔があります：
 
-   - **Device Metrics** — battery, voltage, uptime, ChUtil, and AirUtil. Its toggle, **Broadcast Device Metrics**, appears only on firmware 2.7.13 and later. Turned off, the node stops broadcasting these metrics to the mesh but still sends them to the connected app; on older firmware you can change the interval but not stop the broadcast
-   - **Environment Metrics** — temperature, humidity, pressure and the other sensor readings
-   - **Air Quality Metrics** — particulate and CO₂ readings
-   - **Power Metrics** — the per-channel voltage and current readings
+   - 「**デバイスメトリクス**」：バッテリー、電圧、連続稼働時間、ChUtil、AirUtil。トグルの「**デバイステレメトリを送信**」は、ファームウェア 2.7.13 以降でのみ表示されます。オフにすると、ノードはこれらのメトリクスをメッシュにブロードキャストしなくなりますが、接続中のアプリには引き続き送ります。古いファームウェアでは、間隔は変えられてもブロードキャストは止められません
+   - 「**環境メトリクス**」：温度、湿度、気圧、その他のセンサーの測定値
+   - 「**空気品質メトリクス**」：粒子状物質と CO₂ の測定値
+   - 「**電源メトリクス**」：チャンネルごとの電圧と電流の測定値
 
-   Environment has an extra toggle, **Show on device screen**, to show its readings on the node's own
-   screen, and **Display Fahrenheit** to show its temperatures there in Fahrenheit. Power has
-   **Power Screen** for the same purpose.
+   環境には追加のトグルがあり、「**デバイスの画面に環境を表示**」で測定値をノード自体の画面に表示し、「**環境メトリクスは華氏を使用**」でその温度を華氏で表示します。電力には、同じ目的の「**電源メトリクスを画面上で有効化**」があります。
 
-### Choosing an Interval
+### 間隔を選ぶ
 
-These are nominal values, not hard schedules. On a congested mesh the firmware automatically
-backs off to longer intervals based on how many nodes are online, so you do not need to
-hand-tune them for mesh size. Lengthen them deliberately only to save battery.
+これらは目安の値で、厳密なスケジュールではありません。混雑したメッシュでは、ファームウェアがオンラインのノードの数に応じて自動で間隔を長くするため、メッシュの規模に合わせて手動で調整する必要はありません。バッテリーを節約したい場合にだけ、意図して長くしてください。
 
 ## 大気質メトリクス
 
 粒子状物質センサーまたは CO₂ センサーを搭載したノードは、大気質データを報告します：
 
-| メートル法                 | 単位    | 説明                                                                 |
-| --------------------- | ----- | ------------------------------------------------------------------ |
-| PM1.0 | µg/m³ | 超微小粒子状物質                                                           |
-| PM2.5 | µg/m³ | 微小粒子状物質                                                            |
-| PM10                  | µg/m³ | 粗大粒子状物質                                                            |
-| VOC Index             | 1–500 | Volatile organic compounds, from a Sensirion SGP40, SGP41 or SEN5x |
-| NOx Index             | 1–500 | Nitrogen oxides, from a Sensirion SGP41 or SEN5x                   |
-| CO₂                   | ppm   | 二酸化炭素の濃度                                                           |
+| メートル法                 | 単位    | 説明                                            |
+| --------------------- | ----- | --------------------------------------------- |
+| PM1.0 | µg/m³ | 超微小粒子状物質                                      |
+| PM2.5 | µg/m³ | 微小粒子状物質                                       |
+| PM10                  | µg/m³ | 粗大粒子状物質                                       |
+| VOC 指数                | 1〜500 | 揮発性有機化合物。Sensirion の SGP40、SGP41、または SEN5x から |
+| NOx 指数                | 1〜500 | 窒素酸化物。Sensirion の SGP41 または SEN5x から          |
+| CO₂                   | ppm   | 二酸化炭素の濃度                                      |
 
 SCD4x などの CO₂ センサーは、自身の温度と湿度も報告し、上記の測定値とともに表示されます。アプリは、PM2.5 の履歴から **EPA NowCast AQI** の値も算出します。
 
@@ -138,16 +134,16 @@ CO₂ の測定値は、深刻度に応じて色分けされます（良好 → 
 ## テレメトリを表示する
 
 1. 「**ノード**」に移動して、ノードを選択します。
-2. The **Telemetry** section lists a row for each metric type — Device, Environment, Air Quality, Power, Host, PAX, and the rest — whether or not this node has reported it. A row fills in with readings, and grows a chart button, once that node has sent that kind of telemetry. An empty row means nothing has arrived, not that the sensor is missing. **Soil & Water** is the exception: its row appears only after the node reports soil or water readings.
-3. Use the chart button on a row to open that metric's history, where you can pick a time frame. The Device, Environment, Air Quality, Power, Signal Quality, and Position screens also export their readings as CSV.
+2. 「**テレメトリ**」セクションには、このノードが報告したかどうかにかかわらず、メトリクスの種類ごと（デバイス、環境、大気質、電力、ホスト、PAX など）に行が表示されます。そのノードがその種類のテレメトリを送ると、行に測定値が入り、グラフボタンが追加されます。行が空なのは、何も届いていないという意味で、センサーがないという意味ではありません。例外は「**土壌と水**」で、その行はノードが土壌や水の測定値を報告した後にのみ表示されます。
+3. 行のグラフボタンを使うと、そのメトリクスの履歴が開き、期間を選べます。デバイス、環境、大気質、電力、信号品質、位置の画面では、測定値を CSV でエクスポートすることもできます。
 
-![Node detail screen with the telemetry chart action menu open](../../assets/screenshots/node-metrics_telemetric_actions.png)
+![テレメトリのグラフの操作メニューを開いたノードの詳細画面](../../assets/screenshots/node-metrics_telemetric_actions.png)
 
 ## トラブルシューティング
 
 - **環境データが表示されない？** リモートノードに物理センサーが接続されている必要があります（例：I2C の BME280）。デバイステレメトリ（バッテリー、連続稼働時間）は常に利用できますが、環境メトリクスにはハードウェアが必要です。
 - **測定値が古い？** 報告間隔を確認してください。非常に長い間隔（7200 秒以上）では、データの更新頻度が低くなります。リモートノードがまだオンラインであるかも確認してください。
-- **I2C バスでセンサーが競合している？** 一部のセンサーは I2C アドレスを共有しています。 If you have multiple sensors on the same bus, check for address collisions in the node's serial debug output.
+- **I2C バスでセンサーが競合している？** 一部のセンサーは I2C アドレスを共有しています。同じバスに複数のセンサーがある場合は、ノードのシリアルのデバッグ出力でアドレスの衝突を確認してください。
 
 ## 関連トピック
 

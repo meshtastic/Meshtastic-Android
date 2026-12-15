@@ -12,34 +12,34 @@ aliases:
 
 # デバッグログ
 
-何か不具合が起きたとき、アプリのデバッグログは、バグ報告に添付できる最も役立つものです。 Meshtastic can capture them **for you, from inside the app** — you don't need `adb` or any desktop tooling to collect them.
+何か不具合が起きたとき、アプリのデバッグログは、バグ報告に添付できる最も役立つものです。 Meshtastic は、**アプリ内から自動で**ログを取得できます。収集するのに `adb` やパソコンのツールは必要ありません。
 
 「**設定 → 詳細設定 → デバッグパネル**」から「**デバッグパネル**」を開きます。
 
-If you're filing an issue, export your logs (see [Exporting](#exporting)) and attach the `.txt` file to your report on the [Meshtastic-Android issue tracker](https://github.com/meshtastic/Meshtastic-Android/issues). 問題が起きた瞬間を含むログのキャプチャは、「動かない」という報告を、開発者が実際に追跡できるものに変えます。
+issue を作成する場合は、ログをエクスポートし（[エクスポート](#exporting)を参照）、[Meshtastic-Android の issue トラッカー](https://github.com/meshtastic/Meshtastic-Android/issues)の報告に `.txt` ファイルを添付してください。問題が起きた瞬間を含むログのキャプチャは、「動かない」という報告を、開発者が実際に追跡できるものに変えます。
 
 ## 2 つのタブ
 
-The Debug Panel has three tabs:
+デバッグパネルには 3 つのタブがあります：
 
-- **Packets** — the decoded mesh traffic your node has sent and received (protocol-level messages). メッシュやルーティングの動作を診断するのに役立ちます。
+- 「**パケット**」：ノードが送受信した、デコード済みのメッシュのトラフィック（プロトコルレベルのメッセージ）。メッシュやルーティングの動作を診断するのに役立ちます。
 - **アプリログ**：アプリ自身の診断ログ（Android の _logcat_）。アプリからの警告、エラー、スタックトレースを含みます。通常、バグ報告に必要なのはこちらです。
-- **Mirror** — a live view of the connected node's screen with remote controls; see [Mirror](#mirror).
+- 「**ミラー**」：接続中のノードの画面をリアルタイムで表示し、リモートで操作できます。[ミラー](#mirror)を参照してください。
 
-The **Packets** and **App logs** tabs each have their own **export** button and produce their own file, so you can grab whichever is relevant — or both.
+「**パケット**」タブと「**アプリログ**」タブには、それぞれ専用の**エクスポート**ボタンがあり、別々のファイルを作成するため、必要なほう、または両方を取得できます。
 
-## Viewing packets
+## パケットを表示する
 
-The **Packets** tab lists each logged packet; tap one to expand it, including its decoded payload where there is one.
+「**パケット**」タブには、記録された各パケットが一覧表示されます。タップすると展開され、デコードされたペイロードがあればそれも表示されます。
 
-- **Search** — type in **Search in logs…** to highlight matches, and step between them with the arrows.
-- **Filters** — add your own text filters, or pick from **Preset Filters**: your own node ID, the broadcast address `!ffffffff`, `decoded`, today's date, and each port name. The match toggle switches between matching any filter and matching all of them.
-- **Settings** — the gear icon shows **Store mesh logs**, which turns writing packets to the log on or off, and **MeshLog retention period**, from one hour to a year, or **Never delete logs**.
-- **Clear Logs** — the delete icon removes every stored packet, after you confirm.
+- 「**検索**」：「**ログ内で検索…**」に入力すると一致した箇所が強調表示され、矢印でその間を移動できます。
+- 「**フィルタ**」：独自のテキストのフィルタを追加するか、「**プリセットフィルタ**」から選びます。自分のノード ID、ブロードキャストアドレス `!ffffffff`、`decoded`、今日の日付、各ポート名があります。一致のトグルで、いずれかのフィルタに一致するか、すべてに一致するかを切り替えます。
+- 「**設定**」：歯車のアイコンで、パケットをログに書き込むかどうかを切り替える「**メッシュログを保存**」と、1 時間〜1 年、または「**ログを削除しない**」から選ぶ「**MeshLog の保持期間**」が表示されます。
+- 「**ログをクリア**」：削除のアイコンで、確認のうえ、保存されているすべてのパケットを削除します。
 
 ## アプリログを表示する
 
-The **App logs** tab shows the most recent log lines from **this app only** — never other apps on your phone.
+「**アプリログ**」タブには、**このアプリだけ**の最新のログの行が表示されます。スマートフォンの他のアプリのログが表示されることはありません。
 
 - **検索**：検索ボックスに入力すると、一致する行に絞り込めます。
 - **レベルフィルター**：**V／D／I／W／E** のチップで、Verbose、Debug、Info、Warn、Error の行を切り替えます。レベルをタップすると非表示になり、もう一度タップすると再表示されます。 Fatal の行は常に表示されます。
@@ -47,31 +47,31 @@ The **App logs** tab shows the most recent log lines from **this app only** — 
 
 エラーと警告の行は色付けされ、問題が目立つようになっています。
 
-## Mirror
+## ミラー
 
-The **Mirror** tab shows the screen of the connected node. It reads **Not connected to a device.** with no connection, and **Screen mirroring needs newer firmware** when the node does not report a display; the D-pad still sends keys in that case.
+「**ミラー**」タブには、接続中のノードの画面が表示されます。接続がない場合は「**デバイスに接続されていません。**」、ノードがディスプレイを報告しない場合は「**画面のミラーリングには新しいファームウェアが必要です**」と表示されます。その場合も、十字キーでキーを送ることはできます。
 
-- **Mirror off / Mirroring** — the switch streams the screen continuously, and **Refresh** fetches one frame. On an e-ink display prefer **Refresh**, since the screen updates slowly.
-- **D-pad** — arrow keys, **OK**, and **Back** press the node's buttons.
-- **Keyboard** — the **Keyboard** chip captures keys: arrows navigate, Enter is OK, Esc is back, and typed text reaches the node. On a node without a touch panel, tapping the mirrored screen toggles it too. On a touch-capable node, a tap or touch & hold on the image sends a touch, and a swipe sends one direction.
+- 「**ミラーオフ／ミラーリング中**」：スイッチで画面を連続して配信し、「**更新**」で 1 フレームだけ取得します。電子ペーパーのディスプレイでは画面の更新が遅いため、「**更新**」を使ってください。
+- 「**十字キー**」：矢印キー、「**OK**」「**戻る**」で、ノードのボタンを押します。
+- 「**キーボード**」：「**キーボード**」のチップでキー入力を取り込みます。矢印で移動し、Enter が OK、Esc が戻るで、入力したテキストはノードに送られます。タッチパネルのないノードでは、ミラーの画面をタップしても切り替わります。タッチ操作に対応したノードでは、画像をタップまたは長押しするとタッチが送られ、スワイプすると 1 方向の操作が送られます。
 
-Mirroring stops when you leave the tab, and the controls are off on a managed node.
+タブを離れるとミラーリングは止まり、管理モードのノードでは操作は無効になります。
 
-Mirroring needs firmware newer than 2.8.2 on a node running BaseUI. InkHUD nodes can't be mirrored, and Meshtastic UI (MUI) nodes only on firmware built with MUI mirroring, which no release enables, and only on boards that can also run BaseUI. An MUI node streams to one connection at a time, so a second app gets no picture until the first stops.
+ミラーリングには、BaseUI で動作し、ファームウェアが 2.8.2 より新しいノードが必要です。 InkHUD のノードはミラーリングできません。Meshtastic UI（MUI）のノードは、MUI のミラーリングを有効にしたファームウェア（どのリリースも有効にしていません）で、BaseUI も動作するボードの場合にのみミラーリングできます。 MUI のノードは一度に 1 つの接続にしか配信しないため、2 つ目のアプリには、1 つ目が止めるまで画像が届きません。
 
 ## エクスポート
 
-**ダウンロード**アイコンをタップすると、現在のログをファイルに保存できます。 The app first shows a warning about what the file contains — confirm it, then choose where the file goes through the system file picker. The file is named with a timestamp (for example `meshtastic_logcat_20260701_143312.txt`) so repeated exports never overwrite each other. The same warning guards the **Packets** tab export.
+**ダウンロード**アイコンをタップすると、現在のログをファイルに保存できます。アプリはまず、ファイルに含まれる内容についての警告を表示します。確認したら、システムのファイル選択画面で保存先を選びます。ファイル名にはタイムスタンプが付く（例：`meshtastic_logcat_20260701_143312.txt`）ため、繰り返しエクスポートしても上書きされることはありません。「**パケット**」タブのエクスポートでも、同じ警告が表示されます。
 
 そのファイルを GitHub の issue に添付してください。
 
-> 🔒 **Privacy:** Exports automatically **redact** private keys, admin keys, session passkeys, and channel PSKs, and suppress raw packet bytes. Everything else stays — the file can contain your message text, precise locations, and node details. Read it before sharing it publicly, and share privately if you have any doubt.
+> 🔒 **プライバシー：** エクスポートでは、秘密鍵、管理者鍵、セッションのパスキー、チャンネルの PSK が自動的に**伏せられ**、パケットの生のバイトは出力されません。それ以外はすべて残るため、ファイルにはメッセージの本文、正確な位置、ノードの詳細が含まれることがあります。公開で共有する前に内容を確認し、少しでも不安があれば非公開で共有してください。
 
 ## デスクトップ
 
-デスクトップアプリにはシステムの logcat がないため、「**アプリログ**」タブは代わりに、アプリ自身がキャプチャしたログ出力を表示します。検索、絞り込み、エクスポートは同じように機能します。 Release builds capture Info, Warn, and Error lines; Verbose and Debug lines appear only in development builds.
+デスクトップアプリにはシステムの logcat がないため、「**アプリログ**」タブは代わりに、アプリ自身がキャプチャしたログ出力を表示します。検索、絞り込み、エクスポートは同じように機能します。リリースビルドでは Info、Warn、Error の行を取得します。Verbose と Debug の行は、開発ビルドでのみ表示されます。
 
 ## 関連トピック
 
 - [ヘルプとアプリ内ドキュメント](help-and-docs)：このドキュメントをアプリ内でオフラインで読む
-- [Connections](connections) — if the problem is getting connected to your node in the first place
+- [接続](connections)：そもそもノードに接続できないことが問題の場合

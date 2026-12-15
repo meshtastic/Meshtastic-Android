@@ -18,32 +18,32 @@ aliases:
 
 1. 「**ノード**」に移動します。
 2. 確認したいノードをタップします。
-3. Scroll to the **Telemetry** section and find the category you want — **Signal Quality**, **Device Metrics**, **Environment Metrics**, **Air-Quality Metrics**, **Power Metrics**, **Position**, and the rest.
-4. Tap the refresh button on a row to ask the node for a fresh reading. The chart button beside it opens that category's history, and appears once the node has reported that kind of telemetry.
+3. 「**テレメトリ**」セクションまでスクロールし、見たいカテゴリーを探します：「**信号品質**」「**デバイスメトリクス**」「**環境メトリクス**」「**空気品質メトリクス**」「**電源メトリクス**」「**位置**」などがあります。
+4. 行の更新ボタンをタップすると、ノードに最新の測定値を要求します。その横のグラフボタンはそのカテゴリーの履歴を開きます。ノードがその種類のテレメトリを報告すると表示されます。
 
 ![ノードの詳細：ローカルデバイス](../../assets/screenshots/nodes_detail_local.png)
 
-The **Position** row expands to show location data for nodes that share GPS:
+「**位置**」の行を展開すると、GPS を共有しているノードの位置データが表示されます：
 
 ![位置のインラインコンテンツ](../../assets/screenshots/nodes_position.png)
 
-> ℹ️ **Note:** Metrics are only available when they have been reported by the remote node. メトリクスは、各ノードのテレメトリ設定で構成された間隔で更新されます。
+> ℹ️ **注意：** メトリクスは、リモートノードが報告した場合にのみ表示されます。メトリクスは、各ノードのテレメトリ設定で構成された間隔で更新されます。
 
 ## デバイスメトリクス
 
 各ノードが報告する基本的な動作情報です：
 
-| メトリクス   | 説明                                                       |
-| ------- | -------------------------------------------------------- |
-| バッテリー残量 | 現在のバッテリー残量（％）                                            |
-| 電圧      | バッテリー電圧の測定値                                              |
-| ChUtil  | Percentage of local airtime in use                       |
-| AirUtil | Percentage of the last hour this node spent transmitting |
-| 連続稼働時間  | 前回の再起動からの経過時間                                            |
+| メトリクス   | 説明                           |
+| ------- | ---------------------------- |
+| バッテリー残量 | 現在のバッテリー残量（％）                |
+| 電圧      | バッテリー電圧の測定値                  |
+| ChUtil  | 使用中のローカルの電波利用時間の割合           |
+| AirUtil | 過去 1 時間のうち、このノードが送信に使った時間の割合 |
+| 連続稼働時間  | 前回の再起動からの経過時間                |
 
-Device Metrics has no cards on the node detail screen. Use the chart button on its row to open the Device Metrics screen, where battery level, voltage, ChUtil, and AirUtil are plotted over time and every reading — uptime included — is listed with its timestamp underneath. Pick a time frame at the top of the screen, and use the save icon in the app bar to export the visible history as CSV.
+デバイスメトリクスには、ノードの詳細画面のカードはありません。その行のグラフボタンでデバイスメトリクスの画面を開くと、バッテリー残量、電圧、ChUtil、AirUtil が時系列でグラフ表示され、その下に連続稼働時間を含むすべての測定値がタイムスタンプとともに一覧表示されます。画面上部で期間を選び、アプリバーの保存アイコンで、表示中の履歴を CSV でエクスポートできます。
 
-> 💡 **Tip:** Where a category does show cards — Environment, Air Quality, and Power — touch & hold a card to copy its value to the clipboard. On a chart screen, pinch to zoom the time axis.
+> 💡 **ヒント：** カードがあるカテゴリー（環境、大気質、電力）では、カードを長押しすると値をクリップボードにコピーできます。グラフの画面では、ピンチ操作で時間軸を拡大・縮小できます。
 
 ## 環境メトリクス
 
@@ -57,45 +57,45 @@ Device Metrics has no cards on the node detail screen. Use the chart button on i
 | ガス抵抗     | BME680                |
 | IAQ（大気質） | BME680                |
 
-Environment metrics are charted over time, one chart per unit, stacked: temperature, humidity, pressure, and each other reading the node reports get their own chart with the unit on the Y axis. Humidity and soil moisture run from 0 to 100%. A unit with no data gets no chart.
+環境メトリクスは、単位ごとに 1 つのグラフを積み重ねて時系列で表示します。温度、湿度、気圧など、ノードが報告する測定値ごとに専用のグラフがあり、Y 軸に単位が表示されます。湿度と土壌水分は 0〜100% の範囲です。データのない単位にはグラフがありません。
 
-The BME680 **IAQ (Indoor Air Quality)** index is a single 0–500+ value derived from gas resistance, shown against a seven-band scale. Each band has a color and a label:
+BME680 の \*\*IAQ（室内空気質）\*\*指数は、ガス抵抗から算出した 0〜500 以上の 1 つの値で、7 段階の区分と照らし合わせて表示されます。各区分には色とラベルがあります：
 
-| IAQ        | Label               |
-| ---------- | ------------------- |
-| 0–50       | Excellent           |
-| 51–100     | 良                   |
-| 101–150    | Lightly Polluted    |
-| 151–200    | Moderately Polluted |
-| 201–250    | Heavily Polluted    |
-| 251–350    | Severely Polluted   |
-| 351 and up | Extremely Polluted  |
+| IAQ     | ラベル    |
+| ------- | ------ |
+| 0〜50    | 非常に良い  |
+| 51〜100  | 良      |
+| 101〜150 | 軽度の汚染  |
+| 151〜200 | 中程度の汚染 |
+| 201〜250 | 高度の汚染  |
+| 251〜350 | 深刻な汚染  |
+| 351 以上  | 極度の汚染  |
 
-On a node's detail screen the **IAQ** tile leads the environment readings. It shows the value with its band label, such as **120 (Lightly Polluted)**, in the band's color, with a gradient bar marking where the value falls on the scale. Tap it to open the legend.
+ノードの詳細画面では、「**IAQ**」のタイルが環境の測定値の先頭に表示されます。値と区分のラベル（例：**120 (軽度の汚染)**）を区分の色で表示し、グラデーションのバーで値が目盛りのどこにあるかを示します。タップすると凡例が開きます。
 
-![IAQ legend listing the seven bands with their colors](../../assets/screenshots/node-metrics_iaq_scale.png)
+![7 つの区分と色を示す IAQ の凡例](../../assets/screenshots/node-metrics_iaq_scale.png)
 
 > 💡 **ヒント：** 環境メトリクスには、リモートノードに接続されたセンサーが必要です。すべてのノードが環境データを報告するわけではありません。対応センサーの一覧については、[テレメトリとセンサー](telemetry-and-sensors) を参照してください。
 
 ## 大気質メトリクス
 
-Air Quality is a dedicated metrics view for nodes equipped with a particulate-matter, gas index or CO₂ sensor. It is **separate from the BME680 IAQ reading** listed under Environment Metrics — IAQ is a single gas-resistance-derived index, while the Air Quality view charts the particulate, VOC, NOx and CO₂ measurements.
+大気質は、粒子状物質、ガス指数、または CO₂ のセンサーを搭載したノード専用のメトリクスの表示です。これは、環境メトリクスに表示される **BME680 の IAQ の測定値とは別のもの**です。IAQ はガス抵抗から算出した 1 つの指数であるのに対し、大気質の表示では粒子状物質、VOC、NOx、CO₂ の測定値をグラフにします。
 
-The indexes come first, then CO₂, then the raw particulate readings: AQI, VOC Index, NOx Index, CO₂, PM2.5, PM1.0, PM10.
+最初に指数、次に CO₂、その後に粒子状物質の生の測定値が並びます：AQI、VOC 指数、NOx 指数、CO₂、PM2.5、PM1.0、PM10。
 
-| メトリクス                 | 単位      | 説明                                                                                                                                                                                                                                                                                              |
-| --------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| AQI                   | EPA 指数  | EPA **NowCast** AQI computed from the node's recent PM2.5 history, with a color-coded severity label and a gradient bar. Readings are averaged per clock hour, as EPA does, and the AQI shows while 2 of the last 3 clock hours have a reading. |
-| VOC Index             | 1–500   | Sensirion VOC index (SGP40, SGP41, SEN5x): **Normal** up to 100, **Moderate** up to 250, **High** up to 400, **Very High** above, with a gradient bar                                                                                                        |
-| NOx Index             | 1–500   | Sensirion NOx index (SGP41, SEN5x): **Normal** up to 20, **Moderate** up to 150, **High** up to 300, **Very High** above, with a gradient bar                                                                                                                |
-| CO₂                   | ppm     | 二酸化炭素の濃度                                                                                                                                                                                                                                                                                        |
-| PM2.5 | µg/m³   | 2.5 ミクロンまでの粒子状物質                                                                                                                                                                                                                                                                |
-| PM1.0 | µg/m³   | 1.0 ミクロンまでの粒子状物質                                                                                                                                                                                                                                                                |
-| PM10                  | µg/m³   | 10 ミクロンまでの粒子状物質                                                                                                                                                                                                                                                                                 |
-| CO₂ 温度                | °C / °F | CO₂ センサー自体が報告する温度（例：SCD4x）                                                                                                                                                                                                                                                                      |
-| CO₂ 湿度                | %       | CO₂ センサーが報告する相対湿度                                                                                                                                                                                                                                                                               |
+| メトリクス                 | 単位      | 説明                                                                                                                                                                |
+| --------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| AQI                   | EPA 指数  | ノードの最近の PM2.5 の履歴から算出した EPA の **NowCast** AQI。深刻度を色分けしたラベルとグラデーションのバー付きです。測定値は EPA と同じく 1 時間ごと（時刻の区切り）に平均され、直近 3 時間のうち 2 時間に測定値がある間は AQI が表示されます。 |
+| VOC 指数                | 1〜500   | Sensirion の VOC 指数（SGP40、SGP41、SEN5x）：100 までは「**標準**」、250 までは「**普通**」、400 までは「**高**」、それより上は「**非常に高い**」で、グラデーションのバー付きです                                            |
+| NOx 指数                | 1〜500   | Sensirion の NOx 指数（SGP41、SEN5x）：20 までは「**標準**」、150 までは「**普通**」、300 までは「**高**」、それより上は「**非常に高い**」で、グラデーションのバー付きです                                                   |
+| CO₂                   | ppm     | 二酸化炭素の濃度                                                                                                                                                          |
+| PM2.5 | µg/m³   | 2.5 ミクロンまでの粒子状物質                                                                                                                                  |
+| PM1.0 | µg/m³   | 1.0 ミクロンまでの粒子状物質                                                                                                                                  |
+| PM10                  | µg/m³   | 10 ミクロンまでの粒子状物質                                                                                                                                                   |
+| CO₂ 温度                | °C / °F | CO₂ センサー自体が報告する温度（例：SCD4x）                                                                                                                                        |
+| CO₂ 湿度                | %       | CO₂ センサーが報告する相対湿度                                                                                                                                                 |
 
-CO₂ readings are color-coded by severity so you can read air quality at a glance:
+CO₂ の測定値は深刻度に応じて色分けされるため、ひと目で大気質がわかります：
 
 | 区分     | CO₂ の範囲（ppm）                     | 色    |
 | ------ | -------------------------------- | ---- |
@@ -107,15 +107,15 @@ CO₂ readings are color-coded by severity so you can read air quality at a glan
 
 ![CO₂ の深刻度が色分けされた大気質の測定値](../../assets/screenshots/node-metrics_air_quality.png)
 
-The **Air-Quality Metrics** row is always listed on the node detail screen; its chart button appears once the node has reported air-quality telemetry. 大気質ビューでは、次のことができます：
+ノードの詳細画面には「**空気品質メトリクス**」の行が常に表示され、ノードが大気質のテレメトリを報告するとグラフボタンが表示されます。大気質ビューでは、次のことができます：
 
-- グラフの**期間**を選択します。 Particulate readings share one axis scaled so zero readings stay visible, and CO₂ has its own axis on the right so it can't flatten them.
-- **メトリクスチップ**で絞り込みます。データがあるメトリクスのみが表示されます。 While the log has an AQI, the chart starts on the indexes and CO₂, and the particulate readings stay off the chart and out of the log entries that have an AQI. A chip you turn on or off stays that way the next time you open the view; the Environment chart's legend chips work the same way.
-- Tap the **AQI**, **VOC Index** or **NOx Index** tile on the node's detail screen to open its legend.
+- グラフの**期間**を選択します。粒子状物質の測定値は、0 の値も見えるように目盛りを調整した 1 つの軸を共有し、CO₂ はそれらを平らにしないよう右側に専用の軸があります。
+- **メトリクスチップ**で絞り込みます。データがあるメトリクスのみが表示されます。ログに AQI がある間は、グラフは指数と CO₂ で始まり、粒子状物質の測定値はグラフにも、AQI のあるログの項目にも表示されません。オンまたはオフにしたチップは、次にこの表示を開いたときもそのままです。環境のグラフの凡例のチップも同じです。
+- ノードの詳細画面で「**AQI**」「**VOC 指数**」「**NOx 指数**」のタイルをタップすると、凡例が開きます。
 - 最新の大気質テレメトリを**更新／要求**します。
 - 表計算ソフトで分析できるよう、**CSV にエクスポート**します。
 
-See [Telemetry & Sensors](telemetry-and-sensors) for supported air-quality hardware.
+対応する大気質のハードウェアについては、[テレメトリとセンサー](telemetry-and-sensors)を参照してください。
 
 ## 信号品質
 
@@ -129,84 +129,84 @@ See [Telemetry & Sensors](telemetry-and-sensors) for supported air-quality hardw
 
 ### 信号品質の目安
 
-Signal quality is rated from **SNR relative to your radio's demodulation floor** (its modem preset's, or its spreading factor's on custom LoRa settings), not from fixed thresholds — a given SNR means different things on different presets (for example, −16 dB rates Good on Long Fast but None on Short Fast). When RSSI and a noise-floor reading are both available, the app also rates their difference against the same limit and uses the worse rating. Otherwise, RSSI is display-only. In the table, _limit_ is that SNR limit.
+信号品質は、固定のしきい値ではなく、**無線機の復調の下限に対する SNR**（モデムプリセットの下限、カスタムの LoRa 設定では拡散率の下限）で評価されます。同じ SNR でもプリセットによって意味が異なります（たとえば −16 dB は、ロング・ファストでは「良」ですが、ショート・ファストでは「なし」です）。 RSSI とノイズフロアの両方の測定値がある場合、アプリはその差も同じ限界と比べて評価し、悪い方の評価を使います。それ以外の場合、RSSI は表示のみに使われます。表&#x306E;_&#x9650;&#x754C;_&#x306F;、この SNR の限界を指します。
 
 | 品質 | 基準                                                    |
 | -- | ----------------------------------------------------- |
-| 良  | SNR above the limit                                   |
+| 良  | SNR が限界より上                                            |
 | 普通 | 限界より 5.5 dB 未満低い                      |
 | 不良 | 限界より 5.5 dB〜7.5 dB 低い |
 | なし | 限界より 7.5 dB を超えて低い                    |
 
 詳しい説明は、[信号メーターを理解する](signal-meter) を参照してください。
 
-Local Stats from your connected node are also shown in Signal Quality when available. These logs include noise floor, traffic counters, relay counters, online node counts, and uptime. The noise floor chart uses a dashed reference line at −85 dBm to help identify a busy RF environment.
+接続中のノードのローカル統計も、利用できる場合は信号品質に表示されます。これらのログには、ノイズフロア、トラフィックのカウンター、中継のカウンター、オンラインのノード数、連続稼働時間が含まれます。ノイズフロアのグラフには −85 dBm の位置に破線の基準線があり、RF 環境が混雑しているかの判断に役立ちます。
 
-- **Request** — ask the connected node for a fresh Local Stats telemetry report
-- **Clear** — remove Local Stats logs for that node
-- **Save** — export the visible Local Stats history as CSV
+- 「**リクエスト**」：接続中のノードに、最新のローカル統計のテレメトリの報告を要求します
+- 「**削除**」：そのノードのローカル統計のログを削除します
+- 「**保存**」：表示中のローカル統計の履歴を CSV でエクスポートします
 
 ## 電力メトリクス
 
 電力管理のテレメトリです（INA センサーまたは対応ハードウェアが必要）：
 
-| メトリクス | 説明                             |
-| ----- | ------------------------------ |
-| 電圧    | Per-channel voltage reading    |
-| 電流    | Per-channel draw, in milliamps |
+| メトリクス | 説明                   |
+| ----- | -------------------- |
+| 電圧    | チャンネルごとの電圧の測定値       |
+| 電流    | チャンネルごとの消費電流（ミリアンペア） |
 
-The node detail screen shows a card for every channel that reported data, up to eight, under the name you gave the channel or **Channel** _N_. A channel that reported only voltage or only current shows only that reading. The chart button on the **Power Metrics** row opens the chart screen. It lists a chip for every channel that reported data, up to eight, and charts the one you select. Use the label field under the chips to give a channel a name of your own, such as Solar or Battery. The app does not derive a wattage figure from voltage and current.
+ノードの詳細画面には、データを報告したすべてのチャンネル（最大 8 つ）のカードが、チャンネルに付けた名前、または「**チャンネル** _N_」として表示されます。電圧だけ、または電流だけを報告したチャンネルは、その測定値だけが表示されます。「**電源メトリクス**」の行のグラフボタンで、グラフの画面が開きます。データを報告したすべてのチャンネル（最大 8 つ）のチップが表示され、選んだチャンネルがグラフになります。チップの下のラベル欄で、チャンネルに「ソーラー」や「バッテリー」など独自の名前を付けられます。アプリは、電圧と電流からワット数を算出しません。
 
 ## ルート追跡
 
 ルート追跡は、メッセージがメッシュ内を通る経路を表示します：
 
-1. From the node detail screen's **Telemetry** section, tap the refresh button on the **Traceroute** row. You cannot traceroute your own node. The app sends at most one traceroute every 30 seconds, to any node, and **Trace Route** in the node list's touch & hold menu shares that cooldown.
-2. アプリが対象のノードにルート追跡の要求を送信します。 The request reads **Waiting for response** in the history until it settles.
-3. Results show each hop with its SNR.
+1. ノードの詳細画面の「**テレメトリ**」セクションで、「**ルート追跡**」の行の更新ボタンをタップします。自分のノードに対してルート追跡はできません。アプリは、どのノードに対してもルート追跡を 30 秒に 1 回までしか送信せず、ノードリストの長押しメニューの「**ルート追跡**」もこの待ち時間を共有します。
+2. アプリが対象のノードにルート追跡の要求を送信します。要求は、結果が出るまで履歴に「**応答を待っています**」と表示されます。
+3. 結果には、各ホップがその SNR とともに表示されます。
 
-The ring on the traceroute button shows the seconds left until the next request is allowed, and the node list's **Trace Route** reads **Trace Route in** _N_ **s** over the same wait.
+ルート追跡のボタンのリングは、次の要求ができるまでの残り秒数を表示し、同じ待ち時間の間、ノードリストの「**ルート追跡**」は「_N_ **秒後にルート追跡できます**」と表示されます。
 
 ### ルート追跡の結果の見方
 
-A traceroute is a round trip, so each saved result carries a hop count in each direction, **Forward Hops** and **Return Hops**, plus the **Round Trip** time in seconds. A result marked **Direct** reached the target with no relay in between. Tap a result to read the route traced toward the destination and the route traced back to you, with the SNR of every hop. That view offers **View on map**, which draws the same path with the route toward the destination solid and the route back to you dashed, as long as the start and destination nodes have both shared a position.
+ルート追跡は往復なので、保存される各結果には方向ごとのホップ数（「**往路のホップ**」と「**復路のホップ**」）と、「**往復**」の時間（秒）が含まれます。「**直接**」と表示された結果は、間に中継を挟まずに宛先に届いたことを示します。結果をタップすると、宛先へ向かう経路とこちらへ戻る経路を、各ホップの SNR とともに確認できます。その画面には「**マップで表示**」があり、開始ノードと宛先ノードの両方が位置を共有していれば、同じ経路をマップに描きます。宛先へ向かう経路は実線、こちらへ戻る経路は破線です。
 
-A relay that didn't record itself in the route shows as **Unknown hop**, and a relay your node has no record of shows as its node ID, such as `!a1b2c3d4`. A hop whose node was last heard over MQTT is marked `(MQTT)`.
+経路に自分を記録しなかった中継ノードは「**不明なホップ**」と表示され、ノードに記録がない中継ノードは `!a1b2c3d4` のようにノード ID で表示されます。最後に MQTT 経由で受信したノードのホップには、`(MQTT)` が付きます。
 
-The history also keeps traceroutes this app didn't request:
+履歴には、このアプリが要求していないルート追跡も保存されます：
 
-- **Observed** marks a response from this node to a request made elsewhere, such as one started from your node's own screen. It has hop counts but no round-trip time, and its points on the chart are hollow rings.
-- **Traced by** _node_ marks a traceroute that node ran to yours. It shows the inbound route with the SNR of each hop, but no return route, no round-trip time, and no map, and it stays off the chart.
+- 「**観測**」は、ノード自体の画面から始めたものなど、別の場所からの要求に対するこのノードの応答を示します。ホップ数はありますが往復の時間はなく、グラフ上の点は中空の円で表示されます。
+- 「**トレース元**」_ノー&#x30C9;_&#x306F;、そのノードが自分のノードに対して実行したルート追跡を示します。各ホップの SNR とともに受信した経路が表示されますが、戻りの経路、往復の時間、マップはなく、グラフにも表示されません。
 
-A result marked **No Response** means the target didn't answer within two minutes, or the mesh reported that the request couldn't be delivered. The target may be out of range, asleep, or configured not to reply. Wait for the 30-second cooldown to clear and try again; if it keeps failing, send a direct message first to confirm the node is reachable at all.
+「**応答なし**」と表示された結果は、宛先が 2 分以内に応答しなかったか、要求を届けられなかったとメッシュが報告したことを示します。宛先が範囲外、スリープ中、または応答しない設定になっている可能性があります。 30 秒の待ち時間が過ぎるのを待ってから、もう一度試してください。失敗が続く場合は、まずダイレクトメッセージを送って、そもそもノードに到達できるか確認してください。
 
-A result marked **Rate limited** means your node refused the request because it sends one traceroute every 30 seconds. Wait for the cooldown and try again.
+「**送信回数の制限**」と表示された結果は、ノードが 30 秒に 1 回しかルート追跡を送信しないため、要求を拒否したことを示します。待ち時間が過ぎてから、もう一度試してください。
 
 ## 位置ログ
 
-The chart button on the **Position** row opens the node's position history: its track on a map, and a list of every position report with latitude, longitude, satellites in view, altitude, speed, heading, and timestamp. From the app bar you can:
+「**位置**」の行のグラフボタンで、ノードの位置の履歴が開きます。マップ上の軌跡と、すべての位置の報告の一覧（緯度、経度、捕捉衛星数、標高、速度、進行方向、タイムスタンプ）が表示されます。アプリバーから、次のことができます：
 
-- **Export GPX** to save the track as a GPX file. Reports without a GPS fix are left out.
-- Save the list as CSV.
-- **Clear** the recorded track, after a confirmation. This can't be undone.
-- Ask a remote node for a fresh position.
+- 「**GPX をエクスポート**」で、軌跡を GPX ファイルとして保存します。 GPS の測位がない報告は含まれません。
+- 一覧を CSV として保存します。
+- 確認のうえ、記録した軌跡を「**削除**」します。元に戻すことはできません。
+- リモートのノードに最新の位置を要求します。
 
 ## 隣接ノード情報
 
-あるノードが直接受信できるノードを表示します。メッシュのトポロジーを把握するのに役立ちます。 The **Neighbor Info** row appears once that node's neighbor list has reached the app, or while the module is on for your connected node. Its log charts the neighbor count and mean SNR of each report, and lists each report and each request that got no answer. See [Local Mesh Discovery](discovery#neighbor-info) for turning the module on.
+あるノードが直接受信できるノードを表示します。メッシュのトポロジーを把握するのに役立ちます。「**隣接ノード情報**」の行は、そのノードの隣接ノードのリストがアプリに届いたとき、または接続中のノードでモジュールがオンの間に表示されます。そのログでは、各報告の隣接ノード数と平均 SNR がグラフになり、各報告と、応答がなかった各要求が一覧表示されます。モジュールを有効にする方法は、[ローカルメッシュの探索](discovery#neighbor-info)を参照してください。
 
 ## ホストのメトリクス
 
-Nodes that run Meshtastic on a Linux host, such as a Raspberry Pi, report the host's own health — free memory, free disk space, one-, five-, and fifteen-minute load averages, and how long the host has been up. The **Host Metrics** row is always listed; its chart button appears once a node has reported them.
+Raspberry Pi などの Linux ホストで Meshtastic を実行しているノードは、ホスト自体の状態を報告します：空きメモリ、空きディスク容量、1 分・5 分・15 分の負荷平均、ホストの稼働時間です。「**ホストのメトリクス**」の行は常に表示され、ノードが報告するとグラフボタンが表示されます。
 
 ## PAX メトリクス
 
-A node running the PAX counter module reports how many Wi-Fi and Bluetooth devices it saw nearby, as a crowd-size estimate, and charts the two counts alongside their total. The **PAX Metrics** row is always listed; its chart button appears once a node has reported them. The counts are of devices, not people.
+PAX カウンターモジュールを実行しているノードは、近くで検出した Wi-Fi と Bluetooth のデバイスの数を人の多さの目安として報告し、2 つの数とその合計をグラフにします。 「**PAX メトリクス**」の行は常に表示され、ノードが報告するとグラフボタンが表示されます。数えているのはデバイスで、人ではありません。
 
 ## 関連トピック
 
 - [ノード](nodes)：ノードリスト、絞り込み、並べ替え
 - [テレメトリとセンサー](telemetry-and-sensors)：対応センサーと設定
 - [信号メーター](signal-meter)：SNR と RSSI から信号品質を計算する方法
-- [Local Mesh Discovery](discovery) — traceroute details and neighbor info
+- [ローカルメッシュの探索](discovery)：ルート追跡の詳細と隣接ノード情報
 - [単位とロケール](units-and-locale)：温度・距離・速度の表示形式

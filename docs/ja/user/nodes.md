@@ -14,210 +14,200 @@ aliases:
 
 # ノード
 
-The Nodes screen lists every node visible on your mesh.
+ノード画面には、メッシュ上で見えているすべてのノードが表示されます。
 
-## Node list
+## ノードリスト
 
-The node list shows every node your node has heard, including:
+ノードリストには、自分のノードが受信したすべてのノードが、次の情報とともに表示されます：
 
-- **Node name** — the node's long name, or the display name you gave it (see [Display names](#display-names))
+- **ノード名**：ノードの正式名称、または自分で付けた表示名（[表示名](#display-names)を参照）
 - **短縮名：** 4 文字の識別子
-- **Signal quality** — SNR, RSSI, and a quality word, shown only for nodes your node heard directly. In the Complete layout a node reached through a relay shows its hop count here instead; a node heard only over MQTT shows neither
+- **信号品質**：SNR、RSSI、品質を表す言葉。自分のノードが直接受信したノードにのみ表示されます。詳細レイアウトでは、中継を経由して届いたノードには代わりにホップ数が表示されます。MQTT でのみ受信したノードには、どちらも表示されません
 - **最後の通信：** 最後に通信してからの経過時間
 - **距離：** 推定距離（位置情報が共有されている場合）
-- **Elevation** — altitude from the node's last position, shown only when that position carries one
+- **標高**：ノードの最後の位置の高度。その位置に高度が含まれている場合にのみ表示されます
 - **バッテリー：** リモートノードのバッテリー残量（テレメトリが有効な場合）
 
-### Choosing what the list shows
+### リストに表示する内容を選ぶ
 
-The list has two densities, set at **Settings → Node Layout**. **Complete** shows every field a node has reported and hides the ones it hasn't. **Compact** fits more nodes on screen and lets you pick the fields yourself — **Power**, **Last Heard Time**, **Relative Last Heard Time**, **Distance and Bearing**, **Hops Away**, **Signal (Direct Only)**, **Channel**, and **Device & Role**. The **Environment Metrics** toggle applies to both densities. A preview above the toggles shows the effect before you leave the screen.
+リストには 2 つの表示密度があり、「**設定 → ノードレイアウト**」で設定します。「**詳細**」では、ノードが報告したすべての項目を表示し、報告していない項目は表示しません。「**コンパクト**」では、画面により多くのノードを表示でき、表示する項目を自分で選べます：「**電源**」「**最終受信時刻**」「**相対的な最終受信時刻**」「**距離と方位**」「**ホップ数**」「**信号（直接受信のみ）**」「**チャンネル**」「**デバイスと役割**」。「**環境メトリクス**」の切り替えは、両方の表示密度に適用されます。切り替えの上のプレビューで、画面を離れる前に効果を確認できます。
 
-### Node Status indicators
+### ノードのステータス表示
 
-| 指標                                                    | 意味                                                                                  |
-| ----------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| Green last-heard time                                 | 過去 2 時間以内に受信したノード                                                                   |
-| Plain last-heard time                                 | 2 時間を超えて受信していないノード                                                                  |
-| Orange last-heard time with a crossed-out signal icon | Not heard since your node's LoRa settings changed, so it can't be reached from here |
-| Struck-through name                                   | Node you have ignored                                                               |
-| ⭐ お気に入り                                               | Node you marked as a favorite.                                      |
+| 指標                         | 意味                                           |
+| -------------------------- | -------------------------------------------- |
+| 緑色の最終受信時刻                  | 過去 2 時間以内に受信したノード                            |
+| 通常の色の最終受信時刻                | 2 時間を超えて受信していないノード                           |
+| 信号アイコンに斜線が入った、オレンジ色の最終受信時刻 | 自分のノードの LoRa 設定が変わってから受信していないため、ここからは到達できません |
+| 取り消し線付きの名前                 | 無視したノード                                      |
+| ⭐ お気に入り                    | お気に入りに設定したノード。                               |
 
-There is no separate "away" tier, but the orange unreachable state takes precedence over the
-green one: a node can be online and still be unreachable on your current settings. Nodes known
-only over MQTT are never shown as unreachable. The orange state needs your node on firmware 2.8.1
-or newer, the first release that reports which nodes it has heard on its current LoRa settings.
+「離席中」のような別の段階はありませんが、オレンジ色の到達不能の状態は緑色の状態より優先されます。ノードがオンラインでも、現在の設定では到達できないことがあります。 MQTT でのみ知られているノードが、到達不能として表示されることはありません。オレンジ色の状態には、自分のノードがファームウェア 2.8.1 以降である必要があります。2.8.1 は、現在の LoRa 設定でどのノードを受信したかを報告する最初のリリースです。
 
-### Node roles
+### ノードの役割
 
 ノードには、メッシュ上での動作に影響するさまざまな役割を設定できます：
 
-| 役割              | 説明                                                                                                            |
-| --------------- | ------------------------------------------------------------------------------------------------------------- |
-| クライアント          | Standard end-user node                                                                                        |
-| クライアント・ベース      | お気に入りノードの通信をルーター・レイトの優先度で扱い、それ以外の通信はクライアントとして扱います                                                             |
-| クライアント・ミュート     | 受信しますが、再送信はしません                                                                                               |
-| クライアント・非表示      | クライアント・ミュートと同様で、さらにノードリストから隠れます                                                                               |
-| ルーター            | メッセージの転送を優先し、中継のために起動し続けます                                                                                    |
-| ルーター・レイト        | 1 回だけ再送信するインフラノードですが、他のすべてのモードの後にのみ行います（補助的なカバレッジを提供します）                                                      |
-| ~~ルーター・クライアント~~ | ⚠️ **非推奨**（ファームウェア 2.3.15 で削除）。選択できなくなりました。代わりにルーターまたはクライアントを使用してください         |
-| ~~リピーター~~       | ⚠️ **非推奨**（ファームウェア 2.7.11 で削除）。選択できなくなりました。代わりにルーターを使用してください                  |
-| トラッカー           | 一定間隔での位置報告に最適化されています                                                                                          |
-| センサー            | テレメトリ報告に最適化されています                                                                                             |
-| TAK             | TAK システムと相互運用します（CoT を送受信）                                                                                    |
-| TAK Tracker     | TAK の位置報告のみ                                                                                                   |
-| 紛失モード           | Sends its position to the default channel as a text message at regular intervals, to help recover a lost node |
+| 役割              | 説明                                                                                                    |
+| --------------- | ----------------------------------------------------------------------------------------------------- |
+| クライアント          | 標準的なエンドユーザーのノード                                                                                       |
+| クライアント・ベース      | お気に入りノードの通信をルーター・レイトの優先度で扱い、それ以外の通信はクライアントとして扱います                                                     |
+| クライアント・ミュート     | 受信しますが、再送信はしません                                                                                       |
+| クライアント・非表示      | クライアント・ミュートと同様で、さらにノードリストから隠れます                                                                       |
+| ルーター            | メッセージの転送を優先し、中継のために起動し続けます                                                                            |
+| ルーター・レイト        | 1 回だけ再送信するインフラノードですが、他のすべてのモードの後にのみ行います（補助的なカバレッジを提供します）                                              |
+| ~~ルーター・クライアント~~ | ⚠️ **非推奨**（ファームウェア 2.3.15 で削除）。選択できなくなりました。代わりにルーターまたはクライアントを使用してください |
+| ~~リピーター~~       | ⚠️ **非推奨**（ファームウェア 2.7.11 で削除）。選択できなくなりました。代わりにルーターを使用してください          |
+| トラッカー           | 一定間隔での位置報告に最適化されています                                                                                  |
+| センサー            | テレメトリ報告に最適化されています                                                                                     |
+| TAK             | TAK システムと相互運用します（CoT を送受信）                                                                            |
+| TAK Tracker     | TAK の位置報告のみ                                                                                           |
+| 紛失モード           | 紛失したノードの回収に役立つよう、位置をテキストメッセージとしてデフォルトチャンネルに定期的に送信します                                                  |
 
-### Choosing a role
+### 役割を選ぶ
 
 ほとんどのユーザーは、デフォルトの**クライアント**役割のままにしてください。次のような場合は、別の役割を検討してください：
 
-- **ルーター：** 電源が安定した、固定された高所（屋上、丘の上など）にノードを設置している場合。ルーターは他のノードのメッセージを中継するために常に起動し続け、メッシュのカバレッジ拡大に不可欠です。 Don't use Router on battery-powered handheld nodes.
+- **ルーター：** 電源が安定した、固定された高所（屋上、丘の上など）にノードを設置している場合。ルーターは他のノードのメッセージを中継するために常に起動し続け、メッシュのカバレッジ拡大に不可欠です。バッテリーで動く携帯用のノードには、ルーターを使わないでください。
 - **ルーター・レイト：** パケットを常に 1 回だけ再送信するインフラノードですが、他のすべてのルーティングモードの番が終わった後にのみ行います。主要なルーターと競合することなく、ローカルのクラスターに補助的なカバレッジを提供します。
 - **クライアント・ベース：** お気に入りノードとの間の通信をルーター・レイトの優先度で扱い（それらのメッセージが追加の中継カバレッジを得られるようにします）、それ以外はすべて通常のクライアントとして処理します。
-- **クライアント・ミュート：** メッシュの通信を受信したいが、中継には貢献したくない場合。 Useful for monitoring-only nodes or to reduce congestion in dense areas.
-- **Tracker** — An unattended node whose sole purpose is broadcasting its GPS position (e.g., a vehicle, pet, or asset). 発信の合間はスリープしてバッテリーを節約します。
-- **Sensor** — An unattended node reporting environmental telemetry (temperature, humidity, air quality). 電力プロファイルはトラッカーと同様です。
+- **クライアント・ミュート：** メッシュの通信を受信したいが、中継には貢献したくない場合。監視専用のノードや、密集した地域での混雑を減らすのに役立ちます。
+- **トラッカー**：GPS 位置の発信だけを目的とする無人のノード（車両、ペット、資産など）。発信の合間はスリープしてバッテリーを節約します。
+- **センサー**：環境テレメトリ（気温、湿度、大気質）を報告する無人のノード。電力プロファイルはトラッカーと同様です。
 - **TAK／TAK Tracker：** ATAK／WinTAK システムと相互運用する場合にのみ必要です。詳しくは [TAK 連携](tak) を参照してください。
 
-> 💡 **ヒント：** メッシュは、ほとんどのノードが**クライアント**または**ルーター**のときに最も良く機能します。 Too many Client Mute nodes reduce mesh resilience; too many Routers in a dense area can cause congestion. 目安としては、地域内のクライアント 5〜10 台につきルーター 1 台です。
+> 💡 **ヒント：** メッシュは、ほとんどのノードが**クライアント**または**ルーター**のときに最も良く機能します。クライアント・ミュートのノードが多すぎるとメッシュの回復力が下がり、密集した地域でルーターが多すぎると混雑の原因になります。目安としては、地域内のクライアント 5〜10 台につきルーター 1 台です。
 
-### Security indicators
+### セキュリティの表示
 
-Each node carries one security icon beside its name in the node list. Tap it to read what it means, and choose **Show All Meanings** in that dialog for the full legend. The detail screen shows the same state in words, as a **Security** row that opens the same dialog.
+ノードリストでは、各ノードの名前の横にセキュリティのアイコンが 1 つ表示されます。タップすると意味が表示され、そのダイアログで「**すべての意味を表示**」を選ぶと、すべての凡例が表示されます。詳細画面では、同じ状態が「**セキュリティ**」の行に文字で表示され、タップすると同じダイアログが開きます。
 
-| アイコン                                                      | 意味                                                                                                                                                                                                                                                                                          | Shown for                                                                                         |
-| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| Person with a shield check (green)     | **Verified contact** — you verified this node's key in person by exchanging contact QR codes, so its identity is confirmed. The strongest trust the list shows. Your own connected node carries it too                                                      | Any firmware version                                                                              |
-| Nodes icon with a shield check (green) | **Signed node** — this node signs its broadcasts with its identity key, so its identity is consistent over time, but you haven't verified it in person. On firmware 2.8 the icon appears from the version alone, before any signed broadcast has been heard | Firmware 2.8 or newer, and any node whose signed broadcast your node has verified |
-| 🔒 Closed lock (green)                 | **Public Key Encryption**: a public key is on file and matches, so direct messages to this node are encrypted, unless your own node is licensed                                                                                                                             | Firmware before 2.8, or no reported version                                       |
-| 🔓 Open lock (yellow)                  | **No public key**: no public key has been received for this node, so it can't be direct messaged unless your own node is licensed. Use **Request User Info** on the node detail page to ask for one                                                         | Firmware before 2.8, or no reported version                                       |
-| Crossed-out key (red)                  | **Public key mismatch** — a different key arrived for this node after one was stored. Investigate before trusting                                                                                                                                                           | Any firmware version                                                                              |
+| アイコン                   | 意味                                                                                                                                                  | 表示される条件                                                            |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| 盾のチェックマーク付きの人物（緑）      | **確認済みの連絡先**：連絡先の QR コードを直接交換して、このノードの鍵を対面で確認したため、身元が確かめられています。リストで表示される中で最も強い信頼です。接続中の自分のノードにも表示されます                                               | すべてのファームウェアのバージョン                                                  |
+| 盾のチェックマーク付きのノードアイコン（緑） | **署名済みノード**：このノードは識別鍵でブロードキャストに署名しているため、身元は時間がたっても一貫していますが、あなたは対面で確認していません。ファームウェア 2.8 では、署名されたブロードキャストを受信する前でも、バージョンだけでアイコンが表示されます | ファームウェア 2.8 以降、および署名されたブロードキャストを自分のノードが検証したすべてのノード |
+| 🔒 閉じたロック（緑）           | **公開鍵暗号化**：公開鍵が登録されていて一致しているため、自分のノードが免許モードでない限り、このノードへのダイレクトメッセージは暗号化されます                                                                          | ファームウェア 2.8 より前、またはバージョンの報告なし                      |
+| 🔓 開いたロック（黄）           | **公開鍵なし**：このノードの公開鍵を受信していないため、自分のノードが免許モードでない限り、ダイレクトメッセージを送れません。ノードの詳細ページで「**ユーザー情報を要求**」を使うと、要求できます                                               | ファームウェア 2.8 より前、またはバージョンの報告なし                      |
+| 斜線の入った鍵（赤）             | **公開鍵が一致しません**：鍵を保存した後に、このノードについて別の鍵が届きました。信頼する前に調べてください                                                                                            | すべてのファームウェアのバージョン                                                  |
 
-Every node on firmware 2.8 or newer signs its broadcasts, so on that firmware the signed state is the baseline and the locks aren't shown.
+ファームウェア 2.8 以降のすべてのノードはブロードキャストに署名するため、そのファームウェアでは署名済みの状態が基本となり、ロックは表示されません。
 
-Direct messages use public-key encryption, so your node needs the other node's public key before it can send one. It refuses the send rather than falling back to channel encryption. A licensed (Ham) node needs no key: it never encrypts, so its direct messages go out unencrypted, and only a licensed node accepts them. Keys arrive inside node info, which is why an open lock usually clears itself once that node is heard from properly.
+ダイレクトメッセージは公開鍵暗号化を使うため、送信する前に、自分のノードが相手のノードの公開鍵を持っている必要があります。チャンネルの暗号化に切り替えて送信することはせず、送信を拒否します。免許（アマチュア無線）モードのノードには鍵は不要です。暗号化をしないため、ダイレクトメッセージは暗号化されずに送信され、受け付けるのは免許モードのノードだけです。鍵はノード情報に含まれて届くため、そのノードからきちんと受信できれば、開いたロックはたいてい自然に解消します。
 
-A mismatch never replaces the key you already hold. The app keeps the first key it recorded and refuses the new one, as the firmware does, so a stray or hostile node info can't silently break encrypted messaging to a contact. The node's detail page shows both keys, **Public Key on File** and **New Public Key**; touch & hold either one to copy it.
+不一致があっても、すでに持っている鍵が置き換えられることはありません。アプリはファームウェアと同じく、最初に記録した鍵を保持して新しい鍵を拒否します。そのため、紛れ込んだノード情報や悪意のあるノード情報によって、連絡先との暗号化されたメッセージがひそかに使えなくなることはありません。ノードの詳細ページには「**登録済みの公開鍵**」と「**新しい公開鍵**」の両方が表示されます。どちらかを長押しするとコピーできます。
 
-On firmware 2.8 the node number is derived from the public key, but a key that produces a chosen number is easy to generate, so a matching number proves nothing. When both keys produce the node number, the warning says so.
+ファームウェア 2.8 ではノード番号は公開鍵から導かれますが、狙った番号になる鍵は簡単に生成できるため、番号が一致しても何の証明にもなりません。両方の鍵からノード番号が導かれる場合は、警告にその旨が表示されます。
 
-Compare both keys with the owner before trusting either. Only once the owner confirms the new key, for example after resetting a node on firmware older than 2.8, touch & hold the node while connected to your radio, choose **Remove**, and let the two nodes exchange keys again. Removing it any sooner means your node trusts whichever key it hears first, which may not be the owner's key.
+どちらかを信頼する前に、両方の鍵を持ち主と照らし合わせてください。持ち主が新しい鍵を確認した場合に限り（たとえば、2.8 より前のファームウェアでノードをリセットした後など）、無線機に接続した状態でノードを長押しし、「**削除**」を選んで、2 つのノードにもう一度鍵を交換させます。それより早く削除すると、自分のノードは最初に受信した鍵を信頼してしまいますが、それが持ち主の鍵とは限りません。
 
 ## クイック操作
 
 ノードリストから、次のことができます：
 
 - ノードを**タップ**すると詳細ページを表示します
-- **Touch & hold** for quick actions:
-  - **Message**, to open a direct message
-  - **Set display name**, to give the node a [local name](#display-names)
-  - **Add to favorites** or **Remove from favorites**
-  - **Mute notifications** or **Unmute**, shown only once your own node has reported firmware 2.7.18 or newer
-  - **Trace Route**, which reads **Trace Route in** _N_ **s** and stays disabled for 30 seconds after any traceroute request
-  - **Open Compass**, for a node with a position
-  - **Open mesh view**, for a node with a position on a phone that supports the [AR mesh view](map-and-waypoints#ar-mesh-view)
-  - **Ignore** or **Remove from ignored**
-  - **Remove**
+- **長押し**でクイック操作を表示します：
+  - 「**メッセージ**」：ダイレクトメッセージを開きます
+  - 「**表示名を設定**」：ノードに[ローカルの名前](#display-names)を付けます
+  - 「**お気に入りに追加**」または「**お気に入りから削除**」
+  - 「**通知をミュート**」または「**ミュート解除**」：自分のノードがファームウェア 2.7.18 以降を報告している場合にのみ表示されます
+  - 「**ルート追跡**」：ルート追跡の要求の後 30 秒間は使えず、「**N 秒後にルート追跡できます**」と表示されます
+  - 「**コンパスを開く**」：位置情報のあるノードの場合
+  - 「**メッシュビューを開く**」：位置情報のあるノードで、スマートフォンが [AR メッシュビュー](map-and-waypoints#ar-mesh-view)に対応している場合
+  - 「**無視**」または「**無視リストから削除**」
+  - 「**削除**」
 
-While a node is ignored, its favorite, message, trace route, and remove actions are disabled.
+ノードを無視している間は、お気に入り、メッセージ、ルート追跡、削除の操作は使えません。
 
-Touch & hold **your own node** instead and you get a menu of its own, with only these actions, each shown only while the node is connected:
+代わりに**自分のノード**を長押しすると専用のメニューが開き、次の操作だけが表示されます。どれもノードが接続されている間だけ表示されます：
 
-- **Update status** opens the User settings screen with the cursor already in the Status Message field. It needs firmware 2.7.20 or newer with the Status Message module included. See [Settings — Radio & User](settings-radio-user) for the field itself.
-- **Edit name** opens [Settings - Radio & User](settings-radio-user), where you change the name your node broadcasts to everyone.
-- **Share Contact** opens the [contact dialog](#sharing-a-contact), on firmware 2.6.8 or newer.
+- 「**ステータスを更新**」は、ステータスメッセージの欄にカーソルを置いた状態でユーザー設定の画面を開きます。ステータスメッセージのモジュールを含むファームウェア 2.7.20 以降が必要です。この欄自体については、[設定：無線機とユーザー](settings-radio-user)を参照してください。
+- 「**名前を編集**」は[設定：無線機とユーザー](settings-radio-user)を開き、そこで自分のノードが全員にブロードキャストする名前を変更します。
+- 「**連絡先を共有**」は、ファームウェア 2.6.8 以降で[連絡先のダイアログ](#sharing-a-contact)を開きます。
 
-## Sharing a contact
+## 連絡先を共有する
 
-On a node's detail screen, tap **Share Contact** to produce a link and a QR code for that node. From the same dialog, **Share link** opens the Android share sheet (on desktop it copies the link instead), **Write to NFC tag** saves it to a writable NFC tag, and **Copy** puts it on the clipboard. While that dialog is open and in front of you, the phone also offers the same link to any NFC reader, so someone can take the contact by tapping their phone against yours with no tag involved.
+ノードの詳細画面で「**連絡先を共有**」をタップすると、そのノードのリンクと QR コードが作成されます。同じダイアログで、「**リンクを共有**」は Android の共有シートを開き（デスクトップではリンクをコピー）、「**NFC タグに書き込む**」は書き込み可能な NFC タグに保存し、「**コピー**」はクリップボードにコピーします。そのダイアログを開いて前面に表示している間は、スマートフォンが同じリンクを NFC リーダーにも提供するため、相手はタグを使わずに、自分のスマートフォンをあなたのスマートフォンにかざすだけで連絡先を受け取れます。
 
-Sharing your own contact this way marks it as verified in person, so whoever imports it sees the **Verified contact** icon rather than the signed one. Relaying someone else's contact passes on only what your app had already recorded about them.
+この方法で自分の連絡先を共有すると、対面で確認済みとして扱われるため、インポートした人には、署名済みのアイコンではなく「**確認済みの連絡先**」のアイコンが表示されます。他の人の連絡先を転送する場合は、自分のアプリがその人について記録済みの情報だけが渡されます。
 
-### Printing a name tag
+### 名札を印刷する
 
-On an Android phone with Bluetooth, **Print label** in the same dialog prints the contact as a name tag on a Niimbot D110 label printer loaded with 12 mm die-cut labels, or on a Niimbot B1 loaded with 50 mm wide die-cut labels. The tag carries the contact's QR code, its short and long name, and its node ID. On a D110, a short name that is a single emoji sits on the right like a pin, and the long name becomes the big line.
+Bluetooth を備えた Android スマートフォンでは、同じダイアログの「**ラベルを印刷**」で、12 mm のダイカットラベルをセットした Niimbot D110、または 50 mm 幅のダイカットラベルをセットした Niimbot B1 のラベルプリンターに、連絡先を名札として印刷できます。名札には、連絡先の QR コード、短縮名と正式名称、ノード ID が入ります。 D110 では、短縮名が絵文字 1 つの場合はピンのように右側に置かれ、正式名称が大きな行になります。
 
-The print sheet shows the label as it will print. Pick **Label length** to match the roll: 30 mm or 40 mm on a D110, where a 40 mm label adds a header band, and 30 mm, 50 mm round or 80 mm on a B1. A B1 prints a card with a header band across the top, the names and node ID on the left and the QR code on the right; the 80 mm card is the same one, larger. A round label has the band across its top, the short name over the QR code, and the long name and node ID under it. The sheet lays the label out for the D110 until a B1 has been connected, and from then on for the printer used last. Turn the printer on, close the Niimbot app if it is open, and tap the printer when it appears under **Printer**, then tap **Print**. The app remembers the length and the printer, and connects to that printer again the next time it is on and the sheet is open. The printer has its own Bluetooth connection, so your node stays connected.
+印刷シートには、印刷されるとおりのラベルが表示されます。ロールに合わせて「**ラベルの長さ**」を選びます。D110 では 30 mm または 40 mm（40 mm のラベルにはヘッダーの帯が加わります）、B1 では 30 mm、50 mm の円形、80 mm です。 B1 では、上部にヘッダーの帯があり、左に名前とノード ID、右に QR コードが入ったカードを印刷します。80 mm のカードは同じものを大きくしたものです。円形のラベルでは、上部に帯があり、QR コードの上に短縮名、下に正式名称とノード ID が入ります。シートは、B1 を接続するまでは D110 用にラベルをレイアウトし、それ以降は最後に使ったプリンター用にレイアウトします。プリンターの電源を入れ、Niimbot のアプリが開いていれば閉じてから、「**プリンター**」の下に表示されたプリンターをタップし、「**印刷**」をタップします。アプリはラベルの長さとプリンターを記憶し、次にプリンターの電源が入っていてシートが開いているときに、そのプリンターに再び接続します。プリンターは独自の Bluetooth 接続を使うため、ノードは接続されたままです。
 
-A long name that would make the QR code too dense to scan is shortened inside the code only, not on the label. A name too long to fit the label is cut with an ellipsis (…). When the printer stops, the sheet says why, such as an open cover or no labels.
+QR コードが密になりすぎてスキャンできなくなるような長い名前は、ラベル上ではなく、コードの中だけで短縮されます。ラベルに収まらない長い名前は、省略記号（…）で切り詰められます。プリンターが停止すると、カバーが開いている、ラベルがないなど、その理由がシートに表示されます。
 
-To add someone else's contact, use the import button on the node list and choose **Scan Shared Contact QR Code**, **Scan Shared Contact NFC**, or **Input Shared Contact URL**. The app asks you to confirm with **Import Shared Contact?**, and warns you when the contact is one you already have.
+他の人の連絡先を追加するには、ノードリストのインポートボタンを使い、「**共有連絡先の QR コードをスキャン**」「**共有連絡先の NFC をスキャン**」「**共有連絡先の URL を入力**」のいずれかを選びます。アプリは「**連絡先をインポートしますか？**」で確認を求め、すでに登録済みの連絡先の場合は警告します。
 
-## Display names
+## 表示名
 
-You can give any node a local display name that replaces its long name in the node list, node details, messages, notifications, maps and the node tracker widget. Set it from the node's long-press menu (**Set display name**) or from the **Display name** card in node details. Saving an empty name clears it. Names are limited to 36 bytes of UTF-8, the same limit as the Apple app.
+どのノードにも、この端末だけで使う表示名を付けられます。表示名は、ノードリスト、ノードの詳細、メッセージ、通知、マップ、ノード追跡ウィジェットで正式名称の代わりに表示されます。ノードの長押しメニュー（「**表示名を設定**」）か、ノードの詳細の「**表示名**」カードから設定します。空の名前を保存すると、表示名が消去されます。名前は UTF-8 で 36 バイトまでで、Apple 版アプリと同じ上限です。
 
-The avatar always shows the node's broadcast short name. While a display name is set, node details shows the node's broadcast long name in a **Long Name** row under the name, so the real name stays readable.
+アバターには、常にノードがブロードキャストしている短縮名が表示されます。表示名を設定している間は、本当の名前も読めるよう、ノードの詳細の名前の下にある「**正式名称**」の行に、ノードがブロードキャストしている正式名称が表示されます。
 
-Display names are stored only on this device. They are never sent over the mesh or handed to another app, so QR codes, contact sharing, opening a position in a maps app, and the message, node database and GPX exports all use the node's real name. App backups do include display names, the same as notes. Removing a node also removes its display name.
+表示名はこの端末にのみ保存されます。メッシュで送信されることも、他のアプリに渡されることもないため、QR コード、連絡先の共有、位置を地図アプリで開く操作、メッセージ、ノードデータベース、GPX のエクスポートでは、すべてノードの本当の名前が使われます。アプリのバックアップには、メモと同じく表示名も含まれます。ノードを削除すると、その表示名も削除されます。
 
-Your own node can have a display name too, from its **Display name** card. The **Edit name** item in your own node's long-press menu does something different: it changes the name your node broadcasts to everyone.
+自分のノードにも、「**表示名**」カードから表示名を付けられます。自分のノードの長押しメニューにある「**名前を編集**」は別の動作で、自分のノードが全員にブロードキャストする名前を変更します。
 
-## Filtering & sorting
+## 絞り込みと並べ替え
 
-### Text search
+### テキスト検索
 
-Type in the **Filter** field to filter nodes by long name, short name, node ID (in hex or decimal), or status message. The list updates as you type, and the line above the field counts the nodes online, shown, and in total.
+「**絞り込み**」の欄に入力すると、正式名称、短縮名、ノード ID（16 進数または 10 進数）、ステータスメッセージでノードを絞り込めます。リストは入力に合わせて更新され、欄の上の行には、オンライン、表示中、合計のノード数が表示されます。
 
-### Filter toggles
+### 絞り込みの切り替え
 
-The sort button at the end of the search field opens a menu with the sort options under **Sort by** and these toggles under **Filter by**.
+検索欄の端にある並べ替えボタンを押すと、「**並べ替え**」の下に並べ替えのオプション、「**絞り込み**」の下に次の切り替えがあるメニューが開きます。
 
-| 絞り込み                        | 説明                                                                                                                                                                                                                                                                                                                                             |
-| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Hide offline nodes**      | 過去 2 時間以内に受信したノードのみを表示します                                                                                                                                                                                                                                                                                                                      |
-| **Only show direct nodes**  | Show only nodes your node heard directly over LoRa, with no relay in between. Nodes heard over MQTT are left out                                                                                                                                                                                                               |
-| **不明なノードを含む**               | Show nodes that haven't sent user info yet. **On by default**, so a node heard before its info arrives stays visible; these carry a badge marking them incomplete, and can't be direct messaged until their user info brings a public key, unless your own node is licensed, and then only a licensed node accepts the message |
-| **インフラを除外**                 | Hide infrastructure-role nodes (Router, Router Late, Client Base, and legacy Repeater nodes) and any node that can't be messaged, whatever its role                                                                                                                                                                         |
-| **MQTT を除外**                | MQTT のインターネットブリッジ経由でのみ受信したノードを非表示にします                                                                                                                                                                                                                                                                                                          |
-| **Hide unheard nodes**      | Hide nodes your own node hasn't heard since its LoRa settings changed. Off by default, and it does nothing unless your node runs firmware 2.8.1 or newer                                                                                                                                       |
-| **Signed only**             | Show only nodes whose signed broadcasts your node has actually heard and verified. Stricter than the icon: a node on 2.8 shows as signed by its firmware version before any signed broadcast arrives, and a contact verified in person on older firmware isn't signed at all                   |
-| **Encrypted only**          | Show nodes with a matching public key on file, the key an encrypted direct message needs. A node with a key mismatch is excluded                                                                                                                                                                                               |
-| **Only show ignored Nodes** | Replace the list with the nodes you have ignored. Every other node is hidden while this is on, and a banner appears at the top of the list to take you back                                                                                                                                                                    |
+| 絞り込み             | 説明                                                                                                                                                                                     |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **オフラインノードを非表示** | 過去 2 時間以内に受信したノードのみを表示します                                                                                                                                                              |
+| **ダイレクトノードのみ表示** | 自分のノードが中継を経ずに LoRa で直接受信したノードだけを表示します。 MQTT 経由で受信したノードは除外されます                                                                                                                          |
+| **不明なノードを含む**    | まだユーザー情報を送信していないノードを表示します。**デフォルトでオン**のため、ノード情報が届く前に受信したノードも表示されたままになります。これらには不完全であることを示すバッジが付き、自分のノードが免許モードでない限り、ユーザー情報で公開鍵が届くまでダイレクトメッセージを送れません。免許モードの場合も、メッセージを受け付けるのは免許モードのノードだけです |
+| **インフラを除外**      | インフラ系の役割のノード（ルーター、ルーター・レイト、クライアント・ベース、従来のリピーター）と、役割にかかわらずメッセージを送れないノードを非表示にします                                                                                                         |
+| **MQTT を除外**     | MQTT のインターネットブリッジ経由でのみ受信したノードを非表示にします                                                                                                                                                  |
+| **未受信のノードを非表示**  | LoRa 設定が変わってから自分のノードが受信していないノードを非表示にします。デフォルトではオフで、自分のノードがファームウェア 2.8.1 以降でない限り何もしません                                                                  |
+| **署名されたもののみ**    | 署名されたブロードキャストを、自分のノードが実際に受信して検証したノードだけを表示します。アイコンより厳格です。2.8 のノードは、署名されたブロードキャストが届く前でもファームウェアのバージョンで署名済みと表示されますが、古いファームウェアで対面で確認した連絡先は、まったく署名されていません                    |
+| **暗号化されたもののみ**   | 一致する公開鍵が登録されているノードを表示します。暗号化されたダイレクトメッセージにはこの鍵が必要です。鍵が一致しないノードは除外されます                                                                                                                  |
+| **無視されたノードのみ表示** | リストを、無視したノードだけに置き換えます。オンの間は他のすべてのノードが非表示になり、リストの上部に元に戻るためのバナーが表示されます                                                                                                                   |
 
-### Nodes not heard on your current Settings
+### 現在の設定で受信していないノード
 
-When your node's LoRa settings change — a different preset, region or frequency slot — nodes heard
-under the old settings are still in the list but can no longer be reached. On firmware 2.8.1 or
-newer, the app marks them with an orange last-heard time and a crossed-out signal icon, and shows a
-banner at the top of the list: **N nodes not heard on your current LoRa settings**. The count leaves
-out your favorites, your own node, and nodes heard only over MQTT.
+自分のノードの LoRa 設定（プリセット、リージョン、周波数スロット）が変わると、以前の設定で受信したノードはリストに残りますが、到達できなくなります。ファームウェア 2.8.1 以降では、アプリはこれらのノードの最終受信時刻をオレンジ色にして信号アイコンに斜線を入れ、リストの上部に「**現在の LoRa 設定で受信していないノードが N 台あります**」というバナーを表示します。この数には、お気に入り、自分のノード、MQTT でのみ受信したノードは含まれません。
 
-The banner offers two actions:
+バナーには 2 つの操作があります：
 
-- **Keep** dismisses the banner and leaves every node in place. The app remembers the choice for
-  each of those nodes, so the banner returns only for nodes you haven't kept. A kept node that your
-  node hears again is forgotten, and is counted again after a later settings change.
-- **Remove** asks you to confirm, then deletes every node the banner counted.
+- 「**保持**」はバナーを閉じ、すべてのノードをそのまま残します。アプリはそれぞれのノードについて選択を記憶するため、バナーは保持していないノードについてのみ再表示されます。保持したノードを自分のノードが再び受信すると、その記憶は消え、後で設定を変更したときに再び数に含まれます。
+- 「**削除**」は確認を求めてから、バナーで数えたすべてのノードを削除します。
 
-**Remove** is a bulk delete and there is no undo, so use **Keep** if you expect to switch back to
-the old settings. Removed nodes reappear if your node hears them again.
+「**削除**」は一括削除で、元に戻せません。以前の設定に戻す予定がある場合は「**保持**」を使ってください。削除したノードも、自分のノードが再び受信すると、また表示されます。
 
-The **Hide unheard nodes** filter does the same hiding without deleting anything.
+「**未受信のノードを非表示**」の絞り込みでも、何も削除せずに同じように非表示にできます。
 
-### Sort options
+### 並べ替えのオプション
 
-| 並べ替え                                          | 説明                                             |
-| --------------------------------------------- | ---------------------------------------------- |
-| **Last heard**                                | 最近受信したノードを先頭に表示します                             |
-| **A-Z**                                       | ノードの正式名称で並べ替えます                                |
-| **距離**                                        | 近いノードを先頭に表示します（位置情報の共有が必要）                     |
-| **ホップ数**                                      | 中継ホップ数が少ないノードを先頭に表示します                         |
-| **チャンネル**                                     | チャンネルインデックスごとにグループ化します                         |
-| **via MQTT**                                  | Grouped by MQTT vs. node-heard |
-| **via Favorite** (default) | Favorited nodes first, then the rest           |
+| 並べ替え               | 説明                         |
+| ------------------ | -------------------------- |
+| **最後の通信**          | 最近受信したノードを先頭に表示します         |
+| **A-Z**            | ノードの正式名称で並べ替えます            |
+| **距離**             | 近いノードを先頭に表示します（位置情報の共有が必要） |
+| **ホップ数**           | 中継ホップ数が少ないノードを先頭に表示します     |
+| **チャンネル**          | チャンネルインデックスごとにグループ化します     |
+| **MQTT経由**         | MQTT 経由とノードが受信したものでグループ化   |
+| **お気に入り経由**（デフォルト） | お気に入りのノードを先に、その後に残りを表示します  |
 
-## Nodes per hop
+## ホップごとのノード数
 
-Tap the hop-histogram icon in the node list's app bar to open **Nodes per Hop**, a bar chart of how many nodes sit at each hop distance (0 = direct, 1 = one relay away, and so on). Filter the chart to a last-heard window — **All**, **1 Hour**, **8 Hours** or **24H** — to compare the last hour with a longer period and gauge how busy and spread out your local mesh is.
+ノードリストのアプリバーにあるホップのヒストグラムのアイコンをタップすると、「**ホップごとのノード数**」が開きます。各ホップの距離（0 = 直接、1 = 中継 1 回、など）にいるノードの数を示す棒グラフです。グラフを最終受信の期間（「**すべて**」「**1時間**」「**8時間**」「**24時間**」）で絞り込むと、直近 1 時間とより長い期間を比べて、ローカルのメッシュがどれだけ混雑し、広がっているかを把握できます。
 
-## Node detail
+## ノードの詳細
 
 ノードをタップすると、詳しい情報を含む詳細ビューが開きます。メトリクスとテレメトリの詳細については、[ノードメトリクス](node-metrics) を参照してください。
 
-Signal quality is rated against your radio's demodulation floor: its modem preset's, or its spreading factor's on custom LoRa settings. The same SNR can be good on a long-range preset and poor on a faster one. Traceroute and neighbor-info SNR colors use that floor too. RSSI text has its own strength colors; it affects the quality rating only when a noise-floor reading is also available.
+信号品質は、無線機の復調の下限を基準に評価されます。モデムプリセットの下限か、LoRa を独自に設定している場合は拡散率の下限です。同じ SNR でも、長距離のプリセットでは良好で、より高速なプリセットでは不十分なことがあります。ルート追跡と隣接ノード情報の SNR の色も、この下限を使います。 RSSI のテキストには独自の強度の色があり、品質の評価に影響するのは、ノイズフロアの測定値もある場合だけです。
 
-The Details card carries the node's short name, role, status message, IDs, last heard time, hops away, uptime, SNR and RSSI, the transport it was last heard over, its **Security** state, and its public key:
+詳細カードには、ノードの短縮名、役割、ステータスメッセージ、ID、最終受信時刻、ホップ数、稼働時間、SNR と RSSI、最後に受信した経路、「**セキュリティ**」の状態、公開鍵が表示されます：
 
 ![ノードの詳細セクション](../../assets/screenshots/nodes_detail_section.png)
 
@@ -231,60 +221,60 @@ The Details card carries the node's short name, role, status message, IDs, last 
 | 最後の通信   | ![最後の通信](../../assets/screenshots/nodes_last_heard.png)   |
 | 距離      | ![距離](../../assets/screenshots/nodes_distance_info.png)   |
 
-### Hardware support status
+### ハードウェアのサポート状況
 
-When a node's hardware is recognized, the detail view names the device and marks its support status, taken from the Meshtastic device registry rather than the app:
+ノードのハードウェアが認識されると、詳細画面にデバイス名とサポート状況が表示されます。この情報はアプリではなく、Meshtastic のデバイスレジストリから取得します：
 
-| Mark                                 | 意味                                                                                                                                              |
-| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| Rosette (green)   | **Supported** — hardware the Meshtastic project actively supports                                                                               |
-| Wrench (sky blue) | **Independent maker hardware** — built and tested by an independent maker, shown as its own rung whether or not the project has promoted it yet |
-| Unverified (red)  | **Supported by Meshtastic Community** — hardware the project does not actively support, including legacy boards                                 |
+| マーク     | 意味                                                                          |
+| ------- | --------------------------------------------------------------------------- |
+| ロゼット（緑） | **対応済み**：Meshtastic プロジェクトが積極的にサポートしているハードウェア                               |
+| レンチ（空色） | **個人メーカーのハードウェア**：個人のメーカーが製造・テストしたもの。プロジェクトがまだ昇格させていない場合も含め、独立した段階として表示されます |
+| 未確認（赤）  | **Meshtastic コミュニティによるサポート**：従来のボードを含め、プロジェクトが積極的にはサポートしていないハードウェア          |
 
-The label always accompanies the mark, so the status is never conveyed by color alone.
+マークには必ずラベルが付くため、状態が色だけで伝えられることはありません。
 
-### 3D device model
+### デバイスの 3D モデル
 
-When the Meshtastic web flasher has a 3D model of the node's hardware, the device picture on the detail screen carries a 3D badge. Tap it to open the model full screen, where a drag turns it. On Google Play builds, **View in your space** places the model on a real surface at real size through ARCore, and on Android 10 and later the shutter button saves the view to Pictures/Meshtastic. F-Droid and desktop builds show the model without the AR view.
+Meshtastic のウェブフラッシャーにノードのハードウェアの 3D モデルがある場合、詳細画面のデバイスの画像に 3D のバッジが表示されます。タップするとモデルが全画面で開き、ドラッグで回転できます。 Google Play 版では、「**空間に表示**」で ARCore を使って実際の面の上に実物大でモデルを置けます。Android 10 以降では、シャッターボタンでその表示を Pictures/Meshtastic に保存できます。 F-Droid 版とデスクトップ版では、AR 表示なしでモデルを表示します。
 
-The banana button (**Banana for scale**) stands a real-size banana beside the device, in the model viewer and in the AR view. The banana is 185 mm (7.3 in) tall, so it shows how big the device is. It is off each time you open the model.
+バナナのボタン（「**大きさ比較用のバナナ**」）を押すと、モデルビューアと AR 表示で、デバイスの横に実物大のバナナが置かれます。バナナの高さは 185 mm（7.3 インチ）なので、デバイスの大きさがわかります。モデルを開くたびにオフになります。
 
-On an Android XR headset, the Google Play build's **View in your space** stands the model in the room beside the app, at real size. The banana comes with it when it is on. Pinch and drag the model to move it.
+Android XR のヘッドセットでは、Google Play 版の「**空間に表示**」で、モデルがアプリの横の空間に実物大で置かれます。オンにしている場合は、バナナも一緒に表示されます。モデルを動かすには、つまんでドラッグします。
 
-### Device links ("I want one")
+### デバイスのリンク（「これが欲しい」）
 
 ノードのハードウェアが認識されると、詳細ビューに折りたたみ式の\*\*「購入はこちら」\*\*セクションが表示され、そのデバイスを購入したり詳しく知ったりできる場所（ベンダーの製品ページ、製品バリエーション、AliExpress・Amazon・対応小売店などの地域のマーケットプレイスの掲載）が、あなたの国に合わせて絞り込まれて表示されます。各リンクは `msh.to` のリダイレクトサービスを通じて開きます。一致するリンクがないデバイスでは、このセクションは表示されません。
 
-A full, browsable directory of every link is also available at **Settings → Device Links**. The item is hidden while you have Settings open for a remote node.
+すべてのリンクを閲覧できる一覧は、「**設定 → デバイスのリンク**」にもあります。リモートノードの設定を開いている間は、この項目は表示されません。
 
-Some of these are affiliate links. Both places say so above the links: product links may be affiliate links, and purchases may earn Meshtastic a commission.
+これらの一部はアフィリエイトリンクです。どちらの場所でも、リンクの上にその旨が表示されます：製品のリンクはアフィリエイトリンクの場合があり、購入により Meshtastic が手数料を受け取ることがあります。
 
-### Remote shell
+### リモートシェル
 
-**Open terminal**, in the node's **Administration** card, opens a shell on a Linux node running `meshtasticd` 2.8.2 or later, carried over the mesh. The node accepts it only from a node whose public key is in its **Security → Admin key** list, the same list remote administration uses. The shell is off unless the node's operator turns it on, with `DMShell: true` under `Security` in its `config.yaml`. The app starts that admin session first if there isn't one, and the card's title shows whether it is active. The row can appear on any `meshtasticd` node before the app knows its firmware version; an older node refuses the shell when it opens. The terminal takes the whole window. If the node never answers, the screen says so after a minute; a node with the shell off answers nothing.
+ノードの「**管理**」カードにある「**ターミナルを開く**」は、`meshtasticd` 2.8.2 以降を実行している Linux ノードのシェルを、メッシュ経由で開きます。ノードがこれを受け付けるのは、自分の「**セキュリティ → 管理者鍵**」のリストに公開鍵があるノードからだけです。これはリモート管理と同じリストです。シェルは、ノードの運用者が `config.yaml` の `Security` の下に `DMShell: true` を設定してオンにしない限り、オフです。管理セッションがない場合、アプリはまずそれを開始し、カードのタイトルにセッションが有効かどうかが表示されます。アプリがファームウェアのバージョンを知る前でも、`meshtasticd` のノードであればこの行が表示されることがあります。古いノードは、シェルを開いたときに拒否します。ターミナルはウィンドウ全体に表示されます。ノードがまったく応答しない場合は、1 分後に画面にその旨が表示されます。シェルがオフのノードは何も応答しません。
 
-The mesh carries a few hundred bytes a second, and the terminal is built around that:
+メッシュで送れるのは毎秒数百バイトで、ターミナルはそれを前提に作られています：
 
-- Once the node has echoed the first character of a line, what you type appears **underlined** at the cursor until the node echoes it back. At a prompt that doesn't echo, such as a password, nothing you type is shown; in line mode the command box masks its text and keeps it out of history.
-- The subtitle shows the measured round trip. When the node stops answering, a line at the top of the terminal says how long ago it was last heard.
-- The two rows of extra keys give **ESC**, **TAB**, arrows, **HOME**, **END**, **PGUP** and **PGDN**. **CTRL** and **ALT** are sticky: tap once to apply to the next key, twice to lock, a third time to release. **CTRL** then **c** interrupts a running command. A hardware keyboard's Ctrl and Alt work as usual.
-- **Line mode**, in the **⋮** menu, gives you a command box: each command goes out in one transmission, **↑** and **↓** recall earlier commands without asking the node, and chips offer common commands for a `meshtasticd` host. It is the cheapest way to use the shell on a busy mesh.
-- The **⋮** menu also pastes from the clipboard and changes the text size.
+- ノードが行の最初の文字をエコーした後は、入力した文字はノードがエコーし返すまで、カーソル位置に**下線付き**で表示されます。パスワードのようにエコーしないプロンプトでは、入力しても何も表示されません。行モードではコマンドボックスの文字が伏せられ、履歴にも残りません。
+- サブタイトルには、測定した往復時間が表示されます。ノードが応答しなくなると、ターミナルの上部に、最後に受信してからの時間が表示されます。
+- 2 行の追加キーで、**ESC**、**TAB**、矢印、**HOME**、**END**、**PGUP**、**PGDN** が使えます。 **CTRL** と **ALT** は押したままの状態を保ちます。1 回タップすると次のキーに適用され、2 回でロック、3 回目で解除します。 **CTRL** の後に **c** を押すと、実行中のコマンドを中断します。ハードウェアキーボードの Ctrl と Alt は通常どおり使えます。
+- **⋮** メニューの「**行モード**」では、コマンドボックスが使えます。各コマンドは 1 回の送信で送られ、**↑** と **↓** でノードに問い合わせずに以前のコマンドを呼び出せます。また、`meshtasticd` のホストでよく使うコマンドがチップで表示されます。混雑したメッシュでシェルを使うには、これが最も負荷の少ない方法です。
+- **⋮** メニューからは、クリップボードからの貼り付けや、文字サイズの変更もできます。
 
-Color, progress lines and `clear` display as they would in a desktop terminal. Full-screen programs such as `vi` or `top` redraw the whole screen for each key, which the mesh cannot carry, so the terminal shows a notice instead.
+色、進捗の行、`clear` は、デスクトップのターミナルと同じように表示されます。 `vi` や `top` のような全画面のプログラムは、キーを押すたびに画面全体を描き直しますが、メッシュではそれを送れないため、ターミナルには代わりに通知が表示されます。
 
-## When no nodes appear
+## ノードが表示されない場合
 
-The list stays empty until your node hears another node.
+自分のノードが他のノードを受信するまで、リストは空のままです。
 
-- **No device connected** — the app isn't connected to a node. See [Connections](connections).
-- **Searching for nodes** — the node is connected and listening, but nothing has arrived yet. Check that its region and modem preset match the mesh around you, and leave **Include unknown** on so a node that hasn't yet sent its name still appears. See [Settings — Radio & User](settings-radio-user).
-- A node you expect is missing — check the filter toggles. **Only show direct nodes**, **Exclude MQTT**, and **Exclude infrastructure** each hide a whole category of node.
+- **デバイスが接続されていません**：アプリがノードに接続されていません。[接続](connections)を参照してください。
+- **ノードを検索中**：ノードは接続されて受信待ちの状態ですが、まだ何も届いていません。ノードのリージョンとモデムプリセットが周囲のメッシュと一致していることを確認し、まだ名前を送信していないノードも表示されるよう、「**不明なものを含める**」はオンのままにしてください。[設定：無線機とユーザー](settings-radio-user)を参照してください。
+- あるはずのノードが表示されない場合は、絞り込みの切り替えを確認してください。「**ダイレクトノードのみ表示**」「**MQTT を除外**」「**インフラを除外**」は、それぞれノードの種類を丸ごと非表示にします。
 
 ## 関連トピック
 
 - [ノードメトリクス](node-metrics)：各ノードの詳細なテレメトリダッシュボード
 - [メッセージとチャンネル](messages-and-channels)：ノードにダイレクトメッセージを送信
 - [マップとウェイポイント](map-and-waypoints)：ノードの位置を地図上で確認
-- [Local Mesh Discovery](discovery) — traceroute and neighbor info for topology exploration
+- [ローカルメッシュの探索](discovery)：トポロジーを調べるためのルート追跡と隣接ノード情報
 - [信号メーター](signal-meter)：信号バーの意味を理解する

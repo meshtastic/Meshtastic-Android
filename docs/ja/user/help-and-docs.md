@@ -16,13 +16,13 @@ aliases:
 
 ## 閲覧する
 
-ドキュメントブラウザーには、ユーザーガイドのすべてのページが一覧表示されます。 Tap a page to read it; images and cross-links work as they do here.
+ドキュメントブラウザーには、ユーザーガイドのすべてのページが一覧表示されます。ページをタップすると読めます。画像やページ間のリンクは、ここと同じように動作します。
 
 ![アプリ内ドキュメントブラウザーの目次](../../assets/screenshots/docs-browser_toc.png)
 
 ### 検索
 
-Tap the search field at the top of the docs browser to open a full-screen search view. Type to filter pages by title and keywords — results update as you type, under the same field. The back arrow, or the keyboard's search action, closes the view. The field hides while you scroll down the page list and comes back when you scroll up.
+ドキュメントブラウザーの上部にある検索欄をタップすると、全画面の検索ビューが開きます。入力すると、タイトルとキーワードでページが絞り込まれ、結果は入力に合わせて同じ欄の下で更新されます。戻る矢印か、キーボードの検索ボタンで、ビューを閉じます。ページの一覧を下にスクロールしている間は欄が隠れ、上にスクロールすると再び表示されます。
 
 ![アプリ内ドキュメントの検索](../../assets/screenshots/docs-browser_search.png)
 
@@ -30,9 +30,9 @@ Tap the search field at the top of the docs browser to open a full-screen search
 
 ![アプリ内で表示されたドキュメントページ](../../assets/screenshots/docs-browser_page.png)
 
-### Pages in your language
+### 自分の言語のページ
 
-With the app set to a language other than English, a page that has a community translation opens in that language, labeled **Community translated** under its title. On the Google-flavor Android build, a page with no community translation opens in English and is then machine-translated on the phone, labeled **Auto-translated**. F-Droid and desktop builds show such a page in English.
+アプリの言語を英語以外にしている場合、コミュニティによる翻訳があるページはその言語で開き、タイトルの下に「**コミュニティによる翻訳**」と表示されます。 Google 版の Android のビルドでは、コミュニティによる翻訳がないページは英語で開いてから端末上で機械翻訳され、「**自動翻訳**」と表示されます。 F-Droid 版とデスクトップ版では、そのようなページは英語で表示されます。
 
 ## Chirpy：AI アシスタント
 
@@ -40,9 +40,9 @@ With the app set to a language other than English, a page that has a community t
 
 ![ページリンク付きで質問に答える Chirpy AI アシスタント](../../assets/screenshots/docs-browser_chirpy.png)
 
-Chirpy is Google-flavor Android only. On F-Droid and desktop builds the assistant button does not appear at all — the same is true on a phone whose hardware cannot run the on-device model. Browsing and the docs browser's own search work normally on every platform.
+Chirpy は、Google 版の Android でのみ使えます。 F-Droid 版とデスクトップ版では、アシスタントのボタン自体が表示されません。端末上のモデルを実行できないハードウェアのスマートフォンでも同じです。閲覧と、ドキュメントブラウザー自体の検索は、どのプラットフォームでも通常どおり使えます。
 
-> 🔒 **Privacy:** On supported phones running the Google-flavor build, Chirpy runs **on-device** using Gemini Nano — your questions never leave your phone. 初回使用時に、小さなモデルがダウンロードされます。
+> 🔒 **プライバシー：** Google 版のビルドを実行している対応スマートフォンでは、Chirpy は Gemini Nano を使って**端末上で**動作します。質問がスマートフォンの外に送られることはありません。初回使用時に、小さなモデルがダウンロードされます。
 
 ## 関連トピック
 
