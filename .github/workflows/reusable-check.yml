@@ -194,8 +194,11 @@ jobs:
           [ -n "$MAPS_API_KEY" ] || echo "::warning::GOOGLE_MAPS_API_KEY_DEBUG is unset (fork PR, or not configured) -- the google-flavor map will be blank."
           scripts/stamp-build.sh "$name" "$(( $(git rev-list --count HEAD) + offset ))" dev
 
+      # AGP signs debug builds with ~/.android/debug.keystore, which each runner would mint afresh: the checked-in debug
+      # key keeps CI snapshots update-compatible with each other and with local builds.
       - name: Assemble both apps
         run: |
+          mkdir -p ~/.android && cp config/debug.keystore ~/.android/debug.keystore
           ./kotlin build -m android-foss -m android-google
           for app in foss google; do
             test -f "build/tasks/_android-${app}_buildAndroidDebug/gradle-project/build/_apps_android-${app}/intermediates/merged_manifests/debug/processDebugManifest/AndroidManifest.xml" \
@@ -216,6 +219,11 @@ jobs:
             cp "$apk" "apks/androidApp-${pair##*:}-debug.apk"
           done
           ls -l apks
+          tools="$ANDROID_HOME/build-tools/$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -printf '%f\n' | sort -V | tail -1)"
+          for apk in apks/*.apk; do
+            "$tools/apksigner" verify --print-certs "$apk" | grep -qi 'SHA-256 digest: 8840f9d2a4d7c98feee90a0342273e13bb3970551acc6e74a850d841f711df3d' \
+              || { echo "::error::$apk is not signed with config/debug.keystore"; exit 1; }
+          done
 
       - name: Upload debug artifact
         if: ${{ inputs.upload_artifacts }}
