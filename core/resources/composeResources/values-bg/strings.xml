@@ -34,7 +34,6 @@
     <string name="acknowledgements">Благодарности</string>
     <!-- ACTION -->
     <string name="action_copy_message">Копиране на съобщението</string>
-    <string name="action_delete_message">Изтриване на съобщението</string>
     <string name="action_react_with_emoji">Реагирайте с емоджи</string>
     <string name="action_select_device">Изберете устройство</string>
     <string name="action_select_message">Изберете съобщение</string>
@@ -320,6 +319,7 @@
     <string name="dew_point">Точка на оросяване</string>
     <string name="direct_message">Директно съобщение</string>
     <string name="direct_messages">Директни съобщения</string>
+    <string name="disabled">Деактивиран</string>
     <string name="discard_changes">Отхвърляне</string>
     <string name="disconnect">Прекъсване на връзката</string>
     <string name="disconnected">Прекъсната връзка</string>
@@ -700,10 +700,8 @@
     <string name="map">Карта на Mesh</string>
     <string name="map_cache_manager">Мениджър на кеш</string>
     <string name="map_cache_size">Текущ размер на свалените данни</string>
-    <string name="map_cache_tiles">%1$d плочки</string>
     <string name="map_clear_tiles">Изчистване на свалените карти</string>
     <string name="map_download_complete">Свалянето приключи!</string>
-    <string name="map_download_errors">Свалянето приключи с %1$d грешки</string>
     <string name="map_download_region">Сваляне на регион</string>
     <string name="map_download_status_complete">Пълно</string>
     <string name="map_download_status_downloading">Изтегляне</string>
@@ -854,7 +852,6 @@
     <string name="mqtt_topic_finder_level_region">Регион</string>
     <string name="mqtt_topic_finder_level_subdivision">Щат или провинция</string>
     <string name="mqtt_topic_finder_nodes">възли</string>
-    <string name="mqtt_topic_finder_nothing_heard"></string>
     <string name="must_set_region">Трябва да зададете регион!</string>
     <string name="must_update">Трябва да актуализирате това приложение в магазина за приложения (или GitHub). Приложението е твърде старо, за да говори с този фърмуер на радиото. Моля, прочетете нашите <a href="https://meshtastic.org/docs/software/android/installation">документи</a> по тази тема.</string>
     <!-- MUTE -->
@@ -945,7 +942,6 @@
     <string name="nodes_empty_disconnected_title">Няма свързано устройство</string>
     <string name="nodes_empty_searching_hint">Възлите наблизо ще се показват тук, когато бъдат открити.</string>
     <string name="nodes_empty_searching_title">Търсене на възли</string>
-    <string name="nodes_queued_for_deletion">%1$d възела са на опашка за изтриване:</string>
     <string name="nodes_unheard_remove">Изтрий</string>
     <string name="none">Няма (деактивирано)</string>
     <string name="none_quality">Няма</string>
@@ -1167,7 +1163,7 @@
     <string name="rssi">RSSI</string>
     <string name="rssi_definition">Индикатор за силата на получения сигнал - измерване, използвано за определяне на нивото на получения сигнал, приемано от антената. По-високата стойност на RSSI обикновено показва по-силна и по-стабилна връзка.</string>
     <string name="sats">Сат</string>
-    <string name="save">Запазване</string>
+    <string name="save">Запис</string>
     <string name="save_and_restart">Запазване &amp; рестартиране</string>
     <string name="save_changes">Запис</string>
     <!-- SCAN -->
@@ -1256,6 +1252,7 @@
     <string name="slot">Слот</string>
     <string name="snr">SNR</string>
     <string name="snr_definition">Съотношение сигнал/шум, мярка, използвана в комуникациите за количествено определяне на нивото на желания сигнал спрямо нивото на фоновия шум. В Meshtastic и други безжични системи, по-високото съотношение сигнал/шум показва по-ясен сигнал, който може да подобри надеждността и качеството на предаване на данни.</string>
+    <string name="soil_temperature">Темп. на почвата</string>
     <string name="speed">Скорост</string>
     <string name="speed_kmh">%1$d Km/h</string>
     <string name="speed_mph">%1$d mph</string>

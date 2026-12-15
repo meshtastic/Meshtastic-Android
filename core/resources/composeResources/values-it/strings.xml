@@ -34,7 +34,6 @@
     <string name="acknowledgements">Ringraziamenti</string>
     <!-- ACTION -->
     <string name="action_copy_message">Copia messaggio</string>
-    <string name="action_delete_message">Eliminare il messaggio</string>
     <string name="action_react_with_emoji">Aggiungi reazione con emoji</string>
     <string name="action_select_device">Seleziona dispositivo</string>
     <string name="action_select_message">Seleziona messaggio</string>
@@ -77,7 +76,6 @@
     <string name="ambient_lighting_config">Configurazione Illuminazione Ambientale</string>
     <string name="analytics_notice">I dati di utilizzo sono raccolti per aiutarci a migliorare l'applicazione Android (grazie), riceveremo informazioni anonimizzate sul comportamento dell'utente. Queste includono rapporti di arresti anomali, schermi utilizzate nell'app, ecc.</string>
     <string name="analytics_okay">Consenti analisi e segnalazione di crash.</string>
-    <string name="analytics_platforms">Piattaforme di analytics:</string>
     <string name="any">Qualsiasi</string>
     <!-- APP -->
     <string name="app_functions_get_channel_info">Ottieni informazioni canale</string>
@@ -164,11 +162,6 @@
     <string name="channel_1">Canale 1</string>
     <string name="channel_2">Canale 2</string>
     <string name="channel_3">Canale 3</string>
-    <string name="channel_4">Canale 4</string>
-    <string name="channel_5">Canale 5</string>
-    <string name="channel_6">Canale 6</string>
-    <string name="channel_7">Canale 7</string>
-    <string name="channel_8">Canale 8</string>
     <string name="channel_features">Caratteristiche del canale</string>
     <string name="channel_invalid">L'URL di questo Canale non è valida e non può essere usata</string>
     <string name="channel_name">Nome del canale</string>
@@ -816,7 +809,6 @@
     <string name="lora_field_modem_preset">Configurazione Modem</string>
     <string name="lora_value_none">Nessuno</string>
     <string name="low_battery">Livello batteria basso</string>
-    <string name="low_battery_message">Il nodo %1$s ha la batteria quasi scarica (%2$d%)</string>
     <string name="low_battery_title">Poca energia rimanente nella batteria: %1$s</string>
     <string name="low_entropy_key_title">Rilevata chiave di crittografia debole</string>
     <string name="lux">Lux</string>
@@ -827,7 +819,6 @@
     <string name="map">Mappa della Mesh</string>
     <string name="map_cache_manager">Gestione della cache</string>
     <string name="map_cache_size">Dimensione Cache attuale</string>
-    <string name="map_cache_tiles">%1$d riquadri della mappa</string>
     <string name="map_clear_tiles">Cancella i riquadri mappa scaricati</string>
     <string name="map_download_complete">Scaricamento completato!</string>
     <string name="map_download_errors">Download completato con %1$d errori</string>
@@ -971,8 +962,6 @@
     <string name="mute_remove">Ripristinare le notifiche per '%1$s'?</string>
     <string name="mute_selected">Silenzia selezionati</string>
     <string name="mute_status_always">Sempre silenziato</string>
-    <string name="mute_status_muted_for_days">Mutato per %1$d giorni, %2$s ore</string>
-    <string name="mute_status_muted_for_hours">Mutato per %1$s ore</string>
     <string name="mute_status_unmuted">Non silenziato</string>
     <string name="name">Nome</string>
     <string name="name_cannot_be_empty">Il nome non può essere vuoto.</string>
@@ -1057,7 +1046,6 @@
     <string name="nodes_empty_disconnected_title">Nessun dispositivo connesso</string>
     <string name="nodes_empty_searching_hint">I nodi vicini compariranno qui man mano che vengono scoperti.</string>
     <string name="nodes_empty_searching_title">Ricerca dei nodi</string>
-    <string name="nodes_queued_for_deletion">%1$d nodi in coda per l'eliminazione:</string>
     <string name="nodes_unheard_remove">Elimina</string>
     <string name="noise_floor_definition">Il rumore RF di fondo misurato dal ricevitore radio. Valori più bassi indicano di solito un ambiente di ricezione più silenzioso; −85 dBm è un riferimento di ambiente trafficato, non una soglia di guasto.</string>
     <string name="noise_floor_no_reading">Rumore di fondo: nessuna lettura</string>
@@ -1070,7 +1058,7 @@
     <string name="notification_group_mesh">Mesh</string>
     <string name="notification_permissions_description">Meshtastic utilizza le notifiche per tenerti aggiornato su nuovi messaggi e altri eventi importanti. È possibile aggiornare i permessi di notifica in qualsiasi momento dalle impostazioni.</string>
     <!-- NOTIFICATIONS -->
-    <string name="notifications_for_channel_and_direct_messages">Notifiche per i canali e i messaggi diretti.</string>
+    <string name="notifications_for_channel_and_direct_messages">Notifiche per i canali e i messaggi diretti</string>
     <string name="notifications_for_low_battery_alerts">Notifiche per gli avvisi di batteria scarica per il dispositivo collegato.</string>
     <string name="notifications_for_newly_discovered_nodes">Notifiche per i nodi appena scoperti.</string>
     <string name="notifications_on_alert_bell_receipt">Notifiche alla ricezione di alert/campanello</string>
@@ -1521,7 +1509,6 @@
     <string name="unmute_selected">Riattiva selezionati</string>
     <string name="unrecognized">Non riconosciuto</string>
     <string name="unset">Disattiva - 0</string>
-    <string name="updated">Aggiornato</string>
     <string name="uplink_feature_description">I messaggi provenienti dalla rete mesh saranno inviati alla rete Internet pubblica attraverso il gateway configurato di qualsiasi nodo.</string>
     <string name="uptime">Tempo di attività</string>
     <!-- URL -->

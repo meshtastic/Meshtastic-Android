@@ -1,1 +1,0 @@
-../../../../../../../docs/b+sr+Latn/user/translate.md

@@ -20,7 +20,6 @@
     <string name="about">Sobre</string>
     <string name="accept">Acceptar</string>
     <!-- ACTION -->
-    <string name="action_delete_message">Esborrar missatge</string>
     <!-- ADD -->
     <string name="add">Afegir</string>
     <string name="add_network_device">Afegir</string>
@@ -82,7 +81,6 @@
     <string name="error_duty_cycle">Límit del cicle de treball assolit. No es podran enviar més missatges, intenta-ho més tard.</string>
     <!-- EXPORT -->
     <string name="factory_reset">Restauració dels paràmetres de fàbrica</string>
-    <string name="fallback_node_name">Meshtastic %1$s</string>
     <!-- FILTER -->
     <string name="filter_icon">Filtre</string>
     <!-- FIRMWARE -->
@@ -117,10 +115,8 @@
     <!-- MAP -->
     <string name="map_cache_manager">Director de la memòria cau</string>
     <string name="map_cache_size">Mida actual de la memòria cau</string>
-    <string name="map_cache_tiles">%1$d tessel·les</string>
     <string name="map_clear_tiles">Netejar tessel·les descarregades</string>
     <string name="map_download_complete">Descarrega completa!</string>
-    <string name="map_download_errors">Descarrega completa amb %1$d errors</string>
     <string name="map_download_region">Descarregar regió</string>
     <string name="map_offline_manager">Director fora de línia</string>
     <string name="map_purge_fail">Error en la purga de la memòria cau SQL, veure logcat per a detalls</string>
@@ -272,7 +268,6 @@
     <!-- WEBSOCKET -->
     <!-- WIDGET -->
     <!-- WIFI -->
-    <string name="wifi_provision_success_ip_address">Adreça IP</string>
     <!-- WIND -->
     <!-- WRITE -->
     <!-- XR -->

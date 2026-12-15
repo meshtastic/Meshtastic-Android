@@ -22,7 +22,6 @@
     <string name="about">Over</string>
     <string name="accept">Accepteer</string>
     <!-- ACTION -->
-    <string name="action_delete_message">Bericht verwijderen</string>
     <string name="actions">Acties</string>
     <!-- ADD -->
     <string name="add">Voeg toe</string>
@@ -63,11 +62,6 @@
     <string name="channel_1">Kanaal 1</string>
     <string name="channel_2">Kanaal 2</string>
     <string name="channel_3">Kanaal 3</string>
-    <string name="channel_4">Kanaal 4</string>
-    <string name="channel_5">Kanaal 5</string>
-    <string name="channel_6">Kanaal 6</string>
-    <string name="channel_7">Kanaal 7</string>
-    <string name="channel_8">Kanaal 8</string>
     <string name="channel_invalid">Deze Kanaal URL is ongeldig en kan niet worden gebruikt</string>
     <string name="channel_name">Kanaalnaam</string>
     <string name="channels">Kanalen</string>
@@ -211,10 +205,8 @@
     <!-- MAP -->
     <string name="map_cache_manager">Cachemanager</string>
     <string name="map_cache_size">Huidige cache grootte</string>
-    <string name="map_cache_tiles">%1$d tegels</string>
     <string name="map_clear_tiles">Wis gedownloade tegels</string>
     <string name="map_download_complete">Download voltooid!</string>
-    <string name="map_download_errors">Download voltooid met %1$d fouten</string>
     <string name="map_download_region">Download regio</string>
     <string name="map_filter_all_roles">Alles</string>
     <string name="map_filter_display_title">Weergave</string>
@@ -450,7 +442,6 @@
     <string name="widget_packets_bad">Slecht</string>
     <string name="widget_telemetry_title">Telemetrie</string>
     <!-- WIFI -->
-    <string name="wifi_provision_success_ip_address">IP-adres</string>
     <string name="wifi_provision_success_username">Gebruikersnaam</string>
     <!-- WIND -->
     <string name="wind">Wind</string>

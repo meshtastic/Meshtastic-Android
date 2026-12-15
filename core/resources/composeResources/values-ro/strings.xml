@@ -23,7 +23,6 @@
     <string name="accept">Accept</string>
     <string name="acknowledgements">Mulțumiri</string>
     <!-- ACTION -->
-    <string name="action_delete_message">Ștergeți mesajul</string>
     <string name="actions">Acţiuni</string>
     <string name="adc_multiplier_override">Suprascriere multiplicator ADC</string>
     <!-- ADD -->
@@ -232,8 +231,6 @@
     <string name="device_metrics_label_value">%1$s:%2$s</string>
     <string name="device_metrics_log">Valori dispozitiv</string>
     <string name="device_metrics_numeric_value">%1$s</string>
-    <string name="device_metrics_percent_value">%1$s:%2$s%%</string>
-    <string name="device_metrics_voltage_value">%1$s: %2$s V</string>
     <string name="device_sleeping">Adormirea dispozitivului</string>
     <string name="device_storage_ui_title">Dispozitiv de stocare &amp; UI (doar cu permisiune)</string>
     <string name="device_theme_language">Tema %1$s, Limba %2$s</string>
@@ -259,6 +256,7 @@
     <string name="distance_measurements_description">Afișează distanța dintre telefonul dvs. și alte noduri Meshtastice cu poziții.</string>
     <!-- DOC -->
     <string name="doc_clear_search">Ștergeți căutarea</string>
+    <string name="doc_title_debug_logs">Debug log API activat</string>
     <string name="doc_title_mqtt">MQTT</string>
     <string name="doc_title_nodes">Noduri</string>
     <string name="done">Gata</string>
@@ -270,7 +268,6 @@
     <string name="easily_set_up_private_mesh_networks">Înființarea cu ușurință a rețelelor private de plasare pentru comunicații sigure și fiabile în zonele îndepărtate;</string>
     <string name="edit">Editare</string>
     <string name="edit_custom_tile_source">Modifică sursa rețelei</string>
-    <string name="eight_hours">8 Ore</string>
     <!-- EMOJI -->
     <string name="enabled">Activat</string>
     <string name="encryption_error">Nepotrivire cheie publică</string>
@@ -483,10 +480,8 @@
     <string name="map">Harta retea</string>
     <string name="map_cache_manager">Manager cache</string>
     <string name="map_cache_size">Dimensiunea actuală a cache-ului</string>
-    <string name="map_cache_tiles">%1$d secțiuni</string>
     <string name="map_clear_tiles">Șterge secțiunile descărcate</string>
     <string name="map_download_complete">Descărcare finalizată!</string>
-    <string name="map_download_errors">Descărcare finalizată cu %1$d erori</string>
     <string name="map_download_region">Descarca regiunea</string>
     <string name="map_filter">Filtru Hartă\n</string>
     <string name="map_filter_all_roles">Toate</string>
@@ -640,7 +635,6 @@
     <!-- OFFLINE -->
     <string name="okay">Ok</string>
     <!-- ONE -->
-    <string name="one_day">24 Ore</string>
     <string name="one_hour">1 Oră</string>
     <string name="one_week">1W</string>
     <string name="only_favorites">Doar Favorite</string>
@@ -902,7 +896,7 @@
         <item quantity="few">%1$d salturi</item>
         <item quantity="other">%1$d de salturi</item>
     </plurals>
-    <string name="traceroute_log">Traceroute</string>
+    <string name="traceroute_log">Trasare traseu</string>
     <string name="traceroute_map_no_data">Acest traceroute nu are încă noduri care pot fi mapate.</string>
     <string name="traceroute_no_response">Niciun raspuns</string>
     <string name="traceroute_outgoing_route">Ruta de ieșire</string>
@@ -937,7 +931,6 @@
     <string name="transport_usb">USB</string>
     <string name="triple_click_adhoc_ping">Apăsare triplă pentru ping Ad Hoc</string>
     <string name="twenty_four_hours">24H</string>
-    <string name="two_days">48 Ore</string>
     <string name="two_weeks">2W</string>
     <string name="type">Tip</string>
     <string name="type_a_message">Scrie un mesaj</string>
@@ -999,7 +992,6 @@
     <string name="wifi_provision_signal_strength">%1$d%</string>
     <string name="wifi_provision_ssid_placeholder">Introdu sau selecteaza o retea</string>
     <string name="wifi_provision_success_done">Gata</string>
-    <string name="wifi_provision_success_ip_address">Adresa IP</string>
     <string name="wifi_provision_success_username">Nume de utilizator</string>
     <string name="wifi_provisioning">Wi-Fi Provisioning for mPWRD-OS</string>
     <!-- WIND -->

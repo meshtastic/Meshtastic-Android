@@ -1,1 +1,0 @@
-../../../../../../../docs/es/user/desktop.md

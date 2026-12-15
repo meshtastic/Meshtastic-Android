@@ -899,10 +899,8 @@
     <string name="map">Kärgvõrgu kaart</string>
     <string name="map_cache_manager">Vahemälu haldamine</string>
     <string name="map_cache_size">Praegune vahemälu suurus</string>
-    <string name="map_cache_tiles">%1$d paani</string>
     <string name="map_clear_tiles">Tühjenda allalaetud paanid</string>
     <string name="map_download_complete">Allalaadimine on lõppenud!</string>
-    <string name="map_download_errors">Allalaadimine lõpetati %1$d veaga</string>
     <string name="map_download_region">Lae piirkond</string>
     <string name="map_download_status_complete">Valmis</string>
     <string name="map_download_status_downloading">Laen alla</string>
@@ -965,7 +963,7 @@
     <string name="mesh_beacon_target_add">Lisa sihtmärk</string>
     <string name="mesh_beacon_target_channel_index">Kanal</string>
     <string name="mesh_beacon_target_default">Vaikimisi</string>
-    <string name="mesh_beacon_target_frequency_slot">Sageduspesa</string>
+    <string name="mesh_beacon_target_frequency_slot">Sagedus pesa</string>
     <string name="mesh_beacon_target_remove">Eemalda sihtmärk</string>
     <string name="mesh_beacon_targets">Levita sihtmärke</string>
     <string name="mesh_map_location">Meshtastic kaardi asukoht</string>
@@ -1169,7 +1167,6 @@
     <string name="nodes_empty_disconnected_title">Ühtegi seadet pole ühendatud</string>
     <string name="nodes_empty_searching_hint">Lähedal asuvad sõlmed kuvatakse siin kohe, kui need avastatakse.</string>
     <string name="nodes_empty_searching_title">Otsin võrgusõlmi</string>
-    <string name="nodes_queued_for_deletion">%1$d eemaldatavat sõlme nimekirjas:</string>
     <string name="nodes_unheard_remove">Eemalda</string>
     <string name="noise_floor_definition">Raadiovastuvõtja poolt mõõdetud RF taustamüra. Madalamad väärtused näitavad tavaliselt vaiksemat vastuvõtukeskkonda; -85 dBm on võrdluspunkt, mitte tõsise rikke lävi.</string>
     <string name="noise_floor_no_reading">Müratase: Näitu pole</string>
@@ -1320,7 +1317,7 @@
     <string name="radiation">Radiatsioon</string>
     <!-- RADIO -->
     <string name="radio_configuration">Raadio sätted</string>
-    <string name="radio_setup_name_headline">Kasutajasõbralik nimi</string>
+    <string name="radio_setup_name_headline">Nimi</string>
     <string name="rainfall_1h">Vihm (1h)</string>
     <string name="rainfall_24h">Vihm (24h)</string>
     <string name="range_test">Ulatustest</string>
@@ -1566,7 +1563,7 @@
     <string name="tak_server_mesh_to_cot">Kärgvõrgust CoTi konverter</string>
     <string name="tak_server_mesh_to_cot_desc">Näita Meshtastici sõlmi ATAK kaardil kontaktidena</string>
     <string name="tak_server_section">Server</string>
-    <string name="tak_server_status">Staatus</string>
+    <string name="tak_server_status">Olek</string>
     <plurals name="tak_server_status_connected">
         <item quantity="one">%1$d kohaliku kliendi ühendus</item>
         <item quantity="other">%1$d kohaliku kliendi ühendused</item>
@@ -1752,7 +1749,7 @@
     <string name="wifi_provision_success_ssh_command">ssh %1$s@%2$s</string>
     <string name="wifi_provision_success_ssh_label">SSH käsk</string>
     <string name="wifi_provision_success_ssh_unavailable">SSH käsk on saadaval peale IP aadressi määramist.</string>
-    <string name="wifi_provision_success_username">Kasutajatunnus</string>
+    <string name="wifi_provision_success_username">Kasutajanimi</string>
     <string name="wifi_provisioning">WiFi ühenduse loomine mPWRD-OS-i jaoks</string>
     <string name="wifi_qr_code_scan">Skanneeri Wi-Fi QR kood</string>
     <string name="wifi_unavailable">Pole WiFi ühendust. Võrgu skann ei pruugi lähedalasuvaid seadmeid leida.</string>

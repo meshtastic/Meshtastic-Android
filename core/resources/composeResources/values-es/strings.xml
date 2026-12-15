@@ -23,7 +23,6 @@
     <string name="accept">Aceptar</string>
     <string name="acknowledgements">Agradecimientos</string>
     <!-- ACTION -->
-    <string name="action_delete_message">Deseas eliminar el mensaje</string>
     <string name="actions">Acciones</string>
     <string name="adc_multiplier_override">Sobreescribir multiplicador ADC</string>
     <!-- ADD -->
@@ -86,11 +85,6 @@
     <string name="channel_1">Canal 1</string>
     <string name="channel_2">Canal 2</string>
     <string name="channel_3">Canal 3</string>
-    <string name="channel_4">Canal 4</string>
-    <string name="channel_5">Canal 5</string>
-    <string name="channel_6">Canal 6</string>
-    <string name="channel_7">Canal 7</string>
-    <string name="channel_8">Canal 8</string>
     <string name="channel_features">Características del canal</string>
     <string name="channel_invalid">La URL de este canal no es válida y no puede utilizarse</string>
     <string name="channel_name">Nombre del canal</string>
@@ -213,6 +207,7 @@
     <!-- DOC -->
     <string name="doc_clear_search">Borrar búsqueda</string>
     <string name="doc_title_connections">Conexiones</string>
+    <string name="doc_title_debug_logs">API de registro de depuración habilitada</string>
     <string name="doc_title_mqtt">MQTT</string>
     <string name="doc_title_nodes">Nodos</string>
     <string name="doc_title_onboarding">Primeros Pasos</string>
@@ -243,14 +238,13 @@
     <string name="external_notification_config">Configuración de las notificaciones externas</string>
     <string name="factory_reset">Restablecer los valores de fábrica</string>
     <string name="fair">Aceptable</string>
-    <string name="fallback_node_name">(No se ha podido obtener el nombre) Meshtastic %1$s</string>
     <string name="favorite">Favorito</string>
     <string name="favorite_add">¿Añadir '%1$s' como un nodo favorito?</string>
     <string name="favorite_remove">¿Eliminar '%1$s' como un nodo favorito?</string>
     <!-- FILTER -->
     <string name="filter_icon">Filtro</string>
     <!-- FIRMWARE -->
-    <string name="firmware">Software</string>
+    <string name="firmware">Firmware</string>
     <string name="firmware_edition">Edición de firmware</string>
     <string name="firmware_gate_title">Es necesario actualizar el firmware</string>
     <string name="firmware_old">El firmware de radio es demasiado viejo para comunicar con esta aplicación. Para obtener más información sobre esto consulte <a href="https://meshtastic.org/docs/getting-started/flashing-firmware">nuestra guía de instalación de Firmware</a>.</string>
@@ -363,7 +357,6 @@ Rango de Valores 0 - 500.</string>
     <string name="lora_field_modem_preset">Modem predefinido</string>
     <string name="lora_value_none">Ninguna</string>
     <string name="low_battery">Batería baja</string>
-    <string name="low_battery_message">El nodo %1$s tiene poca batería (%2$d%)</string>
     <string name="low_battery_title">Batería baja: %1$s</string>
     <string name="lux">Lux</string>
     <string name="manage_map_layers">Administrar capas de mapa</string>
@@ -372,7 +365,6 @@ Rango de Valores 0 - 500.</string>
     <string name="map">Mapa Mesh</string>
     <string name="map_cache_manager">Gestor de Caché</string>
     <string name="map_cache_size">Tamaño actual de Caché</string>
-    <string name="map_cache_tiles">%1$d Fichas</string>
     <string name="map_clear_tiles">Limpiar Fichas descargadas</string>
     <string name="map_download_complete">¡Descarga completa!</string>
     <string name="map_download_errors">Descarga completa con %1$d errores</string>
@@ -446,8 +438,6 @@ Estos datos de ubicación pueden ser utilizados para fines como aparecer en un m
     <string name="mute_always">Siempre</string>
     <string name="mute_notifications">Silenciar notificaciones</string>
     <string name="mute_status_always">Siempre silenciado</string>
-    <string name="mute_status_muted_for_days">Silenciado por %1$d días, %2$s horas</string>
-    <string name="mute_status_muted_for_hours">Silenciado por %1$s horas</string>
     <string name="mute_status_unmuted">No silenciado</string>
     <string name="name">Nombre</string>
     <string name="name_cannot_be_empty">Nombre no puede estar vacío.</string>

@@ -45,6 +45,7 @@
     <string name="schema_cannedmessage_inputbroker_event_press">Gerar evento de entrada ao pressionar</string>
     <string name="schema_cannedmessage_inputbroker_pin_a">Pin GPIO para porta A do codificador rotativo</string>
     <string name="schema_cannedmessage_inputbroker_pin_b">Pin GPIO para porta B do codificador rotativo</string>
+    <string name="schema_cannedmessage_inputeventchar_back">Voltar</string>
     <string name="schema_cannedmessage_inputeventchar_cancel">Cancelar</string>
     <string name="schema_cannedmessage_inputeventchar_none">Nenhum</string>
     <string name="schema_cannedmessage_send_bell">Enviar sino</string>
@@ -54,6 +55,7 @@
     <string name="schema_detectionsensor_name">Nome amigável</string>
     <string name="schema_detectionsensor_send_bell">Enviar sino com mensagem de alerta</string>
     <string name="schema_detectionsensor_state_broadcast_secs">Estado Intervalo de Anúncio</string>
+    <string name="schema_detectionsensor_triggertype_logic_high">Alto</string>
     <string name="schema_device_double_tap_as_button_press_description">Tratar toques duplos em acelerómetros suportados como pressionar um botão.</string>
     <string name="schema_device_node_info_broadcast_secs">Intervalo de transmissão da informação do nó</string>
     <string name="schema_device_rebroadcastmode_all">Tudo</string>
@@ -103,6 +105,7 @@
     <string name="schema_lora_modem_preset">Pré configurações</string>
     <string name="schema_lora_override_duty_cycle">Ignorar ciclo de trabalho</string>
     <string name="schema_lora_region">Região</string>
+    <string name="schema_lora_region_description">A região onde irá utilizar os seus rádios.</string>
     <string name="schema_meshbeacon_broadcast_message">Mensagem</string>
     <string name="schema_mqtt_address">Endereço</string>
     <string name="schema_mqtt_enabled">MQTT ativo</string>
@@ -132,6 +135,8 @@
     <string name="schema_position_broadcast_smart_minimum_interval_secs">Intervalo Mínimo</string>
     <string name="schema_position_fixed_position">Posição fixa</string>
     <string name="schema_position_gps_update_interval">Intervalo de Atualização</string>
+    <string name="schema_position_gpsmode_disabled">Desabilitado</string>
+    <string name="schema_position_gpsmode_enabled">Ativo</string>
     <string name="schema_position_position_broadcast_secs">Intervalo de difusão</string>
     <string name="schema_position_position_broadcast_secs_description">O intervalo máximo que pode decorrer sem que um nó transmita a sua posição.</string>
     <string name="schema_position_position_broadcast_smart_enabled">Posição Inteligente</string>

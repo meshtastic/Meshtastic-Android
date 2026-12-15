@@ -22,7 +22,6 @@
     <string name="about">Hakkında</string>
     <string name="accept">Kabul et</string>
     <!-- ACTION -->
-    <string name="action_delete_message">Mesajı sil</string>
     <string name="actions">işlemler</string>
     <!-- ADD -->
     <string name="add">Ekle</string>
@@ -75,11 +74,6 @@
     <string name="channel_1">Kanal 1</string>
     <string name="channel_2">Kanal 2</string>
     <string name="channel_3">Kanal 3</string>
-    <string name="channel_4">Kanal 4</string>
-    <string name="channel_5">Kanal 5</string>
-    <string name="channel_6">Kanal 6</string>
-    <string name="channel_7">Kanal 7</string>
-    <string name="channel_8">Kanal 8</string>
     <string name="channel_invalid">Bu Kanal URL' si geçersiz ve kullanılamaz</string>
     <string name="channel_name">Kanal Adı</string>
     <string name="channels">Kanallar</string>
@@ -156,6 +150,7 @@
     <!-- DOC -->
     <string name="doc_clear_search">Aramayı sil</string>
     <string name="doc_title_connections">Bağlantılar</string>
+    <string name="doc_title_debug_logs">Hata ayıklama kaydı API'si etkin</string>
     <string name="doc_title_mqtt">MQTT</string>
     <string name="doc_title_nodes">Nodelar</string>
     <string name="download">İndir</string>
@@ -257,17 +252,14 @@
     <string name="lora_fem_lna_auto">Otomatik</string>
     <string name="lora_field_modem_preset">Modem Ön Ayarı</string>
     <string name="lora_value_none">Yok</string>
-    <string name="low_battery_message">%1$s Düğümünün pili düşük (%2$d%)</string>
     <string name="low_battery_title">Düşük pil: %1$s</string>
     <string name="lux">Lüks</string>
     <string name="manual_position_request">Manuel konum isteği gerekli</string>
     <!-- MAP -->
     <string name="map_cache_manager">Önbellek Yöneticisi</string>
     <string name="map_cache_size">Önbellek doluluğu</string>
-    <string name="map_cache_tiles">%1$d harita parçası</string>
     <string name="map_clear_tiles">Harita Parçalarını Sil</string>
     <string name="map_download_complete">İndirme tamamlandı!</string>
-    <string name="map_download_errors">İndirme %1$d hata ile tamamlandı</string>
     <string name="map_download_region">Bölgeyi İndir</string>
     <string name="map_filter">Harita Filtresi\n</string>
     <string name="map_filter_all_roles">Hepsi</string>
@@ -348,7 +340,7 @@
     <string name="node_sort_via_mqtt">MQTT yoluyla</string>
     <string name="nodedb_reset">NodeDB sıfırla</string>
     <!-- NODES -->
-    <string name="nodes">Düğümler</string>
+    <string name="nodes">Nodelar</string>
     <string name="nodes_unheard_remove">Kaldır</string>
     <string name="none">Hiçbiri (kapat)</string>
     <string name="none_quality">Yok</string>

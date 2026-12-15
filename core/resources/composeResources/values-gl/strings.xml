@@ -20,7 +20,6 @@
     <string name="about">Acerca de</string>
     <string name="accept">Aceptar</string>
     <!-- ACTION -->
-    <string name="action_delete_message">Eliminar mensaxe</string>
     <!-- ADD -->
     <string name="add">Engadir</string>
     <string name="add_network_device">Engadir</string>
@@ -119,10 +118,8 @@
     <!-- MAP -->
     <string name="map_cache_manager">Xestor de caché</string>
     <string name="map_cache_size">Tamaño de caché actual</string>
-    <string name="map_cache_tiles">%1$d 'tiles'</string>
     <string name="map_clear_tiles">Limpar 'tiles' descargadas</string>
     <string name="map_download_complete">Descarga completada!</string>
-    <string name="map_download_errors">Descarga completada con %1$d errores</string>
     <string name="map_download_region">Descargar Rexión</string>
     <string name="map_offline_manager">Xestor sen rede</string>
     <string name="map_purge_fail">A purga de Caché SQL fallou, mira logcat para os detalles</string>
@@ -263,7 +260,6 @@
     <!-- WEBSOCKET -->
     <!-- WIDGET -->
     <!-- WIFI -->
-    <string name="wifi_provision_success_ip_address">Enderezo IP</string>
     <!-- WIND -->
     <!-- WRITE -->
     <!-- XR -->

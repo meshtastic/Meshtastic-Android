@@ -15,12 +15,12 @@ aliases:
 
 ## 翻訳される対象
 
-| リソース           | ソースの場所                                                                     | 備考                                         |
-| -------------- | -------------------------------------------------------------------------- | ------------------------------------------ |
-| UI 文字列         | `core/resources/src/commonMain/composeResources/values/strings.xml`        | ボタン、ラベル、メッセージ、およびユーザーに表示されるすべてのテキスト        |
-| 設定の名前          | `core/resources/src/commonMain/composeResources/values/schema_strings.xml` | Meshtastic の protobuf から生成された、ノードの設定の名前と説明 |
-| ユーザーガイドのページ    | `docs/en/user/*.md`                                                        | 「ヘルプとドキュメント」に表示されるアプリ内ドキュメント               |
-| Fastlane メタデータ | `fastlane/metadata/android/en-US/`                                         | Google Play の掲載情報のタイトル、説明、変更履歴             |
+| リソース           | ソースの場所                                                      | 備考                                         |
+| -------------- | ----------------------------------------------------------- | ------------------------------------------ |
+| UI 文字列         | `core/resources/composeResources/values/strings.xml`        | ボタン、ラベル、メッセージ、およびユーザーに表示されるすべてのテキスト        |
+| 設定の名前          | `core/resources/composeResources/values/schema_strings.xml` | Meshtastic の protobuf から生成された、ノードの設定の名前と説明 |
+| ユーザーガイドのページ    | `docs/en/user/*.md`                                         | 「ヘルプとドキュメント」に表示されるアプリ内ドキュメント               |
+| Fastlane メタデータ | `fastlane/metadata/android/en-US/`                          | Google Play の掲載情報のタイトル、説明、変更履歴             |
 
 > ℹ️ **注意：** 開発者ガイドのページは英語のみです。コントリビューター向けの、コード中心のドキュメントは翻訳されません。
 
@@ -46,12 +46,12 @@ aliases:
 Android アプリは、ユーザーに表示されるすべての文字列に **Compose Multiplatform リソース**を使用しています：
 
 ```text
-core/resources/src/commonMain/composeResources/
-├── values/              ← 英語（デフォルト）
+core/resources/composeResources/
+├── values/              ← English (default)
 │   └── strings.xml
-├── values-de/           ← ドイツ語
+├── values-de/           ← German
 │   └── strings.xml
-├── values-fr/           ← フランス語
+├── values-fr/           ← French
 │   └── strings.xml
 └── ...
 ```
@@ -71,7 +71,7 @@ docs/
 └── ...
 ```
 
-アプリの文字列とドキュメントのページは同じロケール名を使うため、`values-de` と `docs/de` は同じ言語です。ほとんどは言語コードだけで、その言語のすべての地域に対応します。言語によっては、地域や文字体系を名前に含みます：`pt-rBR`（ポルトガル語、ブラジル）、`zh-rTW`（中国語、繁体字。`zh` だけの場合は簡体字）、ラテン文字のセルビア語の `b+sr+Latn`（`sr` だけの場合はキリル文字）。ノルウェー語（ブークモール）は `nb` です。
+アプリの文字列とドキュメントのページは同じロケール名を使うため、`values-de` と `docs/de` は同じ言語です。ほとんどは言語コードだけで、その言語のすべての地域に対応します。言語によっては、地域や文字体系を名前に含みます：`pt-rBR`（ポルトガル語、ブラジル）、`zh-rTW`（中国語、繁体字。`zh` だけの場合は簡体字）、ラテン文字のセルビア語の `b+sr+Latn`（`sr` だけの場合はキリル文字）。 Serbian Latin app strings are on hold for now; its doc pages are translated as usual. ノルウェー語（ブークモール）は `nb` です。
 
 アプリの設定の「**言語設定**」で選ばない限り、アプリはスマートフォンの言語に従います。
 

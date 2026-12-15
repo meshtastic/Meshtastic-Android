@@ -34,7 +34,6 @@
     <string name="accept">Aceitar</string>
     <!-- ACTION -->
     <string name="action_copy_message">Copiar mensagem</string>
-    <string name="action_delete_message">Excluir mensagem</string>
     <string name="action_more_message_actions">Mais ações de mensagem</string>
     <string name="action_react_with_emoji">Reagir com emoji</string>
     <string name="action_select_device">Selecionar dispositivo</string>
@@ -184,11 +183,6 @@
     <string name="channel_1">Canal 1</string>
     <string name="channel_2">Canal 2</string>
     <string name="channel_3">Canal 3</string>
-    <string name="channel_4">Canal 4</string>
-    <string name="channel_5">Canal 5</string>
-    <string name="channel_6">Canal 6</string>
-    <string name="channel_7">Canal 7</string>
-    <string name="channel_8">Canal 8</string>
     <string name="channel_invalid">O Link Deste Canal é inválido e não pode ser usado</string>
     <string name="channel_name">Nome do Canal</string>
     <string name="channels">Canal</string>
@@ -273,6 +267,7 @@
     <string name="connected_sleeping">Ligado ao rádio, mas está a dormir</string>
     <string name="connecting">A ligar</string>
     <!-- CONNECTION -->
+    <string name="connections">Ligação</string>
     <string name="contact_pinned">Fixado</string>
     <string name="contrast">Contraste</string>
     <string name="contrast_high">Alto</string>
@@ -345,7 +340,7 @@
     <string name="desc_node_filter_clear">limpar filtro de nodes</string>
     <string name="description">Descrição</string>
     <!-- DESKTOP -->
-    <string name="desktop_notification_title">Nome do nó de alternativo</string>
+    <string name="desktop_notification_title">Meshtastic</string>
     <string name="desktop_tray_quit">Sair</string>
     <string name="desktop_tray_show">Mostrar Meshtastic</string>
     <string name="desktop_tray_tooltip">Meshtastic Desktop</string>
@@ -409,6 +404,7 @@
     <string name="discovery_start_scan_reason_no_presets">nenhuma predefinição selecionada</string>
     <string name="discovery_start_scan_reason_not_connected">dispositivo não ligado</string>
     <string name="discovery_stat_analysis">Análise</string>
+    <string name="discovery_stat_date">Data</string>
     <string name="discovery_stat_direct">Direto</string>
     <string name="discovery_stat_messages">Mensagens</string>
     <string name="discovery_stat_session_overview">Resumo da sessão</string>
@@ -452,6 +448,8 @@
     <string name="doc_section_user">Manual do Utilizador</string>
     <string name="doc_title_app_functions">Funções da Aplicação</string>
     <string name="doc_title_connections">Ligações</string>
+    <string name="doc_title_debug_logs">API de histórico de depuração ativada</string>
+    <string name="doc_title_firmware">Atualização de Firmware</string>
     <string name="doc_title_mqtt">MQTT</string>
     <string name="doc_title_nodes">Nodes</string>
     <string name="documentation">Documentação</string>
@@ -542,6 +540,7 @@
     <string name="firmware_recovery_explanation">Este dispositivo está em modo bootloader devido a uma atualização do firmware que não foi concluída. Mantenha-o por perto e o firmware será reinstalado para concluir a atualização.</string>
     <string name="firmware_too_old">Necessário atualização de firmware.</string>
     <string name="firmware_update_details">Detalhes</string>
+    <string name="firmware_update_done">Feito</string>
     <string name="firmware_update_failed">Atualização falhou</string>
     <string name="firmware_update_hash_rejected">O hash do firmware foi rejeitado. Poderá ser necessário configurar o hash no dispositivo ou atualizar o bootloader.</string>
     <string name="firmware_update_in_progress">A atualizar o firmware…</string>
@@ -617,6 +616,7 @@
     <string name="ip">IP</string>
     <string name="ip_address">Endereço IP:</string>
     <string name="ip_port">Porta:</string>
+    <string name="jump_to_latest_from">%1$s</string>
     <!-- KEY -->
     <!-- LABEL -->
     <string name="latitude">Latitude</string>
@@ -626,8 +626,10 @@
     <string name="licensed_amateur_radio_text">Ativar esta opção desativa a encriptação e não é compatível com a rede Meshtastic normal.</string>
     <!-- LIVE -->
     <string name="live_update_direct">Direto</string>
+    <string name="live_update_distance">%1$s de distância</string>
     <!-- LOAD -->
     <!-- LOCAL -->
+    <string name="local_stats_updated_at">%1$s</string>
     <!-- LOCATION -->
     <string name="location_disabled">Acesso à localização desativado, não é possível fornecer a localização na mesh.</string>
     <!-- LOCKDOWN -->
@@ -640,17 +642,14 @@
     <string name="lora_config">LoRa</string>
     <string name="lora_field_modem_preset">Predefinição de modem</string>
     <string name="lora_value_none">Nenhum</string>
-    <string name="low_battery_message">O node %1$s tem a bateria fraca (%2$d%)</string>
     <string name="low_battery_title">Bateria fraca: %1$s</string>
     <string name="lux">Lux</string>
     <string name="manual_position_request">Pedidos de posição obrigatoriamente manuais</string>
     <!-- MAP -->
     <string name="map_cache_manager">Gerenciador de cache</string>
     <string name="map_cache_size">Tamanho atual do cache</string>
-    <string name="map_cache_tiles">%1$d blocos</string>
     <string name="map_clear_tiles">Limpar blocos baixados</string>
     <string name="map_download_complete">Download concluído!</string>
-    <string name="map_download_errors">Download concluído com %1$d erros</string>
     <string name="map_download_region">Baixar região</string>
     <string name="map_filter_all_roles">Tudo</string>
     <string name="map_filter_display_title">Ecrã</string>
@@ -667,15 +666,16 @@
     <string name="map_tile_source">Fonte dos blocos</string>
     <string name="max">Máximo</string>
     <!-- MESH -->
+    <string name="mesh_beacon_channel_number">Canal %1$d</string>
     <string name="mesh_beacon_preset_none">Nenhum</string>
     <string name="mesh_beacon_region_label">Região</string>
     <string name="mesh_beacon_target_channel_index">Canal</string>
     <string name="mesh_beacon_target_default">Predefinição</string>
     <string name="mesh_beacon_target_frequency_slot">Intervalo de frequência</string>
     <!-- MESHTASTIC -->
-    <string name="meshtastic">Nome do nó de alternativo</string>
+    <string name="meshtastic">Meshtastic</string>
     <string name="meshtastic_alerts_notifications">Notificações de alerta</string>
-    <string name="meshtastic_app_name">Nome do nó de alternativo</string>
+    <string name="meshtastic_app_name">Meshtastic</string>
     <string name="meshtastic_low_battery_notifications">Notificação de bateria fraca</string>
     <string name="meshtastic_low_battery_temporary_remote_notifications">Notificações de bateria fraca (nodes favoritos)</string>
     <string name="meshtastic_new_nodes_notifications">Notificações de novos nodes</string>
@@ -687,7 +687,9 @@
     <string name="message_status_queued">Na fila de envio</string>
     <string name="messages">Mensagens</string>
     <!-- MIRROR -->
+    <string name="mirror_back">Voltar</string>
     <string name="mirror_key_ok">Okay</string>
+    <string name="modem_preset">Pré configurações</string>
     <string name="module_settings">Configurações dos módulos</string>
     <!-- MQTT -->
     <string name="mqtt">MQTT</string>
@@ -719,6 +721,7 @@
     <string name="node_id">ID do Node</string>
     <string name="node_layout_channel">Canal</string>
     <string name="node_layout_hops_away">Saltos</string>
+    <string name="node_layout_log_icons">Métricas ambientais</string>
     <string name="node_layout_power">Energia</string>
     <string name="node_number">Número do node</string>
     <string name="node_sort_alpha">A-Z</string>
@@ -733,6 +736,7 @@
     <string name="nodedb_reset">Redefinir NodeDB</string>
     <!-- NODES -->
     <string name="nodes">Nodes</string>
+    <string name="nodes_empty_disconnected_title">Nenhum dispositivo ligado</string>
     <string name="nodes_unheard_remove">Remover</string>
     <string name="none">Nenhum (desabilitado)</string>
     <string name="none_quality">Nenhum</string>
@@ -787,6 +791,7 @@
     <string name="range_test">Teste de Alcance</string>
     <string name="range_test_config">Configuração de Teste de Alcance</string>
     <string name="reboot">Reiniciar</string>
+    <string name="refresh">Atualizar</string>
     <!-- REMOTE -->
     <string name="remote_admin">Administração Remota</string>
     <string name="remote_contacts_ignore">Ignorar</string>
@@ -805,9 +810,12 @@
     <string name="reply">Responder</string>
     <string name="report">Reportar</string>
     <!-- REQUEST -->
+    <string name="request_device_metrics">Métricas do dispositivo</string>
+    <string name="request_environment_metrics">Métricas ambientais</string>
     <string name="resend">Reenviar</string>
     <string name="reset">Redefinir</string>
     <string name="reset_to_defaults">Redefinir para configurações originais</string>
+    <string name="retry">Tentar novamente</string>
     <!-- RINGTONE -->
     <string name="ringtone">Toque</string>
     <!-- ROLE -->
@@ -864,6 +872,7 @@
     <string name="swipe_action_unmute">Tirar mute</string>
     <!-- TAK -->
     <string name="tak_server_section">Servidor</string>
+    <string name="tak_server_status">Estado</string>
     <string name="telemetry">Telemetria</string>
     <string name="telemetry_config">Configuração de Telemetria</string>
     <string name="theme">Tema</string>
@@ -887,6 +896,7 @@
     <!-- TRANSPORT -->
     <string name="transport_lora">LoRa</string>
     <string name="transport_mqtt">MQTT</string>
+    <string name="transport_usb">USB</string>
     <string name="twenty_four_hours">24h</string>
     <string name="two_days">48 Horas</string>
     <string name="two_weeks">2sem</string>
@@ -895,6 +905,7 @@
     <string name="units_follow_system">Padrão do sistema</string>
     <!-- UNKNOWN -->
     <string name="unknown_age">Idade desconhecida</string>
+    <string name="unknown_error">Erro desconhecido</string>
     <string name="unknown_username">Nome de utilizador desconhecido</string>
     <string name="unmessageable">Impossível enviar mensagens</string>
     <string name="unmonitored_or_infrastructure">Não monitorizado ou infraestrutura</string>
@@ -903,6 +914,7 @@
     <string name="uptime">Tempo ativo</string>
     <!-- URL -->
     <string name="url">URL</string>
+    <string name="usb">USB</string>
     <!-- USER -->
     <string name="user">Utilizador</string>
     <string name="user_config">Configuração do Utilizador</string>
@@ -920,7 +932,8 @@
     <string name="widget_packets_bad">Mau</string>
     <string name="widget_telemetry_title">Telemetria</string>
     <!-- WIFI -->
-    <string name="wifi_provision_success_ip_address">Endereço IP</string>
+    <string name="wifi_provision_signal_strength">%1$d%</string>
+    <string name="wifi_provision_success_done">Feito</string>
     <string name="wifi_provision_success_username">Utilizador</string>
     <!-- WIND -->
     <string name="wind">Vento</string>

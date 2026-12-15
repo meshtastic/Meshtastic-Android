@@ -22,7 +22,6 @@
     <string name="about">Rreth</string>
     <string name="accept">Prano</string>
     <!-- ACTION -->
-    <string name="action_delete_message">Fshini mesazhin</string>
     <!-- ADD -->
     <string name="add">Shto</string>
     <string name="add_network_device">Shto</string>
@@ -142,10 +141,8 @@
     <!-- MAP -->
     <string name="map_cache_manager">Menaxheri i Cache</string>
     <string name="map_cache_size">Madhësia e aktuale e cache</string>
-    <string name="map_cache_tiles">%1$d pllaka</string>
     <string name="map_clear_tiles">Pastroni pllakat e shkarkuara</string>
     <string name="map_download_complete">Shkarkimi përfundoi!</string>
-    <string name="map_download_errors">Shkarkimi përfundoi me %1$d gabime</string>
     <string name="map_download_region">Shkarko rajonin</string>
     <string name="map_offline_manager">Menaxheri Offline</string>
     <string name="map_purge_fail">Pastrimi i Cache SQL ka dështuar, shihni logcat për detaje</string>
@@ -303,7 +300,6 @@
     <!-- WIDGET -->
     <string name="widget_packets_bad">I Keq</string>
     <!-- WIFI -->
-    <string name="wifi_provision_success_ip_address">Adresa IP</string>
     <!-- WIND -->
     <!-- WRITE -->
     <!-- XR -->

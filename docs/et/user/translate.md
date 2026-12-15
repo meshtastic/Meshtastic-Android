@@ -15,12 +15,12 @@ The app and its in-app docs are translated on Crowdin — this page shows how to
 
 ## Mida tõlgitakse
 
-| Resource             | Allika asukoht                                                             | Sõnumid                                                                                |
-| -------------------- | -------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| UI strings           | `core/resources/src/commonMain/composeResources/values/strings.xml`        | Nupud, sildid, sõnumid ja kogu kasutajale nähtav tekst                                 |
-| Setting names        | `core/resources/src/commonMain/composeResources/values/schema_strings.xml` | Names and descriptions of the node's settings, generated from the Meshtastic protobufs |
-| Kasutusjuhendi lehed | `docs/en/user/*.md`                                                        | Rakendusesisene dokumentatsioon kuvatakse jaotises Abi ja dokumentatsioon              |
-| Fastlane metadata    | `fastlane/metadata/android/en-US/`                                         | Google Play listing title, description, and changelogs                                 |
+| Resource             | Allika asukoht                                              | Sõnumid                                                                                |
+| -------------------- | ----------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| UI strings           | `core/resources/composeResources/values/strings.xml`        | Nupud, sildid, sõnumid ja kogu kasutajale nähtav tekst                                 |
+| Setting names        | `core/resources/composeResources/values/schema_strings.xml` | Names and descriptions of the node's settings, generated from the Meshtastic protobufs |
+| Kasutusjuhendi lehed | `docs/en/user/*.md`                                         | Rakendusesisene dokumentatsioon kuvatakse jaotises Abi ja dokumentatsioon              |
+| Fastlane metadata    | `fastlane/metadata/android/en-US/`                          | Google Play listing title, description, and changelogs                                 |
 
 > ℹ️ **Note:** Developer Guide pages are English-only. Kaastöölistele suunatud koodikeskset dokumentatsiooni ei tõlgita.
 
@@ -46,7 +46,7 @@ If your language is not listed on Crowdin:
 The Android app uses **Compose Multiplatform resources** for all user-visible strings:
 
 ```text
-core/resources/src/commonMain/composeResources/
+core/resources/composeResources/
 ├── values/              ← English (default)
 │   └── strings.xml
 ├── values-de/           ← German
@@ -71,7 +71,7 @@ docs/
 └── ...
 ```
 
-App strings and doc pages use the same locale names, so `values-de` and `docs/de` hold the same language. Most are a bare language code, which covers every region of that language. A few name a region or script where the language needs it: `pt-rBR` (Portuguese, Brazil), `zh-rTW` (Chinese, Traditional, where plain `zh` is Simplified), and `b+sr+Latn` for Serbian in Latin script, where plain `sr` is Cyrillic. Norwegian Bokmål is `nb`.
+App strings and doc pages use the same locale names, so `values-de` and `docs/de` hold the same language. Most are a bare language code, which covers every region of that language. A few name a region or script where the language needs it: `pt-rBR` (Portuguese, Brazil), `zh-rTW` (Chinese, Traditional, where plain `zh` is Simplified), and `b+sr+Latn` for Serbian in Latin script, where plain `sr` is Cyrillic. Serbian Latin app strings are on hold for now; its doc pages are translated as usual. Norwegian Bokmål is `nb`.
 
 The app follows your phone's language unless you pick one under **Language** in the app's settings.
 

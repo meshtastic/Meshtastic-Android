@@ -75,7 +75,7 @@
     <string name="ambient_lighting_config">裝置燈光設定</string>
     <string name="analytics_notice">我們會收集分析數據以協助改善 Android 應用程式（感謝您的支持），我們將收到匿名化的使用者行為資訊，包括當機報告、應用程式使用畫面等。</string>
     <string name="analytics_okay">允許傳送分析及崩潰報告。</string>
-    <string name="analytics_platforms">分析平台：</string>
+    <string name="analytics_platforms">分析平台:</string>
     <string name="any">所有</string>
     <!-- APP -->
     <string name="app_notifications">應用程式通知</string>
@@ -103,7 +103,7 @@
     <string name="bluetooth_config">藍牙配置</string>
     <string name="bluetooth_feature_config">設定</string>
     <string name="bluetooth_feature_config_description">無線管理你的裝置設定與頻道。</string>
-    <string name="bluetooth_feature_discovery">探索</string>
+    <string name="bluetooth_feature_discovery">尋找</string>
     <string name="bluetooth_feature_discovery_description">尋找並識別附近的 Meshtastic 裝置。</string>
     <string name="bluetooth_permission">藍牙</string>
     <string name="bottom_nav_settings">設定</string>
@@ -296,7 +296,7 @@ You can find detailed instructions and documentation on the official Meshtastic 
     <string name="date_separator_yesterday">昨天</string>
     <string name="dbm_value">%1$d dBm</string>
     <!-- DEBUG -->
-    <string name="debug">除錯</string>
+    <string name="debug">调试</string>
     <string name="debug_active_filters">啟動篩選功能</string>
     <string name="debug_clear">清除所有日誌</string>
     <string name="debug_clear_logs_confirm">這將完全移除裝置上的所有日誌封包與資料庫記錄 - 這是一個完整的重設，且無法復原。</string>
@@ -403,6 +403,7 @@ You can find detailed instructions and documentation on the official Meshtastic 
     <string name="doc_section_developer">開發者指南</string>
     <string name="doc_section_user">使用者指南</string>
     <string name="doc_title_connections">連線</string>
+    <string name="doc_title_debug_logs">啟用除錯日誌 API</string>
     <string name="doc_title_desktop">桌面應用程式</string>
     <string name="doc_title_firmware">韌體更新</string>
     <string name="doc_title_map">地圖 &amp; 航點</string>
@@ -568,7 +569,7 @@ You can find detailed instructions and documentation on the official Meshtastic 
     <string name="info">資訊</string>
     <string name="input_shared_contact_url">輸入聯絡人分享網址</string>
     <string name="installed_firmware_version">目前已安裝</string>
-    <string name="internal">內部傳輸</string>
+    <string name="internal">內部</string>
     <string name="interval_always_on">保持開啟</string>
     <string name="interval_unset">取消設定</string>
     <string name="intro_show">顯示介紹指南</string>
@@ -683,7 +684,7 @@ You can find detailed instructions and documentation on the official Meshtastic 
     <string name="map_start_download">開始下載</string>
     <string name="map_style_selection">地圖樣式選擇</string>
     <string name="map_subDescription">方位：%1$d° 距離：%2$s</string>
-    <string name="map_tile_download_estimate">圖磚下載估計：</string>
+    <string name="map_tile_download_estimate">圖磚下載估計:</string>
     <string name="map_tile_source">圖磚來源</string>
     <string name="map_type_hybrid">混合</string>
     <string name="map_type_normal">標準</string>
@@ -985,7 +986,7 @@ You can find detailed instructions and documentation on the official Meshtastic 
     <string name="position_config_set_fixed_from_phone">使用手機目前定位</string>
     <string name="position_enabled">位置已啟用</string>
     <string name="position_log">位置</string>
-    <string name="position_packet">定位封包</string>
+    <string name="position_packet">位置封包</string>
     <string name="power">電源</string>
     <string name="power_config">電源設定</string>
     <string name="power_metrics_log">電源計量資料</string>
@@ -1041,7 +1042,7 @@ You can find detailed instructions and documentation on the official Meshtastic 
     <string name="regenerate_keys_confirmation">您確定要重新產生密鑰嗎?\n\n連線過的其他節點需要刪除並重新交換金鑰後才能恢復加密通訊連線。</string>
     <string name="regenerate_private_key">重新產生私鑰</string>
     <plurals name="relays">
-        <item quantity="other">聽到 %1$d 個中繼</item>
+        <item quantity="other">接收到 %1$d 個中繼</item>
     </plurals>
     <string name="reload">重新載入</string>
     <!-- REMOTE -->
@@ -1320,9 +1321,9 @@ You can find detailed instructions and documentation on the official Meshtastic 
     <string name="user_string">使用者設定</string>
     <string name="userinfo">使用者資訊</string>
     <string name="uv_lux">紫外線強度 (UV Lux)</string>
-    <string name="via_api">透過 API</string>
+    <string name="via_api">透過API</string>
     <string name="via_mqtt">有節點MQTT排序</string>
-    <string name="via_udp">透過 UDP</string>
+    <string name="via_udp">透過UDP</string>
     <string name="view_on_map">在地圖上檢視</string>
     <string name="view_release">查看版本資訊</string>
     <string name="voltage">電壓</string>

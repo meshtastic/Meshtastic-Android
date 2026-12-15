@@ -193,6 +193,7 @@
     <string name="channel_7">Kanava 7</string>
     <string name="channel_8">Kanava 8</string>
     <string name="channel_features">Kanavan ominaisuudet</string>
+    <string name="channel_import_title">Tuo kanavat</string>
     <string name="channel_invalid">Kanavan URL-osoite on virheellinen, eikä sitä voida käyttää</string>
     <string name="channel_name">Kanavan nimi</string>
     <string name="channel_url">Kanavan URL-osoite</string>
@@ -265,6 +266,9 @@
     <string name="config_device_tripleClickAsAdHocPing_summary">Lähetä sijainti ensisijaisella kanavalla, kun käyttäjäpainiketta painetaan kolme kertaa.</string>
     <string name="config_device_tzdef_summary">Aikavyöhyke laitteen näytöllä ja lokissa käytettäville päivämäärille.</string>
     <string name="config_device_use_phone_tz">Käytä puhelimen aikavyöhykettä</string>
+    <string name="config_lora_coding_rate_override">Koodausnopeuden ohitus</string>
+    <string name="config_lora_coding_rate_override_max_summary">Tämä esiasetus käyttää jo suurinta koodausnopeuden arvoa.</string>
+    <string name="config_lora_coding_rate_override_summary">Lisää virheenkorjausta valitun esiasetuksen lisäksi. Suurempi koodausnopeuden arvo pidentää jokaisen paketin lähetysaikaa ja kuluttaa enemmän lähetysaika- ja kanavankäyttökiintiötä.</string>
     <string name="config_lora_modem_preset_licensed_summary">Tämän alueen esiasetukset on tarkoitettu vain lisensoiduille (radioamatööri) käyttäjille. Ota käyttöön **Licensed amateur radio (Ham)** käyttäjäasetuksissa -kohdassa, jotta voit valita ne.</string>
     <string name="config_lora_modem_preset_summary">Saatavilla olevat modeemiesiasetukset, oletus on Long Fast.</string>
     <string name="config_lora_region_summary">Alue, jossa aiot käyttää radiolaitteitasi.</string>
@@ -800,6 +804,7 @@
     <string name="key_verification_request_title">Avaimen varmennuspyyntö</string>
     <string name="key_verification_title">Avaimen varmennus</string>
     <!-- LABEL -->
+    <string name="label_print_default_channel">Oletuskanava</string>
     <string name="label_print_print">Tulosta</string>
     <string name="last_heard_filter_label">Suodata viimeksi kuullun ajan mukaan: %1$s</string>
     <string name="last_position_update">Viimeisin sijainnin päivitys</string>
@@ -822,6 +827,9 @@
     <!-- LIVE -->
     <string name="live_update_direct">Suora</string>
     <string name="live_update_distance">%1$s pois</string>
+    <string name="live_update_search_nodes">Hae radioita</string>
+    <string name="live_update_start">Aloita</string>
+    <string name="live_update_switch">Vaihda</string>
     <string name="live_update_unread">%1$d lukematonta</string>
     <!-- LOAD -->
     <string name="load">Lataa</string>
@@ -923,10 +931,8 @@
     <string name="map">Mesh-kartta</string>
     <string name="map_cache_manager">Välimuistin Hallinta</string>
     <string name="map_cache_size">Nykyinen välimuistin koko</string>
-    <string name="map_cache_tiles">%1$d Laattaa</string>
     <string name="map_clear_tiles">Tyhjennä kartan laatat</string>
     <string name="map_download_complete">Lataus on valmis!</string>
-    <string name="map_download_errors">Lataus valmis %1$d virheellä</string>
     <string name="map_download_region">Lataa alue</string>
     <string name="map_download_status_complete">Valmis</string>
     <string name="map_download_status_downloading">Ladataan</string>
@@ -1204,7 +1210,6 @@
     <string name="nodes_empty_disconnected_title">Ei laitetta kytkettynä</string>
     <string name="nodes_empty_searching_hint">Lähistön radiot ilmestyvät tähän sitä mukaa kun niitä havaitaan.</string>
     <string name="nodes_empty_searching_title">Etsitään radioita</string>
-    <string name="nodes_queued_for_deletion">%1$d laitetta jonossa poistettavaksi:</string>
     <string name="nodes_unheard_remove">Poista</string>
     <string name="noise_floor_definition">Radion vastaanottimen mittaama taustakohinan taso. Mitä pienempi arvo, sitä vähemmän radiotaustakohinaa ympäristössä yleensä on. Arvoa -85 dBm pidetään vilkkaan radiokanavan viitearvona, mutta se ei tarkoita automaattisesti yhteysongelmaa tai toimintahäiriötä.</string>
     <string name="noise_floor_no_reading">Kohinataso: Ei mittaustulosta</string>
@@ -1253,7 +1258,9 @@
     <!-- PACKET -->
     <string name="packet_authenticity">Pakettien aitous</string>
     <string name="packet_authenticity_balanced">Tasapainoinen – Suosi todennettuja paketteja</string>
+    <string name="packet_authenticity_balanced_summary">Hylkää allekirjoittamattomat paketit radioilta, joiden tiedetään käyttävän allekirjoituksia, jotta suojausta ei voida kiertää.</string>
     <string name="packet_authenticity_compatible">Yhteensopiva – Hyväksy allekirjoittamattomat paketit</string>
+    <string name="packet_authenticity_compatible_summary">Hyväksy allekirjoittamaton liikenne parhaan yhteensopivuuden varmistamiseksi. Paketti hylätään kuitenkin, jos sen allekirjoitus voidaan tarkistaa ja se osoittautuu virheelliseksi.</string>
     <string name="packet_authenticity_level">Suojaustaso</string>
     <string name="packet_authenticity_strict">Tiukka – Vaadi pakettien todentamista</string>
     <string name="packet_authenticity_strict_confirm">Ota tiukka tila käyttöön</string>
@@ -1367,7 +1374,7 @@
     <string name="radiation">Säteily</string>
     <!-- RADIO -->
     <string name="radio_configuration">Radion asetukset</string>
-    <string name="radio_setup_name_headline">Käyttäjäystävällinen nimi</string>
+    <string name="radio_setup_name_headline">Nimi</string>
     <string name="rainfall_1h">Sademäärä (1 tunti)</string>
     <string name="rainfall_24h">Sademäärä (24 h)</string>
     <string name="range_test">Kuuluvuustesti</string>
@@ -1530,6 +1537,7 @@
     <string name="set_up_connection">Määritä yhteys</string>
     <string name="set_your_region">Määritä alue</string>
     <string name="settings">asetukset</string>
+    <string name="settings_search_placeholder">Hae asetuksista</string>
     <!-- SHARE -->
     <string name="share">Jaa</string>
     <string name="share_connected_node">Jaa yhdistetty radio</string>
@@ -1720,6 +1728,7 @@
     <string name="udp_enabled">UDP-lähetys</string>
     <string name="undo">Kumoa</string>
     <string name="unit_dbm">dBm</string>
+    <string name="unit_khz">kHz</string>
     <string name="unit_meters">m</string>
     <!-- UNITS -->
     <string name="units">Yksiköt</string>
@@ -1814,7 +1823,7 @@
     <string name="wifi_provision_success_ssh_command">ssh %1$s@%2$s</string>
     <string name="wifi_provision_success_ssh_label">SSH-komento</string>
     <string name="wifi_provision_success_ssh_unavailable">SSH-komento on käytettävissä IP-osoitteen määrityksen jälkeen.</string>
-    <string name="wifi_provision_success_username">Käyttäjänimi</string>
+    <string name="wifi_provision_success_username">Käyttäjätunnus</string>
     <string name="wifi_provisioning">WiFi-määritys mPWRD-OS:lle</string>
     <string name="wifi_qr_code_error">Virheellinen WiFi-tunnusten QR-koodin muoto</string>
     <string name="wifi_qr_code_scan">Skannaa WiFi:n QR-koodi</string>

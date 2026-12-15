@@ -222,11 +222,6 @@
     <string name="channel_1">チャンネル 1</string>
     <string name="channel_2">チャンネル 2</string>
     <string name="channel_3">チャンネル 3</string>
-    <string name="channel_4">チャンネル 4</string>
-    <string name="channel_5">チャンネル 5</string>
-    <string name="channel_6">チャンネル 6</string>
-    <string name="channel_7">チャンネル 7</string>
-    <string name="channel_8">チャンネル 8</string>
     <plurals name="channel_already_on_radio">
         <item quantity="other">このリンクの %1$d 個のチャンネルはすでに無線機にあるため、除外しました。</item>
     </plurals>
@@ -739,7 +734,6 @@
     <string name="external_power_short">PWR</string>
     <string name="factory_reset">出荷時にリセット</string>
     <string name="fair">普通</string>
-    <string name="fallback_node_name">Meshtastic %1$s</string>
     <string name="favorite">お気に入り</string>
     <string name="favorite_add">お気に入りのノードとして「%1$s」を追加しますか？</string>
     <string name="favorite_remove">お気に入りのノードとして「%1$s」を削除しますか？</string>
@@ -1185,7 +1179,6 @@
     <string name="local_network_permission_denied_hint">Meshtastic のローカルネットワークへのアクセスがオフになっています。この無線機がローカルネットワーク上にある場合、システム設定でローカルネットワークへのアクセスを許可するまで接続に失敗します。</string>
     <string name="local_network_permission_rationale">Meshtastic が Wi-Fi 上の無線機を見つけて接続するには、ローカルネットワークへのアクセスが必要です。すでに接続しているネットワーク内だけを探します。許可しない場合、Wi-Fi 上の無線機には、アドレスを入力しても接続できません。公開アドレスや VPN 経由の無線機には影響しません。</string>
     <string name="local_stats_bad">不良 %1$d</string>
-    <string name="local_stats_battery">バッテリー：%1$d%</string>
     <string name="local_stats_diagnostics_prefix">診断： %1$s</string>
     <string name="local_stats_dropped">ドロップされた %1$d</string>
     <string name="local_stats_heap">ヒープ</string>
@@ -1272,7 +1265,6 @@
     <string name="lora_value_none">なし</string>
     <string name="lora_value_not_used">未使用</string>
     <string name="low_battery">バッテリー残量低下</string>
-    <string name="low_battery_message">ノード %1$s のバッテリー残量が少なくなっています (%2$d%)</string>
     <string name="low_battery_title">バッテリー低残量: %1$s</string>
     <string name="low_entropy_key_title">脆弱な暗号鍵を検出</string>
     <string name="lux">ルクス</string>
@@ -1720,7 +1712,7 @@
     <string name="node_layout_last_heard_time">最終受信時刻</string>
     <string name="node_layout_log_icons">環境メトリクス</string>
     <string name="node_layout_no_preview_available">プレビューできるノードがありません。</string>
-    <string name="node_layout_power">電源</string>
+    <string name="node_layout_power">電力</string>
     <string name="node_layout_preview">プレビュー</string>
     <string name="node_layout_relative_last_heard">相対的な最終受信時刻</string>
     <string name="node_layout_section_title">ノードレイアウト</string>
@@ -2168,7 +2160,6 @@
     <string name="scanning_bluetooth">スキャンしています…</string>
     <string name="scanning_network">スキャンしています…</string>
     <string name="scroll_to_bottom">一番下までスクロール</string>
-    <string name="search_emoji">絵文字を検索…</string>
     <string name="search_messages">メッセージを検索…</string>
     <string name="secondary">セカンダリ</string>
     <string name="secondary_channel_position_feature">プライマリーチャンネルで位置情報を無効にすると、位置情報が有効な最初のセカンダリーチャンネルで定期的な位置情報ブロードキャストが可能になります。無効にしない場合は、手動での位置情報リクエストが必要です。</string>

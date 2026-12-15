@@ -20,7 +20,6 @@
     <string name="about">O programu</string>
     <string name="accept">Prihvati</string>
     <!-- ACTION -->
-    <string name="action_delete_message">Obriši poruku</string>
     <!-- ADD -->
     <string name="add">Dodaj</string>
     <string name="add_network_device">Dodaj</string>
@@ -123,10 +122,8 @@
     <!-- MAP -->
     <string name="map_cache_manager">Upravitelj predmemorije</string>
     <string name="map_cache_size">Trenutna veličina predmemorije</string>
-    <string name="map_cache_tiles">%1$d dijelova karte</string>
     <string name="map_clear_tiles">Ukloni preuzete datoteke</string>
     <string name="map_download_complete">Preuzimanje je završeno!</string>
-    <string name="map_download_errors">Preuzimanje je završeno s %1$d pogrešaka</string>
     <string name="map_download_region">Preuzmite regiju</string>
     <string name="map_offline_manager">Izvanmrežni upravitelj</string>
     <string name="map_purge_fail">Čišćenje SQL predmemorije nije uspjelo, pogledajte logcat za detalje</string>
@@ -268,7 +265,6 @@
     <!-- WEBSOCKET -->
     <!-- WIDGET -->
     <!-- WIFI -->
-    <string name="wifi_provision_success_ip_address">IP Adresa</string>
     <!-- WIND -->
     <!-- WRITE -->
     <!-- XR -->

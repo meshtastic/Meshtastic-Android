@@ -23,7 +23,7 @@
     <string name="accept">Akceptuj</string>
     <string name="acknowledgements">Potwierdzenia</string>
     <!-- ACTION -->
-    <string name="action_delete_message">Usunąć wiadomość</string>
+    <string name="action_select_device">Wybierz urządzenie</string>
     <!-- ADD -->
     <string name="add">Dodaj</string>
     <string name="add_a_note">Dodaj prywatną notatkę</string>
@@ -78,11 +78,6 @@
     <string name="channel_1">Kanał 1</string>
     <string name="channel_2">Kanał 2</string>
     <string name="channel_3">Kanał 3</string>
-    <string name="channel_4">Kanał 4</string>
-    <string name="channel_5">Kanał 5</string>
-    <string name="channel_6">Kanał 6</string>
-    <string name="channel_7">Kanał 7</string>
-    <string name="channel_8">Kanał 8</string>
     <string name="channel_invalid">Ten adres URL kanału jest nieprawidłowy i nie można go użyć</string>
     <string name="channel_name">Nazwa Kanału</string>
     <string name="channels">Kanały</string>
@@ -96,6 +91,7 @@
     <string name="clean_unknown_nodes">Wyczyść tylko nieznane węzły</string>
     <!-- CLEAR -->
     <string name="clear">Czyść</string>
+    <string name="client_notification">Zewnętrzne Powiadomienie</string>
     <string name="close">Zamknij</string>
     <string name="close_selection">Zamknij wybór</string>
     <!-- CO2 -->
@@ -209,7 +205,7 @@
     <!-- DOC -->
     <string name="doc_clear_search">Wyczyść wyszukiwanie</string>
     <string name="doc_title_mqtt">MQTT</string>
-    <string name="doc_title_nodes">Węzły</string>
+    <string name="doc_title_nodes">Węzeł</string>
     <string name="done">Wykonano</string>
     <string name="download">Pobierz</string>
     <!-- DURATION -->
@@ -254,7 +250,6 @@
     <string name="firmware_update_details">Szczegóły</string>
     <string name="firmware_update_device">Urządzenie: %1$s</string>
     <string name="firmware_update_done">Wykonano</string>
-    <string name="firmware_update_downloading_percent">Pobieranie firmware... %1$d%</string>
     <string name="firmware_update_erasing">Kasowanie...</string>
     <string name="firmware_update_failed">Aktualizacja nie udała się</string>
     <string name="firmware_update_method_ble">BLE OTA</string>
@@ -361,7 +356,6 @@
     <string name="lora_field_modem_preset">Ustawienie modemu</string>
     <string name="lora_value_none">Brak</string>
     <string name="low_battery">Słaba bateria</string>
-    <string name="low_battery_message">Węzeł %1$s ma niski poziom baterii (%2$d%)</string>
     <string name="low_battery_title">Niski poziom baterii: %1$s</string>
     <string name="lux">Jasność</string>
     <string name="manage_map_layers">Zarządzaj warstwami map</string>
@@ -369,10 +363,8 @@
     <string name="map">Mapa Sieci</string>
     <string name="map_cache_manager">Zarządzanie pamięcią podręczną</string>
     <string name="map_cache_size">Aktualny rozmiar pamięci podręcznej</string>
-    <string name="map_cache_tiles">%1$d mapy</string>
     <string name="map_clear_tiles">Wyczyść pobrane mapy offline</string>
     <string name="map_download_complete">Pobieranie ukończone!</string>
-    <string name="map_download_errors">Pobieranie zakończone z %1$d błędami</string>
     <string name="map_download_region">Pobierz region</string>
     <string name="map_filter_all_roles">Wszystkie</string>
     <string name="map_filter_display_title">Wyświetlacz</string>
@@ -396,7 +388,7 @@
     <string name="match_any">Dopasuj Dowolne | Wszystkie</string>
     <string name="max">Maks.</string>
     <!-- MESH -->
-    <string name="mesh_beacon_offer_dismiss">Zamknij</string>
+    <string name="mesh_beacon_offer_dismiss">Odrzuć</string>
     <string name="mesh_beacon_preset_none">Brak</string>
     <string name="mesh_beacon_region_label">Region</string>
     <string name="mesh_beacon_target_channel_index">Kanał</string>
@@ -433,6 +425,7 @@
     <string name="mqtt_config">Konfiguracja MQTT</string>
     <string name="mqtt_status_connected">Połączony</string>
     <string name="mqtt_status_disconnected">Rozłączono</string>
+    <string name="mqtt_test_connection">Testuj połączenie</string>
     <string name="mqtt_topic_finder_level_region">Region</string>
     <string name="must_set_region">Musisz ustawić region!</string>
     <string name="must_update">Należy zaktualizować aplikację za pomocą Sklepu Play lub z GitHub, ponieważ aplikacja jest zbyt stara, by skomunikować się z oprogramowaniem zainstalowanym na tym urządzeniu. <a href="https://meshtastic.org/docs/software/android/installation">Więcej informacji (ang.)</a>.</string>
@@ -444,8 +437,6 @@
     <string name="mute_notifications">Wycisz powiadomienia</string>
     <string name="mute_remove">Wyłączyć wyciszenie powiadomień dla '%1$s'?</string>
     <string name="mute_status_always">Zawsze wyciszony</string>
-    <string name="mute_status_muted_for_days">Wyciszono na %1$d dni, %2$s godzin</string>
-    <string name="mute_status_muted_for_hours">Wyciszono na %1$s godzin</string>
     <string name="mute_status_unmuted">Nie wyciszony</string>
     <string name="name">Nazwa</string>
     <string name="navigate_back">Przejdź wstecz</string>
@@ -486,7 +477,7 @@
     <string name="node_sort_via_mqtt">Przez MQTT</string>
     <string name="nodedb_reset">Zresetuj NodeDB</string>
     <!-- NODES -->
-    <string name="nodes">Węzły</string>
+    <string name="nodes">Węzeł</string>
     <string name="nodes_at_this_location">Węzły w tej lokalizacji</string>
     <string name="nodes_empty_disconnected_title">Brak podłączonych urządzeń</string>
     <string name="nodes_unheard_remove">Usuń</string>
@@ -590,7 +581,7 @@
     <string name="resend">Ponów</string>
     <string name="reset">Zresetuj</string>
     <string name="reset_to_defaults">Przywróć domyślne</string>
-    <string name="retry">Ponów próbę</string>
+    <string name="retry">Ponów</string>
     <!-- RINGTONE -->
     <string name="ringtone">Dzwonek</string>
     <!-- ROLE -->
@@ -654,6 +645,7 @@
     <!-- SITE -->
     <string name="site_planner_section_display">Wyświetlacz</string>
     <string name="skip">Pomiń</string>
+    <string name="slot">Gniazdo</string>
     <string name="snr">SNR:</string>
     <string name="snr_definition">Współczynnik sygnału do szumu (Signal-to-Noise Ratio) - miara stosowana w komunikacji do określania poziomu pożądanego sygnału w stosunku do poziomu szumu tła. W Meshtastic i innych systemach bezprzewodowych wyższy współczynnik SNR oznacza czystszy sygnał, który może zwiększyć niezawodność i jakość transmisji danych.</string>
     <string name="speed">Prędkość</string>
@@ -675,7 +667,7 @@
     <string name="timeout">Limit czasu</string>
     <string name="timestamp">Znacznik czasu</string>
     <string name="toggle_my_position">Pokaż moją pozycję</string>
-    <string name="trace_route">Śledzenie trasy</string>
+    <string name="trace_route">Śledź drogę</string>
     <!-- TRACEROUTE -->
     <string name="traceroute">Pokaż trasę</string>
     <string name="traceroute_diff">Skoki do: %1$d. Skoki od: %2$d</string>
@@ -742,7 +734,6 @@
     <string name="widget_packets_bad">słaby</string>
     <string name="widget_telemetry_title">Telemetria</string>
     <!-- WIFI -->
-    <string name="wifi_provision_signal_strength">%1$d%</string>
     <string name="wifi_provision_success_done">Wykonano</string>
     <string name="wifi_provision_success_ip_address">Adres IP</string>
     <string name="wifi_provision_success_username">Nazwa użytkownika</string>

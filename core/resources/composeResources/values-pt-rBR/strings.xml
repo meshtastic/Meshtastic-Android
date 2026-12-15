@@ -34,7 +34,6 @@
     <string name="acknowledgements">Agradecimentos</string>
     <!-- ACTION -->
     <string name="action_copy_message">Copiar mensagem</string>
-    <string name="action_delete_message">Excluir %1$s mensagem</string>
     <string name="action_react_with_emoji">Reagir com emoji</string>
     <string name="action_select_device">Selecionar dispositivo</string>
     <string name="action_select_message">Selecionar mensagem</string>
@@ -109,11 +108,6 @@
     <string name="channel_1">Canal 1</string>
     <string name="channel_2">Canal 2</string>
     <string name="channel_3">Canal 3</string>
-    <string name="channel_4">Canal 4</string>
-    <string name="channel_5">Canal 5</string>
-    <string name="channel_6">Canal 6</string>
-    <string name="channel_7">Canal 7</string>
-    <string name="channel_8">Canal 8</string>
     <string name="channel_invalid">Este link de canal é inválido e não pode ser usado</string>
     <string name="channel_name">Nome do canal</string>
     <string name="channels">Canais</string>
@@ -195,6 +189,7 @@
     <string name="detection_sensor_config">Configuração do Sensor de Detecção</string>
     <!-- DEVICE -->
     <string name="device">Dispositivo</string>
+    <string name="device_metrics_label_value">%1$s: %2$s</string>
     <string name="device_sleeping">Dispositivo em suspensão (sleep)</string>
     <string name="dew_point">Ponto de orvalho</string>
     <string name="direct_message">Mensagem direta</string>
@@ -216,6 +211,7 @@
     <!-- DOC -->
     <string name="doc_clear_search">Limpar busca</string>
     <string name="doc_title_connections">Conexões</string>
+    <string name="doc_title_debug_logs">API de logs de depuração ativada</string>
     <string name="doc_title_mqtt">MQTT</string>
     <string name="doc_title_nodes">Nós</string>
     <string name="done">Concluído</string>
@@ -239,7 +235,6 @@
     <string name="external_notification_config">Configuração de Notificações Externas</string>
     <string name="factory_reset">Redefinição de fábrica</string>
     <string name="fair">Média</string>
-    <string name="fallback_node_name">Meshtastic %1$s</string>
     <string name="favorite">Favorito</string>
     <string name="favorite_add">Adicionar '%1$s' como um nó favorito?</string>
     <string name="favorite_remove">Remover '%1$s' como um nó favorito?</string>
@@ -329,7 +324,6 @@
     <string name="lora_field_modem_preset">Predefinição do Modem</string>
     <string name="lora_value_none">Nenhum</string>
     <string name="low_battery">Bateria Fraca</string>
-    <string name="low_battery_message">O nó %1$s está com bateria fraca (%2$d%)</string>
     <string name="low_battery_title">Bateria fraca: %1$s</string>
     <string name="lux">Lux</string>
     <string name="manage_custom_tile_sources">Gerenciar Fontes de Bloco Personalizados</string>
@@ -686,7 +680,6 @@
     <string name="widget_telemetry_title">Telemetria</string>
     <!-- WIFI -->
     <string name="wifi_provision_success_done">Concluído</string>
-    <string name="wifi_provision_success_ip_address">Endereço IP</string>
     <string name="wifi_provision_success_username">Nome de usuário</string>
     <!-- WIND -->
     <string name="wind">Vento</string>

@@ -22,7 +22,6 @@
     <string name="about">O aplikácii</string>
     <string name="accept">Prijať</string>
     <!-- ACTION -->
-    <string name="action_delete_message">Vymazať správu</string>
     <!-- ADD -->
     <string name="add">Pridať</string>
     <string name="add_network_device">Pridať</string>
@@ -64,11 +63,6 @@
     <string name="channel_1">Kanál 1</string>
     <string name="channel_2">Kanál 2</string>
     <string name="channel_3">Kanál 3</string>
-    <string name="channel_4">Kanál 4</string>
-    <string name="channel_5">Kanál 5</string>
-    <string name="channel_6">Kanál 6</string>
-    <string name="channel_7">Kanál 7</string>
-    <string name="channel_8">Kanál 8</string>
     <string name="channel_invalid">URL adresa tohoto kanála nie je platná a nedá sa použiť</string>
     <string name="channel_name">Názov kanála</string>
     <string name="channels">Kanále</string>
@@ -224,16 +218,13 @@
     <string name="lora">LoRa</string>
     <string name="lora_config">LoRa</string>
     <string name="lora_value_none">Žiadny</string>
-    <string name="low_battery_message">Uzol %1$s má slabú batériu (%2$d%)</string>
     <string name="low_battery_title">Slabá batéria: %1$s</string>
     <string name="lux">Lux</string>
     <!-- MAP -->
     <string name="map_cache_manager">Cache Manager</string>
     <string name="map_cache_size">Aktuálna veľkosť cache</string>
-    <string name="map_cache_tiles">%1$d dlaždíc</string>
     <string name="map_clear_tiles">Vymazať stiahnuté dlaždice</string>
     <string name="map_download_complete">Sťahovanie dokončené!</string>
-    <string name="map_download_errors">Sťahovanie ukončené s %1$d chybami</string>
     <string name="map_download_region">Stiahnuť oblasť</string>
     <string name="map_filter_all_roles">Všetky</string>
     <string name="map_filter_display_title">Obrazovka</string>
@@ -484,7 +475,6 @@
     <string name="widget_packets_bad">Zlý</string>
     <string name="widget_telemetry_title">Telemetria</string>
     <!-- WIFI -->
-    <string name="wifi_provision_success_ip_address">IP adresa</string>
     <string name="wifi_provision_success_username">Používateľské meno</string>
     <!-- WIND -->
     <string name="wind">Vietor</string>

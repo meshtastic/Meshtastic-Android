@@ -15,12 +15,12 @@ Aplikace a její dokumentace v aplikaci se překládají na Crowdin – tato str
 
 ## Co se překládá
 
-| Zdroj                        | Umístění zdroje                                                            | Poznámka                                                                               |
-| ---------------------------- | -------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| UI řetězce                   | `core/resources/src/commonMain/composeResources/values/strings.xml`        | Tlačítka, popisky, zprávy a veškerý text zobrazený uživateli                           |
-| Setting names                | `core/resources/src/commonMain/composeResources/values/schema_strings.xml` | Names and descriptions of the node's settings, generated from the Meshtastic protobufs |
-| Stránky uživatelské příručky | `docs/en/user/*.md`                                                        | Dokumentace v aplikaci zobrazená v části Nápověda a dokumentace                        |
-| Fastlane metadata            | `fastlane/metadata/android/en-US/`                                         | Google Play listing title, description, and changelogs                                 |
+| Zdroj                        | Umístění zdroje                                             | Poznámka                                                                               |
+| ---------------------------- | ----------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| UI řetězce                   | `core/resources/composeResources/values/strings.xml`        | Tlačítka, popisky, zprávy a veškerý text zobrazený uživateli                           |
+| Setting names                | `core/resources/composeResources/values/schema_strings.xml` | Names and descriptions of the node's settings, generated from the Meshtastic protobufs |
+| Stránky uživatelské příručky | `docs/en/user/*.md`                                         | Dokumentace v aplikaci zobrazená v části Nápověda a dokumentace                        |
+| Fastlane metadata            | `fastlane/metadata/android/en-US/`                          | Google Play listing title, description, and changelogs                                 |
 
 > ℹ️ **Poznámka:** Stránky Vývojářské příručky jsou pouze v angličtině. Dokumentace zaměřená na kód pro přispěvatele se nepřekládá.
 
@@ -46,7 +46,7 @@ If your language is not listed on Crowdin:
 The Android app uses **Compose Multiplatform resources** for all user-visible strings:
 
 ```text
-core/resources/src/commonMain/composeResources/
+core/resources/composeResources/
 ├── values/              ← English (default)
 │   └── strings.xml
 ├── values-de/           ← German
@@ -71,7 +71,7 @@ docs/
 └── ...
 ```
 
-App strings and doc pages use the same locale names, so `values-de` and `docs/de` hold the same language. Most are a bare language code, which covers every region of that language. A few name a region or script where the language needs it: `pt-rBR` (Portuguese, Brazil), `zh-rTW` (Chinese, Traditional, where plain `zh` is Simplified), and `b+sr+Latn` for Serbian in Latin script, where plain `sr` is Cyrillic. Norwegian Bokmål is `nb`.
+App strings and doc pages use the same locale names, so `values-de` and `docs/de` hold the same language. Most are a bare language code, which covers every region of that language. A few name a region or script where the language needs it: `pt-rBR` (Portuguese, Brazil), `zh-rTW` (Chinese, Traditional, where plain `zh` is Simplified), and `b+sr+Latn` for Serbian in Latin script, where plain `sr` is Cyrillic. Serbian Latin app strings are on hold for now; its doc pages are translated as usual. Norwegian Bokmål is `nb`.
 
 The app follows your phone's language unless you pick one under **Language** in the app's settings.
 

@@ -48,11 +48,6 @@
     <string name="channel_1">Κανάλι 1</string>
     <string name="channel_2">Κανάλι 2</string>
     <string name="channel_3">Κανάλι 3</string>
-    <string name="channel_4">Κανάλι 4</string>
-    <string name="channel_5">Κανάλι 5</string>
-    <string name="channel_6">Κανάλι 6</string>
-    <string name="channel_7">Κανάλι 7</string>
-    <string name="channel_8">Κανάλι 8</string>
     <string name="channel_invalid">Αυτό το κανάλι URL δεν είναι ορθό και δεν μπορεί να χρησιμοποιηθεί</string>
     <string name="channel_name">Όνομα Καναλιού</string>
     <string name="channels">Κανάλια</string>
@@ -148,7 +143,6 @@
     <string name="map_cache_manager">Διαχείριση Προσωρινής Αποθήκευσης</string>
     <string name="map_cache_size">Μέγεθος τρέχουσας προσωρινής μνήμης</string>
     <string name="map_download_complete">Η λήψη ολοκληρώθηκε!</string>
-    <string name="map_download_errors">Λήψη ολοκληρώθηκε με %1$d σφάλματα</string>
     <string name="map_download_region">Λήψη Περιοχής</string>
     <string name="map_filter_display_title">Οθόνη</string>
     <string name="map_offline_manager">Διαχειριστής Εκτός Δικτύου</string>
@@ -303,7 +297,6 @@
     <!-- WIDGET -->
     <string name="widget_telemetry_title">Τηλεμετρία</string>
     <!-- WIFI -->
-    <string name="wifi_provision_success_ip_address">IP διεύθυνση</string>
     <string name="wifi_provision_success_username">Όνομα χρήστη</string>
     <!-- WIND -->
     <!-- WRITE -->

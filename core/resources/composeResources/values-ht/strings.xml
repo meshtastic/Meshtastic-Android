@@ -22,7 +22,6 @@
     <string name="about">Sou</string>
     <string name="accept">Aksepte</string>
     <!-- ACTION -->
-    <string name="action_delete_message">Efase mesaj la</string>
     <!-- ADD -->
     <string name="add">Ajoute</string>
     <string name="add_network_device">Ajoute</string>
@@ -137,10 +136,8 @@
     <!-- MAP -->
     <string name="map_cache_manager">Manadjè Kach</string>
     <string name="map_cache_size">Gwosè Kach aktyèl</string>
-    <string name="map_cache_tiles">%1$d tèk</string>
     <string name="map_clear_tiles">Efase Tèk Telechaje</string>
     <string name="map_download_complete">Telechajman konplè!</string>
-    <string name="map_download_errors">Telechajman konplè avèk %1$d erè</string>
     <string name="map_download_region">Telechaje Rejyon</string>
     <string name="map_offline_manager">Manadjè Offline</string>
     <string name="map_purge_fail">Echèk efase Kach SQL, tcheke logcat pou detay</string>
@@ -296,7 +293,6 @@
     <!-- WIDGET -->
     <string name="widget_packets_bad">Move</string>
     <!-- WIFI -->
-    <string name="wifi_provision_success_ip_address">Adrès IP</string>
     <!-- WIND -->
     <!-- WRITE -->
     <!-- XR -->

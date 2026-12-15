@@ -91,7 +91,7 @@
     <string name="ammonium">Аммоний</string>
     <string name="analytics_notice">Аналитика помогает нам улучшить Android приложение (спасибо), мы будем получать анонимизированную информацию о поведении пользователя. В частности: отчеты о сбоях, используемые экраны и пр.</string>
     <string name="analytics_okay">Разрешить аналитику и отчеты о сбоях.</string>
-    <string name="analytics_platforms">Платформы для аналитики:</string>
+    <string name="analytics_platforms">Платформы аналитики:</string>
     <string name="any">Любой</string>
     <!-- APP -->
     <string name="app_database_backup_disconnect_confirmation">Сначала будет отключено радио. Когда закончишь, снова подключись через экран «Подключения».</string>
@@ -198,7 +198,7 @@
     <plurals name="cache_limit_eviction_warning">
         <item quantity="one">Снижение этого параметра навсегда удалит сохранённую историю для %1$d устройства.</item>
         <item quantity="few">Снижение этого параметра навсегда удалит сохранённую историю для %1$d устройств.</item>
-        <item quantity="many">Снижение этого параметра навсегда удалит сохранённую историю для %1$d устройств.</item>
+        <item quantity="many">Снижение этого параметра навсегда удалит сохранённую историю для %1$d устройства.</item>
         <item quantity="other">Снижение этого параметра навсегда удалит сохранённую историю для %1$d устройства.</item>
     </plurals>
     <string name="calculating">Вычисление…</string>
@@ -250,6 +250,12 @@
     <string name="channel_import_name_conflict">На твоём радиоприемнике есть канал с таким названием и другим ключом</string>
     <string name="channel_import_position_approximate">Поделиться приблизительным местоположением</string>
     <string name="channel_import_position_precise">Поделиться точным местоположением</string>
+    <plurals name="channel_import_removes_existing">
+        <item quantity="one">%1$d канал, который уже транслировался твоим радио, будет удален.</item>
+        <item quantity="few">%1$d канала, которые уже транслировались твоим радио, будут удалены.</item>
+        <item quantity="many">%1$d каналов, которые уже транслировались твоим радио, будут удалены.</item>
+        <item quantity="other">%1$d каналов, которые уже транслировались твоим радио, будут удалены.</item>
+    </plurals>
     <string name="channel_import_replace_description">Удаляет каналы на твоём приемнике и применяет приведённые ниже настройки каналов и LoRa.</string>
     <string name="channel_import_title">Импорт каналов</string>
     <string name="channel_import_uplink">Пересылает сообщения этого канала в MQTT</string>
@@ -430,7 +436,7 @@
     <string name="date_separator_yesterday">Вчера</string>
     <string name="dbm_value">%1$d dBm</string>
     <!-- DEBUG -->
-    <string name="debug">Отладка</string>
+    <string name="debug">Debug</string>
     <string name="debug_active_filters">Активные фильтры</string>
     <string name="debug_clear">Очистить журнал</string>
     <string name="debug_clear_logs_confirm">Это удалит все журналы и базы данных с вашего устройства. Это — полный сброс, и он необратим.</string>
@@ -616,8 +622,8 @@
     <plurals name="discovery_unique_nodes_count">
         <item quantity="one">%1$d уникальная нода</item>
         <item quantity="few">%1$d уникальных ноды</item>
-        <item quantity="many">%1$d уникальных нод</item>
-        <item quantity="other">%1$d уникальных нод</item>
+        <item quantity="many">%1$d уникальных ноды</item>
+        <item quantity="other">%1$d уникальных ноды</item>
     </plurals>
     <string name="discovery_view_map">Посмотреть карту</string>
     <string name="disk_free_indexed">Свободно на диске %1$d</string>
@@ -1223,10 +1229,8 @@
     <string name="map">Карта сети</string>
     <string name="map_cache_manager">Менеджер кэша</string>
     <string name="map_cache_size">Текущий размер кэша</string>
-    <string name="map_cache_tiles">%1$d файла</string>
     <string name="map_clear_tiles">Очистить загруженные файлы</string>
     <string name="map_download_complete">Скачивание завершено!</string>
-    <string name="map_download_errors">Скачивание завершено с %1$d ошибок</string>
     <string name="map_download_region">Скачать Регион</string>
     <string name="map_download_status_complete">Полнота</string>
     <string name="map_download_status_downloading">Загрузка</string>
@@ -1806,15 +1810,15 @@
     </plurals>
     <plurals name="plurals_minutes">
         <item quantity="one">%1$d минута</item>
-        <item quantity="few">%1$d минуты</item>
-        <item quantity="many">%1$d минут</item>
-        <item quantity="other">%1$d минут</item>
+        <item quantity="few">%1$d минут</item>
+        <item quantity="many">%1$d минуты</item>
+        <item quantity="other">%1$d минуты</item>
     </plurals>
     <plurals name="plurals_seconds">
         <item quantity="one">%1$d секунда</item>
-        <item quantity="few">%1$d секунды</item>
-        <item quantity="many">%1$d секунд</item>
-        <item quantity="other">%1$d секунд</item>
+        <item quantity="few">%1$d секунд</item>
+        <item quantity="many">%1$d секунды</item>
+        <item quantity="other">%1$d секунды</item>
     </plurals>
     <!-- PM -->
     <string name="pm_sensor_status">Состояние датчиков</string>
@@ -2079,8 +2083,8 @@
     <string name="scan_qr_from_image">Сканировать с изображения</string>
     <string name="scan_shared_contact_nfc">Сканировать NFC контакта</string>
     <string name="scan_shared_contact_qr">Сканировать QR-код контакта</string>
-    <string name="scanning_bluetooth">Поиск...</string>
-    <string name="scanning_network">Поиск...</string>
+    <string name="scanning_bluetooth">Поиск…</string>
+    <string name="scanning_network">Поиск…</string>
     <string name="scroll_to_bottom">Прокрутить вниз</string>
     <string name="search_emoji">Поиск эмодзи...</string>
     <string name="search_messages">Поиск сообщений…</string>
@@ -2289,7 +2293,7 @@
         <item quantity="one">%1$d локальное клиентское подключение</item>
         <item quantity="few">%1$d локальных клиентских подключения</item>
         <item quantity="many">%1$d локальных клиентских подключений</item>
-        <item quantity="other">%1$d локальных клиентских подключения</item>
+        <item quantity="other">%1$d локальных клиентских подключений</item>
     </plurals>
     <string name="tak_server_status_failed">Не удалось запустить TAK-сервер. Выключите и снова включите его, чтобы повторить попытку.</string>
     <string name="tak_server_status_not_running">TAK-сервер не запущен</string>
@@ -2557,7 +2561,7 @@
     <string name="xr_terrain_map">3D карта</string>
     <string name="xr_terrain_unavailable">Не удалось загрузить местность. Проверь подключение и повтори попытку.</string>
     <string name="xr_terrain_zoom">Масштаб</string>
-    <string name="you">Вы</string>
+    <string name="you">В</string>
     <string name="zoom_in">Увеличить</string>
     <string name="zoom_out">Уменьшить</string>
 </resources>
