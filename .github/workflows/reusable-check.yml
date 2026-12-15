@@ -73,13 +73,6 @@ jobs:
       - name: Android lint
         run: ./kotlin check lint
 
-      # The apps' locales_config.xml, merged manifests and Crashlytics values are generated, not Gradle plugin output.
-      - name: Generated app files are current
-        run: python3 scripts/spike-gen-android-apps.py --check
-
-      - name: In-app docs bundle is current
-        run: scripts/spike-sync-docs-resources.sh --check
-
   # ── JVM tests ───────────────────────────────────────────────────────
   # The Toolchain runs every module's jvm tests in one invocation, screenshot-tests included: its goldens render with
   # bundled fonts and a pinned clock and compare on Linux only (refresh with SCREENSHOTS_RECORD=1 on Linux).

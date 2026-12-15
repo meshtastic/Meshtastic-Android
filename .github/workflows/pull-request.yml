@@ -46,6 +46,9 @@ jobs:
               - '.github/workflows/reusable-check.yml'
               - '.github/actions/**'
               - 'apps/**'
+              - 'androidApp/**'
+              - 'screenshot-tests/**'
+              - 'tools/**'
               - 'appShell/**'
               - 'desktopApp/**'
               - 'webApp/**'
@@ -65,6 +68,8 @@ jobs:
               - 'google.properties'
               - 'compose_compiler_config.conf'
               - 'scripts/spike-gen-android-apps.py'
+              - 'scripts/aboutlibraries.sh'
+              - 'scripts/stamp-build.sh'
             # Desktop packaging runs on macOS and Windows runners (macOS bills at 10x), so only the inputs
             # that shape the packaged jar wake them; reusable-check's desktop-scope job narrows it further.
             desktop:
@@ -88,6 +93,11 @@ jobs:
               - 'feature/**'
               - 'kotlin-js-store/**'
               - 'plugins/**'
+              - 'scripts/build-web.sh'
+              - 'scripts/kotlin-wasm.sh'
+              - 'scripts/merge-web-import-map.py'
+              - 'scripts/web-smoke.*'
+              - 'scripts/vendor-web-assets.sh'
               - '**/module.yaml'
               - '*.module-template.yaml'
               - 'project.yaml'
@@ -143,6 +153,12 @@ jobs:
       # the Crowdin post-export processor.
       - name: Check for escaped quotes in base string resources
         run: python3 scripts/check-string-escapes.py
+      # Here rather than in Lint, which a docs- or translation-only change skips: the apps' locales_config.xml, merged
+      # manifests and Crashlytics values, and the in-app docs bundle, are generated from those files.
+      - name: Generated app files are current
+        run: python3 scripts/spike-gen-android-apps.py --check
+      - name: In-app docs bundle is current
+        run: scripts/spike-sync-docs-resources.sh --check
       # The deep-link tables (README + developer guide) and both Obtainium import
       # files are generated from CHANNELS x FLAVORS in obtainium/generate-links.py.
       # Offline and deterministic, so drift can only come from a commit: this fails

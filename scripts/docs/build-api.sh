@@ -5,7 +5,7 @@
 #
 # `./kotlin 'do' dokka` writes build/dokka/<module> for each module with `plugins: dokka: enabled: true` in its
 # module.yaml and has no aggregate output. Needs plugins/dokka vendored from meshtastic/kmp-toolchain and registered in
-# project.yaml (.github/workflows/toolchain-plugins-update.yml); fails when no module enables it.
+# project.yaml; fails when no module enables it.
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")/../.." && pwd)
