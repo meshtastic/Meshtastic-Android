@@ -1,0 +1,9 @@
+{
+  "uniqueId": "npm:kdbush",
+  "name": "kdbush",
+  "description": "Inlined into @maplibre/geojson-vt's dist.",
+  "website": "https://github.com/mourner/kdbush",
+  "licenses": [
+    "ISC"
+  ]
+}

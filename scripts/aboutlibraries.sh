@@ -50,13 +50,11 @@ web_config() {
       '{uniqueId: $id, artifactVersion: $v, name: $n, website: $web, licenses: [$lic]}' \
       > "$dir/libraries/npm-${name//[@\/]/-}.json"
   done
-  # The npm packages the klibs name, which the Toolchain installs and copies into the site's vendors/, and kdbush,
-  # which @maplibre/geojson-vt's dist inlines.
+  # The npm packages the klibs name, which the Toolchain installs and copies into the site's vendors/.
   (cd "$root" && ./kotlin task :webApp:npmInstallWasmJs) >&2
   local npm=$root/build/tasks/_webApp_npmInstallWasmJs manifests=()
   packages=$(jq -r '.dependencies | keys[]' "$npm/package.json")
   for package in $packages; do manifests+=("$npm/node_modules/$package/package.json"); done
-  manifests+=("$(find "$npm/node_modules/.pnpm" -path '*/node_modules/kdbush/package.json' | head -n 1)")
   for manifest in "${manifests[@]}"; do
     [ -f "$manifest" ] || { echo "no npm package.json at '$manifest'" >&2; exit 1; }
     jq -e '.license | type == "string"' "$manifest" >/dev/null \
