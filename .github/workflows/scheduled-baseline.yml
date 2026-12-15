@@ -47,7 +47,7 @@ jobs:
           MESHTASTIC_BUILD_CHANNEL: release
         run: |
           scripts/stamp-build.sh "$MESHTASTIC_BUILD_LABEL" "$MESHTASTIC_BUILD_CODE" release
-          printf '%s\n' -dontshrink -dontoptimize -dontobfuscate >> apps/android-google/proguard-rules.pro
+          printf '%s\n' -dontshrink -dontoptimize -dontobfuscate -ignorewarnings >> apps/android-google/proguard-rules.pro
           ./kotlin build -m android-google -p android -v release
           mapfile -t found < <(find build/tasks -maxdepth 2 -path '*android-google*' -name '*.apk' | sort)
           [ "${#found[@]}" -eq 1 ] || { echo "::error::expected one android-google APK, found ${#found[@]}"; exit 1; }
