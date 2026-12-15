@@ -183,6 +183,11 @@ jobs:
         continue-on-error: true
         run: python3 scripts/docs/sync-locale-front-matter.py
 
+      # The in-app docs bundle links a translated page only while it differs enough from English,
+      # so a Crowdin download can add or drop links; pull-request.yml fails the PR on a stale bundle.
+      - name: Sync the in-app docs bundle
+        run: scripts/spike-sync-docs-resources.sh
+
       # Early warning for store-listing translations just pulled from Crowdin
       # (overlength text, unmapped locale codes, forbidden HTML). Non-blocking on
       # purpose: a hard failure here would abort the job and stop the PR from
@@ -319,6 +324,7 @@ jobs:
             **/schema_strings.xml
             .skills/compose-ui/strings-index.txt
             docs/**/*.md
+            feature/docs/composeResources
             README.md
             obtainium/**
           labels: ${{ steps.labels.outputs.labels }}
