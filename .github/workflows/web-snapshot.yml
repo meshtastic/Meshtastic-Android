@@ -33,6 +33,7 @@ concurrency:
 
 jobs:
   deploy:
+    name: Deploy web snapshot
     if: github.repository == 'meshtastic/Meshtastic-Android'
     runs-on: ubuntu-26.04
     timeout-minutes: 60

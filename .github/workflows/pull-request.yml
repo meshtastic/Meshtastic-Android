@@ -14,6 +14,7 @@ concurrency:
 jobs:
   # 1. CHANGE DETECTION: Prevents unnecessary builds.
   check-changes:
+    name: Changes
     # scheduled-baseline changes only the googleRelease baseline profile and READMEs, which
     # no PR job builds; the merge queue still runs everything.
     if: github.repository == 'meshtastic/Meshtastic-Android' && !( github.head_ref == 'scheduled-updates' || github.head_ref == 'scheduled-baseline' )
@@ -24,8 +25,10 @@ jobs:
       desktop: ${{ steps.filter.outputs.desktop }}
       web: ${{ steps.filter.outputs.web }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Match the changed paths
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4
         id: filter
         with:
           token: ''
@@ -33,8 +36,10 @@ jobs:
             # Build inputs: module.yaml and the templates replace the Gradle build files, so any of them,
             # project.yaml, the kotlin wrappers, the catalog or a vendored plugin is a build change.
             # Docs-, fastlane- and obtainium-only changes match nothing.
+            # Only the workflows that run these checks: check-metadata lints every workflow on its own.
             android:
-              - '.github/workflows/**'
+              - '.github/workflows/pull-request.yml'
+              - '.github/workflows/reusable-check.yml'
               - '.github/actions/**'
               - 'apps/**'
               - 'appShell/**'
@@ -96,14 +101,15 @@ jobs:
   # land. It is a standalone lightweight job, decoupled from the build so
   # a one-line translation fix never triggers a full assemble/test cycle.
   check-metadata:
-    name: Check Workflows, Scripts & Metadata
+    name: Metadata
     if: github.repository == 'meshtastic/Meshtastic-Android'
     runs-on: ubuntu-26.04-arm
     timeout-minutes: 5
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # actionlint plus its shellcheck pass over every run: block. The image bundles
       # shellcheck and reads .github/actionlint.yaml from the mounted workspace.
       - name: Lint GitHub workflows (actionlint)
@@ -177,6 +183,7 @@ jobs:
   # shard-app shard, so the desktop matrix here is about packaging — the jpackage/WiX path
   # that compilation never reaches — and only runs when the desktop filter matches.
   validate-and-build:
+    name: Build
     needs: check-changes
     # `desktop` as well as `android`: scripts/build-appimage.sh is in the desktop filter but
     # deliberately not the android one, so gating on android alone would skip this whole
@@ -199,7 +206,7 @@ jobs:
   # only to deploy the snapshot site (web-snapshot.yml). The production executable link is where Kotlin/Wasm IR
   # failures surface; the wasmJs tests are web-tests.
   web-check:
-    name: Web Check
+    name: Web build
     needs: check-changes
     if: needs.check-changes.outputs.web == 'true'
     runs-on: ubuntu-26.04
@@ -207,7 +214,8 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Kotlin Toolchain setup
         uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-setup@e7f85268fe235f37e477adfbb89daf292af6b7ba # main
@@ -230,7 +238,7 @@ jobs:
   # test executable, so one job spent most of its time on links. The first shard names its modules and the second
   # excludes the same ones, so a new module always runs in the second.
   web-tests:
-    name: Web tests (wasmJs ${{ matrix.shard }})
+    name: Tests (wasmJs ${{ matrix.shard }})
     needs: check-changes
     if: needs.check-changes.outputs.web == 'true'
     runs-on: ubuntu-26.04
@@ -244,7 +252,8 @@ jobs:
     env:
       CORE_MODULES: -m common -m di -m navigation -m datastore -m model -m network -m data -m repository -m service -m testing
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Kotlin Toolchain setup
         uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-setup@e7f85268fe235f37e477adfbb89daf292af6b7ba # main
@@ -254,7 +263,7 @@ jobs:
 
       # The browser runner stops a run at 30 s and reports it as an ERROR line, so fail on any ERROR line outside a test
       # name as well as on a failed test.
-      - name: Web tests (wasmJs ${{ matrix.shard }})
+      - name: Tests (wasmJs ${{ matrix.shard }})
         run: |
           set -o pipefail
           if [ "${{ matrix.shard }}" = core ]; then modules=$CORE_MODULES; else modules=${CORE_MODULES//-m /--exclude-module }; fi
@@ -281,29 +290,29 @@ jobs:
         run: |
           # skipped is fine (bot branches)
           if [[ "${{ needs.check-changes.result }}" == "failure" || "${{ needs.check-changes.result }}" == "cancelled" ]]; then
-            echo "::error::Change detection failed"
+            echo "::error::Changes failed"
             exit 1
           fi
 
           if [[ "${{ needs.check-metadata.result }}" == "failure" || "${{ needs.check-metadata.result }}" == "cancelled" ]]; then
-            echo "::error::Workflow, script or metadata checks failed"
+            echo "::error::Metadata failed"
             exit 1
           fi
 
           # skipped means neither the android nor the desktop filter matched
           if [[ "${{ needs.validate-and-build.result }}" == "failure" || "${{ needs.validate-and-build.result }}" == "cancelled" ]]; then
-            echo "::error::Android Check failed"
+            echo "::error::Build failed"
             exit 1
           fi
           
           # skipped means the web filter did not match
           if [[ "${{ needs.web-check.result }}" == "failure" || "${{ needs.web-check.result }}" == "cancelled" ]]; then
-            echo "::error::Web Check failed"
+            echo "::error::Web build failed"
             exit 1
           fi
 
           if [[ "${{ needs.web-tests.result }}" == "failure" || "${{ needs.web-tests.result }}" == "cancelled" ]]; then
-            echo "::error::Web tests failed"
+            echo "::error::Tests (wasmJs) failed"
             exit 1
           fi
 

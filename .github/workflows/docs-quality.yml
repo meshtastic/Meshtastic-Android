@@ -37,7 +37,7 @@ concurrency:
 
 jobs:
   validate:
-    name: Docs quality gates
+    name: Docs quality
     # Lightweight, but it fetches a Node toolchain, so it takes the ARM tier rather than
     # ubuntu-slim. No workflow runs Node on ubuntu-slim; its suitability for setup-node
     # is untested and this is not the place to find out.
@@ -119,7 +119,10 @@ jobs:
         # page may have a parent or grand_parent, which would list it in an English section.
         run: python3 scripts/docs/sync-locale-front-matter.py --check
 
-      - name: Check doc freshness
-        # Advisory, as it always was: a page being old is a prompt to look, not a defect.
-        continue-on-error: true
-        run: node scripts/check-doc-freshness.js docs/en --max-age-days=180
+      # Advisory: a page being old is a prompt to look, not a defect, so the list goes to the job summary.
+      - name: Doc freshness
+        run: |
+          status=0
+          node scripts/check-doc-freshness.js docs/en --max-age-days=180 > freshness.txt || status=$?
+          { echo "### Doc freshness"; echo '```'; cat freshness.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$status" -ne 0 ]; then echo "::notice title=Doc freshness::$(tail -1 freshness.txt)"; fi

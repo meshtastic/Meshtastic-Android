@@ -23,6 +23,7 @@ jobs:
   # on every OS) and runs every other job too: main is the only ref that saves the Toolchain caches, and each job
   # saves its own, so a job main skips leaves pull requests cold.
   validate-and-build:
+    name: Build
     if: github.repository == 'meshtastic/Meshtastic-Android'
     uses: ./.github/workflows/reusable-check.yml
     permissions:
@@ -40,6 +41,7 @@ jobs:
   # link instead of digging through Actions artifacts (which require a GitHub login and
   # expire after 7 days).
   publish-snapshot:
+    name: Publish snapshot
     needs: validate-and-build
     # !cancelled(): a desktop-matrix failure fails validate-and-build as a whole, but the
     # Android APKs may still have built fine — attempt the snapshot regardless. If the

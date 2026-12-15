@@ -21,7 +21,7 @@ jobs:
   # main-check.yml.
   # No checkout, no toolchain: gh api only.
   check-changes:
-    name: Check Changes
+    name: Changes
     if: github.repository == 'meshtastic/Meshtastic-Android'
     runs-on: ubuntu-26.04-arm
     timeout-minutes: 5
@@ -74,6 +74,7 @@ jobs:
           fi
 
   android-check:
+    name: Build
     needs: check-changes
     if: github.repository == 'meshtastic/Meshtastic-Android' && needs.check-changes.outputs.android == 'true'
     uses: ./.github/workflows/reusable-check.yml
@@ -109,11 +110,11 @@ jobs:
       - name: Check Workflow Status
         run: |
           if [[ "${{ needs.check-changes.result }}" != "success" ]]; then
-            echo "::error::Change detection failed"
+            echo "::error::Changes failed"
             exit 1
           fi
           if [[ "${{ needs.android-check.result }}" == "failure" || "${{ needs.android-check.result }}" == "cancelled" ]]; then
-            echo "::error::Android Check failed"
+            echo "::error::Build failed"
             exit 1
           fi
           echo "All jobs passed successfully"

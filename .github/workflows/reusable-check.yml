@@ -45,6 +45,7 @@ env:
 jobs:
   # ── Lint & Static Analysis ──────────────────────────────────────────
   lint-check:
+    name: Lint
     runs-on: ubuntu-26.04
     permissions:
       contents: read
@@ -65,8 +66,12 @@ jobs:
           save: ${{ env.KOTLIN_CACHE_SAVE }}
           key-suffix: lint
 
-      - name: Detekt and lint
-        run: ./kotlin check detekt lint
+      # Two steps so each one's time shows: Android lint prints nothing for several minutes.
+      - name: Detekt
+        run: ./kotlin check detekt
+
+      - name: Android lint
+        run: ./kotlin check lint
 
       # The apps' locales_config.xml, merged manifests and Crashlytics values are generated, not Gradle plugin output.
       - name: Generated app files are current
@@ -75,12 +80,10 @@ jobs:
       - name: In-app docs bundle is current
         run: scripts/spike-sync-docs-resources.sh --check
 
-  # ── Screenshot Test Validation ──────────────────────────────────────
-  # The goldens under screenshot-tests/goldens render with bundled fonts and a pinned clock and are compared on Linux
-  # only, so this is the one job that compares them. Refresh them with SCREENSHOTS_RECORD=1 on Linux.
   # ── JVM tests ───────────────────────────────────────────────────────
-  # The Toolchain runs every module's jvm tests in one invocation, screenshot-tests included. iosSimulatorArm64 tests
-  # are not run (the previous Gradle CI did not either); the iOS compile is ios-compile.
+  # The Toolchain runs every module's jvm tests in one invocation, screenshot-tests included: its goldens render with
+  # bundled fonts and a pinned clock and compare on Linux only (refresh with SCREENSHOTS_RECORD=1 on Linux).
+  # iosSimulatorArm64 tests are not run (the previous Gradle CI did not either); the iOS compile is ios-compile.
   test:
     name: Tests (jvm)
     runs-on: ubuntu-26.04
@@ -294,7 +297,7 @@ jobs:
           fi
 
   build-desktop:
-    name: Build Desktop Debug (${{ matrix.os }})
+    name: Desktop (${{ matrix.os }})
     needs: desktop-scope
     if: ${{ !cancelled() && inputs.run_desktop_builds == true && needs.desktop-scope.result == 'success' }}
     runs-on: ${{ matrix.os }}
@@ -347,7 +350,7 @@ jobs:
   # ── iOS compile ─────────────────────────────────────────────────────
   # The only iOS compile any job gets (the Gradle CI's kmpSmokeCompile ran on Linux; the Toolchain needs Xcode).
   ios-compile:
-    name: iOS Compile Check
+    name: iOS compile
     needs: desktop-scope
     if: ${{ !cancelled() && inputs.run_ios_compile == true && needs.desktop-scope.outputs.run != 'false' }}
     runs-on: macos-latest
