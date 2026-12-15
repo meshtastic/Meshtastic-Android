@@ -124,6 +124,7 @@ jobs:
       # A moving tag reuses the same release URL forever, and Obtainium fingerprints the
       # asset URL — so without a changing filename it would never detect a new build.
       # Embed the (monotonic) versionCode in each APK name; same formula the app build uses.
+      # The `universal` token keeps the name the per-ABI Gradle build used, which shared Obtainium configs match.
       - name: Rename APKs with versionCode
         run: |
           COMMIT_COUNT=$(git rev-list --count HEAD)
@@ -132,7 +133,8 @@ jobs:
           echo "VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
           mkdir -p upload
           find artifacts -name '*.apk' | while read -r f; do
-            cp "$f" "upload/$(basename "$f" .apk)-${VERSION_CODE}.apk"
+            name=$(basename "$f" .apk)
+            cp "$f" "upload/${name%-debug}-universal-debug-${VERSION_CODE}.apk"
           done
           ls -l upload
 

@@ -61,7 +61,7 @@ README_CHANNELS = ("stable", "open")
 
 # Release assets are androidApp-google-release.apk and androidApp-fdroid-universal-release.apk, one universal APK per
 # flavor; tags cut before the Toolchain also carry androidApp-fdroid-<abi>-release.apk, which the fdroid regex still
-# selects, so its arch filter stays on. Snapshot builds attach androidApp-<flavor>-<abi>-debug-<versionCode>.apk.
+# selects, so its arch filter stays on. Snapshot builds attach androidApp-<flavor>-universal-debug-<versionCode>.apk.
 FLAVORS = {
     "google": {
         "label": "google",
