@@ -28,12 +28,16 @@ fi
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 
-# The shared config, config/aboutlibraries-web's licenses (every config license lands in a list, so web-only ones stay
-# out of the shared config) and one library definition per vendored JS library. A VERSION line reads
+# The shared licenses, config/aboutlibraries-web (every config license and library lands in a list, so web-only ones
+# stay out of the shared config) and one library definition per JS library the site ships. A VERSION line reads
 # "<package> <version>[ (its <bundle> bundle)], <SPDX id>, <url>"; a bundle line names the library it carries.
+# Runs in a command substitution, which drops errexit, so it sets its own.
 web_config() {
-  local dir=$tmp/web-config line version
-  cp -R "$root/config/aboutlibraries" "$dir"
+  set -e
+  local dir=$tmp/web-config line version packages lic
+  mkdir -p "$dir"
+  cp -R "$root/config/aboutlibraries/licenses" "$dir/licenses"
+  cp -R "$root/config/aboutlibraries-web/libraries" "$dir/libraries"
   cp "$root"/config/aboutlibraries-web/licenses/*.json "$dir/licenses/"
   for f in "$root"/webApp/resources/lib/*/VERSION; do
     line=$(head -n 1 "$f")
@@ -46,15 +50,26 @@ web_config() {
       '{uniqueId: $id, artifactVersion: $v, name: $n, website: $web, licenses: [$lic]}' \
       > "$dir/libraries/npm-${name//[@\/]/-}.json"
   done
-  # The npm packages the klibs name, which the Toolchain installs and copies into the site's vendors/.
+  # The npm packages the klibs name, which the Toolchain installs and copies into the site's vendors/, and kdbush,
+  # which @maplibre/geojson-vt's dist inlines.
   (cd "$root" && ./kotlin task :webApp:npmInstallWasmJs) >&2
-  local npm=$root/build/tasks/_webApp_npmInstallWasmJs
-  for package in $(jq -r '.dependencies | keys[]' "$npm/package.json"); do
-    jq -e '.license | type == "string"' "$npm/node_modules/$package/package.json" >/dev/null \
-      || { echo "npm package $package has no SPDX license string" >&2; exit 1; }
+  local npm=$root/build/tasks/_webApp_npmInstallWasmJs manifests=()
+  packages=$(jq -r '.dependencies | keys[]' "$npm/package.json")
+  for package in $packages; do manifests+=("$npm/node_modules/$package/package.json"); done
+  manifests+=("$(find "$npm/node_modules/.pnpm" -path '*/node_modules/kdbush/package.json' | head -n 1)")
+  for manifest in "${manifests[@]}"; do
+    [ -f "$manifest" ] || { echo "no npm package.json at '$manifest'" >&2; exit 1; }
+    jq -e '.license | type == "string"' "$manifest" >/dev/null \
+      || { echo "$manifest has no SPDX license string" >&2; exit 1; }
+    package=$(jq -r .name "$manifest")
     jq '{uniqueId: ("npm:" + .name), artifactVersion: .version, name: .name,
         website: (.homepage // ("https://www.npmjs.com/package/" + .name)), licenses: [.license]}' \
-      "$npm/node_modules/$package/package.json" > "$dir/libraries/npm-${package//[@\/]/-}.json"
+      "$manifest" > "$dir/libraries/npm-${package//[@\/]/-}.json"
+  done
+  # The generator only warns on a license id it has no text for.
+  for lic in $(jq -r '.licenses[]' "$dir"/libraries/*.json | sort -u); do
+    jq -e --arg h "$lic" 'select(.hash == $h)' "$dir"/licenses/*.json >/dev/null \
+      || { echo "no license text for '$lic' in config/aboutlibraries*/licenses" >&2; exit 1; }
   done
   echo "$dir"
 }
