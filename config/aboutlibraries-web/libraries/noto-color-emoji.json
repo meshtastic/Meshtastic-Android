@@ -1,0 +1,16 @@
+{
+  "uniqueId": "com.google.fonts:noto-color-emoji",
+  "artifactVersion": "2.057",
+  "name": "Noto Color Emoji",
+  "description": "Color emoji font (COLRv1), bundled because Compose on the web cannot use the browser's fonts.",
+  "website": "https://github.com/googlefonts/noto-emoji",
+  "developers": [
+    {
+      "name": "Google LLC",
+      "organisationUrl": "https://fonts.google.com/noto"
+    }
+  ],
+  "licenses": [
+    "OFL-1.1"
+  ]
+}
