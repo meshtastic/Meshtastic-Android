@@ -11,6 +11,7 @@ aliases:
   - 網路-掃描
   - traceroute
   - 鄰居資訊
+search_exclude: true
 ---
 
 # Local Mesh Discovery

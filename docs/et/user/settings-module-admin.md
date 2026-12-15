@@ -7,6 +7,7 @@ aliases:
   - moodul
   - mooduli sätted
   - administratsioon
+search_exclude: true
 ---
 
 # Sätted - moodulid & admin

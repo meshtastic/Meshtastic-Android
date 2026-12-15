@@ -8,6 +8,7 @@ aliases:
   - signaali-mõõtur
   - snr
   - rssi
+search_exclude: true
 ---
 
 # Kuidas Meshtastic signaalimõõtur töötab

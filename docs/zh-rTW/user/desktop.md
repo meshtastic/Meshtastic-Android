@@ -9,6 +9,7 @@ aliases:
   - macos
   - windows
   - jvm
+search_exclude: true
 ---
 
 # 桌面版應用程式

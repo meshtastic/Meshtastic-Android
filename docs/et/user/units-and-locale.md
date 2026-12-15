@@ -9,6 +9,7 @@ aliases:
   - locale
   - metric
   - imperial
+search_exclude: true
 ---
 
 # Ühikud, mõõtühikud ja lokaat

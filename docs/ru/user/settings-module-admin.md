@@ -7,6 +7,7 @@ aliases:
   - modules
   - module-config
   - administration
+search_exclude: true
 ---
 
 # Настройки — Модули и администрирование

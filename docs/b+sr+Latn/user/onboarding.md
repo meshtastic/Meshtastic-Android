@@ -1,6 +1,5 @@
 ---
 title: Getting Started
-parent: User Guide
 nav_order: 1
 last_updated: 2026-11-15
 description: First-launch setup — permissions, onboarding flow, and next steps after connecting your node.
@@ -8,6 +7,7 @@ aliases:
   - first-launch
   - setup
   - intro
+search_exclude: true
 ---
 
 # Getting Started

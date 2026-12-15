@@ -7,6 +7,7 @@ aliases:
   - translate
   - crowdin
   - localization
+search_exclude: true
 ---
 
 # Преведете приложението

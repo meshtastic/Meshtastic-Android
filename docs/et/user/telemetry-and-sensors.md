@@ -8,6 +8,7 @@ aliases:
   - environment
   - ilm
   - power-metrics
+search_exclude: true
 ---
 
 # Telemetria & sensorid

@@ -13,6 +13,7 @@ aliases:
   - kaardi-kihid
   - geojson
   - kml
+search_exclude: true
 ---
 
 # Kaart ja teekonnapunktid

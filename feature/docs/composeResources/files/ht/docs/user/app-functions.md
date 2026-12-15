@@ -1,1 +1,0 @@
-../../../../../../../docs/ht/user/app-functions.md

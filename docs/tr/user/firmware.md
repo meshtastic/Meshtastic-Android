@@ -8,6 +8,7 @@ aliases:
   - update
   - Kablosuz Güncelleme
   - flash
+search_exclude: true
 ---
 
 # Firmware Updates

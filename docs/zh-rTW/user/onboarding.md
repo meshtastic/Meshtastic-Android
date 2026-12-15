@@ -7,6 +7,7 @@ aliases:
   - first-launch
   - setup
   - intro
+search_exclude: true
 ---
 
 # # 入門指南

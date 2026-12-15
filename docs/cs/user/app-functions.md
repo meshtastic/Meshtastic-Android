@@ -8,6 +8,7 @@ aliases:
   - system-ai
   - gemini
   - assistant
+search_exclude: true
 ---
 
 # Funkce aplikace

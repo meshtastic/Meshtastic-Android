@@ -7,6 +7,7 @@ aliases:
   - tak
   - atak
   - meeskonna teadlikkuse komplekt
+search_exclude: true
 ---
 
 # TAK integratsioon

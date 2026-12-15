@@ -8,6 +8,7 @@ aliases:
   - atualizar
   - ota
   - flash
+search_exclude: true
 ---
 
 # Atualização de Firmware

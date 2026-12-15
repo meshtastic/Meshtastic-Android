@@ -1,6 +1,5 @@
 ---
 title: Дебаг логови
-parent: User Guide
 nav_order: 22
 last_updated: 2026-11-15
 description: View and export the app's own debug logs from inside the app, and attach a capture to a GitHub issue to help diagnose bugs — no adb required.
@@ -9,6 +8,7 @@ aliases:
   - logcat
   - app-logs
   - bug-report
+search_exclude: true
 ---
 
 # Дебаг логови

@@ -1,1 +1,0 @@
-../../../../../../../docs/gl/user/app-functions.md

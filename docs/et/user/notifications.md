@@ -8,6 +8,7 @@ aliases:
   - notification-channels
   - wear-os
   - smartwatch
+search_exclude: true
 ---
 
 # Märguanded

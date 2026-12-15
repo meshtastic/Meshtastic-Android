@@ -1,6 +1,5 @@
 ---
 title: TAK Integration
-parent: User Guide
 nav_order: 10
 last_updated: 2026-11-15
 description: Interoperate with ATAK and WinTAK — CoT position sharing, TAK roles, and plugin setup.
@@ -8,6 +7,7 @@ aliases:
   - tak
   - atak
   - team-awareness-kit
+search_exclude: true
 ---
 
 # TAK Integration

@@ -8,6 +8,7 @@ aliases:
   - logcat
   - sovelluslokitiedot
   - vikailmoitus
+search_exclude: true
 ---
 
 # Virheenjäljityslokitiedot

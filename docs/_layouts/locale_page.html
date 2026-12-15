@@ -4,6 +4,7 @@ layout: default
 
 {% assign locale_code = page.locale | default: "en" %}
 {% assign locale_info = site.data.locales[locale_code] %}
+{% assign lang_tag = locale_code | replace: "-r", "-" | remove_first: "b+" | replace: "+", "-" %}
 {% assign page_path = page.path %}
 {% assign path_parts = page_path | split: "/" %}
 {% assign remaining_parts = path_parts | slice: 1, path_parts.size %}
@@ -12,12 +13,18 @@ layout: default
 
 <div class="locale-page-banner" {% if locale_info.dir == "rtl" %}dir="rtl"{% endif %}>
   <p class="locale-notice">
-    🌐 <strong>{{ locale_info.name }}</strong> — Community translation
+    {% comment %} search_exclude marks a page at least half English (scripts/docs/english_share.py). {% endcomment %}
+    {% if page.search_exclude %}
+    🌐 <strong>{{ locale_info.name }}</strong>: partly translated.
+    <a href="https://crowdin.com/project/meshtastic-android">Help translate</a>
+    {% else %}
+    🌐 <strong>{{ locale_info.name }}</strong>: community translation.
+    {% endif %}
     <a href="{{ en_path | relative_url }}">View in English</a>
   </p>
 </div>
 
-<div {% if locale_info.dir == "rtl" %}dir="rtl" lang="{{ locale_code }}"{% else %}lang="{{ locale_code }}"{% endif %}>
+<div {% if locale_info.dir == "rtl" %}dir="rtl" {% endif %}lang="{{ lang_tag }}">
 {{ content }}
 </div>
 

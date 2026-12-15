@@ -7,6 +7,7 @@ aliases:
   - first-launch
   - seadistamine
   - sissejuhatus
+search_exclude: true
 ---
 
 # Getting Started

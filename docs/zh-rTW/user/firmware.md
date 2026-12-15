@@ -8,6 +8,7 @@ aliases:
   - 更新
   - OTA（空中升级）
   - 記憶體
+search_exclude: true
 ---
 
 # 韌體更新

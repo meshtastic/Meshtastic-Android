@@ -1,6 +1,5 @@
 ---
 title: Ажурирања фирмвера
-parent: User Guide
 nav_order: 13
 last_updated: 2026-12-07
 description: Update your node's firmware over Bluetooth, Wi-Fi, or USB — OTA process, version channels, pre-flight checks, and recovery.
@@ -9,6 +8,7 @@ aliases:
   - update
   - ota
   - flash
+search_exclude: true
 ---
 
 # Ажурирања фирмвера

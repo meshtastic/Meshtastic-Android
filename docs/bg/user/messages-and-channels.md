@@ -8,6 +8,7 @@ aliases:
   - direct-messages
   - messaging
   - conversations
+search_exclude: true
 ---
 
 # Съобщения & Канали

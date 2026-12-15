@@ -1,1 +1,0 @@
-../../../../../../../docs/ru/user/widget.md

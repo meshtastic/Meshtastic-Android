@@ -1,1 +1,0 @@
-../../../../../../../docs/gl/user/node-metrics.md

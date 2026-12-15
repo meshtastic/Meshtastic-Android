@@ -13,6 +13,7 @@ aliases:
   - karttatasot
   - geojson
   - kml
+search_exclude: true
 ---
 
 # Kartta ja reittipisteet

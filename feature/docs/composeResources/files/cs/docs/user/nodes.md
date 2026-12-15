@@ -1,1 +1,0 @@
-../../../../../../../docs/cs/user/nodes.md

@@ -9,7 +9,9 @@
   - Dynamically detects the current language and page name.
   - Dynamically updates the switcher button's native language name.
   - Correctly matches English pages to translated equivalents and vice versa.
-  - Pre-verifies existing files to only render valid, non-404 options.
+  - Offers a locale only when its copy of the page exists and is not search_exclude,
+    which scripts/docs/sync-locale-front-matter.py sets on pages that are still mostly English.
+  - Writes lang as BCP-47: pt-rBR becomes pt-BR, b+sr+Latn becomes sr-Latn.
 {% endcomment %}
 
 {% assign current_path = page.path %}
@@ -65,7 +67,9 @@
       {% assign page_exists = false %}
       {% for p in site.pages %}
         {% if p.path == locale_file %}
-          {% assign page_exists = true %}
+          {% unless p.search_exclude %}
+            {% assign page_exists = true %}
+          {% endunless %}
           {% break %}
         {% endif %}
       {% endfor %}
@@ -76,7 +80,8 @@
         {% else %}
           {% assign locale_path = locale_code | append: "/" | append: base_path %}
         {% endif %}
-        <li><a href="{{ locale_path | relative_url }}" lang="{{ locale_code }}" {% if locale_info.dir == "rtl" %}dir="rtl"{% endif %}>{{ locale_info.name }}</a></li>
+        {% assign lang_tag = locale_code | replace: "-r", "-" | remove_first: "b+" | replace: "+", "-" %}
+        <li><a href="{{ locale_path | relative_url }}" lang="{{ lang_tag }}" {% if locale_info.dir == "rtl" %}dir="rtl"{% endif %}>{{ locale_info.name }}</a></li>
       {% endif %}
     {% endfor %}
   {% endcapture %}

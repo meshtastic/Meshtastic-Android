@@ -9,6 +9,7 @@ aliases:
   - tcp
   - websocket
   - pariliitos
+search_exclude: true
 ---
 
 # Yhteydet

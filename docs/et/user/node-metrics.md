@@ -8,6 +8,7 @@ aliases:
   - telemeetria
   - sõlme-mõõdikud
   - signaal
+search_exclude: true
 ---
 
 # Sõlme mõõdikud

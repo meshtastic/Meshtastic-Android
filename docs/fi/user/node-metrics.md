@@ -8,6 +8,7 @@ aliases:
   - telemetria
   - laitteen mittarit
   - signaali
+search_exclude: true
 ---
 
 # Radion mittarit

@@ -10,6 +10,7 @@ aliases:
   - hop-histogram
   - remote-shell
   - terminal
+search_exclude: true
 ---
 
 # Nodelar

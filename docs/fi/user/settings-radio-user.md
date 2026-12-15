@@ -8,6 +8,7 @@ aliases:
   - radion asetukset
   - käyttäjän asetukset
   - lora
+search_exclude: true
 ---
 
 # Asetukset — Radio ja käyttäjä

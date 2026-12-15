@@ -7,6 +7,7 @@ aliases:
   - mqtt
   - internet-silta
   - välityspalvelin
+search_exclude: true
 ---
 
 # MQTT

@@ -8,6 +8,7 @@ aliases:
   - docs-browser
   - chirpy
   - assistent
+search_exclude: true
 ---
 
 # Help & In-App Docs

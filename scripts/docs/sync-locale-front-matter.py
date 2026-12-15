@@ -17,6 +17,12 @@ every page whose parent matches a page's title in that page's table of contents,
 nav_exclude or not, so a parent can only attach the locale page to an English
 section. The locale_page layout links each page to its English original instead.
 
+search_exclude is owned here too, on every locale page with an English twin:
+it is "search_exclude: true" while the page is at least half English by
+english_share.py, and absent once it is translated, so the site's search index
+and language switcher offer only translations. Crowdin rebuilds locale front
+matter from English on every download, which drops the key until this runs.
+
 Every other line is left as Crowdin wrote it.
 
 A locale page with no front matter while its English page has one is reported
@@ -26,7 +32,8 @@ structure on the next download.
 Usage: sync-locale-front-matter.py [--check] [<docs-dir>]
 
 With --check nothing is written and the exit status is non-zero when any locale
-page differs from English on layout or nav_order, or has a parent or grand_parent.
+page differs from English on layout or nav_order, has a parent or grand_parent,
+or has search_exclude missing, extra or not "true".
 Under GitHub Actions each finding is also an annotation on the file.
 """
 
@@ -38,10 +45,14 @@ import re
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from english_share import is_translated  # noqa: E402
+
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 STRUCTURAL_KEYS = ("layout", "nav_order")
 NAVIGATION_KEYS = ("parent", "grand_parent")
-LOCALE_DIR = re.compile(r"^[a-z]{2,3}(-r[A-Za-z]+)?$")
+SEARCH_KEY = "search_exclude"
+LOCALE_DIR = re.compile(r"^([a-z]{2,3}(-r[A-Za-z]+)?|b\+[a-z]{2,3}(\+[A-Za-z0-9]+)+)$")
 TOP_LEVEL_KEY = re.compile(r"^([A-Za-z_][A-Za-z0-9_-]*)\s*:(\s|$)")
 IN_GITHUB_ACTIONS = os.environ.get("GITHUB_ACTIONS") == "true"
 
@@ -143,6 +154,23 @@ def strip(locale: FrontMatter) -> list[tuple[str, str]]:
     return removed
 
 
+def gate(locale: FrontMatter, translated: bool) -> tuple[str, str] | None:
+    """Sets SEARCH_KEY in place for the page's translation state and returns (old, new) when it changed."""
+    newline = "\r\n" if locale.head.endswith("\r\n") else "\n"
+    have = locale.get(SEARCH_KEY)
+    want = None if translated else [f"{SEARCH_KEY}: true{newline}"]
+    if (content(have) if have is not None else None) == want:
+        return None
+    if want is None:
+        locale.entries = [(k, lines) for k, lines in locale.entries if k != SEARCH_KEY]
+    elif have is None:
+        locale.entries.append((SEARCH_KEY, want))
+    else:
+        replacement = want + have[len(content(have)):]
+        locale.entries = [(k, replacement if k == SEARCH_KEY else lines) for k, lines in locale.entries]
+    return shown_value(have), shown_value(want)
+
+
 def annotate(level: str, path: Path, line: int, message: str) -> None:
     if IN_GITHUB_ACTIONS:
         print(f"::{level} file={path},line={line}::{message}")
@@ -169,9 +197,11 @@ def main() -> int:
     for locale_root in locale_roots:
         for page in sorted(locale_root.rglob("*.md")):
             source = english_root / page.relative_to(locale_root)
-            english = FrontMatter.parse(source.read_bytes().decode("utf-8")) if source.is_file() else None
+            english_text = source.read_bytes().decode("utf-8") if source.is_file() else None
+            english = FrontMatter.parse(english_text) if english_text is not None else None
             shown = page.relative_to(REPO_ROOT) if page.is_relative_to(REPO_ROOT) else page
-            locale = FrontMatter.parse(page.read_bytes().decode("utf-8"))
+            text = page.read_bytes().decode("utf-8")
+            locale = FrontMatter.parse(text)
             if locale is None:
                 if english is None:
                     continue
@@ -182,10 +212,11 @@ def main() -> int:
                 else:
                     annotate("warning", shown, 1, "no front matter, while its docs/en page has one")
                 continue
-            lines = {key: locale.line_of(key) for key in STRUCTURAL_KEYS + NAVIGATION_KEYS}
+            lines = {key: locale.line_of(key) for key in STRUCTURAL_KEYS + NAVIGATION_KEYS + (SEARCH_KEY,)}
             changes = sync(locale, english) if english is not None else []
             removed = strip(locale)
-            if not changes and not removed:
+            gated = gate(locale, is_translated(text, english_text))
+            if not changes and not removed and not gated:
                 continue
             drifted += 1
             for key, have, want in changes:
@@ -198,13 +229,20 @@ def main() -> int:
                     annotate("error", shown, lines[key], f"{key} is '{have}'; locale pages have no {key}")
                 else:
                     print(f"{shown}: {key} '{have}' removed")
+            if gated:
+                have, want = gated
+                if args.check:
+                    state = "under" if want == "(absent)" else "at or over"
+                    annotate("error", shown, lines[SEARCH_KEY], f"{SEARCH_KEY} is '{have}', want '{want}': {state} half English")
+                else:
+                    print(f"{shown}: {SEARCH_KEY} '{have}' -> '{want}'")
             if not args.check:
                 page.write_bytes(locale.render().encode("utf-8"))
 
     if args.check and drifted:
         print(
             f"{drifted} locale page(s) have {' or '.join(STRUCTURAL_KEYS)} unlike docs/en, "
-            f"or have {' or '.join(NAVIGATION_KEYS)}. "
+            f"have {' or '.join(NAVIGATION_KEYS)}, or have {SEARCH_KEY} unlike their English share. "
             "Fix with: python3 scripts/docs/sync-locale-front-matter.py",
             file=sys.stderr,
         )

@@ -55,9 +55,13 @@ docs/
 2. Volunteers translate via the Crowdin web UI
 3. Crowdin PRs land translated files at `docs/{locale}/user/*.md` and `docs/{locale}/index.md`, named like
    the app's `values-*` directories (`fr`, `pt-rBR`, `b+sr+Latn`)
-4. At build time, `scripts/spike-sync-docs-resources.sh` (run before a build) bundles them into
-   locale-qualified Compose Resources for the in-app reader
-5. The in-app `DocBundleLoader` tries the user's locale first, then falls back to English
+4. A page counts as translated when under half of its prose is identical to the English page
+   (`scripts/docs/english_share.py`). `scripts/docs/sync-locale-front-matter.py`, run after each Crowdin
+   download, sets `search_exclude: true` on every locale page that is not, which keeps it out of the site's
+   search and language switcher
+5. `scripts/spike-sync-docs-resources.sh` links the translated user pages into locale-qualified Compose
+   Resources for the in-app reader; rerun it after a page or translation changes
+6. The in-app `DocBundleLoader` tries the user's locale first, then falls back to English
 
 ## Publishing & Versioning
 

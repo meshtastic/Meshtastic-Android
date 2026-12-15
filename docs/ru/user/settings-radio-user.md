@@ -8,6 +8,7 @@ aliases:
   - radio-config
   - user-config
   - lora
+search_exclude: true
 ---
 
 # Настройки - Радио и пользователь

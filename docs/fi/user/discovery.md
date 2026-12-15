@@ -11,6 +11,7 @@ aliases:
   - verkkohaku
   - reitinselvitys
   - naapuritieto
+search_exclude: true
 ---
 
 # Paikallisen mesh-verkon skannaus
