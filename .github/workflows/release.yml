@@ -92,7 +92,7 @@ jobs:
 
       # Shipped artifacts are compiled on this runner; the caches hold only downloaded dependencies and are never saved here.
       - name: Kotlin Toolchain setup
-        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-setup@ecc35d80182d35ada8ab747843495c72c721cfc5 # v0.3.1
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-setup@8a837e6f17a87df6b015fadcffe05675f58189e4 # v0.3.2
         with:
           konan: false
           save: false
@@ -244,7 +244,7 @@ jobs:
           fetch-depth: 0
 
       - name: Kotlin Toolchain setup
-        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-setup@ecc35d80182d35ada8ab747843495c72c721cfc5 # v0.3.1
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-setup@8a837e6f17a87df6b015fadcffe05675f58189e4 # v0.3.2
         with:
           konan: false
           save: false
@@ -354,7 +354,7 @@ jobs:
           fetch-depth: 0
 
       - name: Kotlin Toolchain setup
-        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-setup@ecc35d80182d35ada8ab747843495c72c721cfc5 # v0.3.1
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-setup@8a837e6f17a87df6b015fadcffe05675f58189e4 # v0.3.2
         with:
           konan: false
           save: false
@@ -531,7 +531,7 @@ jobs:
           persist-credentials: false
 
       - name: Kotlin Toolchain setup
-        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-setup@ecc35d80182d35ada8ab747843495c72c721cfc5 # v0.3.1
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-setup@8a837e6f17a87df6b015fadcffe05675f58189e4 # v0.3.2
         with:
           konan: false
           save: false

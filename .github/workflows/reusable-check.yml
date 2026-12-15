@@ -60,7 +60,7 @@ jobs:
           filter: 'blob:none'
 
       - name: Kotlin Toolchain setup
-        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-setup@ecc35d80182d35ada8ab747843495c72c721cfc5 # v0.3.1
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-setup@8a837e6f17a87df6b015fadcffe05675f58189e4 # v0.3.2
         with:
           konan: false # no Kotlin/Native target builds on Linux
           save: ${{ env.KOTLIN_CACHE_SAVE }}
@@ -96,7 +96,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Kotlin Toolchain setup
-        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-setup@ecc35d80182d35ada8ab747843495c72c721cfc5 # v0.3.1
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-setup@8a837e6f17a87df6b015fadcffe05675f58189e4 # v0.3.2
         with:
           konan: false
           save: ${{ env.KOTLIN_CACHE_SAVE }}
@@ -108,7 +108,7 @@ jobs:
         run: sudo apt-get install -y --no-install-recommends fonts-noto-cjk fonts-noto-color-emoji
 
       - name: Tests (jvm)
-        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-test@ecc35d80182d35ada8ab747843495c72c721cfc5 # v0.3.1
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-test@8a837e6f17a87df6b015fadcffe05675f58189e4 # v0.3.2
         with:
           title: jvm
           args: -p jvm
@@ -152,7 +152,7 @@ jobs:
           filter: 'blob:none'
 
       - name: Kotlin Toolchain setup
-        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-setup@ecc35d80182d35ada8ab747843495c72c721cfc5 # v0.3.1
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-setup@8a837e6f17a87df6b015fadcffe05675f58189e4 # v0.3.2
         with:
           konan: false
           save: ${{ env.KOTLIN_CACHE_SAVE }}
@@ -244,7 +244,7 @@ jobs:
 
       - name: Tests (android)
         if: inputs.run_unit_tests == true
-        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-test@ecc35d80182d35ada8ab747843495c72c721cfc5 # v0.3.1
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-test@8a837e6f17a87df6b015fadcffe05675f58189e4 # v0.3.2
         with:
           title: android
           args: -p android
@@ -279,7 +279,7 @@ jobs:
 
       - name: Decide
         id: scope
-        uses: meshtastic/kmp-toolchain/actions/ci-scope@ecc35d80182d35ada8ab747843495c72c721cfc5 # v0.3.1
+        uses: meshtastic/kmp-toolchain/actions/ci-scope@8a837e6f17a87df6b015fadcffe05675f58189e4 # v0.3.2
         with:
           inert: '^(docs/|fastlane/|obtainium/|\.github/|\.claude/|([^/]+/)*[^/]+\.md$|LICENSE$|\.gitignore$|scripts/(check|verify|sort|test_|discord|release|bump|protobufs|sync-play|play-track|ai-guardrail|scheduled)[^ ]*)'
           gating: '^(\.github/workflows/(reusable-check|pull-request|merge-queue|main-check)\.yml$|\.github/actions/)'
@@ -320,7 +320,7 @@ jobs:
           filter: 'blob:none'
 
       - name: Kotlin Toolchain setup
-        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-setup@ecc35d80182d35ada8ab747843495c72c721cfc5 # v0.3.1
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-setup@8a837e6f17a87df6b015fadcffe05675f58189e4 # v0.3.2
         with:
           konan: false
           save: ${{ env.KOTLIN_CACHE_SAVE }}
@@ -362,7 +362,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Kotlin Toolchain setup
-        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-setup@ecc35d80182d35ada8ab747843495c72c721cfc5 # v0.3.1
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-setup@8a837e6f17a87df6b015fadcffe05675f58189e4 # v0.3.2
         with:
           save: ${{ env.KOTLIN_CACHE_SAVE }}
           key-suffix: ios
