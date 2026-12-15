@@ -54,7 +54,7 @@ export_android_home() {
 # Same probe as the toolchain-runner agent: the machine-local queue wrapper when
 # installed, so hook builds don't race other sessions' builds.
 toolchain() {
-  local gq="$HOME/.claude/bin/gradle-queue"
+  local gq="$HOME/.claude/bin/build-queue"
   if [ -x "$gq" ]; then "$gq" -- ./kotlin "$@"; else ./kotlin "$@"; fi
 }
 
