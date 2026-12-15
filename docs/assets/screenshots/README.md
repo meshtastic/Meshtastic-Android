@@ -31,7 +31,7 @@ After changing a UI component, regenerate references for whichever module owns t
 SCREENSHOTS_RECORD=1 SCREENSHOTS_EXPORT_DOCS=1 ./kotlin test -m screenshot-tests   # on Linux
 ```
 
-The goldens render with bundled fonts and a pinned clock, and are compared on Linux only. The export copies **only** the light-mode reference images that have a semantic
+The goldens render with bundled fonts and a pinned clock, and are compared on Linux only; CJK and emoji text falls back to the system's `fonts-noto-cjk` and `fonts-noto-color-emoji`, so a recording host needs both. The export copies **only** the light-mode reference images that have a semantic
 alias in `screenshot-tests/docs-screenshot-aliases.properties`, renaming them on the way.
 Commit the refreshed PNGs together with the reference-image changes.
 

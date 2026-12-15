@@ -83,7 +83,7 @@ Android Lint is not wired into the Toolchain CLI.
 
 ## 3b) Screenshot testing
 
-`./kotlin test -m screenshot-tests` renders the shared previews on the Compose Desktop test host with bundled fonts, a pinned clock and UTC, and compares them with `screenshot-tests/goldens/` on Linux only (other hosts skip the compare unless `SCREENSHOTS_ANY_OS=1`). Record on Linux with `SCREENSHOTS_RECORD=1 SCREENSHOTS_EXPORT_DOCS=1 ./kotlin test -m screenshot-tests`; the export step refreshes `docs/assets/screenshots/`, which `scripts/check-docs-screenshots.sh` compares byte for byte. The `docs-screenshots` and `store-screenshots` modules are not in `project.yaml`.
+`./kotlin test -m screenshot-tests` renders the shared previews on the Compose Desktop test host with bundled fonts, a pinned clock and UTC, and compares them with `screenshot-tests/goldens/` on Linux only (other hosts skip the compare unless `SCREENSHOTS_ANY_OS=1`). Record on Linux with `fonts-noto-cjk` and `fonts-noto-color-emoji` installed (CJK and emoji text falls back to them) and `SCREENSHOTS_RECORD=1 SCREENSHOTS_EXPORT_DOCS=1 ./kotlin test -m screenshot-tests`; the export step refreshes `docs/assets/screenshots/`, which `scripts/check-docs-screenshots.sh` compares byte for byte. The `docs-screenshots` and `store-screenshots` modules are not in `project.yaml`.
 
 ## 3c) Fresh-install manual/agent testing: skip onboarding
 

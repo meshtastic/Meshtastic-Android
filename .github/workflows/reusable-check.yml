@@ -97,6 +97,11 @@ jobs:
           konan: false
           save: 'false'
 
+      # The bundled Roboto has no CJK or emoji glyphs; those fall back to system fonts, so the runner gets the same
+      # Noto packages the goldens were recorded with.
+      - name: Install fallback fonts
+        run: sudo apt-get install -y --no-install-recommends fonts-noto-cjk fonts-noto-color-emoji
+
       - name: Screenshot Test Validation
         run: ./kotlin test -m screenshot-tests
 
