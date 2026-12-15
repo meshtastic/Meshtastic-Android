@@ -24,13 +24,14 @@ on:
 permissions:
   contents: write
 
-# One group per event, apart from docs-release.yml's `pages`, so a burst of
-# pushes never evicts a queued release publish or the scheduled API rebuild.
-# A newer push supersedes an older one; scheduled and manual runs are never
-# canceled. publish-to-gh-pages.sh refetches and retries when another
-# workflow's push lands first.
+# Apart from docs-release.yml's `pages`, so a burst of pushes never evicts a
+# queued release publish. Pushes and manual runs share a group, so the newer
+# /main/ snapshot always publishes last, and a push supersedes whatever runs
+# there; the scheduled API rebuild has its own group and is never canceled.
+# publish-to-gh-pages.sh refetches and retries when another workflow's push
+# lands first.
 concurrency:
-  group: docs-deploy-${{ github.event_name }}
+  group: docs-deploy-${{ github.event_name == 'schedule' && 'schedule' || 'main' }}
   cancel-in-progress: ${{ github.event_name == 'push' }}
 
 jobs:

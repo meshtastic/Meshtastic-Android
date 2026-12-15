@@ -240,17 +240,23 @@ const DASH_CALLOUT = new RegExp(`^>\\s*\\*\\*(${LABELS})\\s*[—–-]\\s*([^*]*)
  * > ⚠️ **Warning:** text → :::warning\ntext\n:::
  * > 🔒 **Privacy:** text → :::info[Privacy]\ntext\n:::
  */
+/** The open fence after `line`, or null: a close is the same marker, at least as long, alone on its line. */
+function stepFence(fence, line) {
+    if (fence === null) {
+        const open = line.match(/^\s*(`{3,}|~{3,})/);
+        return open ? open[1] : null;
+    }
+    const close = line.match(/^\s*(`{3,}|~{3,})[ \t]*$/);
+    return close && close[1][0] === fence[0] && close[1].length >= fence.length ? null : fence;
+}
+
 function convertCallouts(content) {
     const lines = content.split("\n");
     const out = [];
     let fence = null;
     for (let i = 0; i < lines.length; i++) {
         const line = lines[i];
-        const fenceMatch = line.match(/^\s*(`{3,}|~{3,})/);
-        if (fenceMatch) {
-            if (fence === null) fence = fenceMatch[1];
-            else if (fenceMatch[1].startsWith(fence)) fence = null;
-        }
+        fence = stepFence(fence, line);
         const house = fence === null && line.match(HOUSE_CALLOUT);
         const dash = fence === null && !house && line.match(DASH_CALLOUT);
         if (!house && !dash) {
@@ -260,13 +266,14 @@ function convertCallouts(content) {
         const label = (house || dash)[1];
         const first = house ? house[2] : [dash[2].trim(), dash[3]].filter(Boolean).join(" ");
         const body = [first];
-        while (
-            i + 1 < lines.length &&
-            lines[i + 1].startsWith(">") &&
-            !HOUSE_CALLOUT.test(lines[i + 1]) &&
-            !DASH_CALLOUT.test(lines[i + 1])
-        ) {
-            body.push(lines[++i].replace(/^>\s?/, ""));
+        let quotedFence = null;
+        while (i + 1 < lines.length && lines[i + 1].startsWith(">")) {
+            const next = lines[i + 1];
+            if (quotedFence === null && (HOUSE_CALLOUT.test(next) || DASH_CALLOUT.test(next))) break;
+            const stripped = next.replace(/^>\s?/, "");
+            quotedFence = stepFence(quotedFence, stripped);
+            body.push(stripped);
+            i++;
         }
         const type = ADMONITIONS[label];
         const title = label.toLowerCase() === type ? "" : `[${label}]`;
