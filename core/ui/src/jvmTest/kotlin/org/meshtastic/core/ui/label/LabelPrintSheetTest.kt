@@ -27,9 +27,9 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.meshtastic.core.ble.niimbot.NiimbotPrinterFactory
-import org.meshtastic.core.testing.FakeBleConnection
-import org.meshtastic.core.testing.FakeBleConnectionFactory
-import org.meshtastic.core.testing.FakeBleScanner
+import org.meshtastic.core.testing.ble.FakeBleConnection
+import org.meshtastic.core.testing.ble.FakeBleConnectionFactory
+import org.meshtastic.core.testing.ble.FakeBleScanner
 import org.meshtastic.core.ui.theme.AppTheme
 import org.meshtastic.core.ui.util.PermissionStatus
 import org.meshtastic.core.ui.util.PermissionUiState

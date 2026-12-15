@@ -24,12 +24,12 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.bonding_failed_retry
-import org.meshtastic.core.testing.FakeBleDevice
-import org.meshtastic.core.testing.FakeStringResolver
-import org.meshtastic.core.testing.failBondAfterRecording
-import org.meshtastic.core.testing.failBondWith
-import org.meshtastic.core.testing.failBondWithSecurityException
-import org.meshtastic.core.testing.runUntilSettled
+import org.meshtastic.core.testing.ble.FakeBleDevice
+import org.meshtastic.core.testing.ble.failBondAfterRecording
+import org.meshtastic.core.testing.ble.failBondWith
+import org.meshtastic.core.testing.ble.failBondWithSecurityException
+import org.meshtastic.core.testing.platform.FakeStringResolver
+import org.meshtastic.core.testing.support.runUntilSettled
 import org.meshtastic.feature.connections.model.DeviceListEntry
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -43,8 +43,8 @@ import kotlin.test.assertTrue
  * surface a warning and wait for an explicit retry so the Android pairing flow does not immediately re-enter through
  * transport-side bonding.
  *
- * The bonding outcomes are injected via [org.meshtastic.core.testing.FakeBluetoothRepository], keeping each assertion
- * deterministic. The real `AndroidBluetoothRepository.bond()` branches are covered separately by
+ * The bonding outcomes are injected via [org.meshtastic.core.testing.ble.FakeBluetoothRepository], keeping each
+ * assertion deterministic. The real `AndroidBluetoothRepository.bond()` branches are covered separately by
  * `AndroidBluetoothRepositoryBondTest`.
  */
 @OptIn(ExperimentalCoroutinesApi::class)

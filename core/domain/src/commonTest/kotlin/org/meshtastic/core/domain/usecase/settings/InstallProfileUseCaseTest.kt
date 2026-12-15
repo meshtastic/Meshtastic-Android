@@ -22,9 +22,9 @@ import org.meshtastic.core.model.util.MalformedMeshtasticUrlException
 import org.meshtastic.core.model.util.getChannelUrl
 import org.meshtastic.core.model.util.withOnWirePrecision
 import org.meshtastic.core.repository.RadioRequestRejectedException
-import org.meshtastic.core.testing.FakeRadioConfigRepository
-import org.meshtastic.core.testing.FakeRadioController
-import org.meshtastic.core.testing.FakeRadioController.SettingsOperation
+import org.meshtastic.core.testing.radio.FakeRadioConfigRepository
+import org.meshtastic.core.testing.radio.FakeRadioController
+import org.meshtastic.core.testing.radio.FakeRadioController.SettingsOperation
 import org.meshtastic.proto.Channel
 import org.meshtastic.proto.ChannelSet
 import org.meshtastic.proto.ChannelSettings

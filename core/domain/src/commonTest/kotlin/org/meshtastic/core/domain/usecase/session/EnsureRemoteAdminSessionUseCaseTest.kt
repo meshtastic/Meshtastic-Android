@@ -25,9 +25,9 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.meshtastic.core.common.di.asServiceScope
 import org.meshtastic.core.repository.RadioSessionContext
-import org.meshtastic.core.testing.FakeAdminApi
-import org.meshtastic.core.testing.FakeRadioInterfaceService
-import org.meshtastic.core.testing.FakeServiceRepository
+import org.meshtastic.core.testing.admin.FakeAdminApi
+import org.meshtastic.core.testing.radio.FakeRadioInterfaceService
+import org.meshtastic.core.testing.radio.FakeServiceRepository
 import org.meshtastic.proto.DeviceMetadata
 import org.meshtastic.proto.Routing
 import org.meshtastic.sdk.AdminResult

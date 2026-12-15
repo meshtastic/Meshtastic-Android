@@ -18,9 +18,9 @@ package org.meshtastic.core.service
 
 import kotlinx.coroutines.test.runTest
 import org.meshtastic.core.repository.usecase.SendMessageOutcome
-import org.meshtastic.core.testing.FakeMeshNotificationManager
-import org.meshtastic.core.testing.FakeRadioController
-import org.meshtastic.core.testing.FakeSendMessageUseCase
+import org.meshtastic.core.testing.message.FakeSendMessageUseCase
+import org.meshtastic.core.testing.platform.FakeMeshNotificationManager
+import org.meshtastic.core.testing.radio.FakeRadioController
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue

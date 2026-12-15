@@ -20,7 +20,7 @@ import co.touchlab.kermit.Logger
 import co.touchlab.kermit.Severity
 import co.touchlab.kermit.loggerConfigInit
 import kotlinx.io.IOException
-import org.meshtastic.core.testing.CapturingLogWriter
+import org.meshtastic.core.testing.support.CapturingLogWriter
 import org.meshtastic.mqtt.MqttLogLevel
 import kotlin.test.Test
 import kotlin.test.assertEquals

@@ -23,8 +23,8 @@ import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.model.DataPacket
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.unknown_username
-import org.meshtastic.core.testing.FakeNodeRepository
-import org.meshtastic.core.testing.FakeRadioConfigRepository
+import org.meshtastic.core.testing.node.FakeNodeRepository
+import org.meshtastic.core.testing.radio.FakeRadioConfigRepository
 import org.meshtastic.proto.ChannelSet
 import org.meshtastic.proto.ChannelSettings
 import kotlin.test.Test

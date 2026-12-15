@@ -25,7 +25,7 @@ import kotlinx.coroutines.withTimeout
 import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.repository.TakCertificateMaterial
 import org.meshtastic.core.repository.TakCertificateStore
-import org.meshtastic.core.testing.runRealTimeTest
+import org.meshtastic.core.testing.support.runRealTimeTest
 import java.io.ByteArrayInputStream
 import java.security.KeyStore
 import java.security.cert.CertificateFactory

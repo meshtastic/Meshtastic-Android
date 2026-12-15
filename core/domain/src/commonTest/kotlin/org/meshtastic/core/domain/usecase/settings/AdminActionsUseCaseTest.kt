@@ -24,8 +24,8 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.repository.RadioController
-import org.meshtastic.core.testing.FakeNodeRepository
-import org.meshtastic.core.testing.FakeRadioController
+import org.meshtastic.core.testing.node.FakeNodeRepository
+import org.meshtastic.core.testing.radio.FakeRadioController
 import org.meshtastic.proto.Routing
 import org.meshtastic.sdk.AdminResult
 import kotlin.test.BeforeTest

@@ -29,7 +29,7 @@ import org.meshtastic.core.repository.AdminController
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.UiText
 import org.meshtastic.core.resources.not_connected
-import org.meshtastic.core.testing.FakeStaticRadioConfigRepository
+import org.meshtastic.core.testing.radio.FakeStaticRadioConfigRepository
 import org.meshtastic.feature.settings.navigation.ConfigRoute
 import org.meshtastic.proto.Channel
 import org.meshtastic.proto.ChannelSet

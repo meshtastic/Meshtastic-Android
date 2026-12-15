@@ -24,8 +24,8 @@ import kotlinx.coroutines.test.runTest
 import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.model.MyNodeInfo
 import org.meshtastic.core.model.Node
-import org.meshtastic.core.testing.FakeNodeRepository
-import org.meshtastic.core.testing.FakeTakPrefs
+import org.meshtastic.core.testing.node.FakeNodeRepository
+import org.meshtastic.core.testing.prefs.FakeTakPrefs
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue

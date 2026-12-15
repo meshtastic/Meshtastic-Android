@@ -24,7 +24,7 @@ import org.meshtastic.core.common.state.RadioOperation
 import org.meshtastic.core.common.state.RadioOperationLock
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.repository.LiveUpdateMode
-import org.meshtastic.core.testing.FakeLiveUpdatePrefs
+import org.meshtastic.core.testing.prefs.FakeLiveUpdatePrefs
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

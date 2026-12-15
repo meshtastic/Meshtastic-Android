@@ -32,7 +32,7 @@ import org.meshtastic.core.prefs.di.MeshLogDataStore
 import org.meshtastic.core.prefs.meshlog.MeshLogPrefsImpl
 import org.meshtastic.core.prefs.store.PrefsKey
 import org.meshtastic.core.prefs.store.PrefsSnapshot
-import org.meshtastic.core.testing.FakeMeshLogRepository
+import org.meshtastic.core.testing.packet.FakeMeshLogRepository
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith

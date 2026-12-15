@@ -28,11 +28,11 @@ import okio.ByteString.Companion.toByteString
 import org.meshtastic.core.common.di.asServiceScope
 import org.meshtastic.core.model.MeshLog
 import org.meshtastic.core.repository.RadioSessionContext
-import org.meshtastic.core.testing.FakeMeshLogRepository
-import org.meshtastic.core.testing.FakeNodeRepository
-import org.meshtastic.core.testing.FakeRadioInterfaceService
-import org.meshtastic.core.testing.FakeServiceRepository
-import org.meshtastic.core.testing.FakeTracerouteSnapshotRepository
+import org.meshtastic.core.testing.node.FakeNodeRepository
+import org.meshtastic.core.testing.node.FakeTracerouteSnapshotRepository
+import org.meshtastic.core.testing.packet.FakeMeshLogRepository
+import org.meshtastic.core.testing.radio.FakeRadioInterfaceService
+import org.meshtastic.core.testing.radio.FakeServiceRepository
 import org.meshtastic.proto.Data
 import org.meshtastic.proto.FromRadio
 import org.meshtastic.proto.MeshPacket

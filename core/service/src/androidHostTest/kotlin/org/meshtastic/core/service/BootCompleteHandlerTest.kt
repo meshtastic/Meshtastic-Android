@@ -33,7 +33,7 @@ import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.repository.MeshPrefs
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.boot_reconnect_blocked_title
-import org.meshtastic.core.testing.FakeMeshNotificationManager
+import org.meshtastic.core.testing.platform.FakeMeshNotificationManager
 import java.io.IOException
 import kotlin.coroutines.CoroutineContext
 import kotlin.test.Test

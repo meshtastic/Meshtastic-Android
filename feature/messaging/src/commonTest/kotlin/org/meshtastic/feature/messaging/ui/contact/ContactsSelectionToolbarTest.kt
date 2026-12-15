@@ -36,11 +36,11 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.meshtastic.core.model.ContactKey
 import org.meshtastic.core.model.ContactSettings
-import org.meshtastic.core.testing.FakeNodeRepository
-import org.meshtastic.core.testing.FakePacketRepository
-import org.meshtastic.core.testing.FakeRadioConfigRepository
-import org.meshtastic.core.testing.FakeServiceRepository
-import org.meshtastic.core.testing.TestDataFactory
+import org.meshtastic.core.testing.node.FakeNodeRepository
+import org.meshtastic.core.testing.packet.FakePacketRepository
+import org.meshtastic.core.testing.radio.FakeRadioConfigRepository
+import org.meshtastic.core.testing.radio.FakeServiceRepository
+import org.meshtastic.core.testing.support.TestDataFactory
 import org.meshtastic.core.ui.util.SnackbarManager
 import org.meshtastic.proto.ChannelSet
 import org.meshtastic.proto.ChannelSettings

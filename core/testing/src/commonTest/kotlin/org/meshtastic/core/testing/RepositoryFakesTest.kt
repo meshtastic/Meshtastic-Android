@@ -28,6 +28,14 @@ import org.meshtastic.core.model.MessageStatus
 import org.meshtastic.core.model.QuickChatAction
 import org.meshtastic.core.repository.EditSettingsTransactionException
 import org.meshtastic.core.repository.RadioRequestRejectedException
+import org.meshtastic.core.testing.database.FakeDatabaseManager
+import org.meshtastic.core.testing.device.FakeDeviceHardwareRepository
+import org.meshtastic.core.testing.device.FakeFirmwareReleaseRepository
+import org.meshtastic.core.testing.message.FakeQuickChatActionRepository
+import org.meshtastic.core.testing.node.FakeTracerouteSnapshotRepository
+import org.meshtastic.core.testing.packet.FakePacketHandler
+import org.meshtastic.core.testing.radio.FakeRadioConfigRepository
+import org.meshtastic.core.testing.radio.FakeRadioController
 import org.meshtastic.proto.Channel
 import org.meshtastic.proto.ChannelSettings
 import org.meshtastic.proto.Config

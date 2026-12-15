@@ -26,11 +26,11 @@ import org.meshtastic.core.common.di.asServiceScope
 import org.meshtastic.core.model.DataPacket
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.repository.PersistedPacketId
-import org.meshtastic.core.testing.FakeMeshNotificationManager
-import org.meshtastic.core.testing.FakeNodeManager
-import org.meshtastic.core.testing.FakeNotificationPrefs
-import org.meshtastic.core.testing.FakePacketRepository
-import org.meshtastic.core.testing.FakeRadioInterfaceService
+import org.meshtastic.core.testing.node.FakeNodeManager
+import org.meshtastic.core.testing.packet.FakePacketRepository
+import org.meshtastic.core.testing.platform.FakeMeshNotificationManager
+import org.meshtastic.core.testing.prefs.FakeNotificationPrefs
+import org.meshtastic.core.testing.radio.FakeRadioInterfaceService
 import org.meshtastic.proto.Position
 import org.meshtastic.proto.Waypoint
 import kotlin.test.Test

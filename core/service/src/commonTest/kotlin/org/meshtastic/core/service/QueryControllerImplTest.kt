@@ -31,10 +31,10 @@ import org.meshtastic.core.repository.NeighborInfoHandler
 import org.meshtastic.core.repository.RadioRequestRejectedException
 import org.meshtastic.core.repository.RadioSessionContext
 import org.meshtastic.core.repository.TracerouteHandler
-import org.meshtastic.core.testing.FakeNodeManager
-import org.meshtastic.core.testing.FakeRadioInterfaceService
-import org.meshtastic.core.testing.FakeServiceRepository
-import org.meshtastic.core.testing.FakeUiPrefs
+import org.meshtastic.core.testing.node.FakeNodeManager
+import org.meshtastic.core.testing.prefs.FakeUiPrefs
+import org.meshtastic.core.testing.radio.FakeRadioInterfaceService
+import org.meshtastic.core.testing.radio.FakeServiceRepository
 import org.meshtastic.proto.Data
 import org.meshtastic.proto.MeshPacket
 import org.meshtastic.proto.PortNum

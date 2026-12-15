@@ -18,7 +18,7 @@ package org.meshtastic.feature.settings.radio.component
 
 import app.cash.turbine.test
 import kotlinx.coroutines.test.runTest
-import org.meshtastic.core.testing.FakeTakPrefs
+import org.meshtastic.core.testing.prefs.FakeTakPrefs
 import kotlin.test.Test
 import kotlin.test.assertFalse
 

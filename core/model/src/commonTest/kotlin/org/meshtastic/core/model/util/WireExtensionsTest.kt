@@ -19,7 +19,7 @@ package org.meshtastic.core.model.util
 import co.touchlab.kermit.Logger
 import co.touchlab.kermit.Severity
 import co.touchlab.kermit.loggerConfigInit
-import org.meshtastic.core.testing.CapturingLogWriter
+import org.meshtastic.core.testing.support.CapturingLogWriter
 import org.meshtastic.proto.Position
 import kotlin.test.Test
 import kotlin.test.assertEquals

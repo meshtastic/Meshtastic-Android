@@ -16,8 +16,8 @@
  */
 package org.meshtastic.feature.settings.filter
 
-import org.meshtastic.core.testing.FakeFilterPrefs
-import org.meshtastic.core.testing.FakeMessageFilter
+import org.meshtastic.core.testing.message.FakeMessageFilter
+import org.meshtastic.core.testing.prefs.FakeFilterPrefs
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals

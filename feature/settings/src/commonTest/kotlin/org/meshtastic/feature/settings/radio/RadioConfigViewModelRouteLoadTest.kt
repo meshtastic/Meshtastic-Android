@@ -24,7 +24,7 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.repository.AdminController
-import org.meshtastic.core.testing.FakeStaticRadioConfigRepository
+import org.meshtastic.core.testing.radio.FakeStaticRadioConfigRepository
 import org.meshtastic.feature.settings.navigation.ConfigRoute
 import org.meshtastic.feature.settings.navigation.ModuleRoute
 import org.meshtastic.proto.AdminMessage

@@ -32,7 +32,7 @@ import org.meshtastic.core.data.datasource.FakeNodeInfoWriteDataSource
 import org.meshtastic.core.database.entity.MyNodeEntity
 import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.model.MeshLog
-import org.meshtastic.core.testing.FakeLocalStatsDataSource
+import org.meshtastic.core.testing.node.FakeLocalStatsDataSource
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test

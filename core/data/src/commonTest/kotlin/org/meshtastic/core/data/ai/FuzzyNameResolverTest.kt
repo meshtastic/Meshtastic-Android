@@ -18,8 +18,8 @@ package org.meshtastic.core.data.ai
 
 import kotlinx.coroutines.test.runTest
 import org.meshtastic.core.model.Node
-import org.meshtastic.core.testing.FakeNodeRepository
-import org.meshtastic.core.testing.FakeRadioConfigRepository
+import org.meshtastic.core.testing.node.FakeNodeRepository
+import org.meshtastic.core.testing.radio.FakeRadioConfigRepository
 import org.meshtastic.proto.ChannelSet
 import org.meshtastic.proto.ChannelSettings
 import org.meshtastic.proto.User

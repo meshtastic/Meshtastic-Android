@@ -16,7 +16,7 @@
  */
 package org.meshtastic.core.repository
 
-import org.meshtastic.core.testing.FakeRadioPrefs
+import org.meshtastic.core.testing.prefs.FakeRadioPrefs
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue

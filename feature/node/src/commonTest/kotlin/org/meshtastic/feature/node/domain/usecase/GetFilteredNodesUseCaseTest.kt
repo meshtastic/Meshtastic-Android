@@ -23,7 +23,7 @@ import okio.ByteString.Companion.toByteString
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.Node.Companion.PUBLIC_KEY_SIZE
 import org.meshtastic.core.model.NodeSortOption
-import org.meshtastic.core.testing.FakeNodeRepository
+import org.meshtastic.core.testing.node.FakeNodeRepository
 import org.meshtastic.feature.node.list.NodeFilterState
 import org.meshtastic.proto.Config
 import org.meshtastic.proto.User

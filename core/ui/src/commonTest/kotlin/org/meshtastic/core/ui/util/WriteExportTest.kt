@@ -17,11 +17,8 @@
 package org.meshtastic.core.ui.util
 
 import kotlinx.coroutines.test.runTest
-import okio.Buffer
-import okio.BufferedSink
-import okio.BufferedSource
 import org.meshtastic.core.common.util.CommonUri
-import org.meshtastic.core.repository.FileService
+import org.meshtastic.core.testing.platform.FakeFileService
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -29,26 +26,11 @@ import kotlin.test.assertTrue
 
 class WriteExportTest {
 
-    private class RecordingFileService(private val writeSucceeds: Boolean = true) : FileService {
-        val written = Buffer()
-        var writes = 0
-            private set
-
-        override suspend fun write(uri: CommonUri, block: suspend (BufferedSink) -> Unit): Boolean {
-            writes++
-            if (!writeSucceeds) return false
-            block(written)
-            return true
-        }
-
-        override suspend fun read(uri: CommonUri, block: suspend (BufferedSource) -> Unit): Boolean = false
-    }
-
     private val uri = CommonUri.parse("file:///tmp/export.txt")
 
     @Test
     fun `produced bytes are written and reported as exported`() = runTest {
-        val fileService = RecordingFileService()
+        val fileService = FakeFileService()
 
         val exported = writeExport(fileService, uri) { "log line".encodeToByteArray() }
 
@@ -58,7 +40,7 @@ class WriteExportTest {
 
     @Test
     fun `nothing to export is reported as a failure without opening the file`() = runTest {
-        val fileService = RecordingFileService()
+        val fileService = FakeFileService()
 
         val exported = writeExport(fileService, uri) { null }
 
@@ -68,7 +50,7 @@ class WriteExportTest {
 
     @Test
     fun `content that throws is reported as a failure without opening the file`() = runTest {
-        val fileService = RecordingFileService()
+        val fileService = FakeFileService()
 
         val exported = writeExport(fileService, uri) { error("log query failed") }
 
@@ -78,7 +60,7 @@ class WriteExportTest {
 
     @Test
     fun `a failed write is reported as a failure`() = runTest {
-        val fileService = RecordingFileService(writeSucceeds = false)
+        val fileService = FakeFileService(writeSucceeds = false)
 
         val exported = writeExport(fileService, uri) { "log line".encodeToByteArray() }
 

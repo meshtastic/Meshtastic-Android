@@ -30,8 +30,8 @@ import kotlinx.serialization.json.Json
 import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.repository.MapPrefs
 import org.meshtastic.core.repository.MapTileProviderPrefs
-import org.meshtastic.core.testing.FakeMapPrefs
-import org.meshtastic.core.testing.FakeMapTileProviderPrefs
+import org.meshtastic.core.testing.prefs.FakeMapPrefs
+import org.meshtastic.core.testing.prefs.FakeMapTileProviderPrefs
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test

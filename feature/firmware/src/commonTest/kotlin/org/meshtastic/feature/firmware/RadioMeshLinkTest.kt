@@ -22,9 +22,9 @@ import kotlinx.coroutines.test.runTest
 import okio.ByteString
 import okio.ByteString.Companion.toByteString
 import org.meshtastic.core.repository.FirmwareUpdateStatusRepository
-import org.meshtastic.core.testing.FakeNodeRepository
-import org.meshtastic.core.testing.FakeRadioController
-import org.meshtastic.core.testing.TestDataFactory
+import org.meshtastic.core.testing.node.FakeNodeRepository
+import org.meshtastic.core.testing.radio.FakeRadioController
+import org.meshtastic.core.testing.support.TestDataFactory
 import org.meshtastic.proto.AdminMessage
 import org.meshtastic.proto.ClientNotification
 import org.meshtastic.proto.OTAMode

@@ -31,9 +31,9 @@ import org.meshtastic.core.model.FirmwareRelease
 import org.meshtastic.core.model.SoftDeviceVariant
 import org.meshtastic.core.repository.FirmwareUpdateStatus
 import org.meshtastic.core.repository.FirmwareUpdateStatusRepository
-import org.meshtastic.core.testing.FakeNodeRepository
-import org.meshtastic.core.testing.FakeRadioController
-import org.meshtastic.core.testing.FakeRadioPrefs
+import org.meshtastic.core.testing.node.FakeNodeRepository
+import org.meshtastic.core.testing.prefs.FakeRadioPrefs
+import org.meshtastic.core.testing.radio.FakeRadioController
 import org.meshtastic.proto.AdminMessage
 import org.meshtastic.sdk.LogSink
 import org.meshtastic.sdk.firmwareupdate.FirmwareImage

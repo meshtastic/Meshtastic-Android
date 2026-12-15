@@ -20,8 +20,8 @@ import org.meshtastic.core.common.util.normalizeAddress
 import org.meshtastic.core.datastore.model.RecentAddress
 import org.meshtastic.core.network.repository.DiscoveredService
 import org.meshtastic.core.repository.ConnectionIdentity
-import org.meshtastic.core.testing.FakeDatabaseManager
-import org.meshtastic.core.testing.TestDataFactory
+import org.meshtastic.core.testing.database.FakeDatabaseManager
+import org.meshtastic.core.testing.support.TestDataFactory
 import org.meshtastic.feature.connections.model.DeviceListEntry
 import kotlin.test.Test
 import kotlin.test.assertEquals

@@ -20,8 +20,6 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import org.meshtastic.core.common.util.safeCatching
@@ -30,14 +28,13 @@ import org.meshtastic.core.data.datasource.DeviceHardwareLocalDataSource
 import org.meshtastic.core.data.datasource.decode
 import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.model.BootloaderOtaQuirksResponse
-import org.meshtastic.core.model.DeviceLink
 import org.meshtastic.core.model.NetworkDeviceHardware
 import org.meshtastic.core.model.SoftDeviceVariant
 import org.meshtastic.core.network.DeviceHardwareRemoteDataSource
 import org.meshtastic.core.repository.BootloaderOtaQuirksRepository
-import org.meshtastic.core.repository.DeviceLinkRepository
-import org.meshtastic.core.testing.FakeDatabaseProvider
-import org.meshtastic.core.testing.runRealTimeTest
+import org.meshtastic.core.testing.database.FakeDatabaseProvider
+import org.meshtastic.core.testing.device.FakeDeviceLinkRepository
+import org.meshtastic.core.testing.support.runRealTimeTest
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -49,23 +46,6 @@ import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 
 class DeviceHardwareRepositoryImplTest {
-    private class FakeDeviceLinkRepository : DeviceLinkRepository {
-        var reconcileCalls = 0
-        var reconcileFailure: Throwable? = null
-
-        override suspend fun ensureImported() = Unit
-
-        override suspend fun reconcile() {
-            reconcileCalls += 1
-            reconcileFailure?.let { throw it }
-        }
-
-        override suspend fun getLinksForTarget(platformioTarget: String, regionCode: String): List<DeviceLink> =
-            emptyList()
-
-        override fun observeAllLinks(): Flow<List<DeviceLink>> = flowOf(emptyList())
-    }
-
     /**
      * Mirrors the pre-migration `loadQuirksAsset()` behavior exactly: reads straight from the same bundled-asset fake
      * the hardware-catalog seed uses, fails open to an empty response on an absent or malformed asset. Real caching and
@@ -246,7 +226,7 @@ class DeviceHardwareRepositoryImplTest {
         }
 
         assertEquals(1, api.deviceHardwareCalls, "concurrent callers must share one fetch")
-        assertEquals(1, links.reconcileCalls, "concurrent callers must share one reconcile")
+        assertEquals(1, links.reconcileCount, "concurrent callers must share one reconcile")
     }
 
     @Test
@@ -261,7 +241,7 @@ class DeviceHardwareRepositoryImplTest {
         assertNull(repository.getDeviceHardwareByModel(hwModel = 37).getOrThrow())
 
         assertEquals(1, api.deviceHardwareCalls, "catalog success must gate further hardware fetches")
-        assertEquals(1, links.reconcileCalls, "retry outside TTL must not retry reconcile either")
+        assertEquals(1, links.reconcileCount, "retry outside TTL must not retry reconcile either")
     }
 
     @Test
@@ -270,7 +250,7 @@ class DeviceHardwareRepositoryImplTest {
         val _ = repository.getDeviceHardwareByModel(hwModel = 37, forceRefresh = true).getOrThrow()
 
         assertEquals(2, api.deviceHardwareCalls)
-        assertEquals(2, links.reconcileCalls)
+        assertEquals(2, links.reconcileCount)
     }
 
     @Test
@@ -286,7 +266,7 @@ class DeviceHardwareRepositoryImplTest {
 
         assertEquals(remoteOnlyHardware.displayName, afterEmptyRefresh?.displayName)
         assertEquals(2, api.deviceHardwareCalls)
-        assertEquals(2, links.reconcileCalls)
+        assertEquals(2, links.reconcileCount)
     }
 
     // ── SoftDevice variant resolution: fail-closed on every unresolvable case ──────────────────────

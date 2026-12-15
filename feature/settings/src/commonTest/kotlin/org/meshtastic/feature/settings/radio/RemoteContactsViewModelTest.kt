@@ -31,9 +31,10 @@ import org.meshtastic.core.domain.usecase.session.EnsureSessionResult
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.util.getSharedContactUrl
 import org.meshtastic.core.model.util.toSharedContact
-import org.meshtastic.core.testing.FakeNodeRepository
-import org.meshtastic.core.testing.FakeRadioController
-import org.meshtastic.core.testing.TestDataFactory
+import org.meshtastic.core.testing.admin.FakeEnsureRemoteAdminSession
+import org.meshtastic.core.testing.node.FakeNodeRepository
+import org.meshtastic.core.testing.radio.FakeRadioController
+import org.meshtastic.core.testing.support.TestDataFactory
 import org.meshtastic.proto.Config
 import org.meshtastic.proto.SharedContact
 import org.meshtastic.proto.User

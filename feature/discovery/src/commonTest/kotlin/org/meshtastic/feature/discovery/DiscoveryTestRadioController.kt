@@ -20,7 +20,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.meshtastic.core.repository.NodeRequest
 import org.meshtastic.core.repository.RadioController
-import org.meshtastic.core.testing.FakeRadioController
+import org.meshtastic.core.testing.radio.FakeRadioController
 import org.meshtastic.proto.Channel
 import org.meshtastic.proto.Config
 

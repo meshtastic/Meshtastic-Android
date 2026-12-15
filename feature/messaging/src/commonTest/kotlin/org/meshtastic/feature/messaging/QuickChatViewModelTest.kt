@@ -24,7 +24,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.meshtastic.core.model.QuickChatAction
-import org.meshtastic.core.testing.FakeQuickChatActionRepository
+import org.meshtastic.core.testing.message.FakeQuickChatActionRepository
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test

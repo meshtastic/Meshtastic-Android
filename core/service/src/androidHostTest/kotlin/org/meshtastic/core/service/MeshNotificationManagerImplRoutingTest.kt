@@ -22,7 +22,7 @@ import org.meshtastic.core.model.FirmwareUpdateNotice
 import org.meshtastic.core.model.MeshBeaconOffer
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.repository.notificationId
-import org.meshtastic.core.testing.runWithRenderScope
+import org.meshtastic.core.testing.support.runWithRenderScope
 import org.meshtastic.proto.ClientNotification
 import org.meshtastic.proto.DuplicatedPublicKey
 import org.meshtastic.proto.KeyVerificationFinal

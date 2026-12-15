@@ -38,10 +38,10 @@ import org.meshtastic.core.takserver.TAKMeshIntegration
 import org.meshtastic.core.takserver.TAKServerManager
 import org.meshtastic.core.takserver.TakCertificateProvider
 import org.meshtastic.core.takserver.TakDataPackageCredentials
-import org.meshtastic.core.testing.FakeBuildConfigProvider
-import org.meshtastic.core.testing.FakeNodeRepository
-import org.meshtastic.core.testing.FakeRadioConfigRepository
-import org.meshtastic.core.testing.FakeTakPrefs
+import org.meshtastic.core.testing.node.FakeNodeRepository
+import org.meshtastic.core.testing.platform.FakeBuildConfigProvider
+import org.meshtastic.core.testing.prefs.FakeTakPrefs
+import org.meshtastic.core.testing.radio.FakeRadioConfigRepository
 import org.meshtastic.core.ui.util.SnackbarManager
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest

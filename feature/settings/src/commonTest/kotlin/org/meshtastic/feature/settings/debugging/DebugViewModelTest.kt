@@ -35,10 +35,10 @@ import org.meshtastic.core.repository.MeshLogRetention
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.debug_clear
 import org.meshtastic.core.resources.debug_clear_logs_confirm
-import org.meshtastic.core.testing.FakeApplicationCoroutineScope
-import org.meshtastic.core.testing.FakeMeshLogPrefs
-import org.meshtastic.core.testing.FakeMeshLogRepository
-import org.meshtastic.core.testing.FakeNodeRepository
+import org.meshtastic.core.testing.node.FakeNodeRepository
+import org.meshtastic.core.testing.packet.FakeMeshLogRepository
+import org.meshtastic.core.testing.platform.FakeApplicationCoroutineScope
+import org.meshtastic.core.testing.prefs.FakeMeshLogPrefs
 import org.meshtastic.core.ui.util.AlertManager
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -267,7 +267,9 @@ class DebugViewModelTest {
 
     @Test
     fun `presetFilters includes my node ID and broadcast`() {
-        nodeRepository.setMyNodeInfo(org.meshtastic.core.testing.TestDataFactory.createMyNodeInfo(myNodeNum = 12345678))
+        nodeRepository.setMyNodeInfo(
+            org.meshtastic.core.testing.support.TestDataFactory.createMyNodeInfo(myNodeNum = 12345678),
+        )
 
         // presetFilters reads the real wall clock (nowInstant) for its date element, so bracket that
         // read: the instant the VM used lies between `before` and `after`, meaning its short-date must
@@ -305,7 +307,7 @@ class DebugViewModelTest {
                 }
                 .build()
         val packet =
-            org.meshtastic.core.testing.TestDataFactory.createTestPacket(
+            org.meshtastic.core.testing.support.TestDataFactory.createTestPacket(
                 decoded =
                 org.meshtastic.proto.Data.Builder()
                     .also { wb ->
@@ -341,7 +343,8 @@ class DebugViewModelTest {
 
     @Test
     fun `packet log annotates signed Wire-format from and to with hex`() = runTest {
-        val packet = org.meshtastic.core.testing.TestDataFactory.createTestPacket(from = 0xDEADBEEF.toInt(), to = -1)
+        val packet =
+            org.meshtastic.core.testing.support.TestDataFactory.createTestPacket(from = 0xDEADBEEF.toInt(), to = -1)
         meshLogRepository.insert(
             org.meshtastic.core.model.MeshLog(
                 uuid = "1",
@@ -363,7 +366,7 @@ class DebugViewModelTest {
     fun `packet log annotates relay_node with the known node's name`() = runTest {
         nodeRepository.setNodes(
             listOf(
-                org.meshtastic.core.testing.TestDataFactory.createTestNode(
+                org.meshtastic.core.testing.support.TestDataFactory.createTestNode(
                     num = 0x000001AA,
                     userId = "!000001aa",
                     longName = "Relay Node",
@@ -371,7 +374,8 @@ class DebugViewModelTest {
                 ),
             ),
         )
-        val packet = org.meshtastic.core.testing.TestDataFactory.createTestPacket(from = 5, to = -1, relayNode = 0xAA)
+        val packet =
+            org.meshtastic.core.testing.support.TestDataFactory.createTestPacket(from = 5, to = -1, relayNode = 0xAA)
         meshLogRepository.insert(
             org.meshtastic.core.model.MeshLog(
                 uuid = "1",
@@ -389,7 +393,8 @@ class DebugViewModelTest {
 
     @Test
     fun `packet log annotates unknown relay_node with hex`() = runTest {
-        val packet = org.meshtastic.core.testing.TestDataFactory.createTestPacket(from = 5, to = -1, relayNode = 0xF5)
+        val packet =
+            org.meshtastic.core.testing.support.TestDataFactory.createTestPacket(from = 5, to = -1, relayNode = 0xF5)
         meshLogRepository.insert(
             org.meshtastic.core.model.MeshLog(
                 uuid = "1",

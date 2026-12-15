@@ -30,8 +30,8 @@ import org.meshtastic.core.repository.RadioRequestRejectedException
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.remove
 import org.meshtastic.core.resources.remove_node_text
-import org.meshtastic.core.testing.FakeNodeRepository
-import org.meshtastic.core.testing.FakeRadioController
+import org.meshtastic.core.testing.node.FakeNodeRepository
+import org.meshtastic.core.testing.radio.FakeRadioController
 import org.meshtastic.core.ui.util.AlertManager
 import org.meshtastic.proto.User
 import kotlin.test.BeforeTest

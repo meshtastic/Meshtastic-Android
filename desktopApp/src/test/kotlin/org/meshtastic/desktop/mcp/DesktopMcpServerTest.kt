@@ -16,12 +16,12 @@
  */
 package org.meshtastic.desktop.mcp
 
-import org.meshtastic.core.testing.FakeNodeRepository
-import org.meshtastic.core.testing.FakePacketRepository
-import org.meshtastic.core.testing.FakeRadioController
-import org.meshtastic.core.testing.FakeRadioInterfaceService
-import org.meshtastic.core.testing.FakeSendMessageUseCase
-import org.meshtastic.core.testing.FakeServiceRepository
+import org.meshtastic.core.testing.message.FakeSendMessageUseCase
+import org.meshtastic.core.testing.node.FakeNodeRepository
+import org.meshtastic.core.testing.packet.FakePacketRepository
+import org.meshtastic.core.testing.radio.FakeRadioController
+import org.meshtastic.core.testing.radio.FakeRadioInterfaceService
+import org.meshtastic.core.testing.radio.FakeServiceRepository
 import java.io.BufferedReader
 import java.io.InputStreamReader
 import java.net.ServerSocket

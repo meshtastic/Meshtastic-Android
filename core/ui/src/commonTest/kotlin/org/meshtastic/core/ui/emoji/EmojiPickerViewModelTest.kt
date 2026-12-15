@@ -16,7 +16,7 @@
  */
 package org.meshtastic.core.ui.emoji
 
-import org.meshtastic.core.testing.FakeCustomEmojiPrefs
+import org.meshtastic.core.testing.prefs.FakeCustomEmojiPrefs
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals

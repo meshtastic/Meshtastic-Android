@@ -79,16 +79,6 @@ class BundledSqliteGuardTest {
         assertEquals(expected, declared)
     }
 
-    private class FakeComponentEnabler(initial: Map<String, Int>) : ComponentEnabler {
-        val states = initial.toMutableMap()
-
-        override fun enabledSetting(className: String) = states.getValue(className)
-
-        override fun setEnabledSetting(className: String, state: Int) {
-            states[className] = state
-        }
-    }
-
     private val meshService = "org.meshtastic.core.service.MeshService"
     private val bootReceiver = "org.meshtastic.core.service.BootCompleteReceiver"
     private val entryPoints = listOf(meshService, bootReceiver)

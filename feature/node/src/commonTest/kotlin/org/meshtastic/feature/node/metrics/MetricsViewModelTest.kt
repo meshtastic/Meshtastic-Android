@@ -28,11 +28,11 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.meshtastic.core.common.util.CommonUri
 import org.meshtastic.core.di.CoroutineDispatchers
-import org.meshtastic.core.testing.FakeFileService
-import org.meshtastic.core.testing.FakeMeshLogRepository
-import org.meshtastic.core.testing.FakeNodeRepository
-import org.meshtastic.core.testing.FakeTracerouteSnapshotRepository
-import org.meshtastic.core.testing.FakeUiPrefs
+import org.meshtastic.core.testing.node.FakeNodeRepository
+import org.meshtastic.core.testing.node.FakeTracerouteSnapshotRepository
+import org.meshtastic.core.testing.packet.FakeMeshLogRepository
+import org.meshtastic.core.testing.platform.FakeFileService
+import org.meshtastic.core.testing.prefs.FakeUiPrefs
 import org.meshtastic.feature.node.detail.FakeNodeRequestActions
 import org.meshtastic.feature.node.detail.FakeTracerouteResponseProvider
 import org.meshtastic.feature.node.detail.NodeDetailUiState

@@ -49,8 +49,8 @@ import org.meshtastic.core.resources.schema_lora_sx126x_rx_boosted_gain
 import org.meshtastic.core.resources.schema_lora_tx_enabled
 import org.meshtastic.core.resources.schema_lora_tx_power
 import org.meshtastic.core.resources.schema_lora_use_preset
-import org.meshtastic.core.testing.FakeRadioConfigRepository
-import org.meshtastic.core.testing.FakeRadioController
+import org.meshtastic.core.testing.radio.FakeRadioConfigRepository
+import org.meshtastic.core.testing.radio.FakeRadioController
 import org.meshtastic.core.ui.util.importChannelSet
 import org.meshtastic.proto.ChannelSet
 import org.meshtastic.proto.ChannelSettings

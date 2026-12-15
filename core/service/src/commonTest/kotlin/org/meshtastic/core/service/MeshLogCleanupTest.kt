@@ -22,8 +22,8 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.meshtastic.core.repository.MeshLogRetention
-import org.meshtastic.core.testing.FakeMeshLogPrefs
-import org.meshtastic.core.testing.FakeMeshLogRepository
+import org.meshtastic.core.testing.packet.FakeMeshLogRepository
+import org.meshtastic.core.testing.prefs.FakeMeshLogPrefs
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull

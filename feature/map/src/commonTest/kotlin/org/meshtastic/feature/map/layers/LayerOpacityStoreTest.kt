@@ -20,7 +20,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.meshtastic.core.di.CoroutineDispatchers
-import org.meshtastic.core.testing.FakeMapPrefs
+import org.meshtastic.core.testing.prefs.FakeMapPrefs
 import kotlin.test.Test
 import kotlin.test.assertEquals
 

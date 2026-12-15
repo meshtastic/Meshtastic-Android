@@ -21,8 +21,8 @@ import okio.Buffer
 import okio.ByteString.Companion.encodeUtf8
 import org.meshtastic.core.model.MeshLog
 import org.meshtastic.core.model.Node
-import org.meshtastic.core.testing.FakeMeshLogRepository
-import org.meshtastic.core.testing.FakeNodeRepository
+import org.meshtastic.core.testing.node.FakeNodeRepository
+import org.meshtastic.core.testing.packet.FakeMeshLogRepository
 import org.meshtastic.proto.Data
 import org.meshtastic.proto.FromRadio
 import org.meshtastic.proto.MeshPacket

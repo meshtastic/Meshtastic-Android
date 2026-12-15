@@ -25,11 +25,11 @@ import org.meshtastic.core.repository.NodeManager
 import org.meshtastic.core.repository.NodeRepository
 import org.meshtastic.core.repository.RadioInterfaceService
 import org.meshtastic.core.repository.ServiceStateWriter
-import org.meshtastic.core.testing.FakeDisplayMirrorManager
-import org.meshtastic.core.testing.FakeMeshDataHandler
-import org.meshtastic.core.testing.FakeMeshLogRepository
-import org.meshtastic.core.testing.FakeNodeRepository
-import org.meshtastic.core.testing.FakeServiceRepository
+import org.meshtastic.core.testing.node.FakeNodeRepository
+import org.meshtastic.core.testing.packet.FakeMeshDataHandler
+import org.meshtastic.core.testing.packet.FakeMeshLogRepository
+import org.meshtastic.core.testing.radio.FakeDisplayMirrorManager
+import org.meshtastic.core.testing.radio.FakeServiceRepository
 
 /** A [RadioSessionProjection] over in-repo fakes; collaborators a test does not exercise fail loudly if reached. */
 @Suppress("LongParameterList")

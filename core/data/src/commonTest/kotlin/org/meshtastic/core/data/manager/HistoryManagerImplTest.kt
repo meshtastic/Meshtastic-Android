@@ -20,7 +20,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.meshtastic.core.repository.LocalNodeUnavailableException
 import org.meshtastic.core.repository.RadioRequestRejectedException
-import org.meshtastic.core.testing.FakeMeshPrefs
+import org.meshtastic.core.testing.prefs.FakeMeshPrefs
 import org.meshtastic.proto.MeshPacket
 import org.meshtastic.proto.ModuleConfig
 import org.meshtastic.proto.PortNum

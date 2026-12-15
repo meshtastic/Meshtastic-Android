@@ -32,7 +32,7 @@ import org.meshtastic.core.model.DataPacket
 import org.meshtastic.core.model.MessageStatus
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.repository.PersistedPacketId
-import org.meshtastic.core.testing.FakeDatabaseProvider
+import org.meshtastic.core.testing.database.FakeDatabaseProvider
 import org.meshtastic.proto.Data
 import org.meshtastic.proto.MeshPacket
 import org.meshtastic.proto.PortNum

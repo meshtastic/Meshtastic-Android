@@ -29,6 +29,7 @@ Host tests run against the plain `android.jar` stubs, which throw for any framew
 ## Key Components
 
 - **Test Doubles / Fakes**: Provides in-memory implementations of core contracts (e.g., `FakeNodeRepository`, `FakeMeshLogRepository`, `FakeRadioController`, `FakeServiceRepository`, `FakeRadioInterfaceService`) and a fake BLE stack (`FakeBleConnection`, `FakeBleScanner`, `FakeBluetoothRepository`) to isolate components under test. Many extend `BaseFake`.
+- **Packages**: fakes sit under `org.meshtastic.core.testing.<domain>`: `admin`, `ble`, `database`, `device`, `location`, `message`, `mqtt`, `network`, `node`, `packet`, `platform`, `prefs`, `radio`, and `support` (`BaseFake`, `TestDataFactory`, `TestScopes`, `CapturingLogWriter`). A fake of a `core:*` interface that a second module needs belongs in the domain package of its siblings; a fake of a feature-internal type, or of a type from `core:ui` (which would pull Compose into every module's tests), stays in its own module's test source set.
 - **Test data and logs**: `TestDataFactory` builds nodes and packets; `CapturingLogWriter` records Kermit output for assertions.
 - **Coroutines Testing**: `runWithRenderScope` runs a test with a child scope on the test scheduler, and `runUntilSettled` drains the scheduler until a condition holds, for state that Compose resources load off the scheduler. The module also `api`-exports kotlinx-coroutines-test and Turbine.
 

@@ -55,19 +55,6 @@ class ReplayRadioTransportTest {
                 .build()
         }
 
-    private class RecordingCallback : VirtualRadioRecorder {
-        var connects = 0
-        val received = mutableListOf<FromRadio>()
-
-        override fun onConnect() {
-            connects++
-        }
-
-        override fun handleFromRadio(bytes: ByteArray) {
-            received.add(FromRadio.ADAPTER.decode(bytes))
-        }
-    }
-
     /** Encodes the three sections in the `replay_server.py --export` asset format. */
     private fun asset(
         config: List<FromRadio> = configFrames,

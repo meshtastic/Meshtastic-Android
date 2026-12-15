@@ -22,7 +22,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.test.TestScope
 import org.meshtastic.core.model.DeviceType
 import org.meshtastic.core.repository.RadioLink
-import org.meshtastic.core.testing.FakeBluetoothRepository
+import org.meshtastic.core.testing.ble.FakeBluetoothRepository
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

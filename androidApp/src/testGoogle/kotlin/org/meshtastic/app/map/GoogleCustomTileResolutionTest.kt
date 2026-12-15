@@ -21,7 +21,7 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import org.meshtastic.core.di.CoroutineDispatchers
-import org.meshtastic.core.testing.FakeMapTileProviderPrefs
+import org.meshtastic.core.testing.prefs.FakeMapTileProviderPrefs
 import org.meshtastic.feature.map.tiles.CustomTileProviderConfig
 import org.meshtastic.feature.map.tiles.CustomTileProviderRepositoryImpl
 import org.meshtastic.feature.map.tiles.CustomTileProviderSaveResult

@@ -24,16 +24,6 @@ import kotlin.test.assertSame
 
 class UnsupportedDeviceStartupTest {
 
-    private class FakeComponentEnabler(entryPoints: List<String>) : ComponentEnabler {
-        val states = entryPoints.associateWith { PackageManager.COMPONENT_ENABLED_STATE_DEFAULT }.toMutableMap()
-
-        override fun enabledSetting(className: String) = states.getValue(className)
-
-        override fun setEnabledSetting(className: String, state: Int) {
-            states[className] = state
-        }
-    }
-
     private val entryPoints =
         listOf(
             "org.meshtastic.core.service.MeshService",

@@ -18,7 +18,7 @@ package org.meshtastic.feature.settings.appfunctions
 
 import org.meshtastic.core.repository.AppFunctionsPrefs
 import org.meshtastic.core.repository.AppFunctionsSetting
-import org.meshtastic.core.testing.FakeAppFunctionsPrefs
+import org.meshtastic.core.testing.prefs.FakeAppFunctionsPrefs
 import kotlin.test.Test
 import kotlin.test.assertEquals
 

@@ -16,6 +16,6 @@
  */
 package org.meshtastic.feature.discovery
 
-import org.meshtastic.core.testing.FakeDiscoveryDao
+import org.meshtastic.core.testing.database.FakeDiscoveryDao
 
 internal typealias SharedInMemoryDiscoveryDao = FakeDiscoveryDao
