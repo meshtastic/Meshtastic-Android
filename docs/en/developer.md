@@ -29,6 +29,8 @@ Things that trip up first-time contributors — check these before requesting re
 Keep the last 5–8 entries and trim older ones from the bottom.
 -->
 
+**December 2026** — [Codebase](developer/codebase) — The build is the Kotlin Toolchain (`./kotlin`): modules are listed in `project.yaml` with a `module.yaml` each, source trees are `src` and `src@<platform>`, and the two Android apps are `apps/android-foss` and `apps/android-google`.
+
 **November 2026** — [Persistence](developer/persistence) — A file database serves reads from Room's reader pool, and `MeshLog` has indexes for its per-node and per-type queries (schema version 68).
 
 **October 2026** — [Navigation & Deep Links](developer/navigation-and-deep-links) — The route table covers every pattern the router accepts, including the fallbacks that open the nearest nodes, map, or settings route for an unknown sub-path.

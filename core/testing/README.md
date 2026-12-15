@@ -18,7 +18,7 @@
 # `:core:testing`
 
 ## Overview
-The `:core:testing` module is a dedicated **Kotlin Multiplatform (KMP)** library that provides shared test fakes, doubles, rules, and utilities. It is designed to be consumed by the `commonTest` source sets of all other KMP modules to ensure consistent and unified testing behavior across the codebase.
+The `:core:testing` module is a dedicated **Kotlin Multiplatform (KMP)** library that provides shared test fakes, doubles, rules, and utilities. It is designed to be consumed by the `test` trees of all other KMP modules to ensure consistent and unified testing behavior across the codebase.
 
 By centralizing fakes and mocking utilities here, we prevent duplication of test setups and enforce a standard approach to testing ViewModels, Repositories, and pure domain logic.
 
@@ -31,19 +31,14 @@ Host tests run against the plain `android.jar` stubs, which throw for any framew
 - **Test Doubles / Fakes**: Provides in-memory implementations of core contracts (e.g., `FakeNodeRepository`, `FakeMeshLogRepository`, `FakeRadioController`, `FakeServiceRepository`, `FakeRadioInterfaceService`) and a fake BLE stack (`FakeBleConnection`, `FakeBleScanner`, `FakeBluetoothRepository`) to isolate components under test. Many extend `BaseFake`.
 - **Packages**: fakes sit under `org.meshtastic.core.testing.<domain>`: `admin`, `ble`, `database`, `device`, `location`, `message`, `mqtt`, `network`, `node`, `packet`, `platform`, `prefs`, `radio`, and `support` (`BaseFake`, `TestDataFactory`, `TestScopes`, `CapturingLogWriter`). A fake of a `core:*` interface that a second module needs belongs in the domain package of its siblings; a fake of a feature-internal type, or of a type from `core:ui` (which would pull Compose into every module's tests), stays in its own module's test source set.
 - **Test data and logs**: `TestDataFactory` builds nodes and packets; `CapturingLogWriter` records Kermit output for assertions.
-- **Coroutines Testing**: `runWithRenderScope` runs a test with a child scope on the test scheduler, and `runUntilSettled` drains the scheduler until a condition holds, for state that Compose resources load off the scheduler. The module also `api`-exports kotlinx-coroutines-test and Turbine.
+- **Coroutines Testing**: `runWithRenderScope` runs a test with a child scope on the test scheduler, and `runUntilSettled` drains the scheduler until a condition holds, for state that Compose resources load off the scheduler. The module also exports kotlinx-coroutines-test and Turbine.
 
 ## Usage
-Add this module to your `commonTest` source set dependencies in your KMP module's `build.gradle.kts`:
+Add this module to your module's `test-dependencies` in its `module.yaml`:
 
-```kotlin
-kotlin {
-    sourceSets {
-        commonTest.dependencies {
-            implementation(projects.core.testing)
-        }
-    }
-}
+```yaml
+test-dependencies:
+  - //core/testing
 ```
 
 ## Dependency Graph

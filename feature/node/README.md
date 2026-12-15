@@ -29,7 +29,7 @@ A terminal session against the firmware's DMShell module (`metrics/terminal/`), 
 
 ## Testing
 
-`./gradlew :feature:node:allTests` runs `commonTest` on JVM and as Android host tests, plus the Compose UI tests in `jvmTest`.
+`./kotlin test -m node -p jvm -p android` runs `test` on the JVM and as Android host tests, plus the Compose UI tests in `test@jvm`.
 
 
 ## Dependency Graph

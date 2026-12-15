@@ -1,12 +1,12 @@
 # `:core:model` (Meshtastic Domain Models)
 
 ## Overview
-The `:core:model` module is a **Kotlin Multiplatform (KMP)** library containing the domain models and data classes used throughout the application and its API. These models are platform-agnostic and shared across Android, JVM (Desktop) and the iOS compile target.
+The `:core:model` module is a **Kotlin Multiplatform (KMP)** library containing the domain models and data classes used throughout the application and its API. These models are platform-agnostic and shared across Android, JVM (Desktop), web (wasmJs) and the iOS compile target.
 
 ## Multiplatform Support
-Models are plain `commonMain` Kotlin types — `@Serializable` (kotlinx.serialization) data classes and
-`@JvmInline value class`es — with no Android `Parcelable` dependency, so they are shared verbatim
-across Android, JVM, and iOS.
+Models are plain Kotlin types in the common `src`: `@Serializable` (kotlinx.serialization) data classes and
+`@JvmInline value class`es, with no Android `Parcelable` dependency, so they are shared verbatim
+across every target.
 
 ## Key Models
 
@@ -17,21 +17,23 @@ across Android, JVM, and iOS.
 - **`Channel`**: Represents a mesh channel configuration.
 - **`util/`**: Meshtastic URL handling (`ChannelSet`, `SharedContact`, `dispatchMeshtasticUri`), `UnitConversions`, and proto extension helpers.
 
-The module `api`-exports the `org.meshtastic:protobufs` artifact, the Meshtastic SDK core (`org.meshtastic:sdk-core`) and the TAKPacket-SDK (with the SDK's own transitive protobufs excluded), so consumers get all three without declaring them.
+The module exports (`exported` in `module.yaml`) the `org.meshtastic:protobufs` artifact, the Meshtastic SDK core (`org.meshtastic:sdk-core`) and the TAKPacket-SDK, so consumers get all three without declaring them. The Toolchain has no dependency excludes (KTC-923), so the TAKPacket-SDK's own transitive `org.meshtastic:protobufs` takes part in version resolution with the catalog pin.
 
 ## Usage
 This module is a core dependency of most feature modules.
 
-```kotlin
-// In commonMain
-implementation(projects.core.model)
+```yaml
+# In a module.yaml
+dependencies:
+  - //core/model
 ```
 
 ## Structure
-- **`commonMain`**: Contains the majority of domain models and logic.
-- **`jvmAndroidMain`**: `actual` implementations shared by Android and Desktop (date-time, POSIX time zones, random).
-- **`androidMain`**: `UriBridge.kt`, which adapts `android.net.Uri` to the shared URL dispatch.
-- **`commonTest`** / **`jvmTest`**: Unit tests, run by `./gradlew :core:model:allTests`.
+- **`src`**: Contains the majority of domain models and logic.
+- **`src@jvmAndroid`**: `actual` implementations shared by Android and Desktop (date-time, POSIX time zones, random).
+- **`src@android`**: `UriBridge.kt`, which adapts `android.net.Uri` to the shared URL dispatch.
+- **`src@wasmJs`**: the date-time and random `actual`s for the browser; **`src@ios`**: stubs, and `platformRandomBytes` throws, so `Channel.getRandomKey()` fails on iOS.
+- **`test`** / **`test@jvm`** / **`test@nonWeb`**: Unit tests, run by `./kotlin test -m model -p jvm -p android`.
 
 
 ## Dependency Graph

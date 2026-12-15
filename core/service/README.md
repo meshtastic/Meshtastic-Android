@@ -9,7 +9,7 @@ The `:core:service` module runs the mesh service: the shared orchestrator that w
 ## Key Components
 
 ### 1. `MeshServiceOrchestrator` and `MeshService`
-`MeshServiceOrchestrator` (commonMain) starts and stops the mesh service graph. Android's foreground `MeshService` hosts it; the Desktop app starts it from `Main.kt` while its window is composed.
+`MeshServiceOrchestrator` (common `src`) starts and stops the mesh service graph. Android's foreground `MeshService` hosts it; the Desktop app starts it from `Main.kt` while its window is composed.
 
 ### 2. `ServiceRepositoryImpl`
 The shared implementation of `:core:repository`'s `ServiceRepository`, exposing reactive `Flow`s for connection status, errors and arriving packets. `AndroidServiceRepository` is its Android `@ContributesBinding`.
@@ -21,7 +21,7 @@ The multiplatform connection orchestrator: builds the selected radio's SDK clien
 The in-process `RadioController` composition root (Desktop, iOS, and single-process Android). It assembles four focused sub-controllers — `AdminControllerImpl`, `MessagingControllerImpl`, `NodeControllerImpl`, `QueryControllerImpl` — via Kotlin interface delegation, and owns the cross-cutting concerns (connection state, packet-id, location, device-address switching). Commands run on the active session's SDK client: admin commands on its `AdminApi`, queries on `TelemetryApi`, `RoutingApi` and the request helpers, each returning a `NodeRequest` that reports a routing NAK, and data packets through `PacketHandler`'s paced send. Config writes use the `editSettings { }` transaction.
 
 ### 5. Platform pieces
-`androidMain` holds the notifications (`MeshNotificationManagerImpl`, `NotificationChannels`, and `NotificationChannelSpec`, which defines every channel with its group and importance; once a channel exists the app cannot raise its importance or change its sound, and the user can change both, so an importance there never drops below what an earlier release created), WorkManager workers (`SendMessageWorker`, `MeshLogCleanupWorker`), the `WorkManagerMessageQueue` and `AndroidMeshWorkerManager` that schedule them, `BootCompleteReceiver`, conversation shortcuts, the plain-JVM logic the receivers, `ConversationActionService` and the workers delegate to (`BootCompleteHandler`, `LiveUpdateStopHandler`, `ConversationActionHandler`, `SendQueuedMessage`, `MeshLogCleanup.runAsWork`), and the encrypted stores for security-key backups and the lockdown passphrase. `jvmMain` holds the Desktop equivalents of the file, location and key stores.
+`src@android` holds the notifications (`MeshNotificationManagerImpl`, `NotificationChannels`, and `NotificationChannelSpec`, which defines every channel with its group and importance; once a channel exists the app cannot raise its importance or change its sound, and the user can change both, so an importance there never drops below what an earlier release created), WorkManager workers (`SendMessageWorker`, `MeshLogCleanupWorker`), the `WorkManagerMessageQueue` and `AndroidMeshWorkerManager` that schedule them, `BootCompleteReceiver`, conversation shortcuts, `BootCompleteHandler`, and the encrypted stores for security-key backups and the lockdown passphrase. The rest of the logic the receivers, `ConversationActionService` and the workers delegate to (`LiveUpdateStopHandler`, `ConversationActionHandler`, `SendQueuedMessage`, `MeshLogCleanup.runAsWork`) is in the common `src`. `src@jvm` holds the Desktop equivalents of the file, location and key stores.
 
 
 ## Dependency Graph

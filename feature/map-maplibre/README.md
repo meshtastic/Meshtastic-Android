@@ -8,9 +8,11 @@ features through Google Maps instead and never depends on this module.
 Its own module rather than source sets inside `:feature:map`, because that module compiles into **both** Android
 flavors — MapLibre living there would pull maplibre-native's `.so` payload into the Play Store build for nothing.
 
-Everything that renders is `commonMain`, and Android and Desktop share those files verbatim. The platform source
-sets hold only two small `expect`/`actual` pairs: `MapLibreRuntime` (whether the native renderer is available) and
-`OfflineTerrainStorage` (where downloaded terrain is kept).
+Everything that renders is in the common `src`, and Android and Desktop share those files verbatim, except the
+offline-maps UI: `OfflineMapsSection` renders in `src@nonWeb` and is empty on the web. The other platform trees hold
+only small `expect`/`actual` pairs: `MapLibreRuntime` (whether the native renderer is available),
+`OfflineTerrainStorage` (where downloaded terrain is kept), `offlineTerrainAvailable` (false on the web, which has no
+file system) and `installRadarSmoothing`.
 
 ## What it renders
 
@@ -61,6 +63,6 @@ custom tile-source store and editor.
 
 ## Testing
 
-`:feature:map-maplibre:allTests` — pure logic only, no renderer: basemap registry invariants, cluster membership,
+`./kotlin test -m map-maplibre -p jvm -p android` runs `test@nonWeb`, pure logic only, no renderer: basemap registry invariants, cluster membership,
 node/waypoint feature building, chip ranking, contour features, offline tile estimates, and the offline terrain
-manifest and store round-trips. Compose UI tests run in `jvmTest` only.
+manifest and store round-trips. Compose UI tests run in `test@jvm` only.

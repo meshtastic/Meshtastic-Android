@@ -2,7 +2,7 @@
 title: Contributing
 parent: Developer Guide
 nav_order: 8
-last_updated: 2026-11-12
+last_updated: 2026-12-15
 description: Branch naming, commit style, PR workflow, and the verification gates a change must pass before merge.
 aliases:
   - contributing
@@ -101,7 +101,7 @@ CI fails on Kotlin compiler warnings; fix every warning your change adds.
 
 For docs-specific changes, also run the scripts the `docs-quality.yml` workflow runs on every docs pull request:
 ```shell
-bash scripts/spike-sync-docs-resources.sh   # the in-app docs bundle, before a build
+bash scripts/spike-sync-docs-resources.sh   # the in-app docs bundle: rerun after adding or removing a page (pull-request.yml runs --check)
 node scripts/validate-doc-links.js docs/en
 node scripts/check-doc-coverage.js .
 node scripts/check-doc-aliases.js .

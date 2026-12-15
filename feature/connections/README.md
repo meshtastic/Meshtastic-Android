@@ -4,7 +4,7 @@
 
 The `:feature:connections` module provides the **device discovery and connection management screen**. It scans for and connects to Meshtastic nodes over BLE, USB serial, TCP/NSD (network service discovery) and firmware's WebSocket phone API. The `ScannerViewModel` is platform-neutral; `AndroidScannerViewModel` adds Bluetooth bonding and the USB permission dialog, `JvmScannerViewModel` registers the base behavior on Desktop, and `WasmJsScannerViewModel` offers on web only the panes the browser can back, with the Network pane over WebSocket and no network scan (`networkScanSupported = false`; a browser has no mDNS).
 
-**Targets:** Android · JVM (Desktop) · iOS (via `meshtastic.kmp.feature`) · wasmJs (via `meshtastic.kmp.web`, only with `-Pmeshtastic.web=true`)
+**Targets:** Android · JVM (Desktop) · iOS · wasmJs (`platforms` in `module.yaml`, which applies `kmp-feature.module-template.yaml`)
 
 ## Key Responsibilities
 
@@ -24,8 +24,8 @@ The `:feature:connections` module provides the **device discovery and connection
 ## Source Structure
 
 ```text
-src/
-├── commonMain/kotlin/org/meshtastic/feature/connections/
+feature/connections/
+├── src/org/meshtastic/feature/connections/
 │   ├── ScannerViewModel.kt          ← platform-neutral ViewModel
 │   ├── Constants.kt
 │   ├── model/
@@ -50,13 +50,13 @@ src/
 │   │       ├── DisconnectButton.kt
 │   │       ├── EventFirmwareCard.kt
 │   │       └── TransportSelector.kt
-├── androidMain/kotlin/
+├── src@android/
 │   ├── AndroidScannerViewModel.kt   ← overrides bond/permission requests
 │   ├── model/AndroidUsbDeviceData.kt
 │   └── domain/usecase/AndroidGetDiscoveredDevicesUseCase.kt
-├── nonWebMain/kotlin/               ← data-source adapters and the bare-host scheme for every target but wasmJs
-├── wasmJsMain/kotlin/               ← WasmJsScannerViewModel, Web Bluetooth and Web Serial discovery
-└── jvmMain/kotlin/
+├── src@nonWeb/                      ← data-source adapters and the bare-host scheme for every target but wasmJs
+├── src@wasmJs/                      ← WasmJsScannerViewModel, Web Bluetooth and Web Serial discovery
+└── src@jvm/
     ├── JvmScannerViewModel.kt
     ├── model/JvmUsbDeviceData.kt
     └── domain/usecase/

@@ -141,7 +141,7 @@ Whatever stops the run, the radio is sent back to its firmware when it can be: a
 
 ## Testing
 
-`./gradlew :feature:firmware:allTests` runs `commonTest` on JVM and as Android host tests, plus the JVM-only file-handler, ZIP-extraction and USB-pass tests in `jvmTest`.
+`./kotlin test -m firmware -p jvm -p android` runs `test` and `test@nonWeb` on the JVM and as Android host tests, plus the JVM-only file-handler, ZIP-extraction and USB-pass tests in `test@jvm`.
 
 ## Dependency Graph
 

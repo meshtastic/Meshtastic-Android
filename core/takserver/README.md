@@ -20,8 +20,8 @@ The `:core:takserver` module implements the **Meshtastic ↔ TAK (Team Awareness
 ## Source Structure
 
 ```text
-src/
-├── commonMain/kotlin/org/meshtastic/core/takserver/
+core/takserver/
+├── src/org/meshtastic/core/takserver/
 │   ├── TAKServer.kt                 ← interface + expect createTAKServer()
 │   ├── TAKServerManager.kt          ← interface + TAKServerManagerImpl (offline queue)
 │   ├── TakCertificateProvider.kt    ← per-install certificates: data-package credentials, regenerate()
@@ -50,12 +50,11 @@ src/
 │   ├── ZipArchiver.kt               ← expect
 │   ├── TakFixtureLoader.kt          ← expect (test fixtures)
 │   └── TakMeshTestRunner.kt
-├── jvmAndroidMain/
-│   ├── kotlin/                      ← actual TAKServerJvm, TAKClientConnection, TakCertificateGenerator/Manager, ZipArchiver, fixture loader
-│   └── resources/                   ← tak_test_fixtures/*.xml
-├── androidMain/kotlin/              ← actual AtakFileWriter (Android)
-├── jvmMain/kotlin/                  ← actual AtakFileWriter (Desktop)
-└── iosMain/kotlin/                  ← actual TAKServerIos (unsupported stub), AtakFileWriter, ZipArchiver, fixture loader
+├── src@jvmAndroid/                  ← actual TAKServerJvm, TAKClientConnection, TakCertificateGenerator/Manager, ZipArchiver, fixture loader
+├── resources@jvmAndroid/            ← tak_test_fixtures/*.xml
+├── src@android/                     ← actual AtakFileWriter (Android), AtakImportWriter, MediaStoreDownloads
+├── src@jvm/                         ← actual AtakFileWriter (Desktop)
+└── src@ios/                         ← actual TAKServerIos (unsupported stub), AtakFileWriter, ZipArchiver, fixture loader
 ```
 
 ## Notable APIs
@@ -175,7 +174,7 @@ Nothing on this path crosses the mesh, so none of it is subject to the LoRa MTU 
 
 ## TAKPacket-SDK consumer & version-bump playbook
 
-This module consumes the external [TAKPacket-SDK](https://github.com/meshtastic/TAKPacket-SDK) (`org.meshtastic:takpacket-sdk`, KMP since 0.7.0; pinned as `takpacket-sdk` in `gradle/libs.versions.toml`) for the V2 wire format. The SDK does CoT-XML ↔ `TAKPacketV2` ↔ zstd-compressed bytes; it owns the dictionaries and the schema. The `TAKPacketV2` proto types themselves come from the `org.meshtastic:protobufs` Maven artifact (pinned as `meshtastic-protobufs`, api()-exported by `:core:model`).
+This module consumes the external [TAKPacket-SDK](https://github.com/meshtastic/TAKPacket-SDK) (`org.meshtastic:takpacket-sdk`, KMP since 0.7.0; pinned as `takpacket-sdk` in `gradle/libs.versions.toml`) for the V2 wire format. The SDK does CoT-XML ↔ `TAKPacketV2` ↔ zstd-compressed bytes; it owns the dictionaries and the schema. The `TAKPacketV2` proto types themselves come from the `org.meshtastic:protobufs` Maven artifact (pinned as `meshtastic-protobufs`, exported by `:core:model`).
 
 **Two V2 wire paths — keep both in mind when the SDK changes:**
 
@@ -184,9 +183,9 @@ This module consumes the external [TAKPacket-SDK](https://github.com/meshtastic/
 
 **When bumping to a new (wire-breaking) SDK version:**
 1. `gradle/libs.versions.toml` → bump `takpacket-sdk` (and, if the schema moved, `meshtastic-protobufs` to the matching protobufs release).
-2. **Leave `:core:model`'s exclude block intact** (`core/model/build.gradle.kts`): the SDK still declares a transitive, older `org.meshtastic:protobufs` pin, so `:core:model` api()-exports the SDK with `exclude(group = "org.meshtastic", module = "protobufs" / "protobufs-jvm" / "protobufs-android")` — that keeps the app's single protobufs version authoritative and prevents duplicate-class / proto-ABI breakage. (The `.toString()` string-notation there is load-bearing: catalog dependencies are immutable, so `exclude {}` only works on the string copy.)
+2. **Check the SDK's transitive protobufs pin**: the SDK declares its own `org.meshtastic:protobufs` dependency, and `:core:model` exports the SDK with no exclude (the Toolchain has none, KTC-923), so that pin takes part in version resolution with `meshtastic-protobufs`. Bump `meshtastic-protobufs` with the SDK so both name the same protobufs release.
 3. Update **Path B** (`TAKPacketV2Conversion.kt`) and the **bridge** (`TakV2Compressor.kt`) for any renamed/removed/added wire fields.
-4. Test: `./gradlew :core:takserver:allTests :core:takserver:compileKotlinJvm` (full KMP validation; `:core:takserver:jvmTest` works as a faster focused check) — against a locally published SDK add `-PuseMavenLocal` (gated in `settings.gradle.kts`); against a published version add `--refresh-dependencies` instead.
+4. Test: `./kotlin test -m takserver -p jvm -p android` and `./kotlin build -m takserver -p iosSimulatorArm64` (`./kotlin test -m takserver -p jvm` is the faster focused check).
 
 **Wire facts (don't re-introduce phantom changes):** PLI is **implicit** — no payload variant + an `a-f-*` cot type is a PLI. `DrawnShape` vertices are two packed `repeated sint32` delta columns. **`course` stays `deg×100`, `uid` stays a string, `stale_seconds` stays tag 16** — deliberate; do not "fix" them in `TAKPacketV2Conversion.kt`.
 

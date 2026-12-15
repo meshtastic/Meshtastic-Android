@@ -2,7 +2,7 @@
 title: Testing
 parent: Developer Guide
 nav_order: 7
-last_updated: 2026-11-26
+last_updated: 2026-12-15
 description: Testing strategy for the Meshtastic KMP project — test categories, commands, what is not on the Toolchain yet, and CI integration.
 aliases:
   - tests
@@ -63,13 +63,13 @@ Located in `test` or `test@jvm`.
 
 ### Screenshot tests, store screenshots and baseline profiles
 
-`./kotlin test -m screenshot-tests` renders each shared preview on the Compose Desktop test host and compares it with a golden under `screenshot-tests/goldens/`. The renders use bundled Roboto and Roboto Mono (`screenshot-tests/testResources/fonts`), a pinned clock and UTC, so the goldens are the same on every host (CJK and emoji text falls back to the system's `fonts-noto-cjk` and `fonts-noto-color-emoji`, which a recording host needs); they are compared on Linux only (CI runs the `screenshot-check` job on Linux), and other hosts skip the compare unless `SCREENSHOTS_ANY_OS=1`. Re-record on Linux with `SCREENSHOTS_RECORD=1 SCREENSHOTS_EXPORT_DOCS=1 ./kotlin test -m screenshot-tests`, which also refreshes the doc-image copies in `docs/assets/screenshots/`.
+`./kotlin test -m screenshot-tests` renders each shared preview on the Compose Desktop test host and compares it with a golden under `screenshot-tests/goldens/`. The renders use bundled Roboto and Roboto Mono (`screenshot-tests/testResources/fonts`), a pinned clock and UTC, so the goldens are the same on every host (CJK and emoji text falls back to the system's `fonts-noto-cjk` and `fonts-noto-color-emoji`, which a recording host needs); they are compared on Linux only (CI compares them in the `test` job's `./kotlin test -p jvm`, on Linux), and other hosts skip the compare unless `SCREENSHOTS_ANY_OS=1`. Re-record on Linux with `SCREENSHOTS_RECORD=1 ./kotlin test -m screenshot-tests`, then refresh the doc-image copies in `docs/assets/screenshots/` in a second run, `SCREENSHOTS_EXPORT_DOCS=1 ./kotlin test -m screenshot-tests --include-classes='*ExportDocsScreenshotsTest'`.
 
 The instrumented store-screenshot capture and Macrobenchmark baseline-profile generation depend on AGP plugins the Toolchain CLI does not run, so neither is wired today. `androidApp/src/main/generated/baselineProfiles/` holds the committed profile and stays as it is until a Toolchain route exists. `docs/assets/screenshots/README.md` describes the layout.
 
 ### SDK session tests
 
-`core:data`'s JVM tests drive the [meshtastic-sdk](https://github.com/meshtastic/meshtastic-sdk) session the app runs on every link. They replay the two-stage PhoneAPI handshake and use a loopback TCP peer to check the session stream, the Room snapshot, the NodeDB refresh and stale-session rejection. `SdkTcpRoomTest` can run its snapshot test against a real radio: set `MESHTASTIC_SDK_TCP_HOST` (and `MESHTASTIC_SDK_TCP_PORT`, 4403 by default) and add `--rerun --no-build-cache` so Gradle does not replay a cached result.
+`core:data`'s JVM tests drive the [meshtastic-sdk](https://github.com/meshtastic/meshtastic-sdk) session the app runs on every link. They replay the two-stage PhoneAPI handshake and use a loopback TCP peer to check the session stream, the Room snapshot, the NodeDB refresh and stale-session rejection. `SdkTcpRoomTest` can run its snapshot test against a real radio: set `MESHTASTIC_SDK_TCP_HOST` (and `MESHTASTIC_SDK_TCP_PORT`, 4403 by default) and run `./kotlin test -m data -p jvm --include-classes='*SdkTcpRoomTest'`.
 
 To build against unreleased SDK code, dispatch the SDK's [`snapshot.yml`](https://github.com/meshtastic/meshtastic-sdk/blob/main/.github/workflows/snapshot.yml) on its branch and set `meshtastic-sdk` in `gradle/libs.versions.toml` to the `-SNAPSHOT` version it publishes; Central's snapshot repository must be declared under `repositories:` in `project.yaml`.
 
@@ -132,4 +132,4 @@ Each of these calls `reusable-check.yml`, whose `test` and `android` jobs run `.
 
 The web target's jobs are in `reusable-check.yml` too: `web-check` builds and smoke-tests the web app and runs most wasmJs tests, and `web-tests` runs the core modules' wasmJs tests. A pull request runs both when its changes match the `web` path filter, `main` runs both, and the merge queue runs `web-tests` only.
 
-Single-runner jobs in `reusable-check.yml` run on the pinned Ubuntu LTS x64 label with the Toolchain's caches. One job uses a matrix: `build-desktop` runs across macOS, Windows and Linux x64 and arm64, on the labels its own matrix lists. Flatpak verification is its own workflow, not a job here. The pinned Ubuntu LTS arm label and the container-backed `ubuntu-slim` runners carry the lightweight jobs. `.skills/testing-ci/SKILL.md` has the four-tier rule.
+Single-runner jobs in `reusable-check.yml` run on the pinned Ubuntu LTS x64 label with the Toolchain's caches. One job uses a matrix: `build-desktop` runs across macOS, Windows and Linux x64 and arm64, on the labels its own matrix lists. Flatpak verification is its own workflow, `verify-flatpak.yml`, which is not ported to the Toolchain and fails by design. The pinned Ubuntu LTS arm label and the container-backed `ubuntu-slim` runners carry the lightweight jobs. `.skills/testing-ci/SKILL.md` has the four-tier rule.

@@ -4,7 +4,7 @@
 
 The `:core:ble` module contains the foundation for Bluetooth Low Energy (BLE) communication in the Meshtastic Android app. It uses the **Kable** multiplatform BLE library to provide one Coroutine-based implementation for Android, Desktop and the web (wasmJs, over Web Bluetooth). The iOS target compiles against no-op stubs; `createPeripheral` throws there.
 
-This module abstracts platform-specific BLE operations behind common Kotlin interfaces (`BleDevice`, `BleScanner`, `BleConnection`, `BleConnectionFactory`, `BluetoothRepository`), so business logic in `commonMain` stays platform-agnostic and testable.
+This module abstracts platform-specific BLE operations behind common Kotlin interfaces (`BleDevice`, `BleScanner`, `BleConnection`, `BleConnectionFactory`, `BluetoothRepository`), so business logic in common code stays platform-agnostic and testable.
 
 ## Key Components
 
@@ -51,10 +51,10 @@ The module follows a clean multiplatform architecture approach:
 
 ## Testing
 
-Platform-neutral tests live in `commonTest` and run on the JVM and Android host targets; bonding and scan-limiter tests live in `androidHostTest`.
+Platform-neutral tests live in `test` (and `test@nonWeb`) and run on the JVM and Android host targets; bonding and scan-limiter tests live in `test@android`.
 
 ```shell
-./gradlew :core:ble:allTests
+./kotlin test -m ble -p jvm -p android
 ```
 
 ## Dependency Graph

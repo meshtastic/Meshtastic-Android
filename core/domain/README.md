@@ -4,7 +4,7 @@
 
 The `:core:domain` module is the **business-logic layer** of the KMP architecture. It contains exclusively use-case classes, with no UI and no platform code. Each use case is a thin orchestrator that coordinates one or more repository/model dependencies to fulfill a single application action.
 
-**Targets:** Android · JVM · iOS (via `meshtastic.kmp.library` convention plugin)
+**Targets:** Android · JVM · iOS · wasmJs (`platforms` in `module.yaml`, which applies `kmp-library.module-template.yaml`)
 
 ## Key Responsibilities
 
@@ -18,7 +18,7 @@ The `:core:domain` module is the **business-logic layer** of the KMP architectur
 ## Source Structure
 
 ```text
-src/commonMain/kotlin/org/meshtastic/core/domain/
+src/org/meshtastic/core/domain/
 └── usecase/
     ├── session/
     │   ├── EnsureRemoteAdminSessionUseCase.kt
@@ -84,7 +84,7 @@ core:domain
   └── core:common
 ```
 
-The generated Mermaid graph below renders project-module edges only, so external Maven artifacts such as `org.meshtastic:protobufs` are not shown. Solid edges are `api` dependencies and dashed edges are `implementation` ones, test source sets included (`:core:testing` comes from `commonTest`).
+The generated Mermaid graph below renders project-module edges only, so external Maven artifacts such as `org.meshtastic:protobufs` are not shown. Solid edges are `api` dependencies and dashed edges are `implementation` ones, test dependencies included (`:core:testing` comes from `test-dependencies`).
 
 ## DI
 

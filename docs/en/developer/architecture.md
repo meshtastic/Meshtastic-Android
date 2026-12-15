@@ -2,7 +2,7 @@
 title: Architecture
 parent: Developer Guide
 nav_order: 1
-last_updated: 2026-11-23
+last_updated: 2026-12-15
 description: How the Android, Desktop and web apps split into the Android apps/desktopApp/webApp, feature modules, and core modules, and how radio control and navigation are layered across them.
 aliases:
   - layers

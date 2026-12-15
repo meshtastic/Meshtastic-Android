@@ -4,7 +4,7 @@
 
 The `:feature:discovery` module implements **Local Mesh Discovery**: the app cycles the connected node through a queue of LoRa modem presets, dwells on each for a configured duration while collecting packets, then persists and ranks the results so the user can see which preset (or beacon-advertised custom channel) has the most active mesh nearby. `DiscoveryScanEngine`, `DiscoveryHomeRestorer`, `DiscoveryTerminalCoordinator` and `DiscoveryInterruptedSessionRecovery` write sessions through `DiscoveryDao` directly; the ViewModels read and edit them through `DiscoveryRepository` (`core:repository`), so they can be revisited, mapped, summarized (AI or algorithmic), and exported.
 
-**Targets:** Android · JVM (Desktop) · iOS (via `meshtastic.kmp.feature` convention plugin)
+**Targets:** Android · JVM (Desktop) · iOS · wasmJs (`platforms` in `module.yaml`, which applies `kmp-feature.module-template.yaml`)
 
 ## Scan Workflow
 
@@ -41,7 +41,7 @@ Multiplatform export path in `export/`:
 - `DiscoveryExporter` — interface: `export(DiscoveryExportData): ExportResult` (success = bytes + MIME type + filename).
 - `DiscoveryReportFormatter` — shared formatting of session/preset report lines and filenames.
 - `rememberExportSaver()` / `ExportSaverLauncher` save an `ExportResult.Success` to a user-picked file through `core:ui`'s `rememberFileExporter`.
-- `PdfDiscoveryExporter` (androidMain) renders a PDF report; `TextDiscoveryExporter` (jvmMain) renders plain text.
+- `PdfDiscoveryExporter` (`src@android`) renders a PDF report; `TextDiscoveryExporter` (common `src`) renders plain text.
 
 ## Mesh Beacon Invitations
 
@@ -52,13 +52,13 @@ UI for port-37 Mesh Beacon join invitations (`ui/component/`):
 
 ## Key Dependencies
 
-From `feature/discovery/build.gradle.kts` (`commonMain`):
+From `feature/discovery/module.yaml` (`dependencies`):
 
 - `core:common`, `core:database`, `core:di`, `core:model`, `core:navigation`, `core:repository`, `core:resources`, `core:ui`
 - `org.meshtastic:protobufs` (Maven artifact)
 
-`commonTest` adds `core:data`.
+`test-dependencies` adds `core:data`.
 
 ## Testing
 
-`./gradlew :feature:discovery:allTests` runs the `commonTest` suite on JVM and as Android host tests. `DiscoveryTestRadioController` and `FakeDiscoveryDao` stand in for the node and the database.
+`./kotlin test -m discovery -p jvm -p android` runs the `test` suite on the JVM and as Android host tests, plus the Compose UI test in `test@jvm`. `DiscoveryTestRadioController` and `FakeDiscoveryDao` stand in for the node and the database.

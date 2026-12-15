@@ -4,49 +4,52 @@ This directory is the **single source of truth** for screenshot assets reference
 documentation pages. It is consumed by both:
 
 - the **Jekyll docs site** (markdown references `../../assets/screenshots/{name}.png`), and
-- the **in-app docs browser** — `:feature:docs:syncDocsToComposeResources` bundles this
-  directory into compose resources at `files/docs/assets/screenshots/`.
+- the **in-app docs browser**: `scripts/spike-sync-docs-resources.sh` links each file into
+  `feature/docs/composeResources/files/docs/assets/screenshots/`, and the links are committed.
 
 `DocImageWiringTest` (in `:feature:docs`) fails the build if a doc page references an image
 that is not present here.
 
-## Two source modules
+## Where they come from
 
-Doc screenshots come from Compose Preview Screenshot Testing references in **two** modules:
+Doc screenshots are copies of goldens recorded by the `screenshot-tests` module, which renders
+shared previews on the Compose Desktop test host and compares them with `screenshot-tests/goldens/`
+(on Linux, in CI's `test` job on the jvm platform):
 
-- **`:screenshot-tests`** — visual-regression gate (CI runs `:screenshot-tests:validateDebugScreenshotTest`).
-  Holds atomic, dual-purpose components (signal/battery/hops info, list items, preference widgets,
-  alerts) that are both regression-checked **and** used as doc images. Don't reframe these for docs.
-- **`:docs-screenshots`** — generate-only, **not** gated in CI. Holds doc-framed compositions whose
-  framing is tuned for the docs site (for example, the firmware status crops and the connections
-  BLE-scan crop). Reframing one here never churns the regression gate.
+- Atomic components (signal/battery/hops info, list items, preference widgets, alerts) are
+  regression-checked **and** used as doc images. Don't reframe these for docs.
+- Doc-framed compositions, whose framing is tuned for the docs site (for example the connections
+  BLE-scan crop), live in `screenshot-tests/test/org/meshtastic/screenshots/docs/`, so reframing one never churns a component golden.
 
-`copyDocsScreenshots` (in `:screenshot-tests`) aggregates the reference images from **both** modules.
+`ExportDocsScreenshotsTest` copies the goldens named in
+`screenshot-tests/docs-screenshot-aliases.properties` here, and `scripts/check-docs-screenshots.sh`
+fails when a copy and its golden differ.
 
 ## Updating Screenshots
 
-After changing a UI component, regenerate references for whichever module owns the wrapper, then copy:
+After changing a UI component, re-record the goldens, then export the doc copies in a second run
+(one run does not order the export after the recording):
 
 ```shell
-SCREENSHOTS_RECORD=1 SCREENSHOTS_EXPORT_DOCS=1 ./kotlin test -m screenshot-tests   # on Linux
+SCREENSHOTS_RECORD=1 ./kotlin test -m screenshot-tests   # on Linux
+SCREENSHOTS_EXPORT_DOCS=1 ./kotlin test -m screenshot-tests --include-classes='*ExportDocsScreenshotsTest'
 ```
 
-The goldens render with bundled fonts and a pinned clock, and are compared on Linux only; CJK and emoji text falls back to the system's `fonts-noto-cjk` and `fonts-noto-color-emoji`, so a recording host needs both. The export copies **only** the light-mode reference images that have a semantic
+The goldens render with bundled fonts and a pinned clock, and are compared on Linux only; CJK and emoji text falls back to the system's `fonts-noto-cjk` and `fonts-noto-color-emoji`, so a recording host needs both. The export copies **only** the light-mode goldens that have a semantic
 alias in `screenshot-tests/docs-screenshot-aliases.properties`, renaming them on the way.
-Commit the refreshed PNGs together with the reference-image changes.
+Commit the refreshed PNGs together with the golden changes.
 
 ## Adding a Screenshot for a New Doc Page
 
 1. Add (or reuse) a `Preview*`/`*Preview` composable with representative mock data in the
-   feature module. Add a `Screenshot*` wrapper: in **`:docs-screenshots`** if it's a doc-framed
-   composition (full screen / doc-specific crop), or in **`:screenshot-tests`** if it's an atomic
-   component you also want regression-gated. If the component renders timestamps, give it a
-   `timeTextOverride`-style parameter so renders stay deterministic across machines.
-2. Make sure the test class is covered by a pattern in `screenshot-tests/docs-screenshots-manifest.txt`
-   (the patterns are `**/{Class}Kt/...`, so they match in either module).
-3. Map the semantic name in `screenshot-tests/docs-screenshot-aliases.properties`:
-   `{page-id}_{description}.png=Screenshot{Name}_Light_{hash}_0.png`
-4. Run the relevant update task(s) + `copyDocsScreenshots`, then reference the image from the doc page.
+   feature module. Add a test that calls `capture(...)` on it in `screenshot-tests`: under
+   `docs/` if it's a doc-framed composition (full screen / doc-specific crop), or beside the
+   feature's other screenshot tests if it's an atomic component. If the component renders
+   timestamps, give it a `timeTextOverride`-style parameter so renders stay deterministic.
+2. Map the semantic name in `screenshot-tests/docs-screenshot-aliases.properties`:
+   `{page-id}_{description}.png={TestClass}/{TestName}_Light.png`
+3. Run the record and export commands above, then reference the image from the doc page and rerun
+   `scripts/spike-sync-docs-resources.sh` so the in-app bundle links the new file.
 
 ## Naming Convention
 
@@ -58,8 +61,8 @@ Examples: `onboarding_welcome.png`, `connections_bluetooth_scan.png`, `discovery
 
 ## Guidelines
 
-- PNG format, light-mode only (dark variants live in the reference directory)
+- PNG format, light-mode only (dark variants live with the goldens)
 - Name screenshots to match the docs page they appear in
 - Keep filenames lowercase with underscores
-- Prefer CST-generated screenshots: they render real app composables, so they can't drift from
+- Prefer recorded screenshots: they render real app composables, so they can't drift from
   the app. A manual capture, where one is unavoidable, must be a genuine Meshtastic-Android screen.

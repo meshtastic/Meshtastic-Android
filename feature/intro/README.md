@@ -6,7 +6,7 @@
 
 The `:feature:intro` module provides the onboarding experience for new users. It handles the initial welcome flow and explains and requests the Bluetooth, Location and Notifications permissions. Every permission screen can be skipped.
 
-The screens and their logic are in `commonMain`. The Android app shows `AppIntroductionScreen` from `MainActivity`, and the web app from `WebIntroGate`, until the intro is completed. `IntroPlatform` (`rememberIntroPlatform`) supplies the platform differences: in a browser the browser owns the permissions and the critical-alerts step is skipped. Desktop does not host the flow.
+The screens and their logic are in the common `src`. The Android app shows `AppIntroductionScreen` from `MainActivity`, and the web app from `WebIntroGate`, until the intro is completed. `IntroPlatform` (`rememberIntroPlatform`) supplies the platform differences: in a browser the browser owns the permissions and the critical-alerts step is skipped. Desktop does not host the flow.
 
 ## Key Components
 
@@ -28,7 +28,7 @@ Dedicated screens for explaining and requesting specific permissions:
 
 ## Testing
 
-`./gradlew :feature:intro:allTests` covers the step order (`IntroViewModelTest`) and the permission action mapping (`IntroPermissionActionTest`).
+`./kotlin test -m intro -p jvm -p android` covers the step order (`IntroViewModelTest`) and the permission action mapping (`IntroPermissionActionTest`).
 
 
 ## Dependency Graph
