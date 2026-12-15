@@ -101,3 +101,11 @@ settings:
       distributions: [jetbrains]
     release: 25
     mainClass: org.meshtastic.desktop.MainKt
+
+test-settings:
+  jvm:
+    test:
+      # Tests that build the app graph open its stores: keep them out of the developer's own ~/.meshtastic.
+      # DesktopAppGraphTest empties the directory before it builds the graph.
+      extraEnvironment:
+        MESHTASTIC_DATA_DIR: ../build/test-data/desktopApp

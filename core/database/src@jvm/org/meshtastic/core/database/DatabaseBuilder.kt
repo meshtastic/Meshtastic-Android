@@ -48,7 +48,8 @@ private val resolvedDataDir: String by lazy {
 }
 
 internal fun prepareDataDir(override: String?, home: String): String {
-    if (!override.isNullOrBlank()) return override
+    // Okio-backed DataStores reject a relative path.
+    if (!override.isNullOrBlank()) return File(override).absolutePath
     return "$home/.meshtastic".also { createOwnerOnlyDirectories(File(it)) }
 }
 
