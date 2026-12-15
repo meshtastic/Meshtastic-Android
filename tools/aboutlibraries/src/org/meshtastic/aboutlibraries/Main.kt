@@ -28,9 +28,17 @@ private const val USAGE =
     "usage: aboutlibraries --tree <show-dependencies output> --cache <.m2.cache dir> --config <dir> " +
         "--out <aboutlibraries.json> [--check]"
 
-/** Where a POM missing from the Toolchain cache is fetched from, in order. */
+/**
+ * Where a POM missing from the Toolchain cache is fetched from, in order: CI's Maven Central mirror first when
+ * kotlin-toolchain-setup set one, since Central answers hosted runners with 429.
+ */
 private val MAVEN_REMOTES =
-    listOf("https://repo.maven.apache.org/maven2", "https://dl.google.com/dl/android/maven2", "https://jitpack.io")
+    listOfNotNull(
+        System.getenv("KOTLIN_DEFAULT_MAVEN_CENTRAL_URL")?.takeIf { it.isNotBlank() }?.trimEnd('/'),
+        "https://repo.maven.apache.org/maven2",
+        "https://dl.google.com/dl/android/maven2",
+        "https://jitpack.io",
+    )
 
 fun main(args: Array<String>) {
     val options = args.toList().chunkedOptions()
