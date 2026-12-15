@@ -250,9 +250,13 @@ jobs:
       - name: Collect APKs
         run: |
           mkdir -p apks
-          find build/tasks -path '*android-*' -name '*.apk' -exec cp {} apks/ \;
+          # Both apps name their APK the same; the copies keep the snapshot release's flavor names.
+          for pair in foss:fdroid google:google; do
+            apk="build/tasks/_android-${pair%%:*}_buildAndroidDebug/gradle-project-debug.apk"
+            [ -f "$apk" ] || { echo "::error::No APK at $apk"; exit 1; }
+            cp "$apk" "apks/androidApp-${pair##*:}-debug.apk"
+          done
           ls -l apks
-          if [ -z "$(ls apks)" ]; then echo "::error::No APK found under build/tasks"; exit 1; fi
 
       - name: Upload debug artifact
         if: ${{ inputs.upload_artifacts }}
