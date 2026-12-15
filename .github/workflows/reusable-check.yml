@@ -239,7 +239,7 @@ jobs:
             echo "### App Size Report"
             echo "| Artifact | Size |"
             echo "| --- | --- |"
-            find apks -name "*.apk" -exec du -h {} + | awk '{print "| " $2 " | " $1 " |"}'
+            if [ -d apks ]; then find apks -name "*.apk" -exec du -h {} + | awk '{print "| " $2 " | " $1 " |"}'; fi
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Tests (android)
