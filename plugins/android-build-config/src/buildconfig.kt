@@ -27,8 +27,11 @@ fun generateAndroidBuildConfig(
     @Output outputDir: Path,
 ) {
     val config = props(configProperties)
-    // secrets.properties is optional and git-ignored; the tracked defaults fill in what it leaves out.
-    val secrets = props(secretsDefaults).apply { putAll(props(Path.of(repoRoot, "secrets.properties"))) }
+    // secrets.properties is optional and git-ignored; the tracked defaults fill in what it leaves out. Only the google
+    // flavor reads it: Datadog code ships there alone, and the fdroid APK must never embed the real tokens.
+    val secrets = props(secretsDefaults).apply {
+        if (settings.flavor == "google") putAll(props(Path.of(repoRoot, "secrets.properties")))
+    }
     val versionCode = settings.versionCode
     val versionName = settings.versionName
     val debug = resolveBuild(System.getenv(), settings.flavor, versionCode, versionName, settings.applicationId)
