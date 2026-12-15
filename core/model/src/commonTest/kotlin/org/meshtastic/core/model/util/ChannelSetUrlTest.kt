@@ -31,6 +31,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class ChannelSetUrlTest {
 
@@ -84,6 +85,17 @@ class ChannelSetUrlTest {
         }
     }
 
+    // The Android android.net.Uri bridge (UriBridge.kt) only delegates here and cannot run on the android.jar stubs.
+    @Test
+    fun `a python generated url decodes to LongFast and re-encodes byte identical`() {
+        val url = "https://meshtastic.org/e/#CgMSAQESBggBQANIAQ"
+
+        val set = CommonUri.parse(url).toChannelSet()
+
+        assertEquals("LongFast", set.primaryChannel!!.name)
+        assertEquals(url, set.getChannelUrl(false).toString())
+    }
+
     @Test
     fun `a rejected channel link surfaces as the app's malformed url exception`() {
         val bad = listOf("https://example.com/e/#$PAYLOAD", "https://meshtastic.org/e/", "$HOST/e/#!!!!")
@@ -115,6 +127,7 @@ class ChannelSetUrlTest {
             val addUrl = original.getChannelUrl(shouldAdd = true)
             val replace = replaceUrl.toChannelSet()
             val add = addUrl.toChannelSet()
+            assertTrue(replaceUrl.toString().startsWith(CHANNEL_URL_PREFIX), "$channelCount-channel replace prefix")
             val replacePayload = replaceUrl.encodedChannelSet()
             val addPayload = addUrl.encodedChannelSet()
 

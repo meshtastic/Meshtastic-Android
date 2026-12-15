@@ -22,6 +22,7 @@ import org.meshtastic.proto.Config.LoRaConfig.ModemPreset
 import org.meshtastic.proto.Config.LoRaConfig.RegionCode
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 class ChannelFrequencyPlanTest {
 
@@ -45,6 +46,17 @@ class ChannelFrequencyPlanTest {
         assertEquals(104, plan.numChannels)
         assertEquals(20, plan.slot)
         assertEquals(906.875f, plan.frequencyMHz!!, 0.0001f)
+    }
+
+    // Regression: an unset region reporting a slot count, slot or frequency instead of none (firmware
+    // RadioInterface.cpp).
+    @Test
+    fun `an unset region has no channels slot or frequency`() {
+        val plan = Channel.default.frequencyPlan
+
+        assertEquals(0, plan.numChannels)
+        assertNull(plan.slot)
+        assertNull(plan.frequencyMHz)
     }
 
     // Regression: frequencyPlan dropping or replacing the channel name.
