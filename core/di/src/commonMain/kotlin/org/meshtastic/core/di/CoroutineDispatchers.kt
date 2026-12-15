@@ -17,6 +17,9 @@
 package org.meshtastic.core.di
 
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.MainCoroutineDispatcher
+import kotlinx.coroutines.SupervisorJob
 
 /** Wrapper around `Dispatchers` to allow for easier testing when using dispatchers in injected classes. */
 data class CoroutineDispatchers(
@@ -24,3 +27,11 @@ data class CoroutineDispatchers(
     val main: CoroutineDispatcher,
     val default: CoroutineDispatcher,
 )
+
+/**
+ * The scope a ViewModel passes to its `ViewModel(viewModelScope)` constructor so `viewModelScope` runs on [main]. The
+ * app's `Dispatchers.Main` resolves to `Main.immediate`, matching the default `viewModelScope`; a test dispatcher is
+ * used as is.
+ */
+fun CoroutineDispatchers.toViewModelScope(): CoroutineScope =
+    CoroutineScope(SupervisorJob() + ((main as? MainCoroutineDispatcher)?.immediate ?: main))

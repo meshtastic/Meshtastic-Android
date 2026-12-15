@@ -26,7 +26,6 @@ COVERED_ELSEWHERE = {
 # and remove it from this list.
 NO_TESTS_YET = {
     ':appShell',
-    ':core:di',
     ':core:nfc',
     ':core:resources',
 }

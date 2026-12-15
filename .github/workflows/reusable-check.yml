@@ -243,6 +243,7 @@ jobs:
               :core:common:allTests
               :core:data:allTests
               :core:datastore:allTests
+              :core:di:allTests
               :core:domain:allTests
               :core:konsist:allTests
               :core:model:allTests
@@ -258,6 +259,7 @@ jobs:
               :core:common:koverXmlReport
               :core:data:koverXmlReport
               :core:datastore:koverXmlReport
+              :core:di:koverXmlReport
               :core:domain:koverXmlReport
               :core:konsist:koverXmlReport
               :core:model:koverXmlReport

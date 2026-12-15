@@ -32,6 +32,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.meshtastic.core.di.CoroutineDispatchers
+import org.meshtastic.core.di.toViewModelScope
 import org.meshtastic.feature.docs.data.DefaultDocBundleLoader
 import org.meshtastic.feature.docs.data.DocBundleLoader
 import org.meshtastic.feature.docs.model.DocPageContent
@@ -54,7 +55,7 @@ class DocsPageViewModel(
     private val bundleLoader: DocBundleLoader,
     private val translationService: DocTranslationService,
     private val dispatchers: CoroutineDispatchers,
-) : ViewModel() {
+) : ViewModel(dispatchers.toViewModelScope()) {
 
     @AssistedFactory
     @ManualViewModelAssistedFactoryKey

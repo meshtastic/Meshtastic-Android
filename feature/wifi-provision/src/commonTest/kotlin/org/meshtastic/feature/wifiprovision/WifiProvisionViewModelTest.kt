@@ -19,7 +19,6 @@ package org.meshtastic.feature.wifiprovision
 import androidx.lifecycle.ViewModelStore
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
@@ -30,10 +29,8 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
 import org.meshtastic.core.ble.BleConnection
 import org.meshtastic.core.ble.BleConnectionFactory
 import org.meshtastic.core.ble.BleDevice
@@ -51,7 +48,6 @@ import org.meshtastic.feature.wifiprovision.NymeaBleConstants.RESPONSE_TIMEOUT
 import org.meshtastic.feature.wifiprovision.NymeaBleConstants.SCAN_TIMEOUT
 import org.meshtastic.feature.wifiprovision.WifiProvisionUiState.Phase
 import org.meshtastic.feature.wifiprovision.WifiProvisionUiState.ProvisionStatus
-import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -84,7 +80,6 @@ class WifiProvisionViewModelTest {
 
     @BeforeTest
     fun setUp() {
-        Dispatchers.setMain(testDispatcher)
         scanner = FakeBleScanner()
         connection = FakeBleConnection()
         viewModel = createViewModel(FakeBleConnectionFactory(connection))
@@ -96,11 +91,6 @@ class WifiProvisionViewModelTest {
         dispatchers = CoroutineDispatchers(io = testDispatcher, main = testDispatcher, default = testDispatcher),
         applicationScope = FakeApplicationCoroutineScope(testDispatcher),
     )
-
-    @AfterTest
-    fun tearDown() {
-        Dispatchers.resetMain()
-    }
 
     // -----------------------------------------------------------------------
     // Initial state
@@ -122,7 +112,7 @@ class WifiProvisionViewModelTest {
     // -----------------------------------------------------------------------
 
     @Test
-    fun `connectToDevice transitions to ConnectingBle immediately`() = runTest {
+    fun `connectToDevice transitions to ConnectingBle immediately`() = runTest(testDispatcher) {
         scanner.emitDevice(FakeBleDevice("AA:BB:CC:DD:EE:FF", name = "mpwrd-nm-1234"))
         viewModel.connectToDevice(deviceAddress)
 
@@ -131,7 +121,7 @@ class WifiProvisionViewModelTest {
     }
 
     @Test
-    fun `connectToDevice transitions to DeviceFound on success`() = runTest {
+    fun `connectToDevice transitions to DeviceFound on success`() = runTest(testDispatcher) {
         scanner.emitDevice(FakeBleDevice("AA:BB:CC:DD:EE:FF", name = "mpwrd-nm-1234"))
         viewModel.connectToDevice(deviceAddress)
         advanceUntilIdle()
@@ -143,7 +133,7 @@ class WifiProvisionViewModelTest {
     }
 
     @Test
-    fun `a dismissed device chooser returns to Idle with no error`() = runTest {
+    fun `a dismissed device chooser returns to Idle with no error`() = runTest(testDispatcher) {
         val picker =
             WifiProvisionViewModel(
                 bleScanner = DismissedChooser(),
@@ -163,7 +153,7 @@ class WifiProvisionViewModelTest {
     }
 
     @Test
-    fun `connectToDevice uses device address when name is null`() = runTest {
+    fun `connectToDevice uses device address when name is null`() = runTest(testDispatcher) {
         scanner.emitDevice(FakeBleDevice("AA:BB:CC:DD:EE:FF", name = null))
         viewModel.connectToDevice(deviceAddress)
         advanceUntilIdle()
@@ -174,7 +164,7 @@ class WifiProvisionViewModelTest {
     }
 
     @Test
-    fun `connectToDevice sets error and returns to Idle on BLE connect failure`() = runTest {
+    fun `connectToDevice sets error and returns to Idle on BLE connect failure`() = runTest(testDispatcher) {
         connection.failNextN = 1
         scanner.emitDevice(FakeBleDevice("AA:BB:CC:DD:EE:FF"))
         viewModel.connectToDevice(deviceAddress)
@@ -186,7 +176,7 @@ class WifiProvisionViewModelTest {
     }
 
     @Test
-    fun `connectToDevice sets error when connection throws exception`() = runTest {
+    fun `connectToDevice sets error when connection throws exception`() = runTest(testDispatcher) {
         connection.connectException = RuntimeException("BLE unavailable")
         scanner.emitDevice(FakeBleDevice("AA:BB:CC:DD:EE:FF"))
         viewModel.connectToDevice(deviceAddress)
@@ -203,7 +193,7 @@ class WifiProvisionViewModelTest {
     // -----------------------------------------------------------------------
 
     @Test
-    fun `scanNetworks transitions to LoadingNetworks then Connected with results`() = runTest {
+    fun `scanNetworks transitions to LoadingNetworks then Connected with results`() = runTest(testDispatcher) {
         // First connect
         scanner.emitDevice(FakeBleDevice("AA:BB:CC:DD:EE:FF"))
         viewModel.connectToDevice(deviceAddress)
@@ -226,7 +216,7 @@ class WifiProvisionViewModelTest {
     }
 
     @Test
-    fun `scanNetworks deduplicates networks by SSID`() = runTest {
+    fun `scanNetworks deduplicates networks by SSID`() = runTest(testDispatcher) {
         scanner.emitDevice(FakeBleDevice("AA:BB:CC:DD:EE:FF"))
         viewModel.connectToDevice(deviceAddress)
         advanceUntilIdle()
@@ -250,7 +240,7 @@ class WifiProvisionViewModelTest {
     }
 
     @Test
-    fun `scanNetworks without a connection connects nothing`() = runTest {
+    fun `scanNetworks without a connection connects nothing`() = runTest(testDispatcher) {
         scanner.emitDevice(FakeBleDevice("AA:BB:CC:DD:EE:FF"))
         viewModel.scanNetworks()
         advanceUntilIdle()
@@ -264,7 +254,7 @@ class WifiProvisionViewModelTest {
     // -----------------------------------------------------------------------
 
     @Test
-    fun `provisionWifi transitions to Provisioning then Connected with Success`() = runTest {
+    fun `provisionWifi transitions to Provisioning then Connected with Success`() = runTest(testDispatcher) {
         // Connect and scan first
         scanner.emitDevice(FakeBleDevice("AA:BB:CC:DD:EE:FF"))
         viewModel.connectToDevice(deviceAddress)
@@ -287,7 +277,7 @@ class WifiProvisionViewModelTest {
     }
 
     @Test
-    fun `provisionWifi sets Failed status on error response`() = runTest {
+    fun `provisionWifi sets Failed status on error response`() = runTest(testDispatcher) {
         scanner.emitDevice(FakeBleDevice("AA:BB:CC:DD:EE:FF"))
         viewModel.connectToDevice(deviceAddress)
         advanceUntilIdle()
@@ -309,21 +299,23 @@ class WifiProvisionViewModelTest {
     }
 
     @Test
-    fun `provisionWifi ignores blank SSID`() = runTest {
-        scanner.emitDevice(FakeBleDevice("AA:BB:CC:DD:EE:FF"))
-        viewModel.connectToDevice(deviceAddress)
-        advanceUntilIdle()
+    fun `provisionWifi with a blank SSID sends nothing and leaves the connected state untouched`() =
+        runTest(testDispatcher) {
+            connectAndLoadNetworks()
+            val written = connection.service.writes.size
 
-        val phaseBefore = viewModel.uiState.value.phase
-        viewModel.provisionWifi("  ", "pass")
-        advanceUntilIdle()
+            viewModel.provisionWifi("  ", "pass")
+            advanceUntilIdle()
 
-        // Phase should not change — blank SSID is a no-op
-        assertEquals(phaseBefore, viewModel.uiState.value.phase)
-    }
+            assertEquals(written, connection.service.writes.size)
+            val state = viewModel.uiState.value
+            assertEquals(Phase.Connected, state.phase)
+            assertEquals(ProvisionStatus.Idle, state.provisionStatus)
+            assertNull(state.error)
+        }
 
     @Test
-    fun `provisionWifi no-ops when service is null`() = runTest {
+    fun `provisionWifi no-ops when service is null`() = runTest(testDispatcher) {
         // Don't connect — service is null
         viewModel.provisionWifi("Net", "pass")
         advanceUntilIdle()
@@ -336,7 +328,7 @@ class WifiProvisionViewModelTest {
     // -----------------------------------------------------------------------
 
     @Test
-    fun `disconnect resets state to initial`() = runTest {
+    fun `disconnect resets state to initial`() = runTest(testDispatcher) {
         scanner.emitDevice(FakeBleDevice("AA:BB:CC:DD:EE:FF"))
         viewModel.connectToDevice(deviceAddress)
         advanceUntilIdle()
@@ -354,7 +346,7 @@ class WifiProvisionViewModelTest {
     }
 
     @Test
-    fun `disconnect calls BLE disconnect`() = runTest {
+    fun `disconnect calls BLE disconnect`() = runTest(testDispatcher) {
         scanner.emitDevice(FakeBleDevice("AA:BB:CC:DD:EE:FF"))
         viewModel.connectToDevice(deviceAddress)
         advanceUntilIdle()
@@ -374,37 +366,38 @@ class WifiProvisionViewModelTest {
     private val chosen = FakeBleDevice("00:00:00:00:00:0C", name = "chosen", rssi = -65)
 
     @Test
-    fun `listed devices connect nothing until one is tapped and the tapped one is connected`() = runTest {
-        scanner.emitDevice(firstSeen)
-        scanner.emitDevice(strongest)
-        scanner.emitDevice(chosen)
+    fun `listed devices connect nothing until one is tapped and the tapped one is connected`() =
+        runTest(testDispatcher) {
+            scanner.emitDevice(firstSeen)
+            scanner.emitDevice(strongest)
+            scanner.emitDevice(chosen)
 
-        viewModel.open(null)
-        runCurrent()
+            viewModel.open(null)
+            runCurrent()
 
-        assertEquals(Phase.Discovering, viewModel.uiState.value.phase)
-        assertEquals(
-            listOf(strongest.address, chosen.address, firstSeen.address),
-            viewModel.uiState.value.devices.map { it.address },
-        )
-        assertEquals(0, connection.connectAndAwaitCalls)
+            assertEquals(Phase.Discovering, viewModel.uiState.value.phase)
+            assertEquals(
+                listOf(strongest.address, chosen.address, firstSeen.address),
+                viewModel.uiState.value.devices.map { it.address },
+            )
+            assertEquals(0, connection.connectAndAwaitCalls)
 
-        advanceUntilIdle()
-        assertEquals(Phase.DeviceList, viewModel.uiState.value.phase)
-        assertEquals(0, connection.connectAndAwaitCalls)
+            advanceUntilIdle()
+            assertEquals(Phase.DeviceList, viewModel.uiState.value.phase)
+            assertEquals(0, connection.connectAndAwaitCalls)
 
-        viewModel.connectToDiscovered(chosen.address)
-        advanceUntilIdle()
+            viewModel.connectToDiscovered(chosen.address)
+            advanceUntilIdle()
 
-        assertEquals(Phase.DeviceFound, viewModel.uiState.value.phase)
-        assertEquals(chosen.address, connection.device?.address)
-        assertEquals(chosen.address, viewModel.uiState.value.deviceAddress)
-        assertEquals("chosen", viewModel.uiState.value.deviceName)
-        assertEquals(1, connection.connectAndAwaitCalls)
-    }
+            assertEquals(Phase.DeviceFound, viewModel.uiState.value.phase)
+            assertEquals(chosen.address, connection.device?.address)
+            assertEquals(chosen.address, viewModel.uiState.value.deviceAddress)
+            assertEquals("chosen", viewModel.uiState.value.deviceName)
+            assertEquals(1, connection.connectAndAwaitCalls)
+        }
 
     @Test
-    fun `a single advertiser is listed and not connected`() = runTest {
+    fun `a single advertiser is listed and not connected`() = runTest(testDispatcher) {
         scanner.emitDevice(strongest)
 
         viewModel.open(null)
@@ -416,7 +409,7 @@ class WifiProvisionViewModelTest {
     }
 
     @Test
-    fun `a scan that finds nothing offers a rescan that lists a device found later`() = runTest {
+    fun `a scan that finds nothing offers a rescan that lists a device found later`() = runTest(testDispatcher) {
         viewModel.open(null)
         advanceUntilIdle()
         assertEquals(Phase.DeviceList, viewModel.uiState.value.phase)
@@ -431,7 +424,7 @@ class WifiProvisionViewModelTest {
     }
 
     @Test
-    fun `connectToDevice without an address lists devices where the app scans itself`() = runTest {
+    fun `connectToDevice without an address lists devices where the app scans itself`() = runTest(testDispatcher) {
         scanner.emitDevice(firstSeen)
 
         viewModel.connectToDevice()
@@ -442,7 +435,7 @@ class WifiProvisionViewModelTest {
     }
 
     @Test
-    fun `a device chooser still connects the device it returns without an address`() = runTest {
+    fun `a device chooser still connects the device it returns without an address`() = runTest(testDispatcher) {
         val picker =
             WifiProvisionViewModel(
                 bleScanner = PickingChooser(chosen),
@@ -460,7 +453,7 @@ class WifiProvisionViewModelTest {
     }
 
     @Test
-    fun `a supplied address waits for confirmation and connects nothing`() = runTest {
+    fun `a supplied address waits for confirmation and connects nothing`() = runTest(testDispatcher) {
         scanner.emitDevice(firstSeen)
         scanner.emitDevice(chosen)
 
@@ -481,7 +474,7 @@ class WifiProvisionViewModelTest {
     }
 
     @Test
-    fun `cancelling the confirmation leaves the supplied address unconnected`() = runTest {
+    fun `cancelling the confirmation leaves the supplied address unconnected`() = runTest(testDispatcher) {
         scanner.emitDevice(chosen)
 
         viewModel.open(chosen.address)
@@ -496,24 +489,25 @@ class WifiProvisionViewModelTest {
     }
 
     @Test
-    fun `a connect to an address that never advertises ends in the not found state at the scan timeout`() = runTest {
-        scanner.emitDevice(firstSeen)
+    fun `a connect to an address that never advertises ends in the not found state at the scan timeout`() =
+        runTest(testDispatcher) {
+            scanner.emitDevice(firstSeen)
 
-        viewModel.connectToDevice(chosen.address)
-        advanceTimeBy(SCAN_TIMEOUT.inWholeMilliseconds - 1)
-        runCurrent()
-        assertEquals(Phase.ConnectingBle, viewModel.uiState.value.phase)
+            viewModel.connectToDevice(chosen.address)
+            advanceTimeBy(SCAN_TIMEOUT.inWholeMilliseconds - 1)
+            runCurrent()
+            assertEquals(Phase.ConnectingBle, viewModel.uiState.value.phase)
 
-        advanceTimeBy(2)
-        runCurrent()
+            advanceTimeBy(2)
+            runCurrent()
 
-        assertEquals(Phase.Idle, viewModel.uiState.value.phase)
-        assertEquals(WifiProvisionError.DeviceNotFound, viewModel.uiState.value.error)
-        assertEquals(0, connection.connectAndAwaitCalls)
-    }
+            assertEquals(Phase.Idle, viewModel.uiState.value.phase)
+            assertEquals(WifiProvisionError.DeviceNotFound, viewModel.uiState.value.error)
+            assertEquals(0, connection.connectAndAwaitCalls)
+        }
 
     @Test
-    fun `cancelling while a connect is still scanning surfaces no error`() = runTest {
+    fun `cancelling while a connect is still scanning surfaces no error`() = runTest(testDispatcher) {
         scanner.emitDevice(firstSeen)
 
         viewModel.connectToDevice(chosen.address)
@@ -527,7 +521,7 @@ class WifiProvisionViewModelTest {
 
     @Test
     fun `a device that never answers the network scan drops the connection and shows the not responding error`() =
-        runTest {
+        runTest(testDispatcher) {
             scanner.emitDevice(chosen)
             viewModel.connectToDevice(chosen.address)
             advanceUntilIdle()
@@ -542,7 +536,7 @@ class WifiProvisionViewModelTest {
 
     @Test
     fun `a device that never answers the credentials drops the connection and shows the not responding error`() =
-        runTest {
+        runTest(testDispatcher) {
             connectAndLoadNetworks()
 
             viewModel.provisionWifi("Net", "pass")
@@ -555,35 +549,37 @@ class WifiProvisionViewModelTest {
         }
 
     @Test
-    fun `disconnecting during a network scan leaves the reset state after every timer has run`() = runTest {
-        scanner.emitDevice(chosen)
-        viewModel.connectToDevice(chosen.address)
-        advanceUntilIdle()
+    fun `disconnecting during a network scan leaves the reset state after every timer has run`() =
+        runTest(testDispatcher) {
+            scanner.emitDevice(chosen)
+            viewModel.connectToDevice(chosen.address)
+            advanceUntilIdle()
 
-        viewModel.scanNetworks()
-        runCurrent()
-        assertEquals(Phase.LoadingNetworks, viewModel.uiState.value.phase)
-        viewModel.disconnect()
-        advanceUntilIdle()
+            viewModel.scanNetworks()
+            runCurrent()
+            assertEquals(Phase.LoadingNetworks, viewModel.uiState.value.phase)
+            viewModel.disconnect()
+            advanceUntilIdle()
 
-        assertEquals(WifiProvisionUiState(), viewModel.uiState.value)
-    }
-
-    @Test
-    fun `disconnecting during provisioning leaves the reset state after every timer has run`() = runTest {
-        connectAndLoadNetworks()
-
-        viewModel.provisionWifi("Net", "pass")
-        runCurrent()
-        assertEquals(Phase.Provisioning, viewModel.uiState.value.phase)
-        viewModel.disconnect()
-        advanceUntilIdle()
-
-        assertEquals(WifiProvisionUiState(), viewModel.uiState.value)
-    }
+            assertEquals(WifiProvisionUiState(), viewModel.uiState.value)
+        }
 
     @Test
-    fun `a retry starts no connection until the previous one has finished closing`() = runTest {
+    fun `disconnecting during provisioning leaves the reset state after every timer has run`() =
+        runTest(testDispatcher) {
+            connectAndLoadNetworks()
+
+            viewModel.provisionWifi("Net", "pass")
+            runCurrent()
+            assertEquals(Phase.Provisioning, viewModel.uiState.value.phase)
+            viewModel.disconnect()
+            advanceUntilIdle()
+
+            assertEquals(WifiProvisionUiState(), viewModel.uiState.value)
+        }
+
+    @Test
+    fun `a retry starts no connection until the previous one has finished closing`() = runTest(testDispatcher) {
         val retrying =
             createViewModel(FixedBleConnectionFactory(SlowCloseConnection(connection, closeDelay = 3.seconds)))
         scanner.emitDevice(chosen)
@@ -608,28 +604,31 @@ class WifiProvisionViewModelTest {
     }
 
     @Test
-    fun `a retry goes ahead once the previous connection has been closing for the release timeout`() = runTest {
-        val retrying = createViewModel(FixedBleConnectionFactory(SlowCloseConnection(connection, closeDelay = 1.hours)))
-        scanner.emitDevice(chosen)
-        retrying.connectToDevice(chosen.address)
-        advanceUntilIdle()
-        retrying.scanNetworks()
-        advanceTimeBy(RESPONSE_TIMEOUT.inWholeMilliseconds + 1)
-        runCurrent()
+    fun `a retry goes ahead once the previous connection has been closing for the release timeout`() =
+        runTest(testDispatcher) {
+            val retrying =
+                createViewModel(FixedBleConnectionFactory(SlowCloseConnection(connection, closeDelay = 1.hours)))
+            scanner.emitDevice(chosen)
+            retrying.connectToDevice(chosen.address)
+            advanceUntilIdle()
+            retrying.scanNetworks()
+            advanceTimeBy(RESPONSE_TIMEOUT.inWholeMilliseconds + 1)
+            runCurrent()
 
-        retrying.connectToDevice(chosen.address)
-        advanceTimeBy(RELEASE_TIMEOUT.inWholeMilliseconds - 1)
-        runCurrent()
-        assertEquals(1, connection.connectAndAwaitCalls)
-        advanceTimeBy(2)
-        runCurrent()
+            retrying.connectToDevice(chosen.address)
+            advanceTimeBy(RELEASE_TIMEOUT.inWholeMilliseconds - 1)
+            runCurrent()
+            assertEquals(1, connection.connectAndAwaitCalls)
+            advanceTimeBy(2)
+            runCurrent()
 
-        assertEquals(2, connection.connectAndAwaitCalls)
-    }
+            assertEquals(2, connection.connectAndAwaitCalls)
+        }
 
     @Test
-    fun `a retry waits for every connection still closing and not only the oldest`() = runTest {
-        // The first close outlasts the release timeout, so the second connection opens while it is still closing; the
+    fun `a retry waits for every connection still closing and not only the oldest`() = runTest(testDispatcher) {
+        // The first close outlasts the release timeout, so the second connection opens while it is still closing;
+        // the
         // third attempt then has two closes in flight and the newer one finishes last.
         val first = FakeBleConnection()
         val second = FakeBleConnection()
@@ -668,7 +667,7 @@ class WifiProvisionViewModelTest {
     }
 
     @Test
-    fun `a connection whose close fails neither crashes nor stops the retry`() = runTest {
+    fun `a connection whose close fails neither crashes nor stops the retry`() = runTest(testDispatcher) {
         val uncaught = mutableListOf<Throwable>()
         val applicationScope =
             object :
@@ -707,7 +706,7 @@ class WifiProvisionViewModelTest {
     }
 
     @Test
-    fun `a second Apply while the credentials are in flight sends nothing more`() = runTest {
+    fun `a second Apply while the credentials are in flight sends nothing more`() = runTest(testDispatcher) {
         connectAndLoadNetworks()
 
         viewModel.provisionWifi("Net", "pass")
@@ -722,7 +721,7 @@ class WifiProvisionViewModelTest {
     }
 
     @Test
-    fun `a tap on a listed device after a connection has started is ignored`() = runTest {
+    fun `a tap on a listed device after a connection has started is ignored`() = runTest(testDispatcher) {
         scanner.emitDevice(firstSeen)
         scanner.emitDevice(chosen)
         viewModel.open(null)
@@ -737,7 +736,7 @@ class WifiProvisionViewModelTest {
     }
 
     @Test
-    fun `a new connection after disconnecting mid operation works`() = runTest {
+    fun `a new connection after disconnecting mid operation works`() = runTest(testDispatcher) {
         scanner.emitDevice(chosen)
         viewModel.connectToDevice(chosen.address)
         advanceUntilIdle()
@@ -753,62 +752,65 @@ class WifiProvisionViewModelTest {
     }
 
     @Test
-    fun `a link address a platform cannot look up falls back to the list and connects nothing`() = runTest {
-        scanner.addressIsHardware = false
-        val opaque = createViewModel(FakeBleConnectionFactory(connection))
-        scanner.emitDevice(chosen)
+    fun `a link address a platform cannot look up falls back to the list and connects nothing`() =
+        runTest(testDispatcher) {
+            scanner.addressIsHardware = false
+            val opaque = createViewModel(FakeBleConnectionFactory(connection))
+            scanner.emitDevice(chosen)
 
-        opaque.open(chosen.address)
-        advanceUntilIdle()
+            opaque.open(chosen.address)
+            advanceUntilIdle()
 
-        val state = opaque.uiState.value
-        assertEquals(Phase.DeviceList, state.phase)
-        assertTrue(state.linkAddressIgnored)
-        assertFalse(state.addressIsHardware)
-        assertNull(state.pendingAddress)
-        assertEquals(listOf(chosen.address), state.devices.map { it.address })
-        assertEquals(0, connection.connectAndAwaitCalls)
-    }
-
-    @Test
-    fun `a link address a browser chooser cannot look up waits for the pick and connects nothing`() = runTest {
-        val picker =
-            WifiProvisionViewModel(
-                bleScanner = PickingChooser(chosen, addressIsHardware = false),
-                bleConnectionFactory = FakeBleConnectionFactory(connection),
-                dispatchers =
-                CoroutineDispatchers(io = testDispatcher, main = testDispatcher, default = testDispatcher),
-                applicationScope = FakeApplicationCoroutineScope(testDispatcher),
-            )
-
-        picker.open(chosen.address)
-        advanceUntilIdle()
-
-        assertEquals(Phase.Idle, picker.uiState.value.phase)
-        assertTrue(picker.uiState.value.linkAddressIgnored)
-        assertEquals(0, connection.connectAndAwaitCalls)
-    }
+            val state = opaque.uiState.value
+            assertEquals(Phase.DeviceList, state.phase)
+            assertTrue(state.linkAddressIgnored)
+            assertFalse(state.addressIsHardware)
+            assertNull(state.pendingAddress)
+            assertEquals(listOf(chosen.address), state.devices.map { it.address })
+            assertEquals(0, connection.connectAndAwaitCalls)
+        }
 
     @Test
-    fun `a link MAC reaches a device that reports a BlueZ path and the address shown is the MAC`() = runTest {
-        val linux = FakeBleDevice("/org/bluez/hci0/dev_00_00_00_00_00_0C", name = "linux")
-        scanner.emitDevice(firstSeen)
-        scanner.emitDevice(linux)
+    fun `a link address a browser chooser cannot look up waits for the pick and connects nothing`() =
+        runTest(testDispatcher) {
+            val picker =
+                WifiProvisionViewModel(
+                    bleScanner = PickingChooser(chosen, addressIsHardware = false),
+                    bleConnectionFactory = FakeBleConnectionFactory(connection),
+                    dispatchers =
+                    CoroutineDispatchers(io = testDispatcher, main = testDispatcher, default = testDispatcher),
+                    applicationScope = FakeApplicationCoroutineScope(testDispatcher),
+                )
 
-        viewModel.open("00:00:00:00:00:0C")
-        advanceUntilIdle()
-        assertEquals("linux", viewModel.uiState.value.pendingName)
+            picker.open(chosen.address)
+            advanceUntilIdle()
 
-        viewModel.confirmConnect()
-        advanceUntilIdle()
-
-        assertEquals(Phase.DeviceFound, viewModel.uiState.value.phase)
-        assertEquals(linux.address, connection.device?.address)
-        assertEquals("00:00:00:00:00:0C", viewModel.uiState.value.deviceAddress)
-    }
+            assertEquals(Phase.Idle, picker.uiState.value.phase)
+            assertTrue(picker.uiState.value.linkAddressIgnored)
+            assertEquals(0, connection.connectAndAwaitCalls)
+        }
 
     @Test
-    fun `starting discovery does not discard a pending confirmation`() = runTest {
+    fun `a link MAC reaches a device that reports a BlueZ path and the address shown is the MAC`() =
+        runTest(testDispatcher) {
+            val linux = FakeBleDevice("/org/bluez/hci0/dev_00_00_00_00_00_0C", name = "linux")
+            scanner.emitDevice(firstSeen)
+            scanner.emitDevice(linux)
+
+            viewModel.open("00:00:00:00:00:0C")
+            advanceUntilIdle()
+            assertEquals("linux", viewModel.uiState.value.pendingName)
+
+            viewModel.confirmConnect()
+            advanceUntilIdle()
+
+            assertEquals(Phase.DeviceFound, viewModel.uiState.value.phase)
+            assertEquals(linux.address, connection.device?.address)
+            assertEquals("00:00:00:00:00:0C", viewModel.uiState.value.deviceAddress)
+        }
+
+    @Test
+    fun `starting discovery does not discard a pending confirmation`() = runTest(testDispatcher) {
         scanner.emitDevice(chosen)
 
         viewModel.open(chosen.address)
@@ -824,7 +826,7 @@ class WifiProvisionViewModelTest {
     // -----------------------------------------------------------------------
 
     @Test
-    fun `reconnecting closes the previous BLE connection`() = runTest {
+    fun `reconnecting closes the previous BLE connection`() = runTest(testDispatcher) {
         val factory = RecordingBleConnectionFactory()
         val viewModel = createViewModel(factory)
         scanner.emitDevice(FakeBleDevice("AA:BB:CC:DD:EE:FF"))
@@ -841,7 +843,7 @@ class WifiProvisionViewModelTest {
     }
 
     @Test
-    fun `reconnecting cancels a connect that is still scanning`() = runTest {
+    fun `reconnecting cancels a connect that is still scanning`() = runTest(testDispatcher) {
         val factory = RecordingBleConnectionFactory()
         val viewModel = createViewModel(factory)
 
@@ -858,7 +860,7 @@ class WifiProvisionViewModelTest {
     }
 
     @Test
-    fun `clearing the ViewModel closes the current BLE connection`() = runTest {
+    fun `clearing the ViewModel closes the current BLE connection`() = runTest(testDispatcher) {
         val factory = RecordingBleConnectionFactory()
         val viewModel = createViewModel(factory)
         scanner.emitDevice(FakeBleDevice("AA:BB:CC:DD:EE:FF"))
