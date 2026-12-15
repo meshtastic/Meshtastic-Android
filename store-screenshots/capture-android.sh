@@ -63,6 +63,8 @@ esac
 APP_ID=com.geeksville.mesh.$FLAVOR.debug
 APK=${STORE_APK:-build/tasks/_${MODULE}_buildAndroidDebug/gradle-project-debug.apk}
 ANDROID=${ANDROID_CLI:-android}
+# The CLI installs adb into the SDK's platform-tools, which a hosted runner does not put on PATH.
+command -v adb >/dev/null || PATH="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Android/Sdk}}/platform-tools:$PATH"
 SHOTS="$OUT/$NAME"
 RESULTS="$OUT/test-results/$NAME"
 
