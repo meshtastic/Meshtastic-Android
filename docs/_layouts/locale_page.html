@@ -11,23 +11,15 @@ layout: default
 {% assign en_relative = remaining_parts | join: "/" | replace: ".md", "" %}
 {% assign en_path = "en/" | append: en_relative %}
 
-{% comment %} search_exclude marks a page that is mostly English (scripts/docs/english_share.py), so its text is tagged as English. {% endcomment %}
-{% if page.search_exclude %}
-<div class="locale-page-banner">
-  <p class="locale-notice">
-    🌐 <strong>{{ locale_info.name }}</strong>: mostly untranslated, shown in English.
-    <a href="https://crowdin.com/project/meshtastic-android">Help translate</a>
-    <a href="{{ en_path | relative_url }}">View in English</a>
-  </p>
-</div>
-
-<div lang="en">
-{{ content }}
-</div>
-{% else %}
 <div class="locale-page-banner" {% if locale_info.dir == "rtl" %}dir="rtl"{% endif %}>
   <p class="locale-notice">
+    {% comment %} search_exclude marks a page at least half English (scripts/docs/english_share.py). {% endcomment %}
+    {% if page.search_exclude %}
+    🌐 <strong>{{ locale_info.name }}</strong>: partly translated.
+    <a href="https://crowdin.com/project/meshtastic-android">Help translate</a>
+    {% else %}
     🌐 <strong>{{ locale_info.name }}</strong>: community translation.
+    {% endif %}
     <a href="{{ en_path | relative_url }}">View in English</a>
   </p>
 </div>
@@ -35,7 +27,6 @@ layout: default
 <div {% if locale_info.dir == "rtl" %}dir="rtl" {% endif %}lang="{{ lang_tag }}">
 {{ content }}
 </div>
-{% endif %}
 
 <style>
   .locale-page-banner {
