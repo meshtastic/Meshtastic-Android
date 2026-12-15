@@ -39,9 +39,9 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 45
     env:
-      # /main/ is published only from main, so a manual run on another ref can't overwrite it.
+      # Both channels are published only from main, so a manual run on another ref can't overwrite them.
       BUILD_SITE: ${{ github.event_name != 'schedule' && github.ref == 'refs/heads/main' }}
-      BUILD_API: ${{ github.event_name != 'push' }}
+      BUILD_API: ${{ github.event_name != 'push' && github.ref == 'refs/heads/main' }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -99,6 +99,7 @@ jobs:
             cp -r build/api build/pages_staging/api
             channels="${channels:+$channels }api"
           fi
+          [ -n "$channels" ] || echo "::notice title=Nothing to publish::no docs channel was built on this run"
           echo "channels=$channels" >> "$GITHUB_OUTPUT"
 
       - name: Publish to gh-pages
