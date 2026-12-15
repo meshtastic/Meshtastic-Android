@@ -24,7 +24,8 @@ jobs:
       pull-requests: write
     uses: meshtastic/kmp-toolchain/.github/workflows/toolchain-update.yml@8a837e6f17a87df6b015fadcffe05675f58189e4 # v0.3.2
     secrets:
-      TOKEN: ${{ secrets.TOOLCHAIN_UPDATE_TOKEN }}
+      # No TOOLCHAIN_UPDATE_TOKEN exists; the PAT the other scheduled PRs use makes the PR start its checks.
+      TOKEN: ${{ secrets.CROWDIN_GITHUB_TOKEN }}
     with:
       review-notes: |-
         Before merging, read the [Toolchain release notes](https://github.com/JetBrains/kotlin-toolchain/releases).

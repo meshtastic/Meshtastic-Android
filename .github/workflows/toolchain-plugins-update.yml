@@ -23,7 +23,7 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
-    uses: meshtastic/kmp-toolchain/.github/workflows/toolchain-plugins-update.yml@8f5e9eae3e48eb737544e2e35bdd674d8ebb84b0
+    uses: meshtastic/kmp-toolchain/.github/workflows/toolchain-plugins-update.yml@8f5e9eae3e48eb737544e2e35bdd674d8ebb84b0 # main after v0.3.2
     secrets:
       # The PAT the other scheduled PRs use, so the pull request starts its checks.
       TOKEN: ${{ secrets.CROWDIN_GITHUB_TOKEN }}
