@@ -417,9 +417,8 @@ jobs:
       - name: Kotlin Toolchain setup
         uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-setup@8a837e6f17a87df6b015fadcffe05675f58189e4 # v0.3.2
         with:
-          konan: false
-          save: ${{ env.KOTLIN_CACHE_SAVE }}
-          key-suffix: desktop
+          # Uncached: the repo's 10 GB goes to the android and iOS caches, and a cold desktop leg costs at most ~1.5 min.
+          cache: false
 
       - name: Package the desktop executable jar
         run: |
