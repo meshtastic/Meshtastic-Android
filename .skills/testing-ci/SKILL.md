@@ -113,7 +113,7 @@ CI lives in `.github/workflows/`; `reusable-check.yml` holds the checks every PR
 - **`lint-check`** runs `./kotlin check detekt lint`.
 - **`test`** is a matrix over platform: `./kotlin test -p jvm` and `-p android`. The wasmJs tests run only in `pull-request.yml`'s `web-check`, on a PR whose `web` path filter matches; that step also fails on any `ERROR` line outside a test name.
 - **`android-check`** builds both Android apps (`android-foss`, `android-google`) and compiles jvm and android for every module.
-- **`ios-compile`** runs `./kotlin build -p iosSimulatorArm64` on `appShell` plus the modules outside its dependencies (a bare build also links a test executable per module, which ran past an hour), and fails when an iOS module with sources is left out of that list.
+- **`ios-compile`** runs every module's `compileIosSimulatorArm64Debug` and `compileIosSimulatorArm64TestDebug` task (`./kotlin task`, listed from `./kotlin show tasks`); a bare `./kotlin build -p iosSimulatorArm64` also links a test executable per module, which ran past the timeout on CI.
 - **`build-desktop`** packages `desktopApp`, on `main` and on a PR whose `desktop` path filter matches, never in the merge queue.
 - **`protobufs-bump`**, `verify-flatpak`, `web-snapshot` and the release workflows keep their own files.
 - **`toolchain-update`** (reusable, from kmp-toolchain) opens a PR when `./kotlin update` moves the wrapper.

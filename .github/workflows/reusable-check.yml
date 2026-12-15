@@ -150,6 +150,11 @@ jobs:
               || { echo "::error::no merged manifest for android-${app}"; exit 1; }
           done
 
+      # The jvm leg runs screenshot-tests too; see the screenshot-check job for why it needs these fonts.
+      - name: Install fallback fonts
+        if: matrix.platform == 'jvm'
+        run: sudo apt-get install -y --no-install-recommends fonts-noto-cjk fonts-noto-color-emoji
+
       - name: Tests (${{ matrix.platform }})
         uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-test@e7f85268fe235f37e477adfbb89daf292af6b7ba # main
         with:
@@ -372,23 +377,14 @@ jobs:
         with:
           save: ${{ env.KOTLIN_CACHE_SAVE }}
 
-      # `build` also links a K/N test executable for every module it names, which this gate doesn't need and which ran
-      # past an hour on slow runners. appShell plus the modules outside its dependencies compiles every module's main
-      # sources while linking only those few test executables; the check below fails when a new iOS module is missing.
+      # `build` also links a K/N test executable per module, which this gate doesn't need and which ran past the timeout
+      # on slow runners. Every module's main and test compile task, from the task graph, type-checks the same code with
+      # no link.
       - name: Compile every module for iosSimulatorArm64
         timeout-minutes: 30
         run: |
-          set -o pipefail
-          ./kotlin build -p iosSimulatorArm64 \
-            -m appShell -m coverage -m data -m intro -m map-maplibre -m map-terrain -m prefs -m testing 2>&1 | tee ios-build.log
-          # Modules with an iosSimulatorArm64 platform and main sources, against the ones that compiled.
-          ./kotlin show modules --format=table --fields=name,platforms 2>/dev/null \
-            | awk -F'│' 'NF>=4 { n=$2; gsub(/ /,"",n); p=$3; gsub(/ /,"",p); if (n!="") cur=n; if (p=="IOS_SIMULATOR_ARM64" && cur!="Name") print cur }' \
-            | sort -u > ios-modules.txt
-          sed -nE "s/.*Compilation successful for '([^']+)' \[iosSimulatorArm64\]$/\1/p" ios-build.log | sort -u > ios-compiled.txt
-          missing=0
-          for m in $(comm -23 ios-modules.txt ios-compiled.txt); do
-            dir=$(dirname "$(find . -path ./build -prune -o -path "*/$m/module.yaml" -print | head -1)")
-            if [ -d "$dir/src" ]; then echo "::error::module $m was not compiled for iosSimulatorArm64: add it to the -m list"; missing=1; fi
-          done
-          exit $missing
+          tasks=$(./kotlin show tasks 2>/dev/null | sed -nE 's/^task (:[^ ]+:compileIosSimulatorArm64(Test)?Debug)( .*)?$/\1/p')
+          [ -n "$tasks" ] || { echo "::error::no iosSimulatorArm64 compile tasks in ./kotlin show tasks"; exit 1; }
+          echo "$tasks" | wc -l
+          # shellcheck disable=SC2086
+          ./kotlin task $tasks
