@@ -40,6 +40,7 @@ class CoroutineScopeConstructionTest {
             "core/data/commonMain/SingleFlightRefresher.kt",
             "core/database/nonWebMain/DatabaseManager.kt",
             "core/datastore/commonMain/CoreDatastoreBindings.kt",
+            "core/di/commonMain/CoroutineDispatchers.kt",
             "core/network/commonMain/MQTTRepositoryImpl.kt",
             "core/prefs/androidMain/CorePrefsAndroidBindings.kt",
             "core/prefs/commonMain/AnalyticsPrefsImpl.kt",
