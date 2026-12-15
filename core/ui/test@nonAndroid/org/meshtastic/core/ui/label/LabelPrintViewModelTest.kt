@@ -17,7 +17,6 @@
 package org.meshtastic.core.ui.label
 
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
@@ -27,9 +26,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
 import org.meshtastic.core.ble.BleCharacteristicInfo
 import org.meshtastic.core.ble.BleConnection
 import org.meshtastic.core.ble.BleConnectionFactory
@@ -44,13 +41,12 @@ import org.meshtastic.core.ble.niimbot.NiimbotFault
 import org.meshtastic.core.ble.niimbot.NiimbotModel
 import org.meshtastic.core.ble.niimbot.NiimbotPacket
 import org.meshtastic.core.ble.niimbot.NiimbotPrinterFactory
+import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.repository.LabelPrintPrefs
 import org.meshtastic.core.testing.ble.FakeBleConnection
 import org.meshtastic.core.testing.ble.FakeBleConnectionFactory
 import org.meshtastic.core.testing.ble.FakeBleDevice
 import org.meshtastic.core.testing.ble.FakeBleScanner
-import kotlin.test.AfterTest
-import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.time.Duration
@@ -86,6 +82,7 @@ private class SlowNamePrefs(private val prefs: FakeLabelPrintPrefs) : LabelPrint
 @OptIn(ExperimentalCoroutinesApi::class)
 class LabelPrintViewModelTest {
     private val dispatcher = UnconfinedTestDispatcher()
+    private val dispatchers = CoroutineDispatchers(io = dispatcher, main = dispatcher, default = dispatcher)
     private val vendor = Uuid.parse("e7810a71-73ae-499d-8c15-faa9aef0c3f2")
     private val channel = Uuid.parse("bef8d6c9-9c21-4c9e-b632-bd58c1009f9f")
     private val connection =
@@ -104,17 +101,7 @@ class LabelPrintViewModelTest {
     private val other = FakeBleDevice("BB:BB:BB:BB:BB:BB", name = "D110-OTHER")
 
     private fun viewModel() =
-        LabelPrintViewModel(NiimbotPrinterFactory(scanner, FakeBleConnectionFactory(connection)), prefs)
-
-    @BeforeTest
-    fun setUp() {
-        Dispatchers.setMain(dispatcher)
-    }
-
-    @AfterTest
-    fun tearDown() {
-        Dispatchers.resetMain()
-    }
+        LabelPrintViewModel(NiimbotPrinterFactory(scanner, FakeBleConnectionFactory(connection)), prefs, dispatchers)
 
     @Test
     fun `printers found are listed and none connects before one was ever picked`() = runTest(dispatcher) {
@@ -168,6 +155,7 @@ class LabelPrintViewModelTest {
             LabelPrintViewModel(
                 NiimbotPrinterFactory(scanner, FakeBleConnectionFactory(connection)),
                 SlowNamePrefs(prefs),
+                dispatchers,
             )
                 .apply { start() }
 
@@ -346,7 +334,11 @@ class LabelPrintViewModelTest {
                     }
                 }
             val viewModel =
-                LabelPrintViewModel(NiimbotPrinterFactory(refusing, FakeBleConnectionFactory(connection)), prefs)
+                LabelPrintViewModel(
+                    NiimbotPrinterFactory(refusing, FakeBleConnectionFactory(connection)),
+                    prefs,
+                    dispatchers,
+                )
 
             viewModel.start()
 
@@ -390,7 +382,7 @@ class LabelPrintViewModelTest {
                 object : BleConnectionFactory {
                     override fun create(scope: CoroutineScope, tag: String): BleConnection = slow
                 }
-            val viewModel = LabelPrintViewModel(NiimbotPrinterFactory(scanner, factory), prefs)
+            val viewModel = LabelPrintViewModel(NiimbotPrinterFactory(scanner, factory), prefs, dispatchers)
             viewModel.start()
 
             viewModel.stop()
@@ -412,7 +404,7 @@ class LabelPrintViewModelTest {
             object : BleConnectionFactory {
                 override fun create(scope: CoroutineScope, tag: String): BleConnection = slow
             }
-        val viewModel = LabelPrintViewModel(NiimbotPrinterFactory(scanner, factory), prefs)
+        val viewModel = LabelPrintViewModel(NiimbotPrinterFactory(scanner, factory), prefs, dispatchers)
         viewModel.start()
 
         viewModel.stop()
@@ -435,7 +427,7 @@ class LabelPrintViewModelTest {
             object : BleConnectionFactory {
                 override fun create(scope: CoroutineScope, tag: String): BleConnection = slow
             }
-        val viewModel = LabelPrintViewModel(NiimbotPrinterFactory(scanner, factory), prefs)
+        val viewModel = LabelPrintViewModel(NiimbotPrinterFactory(scanner, factory), prefs, dispatchers)
         viewModel.start()
         connection.service.writeException = IllegalStateException("write failed")
 

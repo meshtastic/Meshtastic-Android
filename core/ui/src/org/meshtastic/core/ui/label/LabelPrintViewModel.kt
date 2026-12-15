@@ -44,6 +44,8 @@ import org.meshtastic.core.ble.niimbot.NiimbotFault
 import org.meshtastic.core.ble.niimbot.NiimbotModel
 import org.meshtastic.core.ble.niimbot.NiimbotPrinterFactory
 import org.meshtastic.core.common.util.safeCatching
+import org.meshtastic.core.di.CoroutineDispatchers
+import org.meshtastic.core.di.toViewModelScope
 import org.meshtastic.core.repository.LabelPrintPrefs
 
 /** Why the sheet could not find, reach or finish a print on the printer. */
@@ -85,7 +87,11 @@ data class LabelPrintState(
  */
 @ViewModelKey
 @ContributesIntoMap(AppScope::class, binding<ViewModel>())
-class LabelPrintViewModel(printerFactory: NiimbotPrinterFactory, private val prefs: LabelPrintPrefs) : ViewModel() {
+class LabelPrintViewModel(
+    printerFactory: NiimbotPrinterFactory,
+    private val prefs: LabelPrintPrefs,
+    dispatchers: CoroutineDispatchers,
+) : ViewModel(dispatchers.toViewModelScope()) {
     private val printer = printerFactory.create(viewModelScope)
     private val _state = MutableStateFlow(LabelPrintState())
     val state: StateFlow<LabelPrintState> = _state.asStateFlow()

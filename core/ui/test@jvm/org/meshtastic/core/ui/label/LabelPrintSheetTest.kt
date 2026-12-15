@@ -27,6 +27,7 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.meshtastic.core.ble.niimbot.NiimbotPrinterFactory
+import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.testing.ble.FakeBleConnection
 import org.meshtastic.core.testing.ble.FakeBleConnectionFactory
 import org.meshtastic.core.testing.ble.FakeBleScanner
@@ -47,24 +48,27 @@ class LabelPrintSheetTest {
             url = "https://meshtastic.org/e/#x",
             band = "JOIN MY MESH",
         )
+    private val dispatcher = UnconfinedTestDispatcher()
     private val connection = FakeBleConnection()
     private val viewModel =
         LabelPrintViewModel(
             NiimbotPrinterFactory(FakeBleScanner(), FakeBleConnectionFactory(connection)),
             FakeLabelPrintPrefs(),
+            CoroutineDispatchers(io = dispatcher, main = dispatcher, default = dispatcher),
         )
 
-    private fun permission(status: PermissionStatus) = PermissionUiState(status, request = {}, openAppSettings = {})
-
+    // The sheet's collectAsStateWithLifecycle reads Dispatchers.Main, which a JVM test host does not have.
     @BeforeTest
     fun setUp() {
-        Dispatchers.setMain(UnconfinedTestDispatcher())
+        Dispatchers.setMain(dispatcher)
     }
 
     @AfterTest
     fun tearDown() {
         Dispatchers.resetMain()
     }
+
+    private fun permission(status: PermissionStatus) = PermissionUiState(status, request = {}, openAppSettings = {})
 
     private fun statusShownWith(permission: PermissionStatus, bluetoothOff: Boolean): LabelPrinterStatus {
         var status = LabelPrinterStatus.IDLE
