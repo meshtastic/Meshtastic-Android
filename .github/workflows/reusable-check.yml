@@ -47,10 +47,8 @@ env:
   # (key-suffix), since jobs on one OS resolve different dependencies and an exact hit never saves again; the web jobs
   # share web-snapshot.yml's.
   KOTLIN_CACHE_SAVE: ${{ github.ref == 'refs/heads/main' && 'true' || 'false' }}
-  # The Toolchain's incremental state in build/ holds absolute paths and OS-specific tools (KTC-5494), so it is reused
-  # only on the same OS and runner image at the fixed checkout path, after scripts/ci-stable-mtimes.py on both sides.
-  # main saves once a day; a new ./kotlin wrapper or runner image starts a fresh chain. Fork PRs restore main's
-  # entries, so the app modules' outputs, which carry the injected secrets, never go in.
+  # Only main saves the build/ caches too (.github/actions/build-cache-*). Fork PRs restore main's entries, so the app
+  # modules' outputs, which carry the injected secrets, never go in.
   BUILD_CACHE_SAVE: ${{ github.ref == 'refs/heads/main' && 'true' || 'false' }}
   # The wasmJs tests of these modules run in web-tests; web-check runs the rest.
   WASM_CORE_MODULES: -m common -m di -m navigation -m datastore -m model -m network -m data -m repository -m service -m testing
@@ -81,6 +79,12 @@ jobs:
           save: ${{ env.KOTLIN_CACHE_SAVE }}
           key-suffix: lint
 
+      - name: Restore the build directory
+        id: build-cache
+        uses: ./.github/actions/build-cache-restore
+        with:
+          suffix: lint
+
       # plugins/detekt and plugins/lint are vendored from meshtastic/kmp-toolchain: change a plugin there, then re-sync.
       - name: Vendored plugins match the lock and upstream
         run: scripts/sync-toolchain-plugins.sh --verify
@@ -91,6 +95,12 @@ jobs:
 
       - name: Android lint
         run: ./kotlin check lint
+
+      - name: Save the build directory
+        if: env.BUILD_CACHE_SAVE == 'true' && steps.build-cache.outputs.cache-hit != 'true'
+        uses: ./.github/actions/build-cache-save
+        with:
+          key: ${{ steps.build-cache.outputs.key }}
 
   # ── JVM tests ───────────────────────────────────────────────────────
   # The Toolchain runs every module's jvm tests in one invocation, screenshot-tests included: its goldens render with
@@ -114,6 +124,12 @@ jobs:
           save: ${{ env.KOTLIN_CACHE_SAVE }}
           key-suffix: jvm
 
+      - name: Restore the build directory
+        id: build-cache
+        uses: ./.github/actions/build-cache-restore
+        with:
+          suffix: jvm
+
       # The screenshots render with bundled Roboto, which has no CJK or emoji glyphs; those fall back to system fonts,
       # so the runner gets the same Noto packages the goldens were recorded with.
       - name: Install fallback fonts
@@ -124,6 +140,12 @@ jobs:
         with:
           title: jvm
           args: -p jvm
+
+      - name: Save the build directory
+        if: env.BUILD_CACHE_SAVE == 'true' && steps.build-cache.outputs.cache-hit != 'true'
+        uses: ./.github/actions/build-cache-save
+        with:
+          key: ${{ steps.build-cache.outputs.key }}
 
       - name: Upload screenshot diffs
         if: failure()
@@ -170,23 +192,12 @@ jobs:
           save: ${{ env.KOTLIN_CACHE_SAVE }}
           key-suffix: android
 
-      - name: Build cache key
-        id: build-key
-        run: |
-          prefix="ktc-build-$RUNNER_OS-$RUNNER_ARCH-$ImageOS-android-$(git hash-object kotlin | cut -c1-12)-"
-          { echo "prefix=$prefix"; echo "key=$prefix$(date -u +%F)"; } >> "$GITHUB_OUTPUT"
-
+      # Before any step below rewrites a tracked file.
       - name: Restore the build directory
         id: build-cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: ./.github/actions/build-cache-restore
         with:
-          path: build
-          key: ${{ steps.build-key.outputs.key }}
-          restore-keys: ${{ steps.build-key.outputs.prefix }}
-
-      # Before any step below rewrites a tracked file, so only what really changed looks changed.
-      - name: Content-derived mtimes for build inputs
-        run: python3 scripts/ci-stable-mtimes.py "$KOTLIN_SHARED_CACHE_DIR"
+          suffix: android
 
       # apps/android-google/google-services.json is a tracked placeholder (project_id "xxx"); the real config only
       # ever landed via release.yml, so snapshot and PR debug APKs initialised Firebase against a project that does
@@ -339,10 +350,9 @@ jobs:
 
       - name: Save the build directory
         if: steps.build-scan.outputs.clean == 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: ./.github/actions/build-cache-save
         with:
-          path: build
-          key: ${{ steps.build-cache.outputs.cache-primary-key }}
+          key: ${{ steps.build-cache.outputs.key }}
 
       - name: Upload JVM crash reports
         if: failure()
@@ -461,22 +471,11 @@ jobs:
           save: ${{ env.KOTLIN_CACHE_SAVE }}
           key-suffix: ios
 
-      - name: Build cache key
-        id: build-key
-        run: |
-          prefix="ktc-build-$RUNNER_OS-$RUNNER_ARCH-$ImageOS-ios-$(git hash-object kotlin | cut -c1-12)-"
-          { echo "prefix=$prefix"; echo "key=$prefix$(date -u +%F)"; } >> "$GITHUB_OUTPUT"
-
       - name: Restore the build directory
         id: build-cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: ./.github/actions/build-cache-restore
         with:
-          path: build
-          key: ${{ steps.build-key.outputs.key }}
-          restore-keys: ${{ steps.build-key.outputs.prefix }}
-
-      - name: Content-derived mtimes for build inputs
-        run: python3 scripts/ci-stable-mtimes.py "$KOTLIN_SHARED_CACHE_DIR"
+          suffix: ios
 
       # `build` also links a K/N test executable per module, which this gate doesn't need and which ran past the timeout
       # on slow runners. Every module's main and test compile task, from the task graph, type-checks the same code with
@@ -490,21 +489,15 @@ jobs:
           # shellcheck disable=SC2086
           ./kotlin task $tasks
 
-      - name: Drop logs from the build cache
-        if: env.BUILD_CACHE_SAVE == 'true' && steps.build-cache.outputs.cache-hit != 'true'
-        run: rm -rf build/logs build/temp
-
       - name: Save the build directory
         if: env.BUILD_CACHE_SAVE == 'true' && steps.build-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: ./.github/actions/build-cache-save
         with:
-          path: build
-          key: ${{ steps.build-cache.outputs.cache-primary-key }}
+          key: ${{ steps.build-cache.outputs.key }}
 
   # ── Web ─────────────────────────────────────────────────────────────
   # The wasmJs platform. The production executable link is where Kotlin/Wasm IR failures surface. Both jobs restore the
-  # cache web-snapshot.yml saves on main (key-suffix web) and never save their own: the repo's caches already exceed
-  # GitHub's 10 GB limit.
+  # dependency cache web-snapshot.yml saves on main (key-suffix web) and never save their own; each keeps its own build/.
   web-check:
     name: Web build
     runs-on: ubuntu-26.04
@@ -522,6 +515,12 @@ jobs:
           konan: false
           save: false
           key-suffix: web
+
+      - name: Restore the build directory
+        id: build-cache
+        uses: ./.github/actions/build-cache-restore
+        with:
+          suffix: web
 
       - name: Build the web app
         run: scripts/build-web.sh --debug
@@ -547,6 +546,12 @@ jobs:
             exit 1
           fi
 
+      - name: Save the build directory
+        if: env.BUILD_CACHE_SAVE == 'true' && steps.build-cache.outputs.cache-hit != 'true'
+        uses: ./.github/actions/build-cache-save
+        with:
+          key: ${{ steps.build-cache.outputs.key }}
+
   # The core modules' wasmJs tests, beside web-check: they need little of the app compiled, so a second runner finishes
   # them while web-check builds. The merge queue runs only this one.
   web-tests:
@@ -567,6 +572,12 @@ jobs:
           save: false
           key-suffix: web
 
+      - name: Restore the build directory
+        id: build-cache
+        uses: ./.github/actions/build-cache-restore
+        with:
+          suffix: wasm-core
+
       # The browser runner stops a run at 30 s and reports it as an ERROR line, so fail on any ERROR line outside a test
       # name as well as on a failed test.
       - name: Tests (wasmJs core)
@@ -578,3 +589,9 @@ jobs:
             echo "::error::The wasmJs run printed ERROR lines (see above), which a passing exit status hides"
             exit 1
           fi
+
+      - name: Save the build directory
+        if: env.BUILD_CACHE_SAVE == 'true' && steps.build-cache.outputs.cache-hit != 'true'
+        uses: ./.github/actions/build-cache-save
+        with:
+          key: ${{ steps.build-cache.outputs.key }}

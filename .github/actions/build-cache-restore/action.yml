@@ -1,0 +1,37 @@
+name: Restore the Toolchain build directory
+description: >-
+  Restores build/ from the newest cache of this job and gives build inputs content-derived mtimes, so the Toolchain
+  sees unchanged inputs as unchanged. Run after kotlin-toolchain-setup and before any step rewrites a tracked file.
+# build/ holds absolute paths and OS-specific tools (KTC-5494): it is reused only on the same OS and runner image at
+# the runner's fixed checkout path. main saves once a day; a new ./kotlin wrapper or image starts a fresh chain.
+inputs:
+  suffix:
+    description: 'Names this job''s cache; jobs build different tasks, so each keeps its own'
+    required: true
+outputs:
+  key:
+    description: 'The key build-cache-save saves under'
+    value: ${{ steps.key.outputs.key }}
+  cache-hit:
+    description: 'Whether the exact key was restored, in which case there is nothing to save'
+    value: ${{ steps.restore.outputs.cache-hit }}
+runs:
+  using: composite
+  steps:
+    - id: key
+      shell: bash
+      env:
+        SUFFIX: ${{ inputs.suffix }}
+      run: |
+        prefix="ktc-build-$RUNNER_OS-$RUNNER_ARCH-$ImageOS-$SUFFIX-$(git hash-object kotlin | cut -c1-12)-"
+        { echo "prefix=$prefix"; echo "key=$prefix$(date -u +%F)"; } >> "$GITHUB_OUTPUT"
+
+    - id: restore
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: build
+        key: ${{ steps.key.outputs.key }}
+        restore-keys: ${{ steps.key.outputs.prefix }}
+
+    - shell: bash
+      run: python3 scripts/ci-stable-mtimes.py "$KOTLIN_SHARED_CACHE_DIR"
