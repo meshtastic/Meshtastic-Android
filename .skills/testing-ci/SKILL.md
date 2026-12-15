@@ -115,6 +115,7 @@ Check names read `<workflow job> / <job>`: `Build / Lint`, `Build / Tests (jvm)`
 - **`lint-check`** (Lint) runs `./kotlin check detekt`, then `./kotlin check lint`, as two steps.
 - **`test`** (Tests (jvm)) runs `./kotlin test -p jvm`, screenshot-tests included.
 - **`android`** (Tests (android)) stamps the version, builds both Android apps (`android-foss`, `android-google`) once, checks the license list, uploads the APKs, then runs `./kotlin test -p android`.
+- **`renovate-aboutlibraries`** regenerates the license lists (`scripts/aboutlibraries.sh`) on a Renovate branch that changes dependencies and pushes them, so a bump never fails the license check. After any other dependency change, run the script yourself and commit the result.
 - **`web-check`** and **`web-tests`** (in `pull-request.yml`, on a PR whose `web` path filter matches) build and smoke-test the web app and run the wasmJs tests: `web-tests` runs the core modules' (`WASM_CORE_MODULES`) on its own runner, and `web-check` runs the rest after its build, reusing that compile; each also fails on any `ERROR` line outside a test name.
 - **`ios-compile`** runs every module's `compileIosSimulatorArm64Debug` and `compileIosSimulatorArm64TestDebug` task (`./kotlin task`, listed from `./kotlin show tasks`); a bare `./kotlin build -p iosSimulatorArm64` also links a test executable per module, which ran past the timeout on CI.
 - **`build-desktop`** packages `desktopApp`, on `main` and on a PR whose `desktop` path filter matches, never in the merge queue.

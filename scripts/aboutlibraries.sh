@@ -2,9 +2,8 @@
 # Writes (or with --check, verifies) the aboutlibraries.json each shipped app carries for its Acknowledgements screen.
 # The list is each app's resolved runtime dependencies (`./kotlin show dependencies`), described by the POMs in the
 # Toolchain's Maven cache; a dependency whose own POM the cache lacks is fetched from Maven Central, Google or JitPack.
-# Run it after a build of the apps
-# (a cold `show dependencies` alone left one JitPack POM undownloaded). Run it
-# after a dependency change and commit the result; CI runs it with --check.
+# Run it after a dependency change and commit the result; CI runs it with --check, and renovate-aboutlibraries.yml
+# runs it on Renovate branches.
 #   scripts/aboutlibraries.sh [--check] [module...]     modules: android-foss android-google desktopApp (default: all)
 set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
