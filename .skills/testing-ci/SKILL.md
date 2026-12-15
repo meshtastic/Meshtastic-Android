@@ -111,14 +111,15 @@ Use this whenever driving the app from a fresh install/uninstall (screenshot tes
 CI lives in `.github/workflows/`; `reusable-check.yml` holds the checks every PR, the merge queue and `main` share, and the workflow files are the source of truth for job names, shards and path filters. Every build step is a `./kotlin` command, run through the kmp-toolchain composite actions (`kotlin-toolchain-setup`, `kotlin-toolchain-test`). Read the files rather than this page for the current job list; the groups are:
 
 - **`lint-check`** runs `./kotlin check detekt lint`.
-- **`test`** is a matrix over platform: `./kotlin test -p jvm` and `-p android`. The wasmJs tests run only in `pull-request.yml`'s `web-check`, on a PR whose `web` path filter matches; that step also fails on any `ERROR` line outside a test name.
-- **`android-check`** builds both Android apps (`android-foss`, `android-google`) and compiles jvm and android for every module.
+- **`test`** (Tests (jvm)) runs `./kotlin test -p jvm`, screenshot-tests included.
+- **`android`** (Tests (android)) stamps the version, builds both Android apps (`android-foss`, `android-google`) once, checks the license list, uploads the APKs, then runs `./kotlin test -p android`.
+- **`web-check`** and **`web-tests`** (in `pull-request.yml`, on a PR whose `web` path filter matches) build and smoke-test the web app, and run the wasmJs tests in two module shards; a shard also fails on any `ERROR` line outside a test name.
 - **`ios-compile`** runs every module's `compileIosSimulatorArm64Debug` and `compileIosSimulatorArm64TestDebug` task (`./kotlin task`, listed from `./kotlin show tasks`); a bare `./kotlin build -p iosSimulatorArm64` also links a test executable per module, which ran past the timeout on CI.
 - **`build-desktop`** packages `desktopApp`, on `main` and on a PR whose `desktop` path filter matches, never in the merge queue.
 - **`protobufs-bump`**, `verify-flatpak`, `web-snapshot` and the release workflows keep their own files.
 - **`toolchain-update`** (reusable, from kmp-toolchain) opens a PR when `./kotlin update` moves the wrapper.
 
-The merge queue squash-merges groups of up to three entries; its required checks are `Check Workflow Status` and `license/cla`. `main-check.yml` skips lint on main pushes because every main commit is the squash commit the queue already verified.
+The merge queue squash-merges groups of up to three entries; its required checks are `Check Workflow Status` and `license/cla`. `main-check.yml` runs every job on main pushes: the queue already verified the commit, but main is the only ref that saves the Toolchain caches, and each job saves its own (`key-suffix`).
 
 Path filtering: `check-changes` in `pull-request.yml` must include module dirs plus build/workflow entrypoints (`project.yaml`, `*.module-template.yaml`, `plugins/**`, `kotlin`, `.github/workflows/**`). A new top-level module directory needs its `<root>/**` line in the `android` filter, or a PR touching only it skips the Android checks.
 

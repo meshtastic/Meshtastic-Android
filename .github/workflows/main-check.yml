@@ -19,17 +19,19 @@ concurrency:
 
 jobs:
   # Every commit on main arrives via the merge queue, which already ran lint and the tests on this exact merge
-  # commit. This workflow rebuilds what the queue skips: the debug APKs for the snapshot release below, and the
-  # desktop jars on every OS. run_lint and run_unit_tests are false because the queue verified them.
+  # commit. This workflow builds what the queue skips (the debug APKs for the snapshot release below, the desktop jars
+  # on every OS) and runs every other job too: main is the only ref that saves the Toolchain caches, and each job
+  # saves its own, so a job main skips leaves pull requests cold.
   validate-and-build:
     if: github.repository == 'meshtastic/Meshtastic-Android'
     uses: ./.github/workflows/reusable-check.yml
     permissions:
       contents: read
     with:
-      run_lint: false
-      run_unit_tests: false
+      run_lint: true
+      run_unit_tests: true
       run_desktop_builds: true
+      run_ios_compile: true
       upload_artifacts: true
     secrets: inherit
 

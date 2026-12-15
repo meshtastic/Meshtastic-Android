@@ -6,9 +6,6 @@ on:
       run_lint:
         type: boolean
         default: true
-      run_screenshot_tests:
-        type: boolean
-        default: true
       run_unit_tests:
         type: boolean
         default: true
@@ -38,7 +35,8 @@ on:
         required: false
 
 env:
-  # Only main writes the Toolchain caches; pull requests and the merge queue restore main's.
+  # Only main writes the Toolchain caches; pull requests and the merge queue restore main's. Each job keys its own
+  # (key-suffix), since jobs on one OS resolve different dependencies and an exact hit never saves again.
   KOTLIN_CACHE_SAVE: ${{ github.ref == 'refs/heads/main' && 'true' || 'false' }}
 
 # meshtastic/kmp-toolchain's kotlin-toolchain-setup points the Toolchain's caches at ~/kotlin-cache and restores them.
@@ -65,6 +63,7 @@ jobs:
         with:
           konan: false # no Kotlin/Native target builds on Linux
           save: ${{ env.KOTLIN_CACHE_SAVE }}
+          key-suffix: lint
 
       - name: Detekt and lint
         run: ./kotlin check detekt lint
@@ -79,31 +78,37 @@ jobs:
   # ── Screenshot Test Validation ──────────────────────────────────────
   # The goldens under screenshot-tests/goldens render with bundled fonts and a pinned clock and are compared on Linux
   # only, so this is the one job that compares them. Refresh them with SCREENSHOTS_RECORD=1 on Linux.
-  screenshot-check:
+  # ── JVM tests ───────────────────────────────────────────────────────
+  # The Toolchain runs every module's jvm tests in one invocation, screenshot-tests included. iosSimulatorArm64 tests
+  # are not run (the previous Gradle CI did not either); the iOS compile is ios-compile.
+  test:
+    name: Tests (jvm)
     runs-on: ubuntu-26.04
     permissions:
       contents: read
-    timeout-minutes: 30
-    if: inputs.run_lint == true && inputs.run_screenshot_tests == true
+    timeout-minutes: 60
+    if: inputs.run_unit_tests == true
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 1
 
       - name: Kotlin Toolchain setup
         uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-setup@e7f85268fe235f37e477adfbb89daf292af6b7ba # main
         with:
           konan: false
-          save: 'false'
+          save: ${{ env.KOTLIN_CACHE_SAVE }}
+          key-suffix: jvm
 
-      # The bundled Roboto has no CJK or emoji glyphs; those fall back to system fonts, so the runner gets the same
-      # Noto packages the goldens were recorded with.
+      # The screenshots render with bundled Roboto, which has no CJK or emoji glyphs; those fall back to system fonts,
+      # so the runner gets the same Noto packages the goldens were recorded with.
       - name: Install fallback fonts
         run: sudo apt-get install -y --no-install-recommends fonts-noto-cjk fonts-noto-color-emoji
 
-      - name: Screenshot Test Validation
-        run: ./kotlin test -m screenshot-tests
+      - name: Tests (jvm)
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-test@e7f85268fe235f37e477adfbb89daf292af6b7ba # main
+        with:
+          title: jvm
+          args: -p jvm
 
       - name: Upload screenshot diffs
         if: failure()
@@ -112,75 +117,30 @@ jobs:
           name: screenshot-diff-report
           path: screenshot-tests/build/screenshots/
           retention-days: 14
-          if-no-files-found: warn
-
-  # ── Unit Tests ──────────────────────────────────────────────────────
-  # One job per platform: the Toolchain runs every module's tests for a platform in one invocation.
-  # iosSimulatorArm64 tests are not run (the previous Gradle CI did not either); the iOS compile is ios-compile.
-  test:
-    name: Tests (${{ matrix.platform }})
-    runs-on: ubuntu-26.04
-    permissions:
-      contents: read
-    timeout-minutes: 60
-    if: inputs.run_unit_tests == true
-    strategy:
-      fail-fast: false
-      matrix:
-        platform: [jvm, android]
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Kotlin Toolchain setup
-        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-setup@e7f85268fe235f37e477adfbb89daf292af6b7ba # main
-        with:
-          konan: false
-          # One leg writes: the three caches overlap and the legs would race to save the same key.
-          save: ${{ env.KOTLIN_CACHE_SAVE == 'true' && matrix.platform == 'jvm' }}
-
-      # The apps' manifest tests read the debug merged manifest AGP writes while building each app
-      # (meshtastic.mergedManifest in each app's module.yaml), which `test` does not produce.
-      - name: Build the apps for their merged manifests
-        if: matrix.platform == 'android'
-        run: |
-          ./kotlin build -m android-foss -m android-google
-          for app in foss google; do
-            test -f "build/tasks/_android-${app}_buildAndroidDebug/gradle-project/build/_apps_android-${app}/intermediates/merged_manifests/debug/processDebugManifest/AndroidManifest.xml" \
-              || { echo "::error::no merged manifest for android-${app}"; exit 1; }
-          done
-
-      # The jvm leg runs screenshot-tests too; see the screenshot-check job for why it needs these fonts.
-      - name: Install fallback fonts
-        if: matrix.platform == 'jvm'
-        run: sudo apt-get install -y --no-install-recommends fonts-noto-cjk fonts-noto-color-emoji
-
-      - name: Tests (${{ matrix.platform }})
-        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-test@e7f85268fe235f37e477adfbb89daf292af6b7ba # main
-        with:
-          title: "${{ matrix.platform }}"
-          args: -p ${{ matrix.platform }}
+          if-no-files-found: ignore
 
       # A test fork that dies in native code names no test; the JVM's crash report names the crashing frames.
       - name: Upload JVM crash reports
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: jvm-crash-${{ matrix.platform }}
+          name: jvm-crash-jvm
           path: |
             **/hs_err_pid*.log
             **/replay_pid*.log
           if-no-files-found: ignore
           retention-days: 7
 
-  # ── Android Build ────────────────────────────────────────────────────
-  # Compiles every module for jvm and android, then assembles both apps (fdroid-flavored foss, and google).
-  android-check:
+  # ── Android ─────────────────────────────────────────────────────────
+  # Assembles both apps (fdroid-flavored foss, and google) once, uploads them, then runs the android tests against
+  # the same build: the apps' manifest tests read the merged manifest the app build writes.
+  android:
+    name: Tests (android)
     runs-on: ubuntu-26.04
     permissions:
       contents: read
-    timeout-minutes: 45
-    if: inputs.run_android_build == true
+    timeout-minutes: 60
+    if: inputs.run_android_build == true || inputs.run_unit_tests == true
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -193,6 +153,7 @@ jobs:
         with:
           konan: false
           save: ${{ env.KOTLIN_CACHE_SAVE }}
+          key-suffix: android
 
       # apps/android-google/google-services.json is a tracked placeholder (project_id "xxx"); the real config only
       # ever landed via release.yml, so snapshot and PR debug APKs initialised Firebase against a project that does
@@ -237,11 +198,13 @@ jobs:
           [ -n "$MAPS_API_KEY" ] || echo "::warning::GOOGLE_MAPS_API_KEY_DEBUG is unset (fork PR, or not configured) -- the google-flavor map will be blank."
           scripts/stamp-build.sh "$name" "$(( $(git rev-list --count HEAD) + offset ))" dev
 
-      - name: Build every module (jvm and android)
-        run: ./kotlin build -p jvm -p android
-
       - name: Assemble both apps
-        run: ./kotlin build -m android-foss -m android-google
+        run: |
+          ./kotlin build -m android-foss -m android-google
+          for app in foss google; do
+            test -f "build/tasks/_android-${app}_buildAndroidDebug/gradle-project/build/_apps_android-${app}/intermediates/merged_manifests/debug/processDebugManifest/AndroidManifest.xml" \
+              || { echo "::error::no merged manifest for android-${app}"; exit 1; }
+          done
 
       # The Acknowledgements screen's license list must match what the apps ship; scripts/aboutlibraries.sh rewrites it.
       - name: Acknowledgements licenses are current
@@ -275,6 +238,24 @@ jobs:
             echo "| --- | --- |"
             find apks -name "*.apk" -exec du -h {} + | awk '{print "| " $2 " | " $1 " |"}'
           } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Tests (android)
+        if: inputs.run_unit_tests == true
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-test@e7f85268fe235f37e477adfbb89daf292af6b7ba # main
+        with:
+          title: android
+          args: -p android
+
+      - name: Upload JVM crash reports
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: jvm-crash-android
+          path: |
+            **/hs_err_pid*.log
+            **/replay_pid*.log
+          if-no-files-found: ignore
+          retention-days: 7
 
   # ── Desktop Build ───────────────────────────────────────────────────
   # Linux legs always run when requested; macOS and Windows (macOS bills at 10x) only when ci-scope finds a change
@@ -339,7 +320,8 @@ jobs:
         uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-setup@e7f85268fe235f37e477adfbb89daf292af6b7ba # main
         with:
           konan: false
-          save: ${{ env.KOTLIN_CACHE_SAVE == 'true' && matrix.os == 'ubuntu-24.04' }}
+          save: ${{ env.KOTLIN_CACHE_SAVE }}
+          key-suffix: desktop
 
       - name: Package the desktop executable jar
         run: |
@@ -380,6 +362,7 @@ jobs:
         uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-setup@e7f85268fe235f37e477adfbb89daf292af6b7ba # main
         with:
           save: ${{ env.KOTLIN_CACHE_SAVE }}
+          key-suffix: ios
 
       # `build` also links a K/N test executable per module, which this gate doesn't need and which ran past the timeout
       # on slow runners. Every module's main and test compile task, from the task graph, type-checks the same code with

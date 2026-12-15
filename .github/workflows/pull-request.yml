@@ -197,7 +197,7 @@ jobs:
 
   # 2b. WEB: the wasmJs platform. Only a PR checks the web target; the merge queue never builds it, and main builds it
   # only to deploy the snapshot site (web-snapshot.yml). The production executable link is where Kotlin/Wasm IR
-  # failures surface; the wasmJs tests run in the runner's Chrome.
+  # failures surface; the wasmJs tests are web-tests.
   web-check:
     name: Web Check
     needs: check-changes
@@ -213,6 +213,7 @@ jobs:
         uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-setup@e7f85268fe235f37e477adfbb89daf292af6b7ba # main
         with:
           konan: false
+          key-suffix: web
 
       - name: Build the web app
         run: scripts/build-web.sh --debug
@@ -225,12 +226,40 @@ jobs:
       - name: Web smoke test
         run: scripts/web-smoke.sh
 
+  # The wasmJs tests, in two shards beside web-check: the Toolchain runs a module's tests only after linking its browser
+  # test executable, so one job spent most of its time on links. The first shard names its modules and the second
+  # excludes the same ones, so a new module always runs in the second.
+  web-tests:
+    name: Web tests (wasmJs ${{ matrix.shard }})
+    needs: check-changes
+    if: needs.check-changes.outputs.web == 'true'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [core, rest]
+    env:
+      CORE_MODULES: -m common -m di -m navigation -m datastore -m model -m network -m data -m repository -m service -m testing
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Kotlin Toolchain setup
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-setup@e7f85268fe235f37e477adfbb89daf292af6b7ba # main
+        with:
+          konan: false
+          key-suffix: web
+
       # The browser runner stops a run at 30 s and reports it as an ERROR line, so fail on any ERROR line outside a test
       # name as well as on a failed test.
-      - name: Web tests (wasmJs)
+      - name: Web tests (wasmJs ${{ matrix.shard }})
         run: |
           set -o pipefail
-          scripts/kotlin-wasm.sh test -p wasmJs 2>&1 | tee wasm-test.log
+          if [ "${{ matrix.shard }}" = core ]; then modules=$CORE_MODULES; else modules=${CORE_MODULES//-m /--exclude-module }; fi
+          # shellcheck disable=SC2086
+          scripts/kotlin-wasm.sh test -p wasmJs $modules 2>&1 | tee wasm-test.log
           if grep -vE '^(Started|Passed) ' wasm-test.log | grep -E '(^|[^A-Za-z])ERROR([^A-Za-z]|$)'; then
             echo "::error::The wasmJs run printed ERROR lines (see above), which a passing exit status hides"
             exit 1
@@ -245,7 +274,7 @@ jobs:
     runs-on: ubuntu-26.04-arm
     timeout-minutes: 5
     permissions: {}
-    needs: [check-changes, check-metadata, validate-and-build, web-check]
+    needs: [check-changes, check-metadata, validate-and-build, web-check, web-tests]
     if: always()
     steps:
       - name: Check Workflow Status
@@ -270,6 +299,11 @@ jobs:
           # skipped means the web filter did not match
           if [[ "${{ needs.web-check.result }}" == "failure" || "${{ needs.web-check.result }}" == "cancelled" ]]; then
             echo "::error::Web Check failed"
+            exit 1
+          fi
+
+          if [[ "${{ needs.web-tests.result }}" == "failure" || "${{ needs.web-tests.result }}" == "cancelled" ]]; then
+            echo "::error::Web tests failed"
             exit 1
           fi
 
