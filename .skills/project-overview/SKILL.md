@@ -59,16 +59,17 @@ Module directory, namespacing conventions, environment setup, and troubleshootin
 
 ## Environment Setup
 1. **JDK 25** is provisioned by the `./kotlin` wrapper; do not add one to the environment.
-2. **Secrets (optional):** the `android-build-config` plugin reads `secrets.properties` over
-   the tracked `secrets.defaults.properties`, so a clone builds both Android apps with no
-   secrets file at all. Create `secrets.properties` in the repo root (git-ignored) only to
-   override one:
+2. **Secrets (optional):** a clone builds both Android apps with no secrets file. For the google
+   app only, the `android-build-config` plugin reads `secrets.properties` (repo root, git-ignored)
+   over the Datadog tokens in `secrets.defaults.properties`:
    ```properties
-   MAPS_API_KEY=<your real key>       # without this, Google Maps tiles do not load
    datadogApplicationId=dummy_id
    datadogClientToken=dummy_token
    ```
-   The Toolchain has no manifest placeholders, so `${MAPS_API_KEY}` keeps the tracked default in the committed merged manifest (`APPS-PLAN.md`).
+   The Toolchain has no manifest placeholders, so the Maps key is the tracked default in the committed
+   generated manifest. For real tiles locally, replace `DEFAULT_API_KEY` in
+   `apps/android-google/src/AndroidManifest.xml` and don't commit it; CI writes the key with
+   `scripts/stamp-build.sh` (`APPS-PLAN.md`).
 
 ## Workspace Bootstrap (MUST run before any build)
 Agents **MUST** perform these steps automatically at the start of every session before running any build. Do not wait for the user to tell you.

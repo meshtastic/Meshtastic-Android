@@ -25,7 +25,7 @@ The build is the Kotlin Toolchain: `./kotlin` (no Gradle script, no `./gradlew`)
 # often unset in agent workspaces; macOS, Linux and /opt defaults in that order
 [ -n "$ANDROID_HOME" ] || for d in "$HOME/Library/Android/sdk" "$HOME/Android/Sdk" /opt/android-sdk; do [ -d "$d" ] && export ANDROID_HOME="$d" && break; done
 ```
-No secrets step is needed: the `android-build-config` plugin reads `secrets.properties` over the tracked `secrets.defaults.properties`, so both Android apps build with neither file present. Create `secrets.properties` only to override one (for real Google Maps tiles, `MAPS_API_KEY=...`). `local.properties` is not read for secrets.
+No secrets step is needed: both Android apps build with no secrets file. `secrets.properties` overrides the Datadog tokens in `secrets.defaults.properties` for the google app only. The Maps key lives in the committed generated manifest: for real tiles in a local google build, replace `DEFAULT_API_KEY` in `apps/android-google/src/AndroidManifest.xml` and don't commit it. `local.properties` is not read for secrets.
 
 **Baseline verification: run before every push** (CI has failed on skipped local checks):
 ```bash

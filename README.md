@@ -163,11 +163,7 @@ The app includes a built-in local TAK server, turned on with **Enable Local TAK 
 
 Follow the [Android development guide](https://meshtastic.org/docs/development/android/) to set up your environment. The build is the Kotlin Toolchain: `./kotlin build -m android-foss` builds the F-Droid app, `./kotlin build -m android-google` the Play app and `./kotlin run -m desktopApp` the desktop app; `./kotlin test` runs the tests and `./kotlin check detekt lint` the lint gate (`CONTRIBUTING.md`).
 
-Note: when building the `android-google` app locally (`./kotlin build -m android-google`) you will need a [Google Maps Android SDK API key](https://developers.google.com/maps/documentation/android-sdk/get-api-key) to use Google Maps. Create `secrets.properties` at the repo root and set `MAPS_API_KEY=…`. Without it the build still succeeds with the placeholder key from `secrets.defaults.properties`, but map tiles will not load. For example:
-```properties
-# secrets.properties
-MAPS_API_KEY=your_google_maps_api_key_here
-```
+Note: when building the `android-google` app locally (`./kotlin build -m android-google`) you will need a [Google Maps Android SDK API key](https://developers.google.com/maps/documentation/android-sdk/get-api-key) to use Google Maps. Replace `DEFAULT_API_KEY` in `apps/android-google/src/AndroidManifest.xml` with your key, and don't commit it. Without it the build still succeeds, but map tiles will not load.
 
 ## Contributing guidelines
 
