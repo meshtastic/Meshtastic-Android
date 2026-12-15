@@ -29,7 +29,16 @@ fun parseDependencyTree(output: String): Set<Coordinates> =
 
 private const val COORDINATE_PARTS = 3
 
+/** Compose Desktop resolves its own runtime per host OS and architecture; the list is the same on every host. */
+private val hostNative = Regex("""^desktop-jvm-(linux|macos|windows)-(x64|arm64)$""")
+
+private fun canonicalHost(artifact: String) = artifact.replace(hostNative, "desktop-jvm-macos-arm64")
+
+/** Marks the source-location line (a caret-arrow row) of a warning the CLI prints ahead of the tree. */
+private const val DIAGNOSTIC_LOCATION = "→"
+
 private fun coordinatesOfLine(raw: String): Coordinates? {
+    if (raw.contains(DIAGNOSTIC_LOCATION)) return null
     val line = raw.trimStart { !it.isLetterOrDigit() }.trimEnd()
     val tokens = line.split(' ').filter { it.isNotEmpty() }
     val token = tokens.firstOrNull()?.trimEnd(',')
@@ -38,7 +47,6 @@ private fun coordinatesOfLine(raw: String): Coordinates? {
     val arrow = tokens.indexOf("->")
     val version = if (arrow >= 0 && arrow + 1 < tokens.size) tokens[arrow + 1] else parts.last()
     // A BOM-managed dependency is declared without a version; its resolved version is on the node below it.
-    return Coordinates(parts[parts.size - COORDINATE_PARTS], parts[parts.size - COORDINATE_PARTS + 1], version).takeIf {
-        version != "unspecified"
-    }
+    val artifact = canonicalHost(parts[parts.size - COORDINATE_PARTS + 1])
+    return Coordinates(parts[parts.size - COORDINATE_PARTS], artifact, version).takeIf { version != "unspecified" }
 }

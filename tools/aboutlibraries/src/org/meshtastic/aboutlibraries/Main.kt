@@ -28,6 +28,10 @@ private const val USAGE =
     "usage: aboutlibraries --tree <show-dependencies output> --cache <.m2.cache dir> --config <dir> " +
         "--out <aboutlibraries.json> [--check]"
 
+/** Where a POM missing from the Toolchain cache is fetched from, in order. */
+private val MAVEN_REMOTES =
+    listOf("https://repo.maven.apache.org/maven2", "https://dl.google.com/dl/android/maven2", "https://jitpack.io")
+
 fun main(args: Array<String>) {
     val options = args.toList().chunkedOptions()
     val tree = Path.of(options["--tree"] ?: usage())
@@ -38,7 +42,7 @@ fun main(args: Array<String>) {
 
     val coordinates = parseDependencyTree(tree.readText())
     require(coordinates.isNotEmpty()) { "no dependency in $tree; is it the output of `./kotlin show dependencies`?" }
-    val result = generate(coordinates, PomRepository(cache), config)
+    val result = generate(coordinates, PomRepository(cache, MAVEN_REMOTES), config)
     result.warnings.forEach { System.err.println("aboutlibraries: warning: $it") }
     result.errors.forEach { System.err.println("aboutlibraries: error: $it") }
     if (result.errors.isNotEmpty()) exitProcess(1)

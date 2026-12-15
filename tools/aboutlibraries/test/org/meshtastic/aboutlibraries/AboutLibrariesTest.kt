@@ -296,4 +296,26 @@ class AboutLibrariesTest {
             parseDependencyTree(tree),
         )
     }
+
+    @Test
+    fun `a build warning source location in the output is not a dependency`() {
+        val tree =
+            listOf(
+                "    ╭─ WARNING: Android signing enabled, but keystore.properties does not exist",
+                "    │ → android-app.module-template.yaml:118:14",
+                "    │",
+                "├─── dev.zacsweers.metro:runtime:1.6.1",
+            )
+                .joinToString("\n")
+        assertEquals(setOf(Coordinates("dev.zacsweers.metro", "runtime", "1.6.1")), parseDependencyTree(tree))
+    }
+
+    @Test
+    fun `the compose desktop runtime of any host reads as one artifact`() {
+        val tree = "├─── org.jetbrains.compose.desktop:desktop-jvm-linux-x64:1.13.0"
+        assertEquals(
+            setOf(Coordinates("org.jetbrains.compose.desktop", "desktop-jvm-macos-arm64", "1.13.0")),
+            parseDependencyTree(tree),
+        )
+    }
 }

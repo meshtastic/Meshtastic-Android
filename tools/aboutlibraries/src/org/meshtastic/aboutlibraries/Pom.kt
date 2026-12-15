@@ -19,6 +19,10 @@ package org.meshtastic.aboutlibraries
 
 import org.w3c.dom.Element
 import org.w3c.dom.Node
+import java.net.URI
+import java.net.http.HttpClient
+import java.net.http.HttpRequest
+import java.net.http.HttpResponse
 import java.nio.file.Path
 import javax.xml.parsers.DocumentBuilderFactory
 import kotlin.io.path.exists
@@ -147,7 +151,7 @@ fun parseRawPom(xml: java.io.InputStream): RawPom {
  * Toolchain's `.m2.cache`. A POM that is not present reads as an empty one, as the Gradle plugin's synthetic parent
  * does, so a missing parent never fails the build.
  */
-class PomRepository(private val root: Path) {
+class PomRepository(private val root: Path, private val remotes: List<String> = emptyList()) {
     private val raw = HashMap<Coordinates, RawPom?>()
 
     fun pomPath(c: Coordinates): Path = artifactDir(c).resolve("${c.artifact}-${c.version}.pom")
@@ -160,9 +164,30 @@ class PomRepository(private val root: Path) {
     fun rawPom(c: Coordinates): RawPom? =
         raw.getOrPut(c) { pomPath(c).takeIf { it.exists() }?.let { parseRawPom(it.inputStream()) } }
 
+    private val fetched = HashMap<Coordinates, RawPom?>()
+
+    /**
+     * [rawPom], else the POM from a remote: for a dependency itself, never a parent (its absence is part of the
+     * committed output) or a guessed root.
+     */
+    private fun pomOrFetch(c: Coordinates): RawPom? =
+        rawPom(c) ?: fetched.getOrPut(c) { fetchPom(c)?.let { parseRawPom(it.byteInputStream()) } }
+
+    /** A POM the Toolchain never cached (it resolves some artifacts from Gradle module metadata alone). */
+    private fun fetchPom(c: Coordinates): String? = remotes.firstNotNullOfOrNull { base ->
+        val path = c.group.replace('.', '/') + "/${c.artifact}/${c.version}/${c.artifact}-${c.version}.pom"
+        runCatching {
+            val request = HttpRequest.newBuilder(URI.create("${base.trimEnd('/')}/$path")).GET().build()
+            http.send(request, HttpResponse.BodyHandlers.ofString()).takeIf { it.statusCode() == 200 }?.body()
+        }
+            .getOrNull()
+    }
+
+    private val http: HttpClient by lazy { HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL).build() }
+
     /** Maven's effective model for the fields AboutLibraries reads, or null when [c] has no POM here. */
     fun effectivePom(c: Coordinates): EffectivePom? {
-        val own = rawPom(c) ?: return null
+        val own = pomOrFetch(c) ?: return null
         return effective(c, own, ancestors(own))
     }
 
