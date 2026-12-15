@@ -22,6 +22,7 @@ Each test class scans the whole project from disk (`Konsist.scopeFromProject()`)
 | `MeasurementSystemSourceTest` | `DisplayConfig.DisplayUnits` never reaches display code, and OS unit resolution is read only inside the units provider. |
 | `TemperatureFormattingTest` | A temperature is never formatted with a hand-written `%f` degree template. |
 | `BleAddressLoggingTest` | A BLE address never reaches log text, exception text or a log tag without `anonymize`. |
+| `RawAndroidApiGuardTest` | No raw `Context.registerReceiver`, `PendingIntent.get*`, `TaskStackBuilder.getPendingIntent` or `FLAG_MUTABLE` outside `core/common`'s `PendingIntents`; receivers use `ContextCompat.registerReceiver` with an explicit flag. Stands in for the Lint checks the Toolchain cannot run. |
 
 Every class also asserts its scan matched files, so a scope that empties out fails rather than passing vacuously.
 

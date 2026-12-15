@@ -1,0 +1,14 @@
+# A build config object (DesktopBuildConfig by default) from config.properties and the git commit count; port of desktopApp's generateDesktopBuildConfig.
+# MESHTASTIC_BUILD_LABEL, MESHTASTIC_BUILD_CODE and MESHTASTIC_BUILD_CHANNEL (dev, snapshot or release) are set together
+# by CI and stamp the version; with none set it is a local build, and only the dev channel is a debug build.
+tasks:
+  generateDesktopBuildConfig:
+    action: !org.meshtastic.toolchain.desktop.generateDesktopBuildConfig
+      settings: ${pluginSettings}
+      configProperties: ${project.rootDir}/config.properties
+      repoRoot: ${project.rootDir}
+      outputDir: ${taskOutputDir}
+
+generated:
+  sources:
+    - directory: ${tasks.generateDesktopBuildConfig.action.outputDir}

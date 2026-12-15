@@ -1,0 +1,65 @@
+name: Renovate license lists
+
+# A dependency bump changes what the apps ship, so the Acknowledgements screen's aboutlibraries.json goes stale and
+# Tests (android) fails its license check. Hosted Renovate runs only Mend's own postUpgradeTasks allowlist, so this job
+# regenerates the lists on the Renovate branch and pushes them with a PAT so CI runs on the new head. renovate.json
+# lists the commit author under gitIgnoredAuthors, so Renovate keeps updating the branch; each Renovate rewrite drops
+# this commit and the job reruns.
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - gradle/libs.versions.toml
+      - project.yaml
+      - '**/module.yaml'
+      - '**/*.module-template.yaml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: renovate-aboutlibraries-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  update:
+    name: License lists
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      startsWith(github.head_ref, 'renovate/')
+    steps:
+      - name: Checkout PR branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.head_ref }}
+          token: ${{ secrets.CROWDIN_GITHUB_TOKEN }}
+          fetch-depth: 1
+
+      # The android job's cache holds the POMs of everything the apps resolve; the generator fetches any it lacks.
+      - name: Kotlin Toolchain setup
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-setup@8a837e6f17a87df6b015fadcffe05675f58189e4 # v0.3.2
+        with:
+          konan: false
+          save: false
+          key-suffix: android
+
+      - name: Regenerate the license lists
+        run: scripts/aboutlibraries.sh
+
+      - name: Push the lists if they changed
+        env:
+          BRANCH: ${{ github.head_ref }}
+        run: |
+          files=(apps/android-foss/resources/aboutlibraries.json apps/android-google/resources/aboutlibraries.json desktopApp/src/main/resources/aboutlibraries.json)
+          if git diff --quiet -- "${files[@]}"; then
+            echo "License lists unchanged"
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- "${files[@]}"
+          git commit -m 'chore(deps): update license lists'
+          git push origin "HEAD:$BRANCH"

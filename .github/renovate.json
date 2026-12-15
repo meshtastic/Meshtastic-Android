@@ -1,5 +1,6 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "The build is the Kotlin Toolchain. Renovate's gradle manager reads only gradle/libs.versions.toml (the catalog); Kotlin and Compose versions sit in module templates and are read by the regex managers below. The ./kotlin wrapper is bumped by the toolchain-update workflow, never by Renovate, because a regex cannot recompute its checksum.",
   "rebaseWhen": "conflicted",
   "gitIgnoredAuthors": [
     "41898282+github-actions[bot]@users.noreply.github.com"
@@ -34,7 +35,7 @@
   },
   "packageRules": [
     {
-      "description": "AndroidX and com.android.* resolve only from Google's Maven repository. The settings scripts route them there through exclusiveContent, which Renovate's Gradle parser does not read, so without this rule it looks them up everywhere except Google's repository and finds nothing.",
+      "description": "AndroidX and com.android.* resolve only from Google's Maven repository. The project's repository settings route them there, which Renovate does not read, so without this rule it looks them up everywhere except Google's repository and finds nothing.",
       "matchDatasources": [
         "maven"
       ],
@@ -99,7 +100,7 @@
       "allowedVersions": "/^\\d+\\.\\d+\\.\\d+(\\.\\d+-g[0-9a-f]+-SNAPSHOT)?$/"
     },
     {
-      "description": "Group CMP and the androidx.compose artifacts that track it so Renovate bumps them together (see PR #5180). Every artifact pinned to the `androidx-compose-bom-aligned` catalog ref must be listed here: bumping any one of them rewrites that shared ref, which AndroidCompose.kt's resolutionStrategy force-aligns across the whole androidx.compose group, so an ungrouped artifact silently drags the entire Android Compose stack out of step with CMP (see PR #6651, where a solo ui-text-google-fonts bump broke screenshot preview discovery).",
+      "description": "Group CMP and the androidx.compose artifacts that track it so Renovate bumps them together (see PR #5180). Every artifact pinned to the `androidx-compose-bom-aligned` catalog ref must be listed here: bumping any one of them rewrites that shared ref, so an ungrouped artifact silently drags the Android Compose stack out of step with CMP (see PR #6651).",
       "groupName": "compose-multiplatform",
       "matchPackageNames": [
         "/^org\\.jetbrains\\.compose/",
@@ -107,14 +108,8 @@
         "androidx.compose.ui:ui-test-manifest",
         "androidx.compose.material:material",
         "androidx.compose.ui:ui-text-google-fonts"
-      ]
-    },
-    {
-      "description": "The `compose-screenshot` catalog ref is shared by this library and the com.android.compose.screenshot Gradle plugin, and Google publishes the library first. A bump raised on the library fails every job in settings evaluation until the plugin ships (see PR #7832), so only the plugin moves the ref.",
-      "matchPackageNames": [
-        "com.android.tools.screenshot:screenshot-validation-api"
       ],
-      "enabled": false
+      "matchManagers": null
     },
     {
       "description": "Restrict sensitive infrastructure to manual minor updates",
@@ -141,10 +136,11 @@
       "automerge": false
     },
     {
-      "description": "Coordinate the Kotlin-compiler-locked toolchain in one human-reviewed PR. Kotlin and KSP are version-locked to the Kotlin compiler and break when bumped out of lockstep, and the Metro compiler plugin supports only a window of Kotlin versions around its own (e.g. kable 0.43.1 required Kotlin 2.4.0). Supersedes the built-in group:kotlinMonorepo/group:kspMonorepo for these packages so they land together; automerge stays off so compiler bumps always get a human review plus a green CI build. The `[.:]` after kotlin intentionally excludes org.jetbrains.kotlinx (coroutines/serialization runtime), which is not compiler-locked.",
+      "description": "Coordinate the Kotlin-compiler-locked compiler stack in one human-reviewed PR. Kotlin and KSP are version-locked to the Kotlin compiler and break when bumped out of lockstep, and the Metro compiler plugin supports only a window of Kotlin versions around its own (e.g. kable 0.43.1 required Kotlin 2.4.0). Supersedes the built-in group:kotlinMonorepo/group:kspMonorepo for these packages so they land together; automerge stays off so compiler bumps always get a human review plus a green CI build. The `[.:]` after kotlin intentionally excludes org.jetbrains.kotlinx (coroutines/serialization runtime), which is not compiler-locked.",
       "groupName": "kotlin-toolchain",
       "matchManagers": [
-        "gradle"
+        "gradle",
+        "custom.regex"
       ],
       "matchPackageNames": [
         "/^org\\.jetbrains\\.kotlin[.:]/",
@@ -189,29 +185,28 @@
   "customManagers": [
     {
       "customType": "regex",
-      "description": "ktlint's version is a bare [versions] entry that only Spotless reads, so the gradle manager cannot tie it to an artifact.",
+      "description": "Kotlin in settings.kotlin.version of the module templates and apps; no Gradle script or catalog entry carries it.",
       "managerFilePatterns": [
-        "/^gradle/libs\\.versions\\.toml$/"
+        "/(^|/)[^/]*\\.ya?ml$/"
       ],
       "matchStrings": [
-        "\\nktlint\\s*=\\s*\"(?<currentValue>[^\"]+)\""
+        "kotlin:\\s*\\n\\s*version:\\s*(?<currentValue>\\d+\\.\\d+\\.\\d+)"
       ],
-      "depNameTemplate": "com.pinterest.ktlint:ktlint-cli",
-      "datasourceTemplate": "maven",
-      "versioningTemplate": "maven"
+      "depNameTemplate": "org.jetbrains.kotlin:kotlin-stdlib",
+      "datasourceTemplate": "maven"
     },
     {
       "customType": "regex",
-      "description": "ktfmt's version is a bare [versions] entry that only Spotless reads, so the gradle manager cannot tie it to an artifact.",
+      "description": "Compose Multiplatform in settings.compose.version, which versions every $compose.* library; it shares the compose-multiplatform group with the catalog's Compose entries.",
       "managerFilePatterns": [
-        "/^gradle/libs\\.versions\\.toml$/"
+        "/(^|/)[^/]*\\.module-template\\.yaml$/",
+        "/(^|/)(desktopApp|webApp)/module\\.yaml$/"
       ],
       "matchStrings": [
-        "\\nktfmt\\s*=\\s*\"(?<currentValue>[^\"]+)\""
+        "compose:\\s*\\n\\s*(?:enabled:\\s*\\S+\\s*\\n\\s*)?version:\\s*(?<currentValue>\\d+\\.\\d+\\.\\d+)"
       ],
-      "depNameTemplate": "com.facebook:ktfmt",
-      "datasourceTemplate": "maven",
-      "versioningTemplate": "maven"
+      "depNameTemplate": "org.jetbrains.compose.runtime:runtime",
+      "datasourceTemplate": "maven"
     },
     {
       "customType": "regex",
@@ -225,5 +220,10 @@
       "depNameTemplate": "vercel",
       "datasourceTemplate": "npm"
     }
-  ]
+  ],
+  "gradle": {
+    "managerFilePatterns": [
+      "/^gradle/libs\\.versions\\.toml$/"
+    ]
+  }
 }

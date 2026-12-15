@@ -1,0 +1,23 @@
+# meshtastic.kmp.feature: library + compose + metro, the shared feature UI stack, core/testing for tests.
+apply:
+  - //kmp-library.module-template.yaml
+  - //kmp-compose.module-template.yaml
+  - //metro.module-template.yaml
+
+dependencies:
+  - $libs.compose.multiplatform.animation
+  - $libs.compose.multiplatform.foundation
+  - $libs.compose.multiplatform.material3
+  - $libs.jetbrains.navigation3.ui
+  - $libs.jetbrains.lifecycle.viewmodel.compose
+  - $libs.jetbrains.lifecycle.runtime.compose
+  - $libs.metrox.viewmodel.compose
+  - $libs.kermit
+  - $libs.compose.multiplatform.ui.tooling.preview
+
+dependencies@android:
+  - $libs.androidx.activity.compose
+  - $libs.compose.multiplatform.ui
+
+test-dependencies:
+  - //core/testing

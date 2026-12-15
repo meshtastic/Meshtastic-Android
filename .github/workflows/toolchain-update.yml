@@ -1,0 +1,30 @@
+name: Update Kotlin Toolchain
+
+# Nightly: `./kotlin update` rewrites the kotlin wrappers to the newest Toolchain release, version and checksum
+# together, and opens a pull request with the result. Renovate cannot do it: the checksum is of the CLI download, and
+# the wrapper script itself changes between releases. The steps live in meshtastic/kmp-toolchain's reusable workflow.
+#
+# A person merges the pull request: a Toolchain release can move the Kotlin compiler, which Android's dependencies must still support.
+on:
+  schedule:
+    - cron: '23 7 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: toolchain-update
+  cancel-in-progress: false
+
+jobs:
+  update:
+    permissions:
+      contents: write
+      pull-requests: write
+    uses: meshtastic/kmp-toolchain/.github/workflows/toolchain-update.yml@8a837e6f17a87df6b015fadcffe05675f58189e4 # v0.3.2
+    secrets:
+      TOKEN: ${{ secrets.TOOLCHAIN_UPDATE_TOKEN }}
+    with:
+      review-notes: |-
+        Before merging, read the [Toolchain release notes](https://github.com/JetBrains/kotlin-toolchain/releases).

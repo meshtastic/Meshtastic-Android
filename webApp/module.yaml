@@ -1,0 +1,84 @@
+product: wasm-js/app
+
+apply:
+  - //code-quality.module-template.yaml
+  - //kmp-compose.module-template.yaml
+  - //metro.module-template.yaml
+
+# Maven Central, after CI's mirror of it (kotlin-toolchain-setup), for artifacts newer than the mirror's daily sync.
+repositories:
+  - id: central-direct
+    url: https://repo.maven.apache.org/maven2
+
+dependencies:
+  - //core/common
+  - //core/di
+  - //core/model
+  - //core/navigation
+  - $libs.jetbrains.lifecycle.viewmodel.navigation3
+  - //core/repository
+  - //core/domain
+  - //core/data
+  - //core/database
+  - //core/datastore
+  - //core/prefs
+  - //core/network
+  - //core/resources
+  - //core/service
+  - //core/ui
+  - $libs.meshtastic.protobufs
+  - //core/ble
+  - //appShell
+  - //feature/map
+  - //feature/map-maplibre
+  - //feature/settings
+  - //feature/node
+  - //feature/messaging
+  - //feature/connections
+  - //feature/intro
+  - //feature/docs
+  - //feature/wifi-provision
+  - //feature/firmware
+  - //feature/discovery
+  - $libs.compose.multiplatform.foundation
+  - $libs.compose.multiplatform.material3
+  - $libs.compose.multiplatform.animation
+  - $libs.jetbrains.compose.material3.adaptive
+  - $libs.jetbrains.compose.material3.adaptive.layout
+  - $libs.jetbrains.compose.material3.adaptive.navigation
+  - $libs.jetbrains.navigation3.ui
+  - $libs.navigation3.browser
+  - $libs.jetbrains.navigationevent.compose
+  - $libs.jetbrains.lifecycle.viewmodel.compose
+  - $libs.jetbrains.lifecycle.runtime.compose
+  - $libs.metrox.viewmodel.compose
+  - $libs.kotlinx.coroutines.core
+  - $libs.kotlinx.serialization.core
+  - $libs.kermit
+  - $libs.okio
+  - $libs.kotlinx.collections.immutable
+  - $libs.kotlinx.browser
+  - $libs.kotlinx.serialization.json
+  - $libs.ktor.client.core
+  - $libs.ktor.client.js
+  - $libs.ktor.client.content.negotiation
+  - $libs.ktor.client.logging
+  - $libs.ktor.serialization.kotlinx.json
+  - $libs.coil
+  - $libs.coil.network.ktor3
+  - $libs.coil.svg
+
+settings:
+  kotlin:
+    version: 2.5.0
+    serialization: enabled
+    optIns: [kotlinx.coroutines.ExperimentalCoroutinesApi, kotlin.js.ExperimentalWasmJsInterop]
+  compose:
+    version: 1.13.0
+
+plugins:
+  desktop-build-config:
+    enabled: true
+    packageName: org.meshtastic.web
+    objectName: WebBuildConfig
+    applicationId: org.meshtastic.MeshtasticWeb

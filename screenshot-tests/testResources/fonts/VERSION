@@ -1,0 +1,21 @@
+Fonts the screenshot tests render with, so goldens do not depend on the host's system fonts.
+
+Roboto v3.016 (unhinted/static) from https://github.com/googlefonts/roboto-3-classic/releases/download/v3.016/Roboto_v3.016.zip
+  zip sha256 1653dbe12f248da8fb0b9920db7b9496cd677ed3981154f6f15285c8bd4e334f
+Roboto Mono v3.001 (fonts/ttf) from https://raw.githubusercontent.com/googlefonts/RobotoMono/v3.001/fonts/ttf/
+
+sha256 of each file:
+  15216b8c5fd9ccfe4ecfc316eb8038ecb556814cea2f1eabda4c9d41e434becb  Roboto-Bold.ttf
+  167b87944777eb55f93324df8b08384df639168255c88319df5c48089917ff91  Roboto-BoldItalic.ttf
+  7dd5804207cd9750ae8067caf99805a21700af8dab31cbc1f58f6f30fdfd8193  Roboto-Italic.ttf
+  663bedb17df44144ea2ccf4c3a3c1853547bcfed2395ad29904502ea92c74bcb  Roboto-Medium.ttf
+  b3749117ec178e63e1fc3530fddfa1256a3ddfc770aed0199ef3aad7127906b1  Roboto-MediumItalic.ttf
+  39548fd9d6250717a5fcfe00b1b0ade234c1f5be8a40818c37e995c13c844df1  Roboto-Regular.ttf
+  3ecf35e5e87accc7578b605d1f5f0bc30d88b195d6807bec8a0c57f6aa95c4db  RobotoMono-Bold.ttf
+  a0f16567447311eaf42a35f6c50eb64b911694b42f1b01038e3b7e92c20f131d  RobotoMono-BoldItalic.ttf
+  4549325cd2d10938d37d63eba2aaca7c2e16e48322dc767576eab45e512b6ad2  RobotoMono-Italic.ttf
+  af0bff7599c3df3831755c16e39b3c496df74b8c8d8a1161b14dc8461be17cb4  RobotoMono-Regular.ttf
+  061402327a96aadb0bfb694a960ed289ecd38d383e396243831ab81feb109c41  OFL-Roboto.txt
+  50ab8dd54680d3473f649c9db86fece88434d097c7834475c1c72d2f8c429215  OFL-RobotoMono.txt
+
+Licenses: OFL-Roboto.txt, OFL-RobotoMono.txt (SIL Open Font License 1.1).

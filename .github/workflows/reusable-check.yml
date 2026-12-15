@@ -6,575 +6,166 @@ on:
       run_lint:
         type: boolean
         default: true
-      run_screenshot_tests:
-        type: boolean
-        default: true
       run_unit_tests:
         type: boolean
         default: true
       run_android_build:
         type: boolean
         default: true
-      run_coverage:
-        type: boolean
-        default: true
       run_desktop_builds:
+        type: boolean
+        default: false
+      run_ios_compile:
         type: boolean
         default: false
       upload_artifacts:
         type: boolean
         default: true
     secrets:
-      GRADLE_ENCRYPTION_KEY:
+      # Real google-services.json for the google app's debug builds; unset on fork PRs.
+      GSERVICES:
         required: false
-      DEVELOCITY_ACCESS_KEY:
-        required: false
-      CODECOV_TOKEN:
-        required: false
+      # Datadog RUM tokens for the google app's debug builds; unset on fork PRs.
       DATADOG_APPLICATION_ID:
         required: false
       DATADOG_CLIENT_TOKEN:
         required: false
-      # Debug-only Maps key -- deliberately not the release GOOGLE_MAPS_API_KEY that
-      # release.yml uses. See the "Load Maps API key" step in android-check for why
-      # the two must stay separate.
+      # The debug-only Maps key, restricted to the public debug keystore's coordinates; unset on fork PRs.
       GOOGLE_MAPS_API_KEY_DEBUG:
-        required: false
-      GSERVICES:
         required: false
 
 env:
-  GITHUB_TOKEN: ${{ github.token }}
-  # Only main writes the Gradle caches. merge_group scopes are throwaway branches
-  # (per gradle/actions docs) — writes there had no reader.
-  GRADLE_CACHE_READ_ONLY: ${{ github.ref == 'refs/heads/main' && 'false' || 'true' }}
-  # Job summary as a PR comment on failure; no-ops on fork PRs (read-only token).
-  GRADLE_PR_COMMENT: ${{ github.event_name == 'pull_request' && 'on-failure' || 'never' }}
+  # Only main writes the Toolchain caches; pull requests and the merge queue restore main's. Each job keys its own
+  # (key-suffix), since jobs on one OS resolve different dependencies and an exact hit never saves again.
+  KOTLIN_CACHE_SAVE: ${{ github.ref == 'refs/heads/main' && 'true' || 'false' }}
 
+# meshtastic/kmp-toolchain's kotlin-toolchain-setup points the Toolchain's caches at ~/kotlin-cache and restores them.
+# The ./kotlin wrapper provisions its own JDK, so there is no setup-java step. iOS needs the runner's Xcode; the wasmJs
+# tests are pull-request.yml's web-check.
 jobs:
-  # There is deliberately no fan-in "setup" job here. Every heavy job used to
-  # `needs:` one, which serialized TWO runner-queue waits per run — under pool
-  # congestion the setup job alone sat queued for ~10 minutes before the real
-  # jobs could even enter the queue. Its two outputs are now sourced without a
-  # job: cache writability is the pure expression above, and the versionCode
-  # comes from one of two places:
-  #   - Jobs whose artifacts ship (android-check, build-desktop) check out full,
-  #     blob-less history so the build's GitVersionValueSource derives the real
-  #     commit-count versionCode.
-  #   - Validation-only jobs (lint, screenshot, test shards) pin VERSION_CODE
-  #     to a constant instead: their outputs are never shipped, and the real
-  #     value changes on every commit, which poisons the versionCode-dependent
-  #     task chain (BuildConfig -> compile -> test/lint) in the build cache.
-  #     A stable value keeps those cache keys identical across commits so
-  #     unchanged modules resolve FROM-CACHE on every run. Keep the pinned
-  #     value (30000000) identical across the three jobs for the same reason.
-
   # ── Lint & Static Analysis ──────────────────────────────────────────
   lint-check:
+    name: Lint
     runs-on: ubuntu-26.04
     permissions:
       contents: read
-      pull-requests: write
-    # A pull request that edits build-logic misses the remote cache on every task, so its first run is cold: about
-    # 20 minutes of Gradle, measured over 239 CI scans.
     timeout-minutes: 45
     if: inputs.run_lint == true
-    env:
-      VERSION_CODE: 30000000 # pinned for cache stability -- see comment above
-
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # Full history: spotless ratchetFrom("origin/main") diffs against main.
+          # Full history: the lint plugin's formatter ratchets from origin/main.
           fetch-depth: 0
           filter: 'blob:none'
-          submodules: true
 
-      - name: Gradle Setup
-        uses: ./.github/actions/gradle-setup
+      - name: Kotlin Toolchain setup
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-setup@8a837e6f17a87df6b015fadcffe05675f58189e4 # v0.3.2
         with:
-          gradle_encryption_key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
-          develocity_access_key: ${{ secrets.DEVELOCITY_ACCESS_KEY }}
-          job_summary_pr_comment: ${{ env.GRADLE_PR_COMMENT }}
-          cache_read_only: ${{ env.GRADLE_CACHE_READ_ONLY }}
+          konan: false # no Kotlin/Native target builds on Linux
+          save: ${{ env.KOTLIN_CACHE_SAVE }}
+          key-suffix: lint
 
-      - name: Spotless, Detekt & Android Lint
-        # meshtastic.root routes spotlessCheck and detekt into the included build-logic build; validatePlugins and its TestKit tests it does not.
-        run: ./gradlew spotlessCheck detekt :build-logic:convention:validatePlugins :build-logic:convention:test androidApp:lintFdroidDebug androidApp:lintGoogleDebug core:barcode:lintFdroidDebug core:barcode:lintGoogleDebug -Pci=true -Pkotlin.daemon.useFallbackStrategy=false --continue
+      # Two steps so each one's time shows: Android lint prints nothing for several minutes.
+      - name: Detekt
+        run: ./kotlin check detekt
 
-  # The detekt rules that need a classpath, which plain detekt skips. Its own job: cold, the two type-resolved
-  # variants compile every module and take about a third of what lint-check used to.
-  detekt-type-resolved:
+      - name: Android lint
+        run: ./kotlin check lint
+
+  # ── JVM tests ───────────────────────────────────────────────────────
+  # The Toolchain runs every module's jvm tests in one invocation, screenshot-tests included: its goldens render with
+  # bundled fonts and a pinned clock and compare on Linux only (refresh with SCREENSHOTS_RECORD=1 on Linux).
+  # iosSimulatorArm64 tests are not run (the previous Gradle CI did not either); the iOS compile is ios-compile.
+  test:
+    name: Tests (jvm)
     runs-on: ubuntu-26.04
     permissions:
       contents: read
-      pull-requests: write
-    timeout-minutes: 45
-    if: inputs.run_lint == true
-    env:
-      VERSION_CODE: 30000000 # pinned for cache stability -- see comment above
-
+    timeout-minutes: 60
+    if: inputs.run_unit_tests == true
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Kotlin Toolchain setup
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-setup@8a837e6f17a87df6b015fadcffe05675f58189e4 # v0.3.2
         with:
-          fetch-depth: 1
-          submodules: true
+          konan: false
+          save: ${{ env.KOTLIN_CACHE_SAVE }}
+          key-suffix: jvm
 
-      - name: Gradle Setup
-        uses: ./.github/actions/gradle-setup
+      # The screenshots render with bundled Roboto, which has no CJK or emoji glyphs; those fall back to system fonts,
+      # so the runner gets the same Noto packages the goldens were recorded with.
+      - name: Install fallback fonts
+        run: sudo apt-get install -y --no-install-recommends fonts-noto-cjk fonts-noto-color-emoji
+
+      - name: Tests (jvm)
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-test@8a837e6f17a87df6b015fadcffe05675f58189e4 # v0.3.2
         with:
-          gradle_encryption_key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
-          develocity_access_key: ${{ secrets.DEVELOCITY_ACCESS_KEY }}
-          job_summary_pr_comment: ${{ env.GRADLE_PR_COMMENT }}
-          cache_read_only: ${{ env.GRADLE_CACHE_READ_ONLY }}
+          title: jvm
+          args: -p jvm
 
-      - name: Detekt with type resolution
-        run: ./gradlew detektTypeResolved -Pci=true -Pkotlin.daemon.useFallbackStrategy=false --continue
-
-  # ── Screenshot Test Validation ──────────────────────────────────────
-  screenshot-check:
-    runs-on: ubuntu-26.04
-    permissions:
-      contents: read
-      pull-requests: write
-    timeout-minutes: 20
-    if: inputs.run_lint == true && inputs.run_screenshot_tests == true
-    env:
-      VERSION_CODE: 30000000 # pinned for cache stability -- see comment above
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 1
-          submodules: true
-
-      - name: Gradle Setup
-        uses: ./.github/actions/gradle-setup
-        with:
-          gradle_encryption_key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
-          develocity_access_key: ${{ secrets.DEVELOCITY_ACCESS_KEY }}
-          job_summary_pr_comment: ${{ env.GRADLE_PR_COMMENT }}
-          cache_read_only: ${{ env.GRADLE_CACHE_READ_ONLY }}
-
-      - name: Screenshot Test Validation
-        # -Dorg.gradle.isolated-projects=false: AGP's screenshot plugin iterates BuildServicesRegistry at
-        # execution time, which Isolated Projects forbids (fatal since Gradle 9.7).
-        run: ./gradlew :screenshot-tests:validateDebugScreenshotTest -Pci=true -Pkotlin.daemon.useFallbackStrategy=false -Dorg.gradle.isolated-projects=false
-
-      - name: Upload screenshot diff report
+      - name: Upload screenshot diffs
         if: failure()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: screenshot-diff-report
-          path: screenshot-tests/build/reports/screenshotTest/
+          path: screenshot-tests/build/screenshots/
           retention-days: 14
-          if-no-files-found: warn
+          if-no-files-found: ignore
 
-  # ── Reproducible Build Verification ─────────────────────────────────
-  # Only runs in the merge queue (not PRs, to keep PR feedback fast; not main pushes,
-  # which are the same merge commit the queue just verified).
-  rb-check:
-    runs-on: ubuntu-26.04
-    permissions:
-      contents: read
-      pull-requests: write
-    timeout-minutes: 30
-    if: inputs.run_lint == true && github.event_name == 'merge_group'
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 1
-          submodules: true
-
-      - name: Gradle Setup
-        uses: ./.github/actions/gradle-setup
-        with:
-          gradle_encryption_key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
-          develocity_access_key: ${{ secrets.DEVELOCITY_ACCESS_KEY }}
-          job_summary_pr_comment: ${{ env.GRADLE_PR_COMMENT }}
-          cache_read_only: 'true'
-
-      - name: Verify Reproducible Build (fdroid)
-        env:
-          VERSION_CODE: ${{ github.run_number }}
-        run: ./scripts/verify-rb.sh
-
-  # ── Sharded Unit Tests ──────────────────────────────────────────────
-  # Tests are split into 3 shards that run in parallel. Module assignment is
-  # balance-driven (summed test-result times over cold runs), not purely semantic:
-  # heavy modules (:core:database, :core:service, :feature:node) sit in whichever
-  # shard keeps the three close. shard-app already compiles the full dependency
-  # graph (androidApp depends on everything), so hosting extra module tests there
-  # costs only their execution time. -x iosSimulatorArm64Test keeps allTests from
-  # compiling Kotlin/Native in every shard; kmpSmokeCompile in shard-core is the
-  # one place main, test and commonMain metadata compile for iOS.
-  # These lists are hand-maintained; pull-request.yml's check-changes job
-  # guards them against drift (every module in settings.gradle.kts with test
-  # sources must appear here or be explicitly exempted).
-  #   shard-core:    remaining core:* KMP module tests (allTests), plus kmpSmokeCompile,
-  #                  the only iOS compile any module gets.
-  #                  It lived in lint-check until a cold build there blew the 30m budget.
-  #   shard-feature: feature:* KMP module tests + :core:service
-  #   shard-app:     Pure-Android/JVM tests (androidApp, desktopApp,
-  #                  core:barcode, feature:widget)
-  #                  + :core:database + :core:network + :feature:node + :feature:wifi-provision
-  test-shards:
-    runs-on: ubuntu-26.04
-    permissions:
-      contents: read
-      pull-requests: write
-    timeout-minutes: 35
-    if: inputs.run_unit_tests == true
-    env:
-      VERSION_CODE: 30000000 # pinned for cache stability -- see comment above
-    strategy:
-      fail-fast: false
-      matrix:
-        shard:
-          - name: shard-core
-            flags: core
-            tasks: >-
-              :core:ble:allTests
-              :core:common:allTests
-              :core:data:allTests
-              :core:datastore:allTests
-              :core:di:allTests
-              :core:domain:allTests
-              :core:konsist:allTests
-              :core:model:allTests
-              :core:navigation:allTests
-              :core:prefs:allTests
-              :core:repository:allTests
-              :core:takserver:allTests
-              :core:testing:allTests
-              :core:ui:allTests
-              kmpSmokeCompile
-            kover: >-
-              :core:ble:koverXmlReport
-              :core:common:koverXmlReport
-              :core:data:koverXmlReport
-              :core:datastore:koverXmlReport
-              :core:di:koverXmlReport
-              :core:domain:koverXmlReport
-              :core:konsist:koverXmlReport
-              :core:model:koverXmlReport
-              :core:navigation:koverXmlReport
-              :core:prefs:koverXmlReport
-              :core:repository:koverXmlReport
-              :core:takserver:koverXmlReport
-              :core:testing:koverXmlReport
-              :core:ui:koverXmlReport
-          - name: shard-feature
-            flags: core feature
-            tasks: >-
-              :core:service:allTests
-              :feature:connections:allTests
-              :feature:coverage:allTests
-              :feature:discovery:allTests
-              :feature:docs:allTests
-              :feature:firmware:allTests
-              :feature:intro:allTests
-              :feature:map:allTests
-              :feature:map-maplibre:allTests
-              :feature:map-terrain:allTests
-              :feature:messaging:allTests
-              :feature:settings:allTests
-            kover: >-
-              :core:service:koverXmlReport
-              :feature:connections:koverXmlReport
-              :feature:coverage:koverXmlReport
-              :feature:discovery:koverXmlReport
-              :feature:docs:koverXmlReport
-              :feature:firmware:koverXmlReport
-              :feature:intro:koverXmlReport
-              :feature:map:koverXmlReport
-              :feature:map-maplibre:koverXmlReport
-              :feature:map-terrain:koverXmlReport
-              :feature:messaging:koverXmlReport
-              :feature:settings:koverXmlReport
-          - name: shard-app
-            flags: core feature app desktop
-            tasks: >-
-              :androidApp:testFdroidDebugUnitTest
-              :androidApp:testGoogleDebugUnitTest
-              :desktopApp:test
-              :core:barcode:testFdroidDebugUnitTest
-              :core:barcode:testGoogleDebugUnitTest
-              :core:database:allTests
-              :core:network:allTests
-              :feature:widget:testDebugUnitTest
-              :feature:xr:testDebugUnitTest
-              :feature:node:allTests
-              :feature:wifi-provision:allTests
-              :schema-strings:test
-            kover: >-
-              :androidApp:koverXmlReportFdroidDebug
-              :androidApp:koverXmlReportGoogleDebug
-              :core:barcode:koverXmlReportFdroidDebug
-              :core:barcode:koverXmlReportGoogleDebug
-              :desktopApp:koverXmlReport
-              :core:database:koverXmlReport
-              :core:network:koverXmlReport
-              :feature:widget:koverXmlReportDebug
-              :feature:xr:koverXmlReportDebug
-              :feature:node:koverXmlReport
-              :feature:wifi-provision:koverXmlReport
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 1
-          submodules: true
-
-      - name: Gradle Setup
-        uses: ./.github/actions/gradle-setup
-        with:
-          gradle_encryption_key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
-          develocity_access_key: ${{ secrets.DEVELOCITY_ACCESS_KEY }}
-          job_summary_pr_comment: ${{ env.GRADLE_PR_COMMENT }}
-          # One shard writes: the three bundles are near-identical (~1.2 GB each), the other two were never
-          # restored, and the shards race to save the same konan key. PR shards already restore shard-feature's.
-          cache_read_only: ${{ (env.GRADLE_CACHE_READ_ONLY == 'true' || matrix.shard.name != 'shard-feature') && 'true' || 'false' }}
-          cache_konan: 'true'
-
-      - name: Run Tests & Coverage (${{ matrix.shard.name }})
-        run: |
-          kover_tasks=""
-          if [[ "${{ inputs.run_coverage }}" == "true" ]]; then
-            kover_tasks="${{ matrix.shard.kover }}"
-          fi
-          # CCUD tags every shard with the same `CI job=test-shards`, which is the largest
-          # single CI cost bucket and therefore the one worth splitting. Shard identity is
-          # otherwise only recoverable by parsing the requested task list.
-          # -PwarningsAsErrors: together the shards compile every main and test source set, so a new Kotlin
-          # compiler warning fails here.
-          ./gradlew ${{ matrix.shard.tasks }} $kover_tasks -x iosSimulatorArm64Test -Pci=true -Pkotlin.daemon.useFallbackStrategy=false -PwarningsAsErrors=true --continue \
-            "-Dscan.value.CI shard=${{ matrix.shard.name }}"
-
-      # A test fork that dies in native code (exit 134) names no test, and the JVM's crash report is the
-      # only thing that does -- it carries the crashing thread's Java frames. Without this the same
-      # ejection has to be diagnosed twice.
-      - name: Upload JVM crash reports (${{ matrix.shard.name }})
+      # A test fork that dies in native code names no test; the JVM's crash report names the crashing frames.
+      - name: Upload JVM crash reports
         if: failure()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: jvm-crash-${{ matrix.shard.name }}
+          name: jvm-crash-jvm
           path: |
             **/hs_err_pid*.log
             **/replay_pid*.log
           if-no-files-found: ignore
           retention-days: 7
 
-      # Flags are tagged by logical module group (core/feature/app/desktop), matching
-      # codecov.yml's flags/component_management — NOT by shard name. Shards are a CI
-      # load-balancing detail; which shard happens to run a module must not change
-      # which Codecov flag its coverage lands under. matrix.shard.flags lists the groups a
-      # shard has reports for, so a shard skips the uploads that would find nothing.
-      - name: Upload test results to Codecov (core)
-        if: ${{ !cancelled() && contains(matrix.shard.flags, 'core') }}
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7
-        with:
-          token: ${{ secrets.CODECOV_TOKEN }}
-          slug: meshtastic/Meshtastic-Android
-          flags: core
-          fail_ci_if_error: false
-          disable_search: true
-          report_type: test_results
-          files: "core/**/build/test-results/**/*.xml"
-
-      - name: Upload test results to Codecov (feature)
-        if: ${{ !cancelled() && contains(matrix.shard.flags, 'feature') }}
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7
-        with:
-          token: ${{ secrets.CODECOV_TOKEN }}
-          slug: meshtastic/Meshtastic-Android
-          flags: feature
-          fail_ci_if_error: false
-          disable_search: true
-          report_type: test_results
-          files: "feature/**/build/test-results/**/*.xml"
-
-      - name: Upload test results to Codecov (app)
-        if: ${{ !cancelled() && contains(matrix.shard.flags, 'app') }}
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7
-        with:
-          token: ${{ secrets.CODECOV_TOKEN }}
-          slug: meshtastic/Meshtastic-Android
-          flags: app
-          fail_ci_if_error: false
-          disable_search: true
-          report_type: test_results
-          files: "androidApp/build/test-results/**/*.xml"
-
-      - name: Upload test results to Codecov (desktop)
-        if: ${{ !cancelled() && contains(matrix.shard.flags, 'desktop') }}
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7
-        with:
-          token: ${{ secrets.CODECOV_TOKEN }}
-          slug: meshtastic/Meshtastic-Android
-          flags: desktop
-          fail_ci_if_error: false
-          disable_search: true
-          report_type: test_results
-          files: "desktopApp/build/test-results/**/*.xml"
-
-      - name: Upload coverage to Codecov (core)
-        if: ${{ !cancelled() && contains(matrix.shard.flags, 'core') && inputs.run_coverage }}
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7
-        with:
-          token: ${{ secrets.CODECOV_TOKEN }}
-          slug: meshtastic/Meshtastic-Android
-          flags: core
-          fail_ci_if_error: false
-          disable_search: true
-          files: "core/**/build/reports/kover/report*.xml"
-
-      - name: Upload coverage to Codecov (feature)
-        if: ${{ !cancelled() && contains(matrix.shard.flags, 'feature') && inputs.run_coverage }}
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7
-        with:
-          token: ${{ secrets.CODECOV_TOKEN }}
-          slug: meshtastic/Meshtastic-Android
-          flags: feature
-          fail_ci_if_error: false
-          disable_search: true
-          files: "feature/**/build/reports/kover/report*.xml"
-
-      - name: Upload coverage to Codecov (app)
-        if: ${{ !cancelled() && contains(matrix.shard.flags, 'app') && inputs.run_coverage }}
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7
-        with:
-          token: ${{ secrets.CODECOV_TOKEN }}
-          slug: meshtastic/Meshtastic-Android
-          flags: app
-          fail_ci_if_error: false
-          disable_search: true
-          files: "androidApp/build/reports/kover/report*.xml"
-
-      - name: Upload coverage to Codecov (desktop)
-        if: ${{ !cancelled() && contains(matrix.shard.flags, 'desktop') && inputs.run_coverage }}
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7
-        with:
-          token: ${{ secrets.CODECOV_TOKEN }}
-          slug: meshtastic/Meshtastic-Android
-          flags: desktop
-          fail_ci_if_error: false
-          disable_search: true
-          files: "desktopApp/build/reports/kover/report*.xml"
-
-      - name: Upload shard reports
-        # !cancelled(), not always(): a shard cancelled before Gradle ran has no
-        # reports, and the upload warns "No files were found" on the way out.
-        if: ${{ !cancelled() && inputs.upload_artifacts }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        with:
-          name: reports-${{ matrix.shard.name }}
-          path: |
-            **/build/reports
-            **/build/test-results
-          retention-days: 7
-
-  # ── Android Build ────────────────────────────────────────────────────
-  # On main it also submits the dependency graph, since assembling both flavors resolves
-  # the widest set.
-  android-check:
+  # ── Android ─────────────────────────────────────────────────────────
+  # Assembles both apps (fdroid-flavored foss, and google) once, uploads them, then runs the android tests against
+  # the same build: the apps' manifest tests read the merged manifest the app build writes.
+  android:
+    name: Tests (android)
     runs-on: ubuntu-26.04
-    # No permissions block on purpose: inherits the caller's. main grants contents: write
-    # for the graph submit.
-    timeout-minutes: 30
-    if: inputs.run_android_build == true
-
+    permissions:
+      contents: read
+    timeout-minutes: 60
+    if: inputs.run_android_build == true || inputs.run_unit_tests == true
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           filter: 'blob:none'
-          submodules: true
 
-      - name: Gradle Setup
-        uses: ./.github/actions/gradle-setup
+      - name: Kotlin Toolchain setup
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-setup@8a837e6f17a87df6b015fadcffe05675f58189e4 # v0.3.2
         with:
-          gradle_encryption_key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
-          develocity_access_key: ${{ secrets.DEVELOCITY_ACCESS_KEY }}
-          job_summary_pr_comment: ${{ env.GRADLE_PR_COMMENT }}
-          cache_read_only: ${{ env.GRADLE_CACHE_READ_ONLY }}
-          dependency_graph: ${{ github.ref == 'refs/heads/main' && 'generate-and-submit' || 'disabled' }}
+          konan: false
+          save: ${{ env.KOTLIN_CACHE_SAVE }}
+          key-suffix: android
 
-      - name: Tag main-branch builds as -SNAPSHOT
-        if: github.event_name == 'push'
-        run: |
-          BASE=$(grep '^VERSION_NAME_BASE=' config.properties | cut -d'=' -f2)
-          echo "VERSION_NAME=${BASE}-SNAPSHOT" >> "$GITHUB_ENV"
-
-      # androidApp/src/google/AndroidManifest.xml resolves ${MAPS_API_KEY} from the secrets
-      # plugin. With nothing injected the build falls back to secrets.defaults.properties'
-      # placeholder DEFAULT_API_KEY, so every snapshot/PR google-flavor APK shipped a blank
-      # map (#6883) -- the very flavor docs/en/developer/test-builds.md tells testers to use.
-      #
-      # google.properties, not secrets.properties: the plugin injects the latter into EVERY
-      # variant, so the fdroid APK -- which has no Maps code at all -- embedded the real key
-      # too. The plugin reads <flavorName>.properties, so this reaches google variants only.
-      #
-      # A debug-only key, never the release one: config/debug.keystore is checked in
-      # (#6615), so the debug applicationId + SHA-1 pair every debug APK presents is
-      # forgeable by anyone who clones this repo. Pointing it at the production key
-      # would hand production Maps quota to the world; the debug key is restricted to
-      # those debug coordinates and quota-capped on its own.
-      #
-      # Unset -- fork PRs receive no secrets -- leaves today's placeholder behaviour.
-      - name: Load Maps API key for google-flavor debug builds
-        env:
-          GOOGLE_MAPS_API_KEY_DEBUG: ${{ secrets.GOOGLE_MAPS_API_KEY_DEBUG }}
-        run: |
-          if [ -n "$GOOGLE_MAPS_API_KEY_DEBUG" ]; then
-            echo "MAPS_API_KEY=$GOOGLE_MAPS_API_KEY_DEBUG" >> ./google.properties
-            echo "Injected debug Maps API key into google.properties."
-          else
-            echo "::warning::GOOGLE_MAPS_API_KEY_DEBUG is unset (fork PR, or the secret is not configured yet) -- the google-flavor map will be blank."
-          fi
-
-      # androidApp/google-services.json is a tracked *placeholder* (project_id "xxx"); the real
-      # config only ever landed via release.yml. AnalyticsConventionPlugin applies the
-      # google-services and crashlytics plugins for the google flavor on every build type, so
-      # snapshot and PR debug APKs initialised Firebase against a project that does not exist and
-      # reported nothing -- while docs/en/developer/test-builds.md recommends that flavor to
-      # testers precisely because "crashes and errors get reported back". Crash collection stays
-      # runtime-gated on the user's consent either way (see GooglePlatformAnalytics).
-      #
-      # Unset -- fork PRs receive no secrets -- leaves the placeholder in place.
-      - name: Load Firebase config for google-flavor debug builds
+      # apps/android-google/google-services.json is a tracked placeholder (project_id "xxx"); the real config only
+      # ever landed via release.yml, so snapshot and PR debug APKs initialised Firebase against a project that does
+      # not exist. Unset (fork PRs receive no secrets) leaves the placeholder.
+      - name: Load Firebase config for the google app
         env:
           GSERVICES: ${{ secrets.GSERVICES }}
         run: |
           if [ -n "$GSERVICES" ]; then
-            rm -f ./androidApp/google-services.json
-            echo "$GSERVICES" > ./androidApp/google-services.json
+            printf '%s\n' "$GSERVICES" > apps/android-google/google-services.json
             echo "Injected the real google-services.json."
           else
             echo "::warning::GSERVICES is unset (fork PR, or the secret is not configured) -- Firebase reporting will be inert in these builds."
           fi
 
-      # Same gap as the Maps key (#6883) and the Firebase config: secrets.defaults.properties
-      # ships fake datadog tokens and only release.yml ever wrote real ones, so snapshot and
-      # PR debug APKs reported nothing to Datadog.
-      #
-      # google.properties for the same reason as the Maps key above: Datadog code lives only
-      # in androidApp/src/google, but a secrets.properties write reaches every variant and
-      # would embed these tokens in the fdroid APK as well.
-      #
-      # This traffic stays separable from production: GooglePlatformAnalytics initialises the
-      # SDK with env "Local" for debuggable builds (vs "Production") and variant "google", and
-      # main-branch builds additionally carry -SNAPSHOT in the RUM version via VERSION_NAME.
-      # Collection is still gated on the user's analytics consent at runtime.
-      #
-      # Unset -- fork PRs receive no secrets -- leaves the fake tokens in place.
+      # The android-build-config plugin reads the Datadog tokens from secrets.properties, as release.yml writes it.
       - name: Load Datadog tokens for google-flavor debug builds
         env:
           DATADOG_APPLICATION_ID: ${{ secrets.DATADOG_APPLICATION_ID }}
@@ -584,31 +175,62 @@ jobs:
             {
               echo "datadogApplicationId=$DATADOG_APPLICATION_ID"
               echo "datadogClientToken=$DATADOG_CLIENT_TOKEN"
-            } >> ./google.properties
-            echo "Injected Datadog tokens into google.properties."
+            } > secrets.properties
+            echo "Injected Datadog tokens."
           else
-            echo "::warning::Datadog secrets are unset (fork PR, or not configured) -- Datadog reporting will be inert in these builds."
+            echo "::warning::Datadog secrets are unset (fork PR, or not configured) -- RUM will be inert in these builds."
           fi
 
-      - name: Build Android APKs
-        # -Dorg.gradle.isolated-projects=false: the dependency-graph plugin injected by setup-gradle force-resolves
-        # via allprojects{}, which Isolated Projects forbids (fatal since Gradle 9.7). The property form is
-        # used everywhere instead of --no-isolated-projects: that flag only exists on 9.7+, so the property
-        # survives a pin-back below 9.7 without editing this line.
-        run: ./gradlew androidApp:assembleFdroidDebug androidApp:assembleGoogleDebug -Pci=true -Pkotlin.daemon.useFallbackStrategy=false --parallel --configuration-cache -Dorg.gradle.isolated-projects=false --continue
+      # The apps' version lives in module.yaml, so a CI build is stamped with the count the snapshot's file names carry
+      # (main-check.yml), and main pushes are -SNAPSHOT. The google manifest takes the debug-only Maps key: debug.keystore
+      # is public, so the release key would be usable by anyone. Never committed.
+      - name: Stamp the version and Maps key
+        env:
+          MAPS_API_KEY: ${{ secrets.GOOGLE_MAPS_API_KEY_DEBUG }}
+        run: |
+          name=$(grep '^VERSION_NAME_BASE=' config.properties | cut -d= -f2)
+          if [ "${{ github.event_name }}" = push ]; then name="$name-SNAPSHOT"; fi
+          offset=$(grep '^VERSION_CODE_OFFSET=' config.properties | cut -d= -f2)
+          [ -n "$MAPS_API_KEY" ] || echo "::warning::GOOGLE_MAPS_API_KEY_DEBUG is unset (fork PR, or not configured) -- the google-flavor map will be blank."
+          scripts/stamp-build.sh "$name" "$(( $(git rev-list --count HEAD) + offset ))" dev
 
-      # A dependency published for only some of our ABIs builds and installs cleanly and then
-      # crashes with UnsatisfiedLinkError on the others (#7001). Compare the splits here, where
-      # they are already built for every PR.
-      - name: Verify native library ABI parity
-        run: ./scripts/verify-abi-parity.sh
+      # AGP signs debug builds with ~/.android/debug.keystore, which each runner would mint afresh: the checked-in debug
+      # key keeps CI snapshots update-compatible with each other and with local builds.
+      - name: Assemble both apps
+        run: |
+          mkdir -p ~/.android && cp config/debug.keystore ~/.android/debug.keystore
+          ./kotlin build -m android-foss -m android-google
+          for app in foss google; do
+            test -f "build/tasks/_android-${app}_buildAndroidDebug/gradle-project/build/_apps_android-${app}/intermediates/merged_manifests/debug/processDebugManifest/AndroidManifest.xml" \
+              || { echo "::error::no merged manifest for android-${app}"; exit 1; }
+          done
+
+      # The Acknowledgements screen's license list must match what the apps ship; scripts/aboutlibraries.sh rewrites it.
+      - name: Acknowledgements licenses are current
+        run: scripts/aboutlibraries.sh --check
+
+      - name: Collect APKs
+        run: |
+          mkdir -p apks
+          # Both apps name their APK the same; the copies keep the snapshot release's flavor names.
+          for pair in foss:fdroid google:google; do
+            apk="build/tasks/_android-${pair%%:*}_buildAndroidDebug/gradle-project-debug.apk"
+            [ -f "$apk" ] || { echo "::error::No APK at $apk"; exit 1; }
+            cp "$apk" "apks/androidApp-${pair##*:}-debug.apk"
+          done
+          ls -l apks
+          tools="$ANDROID_HOME/build-tools/$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -printf '%f\n' | sort -V | tail -1)"
+          for apk in apks/*.apk; do
+            "$tools/apksigner" verify --print-certs "$apk" | grep -qi 'SHA-256 digest: 8840f9d2a4d7c98feee90a0342273e13bb3970551acc6e74a850d841f711df3d' \
+              || { echo "::error::$apk is not signed with config/debug.keystore"; exit 1; }
+          done
 
       - name: Upload debug artifact
         if: ${{ inputs.upload_artifacts }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: app-debug-apks
-          path: androidApp/build/outputs/apk/*/debug/*.apk
+          path: apks/*.apk
           retention-days: 7
 
       - name: Report App Size
@@ -618,93 +240,142 @@ jobs:
             echo "### App Size Report"
             echo "| Artifact | Size |"
             echo "| --- | --- |"
-            find androidApp/build/outputs/apk -name "*.apk" -exec du -h {} + | awk '{print "| " $2 " | " $1 " |"}'
+            if [ -d apks ]; then find apks -name "*.apk" -exec du -h {} + | awk '{print "| " $2 " | " $1 " |"}'; fi
           } >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Tests (android)
+        if: inputs.run_unit_tests == true
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-test@8a837e6f17a87df6b015fadcffe05675f58189e4 # v0.3.2
+        with:
+          title: android
+          args: -p android
+
+      - name: Upload JVM crash reports
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: jvm-crash-android
+          path: |
+            **/hs_err_pid*.log
+            **/replay_pid*.log
+          if-no-files-found: ignore
+          retention-days: 7
+
   # ── Desktop Build ───────────────────────────────────────────────────
+  # Linux legs always run when requested; macOS and Windows (macOS bills at 10x) only when ci-scope finds a change
+  # that their jobs read.
+  desktop-scope:
+    name: Desktop scope
+    if: inputs.run_desktop_builds == true || inputs.run_ios_compile == true
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      run: ${{ steps.scope.outputs.run }}
+      os: ${{ steps.matrix.outputs.os }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Decide
+        id: scope
+        uses: meshtastic/kmp-toolchain/actions/ci-scope@8a837e6f17a87df6b015fadcffe05675f58189e4 # v0.3.2
+        with:
+          inert: '^(docs/|fastlane/|obtainium/|\.github/|\.claude/|([^/]+/)*[^/]+\.md$|LICENSE$|\.gitignore$|scripts/(check|verify|sort|test_|discord|release|bump|protobufs|sync-play|play-track|ai-guardrail|scheduled)[^ ]*)'
+          gating: '^(\.github/workflows/(reusable-check|pull-request|merge-queue|main-check)\.yml$|\.github/actions/)'
+
+      # ci-scope prints run=true on any lookup failure; a failed scope job skips the builds and fails the check.
+      - name: Pick the runners
+        id: matrix
+        env:
+          SCOPE: ${{ steps.scope.outputs.run }}
+        run: |
+          if [ "$SCOPE" = false ]; then
+            echo 'os=["ubuntu-24.04","ubuntu-24.04-arm"]' >> "$GITHUB_OUTPUT"
+          else
+            echo 'os=["macos-latest","windows-latest","ubuntu-24.04","ubuntu-24.04-arm"]' >> "$GITHUB_OUTPUT"
+          fi
+
   build-desktop:
-    name: Build Desktop Debug (${{ matrix.os }})
-    if: inputs.run_desktop_builds == true
+    name: Desktop (${{ matrix.os }})
+    needs: desktop-scope
+    if: ${{ !cancelled() && inputs.run_desktop_builds == true && needs.desktop-scope.result == 'success' }}
     runs-on: ${{ matrix.os }}
     permissions:
       contents: read
-      pull-requests: write
-    timeout-minutes: 35
+    timeout-minutes: 45
+    # Windows defaults to PowerShell, which the Bash steps below do not run under.
+    defaults:
+      run:
+        shell: bash
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, windows-latest, ubuntu-24.04, ubuntu-24.04-arm]
-
+        os: ${{ fromJSON(needs.desktop-scope.outputs.os) }}
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           filter: 'blob:none'
-          submodules: true
 
-      - name: Gradle Setup
-        uses: ./.github/actions/gradle-setup
+      - name: Kotlin Toolchain setup
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-setup@8a837e6f17a87df6b015fadcffe05675f58189e4 # v0.3.2
         with:
-          gradle_encryption_key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
-          develocity_access_key: ${{ secrets.DEVELOCITY_ACCESS_KEY }}
-          job_summary_pr_comment: ${{ env.GRADLE_PR_COMMENT }}
-          cache_read_only: ${{ env.GRADLE_CACHE_READ_ONLY }}
+          konan: false
+          save: ${{ env.KOTLIN_CACHE_SAVE }}
+          key-suffix: desktop
 
-      - name: Install dependencies for AppImage
-        if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libfuse2t64
-
-      - name: Build Desktop
-        # proguardReleaseJars is included because it is otherwise only exercised by the
-        # release workflow: jlink tolerates a jmods-less JDK (JEP 493) but ProGuard does
-        # not, so a broken packaging JDK would surface at release time instead of here.
-        # Pull requests run it on ubuntu-24.04 only (it took 381 s on macOS); main runs it on
-        # every OS, so a per-OS packaging JDK break surfaces there before a release.
-        # packageDistributionForCurrentOS (debug build type, no ProGuard) produces real
-        # installers (dmg/msi+exe/deb+rpm+AppImage-dir) so the snapshot release below can
-        # ship something testers can actually install, not just an unpacked app dir.
-        # Windows only: CMP's WiX packaging reads Project.layout on the root project from
-        # ':desktopApp', which Isolated Projects rejects. Stack, from a --dry-run on
-        # windows-latest against compose-multiplatform 1.12.0:
-        #     WixToolsetKt.configureWix(wixToolset.kt:43)
-        #     ConfigureJvmApplicationKt.configureJvmApplication(configureJvmApplication.kt:46)
-        #     ComposePlugin.apply$lambda$2(ComposePlugin.kt:58)
-        # configureWix only runs where MSI/EXE are target formats, which is why macOS,
-        # ubuntu-24.04 and ubuntu-24.04-arm all package fine with IP on — verified by
-        # running this exact task list unflagged on all four runners. Keep the escape
-        # pinned to the one OS that needs it, and drop it when CMP stops reaching for
-        # the root project.
-        # The configuration cache stays on: without it Gradle runs :desktopApp's tasks one at a
-        # time, and ProGuard alone added 130-160 s after packaging. Flags, not -D properties —
-        # -Dorg.gradle.isolated-projects=false is inert on windows-latest. --no-isolated-projects
-        # needs Gradle 9.7+, so a pin-back below 9.7 has to revert this line with it.
-        # The daemon flag is quoted because PowerShell splits an unquoted -P argument at its first dot.
-        run: >
-          ./gradlew :desktopApp:packageDistributionForCurrentOS -Pci=true "-Pkotlin.daemon.useFallbackStrategy=false"
-          ${{ (github.event_name != 'pull_request' || matrix.os == 'ubuntu-24.04') && ':desktopApp:proguardReleaseJars' || '' }}
-          ${{ runner.os == 'Windows' && '--no-isolated-projects' || '' }}
-
-      # CMP's TargetFormat.AppImage is jpackage's "app-image" — an unpacked directory, not
-      # a Linux .AppImage. Wrap it into a real AppImage, same as the release workflow.
-      - name: Build AppImage from jpackage app-image
-        if: runner.os == 'Linux'
-        env:
-          APP_VERSION_NAME: snapshot
-          BINARIES_DIR: desktopApp/build/compose/binaries/main
-        run: scripts/build-appimage.sh
+      - name: Package the desktop executable jar
+        run: |
+          # On Windows, kotlin.bat must not see Git Bash's tools: its tar reads C:\ as a host, and it has no unzip.
+          if [ "$RUNNER_OS" = Windows ]; then
+            winpath=$(printf '%s' "$PATH" | tr ':' '\n' | grep -viE '^(/usr/bin|/bin|/usr/local/bin|/mingw64/bin)$|/git/(usr|mingw64)/bin$' | paste -sd: -)
+            PATH="$winpath" ./kotlin.bat package -m desktopApp -f executable-jar
+          else
+            ./kotlin package -m desktopApp -f executable-jar
+          fi
+          mkdir -p out
+          cp build/tasks/_desktopApp_executableJarJvm/*.jar out/
 
       - name: Upload Desktop artifact
         if: ${{ inputs.upload_artifacts }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: desktop-app-${{ runner.os }}-${{ runner.arch }}
-          path: |
-            desktopApp/build/compose/binaries/main/*/*.dmg
-            desktopApp/build/compose/binaries/main/*/*.msi
-            desktopApp/build/compose/binaries/main/*/*.exe
-            desktopApp/build/compose/binaries/main/*/*.deb
-            desktopApp/build/compose/binaries/main/*/*.rpm
-            desktopApp/build/compose/binaries/main/*/*.AppImage
+          path: out/*.jar
           retention-days: 7
           if-no-files-found: error
+
+  # ── iOS compile ─────────────────────────────────────────────────────
+  # The only iOS compile any job gets (the Gradle CI's kmpSmokeCompile ran on Linux; the Toolchain needs Xcode).
+  ios-compile:
+    name: iOS compile
+    needs: desktop-scope
+    if: ${{ !cancelled() && inputs.run_ios_compile == true && needs.desktop-scope.outputs.run != 'false' }}
+    runs-on: macos-latest
+    permissions:
+      contents: read
+    timeout-minutes: 60
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Kotlin Toolchain setup
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-setup@8a837e6f17a87df6b015fadcffe05675f58189e4 # v0.3.2
+        with:
+          save: ${{ env.KOTLIN_CACHE_SAVE }}
+          key-suffix: ios
+
+      # `build` also links a K/N test executable per module, which this gate doesn't need and which ran past the timeout
+      # on slow runners. Every module's main and test compile task, from the task graph, type-checks the same code with
+      # no link.
+      - name: Compile every module for iosSimulatorArm64
+        timeout-minutes: 30
+        run: |
+          tasks=$(./kotlin show tasks 2>/dev/null | sed -nE 's/^task (:[^ ]+:compileIosSimulatorArm64(Test)?Debug)( .*)?$/\1/p')
+          [ -n "$tasks" ] || { echo "::error::no iosSimulatorArm64 compile tasks in ./kotlin show tasks"; exit 1; }
+          echo "$tasks" | wc -l
+          # shellcheck disable=SC2086
+          ./kotlin task $tasks

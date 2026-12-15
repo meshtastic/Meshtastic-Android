@@ -2,7 +2,7 @@
 #
 # PostToolUse hook (Task|Agent) for Meshtastic-Android.
 #
-# Tripwire for subagent side effects: gradle-runner has silently edited/reverted
+# Tripwire for subagent side effects: toolchain-runner has silently edited/reverted
 # files to make builds pass AND made git commits (once bundling stray screenshot
 # PNGs). After every subagent returns, surface HEAD + dirty files to the main
 # loop as additionalContext — but only when there is something to see: a dirty
@@ -33,7 +33,7 @@ note="Subagent-audit (.claude/hooks/subagent-audit.sh) — post-subagent tree ch
 HEAD: $head_line"
 if [ -n "$fresh_commit" ]; then
   note="$note
-^ HEAD is under 15 min old. If YOU did not make this commit, the subagent did (gradle-runner has done this before) — inspect with 'git show --stat' before building on it."
+^ HEAD is under 15 min old. If YOU did not make this commit, the subagent did (toolchain-runner has done this before) — inspect with 'git show --stat' before building on it."
 fi
 if [ -n "$dirty" ]; then
   note="$note

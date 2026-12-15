@@ -1,0 +1,120 @@
+product: jvm/app
+
+# Gradle's src/main/kotlin and src/test/kotlin stay where they are.
+layout: maven-like
+
+apply:
+  - //code-quality.module-template.yaml
+  - //metro.module-template.yaml
+
+# Maven Central, after CI's mirror of it (kotlin-toolchain-setup), for artifacts newer than the mirror's daily sync.
+repositories:
+  - id: central-direct
+    url: https://repo.maven.apache.org/maven2
+
+dependencies:
+  - $libs.aboutlibraries.core
+  - $libs.aboutlibraries.compose.m3
+  - $libs.coil
+  - $libs.coil.network.ktor3
+  - $libs.coil.svg
+  - //core/common
+  - //core/di
+  - //core/model
+  - //core/navigation
+  - $libs.jetbrains.lifecycle.viewmodel.navigation3
+  - //core/repository
+  - //core/domain
+  - //core/data
+  - //core/database
+  - //core/datastore
+  - //core/prefs
+  - //core/network
+  - //core/takserver
+  - //core/resources
+  - //core/service
+  - //core/ui
+  - $libs.meshtastic.protobufs
+  - //core/ble
+  - //appShell
+  - //feature/settings
+  - //feature/docs
+  - //feature/node
+  - //feature/messaging
+  - //feature/connections
+  - //feature/map
+  - //feature/coverage
+  - //feature/discovery
+  - //feature/firmware
+  - //feature/wifi-provision
+  - //feature/intro
+  - $compose.desktop.currentOs
+  - //feature/map-maplibre
+  - $libs.compose.multiplatform.animation
+  - $libs.compose.multiplatform.material3
+  - $libs.compose.multiplatform.runtime
+  - $libs.compose.multiplatform.foundation
+  - $libs.compose.multiplatform.resources
+  - $libs.jetbrains.compose.material3.adaptive
+  - $libs.jetbrains.compose.material3.adaptive.layout
+  - $libs.jetbrains.compose.material3.adaptive.navigation
+  - $libs.jetbrains.navigation3.ui
+  - $libs.jetbrains.lifecycle.viewmodel.compose
+  - $libs.jetbrains.lifecycle.runtime.compose
+  - $libs.metrox.viewmodel.compose
+  - $libs.kotlinx.coroutines.core
+  - $libs.kotlinx.coroutines.swing
+  - $libs.kotlinx.serialization.core
+  - $libs.kermit
+  - $libs.okio
+  - $libs.ktor.client.java
+  - $libs.ktor.client.content.negotiation
+  - $libs.ktor.client.logging
+  - $libs.ktor.serialization.kotlinx.json
+  - bom: $libs.ktor.bom
+  - $libs.mcp.kotlin.sdk.server
+  - $libs.ktor.server.cio
+  - $libs.androidx.paging.common
+  - $libs.androidx.datastore.preferences
+  - $libs.androidx.datastore
+  - $libs.androidx.room.runtime
+  - $libs.androidx.sqlite.bundled
+  - $libs.jna
+  - $libs.dbus.java.core
+  - $libs.dbus.java.transport.native.unixsocket: runtime-only
+
+test-dependencies:
+  - //core/testing
+  - $libs.kotlinx.coroutines.test
+  - $libs.kotlin.test
+
+plugins:
+  desktop-build-config: enabled
+
+settings:
+  compose:
+    enabled: true
+    version: 1.13.0
+  kotlin:
+    version: 2.5.0
+    optIns: [kotlinx.coroutines.ExperimentalCoroutinesApi]
+    # The Compose stability config (see kmp-compose.module-template.yaml); the path is relative to the project root.
+    freeCompilerArgs: ["-P", "plugin:androidx.compose.compiler.plugins.kotlin:stabilityConfigurationPath=compose_compiler_config.conf"]
+  jvm:
+    jdk:
+      version: 25
+      distributions: [jetbrains]
+    release: 25
+    mainClass: org.meshtastic.desktop.MainKt
+
+test-settings:
+  jvm:
+    test:
+      # Tests that build the app graph open its stores: keep them out of the developer's own ~/.meshtastic.
+      # DesktopAppGraphTest empties the directory before it builds the graph.
+      extraEnvironment:
+        MESHTASTIC_DATA_DIR: ../build/test-data/desktopApp
+      # JNA and the bundled SQLite driver load native libraries; the datastore protobuf reads sun.misc.Unsafe.
+      freeJvmArgs:
+        - --enable-native-access=ALL-UNNAMED
+        - --sun-misc-unsafe-memory-access=allow

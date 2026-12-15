@@ -1,0 +1,132 @@
+# androidApp's main source set and the widget, shared by apps/android-foss and apps/android-google
+# (laid out by scripts/spike-gen-android-apps.py).
+apply:
+  - //code-quality.module-template.yaml
+  - //metro.module-template.yaml
+
+# usb-serial-for-android is published only to JitPack.
+repositories:
+  - id: jitpack
+    url: https://jitpack.io
+
+dependencies:
+  - //core/ble
+  - //core/common
+  - //core/data
+  - //core/database
+  - //core/datastore
+  - //core/di
+  - //core/domain
+  - //core/model
+  - //core/navigation
+  - //core/network
+  - //core/nfc
+  - //core/prefs
+  - //core/repository
+  - //core/service
+  - //core/resources
+  - //core/ui
+  - //core/barcode
+  - //core/takserver
+  - //appShell
+  - //feature/intro
+  - //feature/messaging
+  - //feature/connections
+  - //feature/map
+  - //feature/coverage
+  - //feature/node
+  - //feature/settings
+  - //feature/discovery
+  - //feature/docs
+  - //feature/firmware
+  - //feature/wifi-provision
+  - $libs.jetbrains.lifecycle.viewmodel.navigation3
+  - $libs.meshtastic.protobufs
+  - $libs.jetbrains.compose.material3.adaptive
+  - $libs.jetbrains.compose.material3.adaptive.layout
+  - $libs.jetbrains.compose.material3.adaptive.navigation
+  - $libs.androidx.appcompat
+  - $libs.androidx.activity.compose
+  - $libs.compose.multiplatform.runtime
+  - $libs.compose.multiplatform.resources
+  - $libs.compose.multiplatform.animation
+  - $libs.compose.multiplatform.foundation
+  - $libs.compose.multiplatform.material3
+  - $libs.compose.multiplatform.ui.tooling.preview
+  - $libs.compose.multiplatform.ui
+  - $libs.androidx.glance.appwidget
+  - $libs.androidx.glance.appwidget.preview
+  - $libs.androidx.glance.material3
+  - $libs.androidx.glance.preview
+  - $libs.androidx.datastore.preferences
+  - $libs.androidx.lifecycle.process
+  - $libs.jetbrains.lifecycle.viewmodel.compose
+  - $libs.jetbrains.lifecycle.runtime.compose
+  - $libs.jetbrains.navigation3.ui
+  - $libs.ktor.client.okhttp
+  - $libs.ktor.client.content.negotiation
+  - $libs.ktor.serialization.kotlinx.json
+  - $libs.ktor.client.logging
+  - $libs.coil
+  - $libs.coil.network.ktor3
+  - $libs.coil.svg
+  - $libs.androidx.core.splashscreen
+  - $libs.androidx.profileinstaller
+  - $libs.kotlinx.serialization.json
+  - $libs.usb.serial.android
+  - $libs.meshtastic.sdk.transport.serial
+  - $libs.androidx.work.runtime.ktx
+  - $libs.metrox.viewmodel.compose
+  - $libs.kermit
+  - $libs.kotlinx.datetime
+  - $libs.okio
+
+test-dependencies:
+  - //core/testing
+  - $libs.androidx.work.testing
+  - $libs.kotlinx.coroutines.test
+  - $libs.androidx.sqlite.bundled.jvm
+  - $libs.turbine
+
+# The bundled SQLite driver loads a native library; the datastore protobuf reads sun.misc.Unsafe.
+test-settings:
+  jvm:
+    test:
+      freeJvmArgs:
+        - --enable-native-access=ALL-UNNAMED
+        - --sun-misc-unsafe-memory-access=allow
+
+settings:
+  kotlin:
+    version: 2.5.0
+    serialization: enabled
+    optIns: [kotlinx.coroutines.ExperimentalCoroutinesApi]
+    # Classes the Compose compiler treats as stable (Gradle's stabilityConfigurationFiles); the path is relative to the
+    # project root, where the JVM and Android compilers run. Kotlin/Native runs in its install directory, so iOS warns that
+    # the file is not found and compiles without it.
+    freeCompilerArgs: ["-P", "plugin:androidx.compose.compiler.plugins.kotlin:stabilityConfigurationPath=compose_compiler_config.conf"]
+  jvm:
+    jdk:
+      version: 25
+    release: 21
+  compose:
+    enabled: true
+    version: 1.13.0
+  android:
+    namespace: org.meshtastic.app
+    minSdk: 26
+    targetSdk: 37
+    compileSdk:
+      apiLevel: 37
+      minorApiLevel: 2
+    versionCode: 29323487
+    # Gradle packages armeabi-v7a and arm64-v8a only.
+    abiFilters: [armeabi-v7a, arm64-v8a]
+    # Signing stays off: the Toolchain's own signing warns when <module>/keystore.properties is missing, and adds AGP's
+    # dependency-info block. Release builds are unsigned and signed after the build by scripts/sign-release.sh.
+    # build-logic's KotlinAndroid.kt: duplicate license files from the JUnit Platform jars.
+    resourcePackaging:
+      excludes:
+        - META-INF/LICENSE.md
+        - META-INF/LICENSE-notice.md
+

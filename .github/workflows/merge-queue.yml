@@ -21,7 +21,7 @@ jobs:
   # main-check.yml.
   # No checkout, no toolchain: gh api only.
   check-changes:
-    name: Check Changes
+    name: Changes
     if: github.repository == 'meshtastic/Meshtastic-Android'
     runs-on: ubuntu-26.04-arm
     timeout-minutes: 5
@@ -74,24 +74,21 @@ jobs:
           fi
 
   android-check:
+    name: Build
     needs: check-changes
     if: github.repository == 'meshtastic/Meshtastic-Android' && needs.check-changes.outputs.android == 'true'
     uses: ./.github/workflows/reusable-check.yml
     permissions:
       contents: read
-      pull-requests: write
     with:
       run_lint: true
       run_unit_tests: true
-      # Coverage is produced by main-check on the identical merge commit right
-      # after the queue merges it — keeping Kover instrumentation and report
-      # generation out of the queue's critical-path test shards.
-      run_coverage: false
-      # The PR already assembled these APKs and main-check rebuilds them (with
-      # -SNAPSHOT naming) for the snapshot release; a merge-combination
-      # packaging break would surface there minutes later. Skipping saves a
-      # runner slot per queue entry.
+      # The PR already assembled these APKs and main-check rebuilds them for the snapshot release; a
+      # merge-combination packaging break would surface there minutes later. Skipping saves a runner slot per
+      # queue entry.
       run_android_build: false
+      # The queue is the final gate for what pull requests skipped (ci-scope always runs on merge_group).
+      run_ios_compile: true
       upload_artifacts: false
     secrets: inherit
 
@@ -113,11 +110,11 @@ jobs:
       - name: Check Workflow Status
         run: |
           if [[ "${{ needs.check-changes.result }}" != "success" ]]; then
-            echo "::error::Change detection failed"
+            echo "::error::Changes failed"
             exit 1
           fi
           if [[ "${{ needs.android-check.result }}" == "failure" || "${{ needs.android-check.result }}" == "cancelled" ]]; then
-            echo "::error::Android Check failed"
+            echo "::error::Build failed"
             exit 1
           fi
           echo "All jobs passed successfully"

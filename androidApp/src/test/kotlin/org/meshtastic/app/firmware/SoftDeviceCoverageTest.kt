@@ -77,7 +77,9 @@ class SoftDeviceCoverageTest {
         }
 
     private fun asset(name: String): File =
-        listOf("src/main/assets/$name", "androidApp/src/main/assets/$name").map(::File).firstOrNull(File::exists)
+        listOf("src/main/assets/$name", "androidApp/src/main/assets/$name", "assets/$name")
+            .map(::File)
+            .firstOrNull(File::exists)
             ?: fail("Could not locate $name from working directory ${File(".").absolutePath}")
 
     private companion object {

@@ -1,0 +1,39 @@
+product:
+  type: kmp/lib
+  platforms: [jvm, android, iosSimulatorArm64, wasmJs]
+
+apply:
+  - //kmp-library.module-template.yaml
+  - //kmp-compose.module-template.yaml
+
+
+aliases:
+  - nonWeb: [jvm, android, iosSimulatorArm64]
+
+# Maven Central, after CI's mirror of it (kotlin-toolchain-setup), for artifacts newer than the mirror's daily sync.
+repositories:
+  - id: central-direct
+    url: https://repo.maven.apache.org/maven2
+
+dependencies:
+  - //core/common
+
+dependencies@nonWeb:
+  - $libs.kotlinx.coroutines.core
+
+plugins:
+  supported-locales: enabled
+
+settings:
+  publishing:
+    artifactId: core-resources
+  compose:
+    resources:
+      exposedAccessors: true
+      packageName: org.meshtastic.core.resources
+  android:
+    namespace: org.meshtastic.core.resources
+    minSdk: 26
+    compileSdk:
+      apiLevel: 37
+      minorApiLevel: 2

@@ -1,0 +1,10 @@
+# supportedLocaleTags from composeResources/values-* (core/resources); port of build-logic's GenerateSupportedLocalesTask.
+tasks:
+  generateSupportedLocales:
+    action: !org.meshtastic.toolchain.locales.generateSupportedLocales
+      resourcesDir: ${module.rootDir}/composeResources
+      outputDir: ${taskOutputDir}
+
+generated:
+  sources:
+    - directory: ${tasks.generateSupportedLocales.action.outputDir}

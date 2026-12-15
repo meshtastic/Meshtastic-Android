@@ -115,8 +115,8 @@ All specs, plans, and tasks are validated against it during `/speckit.analyze`.
 
 Current constitution (v1.5.0) enforces 7 principles:
 
-1. **KMP Core** — Business logic in `commonMain` only
-2. **Zero Lint Tolerance** — `spotlessCheck` + `detekt` must pass
+1. **KMP Core** — Business logic in `src` only
+2. **Zero Lint Tolerance** — `./kotlin check detekt lint` must pass
 3. **Compose Multiplatform UI** — CMP, not Android-only Compose
 4. **Privacy First** — No PII/location/key exposure
 5. **Design Standards Compliance** — Review against Meshtastic design standards; cross-platform features must reference an upstream spec from `meshtastic/design/features/`

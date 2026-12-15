@@ -1,0 +1,35 @@
+product: jvm/app
+
+# Regenerates core/resources' values/schema_strings.xml and core/model's SchemaEnumLabels.kt from the protobufs
+# field-metadata registry: `./kotlin run -m schema-strings -- .` from the repo root.
+layout: maven-like
+
+apply:
+  - //code-quality.module-template.yaml
+
+# Maven Central, after CI's mirror of it (kotlin-toolchain-setup), for artifacts newer than the mirror's daily sync.
+repositories:
+  - id: central-direct
+    url: https://repo.maven.apache.org/maven2
+
+dependencies:
+  - $libs.meshtastic.protobufs
+
+settings:
+  kotlin:
+    version: 2.5.0
+  jvm:
+    jdk:
+      version: 25
+    release: 25
+    mainClass: org.meshtastic.schemastrings.MainKt
+
+test-settings:
+  jvm:
+    test:
+      systemProperties:
+        # A region-less default locale (CI's C.UTF-8) sends unit resolution to the unmocked Resources.getSystem.
+        user.language: en
+        user.country: US
+        # Tests run from the module directory.
+        schemaStrings.rootDir: ".."

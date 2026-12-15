@@ -1,0 +1,42 @@
+product:
+  type: kmp/lib
+  platforms: [jvm, android, iosSimulatorArm64, wasmJs]
+
+apply:
+  - //kmp-library.module-template.yaml
+  - //metro.module-template.yaml
+
+aliases:
+  - nonWeb: [jvm, android, iosSimulatorArm64]
+  - nonAndroid: [jvm, iosSimulatorArm64, wasmJs]
+
+# Maven Central, after CI's mirror of it (kotlin-toolchain-setup), for artifacts newer than the mirror's daily sync.
+repositories:
+  - id: central-direct
+    url: https://repo.maven.apache.org/maven2
+
+dependencies:
+  - //core/common: exported
+  - //core/di
+  - //core/model
+  - $libs.kable.core: exported
+  - $libs.kermit
+  - $libs.kotlinx.coroutines.core
+  - $libs.meshtastic.sdk.transport.ble
+
+dependencies@android:
+  - $libs.androidx.lifecycle.process
+  - $libs.jetbrains.lifecycle.runtime
+
+test-dependencies:
+  - //core/testing
+
+settings:
+  publishing:
+    artifactId: core-ble
+  android:
+    namespace: org.meshtastic.core.ble
+    minSdk: 26
+    compileSdk:
+      apiLevel: 37
+      minorApiLevel: 2

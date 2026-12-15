@@ -51,23 +51,20 @@ jobs:
             echo "changed=true" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Gradle Setup
+      - name: Kotlin Toolchain setup
         if: steps.pin.outputs.changed == 'true'
-        uses: ./.github/actions/gradle-setup
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-setup@8a837e6f17a87df6b015fadcffe05675f58189e4 # v0.3.2
         with:
-          gradle_encryption_key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
-          develocity_access_key: ${{ secrets.DEVELOCITY_ACCESS_KEY }}
-          job_summary_pr_comment: 'never'
-          cache_read_only: 'true'
+          konan: false
 
       # The sync is run to see what it would change; the result is not committed here.
       - name: Preview the schema strings at the new pin
         if: steps.pin.outputs.changed == 'true'
         run: |
-          cp core/resources/src/commonMain/composeResources/values/schema_strings.xml /tmp/schema_strings.before.xml
-          ./gradlew :schema-strings:sync -Pci=true
-          cp core/resources/src/commonMain/composeResources/values/schema_strings.xml /tmp/schema_strings.after.xml
-          git checkout -- core/resources/src/commonMain/composeResources/values/schema_strings.xml
+          cp core/resources/composeResources/values/schema_strings.xml /tmp/schema_strings.before.xml
+          ./kotlin run -m schema-strings -- .
+          cp core/resources/composeResources/values/schema_strings.xml /tmp/schema_strings.after.xml
+          git checkout -- core/resources/composeResources/values/schema_strings.xml
 
       - name: Clone protobufs at both commits
         if: steps.pin.outputs.changed == 'true'

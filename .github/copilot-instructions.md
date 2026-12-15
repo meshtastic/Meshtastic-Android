@@ -4,19 +4,19 @@
 
 ## Build, Test & Lint (essentials)
 
-Requires JDK 25 and `ANDROID_HOME`. No secrets step: the secrets plugin reads
-`secrets.properties` and falls back to the tracked `secrets.defaults.properties`, so the
-`google` flavor builds without either. Add `secrets.properties` only for real Maps tiles.
+The build is the Kotlin Toolchain (`./kotlin`); there is no Gradle. Requires `ANDROID_HOME` for Android builds; the wrapper provisions the JDK. No secrets step: `android-build-config` reads `secrets.properties` and falls back to the tracked `secrets.defaults.properties`. Add `secrets.properties` only for real Maps tiles.
 ```bash
-./gradlew spotlessApply spotlessCheck detekt detektTypeResolved assembleDebug test allTests   # full local verification (run before push)
-./gradlew :core:data:allTests                                # single KMP module
-./gradlew :androidApp:testFdroidDebugUnitTest                # single Android-only module
-./gradlew kmpSmokeCompile                                    # cross-platform compile check, no tests
-./gradlew wasmJsBrowserTest :webApp:compileProductionExecutableKotlinWasmJs -Pmeshtastic.web=true -Dorg.gradle.isolated-projects=false   # opt-in web target: wasm tests + executable link
+./kotlin do lintFormat                                  # apply formatting (ktfmt, ktlint, license header)
+./kotlin check detekt lint                              # lint gate (run before push)
+./kotlin build -p jvm -p android                        # compile every module for jvm and android
+./kotlin test -p jvm -p android                         # unit tests (run before push)
+./kotlin test -m data -p jvm                       # one module on the JVM
+./kotlin test -m android-foss -p android           # fdroid app unit tests
+./kotlin test -p wasmJs && ./kotlin build -m webApp     # web target
 ```
-> Both `test` AND `allTests` are needed — `allTests` covers KMP modules, `test` covers pure-Android modules.
+> `./kotlin check` with no names also runs the tests, so name the checks you want.
 
-**KMP vs Android-only task naming** (wrong name silently skips tests or fails resolution): KMP modules (every `core:*` and `feature:*` except the four below) use `:module:allTests` and `:module:compileKotlinJvm`. Android-only modules with flavors (`androidApp`, `core:barcode`) use `:module:testFdroidDebugUnitTest`; the flavorless `feature:widget` and `feature:xr` use `:module:testDebugUnitTest`, and `core:nfc` has no tests. The JVM-only `desktopApp` and `schema-strings` use plain `:module:test`. `:module:detekt` runs the rules that need no classpath and `:module:detektTypeResolved` the ones that do (both kinds of module); never call `detektMain`/`detektDebug` directly. Full matrix and pitfalls: `.skills/testing-ci/`.
+**Naming:** modules are addressed by directory name with `-m` (`data`, `messaging`, `android-google`, `desktopApp`) and platforms with `-p` (`jvm`, `android`, `wasmJs`, `iosSimulatorArm64`). Source trees are `src`, `src@<platform>`, `test`, `test@<platform>`. The two Android apps (`apps/android-foss`, `apps/android-google`) are the flavors; `androidApp/` holds the sources they share. Full matrix and pitfalls: `.skills/testing-ci/`.
 
 Rules, protos and coding conventions: **see `AGENTS.md`**. Module map and flavors: `.skills/project-overview/`. Branch naming: `CONTRIBUTING.md` → Pull Requests. Contextual `.github/instructions/` files enforce conventions scoped to specific source sets.
 

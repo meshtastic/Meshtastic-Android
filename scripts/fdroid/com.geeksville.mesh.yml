@@ -1,0 +1,34 @@
+# Draft fdroiddata recipe for the Meshtastic fdroid flavor built with the Kotlin Toolchain (no Gradle wrapper in the repo).
+# The CLI, its JRE and the JDK 25 for the build come from ./kotlin (downloaded on first use) or JAVA_HOME; the Android
+# Gradle project the Toolchain generates resolves AGP from Google's Maven repository.
+Categories:
+  - Connectivity
+License: GPL-3.0-only
+AuthorName: Meshtastic
+WebSite: https://meshtastic.org
+SourceCode: https://github.com/meshtastic/Meshtastic-Android
+IssueTracker: https://github.com/meshtastic/Meshtastic-Android/issues
+
+AutoName: Meshtastic
+
+RepoType: git
+Repo: https://github.com/meshtastic/Meshtastic-Android.git
+
+Builds:
+  - versionName: 2.8.6
+    versionCode: 29323525
+    commit: <tag commit>
+    output: build/tasks/_android-foss_buildAndroidRelease/gradle-project-release-unsigned.apk
+    # The web app's and the web tests' vendored sqlite3.wasm; the Android build reads none of them.
+    scandelete:
+      - webApp/resources/lib/sqlite-wasm
+      - core/database/testResources/lib/sqlite-wasm
+      - core/data/testResources/lib/sqlite-wasm
+    prebuild:
+      # applicationId, versionName and versionCode live in module.yaml, which takes no variables.
+      - scripts/stamp-build.sh $$VERSION$$ $$VERCODE$$ release
+    build:
+      - MESHTASTIC_BUILD_LABEL=$$VERSION$$ MESHTASTIC_BUILD_CODE=$$VERCODE$$ MESHTASTIC_BUILD_CHANNEL=release ./kotlin build -m android-foss -p android -v release
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags

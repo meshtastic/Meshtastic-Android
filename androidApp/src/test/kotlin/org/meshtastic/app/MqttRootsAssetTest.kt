@@ -40,9 +40,10 @@ class MqttRootsAssetTest {
         assertTrue(directory.entries.isNotEmpty())
     }
 
-    private fun asset(): File =
-        listOf("src/main/assets/$NAME", "androidApp/src/main/assets/$NAME").map(::File).firstOrNull(File::exists)
-            ?: fail("Could not locate $NAME from working directory ${File(".").absolutePath}")
+    private fun asset(): File = listOf("src/main/assets/$NAME", "androidApp/src/main/assets/$NAME", "assets/$NAME")
+        .map(::File)
+        .firstOrNull(File::exists)
+        ?: fail("Could not locate $NAME from working directory ${File(".").absolutePath}")
 
     private companion object {
         const val NAME = "mqtt_roots.json"

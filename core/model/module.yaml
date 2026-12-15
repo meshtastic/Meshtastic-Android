@@ -1,0 +1,56 @@
+product:
+  type: kmp/lib
+  platforms: [jvm, android, iosSimulatorArm64, wasmJs]
+
+apply:
+  - //kmp-library.module-template.yaml
+
+
+aliases:
+  - jvmAndroid: [jvm, android]
+  - nonWeb: [jvm, android, iosSimulatorArm64]
+
+# Maven Central, after CI's mirror of it (kotlin-toolchain-setup), for artifacts newer than the mirror's daily sync.
+repositories:
+  - id: central-direct
+    url: https://repo.maven.apache.org/maven2
+
+dependencies:
+  - $libs.kotlinx.serialization.core
+  - $libs.meshtastic.protobufs: exported
+  - $libs.meshtastic.sdk.core: exported
+  - //core/common: exported
+  - //core/resources: exported
+  - $libs.kotlinx.coroutines.core: exported
+  - $libs.kotlinx.serialization.json: exported
+  - $libs.kotlinx.datetime: exported
+  - $libs.kermit
+  - $libs.okio: exported
+  - $libs.compose.multiplatform.resources: exported
+  - $libs.takpacket.sdk.kmp: exported
+
+dependencies@android:
+  - $libs.androidx.annotation: exported
+  - $libs.androidx.core.ktx: exported
+
+test-dependencies:
+  - //core/testing
+
+settings:
+  publishing:
+    artifactId: core-model
+  kotlin:
+    serialization: enabled
+  android:
+    namespace: org.meshtastic.core.model
+    minSdk: 26
+    compileSdk:
+      apiLevel: 37
+      minorApiLevel: 2
+
+# takpacket-sdk requires the same protobufs as the catalog pin (2.8.3), so no exclusion is needed; the Toolchain has none
+# (KTC-923). A takpacket-sdk bump that requires a different protobufs shows in `./kotlin show dependencies -m android-foss`.
+# TODO: androidDeviceTest: implementation(libs.androidx.test.ext.junit) - source set unsupported
+# TODO: androidDeviceTest: implementation(libs.androidx.test.runner) - source set unsupported
+# TODO: review: uses browserTestExclusions
+# TODO: review: uses withDeviceTest

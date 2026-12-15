@@ -1,0 +1,1 @@
+../../../../../../../docs/ru/user/debug-logs.md

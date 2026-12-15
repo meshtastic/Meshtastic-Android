@@ -2,33 +2,35 @@
 
 The Compose Multiplatform browser host, built with Kotlin/Wasm (`wasmJs`). It runs the same `core:*` modules and feature screens as the Android and desktop apps: connections, messaging, nodes, settings, onboarding, Help & Documentation, Local Mesh Discovery, mPWRD-OS Wi-Fi provisioning over Web Bluetooth, and firmware updates for nRF52 and RP2040 radios over USB (the `.uf2` is saved with the browser's save picker). Firmware over Bluetooth and ESP32 updates are not offered; ESP32 radios update through flasher.meshtastic.org. The map renders through MapLibre GL JS; offline maps and terrain, the camera HUD, radar smoothing, the Site Planner and imported map layers are not offered.
 
-## The web build is opt-in
+## Building
 
-The wasmJs target and this module exist only when the build is run with `-Pmeshtastic.web=true`. A web build must also turn Isolated Projects off, because KGP's wasm npm resolver configures the root project from each wasmJs project; the build stops with a message saying so if you forget. Every other build keeps Isolated Projects on and has no wasm tasks.
+`webApp` is a `wasm-js/app` product of the Kotlin Toolchain. `scripts/build-web.sh` is the one way every path builds it: the Toolchain build, a retry past the npm `.bin` failure (`scripts/kotlin-wasm.sh`), the merge of `webApp/import-map.json` into the site's import map (`scripts/merge-web-import-map.py`), and for a release build Binaryen's `wasm-opt`.
 
 ```shell
-WEB="-Pmeshtastic.web=true -Dorg.gradle.isolated-projects=false"
+# Release site (Linux x64: the Binaryen download), in build/tasks/_webApp_buildWasmJsAppWasmJsRelease
+scripts/build-web.sh
 
-# Dev server with live reload, on http://localhost:8080
-./gradlew :webApp:wasmJsBrowserDevelopmentRun $WEB
+# Debug site, in build/tasks/_webApp_buildWasmJsAppWasmJsDebug
+scripts/build-web.sh --debug
 
-# Static development build in webApp/build/dist/wasmJs/developmentExecutable/
-./gradlew :webApp:wasmJsBrowserDevelopmentExecutableDistribution $WEB
+# Serve the built site in headless Chrome and check it starts (scripts/web-smoke.sh)
+scripts/web-smoke.sh
 
-# Static production build in webApp/build/dist/wasmJs/productionExecutable/
-./gradlew :webApp:wasmJsBrowserDistribution $WEB
-
-# The wasmJs unit tests, in headless Chrome
-./gradlew wasmJsBrowserTest $WEB
+# The wasmJs unit tests, in headless Chromium
+scripts/kotlin-wasm.sh test -p wasmJs
 ```
 
-The production build runs Binaryen's `wasm-opt`, which takes several minutes. To check that the production executable links, which is where Kotlin/Wasm IR failures show up, compile it without optimizing: `./gradlew :webApp:compileProductionExecutableKotlinWasmJs $WEB`.
+`./kotlin build -m webApp -p wasmJs` alone builds the site too, but a fresh tree fails once on `Module .bin not found` (the Toolchain's `generateImportMap` reads npm's `node_modules/.bin` as a module) and leaves out the merged import map, so the map's maplibre entries are missing. The two wrapper scripts cover both.
 
-`WebBuildConfig.IS_DEBUG` is false unless you pass `-Pweb.release=false`; the development and production executables link the same compilation.
+`WebBuildConfig.IS_DEBUG` is true for a local build and for the `dev` channel only: CI sets `MESHTASTIC_BUILD_LABEL`, `MESHTASTIC_BUILD_CODE` and `MESHTASTIC_BUILD_CHANNEL` (`snapshot` or `release`) together, and a partial set fails the build.
+
+### Scripts the Toolchain does not bring
+
+The Toolchain copies the npm packages a klib declares into `vendors/` and writes their import map, but it does not unpack npm packages a klib embeds, and it leaves out the dependencies of those it copies. The scripts the app needs beyond them are vendored under `resources/lib` by `scripts/vendor-web-assets.sh` (pinned and checksummed; `--check` in CI): the sqlite-wasm module and its worker, `jsQR`, the maplibre-gl bundle inside `maplibre-compose`'s klib, and `pbf` and `@mapbox/point-geometry`, which `vt-pbf` needs. `webApp/import-map.json` names the bare specifiers among them, and the build merges it into the Toolchain's map, so `index.html` carries one import map and browsers before Chrome 133, Safari 18.4 and Firefox 135 resolve it too. `core/database/testResources/lib/sqlite-wasm` is the same worker for that module's wasmJs tests.
 
 ## Hosting
 
-The distribution directory is a static site: serve it from any web server that sends `.wasm` as `application/wasm`. Each release attaches it as `meshtastic-web-<version>.zip`, and again as `meshtastic-web-<version>.tar` for the meshtasticd packages: every file gzipped on its own, without the Brotli copies, the layout of meshtastic/web's `build.tar`. Unpack it with `tar -xf` then `gzip -dr`.
+The distribution directory is a static site: serve it from any web server that sends `.wasm` as `application/wasm`. Each release attaches it as `meshtastic-web-<version>.zip`, and again as `meshtastic-web-<version>.tar` for the meshtasticd packages: every file gzipped on its own, the layout of meshtastic/web's `build.tar`. Unpack it with `tar -xf` then `gzip -dr`.
 
 The project hosts two copies on Vercel, deployed by `.github/actions/vercel-deploy` as prebuilt static output, so no Vercel build runs:
 
@@ -42,12 +44,11 @@ Each job reads its Vercel token and project ids from its GitHub environment (`we
 For any other host:
 
 - Serve `.wasm` files as `application/wasm`. Browsers refuse to stream-compile a module sent with any other type.
-- Compress the wasm: the app's module is about 22 MB raw, 5.4 MB gzipped and 3.7 MB as Brotli. The production distribution carries a `<name>.br` beside each content-hashed module (the 20-hex-digit names), for a server that serves precompressed files, such as nginx's `brotli_static` or node-headless. Serve those hashed names with `Cache-Control: immutable`; revalidate everything else.
-- A distribution's `index.html` preloads the wasm modules `webApp.js` names, so they download beside the script. Only the development distribution carries JavaScript source maps.
+- Compress the wasm: the app's module is about 22 MB raw and 5.4 MB gzipped. The distribution carries no precompressed copies and no content-hashed names, so revalidate every file.
 - Serve it from a secure context, https or `localhost`. The database lives in the Origin Private File System, which browsers offer only to secure contexts; Web Bluetooth and Web Serial need one too.
 - One tab at a time holds the database. A second tab waits, and offers to take the database over.
 - Some private windows offer no usable OPFS, and the database cannot open there.
-- Serve `sw.js` from the same directory as `index.html`; its scope is that directory, so the app works at a site root, under a path, or from node-headless's client directory. It caches the app shell for offline reloads: network first for the app's own page and for `webApp.js` and the other unhashed scripts, so a deploy runs on the next reload, cache first for the content-hashed modules, and stale-while-revalidate for the other shell files. Only a navigation to the app's page, the scope root or `index.html`, is answered; any other page on the origin, such as node-headless's `/signin`, passes by uncached, as do `api/`, `json/` and every other request.
+- Serve `sw.js` from the same directory as `index.html`; its scope is that directory, so the app works at a site root, under a path, or from node-headless's client directory. It caches the app shell for offline reloads: network first for the app's own page, the scripts and the wasm modules, which keep their names across deploys, so a deploy runs on the next reload, and stale-while-revalidate for the other shell files. Only a navigation to the app's page, the scope root or `index.html`, is answered; any other page on the origin, such as node-headless's `/signin`, passes by uncached, as do `api/`, `json/` and every other request.
 
 ## Installed app
 
@@ -61,4 +62,9 @@ Every browser reaches a network radio over firmware's WebSocket phone API (`/api
 
 ## Tests
 
-`meshtastic.kmp.web` runs each web module's wasmJs tests in headless Chromium through the Kotlin browser test DSL (Playwright, KT-87082); the Kotlin plugin installs Chromium on the first run. Node.js cannot run them: nearly every module links Compose through `core:model`, and skiko's wasm loader works only in a browser. A module's whole run has a 5-minute budget, with Gradle's 12-minute task timeout behind it. The test page loads npm packages through an import map, which the build extends with a prefix entry per package so subpath imports resolve, and the sqlite worker is copied beside the test bundle with its import made absolute. The page serves no compose resources, so a test that reads a string resource is excluded. A module whose tests cannot pass there sets `meshtasticWeb { browserTests = false }`, and its wasmJs tests only compile. Tests that need a type with no browser equivalent live in `nonWebTest`. This module, and the `wasmJsMain` interop with Web Bluetooth, Web Serial, OPFS, the Permissions API, notifications, the service worker and orientation events, have no automated tests.
+`./kotlin test -p wasmJs` builds a test app per module and runs it in headless Chromium through Playwright; the Toolchain installs Chromium on the first run. Node.js cannot run them: nearly every module links Compose through `core:model`, and skiko's wasm loader works only in a browser. The runner serves a module's own `resources` and `testResources`, the compose resources of its dependencies and the npm packages its klibs declare, and nothing else, and it stops a module's whole run at 30 seconds.
+
+- A module whose tests open the database carries `testResources/lib/sqlite-wasm` (`core/database`, `core/data`), the worker `scripts/vendor-web-assets.sh` keeps equal to `webApp`'s.
+- A test that cannot pass in a browser lives in a `test@nonWeb` fragment (`jvm`, `android`, `iosSimulatorArm64`) or, where it needs a type android has no counterpart for, `test@jvmIos`. The reasons: a string resource is read asynchronously and the test page serves no compose resources (`core/ui`, `feature/messaging`, `feature/docs`, `MeshServiceOrchestratorLocalNetworkTest`, `ScannerViewModelStartupFailureTest`); the BLE update paths are not offered in a browser (`FirmwareUpdateViewModelBleTest`); kotlinx-datetime has no IANA zones there (`DatabaseBackupTimeZoneTest`); Wasm prints `1.0` as `1` (`DistanceExtensionsRenderingTest`); and `feature/settings` tests, which Gradle only compiled for wasm.
+- `feature/map-maplibre`'s tests are `nonWeb` too: the Toolchain's test page has no hook for the import map entry its klib's maplibre-gl bundle needs, so the page fails to load.
+- `feature/node` tests run in the browser; this module, and the `wasmJsMain` interop with Web Bluetooth, Web Serial, OPFS, the Permissions API, notifications, the service worker and orientation events, have no automated tests of their own beyond `scripts/web-smoke.sh`.

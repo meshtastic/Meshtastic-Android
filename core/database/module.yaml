@@ -1,0 +1,67 @@
+product:
+  type: kmp/lib
+  platforms: [jvm, android, iosSimulatorArm64, wasmJs]
+
+apply:
+  - //kmp-library.module-template.yaml
+  - //metro.module-template.yaml
+  - //room.module-template.yaml
+
+
+aliases:
+  - nonWeb: [jvm, android, iosSimulatorArm64]
+  - nonAndroid: [jvm, iosSimulatorArm64, wasmJs]
+  - jvmIos: [jvm, iosSimulatorArm64]
+
+# Maven Central, after CI's mirror of it (kotlin-toolchain-setup), for artifacts newer than the mirror's daily sync.
+repositories:
+  - id: central-direct
+    url: https://repo.maven.apache.org/maven2
+
+dependencies:
+  - $libs.kotlinx.serialization.core
+  - $libs.kotlinx.atomicfu
+  - $libs.okio
+  - //core/common: exported
+  - //core/di
+  - //core/model: exported
+  - $libs.meshtastic.protobufs
+  - $libs.androidx.room.paging
+  - $libs.androidx.sqlite.async
+  - $libs.kotlinx.serialization.json
+  - $libs.kermit
+
+dependencies@nonWeb:
+  - $libs.androidx.sqlite.bundled
+  - $libs.androidx.datastore.preferences
+
+dependencies@wasmJs:
+  - $libs.androidx.sqlite.web
+  - $libs.kotlinx.browser
+
+test-dependencies:
+  - //core/testing
+
+test-dependencies@nonWeb:
+  - $libs.androidx.room.testing
+
+settings:
+  publishing:
+    artifactId: core-database
+  kotlin:
+    serialization: enabled
+    freeCompilerArgs: [-Xexpect-actual-classes]
+  android:
+    namespace: org.meshtastic.core.database
+    minSdk: 26
+    compileSdk:
+      apiLevel: 37
+      minorApiLevel: 2
+
+# TODO: androidDeviceTest: implementation(libs.androidx.room.testing) - source set unsupported
+# TODO: androidDeviceTest: implementation(libs.androidx.test.ext.junit) - source set unsupported
+# TODO: androidDeviceTest: implementation(libs.androidx.test.runner) - source set unsupported
+# TODO: review: uses browserTestExclusions
+# TODO: review: uses withDeviceTest
+# TODO: review: uses ksp
+# TODO: review: uses room

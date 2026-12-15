@@ -1,0 +1,53 @@
+product:
+  type: kmp/lib
+  platforms: [jvm, android, iosSimulatorArm64, wasmJs]
+
+apply:
+  - //kmp-feature.module-template.yaml
+
+# usb-serial-for-android is published only to JitPack.
+repositories:
+  - id: jitpack
+    url: https://jitpack.io
+  - id: central-direct
+    url: https://repo.maven.apache.org/maven2
+
+aliases:
+  - nonWeb: [jvm, android, iosSimulatorArm64]
+
+dependencies:
+  - //core/common
+  - //core/datastore
+  - //core/di
+  - //core/model
+  - //core/navigation
+  - $libs.meshtastic.protobufs
+  - //core/resources
+  - //core/ui
+  - //core/ble
+  - //core/network
+
+dependencies@android:
+  - $libs.usb.serial.android
+
+dependencies@wasmJs:
+  - $libs.kotlinx.browser
+
+test-dependencies:
+  - $libs.kable.core
+
+test-dependencies@jvm:
+  - $libs.compose.multiplatform.ui.test
+  - $compose.desktop.currentOs
+
+settings:
+  publishing:
+    artifactId: feature-connections
+  android:
+    namespace: org.meshtastic.feature.connections
+    minSdk: 26
+    compileSdk:
+      apiLevel: 37
+      minorApiLevel: 2
+
+# TODO: review: uses browserTestExclusions

@@ -1,0 +1,44 @@
+product:
+  type: kmp/lib
+  platforms: [jvm, android, iosSimulatorArm64, wasmJs]
+
+apply:
+  - //kmp-feature.module-template.yaml
+
+# Maven Central, after CI's mirror of it (kotlin-toolchain-setup), for artifacts newer than the mirror's daily sync.
+repositories:
+  - id: central-direct
+    url: https://repo.maven.apache.org/maven2
+
+dependencies:
+  - $libs.kotlinx.serialization.core
+  - //core/common
+  - //core/database
+  - //core/di
+  - //core/model
+  - //core/navigation
+  - //core/repository
+  - //core/resources
+  - //core/ui
+  - $libs.meshtastic.protobufs
+
+test-dependencies:
+  - //core/data
+
+test-dependencies@jvm:
+  - $libs.compose.multiplatform.ui.test
+  - $compose.desktop.currentOs
+
+settings:
+  publishing:
+    artifactId: feature-discovery
+  kotlin:
+    serialization: enabled
+  android:
+    namespace: org.meshtastic.feature.discovery
+    minSdk: 26
+    compileSdk:
+      apiLevel: 37
+      minorApiLevel: 2
+
+# TODO: review: uses androidResources.enable

@@ -1,0 +1,45 @@
+product:
+  type: kmp/lib
+  platforms: [jvm, android, iosSimulatorArm64]
+
+apply:
+  - //kmp-feature.module-template.yaml
+
+aliases:
+  - nonAndroid: [jvm, iosSimulatorArm64]
+
+# Maven Central, after CI's mirror of it (kotlin-toolchain-setup), for artifacts newer than the mirror's daily sync.
+repositories:
+  - id: central-direct
+    url: https://repo.maven.apache.org/maven2
+
+dependencies:
+  - $libs.kp1812
+  - $libs.kotlinx.coroutines.core
+  - //feature/map
+  - //feature/map-terrain: exported
+  - //core/common
+  - $libs.okio
+  - $libs.ktor.client.core
+
+dependencies@android:
+  - $libs.ktor.client.okhttp
+
+dependencies@jvm:
+  - $libs.ktor.client.java
+
+test-dependencies:
+  - $libs.ktor.client.mock
+  - $libs.okio.fakefilesystem
+
+settings:
+  publishing:
+    artifactId: feature-coverage
+  android:
+    namespace: org.meshtastic.feature.coverage
+    minSdk: 26
+    compileSdk:
+      apiLevel: 37
+      minorApiLevel: 2
+
+# TODO: review: uses androidResources.enable

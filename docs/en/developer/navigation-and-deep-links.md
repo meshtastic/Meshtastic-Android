@@ -16,7 +16,7 @@ The app uses **Navigation 3** with typed, serializable routes and centralized de
 
 ## Route architecture
 
-All routes are defined in `core/navigation/src/commonMain/kotlin/org/meshtastic/core/navigation/Routes.kt`.
+All routes are defined in `core/navigation/src/org/meshtastic/core/navigation/Routes.kt`.
 
 ### Route hierarchy
 
@@ -82,12 +82,12 @@ null for them, and the caller hands them to its import fallback.
 **Source of truth:**
 
 - The always-current list of top-level segments is `topLevelPathSegments` in
-  [`DeepLinkRouter`](https://github.com/meshtastic/Meshtastic-Android/blob/main/core/navigation/src/commonMain/kotlin/org/meshtastic/core/navigation/DeepLinkRouter.kt).
+  [`DeepLinkRouter`](https://github.com/meshtastic/Meshtastic-Android/blob/main/core/navigation/src/org/meshtastic/core/navigation/DeepLinkRouter.kt).
 - Sub-paths live in the `matchers` list plus its helper maps (`settingsSubRoutes`, `nodeDetailSubRoutes`).
 - The class-level KDoc on the `DeepLinkRouter` object lists example mappings, but it's illustrative, not
   exhaustive.
 - The executable spec is
-  [`DeepLinkRouterTest.kt`](https://github.com/meshtastic/Meshtastic-Android/blob/main/core/navigation/src/commonTest/kotlin/org/meshtastic/core/navigation/DeepLinkRouterTest.kt).
+  [`DeepLinkRouterTest.kt`](https://github.com/meshtastic/Meshtastic-Android/blob/main/core/navigation/test/org/meshtastic/core/navigation/DeepLinkRouterTest.kt).
 - The following table is a snapshot for quick reference — check those two files if it looks out of date.
 
 ### Supported deep links
@@ -177,5 +177,5 @@ and web.
 
 Deep link routing is tested in:
 ```text
-core/navigation/src/commonTest/kotlin/org/meshtastic/core/navigation/DeepLinkRouterTest.kt
+core/navigation/test/org/meshtastic/core/navigation/DeepLinkRouterTest.kt
 ```

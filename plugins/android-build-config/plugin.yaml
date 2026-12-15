@@ -1,0 +1,25 @@
+# The app's BuildConfig (org.meshtastic.app), which AGP generated under Gradle: firmware floors from config.properties,
+# versions from the module's settings, the Datadog keys from secrets.properties over secrets.defaults.properties.
+# DEBUG and BUILD_TYPE follow MESHTASTIC_BUILD_LABEL, _CODE and _CHANNEL (see resolveBuild): none set is a local debug build,
+# only channel dev is debug. One module builds both build types and the plugin cannot tell them apart.
+tasks:
+  generateAndroidBuildConfig:
+    action: !org.meshtastic.toolchain.android.generateAndroidBuildConfig
+      settings: ${pluginSettings}
+      configProperties: ${project.rootDir}/config.properties
+      secretsDefaults: ${project.rootDir}/secrets.defaults.properties
+      repoRoot: ${project.rootDir}
+      outputDir: ${taskOutputDir}
+
+  generateTestResourceClass:
+    action: !org.meshtastic.toolchain.android.generateTestResourceClass
+      resDir: ${module.rootDir}/res
+      outputDir: ${taskOutputDir}
+
+generated:
+  sources:
+    - directory: ${tasks.generateAndroidBuildConfig.action.outputDir}
+    - directory: ${tasks.generateTestResourceClass.action.outputDir}
+      language: java
+      fragment:
+        isTest: true

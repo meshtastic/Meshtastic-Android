@@ -1,0 +1,64 @@
+# Visual regression for the shared Compose UI: each preview composable renders through Compose Multiplatform's
+# desktop test host (skiko) and is compared with a golden PNG under goldens/. Run with `./kotlin test -m
+# screenshot-tests`; record or refresh goldens with SCREENSHOTS_RECORD=1.
+# Goldens render on Linux with bundled fonts and a pinned clock.
+product: jvm/lib
+
+apply:
+  - //code-quality.module-template.yaml
+
+# Maven Central, after CI's mirror of it (kotlin-toolchain-setup), for artifacts newer than the mirror's daily sync.
+repositories:
+  - id: central-direct
+    url: https://repo.maven.apache.org/maven2
+
+dependencies:
+  - //core/ui
+  - //core/resources
+  - //core/model
+  - //core/common
+  - //feature/messaging
+  - //feature/node
+  - //feature/wifi-provision
+  - //feature/connections
+  - //feature/settings
+  - //feature/intro
+  - //feature/map
+  - //feature/docs
+  - //feature/discovery
+  - //feature/firmware
+  - $libs.compose.multiplatform.runtime
+  - $libs.compose.multiplatform.foundation
+  - $libs.compose.multiplatform.material3
+  - $libs.compose.multiplatform.ui
+  - $libs.compose.multiplatform.ui.tooling.preview
+  - $libs.compose.multiplatform.resources
+
+test-dependencies:
+  - $libs.compose.multiplatform.ui.test
+  - $compose.desktop.currentOs
+
+settings:
+  kotlin:
+    version: 2.5.0
+    optIns: [kotlinx.coroutines.ExperimentalCoroutinesApi]
+  jvm:
+    jdk:
+      version: 25
+    release: 21
+  compose:
+    enabled: true
+    version: 1.13.0
+
+test-settings:
+  jvm:
+    test:
+      systemProperties:
+        java.awt.headless: "true"
+        apple.awt.UIElement: "true"
+        user.language: en
+        user.country: US
+        user.timezone: UTC
+      freeJvmArgs:
+        - --enable-native-access=ALL-UNNAMED
+        - --sun-misc-unsafe-memory-access=allow

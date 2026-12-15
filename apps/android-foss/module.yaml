@@ -1,0 +1,44 @@
+# The app without Google services or analytics (Gradle's fdroidDebug; F-Droid is one of its channels), with no Gradle build script; trees come from scripts/spike-gen-android-apps.py.
+product: android/app
+
+apply:
+  - //android-app.module-template.yaml
+
+# Maven Central, after CI's mirror of it (kotlin-toolchain-setup), for artifacts newer than the mirror's daily sync.
+repositories:
+  - id: central-direct
+    url: https://repo.maven.apache.org/maven2
+
+dependencies:
+  - //core/barcode-zxing
+  - //feature/map-maplibre
+
+settings:
+  android:
+    applicationId: com.geeksville.mesh.fdroid.debug
+    versionName: 2.8.6 (29323487) fdroid
+
+test-settings:
+  jvm:
+    test:
+      systemProperties:
+        # A region-less default locale (CI's C.UTF-8) sends unit resolution to the unmocked Resources.getSystem.
+        user.language: en
+        user.country: US
+        # sqliteJni for the host tests, extracted by the sqlite-host-test plugin.
+        java.library.path: ../../build/tasks/_android-foss_extractSqliteNatives@sqlite-host-test
+        # AGP's debug merged manifest, written by `./kotlin build -m android-foss`; the tests that read it fail until that has run.
+        meshtastic.mergedManifest: ../../build/tasks/_android-foss_buildAndroidDebug/gradle-project/build/_apps_android-foss/intermediates/merged_manifests/debug/processDebugManifest/AndroidManifest.xml
+
+plugins:
+  sqlite-host-test: enabled
+  detekt:
+    enabled: true
+    # Both flavors share androidApp's sources, so they share its baseline.
+    baselineFile: ../../androidApp/detekt-baseline.xml
+  android-build-config:
+    enabled: true
+    flavor: fdroid
+    applicationId: com.geeksville.mesh.fdroid.debug
+    versionCode: 29323487
+    versionName: 2.8.6 (29323487) fdroid

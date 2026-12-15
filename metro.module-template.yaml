@@ -1,0 +1,11 @@
+# meshtastic.metro: the Metro compiler plugin with its defaults, and its runtime.
+settings:
+  kotlin:
+    compilerPlugins:
+      - id: dev.zacsweers.metro.compiler
+        dependency: $libs.metro.compiler
+        options:
+          enabled: "true"
+
+dependencies:
+  - $libs.metro.runtime

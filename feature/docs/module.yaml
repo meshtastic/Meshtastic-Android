@@ -1,0 +1,58 @@
+product:
+  type: kmp/lib
+  platforms: [jvm, android, iosSimulatorArm64, wasmJs]
+
+apply:
+  - //kmp-feature.module-template.yaml
+
+aliases:
+  - nonWeb: [jvm, android, iosSimulatorArm64]
+  - nonAndroid: [jvm, iosSimulatorArm64, wasmJs]
+  - jvmIos: [jvm, iosSimulatorArm64]
+
+# Maven Central, after CI's mirror of it (kotlin-toolchain-setup), for artifacts newer than the mirror's daily sync.
+repositories:
+  - id: central-direct
+    url: https://repo.maven.apache.org/maven2
+
+dependencies:
+  - $libs.kotlinx.serialization.core
+  - //core/common
+  - //core/navigation
+  - //core/resources
+  - //core/ui
+  - //core/di
+  - $libs.jetbrains.compose.material3.adaptive
+  - $libs.jetbrains.compose.material3.adaptive.navigation3
+  - $libs.coil
+  - $libs.markdown.renderer
+  - $libs.markdown.renderer.m3
+
+test-dependencies:
+  - $libs.compose.multiplatform.ui.test
+
+test-dependencies@jvm:
+  - $compose.desktop.currentOs
+
+settings:
+  publishing:
+    artifactId: feature-docs
+  compose:
+    resources:
+      packageName: meshtasticandroid.feature.docs.generated.resources
+  kotlin:
+    serialization: enabled
+  android:
+    namespace: org.meshtastic.feature.docs
+    minSdk: 26
+    compileSdk:
+      apiLevel: 37
+      minorApiLevel: 2
+
+# TODO: exclude: exclude("en/**") - no dependency exclusions (KTC-923)
+# TODO: exclude: exclude("_*/**") - no dependency exclusions (KTC-923)
+# TODO: exclude: exclude("assets/**") - no dependency exclusions (KTC-923)
+# TODO: exclude: exclude("screenshots/**") - no dependency exclusions (KTC-923)
+# TODO: exclude: exclude() - no dependency exclusions (KTC-923)
+# TODO: review: uses browserTestExclusions
+# TODO: review: uses androidResources.enable

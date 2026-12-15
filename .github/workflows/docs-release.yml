@@ -99,13 +99,11 @@ jobs:
             exit 1
           fi
 
-      - name: Gradle Setup
-        uses: ./.github/actions/gradle-setup
+      - name: Kotlin Toolchain setup
+        if: steps.version.outputs.is_production == 'true'
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-setup@8a837e6f17a87df6b015fadcffe05675f58189e4 # v0.3.2
         with:
-          gradle_encryption_key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
-          develocity_access_key: ${{ secrets.DEVELOCITY_ACCESS_KEY }}
-          # Dokka runs commonizeNativeDistribution, which reads ~/.konan.
-          cache_konan: 'true'
+          konan: false
 
       - name: Setup Ruby
         uses: ruby/setup-ruby@7eaac3fe3108dfb746bef3a3c1a21344d57923c7 # v1.348.0
@@ -117,12 +115,12 @@ jobs:
 
       # Versioned docs (/vX.Y.Z/ or /vX.Y.Z-open.N/) — built for every channel.
       - name: Build Versioned Docs
-        run: ./gradlew generateDocsBundle validateDocsBundle publishDocsSite -Pdocs.channel=release -Pdocs.version=${{ steps.version.outputs.docs_version }} -Pci=true
+        run: scripts/docs/publish-site.sh release "${{ steps.version.outputs.docs_version }}"
 
       # Root site (/) — production releases only.
       - name: Build Root Docs Site
         if: steps.version.outputs.is_production == 'true'
-        run: ./gradlew publishDocsSite -Pdocs.channel=root -Pci=true
+        run: scripts/docs/publish-site.sh root
 
       # The versioned source leaves build/_site/ first so the root site does not
       # nest it. The Jekyll builds read only the generated sites and Dokka (the
@@ -149,7 +147,7 @@ jobs:
               --destination build/jekyll_root \
               --baseurl "/${site_name}" &
             root_pid=$!
-            ./gradlew :dokkaGeneratePublicationHtml
+            scripts/docs/build-api.sh
           fi
 
           wait "$release_pid"
@@ -169,7 +167,7 @@ jobs:
           channels="v${DOCS_VERSION}"
           if [ "$IS_PRODUCTION" = "true" ]; then
             cp -r build/jekyll_root build/pages_staging/root
-            cp -r build/dokka/html build/pages_staging/api
+            cp -r build/api build/pages_staging/api
             channels="root $channels api"
           fi
           echo "channels=$channels" >> "$GITHUB_OUTPUT"

@@ -2,7 +2,7 @@ name: Scheduled Updates (Firmware, Hardware, Translations)
 
 on:
   schedule:
-    # Cheap (curl + Crowdin + PR; Gradle only when the protobufs pin moves). The emulator and
+    # Cheap (curl + Crowdin + PR; the Toolchain only when the protobufs pin moves). The emulator and
     # graph work lives in scheduled-baseline.yml.
     - cron: '17 */6 * * *'
   # A protobufs pin change on main regenerates the schema strings without waiting for the cron.
@@ -86,15 +86,15 @@ jobs:
             git checkout -- README.md docs/en/developer/test-builds.md obtainium
           fi
 
-      # values/schema_strings.xml is generated from the org.meshtastic:protobufs pin and records which one. Gradle
+      # values/schema_strings.xml is generated from the org.meshtastic:protobufs pin and records which one. The Toolchain
       # runs here only when main's pin has moved past the recorded one and the scheduled-updates branch does not
       # already carry the file for that pin, so the job stays cheap between bumps and while the PR waits;
       # the regenerated English goes up to Crowdin in the step below and rides this PR with the translations.
       - name: Check whether the schema strings lag the protobufs pin
         id: schema_pin
         run: |
-          xml=core/resources/src/commonMain/composeResources/values/schema_strings.xml
-          strings=core/resources/src/commonMain/composeResources/values/strings.xml
+          xml=core/resources/composeResources/values/schema_strings.xml
+          strings=core/resources/composeResources/values/strings.xml
           recorded_pin() { sed -n 's/.*from org\.meshtastic:protobufs \([^ ]*\)\..*/\1/p' | head -n1; }
           xml_header() { sed '/<resources>/q'; }
           catalog=$(sed -n 's/^meshtastic-protobufs = "\(.*\)"$/\1/p' gradle/libs.versions.toml)
@@ -120,14 +120,11 @@ jobs:
             fi
           fi
 
-      - name: Gradle Setup
+      - name: Kotlin Toolchain setup
         if: steps.schema_pin.outputs.changed == 'true' && steps.schema_pin.outputs.reuse == ''
-        uses: ./.github/actions/gradle-setup
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-setup@8a837e6f17a87df6b015fadcffe05675f58189e4 # v0.3.2
         with:
-          gradle_encryption_key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
-          develocity_access_key: ${{ secrets.DEVELOCITY_ACCESS_KEY }}
-          job_summary_pr_comment: 'never'
-          cache_read_only: 'true'
+          konan: false
 
       - name: Regenerate the schema strings
         id: schema_strings
@@ -137,14 +134,14 @@ jobs:
           CATALOG: ${{ steps.schema_pin.outputs.catalog }}
           REUSE: ${{ steps.schema_pin.outputs.reuse }}
         run: |
-          xml=core/resources/src/commonMain/composeResources/values/schema_strings.xml
+          xml=core/resources/composeResources/values/schema_strings.xml
           cp "$xml" /tmp/schema_strings.before.xml
           # Only the xml is taken from the branch: strings-index.txt also lists main's hand-written strings,
           # which may have moved since the branch was built, so sort-strings.py rebuilds it either way.
           if [ -n "$REUSE" ]; then
             regenerate=(cp "$REUSE" "$xml")
           else
-            regenerate=(./gradlew :schema-strings:sync -Pci=true)
+            regenerate=(./kotlin run -m schema-strings -- .)
           fi
           if "${regenerate[@]}" && python3 scripts/sort-strings.py; then
             git clone --filter=blob:none --quiet https://github.com/meshtastic/protobufs.git /tmp/protobufs
@@ -157,7 +154,7 @@ jobs:
           else
             echo "::warning::Schema strings sync failed — see the error above."
             echo "status=error" >> "$GITHUB_OUTPUT"
-            echo "detail=./gradlew :schema-strings:sync failed for protobufs $CATALOG" >> "$GITHUB_OUTPUT"
+            echo "detail=./kotlin run -m schema-strings failed for protobufs $CATALOG" >> "$GITHUB_OUTPUT"
             git checkout -- "$xml" .skills/compose-ui/strings-index.txt
           fi
 

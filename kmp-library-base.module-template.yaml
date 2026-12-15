@@ -1,0 +1,32 @@
+# kmp-library without the coroutines-test and turbine test dependencies, for core/testing, which exports both from main.
+apply:
+  - //code-quality.module-template.yaml
+
+settings:
+  kotlin:
+    version: 2.5.0
+    optIns: [kotlinx.coroutines.ExperimentalCoroutinesApi]
+  jvm:
+    jdk:
+      version: 25
+    release: 21
+  compose:
+    version: 1.13.0
+
+# Mirrors build-logic's Test task options (ProjectExtensions.kt).
+test-settings:
+  jvm:
+    test:
+      systemProperties:
+        java.awt.headless: "true"
+        apple.awt.UIElement: "true"
+        user.language: en
+        user.country: US
+      freeJvmArgs:
+        - --enable-native-access=ALL-UNNAMED
+        - --sun-misc-unsafe-memory-access=allow
+
+settings@wasmJs:
+  kotlin:
+    optIns: [kotlinx.coroutines.ExperimentalCoroutinesApi, kotlin.js.ExperimentalWasmJsInterop]
+

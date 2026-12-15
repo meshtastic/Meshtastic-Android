@@ -1,0 +1,11 @@
+# Runs beside androidx's appfunctions-compiler and adds its -v1.xml asset; see AppFunctionsV1Provider.
+product: jvm/lib
+
+# Maven Central, after CI's mirror of it (kotlin-toolchain-setup), for artifacts newer than the mirror's daily sync.
+repositories:
+  - id: central-direct
+    url: https://repo.maven.apache.org/maven2
+
+dependencies:
+  - $libs.androidx.appfunctions.compiler: compile-only
+  - $libs.ksp.symbol.processing.api: compile-only

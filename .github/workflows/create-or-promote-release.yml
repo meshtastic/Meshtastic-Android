@@ -16,6 +16,11 @@ on:
         description: 'Version X.Y.Z. Leave empty to use VERSION_NAME_BASE from config.properties (internal) or the newest unreleased version on the previous channel (promotion).'
         required: false
         default: ''
+      dry_run:
+        description: 'Internal only: build every artifact from the selected branch and publish nothing (no tag, Play upload or release)'
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -40,6 +45,12 @@ jobs:
       version_name: ${{ steps.version.outputs.version_name }}
       version_code: ${{ steps.version.outputs.version_code }}
     steps:
+      - name: A dry run is an internal cut
+        if: ${{ inputs.dry_run && inputs.channel != 'internal' }}
+        run: |
+          echo "::error::dry_run builds only: it applies to the internal channel, not a promotion."
+          exit 1
+
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -185,7 +196,7 @@ jobs:
       # Both are cheaper to refuse here than after forty minutes of builds, or after the tag is promoted.
       - name: Check HEAD is ready for an internal cut
         id: ready
-        if: ${{ inputs.channel == 'internal' }}
+        if: ${{ inputs.channel == 'internal' && !inputs.dry_run }}
         env:
           BASE_VERSION: ${{ steps.calculate_tags.outputs.base_version }}
           VERSION_CODE: ${{ steps.version.outputs.version_code }}
@@ -213,10 +224,12 @@ jobs:
           FROM_TAG: ${{ steps.calculate_tags.outputs.tag_to_process }}
           FINAL_TAG: ${{ steps.calculate_tags.outputs.final_tag }}
           VERSION_CODE: ${{ steps.version.outputs.version_code }}
+          DRY_RUN: ${{ inputs.dry_run }}
         run: |
           {
             echo "| | |"
             echo "|---|---|"
+            if [[ "$DRY_RUN" == "true" ]]; then echo "| Dry run | builds only, nothing is tagged or published |"; fi
             echo "| Channel | $CHANNEL |"
             echo "| Version | $BASE_VERSION ($VERSION_CODE) |"
             if [[ "$CHANNEL" != "internal" ]]; then echo "| Promotes | \`$FROM_TAG\` |"; fi
@@ -225,7 +238,7 @@ jobs:
         shell: bash
 
       - name: Create and Push Release Tag
-        if: ${{ inputs.channel == 'internal' }}
+        if: ${{ inputs.channel == 'internal' && !inputs.dry_run }}
         env:
           FINAL_TAG: ${{ steps.calculate_tags.outputs.final_tag }}
         run: |
@@ -242,6 +255,7 @@ jobs:
       tag_name: ${{ needs.determine-tags.outputs.final_tag }}
       version_name: ${{ needs.determine-tags.outputs.version_name }}
       version_code: ${{ needs.determine-tags.outputs.version_code }}
+      dry_run: ${{ inputs.dry_run }}
     secrets: inherit
 
   call-promote-workflow:
@@ -269,7 +283,7 @@ jobs:
   update-changelog:
     needs: [call-release-workflow, call-promote-workflow]
     if: >-
-      ${{ !cancelled() && inputs.channel != 'production'
+      ${{ !cancelled() && !inputs.dry_run && inputs.channel != 'production'
         && (needs.call-release-workflow.result == 'success' || needs.call-promote-workflow.result == 'success') }}
     runs-on: ubuntu-slim
     timeout-minutes: 5
@@ -284,7 +298,7 @@ jobs:
 
   cleanup-on-failure:
     needs: [determine-tags, call-release-workflow]
-    if: ${{ (failure() || cancelled()) && inputs.channel == 'internal' }}
+    if: ${{ (failure() || cancelled()) && inputs.channel == 'internal' && !inputs.dry_run }}
     runs-on: ubuntu-slim
     timeout-minutes: 10
     permissions:

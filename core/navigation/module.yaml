@@ -1,0 +1,37 @@
+product:
+  type: kmp/lib
+  platforms: [jvm, android, iosSimulatorArm64, wasmJs]
+
+apply:
+  - //kmp-library.module-template.yaml
+  - //kmp-compose.module-template.yaml
+
+aliases:
+  - nonAndroid: [jvm, iosSimulatorArm64, wasmJs]
+
+# Maven Central, after CI's mirror of it (kotlin-toolchain-setup), for artifacts newer than the mirror's daily sync.
+repositories:
+  - id: central-direct
+    url: https://repo.maven.apache.org/maven2
+
+dependencies:
+  - $libs.kotlinx.serialization.core
+  - //core/common
+  - //core/resources
+  - $libs.jetbrains.navigation3.ui
+  - $libs.androidx.navigation3.runtime
+  - $libs.kermit
+
+settings:
+  publishing:
+    artifactId: core-navigation
+  kotlin:
+    serialization: enabled
+  android:
+    namespace: org.meshtastic.core.navigation
+    minSdk: 26
+    compileSdk:
+      apiLevel: 37
+      minorApiLevel: 2
+
+# TODO: review: uses browserTestExclusions

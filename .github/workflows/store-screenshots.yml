@@ -1,19 +1,10 @@
 name: Store Screenshots
 
-# Captures the store-listing screenshots from the real debug apps, connected to Demo
-# Mode's hidden showcase mesh. Android runs `:store-screenshots` once per flavor, each on
-# its own emulator: the google flavor feeds the Play listing, the fdroid flavor the fastlane
-# tree F-Droid and IzzyOnDroid read, each uploaded as `store-screenshots-<flavor>` laid
-# out as `images/<type>Screenshots/<n>_<name>.png`. The google flavor runs a second leg on
-# an Android TV image for the Play listing's `tvScreenshots`, uploaded as
-# `store-screenshots-google-tv`, because the app's TV mode keys off FEATURE_LEANBACK and a
-# phone image cannot show it. Desktop runs the real app on a virtual
-# display (`store-screenshots/capture-desktop.sh`) and uploads the five Flathub PNGs as
-# `store-screenshots-desktop`.
-#
-# release.yml calls this on every internal cut. It also runs on a pull request that
-# touches the renderer or the showcase mesh, so a change is seen on an emulator
-# before it reaches a release.
+# Android runs the real debug apps on emulators (`store-screenshots/capture-android.sh`, driven from the host with Google's
+# Android CLI): one per flavor for the Play listing and the fastlane tree F-Droid reads, uploaded as
+# `store-screenshots-<flavor>`, and an Android TV image for the Play `tvScreenshots`, uploaded as
+# `store-screenshots-google-tv`. Desktop runs the real app from its executable jar on a virtual display
+# (`store-screenshots/capture-desktop.sh`) and uploads the five Flathub PNGs as `store-screenshots-desktop`.
 
 on:
   workflow_call:
@@ -23,62 +14,41 @@ on:
         required: true
         type: string
       soft:
-        # A caller cannot mark a reusable workflow allowed-to-fail, and a failed job in
-        # release.yml deletes the internal tag. With soft, a failed capture fails nothing.
         description: 'Let a failed capture pass without failing the calling run'
         required: false
         type: boolean
         default: false
   workflow_dispatch:
-  pull_request:
-    branches: [ main ]
-    paths:
-      - 'store-screenshots/**'
-      - 'core/data/src/commonMain/kotlin/org/meshtastic/core/data/radio/sim/MockScenario.kt'
-      - '.github/workflows/store-screenshots.yml'
 
 permissions:
   contents: read
-
-# A called workflow's github.workflow is the caller's name, so a prefix built from it
-# equals release.yml's own group on the same tag and GitHub cancels the call as a deadlock.
-concurrency:
-  group: store-screenshots-${{ github.event.pull_request.number || inputs.ref || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   android:
     name: Android (${{ matrix.label }})
     # Hosted x64 runners expose KVM; the emulator needs it.
     runs-on: ubuntu-26.04
-    timeout-minutes: 35
+    timeout-minutes: 60
     continue-on-error: ${{ inputs.soft == true }}
     strategy:
       fail-fast: false
       matrix:
         include:
           - flavor: google
-            variant: Google
+            module: android-google
             label: google
             form-factors: phone
-            api-level: 34
-            target: google_apis
-            profile: pixel_6
+            image: system-images/android-34/google_apis/x86_64
           - flavor: fdroid
-            variant: Fdroid
+            module: android-foss
             label: fdroid
             form-factors: phone
-            api-level: 34
-            target: google_apis
-            profile: pixel_6
-          # No api 34 x86_64 TV image exists; 36 is the first with one.
+            image: system-images/android-34/google_apis/x86_64
           - flavor: google
-            variant: Google
+            module: android-google
             label: google-tv
             form-factors: tv
-            api-level: 36
-            target: android-tv
-            profile: tv_1080p
+            image: system-images/android-36/android-tv/x86_64
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -86,30 +56,30 @@ jobs:
           ref: ${{ inputs.ref || github.sha }}
           fetch-depth: 0
 
-      - name: Gradle Setup
-        uses: ./.github/actions/gradle-setup
+      - name: Kotlin Toolchain setup
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-setup@8a837e6f17a87df6b015fadcffe05675f58189e4 # v0.3.2
         with:
-          gradle_encryption_key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
-          develocity_access_key: ${{ secrets.DEVELOCITY_ACCESS_KEY }}
-          cache_read_only: 'true'
+          konan: false
+          save: 'false'
 
-      # The google flavor draws Google Maps, which needs the debug Maps key; the fdroid
-      # flavor draws MapLibre and needs nothing.
+      # The google flavor draws Google Maps, which needs the debug Maps key; the fdroid flavor draws MapLibre and needs
+      # nothing. The Toolchain has no manifest placeholders, so the key goes into the generated manifest itself.
       - name: Provide the debug Maps key
         if: ${{ matrix.flavor == 'google' }}
         env:
-          GOOGLE_MAPS_API_KEY_DEBUG: ${{ secrets.GOOGLE_MAPS_API_KEY_DEBUG }}
+          MAPS_API_KEY: ${{ secrets.GOOGLE_MAPS_API_KEY_DEBUG }}
         run: |
-          if [ -n "$GOOGLE_MAPS_API_KEY_DEBUG" ]; then
-            echo "MAPS_API_KEY=$GOOGLE_MAPS_API_KEY_DEBUG" >> ./google.properties
-          else
+          if [ -z "$MAPS_API_KEY" ]; then
             echo "::warning::GOOGLE_MAPS_API_KEY_DEBUG is unset -- the google-flavor map shot will be blank."
+          elif [[ $MAPS_API_KEY =~ ^[A-Za-z0-9_-]+$ ]]; then
+            sed -i "s|android:value=\"DEFAULT_API_KEY\"|android:value=\"$MAPS_API_KEY\"|" apps/android-google/src/AndroidManifest.xml
+          else
+            echo "::error::the Maps key has characters a manifest value should not"; exit 1
           fi
 
-      # Built before the emulator boots, so the emulator step only installs and runs, with
-      # no second Gradle configuration.
-      - name: Build the app and the capture module
-        run: ./gradlew :androidApp:assemble${{ matrix.variant }}Debug :store-screenshots:assemble${{ matrix.variant }}Debug
+      # Built before the emulator boots. The APK lands at build/tasks/_<module>_buildAndroidDebug/gradle-project-debug.apk.
+      - name: Build the debug app
+        run: ./kotlin build -m ${{ matrix.module }} -p android -v debug
 
       - name: Enable KVM (for the emulator)
         run: |
@@ -118,18 +88,21 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      # The runner's `script:` runs each line in its own shell, so the capture is one script.
+      # Google's Android CLI drives the emulator; it pulls the SDK packages the capture needs.
+      - name: Install the Android CLI and the emulator image
+        env:
+          IMAGE: ${{ matrix.image }}
+        run: |
+          mkdir -p "$HOME/.local/bin"
+          curl -fsSL https://dl.google.com/android/cli/latest/linux_x86_64/android -o "$HOME/.local/bin/android"
+          chmod +x "$HOME/.local/bin/android"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          "$HOME/.local/bin/android" --no-metrics sdk install platform-tools emulator "$IMAGE"
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq imagemagick
+
       - name: Capture on the emulator
-        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
-        with:
-          api-level: ${{ matrix.api-level }}
-          target: ${{ matrix.target }}
-          arch: x86_64
-          profile: ${{ matrix.profile }}
-          cores: 4
-          disable-animations: true
-          emulator-options: -no-window -gpu swiftshader -noaudio -no-boot-anim -camera-back none
-          script: store-screenshots/capture-android.sh ${{ matrix.flavor }} out ${{ matrix.form-factors }}
+        run: store-screenshots/capture-android.sh ${{ matrix.flavor }} out ${{ matrix.form-factors }}
 
       - name: Summarize the captures
         if: ${{ always() }}
@@ -154,7 +127,7 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
-      # The failing test's exception is in instrument.txt, the rest of the story in logcat.txt.
+      # The emulator's logcat tells the rest of a failed capture.
       - name: Upload the test results
         if: ${{ failure() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
@@ -164,7 +137,7 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
-  # The five Flathub shots, from the real desktop debug build on a virtual display.
+  # The five Flathub shots, from the real desktop app on a virtual display.
   desktop:
     name: Desktop
     runs-on: ubuntu-26.04
@@ -177,15 +150,18 @@ jobs:
           ref: ${{ inputs.ref || github.sha }}
           fetch-depth: 0
 
-      - name: Gradle Setup
-        uses: ./.github/actions/gradle-setup
+      - name: Kotlin Toolchain setup
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-setup@8a837e6f17a87df6b015fadcffe05675f58189e4 # v0.3.2
         with:
-          gradle_encryption_key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
-          develocity_access_key: ${{ secrets.DEVELOCITY_ACCESS_KEY }}
-          cache_read_only: 'true'
+          konan: false
+          save: 'false'
 
-      - name: Build the desktop app
-        run: ./gradlew :desktopApp:createDistributable
+      - name: Package the executable jar
+        run: |
+          ./kotlin package -m desktopApp -f executable-jar
+          jar=$(find build/tasks -path '*_desktopApp_*' -name '*executable.jar' | head -n 1)
+          [ -n "$jar" ] || { echo "::error::no executable jar under build/tasks"; exit 1; }
+          echo "JAR=$jar" >> "$GITHUB_ENV"
 
       # Software GL through zink over lavapipe, because Skiko refuses llvmpipe by name.
       - name: Install a virtual display and software GL
@@ -195,10 +171,7 @@ jobs:
             libvulkan1 mesa-vulkan-drivers libgl1 libglx-mesa0 libegl1 libgl1-mesa-dri
 
       - name: Capture on a virtual display
-        run: |
-          store-screenshots/capture-desktop.sh \
-            "desktopApp/build/compose/binaries/main/app/Meshtastic Desktop/bin/Meshtastic Desktop" \
-            out/desktop
+        run: store-screenshots/capture-desktop.sh "$JAR" out/desktop
 
       - name: Summarize the captures
         if: ${{ always() }}

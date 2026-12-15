@@ -1,0 +1,35 @@
+# The QR scanner dialog; each app passes its flavor's decoder (core/barcode-zxing or core/barcode-mlkit).
+product:
+  type: kmp/lib
+  platforms: [android]
+
+apply:
+  - //kmp-library.module-template.yaml
+  - //kmp-compose.module-template.yaml
+
+# Maven Central, after CI's mirror of it (kotlin-toolchain-setup), for artifacts newer than the mirror's daily sync.
+repositories:
+  - id: central-direct
+    url: https://repo.maven.apache.org/maven2
+
+dependencies:
+  - //core/resources
+  - //core/ui
+  - $libs.androidx.activity.compose
+  - $libs.compose.multiplatform.material3
+  - $libs.compose.multiplatform.ui
+  - $libs.kermit
+  - $libs.androidx.camera.core: exported
+  - $libs.androidx.camera.camera2
+  - $libs.androidx.camera.lifecycle
+  - $libs.androidx.camera.compose
+  # CameraX's API returns guava's ListenableFuture.
+  - $libs.guava.android: compile-only
+
+settings:
+  android:
+    namespace: org.meshtastic.core.barcode
+    minSdk: 26
+    compileSdk:
+      apiLevel: 37
+      minorApiLevel: 2

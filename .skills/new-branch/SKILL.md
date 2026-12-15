@@ -103,11 +103,11 @@ case here. The lease is intact and the wrong branch gets rewritten.
 ## Post-Branch Checklist
 - [ ] Branch name carries a conventional prefix, or is a spec-driven name (numeric or `YYYYMMDD-HHMMSS-`) per Branch Naming above.
 - [ ] `ANDROID_HOME` exported (see the bootstrap in `.skills/project-overview/SKILL.md`).
-- [ ] Optional: run `./gradlew assembleDebug` once to catch environment regressions before editing.
+- [ ] Optional: run `./kotlin build -p jvm -p android` once to catch environment regressions before editing.
 
 ## Tip: Delegate Long Audits to a Subagent
 If the user's opening prompt is a sweeping audit or investigation (e.g. *"audit changes since
 v2.7.13 for regressions"*, *"investigate why animations are broken on release"*), dispatch the
 `Explore` subagent (read-only, broad fan-out) so file dumps stay out of the main context and
-you get back just the conclusion; use the `gradle-runner` subagent for heavy `./gradlew` runs.
+you get back just the conclusion; use the `toolchain-runner` subagent for heavy `./kotlin` runs.
 See CLAUDE.md → "Delegate to keep context lean".

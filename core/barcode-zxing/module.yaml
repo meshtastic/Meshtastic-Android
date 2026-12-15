@@ -1,0 +1,27 @@
+# The fdroid app's QR decoder for core/barcode's scanner.
+product:
+  type: kmp/lib
+  platforms: [android]
+
+apply:
+  - //kmp-library.module-template.yaml
+
+# Maven Central, after CI's mirror of it (kotlin-toolchain-setup), for artifacts newer than the mirror's daily sync.
+repositories:
+  - id: central-direct
+    url: https://repo.maven.apache.org/maven2
+
+dependencies:
+  - $libs.androidx.camera.core
+  - $libs.zxing.core
+  - $libs.kermit
+  # kmp-library's optIns names ExperimentalCoroutinesApi; without the marker on the classpath the compiler warns.
+  - $libs.kotlinx.coroutines.core: compile-only
+
+settings:
+  android:
+    namespace: org.meshtastic.core.barcode.zxing
+    minSdk: 26
+    compileSdk:
+      apiLevel: 37
+      minorApiLevel: 2

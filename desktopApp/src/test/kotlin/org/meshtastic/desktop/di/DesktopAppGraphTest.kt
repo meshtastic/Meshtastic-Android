@@ -20,7 +20,6 @@ import dev.zacsweers.metro.createGraph
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.meshtastic.core.ui.viewmodel.ConnectionsViewModel
 import org.meshtastic.core.ui.viewmodel.UIViewModel
@@ -42,9 +41,8 @@ import org.meshtastic.feature.settings.SettingsViewModel
 import org.meshtastic.feature.settings.debugging.DebugViewModel
 import org.meshtastic.feature.settings.radio.RadioConfigViewModel
 import org.meshtastic.feature.wifiprovision.WifiProvisionViewModel
+import java.io.File
 import java.lang.reflect.InvocationTargetException
-import kotlin.test.AfterTest
-import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -53,15 +51,17 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalCoroutinesApi::class)
 class DesktopAppGraphTest {
 
-    @BeforeTest fun setMainDispatcher() = Dispatchers.setMain(UnconfinedTestDispatcher())
-
-    @AfterTest fun resetMainDispatcher() = Dispatchers.resetMain()
-
     private companion object {
         // One graph per test JVM: each graph opens its own DataStores, and a second store on the same file throws
         // from a background coroutine into whichever test is running then. This holds while only this class builds
-        // the graph; a second one would run in another fork against the same build/test-data.
-        val graph by lazy { createGraph<DesktopAppGraph>() }
+        // the graph.
+        // Main is set once and never reset: the graph's network refreshes outlive their test and resume onto Main from
+        // an IO thread, and swapping Main's delegate between tests lets that resume dispatch on a test dispatcher.
+        val graph by lazy {
+            System.getenv("MESHTASTIC_DATA_DIR")?.let { File(it).deleteRecursively() }
+            Dispatchers.setMain(UnconfinedTestDispatcher())
+            createGraph<DesktopAppGraph>()
+        }
     }
 
     @Test

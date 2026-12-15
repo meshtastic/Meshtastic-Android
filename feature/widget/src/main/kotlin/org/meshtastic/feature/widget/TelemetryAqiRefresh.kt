@@ -17,10 +17,10 @@
 package org.meshtastic.feature.widget
 
 import android.app.AlarmManager
-import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
+import org.meshtastic.core.common.util.PendingIntents
 
 /**
  * Asks for a redraw of widget [appWidgetId] when its AQI lapses at [lapseAt] (epoch seconds), so the tile and the PM
@@ -32,13 +32,7 @@ internal fun scheduleAqiLapseRefresh(context: Context, appWidgetId: Int, lapseAt
         Intent(context, TelemetryWidgetReceiver::class.java)
             .setAction(AppWidgetManager.ACTION_APPWIDGET_UPDATE)
             .putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, intArrayOf(appWidgetId))
-    val pending =
-        PendingIntent.getBroadcast(
-            context,
-            appWidgetId,
-            intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
+    val pending = PendingIntents.broadcast(context, appWidgetId, intent, updateCurrent = true)
     if (lapseAt == null) {
         alarms.cancel(pending)
     } else {

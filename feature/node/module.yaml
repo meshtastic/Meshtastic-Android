@@ -1,0 +1,68 @@
+product:
+  type: kmp/lib
+  platforms: [jvm, android, iosSimulatorArm64, wasmJs]
+
+apply:
+  - //kmp-feature.module-template.yaml
+
+
+aliases:
+  - nonWeb: [jvm, android, iosSimulatorArm64]
+
+# Maven Central, after CI's mirror of it (kotlin-toolchain-setup), for artifacts newer than the mirror's daily sync.
+repositories:
+  - id: central-direct
+    url: https://repo.maven.apache.org/maven2
+
+dependencies:
+  - $libs.kotlinx.serialization.core
+  - $libs.coil
+  - //core/common
+  - //core/domain
+  - //core/model
+  - //core/navigation
+  - $libs.meshtastic.protobufs
+  - //core/repository
+  - //core/resources
+  - //core/ui
+  - //core/di
+  - $libs.kotlinx.serialization.json
+  - $libs.markdown.renderer
+  - $libs.markdown.renderer.m3
+  - $libs.vico.compose
+  - $libs.vico.compose.m3
+  - $libs.jetbrains.compose.material3.adaptive
+  - $libs.jetbrains.compose.material3.adaptive.layout
+  - $libs.jetbrains.compose.material3.adaptive.navigation
+  - $libs.jetbrains.compose.material3.adaptive.navigation3
+
+dependencies@nonWeb:
+  - $libs.sceneview.compose
+
+dependencies@android:
+  - $libs.sceneview
+  - $libs.markdown.renderer.android
+
+test-dependencies:
+  - $libs.androidx.paging.common
+  - //core/testing
+
+test-dependencies@jvm:
+  - $libs.compose.multiplatform.ui.test
+  - $compose.desktop.currentOs
+
+settings:
+  publishing:
+    artifactId: feature-node
+  kotlin:
+    serialization: enabled
+  android:
+    namespace: org.meshtastic.feature.node
+    minSdk: 26
+    compileSdk:
+      apiLevel: 37
+      minorApiLevel: 2
+
+# TODO: nonWebMain: implementation("io.github.sceneview:sceneview-compose:${libs.versions.sceneview.get()
+# TODO: exclude: exclude(group = "org.jetbrains.compose.desktop", module = "desktop-jvm-macos-arm64") - no dependency exclusions (KTC-923)
+# TODO: androidMain: implementation("io.github.sceneview:sceneview:${libs.versions.sceneview.get()

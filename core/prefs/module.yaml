@@ -1,0 +1,40 @@
+product:
+  type: kmp/lib
+  platforms: [jvm, android, iosSimulatorArm64, wasmJs]
+
+apply:
+  - //kmp-library.module-template.yaml
+  - //metro.module-template.yaml
+
+
+aliases:
+  - nonWeb: [jvm, android, iosSimulatorArm64]
+
+# Maven Central, after CI's mirror of it (kotlin-toolchain-setup), for artifacts newer than the mirror's daily sync.
+repositories:
+  - id: central-direct
+    url: https://repo.maven.apache.org/maven2
+
+dependencies:
+  - //core/repository
+  - //core/common
+  - //core/di
+  - $libs.kotlinx.atomicfu
+  - $libs.kotlinx.collections.immutable
+  - $libs.kotlinx.coroutines.core
+
+dependencies@nonWeb:
+  - $libs.androidx.datastore.preferences
+
+dependencies@wasmJs:
+  - $libs.kotlinx.browser
+
+settings:
+  publishing:
+    artifactId: core-prefs
+  android:
+    namespace: org.meshtastic.core.prefs
+    minSdk: 26
+    compileSdk:
+      apiLevel: 37
+      minorApiLevel: 2

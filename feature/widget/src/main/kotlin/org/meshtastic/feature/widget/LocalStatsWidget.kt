@@ -49,6 +49,7 @@ import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import co.touchlab.kermit.Logger
 import org.jetbrains.compose.resources.stringResource
+import org.meshtastic.app.R
 import org.meshtastic.core.common.di.graphAccessor
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.getString

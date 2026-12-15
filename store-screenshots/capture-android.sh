@@ -15,48 +15,275 @@
 # You should have received a copy of the GNU General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #
-# Captures one flavor's store screenshots on the connected device from APKs already built
-# by `:androidApp:assemble<Flavor>Debug :store-screenshots:assemble<Flavor>Debug`.
+# Captures one flavor's store screenshots from the real debug app on its own emulator, driven from the host with
+# Google's Android CLI (`android`) and adb. The app is connected to Demo Mode's hidden showcase mesh and every screen is
+# reached by a deep link, so the flow does not depend on the display language.
 #
 #   capture-android.sh <google|fdroid> <output dir> [phone|tv]
 #
-# The PNGs land in <output dir>/<flavor>, or <output dir>/<flavor>-tv for the tv set, which
-# needs an Android TV emulator image. The instrumentation output and the device logcat land
-# in <output dir>/test-results/<name> for the same name, since no Gradle connected task
-# writes a report.
+# Build the APK first: `./kotlin build -m android-<foss|google> -p android -v debug`. The PNGs land in
+# <output dir>/<flavor>/<type>Screenshots, or <output dir>/<flavor>-tv/tvScreenshots for the tv set, which needs an
+# Android TV image. The emulator's logcat lands in <output dir>/test-results/<name>.
+#
+# Environment:
+#   ANDROID_CLI   the Android CLI binary (default: android)
+#   STORE_APK     the debug APK (default: the Toolchain's build output for the flavor)
+#   STORE_AVD     the AVD to use and, if missing, create (default: store-phone or store-tv)
+#   STORE_IMAGE   the system image for a created AVD (default: Android 36, Google Play or Google TV)
 set -euo pipefail
 
 USAGE="usage: capture-android.sh <google|fdroid> <output dir> [phone|tv]"
 FLAVOR=${1:?$USAGE}
 OUT=${2:?$USAGE}
-FORM_FACTORS=${3:-phone}
-case "$FORM_FACTORS" in
-  phone) NAME=$FLAVOR ;;
-  tv) NAME=$FLAVOR-tv ;;
-  *) echo "::error::$USAGE"; exit 1 ;;
+GROUP=${3:-phone}
+case "$FLAVOR" in
+  google) MODULE=android-google ;;
+  fdroid) MODULE=android-foss ;;
+  *) echo "$USAGE" >&2; exit 1 ;;
 esac
+case "$GROUP" in
+  phone)
+    NAME=$FLAVOR
+    AVD=${STORE_AVD:-store-phone}
+    IMAGE=${STORE_IMAGE:-system-images;android-34;google_apis;x86_64}
+    PROFILE=pixel_6
+    # <fastlane folder> <width> <height> <density>
+    FORM_FACTORS=("phoneScreenshots 1080 1920 400" "sevenInchScreenshots 1080 1920 288" "tenInchScreenshots 2560 1440 320")
+    ;;
+  tv)
+    NAME=$FLAVOR-tv
+    AVD=${STORE_AVD:-store-tv}
+    IMAGE=${STORE_IMAGE:-system-images;android-36;android-tv;x86_64}
+    PROFILE=tv_1080p
+    FORM_FACTORS=("tvScreenshots 1920 1080 320")
+    ;;
+  *) echo "$USAGE" >&2; exit 1 ;;
+esac
+
+APP_ID=com.geeksville.mesh.$FLAVOR.debug
+APK=${STORE_APK:-build/tasks/_${MODULE}_buildAndroidDebug/gradle-project-debug.apk}
+ANDROID=${ANDROID_CLI:-android}
+# The CLI installs adb into the SDK's platform-tools, which a hosted runner does not put on PATH.
+command -v adb >/dev/null || PATH="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Android/Sdk}}/platform-tools:$PATH"
 SHOTS="$OUT/$NAME"
 RESULTS="$OUT/test-results/$NAME"
-DEVICE_OUTPUT=/data/local/tmp/store-screenshots/$FLAVOR
+
+# Demo Mode's hidden showcase mesh (MockScenario.SHOWCASE in :core:data) and the nodes the detail shots open.
+SHOWCASE_ADDRESS=mshowcase
+SHOWCASE_NODE_NAME="Base Camp"
+RIDGE_TOP_NUM=$((0xe1e22a35 - 0x100000000))
+SUMMIT_SOLAR_NUM=$((0x13f09802))
+LAUNCHER=com.google.android.apps.nexuslauncher
+TRUST_DIALOG_TITLE="Connect to this device?"
+ONBOARDING_START="Get started"
+SETTLE_S=3
+MAP_DRAWN_TIMEOUT_S=45
+CONNECT_ATTEMPTS=3
+CONNECT_TIMEOUT_S=90
+
+[ -f "$APK" ] || { echo "::error::$APK not built" >&2; exit 1; }
 mkdir -p "$SHOTS" "$RESULTS"
 
-app_apk=$(find "androidApp/build/outputs/apk/$FLAVOR/debug" -name '*-universal-debug.apk' | head -1)
-test_apk=$(find "store-screenshots/build/outputs/apk/$FLAVOR/debug" -name '*.apk' | head -1)
-[ -n "$app_apk" ] && [ -n "$test_apk" ] || { echo "::error::$FLAVOR APKs not built"; exit 1; }
+SERIAL=""
+STARTED=false
+IS_TV=false
+[ "$GROUP" = tv ] && IS_TV=true
 
-adb install -r -t "$app_apk"
-adb install -r -t "$test_apk"
-runner=$(adb shell pm list instrumentation | tr -d '\r' | sed -n 's/^instrumentation:\(org\.meshtastic\.storescreenshots\/[^ ]*\).*/\1/p' | head -1)
-[ -n "$runner" ] || { echo "::error::no store-screenshots instrumentation on the device"; exit 1; }
+log() { echo "[$(date +%H:%M:%S)] $*" >&2; }
+adbd() { adb -s "$SERIAL" "$@"; }
+# Shell output without the CRs adb adds.
+sh_out() { adbd shell "$@" | tr -d '\r'; }
+sh_run() { adbd shell "$@" >/dev/null; }
+layout() { "$ANDROID" layout --device "$SERIAL" --no-idle 2>/dev/null || true; }
 
-adb logcat -c || true
-# am instrument exits 0 whatever the test does; the verdict is its "OK (1 test)" line.
-adb shell am instrument -w -r \
-  -e targetAppId "com.geeksville.mesh.$FLAVOR.debug" \
-  -e flavor "$FLAVOR" \
-  -e formFactors "$FORM_FACTORS" \
-  "$runner" | tr -d '\r' | tee "$RESULTS/instrument.txt"
-adb logcat -d > "$RESULTS/logcat.txt"
+# The CLI's stop talks to the emulator console and times out on a loaded host, so the console kill backs it up; the wait
+# makes sure nothing of ours outlives the script.
+stop_emulator() {
+  local _ devices
+  timeout 40 "$ANDROID" emulator stop "$AVD" >/dev/null 2>&1 || true
+  for _ in $(seq 10); do
+    devices=$(adb devices)
+    grep -q "^$SERIAL" <<<"$devices" || return 0
+    adbd emu kill >/dev/null 2>&1 || true
+    sleep 3
+  done
+  echo "::warning::$SERIAL is still running" >&2
+}
 
-adb pull "$DEVICE_OUTPUT/." "$SHOTS/" || true
-grep -q '^OK (1 test)' "$RESULTS/instrument.txt"
+cleanup() {
+  local status=$?
+  if [ -n "$SERIAL" ]; then
+    adbd logcat -d > "$RESULTS/logcat.txt" 2>/dev/null || true
+    sh_run wm size reset || true
+    sh_run wm density reset || true
+    if [ "$IS_TV" = false ]; then
+      demo exit || true
+      sh_run pm enable "$LAUNCHER" || true
+    fi
+  fi
+  if [ "$STARTED" = true ]; then
+    stop_emulator
+  fi
+  exit "$status"
+}
+trap cleanup EXIT
+
+# `android emulator create` takes a hardware profile only, so the image and the headless GPU settings are pinned here.
+ensure_avd() {
+  local sdk=${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Android/Sdk}}
+  local avdmanager=$sdk/cmdline-tools/latest/bin/avdmanager
+  local avds
+  avds=$("$ANDROID" emulator list 2>/dev/null || true)
+  if grep -qx "$AVD" <<<"$avds"; then return; fi
+  log "creating $AVD from $IMAGE"
+  echo no | "$avdmanager" create avd -n "$AVD" -k "$IMAGE" -d "$PROFILE" --force >/dev/null
+  local config=$HOME/.android/avd/$AVD.avd/config.ini
+  sed -i.bak -e 's/^hw.gpu.mode=.*/hw.gpu.mode=swiftshader_indirect/' -e 's/^hw.gpu.enabled=.*/hw.gpu.enabled=yes/' \
+    -e 's/^hw.ramSize=.*/hw.ramSize=3072/' -e 's/^hw.audioOutput=.*/hw.audioOutput=no/' "$config"
+  rm -f "$config.bak"
+}
+
+start_emulator() {
+  log "starting $AVD"
+  local started
+  started=$("$ANDROID" emulator start --cold --headless "$AVD" 2>&1 | tr '\r' '\n') || { echo "$started" | tail -20 >&2; exit 1; }
+  # An emulator the CLI adopted rather than started is left running.
+  if grep -q 'started as' <<<"$started"; then STARTED=true; fi
+  SERIAL=$(echo "$started" | sed -n "s/.* as '\{0,1\}\(emulator-[0-9]*\)'\{0,1\}.*/\1/p" | tail -1)
+  [ -n "$SERIAL" ] || { echo "$started" | tail -20 >&2; echo "::error::no emulator serial" >&2; exit 1; }
+  log "emulator is $SERIAL"
+  adbd wait-for-device
+  until [ "$(sh_out getprop sys.boot_completed)" = 1 ]; do sleep 2; done
+  sh_run settings put global hide_error_dialogs 1
+}
+
+demo() { sh_run am broadcast -a com.android.systemui.demo -e command "$@"; }
+
+# No launcher: a stalled one over a cold software-rendered emulator, and on a large screen its taskbar along the bottom
+# of every shot. A TV has neither the Pixel Launcher nor a SystemUI status bar.
+prepare_phone() {
+  sh_run pm disable-user --user 0 "$LAUNCHER"
+  # No live data connection, so the status bar has no radio-technology label under the demo mobile icon.
+  sh_run settings put global mobile_data 0
+  adbd emu gsm data off >/dev/null 2>&1 || true
+  sh_run settings put global sysui_demo_allowed 1
+  sleep "$SETTLE_S"
+}
+
+# SystemUI demo mode, sent again after every display change, which can rebuild the status bar. The first burst after demo
+# mode is allowed is dropped on a cold emulator; a second burst after a settle lands.
+clean_status_bar() {
+  local _
+  for _ in 1 2; do
+    sleep "$SETTLE_S"
+    demo enter
+    demo clock -e hhmm 0941
+    demo battery -e level 100 -e plugged false
+    demo network -e wifi show -e level 4 -e fully true -e mobile show -e datatype none -e level 4 -e sims 1 -e nosim hide
+    demo notifications -e visible false
+  done
+  sleep "$SETTLE_S"
+}
+
+# Launches through the debug build's shell-only alias, the one launch the app honours the switches on.
+open_link() {
+  local path=$1 flags=${2:-}
+  sh_run "am start -W $flags -a android.intent.action.VIEW -d 'https://meshtastic.org/$path' \
+    -n $APP_ID/org.meshtastic.app.AutomationLauncher --ez skip_onboarding true --ez skip_connect_confirm true"
+}
+
+# Relaunches the app into the showcase mesh and waits for our node's name. If the trust dialog or onboarding still
+# shows, the first is confirmed and the second relaunches.
+connect_to_showcase() {
+  local attempt deadline tree
+  for attempt in $(seq "$CONNECT_ATTEMPTS"); do
+    sh_run am force-stop "$APP_ID"
+    open_link "connections?address=$SHOWCASE_ADDRESS" --activity-clear-task
+    deadline=$((SECONDS + CONNECT_TIMEOUT_S))
+    while [ "$SECONDS" -lt "$deadline" ]; do
+      tree=$(layout)
+      if grep -qF -- "$SHOWCASE_NODE_NAME" <<<"$tree"; then return; fi
+      if grep -qF -- "$TRUST_DIALOG_TITLE" <<<"$tree"; then
+        log "trust dialog survived skip_connect_confirm on attempt $attempt; confirming"
+        "$ANDROID" input tap --device "$SERIAL" --match first "text=Connect" >/dev/null 2>&1 || true
+      fi
+      if grep -qF -- "$ONBOARDING_START" <<<"$tree"; then
+        log "onboarding survived skip_onboarding on attempt $attempt; relaunching"
+        break
+      fi
+    done
+  done
+  echo "::error::the app never showed $SHOWCASE_NODE_NAME after $CONNECT_ATTEMPTS launches" >&2
+  exit 1
+}
+
+# Captures until the screen has not changed for <interval> seconds (or <timeout>), leaving the last frame in <file>.
+capture_stable() {
+  local file=$1 timeout=$2 interval=$3
+  local deadline=$((SECONDS + timeout)) since=$SECONDS last="" sum
+  while :; do
+    "$ANDROID" screen capture --device "$SERIAL" --output "$file" >/dev/null
+    sum=$(md5sum < "$file")
+    if [ "$sum" != "$last" ]; then last=$sum; since=$SECONDS; fi
+    if [ $((SECONDS - since)) -ge "$interval" ]; then return 0; fi
+    if [ "$SECONDS" -ge "$deadline" ]; then log "$file never settled; capturing as is"; return 0; fi
+  done
+}
+
+# Waits for the map to log that its tiles are drawn: Google Maps' onMapLoaded, MapLibre's first idle.
+open_and_await_map() {
+  local path=$1 deadline=$((SECONDS + MAP_DRAWN_TIMEOUT_S)) logged
+  adbd logcat -c
+  open_link "$path"
+  while [ "$SECONDS" -lt "$deadline" ]; do
+    logged=$(sh_out logcat -d -s MapDrawn)
+    if grep -qF "tiles drawn" <<<"$logged"; then return; fi
+    sleep 1
+  done
+  log "$path never logged MapDrawn; capturing after the timeout"
+}
+
+# <file name> <path> <tv path> <stable timeout s> <stable interval s> <mode>
+capture_shot() {
+  local folder=$1 file=$2 path=$3 tv_path=$4 timeout=$5 interval=$6 mode=$7
+  local _ focus
+  [ "$IS_TV" = true ] && [ -n "$tv_path" ] && path=$tv_path
+  if [ "$mode" = read ]; then
+    # A thread with unread messages opens at the first of them, behind a "new messages below" divider. Opening it marks
+    # read only what the pane shows, so each further open credits the rest; the capture then opens at the latest message.
+    for _ in $(seq "$([ "$IS_TV" = true ] && echo 2 || echo 1)"); do
+      open_link "$path"; sleep "$SETTLE_S"
+      open_link nodes; sleep "$SETTLE_S"
+    done
+  fi
+  if [ "$mode" = map ]; then open_and_await_map "$path"; else open_link "$path"; fi
+  sleep 2
+  focus=$(sh_out dumpsys window)
+  focus=$(grep -m1 mCurrentFocus <<<"$focus" || true)
+  grep -qF "$APP_ID" <<<"$focus" || { echo "::error::$focus is in front instead of $APP_ID while capturing $file" >&2; exit 1; }
+  mkdir -p "$SHOTS/$folder"
+  capture_stable "$SHOTS/$folder/$file.png" "$timeout" "$interval"
+  log "saved $SHOTS/$folder/$file.png"
+}
+
+ensure_avd
+start_emulator
+log "installing $APK"
+"$ANDROID" install --device "$SERIAL" --apks "$APK" --install-options "-g -t" >/dev/null
+if [ "$IS_TV" = false ]; then prepare_phone; fi
+
+for spec in "${FORM_FACTORS[@]}"; do
+  read -r folder width height density <<<"$spec"
+  log "form factor $folder ${width}x${height} @${density}"
+  sh_run wm size "${width}x${height}"
+  sh_run wm density "$density"
+  if [ "$IS_TV" = false ]; then clean_status_bar; fi
+  connect_to_showcase
+  # The TV list-detail would leave its right pane empty at the bare list; Ridge Top is already shot 4.
+  capture_shot "$folder" 1_messages "messages/0^all" "" 30 2 read
+  capture_shot "$folder" 2_nodes nodes "nodes/$SUMMIT_SOLAR_NUM" 30 2 plain
+  capture_shot "$folder" 3_map map "" 120 8 map
+  capture_shot "$folder" 4_node_detail "nodes/$RIDGE_TOP_NUM" "" 30 2 plain
+  capture_shot "$folder" 5_channels channels "" 30 2 plain
+done
+log "done: $(find "$SHOTS" -name '*.png' | wc -l) PNGs in $SHOTS"

@@ -98,7 +98,7 @@ on the Settings app-version row) unlocks the demo radios mid-session, and the de
 to notice. Every consumer must read that one flow — the visibility path and the `isAddressValid`
 admission path have to agree, or the demo entry appears and then refuses to connect.
 
-`BaseRadioLinks` (`core:data`, `commonMain`) admits each address type and dispatches on the prefix.
+`BaseRadioLinks` (`core:data`, `src`) admits each address type and dispatches on the prefix.
 Each link builds its client with `RadioClient.Builder.transport(identity, provider)` and the reconnect
 schedule in `radioReconnectConfig`: a first retry after 1 s (3 s on BLE, which waits for firmware to
 free its GATT session), backoff capped at 30 s, a link counted stable after 30 s (5 s on BLE), and three
@@ -117,9 +117,9 @@ Android refuses serial addresses on hardware with no USB host, so a saved addres
 device is kept but never armed.
 
 Platform implementations, all in `core:data`:
-- **Android:** `AndroidRadioLinks` (`androidMain`) supports BLE + USB + TCP + WebSocket; Demo Mode is on in debug builds and Firebase Test Lab, and in release builds once hidden features are unlocked
-- **Desktop:** `DesktopRadioLinks` (`jvmMain`) supports BLE + USB + TCP + WebSocket; Demo Mode is a debug-build feature, and an `r` address opens the plain mock
-- **Web:** `WebRadioLinks` (`wasmJsMain`) supports BLE (Kable over Web Bluetooth) + USB (Web Serial) + WebSocket. It refuses raw TCP addresses (`isRawTcpSupported = false`), since a browser opens no sockets, so its Network pane takes WebSocket addresses only
+- **Android:** `AndroidRadioLinks` (`src@android`) supports BLE + USB + TCP + WebSocket; Demo Mode is on in debug builds and Firebase Test Lab, and in release builds once hidden features are unlocked
+- **Desktop:** `DesktopRadioLinks` (`src@jvm`) supports BLE + USB + TCP + WebSocket; Demo Mode is a debug-build feature, and an `r` address opens the plain mock
+- **Web:** `WebRadioLinks` (`src@wasmJs`) supports BLE (Kable over Web Bluetooth) + USB (Web Serial) + WebSocket. It refuses raw TCP addresses (`isRawTcpSupported = false`), since a browser opens no sockets, so its Network pane takes WebSocket addresses only
 - **iOS:** The app has no iOS radio links, and no iOS app ships
 
 ## Connection Lifecycle

@@ -14,7 +14,7 @@ on:
     paths:
       - "docs/en/**"
       - "docs/**/*.md"
-      - "feature/docs/src/commonMain/kotlin/org/meshtastic/feature/docs/data/DocBundleLoader.kt"
+      - "feature/docs/src/org/meshtastic/feature/docs/data/DocBundleLoader.kt"
       - "scripts/docs/sync-locale-front-matter.py"
       - "scripts/check-doc-aliases.js"
       - "scripts/check-doc-coverage.js"
@@ -24,8 +24,7 @@ on:
       - "scripts/check-docs-screenshots.sh"
       - "docs/assets/screenshots/**"
       - "screenshot-tests/docs-screenshot-aliases.properties"
-      - "screenshot-tests/src/screenshotTestDebug/reference/**"
-      - "docs-screenshots/src/screenshotTestDebug/reference/**"
+      - "screenshot-tests/goldens/**"
       - ".github/workflows/docs-quality.yml"
   workflow_dispatch:
 
@@ -38,7 +37,7 @@ concurrency:
 
 jobs:
   validate:
-    name: Docs quality gates
+    name: Docs quality
     # Lightweight, but it fetches a Node toolchain, so it takes the ARM tier rather than
     # ubuntu-slim. No workflow runs Node on ubuntu-slim; its suitability for setup-node
     # is untested and this is not the place to find out.
@@ -71,7 +70,7 @@ jobs:
         #   page with no entry   -> the page ships in the bundle but is unreachable in-app
         #   entry with no page   -> the in-app index offers a link that resolves to nothing
         run: |
-          loader="feature/docs/src/commonMain/kotlin/org/meshtastic/feature/docs/data/DocBundleLoader.kt"
+          loader="feature/docs/src/org/meshtastic/feature/docs/data/DocBundleLoader.kt"
           status=0
 
           # Match the page's own resourcePath, not the bare slug: every page also carries an
@@ -111,8 +110,8 @@ jobs:
         run: node scripts/check-doc-aliases.js .
 
       - name: Check docs screenshots against their references
-        # A re-recorded reference does not update its copy under docs/assets/screenshots, so a
-        # PR that changes one has to run copyDocsScreenshots too, or the docs keep the old UI.
+        # A re-recorded golden does not update its copy under docs/assets/screenshots, so a
+        # PR that changes one has to export the docs screenshots too, or the docs keep the old UI.
         run: bash scripts/check-docs-screenshots.sh
 
       - name: Check locale front matter
@@ -120,7 +119,10 @@ jobs:
         # page may have a parent or grand_parent, which would list it in an English section.
         run: python3 scripts/docs/sync-locale-front-matter.py --check
 
-      - name: Check doc freshness
-        # Advisory, as it always was: a page being old is a prompt to look, not a defect.
-        continue-on-error: true
-        run: node scripts/check-doc-freshness.js docs/en --max-age-days=180
+      # Advisory: a page being old is a prompt to look, not a defect, so the list goes to the job summary.
+      - name: Doc freshness
+        run: |
+          status=0
+          node scripts/check-doc-freshness.js docs/en --max-age-days=180 > freshness.txt || status=$?
+          { echo "### Doc freshness"; echo '```'; cat freshness.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$status" -ne 0 ]; then echo "::notice title=Doc freshness::$(tail -1 freshness.txt)"; fi

@@ -1,0 +1,11 @@
+# Adapted from JetBrains' detekt plugin (Apache-2.0, see LICENSE in this directory).
+product: jvm/amper-plugin
+
+pluginInfo:
+  id: detekt
+  settingsClass: org.meshtastic.toolchain.detekt.Settings
+
+# Maven Central, after CI's mirror of it (kotlin-toolchain-setup), for artifacts newer than the mirror's daily sync.
+repositories:
+  - id: central-direct
+    url: https://repo.maven.apache.org/maven2

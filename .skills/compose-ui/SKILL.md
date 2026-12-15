@@ -10,11 +10,11 @@ Guidelines for building shared UI, adaptive layouts, and handling strings/resour
 
 ## 1. UI Components & Layouts
 - **Material 3 / Adaptive:** Use `currentWindowAdaptiveInfoV2()`, which includes the Large (1200dp) and XL (1600dp) width classes; `currentWindowAdaptiveInfo(supportLargeAndXLargeWidth = true)` is deprecated in its favor. Multi-pane layouts come from `MeshtasticNavDisplay`'s list-detail scene strategy (see the `navigation-and-di` skill).
-- **Dialogs & Alerts:** Use centralized components like `AlertHost(alertManager)` from `core:ui/commonMain`. Do NOT trigger alerts inline or duplicate alert logic. Use `SharedDialogs(uiViewModel)` for general popups.
-- **Placeholders:** Use `PlaceholderScreen(name)` from `core:ui/commonMain` for unimplemented desktopApp/JVM features.
-- **Empty states:** Use `EmptyState(icon, title, supportingText, action)` from `core:ui/commonMain` for an empty list or pane rather than a hand-built icon-and-text column.
-- **Theme Picker:** Use `ThemePickerDialog` from `feature:settings/commonMain`.
-- **Platform Implementations:** Inject platform-specific behavior (e.g., Map providers) via `CompositionLocal` from the `androidApp` or `desktopApp` shells. Do not tightly couple Google Maps dependencies to `commonMain`; the MapLibre surfaces live in `:feature:map-maplibre`, not in a `core` module.
+- **Dialogs & Alerts:** Use centralized components like `AlertHost(alertManager)` from `core:ui/src`. Do NOT trigger alerts inline or duplicate alert logic. Use `SharedDialogs(uiViewModel)` for general popups.
+- **Placeholders:** Use `PlaceholderScreen(name)` from `core:ui/src` for unimplemented desktopApp/JVM features.
+- **Empty states:** Use `EmptyState(icon, title, supportingText, action)` from `core:ui/src` for an empty list or pane rather than a hand-built icon-and-text column.
+- **Theme Picker:** Use `ThemePickerDialog` from `feature:settings/src`.
+- **Platform Implementations:** Inject platform-specific behavior (e.g., Map providers) via `CompositionLocal` from the `androidApp` or `desktopApp` shells. Do not tightly couple Google Maps dependencies to `src`; the MapLibre surfaces live in `:feature:map-maplibre`, not in a `core` module.
 
 ## 2. Strings & Resources
 - **Multiplatform Resources:** MUST use `core:resources` (e.g., `stringResource(Res.string.your_key)`). Never use hardcoded strings.
@@ -42,11 +42,11 @@ Choose the right tool for the job:
 **Rules:**
 1. **NEVER use `%.Nf` in strings.xml** — CMP cannot substitute them. Use `%N$s` and pre-format floats.
 2. **Prefer `MetricFormatter`** over scattered `formatString("%.1f°C", temp)` calls.
-3. **`formatString` (pure Kotlin)** is a pure-Kotlin `commonMain` implementation for: hex formats, multi-arg templates fetched at runtime, and chart axis formatters. Located in `core:common` `Formatter.kt`.
+3. **`formatString` (pure Kotlin)** is a pure-Kotlin `src` implementation for: hex formats, multi-arg templates fetched at runtime, and chart axis formatters. Located in `core:common` `Formatter.kt`.
 4. **`NumberFormatter`** always uses `.` as decimal separator — intentional for mesh networking precision.
 
 - **Workflow to Add a String:**
-  1. Add to `core/resources/src/commonMain/composeResources/values/strings.xml`.
+  1. Add to `core/resources/composeResources/values/strings.xml`.
   2. Run `python3 scripts/sort-strings.py` — keeps the file sorted and regenerates `strings-index.txt`.
   3. Use the generated `org.meshtastic.core.resources.<key>` symbol.
   4. Validate UI presentation.
@@ -58,27 +58,27 @@ Choose the right tool for the job:
   drops a unit keeps a hand-written string. Never edit the generated file or write a `schema_` key by hand;
   `:schema-strings:test` fails on both. Wrong wording is a `protobufs` change. A merged protobufs pin bump
   triggers a `scheduled-updates` run on main that regenerates the file (it records the pin it was built from); run
-  `./gradlew :schema-strings:sync` yourself only when you need a new key before that PR lands.
+  `./kotlin run -m schema-strings -- .` yourself only when you need a new key before that PR lands.
 
 ## 3. Tooling & Capabilities
 - **Image Loading:** Use `libs.coil` (Coil Compose) in feature modules. Configuration/Networking for Coil (`coil-network-ktor3`) happens strictly in the `androidApp` and `desktopApp` host modules.
-- **QR Codes:** Use `rememberQrCodePainter` from `core:ui/commonMain` powered by `qrcode-kotlin`. No ZXing or Android Bitmap APIs in shared code.
+- **QR Codes:** Use `rememberQrCodePainter` from `core:ui/src` powered by `qrcode-kotlin`. No ZXing or Android Bitmap APIs in shared code.
 
 ## 4. Compose Previews
-- **Preview in commonMain:** CMP 1.11+ supports `@Preview` in `commonMain` via `compose-multiplatform-ui-tooling-preview`. Place preview functions alongside their composables.
+- **Preview in src:** CMP 1.11+ supports `@Preview` in `src` via `compose-multiplatform-ui-tooling-preview`. Place preview functions alongside their composables.
 - **Import:** Use `androidx.compose.ui.tooling.preview.Preview`. The JetBrains-prefixed import (`org.jetbrains.compose.ui.tooling.preview.Preview`) is deprecated.
 
 ## 5. Dialog & State Patterns
 - **Dialog State Preservation:** Use `rememberSaveable` for dialog state (search queries, selected tabs, expanded flags) to preserve across configuration changes. Boolean and String types are auto-saveable — no custom `Saver` needed.
 
 ## 6. Driving the running desktop app
-CMP 1.12+ ships an MCP server inside Compose Hot Reload; `.mcp.json` registers it as `compose-hot-reload` (`:desktopApp:hotMcpServer`). With `./gradlew :desktopApp:hotRun` running, it drives the **live** app — inspect, input and reload without a rebuild.
+CMP 1.12+ ships an MCP server inside Compose Hot Reload; `.mcp.json` registers it as `compose-hot-reload` (`./kotlin compose-hot-reload-mcp-server`). With `./kotlin run -m desktopApp --compose-hot-reload` running, it drives the **live** app — inspect, input and reload without a rebuild.
 - **Tools:** `status`, `reload`, `await_reload`, `get_semantic_tree`, `click`, `type_text`, `scroll`, `get_logs`, `get_ui_error`, `take_screenshot`.
 - **Poll `status` until `connected: true`** before anything else — the server accepts requests before the app has connected to it.
 - **`get_semantic_tree` is the assertion surface:** roles, text, `selected`/`focused`, available actions and bounds. `click` addresses nodes by `nodeId` taken from that tree. Prefer it over `take_screenshot`, whose output depends on the host renderer.
 - **`reload` after editing sources** applies the change into the running app; use `await_reload` instead when the app was started with `--auto`.
 
 ## Reference Anchors
-- **Shared Strings:** `core/resources/src/commonMain/composeResources/values/strings.xml`
-- **Platform abstraction contract:** `core/ui/src/commonMain/kotlin/org/meshtastic/core/ui/util/MapViewProvider.kt`
+- **Shared Strings:** `core/resources/composeResources/values/strings.xml`
+- **Platform abstraction contract:** `core/ui/src/org/meshtastic/core/ui/util/MapViewProvider.kt`
 - **Provider wiring:** `androidApp/src/main/kotlin/org/meshtastic/app/MainActivity.kt`

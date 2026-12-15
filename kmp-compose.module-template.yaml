@@ -1,0 +1,13 @@
+# meshtastic.kmp.library.compose: Compose compiler and runtime, resources exported.
+settings:
+  compose:
+    enabled: true
+  kotlin:
+    # Classes the Compose compiler treats as stable (Gradle's stabilityConfigurationFiles); the path is relative to the
+    # project root, where the JVM and Android compilers run. Kotlin/Native runs in its install directory, so iOS warns that
+    # the file is not found and compiles without it.
+    freeCompilerArgs: ["-P", "plugin:androidx.compose.compiler.plugins.kotlin:stabilityConfigurationPath=compose_compiler_config.conf"]
+
+dependencies:
+  - $libs.compose.multiplatform.runtime
+  - $libs.compose.multiplatform.resources: exported

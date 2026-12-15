@@ -1,0 +1,10 @@
+product: jvm/amper-plugin
+
+pluginInfo:
+  id: desktop-build-config
+  settingsClass: org.meshtastic.toolchain.desktop.Settings
+
+# Maven Central, after CI's mirror of it (kotlin-toolchain-setup), for artifacts newer than the mirror's daily sync.
+repositories:
+  - id: central-direct
+    url: https://repo.maven.apache.org/maven2

@@ -1,0 +1,19 @@
+{
+  "uniqueId": "com.google.guava:guava",
+  "name": "Guava: Google Core Libraries for Java",
+  "website": "https://github.com/google/guava",
+  "developers": [
+    {
+      "name": "Kevin Bourrillion",
+      "organisationUrl": "http://www.google.com"
+    }
+  ],
+  "scm": {
+    "connection": "scm:git:https://github.com/google/guava.git",
+    "developerConnection": "scm:git:git@github.com:google/guava.git",
+    "url": "https://github.com/google/guava"
+  },
+  "licenses": [
+    "Apache-2.0"
+  ]
+}

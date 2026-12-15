@@ -1,0 +1,45 @@
+product:
+  type: kmp/lib
+  platforms: [android]
+
+apply:
+  - //kmp-library.module-template.yaml
+  - //kmp-compose.module-template.yaml
+
+# Maven Central, after CI's mirror of it (kotlin-toolchain-setup), for artifacts newer than the mirror's daily sync.
+repositories:
+  - id: central-direct
+    url: https://repo.maven.apache.org/maven2
+
+dependencies:
+  - //core/model
+  - //core/common
+  - //core/network
+  - //core/repository
+  - //core/resources
+  - //core/ui
+  - //feature/map-terrain
+  - //feature/node
+  - $libs.androidx.activity.compose
+  - $libs.kermit
+  - $libs.kotlinx.coroutines.core
+  - $libs.ktor.client.core
+  - $libs.ktor.client.okhttp
+  - $libs.compose.multiplatform.ui
+  - $libs.compose.multiplatform.foundation
+  - $libs.compose.multiplatform.material3
+  - $libs.androidx.xr.compose
+  - $libs.androidx.xr.runtime
+  - $libs.androidx.xr.scenecore
+  - $libs.arsceneview
+
+test-dependencies:
+  - $libs.ktor.client.mock
+
+settings:
+  android:
+    minSdk: 26
+    compileSdk:
+      apiLevel: 37
+      minorApiLevel: 2
+    namespace: org.meshtastic.feature.xr

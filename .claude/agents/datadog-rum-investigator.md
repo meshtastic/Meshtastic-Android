@@ -36,7 +36,7 @@ A Datadog RUM issue/error id or dashboard URL, an error signature / exception cl
    - Determine the Play track from the tag channel suffix (`-internal.N`, `-closed.N`, `-open.N`; a bare `vX.Y.Z` is production).
    - Establish whether the **latest shipped production build** is affected vs. only older un-updated installs — the single most important question for prioritization.
 
-3. **Locate the suspect code.** From the top app frames (ignore framework/SDK frames), use `Grep`/`Glob`/`Read` to find file:line. Note the KMP source set (commonMain vs androidMain) and owning module. If frames point into a library (ktor, maps, kable, MQTT client), say so — the fix may live in a sibling repo (e.g. MQTTastic-Client-KMP).
+3. **Locate the suspect code.** From the top app frames (ignore framework/SDK frames), use `Grep`/`Glob`/`Read` to find file:line. Note the KMP source tree (`src` vs `src@android`) and owning module. If frames point into a library (ktor, maps, kable, MQTT client), say so — the fix may live in a sibling repo (e.g. MQTTastic-Client-KMP).
 
 4. **Form a root-cause hypothesis.** Tie the error + frames + device/OS/state breakdown together. Note correlations (specific OEM, Android version, foreground/background, reconnect storm, etc.).
 
@@ -51,7 +51,7 @@ STATUS: <NEW / REGRESSION / KNOWN / LIKELY-ALREADY-FIXED> + one-line why
 AFFECTED BUILDS: <versionCode(s)> -> <tag(s)> / <commit short shas> / <Play track>
   LATEST PROD AFFECTED? <yes/no — build NNNN; this drives priority>
 VOLUME: <events / sessions over the window; trend up/flat/down>
-SUSPECT: <module>/<path:line>  (<commonMain|androidMain>)  [or: library frame -> <which repo>]
+SUSPECT: <module>/<path:line>  (<src|src@android>)  [or: library frame -> <which repo>]
 ROOT CAUSE (hypothesis): <2-4 lines tying error + frames + device/state breakdown together>
 CORRELATIONS: <only if the breakdown shows one — OEM / OS / state>
 CRASHLYTICS OVERLAP: <likely-same-as <issue> / RUM-only / unknown>

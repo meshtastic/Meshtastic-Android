@@ -11,11 +11,11 @@
 #   - fastlane/metadata/**  -> run scripts/check-store-metadata.py and BLOCK on
 #                              store-rule violations (the pull-request.yml
 #                              check-metadata job is blocking; F-Droid #4262)
-#   - settings.gradle.kts   -> remind about the pull-request.yml paths-filter and
-#                              ALL_MODULES_FULL drift guards for NEW top-level modules
-#   - commonMain/commonTest -> BLOCK on java.*/android.* imports in .kt files (the
-#                              KMP boundary, otherwise first caught by the iOS compile
-#                              in kmpSmokeCompile for main sources or allTests for tests)
+#   - project.yaml          -> remind about the pull-request.yml paths-filter for NEW
+#                              top-level module directories
+#   - common src/ and test/ -> BLOCK on java.*/android.* imports in .kt files of a
+#                              multiplatform module (the KMP boundary, otherwise first
+#                              caught by the iOS or wasm compile)
 #
 # Kotlin edits outside tests and previews also get warn-only Compose-pitfall notes.
 #
@@ -45,7 +45,7 @@ emit_context() {
 }
 
 case "$file_path" in
-  *core/resources/src/commonMain/composeResources/values/strings.xml)
+  *core/resources/composeResources/values/strings.xml)
     if out=$( (cd "$repo_root" && python3 scripts/sort-strings.py) 2>&1 ); then
       emit_context "Auto-ran scripts/sort-strings.py: base strings.xml re-sorted and .skills/compose-ui/strings-index.txt regenerated. Line positions changed — re-read the file before any further edits to it."
     else
@@ -69,23 +69,30 @@ $out"
     exit 0
     ;;
 
-  *settings.gradle.kts)
-    emit_context "You edited settings.gradle.kts. If you added a NEW TOP-LEVEL module directory, add its '<root>/**' line to the 'android:' paths-filter in .github/workflows/pull-request.yml (case-sensitive) or scripts/check-changes-filter.py will fail the PR, and add the module to ALL_MODULES_FULL in RootConventionPlugin.kt or scripts/check-module-list.py will. New sub-modules under an already-listed root (core/**, feature/**, etc.) need no filter change."
+  */project.yaml)
+    emit_context "You edited project.yaml. If you added a NEW TOP-LEVEL module directory, add its '<root>/**' line to the 'android:' paths-filter in .github/workflows/pull-request.yml (case-sensitive) or a PR touching only that module skips the Android checks. New sub-modules under an already-listed root (core/**, feature/**, etc.) need no filter change."
     ;;
 
-  */src/commonMain/*.kt|*/src/commonTest/*.kt)
-    # KMP No-Framework-Bleed (AGENTS.md): common source sets compile to iOS/JS too,
-    # so java.*/android.* imports are illegal there. detekt's ForbiddenImport is
-    # empty AND can't scope to a source set, so nothing else catches this until the
-    # (slow, skippable) kmpSmokeCompile/iOS build. Cheap grep, blocks at edit time.
-    bleed=$(grep -nE '^[[:space:]]*import[[:space:]]+(java|android)\.' "$file_path" 2>/dev/null)
-    if [ -n "$bleed" ]; then
-      {
-        printf '%s\n' "KMP boundary violation — $file_path is a common source set but imports java.*/android.*:"
-        printf '%s\n' "$bleed"
-        printf '%s\n' "Use KMP equivalents (Okio for IO, kotlinx Mutex/atomicfu, kotlinx-datetime) or move the platform code to androidMain/jvmMain via expect/actual. (AGENTS.md No-Framework-Bleed; not caught until kmpSmokeCompile.)"
-      } >&2
-      exit 2
+  */src/*.kt|*/test/*.kt)
+    # KMP No-Framework-Bleed (AGENTS.md): a multiplatform module's common src/ and
+    # test/ trees compile to iOS/wasm too, so java.*/android.* imports are illegal
+    # there. src@<platform>/test@<platform> trees, apps, jvm/app modules and
+    # Android-only libraries are skipped. detekt's ForbiddenImport is empty AND can't
+    # scope to a source set, so nothing else catches this until the iOS/wasm compile.
+    mod_dir=$(dirname "$file_path")
+    while [ "$mod_dir" != "/" ] && [ ! -f "$mod_dir/module.yaml" ]; do mod_dir=$(dirname "$mod_dir"); done
+    my="$mod_dir/module.yaml"
+    if [ -f "$my" ] && grep -q 'type: kmp/lib' "$my" 2>/dev/null \
+       && grep -Eq 'platforms:[[:space:]]*\[[^]]*,' "$my" 2>/dev/null; then
+      bleed=$(grep -nE '^[[:space:]]*import[[:space:]]+(java|android)\.' "$file_path" 2>/dev/null)
+      if [ -n "$bleed" ]; then
+        {
+          printf '%s\n' "KMP boundary violation: $file_path is a common source tree but imports java.*/android.*:"
+          printf '%s\n' "$bleed"
+          printf '%s\n' "Use KMP equivalents (Okio for IO, kotlinx Mutex/atomicfu, kotlinx-datetime) or move the platform code to src@android/src@jvm via expect/actual. (AGENTS.md No-Framework-Bleed; not caught until the iOS/wasm compile.)"
+        } >&2
+        exit 2
+      fi
     fi
     ;;
 esac
@@ -96,7 +103,7 @@ case "$file_path" in
   *) exit 0 ;;
 esac
 case "$file_path" in
-  *Preview*|*commonTest*|*androidUnitTest*|*/test/*|*/androidTest/*) exit 0 ;;
+  *Preview*|*/test/*|*/test@*/*|*/androidTest/*) exit 0 ;;
 esac
 
 notes=""
@@ -113,7 +120,7 @@ fi
 # #6143). Main source sets only; matching surrounding hardcoded code is not
 # an excuse (that's a latent bug, not a pattern).
 case "$file_path" in
-  */commonMain/*|*/androidMain/*)
+  */src/*|*/src@*/*)
     # Two shapes: inline Text("...") / Text(text = "..."), and the multiline
     # form where 'text = "..."' sits on its own line inside a formatted call.
     hardcoded=$(grep -nE '(Text\(|text[[:space:]]*=)[[:space:]]*"[A-Za-z]' "$file_path" 2>/dev/null)

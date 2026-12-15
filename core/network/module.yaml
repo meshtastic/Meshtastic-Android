@@ -1,0 +1,74 @@
+product:
+  type: kmp/lib
+  platforms: [jvm, android, iosSimulatorArm64, wasmJs]
+
+apply:
+  - //kmp-library.module-template.yaml
+  - //metro.module-template.yaml
+
+
+# usb-serial-for-android is published only to JitPack.
+repositories:
+  - id: jitpack
+    url: https://jitpack.io
+  - id: central-direct
+    url: https://repo.maven.apache.org/maven2
+
+aliases:
+  - jvmAndroid: [jvm, android]
+  - nonWeb: [jvm, android, iosSimulatorArm64]
+  - nonAndroid: [jvm, iosSimulatorArm64, wasmJs]
+
+dependencies:
+  - $libs.kotlinx.serialization.core
+  - $libs.meshtastic.sdk.core: exported
+  - //core/repository: exported
+  - //core/common
+  - //core/di
+  - //core/model
+  - $libs.meshtastic.protobufs
+  - $libs.okio
+  - $libs.meshtastic.mqtt.client.core: exported
+  - $libs.meshtastic.mqtt.client.transport.ws: exported
+  - $libs.kotlinx.serialization.json
+  - $libs.kotlinx.atomicfu
+  - $libs.ktor.client.core
+  - $libs.ktor.network
+  - $libs.ktor.client.content.negotiation
+  - $libs.ktor.client.logging
+  - $libs.ktor.serialization.kotlinx.json
+  - $libs.kermit
+  - $libs.jetbrains.lifecycle.runtime
+
+dependencies@android:
+  - $libs.usb.serial.android
+
+dependencies@jvm:
+  - $libs.ktor.client.java
+  - $libs.meshtastic.sdk.transport.serial
+
+dependencies@jvmAndroid:
+  - $libs.meshtastic.sdk.transport.tcp
+
+dependencies@nonWeb:
+  - $libs.meshtastic.mqtt.client.transport.tcp: exported
+
+dependencies@wasmJs:
+  - $libs.kotlinx.browser
+  - $libs.meshtastic.sdk.transport.serial
+
+test-dependencies:
+  - //core/testing
+  - $libs.ktor.client.mock
+
+settings:
+  publishing:
+    artifactId: core-network
+  kotlin:
+    serialization: enabled
+  android:
+    namespace: org.meshtastic.core.network
+    minSdk: 26
+    compileSdk:
+      apiLevel: 37
+      minorApiLevel: 2
