@@ -11,7 +11,7 @@ configuration settings screen. Constraints are sourced from three layers:
    field the connected firmware does not have, or has retired, unless the node still holds a
    value in it; `FieldMetadata.intRange` turns declared bounds into an input range.
 3. **UI form layer** — additional range checks, conditional visibility, and interval pickers
-   implemented in `feature/settings/src/commonMain/.../radio/component/`.
+   implemented in `feature/settings/src/org/meshtastic/feature/settings/radio/component/`.
 
 > **Reusable components** live in `core/ui/.../component/`. Each component enforces its own
 > validation strategy (see [UI Component Validation](#ui-component-validation) at the bottom).

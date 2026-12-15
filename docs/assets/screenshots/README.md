@@ -14,13 +14,12 @@ that is not present here.
 
 Doc screenshots are copies of goldens recorded by the `screenshot-tests` module, which renders
 shared previews on the Compose Desktop test host and compares them with `screenshot-tests/goldens/`
-(on Linux, in CI's `test` job, which runs `./kotlin test -p jvm`):
+(on Linux, in CI's `test` job on the jvm platform):
 
 - Atomic components (signal/battery/hops info, list items, preference widgets, alerts) are
   regression-checked **and** used as doc images. Don't reframe these for docs.
 - Doc-framed compositions, whose framing is tuned for the docs site (for example the connections
-  BLE-scan crop), live in `screenshot-tests/test/org/meshtastic/screenshots/docs/` as
-  `*DocScreenshotTests`, so reframing one never churns a component golden.
+  BLE-scan crop), live in `screenshot-tests/test/org/meshtastic/screenshots/docs/`, so reframing one never churns a component golden.
 
 `ExportDocsScreenshotsTest` copies the goldens named in
 `screenshot-tests/docs-screenshot-aliases.properties` here, and `scripts/check-docs-screenshots.sh`

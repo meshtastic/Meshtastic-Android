@@ -32,4 +32,4 @@ Every class also asserts its scan matched files, so a scope that empties out fai
 ./kotlin test -m konsist -p jvm
 ```
 
-The tests execute on the JVM target only. They run in CI as part of the `./kotlin test -p jvm` baseline gate, so a regression anywhere in the repo fails this module's tests.
+The tests execute on the JVM target only. They run in CI's `test` job on the jvm platform, so a regression anywhere in the repo fails this module's tests.

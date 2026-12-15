@@ -9,7 +9,7 @@ The `:feature:docs` module is an **in-app documentation browser** with Compose M
 ## Key Responsibilities
 
 - Bundle `docs/en/user/**/*.md` and `docs/en/developer/**/*.md` as Compose resources, through links committed under `composeResources/files/docs/`
-- Link Crowdin-translated locales into `composeResources/files/{locale}/docs/`, leaving out a page that is mostly English by the measure in `scripts/spike-sync-docs-resources.sh`; the loader shows the English page for it
+- Link Crowdin-translated locales into `composeResources/files/{locale}/docs/`, leaving out a page that is mostly English by the measure the bundle script applies; the loader shows the English page for it
 - Weighted keyword search across the full doc bundle (title, then keyword, alias and page-id matches)
 - Locale-aware content loading with Crowdin → ML Kit fallback chain
 - Adaptive list/detail layout (single pane on phones, split pane on tablets/desktop)
