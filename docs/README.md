@@ -45,7 +45,7 @@ docs/
   register it in `feature/docs/.../DocBundleLoader.kt` and rerun
   `scripts/spike-sync-docs-resources.sh` for in-app bundling (rerun it after adding, removing or
   editing a page, or adding or removing a screenshot: an edit can move a translation across the
-  90% English threshold that decides whether it is bundled). The `docs-quality.yml` workflow fails a pull request when a page and the
+  English-share threshold that decides whether it is bundled). The `docs-quality.yml` workflow fails a pull request when a page and the
   loader disagree, and `pull-request.yml` when the bundle is stale.
 
 ## How Translations Work
@@ -71,7 +71,7 @@ channels (GitHub Pages must be configured to serve from that branch):
 | `/vX.Y.Z-open.N/` | Per-tag open-testing snapshot | `docs-release.yml` on `vX.Y.Z-open.N` tags, dispatched by `promote.yml` |
 | `/vX.Y.Z-closed.N/` | Per-tag closed-testing snapshot | `docs-release.yml` on `vX.Y.Z-closed.N` tags, dispatched by `promote.yml` |
 | `/main/` | Snapshot of the `main` branch | `docs-deploy.yml` on pushes to `main` that touch the site |
-| `/api/` | Dokka API reference (the last Gradle-built one: while no module enables the kmp-toolchain Dokka plugin, `scripts/docs/build-api.sh` exits 1 and fails the run that calls it) | `docs-deploy.yml` daily, plus production releases |
+| `/api/` | Dokka API reference (not rebuilt while no module enables the kmp-toolchain Dokka plugin; keeps the last Gradle-built reference) | `docs-deploy.yml` daily, plus production releases |
 | `/versions.json` | Version manifest for the site's version switcher | regenerated on every deploy |
 
 `promote.yml` dispatches `docs-release.yml` after every open, closed and

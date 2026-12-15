@@ -112,7 +112,7 @@ data class ChirpyMessage(
 The Toolchain reads Compose resources only from `feature/docs/composeResources`, so
 `scripts/spike-sync-docs-resources.sh` links each page and screenshot into it file by file and the links are
 committed; a plain `./kotlin build` needs no pre-step. Rerun the script after adding, removing or editing a page, or adding or removing a screenshot:
-an edit can move a translation across the 90% English threshold that decides whether it is bundled.
+an edit can move a translation across the English-share threshold that decides whether it is bundled.
 `--check` reports a stale bundle, and `pull-request.yml` runs it on every pull request.
 
 | Source | Resource path |
