@@ -715,7 +715,7 @@ jobs:
       # Raw captures already uploaded stay out: store-screenshots-assets packages and attaches them.
       # So does the web zip when it is already built: release-web-assets attaches it either way.
       - name: Exclude intermediate artifacts from release
-        run: rm -rf ./artifacts/flatpak-multisrc-* ./artifacts/store-screenshots-* ./artifacts/web-dist
+        run: rm -rf ./artifacts/flatpak-multisrc-* ./artifacts/store-screenshots-* ./artifacts/web-dist ./artifacts/google-mapping-ids
 
       # Generate the notes ourselves with an explicit previous tag. GitHub's automatic
       # previous-release selection considers any published release, including the rolling
