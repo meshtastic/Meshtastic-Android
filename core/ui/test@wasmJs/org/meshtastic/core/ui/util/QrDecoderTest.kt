@@ -21,16 +21,19 @@
 
 package org.meshtastic.core.ui.util
 
+import kotlinx.coroutines.await
 import kotlinx.coroutines.test.runTest
 import qrcode.QRCode
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.js.Promise
 
 class QrDecoderTest {
 
     @Test
     fun readsTheTextOfAQrCodeDrawnOnACanvas() = runTest {
+        loadJsQr().await<JsAny?>()
         val text = "https://meshtastic.org/e/#CgMSAQESBggBOAFAAw"
 
         assertEquals(text, QrDecoder.create().decode(qrCanvas(text), cropToSquare = false))
@@ -38,6 +41,7 @@ class QrDecoderTest {
 
     @Test
     fun findsNothingOnABlankCanvas() = runTest {
+        loadJsQr().await<JsAny?>()
         assertNull(QrDecoder.create().decode(blankCanvas(), cropToSquare = false))
     }
 
@@ -50,6 +54,18 @@ class QrDecoderTest {
         return canvas
     }
 }
+
+/** webApp loads jsQR with a <script>; the test page serves this module's copy (testResources/lib/jsqr) instead. */
+private fun loadJsQr(): Promise<JsAny?> = js(
+    """new Promise((resolve, reject) => {
+    if (window.jsQR) { resolve(null); return; }
+    const s = document.createElement('script');
+    s.src = new URL('lib/jsqr/jsQR.js', document.baseURI).href;
+    s.onload = () => resolve(null);
+    s.onerror = () => reject(new Error('could not load ' + s.src));
+    document.head.appendChild(s);
+})""",
+)
 
 private fun blankCanvas(): JsAny = js(
     """{

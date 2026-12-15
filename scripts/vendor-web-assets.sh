@@ -15,11 +15,13 @@
 #   site but not that package's own dependencies, so webApp/import-map.json maps both here. Versions are the ones the Toolchain
 #   resolves for vt-pbf (build/tasks/_webApp_npmInstallWasmJs/node_modules/.pnpm/lock.yaml); bump them with maplibre-compose.
 # The wasmJs test page of a module serves only that module's own resources and testResources, so the modules whose tests
-#   open the database carry a copy of lib/sqlite-wasm under testResources (test_worker_dirs below).
+#   open the database carry a copy of lib/sqlite-wasm under testResources (test_worker_dirs below), and core/ui, whose
+#   QR decoder test runs jsQR, a copy of lib/jsqr (test_jsqr_dirs).
 set -euo pipefail
 
 # Modules whose wasmJs tests need the sqlite worker beside the test page.
 test_worker_dirs=(core/database/testResources/lib/sqlite-wasm core/data/testResources/lib/sqlite-wasm)
+test_jsqr_dirs=(core/ui/testResources/lib/jsqr)
 
 pbf_version=5.2.1
 pbf_integrity='sha512-5s6y6g3akGMF98eemb+3QZAWTCUHyox40TJOwcY4M1w40RvoXrfbRUVmY02RlRiEPyE6KVaM0xxfF4+4vjSJTQ=='
@@ -90,6 +92,11 @@ if [ "$check" = true ]; then
     done
     cmp -s "$lib/sqlite-wasm/worker.js" "$root/$dir/worker.js" || { echo "$dir/worker.js differs from webApp's: run scripts/vendor-web-assets.sh" >&2; status=1; }
   done
+  for dir in "${test_jsqr_dirs[@]}"; do
+    for f in jsQR.js LICENSE; do
+      cmp -s "$stage/jsqr/$f" "$root/$dir/$f" || { echo "$dir/$f differs from the pinned package: run scripts/vendor-web-assets.sh" >&2; status=1; }
+    done
+  done
   exit $status
 fi
 
@@ -98,5 +105,9 @@ cp -R "$stage/." "$lib/"
 for dir in "${test_worker_dirs[@]}"; do
   mkdir -p "$root/$dir"
   cp "$stage/sqlite-wasm/index.mjs" "$stage/sqlite-wasm/sqlite3.wasm" "$lib/sqlite-wasm/worker.js" "$root/$dir/"
+done
+for dir in "${test_jsqr_dirs[@]}"; do
+  mkdir -p "$root/$dir"
+  cp "$stage/jsqr/jsQR.js" "$stage/jsqr/LICENSE" "$root/$dir/"
 done
 echo "vendored @sqlite.org/sqlite-wasm $sqlite_version, jsqr $jsqr_version maplibre-compose $ml_version, pbf and point-geometry into webApp/resources/lib"
