@@ -47,8 +47,14 @@ const jsqr = await page.evaluate(() => {
 });
 if (jsqr !== "ok") fail(`jsQR: ${jsqr}`);
 
-// The worker, driven the way SqliteWasmWorker.kt does: a control port in the first message, then its state pushes.
-const state = await page.evaluate(
+// The worker, driven the way SqliteWasmWorker.kt does: a control port in the first message, then its state pushes. It
+// runs in a context of its own with an empty page, because opfs-sahpool allows one connection per database and the
+// app's worker may already hold it.
+const probeContext = await browser.newContext();
+await probeContext.route(base, (r) => r.fulfill({ contentType: "text/html", body: "<!doctype html><title>probe</title>" }));
+const probe = await probeContext.newPage();
+await probe.goto(base);
+const state = await probe.evaluate(
   () =>
     new Promise((resolve) => {
       const worker = new Worker(new URL("lib/sqlite-wasm/worker.js", document.baseURI), { type: "module" });
@@ -68,6 +74,7 @@ const state = await page.evaluate(
     }),
 );
 if (state !== "ready") fail(`sqlite worker: ${state}`);
+await probeContext.close();
 
 // The app starts the worker itself once Compose is up (the database opens on first read).
 await page.waitForFunction(() => !document.getElementById("loading"), null, { timeout: 60000 }).catch(() => fail("the app never drew its first frame"));
