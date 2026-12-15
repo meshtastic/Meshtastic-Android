@@ -1,6 +1,5 @@
 ---
 title: Messages & Channels
-parent: User Guide
 nav_order: 3
 last_updated: 2026-12-11
 description: Send and receive messages, manage channels, configure encryption, search conversations, and use quick chat, reactions, and message actions.
@@ -9,6 +8,7 @@ aliases:
   - direct-messages
   - messaging
   - conversations
+search_exclude: true
 ---
 
 # Messages & Channels

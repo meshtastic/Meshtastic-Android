@@ -8,6 +8,7 @@ aliases:
   - logcat
   - app-logs
   - bug-report
+search_exclude: true
 ---
 
 # Отладочные журналы

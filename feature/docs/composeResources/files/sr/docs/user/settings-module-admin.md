@@ -1,1 +1,0 @@
-../../../../../../../docs/sr/user/settings-module-admin.md

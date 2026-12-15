@@ -9,6 +9,7 @@ aliases:
   - tcp
   - websocket
   - 配對
+search_exclude: true
 ---
 
 # 連線

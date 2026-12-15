@@ -1,6 +1,5 @@
 ---
 title: Map & Waypoints
-parent: User Guide
 nav_order: 6
 last_updated: 2026-11-15
 description: View node positions on the map, create and share waypoints, manage map layers, Site Planner and signal surveys, and control position sharing and privacy.
@@ -14,6 +13,7 @@ aliases:
   - map-layers
   - geojson
   - kml
+search_exclude: true
 ---
 
 # Map & Waypoints

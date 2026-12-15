@@ -1,1 +1,0 @@
-../../../../../../../docs/pt-rBR/user/notifications.md

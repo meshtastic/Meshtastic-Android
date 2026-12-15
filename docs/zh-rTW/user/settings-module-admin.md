@@ -7,6 +7,7 @@ aliases:
   - modules
   - 模組設定
   - administration
+search_exclude: true
 ---
 
 # Settings — Modules & Admin

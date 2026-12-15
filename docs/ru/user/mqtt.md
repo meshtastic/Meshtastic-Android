@@ -7,6 +7,7 @@ aliases:
   - mqtt
   - internet-bridge
   - broker
+search_exclude: true
 ---
 
 # MQTT

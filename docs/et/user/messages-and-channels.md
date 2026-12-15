@@ -8,6 +8,7 @@ aliases:
   - otsesõnumid
   - messaging
   - conversations
+search_exclude: true
 ---
 
 # Sõnumid ja kanalid

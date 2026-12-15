@@ -7,6 +7,7 @@ aliases:
   - moduulit
   - moduulin asetukset
   - ylläpito
+search_exclude: true
 ---
 
 # Asetukset — Moduulit ja ylläpito

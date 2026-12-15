@@ -8,6 +8,7 @@ aliases:
   - 遙測
   - device-metrics
   - signal
+search_exclude: true
 ---
 
 # Node Metrics

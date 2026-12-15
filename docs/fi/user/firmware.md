@@ -8,6 +8,7 @@ aliases:
   - päivitä
   - ota
   - ohjelmoi
+search_exclude: true
 ---
 
 # Laiteohjelmiston päivitykset

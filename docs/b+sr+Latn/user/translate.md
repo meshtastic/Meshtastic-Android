@@ -1,6 +1,5 @@
 ---
 title: Translate the App
-parent: User Guide
 nav_order: 17
 last_updated: 2026-10-21
 description: How the app and its documentation are translated via Crowdin, and guidelines for contributing translations.
@@ -8,6 +7,7 @@ aliases:
   - translate
   - crowdin
   - localization
+search_exclude: true
 ---
 
 # Translate the App

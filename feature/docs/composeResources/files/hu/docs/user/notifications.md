@@ -1,1 +1,0 @@
-../../../../../../../docs/hu/user/notifications.md

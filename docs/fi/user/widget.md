@@ -9,6 +9,7 @@ aliases:
   - paikalliset tilastot widget
   - node-tracker-widget
   - telemetry-widget
+search_exclude: true
 ---
 
 # Aloitusnäytön widget

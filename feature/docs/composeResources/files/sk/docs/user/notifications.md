@@ -1,1 +1,0 @@
-../../../../../../../docs/sk/user/notifications.md

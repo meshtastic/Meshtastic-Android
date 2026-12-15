@@ -8,6 +8,7 @@ aliases:
   - raadio-sätted
   - kasutaja-sätted
   - lora
+search_exclude: true
 ---
 
 # Seaded — raadio ja kasutaja

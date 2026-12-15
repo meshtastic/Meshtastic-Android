@@ -10,6 +10,7 @@ aliases:
   - Hyppymääräjakauma
   - remote-shell
   - terminal
+search_exclude: true
 ---
 
 # Laitteet

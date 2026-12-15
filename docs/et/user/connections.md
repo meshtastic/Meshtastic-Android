@@ -9,6 +9,7 @@ aliases:
   - tcp
   - websocket
   - seon
+search_exclude: true
 ---
 
 # Ühendus

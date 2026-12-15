@@ -9,6 +9,7 @@ aliases:
   - tcp
   - websocket
   - pairing
+search_exclude: true
 ---
 
 # Conexões

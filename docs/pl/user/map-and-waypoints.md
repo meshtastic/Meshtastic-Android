@@ -13,6 +13,7 @@ aliases:
   - map-layers
   - geojson
   - kml
+search_exclude: true
 ---
 
 # Map & Waypoints

@@ -8,6 +8,7 @@ aliases:
   - süsteemi-ti
   - gemini
   - assistent
+search_exclude: true
 ---
 
 # Rakenduse funktsioonid

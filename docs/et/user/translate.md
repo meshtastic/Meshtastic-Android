@@ -7,6 +7,7 @@ aliases:
   - tõlgi
   - crowdin
   - localization
+search_exclude: true
 ---
 
 # Tõlgi rakendus

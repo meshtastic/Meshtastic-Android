@@ -8,6 +8,7 @@ aliases:
   - yksityisviestit
   - viestit
   - keskustelut
+search_exclude: true
 ---
 
 # Viestit ja kanavat

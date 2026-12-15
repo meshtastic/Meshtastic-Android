@@ -8,6 +8,7 @@ aliases:
   - signal-meter
   - snr
   - rssi
+search_exclude: true
 ---
 
 # How the Meshtastic Signal Meter Works

@@ -11,6 +11,7 @@ aliases:
   - võrguskannimine
   - traceroute
   - naabri-info
+search_exclude: true
 ---
 
 # Kohalik kärgvõrgu avastaja

@@ -8,6 +8,7 @@ aliases:
   - update
   - ota
   - flash
+search_exclude: true
 ---
 
 # Ажурирања фирмвера

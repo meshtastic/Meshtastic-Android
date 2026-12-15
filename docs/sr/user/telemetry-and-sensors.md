@@ -8,6 +8,7 @@ aliases:
   - окружење
   - weather
   - power-metrics
+search_exclude: true
 ---
 
 # Telemetry & Sensors

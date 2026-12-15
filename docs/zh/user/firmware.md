@@ -8,6 +8,7 @@ aliases:
   - update
   - OTA（空中升级）
   - flash
+search_exclude: true
 ---
 
 # 固件升级

@@ -8,6 +8,7 @@ aliases:
   - telemetry
   - device-metrics
   - signal
+search_exclude: true
 ---
 
 # Node Metrics

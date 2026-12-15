@@ -2,6 +2,7 @@
 title: Головна
 layout: default
 nav_order: 0
+search_exclude: true
 ---
 
 # Meshtastic Android App Documentation

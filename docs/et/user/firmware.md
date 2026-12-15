@@ -8,6 +8,7 @@ aliases:
   - värskendus
   - ota
   - püsivarauuendus
+search_exclude: true
 ---
 
 # Püsivara värskendus

@@ -7,6 +7,7 @@ aliases:
   - tak
   - atak
   - team-awareness-kit
+search_exclude: true
 ---
 
 # Интеграция TAK

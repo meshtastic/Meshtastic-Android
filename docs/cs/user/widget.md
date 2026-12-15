@@ -9,6 +9,7 @@ aliases:
   - local-stats-widget
   - node-tracker-widget
   - telemetry-widget
+search_exclude: true
 ---
 
 # Widget na domovské obrazovce

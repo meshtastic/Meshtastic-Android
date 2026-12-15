@@ -9,6 +9,7 @@ aliases:
   - macos
   - windows
   - jvm
+search_exclude: true
 ---
 
 # Настолно приложение

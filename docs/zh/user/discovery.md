@@ -11,6 +11,7 @@ aliases:
   - network-scan
   - traceroute
   - neighbor-info
+search_exclude: true
 ---
 
 # 本地网状网络发现

@@ -11,6 +11,7 @@ aliases:
   - network-scan
   - traceroute
   - neighbor-info
+search_exclude: true
 ---
 
 # Découverte de maille locale
