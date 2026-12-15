@@ -10,6 +10,8 @@ apply:
 repositories:
   - id: jitpack
     url: https://jitpack.io
+  - id: central-direct
+    url: https://repo.maven.apache.org/maven2
 
 aliases:
   - jvmAndroid: [jvm, android]

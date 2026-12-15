@@ -17,3 +17,8 @@ settings:
       minorApiLevel: 2
 
 # TODO: exclude: exclude("**/build/**") - no dependency exclusions (KTC-923)
+
+# Maven Central, after CI's mirror of it (kotlin-toolchain-setup), for artifacts newer than the mirror's daily sync.
+repositories:
+  - id: central-direct
+    url: https://repo.maven.apache.org/maven2

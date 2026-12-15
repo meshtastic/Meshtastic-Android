@@ -14,6 +14,11 @@ aliases:
   - nonAndroid: [jvm, iosSimulatorArm64, wasmJs]
   - jvmIos: [jvm, iosSimulatorArm64]
 
+# Maven Central, after CI's mirror of it (kotlin-toolchain-setup), for artifacts newer than the mirror's daily sync.
+repositories:
+  - id: central-direct
+    url: https://repo.maven.apache.org/maven2
+
 dependencies:
   - $libs.kotlinx.serialization.core
   - //core/ble

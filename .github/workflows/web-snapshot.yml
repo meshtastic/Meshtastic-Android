@@ -49,7 +49,7 @@ jobs:
           persist-credentials: false
 
       - name: Kotlin Toolchain setup
-        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-setup@e7f85268fe235f37e477adfbb89daf292af6b7ba # main
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-setup@071f7c468d0a397fe98aaab7152a9351f3c656eb # v0.3.0
         with:
           konan: false
           # The key pull-request.yml's web jobs restore.
