@@ -219,21 +219,67 @@ function transformFrontmatter(content, section) {
     return `---\n${newLines.join("\n")}\n---\n${body}`;
 }
 
+// The ADMON-1 labels (docs/en/developer/documentation-style.md) and the Docusaurus
+// admonition each becomes. A label that is not the type's default title is kept as the title.
+const ADMONITIONS = {
+    Tip: "tip",
+    Note: "note",
+    Important: "info",
+    Warning: "warning",
+    Privacy: "info",
+    Security: "warning",
+};
+const LABELS = Object.keys(ADMONITIONS).join("|");
+// House form: > 💡 **Tip:** text
+const HOUSE_CALLOUT = new RegExp(`^>\\s*(?:\\S+\\s+)?\\*\\*(${LABELS}):\\*\\*\\s*(.*)$`);
+// Older form: > **Tip — text** more text
+const DASH_CALLOUT = new RegExp(`^>\\s*\\*\\*(${LABELS})\\s*[—–-]\\s*([^*]*)\\*\\*\\s*(.*)$`);
+
 /**
- * Convert Jekyll-style callouts to Docusaurus admonitions.
- * > **Tip — text** → :::tip\ntext\n:::
+ * Convert callout blockquotes to Docusaurus admonitions, continuation lines included.
+ * > ⚠️ **Warning:** text → :::warning\ntext\n:::
+ * > 🔒 **Privacy:** text → :::info[Privacy]\ntext\n:::
  */
+/** The open fence after `line`, or null: a close is the same marker, at least as long, alone on its line. */
+function stepFence(fence, line) {
+    if (fence === null) {
+        const open = line.match(/^\s*(`{3,}|~{3,})/);
+        return open ? open[1] : null;
+    }
+    const close = line.match(/^\s*(`{3,}|~{3,})[ \t]*$/);
+    return close && close[1][0] === fence[0] && close[1].length >= fence.length ? null : fence;
+}
+
 function convertCallouts(content) {
-    // Match blockquotes starting with **Tip/Note/Warning —
-    return content.replace(
-        /^(> \*\*(Tip|Note|Warning)\s*[—–-]\s*)([^*]*)\*\*\s*([\s\S]*?)(?=\n(?!>)|$)/gm,
-        (match, prefix, type, title, body) => {
-            const admonitionType = type.toLowerCase();
-            const cleanBody = body.replace(/^>\s?/gm, "").trim();
-            const fullContent = title.trim() ? `${title.trim()} ${cleanBody}` : cleanBody;
-            return `:::${admonitionType}\n${fullContent}\n:::`;
-        },
-    );
+    const lines = content.split("\n");
+    const out = [];
+    let fence = null;
+    for (let i = 0; i < lines.length; i++) {
+        const line = lines[i];
+        fence = stepFence(fence, line);
+        const house = fence === null && line.match(HOUSE_CALLOUT);
+        const dash = fence === null && !house && line.match(DASH_CALLOUT);
+        if (!house && !dash) {
+            out.push(line);
+            continue;
+        }
+        const label = (house || dash)[1];
+        const first = house ? house[2] : [dash[2].trim(), dash[3]].filter(Boolean).join(" ");
+        const body = [first];
+        let quotedFence = null;
+        while (i + 1 < lines.length && lines[i + 1].startsWith(">")) {
+            const next = lines[i + 1];
+            if (quotedFence === null && (HOUSE_CALLOUT.test(next) || DASH_CALLOUT.test(next))) break;
+            const stripped = next.replace(/^>\s?/, "");
+            quotedFence = stepFence(quotedFence, stripped);
+            body.push(stripped);
+            i++;
+        }
+        const type = ADMONITIONS[label];
+        const title = label.toLowerCase() === type ? "" : `[${label}]`;
+        out.push(`:::${type}${title}`, body.join("\n").trim(), ":::");
+    }
+    return out.join("\n");
 }
 
 // ── Main ─────────────────────────────────────────────────────────────────────
