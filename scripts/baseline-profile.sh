@@ -35,7 +35,7 @@ for run in $(seq "$runs"); do
   adb shell am force-stop "$pkg"
   start=$(sh_out am start -W -n "$pkg/$activity")
   grep -q '^Status: ok' <<<"$start" || { echo "$start" >&2; echo "::error::cold start $run did not complete" >&2; exit 1; }
-  log "cold start $run: $(grep '^TotalTime' <<<"$start")"
+  log "cold start $run: $(grep -E '^(TotalTime|WaitTime)' <<<"$start" | tr '\n' ' ')"
   # Lets startup's deferred work run before the profile is flushed.
   sleep 10
   adb shell am broadcast -a androidx.profileinstaller.action.SAVE_PROFILE "$pkg/androidx.profileinstaller.ProfileInstallReceiver" >/dev/null
@@ -43,6 +43,8 @@ for run in $(seq "$runs"); do
 done
 adb shell am force-stop "$pkg"
 
+# pm dump-profiles reads the reference profile; compiling with speed-profile merges the recorded one into it.
+adb shell cmd package compile -f -m speed-profile "$pkg" >/dev/null
 adb shell pm dump-profiles --dump-classes-and-methods "$pkg"
 raw=$(mktemp)
 sh_out cat "/data/misc/profman/$pkg-primary.prof.txt" > "$raw"
