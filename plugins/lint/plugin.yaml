@@ -1,0 +1,33 @@
+tasks:
+  lint:
+    action: !org.meshtastic.toolchain.lint.lint
+      settings: ${pluginSettings}
+      moduleDirPath: ${module.rootDir}
+      ktlintClasspath:
+        - com.pinterest.ktlint:ktlint-cli:1.8.0
+      ktfmtClasspath:
+        - com.facebook:ktfmt:0.64
+        # ktfmt prints through google-java-format, which needs the javac API (com.sun.source); the Toolchain runs
+        # plugins on a JRE without jdk.compiler.
+        - com.google.errorprone:javac:9+181-r4173-1
+      workDir: ${taskOutputDir}/ktfmt
+      format: false
+      report: ${taskOutputDir}/lint.txt
+
+  lintFormat:
+    action: !org.meshtastic.toolchain.lint.lint
+      settings: ${pluginSettings}
+      moduleDirPath: ${module.rootDir}
+      ktlintClasspath: ${lint.action.ktlintClasspath}
+      ktfmtClasspath: ${lint.action.ktfmtClasspath}
+      workDir: ${taskOutputDir}/ktfmt
+      format: true
+      report: ${taskOutputDir}/lint.txt
+
+checks:
+  - performedBy: lint
+    name: lint
+
+commands:
+  - name: lintFormat
+    performedBy: lintFormat

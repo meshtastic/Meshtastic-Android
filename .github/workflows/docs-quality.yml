@@ -24,8 +24,7 @@ on:
       - "scripts/check-docs-screenshots.sh"
       - "docs/assets/screenshots/**"
       - "screenshot-tests/docs-screenshot-aliases.properties"
-      - "screenshot-tests/src/screenshotTestDebug/reference/**"
-      - "docs-screenshots/src/screenshotTestDebug/reference/**"
+      - "screenshot-tests/goldens/**"
       - ".github/workflows/docs-quality.yml"
   workflow_dispatch:
 
@@ -111,8 +110,8 @@ jobs:
         run: node scripts/check-doc-aliases.js .
 
       - name: Check docs screenshots against their references
-        # A re-recorded reference does not update its copy under docs/assets/screenshots, so a
-        # PR that changes one has to run copyDocsScreenshots too, or the docs keep the old UI.
+        # A re-recorded golden does not update its copy under docs/assets/screenshots, so a
+        # PR that changes one has to export the docs screenshots too, or the docs keep the old UI.
         run: bash scripts/check-docs-screenshots.sh
 
       - name: Check locale front matter

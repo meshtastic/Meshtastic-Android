@@ -1,0 +1,7 @@
+# meshtastic.kmp.library: jvm + android + iosSimulatorArm64 (+ wasmJs), JDK 25 emitting 21, shared test deps.
+apply:
+  - //kmp-library-base.module-template.yaml
+
+test-dependencies:
+  - $libs.turbine
+  - $libs.kotlinx.coroutines.test

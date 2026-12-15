@@ -1,5 +1,8 @@
 name: Make Release
 
+# Builds every artifact of a release from one tag with the Kotlin Toolchain and publishes them. With dry_run it builds
+# the same artifacts from the calling commit (no tag exists) and publishes nothing: no Play upload, no GitHub release,
+# no attestations. The attestations stay in this file: web-stable.yml verifies them against this workflow's identity.
 on:
   workflow_call:
     inputs:
@@ -15,6 +18,11 @@ on:
         description: 'The version code the build carries'
         required: true
         type: string
+      dry_run:
+        description: 'Build every artifact from the calling commit and publish nothing'
+        required: false
+        type: boolean
+        default: false
     secrets:
       GSERVICES:
         required: true
@@ -34,10 +42,6 @@ on:
         required: true
       GOOGLE_PLAY_JSON_KEY:
         required: true
-      GRADLE_ENCRYPTION_KEY:
-        required: true
-      DEVELOCITY_ACCESS_KEY:
-        required: false
       APPLE_SIGNING_IDENTITY:
         required: false
       APPLE_ID:
@@ -70,6 +74,11 @@ permissions:
   id-token: write
   attestations: write
 
+env:
+  KOTLIN_CLI_NO_WELCOME_BANNER: 1
+  # A dry run has no tag; it builds the commit that called it.
+  SOURCE_REF: ${{ inputs.dry_run && github.sha || inputs.tag_name }}
+
 jobs:
   release-google:
     runs-on: ubuntu-26.04
@@ -78,16 +87,19 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.tag_name }}
+          ref: ${{ env.SOURCE_REF }}
           fetch-depth: 0
 
-      - name: Gradle Setup
-        uses: ./.github/actions/gradle-setup
+      # Shipped artifacts are compiled on this runner; the caches hold only downloaded dependencies and are never saved here.
+      - name: Kotlin Toolchain setup
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-setup@e7f85268fe235f37e477adfbb89daf292af6b7ba # main
         with:
-          gradle_encryption_key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
-          develocity_access_key: ${{ secrets.DEVELOCITY_ACCESS_KEY }}
-          cache_read_only: 'false'
+          konan: false
+          save: false
 
+      # The keystore and its properties stay out of the module so the build is unsigned: the Toolchain's signing adds
+      # AGP's dependency-info block, which scripts/sign-release.sh leaves out. The properties file names the keystore
+      # relative to its own directory.
       - name: Load secrets
         env:
           GSERVICES: ${{ secrets.GSERVICES }}
@@ -96,48 +108,98 @@ jobs:
           KEYSTORE_PROPERTIES: ${{ secrets.KEYSTORE_PROPERTIES }}
           DATADOG_APPLICATION_ID: ${{ secrets.DATADOG_APPLICATION_ID }}
           DATADOG_CLIENT_TOKEN: ${{ secrets.DATADOG_CLIENT_TOKEN }}
-          GOOGLE_MAPS_API_KEY: ${{ secrets.GOOGLE_MAPS_API_KEY }}
         run: |
-          rm -f ./androidApp/google-services.json
-          echo "$GSERVICES" > ./androidApp/google-services.json
-          echo "$KEYSTORE" | base64 -di > "./androidApp/$KEYSTORE_FILENAME"
-          echo "$KEYSTORE_PROPERTIES" > ./keystore.properties
+          app=apps/android-google
+          printf '%s\n' "$GSERVICES" > "$app/google-services.json"
+          mkdir -p "$RUNNER_TEMP/signing"
+          printf '%s' "$KEYSTORE" | base64 -di > "$RUNNER_TEMP/signing/$KEYSTORE_FILENAME"
+          printf '%s\n' "$KEYSTORE_PROPERTIES" > "$RUNNER_TEMP/signing/keystore.properties"
           {
             echo "datadogApplicationId=$DATADOG_APPLICATION_ID"
             echo "datadogClientToken=$DATADOG_CLIENT_TOKEN"
-            echo "MAPS_API_KEY=$GOOGLE_MAPS_API_KEY"
-          } >> ./secrets.properties
+          } > secrets.properties
 
-      # Build only: publish-play uploads the bundle once every leg has built. The Datadog
-      # mapping upload runs in the same invocation so its build ID matches the bundle's.
-      - name: Build the Google release
+      # The version and the release application id are written into the module files, and the Maps key into the
+      # generated manifest: the Toolchain has no manifest placeholders.
+      - name: Stamp the version, id and Maps key
         env:
           VERSION_NAME: ${{ inputs.version_name }}
           VERSION_CODE: ${{ inputs.version_code }}
-          DD_API_KEY: ${{ secrets.DATADOG_API_KEY }}
-        run: |
-          tasks=(:androidApp:bundleGoogleRelease :androidApp:assembleGoogleRelease)
-          if [ -n "$DD_API_KEY" ]; then
-            tasks+=(:androidApp:uploadMappingGoogleRelease)
-          else
-            echo "::warning::DATADOG_API_KEY is not set, so Datadog gets no R8 mapping for this release"
-          fi
-          # --no-build-cache: a shipped artifact is compiled on this runner, never restored from the shared cache.
-          ./gradlew --no-build-cache "${tasks[@]}" \
-            -Pandroid.injected.version.name="$VERSION_NAME" \
-            -Pandroid.injected.version.code="$VERSION_CODE" \
-            -PaboutLibraries.release=true \
-            -Pmeshtastic.disableAbiSplits=true
+          MAPS_API_KEY: ${{ secrets.GOOGLE_MAPS_API_KEY }}
+        run: scripts/stamp-build.sh "$VERSION_NAME" "$VERSION_CODE" release
 
-      - name: List outputs
-        run: ls -R androidApp/build/outputs/
+      # Build only: publish-play uploads the bundle once every leg has built.
+      - name: Build the Google release
+        env:
+          MESHTASTIC_BUILD_LABEL: ${{ inputs.version_name }}
+          MESHTASTIC_BUILD_CODE: ${{ inputs.version_code }}
+          MESHTASTIC_BUILD_CHANNEL: release
+        run: |
+          ./kotlin build -m android-google -p android -v release
+          ./kotlin package -m android-google -p android -v release -f aab
+
+      - name: Collect and verify the Google files
+        env:
+          VERSION_NAME: ${{ inputs.version_name }}
+          VERSION_CODE: ${{ inputs.version_code }}
+        run: |
+          mkdir -p out unsigned
+          one() {
+            mapfile -t found < <(find build/tasks -maxdepth 2 -path '*android-google*' -name "$1" | sort)
+            if [ "${#found[@]}" -ne 1 ]; then
+              echo "::error::expected one $1 under build/tasks for android-google, found ${#found[@]}:"
+              printf '%s\n' "${found[@]}"
+              find build/tasks -maxdepth 2 -path '*android-google*'
+              exit 1
+            fi
+            cp "${found[0]}" "unsigned/$2"
+          }
+          one '*.apk' androidApp-google-release.apk
+          one '*.aab' androidApp-google-release.aab
+          scripts/sign-release.sh "$RUNNER_TEMP/signing" unsigned/androidApp-google-release.apk out/androidApp-google-release.apk
+          scripts/sign-release.sh "$RUNNER_TEMP/signing" unsigned/androidApp-google-release.aab out/androidApp-google-release.aab
+          tools="$ANDROID_HOME/build-tools/$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -printf '%f\n' | sort -V | tail -1)"
+          badging=$("$tools/aapt2" dump badging out/androidApp-google-release.apk)
+          if ! grep -q "package: name='com.geeksville.mesh' versionCode='$VERSION_CODE' versionName='$VERSION_NAME ($VERSION_CODE) google'" <<<"$badging"; then
+            echo "::error::the APK is not com.geeksville.mesh with versionCode $VERSION_CODE and versionName $VERSION_NAME ($VERSION_CODE) google"
+            grep '^package:' <<<"$badging" || true
+            exit 1
+          fi
+          if grep -q 'application-debuggable' <<<"$badging"; then
+            echo "::error::the release APK is debuggable"
+            exit 1
+          fi
+          if "$tools/aapt2" dump xmltree --file AndroidManifest.xml out/androidApp-google-release.apk | grep -q DEFAULT_API_KEY; then
+            echo "::error::the manifest still carries the tracked default Maps key"
+            exit 1
+          fi
+          scripts/verify-release-signing.sh out/androidApp-google-release.apk
+          scripts/verify-release-signing.sh out/androidApp-google-release.aab
+
+      # The Datadog Gradle plugin uploaded the R8 mapping under Gradle; nothing replaces it on the Toolchain.
+      # TODO: upload the mapping to Datadog from this step once there is a supported route, with DATADOG_API_KEY.
+      - name: Keep the R8 mapping
+        env:
+          VERSION_CODE: ${{ inputs.version_code }}
+        run: |
+          mapping=$(find build -name mapping.txt -path '*google*' | head -n 1)
+          if [ -n "$mapping" ]; then
+            gzip -c "$mapping" > "mapping-google-$VERSION_CODE.txt.gz"
+          else
+            echo "::warning::no R8 mapping.txt found under build/; this release has none to attach or upload to Datadog"
+          fi
+          echo "::warning::the R8 mapping is not uploaded to Datadog: no Toolchain step does it yet"
+
+      - name: Remove the signing files
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/signing" apps/android-google/keystore.properties apps/android-google/*.jks apps/android-google/*.keystore secrets.properties
 
       - name: Upload Google AAB artifact
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: google-aab
-          path: androidApp/build/outputs/bundle/googleRelease/androidApp-google-release.aab
+          path: out/androidApp-google-release.aab
           retention-days: 1
 
       - name: Upload Google APK artifact
@@ -145,33 +207,29 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: google-apk
-          path: androidApp/build/outputs/apk/google/release/*.apk
+          path: out/androidApp-google-release.apk
           retention-days: 1
 
       # github-release attaches it, so anyone can retrace a pasted google-flavor stack.
-      - name: Compress the R8 mapping
-        env:
-          VERSION_CODE: ${{ inputs.version_code }}
-        run: gzip -c androidApp/build/outputs/mapping/googleRelease/mapping.txt > "mapping-google-$VERSION_CODE.txt.gz"
-
       - name: Upload the R8 mapping artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: google-mapping
           path: mapping-google-*.txt.gz
           retention-days: 1
+          if-no-files-found: warn
 
       - name: Attest Google AAB provenance
-        if: success()
+        if: ${{ success() && !inputs.dry_run }}
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4
         with:
-          subject-path: androidApp/build/outputs/bundle/googleRelease/androidApp-google-release.aab
+          subject-path: out/androidApp-google-release.aab
 
       - name: Attest Google APK provenance
-        if: success()
+        if: ${{ success() && !inputs.dry_run }}
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4
         with:
-          subject-path: androidApp/build/outputs/apk/google/release/*.apk
+          subject-path: out/androidApp-google-release.apk
 
   release-fdroid:
     runs-on: ubuntu-26.04
@@ -180,15 +238,14 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.tag_name }}
+          ref: ${{ env.SOURCE_REF }}
           fetch-depth: 0
 
-      - name: Gradle Setup
-        uses: ./.github/actions/gradle-setup
+      - name: Kotlin Toolchain setup
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-setup@e7f85268fe235f37e477adfbb89daf292af6b7ba # main
         with:
-          gradle_encryption_key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
-          develocity_access_key: ${{ secrets.DEVELOCITY_ACCESS_KEY }}
-          cache_read_only: 'false'
+          konan: false
+          save: false
 
       - name: Load secrets
         env:
@@ -196,89 +253,146 @@ jobs:
           KEYSTORE_FILENAME: ${{ secrets.KEYSTORE_FILENAME }}
           KEYSTORE_PROPERTIES: ${{ secrets.KEYSTORE_PROPERTIES }}
         run: |
-          echo "$KEYSTORE" | base64 -di > "./androidApp/$KEYSTORE_FILENAME"
-          echo "$KEYSTORE_PROPERTIES" > ./keystore.properties
+          mkdir -p "$RUNNER_TEMP/signing"
+          printf '%s' "$KEYSTORE" | base64 -di > "$RUNNER_TEMP/signing/$KEYSTORE_FILENAME"
+          printf '%s\n' "$KEYSTORE_PROPERTIES" > "$RUNNER_TEMP/signing/keystore.properties"
 
-      # No aboutLibraries.release: offlineMode keeps the output matching F-Droid's reproducible rebuild.
-      - name: Build the F-Droid release
+      - name: Stamp the version and id
         env:
           VERSION_NAME: ${{ inputs.version_name }}
           VERSION_CODE: ${{ inputs.version_code }}
-        run: >
-          ./gradlew --no-build-cache :androidApp:assembleFdroidRelease
-          -Pandroid.injected.version.name="$VERSION_NAME"
-          -Pandroid.injected.version.code="$VERSION_CODE"
+        run: scripts/stamp-build.sh "$VERSION_NAME" "$VERSION_CODE" release
 
-      - name: List outputs
-        run: ls -R androidApp/build/outputs/
+      # The committed aboutlibraries.json is the only license snapshot, so the output matches F-Droid's reproducible rebuild.
+      - name: Build the F-Droid release
+        env:
+          MESHTASTIC_BUILD_LABEL: ${{ inputs.version_name }}
+          MESHTASTIC_BUILD_CODE: ${{ inputs.version_code }}
+          MESHTASTIC_BUILD_CHANNEL: release
+        run: ./kotlin build -m android-foss -p android -v release
+
+      - name: Collect and verify the F-Droid file
+        env:
+          VERSION_NAME: ${{ inputs.version_name }}
+          VERSION_CODE: ${{ inputs.version_code }}
+        run: |
+          mkdir -p out unsigned
+          mapfile -t found < <(find build/tasks -maxdepth 2 -path '*android-foss*' -name '*.apk' | sort)
+          if [ "${#found[@]}" -ne 1 ]; then
+            echo "::error::expected one APK under build/tasks for android-foss, found ${#found[@]}:"
+            printf '%s\n' "${found[@]}"
+            find build/tasks -maxdepth 2 -path '*android-foss*'
+            exit 1
+          fi
+          # The only APK: per-ABI splits are gone, so this is the universal one the old build also named so.
+          cp "${found[0]}" unsigned/androidApp-fdroid-universal-release.apk
+          scripts/sign-release.sh "$RUNNER_TEMP/signing" unsigned/androidApp-fdroid-universal-release.apk out/androidApp-fdroid-universal-release.apk
+          tools="$ANDROID_HOME/build-tools/$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -printf '%f\n' | sort -V | tail -1)"
+          badging=$("$tools/aapt2" dump badging out/androidApp-fdroid-universal-release.apk)
+          if ! grep -q "package: name='com.geeksville.mesh' versionCode='$VERSION_CODE' versionName='$VERSION_NAME ($VERSION_CODE) fdroid'" <<<"$badging"; then
+            echo "::error::the APK is not com.geeksville.mesh with versionCode $VERSION_CODE and versionName $VERSION_NAME ($VERSION_CODE) fdroid"
+            grep '^package:' <<<"$badging" || true
+            exit 1
+          fi
+          if grep -q 'application-debuggable' <<<"$badging"; then
+            echo "::error::the release APK is debuggable"
+            exit 1
+          fi
+          scripts/verify-release-signing.sh out/androidApp-fdroid-universal-release.apk
+
+      - name: Remove the signing files
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/signing" apps/android-foss/keystore.properties apps/android-foss/*.jks apps/android-foss/*.keystore
 
       - name: Upload F-Droid APK artifact
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: fdroid-apk
-          path: androidApp/build/outputs/apk/fdroid/release/*.apk
+          path: out/androidApp-fdroid-universal-release.apk
           retention-days: 1
 
       - name: Attest F-Droid APK provenance
-        if: success()
+        if: ${{ success() && !inputs.dry_run }}
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4
         with:
-          subject-path: androidApp/build/outputs/apk/fdroid/release/*.apk
+          subject-path: out/androidApp-fdroid-universal-release.apk
 
   release-desktop:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
+    # Windows defaults to PowerShell, which the Bash steps below do not run under.
+    defaults:
+      run:
+        shell: bash
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, windows-latest, ubuntu-24.04, ubuntu-24.04-arm]
+        include:
+          - os: macos-latest
+            id: macos-arm64
+          - os: windows-latest
+            id: windows-x64
+          - os: ubuntu-24.04
+            id: linux-x64
+          - os: ubuntu-24.04-arm
+            id: linux-arm64
     env:
       # Secrets aren't readable in step `if:` expressions, so surface presence here.
       SIGN_WINDOWS: ${{ secrets.AZURE_TRUSTED_SIGNING_ENDPOINT != '' && 'true' || 'false' }}
+      VERSION_NAME: ${{ inputs.version_name }}
+      VERSION_CODE: ${{ inputs.version_code }}
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.tag_name }}
+          ref: ${{ env.SOURCE_REF }}
           fetch-depth: 0
 
-      - name: Gradle Setup
-        uses: ./.github/actions/gradle-setup
+      - name: Kotlin Toolchain setup
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-setup@e7f85268fe235f37e477adfbb89daf292af6b7ba # main
         with:
-          gradle_encryption_key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
-          develocity_access_key: ${{ secrets.DEVELOCITY_ACCESS_KEY }}
-          cache_read_only: 'false'
+          konan: false
+          save: false
 
-      - name: Install dependencies for AppImage
-        if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libfuse2t64
-
-      - name: Package Native Distributions
+      # DesktopBuildConfig takes the version and the channel from these variables (plugins/desktop-build-config).
+      - name: Package the executable jar
         env:
-          ORG_GRADLE_PROJECT_appVersionName: ${{ inputs.version_name }}
-          VERSION_CODE: ${{ inputs.version_code }}
-          APPIMAGE_EXTRACT_AND_RUN: 1
+          MESHTASTIC_BUILD_LABEL: ${{ inputs.version_name }}
+          MESHTASTIC_BUILD_CODE: ${{ inputs.version_code }}
+          MESHTASTIC_BUILD_CHANNEL: release
+        run: |
+          # On Windows, kotlin.bat must not see Git Bash's tools: its tar reads C:\ as a host, and it has no unzip.
+          if [ "$RUNNER_OS" = Windows ]; then
+            winpath=$(printf '%s' "$PATH" | tr ':' '\n' | grep -viE '^(/usr/bin|/bin|/usr/local/bin|/mingw64/bin)$|/git/(usr|mingw64)/bin$' | paste -sd: -)
+            PATH="$winpath" ./kotlin.bat package -m desktopApp -f executable-jar
+          else
+            ./kotlin package -m desktopApp -f executable-jar
+          fi
+          jar=$(find build/tasks -path '*_desktopApp_*' -name '*executable.jar' | head -n 1)
+          [ -n "$jar" ] || { echo "::error::no executable jar under build/tasks"; find build/tasks -maxdepth 2 -path '*desktopApp*'; exit 1; }
+          echo "JAR=$jar" >> "$GITHUB_ENV"
+
+      # jpackage names the deb's dependencies from the libraries the runtime links that dpkg finds on this host, and
+      # builds the rpm with rpmbuild.
+      - name: Install the packaging tools
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends rpm fakeroot libasound2t64 libfreetype6 libx11-6 libxext6 \
+            libxi6 libxrender1 libxtst6
+
+      # Wraps that jar and a jlinked JetBrains Runtime, which the step above made the Toolchain download.
+      - name: Package the installers
+        env:
           SIGN_MACOS: ${{ runner.os == 'macOS' && secrets.APPLE_SIGNING_IDENTITY != '' && 'true' || 'false' }}
           APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-        # Build the release distribution for the current OS.
-        # On macOS, also build a ReleaseUberJar for the Homebrew Cask.
-        # Quote the -P flag: PowerShell on Windows interprets the dot in
-        # `-PaboutLibraries.release=true` as member access on `-PaboutLibraries`,
-        # splitting the token and feeding `.release=true` to Gradle as a task name.
-        # --no-isolated-projects --no-configuration-cache, Windows only: CMP's WiX packaging
-        # reads Project.layout on the root project, which IP rejects. configureWix only runs
-        # where MSI/EXE are target formats, so the other runners package fine with IP on.
-        # Both flags must go together and must be flags, not -D properties (inert on
-        # windows-latest) — full rationale on the desktop packaging step in reusable-check.yml.
-        run: >
-          ./gradlew --no-build-cache :desktopApp:packageReleaseDistributionForCurrentOS
-          ${{ contains(runner.os, 'macOS') && ':desktopApp:packageReleaseUberJarForCurrentOS' || '' }}
-          '-PaboutLibraries.release=true' '-Pdesktop.release=true' --no-daemon
-          ${{ runner.os == 'Windows' && '--no-isolated-projects --no-configuration-cache' || '' }}
+          # The jar is kept once, from macOS, as it was before.
+          KEEP_JAR: ${{ runner.os == 'macOS' && 'true' || 'false' }}
+        run: scripts/package-desktop.sh "$VERSION_NAME" "${{ matrix.id }}" "$JAR" out
 
       # Authenticode-signs the MSI/EXE installers via Azure Trusted Signing
       # (rebranded "Artifact Signing"). Skips cleanly when the secrets are
@@ -292,10 +406,7 @@ jobs:
       # The service principal needs the "Trusted Signing Certificate Profile
       # Signer" role on the account. Presence is gated on the ENDPOINT secret;
       # a half-configured set fails here loudly rather than shipping unsigned.
-      # Note: only the installers are signed, not the launcher .exe packaged
-      # inside them — SmartScreen reputation attaches to the downloaded file.
-      # Sign the inner .exe between createReleaseDistributable and packaging
-      # if that ever becomes necessary.
+      # Only the installers are signed, not the launcher .exe inside them.
       - name: Sign Windows installers (Azure Trusted Signing)
         if: runner.os == 'Windows' && env.SIGN_WINDOWS == 'true'
         uses: azure/artifact-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82 # v2.0.0
@@ -306,166 +417,101 @@ jobs:
           endpoint: ${{ secrets.AZURE_TRUSTED_SIGNING_ENDPOINT }}
           signing-account-name: ${{ secrets.AZURE_TRUSTED_SIGNING_ACCOUNT }}
           certificate-profile-name: ${{ secrets.AZURE_TRUSTED_SIGNING_CERT_PROFILE }}
-          files-folder: desktopApp/build/compose/binaries/main-release
+          files-folder: out
           files-folder-filter: msi,exe
           files-folder-recurse: true
           file-digest: SHA256
           timestamp-rfc3161: http://timestamp.acs.microsoft.com
           timestamp-digest: SHA256
 
-      # CMP's TargetFormat.AppImage is jpackage's "app-image" — an unpacked
-      # directory, not a Linux .AppImage. Wrap it into a real AppImage so
-      # Linux users get a portable no-install binary alongside .deb/.rpm.
-      # This is what the libfuse2t64 install above is for: appimagetool is
-      # itself an AppImage (APPIMAGE_EXTRACT_AND_RUN is the no-FUSE fallback).
-      - name: Build AppImage from jpackage app-image
-        if: runner.os == 'Linux'
-        env:
-          APP_VERSION_NAME: ${{ inputs.version_name }}
-          # GitHub's `latest` skips prereleases, so internal builds also update to the newest production release.
-          UPDATE_RELEASE_TAG: latest
-        run: scripts/build-appimage.sh
-
-      - name: List Desktop Binaries
-        if: runner.os == 'Linux' || runner.os == 'macOS'
-        run: ls -R desktopApp/build/compose/binaries/main-release
-
       - name: Upload Desktop Artifacts
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: desktop-${{ runner.os }}-${{ runner.arch }}
-          path: |
-            desktopApp/build/compose/binaries/main-release/*/*.dmg
-            desktopApp/build/compose/binaries/main-release/*/*.msi
-            desktopApp/build/compose/binaries/main-release/*/*.exe
-            desktopApp/build/compose/binaries/main-release/*/*.deb
-            desktopApp/build/compose/binaries/main-release/*/*.rpm
-            desktopApp/build/compose/binaries/main-release/*/*.AppImage
-            desktopApp/build/compose/binaries/main-release/*/*.AppImage.zsync
-            desktopApp/build/compose/jars/*-release.jar
+          path: out/*
           retention-days: 1
           if-no-files-found: ignore
 
       - name: Attest Desktop artifact provenance
-        if: success()
+        if: ${{ success() && !inputs.dry_run }}
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4
         with:
-          subject-path: |
-            desktopApp/build/compose/binaries/main-release/*/*.dmg
-            desktopApp/build/compose/binaries/main-release/*/*.msi
-            desktopApp/build/compose/binaries/main-release/*/*.exe
-            desktopApp/build/compose/binaries/main-release/*/*.deb
-            desktopApp/build/compose/binaries/main-release/*/*.rpm
-            desktopApp/build/compose/binaries/main-release/*/*.AppImage
-            desktopApp/build/compose/binaries/main-release/*/*.AppImage.zsync
-            desktopApp/build/compose/jars/*-release.jar
+          subject-path: out/*
 
+  # TODO: replace the body of this job with the kmp-toolchain flatpak-sources generator once it lands. It must capture
+  # the dependency URLs of `desktopApp`'s runtime classpath (what packageUberJarForCurrentOS resolved under Gradle,
+  # runtime-only artifacts such as skiko and ktor-cio included) into flatpak-sources.json, on each runner's own
+  # architecture. Until then nothing is captured, and no placeholder is attached: promote.yml's update-flathub skips a
+  # release that has no flatpak-sources.json.
   create-flatpak-src:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        # No .deb host-coupling here (pure-Java uber jar + URL manifest) — free to track
-        # the current LTS image.
         os: [ubuntu-24.04, ubuntu-24.04-arm]
     steps:
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ inputs.tag_name }}
-          fetch-depth: 0
+      - name: Flatpak sources are not generated yet
+        run: |
+          echo "::warning::flatpak-sources.json is not generated: the kmp-toolchain flatpak-sources generator is not wired in yet"
+          echo "- Flatpak sources: not generated, kmp-toolchain generator pending" >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Gradle Setup
-        uses: ./.github/actions/gradle-setup
-        with:
-          gradle_encryption_key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
-          develocity_access_key: ${{ secrets.DEVELOCITY_ACCESS_KEY }}
-          cache_read_only: 'true'
-
-      # Uses an isolated Gradle user home so every artifact actually traverses the
-      # network — the flatpak-sources plugin captures URLs via BuildOperationListener and
-      # only sees ExternalResourceReadBuildOperation events for cache misses. With the
-      # shared cache, downloads would be skipped and the manifest would be (nearly) empty.
-      # We drive packageUberJarForCurrentOS — the same task the in-flatpak build invokes —
-      # so the runtime classpath is fully resolved (skiko, ktor-cio, kable-btleplug-ffi, …
-      # are runtime-only and would be missed by :assemble).
-      - name: Generate Flatpak Sources
-        run: >
-          ./gradlew --no-build-cache
-          -Dgradle.user.home=${{ runner.temp }}/flatpak-gradle-home
-          :desktopApp:packageUberJarForCurrentOS :captureFlatpakSources
-
-      - name: Stage manifest
-        run: cp build/flatpak-sources.json flatpak-sources.json
-
-      - name: List Flatpak source files
-        run: ls -l flatpak-sources.json
-
-      - name: Upload Flatpak source artifacts
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        with:
-          name: flatpak-multisrc-${{ runner.arch }}
-          path: flatpak-sources.json
-          retention-days: 1
-
+  # Combines whatever the legs above uploaded; with the generator stubbed there are no files, so it only reports that.
   release-flatpak-src:
     runs-on: ubuntu-slim
     timeout-minutes: 10
     needs: [create-flatpak-src]
     steps:
       - name: Download Flatpak source artifacts
+        continue-on-error: true
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           pattern: flatpak-multisrc-*
           path: flatpak-multisrc
 
-      - name: List Flatpak source files
-        run: ls -R flatpak-multisrc/
-
-      - name: Validate Flatpak source files
-        run: jq empty flatpak-multisrc/*/flatpak-sources.json
-
       - name: Combine Flatpak source files
-        run: >
-          jq -s 'add | unique_by(.dest + "/" + .["dest-filename"])'
-          flatpak-multisrc/*/flatpak-sources.json
-          > flatpak-sources.json
+        id: combine
+        run: |
+          shopt -s nullglob
+          files=(flatpak-multisrc/*/flatpak-sources.json)
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "::warning::no flatpak-sources.json from any leg; the release has none"
+            echo "combined=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          jq empty "${files[@]}"
+          jq -s 'add | unique_by(.dest + "/" + .["dest-filename"])' "${files[@]}" > flatpak-sources.json
+          echo "combined=true" >> "$GITHUB_OUTPUT"
 
       - name: Upload combined Flatpak source artifact
-        if: always()
+        if: steps.combine.outputs.combined == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: flatpak-sources
           path: flatpak-sources.json
           retention-days: 1
-      
+
       - name: Attest combined Flatpak source artifact provenance
-        if: success()
+        if: ${{ steps.combine.outputs.combined == 'true' && !inputs.dry_run }}
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
         with:
           subject-path: flatpak-sources.json
 
-  # The store-listing screenshots are an output of the tag: the real debug apps on an
-  # emulator and on a virtual display, connected to Demo Mode's showcase mesh
-  # (store-screenshots.yml), attached to the release, and published to the Play listing
-  # by the production promotion. A capture failure must not lose the release or its tag
-  # (the caller deletes the tag on a failed run): the capture runs soft, github-release
-  # does not gate on it, and packaging falls back to the committed sets.
+  # The store-listing screenshots are an output of the tag (store-screenshots.yml). A capture failure must not lose the
+  # release or its tag (the caller deletes the tag on a failed run), so it runs soft and github-release does not gate
+  # on it; the assets job below attaches the committed sets for any flavor that captured fewer than 15 shots.
   store-screenshots:
     uses: ./.github/workflows/store-screenshots.yml
     with:
-      ref: ${{ inputs.tag_name }}
+      ref: ${{ inputs.dry_run && github.sha || inputs.tag_name }}
       soft: true
     secrets: inherit
 
-  # The web app's static site, as one zip beside the installers: the production distribution, with a
-  # Brotli copy of each content-hashed module, for a node-headless host or any web server, plus the
-  # same site as a tar of individually gzipped files for the meshtasticd packages. The web
-  # target is opt-in and in Beta, so like the screenshots it runs soft: github-release does not gate
-  # on it, and a failed web build loses neither the release nor its tag.
+  # The web app's static site, as one zip beside the installers: the production build for a node-headless host or any
+  # web server, plus the same site as a tar of individually gzipped files for the meshtasticd packages. The web target
+  # is in Beta, so like the screenshots it runs soft: github-release does not gate on it, and a failed web build
+  # loses neither the release nor its tag.
   release-web:
     runs-on: ubuntu-26.04
     timeout-minutes: 60
@@ -474,44 +520,40 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.tag_name }}
+          ref: ${{ env.SOURCE_REF }}
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Gradle Setup
-        uses: ./.github/actions/gradle-setup
+      - name: Kotlin Toolchain setup
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-setup@e7f85268fe235f37e477adfbb89daf292af6b7ba # main
         with:
-          gradle_encryption_key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
-          develocity_access_key: ${{ secrets.DEVELOCITY_ACCESS_KEY }}
-          cache_read_only: 'false'
+          konan: false
+          save: false
 
-      # -Dorg.gradle.isolated-projects=false: KGP's wasm npm resolver configures the root project
-      # from each wasmJs project, which Isolated Projects rejects.
+      # Builds (retrying once past the npm .bin quirk), merges the import map and runs Binaryen over the wasm module.
       - name: Build the web distribution
         env:
-          VERSION_NAME: ${{ inputs.version_name }}
-          VERSION_CODE: ${{ inputs.version_code }}
-        run: >
-          ./gradlew --no-build-cache :webApp:wasmJsBrowserDistribution
-          -Pmeshtastic.web=true
-          -Dorg.gradle.isolated-projects=false
-          -Pkotlin.incremental.wasm=false
-          -Pandroid.injected.version.name="$VERSION_NAME"
-          -Pandroid.injected.version.code="$VERSION_CODE"
+          MESHTASTIC_BUILD_LABEL: ${{ inputs.version_name }}
+          MESHTASTIC_BUILD_CODE: ${{ inputs.version_code }}
+          MESHTASTIC_BUILD_CHANNEL: release
+        run: scripts/build-web.sh
+
+      # Loads the Binaryen-optimized site this job ships, which the pull request smoke test (a debug build) never sees.
+      - name: Web smoke test
+        run: scripts/web-smoke.sh build/tasks/_webApp_buildWasmJsAppWasmJsRelease
 
       - name: Package the web distribution
         env:
           VERSION_NAME: ${{ inputs.version_name }}
         run: |
-          dist=webApp/build/dist/wasmJs/productionExecutable
+          dist=build/tasks/_webApp_buildWasmJsAppWasmJsRelease
           test -f "$dist/index.html"
-          test -f "$dist/webApp.js"
+          test -f "$dist/webApp.wasm"
           (cd "$dist" && zip -qr "$GITHUB_WORKSPACE/meshtastic-web-${VERSION_NAME}.zip" .)
           # The meshtasticd packages' layout (meshtastic/web's build.tar): every file gzipped on its
-          # own, since they unpack it with `gzip -dr`. The Brotli copies would only add size there.
+          # own, since they unpack it with `gzip -dr`.
           gz="$RUNNER_TEMP/web-gz"
           cp -R "$dist" "$gz"
-          find "$gz" -type f -name '*.br' -delete
           gzip -9 -n -r "$gz"
           tar -cf "$GITHUB_WORKSPACE/meshtastic-web-${VERSION_NAME}.tar" -C "$gz" .
           ls -l meshtastic-web-*.zip meshtastic-web-*.tar
@@ -527,6 +569,7 @@ jobs:
           if-no-files-found: error
 
       - name: Attest web distribution provenance
+        if: ${{ !inputs.dry_run }}
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4
         with:
           subject-path: |
@@ -536,6 +579,7 @@ jobs:
   # Play receives the bundle only after every leg has built: a failed leg makes the caller
   # delete the tag, and Play keeps any versionCode it has been sent.
   publish-play:
+    if: ${{ !inputs.dry_run }}
     runs-on: ubuntu-26.04-arm
     timeout-minutes: 15
     needs: [release-google, release-fdroid, release-desktop, release-flatpak-src]
@@ -543,7 +587,7 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.tag_name }}
+          ref: ${{ env.SOURCE_REF }}
 
       - name: Download the Google AAB
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
@@ -571,6 +615,7 @@ jobs:
         run: rm -f fastlane/play-store-credentials.json
 
   github-release:
+    if: ${{ !inputs.dry_run }}
     runs-on: ubuntu-26.04-arm
     timeout-minutes: 15
     needs: [publish-play]
@@ -580,7 +625,7 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.tag_name }}
+          ref: ${{ env.SOURCE_REF }}
 
       - name: Download all artifacts
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
@@ -650,7 +695,7 @@ jobs:
   # missing is replaced whole by the committed one, never mixed. They are attached to
   # the draft github-release created, so the draft never waits on the emulator.
   store-screenshots-assets:
-    if: ${{ !cancelled() && needs.github-release.result == 'success' }}
+    if: ${{ !cancelled() && !inputs.dry_run && needs.github-release.result == 'success' }}
     runs-on: ubuntu-slim
     timeout-minutes: 10
     continue-on-error: true
@@ -661,7 +706,7 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.tag_name }}
+          ref: ${{ env.SOURCE_REF }}
 
       - name: Download the captures
         continue-on-error: true
@@ -720,7 +765,7 @@ jobs:
 
   # Attached to the draft github-release created, so the draft never waits on wasm-opt.
   release-web-assets:
-    if: ${{ !cancelled() && needs.github-release.result == 'success' && needs.release-web.result == 'success' }}
+    if: ${{ !cancelled() && !inputs.dry_run && needs.github-release.result == 'success' && needs.release-web.result == 'success' }}
     runs-on: ubuntu-slim
     timeout-minutes: 10
     continue-on-error: true

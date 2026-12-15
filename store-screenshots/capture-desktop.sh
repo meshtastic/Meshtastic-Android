@@ -15,18 +15,18 @@
 # You should have received a copy of the GNU General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #
-# Captures the five Flathub screenshots from the real desktop app (a debug build) on a
+# Captures the five Flathub screenshots from the real desktop app (its executable jar) on a
 # virtual display, connected to Demo Mode's hidden showcase mesh.
 #
-#   capture-desktop.sh <path to the "Meshtastic Desktop" launcher> <output dir>
+#   capture-desktop.sh <path to the desktopApp executable jar> <output dir>
 #
 # Needs Xvfb, openbox, xdotool, ImageMagick and Mesa (GLX, zink, lavapipe). Each shot is
 # its own launch with that screen's deep link, so nothing is clicked. A frame is kept once
 # the window has not changed for a while; the map gets longer for its tiles.
 set -euo pipefail
 
-APP=${1:?usage: capture-desktop.sh <launcher> <output dir>}
-OUT=${2:?usage: capture-desktop.sh <launcher> <output dir>}
+JAR=${1:?usage: capture-desktop.sh <executable jar> <output dir>}
+OUT=${2:?usage: capture-desktop.sh <executable jar> <output dir>}
 mkdir -p "$OUT"
 LOG="$OUT/app.log"
 
@@ -46,7 +46,7 @@ PID=
 WID=
 
 launch() {
-    "$APP" "$@" >>"$LOG" 2>&1 &
+    java -jar "$JAR" "$@" >>"$LOG" 2>&1 &
     PID=$!
     WID=
     for _ in $(seq 1 90); do

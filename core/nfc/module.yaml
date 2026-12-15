@@ -1,0 +1,20 @@
+product:
+  type: kmp/lib
+  platforms: [android]
+
+apply:
+  - //kmp-library.module-template.yaml
+  - //kmp-compose.module-template.yaml
+
+dependencies:
+  - $libs.androidx.activity.compose
+  - $libs.compose.multiplatform.ui
+  - $libs.kermit
+
+settings:
+  android:
+    minSdk: 26
+    compileSdk:
+      apiLevel: 37
+      minorApiLevel: 2
+    namespace: org.meshtastic.core.nfc

@@ -75,7 +75,11 @@ class DeepLinkManifestConsistencyTest {
         return prefixes
     }
 
-    private fun manifestFile(): File = listOf("src/main/AndroidManifest.xml", "androidApp/src/main/AndroidManifest.xml")
+    private fun manifestFile(): File = listOf(
+        "src/main/AndroidManifest.xml",
+        "androidApp/src/main/AndroidManifest.xml",
+        "../../androidApp/src/main/AndroidManifest.xml",
+    )
         .map(::File)
         .firstOrNull(File::exists)
         ?: fail("Could not locate AndroidManifest.xml from working directory ${File(".").absolutePath}")

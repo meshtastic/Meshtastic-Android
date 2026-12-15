@@ -124,7 +124,7 @@ The in-app **Units** choice (`UnitsOverride`, stored in `UiPrefs`) is folded in 
 2. A locale with no region — the in-app language picker offers bare tags like `en` — takes its region from the system configuration rather than letting ICU guess one from the language.
 3. Anything still unclassified falls back to metric, never imperial.
 
-The Android and Desktop implementations share the region table and the override reader in `commonMain`, so the two clients can't disagree about the same locale.
+The Android and Desktop implementations share the region table and the override reader in `src`, so the two clients can't disagree about the same locale.
 
 Everything else `MetricFormatter` formats (voltage, current, pressure, SNR, RSSI, humidity, percent) displays in its native metric units. The user-facing [Units & Locale](../user/units-and-locale) page explains what end users see.
 
@@ -146,14 +146,14 @@ Each first asks the `expect` functions in `LocalizedUnitFormatting.kt` (`formatL
 
 To add a new measurement formatter:
 
-1. **Add a function to `MetricFormatter`** in `core/common/src/commonMain/kotlin/org/meshtastic/core/common/util/MetricFormatter.kt`. Take the value in the unit the node sends; the protobuf `EnvironmentMetrics.radiation` field, for example, is µR/h:
+1. **Add a function to `MetricFormatter`** in `core/common/src/org/meshtastic/core/common/util/MetricFormatter.kt`. Take the value in the unit the node sends; the protobuf `EnvironmentMetrics.radiation` field, for example, is µR/h:
 
    ```kotlin
    fun radiation(microRoentgensPerHour: Float, decimalPlaces: Int = 2): String =
        "${NumberFormatter.format(microRoentgensPerHour, decimalPlaces)} µR/h"
    ```
 
-2. **Add tests** in `core/common/src/commonTest/`:
+2. **Add tests** in `core/common/test/`:
 
    ```kotlin
    @Test
@@ -163,7 +163,7 @@ To add a new measurement formatter:
    }
    ```
 
-3. **Use in UI** — call from any `commonMain` composable or ViewModel:
+3. **Use in UI** — call from any `src` composable or ViewModel:
 
    ```kotlin
    envMetrics.radiation?.let { Text(text = MetricFormatter.radiation(it)) }
@@ -172,7 +172,7 @@ To add a new measurement formatter:
 4. **Run verification**:
 
    ```shell
-   ./gradlew :core:common:allTests
+   ./kotlin test -m common -p jvm
    ```
 
 ## DateFormatter
@@ -189,7 +189,7 @@ Date and time formatting uses the `DateFormatter` `expect object` with platform-
 | `formatDate()` | Short date |
 | `formatDateTimeShort()` | Short date and medium time |
 
-Unlike `MetricFormatter`, `DateFormatter` is declared with `expect`/`actual` (an `expect object` in `commonMain`, an `actual object` per platform) because date formatting inherently depends on platform locale APIs. Desktop uses `java.time` formatters; the iOS stub returns empty strings.
+Unlike `MetricFormatter`, `DateFormatter` is declared with `expect`/`actual` (an `expect object` in `src`, an `actual object` per platform) because date formatting inherently depends on platform locale APIs. Desktop uses `java.time` formatters; the iOS stub returns empty strings.
 
 ## Design decisions
 
@@ -203,5 +203,5 @@ Unlike `MetricFormatter`, `DateFormatter` is declared with `expect`/`actual` (an
 ## Related
 
 - **User-facing docs**: [Units & Locale](../user/units-and-locale) explains what end users see
-- **Source code**: `core/common/src/commonMain/kotlin/org/meshtastic/core/common/util/MetricFormatter.kt`
-- **Tests**: `core/common/src/commonTest/kotlin/org/meshtastic/core/common/util/MetricFormatterTest.kt`
+- **Source code**: `core/common/src/org/meshtastic/core/common/util/MetricFormatter.kt`
+- **Tests**: `core/common/test/org/meshtastic/core/common/util/MetricFormatterTest.kt`

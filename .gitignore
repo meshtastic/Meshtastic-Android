@@ -16,6 +16,7 @@
 /app/release
 **/debug/**
 !/androidApp/src/debug/**
+!/apps/android-*/src/debug/**
 **/release/**
 
 # Java KeyStore certificates
@@ -37,9 +38,6 @@ keystore.properties
 /google.properties
 /fastlane/play-store-credentials.json
 **/google-services.json
-
-# Generated library definitions
-**/src/main/resources/aboutlibraries.json
 
 /fastlane/report.xml
 

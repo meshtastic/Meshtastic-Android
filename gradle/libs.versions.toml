@@ -221,6 +221,14 @@ firebase-bom = { module = "com.google.firebase:firebase-bom", version = "35.3.0"
 firebase-crashlytics = { module = "com.google.firebase:firebase-crashlytics" }
 location-services = { module = "com.google.android.gms:play-services-location", version = "21.4.0" }
 metrox-viewmodel-compose = { module = "dev.zacsweers.metro:metrox-viewmodel-compose", version.ref = "metro" }
+metro-compiler = { module = "dev.zacsweers.metro:compiler", version.ref = "metro" }
+metro-runtime = { module = "dev.zacsweers.metro:runtime", version.ref = "metro" }
+kotlin-test = { module = "org.jetbrains.kotlin:kotlin-test", version.ref = "kotlin" }
+sceneview = { module = "io.github.sceneview:sceneview", version.ref = "sceneview" }
+sceneview-compose = { module = "io.github.sceneview:sceneview-compose", version.ref = "sceneview" }
+arsceneview = { module = "io.github.sceneview:arsceneview", version.ref = "sceneview" }
+kotlin-test-junit = { module = "org.jetbrains.kotlin:kotlin-test-junit", version.ref = "kotlin" }
+guava-android = { module = "com.google.guava:guava", version = "33.2.1-android" }
 android-maps-utils = { module = "com.google.maps.android:android-maps-utils", version.ref = "android-maps-utils" }
 maplibre-compose = { module = "org.maplibre.compose:maplibre-compose", version.ref = "maplibre-compose" }
 maplibre-compose-material3 = { module = "org.maplibre.compose:maplibre-compose-material3", version.ref = "maplibre-compose" }
@@ -352,6 +360,7 @@ google-services-gradlePlugin = { module = "com.google.gms.google-services:com.go
 metro-gradlePlugin = { module = "dev.zacsweers.metro:gradle-plugin", version.ref = "metro" }
 kover-gradlePlugin = { module = "org.jetbrains.kotlinx.kover:org.jetbrains.kotlinx.kover.gradle.plugin", version.ref = "kover" }
 ksp-gradlePlugin = { module = "com.google.devtools.ksp:com.google.devtools.ksp.gradle.plugin", version.ref = "devtools-ksp" }
+ksp-symbol-processing-api = { module = "com.google.devtools.ksp:symbol-processing-api", version.ref = "devtools-ksp" }
 # KSP resolves this via a detached configuration at task execution time; declared explicitly (core:database)
 # so offline/Flatpak builds can resolve it.
 ksp-symbol-processing-aa-embeddable = { module = "com.google.devtools.ksp:symbol-processing-aa-embeddable", version.ref = "devtools-ksp" }
@@ -395,62 +404,3 @@ dd-sdk-android = [
     "dd-sdk-android-trace",
     "dd-sdk-android-trace-otel",
 ]
-
-
-[plugins]
-# Android
-android-application = { id = "com.android.application", version.ref = "agp" }
-android-kotlin-multiplatform-library = { id = "com.android.kotlin.multiplatform.library", version.ref = "agp" }
-androidx-baselineprofile = { id = "androidx.baselineprofile", version.ref = "benchmark" }
-compose-screenshot = { id = "com.android.compose.screenshot", version.ref = "compose-screenshot" }
-
-# Jetbrains
-compose-compiler = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
-compose-multiplatform = { id = "org.jetbrains.compose", version.ref = "compose-multiplatform" }
-kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
-kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
-kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
-kover = { id = "org.jetbrains.kotlinx.kover", version.ref = "kover" }
-metro = { id = "dev.zacsweers.metro", version.ref = "metro" }
-
-# Google
-devtools-ksp = { id = "com.google.devtools.ksp", version.ref = "devtools-ksp" }
-google-services = { id = "com.google.gms.google-services", version.ref = "google-services-gradle" }
-
-# Firebase
-firebase-crashlytics = { id = "com.google.firebase.crashlytics", version.ref = "firebase-crashlytics-gradle" }
-
-# Other
-aboutlibraries = { id = "com.mikepenz.aboutlibraries.plugin", version.ref = "aboutlibraries" }
-datadog = { id = "com.datadoghq.dd-sdk-android-gradle-plugin", version.ref = "datadog-gradle" }
-detekt = { id = "dev.detekt", version.ref = "detekt" }
-dokka = { id = "org.jetbrains.dokka", version.ref = "dokka" }
-room = { id = "androidx.room3", version.ref = "room" }
-spotless = { id = "com.diffplug.spotless", version.ref = "spotless" }
-
-# Meshtastic
-meshtastic-android-application = { id = "meshtastic.android.application" }
-meshtastic-android-application-compose = { id = "meshtastic.android.application.compose" }
-meshtastic-android-application-flavors = { id = "meshtastic.android.application.flavors" }
-meshtastic-android-library = { id = "meshtastic.android.library" }
-meshtastic-android-library-compose = { id = "meshtastic.android.library.compose" }
-meshtastic-android-library-flavors = { id = "meshtastic.android.library.flavors" }
-meshtastic-android-room = { id = "meshtastic.android.room" }
-meshtastic-android-screenshot = { id = "meshtastic.android.screenshot" }
-# Vendored google/secrets-gradle-plugin (Isolated-Projects-safe) — see build-logic/convention.
-meshtastic-android-secrets = { id = "meshtastic.android.secrets" }
-meshtastic-android-test = { id = "meshtastic.android.test" }
-meshtastic-detekt = { id = "meshtastic.detekt" }
-meshtastic-docs = { id = "meshtastic.docs" }
-meshtastic-metro = { id = "meshtastic.metro" }
-meshtastic-kover = { id = "meshtastic.kover" }
-meshtastic-kotlinx-serialization = { id = "meshtastic.kotlinx.serialization" }
-meshtastic-kmp-feature = { id = "meshtastic.kmp.feature" }
-meshtastic-kmp-jvm-android = { id = "meshtastic.kmp.jvm.android" }
-meshtastic-kmp-web = { id = "meshtastic.kmp.web" }
-meshtastic-web-application = { id = "meshtastic.web.application" }
-meshtastic-kmp-library = { id = "meshtastic.kmp.library" }
-meshtastic-kmp-library-compose = { id = "meshtastic.kmp.library.compose" }
-meshtastic-root = { id = "meshtastic.root" }
-meshtastic-spotless = { id = "meshtastic.spotless" }
-meshtastic-aboutlibraries = { id = "meshtastic.aboutlibraries" }

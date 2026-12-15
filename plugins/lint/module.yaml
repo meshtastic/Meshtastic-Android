@@ -1,0 +1,5 @@
+product: jvm/amper-plugin
+
+pluginInfo:
+  id: lint
+  settingsClass: org.meshtastic.toolchain.lint.Settings

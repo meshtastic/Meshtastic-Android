@@ -13,13 +13,12 @@ Technical documentation for contributing to the Meshtastic Android and Desktop a
 
 Things that trip up first-time contributors — check these before requesting review:
 
-- **Formatting passes** — run `./gradlew spotlessApply` to auto-format, then verify with `spotlessCheck`
-- **Detekt passes** — run `./gradlew detekt detektTypeResolved` and fix all reported issues; the second task runs the rules that need the compile classpath
-- **All tests pass** — run `./gradlew test allTests` (both are needed: `test` covers Android-only modules, `allTests` covers KMP)
-- **Screenshot tests pass** — if you touched any Compose UI, run `./gradlew :screenshot-tests:validateDebugScreenshotTest` and update reference images if needed
+- **Formatting passes** — run `./kotlin do lintFormat` to auto-format, then verify with `./kotlin check lint`
+- **Detekt passes** — run `./kotlin check detekt` and fix all reported issues
+- **All tests pass** — run `./kotlin test -p jvm -p android`
 - **Protos are an external dependency** — protobuf models come from the `org.meshtastic:protobufs` Maven artifact (pinned in `gradle/libs.versions.toml`); change protos upstream and bump the version, never edit generated code locally
 - **Docs updated** — if you changed user-visible UI, update the corresponding page under `docs/en/user/`
-- **Previews updated** — if you changed UI composables, update the corresponding `*Previews.kt` file and the screenshot-test baselines
+- **Previews updated** — if you changed UI composables, update the corresponding `*Previews.kt` file
 - **Branch naming** — start the branch with `feat/`, `fix/`, `chore/`, `docs/`, `build/`, `ci/`, `refactor/`, `test/`, or `deps/`, or use a spec branch name; [Contributing](developer/contributing) has the full rule
 
 ## What's New for Developers

@@ -1,0 +1,34 @@
+product:
+  type: kmp/lib
+  platforms: [jvm, android, iosSimulatorArm64, wasmJs]
+
+apply:
+  - //kmp-library.module-template.yaml
+  - //metro.module-template.yaml
+
+dependencies:
+  - $libs.kotlinx.serialization.core
+  - //core/repository
+  - //core/model
+  - $libs.meshtastic.protobufs
+  - //core/common
+  - $libs.kermit
+  - $libs.okio
+  - $libs.kotlinx.datetime
+  - $libs.kotlinx.serialization.json
+  - $libs.kotlinx.serialization.json.okio
+
+test-dependencies:
+  - //core/testing
+
+settings:
+  publishing:
+    artifactId: core-domain
+  kotlin:
+    serialization: enabled
+  android:
+    namespace: org.meshtastic.core.domain
+    minSdk: 26
+    compileSdk:
+      apiLevel: 37
+      minorApiLevel: 2

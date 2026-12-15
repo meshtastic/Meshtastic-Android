@@ -45,6 +45,7 @@ import androidx.glance.text.Text
 import androidx.glance.text.TextAlign
 import androidx.glance.text.TextStyle
 import org.jetbrains.compose.resources.stringResource
+import org.meshtastic.app.R
 
 /** The Meshtastic mark, tinted to the theme so it reads on any wallpaper-derived background. */
 @Composable

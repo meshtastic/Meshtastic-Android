@@ -37,18 +37,18 @@ In code review, weigh each finding against these priorities: how likely the prob
 - **Memory Persistence:** Add a new entry to the TOP of `.agent_memory/session_context.md` at the end of every session or major task. Keep it capped at ~5 entries — move anything older to `session_context.archive.md`.
 - **Bootstrap First:** Run the mandatory bootstrap steps in `.skills/project-overview/SKILL.md` before any build.
 - **Plans:** Plans for complex refactors go in `.agent_plans/` (git-ignored).
-- **Baseline Verification:** Always run: `./gradlew spotlessApply spotlessCheck detekt detektTypeResolved assembleDebug test allTests`
-- **Web Verification:** The wasmJs target is opt-in. When a change touches `webApp` or a module that applies `meshtastic.kmp.web`, also run `./gradlew wasmJsBrowserTest :webApp:compileProductionExecutableKotlinWasmJs -Pmeshtastic.web=true -Dorg.gradle.isolated-projects=false`; the web build needs Isolated Projects off, every other build keeps it on.
+- **Baseline Verification:** Always run: `./kotlin do lintFormat`, then `./kotlin check detekt lint`, `./kotlin build -p jvm -p android` and `./kotlin test -p jvm -p android`. The build is the Kotlin Toolchain (`./kotlin`); there is no Gradle build script.
+- **Web Verification:** When a change touches `webApp` or a module that targets `wasmJs`, also run `./kotlin test -p wasmJs` and `./kotlin build -m webApp`.
 </process_essentials>
 
 <rules>
 - **Token Hygiene:** NEVER read binary files (PNG, MP3, etc.) or large non-code resources unless essential. Use file paths to reason about assets.
 - **Context Discipline:** Limit your context to relevant modules. Do not "vacuum" the entire codebase for localized fixes.
-- **No Framework Bleed:** NEVER import `java.*` or `android.*` in `commonMain`. Use KMP equivalents (Okio, Mutex, atomicfu).
+- **No Framework Bleed:** NEVER import `java.*` or `android.*` in a module's common `src/` (or `test/`) tree. Use KMP equivalents (Okio, Mutex, atomicfu).
 - **CMP Over Android:** Use `compose-multiplatform` constraints. Pre-format floats with `NumberFormatter.format()`. Use `MeshtasticNavDisplay` and `NavigationBackHandler`.
-- **Zero Lint Tolerance:** Task is incomplete if `detekt` or `spotlessCheck` fails.
+- **Zero Lint Tolerance:** Task is incomplete if `./kotlin check detekt lint` fails.
 - **Verify Before Push:** Treat any "push" as verify-then-push. CI has failed repeatedly due to skipped local checks.
-- **Never Touch Protos or Secrets:** Protobuf models come from the upstream `org.meshtastic:protobufs` Maven dependency (pinned in `gradle/libs.versions.toml`) — bump the version upstream, never hand-edit generated proto. Secrets are git-ignored.
+- **Never Touch Protos or Secrets:** Protobuf models come from the upstream `org.meshtastic:protobufs` Maven dependency (pinned in `gradle/libs.versions.toml`, the catalog the module files read as `$libs`) — bump the version upstream, never hand-edit generated proto. Secrets are git-ignored.
 - **Privacy First:** Never log or expose PII, location, or cryptographic keys.
 </rules>
 

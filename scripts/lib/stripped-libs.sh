@@ -9,8 +9,8 @@
 KNOWN_PRESTRIPPED_LIBS="
 libandroidx.graphics.path.so
 libimage_processing_util_jni.so
-libjniMaplibreNativeC.so
 libmaplibre-native-c.so
+libmaplibre-native-ffi-jni.so
 libsurface_util_jni.so
 "
 

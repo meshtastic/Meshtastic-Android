@@ -1,0 +1,6 @@
+# Runs beside androidx's appfunctions-compiler and adds its -v1.xml asset; see AppFunctionsV1Provider.
+product: jvm/lib
+
+dependencies:
+  - $libs.androidx.appfunctions.compiler: compile-only
+  - $libs.ksp.symbol.processing.api: compile-only

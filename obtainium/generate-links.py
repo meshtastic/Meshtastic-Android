@@ -59,10 +59,9 @@ RELEASES_API = "https://api.github.com/repos/meshtastic/Meshtastic-Android/relea
 # the two channels a normal user should be choosing between.
 README_CHANNELS = ("stable", "open")
 
-# Release assets are androidApp-<flavor>[-<abi>]-release.apk; snapshot builds
-# attach androidApp-<flavor>-<abi>-debug-<versionCode>.apk instead. The google
-# flavor ships a single universal release APK, so it needs no arch filter; the
-# fdroid flavor is split per ABI and lets Obtainium's arch filter choose.
+# Release assets are androidApp-google-release.apk and androidApp-fdroid-universal-release.apk, one universal APK per
+# flavor; tags cut before the Toolchain also carry androidApp-fdroid-<abi>-release.apk, which the fdroid regex still
+# selects, so its arch filter stays on. Snapshot builds attach androidApp-<flavor>-<abi>-debug-<versionCode>.apk.
 FLAVORS = {
     "google": {
         "label": "google",

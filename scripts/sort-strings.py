@@ -84,7 +84,7 @@ def sort_strings(xml_path, index_path, schema_xml_path=None):
     print(f"Successfully sorted {xml_path}")
 
     # Index the generated schema strings too, so a lookup finds every resource the app has. That file is written
-    # by ./gradlew :schema-strings:sync and is already sorted, so it is only read here.
+    # by ./kotlin run -m schema-strings -- . and is already sorted, so it is only read here.
     if schema_xml_path and os.path.exists(schema_xml_path):
         schema_names = [n for n in (child.get('name') for child in ET.parse(schema_xml_path).getroot()) if n]
         index_lines.append("### SCHEMA (generated, values/schema_strings.xml) ###")

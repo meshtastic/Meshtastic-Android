@@ -21,11 +21,11 @@ import java.time.Year
 
 /** The repository view of the sync: where the files live, what the English file should contain, how to write it. */
 class SchemaStringsSync(private val rootDir: File) {
-    private val valuesRoot = rootDir.resolve("core/resources/src/commonMain/composeResources")
+    private val valuesRoot = rootDir.resolve("core/resources/composeResources")
     private val catalog = rootDir.resolve("gradle/libs.versions.toml")
     val englishStrings: File = valuesRoot.resolve("values/$HAND_WRITTEN")
     val englishSchemaStrings: File = valuesRoot.resolve("values/$GENERATED")
-    val enumLabels: File = rootDir.resolve("core/model/src/commonMain/kotlin/$GENERATED_KT")
+    val enumLabels: File = rootDir.resolve("core/model/src/$GENERATED_KT")
 
     /** Every hand-written strings file: the English one and one per locale. */
     val handWrittenFiles: List<File>

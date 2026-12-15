@@ -1,0 +1,26 @@
+product:
+  type: kmp/lib
+  platforms: [jvm, android, iosSimulatorArm64, wasmJs]
+
+apply:
+  - //kmp-feature.module-template.yaml
+
+dependencies:
+  - $libs.kotlinx.serialization.core
+  - //core/ui
+  - //core/resources
+
+dependencies@android:
+  - //core/service
+
+settings:
+  publishing:
+    artifactId: feature-intro
+  kotlin:
+    serialization: enabled
+  android:
+    namespace: org.meshtastic.feature.intro
+    minSdk: 26
+    compileSdk:
+      apiLevel: 37
+      minorApiLevel: 2

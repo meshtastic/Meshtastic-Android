@@ -23,7 +23,7 @@ Before implementing any UI:
 
 ### Theme Tokens
 The upstream standards define M3 role mappings (Section 8). In this codebase:
-- Theme is defined in `core/ui/` — the `AppTheme` composable (`core/ui/src/commonMain/kotlin/org/meshtastic/core/ui/theme/Theme.kt`)
+- Theme is defined in `core/ui/` — the `AppTheme` composable (`core/ui/src/org/meshtastic/core/ui/theme/Theme.kt`)
 - Use M3 tokens (`MaterialTheme.colorScheme.primary`, `.surface`, etc.) — never raw hex values
 - Dynamic color (Android 12+) is opt-in: the theme picker's Dynamic option stores `MODE_DYNAMIC`, and `MainActivity` passes `AppTheme(dynamicColor = theme == MODE_DYNAMIC)`. The default theme follows the system with the brand scheme. The Android `dynamicColorScheme()` actual is gated by SDK ≥ S; desktop and iOS return null.
 
@@ -38,7 +38,7 @@ The M3 roles map to palette steps, not to the two brand colors directly (`Color.
 | Error 500 | `#E05252` | Brand error for non-text indicators; `colorScheme.error` is Error 600 `#BA1A1A` light and Error 300 `#FFB4AB` dark |
 | Link | `#5C6BC0` / `#9BA8E0` | Blue 600 light, Blue 400 dark, for clickable text |
 
-> Raw palette defined in `core/ui/src/commonMain/kotlin/org/meshtastic/core/ui/theme/CustomColors.kt` (e.g. `N800`, `G500`, `G600`, `G700`, `E500`, `B400`); the scheme values are in `Color.kt`. Reference the M3 token, not the raw `CustomColors` entry, in UI code.
+> Raw palette defined in `core/ui/src/org/meshtastic/core/ui/theme/CustomColors.kt` (e.g. `N800`, `G500`, `G600`, `G700`, `E500`, `B400`); the scheme values are in `Color.kt`. Reference the M3 token, not the raw `CustomColors` entry, in UI code.
 
 ### Key Rules (Android-specific)
 - **Icons:** Use `MeshtasticIcons` (from `core/ui/icon/`), not `material.icons.Icons`

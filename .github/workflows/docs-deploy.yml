@@ -2,7 +2,7 @@ name: Deploy Documentation
 
 # Publishes the main-branch docs to the persistent gh-pages branch: the site
 # snapshot at /main/ on pushes that touch a site input, and the Dokka reference
-# at /api/ on the daily schedule. A manual run rebuilds both. The site root and
+# at /api/ (one output per module that enables the dokka plugin, scripts/docs/build-api.sh) on the daily schedule. A manual run rebuilds both. The site root and
 # /vX.Y.Z/ folders are owned by docs-release.yml and are left untouched.
 
 on:
@@ -10,7 +10,6 @@ on:
     branches: [main]
     paths:
       - 'docs/**'
-      - 'build-logic/convention/**/Docs*.kt'
       - 'specs/20260507-161858-app-docs-markdown/contracts/keyword-index-schema.json'
       - 'scripts/docs/**'
       - '.ruby-version'
@@ -43,13 +42,11 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Gradle Setup
-        uses: ./.github/actions/gradle-setup
+      - name: Kotlin Toolchain setup
+        if: env.BUILD_API == 'true'
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-setup@e7f85268fe235f37e477adfbb89daf292af6b7ba # main
         with:
-          gradle_encryption_key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
-          develocity_access_key: ${{ secrets.DEVELOCITY_ACCESS_KEY }}
-          # Dokka runs commonizeNativeDistribution, which reads ~/.konan.
-          cache_konan: 'true'
+          konan: false
 
       - name: Setup Ruby
         if: env.BUILD_SITE == 'true'
@@ -62,7 +59,7 @@ jobs:
 
       - name: Generate Docs Site (main channel)
         if: env.BUILD_SITE == 'true'
-        run: ./gradlew generateDocsBundle validateDocsBundle publishDocsSite -Pdocs.channel=main -Pci=true
+        run: scripts/docs/publish-site.sh main
 
       # Jekyll reads only the generated site and Dokka only the sources, so a run
       # that builds both overlaps them.
@@ -78,7 +75,7 @@ jobs:
             jekyll_pid=$!
           fi
           if [ "$BUILD_API" = "true" ]; then
-            ./gradlew :dokkaGeneratePublicationHtml
+            scripts/docs/build-api.sh
           fi
           if [ -n "$jekyll_pid" ]; then
             wait "$jekyll_pid"
@@ -95,7 +92,7 @@ jobs:
             channels="main"
           fi
           if [ "$BUILD_API" = "true" ]; then
-            cp -r build/dokka/html build/pages_staging/api
+            cp -r build/api build/pages_staging/api
             channels="${channels:+$channels }api"
           fi
           echo "channels=$channels" >> "$GITHUB_OUTPUT"

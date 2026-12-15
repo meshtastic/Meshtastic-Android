@@ -3,7 +3,7 @@ title: Codebase
 parent: Developer Guide
 nav_order: 2
 last_updated: 2026-11-20
-description: Repository layout, package namespacing, and the Gradle build system — convention plugins, build variants, and key tasks.
+description: Repository layout, package namespacing, and the Kotlin Toolchain build — module files, templates, the two Android apps, and key commands.
 aliases:
   - repository-layout
   - project-structure
@@ -18,10 +18,10 @@ Repository layout, namespacing conventions, and build system overview.
 
 ```text
 Meshtastic-Android/
-├── androidApp/             # Android application module
-│   ├── src/main/           # Shared Android code
-│   ├── src/google/         # Google Play flavor (proprietary Google integrations — Gemini, Maps, Play services)
-│   └── src/fdroid/         # F-Droid flavor (FOSS-only)
+├── androidApp/             # Android sources both apps share (src/main, linked into each app)
+├── apps/
+│   ├── android-google/     # Google Play app (proprietary Google integrations — Gemini, Maps, Play services)
+│   └── android-foss/       # F-Droid app (FOSS-only)
 ├── desktopApp/             # Desktop JVM application
 ├── webApp/                 # Kotlin/Wasm browser application, opt-in (webApp/README.md)
 ├── appShell/               # The main screen and navigation graph every host shows
@@ -62,19 +62,16 @@ Meshtastic-Android/
 │   ├── takserver/
 │   ├── testing/
 │   └── ui/
-├── baselineprofile/        # Baseline Profile generation for :androidApp
-├── screenshot-tests/       # Compose Preview screenshot tests (visual-regression gate)
-├── docs-screenshots/       # Doc-framed composition screenshots (generate-only, not CI-gated)
-├── store-screenshots/      # Store-listing screenshots captured from the real apps (instrumented)
 ├── schema-strings/         # JVM generator for schema_strings.xml from the protobufs field metadata
-├── build-logic/            # Convention plugins and build helpers
-│   ├── convention/
-│   └── settings-plugin/    # meshtastic.develocity settings plugin
+├── plugins/                # Local Toolchain plugins (build config, locales, detekt, lint)
+├── project.yaml            # The module list and plugin list
+├── *.module-template.yaml  # Shared module settings (kmp-library, kmp-compose, kmp-feature, metro, room, ...)
+├── kotlin                  # The Kotlin Toolchain wrapper (./kotlin)
 ├── docs/                   # Documentation source (markdown)
 │   └── en/                 # English source; other locales live under docs/<locale>/user/
 │       ├── user/
 │       └── developer/
-├── gradle/                 # Gradle wrapper and version catalog
+├── gradle/                 # The version catalog only
 │   └── libs.versions.toml
 ├── specs/                  # Feature specifications
 └── .github/workflows/      # CI/CD workflows
@@ -94,66 +91,62 @@ Examples:
 
 ## Build System
 
-### Gradle Kotlin DSL
+### Kotlin Toolchain
 
-All build files use Kotlin DSL (`.gradle.kts`). Configuration:
+The build is the JetBrains Kotlin Toolchain, run through `./kotlin`; there are no Gradle build scripts. Configuration:
 
-- **Version catalog:** `gradle/libs.versions.toml`
-- **Convention plugins:** `build-logic/convention/`
-- **Settings:** `settings.gradle.kts`
+- **Modules:** `project.yaml` lists them; each has a `module.yaml`
+- **Shared settings:** the `*.module-template.yaml` files at the root, applied under `apply:` in a `module.yaml`
+- **Version catalog:** `gradle/libs.versions.toml`, read in a module file as `$libs.<alias>`
+- **Local plugins:** `plugins/`, listed under `plugins:` in `project.yaml`
+- **Source trees:** `src` and `test` are common; `src@<platform>` and `test@<platform>` hold one platform's code; aliases such as `src@nonWeb`, `src@jvmAndroid` and `src@nonAndroid` are declared under `aliases:` in a module's `module.yaml`
 
-### Convention Plugins
+### Module Templates
 
-Located in `build-logic/convention/src/main/kotlin/`. The full set is registered in
-`build-logic/convention/build.gradle.kts`; these are the ones a module build applies most often:
-
-| Plugin | Purpose |
+| Template | Purpose |
 |--------|---------|
-| `meshtastic.kmp.feature` | Feature module setup: applies `meshtastic.kmp.library`, `meshtastic.kmp.library.compose` and `meshtastic.metro`, and adds the Compose, Navigation 3, Lifecycle and `metrox-viewmodel-compose` dependencies every feature needs |
-| `meshtastic.kmp.library` | Shared KMP library module |
-| `meshtastic.kmp.library.compose` | KMP library that also ships Compose UI |
-| `meshtastic.kmp.jvm.android` | Adds the `jvmAndroidMain` source set shared by the Android and desktop JVM targets |
-| `meshtastic.kmp.web` | Adds the opt-in `wasmJs` target, registered only with `-Pmeshtastic.web=true`, and the `nonWebMain`/`nonWebTest` and `nonAndroidMain` source sets |
-| `meshtastic.metro` | Metro compiler plugin (`dev.zacsweers.metro`) |
-| `meshtastic.kotlinx.serialization` | Serialization plugin setup |
-| `meshtastic.android.room` | Room KMP setup and schema location |
-| `meshtastic.android.screenshot` | Compose Preview screenshot testing |
-
-The rest cover the application and library variants, lint, detekt, spotless, Dokka, Kover,
-AboutLibraries, analytics, secrets, the docs tasks and the root aggregate — read the `register(…)`
-block rather than assuming a plugin does or does not exist.
+| `kmp-feature.module-template.yaml` | Feature module setup: applies `kmp-library`, `kmp-compose` and `metro`, and adds the Compose, Navigation 3, Lifecycle and `metrox-viewmodel-compose` dependencies every feature needs |
+| `kmp-library.module-template.yaml` | Shared KMP library module (jvm, android, iosSimulatorArm64 and wasmJs) |
+| `kmp-compose.module-template.yaml` | KMP library that also ships Compose UI |
+| `metro.module-template.yaml` | Metro compiler plugin (`dev.zacsweers.metro.compiler`) |
+| `room.module-template.yaml` | Room KMP setup (KSP) |
+| `code-quality.module-template.yaml` | The detekt and lint plugins and their settings |
+| `android-app.module-template.yaml` | Settings and dependencies both Android apps share |
 
 ### Build Variants (Android)
 
-| Flavor | Description |
+| App | Description |
 |--------|-------------|
-| `google` | Google Play distribution; includes proprietary APIs |
-| `fdroid` | F-Droid distribution; FOSS-only dependencies |
+| `apps/android-google` | Google Play distribution; includes proprietary APIs |
+| `apps/android-foss` | F-Droid distribution; FOSS-only dependencies |
 
-### Key Gradle Tasks
+Each is an `android/app` module with its own flavor code, res and manifest overlay. The shared `androidApp/src/main` sources and `feature/widget` are linked into both by `scripts/spike-gen-android-apps.py`; run it with `--check` to see whether a generated file is stale.
+
+### Key Commands
 
 ```shell
-# Compile every KMP module's commonMain metadata, JVM main, and iosSimulatorArm64 main and test sources (excludes :desktopApp), and assemble the device-test APKs
-./gradlew kmpSmokeCompile
+# Compile every module for the JVM and Android, then for iOS
+./kotlin build -p jvm -p android
+./kotlin build -p iosSimulatorArm64
 
-# Run all tests: allTests covers KMP modules, test covers Android/JVM-only modules; run both
-./gradlew test allTests
+# Run tests (add -m <module> to pick one)
+./kotlin test -p jvm -p android
 
-# Code quality
-./gradlew spotlessCheck detekt detektTypeResolved
+# Code quality: format, then the detekt and lint gates
+./kotlin do lintFormat
+./kotlin check detekt lint
 
-# Android build
-./gradlew assembleGoogleDebug assembleFdroidDebug
+# Android apps
+./kotlin build -m android-google -m android-foss
 
 # Desktop run
-./gradlew :desktopApp:run
+./kotlin run -m desktopApp
 
-# Desktop native installers for the current OS (DMG / MSI+EXE / DEB+RPM+AppImage)
-./gradlew :desktopApp:packageReleaseDistributionForCurrentOS
-
-# API reference (Dokka HTML → build/dokka/html)
-./gradlew :dokkaGeneratePublicationHtml
+# Desktop executable jar
+./kotlin package -m desktopApp -f executable-jar
 ```
+
+Native installers (DMG, MSI, DEB, AppImage) and Dokka are not wired to the Toolchain yet.
 
 ## Version Catalog Highlights
 

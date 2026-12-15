@@ -1,0 +1,1 @@
+../../../../../../../docs/ko/user/settings-module-admin.md

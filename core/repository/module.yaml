@@ -1,0 +1,30 @@
+product:
+  type: kmp/lib
+  platforms: [jvm, android, iosSimulatorArm64, wasmJs]
+
+apply:
+  - //kmp-library.module-template.yaml
+  - //metro.module-template.yaml
+
+dependencies:
+  - //core/model: exported
+  - $libs.meshtastic.protobufs: exported
+  - $libs.meshtastic.sdk.core: exported
+  - //core/common
+  - //core/database
+  - $libs.kotlinx.coroutines.core
+  - $libs.kermit
+  - $libs.androidx.paging.common
+
+test-dependencies:
+  - //core/testing
+
+settings:
+  publishing:
+    artifactId: core-repository
+  android:
+    namespace: org.meshtastic.core.repository
+    minSdk: 26
+    compileSdk:
+      apiLevel: 37
+      minorApiLevel: 2

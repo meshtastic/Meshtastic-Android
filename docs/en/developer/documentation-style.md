@@ -39,8 +39,8 @@ Two rules changed when Section 11 landed. Neither is a sweep.
 - **IMG-1** — Reference screenshots by relative path from `docs/assets/screenshots/`: `../../assets/screenshots/<page>_<subject>.png`. Both the Docusaurus sync and the in-app renderer anchor on the `assets/` segment, so this one form works in all three consumers.
 - **LINK-2** — Sibling pages link by bare slug (`connections`), cross-section by relative path (`../developer/testing`). `scripts/validate-doc-links.js` enforces resolvability.
 - **LINK-3** — Node-side concepts (LoRa presets, firmware regions, MQTT topics) link out to the [meshtastic.org docs](https://meshtastic.org/docs/) rather than being re-explained here. One source drifts less than two.
-- **CODE-1** — Code font for module paths (`core:ble`), Gradle tasks, class and function names, and setting keys, alongside the cases 11.8 covers.
-- **DEV-1** — Developer pages assume Kotlin, Gradle, and Android fluency and skip the reassurance, but every rule on this page and in Section 11 still applies. Terse is good; cryptic is not.
+- **CODE-1** — Code font for module paths (`core:ble`), `./kotlin` commands, class and function names, and setting keys, alongside the cases 11.8 covers.
+- **DEV-1** — Developer pages assume Kotlin, Kotlin Toolchain, and Android fluency and skip the reassurance, but every rule on this page and in Section 11 still applies. Terse is good; cryptic is not.
 - **DEV-3** — Structural or procedural changes get a *What's New for Developers* entry in `developer.md`.
 
 ## Local forms
@@ -101,7 +101,7 @@ Terms this repository needs that the Section 11 tables don't cover. Section 11.4
 2. Register the page in `feature/docs/.../data/DocBundleLoader.kt` with keywords and aliases.
 3. Put screenshots in `docs/assets/screenshots/`, referenced per IMG-1.
 4. Add a *What's New* entry (STRUCT-6).
-5. Validate locally: `node scripts/validate-doc-links.js docs/en`, `node scripts/check-doc-coverage.js .`, `node scripts/check-doc-aliases.js .` (every alias in step 1's frontmatter must also be in step 2's loader entry — only the loader's list reaches in-app search), and the docs bundle Gradle checks in [Contributing](contributing).
+5. Validate locally: `node scripts/validate-doc-links.js docs/en`, `node scripts/check-doc-coverage.js .`, `node scripts/check-doc-aliases.js .` (every alias in step 1's frontmatter must also be in step 2's loader entry — only the loader's list reaches in-app search), and the docs bundle sync in [Contributing](contributing).
 6. Run the Section 11.16 quick checks over the page before you open the pull request.
 
 ## Related Topics

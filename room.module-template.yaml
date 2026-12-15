@@ -1,0 +1,13 @@
+# meshtastic.android.room: Room 3 runtime, its KSP compiler, Kotlin codegen, schemas in <module>/schemas.
+settings:
+  kotlin:
+    ksp:
+      version: 2.3.15
+      processors:
+        - $libs.androidx.room.compiler
+      processorOptions:
+        room.generateKotlin: "true"
+        room.schemaLocation: schemas
+
+dependencies:
+  - $libs.androidx.room.runtime: exported

@@ -1,0 +1,71 @@
+# The Play app (Gradle's googleDebug), with no Gradle build script; trees come from scripts/spike-gen-android-apps.py.
+product: android/app
+
+apply:
+  - //android-app.module-template.yaml
+
+dependencies:
+  - //core/barcode-mlkit
+  - //feature/xr
+  - //feature/map-terrain
+  - $libs.location.services
+  - $libs.play.services.maps
+  - $libs.arsceneview
+  - $libs.maps.compose
+  - $libs.maps.compose.utils
+  - $libs.maps.compose.widgets
+  - $libs.android.maps.utils
+  - $libs.pmtiles.reader
+  - $libs.kotlinx.serialization.protobuf
+  - $libs.androidx.compose.material
+  - $libs.androidx.compose.ui.text.google.fonts
+  # The dd-sdk-android bundle.
+  - $libs.dd.sdk.android.logs
+  - $libs.dd.sdk.android.okhttp
+  - $libs.dd.sdk.android.rum
+  - $libs.dd.sdk.android.session.replay
+  - $libs.dd.sdk.android.trace
+  - $libs.dd.sdk.android.trace.otel
+  - bom: $libs.firebase.bom
+  - $libs.firebase.analytics
+  - $libs.firebase.crashlytics
+  - $libs.firebase.ai
+  - $libs.firebase.ai.ondevice
+  - $libs.mlkit.translate
+  - $libs.mlkit.language.id
+  - $libs.mlkit.genai.prompt
+  - $libs.androidx.appfunctions
+
+settings:
+  android:
+    applicationId: com.geeksville.mesh.google.debug
+    versionName: 2.8.6 (29323487) google
+  kotlin:
+    ksp:
+      version: 2.3.15
+      processors:
+        - $libs.androidx.appfunctions.compiler
+        # Adds the -v1.xml asset: appfunctions:generateV1Xml=true cannot go through processorOptions (its key has a ':').
+        - //tools/appfunctions-v1-ksp
+
+test-settings:
+  jvm:
+    test:
+      systemProperties:
+        # sqliteJni for the host tests, extracted by the sqlite-host-test plugin.
+        java.library.path: ../../build/tasks/_android-google_extractSqliteNatives@sqlite-host-test
+        # AGP's debug merged manifest, written by `./kotlin build -m android-google`; the tests that read it fail until that has run.
+        meshtastic.mergedManifest: ../../build/tasks/_android-google_buildAndroidDebug/gradle-project/build/_apps_android-google/intermediates/merged_manifests/debug/processDebugManifest/AndroidManifest.xml
+
+plugins:
+  sqlite-host-test: enabled
+  detekt:
+    enabled: true
+    # Both flavors share androidApp's sources, so they share its baseline.
+    baselineFile: ../../androidApp/detekt-baseline.xml
+  android-build-config:
+    enabled: true
+    flavor: google
+    applicationId: com.geeksville.mesh.google.debug
+    versionCode: 29323487
+    versionName: 2.8.6 (29323487) google

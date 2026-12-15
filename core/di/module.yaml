@@ -1,0 +1,21 @@
+product:
+  type: kmp/lib
+  platforms: [jvm, android, iosSimulatorArm64, wasmJs]
+
+apply:
+  - //kmp-library.module-template.yaml
+  - //metro.module-template.yaml
+
+dependencies:
+  - //core/common
+  - $libs.kotlinx.coroutines.core
+
+settings:
+  publishing:
+    artifactId: core-di
+  android:
+    namespace: org.meshtastic.core.di
+    minSdk: 26
+    compileSdk:
+      apiLevel: 37
+      minorApiLevel: 2

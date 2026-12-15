@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Drive the running Meshtastic desktop app through the compose-hot-reload MCP server.
 
-Speaks MCP JSON-RPC over the stdio of `./gradlew :desktopApp:hotMcpServer` (the same
-server android/.mcp.json registers), so it works with no MCP client attached at all.
-The app itself must already be running — launch it with :desktopApp:hotRunAsync first
+Speaks MCP JSON-RPC over the stdio of `./kotlin compose-hot-reload-mcp-server` (the same
+server an MCP client would register), so it works with no MCP client attached at all.
+The app itself must already be running — launch it with `./kotlin run -m desktopApp --compose-hot-reload` first
 (see SKILL.md). Each invocation spawns the server, waits for it to attach to the app,
 executes the given commands in order, and exits.
 
@@ -46,35 +46,19 @@ import threading
 import time
 
 NIX_POISON = ["DEVELOPER_DIR", "SDKROOT", "CC", "CXX", "LD", "AR", "NM", "RANLIB", "STRIP", "NIX_CC"]
-GRADLE_HOME = os.environ.get("GRADLE_USER_HOME") or os.path.expanduser("~/.gradle")
-# Gradle unpacks a JBR as <dir>/<bundle>/Contents/Home on macOS and as <dir> itself on Linux.
-JDK_GLOBS = [
-    os.path.join(GRADLE_HOME, "jdks", "jetbrains_s_r_o_-25-*", "*", "Contents", "Home"),
-    os.path.join(GRADLE_HOME, "jdks", "jetbrains_s_r_o_-25-*"),
-]
 
 
 def clean_env():
     """The Nix dev shell's Darwin stdenv breaks the MapLibre FFI and Skiko; strip it."""
     env = {k: v for k, v in os.environ.items() if k not in NIX_POISON}
     env["PATH"] = "/usr/bin:/bin:/usr/sbin:/sbin"
-    import glob
-
-    jdks = sorted(
-        p
-        for g in JDK_GLOBS
-        for p in glob.glob(g)
-        if os.path.isfile(os.path.join(p, "bin", "java")) and os.access(os.path.join(p, "bin", "java"), os.X_OK)
-    )
-    if jdks:
-        env["JAVA_HOME"] = jdks[-1]
     return env
 
 
 class HotMcp:
     def __init__(self, repo):
         self.proc = subprocess.Popen(
-            ["./gradlew", "--no-daemon", "--quiet", "--console=plain", ":desktopApp:hotMcpServer"],
+            ["./kotlin", "compose-hot-reload-mcp-server"],
             cwd=repo,
             env=clean_env(),
             stdin=subprocess.PIPE,
@@ -125,10 +109,10 @@ class HotMcp:
             except queue.Empty:
                 break
             if line is None:
-                raise RuntimeError("hotMcpServer closed its stdout (is another instance running?)")
+                raise RuntimeError("compose-hot-reload-mcp-server closed its stdout (is another instance running?)")
             line = line.strip()
             if not line.startswith("{"):
-                continue  # gradle noise
+                continue  # build tool noise
             try:
                 msg = json.loads(line)
             except json.JSONDecodeError:
@@ -150,7 +134,7 @@ class HotMcp:
             if '"connected":true' in s.replace(" ", ""):
                 return s
             time.sleep(2)
-        raise TimeoutError(f"app not connected after {timeout}s — is :desktopApp:hotRunAsync running? status: {s[:300]}")
+        raise TimeoutError(f"app not connected after {timeout}s — is `./kotlin run -m desktopApp --compose-hot-reload` running? status: {s[:300]}")
 
     def close(self):
         try:

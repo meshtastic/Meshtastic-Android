@@ -19,6 +19,7 @@ package org.meshtastic.feature.widget
 import androidx.annotation.DrawableRes
 import androidx.compose.ui.graphics.Color
 import org.jetbrains.compose.resources.StringResource
+import org.meshtastic.app.R
 import org.meshtastic.core.common.util.MeasurementSystem
 import org.meshtastic.core.common.util.MetricFormatter
 import org.meshtastic.core.common.util.NumberFormatter

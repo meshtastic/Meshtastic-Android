@@ -1,0 +1,18 @@
+product: jvm/app
+
+# Writes the Acknowledgements screen's aboutlibraries.json from `./kotlin show dependencies` output and the POMs in the
+# Toolchain's Maven cache; scripts/aboutlibraries.sh drives it. It replaces AboutLibraries' Gradle plugin.
+apply:
+  - //code-quality.module-template.yaml
+
+dependencies:
+  - $libs.kotlinx.serialization.json
+
+settings:
+  kotlin:
+    version: 2.5.0
+  jvm:
+    jdk:
+      version: 25
+    release: 25
+    mainClass: org.meshtastic.aboutlibraries.MainKt

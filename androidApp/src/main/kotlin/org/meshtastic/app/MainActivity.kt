@@ -61,8 +61,10 @@ import org.meshtastic.app.node.deviceModelArViewer
 import org.meshtastic.app.node.metrics.getTracerouteMapOverlayInsets
 import org.meshtastic.app.ui.MainScreen
 import org.meshtastic.app.xr.AppSpatialShell
+import org.meshtastic.core.barcode.analyzer.createBarcodeAnalyzer
 import org.meshtastic.core.barcode.rememberBarcodeScanner
 import org.meshtastic.core.common.util.CommonUri
+import org.meshtastic.core.common.util.PendingIntents
 import org.meshtastic.core.model.DeviceAddress
 import org.meshtastic.core.model.util.toChannelSet
 import org.meshtastic.core.navigation.DEEP_LINK_BASE_URI
@@ -263,7 +265,10 @@ class MainActivity : AppCompatActivity() {
                 },
             LocalEventThemeToggle provides
                 EventThemeToggle(enabled = eventThemeEnabled, onChange = model::setEventThemeEnabled),
-            LocalBarcodeScannerProvider provides { onResult -> rememberBarcodeScanner(onResult) },
+            LocalBarcodeScannerProvider provides
+                { onResult ->
+                    rememberBarcodeScanner(::createBarcodeAnalyzer, onResult)
+                },
             LocalNfcScannerProvider provides { onResult, onDisabled -> NfcScannerEffect(onResult, onDisabled) },
             LocalNfcWriterProvider provides { url, onResult, onDisabled -> NfcWriterEffect(url, onResult, onDisabled) },
             LocalBarcodeScannerSupported provides hasCamera,
@@ -401,13 +406,10 @@ class MainActivity : AppCompatActivity() {
         val startActivityIntent =
             Intent(spec.action, spec.data.toUri(), this, MainActivity::class.java).apply { flags = spec.flags }
 
-        val resultPendingIntent: PendingIntent? =
-            TaskStackBuilder.create(this).run {
-                addNextIntentWithParentStack(startActivityIntent)
-                getPendingIntent(0, PendingIntent.FLAG_IMMUTABLE)
-            }
-        // Null only under FLAG_NO_CREATE, which is not passed.
-        return checkNotNull(resultPendingIntent) { "TaskStackBuilder returned no PendingIntent" }
+        return TaskStackBuilder.create(this).run {
+            addNextIntentWithParentStack(startActivityIntent)
+            PendingIntents.taskStack(this, 0)
+        }
     }
 
     private fun showConnectionsPageIfNoDeviceSelected() {

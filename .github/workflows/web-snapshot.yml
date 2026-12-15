@@ -14,6 +14,7 @@ on:
       # Hosts and test modules the web app does not build from. Listed as exclusions so a new
       # web module deploys without being added anywhere.
       - 'androidApp/**'
+      - 'apps/**'
       - 'desktopApp/**'
       - 'baselineprofile/**'
       - 'screenshot-tests/**'
@@ -43,42 +44,37 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0 # git rev-list --count needs full history for the versionCode
+          fetch-depth: 0 # the build code is the commit count
           persist-credentials: false
 
-      # The same name and code the snapshot APKs carry (reusable-check.yml, main-check.yml).
-      - name: Version the build as a snapshot
-        run: |
-          BASE=$(grep '^VERSION_NAME_BASE=' config.properties | cut -d'=' -f2)
-          OFFSET=$(grep '^VERSION_CODE_OFFSET=' config.properties | cut -d'=' -f2)
-          echo "VERSION_NAME=${BASE}-SNAPSHOT" >> "$GITHUB_ENV"
-          echo "VERSION_CODE=$(( $(git rev-list --count HEAD) + OFFSET ))" >> "$GITHUB_ENV"
-
-      - name: Gradle Setup
-        uses: ./.github/actions/gradle-setup
+      - name: Kotlin Toolchain setup
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-setup@e7f85268fe235f37e477adfbb89daf292af6b7ba # main
         with:
-          gradle_encryption_key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
-          develocity_access_key: ${{ secrets.DEVELOCITY_ACCESS_KEY }}
-          cache_read_only: 'false'
+          konan: false
 
-      # -Dorg.gradle.isolated-projects=false: KGP's wasm npm resolver configures the root project
-      # from each wasmJs project, which Isolated Projects rejects.
       - name: Build the web distribution
-        run: >
-          ./gradlew :webApp:wasmJsBrowserDistribution
-          -Pmeshtastic.web=true
-          -Dorg.gradle.isolated-projects=false
-          -Pkotlin.incremental.wasm=false
-          -Pandroid.injected.version.name="$VERSION_NAME"
-          -Pandroid.injected.version.code="$VERSION_CODE"
+        env:
+          MESHTASTIC_BUILD_CHANNEL: snapshot
+        run: |
+          name=$(grep '^VERSION_NAME_BASE=' config.properties | cut -d= -f2)
+          [ -n "$name" ] || { echo "::error::no VERSION_NAME_BASE in config.properties"; exit 1; }
+          offset=$(grep '^VERSION_CODE_OFFSET=' config.properties | cut -d= -f2)
+          export MESHTASTIC_BUILD_LABEL="$name-SNAPSHOT"
+          MESHTASTIC_BUILD_CODE=$(( $(git rev-list --count HEAD) + offset ))
+          export MESHTASTIC_BUILD_CODE
+          scripts/build-web.sh
+
+      # Loads the Binaryen-optimized site this job ships, which the pull request smoke test (a debug build) never sees.
+      - name: Web smoke test
+        run: scripts/web-smoke.sh build/tasks/_webApp_buildWasmJsAppWasmJsRelease
 
       - name: Deploy to app-snapshot.meshtastic.org
         uses: ./.github/actions/vercel-deploy
         with:
-          dist: webApp/build/dist/wasmJs/productionExecutable
+          dist: build/tasks/_webApp_buildWasmJsAppWasmJsRelease
           vercel_token: ${{ secrets.VERCEL_TOKEN }}
           vercel_org_id: ${{ vars.VERCEL_ORG_ID }}
           vercel_project_id: ${{ vars.VERCEL_PROJECT_ID }}
 
       - name: Summarize
-        run: echo "Deployed ${VERSION_NAME} (${VERSION_CODE}) at ${GITHUB_SHA} to https://app-snapshot.meshtastic.org" >> "$GITHUB_STEP_SUMMARY"
+        run: echo "Deployed ${GITHUB_SHA} to https://app-snapshot.meshtastic.org" >> "$GITHUB_STEP_SUMMARY"

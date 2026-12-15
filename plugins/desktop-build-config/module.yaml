@@ -1,0 +1,5 @@
+product: jvm/amper-plugin
+
+pluginInfo:
+  id: desktop-build-config
+  settingsClass: org.meshtastic.toolchain.desktop.Settings

@@ -1,0 +1,16 @@
+# The JNI library of androidx.sqlite's JVM artifact, for Android host tests: sqlite-bundled-android precedes it on their
+# classpath and loads sqliteJni through java.library.path. A module's test-settings point java.library.path at
+# build/tasks/_<module>_extractSqliteNatives@sqlite-host-test.
+tasks:
+  extractSqliteNatives:
+    action: !org.meshtastic.toolchain.sqlite.extractSqliteNatives
+      # Keep the version in step with androidx-sqlite-bundled in gradle/libs.versions.toml.
+      sqliteJvm:
+        - androidx.sqlite:sqlite-bundled-jvm:2.8.0-alpha04
+      outputDir: ${taskOutputDir}
+
+generated:
+  resources:
+    - directory: ${tasks.extractSqliteNatives.action.outputDir}
+      fragment:
+        isTest: true

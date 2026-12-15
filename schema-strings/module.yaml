@@ -1,0 +1,27 @@
+product: jvm/app
+
+# Regenerates core/resources' values/schema_strings.xml and core/model's SchemaEnumLabels.kt from the protobufs
+# field-metadata registry: `./kotlin run -m schema-strings -- .` from the repo root.
+layout: maven-like
+
+apply:
+  - //code-quality.module-template.yaml
+
+dependencies:
+  - $libs.meshtastic.protobufs
+
+settings:
+  kotlin:
+    version: 2.5.0
+  jvm:
+    jdk:
+      version: 25
+    release: 25
+    mainClass: org.meshtastic.schemastrings.MainKt
+
+test-settings:
+  jvm:
+    test:
+      systemProperties:
+        # Tests run from the module directory.
+        schemaStrings.rootDir: ".."

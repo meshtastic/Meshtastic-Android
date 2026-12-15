@@ -1,0 +1,6 @@
+# Adapted from JetBrains' detekt plugin (Apache-2.0, see LICENSE in this directory).
+product: jvm/amper-plugin
+
+pluginInfo:
+  id: detekt
+  settingsClass: org.meshtastic.toolchain.detekt.Settings

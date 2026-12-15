@@ -1,0 +1,1 @@
+../../../../../../../docs/uk/user/settings-module-admin.md

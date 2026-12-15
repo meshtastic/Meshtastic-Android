@@ -15,18 +15,17 @@ Thank you for your interest in contributing to Meshtastic-Android! We welcome co
 
 - Follow the [Kotlin Coding Conventions](https://kotlinlang.org/docs/coding-conventions.html) for Kotlin code.
 - Use Android Studio's default formatting settings.
-- We use [spotless](https://github.com/diffplug/spotless) for automated code formatting. You can run `./gradlew spotlessApply` to format your code automatically.
-  - You can also run `./gradlew spotlessInstallGitPrePushHook -Dorg.gradle.isolated-projects=false --no-configuration-cache` to install a pre-push Git hook that will run a `spotlessCheck`.
+- Formatting is automated by the `lint` plugin (ktfmt, then ktlint, and the license header). Run `./kotlin do lintFormat` to format your code, and `./kotlin check lint` to check it.
 - Write clear, descriptive variable and function names.
 - Add comments where necessary, especially for complex logic.
 - Keep methods and classes focused and concise.
 - **Strings:** Use localized strings via the **Compose Multiplatform Resource** library in `:core:resources`.
   - Do **not** use the legacy `androidApp/src/main/res/values/strings.xml`.
-  - **Definition:** Add strings to `core/resources/src/commonMain/composeResources/values/strings.xml`.
+  - **Definition:** Add strings to `core/resources/composeResources/values/strings.xml`.
   - **Schema strings:** every label and description in the protobufs field metadata is generated into
     `values/schema_strings.xml`, keyed by schema path (`Res.string.schema_lora_hop_limit`). A settings control
     that edits one protobuf field uses that key. Do not edit the file or write a `schema_` key by hand
-    (`./gradlew :schema-strings:sync` regenerates it); wrong wording is a change to `meshtastic/protobufs`.
+    (`./kotlin run -m schema-strings -- .` regenerates it); wrong wording is a change to `meshtastic/protobufs`.
   - **Usage:**
     ```kotlin
     import org.jetbrains.compose.resources.stringResource
@@ -40,27 +39,26 @@ Thank you for your interest in contributing to Meshtastic-Android! We welcome co
 
 Meshtastic-Android uses [Detekt](https://detekt.dev/) for static code analysis and linting of Kotlin code.
 
-- Run `./gradlew detekt detektTypeResolved` before submitting your pull request to ensure your code passes all lint checks. `detektTypeResolved` runs the rules that need the compile classpath, which plain `detekt` skips.
+- Run `./kotlin check detekt lint` before submitting your pull request to ensure your code passes all lint checks. The detekt plugin has no type resolution, so rules that need the compile classpath are not run; review for them by hand.
 - Fix any Detekt warnings or errors reported in your code.
 - Suppress individual warnings only as a last resort.
 - You can find Detekt configuration in the `config/detekt` directory. If you believe a rule should be changed or suppressed, discuss it in your PR.
 
 ### Testing
 
-Meshtastic-Android uses JVM unit tests, and Android host tests to ensure code quality and reliability.
+Meshtastic-Android uses unit tests and Android host tests to ensure code quality and reliability.
 
-- **KMP module tests** live in `src/commonTest/`, with platform-specific ones in `src/jvmTest/` and `src/androidHostTest/`. `commonTest` runs on the JVM and, in modules that declare `withHostTest`, as Android host tests.
-- **Pure Android/JVM module tests** (`androidApp`, `desktopApp`, `core:barcode`, `feature:widget`, `feature:xr`, `schema-strings`) live in `src/test/` and run against the plain `android.jar` stubs, which throw for any framework method; code reaches the framework through an interface the test fakes. There is no Robolectric.
-- **Compose UI tests** use the Compose Multiplatform `runComposeUiTest` API in `commonTest` or `jvmTest`, and are the way to test components; no emulator or device tests run in CI.
+- **KMP module tests** live in `test/`, with platform-specific ones in `test@jvm/` and `test@android/`, beside the module's `module.yaml`. `./kotlin test -p jvm` runs them on the JVM and `./kotlin test -p android` as Android host tests.
+- **Android app tests** live in `apps/android-foss/test` and `apps/android-google/test` (Android-only modules keep theirs in `test/`) and run against the plain `android.jar` stubs, which throw for any framework method; code reaches the framework through an interface the test fakes. There is no Robolectric.
+- **Compose UI tests** use the Compose Multiplatform `runComposeUiTest` API in `test` or `test@jvm`, and are the way to test components; no emulator or device tests run in CI.
 
 #### Guidelines for Testing
 
 - Add or update tests for any new features or bug fixes.
 - Ensure all tests pass by running:
-  - `./gradlew test` for pure-Android and JVM module tests
-  - `./gradlew allTests` for KMP module tests (`core:*`, `feature:*`) — neither `test` nor `allTests` alone is sufficient; both must pass.
-  - `./gradlew kmpSmokeCompile` when touching any KMP module, to compile the non-Android targets the unit tests don't cover and assemble the device-test APKs
-  - `./gradlew wasmJsBrowserTest :webApp:compileProductionExecutableKotlinWasmJs -Pmeshtastic.web=true -Dorg.gradle.isolated-projects=false` when touching `webApp` or a module that applies `meshtastic.kmp.web`; the web target exists only under these flags (`webApp/README.md`)
+  - `./kotlin test -p jvm -p android` for unit and Android host tests
+  - `./kotlin build -p iosSimulatorArm64` when touching any KMP module, to compile the iOS target the unit tests don't cover
+  - `./kotlin test -p wasmJs` and `./kotlin build -m webApp` when touching `webApp` or a module that targets `wasmJs` (`webApp/README.md`)
 - For UI components, write JVM Compose tests where possible for faster execution.
 - If your change is difficult to test, explain why in your pull request.
 
@@ -95,7 +93,7 @@ Delete the tips block from the template first, then:
 - **Group what changed** under whichever of these apply, and omit the rest:
   🌟 New Features · 🛠️ Refactoring & Architecture · 🐛 Bug Fixes ·
   🧹 Chores (dependencies, formatting, docs).
-- **Call out architecture moves.** Files moving `androidMain` → `commonMain`,
+- **Call out architecture moves.** Files moving `src@android` → `src`,
   or Views → Compose, are a KMP migration milestone — say so explicitly rather
   than leaving it to the diff.
 - **Add a "Testing Performed" section** whenever tests were added or changed,

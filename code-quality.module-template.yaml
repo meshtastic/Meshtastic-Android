@@ -1,0 +1,15 @@
+# meshtastic.detekt and meshtastic.spotless: the plugins come from meshtastic/kmp-toolchain (plugins/detekt, plugins/lint).
+# Paths here resolve against this file; baselineFile is module-relative.
+plugins:
+  detekt:
+    enabled: true
+    configFile: config/detekt/detekt.yml
+    buildUponDefaultConfig: true
+    baselineFile: detekt-baseline.xml
+    includeTests: false
+    formatting: true
+    composeRules: true
+  lint:
+    enabled: true
+    ktfmt: kotlinlang
+    licenseHeader: config/spotless/copyright.kt

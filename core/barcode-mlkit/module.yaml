@@ -1,0 +1,20 @@
+# The google app's QR decoder for core/barcode's scanner.
+product:
+  type: kmp/lib
+  platforms: [android]
+
+apply:
+  - //kmp-library.module-template.yaml
+
+dependencies:
+  - $libs.androidx.camera.core
+  - $libs.mlkit.barcode.scanning
+  - $libs.kermit
+
+settings:
+  android:
+    namespace: org.meshtastic.core.barcode.mlkit
+    minSdk: 26
+    compileSdk:
+      apiLevel: 37
+      minorApiLevel: 2

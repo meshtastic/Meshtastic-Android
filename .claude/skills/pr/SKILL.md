@@ -11,7 +11,7 @@ Opens a PR the way this repo expects. The SOP lives in `CONTRIBUTING.md` → **P
 ## 1. Pre-flight
 - Target branch is `main` unless told otherwise.
 - On the default branch? Create a feature branch first.
-- Baseline must be green **this session** (`spotlessApply spotlessCheck detekt detektTypeResolved assembleDebug test allTests`). If it hasn't run since the last code change, run `/baseline` first. The push hook in `.claude/hooks/pre-bash-guard.sh` runs only `detekt`.
+- Baseline must be green **this session** (`./kotlin do lintFormat`, `./kotlin check detekt lint`, `./kotlin build -p jvm -p android`, `./kotlin test -p jvm -p android`). If it hasn't run since the last code change, run `/baseline` first. The push hook in `.claude/hooks/pre-bash-guard.sh` runs only `./kotlin check detekt lint`.
 - `git status`: nothing unintended staged. Never commit `.agent_memory/`. `bash scripts/check-docs-screenshots.sh` must pass. If `docs/assets/screenshots/*.png` are dirty, restore them (`git restore --source=HEAD --staged --worktree -- docs/assets/screenshots`) and run it: a failure means a reference or an alias changed, so run `copyDocsScreenshots` and commit the copies.
 
 ## 2. Body

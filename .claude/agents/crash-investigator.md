@@ -20,7 +20,7 @@ A Crashlytics issue id or console URL, a crash signature / exception class, an a
    - Determine the Play track (internal / closed / open / production) from the tag channel suffix (`-internal.N`, `-closed.N`, `-open.N`; a bare `vX.Y.Z` is production).
    - Establish whether the **latest shipped production build** is affected, vs. only older un-updated installs — this is the single most important question for prioritization. "N events but 0 on the current prod build" usually means it's already fixed and the residual is stale installs.
 
-3. **Locate the suspect code.** From the top app frames in the stack (ignore framework/SDK frames), use `Grep`/`Glob`/`Read` to find the file:line. Note the KMP source set (commonMain vs androidMain) and the owning module. If frames point into a library (ktor, maps, kable, MQTT client), say so — the fix may live in a sibling repo (e.g. MQTTastic-Client-KMP) rather than this one.
+3. **Locate the suspect code.** From the top app frames in the stack (ignore framework/SDK frames), use `Grep`/`Glob`/`Read` to find the file:line. Note the KMP source tree (`src` vs `src@android`) and the owning module. If frames point into a library (ktor, maps, kable, MQTT client), say so — the fix may live in a sibling repo (e.g. MQTTastic-Client-KMP) rather than this one.
 
 4. **Form a root-cause hypothesis.** Tie the exception + frames + device/OS/state breakdown together. Note correlations the breakdown reveals (specific OEM, Android version, foreground/background, reconnect storm, etc.).
 
@@ -35,7 +35,7 @@ STATUS: <NEW / REGRESSION / KNOWN / LIKELY-ALREADY-FIXED> + one-line why
 AFFECTED BUILDS: <versionCode(s)> -> <tag(s)> / <commit short shas> / <Play track>
   LATEST PROD AFFECTED? <yes/no — build NNNN; this drives priority>
 VOLUME: <events / users over the window; trend up/flat/down>
-SUSPECT: <module>/<path:line>  (<commonMain|androidMain>)  [or: library frame -> <which repo>]
+SUSPECT: <module>/<path:line>  (<src|src@android>)  [or: library frame -> <which repo>]
 ROOT CAUSE (hypothesis): <2-4 lines tying exception + frames + device/state breakdown together>
 CORRELATIONS: <only if the breakdown shows one — OEM / OS / state>
 REPRO: <mechanism, or "not obviously reproducible">

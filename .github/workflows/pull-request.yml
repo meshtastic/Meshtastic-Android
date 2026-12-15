@@ -12,10 +12,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # 1. CHANGE DETECTION: Prevents unnecessary builds. Also verifies the path
-  # filter below stays aligned with the module roots in settings.gradle.kts
-  # (folded into this job rather than run standalone: runner-pool slots, not
-  # compute, are the scarce resource during queue bursts).
+  # 1. CHANGE DETECTION: Prevents unnecessary builds.
   check-changes:
     # scheduled-baseline changes only the googleRelease baseline profile and READMEs, which
     # no PR job builds; the merge queue still runs everything.
@@ -24,7 +21,6 @@ jobs:
     timeout-minutes: 10
     outputs:
       android: ${{ steps.filter.outputs.android }}
-      screenshots: ${{ steps.filter.outputs.screenshots }}
       desktop: ${{ steps.filter.outputs.desktop }}
       web: ${{ steps.filter.outputs.web }}
     steps:
@@ -34,124 +30,70 @@ jobs:
         with:
           token: ''
           filters: |
-            # Anything in screenshot-tests' dependency closure (feature/* and
-            # core/* transitively) or the build machinery that shapes rendering.
-            # androidApp-, desktopApp- and docs-only changes skip screenshots on
-            # PRs; the merge queue always runs them as the final gate.
-            screenshots:
-              - 'screenshot-tests/**'
-              - 'core/**'
-              - 'feature/**'
-              - 'build-logic/**'
-              - 'config/**'
-              - 'gradle/**'
-              - 'build.gradle.kts'
-              - 'settings.gradle.kts'
-              - 'gradle.properties'
-              - 'config.properties'
-              - 'compose_compiler_config.conf'
+            # Build inputs: module.yaml and the templates replace the Gradle build files, so any of them,
+            # project.yaml, the kotlin wrappers, the catalog or a vendored plugin is a build change.
+            # Docs-, fastlane- and obtainium-only changes match nothing.
+            android:
               - '.github/workflows/**'
               - '.github/actions/**'
-            # Desktop packaging only runs post-merge on main, so windows-latest never saw a
-            # PR — that is how #6777's Gradle 9.7.1 bump went green here and reddened main
-            # (CMP's MSI/WiX path reads Project.layout on the root project from ':desktopApp',
-            # and only Windows trips it). Narrow gate rather than always-on: the 4-OS matrix is
-            # ~40 runner-minutes, and macOS bills at 10x.
-            # libs.versions.toml is in deliberately, whole-file: #6904 was a one-line CMP bump
-            # in the catalog, and CMP's packaging is exactly what breaks. Same over-run trade
-            # verify-flatpak already accepts (#6911) — a filter naming today's keys goes stale
-            # silently the moment the build reads another one.
+              - 'apps/**'
+              - 'appShell/**'
+              - 'desktopApp/**'
+              - 'webApp/**'
+              - 'core/**'
+              - 'feature/**'
+              - 'schema-strings/**'
+              - 'plugins/**'
+              - 'config/**'
+              - '**/module.yaml'
+              - '*.module-template.yaml'
+              - 'project.yaml'
+              - 'kotlin'
+              - 'kotlin.bat'
+              - 'gradle/libs.versions.toml'
+              - 'config.properties'
+              - 'secrets.defaults.properties'
+              - 'google.properties'
+              - 'compose_compiler_config.conf'
+              - 'scripts/spike-gen-android-apps.py'
+            # Desktop packaging runs on macOS and Windows runners (macOS bills at 10x), so only the inputs
+            # that shape the packaged jar wake them; reusable-check's desktop-scope job narrows it further.
             desktop:
               - 'desktopApp/**'
               - 'scripts/build-appimage.sh'
-              # Shared build machinery that shapes the packaged output. config/ holds the
-              # ProGuard rules desktopApp's release jars read and the license texts it bundles.
-              - 'build-logic/**'
+              - 'plugins/**'
               - 'config/**'
-              - 'gradle/wrapper/**'
+              - '*.module-template.yaml'
+              - 'project.yaml'
+              - 'kotlin'
+              - 'kotlin.bat'
               - 'gradle/libs.versions.toml'
-              # Root inputs the packaging tasks actually read: config.properties supplies the
-              # version metadata baked into the installers (ProjectExtensions.kt, VersionInfo.kt),
-              # and the rest change plugin resolution, configuration, or how gradlew is invoked.
-              - 'build.gradle.kts'
-              - 'settings.gradle.kts'
-              - 'gradle.properties'
               - 'config.properties'
-              - 'gradlew'
-              - 'gradlew.bat'
               - '.github/workflows/reusable-check.yml'
-              - '.github/actions/gradle-setup/**'
-            # The modules with a wasmJs target (meshtastic.kmp.web) and what shapes their web build. Only a PR
-            # checks the web target; the merge queue never builds it, and main builds it only to deploy
-            # the snapshot site (web-snapshot.yml). check-changes-filter.py fails the PR
-            # when a module applying meshtastic.kmp.web is missing here.
+              - '.github/actions/**'
+            # The modules with a wasmJs platform and what shapes their web build.
             web:
               - 'webApp/**'
               - 'appShell/**'
               - 'core/**'
-              - 'feature/connections/**'
-              - 'feature/discovery/**'
-              - 'feature/docs/**'
-              - 'feature/firmware/**'
-              - 'feature/intro/**'
-              - 'feature/map/**'
-              - 'feature/map-maplibre/**'
-              - 'feature/map-terrain/**'
-              - 'feature/messaging/**'
-              - 'feature/node/**'
-              - 'feature/settings/**'
-              - 'feature/wifi-provision/**'
-              - 'kotlin-js-store/**'
-              - 'config/karma/**'
-              - 'build-logic/**'
-              - 'gradle/wrapper/**'
-              - 'gradle/libs.versions.toml'
-              - 'build.gradle.kts'
-              - 'settings.gradle.kts'
-              - 'gradle.properties'
-              - '.github/workflows/pull-request.yml'
-              - '.github/actions/gradle-setup/**'
-            android:
-              # CI/workflow implementation
-              - '.github/workflows/**'
-              - '.github/actions/**'
-              # Product modules validated by reusable-check
-              - 'androidApp/**'
-              - 'appShell/**'
-              - 'baselineprofile/**'
-              - 'desktopApp/**'
-              - 'webApp/**'
-              - 'core/**'
               - 'feature/**'
-              - 'screenshot-tests/**'
-              - 'docs-screenshots/**'
-              - 'store-screenshots/**'
-              - 'schema-strings/**'
-              # Shared build infrastructure
-              - 'build-logic/**'
-              - 'config/**'
-              - 'gradle/**'
-              # Root build entrypoints/config that can alter task graph or outputs
-              - 'build.gradle.kts'
-              - 'config.properties'
-              - 'compose_compiler_config.conf'
-              - 'gradle.properties'
-              - 'gradlew'
-              - 'gradlew.bat'
-              - 'settings.gradle.kts'
-              - 'test.gradle.kts'
-      - name: Verify module roots are represented in check-changes filter
-        run: python3 scripts/check-changes-filter.py
-      - name: Verify the root module list matches settings.gradle.kts
-        run: python3 scripts/check-module-list.py
-      - name: Verify every module with tests is wired into a CI test shard
-        run: python3 scripts/check-test-shards.py
+              - 'kotlin-js-store/**'
+              - 'plugins/**'
+              - '**/module.yaml'
+              - '*.module-template.yaml'
+              - 'project.yaml'
+              - 'kotlin'
+              - 'kotlin.bat'
+              - 'gradle/libs.versions.toml'
+              - '.github/workflows/pull-request.yml'
+              - '.github/workflows/reusable-check.yml'
+              - '.github/actions/**'
 
   # 1c. REPO CHECKS: actionlint, shellcheck, the script self-tests, and the store-listing,
   # AppStream and generated-file checks. Store listings are mirrored from Crowdin, so
   # this job intentionally runs on the translation-sync PRs too (no
   # scheduled-updates skip) -- that is where overlength translations
-  # land. It is a standalone lightweight job, decoupled from the Gradle build so
+  # land. It is a standalone lightweight job, decoupled from the build so
   # a one-line translation fix never triggers a full assemble/test cycle.
   check-metadata:
     name: Check Workflows, Scripts & Metadata
@@ -173,15 +115,6 @@ jobs:
         # find rather than a glob: scripts/*.sh missed scripts/lib/, scripts/docs/ and
         # scripts/verify-flatpak/ entirely.
         run: find scripts -name '*.sh' -print0 | xargs -0 shellcheck -x
-      # rb-check runs only in the merge queue and needs two release builds, so Step 6's
-      # classification would otherwise ship unexercised. It lives here rather than in
-      # lint-check because it needs no toolchain, and because lint-check sits behind the
-      # `android` path filter — which does not list scripts/, so a PR touching only the
-      # scanner would have skipped its own test.
-      - name: Self-test verify-rb Step 6
-        run: ./scripts/verify-rb-selftest.sh
-      - name: Self-test verify-abi-parity
-        run: ./scripts/verify-abi-parity-selftest.sh
       - name: Self-test the Discord release post
         run: python3 scripts/test_discord_release_post.py
       # Locale codes, lengths and HTML for all three stores that read the tree. supply
@@ -208,16 +141,6 @@ jobs:
       # release assets?) is the --refresh probe in scheduled-updates.yml.
       - name: Check Obtainium generated links are current
         run: python3 obtainium/generate-links.py --check
-      # The flatpak offline manifest is generated on x86_64 but consumed by an arm64 builder, so the
-      # root build.gradle.kts has to force-resolve every artifact the two arches resolve differently.
-      # Since flatpak-sources 0.2.0 those resolve transitively, so the natives look after themselves —
-      # but a *root* does not: a per-architecture runtime desktopApp resolves that nothing declares has
-      # nothing to expand from, and the miss surfaces as `Could not find <jar>` eleven minutes into the
-      # arm64 build (#6901). Offline, so it costs seconds. It lives here rather than in
-      # verify-flatpak.yml because that workflow's path filter excludes gradle/libs.versions.toml — a
-      # dependency bump, the very thing that causes this drift, would never have run it.
-      - name: Check flatpak platform dependencies cover every per-arch runtime
-        run: python3 scripts/verify-flatpak/check-platform-deps.py
       # Flathub/AppStream needs a <release> entry for the version being shipped; a stale
       # <releases> block degrades (or fails) the Flathub listing. Fails the PR that bumps
       # VERSION_NAME_BASE until the matching entry is added.
@@ -249,7 +172,7 @@ jobs:
             desktopApp/packaging/linux/org.meshtastic.MeshtasticDesktop.metainfo.xml
 
   # 2. VALIDATION & BUILD: Delegate to reusable-check.yml
-  # Coverage stays off for PRs to keep feedback fast (< 10 mins); mainline coverage comes
+  # Lint and tests run on every PR; no coverage is collected (Kover is not vendored yet).
   # from main-check. Desktop *compilation* is covered on every PR by :desktopApp:test in the
   # shard-app shard, so the desktop matrix here is about packaging — the jpackage/WiX path
   # that compilation never reaches — and only runs when the desktop filter matches.
@@ -262,52 +185,56 @@ jobs:
     uses: ./.github/workflows/reusable-check.yml
     permissions:
       contents: read
-      pull-requests: write # Gradle job summary as a PR comment on failure
     with:
       run_lint: true
-      run_screenshot_tests: ${{ needs.check-changes.outputs.screenshots == 'true' }}
       run_unit_tests: true
-      run_coverage: false
-      # Installers (dmg/msi+exe/deb+rpm+AppImage) upload on every run that builds them —
-      # upload_artifacts is already true here — so reviewers can install a PR's desktop build
-      # instead of waiting for the post-merge snapshot.
+      # The desktop executable jar uploads on every run that builds it, so reviewers can run a PR's desktop build.
       run_desktop_builds: ${{ needs.check-changes.outputs.desktop == 'true' }}
+      # The only iOS compile any job gets; ci-scope skips it for a PR whose changes the iOS build never reads.
+      run_ios_compile: true
       upload_artifacts: true
     secrets: inherit
 
-  # 2b. WEB: the wasmJs target is opt-in (-Pmeshtastic.web=true), so no other job compiles it. One job: the
-  # production executable link, where Kotlin/Wasm IR failures surface, and the wasmJs tests in Playwright's headless
-  # Chromium, which the Kotlin plugin installs on first run.
-  # It never runs wasm-opt (wasmJsBrowserDistribution), which alone takes several minutes.
+  # 2b. WEB: the wasmJs platform. Only a PR checks the web target; the merge queue never builds it, and main builds it
+  # only to deploy the snapshot site (web-snapshot.yml). The production executable link is where Kotlin/Wasm IR
+  # failures surface; the wasmJs tests run in the runner's Chrome.
   web-check:
     name: Web Check
     needs: check-changes
     if: needs.check-changes.outputs.web == 'true'
     runs-on: ubuntu-26.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     permissions:
       contents: read
-      pull-requests: write # Gradle job summary as a PR comment on failure
-    env:
-      VERSION_CODE: 30000000 # pinned for cache stability, as in reusable-check.yml
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 1
-          submodules: true
 
-      - name: Gradle Setup
-        uses: ./.github/actions/gradle-setup
+      - name: Kotlin Toolchain setup
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-setup@e7f85268fe235f37e477adfbb89daf292af6b7ba # main
         with:
-          gradle_encryption_key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
-          develocity_access_key: ${{ secrets.DEVELOCITY_ACCESS_KEY }}
-          job_summary_pr_comment: on-failure
-          cache_read_only: 'true'
+          konan: false
 
-      - name: Web compile and wasmJs tests
-        # -Dorg.gradle.isolated-projects=false: KGP's wasm npm resolver configures the root project from each
-        # wasmJs project, which Isolated Projects rejects.
-        run: ./gradlew wasmJsBrowserTest :webApp:compileProductionExecutableKotlinWasmJs -Pmeshtastic.web=true -Dorg.gradle.isolated-projects=false -Pkotlin.incremental.wasm=false -Pci=true -Pkotlin.daemon.useFallbackStrategy=false --continue
+      - name: Build the web app
+        run: scripts/build-web.sh --debug
+
+      # The web app's scripts that no klib brings (sqlite worker, jsQR, maplibre-gl) are vendored under
+      # webApp/resources/lib: load the built site in the runner's Chrome and fail on a missing or unresolvable one.
+      - name: Vendored web assets are current
+        run: scripts/vendor-web-assets.sh --check
+
+      - name: Web smoke test
+        run: scripts/web-smoke.sh
+
+      # The browser runner stops a run at 30 s and reports it as an ERROR line, so fail on any ERROR line as well as
+      # on a failed test.
+      - name: Web tests (wasmJs)
+        run: |
+          set -o pipefail
+          scripts/kotlin-wasm.sh test -p wasmJs 2>&1 | tee wasm-test.log
+          if grep -E '(^|[^A-Za-z])ERROR([^A-Za-z]|$)' wasm-test.log; then
+            echo "::error::The wasmJs run printed ERROR lines (see above), which a passing exit status hides"
+            exit 1
+          fi
 
   # 3. WORKFLOW STATUS: Ensures required checks are satisfied
   # Pure gate job: no checkout, no toolchain, just reads `needs` results. It is the required
@@ -323,9 +250,9 @@ jobs:
     steps:
       - name: Check Workflow Status
         run: |
-          # skipped is fine (bot branches); failure also covers the filter-drift step
+          # skipped is fine (bot branches)
           if [[ "${{ needs.check-changes.result }}" == "failure" || "${{ needs.check-changes.result }}" == "cancelled" ]]; then
-            echo "::error::Change detection or filter drift check failed"
+            echo "::error::Change detection failed"
             exit 1
           fi
 
