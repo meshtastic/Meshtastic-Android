@@ -1,5 +1,6 @@
 ---
 title: Home Screen Widget
+parent: Guide de l'utilisateur
 nav_order: 20
 last_updated: 2026-11-20
 description: Add Meshtastic home screen widgets to glance at your connected node's local stats, keep an eye on one node you pick, or read one node's sensors, without opening the app.
@@ -9,7 +10,6 @@ aliases:
   - local-stats-widget
   - node-tracker-widget
   - telemetry-widget
-search_exclude: true
 ---
 
 # Home Screen Widget

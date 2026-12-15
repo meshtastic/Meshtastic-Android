@@ -1,5 +1,6 @@
 ---
 title: ホーム画面ウィジェット
+parent: User Guide
 nav_order: 20
 last_updated: 2026-11-20
 description: Meshtastic のホーム画面ウィジェットを追加すると、アプリを開かずに、接続中のノードのローカル統計を確認したり、選んだ 1 つのノードを見守ったり、1 つのノードのセンサーの値を読んだりできます。

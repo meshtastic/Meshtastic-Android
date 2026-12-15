@@ -1,5 +1,6 @@
 ---
 title: Уведомления
+parent: Инструкция пользователя
 nav_order: 18
 last_updated: 2026-11-04
 description: Для чего предназначено каждое уведомление Meshtastic, как отключить одно из них не затрагивая других и что ты можешь сделать с помощью уведомления о сообщении или часов.
@@ -8,7 +9,6 @@ aliases:
   - notification-channels
   - wear-os
   - smartwatch
-search_exclude: true
 ---
 
 # Уведомления

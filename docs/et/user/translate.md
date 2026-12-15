@@ -1,5 +1,6 @@
 ---
 title: Tõlgi rakendus
+parent: Kasutusjuhend
 nav_order: 17
 last_updated: 2026-10-21
 description: Kuidas rakendust ja selle dokumentatsiooni Crowdini kaudu tõlgitakse ja tõlgete panustamise juhised.
@@ -7,7 +8,6 @@ aliases:
   - tõlgi
   - crowdin
   - localization
-search_exclude: true
 ---
 
 # Tõlgi rakendus

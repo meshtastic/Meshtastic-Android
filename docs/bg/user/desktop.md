@@ -1,5 +1,6 @@
 ---
 title: Настолно приложение
+parent: Ръководство за потребители
 nav_order: 14
 last_updated: 2026-11-15
 description: Install and use the Meshtastic Desktop app on Linux, macOS, and Windows — connections, feature parity, and keyboard shortcuts.
@@ -9,7 +10,6 @@ aliases:
   - macos
   - windows
   - jvm
-search_exclude: true
 ---
 
 # Настолно приложение

@@ -1,5 +1,6 @@
 ---
 title: Help & In-App Docs
+parent: Ръководство за потребители
 nav_order: 21
 last_updated: 2026-10-21
 description: Browse this documentation inside the app, search it, and ask Chirpy — the on-device AI assistant — questions about Meshtastic.
@@ -8,7 +9,6 @@ aliases:
   - docs-browser
   - chirpy
   - assistant
-search_exclude: true
 ---
 
 # Help & In-App Docs

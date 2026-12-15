@@ -1,5 +1,6 @@
 ---
 title: How the Meshtastic Signal Meter Works
+parent: Ръководство за потребители
 nav_order: 15
 last_updated: 2026-12-02
 description: How the signal meter rates quality from SNR relative to the LoRa modem preset — spread spectrum, presets, and what the bars really mean.
@@ -8,7 +9,6 @@ aliases:
   - signal-meter
   - snr
   - rssi
-search_exclude: true
 ---
 
 # How the Meshtastic Signal Meter Works

@@ -1,5 +1,6 @@
 ---
 title: Телеметрия & Сензори
+parent: Ръководство за потребителя
 nav_order: 9
 last_updated: 2026-11-15
 description: Sensor data on the mesh — supported environment, air quality, and power sensors, plus configuration and viewing guides.
@@ -8,7 +9,6 @@ aliases:
   - environment
   - weather
   - power-metrics
-search_exclude: true
 ---
 
 # Телеметрия & Сензори

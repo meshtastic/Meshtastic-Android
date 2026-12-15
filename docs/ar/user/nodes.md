@@ -1,5 +1,6 @@
 ---
 title: Nodes
+parent: User Guide
 nav_order: 4
 last_updated: 2026-12-14
 description: Browse, filter, and sort mesh nodes — view details, signal quality, roles, and quick actions.
@@ -10,7 +11,6 @@ aliases:
   - hop-histogram
   - remote-shell
   - terminal
-search_exclude: true
 ---
 
 # Nodes

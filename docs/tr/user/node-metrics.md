@@ -1,5 +1,6 @@
 ---
 title: Node Metrics
+parent: User Guide
 nav_order: 5
 last_updated: 2026-12-03
 description: Telemetry dashboards for each mesh node — device health, environment sensors, air quality, signal quality, power, traceroute, and position history.
@@ -8,7 +9,6 @@ aliases:
   - telemetry
   - device-metrics
   - signal
-search_exclude: true
 ---
 
 # Node Metrics

@@ -1,5 +1,6 @@
 ---
 title: アプリを翻訳する
+parent: User Guide
 nav_order: 17
 last_updated: 2026-10-21
 description: アプリとそのドキュメントが Crowdin を通じてどう翻訳されるか、および翻訳に貢献するためのガイドラインを説明します。

@@ -1,5 +1,6 @@
 ---
 title: はじめに
+parent: User Guide
 nav_order: 1
 last_updated: 2026-11-15
 description: 初回起動時のセットアップ：権限、オンボーディングの流れ、ノードを接続した後の次のステップ。

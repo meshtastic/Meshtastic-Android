@@ -1,5 +1,6 @@
 ---
 title: Desktop App
+parent: Kasutusjuhend
 nav_order: 14
 last_updated: 2026-11-15
 description: Meshtastic arvuti rakendus pakub samu võrgusuhtluse funktsioone Linuxis, macOS-is ja Windowsis.
@@ -9,7 +10,6 @@ aliases:
   - macos
   - windows
   - jvm
-search_exclude: true
 ---
 
 # Desktop App

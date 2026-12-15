@@ -1,5 +1,6 @@
 ---
 title: Обновления прошивки
+parent: Руководство пользователя
 nav_order: 13
 last_updated: 2026-12-07
 description: Обновление встроенного ПО вашей ноды через Bluetooth, Wi-Fi или USB — процесс OTA, каналы обновления версий, предполетную проверку и восстановление.
@@ -8,7 +9,6 @@ aliases:
   - update
   - ota
   - flash
-search_exclude: true
 ---
 
 # Обновления прошивки

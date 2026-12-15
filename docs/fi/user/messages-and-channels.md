@@ -1,5 +1,6 @@
 ---
 title: Viestit ja kanavat
+parent: Käyttöopas
 nav_order: 3
 last_updated: 2026-12-11
 description: Lähetä ja vastaanota viestejä, hallitse kanavia, määritä salaus, hae keskusteluja sekä käytä pikachatia, reaktioita ja viestitoimintoja.
@@ -8,7 +9,6 @@ aliases:
   - yksityisviestit
   - viestit
   - keskustelut
-search_exclude: true
 ---
 
 # Viestit ja kanavat

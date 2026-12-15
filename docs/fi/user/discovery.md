@@ -1,5 +1,6 @@
 ---
 title: Paikallisen mesh-verkon skannaus
+parent: Käyttöopas
 nav_order: 12
 last_updated: 2026-12-03
 description: Tutki mesh-verkkoasi — paikallinen verkon haku, reitinselvitykset, naapurikartat ja radion hakuun liittyvät työkalut.
@@ -11,7 +12,6 @@ aliases:
   - verkkohaku
   - reitinselvitys
   - naapuritieto
-search_exclude: true
 ---
 
 # Paikallisen mesh-verkon skannaus

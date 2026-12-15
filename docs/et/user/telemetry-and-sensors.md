@@ -1,5 +1,6 @@
 ---
 title: Telemeetria & Sensorid
+parent: Kasutusjuhend
 nav_order: 9
 last_updated: 2026-11-15
 description: Kärgvõrgu andurite andmed — toetatud keskkonna-, õhukvaliteedi- ja võimsusandurid ning konfiguratsiooni- ja vaatamisjuhendid.
@@ -8,7 +9,6 @@ aliases:
   - environment
   - ilm
   - power-metrics
-search_exclude: true
 ---
 
 # Telemetria & sensorid

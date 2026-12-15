@@ -1,5 +1,6 @@
 ---
 title: Vyhledávání zařízení v místní mesh síti
+parent: User Guide
 nav_order: 12
 last_updated: 2026-12-03
 description: Explore your mesh network — the Local Mesh Discovery scanner, traceroute paths, neighbor maps, and node discovery tools.
@@ -11,7 +12,6 @@ aliases:
   - network-scan
   - traceroute
   - neighbor-info
-search_exclude: true
 ---
 
 # Vyhledávání zařízení v místní mesh síti

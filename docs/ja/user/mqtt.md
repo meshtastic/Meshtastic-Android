@@ -1,5 +1,6 @@
 ---
 title: MQTT
+parent: User Guide
 nav_order: 11
 last_updated: 2026-11-20
 description: メッシュをインターネットに橋渡しします。MQTT サーバーの設定、暗号化の各レイヤー、マップ報告について説明します。

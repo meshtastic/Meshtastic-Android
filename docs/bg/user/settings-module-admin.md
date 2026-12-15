@@ -1,5 +1,6 @@
 ---
 title: Settings — Modules & Admin
+parent: Ръководство за потребители
 nav_order: 8
 last_updated: 2026-11-25
 description: Configure optional feature modules (MQTT, telemetry, canned messages, TAK, and more) and perform device administration.
@@ -7,7 +8,6 @@ aliases:
   - modules
   - module-config
   - administration
-search_exclude: true
 ---
 
 # Settings — Modules & Admin

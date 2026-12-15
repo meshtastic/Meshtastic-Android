@@ -1,5 +1,6 @@
 ---
 title: MQTT
+parent: Kasutusjuhend
 nav_order: 11
 last_updated: 2026-11-20
 description: Silda oma võrk internetiga – MQTT maakleri seadistamine, krüpteerimiskihid ja kaardiaruandlus.
@@ -7,7 +8,6 @@ aliases:
   - mqtt
   - internet-bridge
   - broker
-search_exclude: true
 ---
 
 # MQTT

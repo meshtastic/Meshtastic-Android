@@ -1,5 +1,6 @@
 ---
 title: Преведете приложението
+parent: Ръководство за потребителя
 nav_order: 17
 last_updated: 2026-10-21
 description: Как се превеждат приложението и документацията му чрез Crowdin, както и насоки за принос към преводите.
@@ -7,7 +8,6 @@ aliases:
   - translate
   - crowdin
   - localization
-search_exclude: true
 ---
 
 # Преведете приложението

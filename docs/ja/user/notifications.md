@@ -1,5 +1,6 @@
 ---
 title: 通知
+parent: User Guide
 nav_order: 18
 last_updated: 2026-11-04
 description: Meshtastic の各通知の目的、特定の種類だけをミュートする方法、メッセージの通知やウォッチからできる操作を説明します。

@@ -1,5 +1,6 @@
 ---
 title: Aloitusnäytön widget
+parent: Käyttöopas
 nav_order: 20
 last_updated: 2026-11-20
 description: Add Meshtastic home screen widgets to glance at your connected node's local stats, keep an eye on one node you pick, or read one node's sensors, without opening the app.
@@ -9,7 +10,6 @@ aliases:
   - paikalliset tilastot widget
   - node-tracker-widget
   - telemetry-widget
-search_exclude: true
 ---
 
 # Aloitusnäytön widget

@@ -1,5 +1,6 @@
 ---
 title: Local Mesh Discovery
+parent: 使用者指南
 nav_order: 12
 last_updated: 2026-12-03
 description: Explore your mesh network — the Local Mesh Discovery scanner, traceroute paths, neighbor maps, and node discovery tools.
@@ -11,7 +12,6 @@ aliases:
   - 網路-掃描
   - traceroute
   - 鄰居資訊
-search_exclude: true
 ---
 
 # Local Mesh Discovery

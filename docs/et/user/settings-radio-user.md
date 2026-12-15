@@ -1,5 +1,6 @@
 ---
 title: Seaded — raadio ja kasutaja
+parent: Kasutusjuhend
 nav_order: 7
 last_updated: 2026-11-27
 description: Configure your node hardware, LoRa presets, user profile, position sharing, power management, and security.
@@ -8,7 +9,6 @@ aliases:
   - raadio-sätted
   - kasutaja-sätted
   - lora
-search_exclude: true
 ---
 
 # Seaded — raadio ja kasutaja

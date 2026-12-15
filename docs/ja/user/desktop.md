@@ -1,5 +1,6 @@
 ---
 title: デスクトップアプリ
+parent: User Guide
 nav_order: 14
 last_updated: 2026-11-15
 description: Linux、macOS、Windows で Meshtastic デスクトップアプリをインストールして使う方法。接続、機能の対応状況、キーボードショートカットを説明します。

@@ -1,5 +1,6 @@
 ---
 title: コネクション
+parent: User Guide
 nav_order: 2
 last_updated: 2026-12-11
 description: スマートフォン、デスクトップ、ブラウザを、Bluetooth、USB、TCP/IP、WebSocket で Meshtastic ノードに接続します。

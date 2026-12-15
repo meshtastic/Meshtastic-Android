@@ -1,5 +1,6 @@
 ---
 title: Virheenjäljityslokitiedot
+parent: Käyttöopas
 nav_order: 22
 last_updated: 2026-11-15
 description: Tarkastele ja vie sovelluksen omat virheenjäljityslokitiedot suoraan sovelluksesta ja liitä lokitiedot GitHub-vikaraporttiin ongelmien selvittämisen helpottamiseksi — adb:tä ei tarvita.
@@ -8,7 +9,6 @@ aliases:
   - logcat
   - sovelluslokitiedot
   - vikailmoitus
-search_exclude: true
 ---
 
 # Virheenjäljityslokitiedot

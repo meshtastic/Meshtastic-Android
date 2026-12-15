@@ -1,5 +1,6 @@
 ---
 title: アプリ機能
+parent: User Guide
 nav_order: 19
 last_updated: 2026-10-21
 description: Gemini などの Android システムや端末上の AI アシスタントにメッシュの機能を公開し、アプリを開かずにメッシュのワークフローを実行できるようにします。

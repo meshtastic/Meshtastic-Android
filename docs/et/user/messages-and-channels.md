@@ -1,5 +1,6 @@
 ---
 title: Sõnumid ja kanalid
+parent: Kasutusjuhend
 nav_order: 3
 last_updated: 2026-12-11
 description: Saada ja võta vastu sõnumeid, halda kanaleid, konfigureeri krüpteerimist ning kasuta kiirvestlust, reaktsioone ja sõnumitoiminguid.
@@ -8,7 +9,6 @@ aliases:
   - otsesõnumid
   - messaging
   - conversations
-search_exclude: true
 ---
 
 # Sõnumid ja kanalid

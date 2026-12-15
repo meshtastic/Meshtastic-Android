@@ -1,5 +1,6 @@
 ---
 title: App Functions
+parent: Ръководство за потребители
 nav_order: 19
 last_updated: 2026-10-21
 description: Expose mesh capabilities to the Android system and on-device AI assistants such as Gemini, so they can run mesh workflows without opening the app.
@@ -8,7 +9,6 @@ aliases:
   - system-ai
   - gemini
   - assistant
-search_exclude: true
 ---
 
 # App Functions
