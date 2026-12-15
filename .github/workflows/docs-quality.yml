@@ -5,17 +5,17 @@ name: Docs Quality Gates
 # docs staleness and preview staleness — only ever posted PR comments and are not restored;
 # this is the job that actually failed a build.
 #
-# Path-filtered so it runs only when something it checks can break: the docs themselves, the
-# in-app index that must list them, or the scripts doing the checking.
+# Path-filtered so it runs only when something it checks can break: the docs site (pages, layouts,
+# config, Gemfile), the in-app index that must list the pages, or the scripts doing the checking.
 
 on:
   pull_request:
     branches: [main]
     paths:
-      - "docs/en/**"
-      - "docs/**/*.md"
+      - "docs/**"
+      - ".ruby-version"
       - "feature/docs/src/org/meshtastic/feature/docs/data/DocBundleLoader.kt"
-      - "scripts/docs/sync-locale-front-matter.py"
+      - "scripts/docs/**"
       - "scripts/check-doc-aliases.js"
       - "scripts/check-doc-coverage.js"
       - "scripts/check-doc-freshness.js"
@@ -126,3 +126,35 @@ jobs:
           node scripts/check-doc-freshness.js docs/en --max-age-days=180 > freshness.txt || status=$?
           { echo "### Doc freshness"; echo '```'; cat freshness.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           if [ "$status" -ne 0 ]; then echo "::notice title=Doc freshness::$(tail -1 freshness.txt)"; fi
+
+  jekyll:
+    name: Jekyll build
+    # The same site build docs-deploy.yml runs for /main/, so a broken page, layout, include or gem
+    # fails here rather than on main after merge. Fork-safe for the same reason as the job above.
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Setup Ruby
+        uses: ruby/setup-ruby@7eaac3fe3108dfb746bef3a3c1a21344d57923c7 # v1.348.0
+        # With ruby-version unset this reads the root .ruby-version; the bundle is docs/Gemfile.
+        env:
+          BUNDLE_GEMFILE: docs/Gemfile
+        with:
+          bundler-cache: true
+
+      - name: Build the site
+        env:
+          BUNDLE_GEMFILE: docs/Gemfile
+        run: |
+          scripts/docs/publish-site.sh main
+          bundle exec jekyll build \
+            --source build/_site/main \
+            --destination build/jekyll_site \
+            --baseurl "/${GITHUB_REPOSITORY#*/}/main"
