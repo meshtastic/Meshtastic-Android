@@ -117,15 +117,14 @@ Obtainium installs the newest promoted prerelease, whichever of open or closed i
 
 Follows `main` directly — updates on every push. These are **debug builds** (`.debug` package, debug key), so they install as a separate app and won't disturb a stable/beta install. The `snapshot` tag never changes, so there is no version string to compare — date-based pseudo-versioning is what makes updates detectable.
 
-The APKs are named `…-debug-<versionCode>.apk` (not `-release.apk`), so use debug-suffixed filters:
+Each flavor has one universal APK named `androidApp-<flavor>-universal-debug-<versionCode>.apk` (not `-release.apk`), so use a debug-suffixed filter:
 
 | You want | Regex |
 |---|---|
-| `google` flavor, most phones (arm64) | `google-arm64-v8a-debug-\d+\.apk` |
-| `fdroid` flavor, most phones (arm64) | `fdroid-arm64-v8a-debug-\d+\.apk` |
-| `fdroid` flavor, one-size-fits-all | `fdroid-universal-debug-\d+\.apk` |
+| `google` flavor | `google-universal-debug-\d+\.apk` |
+| `fdroid` flavor | `fdroid-universal-debug-\d+\.apk` |
 
-Snapshot releases attach the debug APKs and, for each platform whose build succeeded, the unsigned desktop installers from the same commit, each stamped with the versionCode. There is no `.aab`.
+Snapshot releases attach the debug APKs and, for each platform whose build succeeded, the desktop jar from the same commit, each stamped with the versionCode. There is no `.aab`.
 
 Local debug builds and CI snapshots are update-compatible: the repo checks in a shared debug
 keystore (`config/debug.keystore`) that both sign with, so Obtainium can update over your own debug
@@ -140,14 +139,14 @@ If your channel filter still finds nothing, that channel has no published releas
 
 ## Picking the APK
 
-Each release attaches the `google` flavor APK, several `fdroid` flavor APKs, plus an `.aab` (not installable) and the desktop installers. Obtainium ignores non-APK assets on its own, but the two flavors share the `com.geeksville.mesh` package name, so exactly one must be pinned with **Filter APKs by regular expression**:
+Each release attaches one universal APK per flavor (`androidApp-google-release.apk` and `androidApp-fdroid-universal-release.apk`), plus an `.aab` (not installable) and the desktop installers. Obtainium ignores non-APK assets on its own, but the two flavors share the `com.geeksville.mesh` package name, so exactly one must be pinned with **Filter APKs by regular expression**:
 
 | You want | Regex |
 |---|---|
 | **Recommended for testing — `google` flavor** | `google-release\.apk` |
-| `fdroid` flavor, most phones (arm64) | `fdroid-arm64-v8a-release\.apk` |
-| `fdroid` flavor, one-size-fits-all | `fdroid-universal-release\.apk` |
-| `fdroid` flavor, let Obtainium pick the ABI | `fdroid-.*-release\.apk` with **Auto-select by architecture** on |
+| `fdroid` flavor | `fdroid-.*-release\.apk` with **Auto-select by architecture** on |
+
+The `fdroid` regex also matches the per-ABI APKs that releases cut before the move to the Kotlin Toolchain carry, and **Auto-select by architecture** picks among them.
 
 **Use the `google` flavor while testing.** It ships Firebase Crashlytics and Datadog RUM, so the crashes and errors you hit get reported back to the team — which is the whole point of a test phase. It also has Google Maps. Pick an `fdroid` flavor only if you'd rather not send that telemetry. You can change your mind later: both flavors share the release key, so Obtainium updates across the flavor boundary without an uninstall. Expect the `google` flavor to show its analytics-consent screen the first time it starts.
 

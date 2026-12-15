@@ -104,12 +104,13 @@ Three distribution shapes, all carrying the same object:
 
 ## Why our settings are what they are
 
-- **`apkFilterRegEx`** — each release attaches the google-flavor APK, several
-  fdroid-flavor APKs, an `.aab`, and the desktop installers. Obtainium ignores
-  non-APK assets on its own, but the flavors still need disambiguating: both
-  share the `com.geeksville.mesh` package name, so the filter must select
-  exactly one flavor. The fdroid filter deliberately matches *every* ABI split
-  and lets `autoApkFilterByArch` choose, so a new ABI doesn't need a config change.
+- **`apkFilterRegEx`** — each release attaches one universal APK per flavor,
+  an `.aab`, and the desktop installers; releases cut before the Kotlin
+  Toolchain also carry per-ABI fdroid APKs. Obtainium ignores non-APK assets
+  on its own, but the flavors still need disambiguating: both share the
+  `com.geeksville.mesh` package name, so the filter must select exactly one
+  flavor. The fdroid filter matches the universal APK and every ABI split, and
+  `autoApkFilterByArch` picks among them when there is more than one.
 - **`autoApkFilterByArch: true` is set explicitly** even though it is the form
   default. `appJSONCompatibilityModifiers` coerces the key to `false` when it
   arrives unset, and an unset `preferredApkIndex` becomes `0` — together those
