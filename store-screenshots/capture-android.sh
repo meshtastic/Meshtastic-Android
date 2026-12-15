@@ -163,7 +163,7 @@ start_emulator() {
   adbd wait-for-device
   until [ "$(sh_out getprop sys.boot_completed)" = 1 ]; do sleep 2; done
   # Streamed rather than dumped at exit, so it survives an emulator that goes offline.
-  adbd logcat -v threadtime > "$RESULTS/logcat.txt" 2>&1 &
+  adb -s "$SERIAL" logcat -v threadtime > "$RESULTS/logcat.txt" 2>&1 &
   LOGCAT_PID=$!
   sh_run settings put global hide_error_dialogs 1
 }
