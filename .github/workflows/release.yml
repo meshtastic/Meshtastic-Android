@@ -175,6 +175,26 @@ jobs:
           fi
           scripts/verify-release-signing.sh out/androidApp-google-release.apk
           scripts/verify-release-signing.sh out/androidApp-google-release.aab
+          # Play receives the AAB, not the APK, so its manifest gets the same checks.
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/bundletool.jar" \
+            https://github.com/google/bundletool/releases/download/1.18.3/bundletool-all-1.18.3.jar
+          echo "a099cfa1543f55593bc2ed16a70a7c67fe54b1747bb7301f37fdfd6d91028e29  $RUNNER_TEMP/bundletool.jar" | sha256sum -c --quiet
+          manifest() { java -jar "$RUNNER_TEMP/bundletool.jar" dump manifest --bundle out/androidApp-google-release.aab "$@"; }
+          aab="$(manifest --xpath /manifest/@package) $(manifest --xpath /manifest/@android:versionCode) $(manifest --xpath /manifest/@android:versionName)"
+          if [ "$aab" != "com.geeksville.mesh $VERSION_CODE $VERSION_NAME ($VERSION_CODE) google" ]; then
+            echo "::error::the AAB is '$aab', not com.geeksville.mesh $VERSION_CODE $VERSION_NAME ($VERSION_CODE) google"
+            exit 1
+          fi
+          debuggable=$(manifest --xpath /manifest/application/@android:debuggable)
+          dump=$(manifest)
+          if [ "$debuggable" = true ]; then
+            echo "::error::the release AAB is debuggable"
+            exit 1
+          fi
+          if grep -q DEFAULT_API_KEY <<<"$dump"; then
+            echo "::error::the AAB's manifest still carries the tracked default Maps key"
+            exit 1
+          fi
 
       # The Datadog Gradle plugin uploaded the R8 mapping under Gradle; nothing replaces it on the Toolchain.
       # TODO: upload the mapping to Datadog from this step once there is a supported route, with DATADOG_API_KEY.
