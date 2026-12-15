@@ -23,8 +23,10 @@ import dev.zacsweers.metro.ContributesTo
 import dev.zacsweers.metro.Named
 import dev.zacsweers.metro.Provides
 import dev.zacsweers.metro.SingleIn
+import org.meshtastic.app.ai.appfunctions.AppFunctionManagerClient
 import org.meshtastic.app.ai.appfunctions.AppFunctionStateSync
 import org.meshtastic.app.ai.appfunctions.MeshtasticAppFunctions
+import org.meshtastic.app.ai.appfunctions.PlatformAppFunctionManagerClient
 import org.meshtastic.core.common.di.GOOGLE_SERVICES_AVAILABLE
 import org.meshtastic.core.data.ai.AiFunctionProvider
 import org.meshtastic.core.di.CoroutineDispatchers
@@ -38,15 +40,19 @@ object AppFunctionsBindings {
     @SingleIn(AppScope::class)
     fun meshtasticAppFunctions(provider: AiFunctionProvider): MeshtasticAppFunctions = MeshtasticAppFunctions(provider)
 
+    @Provides
+    @SingleIn(AppScope::class)
+    fun appFunctionManagerClient(context: Context): AppFunctionManagerClient = PlatformAppFunctionManagerClient(context)
+
     // Constructed lazily on first access: GoogleMeshUtilApplication starts it explicitly at app startup, since
     // construction spawns the sync coroutine.
     @Provides
     @SingleIn(AppScope::class)
     fun appFunctionStateSync(
-        context: Context,
+        manager: AppFunctionManagerClient,
         prefs: AppFunctionsPrefs,
         dispatchers: CoroutineDispatchers,
-    ): AppFunctionStateSync = AppFunctionStateSync(context, prefs, dispatchers)
+    ): AppFunctionStateSync = AppFunctionStateSync(manager, prefs, dispatchers)
 
     @Provides
     @Named(GOOGLE_SERVICES_AVAILABLE)
