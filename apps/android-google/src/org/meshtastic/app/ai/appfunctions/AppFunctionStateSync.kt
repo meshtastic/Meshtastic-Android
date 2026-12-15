@@ -16,11 +16,9 @@
  */
 package org.meshtastic.app.ai.appfunctions
 
-import android.content.Context
 import android.os.Build
 import androidx.appfunctions.AppFunctionException
 import androidx.appfunctions.AppFunctionManager
-import androidx.appfunctions.AppFunctionName
 import co.touchlab.kermit.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -43,7 +41,7 @@ import org.meshtastic.core.repository.AppFunctionsPrefs
  * indexed (first launch) converges on a retry instead of leaving the system on its defaults forever.
  */
 class AppFunctionStateSync(
-    private val context: Context,
+    private val manager: AppFunctionManagerClient,
     private val prefs: AppFunctionsPrefs,
     dispatchers: CoroutineDispatchers,
 ) {
@@ -89,11 +87,11 @@ class AppFunctionStateSync(
         }
     }
 
-    private suspend fun syncStates(desired: List<Pair<String, Boolean>>) {
-        val manager = AppFunctionManager.getInstance(context) ?: return
+    internal suspend fun syncStates(desired: List<Pair<String, Boolean>>) {
+        if (!manager.isAvailable) return
 
         repeat(MAX_SYNC_ATTEMPTS) { attempt ->
-            val pending = pendingWrites(desired, readStates(manager, desired.map { it.first }))
+            val pending = pendingWrites(desired, manager.getAppFunctionStates(desired.map { it.first }))
             if (pending.isEmpty()) return
 
             for ((functionId, enabled) in pending) {
@@ -116,17 +114,6 @@ class AppFunctionStateSync(
             if (attempt < MAX_SYNC_ATTEMPTS - 1) delay(RETRY_DELAY_MS)
         }
     }
-
-    /** System state per function id, or null when it cannot be read — in which case every write is attempted. */
-    private suspend fun readStates(manager: AppFunctionManager, functionIds: List<String>): Map<String, Boolean>? =
-        try {
-            manager.getAppFunctionStates(functionIds.map { AppFunctionName(context.packageName, it) }).associate {
-                it.functionName.functionIdentifier to it.isEnabled
-            }
-        } catch (e: AppFunctionException) {
-            Logger.d(e) { "AppFunction states unreadable; writing all toggles" }
-            null
-        }
 
     companion object {
         private const val MAX_SYNC_ATTEMPTS = 3

@@ -16,14 +16,31 @@
  */
 package org.meshtastic.app.ai.appfunctions
 
+import androidx.appfunctions.AppFunctionManager
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.runTest
 import org.meshtastic.app.ai.appfunctions.AppFunctionStateSync.Companion.pendingWrites
+import org.meshtastic.core.di.CoroutineDispatchers
+import org.meshtastic.core.testing.prefs.FakeAppFunctionsPrefs
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class AppFunctionStateSyncTest {
 
     private val desired =
         listOf(AppFunctionStateSync.SEND_MESSAGE_ID to true, AppFunctionStateSync.GET_NODE_LIST_ID to false)
+
+    private fun createSync(manager: AppFunctionManagerClient): AppFunctionStateSync {
+        val dispatcher = StandardTestDispatcher()
+        return AppFunctionStateSync(
+            manager = manager,
+            prefs = FakeAppFunctionsPrefs(),
+            dispatchers = CoroutineDispatchers(dispatcher, dispatcher, dispatcher),
+        )
+    }
 
     @Test
     fun `unreadable system state writes every toggle`() {
@@ -50,6 +67,117 @@ class AppFunctionStateSyncTest {
         val actual = mapOf(AppFunctionStateSync.SEND_MESSAGE_ID to true)
 
         assertEquals(listOf(AppFunctionStateSync.GET_NODE_LIST_ID to false), pendingWrites(desired, actual))
+    }
+
+    @Test
+    fun `syncStates skips reads and writes when manager is unavailable`() = runTest {
+        val manager = FakeAppFunctionManagerClient(isAvailable = false)
+        val sync = createSync(manager)
+
+        sync.syncStates(desired)
+
+        assertEquals(0, manager.readCount)
+        assertTrue(manager.writes.isEmpty())
+    }
+
+    @Test
+    fun `syncStates writes nothing when read-back matches`() = runTest {
+        val manager =
+            FakeAppFunctionManagerClient(
+                initialStates =
+                mapOf(AppFunctionStateSync.SEND_MESSAGE_ID to true, AppFunctionStateSync.GET_NODE_LIST_ID to false),
+            )
+        val sync = createSync(manager)
+
+        sync.syncStates(desired)
+
+        assertEquals(1, manager.readCount)
+        assertTrue(manager.writes.isEmpty())
+    }
+
+    @Test
+    fun `syncStates writes only drifted ids with platform state constants and stops once converged`() = runTest {
+        val toggles =
+            listOf(
+                AppFunctionStateSync.SEND_MESSAGE_ID to true,
+                AppFunctionStateSync.GET_NODE_LIST_ID to false,
+                AppFunctionStateSync.GET_MESH_STATUS_ID to true,
+            )
+        val manager =
+            FakeAppFunctionManagerClient(
+                initialStates =
+                mapOf(
+                    AppFunctionStateSync.SEND_MESSAGE_ID to true,
+                    AppFunctionStateSync.GET_NODE_LIST_ID to true,
+                    AppFunctionStateSync.GET_MESH_STATUS_ID to false,
+                ),
+            )
+        val sync = createSync(manager)
+
+        sync.syncStates(toggles)
+
+        assertEquals(
+            listOf(
+                AppFunctionStateSync.GET_NODE_LIST_ID to AppFunctionManager.APP_FUNCTION_STATE_DISABLED,
+                AppFunctionStateSync.GET_MESH_STATUS_ID to AppFunctionManager.APP_FUNCTION_STATE_ENABLED,
+            ),
+            manager.writes,
+        )
+        assertEquals(2, manager.readCount)
+    }
+
+    @Test
+    fun `syncStates writes every id when read-back is unavailable`() = runTest {
+        val manager = FakeAppFunctionManagerClient(readUnavailable = true)
+        val sync = createSync(manager)
+
+        sync.syncStates(desired)
+
+        val expectedPass =
+            listOf(
+                AppFunctionStateSync.SEND_MESSAGE_ID to AppFunctionManager.APP_FUNCTION_STATE_ENABLED,
+                AppFunctionStateSync.GET_NODE_LIST_ID to AppFunctionManager.APP_FUNCTION_STATE_DISABLED,
+            )
+        assertEquals(expectedPass + expectedPass + expectedPass, manager.writes)
+        assertEquals(3, manager.readCount)
+    }
+
+    @Test
+    fun `syncStates retries unindexed function and stops once state converges`() = runTest {
+        val manager =
+            FakeAppFunctionManagerClient(
+                initialStates = mapOf(AppFunctionStateSync.SEND_MESSAGE_ID to true),
+                failWriteAttemptsRemaining = mutableMapOf(AppFunctionStateSync.GET_NODE_LIST_ID to 1),
+            )
+        val sync = createSync(manager)
+
+        sync.syncStates(desired)
+
+        assertEquals(
+            listOf(
+                AppFunctionStateSync.GET_NODE_LIST_ID to AppFunctionManager.APP_FUNCTION_STATE_DISABLED,
+                AppFunctionStateSync.GET_NODE_LIST_ID to AppFunctionManager.APP_FUNCTION_STATE_DISABLED,
+            ),
+            manager.writes,
+        )
+        assertEquals(3, manager.readCount)
+        assertEquals(false, manager.currentStates[AppFunctionStateSync.GET_NODE_LIST_ID])
+    }
+
+    @Test
+    fun `syncStates caps retries when writes keep failing`() = runTest {
+        val manager =
+            FakeAppFunctionManagerClient(
+                initialStates = mapOf(AppFunctionStateSync.SEND_MESSAGE_ID to true),
+                failWriteAttemptsRemaining = mutableMapOf(AppFunctionStateSync.GET_NODE_LIST_ID to 5),
+            )
+        val sync = createSync(manager)
+
+        sync.syncStates(desired)
+
+        assertEquals(3, manager.readCount)
+        assertEquals(3, manager.writes.size)
+        assertEquals(null, manager.currentStates[AppFunctionStateSync.GET_NODE_LIST_ID])
     }
 
     @Test
@@ -81,5 +209,33 @@ class AppFunctionStateSyncTest {
             MeshtasticAppFunctionService.FUNCTION_ID_GET_UNREAD_SUMMARY,
             AppFunctionStateSync.GET_UNREAD_SUMMARY_ID,
         )
+    }
+
+    private class FakeAppFunctionManagerClient(
+        override val isAvailable: Boolean = true,
+        initialStates: Map<String, Boolean> = emptyMap(),
+        private val readUnavailable: Boolean = false,
+        private val failWriteAttemptsRemaining: MutableMap<String, Int> = mutableMapOf(),
+    ) : AppFunctionManagerClient {
+        val currentStates: MutableMap<String, Boolean> = initialStates.toMutableMap()
+        val writes: MutableList<Pair<String, Int>> = mutableListOf()
+        var readCount: Int = 0
+            private set
+
+        override suspend fun getAppFunctionStates(functionIds: List<String>): Map<String, Boolean>? {
+            readCount++
+            if (readUnavailable) return null
+            return currentStates.filterKeys { it in functionIds }
+        }
+
+        override suspend fun setAppFunctionEnabled(functionId: String, state: Int) {
+            writes += functionId to state
+            val remaining = failWriteAttemptsRemaining[functionId] ?: 0
+            if (remaining > 0) {
+                failWriteAttemptsRemaining[functionId] = remaining - 1
+                throw IllegalArgumentException("Function $functionId not indexed yet")
+            }
+            currentStates[functionId] = state == AppFunctionManager.APP_FUNCTION_STATE_ENABLED
+        }
     }
 }
