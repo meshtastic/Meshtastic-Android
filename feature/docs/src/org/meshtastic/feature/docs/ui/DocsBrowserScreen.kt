@@ -197,41 +197,43 @@ private fun DocsResultsContent(
         }
 
         else -> {
-            DocsTocList(pages = pages, onSelectPage = onSelectPage)
+            DocsTocList(pages = pages, isSearching = searchQuery.isNotBlank(), onSelectPage = onSelectPage)
         }
     }
 }
 
 @Composable
-private fun DocsTocList(pages: List<DocPage>, onSelectPage: (String) -> Unit, modifier: Modifier = Modifier) {
-    val userGuidePages =
-        remember(pages) { pages.filter { it.section == DocSection.UserGuide }.sortedBy { it.navOrder } }
-    val devGuidePages =
-        remember(pages) { pages.filter { it.section == DocSection.DeveloperGuide }.sortedBy { it.navOrder } }
+private fun DocsTocList(
+    pages: List<DocPage>,
+    isSearching: Boolean,
+    onSelectPage: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val entries = remember(pages, isSearching) { docsListEntries(pages, isSearching) }
 
     LazyColumn(modifier = modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
-        if (userGuidePages.isNotEmpty()) {
-            item {
-                Text(
-                    text = stringResource(Res.string.doc_section_user),
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp).semantics { heading() },
-                )
+        items(entries, key = { it.key }) { entry ->
+            when (entry) {
+                is DocsListEntry.Header -> DocSectionHeader(entry)
+                is DocsListEntry.Page -> DocPageListItem(page = entry.page, onSelectPage = onSelectPage)
             }
-            items(userGuidePages, key = { it.id }) { page -> DocPageListItem(page = page, onSelectPage = onSelectPage) }
         }
+    }
+}
 
-        if (devGuidePages.isNotEmpty()) {
-            item {
-                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-                Text(
-                    text = stringResource(Res.string.doc_section_developer),
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp).semantics { heading() },
-                )
-            }
-            items(devGuidePages, key = { it.id }) { page -> DocPageListItem(page = page, onSelectPage = onSelectPage) }
-        }
+@Composable
+private fun DocSectionHeader(header: DocsListEntry.Header) {
+    Column {
+        if (header.showDivider) HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+        Text(
+            text =
+            when (header.section) {
+                DocSection.UserGuide -> stringResource(Res.string.doc_section_user)
+                DocSection.DeveloperGuide -> stringResource(Res.string.doc_section_developer)
+            },
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp).semantics { heading() },
+        )
     }
 }
 

@@ -72,6 +72,12 @@ class DocBundleLoaderTest {
     }
 
     @Test
+    fun `read page resolves an alias to its page`() = runTest {
+        val content = loader.readPage("first-launch")
+        assertEquals("onboarding", content?.page?.id)
+    }
+
+    @Test
     fun `read page returns null for invalid page id`() = runTest {
         val content = loader.readPage("nonexistent-page")
         assertEquals(null, content)

@@ -339,14 +339,16 @@ class GeminiNanoDocAssistant(
 
         // Current page gets priority.
         if (currentPageId != null) {
-            val content = allContent.entries.find { it.key.id == currentPageId }
+            val content =
+                allContent.entries.find { it.key.id == currentPageId }
+                    ?: allContent.entries.find { currentPageId in it.key.aliases }
             if (content != null && content.value.isNotBlank()) {
                 val pageBudget = MAX_PAGE_CHARS.coerceAtMost(budget)
                 val extracted = extractRelevantContent(content.key.title, content.value, queryTerms, pageBudget)
                 if (extracted.isNotBlank()) {
                     contextParts.add(extracted)
                     totalChars += extracted.length
-                    usedPageIds.add(currentPageId)
+                    usedPageIds.add(content.key.id)
                 }
             }
         }
