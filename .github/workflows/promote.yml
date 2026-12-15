@@ -538,7 +538,7 @@ jobs:
               store_row "Microsoft Store" "$MSSTORE" "$HAS_MSSTORE_PRODUCT_ID" MSSTORE_PRODUCT_ID
               row "Web deploy to app.meshtastic.org dispatched" "$WEB"
               row "Version bump dispatched" "$BUMP"
-              row "Post-release cleanup" "dispatched by the post-release-cleanup job after the cask and Flathub jobs"
+              row "Post-release cleanup" "the post-release-cleanup job dispatches it after the cask and Flathub jobs if this job succeeds"
               if [[ "$HAS_HOMEBREW_TAP_TOKEN" == "true" ]]; then
                 row "Homebrew cask PR" "opened by the update-homebrew-cask job after this one"
               else
@@ -680,4 +680,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           BASE_VERSION: ${{ inputs.base_version }}
           REPO: ${{ github.repository }}
-        run: gh workflow run post-release-cleanup.yml --repo "$REPO" --ref main -f "base_version=$BASE_VERSION" -f confirm_deletion=true
+        run: |
+          gh workflow run post-release-cleanup.yml --repo "$REPO" --ref main -f "base_version=$BASE_VERSION" -f confirm_deletion=true
+          echo "- Post-release cleanup dispatched for ${BASE_VERSION}" >> "$GITHUB_STEP_SUMMARY"
