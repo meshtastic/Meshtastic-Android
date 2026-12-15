@@ -23,6 +23,7 @@ dependencies:
   - $libs.kotlinx.serialization.core
   - //core/ble
   - //core/common
+  - //core/di
   - //core/model
   - //core/navigation
   - $libs.meshtastic.protobufs
