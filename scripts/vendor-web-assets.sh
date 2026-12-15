@@ -54,9 +54,11 @@ fetch() { # <package> <version> <integrity> <dir>: npm pack, verify the registry
 
 ml_version=$(sed -nE 's/^maplibre-compose = "([^"]+)"$/\1/p' "$root/gradle/libs.versions.toml")
 [ -n "$ml_version" ] || { echo "no maplibre-compose version in gradle/libs.versions.toml" >&2; exit 1; }
-ml_url=https://repo1.maven.org/maven2/org/maplibre/compose/maplibre-compose-wasm-js/$ml_version/maplibre-compose-wasm-js-$ml_version.klib
-curl -fsSL "$ml_url" -o "$work/maplibre.klib"
-[ "$(curl -fsSL "$ml_url.sha1")" = "$(openssl dgst -sha1 "$work/maplibre.klib" | awk '{print $NF}')" ] \
+# CI's Maven Central mirror when kotlin-toolchain-setup set one: Central itself answers hosted runners with 429.
+central=${KOTLIN_DEFAULT_MAVEN_CENTRAL_URL:-https://repo1.maven.org/maven2}
+ml_url=$central/org/maplibre/compose/maplibre-compose-wasm-js/$ml_version/maplibre-compose-wasm-js-$ml_version.klib
+curl -fsSL --retry 5 --retry-all-errors --retry-delay 10 "$ml_url" -o "$work/maplibre.klib"
+[ "$(curl -fsSL --retry 5 --retry-all-errors --retry-delay 10 "$ml_url.sha1")" = "$(openssl dgst -sha1 "$work/maplibre.klib" | awk '{print $NF}')" ] \
   || { echo "maplibre-compose klib does not match its published SHA-1" >&2; exit 1; }
 mkdir -p "$work/maplibre"
 unzip -q "$work/maplibre.klib" 'maplibre-gl/*' -d "$work/maplibre"

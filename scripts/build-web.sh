@@ -29,7 +29,7 @@ if [ "$variant" = debug ]; then
   exit 0
 fi
 
-curl -fsSL "https://github.com/WebAssembly/binaryen/releases/download/$binaryen_version/binaryen-$binaryen_version-x86_64-linux.tar.gz" \
+curl -fsSL --retry 5 --retry-delay 10 "https://github.com/WebAssembly/binaryen/releases/download/$binaryen_version/binaryen-$binaryen_version-x86_64-linux.tar.gz" \
   -o "$tmp/binaryen.tar.gz"
 echo "$binaryen_sha256  $tmp/binaryen.tar.gz" | sha256sum -c -
 tar -xzf "$tmp/binaryen.tar.gz" -C "$tmp"
