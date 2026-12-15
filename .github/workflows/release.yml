@@ -96,8 +96,6 @@ jobs:
         with:
           konan: false
           save: false
-          # Shipped artifacts resolve from Maven Central itself, not CI's mirror of it.
-          maven-central-mirror: central
 
       # The keystore and its properties stay out of the module so the build is unsigned: the Toolchain's signing adds
       # AGP's dependency-info block, which scripts/sign-release.sh leaves out. The properties file names the keystore
@@ -248,8 +246,6 @@ jobs:
         with:
           konan: false
           save: false
-          # Shipped artifacts resolve from Maven Central itself, not CI's mirror of it.
-          maven-central-mirror: central
 
       - name: Load secrets
         env:
@@ -358,8 +354,6 @@ jobs:
         with:
           konan: false
           save: false
-          # Shipped artifacts resolve from Maven Central itself, not CI's mirror of it.
-          maven-central-mirror: central
 
       # DesktopBuildConfig takes the version and the channel from these variables (plugins/desktop-build-config).
       - name: Package the executable jar
@@ -535,8 +529,6 @@ jobs:
         with:
           konan: false
           save: false
-          # Shipped artifacts resolve from Maven Central itself, not CI's mirror of it.
-          maven-central-mirror: central
 
       # Builds (retrying once past the npm .bin quirk), merges the import map and runs Binaryen over the wasm module.
       - name: Build the web distribution
