@@ -38,8 +38,8 @@ jobs:
           save: false
           key-suffix: android
 
-      # The release id and a release build, which R8 leaves unshrunk, unoptimized and unobfuscated, as
-      # BaselineProfileRule's nonMinifiedRelease variant was. None of it is committed.
+      # The release build with the release id, unobfuscated so the rules name real classes. Shrinking and optimization
+      # stay on: without them the build crashes at startup on a resource id R8 never rewrote. None of it is committed.
       - name: Build the profiling APK
         env:
           MESHTASTIC_BUILD_LABEL: 0.0.0
@@ -47,7 +47,7 @@ jobs:
           MESHTASTIC_BUILD_CHANNEL: release
         run: |
           scripts/stamp-build.sh "$MESHTASTIC_BUILD_LABEL" "$MESHTASTIC_BUILD_CODE" release
-          printf '%s\n' -dontshrink -dontoptimize -dontobfuscate -ignorewarnings >> apps/android-google/proguard-rules.pro
+          echo -dontobfuscate >> apps/android-google/proguard-rules.pro
           ./kotlin build -m android-google -p android -v release
           mapfile -t found < <(find build/tasks -maxdepth 2 -path '*android-google*' -name '*.apk' | sort)
           [ "${#found[@]}" -eq 1 ] || { echo "::error::expected one android-google APK, found ${#found[@]}"; exit 1; }

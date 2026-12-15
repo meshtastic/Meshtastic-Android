@@ -5,9 +5,9 @@
 #
 #   scripts/baseline-profile.sh <apk> <out>
 #
-# The APK must be a release build R8 neither shrank, optimized nor obfuscated (scheduled-baseline.yml appends
-# -dontshrink -dontoptimize -dontobfuscate), so the rules name the source's classes and the release build's R8
-# rewrites them as it does the app. The journey is cold start only: CI has no radio to connect to.
+# The APK must be an unobfuscated release build (scheduled-baseline.yml appends -dontobfuscate), so the rules name the
+# source's classes. Its R8 still shrinks and inlines, so the profile names only methods a release build keeps.
+# The journey is cold start only: CI has no radio to connect to.
 # BASELINE_RUNS sets the number of cold starts (default 5).
 set -euo pipefail
 
@@ -38,6 +38,8 @@ for run in $(seq "$runs"); do
   log "cold start $run: $(grep -E '^(TotalTime|WaitTime)' <<<"$start" | tr '\n' ' ')"
   # Lets startup's deferred work run before the profile is flushed.
   sleep 10
+  # am start reports ok for an app that then crashes, which leaves ART nothing to record.
+  [ -n "$(sh_out pidof "$pkg")" ] || { adb logcat -d -b crash >&2; echo "::error::$pkg died after cold start $run" >&2; exit 1; }
   adb shell am broadcast -a androidx.profileinstaller.action.SAVE_PROFILE "$pkg/androidx.profileinstaller.ProfileInstallReceiver" >/dev/null
   sleep 2
 done
