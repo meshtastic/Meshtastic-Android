@@ -1,23 +1,174 @@
-name: Scheduled Baseline Profile & Graphs
+name: Scheduled Baseline Profile
 
-# Not ported to the Kotlin Toolchain, so it no longer runs on a schedule. Under Gradle it regenerated the module
-# dependency graphs in the README files (`graphUpdate`) and the androidApp baseline profile on an emulator
-# (`:androidApp:generateBaselineProfile`, androidx.baselineprofile) and opened a PR. Neither task has a Toolchain
-# equivalent yet, and the `baselineprofile` module is gone.
-# TODO: restore the daily cron once the graph generator and the baseline-profile run exist on the Toolchain.
-
+# Regenerates the baseline profile both release APKs ship (androidApp/src/main/generated/baselineProfiles) on an
+# emulator and opens a PR when it changes. The androidx.baselineprofile Gradle plugin has no Toolchain route, so
+# scripts/baseline-profile.sh does what its BaselineProfileRule did: cold starts, then ART's recorded profile.
 on:
+  schedule:
+    # Once a day: the emulator run takes about 15 minutes and the profile rarely changes.
+    - cron: '23 2 * * *'
   workflow_dispatch:
 
-permissions:
-  contents: read
+# A manual dispatch overlapping the daily cron would race on the scheduled-baseline branch. Later runs queue.
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+env:
+  KOTLIN_CLI_NO_WELCOME_BANNER: 1
 
 jobs:
   regenerate:
-    runs-on: ubuntu-slim
-    timeout-minutes: 5
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    if: github.repository == 'meshtastic/Meshtastic-Android'
+    permissions:
+      contents: write
+      pull-requests: write
     steps:
-      - name: Report that nothing ran
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          token: ${{ secrets.CROWDIN_GITHUB_TOKEN }}
+
+      - name: Kotlin Toolchain setup
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-setup@8a837e6f17a87df6b015fadcffe05675f58189e4 # v0.3.2
+        with:
+          konan: false
+          save: false
+          key-suffix: android
+
+      # The release id and a release build, which R8 leaves unshrunk, unoptimized and unobfuscated, as
+      # BaselineProfileRule's nonMinifiedRelease variant was. None of it is committed.
+      - name: Build the profiling APK
+        env:
+          MESHTASTIC_BUILD_LABEL: 0.0.0
+          MESHTASTIC_BUILD_CODE: 1
+          MESHTASTIC_BUILD_CHANNEL: release
         run: |
-          echo "::error::Graph updates and baseline-profile generation are not ported to the Kotlin Toolchain."
+          scripts/stamp-build.sh "$MESHTASTIC_BUILD_LABEL" "$MESHTASTIC_BUILD_CODE" release
+          printf '%s\n' -dontshrink -dontoptimize -dontobfuscate >> apps/android-google/proguard-rules.pro
+          ./kotlin build -m android-google -p android -v release
+          mapfile -t found < <(find build/tasks -maxdepth 2 -path '*android-google*' -name '*.apk' | sort)
+          [ "${#found[@]}" -eq 1 ] || { echo "::error::expected one android-google APK, found ${#found[@]}"; exit 1; }
+          tools="$ANDROID_HOME/build-tools/$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -printf '%f\n' | sort -V | tail -1)"
+          keytool -genkeypair -keystore "$RUNNER_TEMP/profile.jks" -storepass profile -keypass profile -alias profile \
+            -keyalg RSA -validity 1 -dname CN=profile >/dev/null 2>&1
+          "$tools/zipalign" -f 4 "${found[0]}" "$RUNNER_TEMP/aligned.apk"
+          "$tools/apksigner" sign --ks "$RUNNER_TEMP/profile.jks" --ks-pass pass:profile --out "$RUNNER_TEMP/profile.apk" "$RUNNER_TEMP/aligned.apk"
+          git checkout -- apps android-app.module-template.yaml
+
+      - name: Enable KVM (for the emulator)
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Generate the baseline profile
+        id: generate
+        continue-on-error: true
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
+        with:
+          api-level: 34
+          target: google_apis # the google flavor needs GMS (Maps)
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: scripts/baseline-profile.sh "$RUNNER_TEMP/profile.apk" androidApp/src/main/generated/baselineProfiles/baseline-prof.txt
+
+      - name: Detect baseline profile changes
+        id: baseline
+        env:
+          OUTCOME: ${{ steps.generate.outcome }}
+        run: |
+          profile=androidApp/src/main/generated/baselineProfiles/baseline-prof.txt
+          if [ "$OUTCOME" != success ]; then
+            git checkout -- "$profile"
+            echo "status=error" >> "$GITHUB_OUTPUT"
+          elif [ -n "$(git status --porcelain -- "$profile")" ]; then
+            echo "Baseline profile regenerated: $(git show HEAD:"$profile" | wc -l) -> $(wc -l < "$profile") rules."
+            echo "status=updated" >> "$GITHUB_OUTPUT"
+          else
+            echo "status=unchanged" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Upload the profile
+        if: steps.baseline.outputs.status == 'updated'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: baseline-prof
+          path: androidApp/src/main/generated/baselineProfiles/baseline-prof.txt
+          retention-days: 7
+
+      # Only a run on main opens the PR; a dispatch on another branch leaves the profile in the artifact.
+      # GitHub refuses a push to the head branch of a queued PR (GH006), so a queued PR is left to land.
+      - name: Check whether the scheduled PR is in the merge queue
+        id: merge_queue
+        if: steps.baseline.outputs.status == 'updated' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          query=$(cat <<'GQL'
+          query($owner: String!, $name: String!) {
+            repository(owner: $owner, name: $name) {
+              pullRequests(headRefName: "scheduled-baseline", baseRefName: "main", states: OPEN, first: 50) {
+                nodes { number isCrossRepository isInMergeQueue }
+              }
+            }
+          }
+          GQL
+          )
+          if ! queued=$(gh api graphql -f query="$query" -f owner="$GITHUB_REPOSITORY_OWNER" -f name="${GITHUB_REPOSITORY#*/}" \
+            --jq '.data.repository.pullRequests.nodes[] | select(.isInMergeQueue and (.isCrossRepository | not)) | .number'); then
+            echo "::warning::Could not read the merge queue state of the scheduled PR; updating it anyway."
+            queued=""
+          fi
+          if [ -n "$queued" ]; then
+            echo "::notice::#$queued is in the merge queue; leaving its branch alone until it lands."
+            echo "in_queue=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "in_queue=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Create Pull Request
+        id: pr
+        if: steps.baseline.outputs.status == 'updated' && github.ref == 'refs/heads/main' && steps.merge_queue.outputs.in_queue != 'true'
+        uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8
+        with:
+          token: ${{ secrets.CROWDIN_GITHUB_TOKEN }}
+          commit-message: 'chore: Scheduled updates (Baseline Profile)'
+          title: 'chore: Scheduled updates (Baseline Profile)'
+          body: The `androidApp` baseline profile, regenerated on an emulator by `scheduled-baseline.yml`.
+          branch: scheduled-baseline
+          base: main
+          delete-branch: true
+          add-paths: androidApp/src/main/generated/baselineProfiles/baseline-prof.txt
+          labels: automation
+
+      # "Merge when ready", as in scheduled-updates.yml: the queue sets the merge method, and an already-mergeable PR
+      # is refused the request so it merges directly.
+      - name: Enable auto-merge
+        if: steps.pr.outputs.pull-request-operation == 'created' || steps.pr.outputs.pull-request-operation == 'updated'
+        env:
+          GH_TOKEN: ${{ secrets.CROWDIN_GITHUB_TOKEN }}
+          PR_NUMBER: ${{ steps.pr.outputs.pull-request-number }}
+        run: |
+          PR_ID=$(gh pr view "$PR_NUMBER" --json id --jq .id)
+          QUERY=$(cat <<'GQL'
+          mutation($id: ID!) {
+            enablePullRequestAutoMerge(input: { pullRequestId: $id }) {
+              pullRequest { number autoMergeRequest { enabledAt } }
+            }
+          }
+          GQL
+          )
+          gh api graphql -f query="$QUERY" -F id="$PR_ID" \
+            || gh pr merge "$PR_NUMBER"
+
+      - name: Fail the run if generation broke
+        if: steps.baseline.outputs.status == 'error'
+        run: |
+          echo "::error::The baseline profile was not regenerated; see 'Generate the baseline profile'."
           exit 1
