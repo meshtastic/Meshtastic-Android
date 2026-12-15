@@ -86,7 +86,8 @@ private const val TAG = "screenshot"
 /**
  * Renders [content] once per [variant] on the desktop test host and checks each against its golden, named
  * `<id>_<variant>.png`. A variant with no height wraps its content, as an auto-sized preview does. Content that
- * finishes off the test clock (the markdown renderer parses on a background dispatcher) names a [readyText] to wait for.
+ * finishes off the test clock (the markdown renderer parses on a background dispatcher) names a [readyText] to wait
+ * for.
  */
 @OptIn(ExperimentalTestApi::class, InternalComposeUiApi::class)
 fun capture(
