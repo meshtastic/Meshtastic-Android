@@ -25,7 +25,7 @@ This skill covers dependency injection (Metro 1.6) and Navigation 3 1.2 (the Jet
 - **Bare `@ContributesBinding` On Multiple Supertypes:** A class with more than one project supertype must name each bound type with `binding = binding<T>()`, repeated per type; a bare annotation fails to infer.
 - **Missing `binding<ViewModel>()`:** `@ContributesIntoMap` on a ViewModel needs `binding<ViewModel>()` or the entry lands in the wrong map.
 - **Default Parameters:** A default value on an injected constructor parameter makes that binding optional, so a missing binding is silently skipped. Don't rely on a default to mean "injected".
-- **Scoping A Constant Provider:** `@SingleIn` on a `@Provides` that returns a constant draws a Metro warning, which `-PwarningsAsErrors` makes an error. Leave such providers unscoped.
+- **Scoping A Constant Provider:** `@SingleIn` on a `@Provides` that returns a constant draws a Metro warning, which CI fails on. Leave such providers unscoped.
 - **Accessor In The Wrong Source Set:** An accessor interface declared in `src` that names a type bound only in `src@android` fails every other platform's graph. Declare it in the source set that owns the binding.
 
 ### Graph Startup Pattern
