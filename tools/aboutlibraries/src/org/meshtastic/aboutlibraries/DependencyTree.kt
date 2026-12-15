@@ -38,11 +38,11 @@ private fun canonicalHost(artifact: String) = artifact.replace(hostNative, "desk
 private const val DIAGNOSTIC_LOCATION = "→"
 
 private fun coordinatesOfLine(raw: String): Coordinates? {
-    if (raw.contains(DIAGNOSTIC_LOCATION)) return null
     val line = raw.trimStart { !it.isLetterOrDigit() }.trimEnd()
     val tokens = line.split(' ').filter { it.isNotEmpty() }
     val token = tokens.firstOrNull()?.trimEnd(',')
-    if (line.endsWith("(c)") || token == null || !coordinate.matches(token)) return null
+    val notADependency = raw.contains(DIAGNOSTIC_LOCATION) || line.endsWith("(c)")
+    if (notADependency || token == null || !coordinate.matches(token)) return null
     val parts = token.split(':')
     val arrow = tokens.indexOf("->")
     val version = if (arrow >= 0 && arrow + 1 < tokens.size) tokens[arrow + 1] else parts.last()

@@ -178,7 +178,7 @@ class PomRepository(private val root: Path, private val remotes: List<String> = 
         val path = c.group.replace('.', '/') + "/${c.artifact}/${c.version}/${c.artifact}-${c.version}.pom"
         runCatching {
             val request = HttpRequest.newBuilder(URI.create("${base.trimEnd('/')}/$path")).GET().build()
-            http.send(request, HttpResponse.BodyHandlers.ofString()).takeIf { it.statusCode() == 200 }?.body()
+            http.send(request, HttpResponse.BodyHandlers.ofString()).takeIf { it.statusCode() == HTTP_OK }?.body()
         }
             .getOrNull()
     }
@@ -280,6 +280,7 @@ private fun appendPath(base: String, segment: String): String = when {
 private val placeholder = Regex("""\$\{([^}]+)}""")
 
 private const val MAX_INTERPOLATION_PASSES = 5
+private const val HTTP_OK = 200
 
 fun interpolate(value: String, props: Map<String, String>): String {
     var current = value
