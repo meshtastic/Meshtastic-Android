@@ -17,7 +17,7 @@
 package org.meshtastic.feature.messaging.translation
 
 /**
- * No-op message translation service for platforms without on-device translation capability (F-Droid, Desktop, iOS).
+ * No-op message translation service for platforms without on-device translation capability (FOSS, Desktop, iOS).
  *
  * Always reports translation as unavailable, which hides the translate action in the message UI.
  */

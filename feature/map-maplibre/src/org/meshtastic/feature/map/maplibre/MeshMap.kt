@@ -115,7 +115,7 @@ import org.maplibre.compose.layers.LocationIndicatorDefaults as CoreLocationIndi
  * library hosts style content in a subcomposition keyed on the loaded style and disposes it on every base-style switch,
  * so a `remember` in there does not survive the user changing basemap.
  *
- * Shared by the F-Droid Android flavor and the desktop app — the two differ only in what they hand in, not in what gets
+ * Shared by the FOSS Android flavor and the desktop app — the two differ only in what they hand in, not in what gets
  * drawn.
  */
 @Composable

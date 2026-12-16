@@ -23,5 +23,5 @@ package org.meshtastic.core.common.di
 /** `androidx.lifecycle.Lifecycle` of the whole process, not of any single Activity. */
 const val PROCESS_LIFECYCLE = "ProcessLifecycle"
 
-/** Whether Google Play services are present — `true` in the google flavor, `false` in fdroid. */
+/** Whether Google Play services are present — `true` in the google flavor, `false` in foss. */
 const val GOOGLE_SERVICES_AVAILABLE = "googleServicesAvailable"

@@ -35,8 +35,8 @@ import kotlin.coroutines.resume
 
 /**
  * The platform geocoder in US English whatever the device's locale, since root topic segments use English place names.
- * Devices without a geocoder backend (no Play services on the F-Droid flavor) get null and the topic finder falls back
- * to the region and what it hears.
+ * Devices without a geocoder backend (no Play services on the FOSS flavor) get null and the topic finder falls back to
+ * the region and what it hears.
  */
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)

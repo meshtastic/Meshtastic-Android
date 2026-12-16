@@ -14,7 +14,7 @@ step on stderr.
   `.claude/skills/run-meshtastic-android/driver.py`, which speaks MCP JSON-RPC to
   `./kotlin compose-hot-reload-mcp-server` — semantic tree, clicks by node id,
   `reload` (recompile + hot-swap), window screenshots.
-- **Emulator** (`android-foss`, the fdroid debug app): drive through
+- **Emulator** (`android-foss`, the foss debug app): drive through
   `.claude/skills/run-meshtastic-android/driver_emulator.py` — scripted deeplink
   bring-up, uiautomator-based taps, screencap.
 - **Radio**: neither app does much without one. `mcp__meshtastic__replay_start`
@@ -30,7 +30,7 @@ step on stderr.
   `~/.claude/bin/build-queue -- ./kotlin <args>` (the queue is machine-local and
   its name predates the Toolchain). Elsewhere run `./kotlin <args>` directly. Set
   `KOTLIN_CLI_NO_WELCOME_BANNER=1` for clean output.
-- Emulator leg: a running AVD (`adb devices`) with the fdroid debug build installed
+- Emulator leg: a running AVD (`adb devices`) with the foss debug build installed
   (`./kotlin build -m android-foss`, then `adb install -r -g` the APK it prints, if missing).
 - A simulated radio, e.g. `replay_start(source="meshcon", sim_nodes=30, port=4403,
   rate=2, loop=true, sim_profile={"traceroute_pairs_per_hour": 0})` — mute the
@@ -160,7 +160,7 @@ screen showing `RPLY Replay Observer` with a **Disconnect** button, and
 
 Other commands: `dump`, `find=TEXT`, `tap_text=TEXT`, `tap=X,Y`, `text=`, `key=`,
 `swipe=`, `launch`, `stop` — run with no arguments for the list. Default package is
-`com.geeksville.mesh.fdroid.debug` (`-p` to override).
+`com.geeksville.mesh.foss.debug` (`-p` to override).
 
 ## Run (human path)
 

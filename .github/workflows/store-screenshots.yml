@@ -39,9 +39,9 @@ jobs:
             label: google
             form-factors: phone
             image: system-images/android-34/google_apis/x86_64
-          - flavor: fdroid
+          - flavor: foss
             module: android-foss
-            label: fdroid
+            label: foss
             form-factors: phone
             image: system-images/android-34/google_apis/x86_64
           - flavor: google
@@ -62,7 +62,7 @@ jobs:
           konan: false
           save: 'false'
 
-      # The google flavor draws Google Maps, which needs the debug Maps key; the fdroid flavor draws MapLibre and needs
+      # The google flavor draws Google Maps, which needs the debug Maps key; the foss flavor draws MapLibre and needs
       # nothing. The Toolchain has no manifest placeholders, so the key goes into the generated manifest itself.
       - name: Provide the debug Maps key
         if: ${{ matrix.flavor == 'google' }}

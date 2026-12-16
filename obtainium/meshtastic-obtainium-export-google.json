@@ -15,11 +15,11 @@
             "additionalSettings": "{\"includePrereleases\":true,\"filterReleaseTitlesByRegEx\":\"^Snapshot\",\"useLatestAssetDateAsReleaseDate\":true,\"versionDetection\":false,\"releaseDateAsVersion\":true,\"apkFilterRegEx\":\"google-.*-debug-\\\\d+\\\\.apk$\",\"autoApkFilterByArch\":true,\"appName\":\"Meshtastic Snapshot (google)\"}"
         },
         {
-            "id": "com.geeksville.mesh.fdroid.debug",
+            "id": "com.geeksville.mesh.foss.debug",
             "url": "https://github.com/meshtastic/Meshtastic-Android",
             "author": "meshtastic",
-            "name": "Meshtastic Snapshot (fdroid)",
-            "additionalSettings": "{\"includePrereleases\":true,\"filterReleaseTitlesByRegEx\":\"^Snapshot\",\"useLatestAssetDateAsReleaseDate\":true,\"versionDetection\":false,\"releaseDateAsVersion\":true,\"apkFilterRegEx\":\"fdroid-.*-debug-\\\\d+\\\\.apk$\",\"autoApkFilterByArch\":true,\"appName\":\"Meshtastic Snapshot (fdroid)\"}"
+            "name": "Meshtastic Snapshot (foss)",
+            "additionalSettings": "{\"includePrereleases\":true,\"filterReleaseTitlesByRegEx\":\"^Snapshot\",\"useLatestAssetDateAsReleaseDate\":true,\"versionDetection\":false,\"releaseDateAsVersion\":true,\"apkFilterRegEx\":\"foss-.*-debug-\\\\d+\\\\.apk$\",\"autoApkFilterByArch\":true,\"appName\":\"Meshtastic Snapshot (foss)\"}"
         }
     ],
     "settings": null

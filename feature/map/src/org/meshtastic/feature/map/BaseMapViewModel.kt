@@ -61,7 +61,7 @@ import org.meshtastic.proto.Waypoint
  * Shared base ViewModel for the map feature, providing node data, waypoints, map filter preferences, and traceroute
  * overlay state.
  *
- * Platform-specific map ViewModels (fdroid/google) extend this to add flavor-specific map provider logic.
+ * Platform-specific map ViewModels (foss/google) extend this to add flavor-specific map provider logic.
  */
 @Suppress("TooManyFunctions")
 open class BaseMapViewModel(

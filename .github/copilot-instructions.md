@@ -11,7 +11,7 @@ The build is the Kotlin Toolchain (`./kotlin`); there is no Gradle. Requires `AN
 ./kotlin build -p jvm -p android                        # compile every module for jvm and android
 ./kotlin test -p jvm -p android                         # unit tests (run before push)
 ./kotlin test -m data -p jvm                       # one module on the JVM
-./kotlin test -m android-foss -p android           # fdroid app unit tests
+./kotlin test -m android-foss -p android           # foss app unit tests
 ./kotlin test -p wasmJs && ./kotlin build -m webApp     # web target
 ```
 > `./kotlin check` with no names also runs the tests, so name the checks you want.

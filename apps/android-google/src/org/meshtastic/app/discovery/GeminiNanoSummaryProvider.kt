@@ -31,7 +31,7 @@ import org.meshtastic.feature.discovery.ai.DiscoverySummaryAiProvider
  * Google-flavor provider that uses Gemini Nano via the ML Kit GenAI Prompt API for on-device AI summaries.
  *
  * Lives in the Google flavor source set (not the shared `:feature:discovery` module) so the proprietary ML Kit GenAI
- * dependency never reaches the F-Droid build. The F-Droid flavor binds
+ * dependency never reaches the FOSS build. The FOSS flavor binds
  * [org.meshtastic.feature.discovery.ai. AlgorithmicSummaryProvider] instead.
  *
  * Falls back to [DiscoverySummaryGenerator] when:

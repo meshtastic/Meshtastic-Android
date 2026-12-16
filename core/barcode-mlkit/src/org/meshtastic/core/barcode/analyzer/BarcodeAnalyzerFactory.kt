@@ -27,7 +27,7 @@ import com.google.mlkit.vision.common.InputImage
 /**
  * Creates a CameraX [ImageAnalysis.Analyzer] that decodes QR codes using Google ML Kit.
  *
- * This is the Google flavor implementation; the F-Droid flavor uses ZXing instead.
+ * This is the Google flavor implementation; the FOSS flavor uses ZXing instead.
  */
 @androidx.annotation.OptIn(ExperimentalGetImage::class)
 fun createBarcodeAnalyzer(onResult: (String) -> Unit): ImageAnalysis.Analyzer {

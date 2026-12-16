@@ -3,7 +3,7 @@
 # ============================================================================
 # Release builds are shrunk and optimized. The google flavor is also
 # obfuscated; its mapping goes to Crashlytics and Datadog and is attached to
-# each GitHub release. The fdroid flavor adds proguard-rules-fdroid.pro, which
+# each GitHub release. The foss flavor adds proguard-rules-foss.pro, which
 # keeps it unobfuscated.
 #
 # Cross-platform library rules (Metro, kotlinx-serialization, Wire, Room,

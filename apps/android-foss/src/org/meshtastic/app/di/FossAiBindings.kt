@@ -31,10 +31,10 @@ import org.meshtastic.feature.docs.translation.NoOpDocTranslator
 import org.meshtastic.feature.messaging.translation.MessageTranslationService
 import org.meshtastic.feature.messaging.translation.NoOpMessageTranslator
 
-/** Provides keyword-only fallback AI assistant for the F-Droid flavor (no on-device model). */
+/** Provides keyword-only fallback AI assistant for the FOSS flavor (no on-device model). */
 @ContributesTo(AppScope::class)
 @BindingContainer
-object FdroidAiBindings {
+object FossAiBindings {
     @Provides
     @SingleIn(AppScope::class)
     fun docTranslationService(): DocTranslationService = NoOpDocTranslator()
@@ -46,7 +46,7 @@ object FdroidAiBindings {
 
 @ContributesTo(AppScope::class)
 @BindingContainer
-interface FdroidAiBinds {
+interface FossAiBinds {
     @Binds val KeywordFallbackAssistant.bindAiDocAssistant: AIDocAssistant
 
     @Binds val AlgorithmicSummaryProvider.bindDiscoverySummaryAiProvider: DiscoverySummaryAiProvider

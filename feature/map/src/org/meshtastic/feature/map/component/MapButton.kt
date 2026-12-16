@@ -26,7 +26,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 
 /**
  * A compact icon button used in map control overlays. Uses [FilledIconButton] for a consistent, compact appearance
- * across both Google and F-Droid flavors.
+ * across both Google and FOSS flavors.
  */
 @Composable
 fun MapButton(

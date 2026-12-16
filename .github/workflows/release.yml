@@ -331,7 +331,7 @@ jobs:
           "$bin/firebase" crashlytics:mappingfile:upload --non-interactive --app="$app_id" \
             --resource-file="$ids/com_google_firebase_crashlytics_mappingfileid.xml" "$mapping"
 
-  release-fdroid:
+  release-foss:
     runs-on: ubuntu-26.04
     timeout-minutes: 60
     steps:
@@ -364,14 +364,14 @@ jobs:
         run: scripts/stamp-build.sh "$VERSION_NAME" "$VERSION_CODE" release
 
       # The committed aboutlibraries.json is the only license snapshot, so the output matches F-Droid's reproducible rebuild.
-      - name: Build the F-Droid release
+      - name: Build the FOSS release
         env:
           MESHTASTIC_BUILD_LABEL: ${{ inputs.version_name }}
           MESHTASTIC_BUILD_CODE: ${{ inputs.version_code }}
           MESHTASTIC_BUILD_CHANNEL: release
         run: ./kotlin build -m android-foss -p android -v release
 
-      - name: Collect and verify the F-Droid file
+      - name: Collect and verify the FOSS file
         env:
           VERSION_NAME: ${{ inputs.version_name }}
           VERSION_CODE: ${{ inputs.version_code }}
@@ -385,12 +385,12 @@ jobs:
             exit 1
           fi
           # The only APK: per-ABI splits are gone, so this is the universal one the old build also named so.
-          cp "${found[0]}" unsigned/androidApp-fdroid-universal-release.apk
-          scripts/sign-release.sh "$RUNNER_TEMP/signing" unsigned/androidApp-fdroid-universal-release.apk out/androidApp-fdroid-universal-release.apk
+          cp "${found[0]}" unsigned/androidApp-foss-universal-release.apk
+          scripts/sign-release.sh "$RUNNER_TEMP/signing" unsigned/androidApp-foss-universal-release.apk out/androidApp-foss-universal-release.apk
           tools="$ANDROID_HOME/build-tools/$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -printf '%f\n' | sort -V | tail -1)"
-          badging=$("$tools/aapt2" dump badging out/androidApp-fdroid-universal-release.apk)
-          if ! grep -q "package: name='com.geeksville.mesh' versionCode='$VERSION_CODE' versionName='$VERSION_NAME ($VERSION_CODE) fdroid'" <<<"$badging"; then
-            echo "::error::the APK is not com.geeksville.mesh with versionCode $VERSION_CODE and versionName $VERSION_NAME ($VERSION_CODE) fdroid"
+          badging=$("$tools/aapt2" dump badging out/androidApp-foss-universal-release.apk)
+          if ! grep -q "package: name='com.geeksville.mesh' versionCode='$VERSION_CODE' versionName='$VERSION_NAME ($VERSION_CODE) foss'" <<<"$badging"; then
+            echo "::error::the APK is not com.geeksville.mesh with versionCode $VERSION_CODE and versionName $VERSION_NAME ($VERSION_CODE) foss"
             grep '^package:' <<<"$badging" || true
             exit 1
           fi
@@ -398,25 +398,25 @@ jobs:
             echo "::error::the release APK is debuggable"
             exit 1
           fi
-          scripts/verify-release-signing.sh out/androidApp-fdroid-universal-release.apk
+          scripts/verify-release-signing.sh out/androidApp-foss-universal-release.apk
 
       - name: Remove the signing files
         if: always()
         run: rm -rf "$RUNNER_TEMP/signing" apps/android-foss/keystore.properties apps/android-foss/*.jks apps/android-foss/*.keystore
 
-      - name: Upload F-Droid APK artifact
+      - name: Upload FOSS APK artifact
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: fdroid-apk
-          path: out/androidApp-fdroid-universal-release.apk
+          name: foss-apk
+          path: out/androidApp-foss-universal-release.apk
           retention-days: 1
 
-      - name: Attest F-Droid APK provenance
+      - name: Attest FOSS APK provenance
         if: ${{ success() && !inputs.dry_run }}
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4
         with:
-          subject-path: out/androidApp-fdroid-universal-release.apk
+          subject-path: out/androidApp-foss-universal-release.apk
 
   release-desktop:
     runs-on: ${{ matrix.os }}
@@ -703,7 +703,7 @@ jobs:
     if: ${{ !inputs.dry_run }}
     runs-on: ubuntu-26.04-arm
     timeout-minutes: 15
-    needs: [release-google, upload-mapping, release-fdroid, release-desktop, release-flatpak-src]
+    needs: [release-google, upload-mapping, release-foss, release-desktop, release-flatpak-src]
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -811,7 +811,7 @@ jobs:
           prerelease: true
 
   # One zip per flavor laid out as fastlane's images/ folder (google feeds the Play
-  # listing, fdroid the committed tree F-Droid reads) and the five desktop PNGs loose,
+  # listing, foss the committed fastlane tree) and the five desktop PNGs loose,
   # so metainfo.xml can point at them by name. A flavor or the desktop set with a shot
   # missing is replaced whole by the committed one, never mixed. They are attached to
   # the draft github-release created, so the draft never waits on the emulator.
@@ -843,7 +843,7 @@ jobs:
           mkdir -p out
           echo "### Store screenshots" >> "$GITHUB_STEP_SUMMARY"
           # Three form factors times five shots.
-          for flavor in google fdroid; do
+          for flavor in google foss; do
             src="shots/store-screenshots-$flavor"
             count=$(find "$src" -name '*.png' 2>/dev/null | wc -l)
             if [ "$count" -ne 15 ]; then

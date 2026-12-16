@@ -336,7 +336,7 @@ private suspend fun CameraPositionState.animateOrLog(what: String, build: () -> 
     false
 }
 
-// Shared geofence overlay styling (orange, matching the fdroid flavor).
+// Shared geofence overlay styling (orange, matching the foss flavor).
 private val GEOFENCE_OVERLAY_COLOR = Color(0xFFFF9800)
 private const val GEOFENCE_FILL_ALPHA = 0.12f
 private const val GEOFENCE_STROKE_WIDTH = 2f

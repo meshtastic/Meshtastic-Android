@@ -35,12 +35,12 @@ object FlavorBindings {
     @Named(GOOGLE_SERVICES_AVAILABLE)
     fun googleServicesAvailable(): Boolean = false
 
-    /** No Play Services font provider on F-Droid — event fonts stay off; UI falls back to the app typeface. */
+    /** No Play Services font provider on FOSS — event fonts stay off; UI falls back to the app typeface. */
     @Provides
     @SingleIn(AppScope::class)
     fun eventFontResolver(): EventFontResolver = EventFontResolver { null }
 
-    /** F-Droid has no Play services orientation fusion, so the camera mesh view uses the platform rotation vector. */
+    /** FOSS has no Play services orientation fusion, so the camera mesh view uses the platform rotation vector. */
     @Provides
     @SingleIn(AppScope::class)
     fun fusedOrientationSource(): FusedOrientationSource = FusedOrientationSource.NONE
@@ -50,7 +50,7 @@ object FlavorBindings {
     @SingleIn(AppScope::class)
     fun fusedLocationClient(): FusedLocationClient = FusedLocationClient.NONE
 
-    /** No analytics on F-Droid — the shared Ktor `HttpClient` gets no Datadog interceptor or event listener. */
+    /** No analytics on FOSS — the shared Ktor `HttpClient` gets no Datadog interceptor or event listener. */
     @Provides
     @SingleIn(AppScope::class)
     fun okHttpNetworkInstrumentation(): OkHttpNetworkInstrumentation = OkHttpNetworkInstrumentation.NONE

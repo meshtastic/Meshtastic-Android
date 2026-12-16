@@ -38,7 +38,7 @@ import time
 import xml.etree.ElementTree as ET
 
 SERIAL = None
-PKG = "com.geeksville.mesh.fdroid.debug"
+PKG = "com.geeksville.mesh.foss.debug"
 ACTIVITY = "org.meshtastic.app.AutomationLauncher"
 # Builds without the alias; they ignore the launch switches.
 FALLBACK_ACTIVITY = "org.meshtastic.app.MainActivity"

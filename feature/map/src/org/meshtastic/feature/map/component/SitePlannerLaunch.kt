@@ -35,7 +35,7 @@ class SitePlannerLaunch(val initialParams: SitePlannerParams, private val select
  * transmit frequency (from the primary channel), transmit power (dBm→W), and a receiver sensitivity derived from the
  * modem preset. Antenna gain/height aren't in the device config, so they keep the planner's stock defaults.
  *
- * Flavor-neutral: both the Google and F-Droid maps feed the same hosted Site Planner.
+ * Flavor-neutral: both the Google and FOSS maps feed the same hosted Site Planner.
  */
 fun Node?.toSitePlannerParams(channelSet: ChannelSet?): SitePlannerParams {
     val lora = channelSet?.lora_config

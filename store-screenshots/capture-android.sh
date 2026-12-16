@@ -19,7 +19,7 @@
 # Google's Android CLI (`android`) and adb. The app is connected to Demo Mode's hidden showcase mesh and every screen is
 # reached by a deep link, so the flow does not depend on the display language.
 #
-#   capture-android.sh <google|fdroid> <output dir> [phone|tv]
+#   capture-android.sh <google|foss> <output dir> [phone|tv]
 #
 # Build the APK first: `./kotlin build -m android-<foss|google> -p android -v debug`. The PNGs land in
 # <output dir>/<flavor>/<type>Screenshots, or <output dir>/<flavor>-tv/tvScreenshots for the tv set, which needs an
@@ -32,13 +32,13 @@
 #   STORE_IMAGE   the system image for a created AVD (default: Android 36, Google Play or Google TV)
 set -euo pipefail
 
-USAGE="usage: capture-android.sh <google|fdroid> <output dir> [phone|tv]"
+USAGE="usage: capture-android.sh <google|foss> <output dir> [phone|tv]"
 FLAVOR=${1:?$USAGE}
 OUT=${2:?$USAGE}
 GROUP=${3:-phone}
 case "$FLAVOR" in
   google) MODULE=android-google ;;
-  fdroid) MODULE=android-foss ;;
+  foss) MODULE=android-foss ;;
   *) echo "$USAGE" >&2; exit 1 ;;
 esac
 case "$GROUP" in

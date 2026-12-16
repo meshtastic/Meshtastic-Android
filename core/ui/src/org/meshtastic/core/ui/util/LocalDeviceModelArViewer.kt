@@ -20,7 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import org.meshtastic.sdk.DisplayImage
 
-/** Null where there is no AR runtime at all: desktop and the fdroid flavor. */
+/** Null where there is no AR runtime at all: desktop and the foss flavor. */
 @Suppress("CompositionLocalAllowlist") // A host-provided capability, like the barcode and NFC providers.
 val LocalDeviceModelArViewer = staticCompositionLocalOf<DeviceModelArViewer?> { null }
 

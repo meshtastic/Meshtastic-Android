@@ -1,6 +1,6 @@
 # Found a problem with our Android app?
 
-The `google` build sends crash reports when analytics and crash reporting are allowed in the app's settings, but that covers only crashes and the errors the app logs, and the `fdroid` build sends none. For anything else, a log of the app while it does the wrong thing is the most useful thing to attach to a GitHub [issue](https://github.com/meshtastic/Meshtastic-Android/issues).
+The `google` build sends crash reports when analytics and crash reporting are allowed in the app's settings, but that covers only crashes and the errors the app logs, and the `foss` build sends none. For anything else, a log of the app while it does the wrong thing is the most useful thing to attach to a GitHub [issue](https://github.com/meshtastic/Meshtastic-Android/issues).
 
 ## From inside the app
 
@@ -33,6 +33,6 @@ adb shell 'logcat --pid=$(pidof -s com.geeksville.mesh)' | tee newlogfile.txt
 adb shell 'logcat --pid=$(pidof -s com.geeksville.mesh)' | Tee-Object newlogfile.txt
 ```
 
-The package name above is for release builds. For a debug or snapshot build, use `com.geeksville.mesh.google.debug` or `com.geeksville.mesh.fdroid.debug` instead. For a problem that happens while the app starts, clear the log with `adb logcat -c`, run `adb logcat | tee newlogfile.txt` without the process filter, then start the app.
+The package name above is for release builds. For a debug or snapshot build, use `com.geeksville.mesh.google.debug` or `com.geeksville.mesh.foss.debug` instead. For a problem that happens while the app starts, clear the log with `adb logcat -c`, run `adb logcat | tee newlogfile.txt` without the process filter, then start the app.
 
 Go through the app to the part that misbehaves, then press Ctrl+C in the terminal to stop logging. Open a GitHub [issue](https://github.com/meshtastic/Meshtastic-Android/issues) describing the problem and attach `newlogfile.txt`. We'll reply with what we find, possibly with some extra questions.

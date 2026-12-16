@@ -24,8 +24,8 @@ import org.meshtastic.core.common.util.safeCatching
 /**
  * Converts KML into the GeoJSON MapLibre can read.
  *
- * MapLibre has no KML source, and the F-Droid map used to drop `LayerType.KML` imports on the floor: the file appeared
- * in the layers sheet, could be toggled, and drew nothing.
+ * MapLibre has no KML source, and the FOSS map used to drop `LayerType.KML` imports on the floor: the file appeared in
+ * the layers sheet, could be toggled, and drew nothing.
  *
  * Hand-written rather than a new dependency. The KML that reaches this app is what other mapping tools export —
  * Placemarks with a Point, LineString or Polygon and a colour — and the subset the renderers draw is no wider than what

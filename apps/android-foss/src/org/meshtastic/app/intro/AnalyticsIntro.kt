@@ -20,5 +20,5 @@ import androidx.compose.runtime.Composable
 
 @Composable
 fun AnalyticsIntro() {
-    // no-op for fdroid
+    // no-op for foss
 }

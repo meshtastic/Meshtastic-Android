@@ -78,7 +78,7 @@ fun WaypointMarkers(
                     description
                 }
 
-            // Lock cue in the info-window title (parity with the fdroid marker), so a locked waypoint is
+            // Lock cue in the info-window title (parity with the foss marker), so a locked waypoint is
             // identifiable before it is tapped.
             val cleanName = waypoint.name.replace('\n', ' ').replace('\b', ' ')
             val title = if (waypoint.isLocked) "${convertIntToEmoji(LOCK)} $cleanName" else cleanName

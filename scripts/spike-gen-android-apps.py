@@ -24,7 +24,7 @@ WIDGET = ROOT / "feature" / "widget" / "src"
 A = "{http://schemas.android.com/apk/res/android}"
 TOOLS = "{http://schemas.android.com/tools}"
 # App module name -> the Gradle flavor its snapshots come from. "foss" is the build without Google services.
-FLAVORS = {"foss": "fdroid", "google": "google"}
+FLAVORS = {"foss": "foss", "google": "google"}
 
 
 def link(target: Path, at: Path) -> None:
@@ -165,11 +165,11 @@ def write_crashlytics_values(out: Path) -> None:
 
 def write_proguard(out: Path, flavor: str) -> None:
     """The one R8 rules file a Toolchain module takes (<module>/proguard-rules.pro): what Gradle's release passes, in
-    order, config/proguard/shared-rules.pro, androidApp/proguard-rules.pro and, for fdroid, proguard-rules-fdroid.pro.
+    order, config/proguard/shared-rules.pro, androidApp/proguard-rules.pro and, for foss, proguard-rules-foss.pro.
     The Toolchain adds proguard-android-optimize.txt itself, as Gradle does."""
     parts = [ROOT / "config" / "proguard" / "shared-rules.pro", ROOT / "androidApp" / "proguard-rules.pro"]
-    if flavor == "fdroid":
-        parts.append(ROOT / "androidApp" / "proguard-rules-fdroid.pro")
+    if flavor == "foss":
+        parts.append(ROOT / "androidApp" / "proguard-rules-foss.pro")
     body = ""
     for part in parts:
         text = part.read_text()

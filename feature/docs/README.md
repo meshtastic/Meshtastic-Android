@@ -2,7 +2,7 @@
 
 ## Overview
 
-The `:feature:docs` module is an **in-app documentation browser** with Compose Multiplatform UI. It bundles the Meshtastic user guide and developer guide as Compose resources at build time, provides full-text keyword search, Crowdin-backed multilingual content, optional ML Kit runtime translation (Google Play flavor), and a "Chirpy" AI Q&A assistant (Gemini Nano on Google Play; keyword fallback on F-Droid and Desktop).
+The `:feature:docs` module is an **in-app documentation browser** with Compose Multiplatform UI. It bundles the Meshtastic user guide and developer guide as Compose resources at build time, provides full-text keyword search, Crowdin-backed multilingual content, optional ML Kit runtime translation (Google Play flavor), and a "Chirpy" AI Q&A assistant (Gemini Nano on Google Play; keyword fallback on FOSS and Desktop).
 
 **Targets:** Android · JVM (Desktop) · iOS · wasmJs (`platforms` in `module.yaml`, which applies `kmp-feature.module-template.yaml`)
 
@@ -31,7 +31,7 @@ src/org/meshtastic/feature/docs/
 ├── navigation/
 │   └── DocsNavigation.kt            ← docsEntries(), ChirpyUiState, rememberChirpyState()
 ├── translation/
-│   ├── DocTranslationService.kt     ← ML Kit (Google) or no-op (fdroid/desktop)
+│   ├── DocTranslationService.kt     ← ML Kit (Google) or no-op (foss/desktop)
 │   ├── DocTranslationCache.kt
 │   ├── MarkdownTranslationSegmenter.kt
 │   └── NoOpDocTranslator.kt
@@ -93,7 +93,7 @@ interface AIDocAssistant {
 
 Platform bindings:
 - **Google flavor**: `GeminiNanoDocAssistant` (bound in the Google flavor graph), Gemini Nano on device
-- **F-Droid / Desktop**: `KeywordFallbackAssistant`, which returns the best-matching pages as suggestions with no generated answer and no network
+- **FOSS / Desktop**: `KeywordFallbackAssistant`, which returns the best-matching pages as suggestions with no generated answer and no network
 
 ### `ChirpyMessage`
 

@@ -21,9 +21,9 @@ import dev.zacsweers.metro.ContributesTo
 import org.meshtastic.feature.docs.translation.DocTranslationService
 import org.meshtastic.feature.messaging.translation.MessageTranslationService
 
-/** Bindings the fdroid flavor's binding-winner test reads. */
+/** Bindings the foss flavor's binding-winner test reads. */
 @ContributesTo(AppScope::class)
-interface AndroidAppFdroidAccessors {
+interface AndroidAppFossAccessors {
     val messageTranslationService: MessageTranslationService
     val docTranslationService: DocTranslationService
 }

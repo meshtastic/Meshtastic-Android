@@ -56,7 +56,7 @@ object AppFunctionsBindings {
 
     @Provides
     @Named(GOOGLE_SERVICES_AVAILABLE)
-    // Flavor-dispatched: the fdroid flavor returns a different value.
+    // Flavor-dispatched: the foss flavor returns a different value.
     @Suppress("FunctionOnlyReturningConstant")
     fun googleServicesAvailable(): Boolean = true
 }

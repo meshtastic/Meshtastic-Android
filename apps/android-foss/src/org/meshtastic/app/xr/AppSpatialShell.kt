@@ -19,6 +19,6 @@ package org.meshtastic.app.xr
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.NonRestartableComposable
 
-/** Jetpack XR depends on ARCore, which is proprietary, so the fdroid flavor runs as a plain 2D app on XR. */
+/** Jetpack XR depends on ARCore, which is proprietary, so the foss flavor runs as a plain 2D app on XR. */
 @Composable @NonRestartableComposable
 fun AppSpatialShell(content: @Composable () -> Unit) = content()

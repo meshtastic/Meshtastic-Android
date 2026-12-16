@@ -21,7 +21,7 @@ Meshtastic-Android/
 ├── androidApp/             # Android sources both apps share (src/main, linked into each app)
 ├── apps/
 │   ├── android-google/     # Google Play app (proprietary Google integrations — Gemini, Maps, Play services)
-│   └── android-foss/       # F-Droid app (FOSS-only)
+│   └── android-foss/       # the app without Google services
 ├── desktopApp/             # Desktop JVM application
 ├── webApp/                 # Kotlin/Wasm browser application (webApp/README.md)
 ├── appShell/               # The main screen and navigation graph every host shows
@@ -44,7 +44,7 @@ Meshtastic-Android/
 ├── core/                   # Core infrastructure modules (KMP, except the barcode modules and nfc)
 │   ├── barcode/            # Android only: the QR scanner dialog
 │   ├── barcode-mlkit/      # Android only: the google app's QR decoder
-│   ├── barcode-zxing/      # Android only: the fdroid app's QR decoder
+│   ├── barcode-zxing/      # Android only: the foss app's QR decoder
 │   ├── ble/
 │   ├── common/
 │   ├── data/
@@ -120,7 +120,7 @@ The build is the JetBrains Kotlin Toolchain, run through `./kotlin`; there are n
 | App | Description |
 |--------|-------------|
 | `apps/android-google` | Google Play distribution; includes proprietary APIs |
-| `apps/android-foss` | F-Droid distribution; FOSS-only dependencies |
+| `apps/android-foss` | The app without Google services; FOSS-only dependencies |
 
 Each is an `android/app` module with its own flavor code, res and manifest overlay. The shared `androidApp/src/main` sources and `feature/widget` are linked into both by `scripts/spike-gen-android-apps.py`; run it with `--check` to see whether a generated file is stale.
 

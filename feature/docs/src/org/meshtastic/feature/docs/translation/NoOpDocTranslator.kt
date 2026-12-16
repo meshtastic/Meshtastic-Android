@@ -17,7 +17,7 @@
 package org.meshtastic.feature.docs.translation
 
 /**
- * No-op translation service for platforms without on-device translation capability (F-Droid, Desktop, iOS).
+ * No-op translation service for platforms without on-device translation capability (FOSS, Desktop, iOS).
  *
  * Always returns [TranslationResult.Unavailable], causing the caller to fall back to English.
  */

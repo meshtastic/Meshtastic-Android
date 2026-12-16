@@ -85,7 +85,7 @@ private typealias TrackPoint = Pair<GeoPosition, Int>
  * the track map is its own composable, so the toolbar has to be asked for explicitly.
  *
  * @param customBasemaps The host's own tile sources, for the basemap menu. Supplied by the host because reaching them
- *   means reaching the F-Droid flavor's tile-provider repository, which the desktop host has no equivalent of.
+ *   means reaching the FOSS flavor's tile-provider repository, which the desktop host has no equivalent of.
  */
 @Composable
 @Suppress("LongMethod")

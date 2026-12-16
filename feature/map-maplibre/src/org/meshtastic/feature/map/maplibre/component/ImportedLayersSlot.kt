@@ -27,7 +27,7 @@ import org.meshtastic.feature.map.layers.rememberMapLayerPicker
 /**
  * The imported-layers manager, wired to the shared store and the platform's own file picker.
  *
- * One composable for every MapLibre host — the F-Droid map and the desktop map both mount this in their layers sheet,
+ * One composable for every MapLibre host — the FOSS map and the desktop map both mount this in their layers sheet,
  * which is what makes "import a KML on desktop" the same feature rather than a port of one.
  */
 @Composable

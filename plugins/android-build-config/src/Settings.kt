@@ -4,7 +4,7 @@ import org.jetbrains.amper.plugins.Configurable
 
 @Configurable
 interface Settings {
-    /** The product flavor this app module builds: fdroid or google. */
+    /** The product flavor this app module builds: foss or google. */
     val flavor: String
 
     /** The applicationId the module.yaml sets; BuildConfig.APPLICATION_ID must match it. */

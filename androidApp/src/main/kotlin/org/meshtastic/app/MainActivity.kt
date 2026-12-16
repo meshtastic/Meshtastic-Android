@@ -366,7 +366,7 @@ class MainActivity : AppCompatActivity() {
      *
      * Handed to the layer store directly rather than through a one-slot bus for the map to drain. The store is common
      * code now, so both flavours import a shared file; the bus only ever reached the Google map, which meant the same
-     * share silently did nothing on F-Droid. The file is read here, in this activity's scope, because the read grant on
+     * share silently did nothing on FOSS. The file is read here, in this activity's scope, because the read grant on
      * [uri] lives only as long as the activity; the Map tab opens once the read succeeds.
      */
     private fun importMapFile(uri: Uri) {
