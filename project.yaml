@@ -42,6 +42,7 @@ modules:
   - plugins/android-build-config
   - plugins/desktop-build-config
   - plugins/detekt
+  - plugins/flatpak-sources
   - plugins/lint
   - plugins/sqlite-host-test
   - plugins/supported-locales
@@ -58,3 +59,4 @@ plugins:
   - ./plugins/supported-locales
   - ./plugins/detekt
   - ./plugins/lint
+  - ./plugins/flatpak-sources

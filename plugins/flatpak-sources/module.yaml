@@ -1,0 +1,8 @@
+product: jvm/amper-plugin
+
+pluginInfo:
+  id: flatpak-sources
+  settingsClass: org.meshtastic.toolchain.flatpak.Settings
+
+test-dependencies:
+  - org.jetbrains.kotlin:kotlin-test:2.5.0

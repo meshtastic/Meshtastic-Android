@@ -85,7 +85,7 @@ jobs:
         with:
           suffix: lint
 
-      # plugins/detekt and plugins/lint are vendored from meshtastic/kmp-toolchain: change a plugin there, then re-sync.
+      # plugins/detekt, plugins/lint and plugins/flatpak-sources are vendored from meshtastic/kmp-toolchain: change a plugin there, then re-sync.
       - name: Vendored plugins match the lock and upstream
         run: scripts/sync-toolchain-plugins.sh --verify
 

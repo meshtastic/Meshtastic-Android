@@ -1,0 +1,14 @@
+# `./kotlin do flatpakSources` walks the Toolchain's two cache directories (KOTLIN_CLI_BOOTSTRAP_CACHE_DIR and
+# KOTLIN_SHARED_CACHE_DIR, both required) and writes a flatpak-builder sources file that rebuilds them with no
+# network, plus the shell snippet that points the Toolchain at them. Run it after a warm `./kotlin package` against two
+# fresh, empty cache directories: only what the build downloaded is in them. The task reads the caches, so it never
+# skips itself.
+tasks:
+  generate:
+    action: !org.meshtastic.toolchain.flatpak.flatpakSources
+      settings: ${pluginSettings}
+      projectRootDir: ${project.rootDir}
+
+commands:
+  - name: flatpakSources
+    performedBy: generate

@@ -1,0 +1,33 @@
+# The meshtastic-desktop module of flathub/org.meshtastic.MeshtasticDesktop, which lists it by file name. stamp.py fills
+# in the @...@ fields and copies it there with the release's flatpak-sources.json and flatpak-sources.env.sh.
+# The sed drops desktopApp's JBR pin exactly as scripts/flatpak/generate.sh does: the build must take the SDK
+# extension's JDK, which flatpak-sources.env.sh exports as JAVA_HOME.
+name: meshtastic-desktop
+buildsystem: simple
+build-options:
+  append-path: /usr/lib/sdk/openjdk25/bin
+  env:
+    MESHTASTIC_BUILD_LABEL: '@LABEL@'
+    MESHTASTIC_BUILD_CODE: '@CODE@'
+    MESHTASTIC_BUILD_CHANNEL: release
+build-commands:
+  - install -Dm755 meshtastic-wrapper.sh /app/bin/meshtastic-wrapper.sh
+  - install -Dm644 desktopApp/packaging/icons/icon_round.svg /app/share/icons/hicolor/scalable/apps/org.meshtastic.MeshtasticDesktop.svg
+  - install -Dm644 -t /app/share/applications desktopApp/packaging/linux/org.meshtastic.MeshtasticDesktop.desktop
+  - desktop-file-edit --set-key="Exec" --set-value="meshtastic-wrapper.sh %U" /app/share/applications/org.meshtastic.MeshtasticDesktop.desktop
+  - install -Dm644 -t /app/share/metainfo desktopApp/packaging/linux/org.meshtastic.MeshtasticDesktop.metainfo.xml
+  # A block scalar: in a plain one the ': ' would make this a mapping, which flatpak-builder skips.
+  - >-
+    sed -i '/^ *distributions: \[jetbrains\]$/d' desktopApp/module.yaml
+  - . ./flatpak-sources.env.sh && ./kotlin package -m desktopApp -f executable-jar
+  - install -Dm644 "$(find build/tasks -path '*_desktopApp_*' -name '*executable.jar' | head -n 1)" /app/lib/meshtastic-desktop.jar
+sources:
+  - type: git
+    url: '@URL@'
+    tag: '@TAG@'
+    commit: '@COMMIT@'
+  - flatpak-sources.json
+  - type: file
+    path: flatpak-sources.env.sh
+  - type: file
+    path: meshtastic-wrapper.sh
