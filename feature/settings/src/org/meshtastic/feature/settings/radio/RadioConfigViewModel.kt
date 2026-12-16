@@ -97,10 +97,10 @@ import org.meshtastic.core.repository.SecurityKeyBackupStore
 import org.meshtastic.core.repository.ServiceRepository
 import org.meshtastic.core.repository.routingErrorOrNull
 import org.meshtastic.core.resources.Res
-import org.meshtastic.core.resources.channel_update_failed
 import org.meshtastic.core.resources.UiText
 import org.meshtastic.core.resources.cant_shutdown
 import org.meshtastic.core.resources.channel_invalid
+import org.meshtastic.core.resources.channel_update_failed
 import org.meshtastic.core.resources.key_backup_deleted
 import org.meshtastic.core.resources.key_backup_not_found
 import org.meshtastic.core.resources.key_backup_restore_failed
@@ -602,16 +602,7 @@ open class RadioConfigViewModel(
                 // the moment it starts.
                 channelUpdateMutex.withLock {
                     val current = radioConfigState.value.channelList.ifEmpty { old }
-                    val merged =
-                        try {
-                            withRadioMutesFromLocalRadio(destNum, new, current)
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (e: IllegalStateException) {
-                            Logger.w(e) { "Manual channel update aborted: could not read radio mutes" }
-                            sendError(Res.string.channel_update_failed)
-                            return@withLock
-                        }
+                    val merged = withRadioMutesFromLocalRadioOrNull(destNum, new, current) ?: return@withLock
                     val updatePlan = getManualChannelUpdatePlan(merged, current)
                     if (updatePlan.isEmpty()) return@withLock
                     if (!beginManualChannelBatch(updatePlan.size)) return@withLock
@@ -673,6 +664,21 @@ open class RadioConfigViewModel(
      * radio's own screen since its channels were read is not reverted. A remote node's channels are read when its
      * screen opens, so only the local radio is re-read.
      */
+    /** [withRadioMutesFromLocalRadio], or null after reporting the error when the radio could not be read. */
+    private suspend fun withRadioMutesFromLocalRadioOrNull(
+        destNum: Int,
+        new: List<ChannelSettings>,
+        current: List<ChannelSettings>,
+    ): List<ChannelSettings>? = try {
+        withRadioMutesFromLocalRadio(destNum, new, current)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: IllegalStateException) {
+        Logger.w(e) { "Manual channel update aborted: could not read radio mutes" }
+        sendError(Res.string.channel_update_failed)
+        null
+    }
+
     private suspend fun withRadioMutesFromLocalRadio(
         destNum: Int,
         new: List<ChannelSettings>,

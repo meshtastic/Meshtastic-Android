@@ -443,13 +443,13 @@ private fun MuteNotificationsDialog(
                             text = stringResource(Res.string.currently) + " " + statusText,
                             modifier = Modifier.padding(bottom = 8.dp),
                         )
-                        // This dialog changes only the phone's mute; the radio's is set in the channel's settings.
-                        if (contactKey in radioMutedKeys) {
-                            Text(
-                                text = stringResource(Res.string.muted_on_radio),
-                                modifier = Modifier.padding(bottom = 8.dp),
-                            )
-                        }
+                    }
+                    // This dialog changes only the phone's mute; the radio's is set in the channel's settings.
+                    if (contactKey in radioMutedKeys) {
+                        Text(
+                            text = stringResource(Res.string.muted_on_radio),
+                            modifier = Modifier.padding(bottom = 8.dp),
+                        )
                     }
                 }
 

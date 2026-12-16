@@ -712,7 +712,10 @@ class RadioConfigViewModelChannelWriteTest : RadioConfigViewModelTestBase() {
     private fun connectLocalRadioThatMutesChannels() {
         nodeRepository.setMyNodeInfo(myNodeInfo(myNodeNum = 123))
         nodeRepository.setNodes(
-            listOf(nodeNumbered(123).copy(metadata = DeviceMetadata.Builder().also { it.firmware_version = "2.8.3" }.build())),
+            listOf(
+                nodeNumbered(123)
+                    .copy(metadata = DeviceMetadata.Builder().also { it.firmware_version = "2.8.3" }.build()),
+            ),
         )
         viewModel = createViewModel()
     }
@@ -725,7 +728,14 @@ class RadioConfigViewModelChannelWriteTest : RadioConfigViewModelTestBase() {
         // The radio's own screen muted channel 1 after the editor read it.
         adminController.onGetChannel = { _, index ->
             val settings = old[index].withRadioMute(index == 1)
-            AdminResult.Success(Channel.Builder().also { cb -> cb.index = index; cb.settings = settings }.build())
+            AdminResult.Success(
+                Channel.Builder()
+                    .also { cb ->
+                        cb.index = index
+                        cb.settings = settings
+                    }
+                    .build(),
+            )
         }
         val written = mutableListOf<Channel>()
         adminController.onSetRemoteChannel = { _, channel ->

@@ -33,20 +33,18 @@ val ChannelSettings.isRadioMuted: Boolean
  */
 fun ChannelSet.isRadioMuted(contactKey: String): Boolean {
     val key = ContactKey(contactKey)
-    val index = key.channelOrNull ?: return false
-    if (key.address !is NodeAddress.Broadcast) return false
-    return settings.getOrNull(index)?.isRadioMuted == true
+    val index = key.channelOrNull
+    return index != null && key.address is NodeAddress.Broadcast && settings.getOrNull(index)?.isRadioMuted == true
 }
 
 /**
  * These settings with the radio mute set to [muted]. When `module_settings` must be created to hold it, a
- * [legacyPrimary] (a primary on firmware that sends full precision for a channel without them) keeps full precision,
- * so muting does not turn its position sharing off.
+ * [legacyPrimary] (a primary on firmware that sends full precision for a channel without them) keeps full precision, so
+ * muting does not turn its position sharing off.
  */
 fun ChannelSettings.withRadioMute(muted: Boolean, legacyPrimary: Boolean = false): ChannelSettings {
     val module = module_settings
-    if (module == null && !muted) return this
-    if (module?.is_muted == muted) return this
+    if ((module?.is_muted ?: false) == muted) return this
     val updated =
         (module ?: ModuleSettings.Builder().also { if (legacyPrimary) it.position_precision = FULL_PRECISION }.build())
             .newBuilder()
@@ -56,23 +54,22 @@ fun ChannelSettings.withRadioMute(muted: Boolean, legacyPrimary: Boolean = false
 }
 
 /**
- * [incoming] with each channel's radio mute taken from the channel of the same identity in [current], and cleared on
- * a channel [current] does not have. An imported link or QR code never decides what the user's radio mutes.
+ * [incoming] with each channel's radio mute taken from the channel of the same identity in [current], and cleared on a
+ * channel [current] does not have. An imported link or QR code never decides what the user's radio mutes.
  */
 fun List<ChannelSettings>.withRadioMutesFrom(
     current: List<ChannelSettings>,
     currentLora: Config.LoRaConfig,
     incomingLora: Config.LoRaConfig,
 ): List<ChannelSettings> {
-    val mutedIdentities =
-        current.filter { it.isRadioMuted }.mapTo(mutableSetOf()) { it.channelIdentity(currentLora) }
+    val mutedIdentities = current.filter { it.isRadioMuted }.mapTo(mutableSetOf()) { it.channelIdentity(currentLora) }
     return map { channel -> channel.withRadioMute(channel.channelIdentity(incomingLora) in mutedIdentities) }
 }
 
 /**
- * For each of [edited], the slot in [baseline] holding the same channel: the slot with its identity, else its own
- * index when no edited channel claims that slot by identity and it kept that slot's name or key (an in-place rename
- * or key change). Null for a channel [baseline] does not have.
+ * For each of [edited], the slot in [baseline] holding the same channel: the slot with its identity, else its own index
+ * when no edited channel claims that slot by identity and it kept that slot's name or key (an in-place rename or key
+ * change). Null for a channel [baseline] does not have.
  */
 fun baselineSlots(
     edited: List<ChannelSettings>,
@@ -114,14 +111,15 @@ suspend fun List<ChannelSettings>.withFreshRadioMutes(
     }
 }
 
-private fun ChannelSettings.isEditOf(original: ChannelSettings): Boolean = name == original.name || psk == original.psk
+// A blank name or a one-byte default key is shared by unrelated channels, so neither marks an edit.
+private fun ChannelSettings.isEditOf(original: ChannelSettings): Boolean =
+    (name.isNotBlank() && name == original.name) || (psk.size > 1 && psk == original.psk)
 
 private const val FULL_PRECISION = 32
 
 /** This channel set with every channel's radio mute cleared, so sharing it never mutes the recipient's radio. */
-fun ChannelSet.withoutRadioMutes(): ChannelSet =
-    if (settings.none { it.isRadioMuted }) {
-        this
-    } else {
-        newBuilder().also { wb -> wb.settings = settings.map { it.withRadioMute(false) } }.build()
-    }
+fun ChannelSet.withoutRadioMutes(): ChannelSet = if (settings.none { it.isRadioMuted }) {
+    this
+} else {
+    newBuilder().also { wb -> wb.settings = settings.map { it.withRadioMute(false) } }.build()
+}

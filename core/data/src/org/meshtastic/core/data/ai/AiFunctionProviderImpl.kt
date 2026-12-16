@@ -403,8 +403,9 @@ class AiFunctionProviderImpl(
             val channelSet = radioConfigRepository.channelSetFlow.first()
             val nodeMap = nodeRepository.nodeDBbyNum.first()
 
-            val nonMutedContacts =
-                contacts.filter { (key, _) -> settings[key]?.isMuted != true && !channelSet.isRadioMuted(key) }
+            val nonMutedContacts = contacts.filter { (key, _) ->
+                settings[key]?.isMuted != true && !channelSet.isRadioMuted(key)
+            }
 
             val contactUnreads = nonMutedContacts.mapNotNull { (contactKey, lastPacket) ->
                 val unreadCount = packetRepository.getUnreadCount(contactKey)

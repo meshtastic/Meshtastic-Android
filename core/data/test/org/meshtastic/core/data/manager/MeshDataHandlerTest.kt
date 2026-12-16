@@ -60,12 +60,12 @@ import org.meshtastic.core.testing.radio.FakeRadioInterfaceService
 import org.meshtastic.core.testing.radio.FakeServiceRepository
 import org.meshtastic.proto.ChannelSet
 import org.meshtastic.proto.ChannelSettings
-import org.meshtastic.proto.ModuleSettings
 import org.meshtastic.proto.Config
 import org.meshtastic.proto.Config.LoRaConfig.ModemPreset
 import org.meshtastic.proto.Data
 import org.meshtastic.proto.MeshBeacon
 import org.meshtastic.proto.MeshPacket
+import org.meshtastic.proto.ModuleSettings
 import org.meshtastic.proto.NeighborInfo
 import org.meshtastic.proto.Paxcount
 import org.meshtastic.proto.PortNum
@@ -1703,7 +1703,9 @@ class MeshDataHandlerTest {
                 wb.settings =
                     listOf(
                         ChannelSettings.Builder()
-                            .also { cb -> cb.module_settings = ModuleSettings.Builder().also { it.is_muted = true }.build() }
+                            .also { cb ->
+                                cb.module_settings = ModuleSettings.Builder().also { it.is_muted = true }.build()
+                            }
                             .build(),
                     )
             }

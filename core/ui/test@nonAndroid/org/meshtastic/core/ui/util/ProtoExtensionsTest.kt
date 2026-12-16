@@ -235,7 +235,9 @@ class ProtoExtensionsTest {
 
         importChannelSet(
             channelSet =
-            ChannelSet.Builder().also { wb -> wb.settings = listOf(home, noisy, stranger.withRadioMute(true)) }.build(),
+            ChannelSet.Builder()
+                .also { wb -> wb.settings = listOf(home, noisy, stranger.withRadioMute(true)) }
+                .build(),
             radioController = radioController,
             radioConfigRepository = radioConfigRepository,
         )
