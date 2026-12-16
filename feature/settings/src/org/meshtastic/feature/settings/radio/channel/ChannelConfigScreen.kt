@@ -181,6 +181,8 @@ private fun ChannelConfigScreen(
             modemPresetName = modemPresetName,
             initialPskEditState = pskEditStatesInput.getOrElse(index) { ChannelPskEditState() },
             primarySettings = settingsListInput.primaryFor(index),
+            canMuteOnRadio = capabilities.canMuteChannel,
+            legacyPrimary = index == 0 && !capabilities.failsClosedWithoutModuleSettings,
             onAddClick = { settings, pskEditState ->
                 if (settingsListInput.size > index) {
                     settingsListInput[index] = settings

@@ -1668,12 +1668,15 @@
     <string name="mute_add">Mute notifications for '%1$s'?</string>
     <string name="mute_always">Always</string>
     <string name="mute_notifications">Mute notifications</string>
+    <string name="mute_on_radio">Mute on radio</string>
+    <string name="mute_on_radio_summary">Silences this channel's buzzer, LED and screen alerts on the radio, and its notifications on every phone connected to it</string>
     <string name="mute_remove">Unmute notifications for '%1$s'?</string>
     <string name="mute_selected">Mute selected</string>
     <string name="mute_status_always">Always muted</string>
     <string name="mute_status_muted_for_days">Muted for %1$d days, %2$s hours</string>
     <string name="mute_status_muted_for_hours">Muted for %1$s hours</string>
     <string name="mute_status_unmuted">Not muted</string>
+    <string name="muted_on_radio">Muted on radio</string>
     <string name="name">Name</string>
     <string name="name_cannot_be_empty">Name cannot be empty.</string>
     <string name="navigate_back">Navigate Back</string>

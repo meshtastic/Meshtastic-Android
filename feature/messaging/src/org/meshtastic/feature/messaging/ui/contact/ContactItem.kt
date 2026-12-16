@@ -58,6 +58,7 @@ import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.archived_channel
 import org.meshtastic.core.resources.contact_draft_prefix
 import org.meshtastic.core.resources.contact_pinned
+import org.meshtastic.core.resources.muted_on_radio
 import org.meshtastic.core.resources.select
 import org.meshtastic.core.ui.component.SecurityIcon
 import org.meshtastic.core.ui.icon.History
@@ -217,11 +218,11 @@ private fun ChatMetadata(contact: Contact, modifier: Modifier = Modifier) {
                 tint = MaterialTheme.colorScheme.primary,
             )
         }
-        AnimatedVisibility(visible = contact.isMuted) {
+        AnimatedVisibility(visible = contact.isMuted || contact.isRadioMuted) {
             Icon(
                 modifier = Modifier.padding(start = 4.dp).size(20.dp),
                 imageVector = MeshtasticIcons.VolumeOff,
-                contentDescription = null,
+                contentDescription = if (contact.isRadioMuted) stringResource(Res.string.muted_on_radio) else null,
             )
         }
         AnimatedVisibility(modifier = Modifier.padding(start = 4.dp), visible = contact.unreadCount > 0) {

@@ -65,6 +65,7 @@ import org.meshtastic.proto.Config.LoRaConfig.ModemPreset
 import org.meshtastic.proto.Data
 import org.meshtastic.proto.MeshBeacon
 import org.meshtastic.proto.MeshPacket
+import org.meshtastic.proto.ModuleSettings
 import org.meshtastic.proto.NeighborInfo
 import org.meshtastic.proto.Paxcount
 import org.meshtastic.proto.PortNum
@@ -1692,6 +1693,122 @@ class MeshDataHandlerTest {
         advanceUntilIdle()
 
         assertTrue(serviceNotifications.messagePosts.any { !it.isSilent })
+    }
+
+    // --- Radio mute (channel module_settings.is_muted) ---
+
+    private fun muteChannelZeroOnRadio() = radioConfigRepository.setChannelSet(
+        ChannelSet.Builder()
+            .also { wb ->
+                wb.settings =
+                    listOf(
+                        ChannelSettings.Builder()
+                            .also { cb ->
+                                cb.module_settings = ModuleSettings.Builder().also { it.is_muted = true }.build()
+                            }
+                            .build(),
+                    )
+            }
+            .build(),
+    )
+
+    private fun putRemoteSender() = nodeManager.putNode(
+        Node(
+            num = 456,
+            user =
+            User.Builder()
+                .also { wb ->
+                    wb.id = "!remote"
+                    wb.long_name = "Remote User"
+                }
+                .build(),
+        ),
+    )
+
+    private fun receiveOnChannelZero(id: Int, portNum: PortNum, text: String, replyId: Int = 0) {
+        val payload = text.encodeToByteArray().toByteString()
+        val packet =
+            MeshPacket.Builder()
+                .also { wb ->
+                    wb.id = id
+                    wb.from = 456
+                    wb.decoded =
+                        Data.Builder()
+                            .also { db ->
+                                db.portnum = portNum
+                                db.payload = payload
+                                if (replyId != 0) {
+                                    db.reply_id = replyId
+                                    db.emoji = 1
+                                }
+                            }
+                            .build()
+                }
+                .build()
+        dataMapper.results[packet] =
+            DataPacket(
+                id = id,
+                from = "!remote",
+                to = NodeAddress.ID_BROADCAST,
+                bytes = payload,
+                dataType = portNum.value,
+            )
+        handler.handleReceivedData(packet, 123)
+    }
+
+    @Test
+    fun `message on a channel the radio mutes posts no notification`() = testScope.runTest {
+        muteChannelZeroOnRadio()
+        putRemoteSender()
+
+        receiveOnChannelZero(id = 301, portNum = PortNum.TEXT_MESSAGE_APP, text = "hello")
+        advanceUntilIdle()
+
+        assertTrue(serviceNotifications.messagePosts.isEmpty())
+    }
+
+    @Test
+    fun `mention breaks through a channel the radio mutes`() = testScope.runTest {
+        muteChannelZeroOnRadio()
+        nodeManager.putNode(Node(num = 123, user = User.Builder().also { wb -> wb.id = myId }.build()))
+        putRemoteSender()
+
+        receiveOnChannelZero(id = 302, portNum = PortNum.TEXT_MESSAGE_APP, text = "hey @$myId")
+        advanceUntilIdle()
+
+        assertTrue(serviceNotifications.messagePosts.any { !it.isSilent })
+    }
+
+    @Test
+    fun `critical alert on a channel the radio mutes still notifies`() = testScope.runTest {
+        // TextMessageModule lets an alert through the radio's own channel mute.
+        muteChannelZeroOnRadio()
+        putRemoteSender()
+
+        receiveOnChannelZero(id = 303, portNum = PortNum.ALERT_APP, text = "Fire at camp")
+        advanceUntilIdle()
+
+        assertTrue(AlertPost("0^all", "Remote User", "Fire at camp") in serviceNotifications.alertPosts)
+    }
+
+    @Test
+    fun `reaction on a channel the radio mutes posts no notification`() = testScope.runTest {
+        muteChannelZeroOnRadio()
+        putRemoteSender()
+        seed(
+            DataPacket(
+                id = 42,
+                from = NodeAddress.ID_LOCAL,
+                to = NodeAddress.ID_BROADCAST,
+                bytes = "parent".encodeToByteArray().toByteString(),
+                dataType = PortNum.TEXT_MESSAGE_APP.value,
+            ),
+        )
+
+        receiveOnChannelZero(id = 304, portNum = PortNum.TEXT_MESSAGE_APP, text = "+1", replyId = 42)
+        advanceUntilIdle()
+
+        assertTrue(serviceNotifications.reactionPosts.isEmpty())
     }
 
     // --- Active-conversation suppression ---

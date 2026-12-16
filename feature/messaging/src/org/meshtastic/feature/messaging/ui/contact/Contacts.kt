@@ -113,6 +113,7 @@ import org.meshtastic.core.resources.mute_status_always
 import org.meshtastic.core.resources.mute_status_muted_for_days
 import org.meshtastic.core.resources.mute_status_muted_for_hours
 import org.meshtastic.core.resources.mute_status_unmuted
+import org.meshtastic.core.resources.muted_on_radio
 import org.meshtastic.core.resources.okay
 import org.meshtastic.core.resources.pin_selected
 import org.meshtastic.core.resources.select_all
@@ -368,6 +369,7 @@ fun ContactsScreen(
         MuteNotificationsDialog(
             selectedContactKeys = selectedContactKeys.toList(),
             contactSettings = contactSettings,
+            radioMutedKeys = selectedContacts.filter { it.isRadioMuted }.mapTo(mutableSetOf()) { it.contactKey },
             onDismiss = { showMuteDialog = false },
             onConfirm = { muteUntil ->
                 showMuteDialog = false
@@ -383,6 +385,7 @@ fun ContactsScreen(
 private fun MuteNotificationsDialog(
     selectedContactKeys: List<String>,
     contactSettings: Map<String, ContactSettings>,
+    radioMutedKeys: Set<String>,
     onDismiss: () -> Unit,
     onConfirm: (Long) -> Unit, // Lambda to handle the confirmed mute duration
 ) {
@@ -438,6 +441,13 @@ private fun MuteNotificationsDialog(
                             }
                         Text(
                             text = stringResource(Res.string.currently) + " " + statusText,
+                            modifier = Modifier.padding(bottom = 8.dp),
+                        )
+                    }
+                    // This dialog changes only the phone's mute; the radio's is set in the channel's settings.
+                    if (contactKey in radioMutedKeys) {
+                        Text(
+                            text = stringResource(Res.string.muted_on_radio),
                             modifier = Modifier.padding(bottom = 8.dp),
                         )
                     }

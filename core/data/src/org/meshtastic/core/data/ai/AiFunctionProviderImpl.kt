@@ -25,6 +25,7 @@ import kotlinx.coroutines.withTimeout
 import org.meshtastic.core.model.NodeAddress
 import org.meshtastic.core.model.effectiveLongName
 import org.meshtastic.core.model.util.TimeConstants
+import org.meshtastic.core.model.util.isRadioMuted
 import org.meshtastic.core.repository.NodeRepository
 import org.meshtastic.core.repository.PacketRepository
 import org.meshtastic.core.repository.RadioConfigRepository
@@ -402,7 +403,9 @@ class AiFunctionProviderImpl(
             val channelSet = radioConfigRepository.channelSetFlow.first()
             val nodeMap = nodeRepository.nodeDBbyNum.first()
 
-            val nonMutedContacts = contacts.filter { (key, _) -> settings[key]?.isMuted != true }
+            val nonMutedContacts = contacts.filter { (key, _) ->
+                settings[key]?.isMuted != true && !channelSet.isRadioMuted(key)
+            }
 
             val contactUnreads = nonMutedContacts.mapNotNull { (contactKey, lastPacket) ->
                 val unreadCount = packetRepository.getUnreadCount(contactKey)

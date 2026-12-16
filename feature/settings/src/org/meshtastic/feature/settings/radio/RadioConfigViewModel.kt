@@ -72,6 +72,8 @@ import org.meshtastic.core.model.Position
 import org.meshtastic.core.model.excludes
 import org.meshtastic.core.model.getStringResFrom
 import org.meshtastic.core.model.util.MalformedMeshtasticUrlException
+import org.meshtastic.core.model.util.isRadioMuted
+import org.meshtastic.core.model.util.withFreshRadioMutes
 import org.meshtastic.core.repository.AdminController
 import org.meshtastic.core.repository.AnalyticsPrefs
 import org.meshtastic.core.repository.ConnectionIdentity
@@ -98,6 +100,7 @@ import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.UiText
 import org.meshtastic.core.resources.cant_shutdown
 import org.meshtastic.core.resources.channel_invalid
+import org.meshtastic.core.resources.channel_update_failed
 import org.meshtastic.core.resources.key_backup_deleted
 import org.meshtastic.core.resources.key_backup_not_found
 import org.meshtastic.core.resources.key_backup_restore_failed
@@ -599,7 +602,8 @@ open class RadioConfigViewModel(
                 // the moment it starts.
                 channelUpdateMutex.withLock {
                     val current = radioConfigState.value.channelList.ifEmpty { old }
-                    val updatePlan = getManualChannelUpdatePlan(new, current)
+                    val merged = withRadioMutesFromLocalRadioOrNull(destNum, new, current, old) ?: return@withLock
+                    val updatePlan = getManualChannelUpdatePlan(merged, current)
                     if (updatePlan.isEmpty()) return@withLock
                     if (!beginManualChannelBatch(updatePlan.size)) return@withLock
                     val batch = mutableListOf<PendingRequest>()
@@ -635,7 +639,7 @@ open class RadioConfigViewModel(
                             return@withLock
                         }
                         currentCoroutineContext().ensureActive()
-                        commitManualChannelSettings(destNum = destNum, newSettings = new)
+                        commitManualChannelSettings(destNum = destNum, newSettings = merged)
                         finishManualChannelBatch()
                     } catch (e: CancellationException) {
                         abortManualChannelBatch(batch)
@@ -651,6 +655,50 @@ open class RadioConfigViewModel(
                 }
             } finally {
                 synchronized(manualChannelBatchJobsLock) { manualChannelBatchJobs -= batchJob }
+            }
+        }
+    }
+
+    /** [withRadioMutesFromLocalRadio], or null after reporting the error when the radio could not be read. */
+    private suspend fun withRadioMutesFromLocalRadioOrNull(
+        destNum: Int,
+        new: List<ChannelSettings>,
+        current: List<ChannelSettings>,
+        shown: List<ChannelSettings>,
+    ): List<ChannelSettings>? = try {
+        withRadioMutesFromLocalRadio(destNum, new, current, shown)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: IllegalStateException) {
+        Logger.w(e) { "Manual channel update aborted: could not read radio mutes" }
+        sendError(Res.string.channel_update_failed)
+        null
+    }
+
+    /**
+     * [new] with the connected radio's current mutes adopted where the user left them alone, so a mute set on the
+     * radio's own screen since its channels were read is not reverted. A remote node's channels are read when its
+     * screen opens, so only the local radio is re-read. Whether the user changed a mute is judged against [shown], the
+     * list their edit started from, so a second save queued behind the first does not undo a mute the first adopted.
+     */
+    private suspend fun withRadioMutesFromLocalRadio(
+        destNum: Int,
+        new: List<ChannelSettings>,
+        current: List<ChannelSettings>,
+        shown: List<ChannelSettings>,
+    ): List<ChannelSettings> {
+        val state = radioConfigState.value
+        val capabilities = Capabilities(state.metadata?.firmware_version)
+        if (destNum != myNodeNum || !capabilities.canMuteChannel) return new
+        return new.withFreshRadioMutes(
+            baseline = current,
+            loraConfig = state.radioConfig.lora ?: Config.LoRaConfig.Builder().build(),
+            legacyPrimary = !capabilities.failsClosedWithoutModuleSettings,
+            shown = shown,
+        ) { slot ->
+            when (val reply = adminController.getChannel(destNum, slot)) {
+                is AdminResult.Success -> reply.value.settings?.isRadioMuted == true
+                else -> error("Could not read channel $slot: $reply")
             }
         }
     }

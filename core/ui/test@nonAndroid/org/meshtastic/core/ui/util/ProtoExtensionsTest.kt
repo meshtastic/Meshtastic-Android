@@ -19,8 +19,10 @@ package org.meshtastic.core.ui.util
 import kotlinx.coroutines.test.runTest
 import okio.ByteString.Companion.toByteString
 import org.meshtastic.core.model.util.getChannelReplacementList
+import org.meshtastic.core.model.util.isRadioMuted
 import org.meshtastic.core.model.util.normalizeReplacementSettings
 import org.meshtastic.core.model.util.withOnWirePrecision
+import org.meshtastic.core.model.util.withRadioMute
 import org.meshtastic.core.testing.radio.FakeRadioConfigRepository
 import org.meshtastic.core.testing.radio.FakeRadioController
 import org.meshtastic.proto.Channel
@@ -218,6 +220,32 @@ class ProtoExtensionsTest {
             radioController.localChannels.map { it.settings ?: error("Channel write omitted settings") },
         )
         assertEquals(importedSettings.withOnWirePrecision(), radioConfigRepository.currentChannelSet.settings)
+    }
+
+    @Test
+    fun import_keeps_the_radio_mutes_of_channels_already_on_the_radio_and_takes_none_from_the_link() = runTest {
+        val radioController = FakeRadioController()
+        val radioConfigRepository = FakeRadioConfigRepository()
+        val home = ChannelSettings.Builder().also { wb -> wb.name = "Home" }.build()
+        val noisy = ChannelSettings.Builder().also { wb -> wb.name = "Noisy" }.build()
+        val stranger = ChannelSettings.Builder().also { wb -> wb.name = "Stranger" }.build()
+        radioConfigRepository.setChannelSet(
+            ChannelSet.Builder().also { wb -> wb.settings = listOf(home, noisy.withRadioMute(true)) }.build(),
+        )
+
+        importChannelSet(
+            channelSet =
+            ChannelSet.Builder()
+                .also { wb -> wb.settings = listOf(home, noisy, stranger.withRadioMute(true)) }
+                .build(),
+            radioController = radioController,
+            radioConfigRepository = radioConfigRepository,
+        )
+
+        assertEquals(
+            listOf(false, true, false),
+            radioController.localChannels.take(3).map { it.settings?.isRadioMuted == true },
+        )
     }
 
     @Test

@@ -25,6 +25,8 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import org.meshtastic.core.model.Node
+import org.meshtastic.core.model.util.isRadioMuted
+import org.meshtastic.core.model.util.withRadioMute
 import org.meshtastic.core.repository.AdminController
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.UiText
@@ -35,6 +37,7 @@ import org.meshtastic.proto.Channel
 import org.meshtastic.proto.ChannelSet
 import org.meshtastic.proto.ChannelSettings
 import org.meshtastic.proto.Config
+import org.meshtastic.proto.DeviceMetadata
 import org.meshtastic.proto.Routing
 import org.meshtastic.proto.User
 import org.meshtastic.sdk.AdminResult
@@ -704,5 +707,59 @@ class RadioConfigViewModelChannelWriteTest : RadioConfigViewModelTestBase() {
         runCurrent()
 
         assertEquals(timeoutError, viewModel.radioConfigState.value.responseState)
+    }
+
+    private fun connectLocalRadioThatMutesChannels() {
+        nodeRepository.setMyNodeInfo(myNodeInfo(myNodeNum = 123))
+        nodeRepository.setNodes(
+            listOf(
+                nodeNumbered(123)
+                    .copy(metadata = DeviceMetadata.Builder().also { it.firmware_version = "2.8.3" }.build()),
+            ),
+        )
+        viewModel = createViewModel()
+    }
+
+    @Test
+    fun `a save keeps a mute set on the radio since its channels were read`() = runTest {
+        connectLocalRadioThatMutesChannels()
+        val old = fourChannelFixture().take(2)
+        val new = listOf(old[0], old[1].newBuilder().also { it.uplink_enabled = true }.build())
+        // The radio's own screen muted channel 1 after the editor read it.
+        adminController.onGetChannel = { _, index ->
+            val settings = old[index].withRadioMute(index == 1)
+            AdminResult.Success(
+                Channel.Builder()
+                    .also { cb ->
+                        cb.index = index
+                        cb.settings = settings
+                    }
+                    .build(),
+            )
+        }
+        val written = mutableListOf<Channel>()
+        adminController.onSetRemoteChannel = { _, channel ->
+            written += channel
+            AdminResult.Success(Unit)
+        }
+
+        viewModel.updateChannels(new, old)
+        advanceUntilIdle()
+
+        assertTrue(written.single { it.index == 1 }.settings?.isRadioMuted == true)
+        assertTrue(viewModel.radioConfigState.value.channelList[1].isRadioMuted)
+    }
+
+    @Test
+    fun `a save that cannot read the radio's mutes writes nothing`() = runTest {
+        connectLocalRadioThatMutesChannels()
+        val old = fourChannelFixture().take(2)
+        val new = listOf(old[0], old[1].newBuilder().also { it.uplink_enabled = true }.build())
+        adminController.onSetRemoteChannel = { _, _ -> AdminResult.Success(Unit) }
+
+        viewModel.updateChannels(new, old)
+        advanceUntilIdle()
+
+        assertEquals(0, adminController.callsTo(AdminController::setRemoteChannel).size)
     }
 }

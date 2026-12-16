@@ -24,6 +24,7 @@ data class Contact(
     val lastMessageText: String?,
     val unreadCount: Int,
     val messageCount: Int,
+    /** The phone's own mute for this conversation; mute and unmute actions change only this. */
     val isMuted: Boolean,
     val isUnmessageable: Boolean,
     val nodeColors: Pair<Int, Int>? = null,
@@ -33,6 +34,8 @@ data class Contact(
     val isPinned: Boolean = false,
     /** True when this channel is no longer configured on the radio: history is kept, but nothing can be sent. */
     val isRetired: Boolean = false,
+    /** True when the radio mutes this channel, which also silences it on the phone. */
+    val isRadioMuted: Boolean = false,
 )
 
 data class ContactSettings(

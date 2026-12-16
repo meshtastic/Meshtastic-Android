@@ -33,12 +33,16 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.model.Channel
+import org.meshtastic.core.model.util.isRadioMuted
 import org.meshtastic.core.model.util.withOnWirePrecision
+import org.meshtastic.core.model.util.withRadioMute
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.cancel
 import org.meshtastic.core.resources.channel_name
 import org.meshtastic.core.resources.default_
 import org.meshtastic.core.resources.downlink_enabled
+import org.meshtastic.core.resources.mute_on_radio
+import org.meshtastic.core.resources.mute_on_radio_summary
 import org.meshtastic.core.resources.psk
 import org.meshtastic.core.resources.save
 import org.meshtastic.core.resources.uplink_enabled
@@ -60,6 +64,8 @@ fun EditChannelDialog(
     modemPresetName: String = stringResource(Res.string.default_),
     initialPskEditState: ChannelPskEditState = ChannelPskEditState(),
     primarySettings: ChannelSettings? = null,
+    canMuteOnRadio: Boolean = false,
+    legacyPrimary: Boolean = false,
 ) {
     val focusManager = LocalFocusManager.current
     var isFocused by remember { mutableStateOf(false) }
@@ -149,6 +155,17 @@ fun EditChannelDialog(
                             channelInput.newBuilder().also { wb -> wb.module_settings = updatedModule }.build()
                     },
                 )
+
+                if (canMuteOnRadio) {
+                    SwitchPreference(
+                        title = stringResource(Res.string.mute_on_radio),
+                        summary = stringResource(Res.string.mute_on_radio_summary),
+                        checked = channelInput.isRadioMuted,
+                        enabled = true,
+                        onCheckedChange = { channelInput = channelInput.withRadioMute(it, legacyPrimary) },
+                        padding = PaddingValues(0.dp),
+                    )
+                }
             }
         },
     )
