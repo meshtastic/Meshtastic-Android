@@ -313,6 +313,7 @@ internal fun TranslationModelDownloadDialog(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
+                        // 24dp: sits inline with the dialog's body text.
                         LoadingIndicator(modifier = Modifier.size(24.dp))
                         Text(stringResource(Res.string.translation_downloading))
                     }

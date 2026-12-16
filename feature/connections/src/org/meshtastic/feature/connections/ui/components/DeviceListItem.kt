@@ -173,6 +173,7 @@ fun DeviceListItem(
                 }
 
                 if (connectionState.isInProgress) {
+                    // 32dp: swaps with the RadioButton in the trailing slot without growing the row.
                     CircularWavyProgressIndicator(modifier = Modifier.size(32.dp))
                 } else {
                     RadioButton(selected = connectionState is ConnectionState.Connected, onClick = null)

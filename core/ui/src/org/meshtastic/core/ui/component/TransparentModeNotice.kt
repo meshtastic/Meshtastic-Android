@@ -115,6 +115,7 @@ fun TransparentModeNotice(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
+                        // 24dp: sits inline with the dialog's body text.
                         LoadingIndicator(modifier = Modifier.size(24.dp))
                         Text(text = stringResource(Res.string.transparent_mode_turning_off))
                     }

@@ -75,6 +75,7 @@ fun LoadingOverlay(state: ResponseState<*>, modifier: Modifier = Modifier) {
                     Box(contentAlignment = Alignment.Center) {
                         CircularProgressIndicator(
                             progress = { progress },
+                            // 80dp: the ring encloses the percent text.
                             modifier = Modifier.size(80.dp),
                             trackColor = MaterialTheme.colorScheme.surfaceVariant,
                         )

@@ -28,7 +28,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -56,11 +55,11 @@ fun SwitchPreference(
         // Outermost, so it replaces the Checkbox role that the checked ListItem sets.
         modifier = modifier.semantics { role = Role.Switch }.then(padding?.let { Modifier.padding(it) } ?: Modifier),
         enabled = enabled,
-        shapes = ListItemDefaults.shapes(shape = RectangleShape),
         colors = currentColors,
         trailingContent = {
             AnimatedContent(targetState = loading) { loading ->
                 if (loading) {
+                    // 24dp: swaps with the Switch in the trailing slot without growing the row.
                     CircularWavyProgressIndicator(modifier = Modifier.size(24.dp))
                 } else {
                     Switch(enabled = enabled, checked = checked, onCheckedChange = null)

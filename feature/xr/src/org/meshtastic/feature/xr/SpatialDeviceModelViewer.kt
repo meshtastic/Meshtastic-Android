@@ -268,6 +268,7 @@ private fun InSpaceChrome(
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     BananaToggle(checked = bananaShown, onCheckedChange = onBananaShownChange)
+                    // XrTargetSize: Android XR's pointer target, above Material's 48dp.
                     FilledTonalIconButton(onClick = onDismiss, modifier = Modifier.size(XrTargetSize)) {
                         Icon(MeshtasticIcons.Close, contentDescription = stringResource(Res.string.close))
                     }

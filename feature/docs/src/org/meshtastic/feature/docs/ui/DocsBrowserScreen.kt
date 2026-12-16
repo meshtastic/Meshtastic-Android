@@ -30,7 +30,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -42,7 +41,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -244,7 +242,6 @@ private fun DocPageListItem(page: DocPage, onSelectPage: (String) -> Unit, modif
         onClick = { onSelectPage(page.id) },
         modifier = modifier.semantics { contentDescription = openPageLabel },
         leadingContent = { Icon(imageVector = page.resolveIcon(), contentDescription = null) },
-        shapes = ListItemDefaults.shapes(shape = RectangleShape),
     ) {
         Text(page.title)
     }

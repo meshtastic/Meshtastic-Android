@@ -19,7 +19,6 @@ package org.meshtastic.feature.settings.radio.component
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -44,24 +43,22 @@ fun NodeActionButton(
     iconTint: Color? = null,
     onClick: () -> Unit,
 ) {
-    val mediumHeight = ButtonDefaults.MediumContainerHeight
     Button(
         onClick = { onClick() },
-        shapes = ButtonDefaults.shapesFor(mediumHeight),
         enabled = enabled,
-        modifier = modifier.then(Modifier.fillMaxWidth().padding(vertical = 4.dp).height(mediumHeight)),
+        modifier = modifier.then(Modifier.fillMaxWidth().padding(vertical = 4.dp)),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (icon != null) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    modifier = Modifier.size(ButtonDefaults.iconSizeFor(mediumHeight)),
+                    modifier = Modifier.size(ButtonDefaults.IconSize),
                     tint = iconTint ?: LocalContentColor.current,
                 )
-                Spacer(modifier = Modifier.width(ButtonDefaults.iconSpacingFor(mediumHeight)))
+                Spacer(modifier = Modifier.width(ButtonDefaults.IconSpacing))
             }
-            Text(text = title, style = ButtonDefaults.textStyleFor(mediumHeight), modifier = Modifier.weight(1f))
+            Text(text = title, modifier = Modifier.weight(1f))
         }
     }
 }

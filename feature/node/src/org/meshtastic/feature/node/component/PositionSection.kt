@@ -76,7 +76,6 @@ internal fun PositionInlineContent(
     FilledTonalButton(
         onClick = { onAction(NodeDetailAction.OpenCompass(node, displayUnits)) },
         modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
     ) {
         Icon(MeshtasticIcons.Compass, null, Modifier.size(ButtonDefaults.IconSize))
         Spacer(Modifier.width(6.dp))
@@ -91,7 +90,6 @@ internal fun PositionInlineContent(
         FilledTonalButton(
             onClick = { onAction(NodeDetailAction.Navigate(MapRoute.MeshHud(focusNodeNum = node.num))) },
             modifier = Modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.large,
         ) {
             Icon(MeshtasticIcons.CenterFocusStrong, null, Modifier.size(ButtonDefaults.IconSize))
             Spacer(Modifier.width(6.dp))
@@ -108,7 +106,6 @@ internal fun PositionInlineContent(
         FilledTonalButton(
             onClick = { onAction(NodeDetailAction.Navigate(MapRoute.Map(sitePlannerNodeNum = node.num))) },
             modifier = Modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.large,
         ) {
             Icon(MeshtasticIcons.CellTower, null, Modifier.size(ButtonDefaults.IconSize))
             Spacer(Modifier.width(6.dp))
@@ -124,6 +121,7 @@ internal fun PositionInlineContent(
 @Composable
 private fun PositionMap(node: Node, distance: String?) {
     Box(modifier = Modifier.padding(vertical = 4.dp)) {
+        // Surface clips the inline map, which has no shape of its own.
         Surface(shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth().height(MAP_HEIGHT_DP.dp)) {
             LocalInlineMapProvider.current(node, Modifier.fillMaxSize())
         }

@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -97,7 +96,7 @@ fun ConnectingDeviceInfo(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            if (!detail.canConnect) CircularWavyProgressIndicator(modifier = Modifier.size(40.dp))
+            if (!detail.canConnect) CircularWavyProgressIndicator()
 
             Column {
                 Text(text = deviceName, style = MaterialTheme.typography.headlineSmall)

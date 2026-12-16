@@ -31,7 +31,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.OutputTransformation
 import androidx.compose.foundation.text.input.TextFieldLineLimits
@@ -134,7 +133,6 @@ import org.meshtastic.sdk.ConnectionState
 internal const val RETIRED_CHANNEL_NOTICE_TAG = "retired_channel_notice"
 internal const val TRANSPARENT_MODE_SEND_NOTICE_TAG = "transparent_mode_send_notice"
 
-private const val ROUNDED_CORNER_PERCENT = 100
 private const val MAX_LINES = 3
 
 // Minimum draft length before the markdown formatting toolbar appears (matches the iOS client).
@@ -985,7 +983,6 @@ internal fun MessageInput(
                 outputTransformation = mentionOutput,
                 lineLimits = TextFieldLineLimits.MultiLine(1, MAX_LINES),
                 enabled = isEnabled,
-                shape = RoundedCornerShape(ROUNDED_CORNER_PERCENT.toFloat()),
                 isError = isOverLimit,
                 placeholder = { Text(stringResource(Res.string.type_a_message)) },
                 // A multi-line field must keep its Enter key: Compose only sets IME_FLAG_NO_ENTER_ACTION for

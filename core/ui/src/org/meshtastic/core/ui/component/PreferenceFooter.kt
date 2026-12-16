@@ -19,7 +19,6 @@ package org.meshtastic.core.ui.component
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ElevatedButton
@@ -44,27 +43,24 @@ fun PreferenceFooter(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val mediumHeight = ButtonDefaults.MediumContainerHeight
         if (negativeText != null) {
             ElevatedButton(
-                shapes = ButtonDefaults.shapesFor(mediumHeight),
-                modifier = Modifier.height(mediumHeight).weight(1f),
+                modifier = Modifier.weight(1f),
                 colors = ButtonDefaults.filledTonalButtonColors(),
                 enabled = enabled,
                 onClick = onNegativeClicked,
             ) {
-                Text(text = negativeText, style = ButtonDefaults.textStyleFor(mediumHeight))
+                Text(text = negativeText)
             }
         }
         if (positiveText != null) {
             ElevatedButton(
-                shapes = ButtonDefaults.shapesFor(mediumHeight),
-                modifier = Modifier.height(mediumHeight).weight(1f),
+                modifier = Modifier.weight(1f),
                 colors = ButtonDefaults.buttonColors(),
                 enabled = enabled && positiveEnabled,
                 onClick = onPositiveClicked,
             ) {
-                Text(text = positiveText, style = ButtonDefaults.textStyleFor(mediumHeight))
+                Text(text = positiveText)
             }
         }
     }

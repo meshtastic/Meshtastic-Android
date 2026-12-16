@@ -135,7 +135,7 @@ fun SitePlannerHost(
 @Composable
 private fun EstimatingDialog(onCancel: () -> Unit) {
     Dialog(onDismissRequest = onCancel) {
-        Surface(shape = MaterialTheme.shapes.large) {
+        Surface(shape = MaterialTheme.shapes.extraLarge) {
             Column(
                 modifier = Modifier.size(280.dp).padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,

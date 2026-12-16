@@ -157,7 +157,6 @@ private fun ChirpyChatSheet(
                 }
             }
 
-            // Input bar — matches messaging MessageInput style
             val canSend = state.draftQuestion.isNotBlank() && !state.isLoading
             val keyboardController = LocalSoftwareKeyboardController.current
 
@@ -174,7 +173,6 @@ private fun ChirpyChatSheet(
                 placeholder = { Text(stringResource(CoreRes.string.chirpy_search_placeholder)) },
                 singleLine = false,
                 maxLines = 3,
-                shape = RoundedCornerShape(INPUT_CORNER_PERCENT),
                 keyboardOptions =
                 KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Send),
                 keyboardActions = KeyboardActions(onSend = { doSend() }),
@@ -207,7 +205,7 @@ private fun ChirpyCheckingSheet(onDismiss: () -> Unit, modifier: Modifier = Modi
         ),
     ) {
         Column(modifier = Modifier.fillMaxWidth().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            LoadingIndicator(modifier = Modifier.size(32.dp))
+            LoadingIndicator()
             Spacer(modifier = Modifier.height(16.dp))
             Text(stringResource(CoreRes.string.chirpy_checking), style = MaterialTheme.typography.bodyMedium)
         }
@@ -269,7 +267,6 @@ private fun ChirpyDownloadingSheet(
 private val AVATAR_SIZE = 24.dp
 private val BUBBLE_CORNER = 8.dp
 private val BUBBLE_BORDER_WIDTH = 0.5.dp
-private const val INPUT_CORNER_PERCENT = 50f
 
 /** User bubble shape: rounded everywhere except bottom-end (like MessageItem sender). */
 private val UserBubbleShape =
@@ -318,6 +315,7 @@ private fun UserBubble(message: ChirpyMessage, modifier: Modifier = Modifier) {
 /** Simplified NodeChip-style label shown above Chirpy's message bubbles. */
 @Composable
 private fun ChirpyChip(modifier: Modifier = Modifier) {
+    // Matches NodeChip's chip shape and height so Chirpy's label lines up with node labels.
     Card(
         modifier = modifier.height(CHIRPY_CHIP_HEIGHT),
         shape = MaterialTheme.shapes.small,

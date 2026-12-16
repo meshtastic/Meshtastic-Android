@@ -18,7 +18,6 @@ package org.meshtastic.core.ui.component
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -76,7 +75,7 @@ fun OnboardingBottomBar(
     onSecondary: () -> Unit = {},
 ) {
     // The labels wrap rather than clip when a long one meets a large font scale.
-    BottomAppBar(modifier = modifier, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 20.dp)) {
+    BottomAppBar(modifier = modifier) {
         if (secondaryText != null) {
             TextButton(onClick = onSecondary) { Text(secondaryText, textAlign = TextAlign.Center) }
         }

@@ -31,7 +31,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -253,6 +252,7 @@ private fun SessionOverviewCard(session: DiscoverySessionEntity) {
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun AiSummaryCard(
     aiSummary: String?,
@@ -275,7 +275,7 @@ private fun AiSummaryCard(
                     style = MaterialTheme.typography.titleMediumEmphasized,
                 )
                 if (isGenerating) {
-                    CircularProgressIndicator(modifier = Modifier.padding(4.dp), strokeWidth = 2.dp)
+                    LoadingIndicator()
                 } else {
                     IconButton(onClick = onRerunAnalysis) {
                         Icon(

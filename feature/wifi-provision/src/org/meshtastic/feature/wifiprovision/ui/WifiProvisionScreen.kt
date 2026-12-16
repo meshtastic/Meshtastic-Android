@@ -87,7 +87,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
@@ -552,6 +551,7 @@ internal fun DeviceListContent(
         )
         if (isScanning) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                // 24dp: sits inline with the status text.
                 LoadingIndicator(modifier = Modifier.size(24.dp))
                 Text(
                     stringResource(Res.string.wifi_provision_scanning_ble),
@@ -560,7 +560,6 @@ internal fun DeviceListContent(
             }
         }
         Card(
-            shape = MaterialTheme.shapes.large,
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
             modifier = Modifier.weight(1f, fill = false),
         ) {
@@ -626,7 +625,6 @@ internal fun DeviceRow(device: DiscoveredDevice, showAddress: Boolean, onClick: 
         leadingContent = {
             Icon(MeshtasticIcons.Bluetooth, contentDescription = null)
         },
-        shapes = ListItemDefaults.shapes(shape = RectangleShape),
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
     ) {
         Text(device.name ?: stringResource(Res.string.unknown_device))
@@ -685,10 +683,7 @@ internal fun ConfirmDeviceContent(address: String, name: String?, onConnect: () 
 /** The identifier the user checks against the device, set larger than the text around it. */
 @Composable
 private fun DeviceAddress(address: String) {
-    Card(
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-    ) {
+    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
         Column(
             modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp).semantics(mergeDescendants = true) {},
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -830,6 +825,7 @@ internal fun ConnectedContent(
             modifier = Modifier.fillMaxWidth(),
         ) {
             if (isScanning) {
+                // 18dp: fills the button's icon slot (ButtonDefaults.IconSize).
                 LoadingIndicator(modifier = Modifier.size(18.dp))
             } else {
                 Icon(MeshtasticIcons.Wifi, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
@@ -858,7 +854,6 @@ internal fun ConnectedContent(
                 )
                 Spacer(Modifier.height(4.dp))
                 Card(
-                    shape = MaterialTheme.shapes.large,
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
                 ) {
                     LazyColumn(modifier = Modifier.heightIn(max = NETWORK_LIST_MAX_HEIGHT_DP.dp).selectableGroup()) {
@@ -957,6 +952,7 @@ internal fun ConnectedContent(
                 modifier = Modifier.weight(1f),
             ) {
                 if (isProvisioning) {
+                    // 18dp: fills the button's icon slot (ButtonDefaults.IconSize).
                     LoadingIndicator(modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(ButtonDefaults.IconSpacing))
                     Text(stringResource(Res.string.wifi_provision_sending_credentials))
@@ -1009,10 +1005,7 @@ private fun ProvisionSuccessContent(ipAddress: String?, onDone: () -> Unit) {
             modifier = Modifier.align(Alignment.CenterHorizontally),
         )
 
-        Card(
-            shape = MaterialTheme.shapes.large,
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-        ) {
+        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
             ProvisionInfoItem(
                 label = stringResource(Res.string.wifi_provision_success_ip_address),
                 value = resolvedIp,
@@ -1020,10 +1013,7 @@ private fun ProvisionSuccessContent(ipAddress: String?, onDone: () -> Unit) {
             )
         }
 
-        Card(
-            shape = MaterialTheme.shapes.large,
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-        ) {
+        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
             Column(modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp)) {
                 Text(
                     text = stringResource(Res.string.wifi_provision_success_setup_title),
@@ -1105,7 +1095,6 @@ internal fun NetworkRow(network: WifiNetwork, isSelected: Boolean, onClick: () -
                 Icon(MeshtasticIcons.Lock, contentDescription = stringResource(Res.string.password))
             }
         },
-        shapes = ListItemDefaults.shapes(shape = RectangleShape, selectedShape = RectangleShape),
         colors =
         ListItemDefaults.colors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,

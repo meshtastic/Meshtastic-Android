@@ -245,6 +245,7 @@ fun SpatialTerrainMap(
                     state = rememberHoistedSliderState(slider),
                     onValueChange = { slider = it },
                     onValueChangeFinished = { committed = slider },
+                    // XrTargetSize: Android XR's pointer target, above Material's 48dp.
                     modifier = Modifier.heightIn(min = XrTargetSize),
                 )
             }
@@ -297,6 +298,7 @@ private fun MapControls(credits: List<String>, content: @Composable () -> Unit) 
 
 @Composable
 private fun ToggleChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    // XrTargetSize: Android XR's pointer target, above Material's 48dp.
     FilterChip(selected, onClick, label = { Text(label) }, modifier = Modifier.heightIn(min = XrTargetSize))
 }
 
@@ -320,6 +322,7 @@ private fun LayerChips(
                 selected = layer.id == selected?.id,
                 onClick = { onSelect(layer) },
                 label = { Text(layer.label) },
+                // XrTargetSize: Android XR's pointer target, above Material's 48dp.
                 modifier = Modifier.heightIn(min = XrTargetSize),
             )
         }
@@ -327,6 +330,7 @@ private fun LayerChips(
             selected = selected == null,
             onClick = { onSelect(null) },
             label = { Text(stringResource(Res.string.xr_terrain_layer_elevation)) },
+            // XrTargetSize: Android XR's pointer target, above Material's 48dp.
             modifier = Modifier.heightIn(min = XrTargetSize),
         )
     }

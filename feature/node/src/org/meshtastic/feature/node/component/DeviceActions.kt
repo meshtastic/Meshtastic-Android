@@ -140,7 +140,6 @@ private fun PrimaryActionsRow(
             Button(
                 onClick = { onAction(NodeDetailAction.HandleNodeMenuAction(NodeMenuAction.DirectMessage(node))) },
                 modifier = Modifier.weight(1f),
-                shape = MaterialTheme.shapes.large,
                 colors =
                 ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.primaryContainer,
@@ -156,7 +155,6 @@ private fun PrimaryActionsRow(
         OutlinedButton(
             onClick = { onAction(NodeDetailAction.ShareContact) },
             modifier = if (showMessageAction) Modifier else Modifier.weight(1f),
-            shape = MaterialTheme.shapes.large,
         ) {
             Icon(MeshtasticIcons.QrCode2, contentDescription = null)
             if (!showMessageAction) {

@@ -17,12 +17,10 @@
 package org.meshtastic.feature.settings.radio.component
 
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -260,17 +258,12 @@ fun NetworkConfigScreen(viewModel: RadioConfigViewModel, onBack: () -> Unit, onO
                         },
                     )
                     HorizontalDivider()
-                    val mediumHeight = ButtonDefaults.MediumContainerHeight
                     Button(
                         onClick = { barcodeScanner.startScan() },
-                        shapes = ButtonDefaults.shapesFor(mediumHeight),
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp).height(mediumHeight),
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
                         enabled = state.connected,
                     ) {
-                        Text(
-                            text = stringResource(Res.string.wifi_qr_code_scan),
-                            style = ButtonDefaults.textStyleFor(mediumHeight),
-                        )
+                        Text(text = stringResource(Res.string.wifi_qr_code_scan))
                     }
                 }
             }

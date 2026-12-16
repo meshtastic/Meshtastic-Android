@@ -119,6 +119,7 @@ private fun CooldownBaseButton(
             Box(contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(
                     progress = { progress },
+                    // 28dp: the ring encloses the countdown digits inside the icon button.
                     modifier = Modifier.size(28.dp),
                     strokeCap = StrokeCap.Round,
                 )

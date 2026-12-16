@@ -320,7 +320,7 @@ internal fun QuickChatItem(
             supportingContent = { Text(text = action.message) },
             trailingContent = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = { onEdit(action) }, modifier = Modifier.size(48.dp)) {
+                    IconButton(onClick = { onEdit(action) }) {
                         Icon(
                             imageVector = MeshtasticIcons.Edit,
                             contentDescription = stringResource(Res.string.quick_chat_edit),

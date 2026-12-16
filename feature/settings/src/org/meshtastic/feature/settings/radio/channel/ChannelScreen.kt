@@ -16,7 +16,6 @@
  */
 package org.meshtastic.feature.settings.radio.channel
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -28,7 +27,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CardDefaults
@@ -406,9 +404,7 @@ private fun ModemPresetInfo(modemPresetName: String, onClick: () -> Unit) {
         Modifier.padding(top = 12.dp).fillMaxWidth().semantics {
             this.onClick(label = navigateLabel, action = null)
         },
-        shape = RoundedCornerShape(8.dp),
         colors = CardDefaults.outlinedCardColors(containerColor = Color.Transparent),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.onBackground),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f).padding(16.dp)) {

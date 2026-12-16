@@ -122,6 +122,7 @@ fun MapControlsOverlay(
         if (showRefresh) {
             if (isRefreshing) {
                 Box(modifier = Modifier.padding(8.dp)) {
+                    // 24dp plus 8dp padding keeps the refresh control's 40dp footprint.
                     CircularWavyProgressIndicator(modifier = Modifier.size(24.dp))
                 }
             } else {

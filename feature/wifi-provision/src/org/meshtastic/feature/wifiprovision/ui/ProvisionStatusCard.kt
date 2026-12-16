@@ -87,6 +87,7 @@ private fun statusCardColors(provisionStatus: ProvisionStatus, isProvisioning: B
 @Composable
 private fun StatusIcon(provisionStatus: ProvisionStatus, isProvisioning: Boolean, tint: Color) {
     when {
+        // 20dp: the same slot as the 20dp status icons it swaps with.
         isProvisioning -> LoadingIndicator(modifier = Modifier.size(20.dp), color = tint)
 
         provisionStatus == ProvisionStatus.Success ->

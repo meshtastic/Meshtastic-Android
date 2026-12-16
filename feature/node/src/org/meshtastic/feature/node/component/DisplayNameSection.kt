@@ -56,7 +56,6 @@ fun DisplayNameSection(node: Node, onSaveDisplayName: (Int, String) -> Unit, mod
     ElevatedCard(
         modifier = modifier.fillMaxWidth(),
         colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-        shape = MaterialTheme.shapes.extraLarge,
     ) {
         Column(modifier = Modifier.padding(20.dp)) {
             Text(
@@ -78,7 +77,6 @@ fun DisplayNameSection(node: Node, onSaveDisplayName: (Int, String) -> Unit, mod
                 singleLine = true,
                 placeholder = { Text(node.user.long_name) },
                 supportingText = { Text(stringResource(Res.string.display_name_hint)) },
-                shape = MaterialTheme.shapes.large,
                 trailingIcon = {
                     IconButton(
                         onClick = {
