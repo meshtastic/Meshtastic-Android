@@ -67,9 +67,11 @@ fun List<ChannelSettings>.withRadioMutesFrom(
         val mutedOnRadio = mutedByIdentity[channel.channelIdentity(incomingLora)]
         when {
             mutedOnRadio == null -> channel.withRadioMute(false)
+
             // The radio's copy keeps its position precision, which a newly created value would change on old firmware.
             channel.module_settings == null ->
                 channel.newBuilder().also { it.module_settings = mutedOnRadio.module_settings }.build()
+
             else -> channel.withRadioMute(true)
         }
     }
@@ -86,11 +88,10 @@ fun baselineSlots(
     loraConfig: Config.LoRaConfig,
 ): List<Int?> {
     val baselineIdentities = baseline.map { it.channelIdentity(loraConfig) }
-    val byIdentity =
-        edited.mapIndexed { index, channel ->
-            val identity = channel.channelIdentity(loraConfig)
-            if (baselineIdentities.getOrNull(index) == identity) index else baselineIdentities.indexOf(identity)
-        }
+    val byIdentity = edited.mapIndexed { index, channel ->
+        val identity = channel.channelIdentity(loraConfig)
+        if (baselineIdentities.getOrNull(index) == identity) index else baselineIdentities.indexOf(identity)
+    }
     val claimed = byIdentity.filter { it >= 0 }.toSet()
     return byIdentity.mapIndexed { index, slot ->
         when {
