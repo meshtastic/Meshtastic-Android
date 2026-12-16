@@ -97,9 +97,6 @@ class FakePacketRepository :
     /** Every [rollbackEnroutePacket] id, in call order. */
     val rollbackEnroutePacketCalls = mutableListOf<PersistedPacketId>()
 
-    /** Every [timeOutEnroutePacket] id with its routing error, in call order. */
-    val timeOutEnroutePacketCalls = mutableListOf<Pair<PersistedPacketId, Int>>()
-
     /** Every [applyOutgoingQueueStatus] packet with its status, in call order. */
     val applyOutgoingQueueStatusCalls = mutableListOf<Pair<MeshPacket, MessageStatus>>()
 
@@ -172,7 +169,6 @@ class FakePacketRepository :
             savePacketFailure = null
             claimQueuedPacketCalls.clear()
             rollbackEnroutePacketCalls.clear()
-            timeOutEnroutePacketCalls.clear()
             applyOutgoingQueueStatusCalls.clear()
             sfppStatusUpdates.clear()
             sfppHashStatusUpdates.clear()
@@ -386,17 +382,16 @@ class FakePacketRepository :
         .filter { it.reaction.status == MessageStatus.ENROUTE }
         .map { PersistedReaction(it.id, it.reaction) }
 
-    override suspend fun timeOutEnroutePacket(id: PersistedPacketId, routingError: Int): Boolean {
-        timeOutEnroutePacketCalls += id to routingError
+    override suspend fun timeOutEnroutePacket(id: PersistedPacketId, packetId: Int, routingError: Int): Boolean {
         val row = rows.value.firstOrNull { it.id == id }
-        if (row?.packet?.status != MessageStatus.ENROUTE) return false
+        if (row?.packet?.status != MessageStatus.ENROUTE || row.packet.id != packetId) return false
         updateRow(id) { it.copy(packet = it.packet.copy(status = MessageStatus.ERROR), routingError = routingError) }
         return true
     }
 
-    override suspend fun timeOutEnrouteReaction(id: PersistedReactionId, routingError: Int): Boolean {
+    override suspend fun timeOutEnrouteReaction(id: PersistedReactionId, packetId: Int, routingError: Int): Boolean {
         val row = reactions.value.firstOrNull { it.id == id }
-        if (row?.reaction?.status != MessageStatus.ENROUTE) return false
+        if (row?.reaction?.status != MessageStatus.ENROUTE || row.reaction.packetId != packetId) return false
         reactions.update { list ->
             list.map {
                 if (it.id == id) {

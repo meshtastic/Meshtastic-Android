@@ -255,12 +255,27 @@ abstract class CommonPacketDaoTest {
         createDb()
         val uuid = insertSentPacket(packetId = 8001, status = MessageStatus.ENROUTE)
 
-        assertTrue(packetDao.timeOutEnroutePacket(myNodeNum, uuid, TIMEOUT_ROUTING_ERROR))
+        assertTrue(packetDao.timeOutEnroutePacket(myNodeNum, uuid, 8001, TIMEOUT_ROUTING_ERROR))
 
         val timedOut = packetDao.getPacketByPacketId(8001)
         assertNotNull(timedOut)
         assertEquals(MessageStatus.ERROR, timedOut.packet.data.status)
         assertEquals(TIMEOUT_ROUTING_ERROR, timedOut.packet.routingError)
+    }
+
+    @Test
+    fun timeOutEnroutePacketLeavesAResentPacketAlone() = runTest {
+        createDb()
+        // A retry requeues the same row under a new packet ID; the timer armed for the first attempt must not fail it.
+        val uuid = insertSentPacket(packetId = 8012, status = MessageStatus.ERROR)
+        packetDao.requeueMessage(uuid, 8013)
+        assertNotNull(packetDao.claimQueuedPacket(myNodeNum, uuid))
+
+        assertFalse(packetDao.timeOutEnroutePacket(myNodeNum, uuid, 8012, TIMEOUT_ROUTING_ERROR))
+
+        val resent = assertNotNull(packetDao.getPacketByPersistedId(myNodeNum, uuid))
+        assertEquals(MessageStatus.ENROUTE, resent.data.status)
+        assertEquals(-1, resent.routingError)
     }
 
     @Test
@@ -270,7 +285,7 @@ abstract class CommonPacketDaoTest {
         // overwrite the delivered status it sampled before the ACK arrived.
         val uuid = insertSentPacket(packetId = 8002, status = MessageStatus.DELIVERED)
 
-        assertFalse(packetDao.timeOutEnroutePacket(myNodeNum, uuid, TIMEOUT_ROUTING_ERROR))
+        assertFalse(packetDao.timeOutEnroutePacket(myNodeNum, uuid, 8002, TIMEOUT_ROUTING_ERROR))
 
         val untouched = packetDao.getPacketByPacketId(8002)
         assertNotNull(untouched)
@@ -333,7 +348,7 @@ abstract class CommonPacketDaoTest {
         createDb()
         insertSentReaction(packetId = 8003, status = MessageStatus.ENROUTE)
 
-        assertTrue(packetDao.timeOutEnrouteReaction(myNodeNum, 8003, "!local", "👍", TIMEOUT_ROUTING_ERROR))
+        assertTrue(packetDao.timeOutEnrouteReaction(myNodeNum, 8003, "!local", "👍", 8003, TIMEOUT_ROUTING_ERROR))
 
         val timedOut = packetDao.getReactionByPacketId(8003)
         assertNotNull(timedOut)
@@ -342,11 +357,24 @@ abstract class CommonPacketDaoTest {
     }
 
     @Test
+    fun timeOutEnrouteReactionLeavesAResentReactionAlone() = runTest {
+        createDb()
+        // A resent reaction replaces its row under a new packet ID; the first attempt's timer must not fail it.
+        insertSentReaction(packetId = 8014, replyId = 7014, status = MessageStatus.ERROR)
+        insertSentReaction(packetId = 8015, replyId = 7014, status = MessageStatus.ENROUTE)
+
+        assertFalse(packetDao.timeOutEnrouteReaction(myNodeNum, 7014, "!local", "👍", 8014, TIMEOUT_ROUTING_ERROR))
+
+        val resent = assertNotNull(packetDao.getReactionByPacketId(8015))
+        assertEquals(MessageStatus.ENROUTE, resent.status)
+    }
+
+    @Test
     fun timeOutEnrouteReactionLeavesAnAlreadyResolvedReactionAlone() = runTest {
         createDb()
         insertSentReaction(packetId = 8004, status = MessageStatus.DELIVERED)
 
-        assertFalse(packetDao.timeOutEnrouteReaction(myNodeNum, 8004, "!local", "👍", TIMEOUT_ROUTING_ERROR))
+        assertFalse(packetDao.timeOutEnrouteReaction(myNodeNum, 8004, "!local", "👍", 8004, TIMEOUT_ROUTING_ERROR))
 
         val untouched = packetDao.getReactionByPacketId(8004)
         assertNotNull(untouched)
@@ -371,7 +399,7 @@ abstract class CommonPacketDaoTest {
         insertSentReaction(packetId = 8008, replyId = 1, emoji = "👍", status = MessageStatus.ENROUTE)
         insertSentReaction(packetId = 8008, replyId = 2, emoji = "❤️", status = MessageStatus.ENROUTE)
 
-        assertTrue(packetDao.timeOutEnrouteReaction(myNodeNum, 1, "!local", "👍", TIMEOUT_ROUTING_ERROR))
+        assertTrue(packetDao.timeOutEnrouteReaction(myNodeNum, 1, "!local", "👍", 8008, TIMEOUT_ROUTING_ERROR))
 
         val reactions = packetDao.findReactionsWithId(8008).associateBy { it.replyId }
         assertEquals(MessageStatus.ERROR, reactions.getValue(1).status)
@@ -384,7 +412,7 @@ abstract class CommonPacketDaoTest {
         val firstUuid = insertSentPacket(packetId = 8003, status = MessageStatus.ENROUTE)
         val secondUuid = insertSentPacket(packetId = 8003, status = MessageStatus.ENROUTE)
 
-        assertTrue(packetDao.timeOutEnroutePacket(myNodeNum, firstUuid, TIMEOUT_ROUTING_ERROR))
+        assertTrue(packetDao.timeOutEnroutePacket(myNodeNum, firstUuid, 8003, TIMEOUT_ROUTING_ERROR))
 
         assertEquals(MessageStatus.ERROR, packetDao.getPacketByPersistedId(myNodeNum, firstUuid)?.data?.status)
         assertEquals(MessageStatus.ENROUTE, packetDao.getPacketByPersistedId(myNodeNum, secondUuid)?.data?.status)
