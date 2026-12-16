@@ -33,7 +33,7 @@ aliases:
 
 ### 自分の言語のページ
 
-アプリの言語を英語以外にしている場合、コミュニティによる翻訳があるページはその言語で開き、タイトルの下に「**コミュニティによる翻訳**」と表示されます。 Google 版の Android のビルドでは、コミュニティによる翻訳がないページは英語で開いてから端末上で機械翻訳され、「**自動翻訳**」と表示されます。 F-Droid 版とデスクトップ版では、そのようなページは英語で表示されます。
+アプリの言語を英語以外にしている場合、コミュニティによる翻訳があるページはその言語で開き、タイトルの下に「**コミュニティによる翻訳**」と表示されます。 Google 版の Android のビルドでは、コミュニティによる翻訳がないページは英語で開いてから端末上で機械翻訳され、「**自動翻訳**」と表示されます。 FOSS and desktop builds show such a page in English.
 
 ## Chirpy：AI アシスタント
 
@@ -41,7 +41,7 @@ aliases:
 
 ![ページリンク付きで質問に答える Chirpy AI アシスタント](../../assets/screenshots/docs-browser_chirpy.png)
 
-Chirpy は、Google 版の Android でのみ使えます。 F-Droid 版とデスクトップ版では、アシスタントのボタン自体が表示されません。端末上のモデルを実行できないハードウェアのスマートフォンでも同じです。閲覧と、ドキュメントブラウザー自体の検索は、どのプラットフォームでも通常どおり使えます。
+Chirpy は、Google 版の Android でのみ使えます。 On FOSS and desktop builds the assistant button does not appear at all — the same is true on a phone whose hardware cannot run the on-device model. 閲覧と、ドキュメントブラウザー自体の検索は、どのプラットフォームでも通常どおり使えます。
 
 > 🔒 **プライバシー：** Google 版のビルドを実行している対応スマートフォンでは、Chirpy は Gemini Nano を使って**端末上で**動作します。質問がスマートフォンの外に送られることはありません。初回使用時に、小さなモデルがダウンロードされます。
 

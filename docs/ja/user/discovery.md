@@ -90,7 +90,7 @@ aliases:
 - **探索マップ**：スキャン中に見つかったノードのマップ。
 - **レポートのエクスポート**：Android では PDF として、他のプラットフォームではテキストとしてレポートをエクスポートします。
 
-**Google Play** のビルドでは、探索は結果のデバイス上の AI による要約（Gemini Nano）を生成できます。 F-Droid のビルドは、独自の ML Kit への依存を含まないため、常にアルゴリズムによる要約を使います。そのため、どのビルドでもスキャンの読みやすい解釈が得られます。
+**Google Play** のビルドでは、探索は結果のデバイス上の AI による要約（Gemini Nano）を生成できます。 FOSS builds always use the algorithmic summary, because that flavor leaves out the proprietary ML Kit dependency, so every build gives a readable interpretation of the scan.
 
 ## メッシュビーコン
 

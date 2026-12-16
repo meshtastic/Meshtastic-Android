@@ -76,7 +76,7 @@ docs/
 
 アプリの設定の「**言語設定**」で選ばない限り、アプリはスマートフォンの言語に従います。
 
-Crowdin から来たページには、アプリ内でタイトルの下に「**コミュニティによる翻訳**」と表示されます。自分の言語の Crowdin の翻訳がないページは、Google 版の Android のビルドでは英語の原文をその場で機械翻訳し、代わりに「**自動翻訳**」と表示します。F-Droid 版とデスクトップ版では英語のページが表示されます。 Crowdin の翻訳が反映されると、すぐに機械翻訳と置き換わります。
+Crowdin から来たページには、アプリ内でタイトルの下に「**コミュニティによる翻訳**」と表示されます。 If a page has no Crowdin translation for your language, the Google-flavor Android build machine-translates the English source on the fly and labels it **Auto-translated** instead; FOSS and desktop builds show the English page. Crowdin の翻訳が反映されると、すぐに機械翻訳と置き換わります。
 
 ## 翻訳ガイドライン
 

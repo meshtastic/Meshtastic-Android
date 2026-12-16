@@ -90,7 +90,7 @@ If a scan is interrupted — the app is closed, or the node goes away — the ap
 - **Карта обнаружения** — карта нод, найденных во время сканирования.
 - **Экспорт отчёта** — экспортируйте отчёт в формате PDF на Android или в виде текста на других платформах.
 
-On **Google Play** builds, Discovery can generate an on-device AI summary (Gemini Nano) of your results. F-Droid builds always use the algorithmic summary, because that flavor leaves out the proprietary ML Kit dependency, so every build gives a readable interpretation of the scan.
+On **Google Play** builds, Discovery can generate an on-device AI summary (Gemini Nano) of your results. FOSS builds always use the algorithmic summary, because that flavor leaves out the proprietary ML Kit dependency, so every build gives a readable interpretation of the scan.
 
 ## Маяк сети
 

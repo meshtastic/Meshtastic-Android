@@ -33,7 +33,7 @@ Dokumentaatiosivu avattuna selaimessa:
 
 ### Pages in your language
 
-With the app set to a language other than English, a page that has a community translation opens in that language, labeled **Community translated** under its title. On the Google-flavor Android build, a page with no community translation opens in English and is then machine-translated on the phone, labeled **Auto-translated**. F-Droid and desktop builds show such a page in English.
+With the app set to a language other than English, a page that has a community translation opens in that language, labeled **Community translated** under its title. On the Google-flavor Android build, a page with no community translation opens in English and is then machine-translated on the phone, labeled **Auto-translated**. FOSS and desktop builds show such a page in English.
 
 ## Chirpy — tekoälyn avustaja
 
@@ -41,7 +41,7 @@ With the app set to a language other than English, a page that has a community t
 
 ![Chirpy-tekoälyavustaja vastaa kysymykseen ja näyttää linkkejä sivuille](../../assets/screenshots/docs-browser_chirpy.png)
 
-Chirpy on käytettävissä vain Androidin Google-versiossa. On F-Droid and desktop builds the assistant button does not appear at all — the same is true on a phone whose hardware cannot run the on-device model. Selaaminen ja ohjeselaimen oma haku toimivat normaalisti kaikilla alustoilla.
+Chirpy on käytettävissä vain Androidin Google-versiossa. On FOSS and desktop builds the assistant button does not appear at all — the same is true on a phone whose hardware cannot run the on-device model. Selaaminen ja ohjeselaimen oma haku toimivat normaalisti kaikilla alustoilla.
 
 > 🔒 **Tietosuoja:** Tuetuissa puhelimissa, joissa käytetään Google-versiota, Chirpy toimii **laitteella** Gemini Nanon avulla — kysymyksesi eivät koskaan poistu puhelimestasi. Pieni kielimalli ladataan ensimmäisellä käyttökerralla.
 
