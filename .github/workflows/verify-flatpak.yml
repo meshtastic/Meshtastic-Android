@@ -1,25 +1,90 @@
 name: Verify Flatpak Offline Build
 
-# Not ported to the Kotlin Toolchain. Under Gradle this generated flatpak-sources.json with an isolated Gradle user home
-# and built the Flathub manifest offline in flatpak-builder, on each architecture, nightly and on changes to the
-# generator or the wrapper. The generator, the overlay manifest and the verify scripts are gone with the Gradle build,
-# so nothing here can pass honestly: it is dispatch-only and fails, so a green run is never read as "verified".
-# TODO: restore the triggers and the offline build with the kmp-toolchain flatpak-sources generator (capture the
-# dependency URLs of desktopApp's runtime classpath, then build the Flathub manifest with them offline).
-
+# Generates flatpak-sources.json the way release.yml does, then builds the live Flathub manifest with it in
+# flatpak-builder, whose build step has no network: a missing or wrong source fails here as it would on Flathub.
 on:
+  # Changing the generator, the module or the plugin is the one case worth gating pre-merge.
+  pull_request:
+    branches: [ main ]
+    paths:
+      - 'scripts/flatpak/**'
+      - 'plugins/flatpak-sources/**'
+      - '.github/workflows/verify-flatpak.yml'
+  push:
+    branches: [ main ]
+    paths:
+      - 'scripts/flatpak/**'
+      - 'plugins/flatpak-sources/**'
+      - '.github/workflows/verify-flatpak.yml'
+      - 'kotlin'
+  # The dependency surface (desktopApp and everything it depends on, the version catalog) is verified nightly, as is
+  # drift no path filter sees: a Flathub runtime bump, or an upstream artifact that moved.
+  schedule:
+    - cron: '0 4 * * *'
   workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: flatpak-verify-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
+  # Each leg captures the sources on its own architecture, as release.yml's legs do.
   verify-flatpak:
-    name: Verify Flatpak Offline Build (not ported)
-    runs-on: ubuntu-slim
-    timeout-minutes: 5
+    name: Verify Flatpak Offline Build (${{ matrix.arch }})
+    if: github.repository == 'meshtastic/Meshtastic-Android'
+    runs-on: ${{ matrix.arch == 'aarch64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
+    timeout-minutes: 90
+    strategy:
+      matrix:
+        arch: [x86_64, aarch64]
+      fail-fast: false
     steps:
-      - name: Report that nothing was verified
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 25
+
+      - name: Generate flatpak-sources.json
         run: |
-          echo "::error::The Flatpak offline build is not verified: the kmp-toolchain flatpak-sources generator is not wired in yet."
-          exit 1
+          scripts/flatpak/generate.sh
+          echo "- ${{ matrix.arch }}: $(jq length build/flatpak-sources.json) sources" >> "$GITHUB_STEP_SUMMARY"
+
+      # The checked-out commit goes in as a file:// git source, so the build sees committed files only.
+      - name: Stamp the Flathub manifest with this commit
+        run: |
+          git clone --depth 1 https://github.com/flathub/org.meshtastic.MeshtasticDesktop.git "$RUNNER_TEMP/flathub"
+          python3 scripts/flatpak/stamp.py "$RUNNER_TEMP/flathub" build "file://$GITHUB_WORKSPACE" \
+            "$(git rev-parse HEAD)" "" 0.0.0-flatpak 1
+
+      - name: Install flatpak-builder
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq flatpak flatpak-builder
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+
+      - name: Build offline
+        working-directory: ${{ runner.temp }}/flathub
+        run: |
+          flatpak-builder --user --repo=repo --install-deps-from=flathub --force-clean builddir \
+            org.meshtastic.MeshtasticDesktop.yaml
+          test -s builddir/files/lib/meshtastic-desktop.jar
+          echo "- ${{ matrix.arch }}: offline build succeeded" >> "$GITHUB_STEP_SUMMARY"
+
+      # The build succeeding is the verification; a bundle is only for a tester who asked for one.
+      - name: Export .flatpak bundle
+        if: github.event_name == 'workflow_dispatch'
+        working-directory: ${{ runner.temp }}/flathub
+        run: |
+          flatpak build-bundle repo "org.meshtastic.MeshtasticDesktop.${{ matrix.arch }}.flatpak" \
+            org.meshtastic.MeshtasticDesktop --runtime-repo=https://flathub.org/repo/flathub.flatpakrepo
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: github.event_name == 'workflow_dispatch'
+        with:
+          name: meshtastic-desktop-flatpak-${{ matrix.arch }}
+          path: ${{ runner.temp }}/flathub/org.meshtastic.MeshtasticDesktop.${{ matrix.arch }}.flatpak

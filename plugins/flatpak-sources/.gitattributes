@@ -1,0 +1,2 @@
+# Vendored copies keep LF endings, which the lock hashes.
+* text=auto eol=lf

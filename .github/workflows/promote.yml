@@ -479,6 +479,7 @@ jobs:
           HAS_WINGET_TOKEN: ${{ secrets.WINGET_TOKEN != '' }}
           HAS_MSSTORE_PRODUCT_ID: ${{ secrets.MSSTORE_PRODUCT_ID != '' }}
           HAS_HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN != '' }}
+          HAS_FLATHUB_TOKEN: ${{ secrets.FLATHUB_TOKEN != '' }}
         run: |
           row() { printf '| %s | %s |\n' "$1" "$2"; }
           # A store workflow skips inside itself when its secret is unset, so a successful
@@ -544,11 +545,19 @@ jobs:
               else
                 row "Homebrew cask PR" "will skip: HOMEBREW_TAP_TOKEN unset"
               fi
-              row "Flathub update PR" "will skip: the flatpak-sources generator is not wired in yet"
+              if [[ "$HAS_FLATHUB_TOKEN" == "true" ]]; then
+                row "Flathub update PR" "opened by the update-flathub job after this one"
+              else
+                row "Flathub update PR" "will skip: FLATHUB_TOKEN unset"
+              fi
               echo
               echo "Still by hand:"
               echo "- Play: the production rollout is staged; widen, complete or halt it with the Play Rollout workflow."
-              echo "- Flathub: bump flathub/org.meshtastic.MeshtasticDesktop (tag, commit, flatpak-sources.json)."
+              if [[ "$HAS_FLATHUB_TOKEN" == "true" ]]; then
+                echo "- Flathub: merge the update-flathub PR once its test build passes."
+              else
+                echo "- Flathub: run scripts/flatpak/stamp.py against flathub/org.meshtastic.MeshtasticDesktop with the release's flatpak-sources files."
+              fi
               echo "- Release notes: replace the placeholder <description> the version bump PR wrote for the next line."
             fi
           } >> "$GITHUB_STEP_SUMMARY"
@@ -648,22 +657,82 @@ jobs:
             || echo "PR already exists for $BRANCH; branch updated.")
           echo "- Homebrew cask: $PR_URL" >> "$GITHUB_STEP_SUMMARY"
 
-  # The Flathub bump takes the tag, its commit and the release's flatpak-sources.json. The manifest bump script and the
-  # flatpak-sources.json generator went with the Gradle build, so this job reports and opens nothing.
-  # TODO: restore it with the kmp-toolchain flatpak-sources generator: download flatpak-sources.json from the release,
-  # bump the tag and commit in flathub/org.meshtastic.MeshtasticDesktop's manifest, and open the PR as before.
+  # The Flathub bump takes the tag, its commit and the release's flatpak-sources.json and flatpak-sources.env.sh
+  # (scripts/flatpak/stamp.py); Flathub's test build on the PR builds them offline against the tag.
   update-flathub:
     if: ${{ inputs.channel == 'production' }}
     runs-on: ubuntu-slim
     timeout-minutes: 15
     needs: [ update-github-release ]
     steps:
-      - name: Report that the Flathub update was skipped
+      # From the caller's commit, like the scripts in the jobs above.
+      - name: Checkout the manifest stamp script from caller commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          sparse-checkout: scripts/flatpak
+
+      - name: Update the manifest and open PR against flathub/org.meshtastic.MeshtasticDesktop
         env:
+          FLATHUB_TOKEN: ${{ secrets.FLATHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.final_tag }}
+          VERSION_CODE: ${{ inputs.version_code }}
+          REPO: ${{ github.repository }}
         run: |
-          echo "::warning::Flathub update skipped for ${TAG}: the flatpak-sources generator is not wired in yet."
-          echo "- Flathub: skipped, flatpak-sources generator not wired in (bump the manifest by hand)" >> "$GITHUB_STEP_SUMMARY"
+          if [[ -z "$FLATHUB_TOKEN" ]]; then
+            echo "::notice::FLATHUB_TOKEN not set; skipping the Flathub update."
+            echo "- Flathub: skipped, FLATHUB_TOKEN not set" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          VERSION=${TAG#v}
+
+          # The tag appears a moment after the undraft.
+          TYPE="" COMMIT=""
+          for _ in 1 2 3 4 5 6; do
+            if OBJ=$(gh api "repos/${REPO}/git/ref/tags/${TAG}" --jq '.object.type + " " + .object.sha' 2>/dev/null); then
+              read -r TYPE COMMIT <<< "$OBJ"
+              break
+            fi
+            sleep 10
+          done
+          if [[ -z "$COMMIT" ]]; then
+            echo "::error::Tag $TAG not found."
+            exit 1
+          fi
+          if [[ "$TYPE" == "tag" ]]; then
+            COMMIT=$(gh api "repos/${REPO}/git/tags/${COMMIT}" --jq .object.sha)
+          fi
+
+          SOURCES="$RUNNER_TEMP/sources"
+          gh release download "$TAG" --repo "$REPO" --pattern 'flatpak-sources.*' --dir "$SOURCES"
+          jq empty "$SOURCES/flatpak-sources.json"
+
+          FLATHUB="$RUNNER_TEMP/flathub"
+          git clone "https://x-access-token:${FLATHUB_TOKEN}@github.com/flathub/org.meshtastic.MeshtasticDesktop.git" "$FLATHUB"
+          BASE=$(git -C "$FLATHUB" rev-parse --abbrev-ref HEAD)
+          BRANCH="update-${VERSION}"
+          git -C "$FLATHUB" checkout -b "$BRANCH"
+          python3 scripts/flatpak/stamp.py "$FLATHUB" "$SOURCES" "https://github.com/${REPO}.git" "$COMMIT" "$TAG" \
+            "$VERSION" "$VERSION_CODE"
+
+          cd "$FLATHUB"
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Flathub manifest already at ${TAG}."
+            echo "- Flathub: already at ${TAG}" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          git commit -m "Update to ${TAG}"
+          git push -fu origin "$BRANCH"
+          PR_URL=$(GH_TOKEN="$FLATHUB_TOKEN" gh pr create --repo flathub/org.meshtastic.MeshtasticDesktop \
+            --head "$BRANCH" --base "$BASE" \
+            --title "Update to ${TAG}" \
+            --body "$(printf 'Update Meshtastic Desktop to version %s\nhttps://github.com/%s/releases/tag/%s\n' "$TAG" "$REPO" "$TAG")" \
+            || echo "PR already exists for $BRANCH; branch updated.")
+          echo "- Flathub: $PR_URL" >> "$GITHUB_STEP_SUMMARY"
 
   # Once vX.Y.Z ships, its internal/open/closed prereleases and tags are superseded. This runs
   # last because the cleanup deletes the promoted -closed.N tag, which the cask job checks out.

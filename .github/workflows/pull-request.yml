@@ -128,8 +128,7 @@ jobs:
           args: -color
       - name: Lint repo shell scripts (shellcheck)
         # -x so sourced libraries are followed into rather than reported as SC1091, and
-        # find rather than a glob: scripts/*.sh missed scripts/lib/, scripts/docs/ and
-        # scripts/verify-flatpak/ entirely.
+        # find rather than a glob, which would miss scripts/lib/, scripts/docs/ and scripts/flatpak/.
         run: find scripts -name '*.sh' -print0 | xargs -0 shellcheck -x
       - name: Self-test the Discord release post
         run: python3 scripts/test_discord_release_post.py
