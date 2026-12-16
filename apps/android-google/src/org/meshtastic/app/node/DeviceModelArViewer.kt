@@ -517,6 +517,7 @@ private fun ArHeader(title: String, notice: String?, onDismiss: () -> Unit, bana
 private fun ShutterButton(onClick: () -> Unit) {
     FilledIconButton(
         onClick = onClick,
+        // 72dp: a camera shutter is the primary thumb target, larger than a toolbar icon button.
         modifier = Modifier.size(72.dp),
         colors = IconButtonDefaults.filledIconButtonColors(containerColor = Color.White, contentColor = Color.Black),
     ) {

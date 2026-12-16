@@ -183,7 +183,7 @@ internal fun AddReactionButton(modifier: Modifier = Modifier, onSendReaction: (S
     }
     Surface(
         onClick = { showEmojiPickerDialog = true },
-        modifier = modifier.size(28.dp),
+        modifier = modifier.minimumInteractiveComponentSize().size(28.dp),
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
         shape = CircleShape,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.2f)),

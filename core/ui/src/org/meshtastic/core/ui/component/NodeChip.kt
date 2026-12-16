@@ -26,6 +26,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -67,10 +68,16 @@ fun NodeChip(modifier: Modifier = Modifier, node: Node, onClick: ((Node) -> Unit
         }
     }
 
+    // Chip-shaped Card: shapes.small is the chip token.
     if (onClick == null) {
         Card(modifier = modifier, shape = MaterialTheme.shapes.small, colors = colors) { content() }
     } else {
-        Card(modifier = modifier, shape = MaterialTheme.shapes.small, colors = colors, onClick = { onClick(node) }) {
+        Card(
+            modifier = modifier.minimumInteractiveComponentSize(),
+            shape = MaterialTheme.shapes.small,
+            colors = colors,
+            onClick = { onClick(node) },
+        ) {
             content()
         }
     }

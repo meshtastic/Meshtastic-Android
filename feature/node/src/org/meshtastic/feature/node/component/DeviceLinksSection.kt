@@ -73,7 +73,6 @@ fun DeviceLinksSection(links: List<DeviceLink>, modifier: Modifier = Modifier) {
     ElevatedCard(
         modifier = modifier.fillMaxWidth(),
         colors = CardDefaults.elevatedCardColors(containerColor = colorScheme.surfaceContainerHigh),
-        shape = MaterialTheme.shapes.extraLarge,
     ) {
         Column(modifier = Modifier.padding(vertical = 16.dp).animateContentSize()) {
             Row(

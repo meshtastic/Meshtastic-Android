@@ -35,6 +35,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -242,13 +243,12 @@ fun IndoorAirQuality(iaq: Int?, displayMode: IaqDisplayMode = IaqDisplayMode.Pil
                     CircularProgressIndicator(
                         progress = { iaq / 500f },
                         modifier =
-                        Modifier.size(60.dp)
+                        Modifier.minimumInteractiveComponentSize()
                             .clickable(
                                 onClickLabel = legendLabel,
                                 role = Role.Button,
                                 onClick = { isLegendOpen = true },
                             ),
-                        strokeWidth = 8.dp,
                         color = iaqEnum.color,
                     )
                     Text(text = stringResource(iaqEnum.label))
@@ -267,7 +267,7 @@ fun IndoorAirQuality(iaq: Int?, displayMode: IaqDisplayMode = IaqDisplayMode.Pil
                     ) {
                         LinearProgressIndicator(
                             progress = { iaq / 500f },
-                            modifier = Modifier.fillMaxWidth().height(20.dp),
+                            modifier = Modifier.fillMaxWidth(),
                             color = iaqEnum.color,
                         )
                         Spacer(modifier = Modifier.width(8.dp))

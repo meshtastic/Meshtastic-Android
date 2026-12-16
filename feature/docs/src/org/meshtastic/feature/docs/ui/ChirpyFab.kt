@@ -85,6 +85,7 @@ private fun CheckingFab(onClick: () -> Unit, modifier: Modifier = Modifier) {
         contentColor = MaterialTheme.colorScheme.onSurface,
     ) {
         Box(contentAlignment = Alignment.Center) {
+            // A ring around the FAB edge, which LoadingIndicator can't draw; sized to the FAB container.
             CircularProgressIndicator(
                 modifier = Modifier.size(FAB_PROGRESS_SIZE.dp),
                 strokeWidth = PROGRESS_STROKE_WIDTH.dp,
@@ -117,6 +118,7 @@ private fun DownloadingFab(readiness: ModelReadiness.Downloading, onClick: () ->
         containerColor = MaterialTheme.colorScheme.tertiaryContainer,
     ) {
         Box(contentAlignment = Alignment.Center) {
+            // A ring around the FAB edge, which LoadingIndicator can't draw; sized to the FAB container.
             if (targetProgress > 0f) {
                 CircularProgressIndicator(
                     progress = { animatedProgress },

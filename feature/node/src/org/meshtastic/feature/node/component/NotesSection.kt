@@ -54,7 +54,6 @@ fun NotesSection(node: Node, onSaveNotes: (Int, String) -> Unit, modifier: Modif
         ElevatedCard(
             modifier = modifier.fillMaxWidth(),
             colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-            shape = MaterialTheme.shapes.extraLarge,
         ) {
             Column(modifier = Modifier.padding(20.dp)) {
                 Text(
@@ -75,7 +74,6 @@ fun NotesSection(node: Node, onSaveNotes: (Int, String) -> Unit, modifier: Modif
                     onValueChange = { notes = it },
                     modifier = Modifier.fillMaxWidth(),
                     placeholder = { Text(stringResource(Res.string.add_a_note)) },
-                    shape = MaterialTheme.shapes.large,
                     trailingIcon = {
                         IconButton(
                             onClick = {

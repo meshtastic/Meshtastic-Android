@@ -73,14 +73,14 @@ fun DebugSearchNavigation(
             modifier = Modifier.padding(end = 4.dp),
             style = MaterialTheme.typography.labelSmall,
         )
-        IconButton(onClick = onPreviousMatch, enabled = searchState.hasMatches, modifier = Modifier.size(32.dp)) {
+        IconButton(onClick = onPreviousMatch, enabled = searchState.hasMatches) {
             Icon(
                 imageVector = MeshtasticIcons.KeyboardArrowUp,
                 contentDescription = stringResource(Res.string.debug_search_prev),
                 modifier = Modifier.size(16.dp),
             )
         }
-        IconButton(onClick = onNextMatch, enabled = searchState.hasMatches, modifier = Modifier.size(32.dp)) {
+        IconButton(onClick = onNextMatch, enabled = searchState.hasMatches) {
             Icon(
                 imageVector = MeshtasticIcons.KeyboardArrowDown,
                 contentDescription = stringResource(Res.string.debug_search_next),
@@ -126,7 +126,7 @@ fun DebugSearchBar(
                     )
                 }
                 if (searchState.searchText.isNotEmpty()) {
-                    IconButton(onClick = onClearSearch, modifier = Modifier.size(32.dp)) {
+                    IconButton(onClick = onClearSearch) {
                         Icon(
                             imageVector = MeshtasticIcons.Close,
                             contentDescription = stringResource(Res.string.debug_search_clear),

@@ -42,7 +42,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -278,7 +277,6 @@ fun DeviceConfigScreenCommon(viewModel: RadioConfigViewModel, onBack: () -> Unit
                 TextButton(
                     modifier = Modifier.fillMaxWidth(),
                     enabled = state.connected,
-                    shape = RectangleShape,
                     onClick = {
                         formState.value =
                             formState.value.newBuilder().also { wb -> wb.tzdef = appTzPosixString }.build()

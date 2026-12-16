@@ -21,7 +21,6 @@ package org.meshtastic.feature.node.component
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
@@ -511,7 +510,7 @@ private fun NoPublicKeyItem(onRequestUserInfo: (() -> Unit)?) {
         Spacer(Modifier.height(4.dp))
         Text(text = body, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface)
         if (onRequestUserInfo != null) {
-            TextButton(onClick = onRequestUserInfo, contentPadding = PaddingValues(0.dp)) {
+            TextButton(onClick = onRequestUserInfo) {
                 Text(stringResource(Res.string.request_user_info))
             }
         }

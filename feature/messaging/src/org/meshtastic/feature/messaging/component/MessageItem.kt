@@ -472,6 +472,7 @@ fun MessageItem(
                 },
             color = containerColor,
             contentColor = contentColor,
+            // Bubble corners follow the sender side and grouping with neighboring messages.
             shape = messageShape,
             border = cardBorder,
         ) {

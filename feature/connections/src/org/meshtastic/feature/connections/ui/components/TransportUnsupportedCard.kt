@@ -40,7 +40,6 @@ import org.meshtastic.core.ui.icon.MeshtasticIcons
 fun TransportUnsupportedCard(message: String, modifier: Modifier = Modifier) {
     Card(
         modifier = modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
     ) {
         Row(

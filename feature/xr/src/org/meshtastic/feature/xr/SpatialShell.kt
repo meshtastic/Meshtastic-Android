@@ -110,6 +110,7 @@ fun SpatialShell(
             Orbiter(position = OrbiterPosition.BottomCenter()) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     SpaceToggle(inFullSpace = true)
+                    // XrTargetSize: Android XR's pointer target, above Material's 48dp.
                     FilledTonalIconButton(onClick = { mapShown = !mapShown }, modifier = Modifier.size(XrTargetSize)) {
                         Icon(MeshtasticIcons.Map, contentDescription = stringResource(Res.string.xr_terrain_map))
                     }
@@ -207,6 +208,7 @@ private fun SpaceToggle(inFullSpace: Boolean, modifier: Modifier = Modifier) {
     val label = stringResource(if (inFullSpace) Res.string.xr_home_space else Res.string.xr_full_space)
     FilledTonalIconButton(
         onClick = { if (inFullSpace) session.scene.requestHomeSpace() else session.scene.requestFullSpace() },
+        // XrTargetSize: Android XR's pointer target, above Material's 48dp.
         modifier = modifier.size(XrTargetSize),
     ) {
         Icon(

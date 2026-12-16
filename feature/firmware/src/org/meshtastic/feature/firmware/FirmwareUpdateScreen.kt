@@ -40,7 +40,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CenterAlignedTopAppBar
@@ -632,7 +631,7 @@ internal fun VerifyingState(onPlayChirpyHop: (() -> Unit)? = null) {
 
 @Composable
 internal fun CheckingState() {
-    CircularWavyProgressIndicator(modifier = Modifier.size(64.dp))
+    CircularWavyProgressIndicator()
     Spacer(Modifier.height(24.dp))
     Text(stringResource(Res.string.firmware_update_checking), style = MaterialTheme.typography.bodyLarge)
 }
@@ -787,18 +786,10 @@ private fun PinPairingRequiredState(onOpenBluetoothSettings: () -> Unit) {
             textAlign = TextAlign.Center,
         )
         Spacer(Modifier.height(24.dp))
-        val largeHeight = ButtonDefaults.LargeContainerHeight
-        Button(
-            onClick = onOpenBluetoothSettings,
-            shapes = ButtonDefaults.shapesFor(largeHeight),
-            modifier = Modifier.fillMaxWidth().height(largeHeight),
-        ) {
+        Button(onClick = onOpenBluetoothSettings, modifier = Modifier.fillMaxWidth()) {
             Icon(MeshtasticIcons.Bluetooth, contentDescription = null)
             Spacer(Modifier.width(8.dp))
-            Text(
-                stringResource(Res.string.open_bluetooth_settings),
-                style = ButtonDefaults.textStyleFor(largeHeight),
-            )
+            Text(stringResource(Res.string.open_bluetooth_settings))
         }
     }
 }
@@ -868,20 +859,12 @@ private fun ReadyActionButton(
 ) {
     if (state.updateMethod is FirmwareUpdateMethod.Unknown) return
     if (selectedReleaseType != FirmwareReleaseType.LOCAL && state.release == null) return
-    val largeHeight = ButtonDefaults.LargeContainerHeight
     Column {
-        Button(
-            onClick = onClick,
-            shapes = ButtonDefaults.shapesFor(largeHeight),
-            modifier = Modifier.fillMaxWidth().height(largeHeight),
-        ) {
+        Button(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
             if (selectedReleaseType == FirmwareReleaseType.LOCAL) {
                 Icon(MeshtasticIcons.Folder, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
-                Text(
-                    stringResource(Res.string.firmware_update_select_file),
-                    style = ButtonDefaults.textStyleFor(largeHeight),
-                )
+                Text(stringResource(Res.string.firmware_update_select_file))
             } else {
                 Icon(
                     imageVector =
@@ -899,7 +882,6 @@ private fun ReadyActionButton(
                     } else {
                         stringResource(Res.string.firmware_update_update)
                     },
-                    style = ButtonDefaults.textStyleFor(largeHeight),
                 )
             }
         }
@@ -1760,13 +1742,8 @@ internal fun SuccessState(wasLowSpeedTransfer: Boolean = false, deviceWasWiped: 
             TextButton(onClick = { openUrl(OTAFIX_BOOTLOADER_URL) }) { Text(stringResource(Res.string.learn_more)) }
         }
         Spacer(Modifier.height(32.dp))
-        val largeHeight = ButtonDefaults.LargeContainerHeight
-        Button(
-            onClick = onDone,
-            shapes = ButtonDefaults.shapesFor(largeHeight),
-            modifier = Modifier.fillMaxWidth().height(largeHeight),
-        ) {
-            Text(stringResource(Res.string.firmware_update_done), style = ButtonDefaults.textStyleFor(largeHeight))
+        Button(onClick = onDone, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(Res.string.firmware_update_done))
         }
     }
 }

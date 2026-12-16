@@ -21,14 +21,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -222,6 +222,7 @@ private fun MapLayerRow(
 }
 
 /** Per-row refresh (network layers only), visibility toggle, and delete controls. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun MapLayerActions(
     layer: MapLayerItem,
@@ -233,7 +234,7 @@ private fun MapLayerActions(
     Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
         if (layer.isNetwork) {
             if (layer.isRefreshing) {
-                CircularProgressIndicator(modifier = Modifier.size(24.dp).padding(4.dp), strokeWidth = 2.dp)
+                LoadingIndicator()
             } else {
                 IconButton(onClick = { onRefreshLayer(layer.id) }) {
                     Icon(imageVector = MeshtasticIcons.Refresh, contentDescription = stringResource(Res.string.refresh))
