@@ -18,6 +18,7 @@ package org.meshtastic.core.model
 
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.error
+import org.meshtastic.core.resources.message_delivery_status
 import org.meshtastic.core.resources.unrecognized
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -39,5 +40,12 @@ class LocalSendErrorTest {
             assertTrue(isMessageStatusRetryable(MessageStatus.ERROR, routingError), "retry for $routingError")
         }
         assertEquals(localErrors.size, localErrors.map { getMessageRoutingErrorStringResFrom(it) }.toSet().size)
+    }
+
+    @Test
+    fun `a failed send later confirmed on the SF++ chain is not titled as an error`() {
+        // SF++ confirmation rewrites the status but keeps the stored routing error.
+        val (title, _) = getMessageStatusStringRes(MessageStatus.SFPP_CONFIRMED, LocalSendError.CONNECTION_LOST)
+        assertEquals(Res.string.message_delivery_status, title)
     }
 }
