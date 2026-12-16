@@ -284,6 +284,41 @@ class PacketHandlerImplTest {
     }
 
     @Test
+    fun `reconnect gives a message resent long after it was written the full ACK window`() = runTest {
+        // Regression: the re-arm counted from the row's original timestamp, leaving a resend only REARM_GRACE.
+        val fixture = fixture()
+        fixture.repository.seedPacket(
+            fixture.persistedId(751),
+            contactKey = "0" + NodeAddress.numToDefaultId(PEER),
+            packet =
+            DataPacket(
+                to = NodeAddress.numToDefaultId(PEER),
+                bytes = null,
+                dataType = PortNum.TEXT_MESSAGE_APP.value,
+                id = 751,
+                status = MessageStatus.QUEUED,
+                time = 0,
+            ),
+        )
+        assertTrue(fixture.handler.sendToRadio(packet(751)))
+        runCurrent()
+        fixture.queueStatus(751, result = 0)
+        runCurrent()
+        fixture.radio.disconnect()
+        fixture.client.disconnect()
+        runCurrent()
+        fixture.radio.connect()
+        fixture.handler.rearmSendAckTimeouts()
+        advanceTimeBy(PacketHandlerImpl.REARM_GRACE * 2)
+        runCurrent()
+        assertFalse(fixture.timedOut(fixture.persistedId(751), Routing.Error.TIMEOUT.value))
+        advanceTimeBy(PacketHandlerImpl.SEND_ACK_TIMEOUT)
+        runCurrent()
+        assertTrue(fixture.timedOut(fixture.persistedId(751), Routing.Error.TIMEOUT.value))
+        fixture.shutdown()
+    }
+
+    @Test
     fun `a data packet goes out under its persisted ID with its reply and emoji`() = runTest {
         val fixture = fixture()
         val packet =
