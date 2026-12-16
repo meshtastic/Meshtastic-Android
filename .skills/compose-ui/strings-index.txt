@@ -946,6 +946,9 @@ geofence_left_title
 geofence_notify_on_enter
 geofence_notify_on_exit
 geofence_off
+geofence_privacy_zone
+geofence_privacy_zone_desc
+geofence_privacy_zone_share_nothing
 geofence_radius
 geofence_remove_area
 geofence_set_area
@@ -2497,8 +2500,11 @@ voc_index
 voltage
 warning
 water_ph
+### WAYPOINT ###
 waypoint_delete
 waypoint_edit
+waypoint_local_only
+waypoint_local_only_desc
 waypoint_new
 waypoint_received
 ### WEB ###

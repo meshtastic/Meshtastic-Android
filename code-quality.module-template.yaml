@@ -1,5 +1,11 @@
 # meshtastic.detekt and meshtastic.spotless: the plugins come from meshtastic/kmp-toolchain (plugins/detekt, plugins/lint).
 # Paths here resolve against this file; baselineFile is module-relative.
+
+# The protobufs pin is a snapshot until the next protobufs release; every module applies this template.
+repositories:
+  - id: central-snapshots
+    url: https://central.sonatype.com/repository/maven-snapshots/
+
 plugins:
   detekt:
     enabled: true

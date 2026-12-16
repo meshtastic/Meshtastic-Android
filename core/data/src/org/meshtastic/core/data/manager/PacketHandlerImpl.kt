@@ -37,6 +37,7 @@ import org.meshtastic.core.model.DataPacket
 import org.meshtastic.core.model.LocalSendError
 import org.meshtastic.core.model.MessageStatus
 import org.meshtastic.core.model.NodeAddress
+import org.meshtastic.core.model.util.decodeOrNull
 import org.meshtastic.core.model.util.isWithinSizeLimit
 import org.meshtastic.core.repository.ConnectionStateProvider
 import org.meshtastic.core.repository.NodeManager
@@ -52,6 +53,7 @@ import org.meshtastic.proto.Data
 import org.meshtastic.proto.MeshPacket
 import org.meshtastic.proto.PortNum
 import org.meshtastic.proto.Routing
+import org.meshtastic.proto.Waypoint
 import org.meshtastic.sdk.ConnectionState
 import org.meshtastic.sdk.PacedMessageHandle
 import org.meshtastic.sdk.QueueReceipt
@@ -148,8 +150,19 @@ class PacketHandlerImpl(
 
     /** The wire form of [p] under its persisted ID, which the SDK's paced send takes as a built [MeshPacket]. */
     private fun meshPacketFor(p: DataPacket, data: Data): MeshPacket? {
-        val client = activeClient() ?: return null
-        val to = resolveNodeNum(NodeAddress.fromString(p.to))
+        val client = activeClient()
+        // A local-only waypoint goes to the radio sending it whatever the caller addressed, and only while that radio
+        // is the node our rows are stored under, so a radio switched in since neither airs it nor holds an unseen zone.
+        val to =
+            when {
+                client == null -> null
+
+                data.isLocalOnlyWaypoint() ->
+                    client.ownNode.value?.num?.takeIf { it != 0 && it == nodeManager.myNodeNum.value }
+
+                else -> resolveNodeNum(NodeAddress.fromString(p.to))
+            }
+        if (client == null || to == null) return null
         val pki = p.channel == NodeAddress.PKC_CHANNEL_INDEX
         // Firmware raises a zero hop limit only on a want_ack packet, so a zero would go out unrelayed.
         val hopLimit =
@@ -181,6 +194,9 @@ class PacketHandlerImpl(
         if (key.size == 0) Logger.w { "No public key for node ${nodeNum.toUInt()}, PKI encryption will fail" }
         return key
     }
+
+    private fun Data.isLocalOnlyWaypoint(): Boolean =
+        portnum == PortNum.WAYPOINT_APP && Waypoint.ADAPTER.decodeOrNull(payload, Logger)?.local_only == true
 
     private fun resolveNodeNum(address: NodeAddress): Int = when (address) {
         NodeAddress.Broadcast -> NodeAddress.NODENUM_BROADCAST

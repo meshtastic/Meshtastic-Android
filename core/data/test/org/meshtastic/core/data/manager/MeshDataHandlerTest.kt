@@ -1497,6 +1497,7 @@ class MeshDataHandlerTest {
 
     // --- Range test / detection sensor handling ---
 
+    @Suppress("DEPRECATION") // Range Test's portnum is the subject
     @Test
     fun `range test packet is remembered as text message type`() = testScope.runTest {
         val packet =
@@ -1814,7 +1815,7 @@ class MeshDataHandlerTest {
     }
 
     /** Persist a single stored waypoint (via the getWaypoints firehose) so handleWaypoint can read its owner. */
-    private fun storeWaypoint(id: Int, lockedTo: Int) {
+    private fun storeWaypoint(id: Int, lockedTo: Int, localOnly: Boolean = false) {
         val stored =
             DataPacket(
                 to = NodeAddress.ID_BROADCAST,
@@ -1824,6 +1825,7 @@ class MeshDataHandlerTest {
                     .also { wb ->
                         wb.id = id
                         wb.locked_to = lockedTo
+                        wb.local_only = localOnly
                     }
                     .build(),
             )
@@ -1846,6 +1848,73 @@ class MeshDataHandlerTest {
             ),
         )
         handler.waypointMessageFormatter = { name -> "Waypoint received: $name" }
+    }
+
+    private fun zoneWaypoint() = Waypoint.Builder()
+        .also { wb ->
+            wb.id = 42
+            wb.geofence_radius = 250
+            wb.local_only = true
+            wb.inside_position_precision = 0
+        }
+        .build()
+
+    @Test
+    fun `a mesh waypoint is stored without local-only fields`() = testScope.runTest {
+        packetRepository.waypointsOverride = flowOf(emptyList())
+        val packet = waypointPacket(txId = 510, from = 999, waypoint = zoneWaypoint())
+        stubNamedWaypointSender()
+
+        handler.handleReceivedData(packet, 123)
+        advanceUntilIdle()
+
+        val stored = checkNotNull(packetRepository.savedPackets.lastOrNull()?.packet?.waypoint)
+        assertEquals(false, stored.local_only)
+        assertEquals(null, stored.inside_position_precision)
+    }
+
+    @Test
+    fun `a mesh waypoint carrying only a zone precision is stored without it`() = testScope.runTest {
+        packetRepository.waypointsOverride = flowOf(emptyList())
+        val shared = zoneWaypoint().newBuilder().also { wb -> wb.local_only = false }.build()
+        val packet = waypointPacket(txId = 513, from = 999, waypoint = shared)
+        stubNamedWaypointSender()
+
+        handler.handleReceivedData(packet, 123)
+        advanceUntilIdle()
+
+        val stored = checkNotNull(packetRepository.savedPackets.lastOrNull()?.packet?.waypoint)
+        assertEquals(null, stored.inside_position_precision)
+    }
+
+    @Test
+    fun `our own node copy of a local-only waypoint keeps its zone`() = testScope.runTest {
+        packetRepository.waypointsOverride = flowOf(emptyList())
+        val packet = waypointPacket(txId = 511, from = 123, waypoint = zoneWaypoint())
+        stubNamedWaypointSender()
+
+        handler.handleReceivedData(packet, 123)
+        advanceUntilIdle()
+
+        val stored = checkNotNull(packetRepository.savedPackets.lastOrNull()?.packet?.waypoint)
+        assertEquals(true, stored.local_only)
+        assertEquals(0, stored.inside_position_precision)
+    }
+
+    @Test
+    fun `a mesh update reusing the id of a stored local-only waypoint is dropped`() = testScope.runTest {
+        storeWaypoint(id = 42, lockedTo = 0, localOnly = true)
+        val packet =
+            waypointPacket(
+                txId = 512,
+                from = 999,
+                waypoint = Waypoint.Builder().also { wb -> wb.id = 42 }.build(),
+            )
+
+        handler.handleReceivedData(packet, 123)
+        advanceUntilIdle()
+
+        assertTrue(packetRepository.savedPackets.isEmpty())
     }
 
     @Test
