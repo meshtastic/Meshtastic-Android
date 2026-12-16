@@ -64,6 +64,12 @@ data class Capabilities(val firmwareVersion: String?, internal val forceEnableAl
     /** Codec2 700C and 450 bitrates; gated to [UNRELEASED] until firmware#12522 ships the library that has them. */
     val supportsCodec2Modes700cAnd450 = atLeast(UNRELEASED)
 
+    /**
+     * Whether the node applies a local-only waypoint's `inside_position_precision` to its own position. Gated to
+     * [UNRELEASED] until a release carries meshtastic/firmware#12608; older firmware ignores the field.
+     */
+    val supportsPositionPrivacyZones = atLeast(UNRELEASED)
+
     /** Ability to send verified shared contacts. Supported since firmware v2.7.12. */
     val canSendVerifiedContacts = atLeast(V2_7_12)
 

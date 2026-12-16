@@ -19,6 +19,7 @@ package org.meshtastic.feature.map
 import app.cash.turbine.test
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -26,6 +27,7 @@ import kotlinx.coroutines.test.setMain
 import org.meshtastic.core.common.util.MeasurementSystem
 import org.meshtastic.core.common.util.nowSeconds
 import org.meshtastic.core.model.DataPacket
+import org.meshtastic.core.model.MyNodeInfo
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.NodeAddress
 import org.meshtastic.core.repository.MapFilterPrefs
@@ -95,6 +97,53 @@ class BaseMapViewModelTest {
     @AfterTest
     fun tearDown() {
         Dispatchers.resetMain()
+    }
+
+    private fun seedLocalOnlyZone(): DataPacket {
+        nodeRepository.setMyNodeInfo(
+            MyNodeInfo(
+                myNodeNum = MY_NODE_NUM,
+                hasGPS = false,
+                model = null,
+                firmwareVersion = null,
+                minAppVersion = 0,
+                hasWifi = false,
+                deviceId = null,
+            ),
+        )
+        val zone =
+            Waypoint.Builder()
+                .also { wb ->
+                    wb.id = 7
+                    wb.geofence_radius = 250
+                    wb.local_only = true
+                    wb.inside_position_precision = 0
+                }
+                .build()
+        return DataPacket(NodeAddress.numToDefaultId(MY_NODE_NUM), 0, zone).also { seedWaypoints(it) }
+    }
+
+    @Test
+    fun `deleting a local-only waypoint expires it on our node`() = runTest(testDispatcher) {
+        seedLocalOnlyZone()
+        radioController.setConnectionState(ConnectionState.Connected)
+
+        viewModel.deleteWaypoint(7).join()
+
+        val sent = radioController.sentPackets.single()
+        assertEquals(NodeAddress.numToDefaultId(MY_NODE_NUM), sent.to)
+        assertEquals(1, sent.waypoint?.expire)
+        assertEquals(emptyList(), packetRepository.getWaypoints().first())
+    }
+
+    @Test
+    fun `a local-only waypoint stays while no node is connected to expire it`() = runTest(testDispatcher) {
+        val zone = seedLocalOnlyZone()
+
+        viewModel.deleteWaypoint(7).join()
+
+        assertEquals(emptyList(), radioController.sentPackets)
+        assertEquals(listOf(zone.waypoint), packetRepository.getWaypoints().first().map { it.waypoint })
     }
 
     @Test
@@ -287,3 +336,5 @@ class BaseMapViewModelTest {
             .build(),
     )
 }
+
+private const val MY_NODE_NUM = 0x1234abcd

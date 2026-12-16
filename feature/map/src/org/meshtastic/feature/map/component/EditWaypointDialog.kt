@@ -46,6 +46,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -80,12 +81,15 @@ import org.meshtastic.core.common.util.DateFormatter
 import org.meshtastic.core.common.util.MeasurementSystem
 import org.meshtastic.core.common.util.nowInstant
 import org.meshtastic.core.common.util.systemTimeZone
+import org.meshtastic.core.model.PRIVACY_ZONE_PRECISION_BITS
 import org.meshtastic.core.model.geofence.GeofenceRadiusPresets
 import org.meshtastic.core.model.isLocked
 import org.meshtastic.core.model.util.PUSHPIN_CODE_POINT
 import org.meshtastic.core.model.util.firstCodePointOrNull
+import org.meshtastic.core.model.util.precisionRadiusMetersOrNull
 import org.meshtastic.core.model.util.toCodePointString
 import org.meshtastic.core.model.util.toDistanceString
+import org.meshtastic.core.model.withApplicablePrivacyZone
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.cancel
 import org.meshtastic.core.resources.date
@@ -98,6 +102,9 @@ import org.meshtastic.core.resources.geofence_favorites_only
 import org.meshtastic.core.resources.geofence_notify_on_enter
 import org.meshtastic.core.resources.geofence_notify_on_exit
 import org.meshtastic.core.resources.geofence_off
+import org.meshtastic.core.resources.geofence_privacy_zone
+import org.meshtastic.core.resources.geofence_privacy_zone_desc
+import org.meshtastic.core.resources.geofence_privacy_zone_share_nothing
 import org.meshtastic.core.resources.geofence_radius
 import org.meshtastic.core.resources.geofence_remove_area
 import org.meshtastic.core.resources.geofence_set_area
@@ -107,12 +114,17 @@ import org.meshtastic.core.resources.save
 import org.meshtastic.core.resources.send
 import org.meshtastic.core.resources.time
 import org.meshtastic.core.resources.waypoint_edit
+import org.meshtastic.core.resources.waypoint_local_only
+import org.meshtastic.core.resources.waypoint_local_only_desc
 import org.meshtastic.core.resources.waypoint_new
+import org.meshtastic.core.ui.component.rememberHoistedSliderState
 import org.meshtastic.core.ui.emoji.EmojiPickerDialog
 import org.meshtastic.core.ui.icon.CalendarMonth
 import org.meshtastic.core.ui.icon.Lock
 import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.proto.Waypoint
+import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
 
@@ -134,8 +146,10 @@ fun EditWaypointDialog(
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
     onBeginBoxAuthoring: (Waypoint) -> Unit = {},
+    supportsPrivacyZones: Boolean = false,
 ) {
     var waypointInput by remember { mutableStateOf(waypoint) }
+    val onWaypointChange: (Waypoint) -> Unit = { waypointInput = it.withApplicablePrivacyZone() }
     val title = if (waypoint.id == 0) Res.string.waypoint_new else Res.string.waypoint_edit
     val defaultEmoji = PUSHPIN_CODE_POINT
     val currentEmojiCodepoint = if (waypointInput.icon == 0) defaultEmoji else waypointInput.icon
@@ -249,6 +263,18 @@ fun EditWaypointDialog(
                             modifier = Modifier.minimumInteractiveComponentSize(),
                         )
                     }
+                    // A waypoint already on the mesh can't be recalled, so only a new or local one may be local-only.
+                    GeofenceToggleRow(
+                        label = stringResource(Res.string.waypoint_local_only),
+                        description = stringResource(Res.string.waypoint_local_only_desc),
+                        checked = waypointInput.local_only,
+                        enabled = waypoint.id == 0 || waypoint.local_only,
+                        onCheckedChange = { localOnly ->
+                            onWaypointChange(
+                                waypointInput.newBuilder().also { wb -> wb.local_only = localOnly }.build(),
+                            )
+                        },
+                    )
                     Spacer(modifier = Modifier.size(8.dp))
                     Row(
                         modifier =
@@ -365,8 +391,9 @@ fun EditWaypointDialog(
                     GeofenceSection(
                         waypoint = waypointInput,
                         displayUnits = displayUnits,
-                        onWaypointChange = { waypointInput = it },
+                        onWaypointChange = onWaypointChange,
                         onBeginBoxAuthoring = { onBeginBoxAuthoring(waypointInput) },
+                        supportsPrivacyZones = supportsPrivacyZones,
                     )
                 }
             },
@@ -417,6 +444,7 @@ private fun GeofenceSection(
     displayUnits: MeasurementSystem,
     onWaypointChange: (Waypoint) -> Unit,
     onBeginBoxAuthoring: () -> Unit,
+    supportsPrivacyZones: Boolean,
 ) {
     val presets = remember(displayUnits) { GeofenceRadiusPresets.forUnits(displayUnits) }
     val hasBox = waypoint.bounding_box != null
@@ -485,6 +513,64 @@ private fun GeofenceSection(
         if (hasRegion) {
             Spacer(modifier = Modifier.size(8.dp))
             GeofenceNotificationControls(waypoint = waypoint, onWaypointChange = onWaypointChange)
+            if (waypoint.local_only && supportsPrivacyZones) {
+                PrivacyZoneControls(waypoint, displayUnits, onWaypointChange)
+            }
+        }
+    }
+}
+
+/**
+ * The precision this node's own position drops to while inside a local-only waypoint's region. Shown in distance like
+ * the channel precision picker, least shared first, with `0` labelled as sharing nothing.
+ */
+@Composable
+private fun PrivacyZoneControls(
+    waypoint: Waypoint,
+    displayUnits: MeasurementSystem,
+    onWaypointChange: (Waypoint) -> Unit,
+) {
+    val precision = waypoint.inside_position_precision
+    Column(modifier = Modifier.fillMaxWidth()) {
+        GeofenceToggleRow(
+            label = stringResource(Res.string.geofence_privacy_zone),
+            checked = precision != null,
+            onCheckedChange = { on ->
+                onWaypointChange(
+                    waypoint.newBuilder().also { wb -> wb.inside_position_precision = if (on) 0 else null }.build(),
+                )
+            },
+        )
+        if (precision != null) {
+            // A precision another client set outside these choices shows as the nearest one.
+            val index = PRIVACY_ZONE_PRECISION_BITS.indices.minBy { abs(PRIVACY_ZONE_PRECISION_BITS[it] - precision) }
+            Slider(
+                state =
+                rememberHoistedSliderState(
+                    value = index.toFloat(),
+                    steps = PRIVACY_ZONE_PRECISION_BITS.size - 2,
+                    valueRange = 0f..PRIVACY_ZONE_PRECISION_BITS.lastIndex.toFloat(),
+                ),
+                onValueChange = { picked ->
+                    val bits = PRIVACY_ZONE_PRECISION_BITS[picked.roundToInt()]
+                    onWaypointChange(waypoint.newBuilder().also { wb -> wb.inside_position_precision = bits }.build())
+                },
+            )
+            val meters = precisionRadiusMetersOrNull(PRIVACY_ZONE_PRECISION_BITS[index])?.toInt()
+            Text(
+                text =
+                if (meters == null) {
+                    stringResource(Res.string.geofence_privacy_zone_share_nothing)
+                } else {
+                    "± ${meters.toDistanceString(displayUnits)}"
+                },
+                style = MaterialTheme.typography.bodyLarge,
+            )
+            Text(
+                text = stringResource(Res.string.geofence_privacy_zone_desc),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }
@@ -527,19 +613,34 @@ private fun GeofenceNotificationControls(waypoint: Waypoint, onWaypointChange: (
 }
 
 @Composable
-private fun GeofenceToggleRow(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+private fun GeofenceToggleRow(
+    label: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    description: String? = null,
+    enabled: Boolean = true,
+) {
     Row(
         // The whole row is one toggleable target so the label names the switch to a screen reader and the
         // tap target spans the row, not just the thumb.
         modifier =
         Modifier.fillMaxWidth()
-            .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange)
+            .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onCheckedChange)
             .minimumInteractiveComponentSize(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        Text(label)
-        Switch(checked = checked, onCheckedChange = null)
+        Column(modifier = Modifier.weight(1f)) {
+            Text(label)
+            if (description != null) {
+                Text(
+                    text = description,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        Switch(checked = checked, enabled = enabled, onCheckedChange = null)
     }
 }
 

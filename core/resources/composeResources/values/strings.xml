@@ -997,6 +997,9 @@
     <string name="geofence_notify_on_enter">Notify on enter</string>
     <string name="geofence_notify_on_exit">Notify on exit</string>
     <string name="geofence_off">Off</string>
+    <string name="geofence_privacy_zone">Reduce my shared position here</string>
+    <string name="geofence_privacy_zone_desc">While your node is inside this area, the position it shares drops to this precision.</string>
+    <string name="geofence_privacy_zone_share_nothing">Share nothing</string>
     <string name="geofence_radius">Geofence radius</string>
     <string name="geofence_remove_area">Remove area</string>
     <string name="geofence_set_area">Set area on map</string>
@@ -2596,8 +2599,11 @@
     <string name="voltage">Voltage</string>
     <string name="warning">Warning</string>
     <string name="water_ph">Water pH</string>
+    <!-- WAYPOINT -->
     <string name="waypoint_delete">Delete waypoint?</string>
     <string name="waypoint_edit">Edit waypoint</string>
+    <string name="waypoint_local_only">Local only</string>
+    <string name="waypoint_local_only_desc">Never sent to the mesh</string>
     <string name="waypoint_new">New waypoint</string>
     <string name="waypoint_received">Received waypoint: %1$s</string>
     <!-- WEB -->
