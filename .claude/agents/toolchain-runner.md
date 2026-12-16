@@ -15,7 +15,7 @@ You run `./kotlin` commands for the Meshtastic-Android KMP project and report ba
 
 Run one `./kotlin` build or test at a time per checkout: concurrent runs in one checkout contend for the same build directory. Some machines run many sessions and install a queue wrapper; probe for it and fall back to `./kotlin`, so this works with or without one. `pwd` lets the caller confirm the right tree was built:
 ```bash
-GQ="$HOME/.claude/bin/gradle-queue"
+GQ="$HOME/.claude/bin/build-queue"
 if [ -x "$GQ" ]; then BUILD=("$GQ" -- ./kotlin); else BUILD=(./kotlin); fi
 [ -n "$ANDROID_HOME" ] || for d in "$HOME/Library/Android/sdk" "$HOME/Android/Sdk" /opt/android-sdk; do [ -d "$d" ] && export ANDROID_HOME="$d" && break; done
 export KOTLIN_CLI_NO_WELCOME_BANNER=1
@@ -28,7 +28,7 @@ The wrapper admits N builds at a time and queues the rest FIFO; it is machine-lo
 - It blocks until a slot frees, so **always pass `timeout: 600000` or use `run_in_background: true`**: a queued wait plus a cold build far exceeds the 120s default.
 - `queued at position N` on stderr is normal progress. Never report it as a build failure.
 - **Exit code 75 is a queue-wait timeout, not a build failure.** The build never started, so there is nothing to fix: report `CONFIG-ERROR` with the output of the wrapper's `--status`. Never edit or revert files to make a 75 go away.
-- Use `GRADLE_QUEUE_BYPASS=1` only if the caller explicitly asked.
+- Use `BUILD_QUEUE_BYPASS=1` only if the caller explicitly asked.
 
 ## Hard constraints: you are a RUNNER, not a fixer
 An edit, revert or commit made to get a green build hides the real failure from the caller and can land stray files in their commit:

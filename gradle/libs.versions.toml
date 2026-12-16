@@ -386,7 +386,6 @@ meshtastic-sdk-transport-websocket = { module = "org.meshtastic:sdk-transport-we
 meshtastic-protobufs = { module = "org.meshtastic:protobufs", version.ref = "meshtastic-protobufs" }
 
 
-# SPIKE: unpublished; resolved from mavenLocal via -PuseMavenLocal.
 kp1812 = { module = "org.meshtastic:kp1812", version = "0.2.2" }
 
 [bundles]

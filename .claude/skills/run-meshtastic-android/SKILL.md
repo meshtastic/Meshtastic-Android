@@ -26,8 +26,8 @@ step on stderr.
 
 - The desktop driver is macOS-only: it raises the window through `osascript`. The
   Toolchain provisions its own JDK, so no `JAVA_HOME` is set. The emulator driver needs only `adb`.
-- Where `~/.claude/bin/gradle-queue` exists, `./kotlin` builds go through it:
-  `~/.claude/bin/gradle-queue -- ./kotlin <args>` (the queue is machine-local and
+- Where `~/.claude/bin/build-queue` exists, `./kotlin` builds go through it:
+  `~/.claude/bin/build-queue -- ./kotlin <args>` (the queue is machine-local and
   its name predates the Toolchain). Elsewhere run `./kotlin <args>` directly. Set
   `KOTLIN_CLI_NO_WELCOME_BANNER=1` for clean output.
 - Emulator leg: a running AVD (`adb devices`) with the fdroid debug build installed
@@ -50,7 +50,7 @@ Launch. A Nix dev shell's Darwin stdenv breaks the MapLibre FFI, so the line str
 ```bash
 env -u DEVELOPER_DIR -u SDKROOT -u CC -u CXX -u LD -u AR -u NM -u RANLIB -u STRIP -u NIX_CC \
   PATH=/usr/bin:/bin:/usr/sbin:/sbin \
-  ~/.claude/bin/gradle-queue -- ./kotlin run -m desktopApp --compose-hot-reload
+  ~/.claude/bin/build-queue -- ./kotlin run -m desktopApp --compose-hot-reload
 ```
 
 The command blocks for the app's lifetime: start it with `run_in_background` and keep the task id
@@ -86,7 +86,7 @@ card text.
 frontmost: always `raise` before `ss`. If `ss` shows your terminal, that's why.
 
 The MCP server and `reload` compile **outside** the queue (a long-lived stdio
-server can't hold a slot) — check `~/.claude/bin/gradle-queue --status` before a
+server can't hold a slot) — check `~/.claude/bin/build-queue --status` before a
 `reload` if other sessions may be building, and keep those runs short.
 
 ### Desktop deeplink launch (no clicking — but no hot reload)
@@ -98,7 +98,7 @@ app is one command:
 ```bash
 env -u DEVELOPER_DIR -u SDKROOT -u CC -u CXX -u LD -u AR -u NM -u RANLIB -u STRIP -u NIX_CC \
   PATH=/usr/bin:/bin:/usr/sbin:/sbin \
-  ~/.claude/bin/gradle-queue -- ./kotlin run -m desktopApp -- "https://meshtastic.org/connections?address=t127.0.0.1:4403"
+  ~/.claude/bin/build-queue -- ./kotlin run -m desktopApp -- "https://meshtastic.org/connections?address=t127.0.0.1:4403"
 ```
 
 Verified against a sim the app had never connected to before, so it is the deeplink
@@ -125,9 +125,9 @@ kept. A malformed value prints `Ignoring --size …` on stderr and the saved siz
 is used. Release builds ignore it. It combines with a deeplink in the same program arguments:
 
 ```bash
-~/.claude/bin/gradle-queue -- ./kotlin run -m desktopApp -- --size 400x800    # compact
-~/.claude/bin/gradle-queue -- ./kotlin run -m desktopApp -- --size 700x900    # medium
-~/.claude/bin/gradle-queue -- ./kotlin run -m desktopApp -- --size 1280x800 "https://meshtastic.org/connections?address=t127.0.0.1:4403"  # expanded
+~/.claude/bin/build-queue -- ./kotlin run -m desktopApp -- --size 400x800    # compact
+~/.claude/bin/build-queue -- ./kotlin run -m desktopApp -- --size 700x900    # medium
+~/.claude/bin/build-queue -- ./kotlin run -m desktopApp -- --size 1280x800 "https://meshtastic.org/connections?address=t127.0.0.1:4403"  # expanded
 ```
 
 (Same `env -u … PATH=…` prefix as above on macOS.)
@@ -183,7 +183,7 @@ faster even for humans.
 ## Gotchas
 
 - **Piping the queue's output (`| tail`) eats the exit code**: read the
-  `=== gradle-queue verdict:` block in the text, not `$?`.
+  `=== build-queue verdict:` block in the text, not `$?`.
 - **`tap_text` matches substrings**: bare `Connect` also matches "Stop
   **Connect**ing" and "Re**connect**ing…". The driver tries exact text first;
   wait on the trust dialog's title ("Connect to this device"), not its button.

@@ -66,7 +66,7 @@ When testing long-lived coroutines (e.g., `Flow.collect` loops launched in `back
 - `navigation/DI wiring` changes: the common-logic set plus `./kotlin test -m android-foss -m android-google -p android`.
 - `worker/service/background` changes: Broad tests, targeted WorkManager checks.
 - `BLE/networking/core repository`: `./kotlin check detekt lint`, `./kotlin test -p jvm -p android`.
-- Any Kotlin change: CI fails on compiler warnings; fix every warning your change adds.
+- Any Kotlin change: fix every compiler warning your change adds; no build setting fails on one, so nothing else will catch it.
 - `*.module-template.yaml`, `module.yaml`, `project.yaml` or `plugins/` changes: `./kotlin build -p jvm -p android` over the whole project, and `python3 scripts/spike-gen-android-apps.py --check` when the Android apps' shared files move.
 - `webApp` or `wasmJs` module changes: also the web commands in section 1.
 
