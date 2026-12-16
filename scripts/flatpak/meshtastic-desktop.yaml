@@ -16,7 +16,9 @@ build-commands:
   - install -Dm644 -t /app/share/applications desktopApp/packaging/linux/org.meshtastic.MeshtasticDesktop.desktop
   - desktop-file-edit --set-key="Exec" --set-value="meshtastic-wrapper.sh %U" /app/share/applications/org.meshtastic.MeshtasticDesktop.desktop
   - install -Dm644 -t /app/share/metainfo desktopApp/packaging/linux/org.meshtastic.MeshtasticDesktop.metainfo.xml
-  - sed -i '/^ *distributions: \[jetbrains\]$/d' desktopApp/module.yaml
+  # A block scalar: in a plain one the ': ' would make this a mapping, which flatpak-builder skips.
+  - >-
+    sed -i '/^ *distributions: \[jetbrains\]$/d' desktopApp/module.yaml
   - . ./flatpak-sources.env.sh && ./kotlin package -m desktopApp -f executable-jar
   - install -Dm644 "$(find build/tasks -path '*_desktopApp_*' -name '*executable.jar' | head -n 1)" /app/lib/meshtastic-desktop.jar
 sources:
