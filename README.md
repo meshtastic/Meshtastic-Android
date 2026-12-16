@@ -57,9 +57,6 @@ Closed-beta and per-commit snapshot channels, importable config files, and the s
 
 These providers are also available but may update more slowly.
 
-[<img src="https://fdroid.gitlab.io/artwork/badge/get-it-on.png"
-alt="Get it on F-Droid"
-width="24%">](https://f-droid.org/packages/com.geeksville.mesh/)
 [<img src="https://gitlab.com/IzzyOnDroid/repo/-/raw/master/assets/IzzyOnDroid.png"
 alt="Get it on IzzyOnDroid"
 width="24%">](https://apt.izzysoft.de/fdroid/index/apk/com.geeksville.mesh)
