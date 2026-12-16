@@ -1669,7 +1669,7 @@
     <string name="mute_always">Always</string>
     <string name="mute_notifications">Mute notifications</string>
     <string name="mute_on_radio">Mute on radio</string>
-    <string name="mute_on_radio_summary">Silences this channel\'s buzzer, LED and screen alerts on the radio, and its notifications on every phone connected to it</string>
+    <string name="mute_on_radio_summary">Silences this channel's buzzer, LED and screen alerts on the radio, and its notifications on every phone connected to it</string>
     <string name="mute_remove">Unmute notifications for '%1$s'?</string>
     <string name="mute_selected">Mute selected</string>
     <string name="mute_status_always">Always muted</string>
