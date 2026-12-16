@@ -48,6 +48,7 @@ import org.meshtastic.proto.PortNum
 import org.meshtastic.proto.QueueStatus
 import org.meshtastic.proto.Routing
 import org.meshtastic.proto.User
+import org.meshtastic.proto.Waypoint
 import org.meshtastic.sdk.ConnectionState
 import org.meshtastic.sdk.InMemoryStorageProvider
 import org.meshtastic.sdk.PacedMessageHandle
@@ -372,6 +373,39 @@ class PacketHandlerImplTest {
     }
 
     @Test
+    fun `a local-only waypoint goes to the radio sending it whatever it was addressed to`() = runTest {
+        val fixture = fixture()
+        val packet = DataPacket(NodeAddress.numToDefaultId(PEER), 0, localOnlyZone())
+
+        fixture.handler.sendData(packet)
+        runCurrent()
+
+        val sent = fixture.transport.outboundPackets().single { it.decoded?.portnum == PortNum.WAYPOINT_APP }
+        assertEquals(LOCAL_NODE, sent.to)
+        fixture.shutdown()
+    }
+
+    @Test
+    fun `a local-only waypoint is refused while the sending radio is not the node our rows belong to`() = runTest {
+        // The node manager still holds the radio used before a switch; the client is the radio switched in.
+        val fixture = fixture(managerNodeNum = PEER)
+        val packet = DataPacket(NodeAddress.numToDefaultId(PEER), 0, localOnlyZone())
+
+        assertFailsWith<RadioRequestRejectedException> { fixture.handler.sendData(packet) }
+        runCurrent()
+
+        assertTrue(fixture.transport.outboundPackets().none { it.decoded?.portnum == PortNum.WAYPOINT_APP })
+        fixture.shutdown()
+    }
+
+    private fun localOnlyZone() = Waypoint.Builder()
+        .also { wb ->
+            wb.id = 7
+            wb.local_only = true
+        }
+        .build()
+
+    @Test
     fun `a data packet without its own hop limit goes out with firmware's default rather than zero`() = runTest {
         val fixture = fixture()
         val packet =
@@ -453,7 +487,7 @@ class PacketHandlerImplTest {
         fixture.shutdown()
     }
 
-    private suspend fun TestScope.fixture(): Fixture {
+    private suspend fun TestScope.fixture(managerNodeNum: Int = LOCAL_NODE): Fixture {
         val transport =
             FakeRadioTransport(TransportIdentity("fake:outgoing"), autoHandshake = true, nodeNum = LOCAL_NODE)
         val client =
@@ -485,7 +519,7 @@ class PacketHandlerImplTest {
                 databases,
                 radioService,
                 service,
-                nodeManager(),
+                nodeManager(managerNodeNum),
                 backgroundScope.asServiceScope(),
             )
         return Fixture(handler, repository, databases, service, radio, transport, client)
@@ -545,8 +579,8 @@ class PacketHandlerImplTest {
             transport.outboundPackets().filter { it.decoded?.portnum == PortNum.TEXT_MESSAGE_APP }.map { it.id }
     }
 
-    private fun nodeManager(): NodeManager = FakeNodeManager().also {
-        it.setMyNodeNum(LOCAL_NODE)
+    private fun nodeManager(myNodeNum: Int): NodeManager = FakeNodeManager().also {
+        it.setMyNodeNum(myNodeNum)
         it.putNode(Node(num = PEER, user = User.Builder().also { u -> u.public_key = PEER_KEY }.build()))
     }
 

@@ -324,7 +324,7 @@ class MeshDataHandlerImpl(
         // getWaypoints() emits an empty list when none are stored and completes without a value only when its query
         // hit a corrupt page. An unreadable store cannot prove a waypoint unlocked, so that update is rejected.
         val waypoints = packetRepository.value.getWaypoints().firstOrNull() ?: return false
-        val active = waypoints.activeWaypointPackets(nowSeconds)
+        val active = waypoints.activeWaypointPackets(nowSeconds, myNodeNum)
         val stored = active[waypointId]?.waypoint
         return stored == null || (stored.isModifiableBy(from) && (!stored.local_only || from == myNodeNum))
     }
