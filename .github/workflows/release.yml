@@ -371,7 +371,9 @@ jobs:
           MESHTASTIC_BUILD_CHANNEL: release
         run: ./kotlin build -m android-foss -p android -v release
 
-      - name: Collect and verify the FOSS file
+      # F-Droid and IzzyOnDroid ship these APKs as-is: deflated native libraries (the Toolchain stores them) and an APK
+      # per ABI beside the universal one, the sizes the Gradle build had. F-Droid's recipe runs the same repack.
+      - name: Collect, repack and verify the FOSS files
         env:
           VERSION_NAME: ${{ inputs.version_name }}
           VERSION_CODE: ${{ inputs.version_code }}
@@ -384,21 +386,31 @@ jobs:
             find build/tasks -maxdepth 2 -path '*android-foss*'
             exit 1
           fi
-          # The only APK: per-ABI splits are gone, so this is the universal one the old build also named so.
-          cp "${found[0]}" unsigned/androidApp-foss-universal-release.apk
-          scripts/sign-release.sh "$RUNNER_TEMP/signing" unsigned/androidApp-foss-universal-release.apk out/androidApp-foss-universal-release.apk
           tools="$ANDROID_HOME/build-tools/$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -printf '%f\n' | sort -V | tail -1)"
-          badging=$("$tools/aapt2" dump badging out/androidApp-foss-universal-release.apk)
-          if ! grep -q "package: name='com.geeksville.mesh' versionCode='$VERSION_CODE' versionName='$VERSION_NAME ($VERSION_CODE) foss'" <<<"$badging"; then
-            echo "::error::the APK is not com.geeksville.mesh with versionCode $VERSION_CODE and versionName $VERSION_NAME ($VERSION_CODE) foss"
-            grep '^package:' <<<"$badging" || true
-            exit 1
-          fi
-          if grep -q 'application-debuggable' <<<"$badging"; then
-            echo "::error::the release APK is debuggable"
-            exit 1
-          fi
-          scripts/verify-release-signing.sh out/androidApp-foss-universal-release.apk
+          for abi in universal arm64-v8a armeabi-v7a; do
+            apk=androidApp-foss-$abi-release.apk
+            if [ "$abi" = universal ]; then
+              scripts/repack-native-libs.sh "${found[0]}" "unsigned/$apk"
+            else
+              scripts/repack-native-libs.sh "${found[0]}" "unsigned/$apk" "$abi"
+            fi
+            scripts/sign-release.sh "$RUNNER_TEMP/signing" "unsigned/$apk" "out/$apk"
+            badging=$("$tools/aapt2" dump badging "out/$apk")
+            if ! grep -q "package: name='com.geeksville.mesh' versionCode='$VERSION_CODE' versionName='$VERSION_NAME ($VERSION_CODE) foss'" <<<"$badging"; then
+              echo "::error::$apk is not com.geeksville.mesh with versionCode $VERSION_CODE and versionName $VERSION_NAME ($VERSION_CODE) foss"
+              grep '^package:' <<<"$badging" || true
+              exit 1
+            fi
+            if grep -q 'application-debuggable' <<<"$badging"; then
+              echo "::error::$apk is debuggable"
+              exit 1
+            fi
+            if [ "$abi" != universal ] && ! grep -q "^native-code: '$abi'\$" <<<"$badging"; then
+              echo "::error::$apk does not carry $abi alone: $(grep '^native-code' <<<"$badging")"
+              exit 1
+            fi
+            scripts/verify-release-signing.sh "out/$apk"
+          done
 
       - name: Remove the signing files
         if: always()
@@ -409,14 +421,14 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: foss-apk
-          path: out/androidApp-foss-universal-release.apk
+          path: out/androidApp-foss-*-release.apk
           retention-days: 1
 
       - name: Attest FOSS APK provenance
         if: ${{ success() && !inputs.dry_run }}
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4
         with:
-          subject-path: out/androidApp-foss-universal-release.apk
+          subject-path: out/androidApp-foss-*-release.apk
 
   release-desktop:
     runs-on: ${{ matrix.os }}
