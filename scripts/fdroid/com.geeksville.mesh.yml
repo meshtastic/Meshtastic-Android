@@ -18,7 +18,9 @@ Builds:
   - versionName: 2.8.6
     versionCode: 29323525
     commit: <tag commit>
-    output: build/tasks/_android-foss_buildAndroidRelease/gradle-project-release-unsigned.apk
+    # AGP's universal output; config/gradle-init sets its packaging, as in the release workflow.
+    output: build/tasks/_android-foss_buildAndroidRelease/gradle-project/build/_apps_android-foss/outputs/apk/release/gradle-project-universal-release-unsigned.apk
+    binary: https://github.com/meshtastic/Meshtastic-Android/releases/download/v%v/androidApp-foss-universal-release.apk
     # The web app's and the web tests' vendored sqlite3.wasm; the Android build reads none of them.
     scandelete:
       - webApp/resources/lib/sqlite-wasm
@@ -28,7 +30,10 @@ Builds:
       # applicationId, versionName and versionCode live in module.yaml, which takes no variables.
       - scripts/stamp-build.sh $$VERSION$$ $$VERCODE$$ release
     build:
+      - mkdir -p "${GRADLE_USER_HOME:-$HOME/.gradle}/init.d" && cp config/gradle-init/init.d/*.gradle "${GRADLE_USER_HOME:-$HOME/.gradle}/init.d/"
       - MESHTASTIC_BUILD_LABEL=$$VERSION$$ MESHTASTIC_BUILD_CODE=$$VERCODE$$ MESHTASTIC_BUILD_CHANNEL=release ./kotlin build -m android-foss -p android -v release
+
+AllowedAPKSigningKeys: a93b456568c175db0800a09f06777f892d812432adb8a3df73bc3e7f06c80c6d
 
 AutoUpdateMode: Version
 UpdateCheckMode: Tags

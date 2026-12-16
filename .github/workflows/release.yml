@@ -363,6 +363,11 @@ jobs:
           VERSION_CODE: ${{ inputs.version_code }}
         run: scripts/stamp-build.sh "$VERSION_NAME" "$VERSION_CODE" release
 
+      # The Toolchain's generated Gradle project reads init.d from GRADLE_USER_HOME, which kotlin-toolchain-setup sets;
+      # config/gradle-init sets the AGP packaging the Toolchain has no settings for (deflated libs, per-ABI APKs).
+      - name: Install the Gradle init script
+        run: mkdir -p "$GRADLE_USER_HOME/init.d" && cp config/gradle-init/init.d/*.gradle "$GRADLE_USER_HOME/init.d/"
+
       # The committed aboutlibraries.json is the only license snapshot, so the output matches F-Droid's reproducible rebuild.
       - name: Build the FOSS release
         env:
@@ -371,34 +376,36 @@ jobs:
           MESHTASTIC_BUILD_CHANNEL: release
         run: ./kotlin build -m android-foss -p android -v release
 
-      - name: Collect and verify the FOSS file
+      # AGP's own outputs: the Toolchain copies only one of the split APKs into its task directory.
+      - name: Collect and verify the FOSS files
         env:
           VERSION_NAME: ${{ inputs.version_name }}
           VERSION_CODE: ${{ inputs.version_code }}
         run: |
-          mkdir -p out unsigned
-          mapfile -t found < <(find build/tasks -maxdepth 2 -path '*android-foss*' -name '*.apk' | sort)
-          if [ "${#found[@]}" -ne 1 ]; then
-            echo "::error::expected one APK under build/tasks for android-foss, found ${#found[@]}:"
-            printf '%s\n' "${found[@]}"
-            find build/tasks -maxdepth 2 -path '*android-foss*'
-            exit 1
-          fi
-          # The only APK: per-ABI splits are gone, so this is the universal one the old build also named so.
-          cp "${found[0]}" unsigned/androidApp-foss-universal-release.apk
-          scripts/sign-release.sh "$RUNNER_TEMP/signing" unsigned/androidApp-foss-universal-release.apk out/androidApp-foss-universal-release.apk
+          mkdir -p out
+          agp=build/tasks/_android-foss_buildAndroidRelease/gradle-project/build/_apps_android-foss/outputs/apk/release
           tools="$ANDROID_HOME/build-tools/$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -printf '%f\n' | sort -V | tail -1)"
-          badging=$("$tools/aapt2" dump badging out/androidApp-foss-universal-release.apk)
-          if ! grep -q "package: name='com.geeksville.mesh' versionCode='$VERSION_CODE' versionName='$VERSION_NAME ($VERSION_CODE) foss'" <<<"$badging"; then
-            echo "::error::the APK is not com.geeksville.mesh with versionCode $VERSION_CODE and versionName $VERSION_NAME ($VERSION_CODE) foss"
-            grep '^package:' <<<"$badging" || true
-            exit 1
-          fi
-          if grep -q 'application-debuggable' <<<"$badging"; then
-            echo "::error::the release APK is debuggable"
-            exit 1
-          fi
-          scripts/verify-release-signing.sh out/androidApp-foss-universal-release.apk
+          for abi in universal arm64-v8a armeabi-v7a; do
+            apk=androidApp-foss-$abi-release.apk
+            [ -f "$agp/gradle-project-$abi-release-unsigned.apk" ] || { echo "::error::no $abi APK in $agp:"; ls "$agp"; exit 1; }
+            scripts/sign-release.sh "$RUNNER_TEMP/signing" "$agp/gradle-project-$abi-release-unsigned.apk" "out/$apk"
+            badging=$("$tools/aapt2" dump badging "out/$apk")
+            if ! grep -q "package: name='com.geeksville.mesh' versionCode='$VERSION_CODE' versionName='$VERSION_NAME ($VERSION_CODE) foss'" <<<"$badging"; then
+              echo "::error::$apk is not com.geeksville.mesh with versionCode $VERSION_CODE and versionName $VERSION_NAME ($VERSION_CODE) foss"
+              grep '^package:' <<<"$badging" || true
+              exit 1
+            fi
+            if grep -q 'application-debuggable' <<<"$badging"; then
+              echo "::error::$apk is debuggable"
+              exit 1
+            fi
+            want=$([ "$abi" = universal ] && echo "'arm64-v8a' 'armeabi-v7a'" || echo "'$abi'")
+            if ! grep -qx "native-code: $want" <<<"$badging"; then
+              echo "::error::$apk carries $(grep '^native-code' <<<"$badging"), expected $want"
+              exit 1
+            fi
+            scripts/verify-release-signing.sh "out/$apk"
+          done
 
       - name: Remove the signing files
         if: always()
@@ -409,14 +416,14 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: foss-apk
-          path: out/androidApp-foss-universal-release.apk
+          path: out/androidApp-foss-*-release.apk
           retention-days: 1
 
       - name: Attest FOSS APK provenance
         if: ${{ success() && !inputs.dry_run }}
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4
         with:
-          subject-path: out/androidApp-foss-universal-release.apk
+          subject-path: out/androidApp-foss-*-release.apk
 
   release-desktop:
     runs-on: ${{ matrix.os }}
