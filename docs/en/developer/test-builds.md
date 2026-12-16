@@ -59,7 +59,11 @@ Prefer a file? Import one of these via **Import/Export → Obtainium import**. P
 - [`meshtastic-obtainium-export-google.json`](https://github.com/meshtastic/Meshtastic-Android/blob/main/obtainium/meshtastic-obtainium-export-google.json) — `google` stable + both snapshots
 - [`meshtastic-obtainium-export-foss.json`](https://github.com/meshtastic/Meshtastic-Android/blob/main/obtainium/meshtastic-obtainium-export-foss.json) — `foss` stable + both snapshots
 
-An entry set up before the flavor was renamed from `fdroid` to `foss` filters on `fdroid-` and stops finding new APKs: re-import the config, or set its APK filter to the one in [Picking the APK](#picking-the-apk).
+An entry set up before the flavor was renamed from `fdroid` to `foss` filters on `fdroid-` and stops finding new APKs:
+
+- **Stable:** re-import `meshtastic-obtainium-export-foss.json`, or set the entry's APK filter to the one in [Picking the APK](#picking-the-apk).
+- **Closed beta, open beta or bleeding edge:** set the APK filter rather than re-importing. The import sets the `com.geeksville.mesh` entry to stable, which replaces your channel.
+- **Snapshot:** add the new `foss` snapshot entry from [Snapshot](#snapshot-latest-commit-on-main). It installs as `com.geeksville.mesh.foss.debug`, a separate app beside `com.geeksville.mesh.fdroid.debug`, and the old app's data does not carry over.
 
 ### How many entries can you have at once?
 
