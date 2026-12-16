@@ -169,7 +169,7 @@ jobs:
           retention-days: 7
 
   # ── Android ─────────────────────────────────────────────────────────
-  # Assembles both apps (fdroid-flavored foss, and google) once, uploads them, then runs the android tests against
+  # Assembles both apps (foss and google) once, uploads them, then runs the android tests against
   # the same build: the apps' manifest tests read the merged manifest the app build writes.
   android:
     name: Tests (android)
@@ -261,7 +261,7 @@ jobs:
         run: |
           mkdir -p apks
           # Both apps name their APK the same; the copies keep the snapshot release's flavor names.
-          for pair in foss:fdroid google:google; do
+          for pair in foss:foss google:google; do
             apk="build/tasks/_android-${pair%%:*}_buildAndroidDebug/gradle-project-debug.apk"
             [ -f "$apk" ] || { echo "::error::No APK at $apk"; exit 1; }
             cp "$apk" "apks/androidApp-${pair##*:}-debug.apk"
@@ -272,14 +272,14 @@ jobs:
             "$tools/apksigner" verify --print-certs "$apk" | grep -qi 'SHA-256 digest: 8840f9d2a4d7c98feee90a0342273e13bb3970551acc6e74a850d841f711df3d' \
               || { echo "::error::$apk is not signed with config/debug.keystore"; exit 1; }
           done
-          # The fdroid map loads lib<MAPLIBRE_JNI_LIBRARY>.so; a renamed library would show "Map unavailable" everywhere.
+          # The foss map loads lib<MAPLIBRE_JNI_LIBRARY>.so; a renamed library would show "Map unavailable" everywhere.
           jni=$(sed -nE 's/.*MAPLIBRE_JNI_LIBRARY = "([^"]+)".*/\1/p' feature/map-maplibre/src@android/org/meshtastic/feature/map/maplibre/MapLibreRuntime.android.kt)
           [ -n "$jni" ] || { echo "::error::no MAPLIBRE_JNI_LIBRARY in MapLibreRuntime.android.kt"; exit 1; }
-          entries=$(unzip -Z1 apks/androidApp-fdroid-debug.apk)
+          entries=$(unzip -Z1 apks/androidApp-foss-debug.apk)
           abis=$(sed -nE 's|^lib/([^/]+)/.*|\1|p' <<<"$entries" | sort -u)
-          [ -n "$abis" ] || { echo "::error::the fdroid APK carries no native libraries"; exit 1; }
+          [ -n "$abis" ] || { echo "::error::the foss APK carries no native libraries"; exit 1; }
           for abi in $abis; do
-            grep -qxF "lib/$abi/lib$jni.so" <<<"$entries" || { echo "::error::the fdroid APK has no lib/$abi/lib$jni.so"; exit 1; }
+            grep -qxF "lib/$abi/lib$jni.so" <<<"$entries" || { echo "::error::the foss APK has no lib/$abi/lib$jni.so"; exit 1; }
           done
 
       - name: Upload debug artifact

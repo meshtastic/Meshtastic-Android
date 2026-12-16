@@ -26,18 +26,18 @@ import org.meshtastic.core.repository.DataPair
 import org.meshtastic.core.repository.PlatformAnalytics
 
 /**
- * F-Droid specific implementation of [PlatformAnalytics]. This provides no-op implementations for analytics and other
+ * FOSS specific implementation of [PlatformAnalytics]. This provides no-op implementations for analytics and other
  * platform services.
  */
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
-class FdroidPlatformAnalytics : PlatformAnalytics {
+class FossPlatformAnalytics : PlatformAnalytics {
     init {
-        // For F-Droid builds we don't initialize external analytics services.
+        // For FOSS builds we don't initialize external analytics services.
         // Configure Kermit logging: Debug level for debug builds, Info level for release builds.
         Logger.setMinSeverity(if (BuildConfig.DEBUG) Severity.Debug else Severity.Info)
         Logger.i {
-            "F-Droid platform no-op analytics initialized (${if (BuildConfig.DEBUG) "Debug" else "Info"} logging)."
+            "FOSS platform no-op analytics initialized (${if (BuildConfig.DEBUG) "Debug" else "Info"} logging)."
         }
     }
 
@@ -49,6 +49,6 @@ class FdroidPlatformAnalytics : PlatformAnalytics {
         get() = false
 
     override fun track(event: String, vararg properties: DataPair) {
-        // No-op for F-Droid
+        // No-op for FOSS
     }
 }

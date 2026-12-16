@@ -49,7 +49,7 @@ interface PlatformAnalytics {
         nodes: Int,
         connectionRestored: Boolean,
     ) {
-        // Default no-op for platforms that don't support RUM (fdroid, desktop)
+        // Default no-op for platforms that don't support RUM (foss, desktop)
     }
 
     /**
@@ -60,7 +60,7 @@ interface PlatformAnalytics {
      * @param attributes Optional structured attributes attached to the action.
      */
     fun trackAction(name: String, attributes: Map<String, Any> = emptyMap()) {
-        // Default no-op for platforms that don't support RUM (fdroid, desktop)
+        // Default no-op for platforms that don't support RUM (foss, desktop)
     }
 
     /**
@@ -70,7 +70,7 @@ interface PlatformAnalytics {
      * @param warning True to send at warning level, false for info.
      */
     fun trackLog(message: String, warning: Boolean, attributes: Map<String, Any>) {
-        // Default no-op for platforms that don't support remote logs (fdroid, desktop)
+        // Default no-op for platforms that don't support remote logs (foss, desktop)
     }
 
     /**
@@ -84,7 +84,7 @@ interface PlatformAnalytics {
      * @param name The route-derived view name (e.g. `NodesRoute.Nodes`).
      */
     fun startScreenView(key: String, name: String) {
-        // Default no-op for platforms that don't support RUM (fdroid, desktop)
+        // Default no-op for platforms that don't support RUM (foss, desktop)
     }
 
     /**
@@ -93,7 +93,7 @@ interface PlatformAnalytics {
      * @param key The same identifier passed to the matching [startScreenView].
      */
     fun stopScreenView(key: String) {
-        // Default no-op for platforms that don't support RUM (fdroid, desktop)
+        // Default no-op for platforms that don't support RUM (foss, desktop)
     }
 
     /**

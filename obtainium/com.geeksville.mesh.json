@@ -13,8 +13,8 @@
             "url": "https://github.com/meshtastic/Meshtastic-Android",
             "author": "meshtastic",
             "name": "Meshtastic",
-            "additionalSettings": "{\"apkFilterRegEx\":\"fdroid-.*-release\\\\.apk$\",\"autoApkFilterByArch\":true}",
-            "altLabel": "fdroid (no Google services)"
+            "additionalSettings": "{\"apkFilterRegEx\":\"(?:foss|fdroid)-.*-release\\\\.apk$\",\"autoApkFilterByArch\":true}",
+            "altLabel": "foss (no Google services)"
         }
     ],
     "icon": "https://github.com/meshtastic/Meshtastic-Android/raw/main/fastlane/metadata/android/en-US/images/icon.png",

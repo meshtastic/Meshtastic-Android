@@ -2,7 +2,7 @@
 
 ## Overview
 
-The MapLibre rendering surfaces, used by the `fdroid` flavor and by Desktop. The `google` flavor renders the same
+The MapLibre rendering surfaces, used by the `foss` flavor and by Desktop. The `google` flavor renders the same
 features through Google Maps instead and never depends on this module.
 
 Its own module rather than source sets inside `:feature:map`, because that module compiles into **both** Android

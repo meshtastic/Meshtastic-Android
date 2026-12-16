@@ -229,7 +229,7 @@ reviews:
           3. Regression risks — the specific ways this could break a working scenario: ordering and
           timing changes, reconnect and retry paths, process death and state restore, schema
           compatibility for rows written by an older build, cross-module call sites, flavor
-          differences (google vs fdroid), and platform differences (Android vs JVM vs iOS targets).
+          differences (google vs foss), and platform differences (Android vs JVM vs iOS targets).
 
           4. Coverage gap — name the test that should exist and does not.
 

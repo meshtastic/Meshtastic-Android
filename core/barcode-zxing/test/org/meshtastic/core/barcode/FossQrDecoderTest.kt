@@ -25,7 +25,7 @@ import com.google.zxing.qrcode.QRCodeWriter
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-class FdroidQrDecoderTest {
+class FossQrDecoderTest {
 
     @Test
     fun `decodes Apple-compatible channel URL from padded camera plane`() {

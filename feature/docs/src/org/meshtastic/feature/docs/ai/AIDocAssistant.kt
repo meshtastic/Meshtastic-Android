@@ -25,7 +25,7 @@ import org.meshtastic.feature.docs.model.ModelReadiness
  *
  * Bindings:
  * - Android `google` flavor: Gemini Nano implementation
- * - Android `fdroid` flavor: keyword-search fallback
+ * - Android `foss` flavor: keyword-search fallback
  * - Desktop/iOS: keyword-search fallback
  */
 interface AIDocAssistant {

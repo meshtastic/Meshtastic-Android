@@ -72,7 +72,7 @@ When testing long-lived coroutines (e.g., `Flow.collect` loops launched in `back
 
 ## 3) Flavor checks
 
-The two flavors are the apps `apps/android-foss` (fdroid) and `apps/android-google` (Play). Run these for map, provider or flavor-specific behavior:
+The two flavors are the apps `apps/android-foss` (foss) and `apps/android-google` (Play). Run these for map, provider or flavor-specific behavior:
 
 ```bash
 ./kotlin build -m android-foss -m android-google

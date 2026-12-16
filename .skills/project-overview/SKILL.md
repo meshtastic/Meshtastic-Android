@@ -10,7 +10,7 @@ Module directory, namespacing conventions, environment setup, and troubleshootin
 
 - **Build System:** the Kotlin Toolchain (`./kotlin`; `project.yaml` lists the modules, each has a `module.yaml`; shared settings are `*.module-template.yaml`; the catalog is `gradle/libs.versions.toml`, read as `$libs`). The wrapper provisions JDK 25. Target SDK: API 37. Min SDK: API 26.
 - **Source trees:** `src` and `test` are common; `src@<platform>` and `test@<platform>` are per platform (`src@android`, `src@jvm`, `src@wasmJs`); aliases such as `src@nonWeb` and `src@jvmAndroid` are declared in a module's `module.yaml`.
-- **Flavors:** two Android apps, `apps/android-foss` (fdroid, OSS only) and `apps/android-google` (Google Maps, Firebase Crashlytics and Datadog RUM). Each owns its flavor code, res and manifest overlay; `androidApp/src/main` and `feature/widget` are linked into both by `scripts/spike-gen-android-apps.py`.
+- **Flavors:** two Android apps, `apps/android-foss` (foss, OSS only) and `apps/android-google` (Google Maps, Firebase Crashlytics and Datadog RUM). Each owns its flavor code, res and manifest overlay; `androidApp/src/main` and `feature/widget` are linked into both by `scripts/spike-gen-android-apps.py`.
 - **Android-only Modules:** `core:barcode` (CameraX), `core:nfc` (NFC hardware), `feature:widget` (Glance home-screen widget), `feature:xr` (Android XR spatial shell). Shared contracts are abstracted into `core:ui/src`.
 
 ## Codebase Map

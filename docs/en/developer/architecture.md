@@ -36,7 +36,7 @@ The Meshtastic Android, Desktop and web apps follow a modular Kotlin Multiplatfo
 The Android application entry point. Its `src/main` sources are shared by the two apps, `apps/android-foss` and `apps/android-google`, which add each flavor's code:
 - Activity, Application, and Manifest definitions
 - The Metro `AndroidAppGraph`, one `@DependencyGraph` that aggregates every `AppScope` contribution
-- Flavor-specific bindings (`google/`, `fdroid/`)
+- Flavor-specific bindings (`google/`, `foss/`)
 - Android-only integrations (widgets, services)
 
 ### `desktopApp/` — Desktop JVM Application
@@ -71,7 +71,7 @@ Each `feature/` module owns a vertical slice of functionality:
 | `feature:messaging` | Messages, channels, contacts, quick chat |
 | `feature:connections` | Bluetooth/USB/TCP/WebSocket connection management |
 | `feature:map` | Map display, waypoints — shared state, policy and the waypoint editor |
-| `feature:map-maplibre` | MapLibre map surfaces — used by the `fdroid` flavor and Desktop; the `google` flavor uses Google Maps instead. Tile-source definitions and the custom-source editor are in `feature:map`, so both renderers share them |
+| `feature:map-maplibre` | MapLibre map surfaces — used by the `foss` flavor and Desktop; the `google` flavor uses Google Maps instead. Tile-source definitions and the custom-source editor are in `feature:map`, so both renderers share them |
 | `feature:map-terrain` | Offline terrain: elevation decode, hillshade shading and contour lines, shared by both map flavors |
 | `feature:coverage` | Site Planner coverage computed on the device with `kp1812` (ITU-R P.1812) over Mapterhorn terrain, returned as GeoJSON for the map's layer list |
 | `feature:node` | Node list, node detail, metrics |

@@ -18,5 +18,5 @@ package org.meshtastic.app.node
 
 import org.meshtastic.core.ui.util.DeviceModelArViewer
 
-/** ARCore is proprietary, so the fdroid flavor has no AR viewer and the action never shows. */
+/** ARCore is proprietary, so the foss flavor has no AR viewer and the action never shows. */
 val deviceModelArViewer: DeviceModelArViewer? = null

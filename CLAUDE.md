@@ -39,7 +39,7 @@ No secrets step is needed: both Android apps build with no secrets file. `secret
 **Single module or app:**
 ```bash
 ./kotlin test -m messaging -p jvm       # one module on the JVM
-./kotlin test -m android-foss -p android   # fdroid app unit tests
+./kotlin test -m android-foss -p android   # foss app unit tests
 ./kotlin build -m android-google           # the Play APK
 ./kotlin run -m desktopApp                      # the desktop app
 ```

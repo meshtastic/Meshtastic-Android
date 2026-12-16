@@ -1,4 +1,4 @@
-# The app without Google services or analytics (Gradle's fdroidDebug; F-Droid is one of its channels), with no Gradle build script; trees come from scripts/spike-gen-android-apps.py.
+# The app without Google services or analytics, with no Gradle build script; trees come from scripts/spike-gen-android-apps.py.
 product: android/app
 
 apply:
@@ -15,8 +15,8 @@ dependencies:
 
 settings:
   android:
-    applicationId: com.geeksville.mesh.fdroid.debug
-    versionName: 2.8.6 (29323487) fdroid
+    applicationId: com.geeksville.mesh.foss.debug
+    versionName: 2.8.6 (29323487) foss
 
 test-settings:
   jvm:
@@ -38,7 +38,7 @@ plugins:
     baselineFile: ../../androidApp/detekt-baseline.xml
   android-build-config:
     enabled: true
-    flavor: fdroid
-    applicationId: com.geeksville.mesh.fdroid.debug
+    flavor: foss
+    applicationId: com.geeksville.mesh.foss.debug
     versionCode: 29323487
-    versionName: 2.8.6 (29323487) fdroid
+    versionName: 2.8.6 (29323487) foss

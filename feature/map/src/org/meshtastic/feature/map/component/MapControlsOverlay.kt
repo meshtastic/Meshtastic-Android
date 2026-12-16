@@ -58,7 +58,7 @@ import org.meshtastic.core.ui.theme.StatusColors.StatusRed
  * @param filtersActive Whether any filter is narrowing what the map shows. Badges the button, because a filter that
  *   hides nodes is otherwise indistinguishable from a quiet mesh.
  * @param mapTypeContent Optional composable for a map type selector button + dropdown. Google flavor provides map type
- *   and custom tile options; F-Droid provides a tile source selector.
+ *   and custom tile options; FOSS provides a tile source selector.
  * @param layersContent Optional composable for a layers management button.
  * @param showRefresh Whether to show a refresh button (e.g., for network map layers).
  * @param isRefreshing Whether a refresh is currently in progress.

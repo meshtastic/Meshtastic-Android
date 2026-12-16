@@ -17,7 +17,7 @@
 package org.meshtastic.app
 
 /**
- * F-Droid-only process globals.
+ * FOSS-only process globals.
  *
  * Nothing to configure since the map moved to MapLibre: OSMdroid needed a per-app user agent set before its first tile
  * fetch, whereas maplibre-native manages its own HTTP stack. Kept as a flavor-dispatched no-op so [MeshUtilApplication]

@@ -28,7 +28,7 @@ import java.nio.ByteBuffer
 /**
  * Creates a CameraX [ImageAnalysis.Analyzer] that decodes QR codes using ZXing.
  *
- * This is the F-Droid flavor implementation; the Google flavor uses ML Kit instead.
+ * This is the FOSS flavor implementation; the Google flavor uses ML Kit instead.
  */
 fun createBarcodeAnalyzer(onResult: (String) -> Unit): ImageAnalysis.Analyzer {
     val reader =

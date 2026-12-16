@@ -32,7 +32,7 @@ import org.meshtastic.proto.Waypoint
  * @property waypoint The waypoint to edit. A new one carries `id == 0` and only its coordinates.
  * @property onBeginBoxAuthoring Hands the draft back so the user can define its geofence bounding box by tapping the
  *   map, which only the map can offer. The editor closes; the map re-opens it with the box applied.
- *   `EditWaypointDialog` has taken this callback all along — the F-Droid host simply never passed it, so the button did
+ *   `EditWaypointDialog` has taken this callback all along — the FOSS host simply never passed it, so the button did
  *   nothing.
  */
 @Stable

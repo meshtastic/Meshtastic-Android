@@ -6,7 +6,7 @@
 # The Toolchain takes the version from module.yaml, which has no variables, and the android-build-config plugin repeats
 # it for BuildConfig, so the values are written in three places: android-app.module-template.yaml (versionCode) and, in
 # each apps/android-*/module.yaml, settings.android and the plugin's settings. The versionName is Gradle's per flavor
-# "<label> (<code>) <flavor>", fdroid for apps/android-foss. <channel> is dev, release or snapshot, the values of
+# "<label> (<code>) <flavor>", foss for apps/android-foss. <channel> is dev, release or snapshot, the values of
 # MESHTASTIC_BUILD_CHANNEL, which a CI build exports with MESHTASTIC_BUILD_LABEL and MESHTASTIC_BUILD_CODE (the android-build-config
 # plugin fails a release or snapshot whose module was not stamped with them): release sets the application id both modules
 # carry to com.geeksville.mesh; dev and snapshot keep the committed .<flavor>.debug ids.
@@ -31,7 +31,7 @@ if [ "$channel" = release ]; then release=true; fi
 
 template=$root/android-app.module-template.yaml
 modules=("$root/apps/android-foss/module.yaml" "$root/apps/android-google/module.yaml")
-flavor_of() { case $1 in */android-foss/*) echo fdroid ;; *) echo google ;; esac; }
+flavor_of() { case $1 in */android-foss/*) echo foss ;; *) echo google ;; esac; }
 for f in "$template" "${modules[@]}"; do
   [ -f "$f" ] || { echo "missing $f" >&2; exit 1; }
 done

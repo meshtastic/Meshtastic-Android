@@ -28,7 +28,7 @@ import org.meshtastic.feature.docs.data.KeywordSearchEngine
 import org.meshtastic.feature.docs.model.AIDocAssistantResult
 import org.meshtastic.feature.docs.model.ModelReadiness
 
-/** Keyword-search-only fallback AI assistant implementation. Used on Desktop, iOS, and Android fdroid flavor. */
+/** Keyword-search-only fallback AI assistant implementation. Used on Desktop, iOS, and Android foss flavor. */
 @SingleIn(AppScope::class)
 @Inject
 class KeywordFallbackAssistant(private val searchEngine: KeywordSearchEngine) : AIDocAssistant {

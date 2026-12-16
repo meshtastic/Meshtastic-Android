@@ -15,7 +15,7 @@ map layer and move the map to the transmitter.
 | Host | Caller |
 | --- | --- |
 | Android, Google flavor | `MapView` |
-| Android, F-Droid flavor | `SitePlannerSlot` |
+| Android, FOSS flavor | `SitePlannerSlot` |
 | Desktop | `DesktopSitePlannerSlot` |
 
 ## Shape

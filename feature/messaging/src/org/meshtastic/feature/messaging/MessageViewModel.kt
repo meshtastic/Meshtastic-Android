@@ -459,7 +459,7 @@ class MessageViewModel(
 
     // region ── Translation ──
 
-    /** Whether on-device translation into the current locale is possible (always false on F-Droid/desktop). */
+    /** Whether on-device translation into the current locale is possible (always false on FOSS/desktop). */
     val translationAvailable: StateFlow<Boolean> = flow {
         emit(messageTranslationService.isLanguageAvailable(currentLocaleCode()))
     }

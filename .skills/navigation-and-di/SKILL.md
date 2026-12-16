@@ -21,7 +21,7 @@ This skill covers dependency injection (Metro 1.6) and Navigation 3 1.2 (the Jet
 
 ### Anti-Patterns
 - **`internal` On A Contributed Class:** Metro respects visibility, so an `internal` class with a `@Contributes*` or `@Inject` annotation is unusable from the host graph module. Leave DI-annotated classes public.
-- **Duplicate Bindings:** Two contributions for one key are a compile error, not last-wins. Resolve with `replaces`, `priority` or the graph's `excludes`. A flavor override (for example the F-Droid no-op translators) uses `replaces`.
+- **Duplicate Bindings:** Two contributions for one key are a compile error, not last-wins. Resolve with `replaces`, `priority` or the graph's `excludes`. A flavor override (for example the FOSS no-op translators) uses `replaces`.
 - **Bare `@ContributesBinding` On Multiple Supertypes:** A class with more than one project supertype must name each bound type with `binding = binding<T>()`, repeated per type; a bare annotation fails to infer.
 - **Missing `binding<ViewModel>()`:** `@ContributesIntoMap` on a ViewModel needs `binding<ViewModel>()` or the entry lands in the wrong map.
 - **Default Parameters:** A default value on an injected constructor parameter makes that binding optional, so a missing binding is silently skipped. Don't rely on a default to mean "injected".

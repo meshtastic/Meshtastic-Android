@@ -27,7 +27,7 @@ import org.meshtastic.feature.map.terrain.GeoBounds
  * Deliberately singular — [OfflineTerrainRepository] tracks at most one region at a time, replaced wholesale by the
  * next download. Unlike the base map's own offline packs (which can be stacked, one per neighborhood, and MapLibre's
  * native `OfflineManager` already carries that bookkeeping) terrain has no equivalent native API to lean on, and
- * nothing in the F-Droid/Desktop UX yet asks for more than "the terrain around where I am" — see
+ * nothing in the FOSS/Desktop UX yet asks for more than "the terrain around where I am" — see
  * [OfflineTerrainRepository]'s own doc comment for the fuller reasoning. Multi-region support, if ever needed, is an
  * additive change: give this a generated `id` and the manifest a list.
  */

@@ -348,7 +348,7 @@ interface MapPrefs {
     /** Persisted [networkMapLayers]; suspends for the first disk load to avoid a cold-start empty default. */
     suspend fun awaitNetworkMapLayers(): Set<String>
 
-    /** Persist the F-Droid map camera as one atomic preference update. */
+    /** Persist the FOSS map camera as one atomic preference update. */
     fun setCameraPosition(position: MapCameraPosition)
 
     /** Load the complete persisted camera, or null before the map has ever been positioned. */

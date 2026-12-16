@@ -10,8 +10,8 @@ Four modules consume it:
 
 | Consumer | What it does with the terrain |
 |---|---|
-| `apps/android-google` (the `fdroid` app takes it through `:feature:map-maplibre`) | Pre-rendered hillshade tiles and polyline contours on Google Maps (`app/map/offline/terrain/`) |
-| `:feature:map-maplibre` | Native raster-DEM hillshade and GeoJSON contours for the `fdroid` flavor and Desktop |
+| `apps/android-google` (the `foss` app takes it through `:feature:map-maplibre`) | Pre-rendered hillshade tiles and polyline contours on Google Maps (`app/map/offline/terrain/`) |
+| `:feature:map-maplibre` | Native raster-DEM hillshade and GeoJSON contours for the `foss` flavor and Desktop |
 | `:feature:coverage` | Elevation for the Site Planner's on-device coverage estimate, through `MapterhornElevationTiles` |
 | `:feature:xr` | The heightfield, zoom and wheel math behind the Android XR terrain table (`terrain/spatial/`), sampled through `MapterhornTileSource` |
 

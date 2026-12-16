@@ -39,7 +39,7 @@ The desktop app is not minified: `./kotlin package` makes an unshrunk executable
 
 ## Architecture
 
-The module depends on the JVM variants of the KMP modules: every `core:*` module except `core:nfc`, `core:barcode`, `core:konsist` and `core:testing`, and every `feature:*` module except `feature:widget` and `feature:xr` (`feature:map-terrain` arrives through `feature:map-maplibre`). The map is `feature:map-maplibre`, shared with the `fdroid` Android flavor, with exactly one MapLibre native runtime chosen for the build host's architecture.
+The module depends on the JVM variants of the KMP modules: every `core:*` module except `core:nfc`, `core:barcode`, `core:konsist` and `core:testing`, and every `feature:*` module except `feature:widget` and `feature:xr` (`feature:map-terrain` arrives through `feature:map-maplibre`). The map is `feature:map-maplibre`, shared with the `foss` Android flavor, with exactly one MapLibre native runtime chosen for the build host's architecture.
 
 **Navigation:** Uses the JetBrains multiplatform forks of Navigation 3 (`org.jetbrains.androidx.navigation3:navigation3-ui`) and Lifecycle. `DesktopMainScreen` shows the shared `MeshtasticMainScreen` from `:appShell` with room for the window's bottom edge; `:appShell` assembles the app shell, navigation suite and `MeshtasticNavDisplay`, and its `sharedNavGraph` registers the graphs each feature module exports.
 

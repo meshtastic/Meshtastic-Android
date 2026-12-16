@@ -1,4 +1,4 @@
-# The fdroid app's QR decoder for core/barcode's scanner.
+# The foss app's QR decoder for core/barcode's scanner.
 product:
   type: kmp/lib
   platforms: [android]

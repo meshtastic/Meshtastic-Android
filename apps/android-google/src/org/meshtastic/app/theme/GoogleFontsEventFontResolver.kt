@@ -29,7 +29,7 @@ import org.meshtastic.core.ui.theme.EventFonts
  * Google-flavor [EventFontResolver]: turns an edition's Google Font family names into downloadable [FontFamily]s via
  * the Play Services font provider. Unknown/typo names or an unavailable provider fail gracefully — Compose falls back
  * to the default typeface. The cert array is provided transitively by play-services (basement) that the Google flavor
- * already pulls for Maps. F-Droid never binds this (no provider); it keeps the null default resolver.
+ * already pulls for Maps. FOSS never binds this (no provider); it keeps the null default resolver.
  */
 class GoogleFontsEventFontResolver : EventFontResolver {
 

@@ -408,7 +408,7 @@ jobs:
             skip-changelog
 
       # F-Droid and IzzyOnDroid read fastlane/ straight from git, so the committed set
-      # follows what production shipped: the fdroid-flavor captures come back from the
+      # follows what production shipped: the foss-flavor captures come back from the
       # release into a bot PR that merges itself, with the desktop set beside them. The
       # Flathub metainfo reads the release assets directly and needs nothing here.
       # Nothing is opened when the files already match.
@@ -420,7 +420,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.final_tag }}
         run: |
-          ASSET=$(gh release view "$TAG" --json assets --jq '.assets[].name | select(startswith("store-listing-screenshots-fdroid-"))' | head -1)
+          ASSET=$(gh release view "$TAG" --json assets --jq '.assets[].name | select(startswith("store-listing-screenshots-foss-") or startswith("store-listing-screenshots-fdroid-"))' | head -1)
           if [[ -z "$ASSET" ]]; then
             echo "::warning::No rendered screenshots attached to $TAG; the committed set stays."
             echo "found=false" >> "$GITHUB_OUTPUT"

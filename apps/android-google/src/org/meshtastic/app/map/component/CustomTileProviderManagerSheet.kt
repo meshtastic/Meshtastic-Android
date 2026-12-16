@@ -46,7 +46,7 @@ fun CustomTileProviderManagerSheet(mapViewModel: MapViewModel) {
                     // The archive has to be copied into app storage before it is stored as a source: the tile provider
                     // opens an MBTiles file by path, and a document picker hands back a content:// URI into another
                     // app's provider, which no File can resolve. Storing that URI left local archives silently broken
-                    // on this flavour — the F-Droid map has always copied first.
+                    // on this flavour — the FOSS map has always copied first.
                     scope.launch {
                         val name = uri.getFileName(context)
                         val stored = importMbTiles(context, uri, "mbtiles_${Uuid.random()}.mbtiles")

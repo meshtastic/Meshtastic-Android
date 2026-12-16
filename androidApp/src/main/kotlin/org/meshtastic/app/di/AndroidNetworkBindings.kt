@@ -127,7 +127,7 @@ object AndroidNetworkBindings {
                 dispatcher(Dispatcher().apply { maxRequestsPerHost = MAX_REQUESTS_PER_HOST })
             }
             // Flavor-provided analytics hooks: google supplies Datadog's interceptor + event listener so RUM
-            // captures per-request network timing; fdroid supplies OkHttpNetworkInstrumentation.NONE (no-op).
+            // captures per-request network timing; foss supplies OkHttpNetworkInstrumentation.NONE (no-op).
             networkInstrumentation.interceptors.forEach { addInterceptor(it) }
             networkInstrumentation.eventListenerFactory?.let { factory -> config { eventListenerFactory(factory) } }
         }

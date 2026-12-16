@@ -20,7 +20,7 @@ package org.meshtastic.feature.docs.translation
  * Service interface for translating documentation pages at runtime.
  *
  * Used as a fallback when Crowdin-translated markdown bundles are not available for the user's locale. Google flavor
- * provides ML Kit implementation; fdroid/desktop/iOS provide a no-op that returns [TranslationResult.Unavailable].
+ * provides ML Kit implementation; foss/desktop/iOS provide a no-op that returns [TranslationResult.Unavailable].
  */
 interface DocTranslationService {
     /** Translate a markdown page to the target locale. Returns the fully-translated markdown or a status. */

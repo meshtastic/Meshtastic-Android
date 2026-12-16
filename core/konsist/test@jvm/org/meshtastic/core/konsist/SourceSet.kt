@@ -21,7 +21,7 @@ import com.lemonappdev.konsist.api.declaration.KoFileDeclaration
 private val sourceSetDir = Regex("^(src|test)(@.+)?$")
 
 /** Directories under `androidApp/src` and `feature/widget/src` that name a Gradle source set. */
-private val gradleSourceSets = setOf("main", "test", "debug", "google", "fdroid", "googleDebug", "fdroidDebug")
+private val gradleSourceSets = setOf("main", "test", "debug", "google", "foss", "googleDebug", "fossDebug")
 
 private val KoFileDeclaration.segments: List<String>
     get() = scanPath.removePrefix("/").split('/')

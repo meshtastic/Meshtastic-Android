@@ -117,7 +117,7 @@ class GooglePlatformAnalytics(private val context: Context, private val analytic
 
     init {
         // Setup Kermit log writers immediately, they will handle delayed SDK initialization gracefully.
-        // Logcat in release too: the Debug panel's log export reads this process's logcat, as on F-Droid.
+        // Logcat in release too: the Debug panel's log export reads this process's logcat, as on FOSS.
         KermitLogger.setLogWriters(DatadogLogWriter(), CrashlyticsLogWriter(), co.touchlab.kermit.LogcatWriter())
         KermitLogger.setMinSeverity(if (BuildConfig.DEBUG) Severity.Debug else Severity.Info)
 

@@ -1,7 +1,7 @@
 # `:feature:map`
 
 ## Overview
-The `:feature:map` module provides the flavor- and platform-neutral mapping interface for the application: shared state, shared policy, and the waypoint editor. The rendering surfaces themselves live behind provider contracts with two implementations — Google Maps for the `google` flavor, and `:feature:map-maplibre` for the `fdroid` flavor and Desktop.
+The `:feature:map` module provides the flavor- and platform-neutral mapping interface for the application: shared state, shared policy, and the waypoint editor. The rendering surfaces themselves live behind provider contracts with two implementations — Google Maps for the `google` flavor, and `:feature:map-maplibre` for the `foss` flavor and Desktop.
 
 ## Architecture
 
@@ -11,12 +11,12 @@ The `:feature:map` module provides the flavor- and platform-neutral mapping inte
 
 | Contract | Purpose | Implementations |
 |---|---|---|
-| `MapViewProvider` | Main map (nodes, waypoints, controls) | Google: `GoogleMapViewProvider`, F-Droid + Desktop: `MapLibreMapViewProvider` |
+| `MapViewProvider` | Main map (nodes, waypoints, controls) | Google: `GoogleMapViewProvider`, FOSS + Desktop: `MapLibreMapViewProvider` |
 | `LocalMapMainScreenProvider` | The Map tab itself, so the host decides what the tab renders | Both hosts provide `MapScreen` from this module with `SharedMapViewModel`; the flavor split happens below it, in `MapViewProvider` |
-| `LocalNodeTrackMapProvider` | Per-node GPS track overlay (embedded in `PositionLogScreens.kt`, `feature:node`) | Google: `NodeTrackMap` → `MapView(GoogleMapMode.NodeTrack)`, F-Droid: `NodeTrackMap` → `MapLibreNodeTrackMap`, Desktop: `MapLibreNodeTrackMap` |
-| `LocalTracerouteMapProvider` | Traceroute route visualization | Google: `TracerouteMap` → `MapView(GoogleMapMode.Traceroute)`, F-Droid: `TracerouteMap` → `MapLibreTracerouteMapSlot`, Desktop: `MapLibreTracerouteMapSlot` |
-| `LocalDiscoveryMapProvider` | Embedded discovery-scan map (node markers + topology polylines, `feature:discovery`) | Google: `DiscoveryMap` → `DiscoveryGoogleMap`, F-Droid: `DiscoveryMap` → `MapLibreDiscoveryMap`, Desktop: `MapLibreDiscoveryMap` |
-| `LocalInlineMapProvider` | Node-detail mini-map | Google: `InlineMap` → `GoogleMap`, F-Droid: `InlineMap` → `MapLibreInlineMap`, Desktop: `MapLibreInlineMap` |
+| `LocalNodeTrackMapProvider` | Per-node GPS track overlay (embedded in `PositionLogScreens.kt`, `feature:node`) | Google: `NodeTrackMap` → `MapView(GoogleMapMode.NodeTrack)`, FOSS: `NodeTrackMap` → `MapLibreNodeTrackMap`, Desktop: `MapLibreNodeTrackMap` |
+| `LocalTracerouteMapProvider` | Traceroute route visualization | Google: `TracerouteMap` → `MapView(GoogleMapMode.Traceroute)`, FOSS: `TracerouteMap` → `MapLibreTracerouteMapSlot`, Desktop: `MapLibreTracerouteMapSlot` |
+| `LocalDiscoveryMapProvider` | Embedded discovery-scan map (node markers + topology polylines, `feature:discovery`) | Google: `DiscoveryMap` → `DiscoveryGoogleMap`, FOSS: `DiscoveryMap` → `MapLibreDiscoveryMap`, Desktop: `MapLibreDiscoveryMap` |
+| `LocalInlineMapProvider` | Node-detail mini-map | Google: `InlineMap` → `GoogleMap`, FOSS: `InlineMap` → `MapLibreInlineMap`, Desktop: `MapLibreInlineMap` |
 
 All providers are injected via `CompositionLocal` — in `MainActivity.kt` on Android and in `desktopApp`'s `Main.kt` on Desktop — and consumed by feature modules without a direct dependency on Google Maps or MapLibre.
 
@@ -47,7 +47,7 @@ Rules both renderers must agree on, so a behavior difference between the flavors
 ## Map Providers
 
 - **Google Maps (`google` flavor)**: Uses Google Play Services Maps SDK. Implementations in `apps/android-google/src/org/meshtastic/app/map/`.
-- **MapLibre (`fdroid` flavor and Desktop)**: Uses `maplibre-compose` for a fully open-source experience. The surfaces live in the multiplatform `:feature:map-maplibre` module and are shared verbatim by both hosts; the `fdroid` flavor's `getMapViewProvider()` in `apps/android-foss/src/org/meshtastic/app/map/` passes in the host pieces (custom raster basemaps, local MBTiles import, imported layers, the Site Planner slot) and turns on offline packs. Desktop does the same in `desktopApp`'s `DesktopMapViewProvider.kt`.
+- **MapLibre (`foss` flavor and Desktop)**: Uses `maplibre-compose` for a fully open-source experience. The surfaces live in the multiplatform `:feature:map-maplibre` module and are shared verbatim by both hosts; the `foss` flavor's `getMapViewProvider()` in `apps/android-foss/src/org/meshtastic/app/map/` passes in the host pieces (custom raster basemaps, local MBTiles import, imported layers, the Site Planner slot) and turns on offline packs. Desktop does the same in `desktopApp`'s `DesktopMapViewProvider.kt`.
 
 ## Features
 - **Live Node Tracking**: Real-time position updates for nodes on the mesh.
@@ -58,7 +58,7 @@ Rules both renderers must agree on, so a behavior difference between the flavors
 - **Custom tile sources**: `CustomTileProviderConfig`, `CustomTileProviderRepository` and `CustomTileProviderManager` all live here, so Desktop offers them too. Local `.mbtiles` archives are Android-only, injected as a resolver rather than duplicated.
 - **Imported layers**: `MapLayersManager` (`layers/`) stores them and caps what it reads: `maxSourceBytes()` is 10 MB for GeoJSON and coverage layers and 50 MB for KML and KMZ, a `.json` that is not GeoJSON is refused (`looksLikeGeoJson()`), and a network layer is streamed and stops at the cap. A refusal reaches the host as a `MapLayerProblem` on `layerProblems`, and `reportUndrawable()` lets a renderer report a layer it parsed but cannot draw; only the `google` host shows the message. The `google` map also holds imported shapes to a vertex budget derived from the heap (`MapLayerVertexBudget`).
 - **KML import**: `KmlToGeoJson` converts KML into the GeoJSON both renderers already draw, parsed with xmlutil so it is common code rather than Android's pull parser. A placemark's `<IconStyle><Icon><href>` becomes an `icon-url` property, and `geoJsonIconUrls` reads the distinct icons out of a finished document — MapLibre has to know a layer's images before it composes. `<GroundOverlay>` images come back beside the GeoJSON from `convertDocument` — an image draped over a box has no GeoJSON form — with their corners (rotation applied) computed by `corners()`, tested where the parser is. Recognizing a KMZ and unpacking the zip stays with the host, which is the part that is genuinely a file.
-- **Offline Maps**: The `fdroid` flavor downloads MapLibre offline packs, managed from the layers sheet in `:feature:map-maplibre` and gated on `offlineMapsSupported` — the API compiles everywhere but only downloads on Android. The `google` flavor downloads its own vector regions from Protomaps PMTiles (`apps/android-google/src/.../map/offline/pmtiles/`, with `offline/terrain/` beside it) and also imports pre-made MBTiles. Desktop downloads offline terrain only.
+- **Offline Maps**: The `foss` flavor downloads MapLibre offline packs, managed from the layers sheet in `:feature:map-maplibre` and gated on `offlineMapsSupported` — the API compiles everywhere but only downloads on Android. The `google` flavor downloads its own vector regions from Protomaps PMTiles (`apps/android-google/src/.../map/offline/pmtiles/`, with `offline/terrain/` beside it) and also imports pre-made MBTiles. Desktop downloads offline terrain only.
 - **Camera mesh view**: `MeshHudScreen` (`hud/`) points the camera at the mesh, with a node finder, radar, and traceroute and track paths drawn in the air. Android only. A pose, heading accuracy or declination that is not finite is dropped before the heading is rounded (`CameraPoseState.finiteOnly()`), since a sensor can report NaN.
 - **Signal survey**: `SignalSurveyViewModel` and `SignalSurveySection` (`survey/`) record the signal of each packet the connected node hears against the phone's position, in sessions kept by `SignalSurveyRepository`. Both map hosts draw the sessions, `MeshHudScreen` shows them as a ground view (`hud/HudSurvey.kt`), and a session exports as CSV (`SignalSurveyCsv`).
 - **Site Planner**: the coverage form and the shared `SitePlannerHost` flow; `:feature:coverage` computes the estimate.

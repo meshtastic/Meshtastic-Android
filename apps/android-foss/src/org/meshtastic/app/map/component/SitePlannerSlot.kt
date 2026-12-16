@@ -34,12 +34,11 @@ import org.meshtastic.feature.map.maplibre.terrain.OfflineTerrainRepository
 import org.meshtastic.feature.map.terrain.RegionTerrain
 
 /**
- * Runs the Site Planner for the F-Droid map. The estimate becomes a GeoJSON map layer and the map moves to the
- * transmitter so it's on screen.
+ * Runs the Site Planner for the FOSS map. The estimate becomes a GeoJSON map layer and the map moves to the transmitter
+ * so it's on screen.
  *
  * No phone-GPS shortcut is offered: the Google flavor fills that from Play Services' fused location, which must not
- * enter an F-Droid build. The coordinate fields stay manual, with the map center and the node's own position as
- * shortcuts.
+ * enter a FOSS build. The coordinate fields stay manual, with the map center and the node's own position as shortcuts.
  */
 @Composable
 fun SitePlannerSlot(

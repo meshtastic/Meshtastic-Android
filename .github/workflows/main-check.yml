@@ -159,7 +159,7 @@ jobs:
         run: |
           cat > notes.md <<EOF
           Automated debug build from the latest commit on \`main\` ($GITHUB_SHA), versionCode $VERSION_CODE.
-          Debug-keyed, F-Droid and Google apps. Not for production use — this release is replaced on every push to main.
+          Debug-keyed, FOSS and Google apps. Not for production use — this release is replaced on every push to main.
 
           Also includes the desktop executable jar for each OS built from the same commit, when that platform's build succeeded.
 

@@ -21,8 +21,8 @@ import java.util.concurrent.Executor
 
 /**
  * Play services' fused location provider, which a flavor that ships Play services binds. It fixes faster than the
- * platform's providers and indoors from Wi-Fi. [NONE] is the F-Droid binding, and a phone without a working Play
- * services answers null too, so [LocationRepositoryImpl] falls back to the platform's providers.
+ * platform's providers and indoors from Wi-Fi. [NONE] is the FOSS binding, and a phone without a working Play services
+ * answers null too, so [LocationRepositoryImpl] falls back to the platform's providers.
  */
 fun interface FusedLocationClient {
     /**

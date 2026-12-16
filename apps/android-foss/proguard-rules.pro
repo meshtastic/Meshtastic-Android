@@ -141,7 +141,7 @@
 # ============================================================================
 # Release builds are shrunk and optimized. The google flavor is also
 # obfuscated; its mapping goes to Crashlytics and Datadog and is attached to
-# each GitHub release. The fdroid flavor adds proguard-rules-fdroid.pro, which
+# each GitHub release. The foss flavor adds proguard-rules-foss.pro, which
 # keeps it unobfuscated.
 #
 # Cross-platform library rules (Metro, kotlinx-serialization, Wire, Room,
@@ -235,8 +235,8 @@
 # config/proguard/shared-rules.pro so both Android (R8) and desktop (ProGuard)
 # get the same defence-in-depth coverage against CMP 1.11 optimizer folding.
 
-# ---- androidApp/proguard-rules-fdroid.pro ----
-# F-Droid has no crash backend to retrace an obfuscated stack, so its builds keep
+# ---- androidApp/proguard-rules-foss.pro ----
+# FOSS has no crash backend to retrace an obfuscated stack, so its builds keep
 # their names. Play's DEX optimization check only sees the google flavor.
 -dontobfuscate
 

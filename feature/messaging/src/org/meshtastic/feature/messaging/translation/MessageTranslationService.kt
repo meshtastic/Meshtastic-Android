@@ -19,7 +19,7 @@ package org.meshtastic.feature.messaging.translation
 /**
  * Service interface for translating chat messages on-device.
  *
- * Google flavor provides an ML Kit implementation; fdroid/desktop/iOS provide a no-op that returns
+ * Google flavor provides an ML Kit implementation; foss/desktop/iOS provide a no-op that returns
  * [TranslationResult.Unavailable], which hides the translate action entirely.
  */
 interface MessageTranslationService {

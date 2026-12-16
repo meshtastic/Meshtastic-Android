@@ -79,7 +79,7 @@ import org.meshtastic.feature.map.survey.SignalSurveyCellInfo
 import org.meshtastic.feature.map.survey.SignalSurveyViewModel
 
 /**
- * MapLibre implementation of [MapViewProvider], shared by the F-Droid flavor and the desktop app.
+ * MapLibre implementation of [MapViewProvider], shared by the FOSS flavor and the desktop app.
  *
  * Not a DI binding: the two call sites construct it directly, which keeps this module free of any assumption about how
  * the host app wires its graph.
@@ -93,13 +93,13 @@ class MapLibreMapViewProvider(
     private val customLayers: @Composable () -> List<CustomLayer> = { emptyList() },
     /**
      * Supplies the user's own raster tile sources. Composable for the same reason as [customLayers]. The default reads
-     * the shared store, so every host gets them; the F-Droid app overrides only to add local MBTiles archives, which
-     * need a file picker.
+     * the shared store, so every host gets them; the FOSS app overrides only to add local MBTiles archives, which need
+     * a file picker.
      */
     private val customBasemaps: @Composable () -> List<Basemap.Raster> = { customRasterBasemaps() },
     /**
      * Extra content for the foot of the basemap menu. Defaults to the shared tile-source editor, so desktop offers it
-     * too; the F-Droid app overrides only to add the MBTiles file picker.
+     * too; the FOSS app overrides only to add the MBTiles file picker.
      */
     private val basemapMenuExtra: @Composable () -> Unit = { CustomTileSourcesMenuItem() },
     /**
@@ -118,8 +118,8 @@ class MapLibreMapViewProvider(
         DefaultWaypointEditor(request)
     },
     /**
-     * Runs a Site Planner session. Null hides the button entirely. F-Droid and desktop compute the estimate on device
-     * and draw it on this map. See [SitePlannerSession].
+     * Runs a Site Planner session. Null hides the button entirely. FOSS and desktop compute the estimate on device and
+     * draw it on this map. See [SitePlannerSession].
      */
     private val sitePlanner: (@Composable (SitePlannerSession) -> Unit)? = null,
     /**
@@ -482,7 +482,7 @@ private class LocationControls(
  *
  * Starts off and stays off until pressed: `rememberLocationState` never requests permission on its own, which is what
  * lets the map open without a permission prompt. The provider is `rememberDefaultLocationProvider`, the GMS-free one —
- * fused location lives behind the separate `location-runtime-gms` artifact and must never enter an F-Droid build.
+ * fused location lives behind the separate `location-runtime-gms` artifact and must never enter a FOSS build.
  */
 @Composable
 private fun rememberLocationControls(): LocationControls {

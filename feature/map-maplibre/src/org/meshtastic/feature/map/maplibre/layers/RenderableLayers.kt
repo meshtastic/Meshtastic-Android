@@ -49,7 +49,7 @@ import org.meshtastic.feature.map.layers.toLocalPath
  * in the cache and handed over as that file's URI — MapLibre has no KML source, and before this existed those imports
  * appeared in the layers sheet, could be toggled on, and drew nothing at all.
  *
- * Common code because both MapLibre hosts need it: the F-Droid map and the desktop map render the same imported layers.
+ * Common code because both MapLibre hosts need it: the FOSS map and the desktop map render the same imported layers.
  * Reading goes through [MapLayersViewModel.readLayerBytes], which also covers network layers — the old Android-only
  * version opened them through a ContentResolver, which cannot open `http`, so a network KML layer silently drew
  * nothing.

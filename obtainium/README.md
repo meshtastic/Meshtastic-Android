@@ -10,7 +10,7 @@ directory holds the machine-readable artifacts.
 |---|---|---|
 | `generate-links.py` | Source of truth for every channel/flavor config | — |
 | `meshtastic-obtainium-export-google.json` | **Import/Export → Obtainium import** file: `google` release + both snapshots | ✅ |
-| `meshtastic-obtainium-export-fdroid.json` | Same, with the `fdroid` release | ✅ |
+| `meshtastic-obtainium-export-foss.json` | Same, with the `foss` release | ✅ |
 | the deep-link table in [test-builds.md](../docs/en/developer/test-builds.md) | `obtainium://app/…` one-tap links, every channel × both flavors | ✅ |
 | the deep-link table in [README.md](../README.md) | same links, narrowed to latest release + open beta × both flavors | ✅ |
 | `com.geeksville.mesh.json` | Submission file for [apps.obtainium.imranr.dev](https://github.com/ImranR98/apps.obtainium.imranr.dev) | hand-maintained |
@@ -38,14 +38,14 @@ Obtainium keys apps by application ID, and that governs the whole layout:
 |---|---|---|
 | Release builds — stable, open, closed, bleeding edge, either flavor | `com.geeksville.mesh` | **No**, one only |
 | Snapshot `google` | `com.geeksville.mesh.google.debug` | Yes |
-| Snapshot `fdroid` | `com.geeksville.mesh.fdroid.debug` | Yes |
+| Snapshot `foss` | `com.geeksville.mesh.foss.debug` | Yes |
 
 So each import file carries exactly **one** release entry — hence one file per
 flavor — plus **both** snapshots. Import is `saveApps()` keyed by `id`, so two
 release entries in one file would silently overwrite rather than error. The beta
 channels are deliberately left to the deep links for the same reason.
 
-Only the snapshot labels carry a flavor suffix (`Meshtastic Snapshot (fdroid)`),
+Only the snapshot labels carry a flavor suffix (`Meshtastic Snapshot (foss)`),
 because only those can coexist and need telling apart. Labels are set via
 `appName`, not `name`: `App.finalName` is `additionalSettings['appName'] ?? name`,
 and without `appName` Obtainium falls back to the installed app's own label — a
@@ -105,12 +105,10 @@ Three distribution shapes, all carrying the same object:
 ## Why our settings are what they are
 
 - **`apkFilterRegEx`** — each release attaches one universal APK per flavor,
-  an `.aab`, and the desktop installers; releases cut before the Kotlin
-  Toolchain also carry per-ABI fdroid APKs. Obtainium ignores non-APK assets
+  an `.aab`, and the desktop installers. Obtainium ignores non-APK assets
   on its own, but the flavors still need disambiguating: both share the
   `com.geeksville.mesh` package name, so the filter must select exactly one
-  flavor. The fdroid filter matches the universal APK and every ABI split, and
-  `autoApkFilterByArch` picks among them when there is more than one.
+  flavor.
 - **`autoApkFilterByArch: true` is set explicitly** even though it is the form
   default. `appJSONCompatibilityModifiers` coerces the key to `false` when it
   arrives unset, and an unset `preferredApkIndex` becomes `0` — together those

@@ -22,7 +22,7 @@
     <application>
         <!--
           Register as an "Open in / Send to Meshtastic" target for GeoJSON/KML map files (e.g. the Meshtastic Site
-          Planner's "Send to App" share). The F-Droid map renders these as OSMdroid overlays (see #6138). Merged into
+          Planner's "Send to App" share). The FOSS map renders these as OSMdroid overlays (see #6138). Merged into
           the MainActivity declared in the base manifest. application/json is broad, but the map importer validates the
           file extension and ignores anything that isn't a supported layer.
         -->
