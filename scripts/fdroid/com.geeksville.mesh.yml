@@ -18,7 +18,9 @@ Builds:
   - versionName: 2.8.6
     versionCode: 29323525
     commit: <tag commit>
-    output: build/tasks/_android-foss_buildAndroidRelease/gradle-project-release-unsigned.apk
+    # The release workflow's repack (scripts/repack-native-libs.sh), so these bytes match the signed binary below.
+    output: build/foss/androidApp-foss-universal-release-unsigned.apk
+    binary: https://github.com/meshtastic/Meshtastic-Android/releases/download/v%v/androidApp-foss-universal-release.apk
     # The web app's and the web tests' vendored sqlite3.wasm; the Android build reads none of them.
     scandelete:
       - webApp/resources/lib/sqlite-wasm
@@ -29,6 +31,9 @@ Builds:
       - scripts/stamp-build.sh $$VERSION$$ $$VERCODE$$ release
     build:
       - MESHTASTIC_BUILD_LABEL=$$VERSION$$ MESHTASTIC_BUILD_CODE=$$VERCODE$$ MESHTASTIC_BUILD_CHANNEL=release ./kotlin build -m android-foss -p android -v release
+      - mkdir -p build/foss && scripts/repack-native-libs.sh build/tasks/_android-foss_buildAndroidRelease/gradle-project-release-unsigned.apk build/foss/androidApp-foss-universal-release-unsigned.apk
+
+AllowedAPKSigningKeys: a93b456568c175db0800a09f06777f892d812432adb8a3df73bc3e7f06c80c6d
 
 AutoUpdateMode: Version
 UpdateCheckMode: Tags
