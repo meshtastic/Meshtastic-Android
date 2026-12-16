@@ -8,7 +8,7 @@ See [GitHub Releases](https://github.com/meshtastic/Meshtastic-Android/releases)
 <!-- UNRELEASED_START -->
 ## [Unreleased]
 
-### Internal (v2.8.6-internal.3)
+### Internal (v2.8.6-internal.4)
 Changes since [`v2.8.5`](https://github.com/meshtastic/Meshtastic-Android/releases/tag/v2.8.5):
 
 #### 🏗️ Features
@@ -27,11 +27,19 @@ Changes since [`v2.8.5`](https://github.com/meshtastic/Meshtastic-Android/releas
 * feat(node): VOC and NOx index, index bars and saved chart choices by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8498
 * feat(label): print on the Niimbot B1 by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8506
 * feat(node): band the VOC and NOx indexes to design#53 by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8507
+* feat(firmware): read a BLE bootloader package's stock models from the manifest by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8514
+* feat(desktop): add a debug --size launch arg by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8523
+* feat(ui): use the Expressive LoadingIndicator for indeterminate spinners by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8537
+* feat(settings): explain callsign binding and signing limits in licensed mode by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8535
+* feat(share): attach the QR image to contact and channel link shares by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8538
 #### 🖥️ Desktop
 * fix(desktop): visible scrollbars on node details, settings and lists by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8317
 * refactor(di): read composable dependencies through ViewModels by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8379
 * fix(desktop): refresh cached hardware images by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8421
 * refactor(map-terrain): share one Mapterhorn tile client between coverage and the terrain tables by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8452
+* fix(map): explain why the desktop map can't draw instead of a blank or a closed window by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8515
+* refactor(map): provide the renderer check as a composition local by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8518
+* fix(desktop): restore saved window bounds on launch by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8526
 #### 🛠️ Fixes
 * fix(messaging): put channel-encrypted replies in same dm as pki by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8241
 * fix(docs): unbreak production Dokka and mark production releases latest by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8293
@@ -53,6 +61,14 @@ Changes since [`v2.8.5`](https://github.com/meshtastic/Meshtastic-Android/releas
 * fix(connections): show a normalized MAC for BLE device addresses by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8474
 * fix(settings): reset the frequency slot when the region, preset or bandwidth changes by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8483
 * fix(node): average NowCast PM2.5 by clock hour, as EPA does by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8512
+* fix(l10n): unfreeze French and give every Chinese region a translation by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8539
+* fix(node): show both keys on a public key mismatch by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8545
+* fix(lora): preserve frequency override display precision by @RanjithRagavan in https://github.com/meshtastic/Meshtastic-Android/pull/8520
+* fix(test): get main green under strict android.jar stubs by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8570
+* fix(docs): keep the docs pipeline green after the Toolchain move by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8600
+* fix(docs): keep search ranking and resolve page aliases by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8599
+* fix(docs): gate translations on how much is actually translated by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8605
+* fix(ci): name snapshot APKs universal so Obtainium configs match again by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8613
 #### 📝 Other Changes
 * refactor(display): use the SDK display image in the mirror by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8312
 * refactor: drop the config handler, session status and TXT byte copies by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8313
@@ -108,9 +124,13 @@ Changes since [`v2.8.5`](https://github.com/meshtastic/Meshtastic-Android/releas
 * refactor(firmware): bind the update engine to its own Kable link by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8468
 * refactor(firmware): make the ota engine self-contained by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8469
 * refactor(firmware): run updates on the SDK firmware-update module by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8472
+* refactor(ui): use emphasized type styles instead of FontWeight overrides by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8536
+* refactor(resources): drop the Unconfined hop from suspending string lookups by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8556
+* refactor(appfunctions): add AppFunctionManager seam and sync-path tests by @RanjithRagavan in https://github.com/meshtastic/Meshtastic-Android/pull/8589
 
 ## New Contributors
 * @joroses made their first contribution in https://github.com/meshtastic/Meshtastic-Android/pull/8398
+* @RanjithRagavan made their first contribution in https://github.com/meshtastic/Meshtastic-Android/pull/8520
 <!-- UNRELEASED_END -->
 
 <!-- RELEASED_START -->
