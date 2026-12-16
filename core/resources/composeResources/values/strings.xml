@@ -1540,6 +1540,12 @@
     <string name="message_routing_error_timeout_detail">No acknowledgment was received in time. Try again when you have better signal or more mesh coverage.</string>
     <string name="message_routing_error_too_large">Message is too large to send</string>
     <string name="message_routing_error_too_large_detail">Shorten the message and send it again.</string>
+    <string name="message_send_error_connection_lost">Connection lost</string>
+    <string name="message_send_error_connection_lost_detail">The connection to your radio ended before the radio confirmed this message. Try again once reconnected.</string>
+    <string name="message_send_error_not_sent">Not sent</string>
+    <string name="message_send_error_not_sent_detail">This message never reached your radio. Try again.</string>
+    <string name="message_send_error_radio_rejected">Radio did not accept message</string>
+    <string name="message_send_error_radio_rejected_detail">Your radio refused to queue this message, so it was not sent. Try again.</string>
     <string name="message_status_ack_proof_invalid">Delivery proof failed</string>
     <string name="message_status_delivered">Delivered to mesh</string>
     <string name="message_status_enroute">Sending...</string>

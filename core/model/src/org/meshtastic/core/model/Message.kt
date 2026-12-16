@@ -51,6 +51,12 @@ import org.meshtastic.core.resources.message_routing_error_rate_limit_exceeded_d
 import org.meshtastic.core.resources.message_routing_error_timeout_detail
 import org.meshtastic.core.resources.message_routing_error_too_large
 import org.meshtastic.core.resources.message_routing_error_too_large_detail
+import org.meshtastic.core.resources.message_send_error_connection_lost
+import org.meshtastic.core.resources.message_send_error_connection_lost_detail
+import org.meshtastic.core.resources.message_send_error_not_sent
+import org.meshtastic.core.resources.message_send_error_not_sent_detail
+import org.meshtastic.core.resources.message_send_error_radio_rejected
+import org.meshtastic.core.resources.message_send_error_radio_rejected_detail
 import org.meshtastic.core.resources.message_status_ack_proof_invalid
 import org.meshtastic.core.resources.message_status_delivered
 import org.meshtastic.core.resources.message_status_enroute
@@ -145,6 +151,12 @@ fun getMessageRoutingErrorStringResFrom(routingError: Int): StringResource = whe
     Routing.Error.ADMIN_PUBLIC_KEY_UNAUTHORIZED.value ->
         Res.string.message_routing_error_admin_public_key_unauthorized
 
+    LocalSendError.RADIO_REJECTED -> Res.string.message_send_error_radio_rejected
+
+    LocalSendError.CONNECTION_LOST -> Res.string.message_send_error_connection_lost
+
+    LocalSendError.NOT_SENT -> Res.string.message_send_error_not_sent
+
     else -> getStringResFrom(routingError)
 }
 
@@ -185,6 +197,12 @@ fun getMessageRoutingErrorDetailResFrom(routingError: Int): StringResource? = wh
     Routing.Error.ADMIN_PUBLIC_KEY_UNAUTHORIZED.value ->
         Res.string.message_routing_error_admin_public_key_unauthorized_detail
 
+    LocalSendError.RADIO_REJECTED -> Res.string.message_send_error_radio_rejected_detail
+
+    LocalSendError.CONNECTION_LOST -> Res.string.message_send_error_connection_lost_detail
+
+    LocalSendError.NOT_SENT -> Res.string.message_send_error_not_sent_detail
+
     else -> null
 }
 
@@ -223,7 +241,12 @@ fun getMessageStatusStringRes(
     isDirectMessage: Boolean = false,
     ackProofStatus: Int = 0,
 ): Pair<StringResource, StringResource> {
-    val title = if (routingError > 0) Res.string.error else Res.string.message_delivery_status
+    val title =
+        if (status == MessageStatus.ERROR && (routingError > 0 || LocalSendError.isLocal(routingError))) {
+            Res.string.error
+        } else {
+            Res.string.message_delivery_status
+        }
     val proven = MeshPacket.AckProofStatus.fromValue(ackProofStatus) == MeshPacket.AckProofStatus.ACK_PROOF_VALID
     val text =
         when {

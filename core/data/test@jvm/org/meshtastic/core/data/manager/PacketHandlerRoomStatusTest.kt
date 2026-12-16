@@ -35,6 +35,7 @@ import org.meshtastic.core.database.entity.MyNodeEntity
 import org.meshtastic.core.database.getInMemoryDatabaseBuilder
 import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.model.DataPacket
+import org.meshtastic.core.model.LocalSendError
 import org.meshtastic.core.model.MessageStatus
 import org.meshtastic.core.model.NodeAddress
 import org.meshtastic.core.repository.PersistedPacketId
@@ -91,7 +92,28 @@ class PacketHandlerRoomStatusTest {
         fixture.queueStatus(902, result = 32)
         runCurrent()
 
-        assertEquals(MessageStatus.ERROR, fixture.repository.getPacketByPersistedId(id)?.status)
+        val row = fixture.db.packetDao().getPacketByPersistedId(id.myNodeNum, id.uuid)
+        assertEquals(MessageStatus.ERROR, row?.data?.status)
+        // 32 is not a Routing.Error the firmware can mean unambiguously, so the row names a local rejection.
+        assertEquals(LocalSendError.RADIO_REJECTED, row?.routingError)
+        fixture.client.disconnect()
+        fixture.db.close()
+    }
+
+    @Test
+    fun `a rejection naming a routing error stores that error on the Room row`() = runTest {
+        val fixture = fixture()
+        val (id, packet) = fixture.saveUiMessage(packetId = 903)
+
+        fixture.handler.sendData(packet)
+        runCurrent()
+        // Router::send refuses an oversized packet with TOO_LARGE, which reaches the phone as QueueStatus.res.
+        fixture.queueStatus(903, result = Routing.Error.TOO_LARGE.value)
+        runCurrent()
+
+        val row = fixture.db.packetDao().getPacketByPersistedId(id.myNodeNum, id.uuid)
+        assertEquals(MessageStatus.ERROR, row?.data?.status)
+        assertEquals(Routing.Error.TOO_LARGE.value, row?.routingError)
         fixture.client.disconnect()
         fixture.db.close()
     }

@@ -332,15 +332,25 @@ interface PacketDao {
         outgoingCandidates(packet, findPacketsWithId(packet.id)).singleOrNull()
 
     /**
-     * Resolves and conditionally applies a queue-stage status without racing a terminal ACK/NAK update.
+     * Resolves and conditionally applies a queue-stage status without racing a terminal ACK/NAK update. A non-null
+     * [routingError] is written with the status, in the same update.
      *
      * @return the resolved row as read before the update, or null when no unambiguous outgoing row matches.
      */
     @Transaction
-    suspend fun applyOutgoingQueueStatus(packet: MeshPacket, status: MessageStatus): Packet? {
+    suspend fun applyOutgoingQueueStatus(
+        packet: MeshPacket,
+        status: MessageStatus,
+        routingError: Int? = null,
+    ): Packet? {
         val match = resolveOutgoingPacket(packet) ?: return null
         if (shouldApplyOutgoingQueueStatus(match.data.status, status)) {
-            update(match.copy(data = match.data.copy(status = status)))
+            update(
+                match.copy(
+                    data = match.data.copy(status = status),
+                    routingError = routingError ?: match.routingError,
+                ),
+            )
         }
         return match
     }
@@ -351,9 +361,15 @@ interface PacketDao {
      * @return the resolved reaction as read before the update, or null when no unambiguous non-received row matches.
      */
     @Transaction
-    suspend fun applyOutgoingReactionQueueStatus(packetId: Int, status: MessageStatus): ReactionEntity? {
+    suspend fun applyOutgoingReactionQueueStatus(
+        packetId: Int,
+        status: MessageStatus,
+        routingError: Int? = null,
+    ): ReactionEntity? {
         val match = findReactionsWithId(packetId).singleOrNull { it.status != MessageStatus.RECEIVED } ?: return null
-        if (shouldApplyOutgoingQueueStatus(match.status, status)) update(match.copy(status = status))
+        if (shouldApplyOutgoingQueueStatus(match.status, status)) {
+            update(match.copy(status = status, routingError = routingError ?: match.routingError))
+        }
         return match
     }
 

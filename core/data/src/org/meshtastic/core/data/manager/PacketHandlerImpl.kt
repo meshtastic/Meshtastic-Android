@@ -34,6 +34,7 @@ import org.meshtastic.core.common.util.safeCatching
 import org.meshtastic.core.database.DatabaseProvider
 import org.meshtastic.core.database.MeshtasticDatabase
 import org.meshtastic.core.model.DataPacket
+import org.meshtastic.core.model.LocalSendError
 import org.meshtastic.core.model.MessageStatus
 import org.meshtastic.core.model.NodeAddress
 import org.meshtastic.core.model.util.isWithinSizeLimit
@@ -227,7 +228,7 @@ class PacketHandlerImpl(
     ) {
         if (!handle.awaitAdmission()) return
         if (!handle.awaitDispatch()) {
-            projectStatus(session, database, packet, MessageStatus.ERROR)
+            projectStatus(session, database, packet, MessageStatus.ERROR, handle.failureCause(LocalSendError.NOT_SENT))
             return
         }
         val target = projectStatus(session, database, packet, MessageStatus.ENROUTE)
@@ -235,7 +236,8 @@ class PacketHandlerImpl(
         val receipt = handle.awaitQueueReceipt()
         when (receipt) {
             QueueReceipt.Rejected -> {
-                projectStatus(session, database, packet, MessageStatus.ERROR)
+                val cause = handle.failureCause(LocalSendError.RADIO_REJECTED)
+                projectStatus(session, database, packet, MessageStatus.ERROR, cause)
                 return
             }
 
@@ -262,34 +264,51 @@ class PacketHandlerImpl(
         receipt: QueueReceipt,
         target: PersistedStatusTarget?,
     ) {
-        when ((handle.message.await() as? SendOutcome.Failure)?.reason) {
+        when (val reason = (handle.message.await() as? SendOutcome.Failure)?.reason) {
             SendFailure.AckTimeout -> target?.let { scheduleSendAckTimeout(session, database, it, Duration.ZERO) }
 
             SendFailure.Disconnected ->
                 if (receipt == QueueReceipt.Unconfirmed) {
-                    projectStatus(session, database, packet, MessageStatus.ERROR)
+                    projectStatus(session, database, packet, MessageStatus.ERROR, LocalSendError.CONNECTION_LOST)
                 } else {
                     target?.let { scheduleSendAckTimeout(session, database, it) }
                 }
 
-            is SendFailure.QueueRejected -> projectStatus(session, database, packet, MessageStatus.ERROR)
+            is SendFailure.QueueRejected ->
+                projectStatus(session, database, packet, MessageStatus.ERROR, reason.storedRoutingError())
 
             else -> Unit
         }
     }
+
+    /** The `routing_error` stored for a send that failed before the mesh, so the UI can name its cause. */
+    private suspend fun PacedMessageHandle.failureCause(fallback: Int): Int =
+        when (val reason = (message.await() as? SendOutcome.Failure)?.reason) {
+            is SendFailure.QueueRejected -> reason.storedRoutingError()
+
+            SendFailure.Disconnected,
+            SendFailure.HandshakeFailed,
+            -> LocalSendError.CONNECTION_LOST
+
+            else -> fallback
+        }
+
+    private fun SendFailure.QueueRejected.storedRoutingError(): Int =
+        routingError?.value ?: LocalSendError.RADIO_REJECTED
 
     private suspend fun projectStatus(
         session: RadioSessionContext,
         database: MeshtasticDatabase,
         packet: MeshPacket,
         status: MessageStatus,
+        routingError: Int? = null,
     ): PersistedStatusTarget? {
         val persistence = packet.statusPersistence() ?: return null
         val target = PacketStatusTarget(packet, persistence)
         return withTimeoutOrNull(PERSISTED_STATUS_WAIT) {
             var applied: PersistedStatusTarget? = null
             while (mayWrite(session, database) && applied == null) {
-                applied = applyQueueStatus(target, status)
+                applied = applyQueueStatus(target, status, routingError)
                 if (applied == null) delay(PERSISTED_STATUS_RETRY_DELAY)
             }
             applied
@@ -354,18 +373,21 @@ class PacketHandlerImpl(
         }
     }
 
-    private suspend fun applyQueueStatus(target: PacketStatusTarget, status: MessageStatus): PersistedStatusTarget? =
-        when (target.persistence) {
-            StatusPersistence.DATA_PACKET ->
-                packetRepository.value.applyOutgoingQueueStatus(target.packet, status)?.let {
-                    PersistedStatusTarget.DataPacket(it.id)
-                }
+    private suspend fun applyQueueStatus(
+        target: PacketStatusTarget,
+        status: MessageStatus,
+        routingError: Int?,
+    ): PersistedStatusTarget? = when (target.persistence) {
+        StatusPersistence.DATA_PACKET ->
+            packetRepository.value.applyOutgoingQueueStatus(target.packet, status, routingError)?.let {
+                PersistedStatusTarget.DataPacket(it.id)
+            }
 
-            StatusPersistence.REACTION ->
-                packetRepository.value.applyOutgoingReactionQueueStatus(target.packet.id, status)?.let {
-                    PersistedStatusTarget.Reaction(it.id)
-                }
-        }
+        StatusPersistence.REACTION ->
+            packetRepository.value.applyOutgoingReactionQueueStatus(target.packet.id, status, routingError)?.let {
+                PersistedStatusTarget.Reaction(it.id)
+            }
+    }
 
     private fun MeshPacket.statusPersistence(): StatusPersistence? {
         val data = decoded ?: return null

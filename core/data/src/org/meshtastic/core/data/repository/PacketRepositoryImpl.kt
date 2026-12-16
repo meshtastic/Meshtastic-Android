@@ -314,24 +314,30 @@ class PacketRepositoryImpl(private val dbManager: DatabaseProvider, private val 
         .withReadDb { it.packetDao().resolveOutgoingPacket(packet) }
         ?.let { stored -> PersistedPacket(PersistedPacketId(stored.myNodeNum, stored.uuid), stored.data) }
 
-    override suspend fun applyOutgoingQueueStatus(packet: MeshPacket, status: MessageStatus): PersistedPacket? =
-        withContext(dispatchers.io + NonCancellable) {
-            dbManager
-                .withDb { it.packetDao().applyOutgoingQueueStatus(packet, status) }
-                ?.let { stored -> PersistedPacket(PersistedPacketId(stored.myNodeNum, stored.uuid), stored.data) }
-        }
+    override suspend fun applyOutgoingQueueStatus(
+        packet: MeshPacket,
+        status: MessageStatus,
+        routingError: Int?,
+    ): PersistedPacket? = withContext(dispatchers.io + NonCancellable) {
+        dbManager
+            .withDb { it.packetDao().applyOutgoingQueueStatus(packet, status, routingError) }
+            ?.let { stored -> PersistedPacket(PersistedPacketId(stored.myNodeNum, stored.uuid), stored.data) }
+    }
 
-    override suspend fun applyOutgoingReactionQueueStatus(packetId: Int, status: MessageStatus): PersistedReaction? =
-        withContext(dispatchers.io + NonCancellable) {
-            dbManager
-                .withDb { it.packetDao().applyOutgoingReactionQueueStatus(packetId, status) }
-                ?.let { entity ->
-                    PersistedReaction(
-                        id = PersistedReactionId(entity.myNodeNum, entity.replyId, entity.userId, entity.emoji),
-                        reaction = entity.toReaction { null },
-                    )
-                }
-        }
+    override suspend fun applyOutgoingReactionQueueStatus(
+        packetId: Int,
+        status: MessageStatus,
+        routingError: Int?,
+    ): PersistedReaction? = withContext(dispatchers.io + NonCancellable) {
+        dbManager
+            .withDb { it.packetDao().applyOutgoingReactionQueueStatus(packetId, status, routingError) }
+            ?.let { entity ->
+                PersistedReaction(
+                    id = PersistedReactionId(entity.myNodeNum, entity.replyId, entity.userId, entity.emoji),
+                    reaction = entity.toReaction { null },
+                )
+            }
+    }
 
     override suspend fun updateMessageId(d: DataPacket, id: Int) {
         withContext(dispatchers.io) { dbManager.withDb { it.packetDao().updateMessageId(d, id) } }
