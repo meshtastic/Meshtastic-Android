@@ -30,6 +30,7 @@ import org.meshtastic.core.model.util.channelIdentity
 import org.meshtastic.core.model.util.isChannelPlaceholder
 import org.meshtastic.core.model.util.normalizeReplacementSettings
 import org.meshtastic.core.model.util.toChannelReplacementPlan
+import org.meshtastic.core.model.util.withRadioMutesFrom
 import org.meshtastic.core.repository.RadioConfigRepository
 import org.meshtastic.core.repository.RadioController
 import org.meshtastic.core.resources.Res
@@ -131,9 +132,25 @@ suspend fun importChannelSet(
     radioConfigRepository: RadioConfigRepository,
 ) {
     val currentLoraConfig = radioConfigRepository.localConfigFlow.first().lora
-    val currentSettings = radioConfigRepository.channelSetFlow.first().settings
+    val current = radioConfigRepository.channelSetFlow.first()
+    val currentSettings = current.settings
+    // Radio mutes follow the user's own channels by identity, read from the cache: a mute toggled on the radio's
+    // screen since the last config read is not seen here.
+    val currentLora = current.lora_config ?: currentLoraConfig ?: Config.LoRaConfig.Builder().build()
+    val withOwnMutes =
+        channelSet
+            .newBuilder()
+            .also { wb ->
+                wb.settings =
+                    channelSet.settings.withRadioMutesFrom(
+                        current = currentSettings,
+                        currentLora = currentLora,
+                        incomingLora = channelSet.lora_config ?: currentLora,
+                    )
+            }
+            .build()
     val replacementPlan =
-        channelSet.toChannelReplacementPlan(currentSettings = currentSettings, fallbackLoraConfig = currentLoraConfig)
+        withOwnMutes.toChannelReplacementPlan(currentSettings = currentSettings, fallbackLoraConfig = currentLoraConfig)
     // Only write LoRa when the import carries one that actually differs from the device — avoids a redundant
     // reconfigure.
     val importedLoraConfig = channelSet.lora_config?.takeIf { it != currentLoraConfig }

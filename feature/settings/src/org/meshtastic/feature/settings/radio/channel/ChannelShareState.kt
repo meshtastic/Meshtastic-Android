@@ -22,12 +22,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import org.meshtastic.core.model.util.getChannelUrl
+import org.meshtastic.core.model.util.withoutRadioMutes
 import org.meshtastic.proto.ChannelSet
 
 internal class ChannelShareState {
     var shouldAdd by mutableStateOf(false)
 
-    fun uriString(channelSet: ChannelSet): String = channelSet.getChannelUrl(shouldAdd = shouldAdd).toString()
+    fun uriString(channelSet: ChannelSet): String =
+        channelSet.withoutRadioMutes().getChannelUrl(shouldAdd = shouldAdd).toString()
 }
 
 @Composable internal fun rememberChannelShareState(): ChannelShareState = remember { ChannelShareState() }

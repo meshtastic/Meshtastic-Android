@@ -55,6 +55,15 @@ data class Capabilities(val firmwareVersion: String?, internal val forceEnableAl
     /** Ability to mute notifications from specific nodes via admin messages. */
     val canMuteNode = atLeast(V2_7_18)
 
+    /** Whether the node honors a channel's `module_settings.is_muted`; firmware 2.7.13 is the first to read it. */
+    val canMuteChannel = atLeast(V2_7_13)
+
+    /**
+     * Whether a channel with no `module_settings` shares no position. Before 2.8.0 a primary without them sent full
+     * precision (firmware#10513), so creating them must not silently turn its position sharing off.
+     */
+    val failsClosedWithoutModuleSettings = atLeast(V2_8_0)
+
     /**
      * Ability to play the saved ringtone on the node via `AdminMessage.play_ringtone_request`. Gated to [UNRELEASED]
      * until a release carries the handler (meshtastic/firmware#12351); firmware without it ignores the request.
@@ -179,6 +188,7 @@ data class Capabilities(val firmwareVersion: String?, internal val forceEnableAl
         private val V2_6_9 = DeviceVersion("2.6.9")
         private val V2_6_10 = DeviceVersion("2.6.10")
         private val V2_7_12 = DeviceVersion("2.7.12")
+        private val V2_7_13 = DeviceVersion("2.7.13")
         private val V2_7_18 = DeviceVersion("2.7.18")
         private val V2_8_0 = DeviceVersion("2.8.0")
         private val V2_8_1 = DeviceVersion("2.8.1")
