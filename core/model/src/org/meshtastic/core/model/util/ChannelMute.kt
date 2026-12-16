@@ -71,8 +71,8 @@ fun List<ChannelSettings>.withRadioMutesFrom(
 
 /**
  * For each of [edited], the slot in [baseline] holding the same channel: the slot with its identity, else its own
- * index while no edited channel claims that slot by identity (an in-place rename or key change). Null for a channel
- * [baseline] does not have.
+ * index when no edited channel claims that slot by identity and it kept that slot's name or key (an in-place rename
+ * or key change). Null for a channel [baseline] does not have.
  */
 fun baselineSlots(
     edited: List<ChannelSettings>,
@@ -85,7 +85,7 @@ fun baselineSlots(
     return byIdentity.mapIndexed { index, slot ->
         when {
             slot >= 0 -> slot
-            index in baseline.indices && index !in claimed -> index
+            index in baseline.indices && index !in claimed && edited[index].isEditOf(baseline[index]) -> index
             else -> null
         }
     }
@@ -113,6 +113,8 @@ suspend fun List<ChannelSettings>.withFreshRadioMutes(
         }
     }
 }
+
+private fun ChannelSettings.isEditOf(original: ChannelSettings): Boolean = name == original.name || psk == original.psk
 
 private const val FULL_PRECISION = 32
 
