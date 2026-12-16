@@ -21,6 +21,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import okio.ByteString
 import okio.ByteString.Companion.toByteString
+import org.meshtastic.core.model.LocalSendError
 import org.meshtastic.core.model.MeshLog
 import org.meshtastic.core.model.NodeAddress
 import org.meshtastic.proto.AdminMessage
@@ -34,6 +35,7 @@ import org.meshtastic.proto.LocalModuleConfig
 import org.meshtastic.proto.LocalStats
 import org.meshtastic.proto.MeshPacket
 import org.meshtastic.proto.PortNum
+import org.meshtastic.proto.Routing
 import org.meshtastic.proto.Telemetry
 import org.meshtastic.proto.User
 import kotlin.test.Test
@@ -193,6 +195,16 @@ class McpToolMappingTest {
         assertEquals(listOf("1^all"), matchMcpContactKeys(keys, "1^all"))
         // A contact key is one channel digit plus the whole id, so a fragment of an id names no conversation.
         assertEquals(emptyList(), matchMcpContactKeys(keys, "ccdd"))
+    }
+
+    @Test
+    fun `a send that failed before the mesh reports its local cause as the routing error`() {
+        assertEquals("RADIO_REJECTED", mcpRoutingError(LocalSendError.RADIO_REJECTED))
+        assertEquals("CONNECTION_LOST", mcpRoutingError(LocalSendError.CONNECTION_LOST))
+        assertEquals("NOT_SENT", mcpRoutingError(LocalSendError.NOT_SENT))
+        assertEquals("MAX_RETRANSMIT", mcpRoutingError(Routing.Error.MAX_RETRANSMIT.value))
+        assertNull(mcpRoutingError(-1))
+        assertNull(mcpRoutingError(Routing.Error.NONE.value))
     }
 
     @Test
