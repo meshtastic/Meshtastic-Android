@@ -50,6 +50,7 @@ import org.meshtastic.core.model.util.isRadioMuted
 import org.meshtastic.core.model.util.isValidCodePoint
 import org.meshtastic.core.model.util.snrOrNull
 import org.meshtastic.core.model.util.toOneLiner
+import org.meshtastic.core.model.withoutLocalOnlyFields
 import org.meshtastic.core.repository.ActiveConversationTracker
 import org.meshtastic.core.repository.DataPair
 import org.meshtastic.core.repository.DiscoveryPacketCollectorRegistry
@@ -287,20 +288,23 @@ class MeshDataHandlerImpl(
         val u = Waypoint.ADAPTER.decode(payload)
         // A locked waypoint may only be created/updated by its owner; drop it if the sender isn't allowed to modify it.
         if (!u.isModifiableBy(packet.from)) return
+        // Only our own node may author a local-only waypoint or a privacy zone (design#190).
+        var sanitized = if (packet.from == myNodeNum) u else u.withoutLocalOnlyFields()
         // icon is an arbitrary int on the wire and a waypoint with expire == 0 is retained indefinitely, so
         // normalise an unrenderable code point here at the trust boundary rather than relying on every consumer to
         // guard (0 means "use the default pushpin").
-        if (!u.icon.isValidCodePoint()) {
+        if (!sanitized.icon.isValidCodePoint()) {
             Logger.w { "Clearing an out-of-range waypoint icon code point (${u.icon})" }
-            dataPacket.bytes = Waypoint.ADAPTER.encode(u.newBuilder().also { wb -> wb.icon = 0 }.build()).toByteString()
+            sanitized = sanitized.newBuilder().also { wb -> wb.icon = 0 }.build()
         }
+        if (sanitized != u) dataPacket.bytes = Waypoint.ADAPTER.encode(sanitized).toByteString()
         val updateNotification = !u.isExpired(Instant.fromEpochSeconds(nowSeconds))
         radioInterfaceService.launchSessionWork(scope, session) {
             // Persisted-owner enforcement: a stored, locked waypoint may only be modified by the node it is locked to.
             // The inbound check above only validates the incoming payload, so without this a non-owner could hijack a
             // stored locked waypoint by replaying its id with locked_to = 0 (unlock) or their own num (takeover). The
             // read and the write share one launch so the check sees a committed snapshot (see [persistDataPacket]).
-            if (!storedWaypointModifiableBy(u.id, packet.from)) return@launchSessionWork
+            if (!storedWaypointModifiableBy(u.id, packet.from, myNodeNum)) return@launchSessionWork
             persistDataPacket(dataPacket, myNodeNum, updateNotification)
         }
     }
@@ -309,19 +313,20 @@ class MeshDataHandlerImpl(
      * Whether an inbound waypoint update from [from] may modify the currently-stored waypoint with [waypointId]. A new
      * waypoint (nothing stored) or an unlocked stored waypoint is always modifiable; a locked stored waypoint is
      * modifiable only by the node it is locked to — this deliberately rejects inbound unlock (`locked_to = 0`) attempts
-     * from anyone else.
+     * from anyone else. A stored local-only waypoint is modifiable only by [myNodeNum], so a mesh packet reusing its id
+     * can neither replace nor delete a privacy zone.
      *
      * [PacketRepository.getWaypoints] is a row-per-transmission firehose, so it is collapsed via
      * [activeWaypointPackets] (newest-per-id, expired dropped) — the same normalisation the map UI and geofence engine
      * use, so the three cannot drift. Waypoint packets are infrequent, so this one-shot read per waypoint is not hot.
      */
-    private suspend fun storedWaypointModifiableBy(waypointId: Int, from: Int): Boolean {
+    private suspend fun storedWaypointModifiableBy(waypointId: Int, from: Int, myNodeNum: Int): Boolean {
         // getWaypoints() emits an empty list when none are stored and completes without a value only when its query
         // hit a corrupt page. An unreadable store cannot prove a waypoint unlocked, so that update is rejected.
         val waypoints = packetRepository.value.getWaypoints().firstOrNull() ?: return false
         val active = waypoints.activeWaypointPackets(nowSeconds)
         val stored = active[waypointId]?.waypoint
-        return stored == null || stored.isModifiableBy(from)
+        return stored == null || (stored.isModifiableBy(from) && (!stored.local_only || from == myNodeNum))
     }
 
     private fun handleTextMessage(

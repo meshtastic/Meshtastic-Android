@@ -989,6 +989,7 @@ fun MapView(
                         editingWaypoint = null
                     },
                     onDismissRequest = { editingWaypoint = null },
+                    supportsPrivacyZones = mapViewModel.supportsPositionPrivacyZones,
                     onBeginBoxAuthoring = { draft ->
                         boxAuthoringDraft = draft
                         boxAuthoringFirstCorner = null
