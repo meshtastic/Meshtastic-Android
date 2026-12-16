@@ -966,14 +966,15 @@ interface PacketDao {
     /**
      * Stamps [routingError] on a sent packet only while it is still [MessageStatus.ENROUTE]. The read and the write
      * share one transaction so an ACK/NAK that resolves the packet concurrently is never overwritten by a send-ack
-     * timeout that sampled the row before it landed.
+     * timeout that sampled the row before it landed. A retry resends the row under a new packet ID, so a timer armed
+     * for an earlier attempt's [packetId] leaves it alone.
      *
      * @return true if a row was timed out.
      */
     @Transaction
-    suspend fun timeOutEnroutePacket(myNodeNum: Int, uuid: Long, routingError: Int): Boolean {
+    suspend fun timeOutEnroutePacket(myNodeNum: Int, uuid: Long, packetId: Int, routingError: Int): Boolean {
         val existing = getPacketByPersistedId(myNodeNum, uuid)
-        val canTimeOut = existing?.data?.status == MessageStatus.ENROUTE
+        val canTimeOut = existing?.data?.status == MessageStatus.ENROUTE && existing.packetId == packetId
         if (canTimeOut) {
             update(existing.copy(data = existing.data.copy(status = MessageStatus.ERROR), routingError = routingError))
         }
@@ -988,6 +989,7 @@ interface PacketDao {
         AND reply_id = :replyId
         AND user_id = :userId
         AND emoji = :emoji
+        AND packet_id = :packetId
         AND status = :enrouteStatus
         """,
     )
@@ -996,13 +998,15 @@ interface PacketDao {
         replyId: Int,
         userId: String,
         emoji: String,
+        packetId: Int,
         routingError: Int,
         enrouteStatus: MessageStatus,
         failedStatus: MessageStatus,
     ): Int
 
     /**
-     * Atomically stamps [routingError] on a sent reaction only while it is still [MessageStatus.ENROUTE].
+     * Atomically stamps [routingError] on a sent reaction only while it is still [MessageStatus.ENROUTE] under
+     * [packetId]; a resent reaction carries a new one.
      *
      * @return true if a row was timed out.
      */
@@ -1011,12 +1015,14 @@ interface PacketDao {
         replyId: Int,
         userId: String,
         emoji: String,
+        packetId: Int,
         routingError: Int,
     ): Boolean = updateEnrouteReactionStatus(
         myNodeNum = myNodeNum,
         replyId = replyId,
         userId = userId,
         emoji = emoji,
+        packetId = packetId,
         routingError = routingError,
         enrouteStatus = MessageStatus.ENROUTE,
         failedStatus = MessageStatus.ERROR,

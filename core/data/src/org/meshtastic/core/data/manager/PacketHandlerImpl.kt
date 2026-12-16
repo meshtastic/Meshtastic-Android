@@ -265,13 +265,14 @@ class PacketHandlerImpl(
         target: PersistedStatusTarget?,
     ) {
         when (val reason = (handle.message.await() as? SendOutcome.Failure)?.reason) {
-            SendFailure.AckTimeout -> target?.let { scheduleSendAckTimeout(session, database, it, Duration.ZERO) }
+            SendFailure.AckTimeout ->
+                target?.let { scheduleSendAckTimeout(session, database, it, packet.id, Duration.ZERO) }
 
             SendFailure.Disconnected ->
                 if (receipt == QueueReceipt.Unconfirmed) {
                     projectStatus(session, database, packet, MessageStatus.ERROR, LocalSendError.CONNECTION_LOST)
                 } else {
-                    target?.let { scheduleSendAckTimeout(session, database, it) }
+                    target?.let { scheduleSendAckTimeout(session, database, it, packet.id) }
                 }
 
             is SendFailure.QueueRejected ->
@@ -325,6 +326,7 @@ class PacketHandlerImpl(
                     session,
                     database,
                     PersistedStatusTarget.DataPacket(persisted.id),
+                    persisted.packet.id,
                     remaining.milliseconds.coerceAtLeast(REARM_GRACE),
                 )
             }
@@ -334,6 +336,7 @@ class PacketHandlerImpl(
                     session,
                     database,
                     PersistedStatusTarget.Reaction(persisted.id),
+                    persisted.reaction.packetId,
                     remaining.milliseconds.coerceAtLeast(REARM_GRACE),
                 )
             }
@@ -346,12 +349,14 @@ class PacketHandlerImpl(
      * still upgrades it via handleAckNak.
      *
      * Timers survive disconnects. One fires while [session] is still active or [database], the one selected when it was
-     * armed, is still selected; reconnecting re-arms the selected database's rows.
+     * armed, is still selected; reconnecting re-arms the selected database's rows. A retry keeps the row but sends
+     * under a new packet ID, so the timer writes only while the row still carries [packetId].
      */
     private suspend fun scheduleSendAckTimeout(
         session: RadioSessionContext,
         database: MeshtasticDatabase,
         target: PersistedStatusTarget,
+        packetId: Int,
         delayFor: Duration = SEND_ACK_TIMEOUT,
     ) {
         timeoutMutex.withLock {
@@ -363,10 +368,18 @@ class PacketHandlerImpl(
                 if (mayWrite(session, database)) {
                     when (target) {
                         is PersistedStatusTarget.DataPacket ->
-                            packetRepository.value.timeOutEnroutePacket(target.id, Routing.Error.TIMEOUT.value)
+                            packetRepository.value.timeOutEnroutePacket(
+                                target.id,
+                                packetId,
+                                Routing.Error.TIMEOUT.value,
+                            )
 
                         is PersistedStatusTarget.Reaction ->
-                            packetRepository.value.timeOutEnrouteReaction(target.id, Routing.Error.TIMEOUT.value)
+                            packetRepository.value.timeOutEnrouteReaction(
+                                target.id,
+                                packetId,
+                                Routing.Error.TIMEOUT.value,
+                            )
                     }
                 }
             }

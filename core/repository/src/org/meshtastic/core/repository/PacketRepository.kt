@@ -93,19 +93,19 @@ interface PacketRepository {
 
     /**
      * Atomically marks a still-[MessageStatus.ENROUTE] packet as failed with [routingError], leaving it untouched if an
-     * ACK/NAK already resolved it.
+     * ACK/NAK already resolved it or a retry resent it under a packet ID other than [packetId].
      *
      * @return true if the packet was timed out.
      */
-    suspend fun timeOutEnroutePacket(id: PersistedPacketId, routingError: Int): Boolean
+    suspend fun timeOutEnroutePacket(id: PersistedPacketId, packetId: Int, routingError: Int): Boolean
 
     /**
      * Atomically marks a still-[MessageStatus.ENROUTE] reaction as failed with [routingError], leaving it untouched if
-     * an ACK/NAK already resolved it.
+     * an ACK/NAK already resolved it or a retry resent it under a packet ID other than [packetId].
      *
      * @return true if a reaction was timed out.
      */
-    suspend fun timeOutEnrouteReaction(id: PersistedReactionId, routingError: Int): Boolean
+    suspend fun timeOutEnrouteReaction(id: PersistedReactionId, packetId: Int, routingError: Int): Boolean
 
     /**
      * Persists a packet in the database.

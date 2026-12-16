@@ -271,6 +271,7 @@ class PacketHandlerImplTest {
             DataPacket(
                 bytes = null,
                 dataType = PortNum.TEXT_MESSAGE_APP.value,
+                id = 741,
                 status = MessageStatus.ENROUTE,
                 time = 0,
             ),
@@ -478,8 +479,10 @@ class PacketHandlerImplTest {
         fun applied(packet: MeshPacket, status: MessageStatus) =
             repository.applyOutgoingQueueStatusCalls.count { it == packet to status }
 
-        fun timedOut(id: PersistedPacketId, routingError: Int) =
-            repository.timeOutEnroutePacketCalls.contains(id to routingError)
+        /** Whether a timeout actually failed row [id], not just whether one was attempted. */
+        suspend fun timedOut(id: PersistedPacketId, routingError: Int) =
+            repository.getPacketByPersistedId(id)?.status == MessageStatus.ERROR &&
+                repository.storedRoutingError(id) == routingError
 
         fun sentTextIds(): List<Int> =
             transport.outboundPackets().filter { it.decoded?.portnum == PortNum.TEXT_MESSAGE_APP }.map { it.id }

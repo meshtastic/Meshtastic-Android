@@ -79,9 +79,11 @@ internal class ScriptedPacketRepository : PacketRepository {
 
     override suspend fun getEnrouteReactions(): List<PersistedReaction> = error("not used")
 
-    override suspend fun timeOutEnroutePacket(id: PersistedPacketId, routingError: Int): Boolean = error("not used")
+    override suspend fun timeOutEnroutePacket(id: PersistedPacketId, packetId: Int, routingError: Int): Boolean =
+        error("not used")
 
-    override suspend fun timeOutEnrouteReaction(id: PersistedReactionId, routingError: Int): Boolean = error("not used")
+    override suspend fun timeOutEnrouteReaction(id: PersistedReactionId, packetId: Int, routingError: Int): Boolean =
+        error("not used")
 
     override suspend fun savePacket(
         myNodeNum: Int,
