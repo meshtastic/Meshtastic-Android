@@ -26,6 +26,7 @@ import okio.ByteString.Companion.encodeUtf8
 import okio.ByteString.Companion.toByteString
 import org.meshtastic.core.common.di.asServiceScope
 import org.meshtastic.core.model.DataPacket
+import org.meshtastic.core.model.LocalSendError
 import org.meshtastic.core.model.MessageStatus
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.NodeAddress
@@ -191,6 +192,25 @@ class PacketHandlerImplTest {
         fixture.client.disconnect()
         runCurrent()
         assertTrue(fixture.applied(outgoing, MessageStatus.ERROR) > 0)
+        assertEquals(LocalSendError.CONNECTION_LOST, fixture.repository.storedRoutingError(fixture.persistedId(801)))
+        fixture.shutdown()
+    }
+
+    @Test
+    fun `a send still waiting in the SDK queue when the link drops is marked connection lost`() = runTest {
+        val fixture = fixture()
+        fixture.seedRow(811)
+        fixture.seedRow(812)
+        assertTrue(fixture.handler.sendToRadio(packet(811)))
+        assertTrue(fixture.handler.sendToRadio(packet(812)))
+        runCurrent()
+        assertEquals(listOf(811), fixture.sentTextIds())
+
+        fixture.radio.disconnect()
+        fixture.client.disconnect()
+        runCurrent()
+        assertTrue(fixture.applied(packet(812), MessageStatus.ERROR) > 0)
+        assertEquals(LocalSendError.CONNECTION_LOST, fixture.repository.storedRoutingError(fixture.persistedId(812)))
         fixture.shutdown()
     }
 

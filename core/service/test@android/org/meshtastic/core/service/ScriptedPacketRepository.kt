@@ -116,11 +116,17 @@ internal class ScriptedPacketRepository : PacketRepository {
 
     override suspend fun resolveOutgoingPacket(packet: MeshPacket): PersistedPacket? = error("not used")
 
-    override suspend fun applyOutgoingQueueStatus(packet: MeshPacket, status: MessageStatus): PersistedPacket? =
-        error("not used")
+    override suspend fun applyOutgoingQueueStatus(
+        packet: MeshPacket,
+        status: MessageStatus,
+        routingError: Int?,
+    ): PersistedPacket? = error("not used")
 
-    override suspend fun applyOutgoingReactionQueueStatus(packetId: Int, status: MessageStatus): PersistedReaction? =
-        error("not used")
+    override suspend fun applyOutgoingReactionQueueStatus(
+        packetId: Int,
+        status: MessageStatus,
+        routingError: Int?,
+    ): PersistedReaction? = error("not used")
 
     override suspend fun updateMessageId(d: DataPacket, id: Int) = error("not used")
 

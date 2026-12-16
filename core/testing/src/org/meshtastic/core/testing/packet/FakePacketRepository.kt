@@ -214,6 +214,9 @@ class FakePacketRepository :
         rows.update { it + StoredPacket(id, contactKey, packet.copy(), receivedTime, read, filtered) }
     }
 
+    /** The routing error stored on row [id], or null when there is no such row. */
+    fun storedRoutingError(id: PersistedPacketId): Int? = rows.value.firstOrNull { it.id == id }?.routingError
+
     /** Seeds several rows in one update, so a collector sees them arrive together. */
     fun seedPackets(packets: List<Triple<PersistedPacketId, String, DataPacket>>) {
         packets.forEach { (id, _, _) -> nextUuid = maxOf(nextUuid, id.uuid + 1) }
@@ -519,23 +522,39 @@ class FakePacketRepository :
     override suspend fun resolveOutgoingPacket(packet: MeshPacket): PersistedPacket? =
         outgoingCandidates(packet).singleOrNull()?.persisted
 
-    override suspend fun applyOutgoingQueueStatus(packet: MeshPacket, status: MessageStatus): PersistedPacket? {
+    override suspend fun applyOutgoingQueueStatus(
+        packet: MeshPacket,
+        status: MessageStatus,
+        routingError: Int?,
+    ): PersistedPacket? {
         applyOutgoingQueueStatusCalls += packet to status
         val match = outgoingCandidates(packet).singleOrNull() ?: return null
         if (shouldApplyOutgoingQueueStatus(match.packet.status, status)) {
-            updateRow(match.id) { it.copy(packet = it.packet.copy(status = status)) }
+            updateRow(match.id) {
+                it.copy(packet = it.packet.copy(status = status), routingError = routingError ?: it.routingError)
+            }
         }
         return match.persisted
     }
 
-    override suspend fun applyOutgoingReactionQueueStatus(packetId: Int, status: MessageStatus): PersistedReaction? {
+    override suspend fun applyOutgoingReactionQueueStatus(
+        packetId: Int,
+        status: MessageStatus,
+        routingError: Int?,
+    ): PersistedReaction? {
         val match =
             reactions.value
                 .filter { it.reaction.packetId == packetId }
                 .singleOrNull { it.reaction.status != MessageStatus.RECEIVED } ?: return null
         if (shouldApplyOutgoingQueueStatus(match.reaction.status, status)) {
             reactions.update { list ->
-                list.map { if (it.id == match.id) it.copy(reaction = it.reaction.copy(status = status)) else it }
+                list.map {
+                    if (it.id != match.id) return@map it
+                    val reaction = it.reaction
+                    it.copy(
+                        reaction = reaction.copy(status = status, routingError = routingError ?: reaction.routingError),
+                    )
+                }
             }
         }
         return PersistedReaction(match.id, match.reaction)
