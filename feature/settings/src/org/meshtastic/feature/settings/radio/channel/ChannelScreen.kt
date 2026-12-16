@@ -16,6 +16,7 @@
  */
 package org.meshtastic.feature.settings.radio.channel
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -405,6 +406,7 @@ private fun ModemPresetInfo(modemPresetName: String, onClick: () -> Unit) {
             this.onClick(label = navigateLabel, action = null)
         },
         colors = CardDefaults.outlinedCardColors(containerColor = Color.Transparent),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.onBackground),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f).padding(16.dp)) {
