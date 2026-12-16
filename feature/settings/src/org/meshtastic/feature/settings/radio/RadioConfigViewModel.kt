@@ -602,7 +602,7 @@ open class RadioConfigViewModel(
                 // the moment it starts.
                 channelUpdateMutex.withLock {
                     val current = radioConfigState.value.channelList.ifEmpty { old }
-                    val merged = withRadioMutesFromLocalRadioOrNull(destNum, new, current) ?: return@withLock
+                    val merged = withRadioMutesFromLocalRadioOrNull(destNum, new, current, old) ?: return@withLock
                     val updatePlan = getManualChannelUpdatePlan(merged, current)
                     if (updatePlan.isEmpty()) return@withLock
                     if (!beginManualChannelBatch(updatePlan.size)) return@withLock
@@ -664,8 +664,9 @@ open class RadioConfigViewModel(
         destNum: Int,
         new: List<ChannelSettings>,
         current: List<ChannelSettings>,
+        shown: List<ChannelSettings>,
     ): List<ChannelSettings>? = try {
-        withRadioMutesFromLocalRadio(destNum, new, current)
+        withRadioMutesFromLocalRadio(destNum, new, current, shown)
     } catch (e: CancellationException) {
         throw e
     } catch (e: IllegalStateException) {
@@ -677,12 +678,14 @@ open class RadioConfigViewModel(
     /**
      * [new] with the connected radio's current mutes adopted where the user left them alone, so a mute set on the
      * radio's own screen since its channels were read is not reverted. A remote node's channels are read when its
-     * screen opens, so only the local radio is re-read.
+     * screen opens, so only the local radio is re-read. Whether the user changed a mute is judged against [shown], the
+     * list their edit started from, so a second save queued behind the first does not undo a mute the first adopted.
      */
     private suspend fun withRadioMutesFromLocalRadio(
         destNum: Int,
         new: List<ChannelSettings>,
         current: List<ChannelSettings>,
+        shown: List<ChannelSettings>,
     ): List<ChannelSettings> {
         val state = radioConfigState.value
         val capabilities = Capabilities(state.metadata?.firmware_version)
@@ -691,6 +694,7 @@ open class RadioConfigViewModel(
             baseline = current,
             loraConfig = state.radioConfig.lora ?: Config.LoRaConfig.Builder().build(),
             legacyPrimary = !capabilities.failsClosedWithoutModuleSettings,
+            shown = shown,
         ) { slot ->
             when (val reply = adminController.getChannel(destNum, slot)) {
                 is AdminResult.Success -> reply.value.settings?.isRadioMuted == true

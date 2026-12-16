@@ -88,6 +88,61 @@ class ChannelMuteTest {
         assertEquals(listOf(true, false, false), result.map { it.isRadioMuted })
     }
 
+    // Before firmware 2.8.0 a primary with no module_settings sent full precision (firmware#10513).
+    @Test
+    fun `an import that mutes a channel without module settings keeps the radio's precision`() {
+        val current = listOf(channel("Home", muted = true, precision = 32))
+
+        val result = listOf(channel("Home")).withRadioMutesFrom(current, lora, lora)
+
+        assertEquals(32, result[0].module_settings?.position_precision)
+        assertTrue(result[0].isRadioMuted)
+    }
+
+    @Test
+    fun `two slots with the same channel each read their own slot`() = runTest {
+        val baseline = listOf(channel("Twin"), channel("Twin"))
+        val edited = listOf(channel("Twin"), channel("Twin").newBuilder().also { it.uplink_enabled = true }.build())
+        val read = mutableListOf<Int>()
+
+        edited.withFreshRadioMutes(baseline, lora, legacyPrimary = false) { slot ->
+            read += slot
+            false
+        }
+
+        assertEquals(listOf(1), read)
+    }
+
+    @Test
+    fun `renaming the default primary still reads its slot`() = runTest {
+        val defaultKey = ByteArray(1) { 1 }.toByteString()
+        val baseline = listOf(ChannelSettings.Builder().also { it.psk = defaultKey }.build())
+        val edited =
+            listOf(
+                ChannelSettings.Builder()
+                    .also {
+                        it.name = "Local"
+                        it.psk = defaultKey
+                    }
+                    .build(),
+            )
+
+        val result = edited.withFreshRadioMutes(baseline, lora, legacyPrimary = false) { true }
+
+        assertTrue(result[0].isRadioMuted)
+    }
+
+    @Test
+    fun `a second save queued behind one that adopted a radio mute keeps it`() = runTest {
+        val shown = listOf(channel("Home"), channel("Noisy"))
+        val committed = listOf(channel("Home"), channel("Noisy", muted = true))
+        val edited = listOf(channel("Home"), channel("Noisy").newBuilder().also { it.uplink_enabled = true }.build())
+
+        val result = edited.withFreshRadioMutes(committed, lora, legacyPrimary = false, shown = shown) { it == 1 }
+
+        assertTrue(result[1].isRadioMuted)
+    }
+
     @Test
     fun `sharing clears every radio mute`() {
         val shared = channelSet(channel("Home", muted = true), channel("Noisy", muted = true)).withoutRadioMutes()

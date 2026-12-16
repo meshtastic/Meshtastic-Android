@@ -62,14 +62,23 @@ fun List<ChannelSettings>.withRadioMutesFrom(
     currentLora: Config.LoRaConfig,
     incomingLora: Config.LoRaConfig,
 ): List<ChannelSettings> {
-    val mutedIdentities = current.filter { it.isRadioMuted }.mapTo(mutableSetOf()) { it.channelIdentity(currentLora) }
-    return map { channel -> channel.withRadioMute(channel.channelIdentity(incomingLora) in mutedIdentities) }
+    val mutedByIdentity = current.filter { it.isRadioMuted }.associateBy { it.channelIdentity(currentLora) }
+    return map { channel ->
+        val mutedOnRadio = mutedByIdentity[channel.channelIdentity(incomingLora)]
+        when {
+            mutedOnRadio == null -> channel.withRadioMute(false)
+            // The radio's copy keeps its position precision, which a newly created value would change on old firmware.
+            channel.module_settings == null ->
+                channel.newBuilder().also { it.module_settings = mutedOnRadio.module_settings }.build()
+            else -> channel.withRadioMute(true)
+        }
+    }
 }
 
 /**
- * For each of [edited], the slot in [baseline] holding the same channel: the slot with its identity, else its own index
- * when no edited channel claims that slot by identity and it kept that slot's name or key (an in-place rename or key
- * change). Null for a channel [baseline] does not have.
+ * For each of [edited], the slot in [baseline] holding the same channel: its own slot when that still has its identity,
+ * else the slot with its identity, else its own index when no edited channel claims that slot by identity and it kept
+ * that slot's name or key (an in-place rename or key change). Null for a channel [baseline] does not have.
  */
 fun baselineSlots(
     edited: List<ChannelSettings>,
@@ -77,7 +86,11 @@ fun baselineSlots(
     loraConfig: Config.LoRaConfig,
 ): List<Int?> {
     val baselineIdentities = baseline.map { it.channelIdentity(loraConfig) }
-    val byIdentity = edited.map { channel -> baselineIdentities.indexOf(channel.channelIdentity(loraConfig)) }
+    val byIdentity =
+        edited.mapIndexed { index, channel ->
+            val identity = channel.channelIdentity(loraConfig)
+            if (baselineIdentities.getOrNull(index) == identity) index else baselineIdentities.indexOf(identity)
+        }
     val claimed = byIdentity.filter { it >= 0 }.toSet()
     return byIdentity.mapIndexed { index, slot ->
         when {
@@ -90,20 +103,24 @@ fun baselineSlots(
 
 /**
  * [edited] with the radio's current mute adopted on every channel about to be written whose mute the user left as it
- * was, so a mute toggled on the radio since [baseline] was read is not reverted. [readMute] reads one baseline slot
- * from the radio and throws when it cannot; the caller aborts the save then rather than write a stale mute.
+ * was when [shown] to them, so a mute toggled on the radio since [baseline] was read is not reverted. [readMute] reads
+ * one baseline slot from the radio and throws when it cannot; the caller aborts the save then rather than write a stale
+ * mute.
  */
 suspend fun List<ChannelSettings>.withFreshRadioMutes(
     baseline: List<ChannelSettings>,
     loraConfig: Config.LoRaConfig,
     legacyPrimary: Boolean,
+    shown: List<ChannelSettings> = baseline,
     readMute: suspend (slot: Int) -> Boolean,
 ): List<ChannelSettings> {
     val slots = baselineSlots(this, baseline, loraConfig)
+    val shownSlots = baselineSlots(this, shown, loraConfig)
     return mapIndexed { index, channel ->
         val slot = slots[index]
         val written = channel != baseline.getOrNull(index)
-        if (slot == null || !written || channel.isRadioMuted != baseline[slot].isRadioMuted) {
+        val toggled = shownSlots[index]?.let { channel.isRadioMuted != shown[it].isRadioMuted } ?: true
+        if (slot == null || !written || toggled) {
             channel
         } else {
             channel.withRadioMute(readMute(slot), legacyPrimary = legacyPrimary && index == 0)
@@ -111,9 +128,7 @@ suspend fun List<ChannelSettings>.withFreshRadioMutes(
     }
 }
 
-// A blank name or a one-byte default key is shared by unrelated channels, so neither marks an edit.
-private fun ChannelSettings.isEditOf(original: ChannelSettings): Boolean =
-    (name.isNotBlank() && name == original.name) || (psk.size > 1 && psk == original.psk)
+private fun ChannelSettings.isEditOf(original: ChannelSettings): Boolean = name == original.name || psk == original.psk
 
 private const val FULL_PRECISION = 32
 
