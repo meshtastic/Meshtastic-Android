@@ -29,13 +29,22 @@ import kotlin.time.Instant
  * `packet` row (keyed on the random MeshPacket transmission id, not the semantic waypoint id). Consumers must normalise
  * — latest transmission wins, expired waypoints dropped — or they will see duplicate/stale geofences and keep alerting
  * on waypoints the user can no longer see. Both the map UI and the geofence engine go through here so they cannot
- * drift. Rows are ordered oldest-first, so `toMap` keeps the newest copy per id.
+ * drift. Rows are ordered oldest-first, so the newest copy per id wins.
+ *
+ * The exception: a row from any other sender never replaces a local-only waypoint we authored, whichever was stored
+ * last, so a mesh packet reusing its id can't replace or expire a privacy zone. [myNodeNum] identifies our rows beyond
+ * the ones stored as sent.
  */
-fun List<DataPacket>.activeWaypointPackets(nowSeconds: Long): Map<Int, DataPacket> {
+fun List<DataPacket>.activeWaypointPackets(nowSeconds: Long, myNodeNum: Int? = null): Map<Int, DataPacket> {
     val now = Instant.fromEpochSeconds(nowSeconds)
-    return mapNotNull { packet -> packet.waypoint?.let { it.id to packet } }
-        .toMap()
-        .filterValues { it.waypoint?.isExpired(now) != true }
+    val newest = LinkedHashMap<Int, DataPacket>()
+    for (packet in this) {
+        val id = packet.waypoint?.id ?: continue
+        val held = newest[id]
+        val heldIsOurZone = held?.waypoint?.local_only == true && held.isFromLocal(myNodeNum)
+        if (!heldIsOurZone || packet.isFromLocal(myNodeNum)) newest[id] = packet
+    }
+    return newest.filterValues { it.waypoint?.isExpired(now) != true }
 }
 
 /**

@@ -143,7 +143,7 @@ open class BaseMapViewModel(
             .getWaypoints()
             // Shared with GeofenceMonitor via activeWaypointPackets — dedup by waypoint id + drop expired,
             // so the map and the geofence engine can't drift (getWaypoints is a row-per-transmission firehose).
-            .mapLatest { list -> list.activeWaypointPackets(nowSeconds) }
+            .mapLatest { list -> list.activeWaypointPackets(nowSeconds, myNodeNum) }
             .stateInWhileSubscribed(initialValue = emptyMap())
 
     /** Waypoint ids of foreign geofences the user opted in to crossing alerts for (see [NotificationPrefs]). */
@@ -229,7 +229,12 @@ open class BaseMapViewModel(
      */
     fun deleteWaypoint(id: Int) = safeLaunch(context = ioDispatcher, tag = "deleteWaypoint") {
         val stored =
-            packetRepository.getWaypoints().firstOrNull()?.activeWaypointPackets(nowSeconds)?.get(id)?.waypoint
+            packetRepository
+                .getWaypoints()
+                .firstOrNull()
+                ?.activeWaypointPackets(nowSeconds, myNodeNum)
+                ?.get(id)
+                ?.waypoint
         val connected = radioController.connectionState.value is org.meshtastic.sdk.ConnectionState.Connected
         if (stored?.local_only != true) {
             packetRepository.deleteWaypoint(id)

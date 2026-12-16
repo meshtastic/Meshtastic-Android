@@ -121,7 +121,7 @@ class GeofenceMonitor(
                 nodeManager.myNodeNum,
                 notificationPrefs.geofenceAlertOptIns,
             ) { packets, myNodeNum, optIns ->
-                packets.activeWaypointPackets(nowSeconds).values.geofencesToMonitor(myNodeNum, optIns)
+                packets.activeWaypointPackets(nowSeconds, myNodeNum).values.geofencesToMonitor(myNodeNum, optIns)
             }
                 .catch { Logger.e(it) { "Geofence waypoint stream failed; geofence tracking paused" } }
                 .collect { active ->
