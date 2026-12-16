@@ -27,6 +27,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
+import org.meshtastic.core.model.LocalSendError
 import org.meshtastic.core.model.Message
 import org.meshtastic.core.model.NodeAddress
 import org.meshtastic.core.repository.NodeRepository
@@ -45,7 +46,8 @@ internal class McpMessagesTool(
             description =
             "Messages in the app's history, newest first, with their delivery status. contact is a node id " +
                 "(!1a2b3c4d, every channel's conversation with it), ^all (every channel's broadcast) or a full " +
-                "contact key like 0^all; without it, every conversation.",
+                "contact key like 0^all; without it, every conversation. routing_error is the Routing.Error a " +
+                "failed send got, or RADIO_REJECTED, CONNECTION_LOST or NOT_SENT when it failed before the mesh.",
             inputSchema =
             ToolSchema(
                 properties =
@@ -91,7 +93,7 @@ internal class McpMessagesTool(
         put("from", if (message.fromLocal) myId ?: NodeAddress.ID_LOCAL else message.node.user.id)
         put("to", mcpMessageTo(contactKey, message.fromLocal, myId))
         put("status", message.status?.name)
-        put("routing_error", message.routingError.takeIf { it > 0 }?.let { Routing.Error.fromValue(it)?.name ?: "$it" })
+        put("routing_error", mcpRoutingError(message.routingError))
         put("time", message.receivedTime)
         put("mesh_time", message.meshTime.takeIf { it > 0 })
         put("text", message.text)
@@ -112,6 +114,14 @@ internal fun matchMcpContactKeys(keys: Collection<String>, contact: String): Lis
         key == contact || (key.length == contact.length + 1 && key.first().isDigit() && key.endsWith(contact))
     }
     .sorted()
+
+/** A stored routing error by name: the [Routing.Error], or the [LocalSendError] of a send that missed the mesh. */
+internal fun mcpRoutingError(routingError: Int): String? = when (routingError) {
+    LocalSendError.RADIO_REJECTED -> "RADIO_REJECTED"
+    LocalSendError.CONNECTION_LOST -> "CONNECTION_LOST"
+    LocalSendError.NOT_SENT -> "NOT_SENT"
+    else -> routingError.takeIf { it > 0 }?.let { Routing.Error.fromValue(it)?.name ?: "$it" }
+}
 
 /** Who a message in [contactKey]'s conversation went to: the broadcast, the contact we sent to, or us. */
 internal fun mcpMessageTo(contactKey: String, fromLocal: Boolean, myId: String?): String? = when {
