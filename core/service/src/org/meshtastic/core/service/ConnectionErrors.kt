@@ -21,6 +21,7 @@ import org.meshtastic.core.common.util.safeCatchingAll
 import org.meshtastic.core.model.util.webSocketCertificatePage
 import org.meshtastic.core.repository.TransportDisconnectReason
 import org.meshtastic.core.resources.Res
+import org.meshtastic.core.resources.ble_scan_registration_failed
 import org.meshtastic.core.resources.error_recovery_exhausted
 import org.meshtastic.core.resources.firmware_too_old
 import org.meshtastic.core.resources.getStringSuspend
@@ -79,4 +80,5 @@ internal fun TransportDisconnectReason.toConnectionErrorMessage(): StringResourc
     TransportDisconnectReason.FirmwareTooOld -> Res.string.firmware_too_old
     TransportDisconnectReason.UsbPermissionDenied -> Res.string.usb_permission_denied
     TransportDisconnectReason.SerialPermissionDenied -> Res.string.serial_permission_denied
+    TransportDisconnectReason.BleScanRegistrationFailed -> Res.string.ble_scan_registration_failed
 }

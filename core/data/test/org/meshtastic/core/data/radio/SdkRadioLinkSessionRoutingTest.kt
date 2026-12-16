@@ -33,6 +33,7 @@ import org.meshtastic.core.repository.DisplayMirrorManager
 import org.meshtastic.core.repository.RadioSessionAuthority
 import org.meshtastic.core.repository.RadioSessionContext
 import org.meshtastic.core.repository.RadioSessionHost
+import org.meshtastic.core.repository.TransportDisconnectReason
 import org.meshtastic.core.testing.node.FakeNodeRepository
 import org.meshtastic.core.testing.packet.FakeMeshLogRepository
 import org.meshtastic.core.testing.platform.FakeMeshNotificationManager
@@ -52,6 +53,7 @@ import org.meshtastic.proto.MyNodeInfo
 import org.meshtastic.proto.PortNum
 import org.meshtastic.sdk.DisplayImage
 import org.meshtastic.sdk.InMemoryStorageProvider
+import org.meshtastic.sdk.MeshtasticException
 import org.meshtastic.sdk.NodeId
 import org.meshtastic.sdk.RadioClient
 import org.meshtastic.sdk.RadioSessionEvent
@@ -170,7 +172,10 @@ class SdkRadioLinkSessionRoutingTest {
                 lazy { lockdown },
             )
 
-        fun link(configure: RadioClient.Builder.() -> RadioClient.Builder = { this }) = SdkRadioLink(
+        fun link(
+            reasonOf: (MeshtasticException) -> TransportDisconnectReason? = { null },
+            configure: RadioClient.Builder.() -> RadioClient.Builder = { this },
+        ) = SdkRadioLink(
             client =
             RadioClient.Builder()
                 .transport(FakeRadioTransport(TransportIdentity("fake:a7"), autoHandshake = true, nodeNum = 1))
@@ -181,7 +186,7 @@ class SdkRadioLinkSessionRoutingTest {
                 .build(),
             pipeline = pipeline,
             gattCache = null,
-            reasonOf = { null },
+            reasonOf = reasonOf,
             onClose = {},
         )
     }
@@ -477,5 +482,30 @@ class SdkRadioLinkSessionRoutingTest {
         val ready = rig.log.indexOf("node-db-ready")
         assertTrue(installed >= 0, "the host must be told the snapshot installed: ${rig.log}")
         assertTrue(installed < ready, "snapshot-installed must precede node-db-ready: ${rig.log}")
+    }
+
+    // A real SdkRadioLink delegates failure naming to the classifier passed to its constructor, which is how the
+    // production factories supply the data module's bleFailureReason. A link that stopped delegating would fall
+    // back to the interface default and name nothing. The service tests seed the fake link's reason map and
+    // therefore cover only the service's state handling and text mapping.
+    @Test
+    fun `a real link reads a wrapped scan refusal through the data module's classifier`() = runTest {
+        val rig = Rig(this)
+        val link = rig.link(reasonOf = ::bleFailureReason)
+        val wrapped =
+            MeshtasticException.Transport(
+                "scan start failed",
+                IllegalStateException("Failed to start scan as app cannot be registered"),
+            )
+
+        assertEquals(
+            TransportDisconnectReason.BleScanRegistrationFailed,
+            link.failureReason(wrapped),
+            "the link delegates failure naming to its classifier",
+        )
+        assertNull(
+            link.failureReason(MeshtasticException.Transport("open failed", RuntimeException("GATT 133"))),
+            "an unnamed cause stays unnamed through the real link",
+        )
     }
 }

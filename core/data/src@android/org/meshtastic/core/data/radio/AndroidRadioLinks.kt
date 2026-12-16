@@ -105,6 +105,7 @@ class AndroidRadioLinks(
                 transport
             },
             gattCache = transport::refreshGattCacheOnNextConnect,
+            failureReason = ::bleFailureReason,
             close = transport::shutdown,
         )
     }
