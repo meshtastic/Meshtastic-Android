@@ -74,7 +74,7 @@ FLAVORS = {
     "foss": {
         "label": "foss",
         "release_apk": {
-            "apkFilterRegEx": r"foss-.*-release\.apk$",
+            "apkFilterRegEx": r"(?:foss|fdroid)-.*-release\.apk$",
             "autoApkFilterByArch": True,
         },
         "debug_apk": {

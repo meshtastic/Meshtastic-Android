@@ -5,7 +5,7 @@
             "url": "https://github.com/meshtastic/Meshtastic-Android",
             "author": "meshtastic",
             "name": "Meshtastic",
-            "additionalSettings": "{\"apkFilterRegEx\":\"foss-.*-release\\\\.apk$\",\"autoApkFilterByArch\":true,\"appName\":\"Meshtastic\"}"
+            "additionalSettings": "{\"apkFilterRegEx\":\"(?:foss|fdroid)-.*-release\\\\.apk$\",\"autoApkFilterByArch\":true,\"appName\":\"Meshtastic\"}"
         },
         {
             "id": "com.geeksville.mesh.google.debug",

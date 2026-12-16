@@ -13,7 +13,7 @@
             "url": "https://github.com/meshtastic/Meshtastic-Android",
             "author": "meshtastic",
             "name": "Meshtastic",
-            "additionalSettings": "{\"apkFilterRegEx\":\"foss-.*-release\\\\.apk$\",\"autoApkFilterByArch\":true}",
+            "additionalSettings": "{\"apkFilterRegEx\":\"(?:foss|fdroid)-.*-release\\\\.apk$\",\"autoApkFilterByArch\":true}",
             "altLabel": "foss (no Google services)"
         }
     ],
