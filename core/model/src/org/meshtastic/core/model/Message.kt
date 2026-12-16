@@ -242,7 +242,7 @@ fun getMessageStatusStringRes(
     ackProofStatus: Int = 0,
 ): Pair<StringResource, StringResource> {
     val title =
-        if (routingError > 0 || (status == MessageStatus.ERROR && LocalSendError.isLocal(routingError))) {
+        if (status == MessageStatus.ERROR && (routingError > 0 || LocalSendError.isLocal(routingError))) {
             Res.string.error
         } else {
             Res.string.message_delivery_status
