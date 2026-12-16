@@ -31,6 +31,18 @@ fi
 
 mkdir "$work/bootstrap" "$work/shared"
 export KOTLIN_CLI_BOOTSTRAP_CACHE_DIR="$work/bootstrap" KOTLIN_SHARED_CACHE_DIR="$work/shared"
-./kotlin package -m desktopApp -f executable-jar
-./kotlin "do" flatpakSources -m desktopApp
+# Maven Central answers hosted runners' shared egress with 429 now and then, for the build's downloads and the plugin's
+# probes alike. A retry keeps what the caches already hold, so it only fetches the rest.
+retry() {
+  local attempt
+  for attempt in 1 2 3; do
+    "$@" && return 0
+    [ "$attempt" -lt 3 ] || return 1
+    echo "generate.sh: '$*' failed (attempt $attempt), retrying in 60s" >&2
+    sleep 60
+  done
+}
+
+retry ./kotlin package -m desktopApp -f executable-jar
+retry ./kotlin "do" flatpakSources -m desktopApp
 echo "generate.sh: $(jq length build/flatpak-sources.json) sources in build/flatpak-sources.json"
