@@ -659,11 +659,6 @@ open class RadioConfigViewModel(
         }
     }
 
-    /**
-     * [new] with the connected radio's current mutes adopted where the user left them alone, so a mute set on the
-     * radio's own screen since its channels were read is not reverted. A remote node's channels are read when its
-     * screen opens, so only the local radio is re-read.
-     */
     /** [withRadioMutesFromLocalRadio], or null after reporting the error when the radio could not be read. */
     private suspend fun withRadioMutesFromLocalRadioOrNull(
         destNum: Int,
@@ -679,6 +674,11 @@ open class RadioConfigViewModel(
         null
     }
 
+    /**
+     * [new] with the connected radio's current mutes adopted where the user left them alone, so a mute set on the
+     * radio's own screen since its channels were read is not reverted. A remote node's channels are read when its
+     * screen opens, so only the local radio is re-read.
+     */
     private suspend fun withRadioMutesFromLocalRadio(
         destNum: Int,
         new: List<ChannelSettings>,
