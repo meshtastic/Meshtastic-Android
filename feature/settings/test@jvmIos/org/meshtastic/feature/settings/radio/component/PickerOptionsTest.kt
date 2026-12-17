@@ -65,6 +65,16 @@ class PickerOptionsTest {
         }
     }
 
+    @Suppress("DEPRECATION") // the deprecated mode is the subject
+    @Test
+    fun `serial mode picker keeps the deprecated mode the node holds after the draft moves off it`() {
+        val options = serialModeOptions(selected = Serial_Mode.NMEA, held = Serial_Mode.LOG)
+
+        assertTrue(Serial_Mode.LOG in options)
+        assertTrue(Serial_Mode.NMEA in options)
+        assertFalse(Serial_Mode.LOGTEXT in options)
+    }
+
     @Test
     fun `pairing mode picker shows the schema label instead of the enum constant`() = runComposeUiTest {
         setContent {

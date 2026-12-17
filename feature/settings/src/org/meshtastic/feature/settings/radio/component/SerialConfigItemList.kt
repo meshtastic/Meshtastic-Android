@@ -154,7 +154,7 @@ fun SerialConfigScreen(viewModel: RadioConfigViewModel, onBack: () -> Unit) {
                     modifier = Modifier.settingsField(Res.string.schema_serial_mode),
                     summary = stringResource(Res.string.schema_serial_mode_description),
                     enabled = state.connected,
-                    items = schemaLabelledItems(serialModeOptions(formState.value.mode)),
+                    items = schemaLabelledItems(serialModeOptions(formState.value.mode, held = serialConfig.mode)),
                     selectedItem = formState.value.mode,
                     onItemSelected = {
                         formState.value = formState.value.newBuilder().also { wb -> wb.mode = it }.build()
@@ -180,9 +180,13 @@ fun SerialConfigScreen(viewModel: RadioConfigViewModel, onBack: () -> Unit) {
 
 /**
  * MODBUS and the modes the schema deprecates have no firmware implementation, so each is offered only while the node
- * holds it.
+ * holds it or the draft selects it; the node's mode stays offered until saved, so a draft can switch back to it.
  */
-internal fun serialModeOptions(selected: ModuleConfig.SerialConfig.Serial_Mode) =
-    ModuleConfig.SerialConfig.Serial_Mode.entries.filter {
-        it == selected || (it != ModuleConfig.SerialConfig.Serial_Mode.MODBUS && it.metadata?.deprecated != true)
-    }
+internal fun serialModeOptions(
+    selected: ModuleConfig.SerialConfig.Serial_Mode,
+    held: ModuleConfig.SerialConfig.Serial_Mode = selected,
+) = ModuleConfig.SerialConfig.Serial_Mode.entries.filter {
+    it == selected ||
+        it == held ||
+        (it != ModuleConfig.SerialConfig.Serial_Mode.MODBUS && it.metadata?.deprecated != true)
+}
