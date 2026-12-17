@@ -47,7 +47,11 @@ class SchemaFieldCoverageTest {
 
     private val notOffered =
         mapOf(
+            "Config.DisplayConfig.bearings_view_radar" to Reason.NO_CONTROL,
+            "Config.DisplayConfig.radar_favorites_only" to Reason.NO_CONTROL,
             "Config.LoRaConfig.ignore_incoming" to Reason.NO_CONTROL,
+            // An 11-point curve needs its own editor; only the unmerged meshtastic/firmware#9426 reads it.
+            "Config.PowerConfig.ocv" to Reason.NO_CONTROL,
             "ModuleConfig.TrafficManagementConfig.nodeinfo_direct_response_max_hops" to Reason.NO_SCREEN,
             "ModuleConfig.TrafficManagementConfig.position_min_interval_secs" to Reason.NO_SCREEN,
             "ModuleConfig.TrafficManagementConfig.rate_limit_max_packets" to Reason.NO_SCREEN,
@@ -75,6 +79,7 @@ class SchemaFieldCoverageTest {
             "Config.DeviceConfig.role",
             "Config.DeviceConfig.tzdef",
             "Config.DisplayConfig.auto_screen_carousel_secs",
+            "Config.DisplayConfig.bearings_view_radar",
             "Config.DisplayConfig.compass_north_top",
             "Config.DisplayConfig.compass_orientation",
             "Config.DisplayConfig.displaymode",
@@ -82,6 +87,7 @@ class SchemaFieldCoverageTest {
             "Config.DisplayConfig.flip_screen",
             "Config.DisplayConfig.heading_bold",
             "Config.DisplayConfig.oled",
+            "Config.DisplayConfig.radar_favorites_only",
             "Config.DisplayConfig.screen_on_secs",
             "Config.DisplayConfig.units",
             "Config.DisplayConfig.use_12h_clock",
@@ -131,6 +137,7 @@ class SchemaFieldCoverageTest {
             "Config.PowerConfig.device_battery_ina_address",
             "Config.PowerConfig.is_power_saving",
             "Config.PowerConfig.min_wake_secs",
+            "Config.PowerConfig.ocv",
             "Config.PowerConfig.on_battery_shutdown_after_secs",
             "Config.PowerConfig.sds_secs",
             "Config.PowerConfig.wait_bluetooth_secs",
