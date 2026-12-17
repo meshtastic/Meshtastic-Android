@@ -1,0 +1,17 @@
+product: jvm/amper-plugin
+
+pluginInfo:
+  id: aboutlibraries
+  settingsClass: org.meshtastic.toolchain.aboutlibraries.Settings
+
+# Maven Central directly, after the CI mirror, for artifacts newer than its daily sync.
+repositories:
+  - id: central-direct
+    url: https://repo.maven.apache.org/maven2
+
+# Pinned here rather than read from the consumer's catalog, which may not name it.
+dependencies:
+  - org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0
+
+test-dependencies:
+  - org.jetbrains.kotlin:kotlin-test:2.5.0
