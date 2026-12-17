@@ -120,6 +120,9 @@ class PacketHandlerImpl(
     private val timeoutMutex = Mutex()
     private val sendAckTimeoutJobs = mutableMapOf<PersistedStatusTarget, Job>()
 
+    // A resend keeps the row's original timestamp, so the re-arm deadline counts from the latest attempt instead.
+    private val attemptSentAt = mutableMapOf<PersistedStatusTarget, Long>()
+
     override suspend fun sendData(p: DataPacket) {
         if (p.id == 0) p.id = generatePacketId()
         require(p.dataType != 0) { "Port numbers must be non-zero!" }
@@ -232,6 +235,7 @@ class PacketHandlerImpl(
             return
         }
         val target = projectStatus(session, database, packet, MessageStatus.ENROUTE)
+        target?.let { recordAttempt(it) }
 
         val receipt = handle.awaitQueueReceipt()
         when (receipt) {
@@ -321,26 +325,40 @@ class PacketHandlerImpl(
         radioInterfaceService.launchSessionWork(scope, session) {
             val database = databaseProvider.currentDb.value
             packetRepository.value.getEnroutePackets().forEach { persisted ->
-                val remaining = persisted.packet.time + SEND_ACK_TIMEOUT.inWholeMilliseconds - nowMillis
+                val target = PersistedStatusTarget.DataPacket(persisted.id)
                 scheduleSendAckTimeout(
                     session,
                     database,
-                    PersistedStatusTarget.DataPacket(persisted.id),
+                    target,
                     persisted.packet.id,
-                    remaining.milliseconds.coerceAtLeast(REARM_GRACE),
+                    rearmDelay(target, persisted.packet.time),
                 )
             }
             packetRepository.value.getEnrouteReactions().forEach { persisted ->
-                val remaining = persisted.reaction.timestamp + SEND_ACK_TIMEOUT.inWholeMilliseconds - nowMillis
+                val target = PersistedStatusTarget.Reaction(persisted.id)
                 scheduleSendAckTimeout(
                     session,
                     database,
-                    PersistedStatusTarget.Reaction(persisted.id),
+                    target,
                     persisted.reaction.packetId,
-                    remaining.milliseconds.coerceAtLeast(REARM_GRACE),
+                    rearmDelay(target, persisted.reaction.timestamp),
                 )
             }
         }
+    }
+
+    private suspend fun recordAttempt(target: PersistedStatusTarget) {
+        val now = nowMillis
+        timeoutMutex.withLock {
+            attemptSentAt.values.removeAll { now - it >= SEND_ACK_TIMEOUT.inWholeMilliseconds }
+            attemptSentAt[target] = now
+        }
+    }
+
+    private suspend fun rearmDelay(target: PersistedStatusTarget, rowTime: Long): Duration {
+        val sentAt = timeoutMutex.withLock { maxOf(rowTime, attemptSentAt[target] ?: rowTime) }
+        val remaining = sentAt + SEND_ACK_TIMEOUT.inWholeMilliseconds - nowMillis
+        return remaining.milliseconds.coerceAtLeast(REARM_GRACE)
     }
 
     /**

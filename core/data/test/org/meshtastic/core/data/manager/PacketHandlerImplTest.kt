@@ -25,6 +25,7 @@ import okio.ByteString
 import okio.ByteString.Companion.encodeUtf8
 import okio.ByteString.Companion.toByteString
 import org.meshtastic.core.common.di.asServiceScope
+import org.meshtastic.core.common.util.appClock
 import org.meshtastic.core.model.DataPacket
 import org.meshtastic.core.model.LocalSendError
 import org.meshtastic.core.model.MessageStatus
@@ -59,7 +60,12 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.time.Clock
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class PacketHandlerImplTest {
@@ -280,6 +286,57 @@ class PacketHandlerImplTest {
         advanceTimeBy(PacketHandlerImpl.REARM_GRACE)
         runCurrent()
         assertTrue(fixture.timedOut(PERSISTED_ID, Routing.Error.TIMEOUT.value))
+        fixture.shutdown()
+    }
+
+    @Test
+    fun `reconnect gives a message resent long after it was written the rest of its ACK window`() = runTest {
+        // Regression: the re-arm counted from the row's original timestamp, leaving a resend only REARM_GRACE.
+        val start = Instant.fromEpochMilliseconds(EPOCH_MILLIS)
+        appClock =
+            object : Clock {
+                override fun now() = start + testScheduler.currentTime.milliseconds
+            }
+        try {
+            resendThenReconnectAfter(2.minutes)
+        } finally {
+            appClock = Clock.System
+        }
+    }
+
+    private suspend fun TestScope.resendThenReconnectAfter(offline: Duration) {
+        val fixture = fixture()
+        fixture.repository.seedPacket(
+            fixture.persistedId(751),
+            contactKey = "0" + NodeAddress.numToDefaultId(PEER),
+            packet =
+            DataPacket(
+                to = NodeAddress.numToDefaultId(PEER),
+                bytes = null,
+                dataType = PortNum.TEXT_MESSAGE_APP.value,
+                id = 751,
+                status = MessageStatus.QUEUED,
+                time = 0,
+            ),
+        )
+        assertTrue(fixture.handler.sendToRadio(packet(751)))
+        runCurrent()
+        fixture.queueStatus(751, result = 0)
+        runCurrent()
+        fixture.radio.disconnect()
+        fixture.client.disconnect()
+        runCurrent()
+        advanceTimeBy(offline)
+        fixture.radio.connect()
+        fixture.handler.rearmSendAckTimeouts()
+        runCurrent()
+        val rest = PacketHandlerImpl.SEND_ACK_TIMEOUT - offline
+        advanceTimeBy(rest - 1.seconds)
+        runCurrent()
+        assertFalse(fixture.timedOut(fixture.persistedId(751), Routing.Error.TIMEOUT.value))
+        advanceTimeBy(2.seconds)
+        runCurrent()
+        assertTrue(fixture.timedOut(fixture.persistedId(751), Routing.Error.TIMEOUT.value))
         fixture.shutdown()
     }
 
@@ -508,5 +565,6 @@ class PacketHandlerImplTest {
         const val PEER = 456
         val PEER_KEY = ByteArray(32) { 0x2B.toByte() }.toByteString()
         val PERSISTED_ID = PersistedPacketId(myNodeNum = LOCAL_NODE, uuid = 456L)
+        const val EPOCH_MILLIS = 1_800_000_000_000L
     }
 }
