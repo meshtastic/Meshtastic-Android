@@ -114,7 +114,7 @@ Check names read `<workflow job> / <job>`: `Build / Lint`, `Build / Tests (jvm)`
 
 - **`lint-check`** (Lint) runs `./kotlin check detekt`, then `./kotlin check lint`, as two steps.
 - **`test`** (Tests (jvm)) runs `./kotlin test -p jvm`, screenshot-tests included.
-- **`android`** (Tests (android)) stamps the version, builds both Android apps (`android-foss`, `android-google`) once, checks the license list, uploads the APKs, then runs `./kotlin test -p android`.
+- **`android`** (Tests (android)) stamps the version, builds both Android apps (`android-foss`, `android-google`) once, checks the license list (on a PR only when its `licenses` path filter matches), uploads the APKs, then runs `./kotlin test -p android`.
 - **`renovate-aboutlibraries`** regenerates the license lists (`scripts/aboutlibraries.sh`) on a Renovate branch that changes dependencies and pushes them, so a bump never fails the license check. After any other dependency change, run the script yourself and commit the result.
 - **`web-check`** (Web build, `run_web_build`) builds and smoke-tests the web app, then runs every wasmJs test outside the core modules, reusing that compile; **`web-tests`** (Tests (wasmJs core), `run_web_tests`) runs the core modules' (`WASM_CORE_MODULES`) on its own runner. Each fails on any `ERROR` line outside a test name. A PR runs both when its `web` path filter matches, `main` runs both, and the merge queue runs only `web-tests`. They restore `web-snapshot.yml`'s cache and save none.
 - **`ios-compile`** runs every module's `compileIosSimulatorArm64Debug` and `compileIosSimulatorArm64TestDebug` task (`./kotlin task`, listed from `./kotlin show tasks`); a bare `./kotlin build -p iosSimulatorArm64` also links a test executable per module, which ran past the timeout on CI.
@@ -124,7 +124,7 @@ Check names read `<workflow job> / <job>`: `Build / Lint`, `Build / Tests (jvm)`
 
 The merge queue squash-merges groups of up to three entries; its required checks are `Check Workflow Status` and `license/cla`. `main-check.yml` runs every job on main pushes: the queue already verified the commit, but main is the only ref that saves the Toolchain caches, and each job saves its own (`key-suffix`).
 
-Path filtering: `check-changes` in `pull-request.yml` must include module dirs plus build/workflow entrypoints (`project.yaml`, `*.module-template.yaml`, `plugins/**`, `kotlin`, `.github/workflows/**`). A new top-level module directory needs its `<root>/**` line in the `android` filter, or a PR touching only it skips the Android checks.
+Path filtering: `check-changes` in `pull-request.yml` must include module dirs plus build/workflow entrypoints (`project.yaml`, `*.module-template.yaml`, `plugins/**`, `kotlin`, `.github/workflows/**`). A new top-level module directory needs its `<root>/**` line in the `android` filter, or a PR touching only it skips the Android checks. A new input to `scripts/aboutlibraries.sh` needs its line in the `licenses` filter.
 
 ### Runner Strategy (Four Tiers)
 The tiers are named here and the workflows carry the label versions.

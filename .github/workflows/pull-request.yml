@@ -24,6 +24,7 @@ jobs:
       android: ${{ steps.filter.outputs.android }}
       desktop: ${{ steps.filter.outputs.desktop }}
       web: ${{ steps.filter.outputs.web }}
+      licenses: ${{ steps.filter.outputs.licenses }}
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -100,6 +101,26 @@ jobs:
               - 'kotlin'
               - 'kotlin.bat'
               - 'gradle/libs.versions.toml'
+              - '.github/workflows/pull-request.yml'
+              - '.github/workflows/reusable-check.yml'
+              - '.github/actions/**'
+            # What scripts/aboutlibraries.sh reads: the resolved dependencies, the vendored and npm JS the web app
+            # ships, the license config, the generator and its committed output.
+            licenses:
+              - 'gradle/libs.versions.toml'
+              - '**/module.yaml'
+              - '*.module-template.yaml'
+              - 'project.yaml'
+              - 'kotlin'
+              - 'kotlin.bat'
+              - 'kotlin-js-store/**'
+              - 'webApp/resources/lib/**'
+              - 'config/aboutlibraries/**'
+              - 'config/aboutlibraries-web/**'
+              - 'plugins/aboutlibraries/**'
+              - 'scripts/aboutlibraries.sh'
+              - 'scripts/vendor-web-assets.sh'
+              - '**/aboutlibraries.json'
               - '.github/workflows/pull-request.yml'
               - '.github/workflows/reusable-check.yml'
               - '.github/actions/**'
@@ -213,6 +234,7 @@ jobs:
       run_desktop_builds: ${{ needs.check-changes.outputs.desktop == 'true' }}
       # The only iOS compile any job gets; ci-scope skips it for a PR whose changes the iOS build never reads.
       run_ios_compile: ${{ needs.check-changes.outputs.android == 'true' || needs.check-changes.outputs.desktop == 'true' }}
+      run_licenses_check: ${{ needs.check-changes.outputs.licenses == 'true' }}
       run_web_build: ${{ needs.check-changes.outputs.web == 'true' }}
       run_web_tests: ${{ needs.check-changes.outputs.web == 'true' }}
       upload_artifacts: true
