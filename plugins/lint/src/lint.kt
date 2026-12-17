@@ -108,9 +108,8 @@ private fun runKtfmt(classpath: Classpath, styleFlag: String, files: List<Path>,
 }
 
 // ktlint can undo some of ktfmt's choices (import order, chained calls), so the pair may never settle in one pass.
-// As Spotless's PaddedCell does, it runs on copies under the task's directory, still below the repo's .editorconfig,
-// until each file converges or repeats; a cycle settles on its shortest state. Returns each file whose settled text
-// differs from it.
+// As Spotless's PaddedCell does, it runs on copies under the task's directory until each file converges or repeats;
+// a cycle settles on its shortest state. Returns each file whose settled text differs from it.
 @OptIn(kotlin.io.path.ExperimentalPathApi::class)
 private fun settleKtfmt(
     ktlintClasspath: Classpath,
@@ -121,10 +120,9 @@ private fun settleKtfmt(
     workDir: Path,
 ): Map<Path, String> {
     workDir.deleteRecursively()
-    val copyRoot = workDir.resolve("copies").resolve(moduleDir.name)
-    val copies = files.associateWith { file ->
-        copyRoot.resolve(file.relativeTo(moduleDir).toString()).also { file.copyTo(it.createParentDirectories()) }
-    }
+    val mirror = EditorconfigMirror(moduleDir, workDir.resolve("copies"))
+    val copyRoot = mirror.of(moduleDir)
+    val copies = files.associateWith { file -> mirror.copy(file) }
     val steps = files.associateWith { mutableListOf<String>() }
     val settled = mutableMapOf<Path, String>()
     var pending = files
@@ -156,6 +154,29 @@ private fun settleKtfmt(
 }
 
 private const val MAX_SETTLE_STEPS = 10
+
+// Copies each file to the same path under copiesDir, relative to the deepest directory above both the module and
+// copiesDir, along with every .editorconfig from that directory down to the file. A copy then reads the same
+// .editorconfig settings as its original, including a module's own file and sections anchored to a module path.
+private class EditorconfigMirror(moduleDir: Path, private val copiesDir: Path) {
+    private val base: Path = moduleDir.toAbsolutePath().normalize().let { module ->
+        val copies = copiesDir.toAbsolutePath().normalize()
+        generateSequence(module) { it.parent }.firstOrNull { copies.startsWith(it) } ?: module.parent ?: module
+    }
+    private val mirrored = mutableSetOf<Path>()
+
+    fun of(path: Path): Path = copiesDir.resolve(path.toAbsolutePath().normalize().relativeTo(base).toString())
+
+    fun copy(file: Path): Path {
+        generateSequence(file.toAbsolutePath().normalize().parent) { it.parent }
+            .takeWhile { it.startsWith(base) }
+            .filter { mirrored.add(it) }
+            .map { it.resolve(".editorconfig") }
+            .filter { it.isRegularFile() }
+            .forEach { it.copyTo(of(it).createParentDirectories()) }
+        return of(file).also { file.copyTo(it.createParentDirectories()) }
+    }
+}
 
 private fun checkHeaders(headerFile: Path, files: List<Path>, moduleDir: Path, format: Boolean): List<String> {
     val template = headerFile.readText().trimEnd()
