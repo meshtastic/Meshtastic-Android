@@ -70,6 +70,10 @@
       "otafixBoardSlug": "wismesh_tag",
       "sha256": "0908e3241da2e2c5b5424d274ddf81647ddbc51fbb6d58c34f1948e8ef10ec58"
     },
+    "mesh-node-t1": {
+      "otafixBoardSlug": "heltec_t1",
+      "sha256": "7c26b1f8ea6de0981e54e0bbd4b1657ac408f56e8b1df308ea01ced3b20b4bc8"
+    },
     "muzi-Base-Board": {
       "otafixBoardSlug": "muzi_base",
       "sha256": "6fcb33cf2eade8b706c756d0e0e758429c768823c6a0009819fd5dfe17d6d3f1"
