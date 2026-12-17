@@ -1,6 +1,6 @@
 # Vendored from meshtastic/kmp-toolchain by scripts/sync-toolchain-plugins.sh; check with `scripts/sync-toolchain-plugins.sh --check`.
-ref v0.3.4
-commit b7a32589bfce3b2189b8f09edca41912fdfa8b57
+ref v0.3.5
+commit a02ae766edf7340283cd8371aed6972c53599041
 plugin detekt
 plugin lint
 plugin flatpak-sources
