@@ -8,7 +8,7 @@ See [GitHub Releases](https://github.com/meshtastic/Meshtastic-Android/releases)
 <!-- UNRELEASED_START -->
 ## [Unreleased]
 
-### Internal (v2.8.6-internal.4)
+### Internal (v2.8.6-internal.5)
 Changes since [`v2.8.5`](https://github.com/meshtastic/Meshtastic-Android/releases/tag/v2.8.5):
 
 #### 🏗️ Features
@@ -32,6 +32,8 @@ Changes since [`v2.8.5`](https://github.com/meshtastic/Meshtastic-Android/releas
 * feat(ui): use the Expressive LoadingIndicator for indeterminate spinners by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8537
 * feat(settings): explain callsign binding and signing limits in licensed mode by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8535
 * feat(share): attach the QR image to contact and channel link shares by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8538
+* refactor(ui): take Material component defaults for shape, padding and size by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8626
+* feat(channels): honor and expose the radio's channel mute by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8628
 #### 🖥️ Desktop
 * fix(desktop): visible scrollbars on node details, settings and lists by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8317
 * refactor(di): read composable dependencies through ViewModels by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8379
@@ -40,6 +42,7 @@ Changes since [`v2.8.5`](https://github.com/meshtastic/Meshtastic-Android/releas
 * fix(map): explain why the desktop map can't draw instead of a blank or a closed window by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8515
 * refactor(map): provide the renderer check as a composition local by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8518
 * fix(desktop): restore saved window bounds on launch by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8526
+* fix(desktop): MCP messages tool reports why a send failed before the mesh by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8625
 #### 🛠️ Fixes
 * fix(messaging): put channel-encrypted replies in same dm as pki by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8241
 * fix(docs): unbreak production Dokka and mark production releases latest by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8293
@@ -69,6 +72,9 @@ Changes since [`v2.8.5`](https://github.com/meshtastic/Meshtastic-Android/releas
 * fix(docs): keep search ranking and resolve page aliases by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8599
 * fix(docs): gate translations on how much is actually translated by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8605
 * fix(ci): name snapshot APKs universal so Obtainium configs match again by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8613
+* fix(messaging): name the cause of a send that failed before the mesh by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8624
+* fix(messaging): a stale ACK timeout no longer fails a resent message by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8627
+* fix(messaging): a resent message keeps its full ACK window across a reconnect by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8630
 #### 📝 Other Changes
 * refactor(display): use the SDK display image in the mirror by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8312
 * refactor: drop the config handler, session status and TXT byte copies by @jamesarich in https://github.com/meshtastic/Meshtastic-Android/pull/8313
