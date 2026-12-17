@@ -1,20 +1,6 @@
-/*
- * Copyright (c) 2026 Meshtastic LLC
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
-package org.meshtastic.aboutlibraries
+// SPDX-License-Identifier: Apache-2.0
+// Adapted from mikepenz/AboutLibraries 15.3.0 (Copyright Mike Penz); see THIRD_PARTY.md.
+package org.meshtastic.toolchain.aboutlibraries
 
 import java.nio.file.Path
 
@@ -76,7 +62,7 @@ fun generate(artifacts: Collection<Coordinates>, repo: PomRepository, configDir:
             .filter { it.licenses.isEmpty() }
             .map {
                 "${it.uniqueId}:${it.artifactVersion} has no license (a parent POM missing from the cache?); " +
-                    "define it in config/aboutlibraries/libraries/"
+                    "define it in the configDir's libraries/"
             }
     return Generated(render(result, licenseByHash), result, warnings, errors)
 }
@@ -108,7 +94,7 @@ private fun missingTexts(libraries: List<Library>, licenseByHash: Map<String, Li
             lic == null -> "a library names license $h, which has no definition"
 
             lic.content.isNullOrBlank() ->
-                "license `${lic.name}` (hash $h) has no text; add config/aboutlibraries/licenses/<name>.json"
+                "license `${lic.name}` (hash $h) has no text; add the configDir's licenses/<name>.json"
 
             else -> null
         }

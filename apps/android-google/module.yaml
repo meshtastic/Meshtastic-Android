@@ -66,6 +66,12 @@ test-settings:
         meshtastic.mergedManifest: ../../build/tasks/_android-google_buildAndroidDebug/gradle-project/build/_apps_android-google/intermediates/merged_manifests/debug/processDebugManifest/AndroidManifest.xml
 
 plugins:
+  # The Acknowledgements screen's list; scripts/aboutlibraries.sh runs it.
+  aboutlibraries:
+    enabled: true
+    platform: android
+    configDir: config/aboutlibraries
+    repositories: [https://repo.maven.apache.org/maven2, https://dl.google.com/dl/android/maven2, https://jitpack.io]
   sqlite-host-test: enabled
   detekt:
     enabled: true

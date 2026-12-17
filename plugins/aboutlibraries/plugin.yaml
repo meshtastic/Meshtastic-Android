@@ -1,0 +1,23 @@
+# `./kotlin do aboutLibraries` writes the module's aboutlibraries.json from its runtime dependencies (`./kotlin show
+# dependencies`, run by the task) and the POMs in the Toolchain's Maven cache; `./kotlin check aboutlibraries` fails when
+# the committed file differs. Both read the cache and the network, so they never skip themselves.
+tasks:
+  write:
+    action: !org.meshtastic.toolchain.aboutlibraries.writeAboutLibraries
+      settings: ${pluginSettings}
+      projectRootDir: ${project.rootDir}
+      moduleDir: ${module.rootDir}
+
+  check:
+    action: !org.meshtastic.toolchain.aboutlibraries.checkAboutLibraries
+      settings: ${pluginSettings}
+      projectRootDir: ${project.rootDir}
+      moduleDir: ${module.rootDir}
+
+checks:
+  - performedBy: check
+    name: aboutlibraries
+
+commands:
+  - name: aboutLibraries
+    performedBy: write

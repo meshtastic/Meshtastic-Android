@@ -1,24 +1,7 @@
-/*
- * Copyright (c) 2026 Meshtastic LLC
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
-
-// Copied from mikepenz/AboutLibraries 15.3.0 (plugin-build/.../mapping/SpdxLicense.kt, Apache-2.0) so license ids map
-// the
-// way the Gradle plugin mapped them: entries are tried in declaration order, the first match wins.
-package org.meshtastic.aboutlibraries
+// SPDX-License-Identifier: Apache-2.0
+// Adapted from mikepenz/AboutLibraries 15.3.0 (Copyright Mike Penz); see THIRD_PARTY.md.
+// Entries are tried in declaration order and the first match wins, so license ids map the way the Gradle plugin's did.
+package org.meshtastic.toolchain.aboutlibraries
 
 /** LICENSE LIST THANKS TO: https://spdx.org/licenses/ */
 @Suppress("EnumNaming", "EnumEntryName", "unused")

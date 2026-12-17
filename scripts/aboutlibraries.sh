@@ -1,40 +1,32 @@
 #!/usr/bin/env bash
-# Writes (or with --check, verifies) the aboutlibraries.json each shipped app carries for its Acknowledgements screen.
-# The list is each app's resolved runtime dependencies (`./kotlin show dependencies`), described by the POMs in the
-# Toolchain's Maven cache; a dependency whose own POM the cache lacks is fetched from Maven Central, Google or JitPack.
+# Writes (or with --check, verifies) the aboutlibraries.json each shipped app carries for its Acknowledgements screen,
+# through the aboutlibraries plugin each app enables (`./kotlin do aboutLibraries`, `./kotlin check aboutlibraries`).
 # Run it after a dependency change and commit the result; CI runs it with --check, and renovate-aboutlibraries.yml
 # runs it on Renovate branches. The web app's list also names the JS it ships: the libraries vendored under
 # webApp/resources/lib, from the VERSION file vendor-web-assets.sh writes beside each, and the npm packages the klibs
-# name, from the Toolchain's npm install.
+# name, from the Toolchain's npm install. This script writes that config to build/aboutlibraries-web, the webApp
+# plugin's configDir, so run webApp's list through it.
 #   scripts/aboutlibraries.sh [--check] [module...]     modules: android-foss android-google desktopApp webApp (default: all)
 set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
-check=()
+check=false
 modules=()
 for arg in "$@"; do
-  if [ "$arg" = "--check" ]; then check=(--check); else modules+=("$arg"); fi
+  case "$arg" in
+    --check) check=true ;;
+    android-foss | android-google | desktopApp | webApp) modules+=(-m "$arg") ;;
+    *) echo "unknown module: $arg" >&2; exit 2 ;;
+  esac
 done
-[ ${#modules[@]} -gt 0 ] || modules=(android-foss android-google desktopApp webApp)
-
-if [ -n "${KOTLIN_SHARED_CACHE_DIR:-}" ]; then
-  cache_home="$KOTLIN_SHARED_CACHE_DIR"
-elif [ "$(uname -s)" = Darwin ]; then
-  cache_home="$HOME/Library/Caches/JetBrains/Kotlin"
-else
-  cache_home="${XDG_CACHE_HOME:-$HOME/.cache}/JetBrains/Kotlin"
-fi
-
-tmp="$(mktemp -d)"
-trap 'rm -rf "$tmp"' EXIT
+[ ${#modules[@]} -gt 0 ] || modules=(-m android-foss -m android-google -m desktopApp -m webApp)
 
 # The shared licenses, config/aboutlibraries-web (every config license and library lands in a list, so web-only ones
 # stay out of the shared config) and one library definition per JS library the site ships. A VERSION line reads
 # "<package> <version>[ (its <bundle> bundle)], <SPDX id>, <url>"; a bundle line names the library it carries.
-# Runs in a command substitution, which drops errexit, so it sets its own.
 web_config() {
-  set -e
-  local dir=$tmp/web-config line version packages lic
+  local dir=$root/build/aboutlibraries-web line version packages lic
+  rm -rf "$dir"
   mkdir -p "$dir"
   cp -R "$root/config/aboutlibraries/licenses" "$dir/licenses"
   cp -R "$root/config/aboutlibraries-web/libraries" "$dir/libraries"
@@ -69,19 +61,13 @@ web_config() {
     jq -e --arg h "$lic" 'select(.hash == $h)' "$dir"/licenses/*.json >/dev/null \
       || { echo "no license text for '$lic' in config/aboutlibraries*/licenses" >&2; exit 1; }
   done
-  echo "$dir"
 }
 
-for module in "${modules[@]}"; do
-  config=$root/config/aboutlibraries
-  case "$module" in
-    android-foss | android-google) platform=android out="$root/apps/$module/resources/aboutlibraries.json" ;;
-    desktopApp) platform=jvm out="$root/desktopApp/src/main/resources/aboutlibraries.json" ;;
-    webApp) platform=wasmJs out="$root/webApp/resources/aboutlibraries.json" config=$(web_config) ;;
-    *) echo "unknown module: $module" >&2; exit 2 ;;
-  esac
-  (cd "$root" && ./kotlin show dependencies -m "$module" -p "$platform" --scope runtime --exclude-tests) > "$tmp/$module.txt"
-  (cd "$root" && ./kotlin run -m aboutlibraries -- \
-    --tree "$tmp/$module.txt" --cache "$cache_home/.m2.cache" --config "$config" \
-    --out "$out" ${check[@]+"${check[@]}"})
-done
+case " ${modules[*]} " in *" webApp "*) web_config ;; esac
+cd "$root"
+if $check; then
+  ./kotlin check aboutlibraries "${modules[@]}"
+else
+  # shellcheck disable=SC1010 # `do` is the Toolchain's command for plugin commands
+  ./kotlin do aboutLibraries "${modules[@]}"
+fi

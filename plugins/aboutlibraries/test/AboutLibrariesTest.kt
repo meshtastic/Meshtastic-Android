@@ -1,21 +1,5 @@
-/*
- * Copyright (c) 2026 Meshtastic LLC
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
-
-package org.meshtastic.aboutlibraries
+// SPDX-License-Identifier: GPL-3.0-or-later
+package org.meshtastic.toolchain.aboutlibraries
 
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
@@ -266,21 +250,21 @@ class AboutLibrariesTest {
     fun `a dependency tree gives the resolved version of each artifact and skips constraints and module nodes`() {
         val tree =
             listOf(
-                "Dependencies of module android-foss:",
+                "Dependencies of module app:",
                 "",
-                "Module android-foss",
+                "Module app",
                 "│ - scope = RUNTIME",
                 "│ - platforms = [android]",
-                "├─── android-foss:main:dev.zacsweers.metro:runtime:1.6.1",
+                "├─── app:main:dev.zacsweers.metro:runtime:1.6.1",
                 "│    ╰─── dev.zacsweers.metro:runtime:1.6.1",
                 "│         ╰─── org.jetbrains.kotlin:kotlin-stdlib:2.3.0 -> 2.5.0",
                 "│              ├─── org.jetbrains:annotations:13.0 -> 26.1.0",
                 "│              ╰─── org.jetbrains.kotlin:kotlin-stdlib-common:2.5.0 (c)",
-                "├─── Module ble",
+                "├─── Module lib",
                 "│    ├─── common:android:co.touchlab:kermit:2.2.1",
                 "│    ╰─── org.jetbrains.kotlin:kotlin-stdlib:2.5.0 (*)",
-                "├─── android-foss:main:org.jetbrains.kotlinx:kotlinx-serialization-core:1.13.0, implicit (because Kotlinx Serialization is enabled)",
-                "├─── android-google:main:com.google.firebase:firebase-ai:unspecified",
+                "├─── app:main:org.jetbrains.kotlinx:kotlinx-serialization-core:1.13.0, implicit (because Kotlinx Serialization is enabled)",
+                "├─── app:main:com.google.firebase:firebase-ai:unspecified",
                 "│    ╰─── com.google.firebase:firebase-ai:unspecified -> 18.3.0",
             )
                 .joinToString("\n")
@@ -292,6 +276,29 @@ class AboutLibrariesTest {
                 Coordinates("co.touchlab", "kermit", "2.2.1"),
                 Coordinates("org.jetbrains.kotlinx", "kotlinx-serialization-core", "1.13.0"),
                 Coordinates("com.google.firebase", "firebase-ai", "18.3.0"),
+            ),
+            parseDependencyTree(tree),
+        )
+    }
+
+    @Test
+    fun `a declared dependency that resolution upgrades is listed once at its resolved version`() {
+        val tree = listOf("├─── app:main:com.example:lib:1.0", "│    ╰─── com.example:lib:1.0 -> 2.0").joinToString("\n")
+        assertEquals(setOf(Coordinates("com.example", "lib", "2.0")), parseDependencyTree(tree))
+    }
+
+    @Test
+    fun `only Compose Desktop's per-host runtime is mapped to one host`() {
+        val tree =
+            listOf(
+                "├─── org.jetbrains.compose.desktop:desktop-jvm-linux-x64:1.13.0",
+                "├─── com.acme:desktop-jvm-linux-x64:1.0",
+            )
+                .joinToString("\n")
+        assertEquals(
+            setOf(
+                Coordinates("org.jetbrains.compose.desktop", "desktop-jvm-macos-arm64", "1.13.0"),
+                Coordinates("com.acme", "desktop-jvm-linux-x64", "1.0"),
             ),
             parseDependencyTree(tree),
         )

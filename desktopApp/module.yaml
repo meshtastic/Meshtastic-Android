@@ -89,6 +89,12 @@ test-dependencies:
   - $libs.kotlin.test
 
 plugins:
+  # The Acknowledgements screen's list; scripts/aboutlibraries.sh runs it.
+  aboutlibraries:
+    enabled: true
+    outputFile: src/main/resources/aboutlibraries.json
+    configDir: config/aboutlibraries
+    repositories: [https://repo.maven.apache.org/maven2, https://dl.google.com/dl/android/maven2, https://jitpack.io]
   desktop-build-config: enabled
   # `./kotlin do flatpakSources -m desktopApp`, run by scripts/flatpak/generate.sh for the Flathub build.
   flatpak-sources:
