@@ -117,7 +117,7 @@ jobs:
               - 'webApp/resources/lib/**'
               - 'config/aboutlibraries/**'
               - 'config/aboutlibraries-web/**'
-              - 'tools/aboutlibraries/**'
+              - 'plugins/aboutlibraries/**'
               - 'scripts/aboutlibraries.sh'
               - 'scripts/vendor-web-assets.sh'
               - '**/aboutlibraries.json'
