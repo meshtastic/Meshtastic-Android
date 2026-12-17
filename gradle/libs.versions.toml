@@ -114,8 +114,8 @@ mqttastic = "0.10.1"
 # Desktop-only: speaks StatusNotifierItem over D-Bus so the Linux tray icon is clickable (MIT).
 dbus-java = "5.2.2"
 qrcode-kotlin = "4.5.0"
-takpacket-sdk = "0.11.2"
-meshtastic-sdk = "0.9.1"
+takpacket-sdk = "0.11.4"
+meshtastic-sdk = "0.9.2"
 meshtastic-protobufs = "2.8.3"
 
 # Gradle Plugins
