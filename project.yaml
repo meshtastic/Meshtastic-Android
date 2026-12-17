@@ -39,6 +39,7 @@ modules:
   - feature/settings
   - feature/wifi-provision
   - feature/xr
+  - plugins/aboutlibraries
   - plugins/android-build-config
   - plugins/desktop-build-config
   - plugins/detekt
@@ -48,7 +49,6 @@ modules:
   - plugins/supported-locales
   - schema-strings
   - screenshot-tests
-  - tools/aboutlibraries
   - tools/appfunctions-v1-ksp
   - webApp
 
@@ -60,3 +60,4 @@ plugins:
   - ./plugins/detekt
   - ./plugins/lint
   - ./plugins/flatpak-sources
+  - ./plugins/aboutlibraries

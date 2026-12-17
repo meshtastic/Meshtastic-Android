@@ -77,6 +77,13 @@ settings:
     version: 1.13.0
 
 plugins:
+  # The Acknowledgements screen's list; scripts/aboutlibraries.sh runs it, after writing the config it reads, which adds
+  # the JS the site ships.
+  aboutlibraries:
+    enabled: true
+    platform: wasmJs
+    configDir: build/aboutlibraries-web
+    repositories: [https://repo.maven.apache.org/maven2, https://dl.google.com/dl/android/maven2, https://jitpack.io]
   desktop-build-config:
     enabled: true
     packageName: org.meshtastic.web
