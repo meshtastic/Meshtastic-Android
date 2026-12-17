@@ -18,6 +18,10 @@ on:
       run_ios_compile:
         type: boolean
         default: false
+      # The Acknowledgements license check, in the android job; a PR skips it when no dependency input changed.
+      run_licenses_check:
+        type: boolean
+        default: true
       upload_artifacts:
         type: boolean
         default: true
@@ -255,6 +259,7 @@ jobs:
 
       # The Acknowledgements screen's license list must match what the apps ship; scripts/aboutlibraries.sh rewrites it.
       - name: Acknowledgements licenses are current
+        if: inputs.run_licenses_check == true
         run: scripts/aboutlibraries.sh --check
 
       - name: Collect APKs
