@@ -36,7 +36,10 @@ class SettingsFieldAnchorCoverageTest {
     /** Fields this scan cannot see anchored, with the reason. A field with no row has its card tinted instead. */
     private val unanchored =
         mapOf(
+            "schema_display_bearings_view_radar" to "no control on the Display screen",
+            "schema_display_radar_favorites_only" to "no control on the Display screen",
             "schema_lora_ignore_incoming" to "no control on the LoRa screen",
+            "schema_power_ocv" to "no control on the Power screen",
             "schema_position_gps_en_gpio" to "anchored through the GPIO rows' data, not a literal",
             "schema_position_rx_gpio" to "anchored through the GPIO rows' data, not a literal",
             "schema_position_tx_gpio" to "anchored through the GPIO rows' data, not a literal",
