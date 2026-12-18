@@ -169,6 +169,13 @@ class LocalStatsPlanTest {
     }
 
     @Test
+    fun `an exact reported size counts the lines when the min and max bounds fit no orientation`() {
+        val bounds = reportedCells(DpSize(200.dp, 100.dp), DpSize(400.dp, 60.dp))
+        val body = tall(WidgetSizes.TWO_COLUMNS, reported = bounds.copy(sizes = listOf(EMULATOR_4X2)))
+        assertTrue(Res.string.widget_relays_canceled in body.labels())
+    }
+
+    @Test
     fun `a larger font scale counts fewer lines and columns instead of clipping`() {
         val body = tall(PIXEL_6A_4X2, fontScale = 1.5f)
         assertEquals(listOf(Res.string.uptime), body.labels())

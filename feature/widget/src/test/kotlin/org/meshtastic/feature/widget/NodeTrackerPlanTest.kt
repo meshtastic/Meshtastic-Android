@@ -199,6 +199,12 @@ class NodeTrackerPlanTest {
     }
 
     @Test
+    fun `a cell resized under two portrait cells wide keeps the tall layout`() {
+        val size = WidgetSizes.trackerSizeMode.launcherPick(DpSize(120.dp, 200.dp))
+        assertIs<TrackerLayout.Tall>(tracking(plan(size)).layout)
+    }
+
+    @Test
     fun `a four-cell row keeps the wide row with hops`() {
         val size = WidgetSizes.trackerSizeMode.launcherPick(FOUR_CELL_ROW)
         val row = assertIs<TrackerLayout.Row>(tracking(plan(size)).layout)
