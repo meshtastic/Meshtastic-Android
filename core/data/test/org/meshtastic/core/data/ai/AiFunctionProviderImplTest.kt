@@ -19,6 +19,7 @@ package org.meshtastic.core.data.ai
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
 import okio.ByteString.Companion.toByteString
+import org.meshtastic.core.model.DataPacket
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.NodeAddress
 import org.meshtastic.core.model.util.isWithinSizeLimit
@@ -315,6 +316,25 @@ class AiFunctionProviderImplTest {
         assertIs<SendMessageResult.Success>(createProvider().sendMessage("hi", "Legacy", null))
 
         assertEquals("2!00001234", sendMessageUseCase.sent.single().contactKey)
+    }
+
+    @Test
+    fun getRecentMessages_reads_the_thread_the_history_was_saved_under() = runTest {
+        nodeRepository.setNodes(listOf(namedNode(0x1234, "Legacy", channel = 2, keyed = false)))
+        nodeRepository.setOurNode(namedNode(1, "Me", channel = 0, keyed = true))
+        // Saved on the PKC thread before the send rule stopped using it for keyless nodes.
+        packetRepository.savePacket(
+            myNodeNum = 1,
+            contactKey = "8!00001234",
+            packet = DataPacket(to = "!00001234", channel = 8, text = "earlier"),
+            receivedTime = 1L,
+            read = true,
+            filtered = false,
+        )
+
+        val result = assertIs<GetRecentMessagesResult.Success>(createProvider().getRecentMessages("Legacy", 10))
+
+        assertEquals(1, result.messages.size)
     }
 
     @Test

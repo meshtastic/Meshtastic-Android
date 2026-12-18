@@ -55,6 +55,12 @@ class FirmwareHttpTest {
     }
 
     @Test
+    fun `a body longer than its declared length is complete`() = runTest {
+        // A browser decodes gzip without exposing Content-Encoding, so the body can exceed the wire length.
+        assertNull(responseWith(declared = 3).incompleteDownloadMessage(received = 30))
+    }
+
+    @Test
     fun `a body with no declared length is not checked`() = runTest {
         assertNull(responseWith(declared = null).incompleteDownloadMessage(received = 3))
     }

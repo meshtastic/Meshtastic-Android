@@ -22,6 +22,7 @@ import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeout
+import org.meshtastic.core.model.ContactKey
 import org.meshtastic.core.model.NodeAddress
 import org.meshtastic.core.model.directMessageContactKey
 import org.meshtastic.core.model.effectiveLongName
@@ -450,6 +451,14 @@ class AiFunctionProviderImpl(
     private fun directMessageKey(userId: String): String =
         nodeRepository.getNode(userId).directMessageContactKey(nodeRepository.ourNodeInfo.value).value
 
+    private suspend fun existingDirectMessageKey(userId: String): String? = packetRepository
+        .getContacts()
+        .first()
+        .entries
+        .filter { ContactKey(it.key).addressString == userId }
+        .maxByOrNull { it.value.time }
+        ?.key
+
     /**
      * Resolve a contact name (node or channel) to a contact key for reading messages. Returns null if the name cannot
      * be resolved.
@@ -458,8 +467,9 @@ class AiFunctionProviderImpl(
     private suspend fun resolveContactKeyForRead(name: String): String? {
         // Try node name first
         when (val nodeResult = fuzzyNameResolver.resolveNodeName(name)) {
+            // Reads follow the thread that already holds the history, whichever channel it was saved under.
             is NodeNameResult.Found -> {
-                return directMessageKey(nodeResult.userId)
+                return existingDirectMessageKey(nodeResult.userId) ?: directMessageKey(nodeResult.userId)
             }
 
             is NodeNameResult.Ambiguous -> return null

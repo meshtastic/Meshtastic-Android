@@ -49,14 +49,15 @@ internal suspend fun HttpClient.fetchTextOrNull(url: String): String? = try {
 }
 
 /**
- * A description of a truncated download, or null when [received] bytes match the response's declared `Content-Length`,
- * none was declared, or the body was content-decoded (so its length no longer matches the wire length).
+ * A description of a truncated download, or null when [received] reaches the response's declared `Content-Length`, none
+ * was declared, or the body was content-decoded. Only a shorter body is truncated: a browser hides `Content-Encoding`
+ * from a cross-origin response, so a decoded body can outrun the wire length unnoticed.
  */
 internal fun HttpResponse.incompleteDownloadMessage(received: Long): String? {
     val expected = contentLength()
     val encoding = headers[HttpHeaders.ContentEncoding]
     val decoded = encoding != null && !encoding.equals("identity", ignoreCase = true)
-    return if (expected == null || decoded || received == expected) {
+    return if (expected == null || decoded || received >= expected) {
         null
     } else {
         "Incomplete download: expected $expected bytes, got $received"
