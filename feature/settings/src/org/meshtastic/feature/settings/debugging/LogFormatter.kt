@@ -107,6 +107,7 @@ internal fun formatLogsTo(out: Appendable, logs: List<DebugViewModel.UiMeshLog>)
         if (!decodedPayload.isNullOrBlank()) {
             appendRedactedPayload(out, decodedPayload)
         }
+        out.append('\n')
     }
 }
 
@@ -145,7 +146,7 @@ private fun appendRedactedPayload(out: Appendable, payload: String) {
         out.append(sanitizeForExport(line))
         out.append("\n")
     }
-    out.append("}\n\n")
+    out.append("}\n")
 }
 
 /** Redacts sensitive-key values in every line of [text]; used to redact logcat both on screen and on export. */
