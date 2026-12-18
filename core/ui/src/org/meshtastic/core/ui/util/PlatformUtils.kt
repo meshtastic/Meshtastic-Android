@@ -72,9 +72,6 @@ expect fun rememberSaveFileLauncher(
  */
 @Composable expect fun rememberOpenDocumentTreeLauncher(onTreeUriSelect: (CommonUri?) -> Unit): () -> Unit
 
-/** Keeps the screen awake while [enabled] is true. No-op on platforms that don't support it. */
-@Composable expect fun KeepScreenOn(enabled: Boolean)
-
 /** Returns a launcher to open the platform's location settings. */
 @Composable expect fun rememberOpenLocationSettings(): () -> Unit
 

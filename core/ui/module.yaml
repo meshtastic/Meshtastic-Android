@@ -13,6 +13,7 @@ aliases:
   - nonWeb: [jvm, android, iosSimulatorArm64]
   - nonAndroid: [jvm, iosSimulatorArm64, wasmJs]
   - jvmIos: [jvm, iosSimulatorArm64]
+  - jvmWasm: [jvm, wasmJs]
 
 # Maven Central, after CI's mirror of it (kotlin-toolchain-setup), for artifacts newer than the mirror's daily sync.
 repositories:

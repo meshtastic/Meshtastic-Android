@@ -108,12 +108,6 @@ actual fun rememberOpenDocumentTreeLauncher(onTreeUriSelect: (CommonUri?) -> Uni
     }
 }
 
-/** JVM no-op — Keep screen on is not applicable on Desktop. */
-@Composable
-actual fun KeepScreenOn(enabled: Boolean) {
-    // No-op on JVM/Desktop
-}
-
 @Composable
 actual fun rememberOpenLocationSettings(): () -> Unit = { Logger.w { "Location settings not implemented on Desktop" } }
 

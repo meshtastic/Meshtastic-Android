@@ -16,8 +16,17 @@
  */
 package org.meshtastic.core.ui.util
 
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.keepScreenOn
 
-actual fun annotatedStringFromHtml(html: String, linkStyles: TextLinkStyles?): AnnotatedString =
-    annotatedStringFromSimpleHtml(html, linkStyles)
+/**
+ * Keeps the screen awake while [enabled] is true, through Compose's own [keepScreenOn]. It is a modifier, so this
+ * places a zero-size node in the caller's layout while [enabled].
+ */
+@Composable
+@Suppress("ModifierMissing") // there is no layout to style: the node is zero-size
+fun KeepScreenOn(enabled: Boolean) {
+    if (enabled) Spacer(Modifier.keepScreenOn())
+}

@@ -17,20 +17,17 @@
 package org.meshtastic.core.ui.util
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.Clipboard
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.TextLinkStyles
 import org.jetbrains.compose.resources.StringResource
 import org.meshtastic.core.common.util.CommonUri
 
-actual fun createClipEntry(text: String, label: String, sensitive: Boolean): ClipEntry =
-    throw UnsupportedOperationException("ClipEntry instantiation not supported on iOS stub")
+@OptIn(ExperimentalComposeUiApi::class)
+actual fun createClipEntry(text: String, label: String, sensitive: Boolean): ClipEntry = ClipEntry.withPlainText(text)
 
 actual suspend fun Clipboard.readPlainText(): String? = null
-
-actual fun annotatedStringFromHtml(html: String, linkStyles: TextLinkStyles?): AnnotatedString = AnnotatedString(html)
 
 @Composable actual fun rememberOpenNfcSettings(): () -> Unit = {}
 
@@ -56,11 +53,6 @@ actual fun rememberSaveFileLauncher(
 actual fun rememberOpenFileLauncher(onUriReceived: (CommonUri?) -> Unit): (mimeType: String) -> Unit = { _ -> }
 
 @Composable actual fun rememberOpenDocumentTreeLauncher(onTreeUriSelect: (CommonUri?) -> Unit): () -> Unit = {}
-
-@Composable
-actual fun KeepScreenOn(enabled: Boolean) {
-    // No-op iOS stub.
-}
 
 @Composable actual fun rememberOpenLocationSettings(): () -> Unit = {}
 
