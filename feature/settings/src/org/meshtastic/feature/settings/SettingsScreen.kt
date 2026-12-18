@@ -39,7 +39,6 @@ import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.common.util.CommonUri
 import org.meshtastic.core.common.util.UnitsOverride
 import org.meshtastic.core.model.effectiveLongName
-import org.meshtastic.core.navigation.DiscoveryRoute
 import org.meshtastic.core.navigation.FirmwareRoute
 import org.meshtastic.core.navigation.Route
 import org.meshtastic.core.navigation.SettingsRoute
@@ -51,7 +50,6 @@ import org.meshtastic.core.resources.app_functions_settings_summary
 import org.meshtastic.core.resources.app_settings
 import org.meshtastic.core.resources.bottom_nav_settings
 import org.meshtastic.core.resources.device_links
-import org.meshtastic.core.resources.discovery_local_mesh
 import org.meshtastic.core.resources.filter_settings
 import org.meshtastic.core.resources.fr_HT
 import org.meshtastic.core.resources.help_and_documentation
@@ -79,7 +77,6 @@ import org.meshtastic.core.ui.icon.HelpOutline
 import org.meshtastic.core.ui.icon.Language
 import org.meshtastic.core.ui.icon.List
 import org.meshtastic.core.ui.icon.MeshtasticIcons
-import org.meshtastic.core.ui.icon.PermScanWifi
 import org.meshtastic.core.ui.icon.SettingsRemote
 import org.meshtastic.core.ui.icon.Wifi
 import org.meshtastic.core.ui.util.isBluetoothSupported
@@ -317,7 +314,10 @@ private fun ColumnScope.AppSettingsSections(ui: AppSettingsUi, onNavigate: (Rout
     val actions = rememberPlatformSettingsActions()
     // Ahead of the app settings: onboarding runs once, so this is the only way back to a skipped or declined
     // permission.
-    PermissionsSettingsContent(needsPreciseLocation = ui.provideLocation)
+    PermissionsSettingsContent(
+        needsPreciseLocation = ui.provideLocation,
+        inBrowser = settingsPlatform.browserPermissions,
+    )
 
     ExpressiveSection(title = stringResource(Res.string.app_settings)) {
         PrivacySettingsContent(
@@ -332,7 +332,7 @@ private fun ColumnScope.AppSettingsSections(ui: AppSettingsUi, onNavigate: (Rout
             startProvideLocation = ui.startProvideLocation,
             stopProvideLocation = ui.stopProvideLocation,
             locationBlockedToast =
-            if (settingsPlatform.locationFailureHint) {
+            if (settingsPlatform.browserPermissions) {
                 Res.string.permission_blocked_in_browser_notice
             } else {
                 Res.string.location_precise_blocked_toast
@@ -444,11 +444,6 @@ private fun ColumnScope.AppScreenLinks(appFunctionsAvailable: Boolean, onNavigat
     if (settingsPlatform.wifiProvisioning && isBluetoothSupported()) {
         ListItem(text = stringResource(Res.string.wifi_devices), leadingIcon = MeshtasticIcons.Wifi) {
             onNavigate(WifiProvisionRoute.WifiProvision())
-        }
-    }
-    if (settingsPlatform.localMeshDiscovery) {
-        ListItem(text = stringResource(Res.string.discovery_local_mesh), leadingIcon = MeshtasticIcons.PermScanWifi) {
-            onNavigate(DiscoveryRoute.DiscoveryGraph)
         }
     }
     ListItem(text = stringResource(Res.string.filter_settings), leadingIcon = MeshtasticIcons.FilterList) {

@@ -38,8 +38,8 @@ import org.meshtastic.core.navigation.WifiProvisionRoute
  * @property appIntro the shell shows the app introduction, so Settings can replay it.
  * @property notificationToggles the shell's notifications honor the in-app category switches; Android uses its system
  *   notification channels instead.
- * @property locationFailureHint the position button explains a missing fix, since a browser refuses a blocked
- *   permission without prompting.
+ * @property browserPermissions permissions belong to the browser, which refuses a blocked one without prompting and has
+ *   no settings page the app can open, so blocked permissions point at the site settings instead.
  * @property reloadApp restarts the app in place, or null where the user restarts it themselves.
  */
 @Suppress("LongParameterList")
@@ -54,7 +54,7 @@ class SettingsPlatform(
     val keyBackup: Boolean,
     val appIntro: Boolean,
     val notificationToggles: Boolean,
-    val locationFailureHint: Boolean,
+    val browserPermissions: Boolean,
     val reloadApp: (() -> Unit)?,
 ) {
     /** False for a [route] whose destination this shell does not register. */

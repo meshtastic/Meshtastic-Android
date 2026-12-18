@@ -364,7 +364,7 @@ appears only when your own node is selected. It holds, in order:
   is the entry [Units & Locale](units-and-locale) sends you to.
 - **Show full message timestamps**.
 - **Device DB cache limit**, which sets how much history is kept.
-- **Export rangetest packets**, **Export all packets** and **Export node database**. The desktop and web apps export all packets and the node database.
+- **Export rangetest packets**, **Export all packets** and **Export node database**.
 - **Node Layout** — how much detail each row of the node list shows.
 - **Wi-Fi Provisioning for mPWRD-OS** — see [Connections](connections).
 - **Message Filter** — hides incoming messages that contain words you list. With no words

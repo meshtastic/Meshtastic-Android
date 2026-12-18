@@ -28,6 +28,6 @@ actual val settingsPlatform: SettingsPlatform =
         keyBackup = false,
         appIntro = true,
         notificationToggles = true,
-        locationFailureHint = false,
+        browserPermissions = false,
         reloadApp = null,
     )

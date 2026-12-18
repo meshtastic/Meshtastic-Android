@@ -41,6 +41,7 @@ import org.meshtastic.core.resources.location_permission_rationale
 import org.meshtastic.core.resources.location_precise_rationale
 import org.meshtastic.core.resources.nearby_devices_permission
 import org.meshtastic.core.resources.notification_permission_rationale
+import org.meshtastic.core.resources.permission_blocked_in_browser_notice
 import org.meshtastic.core.resources.permission_camera_summary
 import org.meshtastic.core.resources.permission_local_network_summary
 import org.meshtastic.core.resources.permission_location_summary
@@ -51,8 +52,8 @@ import org.meshtastic.core.resources.permission_state_allowed
 import org.meshtastic.core.resources.permission_state_approximate_only
 import org.meshtastic.core.resources.permission_state_blocked_settings
 import org.meshtastic.core.resources.permission_state_denied_allow
-import org.meshtastic.core.resources.permission_state_not_applicable
 import org.meshtastic.core.resources.permission_state_not_asked
+import org.meshtastic.core.resources.permission_state_not_required
 import org.meshtastic.core.resources.permissions
 import org.meshtastic.core.resources.permissions_all_allowed
 import org.meshtastic.core.resources.permissions_need_attention
@@ -112,7 +113,7 @@ private data class PermissionRow(
  * because reviewing and revoking is as legitimate as granting.
  */
 @Composable
-internal fun ColumnScope.PermissionsSettingsContent(needsPreciseLocation: Boolean = false) {
+internal fun ColumnScope.PermissionsSettingsContent(needsPreciseLocation: Boolean = false, inBrowser: Boolean = false) {
     val bluetooth = rememberBluetoothPermissionState()
     val location = rememberLocationPermissionState()
     val preciseLocation = rememberPreciseLocationPermissionState()
@@ -192,7 +193,9 @@ internal fun ColumnScope.PermissionsSettingsContent(needsPreciseLocation: Boolea
             onClick = { expanded = !expanded },
         )
         if (expanded) {
-            rows.forEach { row -> PermissionListItem(row = row, onShowRationale = { pendingRationale = row }) }
+            rows.forEach { row ->
+                PermissionListItem(row = row, inBrowser = inBrowser, onShowRationale = { pendingRationale = row })
+            }
         }
     }
 }
@@ -286,8 +289,9 @@ private fun permissionRows(
 }
 
 /** The one-line state a permissions row reports, kept out of the row composable's complexity budget. */
-private fun permissionStateLabel(status: PermissionStatus, gated: Boolean): StringResource = when {
-    !gated -> Res.string.permission_state_not_applicable
+private fun permissionStateLabel(status: PermissionStatus, gated: Boolean, inBrowser: Boolean): StringResource = when {
+    !gated -> Res.string.permission_state_not_required
+    inBrowser && status == PermissionStatus.PERMANENTLY_DENIED -> Res.string.permission_blocked_in_browser_notice
     status == PermissionStatus.GRANTED -> Res.string.permission_state_allowed
     status == PermissionStatus.NOT_REQUESTED -> Res.string.permission_state_not_asked
     status == PermissionStatus.DENIED_CAN_RETRY -> Res.string.permission_state_denied_allow
@@ -295,11 +299,11 @@ private fun permissionStateLabel(status: PermissionStatus, gated: Boolean): Stri
 }
 
 @Composable
-private fun PermissionListItem(row: PermissionRow, onShowRationale: () -> Unit) {
+private fun PermissionListItem(row: PermissionRow, inBrowser: Boolean, onShowRationale: () -> Unit) {
     val state = row.state
     val gated = state.isRuntimeGated
 
-    val statusRes = row.statusRes ?: permissionStateLabel(state.status, gated)
+    val statusRes = row.statusRes ?: permissionStateLabel(state.status, gated, inBrowser)
 
     // Only a blocked permission is coloured. Denied is a choice the user made and is free to keep — colouring it red
     // would read as a scolding, which the permissions guidance explicitly warns against.
@@ -316,11 +320,13 @@ private fun PermissionListItem(row: PermissionRow, onShowRationale: () -> Unit) 
         gated &&
             permissionGateAction(state.status) in
             setOf(PermissionGateAction.PROCEED, PermissionGateAction.OPEN_SETTINGS)
+    // A page cannot open the browser's site settings, so those rows only report their state.
+    val actionable = gated && !(inBrowser && leavesTheApp)
 
     ListItem(
         text = stringResource(row.titleRes),
         trailingIcon =
-        if (!gated) {
+        if (!actionable) {
             null
         } else if (leavesTheApp) {
             MeshtasticIcons.AppSettingsAlt
@@ -330,9 +336,9 @@ private fun PermissionListItem(row: PermissionRow, onShowRationale: () -> Unit) 
         supportingText = "${stringResource(row.summaryRes)}\n${stringResource(statusRes)}",
         supportingTextColor = statusColor,
         leadingIcon = row.icon,
-        enabled = gated,
+        enabled = actionable,
         onClick =
-        if (!gated) {
+        if (!actionable) {
             null
         } else {
             {

@@ -1831,8 +1831,8 @@ permission_state_allowed
 permission_state_approximate_only
 permission_state_blocked_settings
 permission_state_denied_allow
-permission_state_not_applicable
 permission_state_not_asked
+permission_state_not_required
 ### PERMISSIONS ###
 permissions
 permissions_all_allowed

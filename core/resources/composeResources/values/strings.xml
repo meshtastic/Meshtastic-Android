@@ -1897,8 +1897,8 @@
     <string name="permission_state_approximate_only">Approximate only. Sharing your position with the mesh needs precise location.</string>
     <string name="permission_state_blocked_settings">Blocked — select to open system settings</string>
     <string name="permission_state_denied_allow">Denied — select to allow</string>
-    <string name="permission_state_not_applicable">Not required on this version of Android</string>
     <string name="permission_state_not_asked">Not asked yet</string>
+    <string name="permission_state_not_required">Not required on this device</string>
     <!-- PERMISSIONS -->
     <string name="permissions">Permissions</string>
     <string name="permissions_all_allowed">All allowed</string>
