@@ -284,6 +284,14 @@ class LocalStatsPlanTest {
         assertEquals(StatsBody.Status(Res.string.disconnected, connecting = false, oneRow = true), plan.body)
     }
 
+    @Test
+    fun `a wide cell under two full rows keeps the wide square with both bars`() {
+        val size = WidgetSizes.sizeMode.launcherPick(DpSize(230.dp, 160.dp))
+        val square = assertIs<StatsBody.Square>(plan(size).body)
+        assertTrue(square.wide)
+        assertEquals(2, square.bars.size)
+    }
+
     private companion object {
         /** A 4x2 cell on a Pixel 6a, and the taller one the API 36 emulator's Pixel launcher gives. */
         val PIXEL_6A_4X2 = DpSize(358.dp, 202.dp)

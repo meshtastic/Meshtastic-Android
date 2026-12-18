@@ -93,20 +93,23 @@ internal object WidgetSizes {
     private val EMULATOR_2X2 = DpSize(172.dp, 234.dp)
 
     /**
-     * Every width at every height: a missing combination would route a cell to a tier that wastes one dimension. The
-     * exception keeps the set within the 16 sizes a RemoteViews size map takes: the short two-row height comes at the
-     * narrow width only, where a shortened 2x2 cell lands.
+     * Every width at every full-row height: a missing combination would route a cell to a tier that wastes one
+     * dimension. Local Stats has no layout for two short rows, where a narrow breakpoint would outrank its wide compact
+     * one by area.
      */
-    val sizeMode: SizeMode =
-        SizeMode.Responsive(
-            buildSet {
-                for (width in WIDTHS) {
-                    for (height in HEIGHTS) {
-                        if (height != SHORT_TWO_ROWS_HEIGHT || width == NARROW_WIDTH) add(DpSize(width, height))
-                    }
-                }
-            },
-        )
+    private val fullRowSizes: Set<DpSize> = buildSet {
+        for (width in WIDTHS) {
+            for (height in HEIGHTS) if (height != SHORT_TWO_ROWS_HEIGHT) add(DpSize(width, height))
+        }
+    }
+
+    val sizeMode: SizeMode = SizeMode.Responsive(fullRowSizes)
+
+    /**
+     * The tracker's tall layout also fits two short rows. Only at the narrow width, where a shortened 2x2 cell lands,
+     * which keeps the set within the 16 sizes a RemoteViews size map takes.
+     */
+    val trackerSizeMode: SizeMode = SizeMode.Responsive(fullRowSizes + DpSize(NARROW_WIDTH, SHORT_TWO_ROWS_HEIGHT))
 
     /** The picker preview has no cell to read, so it gets the breakpoints plus two measured 2x2 cells. */
     val previewSizeMode: PreviewSizeMode =

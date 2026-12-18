@@ -188,13 +188,13 @@ class NodeTrackerPlanTest {
 
     @Test
     fun `a two-row cell shortened by a launcher search bar keeps the tall layout`() {
-        val size = WidgetSizes.sizeMode.launcherPick(TABLET_SEARCH_BAR_2X2)
+        val size = WidgetSizes.trackerSizeMode.launcherPick(TABLET_SEARCH_BAR_2X2)
         assertIs<TrackerLayout.Tall>(tracking(plan(size)).layout)
     }
 
     @Test
     fun `a font too large for any reading line keeps the square layout and its last heard`() {
-        val size = WidgetSizes.sizeMode.launcherPick(TABLET_SEARCH_BAR_2X2)
+        val size = WidgetSizes.trackerSizeMode.launcherPick(TABLET_SEARCH_BAR_2X2)
         assertIs<TrackerLayout.Square>(tracking(plan(size, fontScale = 1.8f)).layout)
     }
 

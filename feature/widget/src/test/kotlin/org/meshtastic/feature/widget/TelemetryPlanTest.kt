@@ -340,7 +340,7 @@ class TelemetryPlanTest {
     @Test
     fun `every size mode stays within the sizes a RemoteViews size map takes`() {
         // RemoteViews.MAX_INIT_VIEW_COUNT: the size-map constructor throws above it.
-        for (mode in listOf(WidgetSizes.sizeMode, WidgetSizes.telemetrySizeMode)) {
+        for (mode in listOf(WidgetSizes.sizeMode, WidgetSizes.trackerSizeMode, WidgetSizes.telemetrySizeMode)) {
             assertTrue((mode as SizeMode.Responsive).sizes.size <= 16, "$mode")
         }
     }
