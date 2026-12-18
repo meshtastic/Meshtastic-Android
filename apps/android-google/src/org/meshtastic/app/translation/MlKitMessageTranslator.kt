@@ -17,12 +17,8 @@
 package org.meshtastic.app.translation
 
 import co.touchlab.kermit.Logger
-import com.google.mlkit.common.model.DownloadConditions
-import com.google.mlkit.common.model.RemoteModelManager
 import com.google.mlkit.nl.languageid.LanguageIdentification
 import com.google.mlkit.nl.languageid.LanguageIdentifier
-import com.google.mlkit.nl.translate.TranslateLanguage
-import com.google.mlkit.nl.translate.TranslateRemoteModel
 import com.google.mlkit.nl.translate.Translation
 import com.google.mlkit.nl.translate.TranslatorOptions
 import kotlinx.coroutines.CancellationException
@@ -41,21 +37,18 @@ import kotlin.coroutines.resume
  */
 class MlKitMessageTranslator : MessageTranslationService {
 
-    private val modelManager = RemoteModelManager.getInstance()
+    private val models = MlKitModels()
 
     override suspend fun translate(text: String, targetLocale: String): TranslationResult {
         if (text.isBlank()) return TranslationResult.Unavailable
-        val targetLang =
-            TranslateLanguage.fromLanguageTag(normalizeLanguageTag(targetLocale))
-                ?: return TranslationResult.Unavailable
+        val targetLang = mlKitLanguage(targetLocale) ?: return TranslationResult.Unavailable
 
         val detectedTag = identifySourceLanguage(text)
         if (detectedTag == UNDETERMINED_LANGUAGE_TAG) return TranslationResult.Unavailable
-        val sourceLang =
-            TranslateLanguage.fromLanguageTag(normalizeLanguageTag(detectedTag)) ?: return TranslationResult.Unavailable
+        val sourceLang = mlKitLanguage(detectedTag) ?: return TranslationResult.Unavailable
         if (sourceLang == targetLang) return TranslationResult.NotRequired
 
-        val missing = listOf(sourceLang, targetLang).filterNot { isModelDownloaded(it) }
+        val missing = listOf(sourceLang, targetLang).filterNot { models.isDownloaded(it) }
         if (missing.isNotEmpty()) {
             return TranslationResult.ModelDownloadRequired(missing, ESTIMATED_MODEL_SIZE_MB * missing.size)
         }
@@ -88,18 +81,14 @@ class MlKitMessageTranslator : MessageTranslationService {
     }
 
     /** Available means ML Kit can translate into [locale], even if the model still needs downloading. */
-    override suspend fun isLanguageAvailable(locale: String): Boolean =
-        TranslateLanguage.fromLanguageTag(normalizeLanguageTag(locale)) != null
+    override suspend fun isLanguageAvailable(locale: String): Boolean = mlKitLanguage(locale) != null
 
     override suspend fun downloadLanguageModels(languageTags: List<String>): DownloadResult {
         languageTags.forEach { tag ->
-            val lang =
-                TranslateLanguage.fromLanguageTag(normalizeLanguageTag(tag))
-                    ?: return DownloadResult.Failed("Unsupported language: $tag")
-            val result = downloadModel(lang)
-            if (result is DownloadResult.Failed) {
-                Logger.w(tag = TAG) { "Model download for $tag failed: ${result.reason}" }
-                return result
+            val lang = mlKitLanguage(tag) ?: return DownloadResult.Failed("Unsupported language: $tag")
+            models.download(lang)?.let { reason ->
+                Logger.w(tag = TAG) { "Model download for $tag failed: $reason" }
+                return DownloadResult.Failed(reason)
             }
         }
         return DownloadResult.Success
@@ -122,36 +111,8 @@ class MlKitMessageTranslator : MessageTranslationService {
         }
     }
 
-    private suspend fun downloadModel(lang: String): DownloadResult {
-        val model = TranslateRemoteModel.Builder(lang).build()
-        val conditions = DownloadConditions.Builder().build()
-        return suspendCancellableCoroutine { cont ->
-            modelManager
-                .download(model, conditions)
-                .addOnSuccessListener { cont.resume(DownloadResult.Success) }
-                .addOnFailureListener { e -> cont.resume(DownloadResult.Failed(e.message ?: "Download failed")) }
-        }
-    }
-
-    private suspend fun isModelDownloaded(lang: String): Boolean = suspendCancellableCoroutine { cont ->
-        val model = TranslateRemoteModel.Builder(lang).build()
-        modelManager
-            .isModelDownloaded(model)
-            .addOnSuccessListener { cont.resume(it) }
-            .addOnFailureListener { cont.resume(false) }
-    }
-
-    /** ML Kit expects modern ISO 639-1 codes; Android's [java.util.Locale] can emit legacy ones. */
-    private fun normalizeLanguageTag(tag: String): String = when (tag) {
-        "iw" -> "he"
-        "in" -> "id"
-        "ji" -> "yi"
-        else -> tag
-    }
-
     companion object {
         private const val TAG = "MlKitMessageTranslator"
-        private const val ESTIMATED_MODEL_SIZE_MB = 30
         private val UNDETERMINED_LANGUAGE_TAG = LanguageIdentifier.UNDETERMINED_LANGUAGE_TAG
     }
 }
