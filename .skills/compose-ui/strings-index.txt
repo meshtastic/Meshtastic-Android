@@ -245,7 +245,7 @@ chirpy_fallback_unavailable
 chirpy_hop
 chirpy_hop_back_to_update
 chirpy_hop_best
-chirpy_hop_controls
+chirpy_hop_controls_any_input
 chirpy_hop_game_over
 chirpy_hop_play
 chirpy_hop_play_again
@@ -307,7 +307,7 @@ compromised_keys
 config_device_ledHeartbeatEnabled_summary
 config_device_tripleClickAsAdHocPing_summary
 config_device_tzdef_summary
-config_device_use_phone_tz
+config_device_use_device_tz
 config_lora_coding_rate_fraction
 config_lora_coding_rate_override
 config_lora_coding_rate_override_max_summary
@@ -352,7 +352,7 @@ connection_phase_handshake_nodes
 connection_retry_in
 connection_retry_now
 connection_status
-connection_stopped_retrying
+connection_stopped_retrying_select
 connections
 contact_draft_prefix
 contact_muted_snackbar
@@ -445,7 +445,6 @@ detection_sensor_config
 device
 device_configuration
 device_db_cache_limit
-device_db_cache_limit_summary
 device_gps
 device_links
 device_links_affiliate_disclosure
@@ -500,8 +499,8 @@ discovery_empty_history_hint
 discovery_export_report
 discovery_history
 discovery_interrupted_scan_restored
+discovery_keep_awake_description
 discovery_keep_screen_awake
-discovery_keep_screen_awake_description
 discovery_local_mesh
 discovery_lora_presets
 discovery_lora_presets_description
@@ -564,12 +563,9 @@ display_config
 display_name
 display_name_hint
 dissolved_oxygen
-### DISTANCE ###
 distance
 distance_filters
-distance_filters_description
 distance_measurements
-distance_measurements_description
 ### DOC ###
 doc_auto_translated
 doc_clear_search
@@ -782,11 +778,11 @@ firmware_update_bootloader_uploading
 firmware_update_bootloader_version_unread
 firmware_update_checking
 firmware_update_checklist_app_open
-firmware_update_checklist_ble
+firmware_update_checklist_ble_nearby
 firmware_update_checklist_power
 firmware_update_checklist_title
 firmware_update_checklist_usb
-firmware_update_checklist_wifi
+firmware_update_checklist_wifi_network
 firmware_update_confirm_file_button
 firmware_update_confirm_file_message
 firmware_update_confirm_file_title
@@ -899,8 +895,8 @@ firmware_usb_step_check_bootloader
 firmware_usb_step_choose_drive
 firmware_usb_step_done
 firmware_usb_step_install_bootloader
+firmware_usb_step_install_bootloader_body
 firmware_usb_step_install_bootloader_pending
-firmware_usb_step_install_bootloader_text
 firmware_usb_step_save
 firmware_usb_step_save_text
 firmware_usb_step_update_mode
@@ -934,8 +930,8 @@ geofence
 geofence_alerts_opt_in
 geofence_alerts_opt_in_desc
 geofence_box_author_confirm
-geofence_box_author_hint
 geofence_box_author_hint_viewport
+geofence_box_corners_hint
 geofence_box_use_view
 geofence_edit_area
 geofence_entered_body
@@ -1011,6 +1007,13 @@ installed_firmware_version
 internal
 interval_always_on
 interval_unset
+### INTRO ###
+intro_distance_filters_description
+intro_distance_measurements_description
+intro_location
+intro_location_description
+intro_map_location_description
+intro_share_location_description
 intro_show
 intro_welcome
 ip
@@ -1413,7 +1416,6 @@ mesh_hud_turn_right
 mesh_hud_waiting_sensor
 mesh_hud_watch_step
 mesh_map_location
-mesh_map_location_description
 ### MESHTASTIC ###
 meshtastic
 meshtastic_alerts_notifications
@@ -1505,8 +1507,8 @@ mirror_device_screen
 mirror_eink_hint
 mirror_frame_info
 mirror_hint_keyboard_active
+mirror_hint_select_touch
 mirror_hint_tap_keyboard
-mirror_hint_tap_touch
 mirror_key_down
 mirror_key_left
 mirror_key_ok
@@ -1514,7 +1516,7 @@ mirror_key_ok_long_press
 mirror_key_right
 mirror_key_up
 mirror_keyboard
-mirror_no_frame
+mirror_no_frame_yet
 mirror_not_connected
 mirror_off
 mirror_unsupported
@@ -1576,7 +1578,7 @@ mqtt_topic_finder_failed_connect
 mqtt_topic_finder_failed_error
 mqtt_topic_finder_failed_filters
 mqtt_topic_finder_finished
-mqtt_topic_finder_footer
+mqtt_topic_finder_footer_local
 mqtt_topic_finder_geocode_failed
 mqtt_topic_finder_level_city
 mqtt_topic_finder_level_community
@@ -1606,7 +1608,7 @@ mute_add
 mute_always
 mute_notifications
 mute_on_radio
-mute_on_radio_summary
+mute_on_radio_description
 mute_remove
 mute_selected
 mute_status_always
@@ -1781,8 +1783,8 @@ open_bluetooth_settings
 open_compass
 open_location_settings
 open_settings
-open_source_description
 open_source_libraries
+open_source_libraries_intro
 open_wifi_settings
 options
 orient_north
@@ -1826,8 +1828,8 @@ permission_nearby_devices_summary
 permission_notifications_summary
 permission_state_allowed
 permission_state_approximate_only
-permission_state_blocked
-permission_state_denied
+permission_state_blocked_settings
+permission_state_denied_allow
 permission_state_not_applicable
 permission_state_not_asked
 ### PERMISSIONS ###
@@ -1837,8 +1839,6 @@ permissions_hide
 permissions_need_attention
 permissions_nothing_needed
 permissions_show
-phone_location
-phone_location_description
 phosphorus
 pin_selected
 play
@@ -1861,7 +1861,7 @@ pm10
 pm2_5
 ### POSITION ###
 position
-position_config_set_fixed_from_phone
+position_config_set_fixed_from_device
 position_enabled
 position_location_blocked
 position_location_unavailable
@@ -1918,6 +1918,7 @@ quick_chat_show
 radiation
 ### RADIO ###
 radio_configuration
+radio_db_cache_limit_summary
 radio_setup_beacons_body
 radio_setup_beacons_headline
 radio_setup_beacons_listening
@@ -1937,7 +1938,7 @@ radio_setup_reconnecting
 radio_setup_region_body
 radio_setup_region_none
 radio_setup_region_search
-radio_setup_region_suggested
+radio_setup_region_suggested_locale
 radio_setup_restart_notice
 radio_setup_title
 rainfall_1h
@@ -2206,7 +2207,6 @@ share_connected_node
 share_contact
 share_contact_subject
 share_location
-share_location_description
 share_qr_subtext
 share_to
 share_your_location_in_real_time
@@ -2231,7 +2231,6 @@ shutdown_warning
 signal
 signal_quality
 signal_survey_delete_confirm
-signal_survey_description
 signal_survey_export
 signal_survey_heard_directly
 signal_survey_heatmap
@@ -2243,6 +2242,7 @@ signal_survey_no_fix
 signal_survey_readings
 signal_survey_record
 signal_survey_senders
+signal_survey_summary
 signal_survey_title
 signal_survey_unplaced
 ### SITE ###
@@ -2409,7 +2409,7 @@ translation_not_required
 transmit_disabled
 transmit_disabled_summary
 ### TRANSPARENT ###
-transparent_mode_banner_summary
+transparent_mode_banner_details
 transparent_mode_banner_title
 transparent_mode_enable_confirm
 transparent_mode_enable_title

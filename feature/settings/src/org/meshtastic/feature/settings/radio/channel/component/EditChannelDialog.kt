@@ -42,7 +42,7 @@ import org.meshtastic.core.resources.channel_name
 import org.meshtastic.core.resources.default_
 import org.meshtastic.core.resources.downlink_enabled
 import org.meshtastic.core.resources.mute_on_radio
-import org.meshtastic.core.resources.mute_on_radio_summary
+import org.meshtastic.core.resources.mute_on_radio_description
 import org.meshtastic.core.resources.psk
 import org.meshtastic.core.resources.save
 import org.meshtastic.core.resources.uplink_enabled
@@ -159,7 +159,7 @@ fun EditChannelDialog(
                 if (canMuteOnRadio) {
                     SwitchPreference(
                         title = stringResource(Res.string.mute_on_radio),
-                        summary = stringResource(Res.string.mute_on_radio_summary),
+                        summary = stringResource(Res.string.mute_on_radio_description),
                         checked = channelInput.isRadioMuted,
                         enabled = true,
                         onCheckedChange = { channelInput = channelInput.withRadioMute(it, legacyPrimary) },

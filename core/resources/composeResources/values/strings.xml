@@ -284,7 +284,7 @@
     <string name="chirpy_hop">Chirpy Hop</string>
     <string name="chirpy_hop_back_to_update">Back to update</string>
     <string name="chirpy_hop_best">HI %1$s</string>
-    <string name="chirpy_hop_controls">Tap to jump, swipe down to crouch</string>
+    <string name="chirpy_hop_controls_any_input">Tap or click to jump, swipe down to crouch</string>
     <string name="chirpy_hop_game_over">GAME OVER</string>
     <string name="chirpy_hop_play">Play Chirpy Hop</string>
     <string name="chirpy_hop_play_again">Play again</string>
@@ -346,7 +346,7 @@
     <string name="config_device_ledHeartbeatEnabled_summary">Controls the blinking LED on the device. For most devices this will control one of the up to 4 LEDs, the charger and GPS LEDs are not controllable.</string>
     <string name="config_device_tripleClickAsAdHocPing_summary">Send a position on the primary channel when the user button is triple clicked.</string>
     <string name="config_device_tzdef_summary">Time zone for dates on the device screen and log.</string>
-    <string name="config_device_use_phone_tz">Use phone time zone</string>
+    <string name="config_device_use_device_tz">Use this device's time zone</string>
     <string name="config_lora_coding_rate_fraction">4/%1$d</string>
     <string name="config_lora_coding_rate_override">Coding Rate Override</string>
     <string name="config_lora_coding_rate_override_max_summary">This preset already uses the highest coding rate.</string>
@@ -394,7 +394,7 @@
     </plurals>
     <string name="connection_retry_now">Retrying now (attempt %1$d)</string>
     <string name="connection_status">Current connections:</string>
-    <string name="connection_stopped_retrying">Stopped retrying. Tap Connect to try again.</string>
+    <string name="connection_stopped_retrying_select">Stopped retrying. Select Connect to try again.</string>
     <string name="connections">Connection</string>
     <string name="contact_draft_prefix">Draft: %1$s</string>
     <string name="contact_muted_snackbar">Muted %1$s</string>
@@ -493,7 +493,6 @@
     <string name="device">Device</string>
     <string name="device_configuration">Device configuration</string>
     <string name="device_db_cache_limit">Device DB cache limit</string>
-    <string name="device_db_cache_limit_summary">Max device databases to keep on this phone</string>
     <string name="device_gps">Device GPS</string>
     <string name="device_links">Device Links</string>
     <string name="device_links_affiliate_disclosure">Product links may be affiliate links — purchases may earn Meshtastic a commission.</string>
@@ -548,8 +547,8 @@
     <string name="discovery_export_report">Export report</string>
     <string name="discovery_history">Discovery History</string>
     <string name="discovery_interrupted_scan_restored">Restored radio to home config (%1$s) after an interrupted discovery scan</string>
+    <string name="discovery_keep_awake_description">Keeps this device awake so a long scan does not miss radio packets. Recommended.</string>
     <string name="discovery_keep_screen_awake">Keep screen awake</string>
-    <string name="discovery_keep_screen_awake_description">Prevents Android Doze mode from dropping radio packets during long scans. Recommended.</string>
     <string name="discovery_local_mesh">Local Mesh Discovery</string>
     <string name="discovery_lora_presets">LoRa Presets</string>
     <string name="discovery_lora_presets_description">Select one or more presets to scan</string>
@@ -615,12 +614,9 @@
     <string name="display_name">Display name</string>
     <string name="display_name_hint">Only shown on this device. Sharing and export use the node's real name.</string>
     <string name="dissolved_oxygen">Dissolved O₂</string>
-    <!-- DISTANCE -->
     <string name="distance">Distance</string>
     <string name="distance_filters">Distance Filters</string>
-    <string name="distance_filters_description">Filter the node list and mesh map based on proximity to your phone.</string>
     <string name="distance_measurements">Distance Measurements</string>
-    <string name="distance_measurements_description">Display the distance between your phone and other Meshtastic nodes with positions.</string>
     <!-- DOC -->
     <string name="doc_auto_translated">Auto-translated</string>
     <string name="doc_clear_search">Clear search</string>
@@ -833,11 +829,11 @@
     <string name="firmware_update_bootloader_version_unread">Firmware reinstalled, but the bootloader didn't report its version, so the upgrade isn't confirmed.</string>
     <string name="firmware_update_checking">Checking for updates...</string>
     <string name="firmware_update_checklist_app_open">The app stays open until it finishes</string>
-    <string name="firmware_update_checklist_ble">Your phone stays close to the radio</string>
+    <string name="firmware_update_checklist_ble_nearby">This device stays close to the radio</string>
     <string name="firmware_update_checklist_power">The radio is charged or plugged in</string>
     <string name="firmware_update_checklist_title">Before you update</string>
     <string name="firmware_update_checklist_usb">The cable stays plugged in</string>
-    <string name="firmware_update_checklist_wifi">Your phone and radio stay on the same network</string>
+    <string name="firmware_update_checklist_wifi_network">This device and the radio stay on the same network</string>
     <string name="firmware_update_confirm_file_button">Start Flashing</string>
     <string name="firmware_update_confirm_file_message">Review the full selected filename before flashing. Flashing starts only after you confirm.</string>
     <string name="firmware_update_confirm_file_title">Confirm Firmware File</string>
@@ -950,8 +946,8 @@
     <string name="firmware_usb_step_choose_drive">Choose the radio's drive</string>
     <string name="firmware_usb_step_done">Done</string>
     <string name="firmware_usb_step_install_bootloader">Install the bootloader</string>
+    <string name="firmware_usb_step_install_bootloader_body">Nothing is written until you select Install bootloader. Skip reinstalls the firmware without it.</string>
     <string name="firmware_usb_step_install_bootloader_pending">You see the installed and latest versions before anything is written.</string>
-    <string name="firmware_usb_step_install_bootloader_text">Nothing is written until you tap Install bootloader. Skip reinstalls the firmware without it.</string>
     <string name="firmware_usb_step_save">Save the firmware onto the radio</string>
     <string name="firmware_usb_step_save_text">In the file picker, choose the radio's drive and save the file there. The radio installs it and restarts.</string>
     <string name="firmware_usb_step_update_mode">Put the radio in update mode</string>
@@ -985,8 +981,8 @@
     <string name="geofence_alerts_opt_in">Notify me of crossings</string>
     <string name="geofence_alerts_opt_in_desc">Get an alert when nodes enter or leave this geofence</string>
     <string name="geofence_box_author_confirm">Confirm area</string>
-    <string name="geofence_box_author_hint">Tap two corners to define the area</string>
     <string name="geofence_box_author_hint_viewport">Pan the map to frame the area, then tap Confirm area</string>
+    <string name="geofence_box_corners_hint">Pick two corners to define the area</string>
     <string name="geofence_box_use_view">Use current view</string>
     <string name="geofence_edit_area">Edit area</string>
     <string name="geofence_entered_body">%1$s entered %2$s</string>
@@ -1062,6 +1058,13 @@
     <string name="internal">Internal</string>
     <string name="interval_always_on">Always On</string>
     <string name="interval_unset">Unset</string>
+    <!-- INTRO -->
+    <string name="intro_distance_filters_description">Filter the node list and mesh map by distance from you.</string>
+    <string name="intro_distance_measurements_description">Show how far you are from other Meshtastic nodes that share their position.</string>
+    <string name="intro_location">Location</string>
+    <string name="intro_location_description">Meshtastic uses your location for the features below. You can change this at any time.</string>
+    <string name="intro_map_location_description">Shows where you are on the mesh map.</string>
+    <string name="intro_share_location_description">Use this device's location as your node's position, in place of a GPS on the node.</string>
     <string name="intro_show">Show Introduction</string>
     <string name="intro_welcome">Welcome to</string>
     <string name="ip">IP</string>
@@ -1476,7 +1479,6 @@
     <string name="mesh_hud_waiting_sensor">Waiting for the orientation sensor</string>
     <string name="mesh_hud_watch_step">Watch where you walk</string>
     <string name="mesh_map_location">Mesh Map Location</string>
-    <string name="mesh_map_location_description">Enables the blue location dot for your phone in the mesh map.</string>
     <!-- MESHTASTIC -->
     <string name="meshtastic">Meshtastic</string>
     <string name="meshtastic_alerts_notifications">Alert notifications</string>
@@ -1568,8 +1570,8 @@
     <string name="mirror_eink_hint">E-ink display: refresh is slow, so prefer one-shot Refresh over continuous mirroring.</string>
     <string name="mirror_frame_info">%1$d×%2$d · frame #%3$d</string>
     <string name="mirror_hint_keyboard_active">Arrows · Enter = OK · Esc = back</string>
+    <string name="mirror_hint_select_touch">Tap or click the screen to touch the device, or swipe to navigate</string>
     <string name="mirror_hint_tap_keyboard">Click the screen for keyboard control, or swipe it to navigate</string>
-    <string name="mirror_hint_tap_touch">Tap the screen to touch the device, or swipe to navigate</string>
     <string name="mirror_key_down">Down</string>
     <string name="mirror_key_left">Left</string>
     <string name="mirror_key_ok">OK</string>
@@ -1577,7 +1579,7 @@
     <string name="mirror_key_right">Right</string>
     <string name="mirror_key_up">Up</string>
     <string name="mirror_keyboard">Keyboard</string>
-    <string name="mirror_no_frame">No frame received yet. Enable mirroring or tap Refresh.</string>
+    <string name="mirror_no_frame_yet">No frame received yet. Enable mirroring or select Refresh.</string>
     <string name="mirror_not_connected">Not connected to a device.</string>
     <string name="mirror_off">Mirror off</string>
     <string name="mirror_unsupported">Screen mirroring needs newer firmware</string>
@@ -1639,7 +1641,7 @@
     <string name="mqtt_topic_finder_failed_error">The sample stopped on an unexpected error.</string>
     <string name="mqtt_topic_finder_failed_filters">The broker does not allow these topic filters.</string>
     <string name="mqtt_topic_finder_finished">Heard %1$d messages on %2$d topics</string>
-    <string name="mqtt_topic_finder_footer">Listens to %1$s for one minute and publishes nothing. The broker sees your IP address and a random client ID, not your node. Your location never reaches the broker; the phone's geocoder turns it into the country, state and city names on the rows. Picking a topic fills in the Root topic field, and nothing reaches the radio until you save.</string>
+    <string name="mqtt_topic_finder_footer_local">Listens to %1$s for one minute and publishes nothing. The broker sees your IP address and a random client ID, not your node. Your location never reaches the broker; any place names on the rows come from this device's geocoder, which may look them up online. Picking a topic fills in the Root topic field, and nothing reaches the radio until you save.</string>
     <string name="mqtt_topic_finder_geocode_failed">Could not look up the place name for your location.</string>
     <string name="mqtt_topic_finder_level_city">City</string>
     <string name="mqtt_topic_finder_level_community">Community mesh</string>
@@ -1669,7 +1671,7 @@
     <string name="mute_always">Always</string>
     <string name="mute_notifications">Mute notifications</string>
     <string name="mute_on_radio">Mute on radio</string>
-    <string name="mute_on_radio_summary">Silences this channel's buzzer, LED and screen alerts on the radio, and its notifications on every phone connected to it</string>
+    <string name="mute_on_radio_description">Silences this channel's buzzer, LED and screen alerts on the radio, and its notifications in every app connected to it</string>
     <string name="mute_remove">Unmute notifications for '%1$s'?</string>
     <string name="mute_selected">Mute selected</string>
     <string name="mute_status_always">Always muted</string>
@@ -1847,8 +1849,8 @@
     <string name="open_compass">Open Compass</string>
     <string name="open_location_settings">Open location settings</string>
     <string name="open_settings">Open settings</string>
-    <string name="open_source_description">Meshtastic is built with the following open source libraries. Tap any library to view its license.</string>
     <string name="open_source_libraries">Open Source Libraries</string>
+    <string name="open_source_libraries_intro">Meshtastic is built with the following open source libraries. Select any library to view its license.</string>
     <string name="open_wifi_settings">Open Wi-Fi settings</string>
     <string name="options">Options</string>
     <string name="orient_north">Orient north</string>
@@ -1892,8 +1894,8 @@
     <string name="permission_notifications_summary">Alert you to messages, new nodes and low battery</string>
     <string name="permission_state_allowed">Allowed</string>
     <string name="permission_state_approximate_only">Approximate only. Sharing your position with the mesh needs precise location.</string>
-    <string name="permission_state_blocked">Blocked — tap to open system settings</string>
-    <string name="permission_state_denied">Denied — tap to allow</string>
+    <string name="permission_state_blocked_settings">Blocked — select to open system settings</string>
+    <string name="permission_state_denied_allow">Denied — select to allow</string>
     <string name="permission_state_not_applicable">Not required on this version of Android</string>
     <string name="permission_state_not_asked">Not asked yet</string>
     <!-- PERMISSIONS -->
@@ -1906,8 +1908,6 @@
     </plurals>
     <string name="permissions_nothing_needed">Nothing needs your attention</string>
     <string name="permissions_show">Show permissions</string>
-    <string name="phone_location">Phone Location</string>
-    <string name="phone_location_description">Meshtastic uses your phone's location to enable a number of features. You can update your location permissions at any time from settings.</string>
     <string name="phosphorus">Phosphorus</string>
     <string name="pin_selected">Pin</string>
     <string name="play">Play</string>
@@ -1942,7 +1942,7 @@
     <string name="pm2_5">PM2.5</string>
     <!-- POSITION -->
     <string name="position">Position</string>
-    <string name="position_config_set_fixed_from_phone">Set from current phone location</string>
+    <string name="position_config_set_fixed_from_device">Set from this device's location</string>
     <string name="position_enabled">Position enabled</string>
     <string name="position_location_blocked">Location is blocked for this site. Allow it in the browser's site settings.</string>
     <string name="position_location_unavailable">The browser could not get a location.</string>
@@ -1999,6 +1999,7 @@
     <string name="radiation">Radiation</string>
     <!-- RADIO -->
     <string name="radio_configuration">Radio configuration</string>
+    <string name="radio_db_cache_limit_summary">Max radio databases to keep on this device</string>
     <string name="radio_setup_beacons_body">Radios nearby can invite you to their mesh. Listening keeps the invitations your radio hears; join one to use its channel.</string>
     <string name="radio_setup_beacons_headline">Nearby meshes</string>
     <string name="radio_setup_beacons_listening">Listens for beacons</string>
@@ -2018,7 +2019,7 @@
     <string name="radio_setup_region_body">Pick the region where this radio is used. It sets the frequencies and the power the radio may use.</string>
     <string name="radio_setup_region_none">No region matches.</string>
     <string name="radio_setup_region_search">Search regions</string>
-    <string name="radio_setup_region_suggested">Suggested from your phone's region. Confirm it or pick another.</string>
+    <string name="radio_setup_region_suggested_locale">Suggested from your language and region settings. Confirm it or pick another.</string>
     <string name="radio_setup_restart_notice">The radio restarts after saving. The setup continues once it reconnects.</string>
     <string name="radio_setup_title">Set up radio</string>
     <string name="rainfall_1h">Rain (1h)</string>
@@ -2293,7 +2294,6 @@
     <string name="share_contact">Share Contact</string>
     <string name="share_contact_subject">Meshtastic contact</string>
     <string name="share_location">Share Location</string>
-    <string name="share_location_description">Use your phone GPS to send locations to your node instead of using a hardware GPS on your node.</string>
     <string name="share_qr_subtext">Scan this code with another device's Meshtastic app to add it there.</string>
     <string name="share_to">Share to…</string>
     <string name="share_your_location_in_real_time">Share your location in real-time and keep your group coordinated with integrated GPS features.</string>
@@ -2318,7 +2318,6 @@
     <string name="signal">Signal</string>
     <string name="signal_quality">Signal Quality</string>
     <string name="signal_survey_delete_confirm">Delete this session and its readings?</string>
-    <string name="signal_survey_description">Listens only: logs the signal of each packet your radio hears, with your phone's location, and draws it on the map. Nothing is sent, and the log stays on this device.</string>
     <string name="signal_survey_export">Export CSV</string>
     <string name="signal_survey_heard_directly">Heard directly here</string>
     <string name="signal_survey_heatmap">Show as heatmap</string>
@@ -2336,6 +2335,7 @@
         <item quantity="one">Heard %1$d node</item>
         <item quantity="other">Heard %1$d nodes</item>
     </plurals>
+    <string name="signal_survey_summary">Listens only: logs the signal of each packet your radio hears, with this device's location, and draws it on the map. Nothing is sent, and the log stays on this device.</string>
     <string name="signal_survey_title">Signal survey</string>
     <plurals name="signal_survey_unplaced">
         <item quantity="one">%1$d more heard directly shares no position</item>
@@ -2511,7 +2511,7 @@
     <string name="transmit_disabled">Transmit is disabled</string>
     <string name="transmit_disabled_summary">This device can receive but will not send anything over LoRa.</string>
     <!-- TRANSPARENT -->
-    <string name="transparent_mode_banner_summary">Messaging and node updates will not work. Tap for details.</string>
+    <string name="transparent_mode_banner_details">Messaging and node updates will not work. Select for details.</string>
     <string name="transparent_mode_banner_title">Transparent mode is on</string>
     <string name="transparent_mode_enable_confirm">Turn on</string>
     <string name="transparent_mode_enable_title">Turn on transparent mode?</string>

@@ -73,8 +73,8 @@ import org.meshtastic.core.resources.discovery_connection_warning
 import org.meshtastic.core.resources.discovery_dwell_minutes
 import org.meshtastic.core.resources.discovery_dwell_time
 import org.meshtastic.core.resources.discovery_dwell_time_description
+import org.meshtastic.core.resources.discovery_keep_awake_description
 import org.meshtastic.core.resources.discovery_keep_screen_awake
-import org.meshtastic.core.resources.discovery_keep_screen_awake_description
 import org.meshtastic.core.resources.discovery_local_mesh
 import org.meshtastic.core.resources.discovery_not_connected
 import org.meshtastic.core.resources.discovery_not_connected_description
@@ -288,7 +288,7 @@ private fun KeepAwakeToggleCard(keepAwake: Boolean, onToggle: (Boolean) -> Unit,
     ElevatedCard(modifier = modifier.fillMaxWidth()) {
         SwitchPreference(
             title = stringResource(Res.string.discovery_keep_screen_awake),
-            summary = stringResource(Res.string.discovery_keep_screen_awake_description),
+            summary = stringResource(Res.string.discovery_keep_awake_description),
             checked = keepAwake,
             enabled = true,
             onCheckedChange = onToggle,

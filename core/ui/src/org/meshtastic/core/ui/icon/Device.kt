@@ -33,7 +33,6 @@ import org.meshtastic.core.resources.ic_my_location
 import org.meshtastic.core.resources.ic_numbers
 import org.meshtastic.core.resources.ic_person
 import org.meshtastic.core.resources.ic_person_off
-import org.meshtastic.core.resources.ic_phone_android
 import org.meshtastic.core.resources.ic_router
 import org.meshtastic.core.resources.ic_search
 import org.meshtastic.core.resources.ic_sensors
@@ -66,8 +65,6 @@ fun MeshtasticIcons.role(role: Config.DeviceConfig.Role?): ImageVector = when (r
 val MeshtasticIcons.Device: ImageVector
     @Composable get() = vectorResource(Res.drawable.ic_router)
 
-val MeshtasticIcons.PhoneAndroid: ImageVector
-    @Composable get() = vectorResource(Res.drawable.ic_phone_android)
 val MeshtasticIcons.ForkLeft: ImageVector
     @Composable get() = vectorResource(Res.drawable.ic_fork_left)
 val MeshtasticIcons.Icecream: ImageVector

@@ -22,17 +22,17 @@ import androidx.compose.ui.tooling.preview.PreviewLightDark
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.configure_location_permissions
 import org.meshtastic.core.resources.distance_filters
-import org.meshtastic.core.resources.distance_filters_description
 import org.meshtastic.core.resources.distance_measurements
-import org.meshtastic.core.resources.distance_measurements_description
+import org.meshtastic.core.resources.intro_distance_filters_description
+import org.meshtastic.core.resources.intro_distance_measurements_description
+import org.meshtastic.core.resources.intro_location
+import org.meshtastic.core.resources.intro_location_description
+import org.meshtastic.core.resources.intro_map_location_description
+import org.meshtastic.core.resources.intro_share_location_description
 import org.meshtastic.core.resources.location_permission_blocked_notice
 import org.meshtastic.core.resources.location_permission_denied_notice
 import org.meshtastic.core.resources.mesh_map_location
-import org.meshtastic.core.resources.mesh_map_location_description
-import org.meshtastic.core.resources.phone_location
-import org.meshtastic.core.resources.phone_location_description
 import org.meshtastic.core.resources.share_location
-import org.meshtastic.core.resources.share_location_description
 import org.meshtastic.core.ui.component.OnboardingFeature
 import org.meshtastic.core.ui.icon.HardwareModel
 import org.meshtastic.core.ui.icon.LocationOn
@@ -64,28 +64,28 @@ internal fun LocationScreen(
             OnboardingFeature(
                 icon = MeshtasticIcons.LocationOn,
                 titleRes = Res.string.share_location,
-                subtitleRes = Res.string.share_location_description,
+                subtitleRes = Res.string.intro_share_location_description,
             ),
             OnboardingFeature(
                 icon = MeshtasticIcons.HardwareModel,
                 titleRes = Res.string.distance_measurements,
-                subtitleRes = Res.string.distance_measurements_description,
+                subtitleRes = Res.string.intro_distance_measurements_description,
             ),
             OnboardingFeature(
                 icon = MeshtasticIcons.HardwareModel,
                 titleRes = Res.string.distance_filters,
-                subtitleRes = Res.string.distance_filters_description,
+                subtitleRes = Res.string.intro_distance_filters_description,
             ),
             OnboardingFeature(
                 icon = MeshtasticIcons.LocationOn,
                 titleRes = Res.string.mesh_map_location,
-                subtitleRes = Res.string.mesh_map_location_description,
+                subtitleRes = Res.string.intro_map_location_description,
             ),
         )
 
     PermissionScreenLayout(
-        headlineRes = Res.string.phone_location,
-        descriptionRes = Res.string.phone_location_description,
+        headlineRes = Res.string.intro_location,
+        descriptionRes = Res.string.intro_location_description,
         features = features,
         status = status,
         deniedNoticeRes = Res.string.location_permission_denied_notice,

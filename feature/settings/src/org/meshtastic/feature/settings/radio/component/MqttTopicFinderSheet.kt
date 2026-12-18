@@ -51,7 +51,7 @@ import org.meshtastic.core.resources.mqtt_topic_finder_active
 import org.meshtastic.core.resources.mqtt_topic_finder_connecting
 import org.meshtastic.core.resources.mqtt_topic_finder_counts
 import org.meshtastic.core.resources.mqtt_topic_finder_finished
-import org.meshtastic.core.resources.mqtt_topic_finder_footer
+import org.meshtastic.core.resources.mqtt_topic_finder_footer_local
 import org.meshtastic.core.resources.mqtt_topic_finder_geocode_failed
 import org.meshtastic.core.resources.mqtt_topic_finder_listening
 import org.meshtastic.core.resources.mqtt_topic_finder_near_you
@@ -181,7 +181,7 @@ private fun StatusBlock(state: MqttTopicFinderViewModel.UiState, host: String, o
             }
         }
         Text(
-            text = stringResource(Res.string.mqtt_topic_finder_footer, host),
+            text = stringResource(Res.string.mqtt_topic_finder_footer_local, host),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

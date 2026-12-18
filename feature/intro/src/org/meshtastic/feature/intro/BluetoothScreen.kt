@@ -32,12 +32,12 @@ import org.meshtastic.core.resources.bluetooth_permission_denied_notice
 import org.meshtastic.core.resources.bluetooth_permission_denied_notice_pre31
 import org.meshtastic.core.resources.configure_bluetooth_permissions
 import org.meshtastic.core.resources.configure_location_permissions
+import org.meshtastic.core.resources.intro_map_location_description
+import org.meshtastic.core.resources.intro_share_location_description
 import org.meshtastic.core.resources.mesh_map_location
-import org.meshtastic.core.resources.mesh_map_location_description
 import org.meshtastic.core.resources.permission_missing_31
 import org.meshtastic.core.resources.permission_missing_pre31
 import org.meshtastic.core.resources.share_location
-import org.meshtastic.core.resources.share_location_description
 import org.meshtastic.core.ui.component.OnboardingFeature
 import org.meshtastic.core.ui.icon.Antenna
 import org.meshtastic.core.ui.icon.Bluetooth
@@ -132,14 +132,14 @@ private fun bluetoothScreenFeatures(requiresLocation: Boolean): List<OnboardingF
             OnboardingFeature(
                 icon = MeshtasticIcons.LocationOn,
                 titleRes = Res.string.mesh_map_location,
-                subtitleRes = Res.string.mesh_map_location_description,
+                subtitleRes = Res.string.intro_map_location_description,
             ),
         )
         add(
             OnboardingFeature(
                 icon = MeshtasticIcons.LocationOn,
                 titleRes = Res.string.share_location,
-                subtitleRes = Res.string.share_location_description,
+                subtitleRes = Res.string.intro_share_location_description,
             ),
         )
     }

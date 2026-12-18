@@ -62,7 +62,7 @@ import org.meshtastic.core.resources.clear_time_zone
 import org.meshtastic.core.resources.config_device_ledHeartbeatEnabled_summary
 import org.meshtastic.core.resources.config_device_tripleClickAsAdHocPing_summary
 import org.meshtastic.core.resources.config_device_tzdef_summary
-import org.meshtastic.core.resources.config_device_use_phone_tz
+import org.meshtastic.core.resources.config_device_use_device_tz
 import org.meshtastic.core.resources.device
 import org.meshtastic.core.resources.device_storage_ui_title
 import org.meshtastic.core.resources.device_theme_language
@@ -94,8 +94,8 @@ import org.meshtastic.core.ui.component.InsetDivider
 import org.meshtastic.core.ui.component.SwitchPreference
 import org.meshtastic.core.ui.component.TitledCard
 import org.meshtastic.core.ui.icon.Close
+import org.meshtastic.core.ui.icon.Language
 import org.meshtastic.core.ui.icon.MeshtasticIcons
-import org.meshtastic.core.ui.icon.PhoneAndroid
 import org.meshtastic.core.ui.icon.role
 import org.meshtastic.core.ui.theme.link
 import org.meshtastic.core.ui.util.annotatedStringFromHtml
@@ -282,11 +282,11 @@ fun DeviceConfigScreenCommon(viewModel: RadioConfigViewModel, onBack: () -> Unit
                             formState.value.newBuilder().also { wb -> wb.tzdef = appTzPosixString }.build()
                     },
                 ) {
-                    Icon(imageVector = MeshtasticIcons.PhoneAndroid, contentDescription = null)
+                    Icon(imageVector = MeshtasticIcons.Language, contentDescription = null)
 
                     Spacer(modifier = Modifier.width(8.dp))
 
-                    Text(text = stringResource(Res.string.config_device_use_phone_tz))
+                    Text(text = stringResource(Res.string.config_device_use_device_tz))
                 }
             }
         }

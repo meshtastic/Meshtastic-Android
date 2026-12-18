@@ -91,7 +91,7 @@ import org.meshtastic.core.resources.radio_setup_reconnecting
 import org.meshtastic.core.resources.radio_setup_region_body
 import org.meshtastic.core.resources.radio_setup_region_none
 import org.meshtastic.core.resources.radio_setup_region_search
-import org.meshtastic.core.resources.radio_setup_region_suggested
+import org.meshtastic.core.resources.radio_setup_region_suggested_locale
 import org.meshtastic.core.resources.radio_setup_restart_notice
 import org.meshtastic.core.resources.schema_lora_region
 import org.meshtastic.core.resources.short_name
@@ -174,7 +174,7 @@ internal fun RegionPage(
         if (suggestionShown && region == suggested) {
             OnboardingNotice(
                 icon = MeshtasticIcons.Info,
-                text = stringResource(Res.string.radio_setup_region_suggested),
+                text = stringResource(Res.string.radio_setup_region_suggested_locale),
             )
         }
         if (constraint?.isGated(state.localIsLicensed) == true) {

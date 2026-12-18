@@ -58,7 +58,7 @@ import org.jetbrains.compose.resources.vectorResource
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.chirpy_hop
 import org.meshtastic.core.resources.chirpy_hop_best
-import org.meshtastic.core.resources.chirpy_hop_controls
+import org.meshtastic.core.resources.chirpy_hop_controls_any_input
 import org.meshtastic.core.resources.chirpy_hop_game_over
 import org.meshtastic.core.resources.chirpy_hop_play_again
 import org.meshtastic.core.resources.chirpy_hop_tap_to_start
@@ -178,7 +178,7 @@ internal fun ChirpyHopPlayfield(
         Modifier.chirpyHopControls(
             running = running,
             label = stringResource(Res.string.chirpy_hop),
-            controls = stringResource(Res.string.chirpy_hop_controls),
+            controls = stringResource(Res.string.chirpy_hop_controls_any_input),
             onCrouch = state::setCrouching,
             onTap = { if (state.tap()) haptics.performHapticFeedback(HapticFeedbackType.KeyboardTap) },
         )

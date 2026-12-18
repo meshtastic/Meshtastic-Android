@@ -122,11 +122,11 @@ import org.meshtastic.core.resources.firmware_update_bootloader_latest
 import org.meshtastic.core.resources.firmware_update_bootloader_older_than
 import org.meshtastic.core.resources.firmware_update_checking
 import org.meshtastic.core.resources.firmware_update_checklist_app_open
-import org.meshtastic.core.resources.firmware_update_checklist_ble
+import org.meshtastic.core.resources.firmware_update_checklist_ble_nearby
 import org.meshtastic.core.resources.firmware_update_checklist_power
 import org.meshtastic.core.resources.firmware_update_checklist_title
 import org.meshtastic.core.resources.firmware_update_checklist_usb
-import org.meshtastic.core.resources.firmware_update_checklist_wifi
+import org.meshtastic.core.resources.firmware_update_checklist_wifi_network
 import org.meshtastic.core.resources.firmware_update_confirm_file_button
 import org.meshtastic.core.resources.firmware_update_confirm_file_message
 import org.meshtastic.core.resources.firmware_update_confirm_file_title
@@ -179,8 +179,8 @@ import org.meshtastic.core.resources.firmware_usb_step_check_bootloader
 import org.meshtastic.core.resources.firmware_usb_step_choose_drive
 import org.meshtastic.core.resources.firmware_usb_step_done
 import org.meshtastic.core.resources.firmware_usb_step_install_bootloader
+import org.meshtastic.core.resources.firmware_usb_step_install_bootloader_body
 import org.meshtastic.core.resources.firmware_usb_step_install_bootloader_pending
-import org.meshtastic.core.resources.firmware_usb_step_install_bootloader_text
 import org.meshtastic.core.resources.firmware_usb_step_save
 import org.meshtastic.core.resources.firmware_usb_step_save_text
 import org.meshtastic.core.resources.firmware_usb_step_update_mode
@@ -799,8 +799,8 @@ private fun PinPairingRequiredState(onOpenBluetoothSettings: () -> Unit) {
 internal fun UpdateChecklist(updateMethod: FirmwareUpdateMethod) {
     val staysConnected =
         when (updateMethod) {
-            FirmwareUpdateMethod.Ble -> Res.string.firmware_update_checklist_ble
-            FirmwareUpdateMethod.Wifi -> Res.string.firmware_update_checklist_wifi
+            FirmwareUpdateMethod.Ble -> Res.string.firmware_update_checklist_ble_nearby
+            FirmwareUpdateMethod.Wifi -> Res.string.firmware_update_checklist_wifi_network
             FirmwareUpdateMethod.Usb -> Res.string.firmware_update_checklist_usb
             FirmwareUpdateMethod.Unknown -> null
         }
@@ -1252,7 +1252,7 @@ internal fun BootloaderReviewState(versions: BootloaderVersions, onUpgrade: () -
                 if (versions.isCurrent) {
                     Res.string.firmware_maintenance_bootloader_up_to_date_hint
                 } else {
-                    Res.string.firmware_usb_step_install_bootloader_text
+                    Res.string.firmware_usb_step_install_bootloader_body
                 },
             ),
         ) {
