@@ -22,33 +22,30 @@ import org.jetbrains.skia.ColorType
 import org.jetbrains.skia.Image
 import org.jetbrains.skia.ImageInfo
 
+/** Skia decode, shared by desktop, iOS and web; one bulk pixel read keeps web's per-call interop cost out of the loop. */
 actual fun decodeTerrariumTile(webpBytes: ByteArray): ElevationTile {
     val image = Image.makeFromEncoded(webpBytes)
     val width = image.width
     val height = image.height
 
-    // ColorAlphaType.UNPREMUL, explicitly: Skia's default read path premultiplies RGB by alpha, which would
-    // corrupt the elevation bits encoded in the RGB channels wherever a tile's alpha isn't fully opaque — the
-    // same concern the Android actual guards against with BitmapFactory.Options.inPremultiplied = false.
+    // Unpremultiplied RGBA, explicitly: premultiplying by alpha would corrupt the elevation bits in the RGB channels
+    // wherever a tile is not fully opaque, the same concern the Android actual guards with inPremultiplied = false.
+    val info = ImageInfo(width, height, ColorType.RGBA_8888, ColorAlphaType.UNPREMUL)
     val bitmap = Bitmap()
-    check(bitmap.allocPixels(ImageInfo(width, height, ColorType.N32, ColorAlphaType.UNPREMUL))) {
-        "Could not allocate a $width×$height bitmap for a decoded Terrarium tile"
-    }
+    check(bitmap.allocPixels(info)) { "Could not allocate a $width×$height bitmap for a decoded Terrarium tile" }
     check(image.readPixels(bitmap)) { "Could not read pixels from a decoded Terrarium tile" }
+    val rgba = checkNotNull(bitmap.readPixels(info, width * BYTES_PER_PIXEL)) { "Could not copy Terrarium tile pixels" }
 
-    val elevations = FloatArray(width * height)
-    for (y in 0 until height) {
-        for (x in 0 until width) {
-            val color = bitmap.getColor(x, y)
-            val red = (color ushr RED_SHIFT) and COLOR_MASK
-            val green = (color ushr GREEN_SHIFT) and COLOR_MASK
-            val blue = color and COLOR_MASK
-            elevations[y * width + x] = terrariumElevationMeters(red, green, blue)
-        }
+    val elevations = FloatArray(width * height) { i ->
+        val o = i * BYTES_PER_PIXEL
+        terrariumElevationMeters(
+            red = rgba[o].toInt() and COLOR_MASK,
+            green = rgba[o + 1].toInt() and COLOR_MASK,
+            blue = rgba[o + 2].toInt() and COLOR_MASK,
+        )
     }
     return ElevationTile(width, height, elevations)
 }
 
-private const val RED_SHIFT = 16
-private const val GREEN_SHIFT = 8
+private const val BYTES_PER_PIXEL = 4
 private const val COLOR_MASK = 0xFF

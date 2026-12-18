@@ -15,9 +15,10 @@ Four modules consume it:
 | `:feature:coverage` | Elevation for the Site Planner's on-device coverage estimate, through `MapterhornElevationTiles` |
 | `:feature:xr` | The heightfield, zoom and wheel math behind the Android XR terrain table (`terrain/spatial/`), sampled through `MapterhornTileSource` |
 
-`module.yaml` declares `jvm`, `android`, `iosSimulatorArm64` and `wasmJs`. Terrain works on the JVM and Android
-(`src@jvmAndroid`); the `src@native` actuals of `decodeTerrariumTile` and `TerrainTileFetcher` exist only to compile
-for iOS, and the `src@wasmJs` ones return no fetcher and no tile store, and throw on decode.
+`module.yaml` declares `jvm`, `android`, `iosSimulatorArm64` and `wasmJs`. `decodeTerrariumTile` decodes with
+`BitmapFactory` on Android and with Skia everywhere else (`src@skia`), so online terrain works on every target. Offline
+archives (`TerrainTileFetcher`) are JVM and Android only (`src@jvmAndroid`); iOS and web return no fetcher, and web no
+tile store.
 
 ## Structure
 
@@ -25,7 +26,7 @@ All in the common `src` unless noted; the `spatial/` package holds the XR table'
 
 | File | Role |
 |---|---|
-| `ElevationTile.kt` | `terrariumElevationMeters()` (`R×256 + G + B÷256 − 32768`), the `ElevationTile` grid, and `expect fun decodeTerrariumTile()` for WebP bytes. Android decodes with `BitmapFactory`, Desktop with Skia, both unpremultiplied so alpha never corrupts the elevation bits. |
+| `ElevationTile.kt` | `terrariumElevationMeters()` (`R×256 + G + B÷256 − 32768`), the `ElevationTile` grid, and `expect fun decodeTerrariumTile()` for WebP bytes. Android decodes with `BitmapFactory`, desktop, iOS and web with Skia, all unpremultiplied so alpha never corrupts the elevation bits. |
 | `Hillshade.kt` | Horn's-method shading: shadow-only output (alpha is shadow depth) under a fixed NW light at 45°, plus despike and noise-cleanup passes. `shadeValleys` also darkens ground by how little sky it sees, which needs a wider margin (`valleyMargin()`), and `strength()` fades shading past the data: full to one zoom past, half at two, none at three. Takes a tile padded by one pixel of real neighbor data on every side. |
 | `ContourGenerator.kt` | Marching squares over an `ElevationTile`, chained into one polyline per contour line in tile-local `[0,1]` coordinates. |
 | `ContourIntervals.kt` | The zoom-banded minor/index interval table, in metric or feet-derived round numbers; every fifth line is an index line. |

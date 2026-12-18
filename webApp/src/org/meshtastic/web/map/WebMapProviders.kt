@@ -23,16 +23,25 @@ import org.meshtastic.core.ui.util.LocalInlineMapProvider
 import org.meshtastic.core.ui.util.LocalMapMainScreenProvider
 import org.meshtastic.core.ui.util.LocalMapViewProvider
 import org.meshtastic.core.ui.util.LocalNodeTrackMapProvider
+import org.meshtastic.core.ui.util.LocalSitePlannerAvailable
 import org.meshtastic.feature.map.MapScreen
 import org.meshtastic.feature.map.SharedMapViewModel
 import org.meshtastic.feature.map.maplibre.MapLibreDiscoveryMap
 import org.meshtastic.feature.map.maplibre.MapLibreInlineMap
 import org.meshtastic.feature.map.maplibre.MapLibreMapViewProvider
 import org.meshtastic.feature.map.maplibre.MapLibreNodeTrackMap
+import org.meshtastic.feature.map.maplibre.component.ImportedLayersSlot
+import org.meshtastic.feature.map.maplibre.layers.rememberImportedRenderableLayers
 
-/** The MapLibre map surfaces web renders through MapLibre GL JS, mirroring the desktop host minus the Site Planner. */
+/** The MapLibre map surfaces web renders through MapLibre GL JS, mirroring the desktop host. */
 fun webMapProviders(): Array<ProvidedValue<*>> = arrayOf(
-    LocalMapViewProvider provides MapLibreMapViewProvider(),
+    LocalSitePlannerAvailable provides true,
+    LocalMapViewProvider provides
+        MapLibreMapViewProvider(
+            customLayers = { rememberImportedRenderableLayers() },
+            sitePlanner = { session -> WebSitePlannerSlot(session) },
+            layersSheetExtra = { ImportedLayersSlot() },
+        ),
     LocalMapMainScreenProvider provides
         { onClickNodeChip, navigateToNodeDetails, waypointId, sitePlannerNodeNum, _ ->
             MapScreen(

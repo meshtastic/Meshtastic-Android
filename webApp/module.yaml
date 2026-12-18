@@ -31,6 +31,7 @@ dependencies:
   - //appShell
   - //feature/map
   - //feature/map-maplibre
+  - //feature/coverage
   - //feature/settings
   - //feature/node
   - //feature/messaging

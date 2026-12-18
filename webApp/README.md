@@ -1,6 +1,6 @@
 # `:webApp` - Meshtastic Web
 
-The Compose Multiplatform browser host, built with Kotlin/Wasm (`wasmJs`). It runs the same `core:*` modules and feature screens as the Android and desktop apps: connections, messaging, nodes, settings, onboarding, Help & Documentation, Local Mesh Discovery, mPWRD-OS Wi-Fi provisioning over Web Bluetooth, and firmware updates for nRF52 and RP2040 radios over USB (the `.uf2` is saved with the browser's save picker). Firmware over Bluetooth and ESP32 updates are not offered; ESP32 radios update through flasher.meshtastic.org. The map renders through MapLibre GL JS; offline maps and terrain, the camera HUD, radar smoothing, the Site Planner and imported map layers are not offered.
+The Compose Multiplatform browser host, built with Kotlin/Wasm (`wasmJs`). It runs the same `core:*` modules and feature screens as the Android and desktop apps: connections, messaging, nodes, settings, onboarding, Help & Documentation, Local Mesh Discovery, mPWRD-OS Wi-Fi provisioning over Web Bluetooth, and firmware updates for nRF52 and RP2040 radios over USB (the `.uf2` is saved with the browser's save picker). Firmware over Bluetooth and ESP32 updates are not offered; ESP32 radios update through flasher.meshtastic.org. The map renders through MapLibre GL JS with the Site Planner (over online terrain) and imported `.kml` and GeoJSON layers, which last for the tab's session; offline maps and terrain, `.kmz` layers, the camera HUD and radar smoothing are not offered.
 
 ## Building
 
