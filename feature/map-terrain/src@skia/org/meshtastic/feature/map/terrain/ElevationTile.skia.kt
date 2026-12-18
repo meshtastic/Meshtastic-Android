@@ -26,17 +26,26 @@ import org.jetbrains.skia.ImageInfo
  * Skia decode, shared by desktop, iOS and web; one bulk pixel read keeps web's per-call interop cost out of the loop.
  */
 actual fun decodeTerrariumTile(webpBytes: ByteArray): ElevationTile {
+    // Closed right away: a planner sweep decodes a hundred or more tiles, and native memory does not wait for the GC.
     val image = Image.makeFromEncoded(webpBytes)
+    val bitmap = Bitmap()
     val width = image.width
     val height = image.height
-
-    // Unpremultiplied RGBA, explicitly: premultiplying by alpha would corrupt the elevation bits in the RGB channels
-    // wherever a tile is not fully opaque, the same concern the Android actual guards with inPremultiplied = false.
-    val info = ImageInfo(width, height, ColorType.RGBA_8888, ColorAlphaType.UNPREMUL)
-    val bitmap = Bitmap()
-    check(bitmap.allocPixels(info)) { "Could not allocate a $width×$height bitmap for a decoded Terrarium tile" }
-    check(image.readPixels(bitmap)) { "Could not read pixels from a decoded Terrarium tile" }
-    val rgba = checkNotNull(bitmap.readPixels(info, width * BYTES_PER_PIXEL)) { "Could not copy Terrarium tile pixels" }
+    val rgba =
+        try {
+            // Unpremultiplied RGBA, explicitly: premultiplying by alpha would corrupt the elevation bits in the RGB
+            // channels wherever a tile is not fully opaque, the same concern the Android actual guards with
+            // inPremultiplied = false.
+            val info = ImageInfo(width, height, ColorType.RGBA_8888, ColorAlphaType.UNPREMUL)
+            check(bitmap.allocPixels(info)) {
+                "Could not allocate a $width×$height bitmap for a decoded Terrarium tile"
+            }
+            check(image.readPixels(bitmap)) { "Could not read pixels from a decoded Terrarium tile" }
+            checkNotNull(bitmap.readPixels(info, width * BYTES_PER_PIXEL)) { "Could not copy Terrarium tile pixels" }
+        } finally {
+            bitmap.close()
+            image.close()
+        }
 
     val elevations =
         FloatArray(width * height) { i ->

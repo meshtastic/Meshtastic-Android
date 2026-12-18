@@ -24,7 +24,7 @@ import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import org.jetbrains.compose.resources.stringResource
 import org.maplibre.spatialk.geojson.BoundingBox
@@ -55,7 +55,8 @@ internal fun MapLayersButton(
     offlineMapsSupported: Boolean,
     extra: @Composable () -> Unit,
 ) {
-    var sheetVisible by remember { mutableStateOf(false) }
+    // Saveable: the sheet hosts the file picker, whose result must find it again after the activity is recreated.
+    var sheetVisible by rememberSaveable { mutableStateOf(false) }
 
     MapButton(
         icon = MeshtasticIcons.Layers,

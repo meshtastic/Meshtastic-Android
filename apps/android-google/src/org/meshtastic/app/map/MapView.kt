@@ -53,6 +53,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -694,7 +695,8 @@ fun MapView(
     }
 
     // --- Tile & layers state ---
-    var showLayersBottomSheet by remember { mutableStateOf(false) }
+    // Saveable: the sheet hosts the file picker, whose result must find it again after the activity is recreated.
+    var showLayersBottomSheet by rememberSaveable { mutableStateOf(false) }
     // Non-null while the Site Planner estimate dialog/runner is open, retaining its node-location source.
     var sitePlannerLaunch by remember { mutableStateOf<SitePlannerLaunch?>(null) }
 

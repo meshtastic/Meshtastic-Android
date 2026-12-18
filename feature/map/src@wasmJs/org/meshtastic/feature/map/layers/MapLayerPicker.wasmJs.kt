@@ -19,6 +19,7 @@ package org.meshtastic.feature.map.layers
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
+import org.meshtastic.core.common.util.safeCatchingAll
 import org.meshtastic.core.ui.util.readWebFile
 import org.meshtastic.core.ui.util.rememberOpenFileLauncher
 
@@ -36,9 +37,12 @@ actual fun rememberMapLayerPicker(onPick: (PickedMapFile) -> Unit): MapLayerPick
                 displayName = name,
                 extensionOrMime = name.substringAfterLast('.', "").ifBlank { null },
                 read = { maxBytes ->
-                    readWebFile(uri)?.let { bytes ->
-                        if (bytes.size > maxBytes) bytes.copyOf(maxBytes.toInt()) else bytes
-                    }
+                    // A rejected read surfaces as a JsException, which is not an Exception.
+                    safeCatchingAll { readWebFile(uri) }
+                        .getOrNull()
+                        ?.let { bytes ->
+                            if (bytes.size > maxBytes) bytes.copyOf(maxBytes.toInt()) else bytes
+                        }
                 },
             ),
         )
