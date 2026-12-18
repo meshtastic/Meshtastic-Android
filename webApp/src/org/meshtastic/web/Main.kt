@@ -29,11 +29,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.window.ComposeViewport
 import co.touchlab.kermit.Logger
+import co.touchlab.kermit.platformLogWriter
 import dev.zacsweers.metro.createGraph
 import dev.zacsweers.metrox.viewmodel.metroViewModel
 import org.meshtastic.appshell.MeshServiceLifecycle
 import org.meshtastic.core.common.di.AppGraphHolder
 import org.meshtastic.core.common.di.graphAccessor
+import org.meshtastic.core.common.log.InMemoryLogBuffer
 import org.meshtastic.core.common.util.CommonUri
 import org.meshtastic.core.database.WebDatabaseAccess
 import org.meshtastic.core.database.webDatabaseAccess
@@ -46,11 +48,11 @@ import org.meshtastic.core.ui.navigation.startDestination
 import org.meshtastic.core.ui.theme.AppTheme
 import org.meshtastic.core.ui.theme.isDarkTheme
 import org.meshtastic.core.ui.viewmodel.UIViewModel
+import org.meshtastic.feature.intro.AppIntroGate
 import org.meshtastic.web.di.WebAppAccessors
 import org.meshtastic.web.di.WebAppGraph
 import org.meshtastic.web.lifecycle.TabHandoff
 import org.meshtastic.web.map.webMapProviders
-import org.meshtastic.web.navigation.WebIntroGate
 import org.meshtastic.web.navigation.isWebDeepLink
 import org.meshtastic.web.platform.NotificationClicks
 import org.meshtastic.web.platform.cacheLoadedResources
@@ -107,6 +109,8 @@ fun main() {
     NotificationClicks.start()
     val appGraph = createGraph<WebAppGraph>()
     AppGraphHolder.graph = appGraph
+    // The console, plus the buffer the Debug screen views and exports.
+    Logger.setLogWriters(listOf(platformLogWriter(), InMemoryLogBuffer))
     Logger.i { "Meshtastic Web — Starting" }
 
     ComposeViewport("webApp") {
@@ -201,7 +205,7 @@ private fun ThemeAndContent(uiViewModel: UIViewModel) {
     key(languagePref) {
         CompositionLocalProvider(*webMapProviders()) {
             AppTheme(darkTheme = isDarkTheme(themePref)) {
-                WebIntroGate(uiViewModel) { WebMainScreen(uiViewModel, multiBackstack) }
+                AppIntroGate(uiViewModel) { WebMainScreen(uiViewModel, multiBackstack) }
             }
         }
     }

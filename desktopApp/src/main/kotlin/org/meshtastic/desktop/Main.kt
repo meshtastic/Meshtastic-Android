@@ -128,6 +128,7 @@ import org.meshtastic.desktop.tray.TRAY_ICON_LIGHT
 import org.meshtastic.desktop.tray.TrayMenuItem
 import org.meshtastic.desktop.tray.canHideToTray
 import org.meshtastic.desktop.ui.DesktopMainScreen
+import org.meshtastic.feature.intro.AppIntroGate
 import org.meshtastic.feature.map.MapScreen
 import org.meshtastic.feature.map.SharedMapViewModel
 import org.meshtastic.feature.map.maplibre.MapLibreDiscoveryMap
@@ -548,7 +549,9 @@ private fun ApplicationScope.MeshtasticWindow(
                     LocalTracerouteMapOverlayInsetsProvider provides
                         TracerouteMapOverlayInsets(overlayPadding = PaddingValues(bottom = 48.dp)),
                 ) {
-                    AppTheme(darkTheme = isDarkTheme) { DesktopMainScreen(uiViewModel, multiBackstack) }
+                    AppTheme(darkTheme = isDarkTheme) {
+                        AppIntroGate(uiViewModel) { DesktopMainScreen(uiViewModel, multiBackstack) }
+                    }
                 }
             }
         }

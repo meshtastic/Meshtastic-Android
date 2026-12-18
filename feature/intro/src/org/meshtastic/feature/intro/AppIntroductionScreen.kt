@@ -52,6 +52,7 @@ fun AppIntroductionScreen(onDone: () -> Unit, viewModel: IntroViewModel) {
             bluetoothSupported = isBluetoothSupported(),
             inBrowser = platform.inBrowser,
             criticalAlertsConfigurable = platform.settingsNavigator != null,
+            locationSupported = platform.deviceLocation,
         )
     val backStack = rememberNavBackStack(IntroSavedStateConfig, Welcome)
     val tvMode = LocalTvMode.current
@@ -79,6 +80,7 @@ internal class IntroPermissionStates(
     override val bluetoothSupported: Boolean,
     override val inBrowser: Boolean,
     override val criticalAlertsConfigurable: Boolean,
+    override val locationSupported: Boolean,
 ) : IntroPermissions
 
 private object NoIntroSettingsNavigator : IntroSettingsNavigator {

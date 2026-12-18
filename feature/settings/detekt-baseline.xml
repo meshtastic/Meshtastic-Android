@@ -43,7 +43,6 @@
     <ID>ModifierMissing:DeviceConfigScreen.kt:@Suppress("DEPRECATION", "LongMethod") @Composable fun DeviceConfigScreenCommon</ID>
     <ID>ModifierMissing:DeviceConfigurationScreen.kt:@Composable fun DeviceConfigurationScreen</ID>
     <ID>ModifierMissing:DisplayConfigItemList.kt:@Suppress("DEPRECATION", "LongMethod") @Composable fun DisplayConfigScreen</ID>
-    <ID>ModifierMissing:ExternalNotificationConfigScreen.android.kt:@Suppress("TooGenericExceptionCaught") @Composable actual fun RingtoneTrailingIcon</ID>
     <ID>ModifierMissing:FilterSettingsScreen.kt:@Composable fun FilterSettingsScreen</ID>
     <ID>ModifierMissing:LoRaConfigItemList.kt:@Composable fun LoRaConfigScreen</ID>
     <ID>ModifierMissing:MQTTConfigItemList.kt:@Suppress("DEPRECATION") @Composable fun MQTTConfigScreen</ID>
@@ -76,11 +75,6 @@
     <ID>ParameterNaming:ChannelConfigScreen.kt:onPositiveClicked: (List&lt;ChannelSettings>) -> Unit</ID>
     <ID>ParameterNaming:CleanNodeDatabaseScreen.kt:onCheckedChanged: (Boolean) -> Unit</ID>
     <ID>ParameterNaming:CleanNodeDatabaseScreen.kt:onDaysChanged: (Float) -> Unit</ID>
-    <ID>ParameterNaming:ExternalNotificationConfigScreen.android.kt:onRingtoneImported: (String) -> Unit</ID>
-    <ID>ParameterNaming:ExternalNotificationConfigScreen.ios.kt:onRingtoneImported: (String) -> Unit</ID>
-    <ID>ParameterNaming:ExternalNotificationConfigScreen.jvm.kt:onRingtoneImported: (String) -> Unit</ID>
-    <ID>ParameterNaming:ExternalNotificationConfigScreen.wasmJs.kt:onRingtoneImported: (String) -> Unit</ID>
-    <ID>ParameterNaming:ExternalNotificationConfigScreen.kt:onRingtoneImported: (String) -> Unit</ID>
     <ID>ParameterNaming:MapReportingPreference.kt:onMapReportingEnabledChanged: (Boolean) -> Unit = {}</ID>
     <ID>ParameterNaming:MapReportingPreference.kt:onPositionPrecisionChanged: (Int) -> Unit = {}</ID>
     <ID>ParameterNaming:MapReportingPreference.kt:onPublishIntervalSecsChanged: (Int) -> Unit = {}</ID>

@@ -27,6 +27,7 @@ actual val settingsPlatform: SettingsPlatform =
         databasePerDevice = false,
         deviceLocation = true,
         keyBackup = false,
+        appIntro = true,
         locationFailureHint = true,
         reloadApp = ::reloadPage,
     )

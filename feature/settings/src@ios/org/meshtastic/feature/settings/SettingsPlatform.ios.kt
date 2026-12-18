@@ -26,6 +26,7 @@ actual val settingsPlatform: SettingsPlatform =
         databasePerDevice = true,
         deviceLocation = false,
         keyBackup = false,
+        appIntro = false,
         locationFailureHint = false,
         reloadApp = null,
     )

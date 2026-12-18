@@ -50,7 +50,10 @@ import org.meshtastic.core.resources.discovery_local_mesh
 import org.meshtastic.core.resources.fr_HT
 import org.meshtastic.core.resources.help_and_documentation
 import org.meshtastic.core.resources.info
+import org.meshtastic.core.resources.intro_show
+import org.meshtastic.core.resources.location_precise_blocked_toast
 import org.meshtastic.core.resources.node_layout_section_title
+import org.meshtastic.core.resources.permission_blocked_in_browser_notice
 import org.meshtastic.core.resources.preferences_language
 import org.meshtastic.core.resources.preferences_system_default
 import org.meshtastic.core.resources.pt_BR
@@ -73,14 +76,17 @@ import org.meshtastic.core.ui.icon.Language
 import org.meshtastic.core.ui.icon.List
 import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.core.ui.icon.PermScanWifi
+import org.meshtastic.core.ui.icon.WavingHand
 import org.meshtastic.core.ui.icon.Wifi
 import org.meshtastic.core.ui.util.rememberNotificationPermissionState
 import org.meshtastic.feature.settings.component.AppVersionRows
 import org.meshtastic.feature.settings.component.CacheLimitPreference
+import org.meshtastic.feature.settings.component.DataExportItems
 import org.meshtastic.feature.settings.component.ExpressiveSection
 import org.meshtastic.feature.settings.component.FullMessageTimestampsSetting
 import org.meshtastic.feature.settings.component.HomoglyphSetting
 import org.meshtastic.feature.settings.component.NotificationSection
+import org.meshtastic.feature.settings.component.PrivacySettingsContent
 import org.meshtastic.feature.settings.component.RadioAdminAppBar
 import org.meshtastic.feature.settings.component.ThemePickerDialog
 import org.meshtastic.feature.settings.component.UnitsOption
@@ -117,6 +123,7 @@ fun DesktopSettingsScreen(
     val homoglyphEnabled by radioConfigViewModel.homoglyphEncodingEnabledFlow.collectAsStateWithLifecycle(false)
     val hiddenFeaturesUnlocked by settingsViewModel.hiddenFeaturesUnlocked.collectAsStateWithLifecycle()
     val cacheLimit by settingsViewModel.dbCacheLimit.collectAsStateWithLifecycle()
+    val ourNode by settingsViewModel.ourNodeInfo.collectAsStateWithLifecycle()
     val isOtaCapable by settingsViewModel.isOtaCapable.collectAsStateWithLifecycle()
     val showFullMessageTimestamps by settingsViewModel.showFullMessageTimestamps.collectAsStateWithLifecycle()
 
@@ -228,10 +235,30 @@ fun DesktopSettingsScreen(
                             onCheckedChange = settingsViewModel::setShowFullMessageTimestamps,
                         )
 
-                        HomoglyphSetting(
-                            homoglyphEncodingEnabled = homoglyphEnabled,
-                            onToggle = { radioConfigViewModel.toggleHomoglyphCharactersEncodingEnabled() },
-                        )
+                        if (settingsPlatform.deviceLocation) {
+                            PrivacySettingsContent(
+                                analyticsAvailable = false,
+                                analyticsEnabled = false,
+                                onToggleAnalytics = {},
+                                provideLocation = settingsViewModel.provideLocation.collectAsStateWithLifecycle().value,
+                                onToggleLocation = { settingsViewModel.setProvideLocation(it) },
+                                homoglyphEnabled = homoglyphEnabled,
+                                onToggleHomoglyph = { radioConfigViewModel.toggleHomoglyphCharactersEncodingEnabled() },
+                                startProvideLocation = { settingsViewModel.startProvidingLocation() },
+                                stopProvideLocation = { settingsViewModel.stopProvidingLocation() },
+                                locationBlockedToast =
+                                if (settingsPlatform.locationFailureHint) {
+                                    Res.string.permission_blocked_in_browser_notice
+                                } else {
+                                    Res.string.location_precise_blocked_toast
+                                },
+                            )
+                        } else {
+                            HomoglyphSetting(
+                                homoglyphEncodingEnabled = homoglyphEnabled,
+                                onToggle = { radioConfigViewModel.toggleHomoglyphCharactersEncodingEnabled() },
+                            )
+                        }
 
                         if (settingsPlatform.databasePerDevice) {
                             CacheLimitPreference(
@@ -240,6 +267,12 @@ fun DesktopSettingsScreen(
                                 onSetCacheLimit = { settingsViewModel.setDbCacheLimit(it) },
                             )
                         }
+
+                        DataExportItems(
+                            nodeShortName = ourNode?.user?.short_name.orEmpty(),
+                            onExportData = { settingsViewModel.saveDataCsv(it) },
+                            onExportNodeDb = { settingsViewModel.saveNodeDbJson(it) },
+                        )
                     }
 
                     ExpressiveSection(title = stringResource(Res.string.node_layout_section_title)) {
@@ -308,6 +341,7 @@ fun DesktopSettingsScreen(
                         appVersionName = settingsViewModel.appVersionName,
                         hiddenFeaturesUnlocked = hiddenFeaturesUnlocked,
                         onUnlockHiddenFeatures = { settingsViewModel.unlockHiddenFeatures() },
+                        onShowAppIntro = { settingsViewModel.showAppIntro() }.takeIf { settingsPlatform.appIntro },
                         onNavigateToAbout = { onNavigate(SettingsRoute.About) },
                         onPlayChirpyHop = { onNavigate(FirmwareRoute.ChirpyHop) },
                     )
@@ -324,10 +358,19 @@ private fun DesktopAppInfoSection(
     appVersionName: String,
     hiddenFeaturesUnlocked: Boolean,
     onUnlockHiddenFeatures: () -> Unit,
+    onShowAppIntro: (() -> Unit)?,
     onNavigateToAbout: () -> Unit,
     onPlayChirpyHop: () -> Unit,
 ) {
     ExpressiveSection(title = stringResource(Res.string.info)) {
+        if (onShowAppIntro != null) {
+            ListItem(
+                text = stringResource(Res.string.intro_show),
+                leadingIcon = MeshtasticIcons.WavingHand,
+                trailingIcon = null,
+                onClick = onShowAppIntro,
+            )
+        }
         ListItem(
             text = stringResource(Res.string.about),
             leadingIcon = MeshtasticIcons.Info,

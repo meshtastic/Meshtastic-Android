@@ -16,14 +16,18 @@
  */
 package org.meshtastic.feature.settings.radio.component
 
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -31,15 +35,22 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
+import org.meshtastic.core.common.util.CommonUri
 import org.meshtastic.core.model.Capabilities
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.advanced
 import org.meshtastic.core.resources.external_notification
 import org.meshtastic.core.resources.external_notification_config
+import org.meshtastic.core.resources.import_label
 import org.meshtastic.core.resources.notifications_on_alert_bell_receipt
 import org.meshtastic.core.resources.notifications_on_message_receipt
 import org.meshtastic.core.resources.ringtone
+import org.meshtastic.core.resources.ringtone_file_empty
+import org.meshtastic.core.resources.ringtone_import_error
+import org.meshtastic.core.resources.ringtone_imported
 import org.meshtastic.core.resources.ringtone_play_on_node
 import org.meshtastic.core.resources.ringtone_play_on_node_summary
 import org.meshtastic.core.resources.ringtone_play_on_node_unsaved
@@ -78,8 +89,11 @@ import org.meshtastic.core.ui.component.EditTextPreference
 import org.meshtastic.core.ui.component.RegularPreference
 import org.meshtastic.core.ui.component.SwitchPreference
 import org.meshtastic.core.ui.component.TitledCard
+import org.meshtastic.core.ui.icon.FolderOpen
 import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.core.ui.icon.VolumeUp
+import org.meshtastic.core.ui.util.rememberOpenFileLauncher
+import org.meshtastic.core.ui.util.rememberShowToast
 import org.meshtastic.feature.settings.navigation.ModuleRoute
 import org.meshtastic.feature.settings.radio.RadioConfigViewModel
 import org.meshtastic.feature.settings.search.SettingsSearchCatalog
@@ -96,8 +110,45 @@ private const val MAX_RINGTONE_SIZE = 230
 // nanopb defines nag_timeout as int_size:16 in module_config.options
 private const val MAX_NAG_TIMEOUT_SECS = 65_535
 
+/** Previews [ringtoneInput] on this device where it can synthesize RTTTL; elsewhere the node plays its saved one. */
+@Composable internal expect fun RingtonePreviewButton(ringtoneInput: String, enabled: Boolean)
+
 @Composable
-expect fun RingtoneTrailingIcon(ringtoneInput: String, onRingtoneImported: (String) -> Unit, enabled: Boolean)
+private fun RingtoneTrailingIcon(
+    ringtoneInput: String,
+    onRingtoneImport: (String) -> Unit,
+    enabled: Boolean,
+    readRingtone: suspend (CommonUri) -> String?,
+) {
+    val scope = rememberCoroutineScope()
+    val showToast = rememberShowToast()
+    val openFile = rememberOpenFileLauncher { uri ->
+        if (uri == null) return@rememberOpenFileLauncher
+        scope.launch {
+            val text = readRingtone(uri)
+            val message =
+                when {
+                    text == null -> getString(Res.string.ringtone_import_error, uri.lastPathSegment.orEmpty())
+
+                    text.isEmpty() -> getString(Res.string.ringtone_file_empty)
+
+                    else -> {
+                        onRingtoneImport(text)
+                        getString(Res.string.ringtone_imported)
+                    }
+                }
+            showToast(message)
+        }
+    }
+    Row {
+        IconButton(onClick = { openFile(ANY_RINGTONE_FILE) }, enabled = enabled) {
+            Icon(MeshtasticIcons.FolderOpen, contentDescription = stringResource(Res.string.import_label))
+        }
+        RingtonePreviewButton(ringtoneInput = ringtoneInput, enabled = enabled)
+    }
+}
+
+private const val ANY_RINGTONE_FILE = "*/*"
 
 @Suppress("LongMethod", "TooGenericExceptionCaught")
 @Composable
@@ -365,8 +416,9 @@ fun ExternalNotificationConfigScreenCommon(
                     trailingIcon = {
                         RingtoneTrailingIcon(
                             ringtoneInput = ringtoneInput,
-                            onRingtoneImported = { ringtoneInput = it },
+                            onRingtoneImport = { ringtoneInput = it },
                             enabled = state.connected,
+                            readRingtone = { uri -> viewModel.readRingtone(uri, MAX_RINGTONE_SIZE) },
                         )
                     },
                 )

@@ -180,6 +180,7 @@
     <string name="bluetooth_permission_denied_notice_pre31">Without Location permission, Android blocks Bluetooth scanning, so Meshtastic cannot find your radio. You can still connect over Wi-Fi or USB.</string>
     <string name="bluetooth_permission_rationale">Meshtastic needs Nearby devices access to find your radio and connect to it. It is used only to talk to your own devices, never to work out where you are. Without it, Bluetooth is unavailable — Wi-Fi and USB still work.</string>
     <string name="bluetooth_permission_rationale_pre31">Meshtastic needs Location permission because this version of Android treats Bluetooth scanning as a location capability. Your position is never read or shared for this. Without it, Bluetooth is unavailable — Wi-Fi and USB still work.</string>
+    <string name="bluetooth_permission_ungated">Meshtastic connects to your radio over Bluetooth, USB or the network, and there is nothing to allow now.</string>
     <string name="bluetooth_scan_location_services_disabled">Location services are off. Turn them on to scan for nearby devices.</string>
     <string name="bluetooth_scan_missing_permission">Bluetooth scan needs permission. Grant the Nearby devices (or Location) permission to find devices.</string>
     <string name="bluetooth_scan_start_failed">Bluetooth scan couldn't start. Try again, or toggle Bluetooth if the problem continues.</string>
@@ -1978,7 +1979,7 @@
     <string name="primary_channel_feature">Periodic position and telemetry broadcast</string>
     <string name="privacy_url" translatable="false">https://meshtastic.org/docs/legal/privacy/</string>
     <string name="project_information">Project information</string>
-    <string name="provide_location_to_mesh">Provide phone location to mesh</string>
+    <string name="provide_device_location_to_mesh">Provide this device's location to mesh</string>
     <string name="provider_name_exists">Provider name exists.</string>
     <string name="psk">PSK</string>
     <string name="pt_BR" translatable="false">Português do Brasil</string>

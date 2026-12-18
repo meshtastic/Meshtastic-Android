@@ -23,35 +23,16 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
-import kotlinx.datetime.LocalDateTime
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.format
-import kotlinx.datetime.format.char
-import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.common.util.CommonUri
-import org.meshtastic.core.common.util.nowMillis
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.app_settings
 import org.meshtastic.core.resources.export_data_csv
-import org.meshtastic.core.resources.export_node_db
 import org.meshtastic.core.resources.save_rangetest
 import org.meshtastic.core.ui.component.ListItem
 import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.core.ui.icon.Output
 import org.meshtastic.core.ui.theme.AppTheme
-import org.meshtastic.core.ui.util.rememberSaveFileLauncher
-import kotlin.time.Instant.Companion.fromEpochMilliseconds
-
-private val EXPORT_TIMESTAMP_FORMAT = LocalDateTime.Format {
-    year()
-    monthNumber()
-    day()
-    char('_')
-    hour()
-    minute()
-    second()
-}
 
 /** Section for settings related to data persistence and exports. */
 @Composable
@@ -63,10 +44,7 @@ internal fun ColumnScope.PersistenceSettingsContent(
     onExportData: (android.net.Uri) -> Unit,
     onExportNodeDb: (CommonUri) -> Unit,
 ) {
-    val timestamp =
-        fromEpochMilliseconds(nowMillis)
-            .toLocalDateTime(TimeZone.currentSystemDefault())
-            .format(EXPORT_TIMESTAMP_FORMAT)
+    val timestamp = exportTimestamp()
 
     val exportRangeTestLauncher =
         rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
@@ -116,19 +94,7 @@ internal fun ColumnScope.PersistenceSettingsContent(
         exportDataLauncher.launch(intent)
     }
 
-    ExportNodeDbItem(nodeShortName = nodeShortName, timestamp = timestamp, onExportNodeDb = onExportNodeDb)
-}
-
-@Composable
-private fun ExportNodeDbItem(nodeShortName: String, timestamp: String, onExportNodeDb: (CommonUri) -> Unit) {
-    val exportNodeDbLauncher = rememberSaveFileLauncher { uri -> onExportNodeDb(uri) }
-    ListItem(
-        text = stringResource(Res.string.export_node_db),
-        leadingIcon = MeshtasticIcons.Output,
-        trailingIcon = null,
-    ) {
-        exportNodeDbLauncher("Meshtastic_nodedb_${nodeShortName}_$timestamp.json", "application/json")
-    }
+    ExportNodeDbItem(nodeShortName = nodeShortName, onExportNodeDb = onExportNodeDb)
 }
 
 @Preview(showBackground = true)

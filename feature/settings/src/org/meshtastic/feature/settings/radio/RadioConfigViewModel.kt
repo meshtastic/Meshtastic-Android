@@ -114,6 +114,7 @@ import org.meshtastic.core.ui.util.getChannelList
 import org.meshtastic.core.ui.viewmodel.safeLaunch
 import org.meshtastic.feature.settings.navigation.ConfigRoute
 import org.meshtastic.feature.settings.navigation.ModuleRoute
+import org.meshtastic.feature.settings.radio.component.readRingtoneFile
 import org.meshtastic.proto.AdminMessage
 import org.meshtastic.proto.Channel
 import org.meshtastic.proto.ChannelSettings
@@ -879,6 +880,9 @@ open class RadioConfigViewModel(
         val destNum = destNum ?: destNode.value?.num ?: return
         safeLaunch(tag = "removeFixedPosition") { adminController.setFixedPosition(destNum, Position(0.0, 0.0, 0)) }
     }
+
+    /** The ringtone text in the picked file, cut to what the radio stores; null when it cannot be read. */
+    suspend fun readRingtone(uri: CommonUri, maxBytes: Int): String? = readRingtoneFile(fileService, uri, maxBytes)
 
     fun importProfile(uri: CommonUri, onResult: (DeviceProfile) -> Unit) {
         safeLaunch(tag = "importProfile") {

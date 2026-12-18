@@ -159,6 +159,7 @@ bluetooth_permission_denied_notice
 bluetooth_permission_denied_notice_pre31
 bluetooth_permission_rationale
 bluetooth_permission_rationale_pre31
+bluetooth_permission_ungated
 bluetooth_scan_location_services_disabled
 bluetooth_scan_missing_permission
 bluetooth_scan_start_failed
@@ -1897,7 +1898,7 @@ primary
 primary_channel_feature
 privacy_url
 project_information
-provide_location_to_mesh
+provide_device_location_to_mesh
 provider_name_exists
 psk
 pt_BR

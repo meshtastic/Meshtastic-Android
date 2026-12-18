@@ -41,6 +41,8 @@ class IntroViewModel : ViewModel() {
      * @param bluetoothSupported false on hardware with no Bluetooth LE, where the Bluetooth screen is skipped.
      * @param criticalAlertsConfigurable false where no notification channel can override Do Not Disturb, as in a
      *   browser, where the critical-alerts screen is skipped.
+     * @param locationSupported false where this device cannot supply a position, as on desktop, where the location
+     *   screen is skipped.
      * @param tvMode true on a TV, which has no GPS to share and no notification or Do Not Disturb settings to send the
      *   user to, so the flow ends after Bluetooth.
      */
@@ -50,19 +52,21 @@ class IntroViewModel : ViewModel() {
         bluetoothRequiresLocation: Boolean = false,
         bluetoothSupported: Boolean = true,
         criticalAlertsConfigurable: Boolean = true,
+        locationSupported: Boolean = true,
         tvMode: Boolean = false,
     ): NavKey? = when (currentKey) {
         is Welcome ->
             when {
                 bluetoothSupported -> Bluetooth
                 tvMode -> null
-                else -> Location
+                locationSupported -> Location
+                else -> Notifications
             }
 
         is Bluetooth ->
             when {
                 tvMode -> null
-                bluetoothRequiresLocation -> Notifications
+                bluetoothRequiresLocation || !locationSupported -> Notifications
                 else -> Location
             }
 

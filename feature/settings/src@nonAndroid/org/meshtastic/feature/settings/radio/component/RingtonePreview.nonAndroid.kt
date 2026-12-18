@@ -18,7 +18,5 @@ package org.meshtastic.feature.settings.radio.component
 
 import androidx.compose.runtime.Composable
 
-@Composable
-actual fun RingtoneTrailingIcon(ringtoneInput: String, onRingtoneImported: (String) -> Unit, enabled: Boolean) {
-    // No file picker or media player wired up for ringtone import/playback on web, same as jvm/Desktop and iOS.
-}
+/** No RTTTL synthesizer here; "Play on node" previews the saved ringtone instead. */
+@Composable internal actual fun RingtonePreviewButton(ringtoneInput: String, enabled: Boolean) = Unit

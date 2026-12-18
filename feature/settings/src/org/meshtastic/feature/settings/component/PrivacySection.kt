@@ -24,6 +24,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.analytics_okay
@@ -31,7 +32,7 @@ import org.meshtastic.core.resources.location_disabled
 import org.meshtastic.core.resources.location_permission
 import org.meshtastic.core.resources.location_precise_blocked_toast
 import org.meshtastic.core.resources.location_precise_rationale
-import org.meshtastic.core.resources.provide_location_to_mesh
+import org.meshtastic.core.resources.provide_device_location_to_mesh
 import org.meshtastic.core.ui.component.PermissionRationaleDialog
 import org.meshtastic.core.ui.component.SwitchListItem
 import org.meshtastic.core.ui.icon.BugReport
@@ -55,6 +56,7 @@ internal fun ColumnScope.PrivacySettingsContent(
     onToggleHomoglyph: () -> Unit,
     startProvideLocation: () -> Unit,
     stopProvideLocation: () -> Unit,
+    locationBlockedToast: StringResource = Res.string.location_precise_blocked_toast,
 ) {
     val showToast = rememberShowToastResource()
     // Mesh sharing needs precise location: the service drops an approximate-only grant, so this toggle asks for fine.
@@ -107,7 +109,7 @@ internal fun ColumnScope.PrivacySettingsContent(
             // put it back until it can be.
             PermissionGateAction.OPEN_SETTINGS -> {
                 currentToggleLocation(false)
-                currentShowToast(Res.string.location_precise_blocked_toast)
+                currentShowToast(locationBlockedToast)
                 locationPermission.openAppSettings()
             }
         }
@@ -123,7 +125,7 @@ internal fun ColumnScope.PrivacySettingsContent(
     }
 
     SwitchListItem(
-        text = stringResource(Res.string.provide_location_to_mesh),
+        text = stringResource(Res.string.provide_device_location_to_mesh),
         leadingIcon = MeshtasticIcons.LocationOn,
         enabled = !isGpsOff,
         checked = provideLocation,

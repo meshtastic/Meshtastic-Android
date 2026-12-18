@@ -64,6 +64,25 @@ class IntroViewModelTest {
         assertEquals(Notifications, next)
     }
 
+    /** Desktop has no position of its own to share, so its flow never offers the location step. */
+    @Test
+    fun testBluetoothSkipsLocationWhereTheDeviceHasNone() {
+        val next = viewModel.getNextKey(Bluetooth, allPermissionsGranted = true, locationSupported = false)
+        assertEquals(Notifications, next)
+    }
+
+    @Test
+    fun testWelcomeWithoutBluetoothOrLocationGoesToNotifications() {
+        val next =
+            viewModel.getNextKey(
+                Welcome,
+                allPermissionsGranted = true,
+                bluetoothSupported = false,
+                locationSupported = false,
+            )
+        assertEquals(Notifications, next)
+    }
+
     @Test
     fun testLocationNavigatesToNotifications() {
         val next = viewModel.getNextKey(Location, allPermissionsGranted = false)
