@@ -235,3 +235,8 @@
 # config/proguard/shared-rules.pro so both Android (R8) and desktop (ProGuard)
 # get the same defence-in-depth coverage against CMP 1.11 optimizer folding.
 
+# ---- Android XR extensions API (google only) ----
+# R8 must see the XR extensions API to keep the Consumer.accept that SceneCore's lambdas implement; without it the
+# release aborts at XR session creation. com.android.extensions.xr:extensions-xr 1.5.0 (Apache-2.0, Google Maven),
+# read at build time only: the Kotlin Toolchain hands compile-only jars to no R8 run, and the device provides the API.
+-libraryjars r8/extensions-xr-1.5.0.jar

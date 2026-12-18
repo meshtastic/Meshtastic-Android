@@ -24,6 +24,8 @@ Builds:
       - webApp/resources/lib/sqlite-wasm
       - core/database/testResources/lib/sqlite-wasm
       - core/data/testResources/lib/sqlite-wasm
+      # The google app's R8 library jar (extensions-xr); the foss build never reads it.
+      - apps/android-google/r8
     prebuild:
       # applicationId, versionName and versionCode live in module.yaml, which takes no variables.
       - scripts/stamp-build.sh $$VERSION$$ $$VERCODE$$ release
