@@ -17,6 +17,7 @@
 package org.meshtastic.core.service
 
 import android.app.Notification
+import kotlinx.coroutines.test.runCurrent
 import org.meshtastic.core.model.FirmwareUpdateDestination
 import org.meshtastic.core.model.FirmwareUpdateNotice
 import org.meshtastic.core.model.MeshBeaconOffer
@@ -132,14 +133,13 @@ class MeshNotificationManagerImplRoutingTest {
 
         h.manager.showNewNodeSeenNotification(Node(num = 101), "New node seen: N101")
 
-        val posted = h.system.activeByTag("new_node")
-        assertEquals(setOf(101), posted.keys)
-        val spec = posted.getValue(101)
+        val spec = h.system.activeByTag("new_node").values.single()
         assertEquals(NotificationChannels.NEW_NODES, spec.channel.id)
         assertEquals("New node seen: N101", spec.title)
         assertEquals("meshtastic://meshtastic/nodes/101", tapUri(spec))
 
         h.manager.cancelNewNodeNotification(101)
+        runCurrent()
         assertTrue(h.system.activeByTag("new_node").isEmpty())
     }
 

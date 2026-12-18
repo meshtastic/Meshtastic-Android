@@ -27,6 +27,9 @@ object NotificationDeepLinks {
     /** New-node and low-battery notifications open the node. */
     fun nodeDetail(nodeNum: Int): String = "nodes/$nodeNum"
 
+    /** The new-node notification opens the node list once it stands for more than one node. */
+    const val NODES: String = "nodes"
+
     fun waypoint(waypointId: Int): String = "map?waypointId=$waypointId"
 
     const val MESH_BEACON: String = "discovery"

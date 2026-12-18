@@ -1635,6 +1635,7 @@ network_scan_unavailable
 new_messages_below
 new_node_seen
 new_nodes
+new_nodes_seen_count
 next
 nfc_disabled
 nitrate
