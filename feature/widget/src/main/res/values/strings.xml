@@ -16,7 +16,7 @@
   ~ along with this program.  If not, see <https://www.gnu.org/licenses/>.
   -->
 <resources>
-    <string name="widget_local_stats_label">Meshtastic</string>
+    <string name="widget_local_stats_label">Local Stats</string>
     <!-- Not in Crowdin: picker text must be an Android resource, and crowdin.yml sources composeResources only. -->
     <string name="widget_local_stats_description">Channel use, battery, nodes online and uptime for your connected radio</string>
     <string name="widget_node_tracker_label">Node Tracker</string>
