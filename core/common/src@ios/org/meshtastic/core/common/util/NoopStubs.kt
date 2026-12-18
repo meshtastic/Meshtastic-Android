@@ -33,6 +33,8 @@ actual object DateFormatter {
     actual fun formatDate(timestampMillis: Long): String = ""
 
     actual fun formatDateTimeShort(timestampMillis: Long): String = ""
+
+    actual fun formatShortTimeOrDateTime(timestampMillis: Long): String = ""
 }
 
 actual fun getSystemMeasurementSystem(): MeasurementSystem = MeasurementSystem.METRIC
@@ -44,5 +46,3 @@ actual fun currentLocaleCode(): String = "en"
 actual fun currentRegionCode(): String = ""
 
 actual fun currentLocaleTag(): String = "en"
-
-actual fun String?.isValidAddress(): Boolean = false

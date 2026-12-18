@@ -18,7 +18,6 @@
 
 package org.meshtastic.core.common.util
 
-import java.net.InetAddress
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -33,6 +32,8 @@ actual object DateFormatter {
     private val shortDateFormatter: DateTimeFormatter = DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT)
     private val shortDateTimeFormatter: DateTimeFormatter =
         DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT, FormatStyle.MEDIUM)
+    private val shortDateShortTimeFormatter: DateTimeFormatter =
+        DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT, FormatStyle.SHORT)
 
     // A localized formatter binds the default locale of the moment it was built, and the desktop app changes the
     // default locale after this object exists (the language preference resolves in composition), so each call
@@ -76,6 +77,13 @@ actual object DateFormatter {
 
     actual fun formatDateTimeShort(timestampMillis: Long): String =
         shortDateTimeFormatter.localized().format(java.time.Instant.ofEpochMilli(timestampMillis).atZone(zoneId))
+
+    actual fun formatShortTimeOrDateTime(timestampMillis: Long): String {
+        val zonedDateTime = java.time.Instant.ofEpochMilli(timestampMillis).atZone(zoneId)
+        val formatter =
+            if (nowMillis - timestampMillis <= DAY_MILLIS) shortTimeFormatter else shortDateShortTimeFormatter
+        return formatter.localized().format(zonedDateTime)
+    }
 }
 
 // No ICU measurement data on the JVM, so the region table in core:common is the source. Desktop
@@ -89,22 +97,6 @@ actual fun getSystemMeasurementSystem(): MeasurementSystem {
 
 actual fun getSystemTemperatureUnit(): TemperatureUnit = temperatureUnitForRegion(Locale.getDefault().country)
 
-actual fun String?.isValidAddress(): Boolean {
-    val value = this?.trim()
-    return when {
-        value.isNullOrEmpty() -> false
-        value == LOCALHOST -> true
-        IPV4_PATTERN.matches(value) -> value.split('.').all { segment -> segment.toIntOrNull() in 0..MAX_IPV4_SEGMENT }
-        value.contains(':') -> runCatching { InetAddress.getByName(value) }.isSuccess
-        else -> DOMAIN_PATTERN.matches(value)
-    }
-}
-
-private val IPV4_PATTERN = Regex("^(?:\\d{1,3}\\.){3}\\d{1,3}${'$'}")
-private val DOMAIN_PATTERN = Regex("^(?=.{1,253}${'$'})(?:(?!-)[A-Za-z0-9-]{1,63}(?<!-)\\.)+[A-Za-z]{2,63}${'$'}")
-
 private const val MINUTE_MILLIS = 60_000L
 private const val HOUR_MILLIS = 3_600_000L
 private const val DAY_MILLIS = 86_400_000L
-private const val MAX_IPV4_SEGMENT = 255
-private const val LOCALHOST = "localhost"

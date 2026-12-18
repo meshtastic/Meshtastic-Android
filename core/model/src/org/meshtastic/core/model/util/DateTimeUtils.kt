@@ -16,6 +16,7 @@
  */
 package org.meshtastic.core.model.util
 
+import org.meshtastic.core.common.util.DateFormatter
 import org.meshtastic.core.model.util.TimeConstants.HOURS_PER_DAY
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -26,7 +27,7 @@ import kotlin.time.Duration.Companion.milliseconds
  * @param time The time in milliseconds
  * @return Formatted date/time string
  */
-expect fun getShortDateTime(time: Long): String
+fun getShortDateTime(time: Long): String = DateFormatter.formatShortTimeOrDateTime(time)
 
 /**
  * Calculates the remaining mute time in days and hours.

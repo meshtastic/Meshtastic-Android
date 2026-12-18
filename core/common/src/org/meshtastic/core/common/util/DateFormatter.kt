@@ -42,4 +42,7 @@ expect object DateFormatter {
 
     /** Formats a timestamp into a localized short date and medium time string. */
     fun formatDateTimeShort(timestampMillis: Long): String
+
+    /** Formats a timestamp as a short time within the last 24 hours, otherwise as a short date and short time. */
+    fun formatShortTimeOrDateTime(timestampMillis: Long): String
 }
