@@ -123,6 +123,7 @@
     <string name="app_notifications">App Notifications</string>
     <string name="app_settings">App</string>
     <string name="app_too_old">Application update required</string>
+    <string name="app_too_old_for_firmware">This app is too old to talk to this radio's firmware. Update the app, then connect again.</string>
     <string name="app_version">Version</string>
     <string name="apply">Apply</string>
     <string name="apps">Apps</string>
@@ -1661,7 +1662,6 @@
     <string name="mqtt_topic_finder_summary">Listen to the broker for a minute and list the root topics in use around you.</string>
     <string name="mqtt_topic_finder_use">Use this topic</string>
     <string name="must_set_region">You must set a region!</string>
-    <string name="must_update">You must update this application on the app store (or Github). It is too old to talk to this radio firmware.  Please read our <a href="https://meshtastic.org/docs/software/android/installation">docs</a> on this topic.</string>
     <!-- MUTE -->
     <string name="mute_1_week">1 week</string>
     <string name="mute_8_hours">8 hours</string>

@@ -26,7 +26,7 @@ import org.meshtastic.appshell.di.AppShellCommonAccessors
 import org.meshtastic.core.common.di.graphAccessor
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.app_too_old
-import org.meshtastic.core.resources.must_update
+import org.meshtastic.core.resources.app_too_old_for_firmware
 import org.meshtastic.core.ui.viewmodel.UIViewModel
 import org.meshtastic.sdk.ConnectionState
 
@@ -44,8 +44,9 @@ fun AppVersionCheck(uiViewModel: UIViewModel) {
             Logger.w { "App ${buildConfig.versionCode} is older than the firmware's minimum ${info.minAppVersion}" }
             uiViewModel.showAlert(
                 titleRes = Res.string.app_too_old,
-                messageRes = Res.string.must_update,
+                messageRes = Res.string.app_too_old_for_firmware,
                 onConfirm = { uiViewModel.setDeviceAddress("n") },
+                onDismiss = { uiViewModel.setDeviceAddress("n") },
             )
         }
     }
