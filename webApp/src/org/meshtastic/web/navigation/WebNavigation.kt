@@ -21,6 +21,7 @@ import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
 import co.touchlab.kermit.Logger
+import org.meshtastic.core.navigation.DeepLinkRouter
 import org.meshtastic.core.navigation.TopLevelDestination
 
 /**
@@ -37,20 +38,6 @@ fun unknownWebDestination(key: NavKey, backStack: NavBackStack<NavKey>): NavEntr
 
 val webVisibleDestinations: List<TopLevelDestination> = TopLevelDestination.entries
 
-/** Whether the web registers the screen [deepLink] (a `NotificationDeepLinks` path) opens. */
+/** Whether [deepLink] (a `NotificationDeepLinks` path) opens a screen; the web registers every top-level graph. */
 fun isWebDeepLink(deepLink: String): Boolean =
-    deepLink.substringBefore('?').substringBefore('/').lowercase() in webDeepLinkSegments
-
-private val webDeepLinkSegments =
-    setOf(
-        "messages",
-        "share",
-        "quickchat",
-        "nodes",
-        "map",
-        "settings",
-        "channels",
-        "connections",
-        "discovery",
-        "firmware",
-    )
+    deepLink.substringBefore('?').substringBefore('/').lowercase() in DeepLinkRouter.topLevelPathSegments

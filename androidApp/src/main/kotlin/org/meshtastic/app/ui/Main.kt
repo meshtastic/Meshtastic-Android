@@ -25,24 +25,15 @@ import androidx.compose.foundation.layout.recalculateWindowInsets
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import co.touchlab.kermit.Logger
 import dev.zacsweers.metrox.viewmodel.metroViewModel
-import org.meshtastic.app.BuildConfig
 import org.meshtastic.app.di.AndroidAppMainAccessors
 import org.meshtastic.appshell.MeshtasticMainScreen
 import org.meshtastic.core.common.di.graphAccessor
 import org.meshtastic.core.navigation.rememberMultiBackstack
-import org.meshtastic.core.resources.Res
-import org.meshtastic.core.resources.app_too_old
-import org.meshtastic.core.resources.must_update
 import org.meshtastic.core.ui.navigation.startDestination
 import org.meshtastic.core.ui.viewmodel.UIViewModel
-import org.meshtastic.sdk.ConnectionState
 
 @Composable
 fun MainScreen(viewModel: UIViewModel = metroViewModel()) {
@@ -50,8 +41,6 @@ fun MainScreen(viewModel: UIViewModel = metroViewModel()) {
     // Land on Connections for first-run / no-device-selected; otherwise on Nodes (seeded from prefs).
     val initialTab = remember { startDestination(viewModel.currentDeviceAddressFlow.value) }
     val multiBackstack = rememberMultiBackstack(initialTab)
-
-    AndroidAppVersionCheck()
 
     MeshtasticMainScreen(
         multiBackstack = multiBackstack,
@@ -63,32 +52,4 @@ fun MainScreen(viewModel: UIViewModel = metroViewModel()) {
             ),
         analytics = analytics,
     )
-}
-
-@Composable
-@Suppress("LongMethod", "CyclomaticComplexMethod")
-private fun AndroidAppVersionCheck(viewModel: UIViewModel = metroViewModel()) {
-    val connectionState by viewModel.connectionState.collectAsStateWithLifecycle()
-    val myNodeInfo by viewModel.myNodeInfo.collectAsStateWithLifecycle()
-
-    LaunchedEffect(connectionState, myNodeInfo) {
-        if (connectionState == ConnectionState.Connected) {
-            myNodeInfo?.let { info ->
-                val isOld = info.minAppVersion > BuildConfig.VERSION_CODE && BuildConfig.DEBUG.not()
-                Logger.d {
-                    "[FW_CHECK] App version check - minAppVersion: ${info.minAppVersion}, " +
-                        "currentVersion: ${BuildConfig.VERSION_CODE}, isOld: $isOld"
-                }
-
-                if (isOld) {
-                    Logger.w { "[FW_CHECK] App too old - showing update prompt" }
-                    viewModel.showAlert(
-                        titleRes = Res.string.app_too_old,
-                        messageRes = Res.string.must_update,
-                        onConfirm = { viewModel.setDeviceAddress("n") },
-                    )
-                }
-            }
-        }
-    }
 }
