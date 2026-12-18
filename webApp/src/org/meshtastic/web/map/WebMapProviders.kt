@@ -16,7 +16,9 @@
  */
 package org.meshtastic.web.map
 
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.ProvidedValue
+import androidx.compose.ui.unit.dp
 import dev.zacsweers.metrox.viewmodel.metroViewModel
 import org.meshtastic.core.ui.util.LocalDiscoveryMapProvider
 import org.meshtastic.core.ui.util.LocalInlineMapProvider
@@ -24,12 +26,16 @@ import org.meshtastic.core.ui.util.LocalMapMainScreenProvider
 import org.meshtastic.core.ui.util.LocalMapViewProvider
 import org.meshtastic.core.ui.util.LocalNodeTrackMapProvider
 import org.meshtastic.core.ui.util.LocalSitePlannerAvailable
+import org.meshtastic.core.ui.util.LocalTracerouteMapOverlayInsetsProvider
+import org.meshtastic.core.ui.util.LocalTracerouteMapProvider
+import org.meshtastic.core.ui.util.TracerouteMapOverlayInsets
 import org.meshtastic.feature.map.MapScreen
 import org.meshtastic.feature.map.SharedMapViewModel
 import org.meshtastic.feature.map.maplibre.MapLibreDiscoveryMap
 import org.meshtastic.feature.map.maplibre.MapLibreInlineMap
 import org.meshtastic.feature.map.maplibre.MapLibreMapViewProvider
 import org.meshtastic.feature.map.maplibre.MapLibreNodeTrackMap
+import org.meshtastic.feature.map.maplibre.MapLibreTracerouteMapSlot
 import org.meshtastic.feature.map.maplibre.component.ImportedLayersSlot
 import org.meshtastic.feature.map.maplibre.layers.rememberImportedRenderableLayers
 
@@ -68,4 +74,11 @@ fun webMapProviders(): Array<ProvidedValue<*>> = arrayOf(
         { userLatitude, userLongitude, nodes, modifier ->
             MapLibreDiscoveryMap(userLatitude, userLongitude, nodes, modifier)
         },
+    LocalTracerouteMapProvider provides
+        { overlay, nodePositions, onMappableCountChanged, modifier ->
+            MapLibreTracerouteMapSlot(overlay, nodePositions, onMappableCountChanged, modifier)
+        },
+    // Clear of the MapLibre logo and attribution row along the bottom edge.
+    LocalTracerouteMapOverlayInsetsProvider provides
+        TracerouteMapOverlayInsets(overlayPadding = PaddingValues(bottom = 48.dp)),
 )
