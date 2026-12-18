@@ -21,6 +21,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.window.DialogProperties
 import org.meshtastic.core.ui.theme.AppTheme
 import org.meshtastic.core.ui.util.DialogHost
 import org.meshtastic.core.ui.util.LocalDialogHost
@@ -53,28 +54,33 @@ class MeshtasticDialogHostTest {
     }
 
     @Test
-    fun `a dialog that is not dismissable ignores a dismiss request from the host`() = runComposeUiTest {
-        var requestDismiss: () -> Unit = {}
-        var dismissed = false
-        val host: DialogHost = { onDismissRequest, _, content ->
-            requestDismiss = onDismissRequest
-            content()
-        }
-        setContent {
-            AppTheme {
-                CompositionLocalProvider(LocalDialogHost provides host) {
-                    MeshtasticDialog(
-                        title = "Lockdown",
-                        onConfirm = {},
-                        onDismiss = { dismissed = true },
-                        dismissable = false,
-                    )
+    fun `a dialog that is not dismissable asks the host for no back or outside dismissal and ignores one`() =
+        runComposeUiTest {
+            var requestDismiss: () -> Unit = {}
+            var opened: DialogProperties? = null
+            var dismissed = false
+            val host: DialogHost = { onDismissRequest, properties, content ->
+                requestDismiss = onDismissRequest
+                opened = properties
+                content()
+            }
+            setContent {
+                AppTheme {
+                    CompositionLocalProvider(LocalDialogHost provides host) {
+                        MeshtasticDialog(
+                            title = "Lockdown",
+                            onConfirm = {},
+                            onDismiss = { dismissed = true },
+                            dismissable = false,
+                        )
+                    }
                 }
             }
-        }
 
-        waitForIdle()
-        requestDismiss()
-        assertFalse(dismissed)
-    }
+            waitForIdle()
+            assertEquals(false, opened?.dismissOnBackPress)
+            assertEquals(false, opened?.dismissOnClickOutside)
+            requestDismiss()
+            assertFalse(dismissed)
+        }
 }

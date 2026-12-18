@@ -39,6 +39,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -210,6 +211,8 @@ val LocalOpenDeskTable = staticCompositionLocalOf<(() -> Unit)?> { null }
 
 /** Elevates dialogs in Full Space; [SpatialDialog] opens a plain window in Home Space. */
 private val SpatialDialogHost: DialogHost = { onDismissRequest, properties, content ->
+    // SpatialDialog remembers its first content lambda with no key; read the latest through state.
+    val currentContent by rememberUpdatedState(content)
     SpatialDialog(
         onDismissRequest = onDismissRequest,
         properties =
@@ -218,7 +221,7 @@ private val SpatialDialogHost: DialogHost = { onDismissRequest, properties, cont
             dismissOnClickOutside = properties.dismissOnClickOutside,
             usePlatformDefaultWidth = properties.usePlatformDefaultWidth,
         ),
-        content = content,
+        content = { currentContent() },
     )
 }
 

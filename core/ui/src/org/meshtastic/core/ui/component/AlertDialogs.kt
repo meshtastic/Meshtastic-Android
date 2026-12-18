@@ -16,10 +16,11 @@
  */
 package org.meshtastic.core.ui.component
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
@@ -47,6 +48,8 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.font.FontStyle
@@ -217,10 +220,13 @@ fun MeshtasticDialog(
             text = textSlot,
         )
     } else {
-        host(onDismissRequest, DialogProperties()) {
+        host(
+            onDismissRequest,
+            DialogProperties(dismissOnBackPress = dismissable, dismissOnClickOutside = dismissable),
+        ) {
             AlertDialogSurface(
-                modifier = modifier,
-                icon = if (icon != null) iconSlot else null,
+                modifier = modifier.semantics { paneTitle = titleText },
+                icon = iconSlot,
                 title = titleSlot,
                 text = textSlot,
                 buttons = {
@@ -233,13 +239,14 @@ fun MeshtasticDialog(
 }
 
 /** Material's alert dialog layout, for a window [LocalDialogHost] opens in place of [AlertDialog]'s own. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AlertDialogSurface(
     modifier: Modifier,
-    icon: (@Composable () -> Unit)?,
+    icon: @Composable () -> Unit,
     title: @Composable () -> Unit,
     text: @Composable () -> Unit,
-    buttons: @Composable RowScope.() -> Unit,
+    buttons: @Composable () -> Unit,
 ) {
     Surface(
         modifier = modifier.widthIn(min = DialogMinWidth, max = DialogMaxWidth),
@@ -248,10 +255,8 @@ private fun AlertDialogSurface(
         tonalElevation = AlertDialogDefaults.TonalElevation,
     ) {
         Column(modifier = Modifier.padding(24.dp)) {
-            if (icon != null) {
-                CompositionLocalProvider(LocalContentColor provides AlertDialogDefaults.iconContentColor) {
-                    Box(Modifier.padding(bottom = 16.dp).align(Alignment.CenterHorizontally)) { icon() }
-                }
+            CompositionLocalProvider(LocalContentColor provides AlertDialogDefaults.iconContentColor) {
+                Box(Modifier.padding(bottom = 16.dp).align(Alignment.CenterHorizontally)) { icon() }
             }
             CompositionLocalProvider(LocalContentColor provides AlertDialogDefaults.titleContentColor) {
                 Box(Modifier.padding(bottom = 16.dp)) { title() }
@@ -261,7 +266,13 @@ private fun AlertDialogSurface(
                     Box(Modifier.weight(1f, fill = false).padding(bottom = 24.dp)) { text() }
                 }
             }
-            Row(modifier = Modifier.align(Alignment.End), content = buttons)
+            FlowRow(
+                modifier = Modifier.align(Alignment.End),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                buttons()
+            }
         }
     }
 }
