@@ -16,21 +16,31 @@
  */
 package org.meshtastic.core.ui.component
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ProvideTextStyle
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -43,12 +53,14 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.cancel
 import org.meshtastic.core.resources.okay
 import org.meshtastic.core.ui.theme.link
+import org.meshtastic.core.ui.util.LocalDialogHost
 import org.meshtastic.core.ui.util.LocalTvMode
 import org.meshtastic.core.ui.util.annotatedStringFromHtml
 import org.meshtastic.core.ui.util.requestFocusAfterLayout
@@ -124,78 +136,138 @@ fun MeshtasticDialog(
     val initialFocus = remember { FocusRequester() }
     val showDismiss = choices.isEmpty() && onDismiss != null
 
-    AlertDialog(
-        onDismissRequest = { if (dismissable) onDismiss?.invoke() },
-        modifier = modifier,
-        icon = { icon?.let { Icon(it, contentDescription = null) } },
-        dismissButton = {
-            if (showDismiss) {
-                TextButton(
-                    onClick = onDismiss,
-                    modifier =
-                    Modifier.padding(horizontal = 16.dp)
-                        .testTag(DIALOG_DISMISS_BUTTON_TAG)
-                        .then(if (tvMode) Modifier.focusRequester(initialFocus) else Modifier),
-                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
-                ) {
-                    Text(text = dismissButtonText ?: stringResource(Res.string.cancel))
-                }
-                if (tvMode) LaunchedEffect(Unit) { initialFocus.requestFocusAfterLayout() }
+    val iconSlot: @Composable () -> Unit = { icon?.let { Icon(it, contentDescription = null) } }
+    val dismissSlot: @Composable () -> Unit = {
+        if (showDismiss) {
+            TextButton(
+                onClick = onDismiss,
+                modifier =
+                Modifier.padding(horizontal = 16.dp)
+                    .testTag(DIALOG_DISMISS_BUTTON_TAG)
+                    .then(if (tvMode) Modifier.focusRequester(initialFocus) else Modifier),
+                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
+            ) {
+                Text(text = dismissButtonText ?: stringResource(Res.string.cancel))
             }
-        },
-        confirmButton = {
-            if (choices.isEmpty() && onConfirm != null) {
-                val focusConfirm = tvMode && !showDismiss
-                TextButton(
-                    onClick = onConfirm,
-                    modifier =
-                    Modifier.padding(horizontal = 16.dp)
-                        .testTag(DIALOG_CONFIRM_BUTTON_TAG)
-                        .then(if (focusConfirm) Modifier.focusRequester(initialFocus) else Modifier),
-                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
-                ) {
-                    Text(text = confirmButtonText ?: stringResource(Res.string.okay))
-                }
-                if (focusConfirm) LaunchedEffect(Unit) { initialFocus.requestFocusAfterLayout() }
+            if (tvMode) LaunchedEffect(Unit) { initialFocus.requestFocusAfterLayout() }
+        }
+    }
+    val confirmSlot: @Composable () -> Unit = {
+        if (choices.isEmpty() && onConfirm != null) {
+            val focusConfirm = tvMode && !showDismiss
+            TextButton(
+                onClick = onConfirm,
+                modifier =
+                Modifier.padding(horizontal = 16.dp)
+                    .testTag(DIALOG_CONFIRM_BUTTON_TAG)
+                    .then(if (focusConfirm) Modifier.focusRequester(initialFocus) else Modifier),
+                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
+            ) {
+                Text(text = confirmButtonText ?: stringResource(Res.string.okay))
             }
-        },
-        title = {
-            Text(
-                text = titleText,
-                modifier = Modifier.fillMaxWidth(),
-                textAlign = TextAlign.Center,
-                style = MaterialTheme.typography.headlineSmallEmphasized,
-            )
-        },
-        text = {
-            Column(modifier = if (choices.isNotEmpty()) Modifier.verticalScroll(rememberScrollState()) else Modifier) {
-                if (text != null) {
-                    text()
-                } else if (htmlAnnotated != null) {
-                    Text(text = htmlAnnotated)
-                } else if (messageText != null) {
-                    Text(text = messageText, color = messageColor)
-                }
+            if (focusConfirm) LaunchedEffect(Unit) { initialFocus.requestFocusAfterLayout() }
+        }
+    }
+    val titleSlot: @Composable () -> Unit = {
+        Text(
+            text = titleText,
+            modifier = Modifier.fillMaxWidth(),
+            textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.headlineSmallEmphasized,
+        )
+    }
+    val textSlot: @Composable () -> Unit = {
+        Column(modifier = if (choices.isNotEmpty()) Modifier.verticalScroll(rememberScrollState()) else Modifier) {
+            if (text != null) {
+                text()
+            } else if (htmlAnnotated != null) {
+                Text(text = htmlAnnotated)
+            } else if (messageText != null) {
+                Text(text = messageText, color = messageColor)
+            }
 
-                if (choices.isNotEmpty()) {
-                    Column(modifier = Modifier.padding(top = 16.dp)) {
-                        choices.forEach { (choice, action) ->
-                            Button(
-                                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                                onClick = {
-                                    action()
-                                    onDismiss?.invoke()
-                                },
-                            ) {
-                                Text(text = choice)
-                            }
+            if (choices.isNotEmpty()) {
+                Column(modifier = Modifier.padding(top = 16.dp)) {
+                    choices.forEach { (choice, action) ->
+                        Button(
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                            onClick = {
+                                action()
+                                onDismiss?.invoke()
+                            },
+                        ) {
+                            Text(text = choice)
                         }
                     }
                 }
             }
-        },
-    )
+        }
+    }
+
+    val onDismissRequest = { if (dismissable) onDismiss?.invoke() }
+    val host = LocalDialogHost.current
+    if (host == null) {
+        AlertDialog(
+            onDismissRequest = onDismissRequest,
+            modifier = modifier,
+            icon = iconSlot,
+            dismissButton = dismissSlot,
+            confirmButton = confirmSlot,
+            title = titleSlot,
+            text = textSlot,
+        )
+    } else {
+        host(onDismissRequest, DialogProperties()) {
+            AlertDialogSurface(
+                modifier = modifier,
+                icon = if (icon != null) iconSlot else null,
+                title = titleSlot,
+                text = textSlot,
+                buttons = {
+                    dismissSlot()
+                    confirmSlot()
+                },
+            )
+        }
+    }
 }
+
+/** Material's alert dialog layout, for a window [LocalDialogHost] opens in place of [AlertDialog]'s own. */
+@Composable
+private fun AlertDialogSurface(
+    modifier: Modifier,
+    icon: (@Composable () -> Unit)?,
+    title: @Composable () -> Unit,
+    text: @Composable () -> Unit,
+    buttons: @Composable RowScope.() -> Unit,
+) {
+    Surface(
+        modifier = modifier.widthIn(min = DialogMinWidth, max = DialogMaxWidth),
+        shape = AlertDialogDefaults.shape,
+        color = AlertDialogDefaults.containerColor,
+        tonalElevation = AlertDialogDefaults.TonalElevation,
+    ) {
+        Column(modifier = Modifier.padding(24.dp)) {
+            if (icon != null) {
+                CompositionLocalProvider(LocalContentColor provides AlertDialogDefaults.iconContentColor) {
+                    Box(Modifier.padding(bottom = 16.dp).align(Alignment.CenterHorizontally)) { icon() }
+                }
+            }
+            CompositionLocalProvider(LocalContentColor provides AlertDialogDefaults.titleContentColor) {
+                Box(Modifier.padding(bottom = 16.dp)) { title() }
+            }
+            CompositionLocalProvider(LocalContentColor provides AlertDialogDefaults.textContentColor) {
+                ProvideTextStyle(MaterialTheme.typography.bodyMedium) {
+                    Box(Modifier.weight(1f, fill = false).padding(bottom = 24.dp)) { text() }
+                }
+            }
+            Row(modifier = Modifier.align(Alignment.End), content = buttons)
+        }
+    }
+}
+
+private val DialogMinWidth = 280.dp
+private val DialogMaxWidth = 560.dp
 
 /** A simplified [MeshtasticDialog] using only string resources. */
 @Composable
