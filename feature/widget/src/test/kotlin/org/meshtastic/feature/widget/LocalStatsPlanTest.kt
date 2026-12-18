@@ -176,6 +176,13 @@ class LocalStatsPlanTest {
     }
 
     @Test
+    fun `several exact sizes count for the smallest width and height the breakpoint fits`() {
+        val sizes = listOf(DpSize(205.dp, 265.dp), DpSize(310.dp, 250.dp))
+        val cell = WidgetSizes.Fit.cellFor(WidgetSizes.BIG, landscape = false, ReportedCells(null, null, sizes))
+        assertEquals(DpSize(205.dp, 250.dp), cell)
+    }
+
+    @Test
     fun `a larger font scale counts fewer lines and columns instead of clipping`() {
         val body = tall(PIXEL_6A_4X2, fontScale = 1.5f)
         assertEquals(listOf(Res.string.uptime), body.labels())

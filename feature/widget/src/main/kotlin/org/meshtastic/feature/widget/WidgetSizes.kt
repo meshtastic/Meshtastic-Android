@@ -226,8 +226,9 @@ internal object WidgetSizes {
     private infix fun DpSize.fitsIn(cell: DpSize?): Boolean =
         cell != null && width <= cell.width && height <= cell.height
 
-    private fun DpSize.squareDistanceTo(other: DpSize): Float =
-        (width - other.width).value.let { it * it } + (height - other.height).value.let { it * it }
+    // The size this breakpoint shows at isn't reported, so count for the smallest: slack, never a clip.
+    private fun List<DpSize>.smallestBounds(): DpSize? =
+        if (isEmpty()) null else DpSize(minOf { it.width }, minOf { it.height })
 
     /** The breakpoint after [value], or [Dp.Infinity] past the last. */
     private fun List<Dp>.nextAbove(value: Dp): Dp = firstOrNull { it > value } ?: Dp.Infinity
@@ -241,7 +242,7 @@ internal object WidgetSizes {
             val preferred = if (landscape) reported.landscape else reported.portrait
             val other = if (landscape) reported.portrait else reported.landscape
             val cell =
-                reported.sizes.filter { breakpoint fitsIn it }.minByOrNull { it.squareDistanceTo(breakpoint) }
+                reported.sizes.filter { breakpoint fitsIn it }.smallestBounds()
                     ?: preferred.takeIf { breakpoint fitsIn it }
                     ?: other.takeIf { breakpoint fitsIn it }
                     ?: breakpoint
