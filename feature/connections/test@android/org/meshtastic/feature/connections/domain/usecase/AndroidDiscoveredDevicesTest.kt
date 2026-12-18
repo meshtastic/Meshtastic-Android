@@ -38,10 +38,10 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 /**
- * Drives [AndroidGetDiscoveredDevicesUseCase] through its real flow combination. Bonded radios come from
+ * Drives [CommonGetDiscoveredDevicesUseCase] with Android's scanner and bonded-radio source. Bonded radios come from
  * [FakeBluetoothRepository.state], the seam `AndroidBluetoothRepository` fills from `BluetoothAdapter.bondedDevices`.
  */
-class AndroidGetDiscoveredDevicesUseCaseTest {
+class AndroidDiscoveredDevicesTest {
     // Issue #8228: SD7T advertises SD7T_964e, the last two bytes of its MAC. On firmware 2.8 its node number is the
     // crc32 of its public key, while ptzm, another node on the mesh, has an id that happens to end in 964e.
     private val sd7tRadio = FakeBleDevice(address = "AA:BB:CC:DD:96:4E", name = "SD7T_964e")
@@ -64,15 +64,18 @@ class AndroidGetDiscoveredDevicesUseCaseTest {
         }
 
     private val useCase =
-        AndroidGetDiscoveredDevicesUseCase(
-            bluetoothRepository = bluetoothRepository,
+        CommonGetDiscoveredDevicesUseCase(
             recentAddressesDataSource = recentAddresses,
             nodeRepository = nodeRepository,
             databaseManager = databaseManager,
             nodeManager = nodeManager,
-            usbRepository = FakeUsbRepository(),
-            radioInterfaceService = FakeRadioInterfaceService(CoroutineScope(Job())),
-            usbManagerLazy = lazy { error("no USB device is attached, so no permission is checked") },
+            usbScanner =
+            AndroidUsbScanner(
+                usbRepository = FakeUsbRepository(),
+                radioInterfaceService = FakeRadioInterfaceService(CoroutineScope(Job())),
+                usbManagerLazy = lazy { error("no USB device is attached, so no permission is checked") },
+            ),
+            bondedBleSource = AndroidBondedBleSource(bluetoothRepository),
             stringResolver = FakeStringResolver(),
         )
 

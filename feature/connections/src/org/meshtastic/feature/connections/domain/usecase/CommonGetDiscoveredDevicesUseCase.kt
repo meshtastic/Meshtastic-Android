@@ -16,53 +16,81 @@
  */
 package org.meshtastic.feature.connections.domain.usecase
 
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.flowOf
 import org.meshtastic.core.common.database.DatabaseManager
 import org.meshtastic.core.common.util.safeCatchingAll
+import org.meshtastic.core.datastore.model.RecentAddress
+import org.meshtastic.core.model.Node
 import org.meshtastic.core.network.repository.DiscoveredService
 import org.meshtastic.core.repository.NodeManager
 import org.meshtastic.core.repository.NodeRepository
 import org.meshtastic.core.resources.Res
-import org.meshtastic.core.resources.getStringSuspend
+import org.meshtastic.core.resources.StringResolver
 import org.meshtastic.core.resources.meshtastic
 import org.meshtastic.feature.connections.data.RecentAddressesSource
+import org.meshtastic.feature.connections.model.DeviceListEntry
 import org.meshtastic.feature.connections.model.DiscoveredDevices
 import org.meshtastic.feature.connections.model.GetDiscoveredDevicesUseCase
 
 /**
- * Platform-agnostic implementation of [GetDiscoveredDevicesUseCase].
- *
- * Intentionally NOT contributed from common source: on Android, the richer
- * [org.meshtastic.feature.connections.domain.usecase.AndroidGetDiscoveredDevicesUseCase] is the canonical binding, and
- * a common binding here would duplicate it. Each non-Android target contributes its own wrapper (see
- * `JvmGetDiscoveredDevicesUseCase`).
+ * The [GetDiscoveredDevicesUseCase] every platform shares. A platform contributes only what differs: its [UsbScanner]
+ * and its [BondedBleSource]; Android's names the bonded radios, and desktop and the browser list none.
  */
-open class CommonGetDiscoveredDevicesUseCase(
+@Suppress("LongParameterList")
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
+class CommonGetDiscoveredDevicesUseCase(
     private val recentAddressesDataSource: RecentAddressesSource,
     private val nodeRepository: NodeRepository,
     private val databaseManager: DatabaseManager,
     private val nodeManager: NodeManager,
-    private val usbScanner: UsbScanner? = null,
+    private val usbScanner: UsbScanner,
+    private val bondedBleSource: BondedBleSource,
+    private val stringResolver: StringResolver,
 ) : GetDiscoveredDevicesUseCase {
 
+    @Suppress("LongMethod")
     override fun invoke(
         showMock: Boolean,
         showReplay: Boolean,
         resolvedList: Flow<List<DiscoveredService>>,
     ): Flow<DiscoveredDevices> {
         val nodeDb = nodeRepository.nodeDBbyNum
-        val usbFlow = usbScanner?.scanUsbDevices() ?: flowOf(emptyList())
 
         return combine(
             nodeDb,
             resolvedList,
             recentAddressesDataSource.recentAddresses,
-            usbFlow,
+            usbScanner.scanUsbDevices(),
+            bondedBleSource.bondedBleDevices,
             localNodeNums(databaseManager, nodeManager),
-        ) { db, resolved, recentList, usbList, nums ->
-            val defaultName = safeCatchingAll { getStringSuspend(Res.string.meshtastic) }.getOrDefault("Meshtastic")
+        ) { args: Array<Any> ->
+            @Suppress("UNCHECKED_CAST", "MagicNumber")
+            val db = args[0] as Map<Int, Node>
+
+            @Suppress("UNCHECKED_CAST", "MagicNumber")
+            val resolved = args[1] as List<DiscoveredService>
+
+            @Suppress("UNCHECKED_CAST", "MagicNumber")
+            val recentList = args[2] as List<RecentAddress>
+
+            @Suppress("UNCHECKED_CAST", "MagicNumber")
+            val usbList = args[3] as List<DeviceListEntry.Usb>
+
+            @Suppress("UNCHECKED_CAST", "MagicNumber")
+            val bondedBle = args[4] as List<DeviceListEntry.Ble>
+
+            @Suppress("MagicNumber")
+            val nums = args[5] as LocalNodeNums
+
+            val defaultName = safeCatchingAll {
+                stringResolver.resolve(Res.string.meshtastic)
+            }
+                .getOrDefault("Meshtastic")
             val processedTcp = processTcpServices(resolved, recentList, defaultName)
             val discoveredTcpAddresses = processedTcp.mapTo(mutableSetOf()) { it.fullAddress }
 
@@ -70,6 +98,7 @@ open class CommonGetDiscoveredDevicesUseCase(
             val recentTcpForUi = buildRecentTcpEntries(recentList, discoveredTcpAddresses, db, nums)
 
             DiscoveredDevices(
+                bleDevices = bondedBle.withLocalNodes(db, nums).sortedBy { it.name },
                 discoveredTcpDevices = discoveredTcpForUi,
                 recentTcpDevices = recentTcpForUi,
                 usbDevices = usbList.withLocalNodes(db, nums),
