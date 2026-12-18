@@ -88,7 +88,7 @@ internal class FakeNotificationSystem : NotificationSystem {
                 ?.messages
                 ?.lastOrNull { !it.historic }
                 ?.let {
-                    ActiveNotification.LatestMessage(it.person.name, it.text)
+                    ActiveNotification.LatestMessage(it.person?.name, it.text)
                 }
         ActiveNotification(slot.tag, slot.id, spec.group, spec.groupSummary, latest, spec.title, spec.text)
     }
