@@ -23,9 +23,7 @@ import dev.zacsweers.metro.SingleIn
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.onDownload
 import io.ktor.client.request.get
-import io.ktor.client.request.head
 import io.ktor.client.statement.bodyAsBytes
-import io.ktor.client.statement.bodyAsText
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.CancellationException
 import org.meshtastic.core.common.util.CommonUri
@@ -62,24 +60,9 @@ class WebFirmwareFileHandler(private val client: HttpClient) : FirmwareFileHandl
         if (file.isTemporary) files.remove(file.uri.toString())
     }
 
-    override suspend fun checkUrlExists(url: String): Boolean = try {
-        client.head(url).status.isSuccess()
-    } catch (e: CancellationException) {
-        throw e
-    } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-        Logger.w(e) { "Failed to check URL existence: $url" }
-        false
-    }
+    override suspend fun checkUrlExists(url: String): Boolean = client.urlExists(url)
 
-    override suspend fun fetchText(url: String): String? = try {
-        val response = client.get(url)
-        if (response.status.isSuccess()) response.bodyAsText() else null
-    } catch (e: CancellationException) {
-        throw e
-    } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-        Logger.w(e) { "Failed to fetch text from: $url" }
-        null
-    }
+    override suspend fun fetchText(url: String): String? = client.fetchTextOrNull(url)
 
     override suspend fun downloadFile(url: String, fileName: String, onProgress: (Float) -> Unit): FirmwareArtifact? =
         fetchBytes(url, onProgress)?.let { store(it, fileName.substringAfterLast('/')) }
@@ -92,7 +75,10 @@ class WebFirmwareFileHandler(private val client: HttpClient) : FirmwareFileHandl
                 }
             }
         if (response.status.isSuccess()) {
-            response.bodyAsBytes()
+            val bytes = response.bodyAsBytes()
+            val truncated = response.incompleteDownloadMessage(bytes.size.toLong())
+            if (truncated != null) Logger.w { "$truncated for $url" }
+            bytes.takeIf { truncated == null }
         } else {
             Logger.w { "Download failed: ${response.status.value} for $url" }
             null
