@@ -175,7 +175,7 @@ import org.meshtastic.core.model.util.waypointIconOrDefault
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.alt
 import org.meshtastic.core.resources.cancel
-import org.meshtastic.core.resources.geofence_box_author_hint
+import org.meshtastic.core.resources.geofence_box_corners_hint
 import org.meshtastic.core.resources.geofence_box_use_view
 import org.meshtastic.core.resources.heading
 import org.meshtastic.core.resources.latitude
@@ -1044,7 +1044,7 @@ fun MapView(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = stringResource(Res.string.geofence_box_author_hint),
+                        text = stringResource(Res.string.geofence_box_corners_hint),
                         modifier = Modifier.weight(1f),
                         style = MaterialTheme.typography.bodyMedium,
                     )

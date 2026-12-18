@@ -65,7 +65,6 @@ import org.meshtastic.core.resources.not_connected
 import org.meshtastic.core.resources.open_settings
 import org.meshtastic.core.resources.show_layer
 import org.meshtastic.core.resources.signal_survey_delete_confirm
-import org.meshtastic.core.resources.signal_survey_description
 import org.meshtastic.core.resources.signal_survey_export
 import org.meshtastic.core.resources.signal_survey_heatmap
 import org.meshtastic.core.resources.signal_survey_location_off
@@ -73,6 +72,7 @@ import org.meshtastic.core.resources.signal_survey_location_permission
 import org.meshtastic.core.resources.signal_survey_no_fix
 import org.meshtastic.core.resources.signal_survey_readings
 import org.meshtastic.core.resources.signal_survey_record
+import org.meshtastic.core.resources.signal_survey_summary
 import org.meshtastic.core.resources.signal_survey_title
 import org.meshtastic.core.ui.component.Quality
 import org.meshtastic.core.ui.icon.Delete
@@ -168,7 +168,7 @@ internal fun SignalSurveyContent(
         )
         Text(
             modifier = Modifier.padding(horizontal = 16.dp),
-            text = stringResource(Res.string.signal_survey_description),
+            text = stringResource(Res.string.signal_survey_summary),
             style = MaterialTheme.typography.bodySmall,
         )
         SignalLegend(modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp))

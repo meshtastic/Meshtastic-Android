@@ -39,7 +39,7 @@ import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.back
 import org.meshtastic.core.resources.chirpy_hop
-import org.meshtastic.core.resources.chirpy_hop_controls
+import org.meshtastic.core.resources.chirpy_hop_controls_any_input
 import org.meshtastic.core.ui.icon.ArrowBack
 import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.core.ui.util.KeepScreenOn
@@ -72,7 +72,7 @@ fun ChirpyHopScreen(viewModel: ChirpyHopViewModel, onNavigateUp: () -> Unit, mod
                 )
             }
             Text(
-                text = stringResource(Res.string.chirpy_hop_controls),
+                text = stringResource(Res.string.chirpy_hop_controls_any_input),
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,

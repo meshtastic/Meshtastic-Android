@@ -48,7 +48,7 @@ import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.lora_field_transparent_mode
 import org.meshtastic.core.resources.okay
 import org.meshtastic.core.resources.retry
-import org.meshtastic.core.resources.transparent_mode_banner_summary
+import org.meshtastic.core.resources.transparent_mode_banner_details
 import org.meshtastic.core.resources.transparent_mode_banner_title
 import org.meshtastic.core.resources.transparent_mode_enable_confirm
 import org.meshtastic.core.resources.transparent_mode_enable_title
@@ -178,7 +178,7 @@ fun TransparentModeBanner(onClick: () -> Unit, modifier: Modifier = Modifier) {
             leadingIcon = MeshtasticIcons.Warning,
             leadingIconTint = MaterialTheme.colorScheme.error,
             text = stringResource(Res.string.transparent_mode_banner_title),
-            supportingText = stringResource(Res.string.transparent_mode_banner_summary),
+            supportingText = stringResource(Res.string.transparent_mode_banner_details),
             onClick = onClick,
         )
     }

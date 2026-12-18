@@ -49,8 +49,8 @@ import org.meshtastic.core.resources.permission_nearby_devices_summary
 import org.meshtastic.core.resources.permission_notifications_summary
 import org.meshtastic.core.resources.permission_state_allowed
 import org.meshtastic.core.resources.permission_state_approximate_only
-import org.meshtastic.core.resources.permission_state_blocked
-import org.meshtastic.core.resources.permission_state_denied
+import org.meshtastic.core.resources.permission_state_blocked_settings
+import org.meshtastic.core.resources.permission_state_denied_allow
 import org.meshtastic.core.resources.permission_state_not_applicable
 import org.meshtastic.core.resources.permission_state_not_asked
 import org.meshtastic.core.resources.permissions
@@ -288,8 +288,8 @@ private fun permissionStateLabel(status: PermissionStatus, gated: Boolean): Stri
     !gated -> Res.string.permission_state_not_applicable
     status == PermissionStatus.GRANTED -> Res.string.permission_state_allowed
     status == PermissionStatus.NOT_REQUESTED -> Res.string.permission_state_not_asked
-    status == PermissionStatus.DENIED_CAN_RETRY -> Res.string.permission_state_denied
-    else -> Res.string.permission_state_blocked
+    status == PermissionStatus.DENIED_CAN_RETRY -> Res.string.permission_state_denied_allow
+    else -> Res.string.permission_state_blocked_settings
 }
 
 @Composable

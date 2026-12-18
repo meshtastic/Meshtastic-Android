@@ -53,7 +53,7 @@ import androidx.compose.ui.window.DialogProperties
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.chirpy_hop_back_to_update
-import org.meshtastic.core.resources.chirpy_hop_controls
+import org.meshtastic.core.resources.chirpy_hop_controls_any_input
 import org.meshtastic.core.resources.chirpy_hop_play
 import org.meshtastic.core.resources.chirpy_hop_update_complete
 import org.meshtastic.core.resources.chirpy_hop_update_interrupted
@@ -122,7 +122,7 @@ internal fun ChirpyHopContent(
                 }
             }
             Text(
-                text = stringResource(Res.string.chirpy_hop_controls),
+                text = stringResource(Res.string.chirpy_hop_controls_any_input),
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,

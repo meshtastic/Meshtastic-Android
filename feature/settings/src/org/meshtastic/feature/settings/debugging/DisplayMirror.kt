@@ -72,10 +72,10 @@ import org.meshtastic.core.resources.mirror_back
 import org.meshtastic.core.resources.mirror_eink_hint
 import org.meshtastic.core.resources.mirror_frame_info
 import org.meshtastic.core.resources.mirror_hint_keyboard_active
+import org.meshtastic.core.resources.mirror_hint_select_touch
 import org.meshtastic.core.resources.mirror_hint_tap_keyboard
-import org.meshtastic.core.resources.mirror_hint_tap_touch
 import org.meshtastic.core.resources.mirror_keyboard
-import org.meshtastic.core.resources.mirror_no_frame
+import org.meshtastic.core.resources.mirror_no_frame_yet
 import org.meshtastic.core.resources.mirror_not_connected
 import org.meshtastic.core.resources.mirror_off
 import org.meshtastic.core.resources.mirror_unsupported
@@ -192,7 +192,7 @@ fun DisplayMirrorContent(modifier: Modifier = Modifier, viewModel: DisplayMirror
             }
 
             currentFrame == null -> {
-                Text(text = stringResource(Res.string.mirror_no_frame))
+                Text(text = stringResource(Res.string.mirror_no_frame_yet))
                 DpadCluster(enabled = active, onEvent = viewModel::sendKey)
             }
 
@@ -354,7 +354,7 @@ private fun MirrorControlHints(focused: Boolean, hasTouch: Boolean, enabled: Boo
             stringResource(
                 when {
                     focused -> Res.string.mirror_hint_keyboard_active
-                    hasTouch -> Res.string.mirror_hint_tap_touch
+                    hasTouch -> Res.string.mirror_hint_select_touch
                     else -> Res.string.mirror_hint_tap_keyboard
                 },
             ),
