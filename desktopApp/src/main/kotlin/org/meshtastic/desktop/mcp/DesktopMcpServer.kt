@@ -43,6 +43,7 @@ import org.meshtastic.core.common.di.graphAccessor
 import org.meshtastic.core.model.InterfaceId
 import org.meshtastic.core.model.MessageStatus
 import org.meshtastic.core.model.NodeAddress
+import org.meshtastic.core.model.directMessageContactKey
 import org.meshtastic.core.repository.NodeRepository
 import org.meshtastic.core.repository.PacketRepository
 import org.meshtastic.core.repository.RadioController
@@ -292,10 +293,7 @@ class DesktopMcpServer(
 
     private fun contactKeyFor(to: String?, channel: Int): String {
         if (to.isNullOrBlank() || to == NodeAddress.ID_BROADCAST) return "$channel${NodeAddress.ID_BROADCAST}"
-        val node = nodeRepository.getNode(to)
-        val ourPkc = nodeRepository.ourNodeInfo.value?.hasPKC == true
-        val ch = if (ourPkc && node.hasPKC) NodeAddress.PKC_CHANNEL_INDEX else node.channel
-        return "$ch$to"
+        return nodeRepository.getNode(to).directMessageContactKey(nodeRepository.ourNodeInfo.value).value
     }
 
     private fun connectionStateJson(): JsonObject {
