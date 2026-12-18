@@ -30,8 +30,9 @@ import kotlin.test.assertNull
 
 class FirmwareHttpTest {
     private suspend fun responseWith(vararg headers: Pair<String, String>): HttpResponse {
-        val engine =
-            MockEngine { respond("abc", headers = headersOf(*headers.map { (k, v) -> k to listOf(v) }.toTypedArray())) }
+        val engine = MockEngine {
+            respond("abc", headers = headersOf(*headers.map { (k, v) -> k to listOf(v) }.toTypedArray()))
+        }
         return HttpClient(engine).use { it.get("https://example.invalid/firmware.zip") }
     }
 

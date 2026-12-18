@@ -16,7 +16,6 @@
  */
 package org.meshtastic.core.data.datasource
 
-import org.meshtastic.core.testing.lifecycle.TestLifecycleOwner
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.coroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -37,6 +36,7 @@ import org.meshtastic.core.database.entity.MetadataEntity
 import org.meshtastic.core.database.entity.NodeEntity
 import org.meshtastic.core.database.getInMemoryDatabaseBuilder
 import org.meshtastic.core.di.CoroutineDispatchers
+import org.meshtastic.core.testing.lifecycle.TestLifecycleOwner
 import org.meshtastic.core.testing.node.FakeLocalStatsDataSource
 import org.meshtastic.proto.DeviceMetadata
 import org.meshtastic.proto.User

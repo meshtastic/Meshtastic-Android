@@ -257,9 +257,7 @@ class NodeListViewModel(
     fun removeNodes(nodes: List<Node>) = nodeManagementActions.requestRemoveNodes(viewModelScope, nodes)
 
     /** Returns the contact key for navigating to a direct message conversation with this node. */
-    fun getDirectMessageRoute(node: Node): String {
-        return node.directMessageContactKey(ourNodeInfo.value).value
-    }
+    fun getDirectMessageRoute(node: Node): String = node.directMessageContactKey(ourNodeInfo.value).value
 
     /** Start time of the last traceroute, shared with the detail buttons: firmware allows one per 30 s window. */
     val lastTracerouteTime: StateFlow<Long?> = nodeRequestActions.lastTracerouteTime

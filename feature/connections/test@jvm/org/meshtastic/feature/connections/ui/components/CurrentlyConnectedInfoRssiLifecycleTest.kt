@@ -16,7 +16,6 @@
  */
 package org.meshtastic.feature.connections.ui.components
 
-import org.meshtastic.core.testing.lifecycle.TestLifecycleOwner
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -33,6 +32,7 @@ import kotlinx.coroutines.test.setMain
 import org.meshtastic.core.ble.BleConnectionState
 import org.meshtastic.core.ble.BleDevice
 import org.meshtastic.core.model.Node
+import org.meshtastic.core.testing.lifecycle.TestLifecycleOwner
 import org.meshtastic.feature.connections.model.DeviceListEntry
 import org.meshtastic.proto.User
 import kotlin.test.AfterTest

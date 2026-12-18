@@ -301,7 +301,5 @@ class NodeDetailViewModel(
     }
 
     /** Returns the type-safe navigation route for a direct message to this node. */
-    fun getDirectMessageRoute(node: Node, ourNode: Node?): String {
-        return node.directMessageContactKey(ourNode).value
-    }
+    fun getDirectMessageRoute(node: Node, ourNode: Node?): String = node.directMessageContactKey(ourNode).value
 }

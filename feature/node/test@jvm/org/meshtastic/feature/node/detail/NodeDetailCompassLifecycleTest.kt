@@ -16,7 +16,6 @@
  */
 package org.meshtastic.feature.node.detail
 
-import org.meshtastic.core.testing.lifecycle.TestLifecycleOwner
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.semantics.SemanticsActions
@@ -54,6 +53,7 @@ import org.meshtastic.core.resources.compass_title
 import org.meshtastic.core.resources.getString
 import org.meshtastic.core.resources.open_compass
 import org.meshtastic.core.testing.admin.FakeEnsureRemoteAdminSession
+import org.meshtastic.core.testing.lifecycle.TestLifecycleOwner
 import org.meshtastic.core.testing.packet.FakePacketRepository
 import org.meshtastic.core.testing.radio.FakeRadioInterfaceService
 import org.meshtastic.core.ui.util.SnackbarManager

@@ -43,7 +43,10 @@ fun DeviceHardwareImage(
     val fallbackPainter = painterResource(Res.drawable.img_hw_unknown)
     AsyncImage(
         model =
-        ImageRequest.Builder(LocalPlatformContext.current).data(deviceHardware.heroImageUrl).crossfade(true).build(),
+        ImageRequest.Builder(LocalPlatformContext.current)
+            .data(deviceHardware.heroImageUrl)
+            .crossfade(true)
+            .build(),
         contentScale = contentScale,
         contentDescription = contentDescription,
         placeholder = fallbackPainter,

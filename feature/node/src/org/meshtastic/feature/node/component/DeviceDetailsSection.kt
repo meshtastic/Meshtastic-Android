@@ -179,4 +179,3 @@ private fun SupportStatusBadge(tier: HardwareSupportTier) {
         )
     }
 }
-

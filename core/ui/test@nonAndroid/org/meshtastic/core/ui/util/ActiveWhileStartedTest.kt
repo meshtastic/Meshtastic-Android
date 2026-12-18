@@ -16,7 +16,6 @@
  */
 package org.meshtastic.core.ui.util
 
-import org.meshtastic.core.testing.lifecycle.TestLifecycleOwner
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -25,6 +24,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import org.meshtastic.core.testing.lifecycle.TestLifecycleOwner
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -102,5 +102,4 @@ class ActiveWhileStartedTest {
         assertEquals(4, starts.size, "a disposed effect must not restart")
         assertEquals(4, stops.size, "disposal must not double-clean")
     }
-
 }

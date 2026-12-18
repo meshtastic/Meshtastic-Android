@@ -16,7 +16,6 @@
  */
 package org.meshtastic.core.data.manager
 
-import org.meshtastic.core.testing.lifecycle.TestLifecycleOwner
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.lifecycle.Lifecycle
 import kotlinx.coroutines.CompletableDeferred
@@ -73,6 +72,7 @@ import org.meshtastic.core.service.LinkEnvironmentObserver
 import org.meshtastic.core.service.ServiceRepositoryImpl
 import org.meshtastic.core.service.SharedRadioInterfaceService
 import org.meshtastic.core.testing.ble.FakeBluetoothRepository
+import org.meshtastic.core.testing.lifecycle.TestLifecycleOwner
 import org.meshtastic.core.testing.mqtt.FakeMqttManager
 import org.meshtastic.core.testing.network.FakeNetworkRepository
 import org.meshtastic.core.testing.node.FakeLocalStatsDataSource

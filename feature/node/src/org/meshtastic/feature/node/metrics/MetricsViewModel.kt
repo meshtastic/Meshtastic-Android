@@ -513,8 +513,7 @@ open class MetricsViewModel(
             // An absent channel exports as an empty field, keeping it distinguishable from a measured 0°C / 0 V.
             val oneWireValues =
                 (0 until TELEMETRY_CHANNEL_COUNT).map { i -> em?.oneWireTemperature(i)?.takeIf { !it.isNaN() } }
-            val adcValues =
-                (0 until TELEMETRY_CHANNEL_COUNT).map { i -> em?.adcVoltage(i)?.takeIf { !it.isNaN() } }
+            val adcValues = (0 until TELEMETRY_CHANNEL_COUNT).map { i -> em?.adcVoltage(i)?.takeIf { !it.isNaN() } }
             csvRow(
                 em?.temperature,
                 em?.relative_humidity,
