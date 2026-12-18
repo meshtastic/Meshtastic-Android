@@ -16,6 +16,7 @@
  */
 package org.meshtastic.core.barcode
 
+import android.hardware.display.DisplayManager
 import androidx.camera.compose.CameraXViewfinder
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
@@ -41,6 +42,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -65,6 +67,7 @@ import java.util.concurrent.CancellationException
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.Future
 import java.util.concurrent.atomic.AtomicBoolean
+import android.view.Surface as ViewSurface
 
 /** Builds the CameraX analyzer that decodes QR codes; each app flavor supplies its own decoder. */
 typealias BarcodeAnalyzerFactory = (onResult: (String) -> Unit) -> ImageAnalysis.Analyzer
@@ -203,6 +206,30 @@ private fun ScannerView(
     val boundPreview = remember { mutableStateOf<Preview?>(null) }
     val boundImageAnalysis = remember { mutableStateOf<ImageAnalysis?>(null) }
     var surfaceRequest by remember { mutableStateOf<SurfaceRequest?>(null) }
+    val view = LocalView.current
+    var displayRotation by remember { mutableIntStateOf(view.display?.rotation ?: ViewSurface.ROTATION_0) }
+
+    // The activity outlives rotation (configChanges), so the use cases follow the display, 180-degree flips included.
+    DisposableEffect(view) {
+        val displayManager = context.getSystemService(DisplayManager::class.java)
+        val listener =
+            object : DisplayManager.DisplayListener {
+                override fun onDisplayAdded(displayId: Int) = Unit
+
+                override fun onDisplayRemoved(displayId: Int) = Unit
+
+                override fun onDisplayChanged(displayId: Int) {
+                    view.display?.takeIf { it.displayId == displayId }?.let { displayRotation = it.rotation }
+                }
+            }
+        displayManager.registerDisplayListener(listener, null)
+        onDispose { displayManager.unregisterDisplayListener(listener) }
+    }
+
+    LaunchedEffect(displayRotation, boundPreview.value, boundImageAnalysis.value) {
+        boundPreview.value?.targetRotation = displayRotation
+        boundImageAnalysis.value?.targetRotation = displayRotation
+    }
 
     DisposableEffect(Unit) {
         onDispose {
