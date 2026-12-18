@@ -13,7 +13,7 @@ Four modules consume it:
 | `apps/android-google` (the `foss` app takes it through `:feature:map-maplibre`) | Pre-rendered hillshade tiles and polyline contours on Google Maps (`app/map/offline/terrain/`) |
 | `:feature:map-maplibre` | Native raster-DEM hillshade and GeoJSON contours for the `foss` flavor and Desktop |
 | `:feature:coverage` | Elevation for the Site Planner's on-device coverage estimate, through `MapterhornElevationTiles` |
-| `:feature:xr` | The heightfield, zoom and wheel math behind the Android XR terrain table (`terrain/spatial/`), sampled through `MapterhornTileSource` |
+| `:feature:xr` | The heightfield, zoom and wheel math behind the 3D terrain table, on Android XR and on a phone through ARCore (`terrain/spatial/`), sampled through `MapterhornTileSource` |
 
 `module.yaml` declares `jvm`, `android`, `iosSimulatorArm64` and `wasmJs`. Terrain works on the JVM and Android
 (`src@jvmAndroid`); the `src@native` actuals of `decodeTerrariumTile` and `TerrainTileFetcher` exist only to compile
@@ -21,7 +21,7 @@ for iOS, and the `src@wasmJs` ones return no fetcher and no tile store, and thro
 
 ## Structure
 
-All in the common `src` unless noted; the `spatial/` package holds the XR table's model (area, height grid, mesh, zoom, wheel, volume fit):
+All in the common `src` unless noted; the `spatial/` package holds the terrain table's model (area, height grid, mesh, zoom, wheel, volume fit):
 
 | File | Role |
 |---|---|
@@ -40,7 +40,7 @@ All in the common `src` unless noted; the `spatial/` package holds the XR table'
 | `MapterhornElevationTiles.kt` | Decoded tiles on top of `MapterhornTiles`: a corrupt stored tile gets one fresh download, and a coarser tile from a downloaded region (no coarser than `MIN_ZOOM`) is cut down to size when a download fails. A 404 is no data, not a failure, so it gets no stand-in. After a download fails, an instance reads regions before the network for its later tiles, so use one per build or estimate. |
 | `RegionTerrain.kt` | A downloaded region's `TerrainTileStore` and the ground it was downloaded for. |
 | `MapterhornTileCache.kt` | `mapterhornTileCache()`: the app-private `terrain/coverage` store (`~/.meshtastic/terrain/coverage` on Desktop), kept apart from downloaded regions so fetching terrain never changes a region's size. Null on the web, which has no file system. |
-| `spatial/MapterhornTileSource.kt` | `ElevationTileSource` for the XR table over `MapterhornElevationTiles`: zoom 13 data, tile bounds as coverage, and `servedStandIn` for whether any tile it returned was a region stand-in. |
+| `spatial/MapterhornTileSource.kt` | `ElevationTileSource` for the terrain table over `MapterhornElevationTiles`: zoom 13 data, tile bounds as coverage, and `servedStandIn` for whether any tile it returned was a region stand-in. |
 | `TerrainTileMath.kt`, `TerrainTileCount.kt` | Web Mercator tile math (`GeoBounds`, `TileIndex`) and `terrainTileCount()` for download estimates. |
 
 ## Things that will bite
