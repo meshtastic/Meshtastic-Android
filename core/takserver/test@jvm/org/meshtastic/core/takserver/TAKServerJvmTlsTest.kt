@@ -55,14 +55,14 @@ class TAKServerJvmTlsTest {
 
     private val dispatchers = CoroutineDispatchers(io = Dispatchers.IO, main = Dispatchers.IO, default = Dispatchers.IO)
     private lateinit var scope: CoroutineScope
-    private lateinit var store: InMemoryStore
+    private lateinit var store: InMemoryTakCertificateStore
     private lateinit var manager: TakCertificateManager
     private lateinit var server: TAKServerJvm
 
     @BeforeTest
     fun setUp() = runRealTimeTest(keygenTimeout) {
         scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-        store = InMemoryStore()
+        store = InMemoryTakCertificateStore()
         manager = TakCertificateManager(store)
         server = TAKServerJvm(dispatchers, manager, port = 0)
         server.start(scope).getOrThrow()
@@ -203,18 +203,4 @@ class TAKServerJvmTlsTest {
     private fun resource(name: String): ByteArray =
         checkNotNull(javaClass.classLoader.getResourceAsStream(name)) { "missing test resource $name" }
             .use { it.readBytes() }
-
-    private class InMemoryStore : TakCertificateStore {
-        @Volatile var saved: TakCertificateMaterial? = null
-
-        override fun load(): TakCertificateMaterial? = saved
-
-        override fun save(material: TakCertificateMaterial) {
-            saved = material
-        }
-
-        override fun clear() {
-            saved = null
-        }
-    }
 }

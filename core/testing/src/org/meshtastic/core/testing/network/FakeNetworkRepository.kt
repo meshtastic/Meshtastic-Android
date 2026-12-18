@@ -16,12 +16,15 @@
  */
 package org.meshtastic.core.testing.network
 
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.meshtastic.core.network.repository.DiscoveredService
 import org.meshtastic.core.network.repository.NetworkRepository
 
-class FakeNetworkRepository(available: Boolean = true) : NetworkRepository {
+class FakeNetworkRepository(
+    available: Boolean = true,
+    override val resolvedList: Flow<List<DiscoveredService>> = MutableSharedFlow(),
+) : NetworkRepository {
     override val networkAvailable = MutableStateFlow(available)
-    override val resolvedList = MutableSharedFlow<List<DiscoveredService>>()
 }

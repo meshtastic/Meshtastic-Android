@@ -16,6 +16,7 @@
  */
 package org.meshtastic.core.ui.util
 
+import org.meshtastic.core.testing.lifecycle.TestLifecycleOwner
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -23,8 +24,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleOwner
-import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -104,12 +103,4 @@ class ActiveWhileStartedTest {
         assertEquals(4, stops.size, "disposal must not double-clean")
     }
 
-    private class TestLifecycleOwner(initialState: Lifecycle.State) : LifecycleOwner {
-        override val lifecycle: LifecycleRegistry =
-            LifecycleRegistry.createUnsafe(this).apply { currentState = initialState }
-
-        fun moveTo(state: Lifecycle.State) {
-            lifecycle.currentState = state
-        }
-    }
 }

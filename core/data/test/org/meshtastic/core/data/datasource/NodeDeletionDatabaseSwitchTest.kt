@@ -16,9 +16,8 @@
  */
 package org.meshtastic.core.data.datasource
 
+import org.meshtastic.core.testing.lifecycle.TestLifecycleOwner
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleOwner
-import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.coroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -66,7 +65,7 @@ class NodeDeletionDatabaseSwitchTest {
         dbA = getInMemoryDatabaseBuilder().build()
         dbB = getInMemoryDatabaseBuilder().build()
         provider = SwitchAfterFirstWriteProvider(dbA, dbB)
-        lifecycleOwner = TestLifecycleOwner()
+        lifecycleOwner = TestLifecycleOwner(Lifecycle.State.INITIALIZED)
         lifecycleOwner.moveTo(Lifecycle.Event.ON_CREATE)
         val switchingWriteDataSource = SwitchingNodeInfoWriteDataSource(provider, dispatchers)
         val writeDataSourceWithoutStartupBackfill =
@@ -126,14 +125,6 @@ class NodeDeletionDatabaseSwitchTest {
 
     private suspend fun MeshtasticDatabase.hasMetadata(num: Int): Boolean =
         nodeInfoDao().getAllMetadataSnapshot().any { it.num == num }
-
-    private class TestLifecycleOwner : LifecycleOwner {
-        override val lifecycle = LifecycleRegistry.createUnsafe(this)
-
-        fun moveTo(event: Lifecycle.Event) {
-            lifecycle.handleLifecycleEvent(event)
-        }
-    }
 
     /** Switches A -> B after the first armed callback, reproducing a device change between two logical writes. */
     private class SwitchAfterFirstWriteProvider(dbA: MeshtasticDatabase, private val dbB: MeshtasticDatabase) :
