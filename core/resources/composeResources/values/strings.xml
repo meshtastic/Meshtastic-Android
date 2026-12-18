@@ -1698,6 +1698,10 @@
     <string name="new_messages_below">New messages below</string>
     <string name="new_node_seen">New Node Seen: %1$s</string>
     <string name="new_nodes">New Nodes</string>
+    <plurals name="new_nodes_seen_count">
+        <item quantity="one">%1$d New Node Seen</item>
+        <item quantity="other">%1$d New Nodes Seen</item>
+    </plurals>
     <string name="next">Next</string>
     <string name="nfc_disabled">NFC is disabled. Please enable it in system settings.</string>
     <string name="nitrate">Nitrate</string>

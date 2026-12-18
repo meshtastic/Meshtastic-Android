@@ -16,6 +16,7 @@
  */
 package org.meshtastic.core.service
 
+import org.jetbrains.compose.resources.PluralStringResource
 import org.jetbrains.compose.resources.StringResource
 import org.meshtastic.core.resources.UiText
 import kotlin.time.DurationUnit
@@ -40,6 +41,9 @@ internal object KeyedNotificationText : NotificationText {
 
     override suspend fun string(resource: StringResource, arg1: Any, arg2: Any, arg3: Any): String =
         render(resource, arg1, arg2, arg3)
+
+    override suspend fun plural(resource: PluralStringResource, quantity: Int, arg1: Any): String =
+        resource.key + "[" + quantity + "](" + arg1 + ")"
 
     override suspend fun resolve(text: UiText): String = when (text) {
         is UiText.DynamicString -> text.value

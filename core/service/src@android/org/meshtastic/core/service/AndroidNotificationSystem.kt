@@ -36,11 +36,13 @@ import androidx.core.content.LocusIdCompat
 import androidx.core.content.getSystemService
 import androidx.core.graphics.drawable.IconCompat
 import androidx.core.net.toUri
+import org.jetbrains.compose.resources.PluralStringResource
 import org.jetbrains.compose.resources.StringResource
 import org.meshtastic.core.common.util.DateFormatter
 import org.meshtastic.core.common.util.PendingIntents
 import org.meshtastic.core.resources.UiText
 import org.meshtastic.core.resources.formatDurationSuspend
+import org.meshtastic.core.resources.getPluralStringSuspend
 import org.meshtastic.core.resources.getStringSuspend
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.DurationUnit
@@ -320,6 +322,9 @@ internal object ComposeNotificationText : NotificationText {
 
     override suspend fun string(resource: StringResource, arg1: Any, arg2: Any, arg3: Any): String =
         getStringSuspend(resource, arg1, arg2, arg3)
+
+    override suspend fun plural(resource: PluralStringResource, quantity: Int, arg1: Any): String =
+        getPluralStringSuspend(resource, quantity, arg1)
 
     override suspend fun resolve(text: UiText): String = text.resolve()
 

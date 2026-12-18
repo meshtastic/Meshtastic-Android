@@ -18,6 +18,7 @@ package org.meshtastic.core.service
 
 import android.app.Notification
 import androidx.core.app.NotificationCompat
+import org.jetbrains.compose.resources.PluralStringResource
 import org.jetbrains.compose.resources.StringResource
 import org.meshtastic.core.resources.UiText
 import kotlin.time.DurationUnit
@@ -214,6 +215,8 @@ internal interface NotificationText {
     suspend fun string(resource: StringResource, arg1: Any, arg2: Any): String
 
     suspend fun string(resource: StringResource, arg1: Any, arg2: Any, arg3: Any): String
+
+    suspend fun plural(resource: PluralStringResource, quantity: Int, arg1: Any): String
 
     suspend fun resolve(text: UiText): String
 
