@@ -18,6 +18,7 @@ package org.meshtastic.feature.settings.debugging
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class LogcatCapturePlanTest {
@@ -55,5 +56,155 @@ class LogcatCapturePlanTest {
 
         assertTrue(argv.contains("--pid=99"), "every buffer must stay scoped to the requested pid")
         assertEquals("200", argv[argv.indexOf("-t") + 1], "the capture must carry the requested line cap")
+    }
+
+    @Test
+    fun `classify reads a nonzero-exit capture with lines as failed not ok`() {
+        val output = "logcat: Invalid option '--z'"
+
+        assertEquals(
+            LogcatCaptureOutcome.Failed(exitCode = 1, output = output),
+            LogcatCapturePlan.classify(exitCode = 1, output = output),
+        )
+    }
+
+    @Test
+    fun `classify reads a killed capture's nonzero exit as failed regardless of sign`() {
+        assertEquals(
+            LogcatCaptureOutcome.Failed(exitCode = -1, output = ""),
+            LogcatCapturePlan.classify(exitCode = -1, output = ""),
+        )
+        assertEquals(
+            LogcatCaptureOutcome.Failed(exitCode = 137, output = "partial line"),
+            LogcatCapturePlan.classify(exitCode = 137, output = "partial line"),
+        )
+    }
+
+    @Test
+    fun `classify reads a successful capture with lines as ok and keeps the output verbatim`() {
+        val output = "12-13 10:00:00.123  4321  4321 D NodeDb: hello\n"
+
+        assertEquals(LogcatCaptureOutcome.Ok(output), LogcatCapturePlan.classify(exitCode = 0, output = output))
+    }
+
+    @Test
+    fun `classify reads a zero-line capture as empty including whitespace-only output`() {
+        assertEquals(LogcatCaptureOutcome.Empty, LogcatCapturePlan.classify(exitCode = 0, output = ""))
+        assertEquals(LogcatCaptureOutcome.Empty, LogcatCapturePlan.classify(exitCode = 0, output = "\n \n"))
+    }
+
+    @Test
+    fun `classify reads divider-only output as empty not ok`() {
+        val output = "--------- beginning of main\n--------- beginning of system\n--------- beginning of crash\n"
+
+        assertEquals(
+            LogcatCaptureOutcome.Empty,
+            LogcatCapturePlan.classify(exitCode = 0, output = output),
+        )
+    }
+
+    @Test
+    fun `classify reads the entries past a capture's dividers as ok`() {
+        val output = "--------- beginning of main\n12-13 10:00:00.123  4321  4321 D NodeDb: hello\n"
+
+        assertEquals(LogcatCaptureOutcome.Ok(output), LogcatCapturePlan.classify(exitCode = 0, output = output))
+    }
+
+    @Test
+    fun `empty marker names the pid exit code and restarted-process reason`() {
+        val marker = LogcatCapturePlan.emptyCaptureMarker(pid = 4321)
+
+        assertTrue(marker.startsWith("logcat capture failed:"), "markers follow the existing failure-marker style")
+        assertTrue(marker.contains("pid=4321"))
+        assertTrue(marker.contains("exit=0"))
+        assertTrue(marker.contains("no entries for this process (restarted or rotated)"))
+    }
+
+    @Test
+    fun `failed marker carries the pid exit code and logcat's diagnostic line`() {
+        val marker = LogcatCapturePlan.failedCaptureMarker(pid = 4321, exitCode = 1, output = "logcat: bad flag\n")
+
+        assertTrue(marker.startsWith("logcat capture failed:"), "markers follow the existing failure-marker style")
+        assertTrue(marker.contains("pid=4321"))
+        assertTrue(marker.contains("exit=1"))
+        assertTrue(marker.contains("logcat: bad flag"))
+    }
+
+    @Test
+    fun `failed marker falls back to a generic reason when logcat printed nothing`() {
+        val marker = LogcatCapturePlan.failedCaptureMarker(pid = 4321, exitCode = 2, output = " \n")
+
+        assertTrue(marker.contains("pid=4321"))
+        assertTrue(marker.contains("exit=2"))
+        assertTrue(marker.contains("no diagnostic output"))
+        assertFalse(marker.contains("\n"), "a marker is a single export-file line")
+    }
+
+    @Test
+    fun `timeout marker names the pid and the wait bound`() {
+        val marker = LogcatCapturePlan.timedOutCaptureMarker(pid = 4321, timeoutSeconds = 5)
+
+        assertTrue(marker.startsWith("logcat capture failed:"), "markers follow the existing failure-marker style")
+        assertTrue(marker.contains("pid=4321"))
+        assertTrue(marker.contains("within 5s"))
+    }
+
+    @Test
+    fun `failed marker skips dividers and quotes the first entry even when a diagnostic follows`() {
+        val output =
+            "--------- beginning of main\n12-13 10:00:00.123  4321  4321 D NodeDb: partial entry\nlogcat: read failed\n"
+
+        val marker = LogcatCapturePlan.failedCaptureMarker(pid = 4321, exitCode = 1, output = output)
+
+        assertFalse(marker.contains("beginning of"), "a buffer divider is not a diagnostic")
+        assertTrue(
+            "NodeDb: partial entry" in marker,
+            "the first non-divider line supplies the marker detail",
+        )
+        assertFalse(marker.contains("\n"), "a marker is a single export-file line")
+    }
+
+    @Test
+    fun `failed marker with only dividers falls back to a generic reason`() {
+        val marker =
+            LogcatCapturePlan.failedCaptureMarker(pid = 4321, exitCode = 2, output = "--------- beginning of main\n")
+
+        assertFalse(marker.contains("beginning of"), "a buffer divider is not a diagnostic")
+        assertTrue(marker.contains("no diagnostic output"))
+    }
+
+    @Test
+    fun `failed export keeps the marker line and retains the merged output verbatim after it`() {
+        val output =
+            "--------- beginning of main\n12-13 10:00:00.123  4321  4321 D NodeDb: partial entry\nlogcat: read failed\n"
+
+        val export = LogcatCapturePlan.failedCaptureExport(pid = 4321, exitCode = 1, output = output)
+        val marker = LogcatCapturePlan.failedCaptureMarker(pid = 4321, exitCode = 1, output = output)
+
+        assertEquals("$marker\n$output", export, "the marker stays the loud first line; logcat's own output follows it")
+        assertEquals(
+            "logcat capture failed: pid=4321 exit=2: no diagnostic output",
+            LogcatCapturePlan.failedCaptureExport(pid = 4321, exitCode = 2, output = " \n"),
+            "a blank output exports the marker alone",
+        )
+    }
+
+    @Test
+    fun `timed out export keeps the marker line and retains the partial output after it`() {
+        val output = "--------- beginning of main\n12-13 10:00:00.123  4321  4321 D NodeDb: stalled entry\n"
+
+        val export = LogcatCapturePlan.timedOutCaptureExport(pid = 4321, timeoutSeconds = 5, output = output)
+        val marker = LogcatCapturePlan.timedOutCaptureMarker(pid = 4321, timeoutSeconds = 5)
+
+        assertEquals(
+            "$marker\n$output",
+            export,
+            "the marker stays the loud first line; the entries produced before the stall follow it",
+        )
+        assertEquals(
+            "logcat capture failed: pid=4321: logcat did not finish within 5s and was terminated",
+            LogcatCapturePlan.timedOutCaptureExport(pid = 4321, timeoutSeconds = 5, output = " \n"),
+            "a blank output exports the marker alone",
+        )
     }
 }
