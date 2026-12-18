@@ -330,6 +330,12 @@ class TelemetryPlanTest {
         assertEquals("mph", splitUnit(plan.tile(Res.string.wind).text()).second)
     }
 
+    @Test
+    fun `a two-row cell shortened by a launcher search bar still shows the four-tile grid`() {
+        val size = WidgetSizes.telemetrySizeMode.launcherPick(TABLET_SEARCH_BAR_2X2)
+        assertIs<TelemetryBody.Grid>(plan(size).body)
+    }
+
     private companion object {
         const val WIDGET_ID = 11
     }

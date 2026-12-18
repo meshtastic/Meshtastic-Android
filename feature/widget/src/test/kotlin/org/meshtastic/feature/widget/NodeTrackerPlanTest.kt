@@ -186,6 +186,12 @@ class NodeTrackerPlanTest {
         assertEquals("76%".text(), body.battery)
     }
 
+    @Test
+    fun `a two-row cell shortened by a launcher search bar keeps the tall layout`() {
+        val size = WidgetSizes.sizeMode.launcherPick(TABLET_SEARCH_BAR_2X2)
+        assertIs<TrackerLayout.Tall>(tracking(plan(size)).layout)
+    }
+
     private companion object {
         const val WIDGET_ID = 7
         val PIXEL_6A_2X2 = DpSize(179.dp, 202.dp)

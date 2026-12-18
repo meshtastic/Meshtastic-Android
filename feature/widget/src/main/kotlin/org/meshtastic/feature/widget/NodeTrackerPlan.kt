@@ -84,7 +84,8 @@ private fun trackingBody(
             WidgetSizes.isOneRow(size) ->
                 TrackerLayout.Row(hopsValue(state).takeIf { wide }, lastHeardValue(state), lastHeardLabel = wide)
 
-            WidgetSizes.isCompact(size) -> TrackerLayout.Square(hopsValue(state).takeIf { wide }, lastHeardValue(state))
+            WidgetSizes.isUnderShortTwoRows(size) ->
+                TrackerLayout.Square(hopsValue(state).takeIf { wide }, lastHeardValue(state))
 
             else -> tall(state, cell, fontScale)
         }

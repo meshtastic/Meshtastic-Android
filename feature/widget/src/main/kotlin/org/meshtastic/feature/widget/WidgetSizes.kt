@@ -49,7 +49,8 @@ internal val LocalWidgetPreview = staticCompositionLocalOf { false }
  * cell blank. [SizeMode.Exact] would hand over the real bounds directly, but composes only for the sizes the launcher
  * reports, and a launcher that reports stale ones after a resize then shows a layout meant for another cell. The
  * thresholds sit just under the smallest cell span they catch: one row is 51dp tall in landscape and about 95dp in
- * portrait, two cells 130dp wide in portrait, four cells 340dp on a 4-column launcher.
+ * portrait, two rows about 160dp on a tablet launcher with a search bar, two cells 130dp wide in portrait, four cells
+ * 340dp on a 4-column launcher.
  */
 internal object WidgetSizes {
     private val NARROW_WIDTH = 130.dp
@@ -57,13 +58,23 @@ internal object WidgetSizes {
     private val TWO_COLUMN_WIDTH = 320.dp
     private val ONE_ROW_HEIGHT = 48.dp
     private val COMPACT_HEIGHT = 90.dp
+    // Two rows that fit the tile grid and a few reading lines, but not Local Stats' taller chrome.
+    private val SHORT_TWO_ROWS_HEIGHT = 155.dp
     private val TWO_ROWS_HEIGHT = 180.dp
     private val THREE_ROWS_HEIGHT = 260.dp
     private val FOUR_ROWS_HEIGHT = 350.dp
 
     // Ascending, so each breakpoint knows the next: a composition for one is only ever shown under the next.
     private val WIDTHS = listOf(NARROW_WIDTH, WIDE_WIDTH, TWO_COLUMN_WIDTH)
-    private val HEIGHTS = listOf(ONE_ROW_HEIGHT, COMPACT_HEIGHT, TWO_ROWS_HEIGHT, THREE_ROWS_HEIGHT, FOUR_ROWS_HEIGHT)
+    private val HEIGHTS =
+        listOf(
+            ONE_ROW_HEIGHT,
+            COMPACT_HEIGHT,
+            SHORT_TWO_ROWS_HEIGHT,
+            TWO_ROWS_HEIGHT,
+            THREE_ROWS_HEIGHT,
+            FOUR_ROWS_HEIGHT,
+        )
 
     val ROW = DpSize(NARROW_WIDTH, ONE_ROW_HEIGHT)
     val WIDE_ROW = DpSize(WIDE_WIDTH, ONE_ROW_HEIGHT)
@@ -99,12 +110,12 @@ internal object WidgetSizes {
     val TELEMETRY_ROW_TALL = DpSize(NARROW_WIDTH, COMPACT_HEIGHT)
     val TELEMETRY_WIDE_ROW = DpSize(TWO_COLUMN_WIDTH, ONE_ROW_HEIGHT)
     val TELEMETRY_WIDE_ROW_TALL = DpSize(TWO_COLUMN_WIDTH, COMPACT_HEIGHT)
-    val TELEMETRY_GRID = DpSize(NARROW_WIDTH, TWO_ROWS_HEIGHT)
+    val TELEMETRY_GRID = DpSize(NARROW_WIDTH, SHORT_TWO_ROWS_HEIGHT)
 
     /**
      * The host may pick the breakpoint with the larger area, so a wide two-row cell needs a grid that outranks the row.
      */
-    val TELEMETRY_WIDE_GRID = DpSize(TWO_COLUMN_WIDTH, TWO_ROWS_HEIGHT)
+    val TELEMETRY_WIDE_GRID = DpSize(TWO_COLUMN_WIDTH, SHORT_TWO_ROWS_HEIGHT)
 
     /**
      * The layout reads its size from the breakpoint, so the small sizes each have a one-row and a taller variant, and
@@ -134,6 +145,9 @@ internal object WidgetSizes {
     fun isOneRow(size: DpSize): Boolean = size.height < COMPACT_HEIGHT
 
     fun isCompact(size: DpSize): Boolean = size.height < TWO_ROWS_HEIGHT
+
+    /** Under two short rows, where a layout has room for no more than one line of readings. */
+    fun isUnderShortTwoRows(size: DpSize): Boolean = size.height < SHORT_TWO_ROWS_HEIGHT
 
     fun isWide(size: DpSize): Boolean = size.width >= WIDE_WIDTH
 
