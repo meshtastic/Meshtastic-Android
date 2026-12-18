@@ -36,6 +36,8 @@ import org.meshtastic.core.navigation.WifiProvisionRoute
  * @property keyBackup the Security screen offers backup and restore of this device's own key file. Desktop and web
  *   deliberately do not: web storage is readable by any script on the origin.
  * @property appIntro the shell shows the app introduction, so Settings can replay it.
+ * @property notificationToggles the shell's notifications honor the in-app category switches; Android uses its system
+ *   notification channels instead.
  * @property locationFailureHint the position button explains a missing fix, since a browser refuses a blocked
  *   permission without prompting.
  * @property reloadApp restarts the app in place, or null where the user restarts it themselves.
@@ -51,6 +53,7 @@ class SettingsPlatform(
     val deviceLocation: Boolean,
     val keyBackup: Boolean,
     val appIntro: Boolean,
+    val notificationToggles: Boolean,
     val locationFailureHint: Boolean,
     val reloadApp: (() -> Unit)?,
 ) {

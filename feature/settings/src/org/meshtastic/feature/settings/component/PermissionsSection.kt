@@ -147,6 +147,8 @@ internal fun ColumnScope.PermissionsSettingsContent(needsPreciseLocation: Boolea
     // problem: a fresh install driven over USB legitimately holds none of these, and counting them would greet that
     // user with "5 need attention" about an app that is working perfectly.
     val gatedRows = rows.filter { it.state.isRuntimeGated }
+    // Desktop gates nothing at runtime; a section that can only say "nothing needed" is noise there.
+    if (gatedRows.isEmpty()) return
     val needingAttention = gatedRows.count {
         it.state.status == PermissionStatus.DENIED_CAN_RETRY || it.state.status == PermissionStatus.PERMANENTLY_DENIED
     }

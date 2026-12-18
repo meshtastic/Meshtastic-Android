@@ -16,6 +16,7 @@
  */
 package org.meshtastic.feature.settings.component
 
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.runtime.Composable
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
@@ -51,7 +52,7 @@ internal fun exportTimestamp(): String =
 
 /** Range Test CSV, all-packet CSV and node database exports, through the platform's save dialog. */
 @Composable
-internal fun DataExportItems(
+internal fun ColumnScope.DataExportItems(
     nodeShortName: String,
     onExportRangeTest: (CommonUri) -> Unit,
     onExportData: (CommonUri) -> Unit,

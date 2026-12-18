@@ -36,7 +36,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
-import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.common.util.CommonUri
 import org.meshtastic.core.model.Capabilities
@@ -44,6 +43,7 @@ import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.advanced
 import org.meshtastic.core.resources.external_notification
 import org.meshtastic.core.resources.external_notification_config
+import org.meshtastic.core.resources.getStringSuspend
 import org.meshtastic.core.resources.import_label
 import org.meshtastic.core.resources.notifications_on_alert_bell_receipt
 import org.meshtastic.core.resources.notifications_on_message_receipt
@@ -128,13 +128,13 @@ private fun RingtoneTrailingIcon(
             val text = readRingtone(uri)
             val message =
                 when {
-                    text == null -> getString(Res.string.ringtone_import_error, uri.lastPathSegment.orEmpty())
+                    text == null -> getStringSuspend(Res.string.ringtone_import_error, uri.lastPathSegment.orEmpty())
 
-                    text.isEmpty() -> getString(Res.string.ringtone_file_empty)
+                    text.isEmpty() -> getStringSuspend(Res.string.ringtone_file_empty)
 
                     else -> {
                         onRingtoneImport(text)
-                        getString(Res.string.ringtone_imported)
+                        getStringSuspend(Res.string.ringtone_imported)
                     }
                 }
             showToast(message)
