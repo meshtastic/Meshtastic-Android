@@ -112,7 +112,6 @@ open class MeshUtilApplication :
         RoomPoolTimeoutLog.install()
         if (BuildConfig.DEBUG) enableDebugVmPolicy()
         ContextServices.app = this
-        configureFlavorApplication(BuildConfig.APPLICATION_ID)
 
         val started =
             startGraph(
