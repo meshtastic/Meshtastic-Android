@@ -34,26 +34,14 @@ import org.meshtastic.core.network.repository.SerialDevicePresence
 import org.meshtastic.core.network.repository.ServiceDiscovery
 import org.meshtastic.core.network.repository.WebSerialDevicePresence
 import org.meshtastic.core.network.serial.WebSerialPortRegistry
-import org.meshtastic.core.repository.AppWidgetUpdater
 import org.meshtastic.core.repository.FileService
 import org.meshtastic.core.repository.LocationRepository
 import org.meshtastic.core.repository.LocationService
 import org.meshtastic.core.repository.LockdownPassphraseStore
-import org.meshtastic.core.repository.MagneticFieldProvider
 import org.meshtastic.core.repository.MeshLocationManager
-import org.meshtastic.core.repository.NoopAppWidgetUpdater
-import org.meshtastic.core.repository.NoopMagneticFieldProvider
-import org.meshtastic.core.repository.NoopPlatformAnalytics
-import org.meshtastic.core.repository.NoopReverseGeocoder
 import org.meshtastic.core.repository.PhoneLocationProvider
-import org.meshtastic.core.repository.PlatformAnalytics
-import org.meshtastic.core.repository.ReverseGeocoder
 import org.meshtastic.core.repository.SecurityKeyBackupStore
-import org.meshtastic.core.service.DeviceAddressChangeHook
 import org.meshtastic.core.service.LastBleNodeRecorder
-import org.meshtastic.core.service.LocalNetworkAccess
-import org.meshtastic.core.service.NoopDeviceAddressChangeHook
-import org.meshtastic.core.service.NoopLocalNetworkAccess
 import org.meshtastic.feature.discovery.ai.AlgorithmicSummaryProvider
 import org.meshtastic.feature.discovery.ai.DiscoverySummaryAiProvider
 import org.meshtastic.feature.docs.ai.AIDocAssistant
@@ -80,20 +68,13 @@ import org.meshtastic.web.stub.NoopServiceDiscovery
 
 /**
  * Platform bindings: browser-backed ones (Geolocation, compass, file pickers, Web Serial hot-plug, database backup) and
- * stubs for what a browser lacks: WorkManager, widgets, declination, mDNS and keystores.
+ * stubs for what a browser lacks: mDNS, keystores and translators. The widget, analytics, declination, geocoder and
+ * network-access stubs are shared with desktop from `core:service`'s `jvmWasm` source set.
  */
 @Suppress("TooManyFunctions")
 @ContributesTo(AppScope::class)
 @BindingContainer
 object WebStubsBindings {
-
-    @Provides
-    @SingleIn(AppScope::class)
-    fun providePlatformAnalytics(): PlatformAnalytics = NoopPlatformAnalytics()
-
-    @Provides
-    @SingleIn(AppScope::class)
-    fun provideAppWidgetUpdater(): AppWidgetUpdater = NoopAppWidgetUpdater()
 
     @Provides
     @SingleIn(AppScope::class)
@@ -115,10 +96,6 @@ object WebStubsBindings {
     @Provides
     @SingleIn(AppScope::class)
     fun providePhoneLocationProvider(): PhoneLocationProvider = WebPhoneLocationProvider()
-
-    @Provides
-    @SingleIn(AppScope::class)
-    fun provideMagneticFieldProvider(): MagneticFieldProvider = NoopMagneticFieldProvider()
 
     @Provides
     @SingleIn(AppScope::class)
@@ -151,10 +128,6 @@ object WebStubsBindings {
     @SingleIn(AppScope::class)
     fun provideFileService(): FileService = WebFileService()
 
-    @Provides
-    @SingleIn(AppScope::class)
-    fun provideLocalNetworkAccess(): LocalNetworkAccess = NoopLocalNetworkAccess()
-
     /** The stranded-bootloader recovery it feeds keeps its state in DataStore, which web lacks. */
     @Provides
     @SingleIn(AppScope::class)
@@ -163,14 +136,6 @@ object WebStubsBindings {
     @Provides
     @SingleIn(AppScope::class)
     fun provideLocaleChangeNotifier(): LocaleChangeNotifier = NoopLocaleChangeNotifier()
-
-    @Provides
-    @SingleIn(AppScope::class)
-    fun provideDeviceAddressChangeHook(): DeviceAddressChangeHook = NoopDeviceAddressChangeHook()
-
-    @Provides
-    @SingleIn(AppScope::class)
-    fun provideReverseGeocoder(): ReverseGeocoder = NoopReverseGeocoder()
 
     @Provides
     @SingleIn(AppScope::class)
