@@ -26,6 +26,10 @@ dependencies:
 dependencies@nonWeb:
   - $libs.androidx.datastore.preferences
 
+dependencies@jvm:
+  - //core/database
+  - $libs.okio
+
 dependencies@wasmJs:
   - $libs.kotlinx.browser
 

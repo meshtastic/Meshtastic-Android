@@ -73,9 +73,9 @@ The module depends on the JVM variants of the KMP modules: every `core:*` module
 | `mcp/DesktopMcpServer.kt` | Debug-only loopback MCP server for agents, started from `Main.kt` by `DesktopMcpLifecycle` |
 | `di/DesktopAppGraph.kt` | The `@DependencyGraph(AppScope::class)` for the desktop host |
 | `di/DesktopAppAccessors.kt` | Graph entry points for `Main.kt`, its composables and the debug MCP server |
-| `di/DesktopRuntimeBindings.kt` | Binding container for the radio stack, notifications and networking the JVM host owns |
-| `di/DesktopStubsBindings.kt` | Binding container for interfaces whose only real implementation needs Android APIs |
-| `di/DesktopPlatformBindings.kt`, `di/DesktopPreferencesDataStoreBindings.kt`, `di/DesktopProtoDataStoreBindings.kt`, `di/DesktopAiBindings.kt` | Build config and process lifecycle, the DataStore instances, and the keyword-only AI and no-op translator bindings |
+| `di/DesktopRuntimeBindings.kt` | Binding container for the native notification senders and the HTTP client the JVM host owns; the service state, message queue and notification dispatch come from `core:service`'s `jvmWasm` source set |
+| `di/DesktopStubsBindings.kt` | Binding container for the location and sensor stubs; the analytics, widget, geocoder and network-access stubs come from `core:service`'s `jvmWasm` source set |
+| `di/DesktopPlatformBindings.kt`, `di/DesktopAiBindings.kt` | Build config and process lifecycle, and the keyword-only AI and no-op translator bindings; the DataStore instances come from `core:prefs` and `core:datastore` |
 | `stub/NoopStubs.kt`, `stub/CompassStubs.kt` | The no-op implementations those bindings use |
 
 ## Tests

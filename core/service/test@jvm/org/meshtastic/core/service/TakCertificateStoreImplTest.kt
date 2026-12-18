@@ -111,4 +111,11 @@ class TakCertificateStoreImplTest {
 
     private fun ByteArray.containsSequence(needle: ByteArray): Boolean =
         (0..size - needle.size).any { offset -> needle.indices.all { this[offset + it] == needle[it] } }
+
+    @Test
+    fun `the master key stays under the alias and password that existing keystores use`() {
+        TakCertificateStoreImpl(dataDir).save(material(1))
+
+        removeKeystoreEntry(File(dataDir, "tak_certs"), alias = "tak_certs_master", password = "meshtastic-tak-certs")
+    }
 }

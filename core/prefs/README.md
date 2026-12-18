@@ -5,8 +5,8 @@ The `:core:prefs` module provides a type-safe preferences layer backed by DataSt
 
 ## Key Components
 
-### 1. DataStore Providers (`CorePrefsAndroidBindings`)
-Provides one `DataStore<Preferences>` singleton per preference domain (analytics, app, map, mesh, radio, UI, etc.), each under its own type (`AnalyticsDataStore`, `AppDataStore`, … in `PrefsDataStores.kt`) rather than a string qualifier. Each DataStore uses an injected `CoroutineDispatchers.io` scope and includes a `SharedPreferencesMigration` from the legacy preference file. The Desktop host provides the same types from `desktopApp`.
+### 1. DataStore Providers (`CorePrefsBindings`)
+Provides one `PrefsStore` singleton per preference domain (analytics, app, map, mesh, radio, UI, etc.), each under its own type (`AnalyticsDataStore`, `AppDataStore`, … in `PrefsDataStores.kt`) rather than a string qualifier. `PrefsDomains` is the one table of domains: each row holds the domain's on-disk name per platform (`PrefsNames`) and its typed adapter, and each platform binds a `PrefsStoreFactory` that opens a row (`AndroidPrefsStoreFactory` with a `SharedPreferencesMigration` from the legacy file, `JvmPrefsStoreFactory` for desktop, `WasmJsPrefsStoreFactory` over `localStorage`). The names are on-disk identities; changing one orphans saved preferences on that platform.
 
 ### 2. Specialized Prefs
 Each `*PrefsImpl` here implements an interface from `:core:repository`'s `AppPreferences.kt`:

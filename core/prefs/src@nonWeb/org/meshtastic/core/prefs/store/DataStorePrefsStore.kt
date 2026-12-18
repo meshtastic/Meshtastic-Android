@@ -31,9 +31,8 @@ import kotlinx.coroutines.flow.map
 
 /**
  * Adapts a real `DataStore<Preferences>` (android/jvm/iOS only — `androidx.datastore.preferences` has no wasmJs
- * variant) to the platform-neutral [PrefsStore]. Every `CorePrefsAndroidBindings`/`DesktopPreferencesDataStoreBindings`
- * call site that used to hand a `DataStore<Preferences>` straight to an `asXDataStore()` wrapper now inserts this
- * adapter first: `store(...).asPrefsStore().asXDataStore()`.
+ * variant) to the platform-neutral [PrefsStore]. A platform's `PrefsStoreFactory` wraps each `DataStore<Preferences>`
+ * it opens with this adapter, and `PrefsDomains` presents the result as the domain's `asXDataStore()` type.
  */
 fun DataStore<Preferences>.asPrefsStore(): PrefsStore = DataStorePrefsStore(this)
 

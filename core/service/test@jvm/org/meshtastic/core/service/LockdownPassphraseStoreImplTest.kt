@@ -70,4 +70,14 @@ class LockdownPassphraseStoreImplTest {
         assertContentEquals(keystoreBefore, File(storeDir, "keystore.p12").readBytes())
         assertContentEquals(entryBefore, File(storeDir, "AA_BB_CC_DD.enc").readBytes())
     }
+
+    @Test
+    fun `entry file names replace every character but letters digits underscore and hyphen`() {
+        LockdownPassphraseStoreImpl(dataDir).savePassphrase("s/dev/tty-USB 0:1", "secret", boots = 1, hours = 1)
+
+        assertEquals(
+            setOf("s_dev_tty-USB_0_1.enc", "keystore.p12"),
+            File(dataDir, "lockdown").list().orEmpty().toSet(),
+        )
+    }
 }

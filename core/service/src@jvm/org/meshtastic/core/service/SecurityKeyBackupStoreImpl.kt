@@ -20,13 +20,10 @@ import co.touchlab.kermit.Logger
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
-import org.meshtastic.core.database.createOwnerOnlyDirectories
 import org.meshtastic.core.database.desktopDataDir
-import org.meshtastic.core.database.ensureOwnerOnlyFile
 import org.meshtastic.core.repository.SecurityKeyBackupStore
 import org.meshtastic.core.repository.StoredSecurityKeys
 import java.io.File
-import javax.crypto.SecretKey
 
 /**
  * File-backed encrypted key-backup store for JVM/Desktop, mirroring [LockdownPassphraseStoreImpl]. Each node's key
@@ -35,37 +32,13 @@ import javax.crypto.SecretKey
  */
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
-@Suppress("TooGenericExceptionCaught")
 class SecurityKeyBackupStoreImpl(dataDir: File = File(desktopDataDir())) : SecurityKeyBackupStore {
 
-    private val storeDir: File by lazy { File(dataDir, STORE_DIR).also(::createOwnerOnlyDirectories) }
+    private val store = EncryptedEntryStore(dataDir, STORE_DIR, KEY_ALIAS, KEYSTORE_PASSWORD, "SecurityKeyBackup")
 
-    private val cipher by lazy { DesktopKeystoreCipher(storeDir, KEY_ALIAS, KEYSTORE_PASSWORD) }
+    override fun get(nodeNum: Int): StoredSecurityKeys? = store.read(entryFile(nodeNum), ::deserialize)
 
-    private val masterKey: SecretKey? by lazy {
-        try {
-            cipher.loadOrCreateMasterKey()
-        } catch (e: Exception) {
-            Logger.e(e) { "SecurityKeyBackup: Failed to initialize desktop keystore" }
-            null
-        }
-    }
-
-    @Suppress("ReturnCount")
-    override fun get(nodeNum: Int): StoredSecurityKeys? {
-        val key = masterKey ?: return null
-        val file = entryFile(nodeNum)
-        if (!file.exists()) return null
-        return try {
-            val plaintext = cipher.decrypt(key, file.readBytes())
-            deserialize(plaintext)
-        } catch (e: Exception) {
-            Logger.e(e) { "SecurityKeyBackup: Failed to read key backup for node" }
-            null
-        }
-    }
-
-    override fun all(): Map<Int, StoredSecurityKeys> = storeDir
+    override fun all(): Map<Int, StoredSecurityKeys> = store.dir
         .listFiles { file -> file.name.endsWith(ENTRY_SUFFIX) }
         .orEmpty()
         .mapNotNull { it.name.removeSuffix(ENTRY_SUFFIX).toIntOrNull() }
@@ -79,22 +52,16 @@ class SecurityKeyBackupStoreImpl(dataDir: File = File(desktopDataDir())) : Secur
         timestamp: Long,
         longName: String?,
     ) {
-        val key = masterKey ?: error("SecurityKeyBackup: Cannot save keys - keystore unavailable")
         val nameLine = longName?.let { "\n$it" }.orEmpty()
         val plaintext = "$timestamp\n$publicKeyBase64\n$privateKeyBase64$nameLine".encodeToByteArray()
-        val entry = entryFile(nodeNum)
-        ensureOwnerOnlyFile(entry)
-        entry.writeBytes(cipher.encrypt(key, plaintext))
+        store.write(entryFile(nodeNum), plaintext)
     }
 
     override fun delete(nodeNum: Int) {
-        val file = entryFile(nodeNum)
-        if (file.exists() && !file.delete()) {
-            Logger.w { "SecurityKeyBackup: Key backup file was not deleted for node" }
-        }
+        store.delete(entryFile(nodeNum))
     }
 
-    private fun entryFile(nodeNum: Int): File = File(storeDir, "$nodeNum$ENTRY_SUFFIX")
+    private fun entryFile(nodeNum: Int): File = store.entry("$nodeNum$ENTRY_SUFFIX")
 
     @Suppress("ReturnCount")
     private fun deserialize(plaintext: ByteArray): StoredSecurityKeys? {

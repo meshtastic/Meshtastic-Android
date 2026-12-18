@@ -27,6 +27,7 @@ import org.meshtastic.core.repository.ConnectionIdentity
 import org.meshtastic.core.testing.database.FakeDatabaseManager
 import org.meshtastic.core.testing.node.FakeNodeManager
 import org.meshtastic.core.testing.node.FakeNodeRepository
+import org.meshtastic.core.testing.platform.FakeStringResolver
 import org.meshtastic.core.testing.support.TestDataFactory
 import org.meshtastic.feature.connections.RecordingRecentAddressesSource
 import org.meshtastic.feature.connections.model.DeviceListEntry
@@ -47,6 +48,14 @@ class CommonGetDiscoveredDevicesUseCaseTest {
     private val identityFlow = nodeManager.connectionIdentity
     private val recentAddressesFlow = recentAddressesDataSource.recentAddresses
     private val resolvedServicesFlow = MutableStateFlow<List<DiscoveredService>>(emptyList())
+    private val noUsb =
+        object : UsbScanner {
+            override fun scanUsbDevices() = flowOf(emptyList<DeviceListEntry.Usb>())
+        }
+    private val noBondedBle =
+        object : BondedBleSource {
+            override val bondedBleDevices = flowOf(emptyList<DeviceListEntry.Ble>())
+        }
 
     private fun setUp() {
         nodeRepository = FakeNodeRepository()
@@ -58,6 +67,9 @@ class CommonGetDiscoveredDevicesUseCaseTest {
                 nodeRepository = nodeRepository,
                 databaseManager = databaseManager,
                 nodeManager = nodeManager,
+                usbScanner = noUsb,
+                bondedBleSource = noBondedBle,
+                stringResolver = FakeStringResolver(),
             )
     }
 
@@ -192,6 +204,8 @@ class CommonGetDiscoveredDevicesUseCaseTest {
                 databaseManager = databaseManager,
                 nodeManager = nodeManager,
                 usbScanner = usbScanner,
+                bondedBleSource = noBondedBle,
+                stringResolver = FakeStringResolver(),
             )
 
         useCase.invoke(showMock = false, showReplay = false, resolvedList = resolvedServicesFlow).test {

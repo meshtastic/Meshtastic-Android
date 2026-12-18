@@ -20,7 +20,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.coroutineScope
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.BindingContainer
-import dev.zacsweers.metro.Binds
 import dev.zacsweers.metro.ContributesTo
 import dev.zacsweers.metro.Named
 import dev.zacsweers.metro.Provides
@@ -29,44 +28,25 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.js.Js
 import kotlinx.serialization.json.Json
 import org.meshtastic.core.common.di.PROCESS_LIFECYCLE
-import org.meshtastic.core.data.datasource.BundledAssetReader
-import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.network.installApiDefaults
 import org.meshtastic.core.network.service.ApiService
 import org.meshtastic.core.network.service.ApiServiceImpl
 import org.meshtastic.core.repository.AppIconBadge
-import org.meshtastic.core.repository.ConnectionStateProvider
-import org.meshtastic.core.repository.MeshNotificationManager
-import org.meshtastic.core.repository.MeshWorkerManager
-import org.meshtastic.core.repository.MessageQueue
-import org.meshtastic.core.repository.NeighborInfoResponseProvider
 import org.meshtastic.core.repository.NotificationManager
 import org.meshtastic.core.repository.NotificationPrefs
 import org.meshtastic.core.repository.PacketRepository
-import org.meshtastic.core.repository.RadioController
-import org.meshtastic.core.repository.ServiceRepository
-import org.meshtastic.core.repository.ServiceStateWriter
-import org.meshtastic.core.repository.TracerouteResponseProvider
-import org.meshtastic.core.service.DispatchingMeshNotificationManager
-import org.meshtastic.core.service.InProcessMessageQueue
-import org.meshtastic.core.service.ServiceRepositoryImpl
 import org.meshtastic.core.service.UnreadBadgeSync
 import org.meshtastic.web.WebBuildConfig
 import org.meshtastic.web.platform.WebAppIconBadge
 import org.meshtastic.web.platform.WebNotificationManager
 
 /**
- * Web runtime wiring mirroring `DesktopRuntimeBindings`: the service repository, notifications and icon badge, queue
- * and HTTP.
+ * Web runtime wiring: the browser's notifications, icon badge and HTTP. The service state, message queue and
+ * notification dispatch are shared with desktop from `core:service`'s `jvmWasm` source set.
  */
-@Suppress("TooManyFunctions")
 @ContributesTo(AppScope::class)
 @BindingContainer
 object WebRuntimeBindings {
-
-    @Provides
-    @SingleIn(AppScope::class)
-    fun provideServiceRepositoryImpl(): ServiceRepositoryImpl = ServiceRepositoryImpl()
 
     @Provides
     @SingleIn(AppScope::class)
@@ -74,11 +54,6 @@ object WebRuntimeBindings {
         prefs: NotificationPrefs,
         @Named(PROCESS_LIFECYCLE) processLifecycle: Lifecycle,
     ): NotificationManager = WebNotificationManager(prefs, processLifecycle.coroutineScope)
-
-    @Provides
-    @SingleIn(AppScope::class)
-    fun provideMeshNotificationManager(notificationManager: NotificationManager): MeshNotificationManager =
-        DispatchingMeshNotificationManager(notificationManager)
 
     @Provides
     @SingleIn(AppScope::class)
@@ -91,18 +66,6 @@ object WebRuntimeBindings {
 
     @Provides
     @SingleIn(AppScope::class)
-    fun provideInProcessMessageQueue(
-        packetRepository: PacketRepository,
-        radioController: RadioController,
-        dispatchers: CoroutineDispatchers,
-    ): InProcessMessageQueue = InProcessMessageQueue(
-        packetRepository = packetRepository,
-        radioController = radioController,
-        dispatchers = dispatchers,
-    )
-
-    @Provides
-    @SingleIn(AppScope::class)
     fun provideApiService(httpClient: HttpClient): ApiService = ApiServiceImpl(httpClient)
 
     /** Ktor [HttpClient] on the browser's fetch. A browser sets its own User-Agent. */
@@ -111,27 +74,4 @@ object WebRuntimeBindings {
     fun provideHttpClient(json: Json): HttpClient = HttpClient(Js) {
         installApiDefaults(json, userAgent = null, logRequests = WebBuildConfig.IS_DEBUG)
     }
-
-    /** No bundled assets ship with a browser tab; repositories seed from the network instead. */
-    @Provides
-    @SingleIn(AppScope::class)
-    fun provideBundledAssetReader(): BundledAssetReader = BundledAssetReader { null }
-}
-
-@ContributesTo(AppScope::class)
-@BindingContainer
-interface WebRuntimeBinds {
-    @Binds val ServiceRepositoryImpl.bindServiceRepository: ServiceRepository
-
-    @Binds val ServiceRepositoryImpl.bindConnectionStateProvider: ConnectionStateProvider
-
-    @Binds val ServiceRepositoryImpl.bindTracerouteResponseProvider: TracerouteResponseProvider
-
-    @Binds val ServiceRepositoryImpl.bindNeighborInfoResponseProvider: NeighborInfoResponseProvider
-
-    @Binds val ServiceRepositoryImpl.bindServiceStateWriter: ServiceStateWriter
-
-    @Binds val InProcessMessageQueue.bindMessageQueue: MessageQueue
-
-    @Binds val InProcessMessageQueue.bindMeshWorkerManager: MeshWorkerManager
 }
