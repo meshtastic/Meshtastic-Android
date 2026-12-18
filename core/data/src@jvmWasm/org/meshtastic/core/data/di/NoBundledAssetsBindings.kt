@@ -31,5 +31,7 @@ import org.meshtastic.core.data.datasource.BundledAssetReader
 @BindingContainer
 object NoBundledAssetsBindings {
 
-    @Provides @SingleIn(AppScope::class) fun provideBundledAssetReader(): BundledAssetReader = BundledAssetReader { null }
+    @Provides
+    @SingleIn(AppScope::class)
+    fun provideBundledAssetReader(): BundledAssetReader = BundledAssetReader { null }
 }

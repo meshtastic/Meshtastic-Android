@@ -59,7 +59,9 @@ import org.meshtastic.core.service.ServiceRepositoryImpl
 @BindingContainer
 object ShellRuntimeBindings {
 
-    @Provides @SingleIn(AppScope::class) fun provideServiceRepositoryImpl(): ServiceRepositoryImpl = ServiceRepositoryImpl()
+    @Provides
+    @SingleIn(AppScope::class)
+    fun provideServiceRepositoryImpl(): ServiceRepositoryImpl = ServiceRepositoryImpl()
 
     @Provides
     @SingleIn(AppScope::class)
@@ -103,9 +105,13 @@ interface ShellRuntimeBinds {
 @BindingContainer
 object ShellStubBindings {
 
-    @Provides @SingleIn(AppScope::class) fun providePlatformAnalytics(): PlatformAnalytics = NoopPlatformAnalytics()
+    @Provides
+    @SingleIn(AppScope::class)
+    fun providePlatformAnalytics(): PlatformAnalytics = NoopPlatformAnalytics()
 
-    @Provides @SingleIn(AppScope::class) fun provideAppWidgetUpdater(): AppWidgetUpdater = NoopAppWidgetUpdater()
+    @Provides
+    @SingleIn(AppScope::class)
+    fun provideAppWidgetUpdater(): AppWidgetUpdater = NoopAppWidgetUpdater()
 
     @Provides
     @SingleIn(AppScope::class)
@@ -115,7 +121,11 @@ object ShellStubBindings {
     @SingleIn(AppScope::class)
     fun provideDeviceAddressChangeHook(): DeviceAddressChangeHook = NoopDeviceAddressChangeHook()
 
-    @Provides @SingleIn(AppScope::class) fun provideLocalNetworkAccess(): LocalNetworkAccess = NoopLocalNetworkAccess()
+    @Provides
+    @SingleIn(AppScope::class)
+    fun provideLocalNetworkAccess(): LocalNetworkAccess = NoopLocalNetworkAccess()
 
-    @Provides @SingleIn(AppScope::class) fun provideReverseGeocoder(): ReverseGeocoder = NoopReverseGeocoder()
+    @Provides
+    @SingleIn(AppScope::class)
+    fun provideReverseGeocoder(): ReverseGeocoder = NoopReverseGeocoder()
 }
