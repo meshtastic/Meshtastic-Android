@@ -29,32 +29,39 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
 class FirmwareHttpTest {
-    private suspend fun responseWith(vararg headers: Pair<String, String>): HttpResponse {
+    /**
+     * A response whose body really is [declared] bytes, since the client refuses one that disagrees with its header.
+     */
+    private suspend fun responseWith(declared: Int?, encoding: String? = null): HttpResponse {
         val engine = MockEngine {
-            respond("abc", headers = headersOf(*headers.map { (k, v) -> k to listOf(v) }.toTypedArray()))
+            val headers = buildList {
+                if (declared != null) add(HttpHeaders.ContentLength to listOf(declared.toString()))
+                if (encoding != null) add(HttpHeaders.ContentEncoding to listOf(encoding))
+            }
+            respond(ByteArray(declared ?: 3), headers = headersOf(*headers.toTypedArray()))
         }
         return HttpClient(engine).use { it.get("https://example.invalid/firmware.zip") }
     }
 
     @Test
     fun `a body shorter than its declared length is incomplete`() = runTest {
-        val response = responseWith(HttpHeaders.ContentLength to "10")
+        val response = responseWith(declared = 10)
         assertNotNull(response.incompleteDownloadMessage(received = 3))
     }
 
     @Test
     fun `a body matching its declared length is complete`() = runTest {
-        assertNull(responseWith(HttpHeaders.ContentLength to "3").incompleteDownloadMessage(received = 3))
+        assertNull(responseWith(declared = 3).incompleteDownloadMessage(received = 3))
     }
 
     @Test
     fun `a body with no declared length is not checked`() = runTest {
-        assertNull(responseWith().incompleteDownloadMessage(received = 3))
+        assertNull(responseWith(declared = null).incompleteDownloadMessage(received = 3))
     }
 
     @Test
     fun `a content decoded body is not checked against the wire length`() = runTest {
-        val response = responseWith(HttpHeaders.ContentLength to "10", HttpHeaders.ContentEncoding to "gzip")
+        val response = responseWith(declared = 10, encoding = "gzip")
         assertNull(response.incompleteDownloadMessage(received = 30))
     }
 }

@@ -53,8 +53,12 @@ internal suspend fun HttpClient.fetchTextOrNull(url: String): String? = try {
  * none was declared, or the body was content-decoded (so its length no longer matches the wire length).
  */
 internal fun HttpResponse.incompleteDownloadMessage(received: Long): String? {
-    val expected = contentLength() ?: return null
+    val expected = contentLength()
     val encoding = headers[HttpHeaders.ContentEncoding]
-    if (encoding != null && !encoding.equals("identity", ignoreCase = true)) return null
-    return if (received == expected) null else "Incomplete download: expected $expected bytes, got $received"
+    val decoded = encoding != null && !encoding.equals("identity", ignoreCase = true)
+    return if (expected == null || decoded || received == expected) {
+        null
+    } else {
+        "Incomplete download: expected $expected bytes, got $received"
+    }
 }
