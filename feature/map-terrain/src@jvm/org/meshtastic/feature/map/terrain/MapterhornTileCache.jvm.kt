@@ -18,7 +18,8 @@ package org.meshtastic.feature.map.terrain
 
 import okio.FileSystem
 import okio.Path.Companion.toPath
+import org.meshtastic.core.common.util.desktopDataDir
 
-/** Beside the desktop's offline terrain in `~/.meshtastic/terrain`. */
+/** Beside the desktop's offline terrain in the desktop data directory. */
 actual fun mapterhornTileCache(): TerrainTileStore? =
-    TerrainTileStore(FileSystem.SYSTEM, "${System.getProperty("user.home")}/.meshtastic/terrain/coverage".toPath())
+    TerrainTileStore(FileSystem.SYSTEM, "${desktopDataDir()}/terrain/coverage".toPath())

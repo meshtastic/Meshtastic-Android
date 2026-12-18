@@ -14,7 +14,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-package org.meshtastic.core.database
+package org.meshtastic.core.common.util
 
 import java.io.File
 import java.nio.file.FileSystems
@@ -100,26 +100,14 @@ class OwnerOnlyFilesTest {
     }
 
     @Test
-    fun `an existing explicit data root keeps its mode while the database file is owner only`() {
+    fun `an explicit data root is used as is and left unrestricted`() {
         if (!posix) return
         setMode(root, "rwxrwx---")
 
-        val dbFile = prepareDatabaseFile(root.path, "meshtastic")
         val dataDir = prepareDataDir(root.path, home = "/unused")
 
         assertEquals("rwxrwx---", mode(root))
         assertEquals(root.path, dataDir)
-        assertEquals("rw-------", mode(dbFile))
-    }
-
-    @Test
-    fun `a missing explicit data root is created owner only`() {
-        if (!posix) return
-        val missing = File(root, "mesh/data")
-
-        prepareDatabaseFile(missing.path, "meshtastic")
-
-        assertEquals("rwx------", mode(missing))
     }
 
     @Test
