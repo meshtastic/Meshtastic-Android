@@ -16,22 +16,16 @@
  */
 package org.meshtastic.core.service
 
-import co.touchlab.kermit.Logger
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
-import org.meshtastic.core.database.createOwnerOnlyDirectories
 import org.meshtastic.core.database.desktopDataDir
-import org.meshtastic.core.database.restrictToOwner
 import org.meshtastic.core.repository.TakCertificateMaterial
 import org.meshtastic.core.repository.TakCertificateStore
 import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.File
-import java.nio.file.Files
-import java.nio.file.StandardCopyOption
-import javax.crypto.SecretKey
 
 /**
  * File-backed encrypted store for the local TAK server's TLS material on JVM/Desktop.
@@ -41,61 +35,21 @@ import javax.crypto.SecretKey
  */
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
-@Suppress("TooGenericExceptionCaught")
 class TakCertificateStoreImpl(dataDir: File = File(desktopDataDir())) : TakCertificateStore {
 
-    private val storeDir: File by lazy { File(dataDir, STORE_DIR).also(::createOwnerOnlyDirectories) }
-
-    private val cipher by lazy { DesktopKeystoreCipher(storeDir, KEY_ALIAS, KEYSTORE_PASSWORD) }
-
-    private val masterKey: SecretKey? by lazy {
-        try {
-            cipher.loadOrCreateMasterKey()
-        } catch (e: Exception) {
-            Logger.e(e) { "TAK: Failed to initialize desktop keystore for certificate store" }
-            null
-        }
-    }
+    private val store = EncryptedEntryStore(dataDir, STORE_DIR, KEY_ALIAS, KEYSTORE_PASSWORD, "TAK")
 
     private val materialFile: File
-        get() = File(storeDir, MATERIAL_FILE)
+        get() = store.entry(MATERIAL_FILE)
 
-    @Suppress("ReturnCount")
-    override fun load(): TakCertificateMaterial? {
-        val key = masterKey ?: return null
-        val file = materialFile
-        if (!file.exists()) return null
-        return try {
-            deserialize(cipher.decrypt(key, file.readBytes()))
-        } catch (e: Exception) {
-            Logger.e(e) { "TAK: Failed to read stored certificate material" }
-            null
-        }
-    }
+    override fun load(): TakCertificateMaterial? = store.read(materialFile, ::deserialize)
 
-    /**
-     * Writes through a temp file and an atomic rename, so an interrupted save leaves the previous identity intact
-     * rather than a truncated file that would be read as "no material" and silently replaced on next start.
-     */
     override fun save(material: TakCertificateMaterial) {
-        val key = masterKey ?: error("TAK: Cannot save certificate material - keystore unavailable")
-        val encrypted = cipher.encrypt(key, serialize(material))
-        val temp = Files.createTempFile(storeDir.toPath(), "$MATERIAL_FILE.", ".tmp")
-        try {
-            restrictToOwner(temp.toFile())
-            Files.write(temp, encrypted)
-            Files.move(temp, materialFile.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
-            restrictToOwner(materialFile)
-        } finally {
-            Files.deleteIfExists(temp)
-        }
+        store.write(materialFile, serialize(material))
     }
 
     override fun clear() {
-        val file = materialFile
-        if (file.exists() && !file.delete()) {
-            Logger.w { "TAK: Certificate material file was not deleted" }
-        }
+        store.delete(materialFile)
     }
 
     // Format v1: [int version][utf password][int len][server.p12][int len][client.p12][int len][truststore.p12]
