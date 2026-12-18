@@ -193,6 +193,20 @@ class NodeTrackerPlanTest {
     }
 
     @Test
+    fun `a wide two-row cell shortened by a tablet launcher keeps the tall layout`() {
+        val size = WidgetSizes.trackerSizeMode.launcherPick(WIDE_TABLET_SHORT_2X2)
+        assertIs<TrackerLayout.Tall>(tracking(plan(size)).layout)
+    }
+
+    @Test
+    fun `a four-cell row keeps the wide row with hops`() {
+        val size = WidgetSizes.trackerSizeMode.launcherPick(FOUR_CELL_ROW)
+        val row = assertIs<TrackerLayout.Row>(tracking(plan(size)).layout)
+        assertTrue(row.lastHeardLabel)
+        assertTrue(row.hops != null)
+    }
+
+    @Test
     fun `a font too large for any reading line keeps the square layout and its last heard`() {
         val size = WidgetSizes.trackerSizeMode.launcherPick(TABLET_SEARCH_BAR_2X2)
         assertIs<TrackerLayout.Square>(tracking(plan(size, fontScale = 1.8f)).layout)
@@ -201,5 +215,11 @@ class NodeTrackerPlanTest {
     private companion object {
         const val WIDGET_ID = 7
         val PIXEL_6A_2X2 = DpSize(179.dp, 202.dp)
+
+        /** A landscape 2x2 on the API 35 tablet emulator's Pixel launcher at density 420. */
+        val WIDE_TABLET_SHORT_2X2 = DpSize(242.dp, 175.dp)
+
+        /** Four cells on a 4-column launcher by one landscape row. */
+        val FOUR_CELL_ROW = DpSize(340.dp, 51.dp)
     }
 }

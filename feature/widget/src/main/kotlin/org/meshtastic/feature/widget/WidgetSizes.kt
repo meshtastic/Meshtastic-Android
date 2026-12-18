@@ -94,8 +94,8 @@ internal object WidgetSizes {
 
     /**
      * Every width at every full-row height: a missing combination would route a cell to a tier that wastes one
-     * dimension. Local Stats has no layout for two short rows, where a narrow breakpoint would outrank its wide compact
-     * one by area.
+     * dimension. Local Stats has no layout for two short rows, where a breakpoint would sit nearer the cell than its
+     * compact one.
      */
     private val fullRowSizes: Set<DpSize> = buildSet {
         for (width in WIDTHS) {
@@ -106,10 +106,15 @@ internal object WidgetSizes {
     val sizeMode: SizeMode = SizeMode.Responsive(fullRowSizes)
 
     /**
-     * The tracker's tall layout also fits two short rows. Only at the narrow width, where a shortened 2x2 cell lands,
-     * which keeps the set within the 16 sizes a RemoteViews size map takes.
+     * The tracker's tall layout also fits two short rows. A RemoteViews size map takes at most 16 sizes, so the
+     * four-cell row goes: its cell falls to the wide row, which shows the same layout.
      */
-    val trackerSizeMode: SizeMode = SizeMode.Responsive(fullRowSizes + DpSize(NARROW_WIDTH, SHORT_TWO_ROWS_HEIGHT))
+    val trackerSizeMode: SizeMode =
+        SizeMode.Responsive(
+            fullRowSizes - DpSize(TWO_COLUMN_WIDTH, ONE_ROW_HEIGHT) +
+                DpSize(NARROW_WIDTH, SHORT_TWO_ROWS_HEIGHT) +
+                DpSize(WIDE_WIDTH, SHORT_TWO_ROWS_HEIGHT),
+        )
 
     /** The picker preview has no cell to read, so it gets the breakpoints plus two measured 2x2 cells. */
     val previewSizeMode: PreviewSizeMode =
@@ -129,7 +134,7 @@ internal object WidgetSizes {
     val TELEMETRY_GRID = DpSize(NARROW_WIDTH, SHORT_TWO_ROWS_HEIGHT)
 
     /**
-     * The host may pick the breakpoint with the larger area, so a wide two-row cell needs a grid that outranks the row.
+     * The host picks the fitting breakpoint nearest the cell, so a wide two-row cell needs a grid nearer than the row.
      */
     val TELEMETRY_WIDE_GRID = DpSize(TWO_COLUMN_WIDTH, SHORT_TWO_ROWS_HEIGHT)
 
