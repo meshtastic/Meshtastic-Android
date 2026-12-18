@@ -41,34 +41,28 @@ import org.meshtastic.core.common.util.MeasurementSystem
 import org.meshtastic.core.common.util.TemperatureUnit
 import org.meshtastic.core.model.DeviceType
 import org.meshtastic.core.model.Node
-import org.meshtastic.core.model.NodeAddress
 import org.meshtastic.core.model.NodeListDensity
 import org.meshtastic.core.model.NodeSortOption
+import org.meshtastic.core.model.directMessageContactKey
 import org.meshtastic.core.model.effectiveLongName
 import org.meshtastic.core.model.heroImageFile
-import org.meshtastic.core.repository.AdminController
 import org.meshtastic.core.repository.ConnectionStateProvider
 import org.meshtastic.core.repository.DeviceHardwareRepository
 import org.meshtastic.core.repository.NodeManager
 import org.meshtastic.core.repository.NodeRepository
-import org.meshtastic.core.repository.RadioConfigRepository
 import org.meshtastic.core.repository.RadioInterfaceService
 import org.meshtastic.core.ui.viewmodel.safeLaunch
 import org.meshtastic.core.ui.viewmodel.stateInWhileSubscribed
 import org.meshtastic.feature.node.detail.NodeManagementActions
 import org.meshtastic.feature.node.detail.NodeRequestActions
 import org.meshtastic.feature.node.domain.usecase.GetFilteredNodesUseCase
-import org.meshtastic.proto.ChannelSet
-import org.meshtastic.proto.Config
 
 @Suppress("LongParameterList", "TooManyFunctions")
 @AssistedInject
 class NodeListViewModel(
     @Assisted private val savedStateHandle: SavedStateHandle,
     private val nodeRepository: NodeRepository,
-    private val radioConfigRepository: RadioConfigRepository,
     connectionStateProvider: ConnectionStateProvider,
-    private val adminController: AdminController,
     radioInterfaceService: RadioInterfaceService,
     private val deviceHardwareRepository: DeviceHardwareRepository,
     val nodeManagementActions: NodeManagementActions,
@@ -249,14 +243,6 @@ class NodeListViewModel(
         nodeFilterPreferences.setNodeSort(sort)
     }
 
-    fun setChannels(channelSet: ChannelSet) = safeLaunch(tag = "setChannels") {
-        radioConfigRepository.replaceAllSettings(channelSet.settings)
-        val newLoraConfig = channelSet.lora_config
-        if (newLoraConfig != null) {
-            adminController.setLocalConfig(Config.Builder().also { wb -> wb.lora = newLoraConfig }.build())
-        }
-    }
-
     fun favoriteNode(node: Node) = nodeManagementActions.requestFavoriteNode(viewModelScope, node)
 
     fun ignoreNode(node: Node) = nodeManagementActions.requestIgnoreNode(viewModelScope, node)
@@ -271,10 +257,7 @@ class NodeListViewModel(
 
     /** Returns the contact key for navigating to a direct message conversation with this node. */
     fun getDirectMessageRoute(node: Node): String {
-        val ourNode = ourNodeInfo.value
-        val hasPKC = ourNode?.hasPKC == true && node.hasPKC
-        val channel = if (hasPKC) NodeAddress.PKC_CHANNEL_INDEX else node.channel
-        return "${channel}${node.user.id}"
+        return node.directMessageContactKey(ourNodeInfo.value).value
     }
 
     /** Start time of the last traceroute, shared with the detail buttons: firmware allows one per 30 s window. */

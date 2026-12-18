@@ -46,6 +46,7 @@ import org.meshtastic.core.domain.usecase.session.ObserveRemoteAdminSessionStatu
 import org.meshtastic.core.model.ContactKey
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.NodeAddress
+import org.meshtastic.core.model.directMessageContactKey
 import org.meshtastic.core.model.effectiveLongName
 import org.meshtastic.core.model.getMessageRoutingErrorDetailResFrom
 import org.meshtastic.core.model.getStringResFrom
@@ -301,8 +302,6 @@ class NodeDetailViewModel(
 
     /** Returns the type-safe navigation route for a direct message to this node. */
     fun getDirectMessageRoute(node: Node, ourNode: Node?): String {
-        val hasPKC = ourNode?.hasPKC == true && node.hasPKC
-        val channel = if (hasPKC) NodeAddress.PKC_CHANNEL_INDEX else node.channel
-        return "${channel}${node.user.id}"
+        return node.directMessageContactKey(ourNode).value
     }
 }

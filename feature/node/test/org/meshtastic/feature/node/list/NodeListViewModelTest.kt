@@ -33,8 +33,6 @@ import org.meshtastic.core.testing.node.FakeNodeManager
 import org.meshtastic.core.testing.node.FakeNodeRepository
 import org.meshtastic.core.testing.platform.FakeLocaleUnitsProvider
 import org.meshtastic.core.testing.prefs.FakeUiPrefs
-import org.meshtastic.core.testing.radio.FakeRadioConfigRepository
-import org.meshtastic.core.testing.radio.FakeRadioController
 import org.meshtastic.core.testing.radio.FakeRadioInterfaceService
 import org.meshtastic.core.testing.radio.FakeServiceRepository
 import org.meshtastic.core.testing.support.TestDataFactory
@@ -53,9 +51,7 @@ class NodeListViewModelTest {
 
     private lateinit var viewModel: NodeListViewModel
     private lateinit var nodeRepository: FakeNodeRepository
-    private lateinit var radioController: FakeRadioController
     private lateinit var radioInterfaceService: FakeRadioInterfaceService
-    private val radioConfigRepository = FakeRadioConfigRepository()
     private val connectionStateProvider = FakeServiceRepository()
     private val nodeFilterPreferences = NodeFilterPreferences(FakeUiPrefs())
     private val nodeManager = FakeNodeManager()
@@ -68,7 +64,6 @@ class NodeListViewModelTest {
     fun setUp() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
         nodeRepository = FakeNodeRepository()
-        radioController = FakeRadioController()
         radioInterfaceService = FakeRadioInterfaceService()
 
         nodeManager.reportsHeardOnCurrentLora.value = true
@@ -85,9 +80,7 @@ class NodeListViewModelTest {
     private fun createViewModel(prefs: NodeFilterPreferences = nodeFilterPreferences) = NodeListViewModel(
         savedStateHandle = SavedStateHandle(),
         nodeRepository = nodeRepository,
-        radioConfigRepository = radioConfigRepository,
         connectionStateProvider = connectionStateProvider,
-        adminController = radioController,
         radioInterfaceService = radioInterfaceService,
         deviceHardwareRepository = FakeDeviceHardwareRepository(),
         nodeManagementActions = nodeManagementActions,

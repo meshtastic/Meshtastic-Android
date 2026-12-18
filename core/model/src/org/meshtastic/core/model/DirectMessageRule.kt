@@ -46,3 +46,13 @@ fun Node.canDirectMessage(localIsLicensed: Boolean): Boolean =
  */
 fun Node.showsDirectMessageAction(hasConversation: Boolean, localIsLicensed: Boolean): Boolean =
     canDirectMessage(localIsLicensed) || hasConversation
+
+/**
+ * The [ContactKey] of the direct-message thread with this node. The thread rides the PKC channel only when both our
+ * node ([ourNode]) and this one hold a public key, otherwise it is the node's own channel, which is how the firmware
+ * stores the inbound packets of that conversation.
+ */
+fun Node.directMessageContactKey(ourNode: Node?): ContactKey {
+    val channel = if (ourNode?.hasPKC == true && hasPKC) NodeAddress.PKC_CHANNEL_INDEX else channel
+    return NodeAddress.fromString(user.id).toContactKey(channel)
+}
