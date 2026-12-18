@@ -346,7 +346,7 @@
     <string name="config_device_ledHeartbeatEnabled_summary">Controls the blinking LED on the device. For most devices this will control one of the up to 4 LEDs, the charger and GPS LEDs are not controllable.</string>
     <string name="config_device_tripleClickAsAdHocPing_summary">Send a position on the primary channel when the user button is triple clicked.</string>
     <string name="config_device_tzdef_summary">Time zone for dates on the device screen and log.</string>
-    <string name="config_device_use_phone_tz">Use phone time zone</string>
+    <string name="config_device_use_device_tz">Use this device's time zone</string>
     <string name="config_lora_coding_rate_fraction">4/%1$d</string>
     <string name="config_lora_coding_rate_override">Coding Rate Override</string>
     <string name="config_lora_coding_rate_override_max_summary">This preset already uses the highest coding rate.</string>
@@ -493,7 +493,7 @@
     <string name="device">Device</string>
     <string name="device_configuration">Device configuration</string>
     <string name="device_db_cache_limit">Device DB cache limit</string>
-    <string name="device_db_cache_limit_summary">Max device databases to keep on this phone</string>
+    <string name="radio_db_cache_limit_summary">Max radio databases to keep on this device</string>
     <string name="device_gps">Device GPS</string>
     <string name="device_links">Device Links</string>
     <string name="device_links_affiliate_disclosure">Product links may be affiliate links — purchases may earn Meshtastic a commission.</string>
@@ -549,7 +549,7 @@
     <string name="discovery_history">Discovery History</string>
     <string name="discovery_interrupted_scan_restored">Restored radio to home config (%1$s) after an interrupted discovery scan</string>
     <string name="discovery_keep_screen_awake">Keep screen awake</string>
-    <string name="discovery_keep_screen_awake_description">Prevents Android Doze mode from dropping radio packets during long scans. Recommended.</string>
+    <string name="discovery_keep_awake_description">Keeps this device awake so a long scan does not miss radio packets. Recommended.</string>
     <string name="discovery_local_mesh">Local Mesh Discovery</string>
     <string name="discovery_lora_presets">LoRa Presets</string>
     <string name="discovery_lora_presets_description">Select one or more presets to scan</string>
@@ -830,11 +830,11 @@
     <string name="firmware_update_bootloader_version_unread">Firmware reinstalled, but the bootloader didn't report its version, so the upgrade isn't confirmed.</string>
     <string name="firmware_update_checking">Checking for updates...</string>
     <string name="firmware_update_checklist_app_open">The app stays open until it finishes</string>
-    <string name="firmware_update_checklist_ble">Your phone stays close to the radio</string>
+    <string name="firmware_update_checklist_ble_nearby">This device stays close to the radio</string>
     <string name="firmware_update_checklist_power">The radio is charged or plugged in</string>
     <string name="firmware_update_checklist_title">Before you update</string>
     <string name="firmware_update_checklist_usb">The cable stays plugged in</string>
-    <string name="firmware_update_checklist_wifi">Your phone and radio stay on the same network</string>
+    <string name="firmware_update_checklist_wifi_network">This device and the radio stay on the same network</string>
     <string name="firmware_update_confirm_file_button">Start Flashing</string>
     <string name="firmware_update_confirm_file_message">Review the full selected filename before flashing. Flashing starts only after you confirm.</string>
     <string name="firmware_update_confirm_file_title">Confirm Firmware File</string>
@@ -1642,7 +1642,7 @@
     <string name="mqtt_topic_finder_failed_error">The sample stopped on an unexpected error.</string>
     <string name="mqtt_topic_finder_failed_filters">The broker does not allow these topic filters.</string>
     <string name="mqtt_topic_finder_finished">Heard %1$d messages on %2$d topics</string>
-    <string name="mqtt_topic_finder_footer">Listens to %1$s for one minute and publishes nothing. The broker sees your IP address and a random client ID, not your node. Your location never reaches the broker; the phone's geocoder turns it into the country, state and city names on the rows. Picking a topic fills in the Root topic field, and nothing reaches the radio until you save.</string>
+    <string name="mqtt_topic_finder_footer_local">Listens to %1$s for one minute and publishes nothing. The broker sees your IP address and a random client ID, not your node. Your location never reaches the broker; any place names on the rows are worked out on this device. Picking a topic fills in the Root topic field, and nothing reaches the radio until you save.</string>
     <string name="mqtt_topic_finder_geocode_failed">Could not look up the place name for your location.</string>
     <string name="mqtt_topic_finder_level_city">City</string>
     <string name="mqtt_topic_finder_level_community">Community mesh</string>
@@ -1939,7 +1939,7 @@
     <string name="pm2_5">PM2.5</string>
     <!-- POSITION -->
     <string name="position">Position</string>
-    <string name="position_config_set_fixed_from_phone">Set from current phone location</string>
+    <string name="position_config_set_fixed_from_device">Set from this device's location</string>
     <string name="position_enabled">Position enabled</string>
     <string name="position_location_blocked">Location is blocked for this site. Allow it in the browser's site settings.</string>
     <string name="position_location_unavailable">The browser could not get a location.</string>
@@ -2015,7 +2015,7 @@
     <string name="radio_setup_region_body">Pick the region where this radio is used. It sets the frequencies and the power the radio may use.</string>
     <string name="radio_setup_region_none">No region matches.</string>
     <string name="radio_setup_region_search">Search regions</string>
-    <string name="radio_setup_region_suggested">Suggested from your phone's region. Confirm it or pick another.</string>
+    <string name="radio_setup_region_suggested_locale">Suggested from your language and region settings. Confirm it or pick another.</string>
     <string name="radio_setup_restart_notice">The radio restarts after saving. The setup continues once it reconnects.</string>
     <string name="radio_setup_title">Set up radio</string>
     <string name="rainfall_1h">Rain (1h)</string>

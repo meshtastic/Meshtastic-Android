@@ -34,7 +34,7 @@ import org.meshtastic.core.resources.are_you_sure
 import org.meshtastic.core.resources.cache_limit_eviction_warning
 import org.meshtastic.core.resources.cancel
 import org.meshtastic.core.resources.device_db_cache_limit
-import org.meshtastic.core.resources.device_db_cache_limit_summary
+import org.meshtastic.core.resources.radio_db_cache_limit_summary
 import org.meshtastic.core.ui.component.DropDownPreference
 import org.meshtastic.core.ui.component.MeshtasticTextDialog
 
@@ -77,7 +77,7 @@ fun CacheLimitPreference(cacheLimit: Int, onCheckEvictionCount: suspend (Int) ->
                 }
             }
         },
-        summary = stringResource(Res.string.device_db_cache_limit_summary),
+        summary = stringResource(Res.string.radio_db_cache_limit_summary),
     )
 
     pendingLimit?.let { limit ->

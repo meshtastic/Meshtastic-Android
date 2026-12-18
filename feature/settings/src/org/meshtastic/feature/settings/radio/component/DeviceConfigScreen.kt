@@ -62,7 +62,7 @@ import org.meshtastic.core.resources.clear_time_zone
 import org.meshtastic.core.resources.config_device_ledHeartbeatEnabled_summary
 import org.meshtastic.core.resources.config_device_tripleClickAsAdHocPing_summary
 import org.meshtastic.core.resources.config_device_tzdef_summary
-import org.meshtastic.core.resources.config_device_use_phone_tz
+import org.meshtastic.core.resources.config_device_use_device_tz
 import org.meshtastic.core.resources.device
 import org.meshtastic.core.resources.device_storage_ui_title
 import org.meshtastic.core.resources.device_theme_language
@@ -286,7 +286,7 @@ fun DeviceConfigScreenCommon(viewModel: RadioConfigViewModel, onBack: () -> Unit
 
                     Spacer(modifier = Modifier.width(8.dp))
 
-                    Text(text = stringResource(Res.string.config_device_use_phone_tz))
+                    Text(text = stringResource(Res.string.config_device_use_device_tz))
                 }
             }
         }
