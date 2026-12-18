@@ -76,10 +76,14 @@ suspend fun writeWebFile(uri: CommonUri, bytes: ByteArray): Boolean = when (val 
     -> false
 }
 
-/** The bytes of the file [uri] was minted for, or null when [uri] is not a picked file. */
-suspend fun readWebFile(uri: CommonUri): ByteArray? {
+/**
+ * The bytes of the file [uri] was minted for, at most [maxBytes] of them, or null when [uri] is not a picked file. The
+ * file is sliced before it is read, so a huge pick never lands in memory whole.
+ */
+suspend fun readWebFile(uri: CommonUri, maxBytes: Long? = null): ByteArray? {
     val target = targetFor(uri) as? WebFileTarget.Picked ?: return null
-    return int8View(fileArrayBuffer(target.file).await()).toByteArray()
+    val blob = if (maxBytes == null) target.file else sliceBlob(target.file, maxBytes.toDouble())
+    return int8View(fileArrayBuffer(blob).await()).toByteArray()
 }
 
 /**
@@ -183,5 +187,7 @@ private fun openFilePicker(accept: String?, callback: (JsAny?) -> Unit) {
 private fun fileName(file: JsAny): String = js("file.name")
 
 private fun fileArrayBuffer(file: JsAny): Promise<JsAny> = js("file.arrayBuffer()")
+
+private fun sliceBlob(file: JsAny, end: Double): JsAny = js("file.slice(0, end)")
 
 private fun int8View(buffer: JsAny): Int8Array = js("new Int8Array(buffer)")

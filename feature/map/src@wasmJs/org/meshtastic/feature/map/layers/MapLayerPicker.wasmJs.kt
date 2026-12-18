@@ -38,11 +38,7 @@ actual fun rememberMapLayerPicker(onPick: (PickedMapFile) -> Unit): MapLayerPick
                 extensionOrMime = name.substringAfterLast('.', "").ifBlank { null },
                 read = { maxBytes ->
                     // A rejected read surfaces as a JsException, which is not an Exception.
-                    safeCatchingAll { readWebFile(uri) }
-                        .getOrNull()
-                        ?.let { bytes ->
-                            if (bytes.size > maxBytes) bytes.copyOf(maxBytes.toInt()) else bytes
-                        }
+                    safeCatchingAll { readWebFile(uri, maxBytes) }.getOrNull()
                 },
             ),
         )
