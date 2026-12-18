@@ -84,8 +84,8 @@ around you, with the number of nodes heard on each.
 
 - **Near you** lists the region, then the country when the broker shows it in use (`msh/EU_868/DE`),
   then your state or province and city, named from the node's position or, failing that, the
-  location of the phone or computer you use. Place names are worked out on that device where it has a
-  geocoder (Android); the location itself never reaches the broker. Community roots whose names don't say where they are (`msh/US/DMV`)
+  location of the phone or computer you use. Place names come from that device's geocoder where it has
+  one (Android), which may look them up online; the location itself never reaches the broker. Community roots whose names don't say where they are (`msh/US/DMV`)
   follow when they serve your area, from a directory the app refreshes from the Meshtastic API.
 - **Active topics** lists every other root heard. Roots under your state or city come first, then
   roots in neighboring states, then the rest.

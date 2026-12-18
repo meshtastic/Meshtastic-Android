@@ -1641,7 +1641,7 @@
     <string name="mqtt_topic_finder_failed_error">The sample stopped on an unexpected error.</string>
     <string name="mqtt_topic_finder_failed_filters">The broker does not allow these topic filters.</string>
     <string name="mqtt_topic_finder_finished">Heard %1$d messages on %2$d topics</string>
-    <string name="mqtt_topic_finder_footer_local">Listens to %1$s for one minute and publishes nothing. The broker sees your IP address and a random client ID, not your node. Your location never reaches the broker; any place names on the rows are worked out on this device. Picking a topic fills in the Root topic field, and nothing reaches the radio until you save.</string>
+    <string name="mqtt_topic_finder_footer_local">Listens to %1$s for one minute and publishes nothing. The broker sees your IP address and a random client ID, not your node. Your location never reaches the broker; any place names on the rows come from this device's geocoder, which may look them up online. Picking a topic fills in the Root topic field, and nothing reaches the radio until you save.</string>
     <string name="mqtt_topic_finder_geocode_failed">Could not look up the place name for your location.</string>
     <string name="mqtt_topic_finder_level_city">City</string>
     <string name="mqtt_topic_finder_level_community">Community mesh</string>
