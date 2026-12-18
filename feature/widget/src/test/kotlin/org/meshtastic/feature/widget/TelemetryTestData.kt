@@ -75,8 +75,11 @@ internal fun inputsOf(vararg nodes: Node, ourNodeNum: Int? = null) =
  */
 internal val TABLET_SEARCH_BAR_2X2 = DpSize(152.dp, 160.dp)
 
-/** The breakpoint a launcher shows for [cell]: the largest by area that fits, as RemoteViews' size map picks. */
+/**
+ * The breakpoint a launcher shows for [cell], as `RemoteViews.findBestFitLayout` picks it: of the sizes that fit, the
+ * nearest to the cell by squared distance.
+ */
 internal fun SizeMode.launcherPick(cell: DpSize): DpSize = (this as SizeMode.Responsive)
     .sizes
     .filter { it.width <= cell.width && it.height <= cell.height }
-    .maxBy { it.width.value * it.height.value }
+    .minBy { (cell.width - it.width).value.let { w -> w * w } + (cell.height - it.height).value.let { h -> h * h } }
