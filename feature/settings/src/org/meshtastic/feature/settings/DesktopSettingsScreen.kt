@@ -270,6 +270,7 @@ fun DesktopSettingsScreen(
 
                         DataExportItems(
                             nodeShortName = ourNode?.user?.short_name.orEmpty(),
+                            onExportRangeTest = { settingsViewModel.saveRangeTestCsv(it) },
                             onExportData = { settingsViewModel.saveDataCsv(it) },
                             onExportNodeDb = { settingsViewModel.saveNodeDbJson(it) },
                         )

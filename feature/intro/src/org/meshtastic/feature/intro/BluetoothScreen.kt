@@ -28,9 +28,9 @@ import org.meshtastic.core.resources.bluetooth_permission
 import org.meshtastic.core.resources.bluetooth_permission_blocked_notice
 import org.meshtastic.core.resources.bluetooth_permission_blocked_notice_pre31
 import org.meshtastic.core.resources.bluetooth_permission_browser
-import org.meshtastic.core.resources.bluetooth_permission_ungated
 import org.meshtastic.core.resources.bluetooth_permission_denied_notice
 import org.meshtastic.core.resources.bluetooth_permission_denied_notice_pre31
+import org.meshtastic.core.resources.bluetooth_permission_ungated
 import org.meshtastic.core.resources.configure_bluetooth_permissions
 import org.meshtastic.core.resources.configure_location_permissions
 import org.meshtastic.core.resources.intro_map_location_description

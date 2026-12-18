@@ -307,7 +307,8 @@ fun SettingsScreen(
                         onCheckCacheLimitEvictionCount = { settingsViewModel.cachedDeviceCountExceeding(it) },
                         onSetCacheLimit = { settingsViewModel.setDbCacheLimit(it) },
                         nodeShortName = ourNode?.user?.short_name ?: "",
-                        onExportData = { settingsViewModel.saveDataCsv(it.toKmpUri()) },
+                        onExportRangeTest = { settingsViewModel.saveRangeTestCsv(it) },
+                        onExportData = { settingsViewModel.saveDataCsv(it) },
                         onExportNodeDb = { settingsViewModel.saveNodeDbJson(it) },
                     )
                     ListItem(

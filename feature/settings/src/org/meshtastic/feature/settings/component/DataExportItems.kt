@@ -28,6 +28,7 @@ import org.meshtastic.core.common.util.nowMillis
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.export_data_csv
 import org.meshtastic.core.resources.export_node_db
+import org.meshtastic.core.resources.save_rangetest
 import org.meshtastic.core.ui.component.ListItem
 import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.core.ui.icon.Output
@@ -48,13 +49,22 @@ private val EXPORT_TIMESTAMP_FORMAT = LocalDateTime.Format {
 internal fun exportTimestamp(): String =
     fromEpochMilliseconds(nowMillis).toLocalDateTime(TimeZone.currentSystemDefault()).format(EXPORT_TIMESTAMP_FORMAT)
 
-/** Packet CSV and node database exports, through the platform's save dialog. */
+/** Range Test CSV, all-packet CSV and node database exports, through the platform's save dialog. */
 @Composable
 internal fun DataExportItems(
     nodeShortName: String,
+    onExportRangeTest: (CommonUri) -> Unit,
     onExportData: (CommonUri) -> Unit,
     onExportNodeDb: (CommonUri) -> Unit,
 ) {
+    val exportRangeTestLauncher = rememberSaveFileLauncher { uri -> onExportRangeTest(uri) }
+    ListItem(
+        text = stringResource(Res.string.save_rangetest),
+        leadingIcon = MeshtasticIcons.Output,
+        trailingIcon = null,
+    ) {
+        exportRangeTestLauncher("Meshtastic_rangetest_${nodeShortName}_${exportTimestamp()}.csv", "application/csv")
+    }
     val exportDataLauncher = rememberSaveFileLauncher { uri -> onExportData(uri) }
     ListItem(
         text = stringResource(Res.string.export_data_csv),
@@ -63,11 +73,6 @@ internal fun DataExportItems(
     ) {
         exportDataLauncher("Meshtastic_datalog_${nodeShortName}_${exportTimestamp()}.csv", "application/csv")
     }
-    ExportNodeDbItem(nodeShortName = nodeShortName, onExportNodeDb = onExportNodeDb)
-}
-
-@Composable
-internal fun ExportNodeDbItem(nodeShortName: String, onExportNodeDb: (CommonUri) -> Unit) {
     val exportNodeDbLauncher = rememberSaveFileLauncher { uri -> onExportNodeDb(uri) }
     ListItem(
         text = stringResource(Res.string.export_node_db),

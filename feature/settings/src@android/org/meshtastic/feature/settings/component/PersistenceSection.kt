@@ -16,10 +16,6 @@
  */
 package org.meshtastic.feature.settings.component
 
-import android.app.Activity.RESULT_OK
-import android.content.Intent
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
@@ -27,11 +23,6 @@ import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.common.util.CommonUri
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.app_settings
-import org.meshtastic.core.resources.export_data_csv
-import org.meshtastic.core.resources.save_rangetest
-import org.meshtastic.core.ui.component.ListItem
-import org.meshtastic.core.ui.icon.MeshtasticIcons
-import org.meshtastic.core.ui.icon.Output
 import org.meshtastic.core.ui.theme.AppTheme
 
 /** Section for settings related to data persistence and exports. */
@@ -41,60 +32,21 @@ internal fun ColumnScope.PersistenceSettingsContent(
     onCheckCacheLimitEvictionCount: suspend (Int) -> Int,
     onSetCacheLimit: (Int) -> Unit,
     nodeShortName: String,
-    onExportData: (android.net.Uri) -> Unit,
+    onExportRangeTest: (CommonUri) -> Unit,
+    onExportData: (CommonUri) -> Unit,
     onExportNodeDb: (CommonUri) -> Unit,
 ) {
-    val timestamp = exportTimestamp()
-
-    val exportRangeTestLauncher =
-        rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-            if (it.resultCode == RESULT_OK) {
-                it.data?.data?.let { uri -> onExportData(uri) }
-            }
-        }
-
-    val exportDataLauncher =
-        rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-            if (it.resultCode == RESULT_OK) {
-                it.data?.data?.let { uri -> onExportData(uri) }
-            }
-        }
-
     CacheLimitPreference(
         cacheLimit = cacheLimit,
         onCheckEvictionCount = onCheckCacheLimitEvictionCount,
         onSetCacheLimit = onSetCacheLimit,
     )
-
-    ListItem(
-        text = stringResource(Res.string.save_rangetest),
-        leadingIcon = MeshtasticIcons.Output,
-        trailingIcon = null,
-    ) {
-        val intent =
-            Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
-                addCategory(Intent.CATEGORY_OPENABLE)
-                type = "application/csv"
-                putExtra(Intent.EXTRA_TITLE, "Meshtastic_rangetest_${nodeShortName}_$timestamp.csv")
-            }
-        exportRangeTestLauncher.launch(intent)
-    }
-
-    ListItem(
-        text = stringResource(Res.string.export_data_csv),
-        leadingIcon = MeshtasticIcons.Output,
-        trailingIcon = null,
-    ) {
-        val intent =
-            Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
-                addCategory(Intent.CATEGORY_OPENABLE)
-                type = "application/csv"
-                putExtra(Intent.EXTRA_TITLE, "Meshtastic_datalog_${nodeShortName}_$timestamp.csv")
-            }
-        exportDataLauncher.launch(intent)
-    }
-
-    ExportNodeDbItem(nodeShortName = nodeShortName, onExportNodeDb = onExportNodeDb)
+    DataExportItems(
+        nodeShortName = nodeShortName,
+        onExportRangeTest = onExportRangeTest,
+        onExportData = onExportData,
+        onExportNodeDb = onExportNodeDb,
+    )
 }
 
 @Preview(showBackground = true)
@@ -107,6 +59,7 @@ fun PersistenceSectionPreview() {
                 onCheckCacheLimitEvictionCount = { 0 },
                 onSetCacheLimit = {},
                 nodeShortName = "TEST",
+                onExportRangeTest = {},
                 onExportData = {},
                 onExportNodeDb = {},
             )
