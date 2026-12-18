@@ -17,6 +17,7 @@
 package org.meshtastic.feature.widget
 
 import androidx.compose.ui.unit.DpSize
+import androidx.glance.appwidget.SizeMode
 import org.jetbrains.compose.resources.StringResource
 import org.meshtastic.core.common.util.MeasurementSystem
 import org.meshtastic.core.common.util.TemperatureUnit
@@ -333,7 +334,15 @@ class TelemetryPlanTest {
     @Test
     fun `a two-row cell shortened by a launcher search bar still shows the four-tile grid`() {
         val size = WidgetSizes.telemetrySizeMode.launcherPick(TABLET_SEARCH_BAR_2X2)
-        assertIs<TelemetryBody.Grid>(plan(size).body)
+        assertTrue(assertIs<TelemetryBody.Grid>(plan(size).body).shortTiles)
+    }
+
+    @Test
+    fun `every size mode stays within the sizes a RemoteViews size map takes`() {
+        // RemoteViews.MAX_INIT_VIEW_COUNT: the size-map constructor throws above it.
+        for (mode in listOf(WidgetSizes.sizeMode, WidgetSizes.telemetrySizeMode)) {
+            assertTrue((mode as SizeMode.Responsive).sizes.size <= 16, "$mode")
+        }
     }
 
     private companion object {

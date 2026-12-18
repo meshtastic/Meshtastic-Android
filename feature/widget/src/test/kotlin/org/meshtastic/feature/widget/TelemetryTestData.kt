@@ -69,10 +69,14 @@ internal fun row(
 internal fun inputsOf(vararg nodes: Node, ourNodeNum: Int? = null) =
     TelemetryWidgetInputs(nodes = nodes.associateBy { it.num }, ourNodeNum = ourNodeNum)
 
-/** A portrait 2x2 cell on a tablet launcher with a search bar above the dock, measured from a user's screenshot. */
+/**
+ * A portrait 2x2 cell on a tablet launcher with a search bar above the dock: 267 by 288px in a user's screenshot, at an
+ * assumed density of 1.75.
+ */
 internal val TABLET_SEARCH_BAR_2X2 = DpSize(152.dp, 160.dp)
 
 /** The breakpoint a launcher shows for [cell]: the largest by area that fits, as RemoteViews' size map picks. */
-internal fun SizeMode.launcherPick(cell: DpSize): DpSize = (this as SizeMode.Responsive).sizes
+internal fun SizeMode.launcherPick(cell: DpSize): DpSize = (this as SizeMode.Responsive)
+    .sizes
     .filter { it.width <= cell.width && it.height <= cell.height }
     .maxBy { it.width.value * it.height.value }

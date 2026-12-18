@@ -63,8 +63,11 @@ internal sealed interface TelemetryBody {
 
     data class Row(val tiles: List<TelemetryTile>, val compact: Boolean) : TelemetryBody
 
-    /** [tiles] is the page's four cells, null where a short last page leaves one empty. */
-    data class Grid(val tiles: List<TelemetryTile?>) : TelemetryBody
+    /**
+     * [tiles] is the page's four cells, null where a short last page leaves one empty. [shortTiles]: a grid under two
+     * full rows trims the tiles' padding so each still fits its label and value.
+     */
+    data class Grid(val tiles: List<TelemetryTile?>, val shortTiles: Boolean) : TelemetryBody
 }
 
 internal data class TelemetryPlan(
@@ -126,6 +129,7 @@ internal fun telemetryPlan(state: TelemetryWidgetState.Showing, storedPage: Int,
                     tiles.drop(page * TELEMETRY_PAGE_SIZE).take(TELEMETRY_PAGE_SIZE).let { onPage ->
                         List(TELEMETRY_PAGE_SIZE) { onPage.getOrNull(it) }
                     },
+                    shortTiles = WidgetSizes.isCompact(size),
                 )
         }
     val pageCount = if (layout == TelemetryLayout.GRID) telemetryPageCount(tiles.size) else 1

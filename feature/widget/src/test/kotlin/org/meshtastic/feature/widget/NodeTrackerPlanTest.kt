@@ -192,6 +192,12 @@ class NodeTrackerPlanTest {
         assertIs<TrackerLayout.Tall>(tracking(plan(size)).layout)
     }
 
+    @Test
+    fun `a font too large for any reading line keeps the square layout and its last heard`() {
+        val size = WidgetSizes.sizeMode.launcherPick(TABLET_SEARCH_BAR_2X2)
+        assertIs<TrackerLayout.Square>(tracking(plan(size, fontScale = 1.8f)).layout)
+    }
+
     private companion object {
         const val WIDGET_ID = 7
         val PIXEL_6A_2X2 = DpSize(179.dp, 202.dp)

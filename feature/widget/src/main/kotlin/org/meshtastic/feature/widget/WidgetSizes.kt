@@ -58,6 +58,7 @@ internal object WidgetSizes {
     private val TWO_COLUMN_WIDTH = 320.dp
     private val ONE_ROW_HEIGHT = 48.dp
     private val COMPACT_HEIGHT = 90.dp
+
     // Two rows that fit the tile grid and a few reading lines, but not Local Stats' taller chrome.
     private val SHORT_TWO_ROWS_HEIGHT = 155.dp
     private val TWO_ROWS_HEIGHT = 180.dp
@@ -91,9 +92,21 @@ internal object WidgetSizes {
     private val PIXEL_2X2 = DpSize(179.dp, 202.dp)
     private val EMULATOR_2X2 = DpSize(172.dp, 234.dp)
 
-    /** Every width at every height: a missing combination would route a cell to a tier that wastes one dimension. */
+    /**
+     * Every width at every height: a missing combination would route a cell to a tier that wastes one dimension. The
+     * exception keeps the set within the 16 sizes a RemoteViews size map takes: the short two-row height comes at the
+     * narrow width only, where a shortened 2x2 cell lands.
+     */
     val sizeMode: SizeMode =
-        SizeMode.Responsive(buildSet { for (width in WIDTHS) for (height in HEIGHTS) add(DpSize(width, height)) })
+        SizeMode.Responsive(
+            buildSet {
+                for (width in WIDTHS) {
+                    for (height in HEIGHTS) {
+                        if (height != SHORT_TWO_ROWS_HEIGHT || width == NARROW_WIDTH) add(DpSize(width, height))
+                    }
+                }
+            },
+        )
 
     /** The picker preview has no cell to read, so it gets the breakpoints plus two measured 2x2 cells. */
     val previewSizeMode: PreviewSizeMode =

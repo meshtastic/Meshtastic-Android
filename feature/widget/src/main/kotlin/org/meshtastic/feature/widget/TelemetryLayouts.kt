@@ -92,7 +92,7 @@ internal fun TelemetryContent(plan: TelemetryPlan, modifier: GlanceModifier = Gl
                     }
                 }
 
-            is TelemetryBody.Grid -> Grid(content.tiles, body)
+            is TelemetryBody.Grid -> Grid(content.tiles, content.shortTiles, body)
         }
         Spacer(GlanceModifier.height(4.dp))
         plan.footer?.let { Footer(it, plan.chip) }
@@ -101,7 +101,7 @@ internal fun TelemetryContent(plan: TelemetryPlan, modifier: GlanceModifier = Gl
 
 /** Four tiles a page; a short last page keeps empty cells, so its tiles stay the size of a full page's. */
 @Composable
-private fun Grid(onPage: List<TelemetryTile?>, modifier: GlanceModifier = GlanceModifier) {
+private fun Grid(onPage: List<TelemetryTile?>, shortTiles: Boolean, modifier: GlanceModifier = GlanceModifier) {
     Column(modifier = modifier) {
         repeat(TELEMETRY_PAGE_SIZE / GRID_COLUMNS) { row ->
             if (row > 0) Spacer(GlanceModifier.height(TILE_GAP))
@@ -112,7 +112,12 @@ private fun Grid(onPage: List<TelemetryTile?>, modifier: GlanceModifier = Glance
                     if (tile == null) {
                         Spacer(GlanceModifier.defaultWeight().fillMaxHeight())
                     } else {
-                        TileView(tile, compact = false, GlanceModifier.defaultWeight().fillMaxHeight())
+                        TileView(
+                            tile,
+                            compact = false,
+                            GlanceModifier.defaultWeight().fillMaxHeight(),
+                            tightPadding = shortTiles,
+                        )
                     }
                 }
             }
@@ -126,7 +131,12 @@ private fun Grid(onPage: List<TelemetryTile?>, modifier: GlanceModifier = Glance
  */
 @SuppressLint("RestrictedApi")
 @Composable
-private fun TileView(tile: TelemetryTile, compact: Boolean, modifier: GlanceModifier = GlanceModifier) {
+private fun TileView(
+    tile: TelemetryTile,
+    compact: Boolean,
+    modifier: GlanceModifier = GlanceModifier,
+    tightPadding: Boolean = compact,
+) {
     val value = tile.shownValue().resolve()
     val description = tile.description().resolve()
     val label = tile.label.resolve()
@@ -136,7 +146,7 @@ private fun TileView(tile: TelemetryTile, compact: Boolean, modifier: GlanceModi
         modifier
             .background(GlanceTheme.colors.secondaryContainer)
             .cornerRadius(12.dp)
-            .padding(horizontal = 6.dp, vertical = if (compact) 2.dp else 6.dp)
+            .padding(horizontal = 6.dp, vertical = if (tightPadding) 2.dp else 6.dp)
             .semantics {
                 contentDescription = description
                 testTag = TelemetryWidget.TILE_TEST_TAG
