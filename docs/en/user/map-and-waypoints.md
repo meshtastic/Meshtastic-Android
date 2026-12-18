@@ -2,7 +2,7 @@
 title: Map & Waypoints
 parent: User Guide
 nav_order: 6
-last_updated: 2026-11-15
+last_updated: 2026-12-18
 description: View node positions on the map, create and share waypoints, manage map layers, Site Planner and signal surveys, and control position sharing and privacy.
 aliases:
   - map
@@ -19,6 +19,8 @@ aliases:
 # Map & Waypoints
 
 The Map screen shows the geographic positions of nodes on your mesh, along with shared waypoints.
+
+In the web app the map, node maps, tracks and the discovery map work on MapLibre. Offline maps and terrain downloads, the camera HUD and importing map layers are in the Android and desktop apps only.
 
 ## Map View
 
@@ -77,8 +79,20 @@ On an Android XR headset, the Google Play build adds a **Full Space** button. Fu
 - nodes as chips like the 2D map's, with routers and other infrastructure nodes standing as towers
 - a thin straight line between each pair of nodes that Neighbor Info reports from the last day say hear each other, colored by the weaker direction's signal quality and dashed when only one of the two reports the other
 - comets that fly along the links from each node your node hears, colored by signal quality, and along both directions of the last traceroute that had a route
+- waypoints as pins with their icon and name, and their geofences outlined on the ground; the 2D map's **Show Waypoints** filter hides them here too
+
+Nodes stay live while the table is open: one that moves or first reports a position gets its marker without the ground being rebuilt.
 
 The table's control panel holds the base map and **Elevation** chips, **Contours**, **Buildings**, **Places**, **Links** and a **Zoom** slider, plus the credits for what is on the table. **Buildings** appears only when a downloaded region has them, **Places** only when a region is downloaded, and **Links** only when there are links to show. The terrain downloads as the table builds, so it needs a network connection; if that fails the app says the terrain could not be loaded. With no positioned nodes there is no area to show. Where no terrain data exists, the ground is drawn flat.
+
+## Terrain table on a phone
+
+On a phone that supports Google Play Services for AR, the Google Play build adds **View on your desk** to the main map's toolbar. It opens the same terrain table over the camera: tap a surface to place it, pinch to resize, and drag to turn.
+
+- **Check a link.** Tap two node labels. The link between them is colored stretch by stretch as **Clear**, **Fresnel zone partly blocked** or **No line of sight**, with a side profile above it. Antenna heights are estimates, so treat the result as a guide.
+- **Plan a relay.** Touch & hold the ground to try a relay on a 10 m mast there. A card says how many of the table's nodes it would see; touch & hold elsewhere to move it.
+
+The table needs camera access and a network connection for the terrain. If AR can't start, for example because the camera is in use, the app says AR is unavailable.
 
 ## Waypoints
 
