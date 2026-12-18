@@ -16,6 +16,7 @@
  */
 package org.meshtastic.feature.connections.ui.components
 
+import org.meshtastic.core.network.transport.parseTcpRadioAddress
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -119,5 +120,16 @@ class ManualTcpAddressTest {
     @Test
     fun aBareHostOnPort80TakesWsFromASecurePage() {
         assertEquals("wws://192.168.1.20/api/v1/ws", manualAddress("192.168.1.20", "80", webSocketScheme = "wss"))
+    }
+
+    @Test
+    fun ipv6HostIsBracketedSoItsPortSurvivesParsing() {
+        assertEquals("fe80::1" to 4404, parseTcpRadioAddress(manualTcpAddress("fe80::1", "4404")!!))
+        assertEquals("fe80::1" to 4403, parseTcpRadioAddress(manualTcpAddress("[fe80::1]", "4403")!!))
+    }
+
+    @Test
+    fun surroundingWhitespaceIsDropped() {
+        assertEquals("192.168.1.20:4404", manualTcpAddress("  192.168.1.20 ", "4404"))
     }
 }
