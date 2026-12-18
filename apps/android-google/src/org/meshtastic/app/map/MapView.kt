@@ -194,11 +194,11 @@ import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.core.ui.icon.ViewInAr
 import org.meshtastic.core.ui.theme.TracerouteColors
 import org.meshtastic.core.ui.util.ActiveWhileStarted
-import org.meshtastic.core.ui.util.KeepScreenOn
 import org.meshtastic.core.ui.util.LocalTvMode
 import org.meshtastic.core.ui.util.PermissionStatus
 import org.meshtastic.core.ui.util.formatAgo
 import org.meshtastic.core.ui.util.formatPositionTime
+import org.meshtastic.core.ui.util.keepScreenOnWhile
 import org.meshtastic.core.ui.util.rememberLocationPermissionState
 import org.meshtastic.core.ui.util.showToast
 import org.meshtastic.feature.coverage.rememberCoverageEstimate
@@ -704,13 +704,14 @@ fun MapView(
 
     var showClusterItemsDialog by remember { mutableStateOf<List<NodeClusterItem>?>(null) }
 
-    KeepScreenOn(isLocationTrackingEnabled && locationPermission.isGranted)
-
     // --- Main UI ---
     val isMainMode = mode is GoogleMapMode.Main
 
     val dpadControl = rememberMapDpadControl(cameraPositionState)
-    Box(modifier = modifier.then(dpadControl.map)) {
+    Box(
+        modifier =
+        modifier.then(dpadControl.map).keepScreenOnWhile(isLocationTrackingEnabled && locationPermission.isGranted),
+    ) {
         GoogleMap(
             mapColorScheme = mapColorScheme,
             modifier = Modifier.fillMaxSize().onSizeChanged { mapSize = it },

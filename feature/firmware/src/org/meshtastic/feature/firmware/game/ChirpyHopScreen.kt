@@ -42,15 +42,14 @@ import org.meshtastic.core.resources.chirpy_hop
 import org.meshtastic.core.resources.chirpy_hop_controls_any_input
 import org.meshtastic.core.ui.icon.ArrowBack
 import org.meshtastic.core.ui.icon.MeshtasticIcons
-import org.meshtastic.core.ui.util.KeepScreenOn
+import org.meshtastic.core.ui.util.keepScreenOnWhile
 
 /** Chirpy Hop with no update attached, opened from Settings. */
 @Composable
 fun ChirpyHopScreen(viewModel: ChirpyHopViewModel, onNavigateUp: () -> Unit, modifier: Modifier = Modifier) {
     val bestScore by viewModel.bestScore.collectAsStateWithLifecycle()
-    KeepScreenOn(true)
     Scaffold(
-        modifier = modifier,
+        modifier = modifier.keepScreenOnWhile(true),
         topBar = {
             CenterAlignedTopAppBar(
                 title = { Text(stringResource(Res.string.chirpy_hop)) },
