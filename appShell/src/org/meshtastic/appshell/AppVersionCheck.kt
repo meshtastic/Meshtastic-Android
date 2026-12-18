@@ -27,10 +27,14 @@ import org.meshtastic.core.common.di.graphAccessor
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.app_too_old
 import org.meshtastic.core.resources.app_too_old_for_firmware
+import org.meshtastic.core.resources.disconnect
 import org.meshtastic.core.ui.viewmodel.UIViewModel
 import org.meshtastic.sdk.ConnectionState
 
-/** Asks for an update, and disconnects, when the connected firmware needs a newer app than this release build. */
+/**
+ * Asks for an update when the connected firmware needs a newer app than this release build, offering to disconnect.
+ * Cancel leaves the link up, so the user can still read what the app already shows.
+ */
 @Composable
 fun AppVersionCheck(uiViewModel: UIViewModel) {
     val buildConfig = remember { graphAccessor<AppShellCommonAccessors>().buildConfigProvider }
@@ -46,7 +50,7 @@ fun AppVersionCheck(uiViewModel: UIViewModel) {
                 titleRes = Res.string.app_too_old,
                 messageRes = Res.string.app_too_old_for_firmware,
                 onConfirm = { uiViewModel.setDeviceAddress("n") },
-                onDismiss = { uiViewModel.setDeviceAddress("n") },
+                confirmTextRes = Res.string.disconnect,
             )
         }
     }
