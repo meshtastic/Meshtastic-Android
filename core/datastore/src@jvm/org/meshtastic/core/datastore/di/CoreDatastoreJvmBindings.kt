@@ -27,8 +27,8 @@ import dev.zacsweers.metro.Provides
 import dev.zacsweers.metro.SingleIn
 import okio.Path
 import okio.Path.Companion.toPath
-import org.meshtastic.core.database.createOwnerOnlyDirectories
-import org.meshtastic.core.database.desktopDataDir
+import org.meshtastic.core.common.util.createOwnerOnlyDirectories
+import org.meshtastic.core.common.util.desktopDataDir
 import java.io.File
 
 private const val DATASTORE_DIR = "datastore"

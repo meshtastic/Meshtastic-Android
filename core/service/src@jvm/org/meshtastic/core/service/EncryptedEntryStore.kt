@@ -17,8 +17,8 @@
 package org.meshtastic.core.service
 
 import co.touchlab.kermit.Logger
-import org.meshtastic.core.database.createOwnerOnlyDirectories
-import org.meshtastic.core.database.restrictToOwner
+import org.meshtastic.core.common.util.createOwnerOnlyDirectories
+import org.meshtastic.core.common.util.restrictToOwner
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption

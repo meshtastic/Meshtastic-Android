@@ -28,9 +28,6 @@ dependencies@nonWeb:
   - $libs.androidx.datastore: exported
   - $libs.androidx.datastore.preferences: exported
 
-dependencies@jvm:
-  - //core/database
-
 dependencies@wasmJs:
   - $libs.kotlinx.browser
 

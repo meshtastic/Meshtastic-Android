@@ -19,7 +19,7 @@ package org.meshtastic.core.service
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
-import org.meshtastic.core.database.desktopDataDir
+import org.meshtastic.core.common.util.desktopDataDir
 import org.meshtastic.core.repository.TakCertificateMaterial
 import org.meshtastic.core.repository.TakCertificateStore
 import java.io.ByteArrayOutputStream
