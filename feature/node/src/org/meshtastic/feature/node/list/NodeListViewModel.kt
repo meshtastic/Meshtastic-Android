@@ -43,6 +43,7 @@ import org.meshtastic.core.model.DeviceType
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.NodeListDensity
 import org.meshtastic.core.model.NodeSortOption
+import org.meshtastic.core.model.deviceImageUrl
 import org.meshtastic.core.model.directMessageContactKey
 import org.meshtastic.core.model.effectiveLongName
 import org.meshtastic.core.model.heroImageFile
@@ -229,7 +230,7 @@ class NodeListViewModel(
     private suspend fun resolveDeviceImageUrl(hwModel: Int) {
         val hw = deviceHardwareRepository.getDeviceHardwareByModel(hwModel).getOrNull() ?: return
         val imageFile = hw.heroImageFile ?: return
-        val url = "$FLASHER_DEVICE_IMAGE_BASE_URL$imageFile"
+        val url = deviceImageUrl(imageFile)
         _deviceImageUrls.value = _deviceImageUrls.value + (hwModel to url)
     }
 
@@ -270,7 +271,6 @@ class NodeListViewModel(
 
     companion object {
         private const val KEY_FILTER_TEXT = "filter_text"
-        private const val FLASHER_DEVICE_IMAGE_BASE_URL = "https://flasher.meshtastic.org/img/devices/"
     }
 }
 
