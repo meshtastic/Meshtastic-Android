@@ -21,6 +21,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import dev.zacsweers.metrox.viewmodel.metroViewModel
 import org.meshtastic.feature.map.tiles.MapTileCatalogue
+import org.meshtastic.feature.map.tiles.attributionPlainText
 import org.meshtastic.feature.xr.SpatialShell
 import org.meshtastic.feature.xr.TerrainImagery
 
@@ -34,7 +35,7 @@ private val terrainImagery: List<TerrainImagery> =
                 label = it.label,
                 tileUrl = it.spec.tiles.first(),
                 maxZoom = it.spec.maxZoom,
-                attribution = it.spec.attributionHtml.orEmpty().replace(Regex("<[^>]+>"), "").replace("&copy;", "©"),
+                attribution = it.spec.attributionHtml.orEmpty().attributionPlainText(),
             )
         }
 

@@ -129,9 +129,7 @@ internal suspend fun downloadResponseToFile(
                     onProgress(totalBytesRead.toFloat() / contentLength)
                 }
             }
-            if (contentLength != -1L && totalBytesRead != contentLength) {
-                throw IOException("Incomplete download: expected $contentLength bytes, got $totalBytesRead")
-            }
+            response.incompleteDownloadMessage(totalBytesRead)?.let { throw IOException(it) }
         }
     }
 }

@@ -31,6 +31,7 @@ import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.common.util.MeasurementSystem
 import org.meshtastic.core.common.util.NumberFormatter
 import org.meshtastic.core.common.util.formatString
+import org.meshtastic.core.model.NodeAddress
 import org.meshtastic.core.model.util.toDistanceString
 import org.meshtastic.core.model.util.toElevationString
 import org.meshtastic.core.resources.Res
@@ -121,7 +122,7 @@ internal object RelayPanel {
             paint.color = verdictColor(profile.verdict).toArgb()
             canvas.drawCircle(56f, y - 11f, 13f, paint)
             canvas.drawFittedText(
-                marker.node.shortName.ifBlank { "!" + marker.node.id.toString(16) },
+                marker.node.shortName.ifBlank { NodeAddress.numToDefaultId(marker.node.id.toInt()) },
                 88f,
                 y,
                 width - 320f,

@@ -27,12 +27,6 @@ import java.util.zip.ZipInputStream
 import kotlin.io.path.createTempDirectory
 
 /**
- * Ceiling on bytes [extractFirmwareEntry] writes to disk across the entries it keeps. A single firmware image is a few
- * MB, so this only needs to stop an entry that inflates without end.
- */
-internal const val MAX_FIRMWARE_EXTRACTED_BYTES = 96L * 1024 * 1024
-
-/**
  * Ceiling on bytes [extractFirmwareEntry] inflates from entries it skips. The largest release archive inflates to
  * several hundred MB, so this only needs to stop an entry that inflates without end.
  */
@@ -149,7 +143,7 @@ internal fun extractFirmwareEntry(
     fileExtension: String,
     preferredFilename: String?,
     maxEntries: Int = MAX_FIRMWARE_ZIP_ENTRIES,
-    maxWrittenBytes: Long = MAX_FIRMWARE_EXTRACTED_BYTES,
+    maxWrittenBytes: Long = MAX_FIRMWARE_UNCOMPRESSED_BYTES,
     maxSkippedBytes: Long = MAX_FIRMWARE_SKIPPED_BYTES,
 ): File? {
     outputDir.mkdirs()

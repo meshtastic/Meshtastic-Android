@@ -28,8 +28,6 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleOwner
-import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -55,6 +53,7 @@ import org.meshtastic.core.resources.compass_title
 import org.meshtastic.core.resources.getString
 import org.meshtastic.core.resources.open_compass
 import org.meshtastic.core.testing.admin.FakeEnsureRemoteAdminSession
+import org.meshtastic.core.testing.lifecycle.TestLifecycleOwner
 import org.meshtastic.core.testing.packet.FakePacketRepository
 import org.meshtastic.core.testing.radio.FakeRadioInterfaceService
 import org.meshtastic.core.ui.util.SnackbarManager
@@ -183,15 +182,6 @@ class NodeDetailCompassLifecycleTest {
             observeRemoteAdminSessionStatus = observeSessionStatus,
             snackbarManager = SnackbarManager(),
         )
-    }
-
-    private class TestLifecycleOwner(initialState: Lifecycle.State) : LifecycleOwner {
-        override val lifecycle: LifecycleRegistry =
-            LifecycleRegistry.createUnsafe(this).apply { currentState = initialState }
-
-        fun moveTo(state: Lifecycle.State) {
-            lifecycle.currentState = state
-        }
     }
 
     private class RecordingHeadingProvider : CompassHeadingProvider {

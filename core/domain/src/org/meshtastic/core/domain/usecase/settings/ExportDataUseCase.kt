@@ -22,6 +22,8 @@ import dev.zacsweers.metro.SingleIn
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import okio.BufferedSink
+import org.meshtastic.core.common.util.csvCell
+import org.meshtastic.core.common.util.csvTextCell
 import org.meshtastic.core.model.Position
 import org.meshtastic.core.model.util.RANGE_TEST_PORT
 import org.meshtastic.core.model.util.positionToMeter
@@ -149,14 +151,5 @@ open class ExportDataUseCase(
         sink.flush()
     }
 }
-
-private val FORMULA_TRIGGERS = setOf('=', '+', '-', '@', '\t', '\r')
-
-/** Quotes [value] per RFC 4180: embedded quotes are doubled and the cell is always wrapped in quotes. */
-internal fun csvCell(value: Any?): String = "\"${value.toString().replace("\"", "\"\"")}\""
-
-/** Like [csvCell] for free text: a leading formula character gets a `'` prefix so spreadsheets open it as text. */
-internal fun csvTextCell(value: String): String =
-    csvCell(if (value.firstOrNull() in FORMULA_TRIGGERS) "'$value" else value)
 
 private val TEXT_PAYLOAD_PORTS = setOf(PortNum.TEXT_MESSAGE_APP.value, RANGE_TEST_PORT.value)

@@ -19,7 +19,9 @@ package org.meshtastic.core.data.ai
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
 import okio.ByteString.Companion.toByteString
+import org.meshtastic.core.model.DataPacket
 import org.meshtastic.core.model.Node
+import org.meshtastic.core.model.NodeAddress
 import org.meshtastic.core.model.util.isWithinSizeLimit
 import org.meshtastic.core.repository.usecase.SendMessageOutcome
 import org.meshtastic.core.testing.message.FakeSendMessageUseCase
@@ -290,6 +292,60 @@ class AiFunctionProviderImplTest {
 
         assertIs<SendMessageResult.Success>(result)
         assertEquals(42, result.messageId)
+    }
+
+    private fun namedNode(num: Int, name: String, channel: Int, keyed: Boolean) = Node(
+        num = num,
+        channel = channel,
+        user =
+        User.Builder()
+            .also { wb ->
+                wb.id = NodeAddress.numToDefaultId(num)
+                wb.long_name = name
+                if (keyed) wb.public_key = ByteArray(32) { 0x2B.toByte() }.toByteString()
+            }
+            .build(),
+    )
+
+    @Test
+    fun sendMessage_to_a_keyless_node_goes_on_its_own_channel_not_the_pkc_thread() = runTest {
+        radioConfigRepository.setChannelSet(ChannelSet.Builder().build())
+        nodeRepository.setNodes(listOf(namedNode(0x1234, "Legacy", channel = 2, keyed = false)))
+        nodeRepository.setOurNode(namedNode(1, "Me", channel = 0, keyed = true))
+
+        assertIs<SendMessageResult.Success>(createProvider().sendMessage("hi", "Legacy", null))
+
+        assertEquals("2!00001234", sendMessageUseCase.sent.single().contactKey)
+    }
+
+    @Test
+    fun getRecentMessages_reads_the_thread_the_history_was_saved_under() = runTest {
+        nodeRepository.setNodes(listOf(namedNode(0x1234, "Legacy", channel = 2, keyed = false)))
+        nodeRepository.setOurNode(namedNode(1, "Me", channel = 0, keyed = true))
+        // Saved on the PKC thread before the send rule stopped using it for keyless nodes.
+        packetRepository.savePacket(
+            myNodeNum = 1,
+            contactKey = "8!00001234",
+            packet = DataPacket(to = "!00001234", channel = 8, text = "earlier"),
+            receivedTime = 1L,
+            read = true,
+            filtered = false,
+        )
+
+        val result = assertIs<GetRecentMessagesResult.Success>(createProvider().getRecentMessages("Legacy", 10))
+
+        assertEquals(1, result.messages.size)
+    }
+
+    @Test
+    fun sendMessage_between_two_keyed_nodes_uses_the_pkc_thread() = runTest {
+        radioConfigRepository.setChannelSet(ChannelSet.Builder().build())
+        nodeRepository.setNodes(listOf(namedNode(0x1234, "Keyed", channel = 2, keyed = true)))
+        nodeRepository.setOurNode(namedNode(1, "Me", channel = 0, keyed = true))
+
+        assertIs<SendMessageResult.Success>(createProvider().sendMessage("hi", "Keyed", null))
+
+        assertEquals("8!00001234", sendMessageUseCase.sent.single().contactKey)
     }
 
     @Test

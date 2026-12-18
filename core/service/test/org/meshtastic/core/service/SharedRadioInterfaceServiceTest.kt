@@ -16,10 +16,6 @@
  */
 package org.meshtastic.core.service
 
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.LifecycleObserver
-import androidx.lifecycle.LifecycleOwner
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -48,6 +44,7 @@ import org.meshtastic.core.repository.RadioSessionContext
 import org.meshtastic.core.repository.TransportDisconnectReason
 import org.meshtastic.core.repository.runInSession
 import org.meshtastic.core.testing.ble.FakeBluetoothRepository
+import org.meshtastic.core.testing.lifecycle.TestLifecycleOwner
 import org.meshtastic.core.testing.network.FakeNetworkRepository
 import org.meshtastic.core.testing.platform.FakePlatformAnalytics
 import org.meshtastic.core.testing.prefs.FakeRadioPrefs
@@ -579,33 +576,6 @@ class SharedRadioInterfaceServiceTest {
         prefs.devAddr.value = "xAA:AA:AA:AA:AA:AA"
 
         assertEquals("xAA:AA:AA:AA:AA:AA", service.currentDeviceAddressFlow.value)
-    }
-
-    /** A lifecycle without LifecycleRegistry's main-thread checks, which fail on a plain JVM host. */
-    private class TestLifecycleOwner : LifecycleOwner {
-        private val observers = mutableListOf<LifecycleObserver>()
-        private var state = Lifecycle.State.RESUMED
-
-        override val lifecycle: Lifecycle =
-            object : Lifecycle() {
-                override fun addObserver(observer: LifecycleObserver) {
-                    observers.add(observer)
-                }
-
-                override fun removeObserver(observer: LifecycleObserver) {
-                    observers.remove(observer)
-                }
-
-                override val currentState: Lifecycle.State
-                    get() = state
-            }
-
-        fun destroy() {
-            state = Lifecycle.State.DESTROYED
-            observers.toList().forEach { observer ->
-                (observer as? LifecycleEventObserver)?.onStateChanged(this, Lifecycle.Event.ON_DESTROY)
-            }
-        }
     }
 
     private companion object {

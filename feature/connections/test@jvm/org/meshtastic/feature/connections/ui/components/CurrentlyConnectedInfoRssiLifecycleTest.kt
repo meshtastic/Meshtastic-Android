@@ -21,8 +21,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleOwner
-import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -34,6 +32,7 @@ import kotlinx.coroutines.test.setMain
 import org.meshtastic.core.ble.BleConnectionState
 import org.meshtastic.core.ble.BleDevice
 import org.meshtastic.core.model.Node
+import org.meshtastic.core.testing.lifecycle.TestLifecycleOwner
 import org.meshtastic.feature.connections.model.DeviceListEntry
 import org.meshtastic.proto.User
 import kotlin.test.AfterTest
@@ -117,15 +116,6 @@ class CurrentlyConnectedInfoRssiLifecycleTest {
             device.readRssiCalls > disconnectedReadCount,
             "reconnect must resume RSSI reads without a timer poll",
         )
-    }
-
-    private class TestLifecycleOwner(initialState: Lifecycle.State) : LifecycleOwner {
-        override val lifecycle: LifecycleRegistry =
-            LifecycleRegistry.createUnsafe(this).apply { currentState = initialState }
-
-        fun moveTo(state: Lifecycle.State) {
-            lifecycle.currentState = state
-        }
     }
 
     private class RecordingBleDevice : BleDevice {

@@ -14,7 +14,21 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-package org.meshtastic.app
+package org.meshtastic.core.takserver
 
-/** Google builds have no flavor-specific application globals to configure. */
-internal fun configureFlavorApplication(@Suppress("UNUSED_PARAMETER") applicationId: String) = Unit
+import org.meshtastic.core.repository.TakCertificateMaterial
+import org.meshtastic.core.repository.TakCertificateStore
+
+internal class InMemoryTakCertificateStore : TakCertificateStore {
+    @Volatile var saved: TakCertificateMaterial? = null
+
+    override fun load(): TakCertificateMaterial? = saved
+
+    override fun save(material: TakCertificateMaterial) {
+        saved = material
+    }
+
+    override fun clear() {
+        saved = null
+    }
+}

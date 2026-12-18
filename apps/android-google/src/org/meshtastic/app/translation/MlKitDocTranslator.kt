@@ -17,10 +17,7 @@
 package org.meshtastic.app.translation
 
 import co.touchlab.kermit.Logger
-import com.google.mlkit.common.model.DownloadConditions
-import com.google.mlkit.common.model.RemoteModelManager
 import com.google.mlkit.nl.translate.TranslateLanguage
-import com.google.mlkit.nl.translate.TranslateRemoteModel
 import com.google.mlkit.nl.translate.Translation
 import com.google.mlkit.nl.translate.TranslatorOptions
 import kotlinx.coroutines.CancellationException
@@ -41,7 +38,7 @@ import kotlin.coroutines.resume
  */
 class MlKitDocTranslator(private val cache: DocTranslationCache) : DocTranslationService {
 
-    private val modelManager = RemoteModelManager.getInstance()
+    private val models = MlKitModels()
 
     override suspend fun translatePage(pageId: String, markdown: String, targetLocale: String): TranslationResult {
         val sourceHash = md5Hash(markdown)
@@ -52,10 +49,10 @@ class MlKitDocTranslator(private val cache: DocTranslationCache) : DocTranslatio
         }
 
         // Check if language is supported by ML Kit
-        val targetLang = TranslateLanguage.fromLanguageTag(targetLocale) ?: return TranslationResult.Unavailable
+        val targetLang = mlKitLanguage(targetLocale) ?: return TranslationResult.Unavailable
 
         // Auto-download model if not present
-        if (!isModelDownloaded(targetLang)) {
+        if (!models.isDownloaded(targetLang)) {
             Logger.i(tag = "MlKitDocTranslator") {
                 "Downloading model for $targetLocale (~${ESTIMATED_MODEL_SIZE_MB}MB)"
             }
@@ -106,34 +103,12 @@ class MlKitDocTranslator(private val cache: DocTranslationCache) : DocTranslatio
     }
 
     override suspend fun isLanguageAvailable(locale: String): Boolean {
-        val lang = TranslateLanguage.fromLanguageTag(locale) ?: return false
-        return isModelDownloaded(lang)
+        val lang = mlKitLanguage(locale) ?: return false
+        return models.isDownloaded(lang)
     }
 
     override suspend fun downloadLanguageModel(locale: String): DownloadResult {
-        val lang =
-            TranslateLanguage.fromLanguageTag(locale) ?: return DownloadResult.Failed("Unsupported language: $locale")
-
-        val model = TranslateRemoteModel.Builder(lang).build()
-        val conditions = DownloadConditions.Builder().build()
-
-        return suspendCancellableCoroutine { cont ->
-            modelManager
-                .download(model, conditions)
-                .addOnSuccessListener { cont.resume(DownloadResult.Success) }
-                .addOnFailureListener { e -> cont.resume(DownloadResult.Failed(e.message ?: "Download failed")) }
-        }
-    }
-
-    private suspend fun isModelDownloaded(lang: String): Boolean = suspendCancellableCoroutine { cont ->
-        val model = TranslateRemoteModel.Builder(lang).build()
-        modelManager
-            .isModelDownloaded(model)
-            .addOnSuccessListener { cont.resume(it) }
-            .addOnFailureListener { cont.resume(false) }
-    }
-
-    companion object {
-        private const val ESTIMATED_MODEL_SIZE_MB = 30
+        val lang = mlKitLanguage(locale) ?: return DownloadResult.Failed("Unsupported language: $locale")
+        return models.download(lang)?.let { DownloadResult.Failed(it) } ?: DownloadResult.Success
     }
 }

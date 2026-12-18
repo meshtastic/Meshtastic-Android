@@ -23,7 +23,7 @@ package org.meshtastic.feature.firmware
 internal const val MAX_FIRMWARE_ZIP_BYTES = 128L * 1024 * 1024
 
 /**
- * Ceiling on total inflated bytes held in memory across all entries.
+ * Ceiling on total inflated bytes across all entries, whether written to disk or held in memory.
  *
  * This is the bound that matters: a highly compressible archive is small on the wire and enormous once inflated, and
  * every entry is retained in the returned map at once.

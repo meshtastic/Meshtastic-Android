@@ -73,3 +73,13 @@ data class DeviceHardware(
  */
 val DeviceHardware.heroImageFile: String?
     get() = images?.getOrNull(1) ?: images?.getOrNull(0)
+
+/** Where the flasher serves the device illustrations, `<heroImageFile>` under it. */
+const val DEVICE_IMAGE_BASE_URL = "https://flasher.meshtastic.org/img/devices/"
+
+/** The URL of [imageFile] on the flasher. */
+fun deviceImageUrl(imageFile: String): String = DEVICE_IMAGE_BASE_URL + imageFile
+
+/** The URL of [heroImageFile], or the flasher's generic `unknown.svg` when the hardware lists no image. */
+val DeviceHardware.heroImageUrl: String
+    get() = deviceImageUrl(heroImageFile ?: "unknown.svg")

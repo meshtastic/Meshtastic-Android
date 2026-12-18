@@ -54,6 +54,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
@@ -72,6 +73,7 @@ import org.meshtastic.core.resources.device_model_banana_for_scale
 import org.meshtastic.core.resources.device_model_load_failed
 import org.meshtastic.core.resources.device_model_view_in_space
 import org.meshtastic.core.resources.info
+import org.meshtastic.core.ui.component.DeviceHardwareImage
 import org.meshtastic.core.ui.icon.Close
 import org.meshtastic.core.ui.icon.Info
 import org.meshtastic.core.ui.icon.MeshtasticIcons
@@ -300,7 +302,12 @@ private const val CHIRPY_TAPS = 7
 @Composable
 private fun ModelFallback(deviceHardware: DeviceHardware) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        DeviceHardwareImage(deviceHardware, Modifier.size(240.dp))
+        DeviceHardwareImage(
+            deviceHardware,
+            Modifier.size(240.dp).padding(16.dp),
+            contentScale = ContentScale.Inside,
+            contentDescription = deviceHardware.displayName,
+        )
         Spacer(Modifier.height(16.dp))
         Text(
             text = stringResource(Res.string.device_model_load_failed),

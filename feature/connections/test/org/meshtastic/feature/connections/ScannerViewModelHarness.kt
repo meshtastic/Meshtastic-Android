@@ -31,6 +31,7 @@ import org.meshtastic.core.network.repository.DiscoveredService
 import org.meshtastic.core.network.repository.NetworkRepository
 import org.meshtastic.core.testing.ble.FakeBleDevice
 import org.meshtastic.core.testing.ble.FakeBluetoothRepository
+import org.meshtastic.core.testing.network.FakeNetworkRepository
 import org.meshtastic.core.testing.prefs.FakeRadioPrefs
 import org.meshtastic.core.testing.prefs.FakeUiPrefs
 import org.meshtastic.core.testing.radio.FakeRadioController
@@ -73,11 +74,7 @@ class ScannerViewModelHarness(val testDispatcher: TestDispatcher = UnconfinedTes
     /** NSD-resolved services, gated by the network-scan flag in the ViewModel. */
     val resolvedServicesFlow = MutableStateFlow<List<DiscoveredService>>(emptyList())
 
-    val networkRepository: NetworkRepository =
-        object : NetworkRepository {
-            override val networkAvailable = MutableStateFlow(true)
-            override val resolvedList = resolvedServicesFlow
-        }
+    val networkRepository: NetworkRepository = FakeNetworkRepository(resolvedList = resolvedServicesFlow)
 
     /** Demo Mode gate, backing `radioInterfaceService.mockTransportEnabled`. Flip it to assert the reactive path. */
     val mockTransportEnabled

@@ -39,8 +39,6 @@ import org.meshtastic.core.testing.node.FakeNodeManager
 import org.meshtastic.core.testing.node.FakeNodeRepository
 import org.meshtastic.core.testing.platform.FakeLocaleUnitsProvider
 import org.meshtastic.core.testing.prefs.FakeUiPrefs
-import org.meshtastic.core.testing.radio.FakeRadioConfigRepository
-import org.meshtastic.core.testing.radio.FakeRadioController
 import org.meshtastic.core.testing.radio.FakeRadioInterfaceService
 import org.meshtastic.core.testing.radio.FakeServiceRepository
 import org.meshtastic.core.ui.component.SEARCH_BAR_EXPANDED_TAG_SUFFIX
@@ -96,9 +94,7 @@ class NodeListSearchTest {
                     setOurNode(ours)
                     setNodes(listOf(ours, remote))
                 },
-                radioConfigRepository = FakeRadioConfigRepository(),
                 connectionStateProvider = connectionStateProvider,
-                adminController = FakeRadioController(),
                 radioInterfaceService = FakeRadioInterfaceService(),
                 deviceHardwareRepository = FakeDeviceHardwareRepository(),
                 nodeManagementActions = FakeNodeManagementActions(),

@@ -18,11 +18,6 @@ package org.meshtastic.feature.firmware
 
 import co.touchlab.kermit.Logger
 import io.ktor.client.HttpClient
-import io.ktor.client.request.get
-import io.ktor.client.request.head
-import io.ktor.client.statement.bodyAsText
-import io.ktor.http.isSuccess
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withContext
 import org.meshtastic.core.common.util.CommonUri
 import org.meshtastic.core.common.util.ioDispatcher
@@ -58,28 +53,9 @@ abstract class BaseFirmwareFileHandler(private val client: HttpClient, protected
         if (localFile.exists()) localFile.delete()
     }
 
-    override suspend fun checkUrlExists(url: String): Boolean = withContext(ioDispatcher) {
-        try {
-            client.head(url).status.isSuccess()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-            Logger.w(e) { "Failed to check URL existence: $url" }
-            false
-        }
-    }
+    override suspend fun checkUrlExists(url: String): Boolean = withContext(ioDispatcher) { client.urlExists(url) }
 
-    override suspend fun fetchText(url: String): String? = withContext(ioDispatcher) {
-        try {
-            val response = client.get(url)
-            if (response.status.isSuccess()) response.bodyAsText() else null
-        } catch (e: CancellationException) {
-            throw e
-        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-            Logger.w(e) { "Failed to fetch text from: $url" }
-            null
-        }
-    }
+    override suspend fun fetchText(url: String): String? = withContext(ioDispatcher) { client.fetchTextOrNull(url) }
 
     override suspend fun downloadFile(url: String, fileName: String, onProgress: (Float) -> Unit): FirmwareArtifact? =
         withContext(ioDispatcher) {

@@ -16,10 +16,8 @@
  */
 package org.meshtastic.feature.map.survey
 
+import org.meshtastic.core.model.NodeAddress
 import org.meshtastic.core.model.SignalSample
-
-private const val NODE_ID_DIGITS = 8
-private const val HEX = 16
 
 internal const val SURVEY_CSV_HEADER = "time_ms,latitude,longitude,accuracy_m,from,rssi,snr,direct"
 
@@ -27,7 +25,7 @@ internal const val SURVEY_CSV_HEADER = "time_ms,latitude,longitude,accuracy_m,fr
 internal fun List<SignalSample>.toSurveyCsv(): String = buildString {
     appendLine(SURVEY_CSV_HEADER)
     this@toSurveyCsv.forEach { sample ->
-        val from = "!" + sample.fromNum.toUInt().toString(HEX).padStart(NODE_ID_DIGITS, '0')
+        val from = NodeAddress.numToDefaultId(sample.fromNum)
         appendLine(
             listOf(
                 sample.timeMillis,

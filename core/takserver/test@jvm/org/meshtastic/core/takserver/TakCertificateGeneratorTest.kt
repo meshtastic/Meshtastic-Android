@@ -125,7 +125,7 @@ class TakCertificateGeneratorTest {
 
     @Test
     fun `manager persists generated material and reloads it`() = runTest(timeout = keygenTimeout) {
-        val store = InMemoryStore()
+        val store = InMemoryTakCertificateStore()
         var generations = 0
         val manager =
             TakCertificateManager(store) {
@@ -155,7 +155,7 @@ class TakCertificateGeneratorTest {
 
     @Test
     fun `manager replaces corrupt material and pins only the current client`() = runTest(timeout = keygenTimeout) {
-        val store = InMemoryStore()
+        val store = InMemoryTakCertificateStore()
         store.save(TakCertificateMaterial(byteArrayOf(1), byteArrayOf(2), byteArrayOf(3), "bad"))
         val manager = TakCertificateManager(store)
 
@@ -188,20 +188,6 @@ class TakCertificateGeneratorTest {
         assertNotNull(store.saved)
         assertTrue(TakCertificateManager(store).isIssuedClient(null).not())
         assertEquals(loaded.clientCertificate, TakCertificateManager(store).getOrCreate().clientCertificate)
-    }
-
-    private class InMemoryStore : TakCertificateStore {
-        var saved: TakCertificateMaterial? = null
-
-        override fun load(): TakCertificateMaterial? = saved
-
-        override fun save(material: TakCertificateMaterial) {
-            saved = material
-        }
-
-        override fun clear() {
-            saved = null
-        }
     }
 
     @Test

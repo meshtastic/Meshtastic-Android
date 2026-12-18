@@ -69,7 +69,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -84,19 +83,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
-import coil3.compose.AsyncImage
-import coil3.compose.LocalPlatformContext
-import coil3.request.ImageRequest
-import coil3.request.crossfade
 import com.mikepenz.markdown.m3.Markdown
 import org.jetbrains.compose.resources.StringResource
-import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.common.util.CommonUri
 import org.meshtastic.core.model.DeviceHardware
 import org.meshtastic.core.model.FirmwareRelease
 import org.meshtastic.core.model.FirmwareReleaseType
-import org.meshtastic.core.model.heroImageFile
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.UiText
 import org.meshtastic.core.resources.advanced
@@ -188,12 +181,12 @@ import org.meshtastic.core.resources.firmware_usb_step_update_mode_done
 import org.meshtastic.core.resources.firmware_usb_title_bootloader
 import org.meshtastic.core.resources.firmware_usb_title_erase
 import org.meshtastic.core.resources.firmware_usb_title_firmware
-import org.meshtastic.core.resources.img_hw_unknown
 import org.meshtastic.core.resources.learn_more
 import org.meshtastic.core.resources.next
 import org.meshtastic.core.resources.open_bluetooth_settings
 import org.meshtastic.core.resources.skip
 import org.meshtastic.core.resources.unknown
+import org.meshtastic.core.ui.component.DeviceHardwareImage
 import org.meshtastic.core.ui.component.MeshtasticDialog
 import org.meshtastic.core.ui.icon.ArrowBack
 import org.meshtastic.core.ui.icon.Bluetooth
@@ -981,24 +974,6 @@ internal fun WipeDeviceToggle(
 }
 
 @Composable
-private fun DeviceHardwareImage(deviceHardware: DeviceHardware, modifier: Modifier = Modifier) {
-    val hwImg = deviceHardware.heroImageFile ?: "unknown.svg"
-    val imageUrl = "https://flasher.meshtastic.org/img/devices/$hwImg"
-    val fallbackPainter = painterResource(Res.drawable.img_hw_unknown)
-
-    AsyncImage(
-        model = ImageRequest.Builder(LocalPlatformContext.current).data(imageUrl).crossfade(true).build(),
-        contentScale = ContentScale.Fit,
-        // The card names the radio right below the picture.
-        contentDescription = null,
-        placeholder = fallbackPainter,
-        error = fallbackPainter,
-        fallback = fallbackPainter,
-        modifier = modifier,
-    )
-}
-
-@Composable
 private fun ReleaseNotesCard(releaseNotes: String) {
     ElevatedCard(
         modifier = Modifier.fillMaxWidth().animateContentSize(),
@@ -1029,6 +1004,7 @@ internal fun DeviceInfoCard(
             modifier = Modifier.fillMaxWidth().padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
+            // The card names the radio right below the picture.
             DeviceHardwareImage(deviceHardware, Modifier.size(96.dp))
             Spacer(Modifier.height(12.dp))
             Text(

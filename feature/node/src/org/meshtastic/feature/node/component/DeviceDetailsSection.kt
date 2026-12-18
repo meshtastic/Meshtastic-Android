@@ -42,21 +42,17 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
-import coil3.compose.AsyncImage
-import coil3.compose.LocalPlatformContext
-import coil3.request.ImageRequest
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.model.DeviceHardware
 import org.meshtastic.core.model.HardwareSupportTier
-import org.meshtastic.core.model.heroImageFile
 import org.meshtastic.core.model.supportTier
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.device_model_view
 import org.meshtastic.core.resources.ic_unverified
-import org.meshtastic.core.resources.img_hw_unknown
 import org.meshtastic.core.resources.supported
 import org.meshtastic.core.resources.supported_by_community
 import org.meshtastic.core.resources.supported_by_maker
+import org.meshtastic.core.ui.component.DeviceHardwareImage
 import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.core.ui.icon.Verified
 import org.meshtastic.core.ui.icon.ViewInAr
@@ -122,7 +118,12 @@ private fun DeviceAvatar(
                 ),
             contentAlignment = Alignment.Center,
         ) {
-            DeviceHardwareImage(deviceHardware, Modifier.fillMaxSize())
+            DeviceHardwareImage(
+                deviceHardware,
+                Modifier.fillMaxSize().padding(16.dp),
+                contentScale = ContentScale.Inside,
+                contentDescription = deviceHardware.displayName,
+            )
         }
         if (onOpenDeviceModel != null) {
             Icon(
@@ -177,20 +178,4 @@ private fun SupportStatusBadge(tier: HardwareSupportTier) {
             color = colorScheme.onSurfaceVariant,
         )
     }
-}
-
-@Composable
-internal fun DeviceHardwareImage(deviceHardware: DeviceHardware, modifier: Modifier = Modifier) {
-    val hwImg = deviceHardware.heroImageFile ?: "unknown.svg"
-    val imageUrl = "https://flasher.meshtastic.org/img/devices/$hwImg"
-    val fallbackPainter = org.jetbrains.compose.resources.painterResource(Res.drawable.img_hw_unknown)
-    AsyncImage(
-        model = ImageRequest.Builder(LocalPlatformContext.current).data(imageUrl).build(),
-        contentScale = ContentScale.Inside,
-        contentDescription = deviceHardware.displayName,
-        placeholder = fallbackPainter,
-        error = fallbackPainter,
-        fallback = fallbackPainter,
-        modifier = modifier.padding(16.dp),
-    )
 }

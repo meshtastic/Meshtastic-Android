@@ -14,14 +14,25 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-package org.meshtastic.app
+package org.meshtastic.core.common.util
 
-/**
- * FOSS-only process globals.
- *
- * Nothing to configure since the map moved to MapLibre: OSMdroid needed a per-app user agent set before its first tile
- * fetch, whereas maplibre-native manages its own HTTP stack. Kept as a flavor-dispatched no-op so [MeshUtilApplication]
- * does not need to know which flavor it is in.
- */
-@Suppress("UnusedParameter")
-internal fun configureFlavorApplication(applicationId: String) = Unit
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+class CsvTest {
+    @Test
+    fun embeddedQuotesAreDoubled() {
+        assertEquals("\"say \"\"hi\"\"\"", csvCell("say \"hi\""))
+    }
+
+    @Test
+    fun aLeadingFormulaCharacterIsNeutralizedInFreeText() {
+        assertEquals("\"'=SUM(A1)\"", csvTextCell("=SUM(A1)"))
+        assertEquals("\"plain\"", csvTextCell("plain"))
+    }
+
+    @Test
+    fun aNullCellIsAnEmptyFieldAndZeroIsKept() {
+        assertEquals("\"\",\"0\",\"1.5\"", csvRow(null, 0, 1.5f))
+    }
+}
