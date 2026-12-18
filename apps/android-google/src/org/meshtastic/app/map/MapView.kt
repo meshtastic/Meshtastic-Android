@@ -19,13 +19,9 @@
 package org.meshtastic.app.map
 
 import android.annotation.SuppressLint
-import android.app.Activity
-import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Paint
 import android.location.Location
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -35,13 +31,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -215,16 +208,15 @@ import org.meshtastic.feature.map.TRACK_FADE_LEVELS
 import org.meshtastic.feature.map.TRACK_STOP_RADIUS_METERS
 import org.meshtastic.feature.map.component.ClusterMemberEntry
 import org.meshtastic.feature.map.component.ClusterMembersDialog
-import org.meshtastic.feature.map.component.CustomMapLayersSheet
 import org.meshtastic.feature.map.component.DeleteWaypointDialog
 import org.meshtastic.feature.map.component.EditWaypointDialog
 import org.meshtastic.feature.map.component.MapButton
 import org.meshtastic.feature.map.component.MapControlsOverlay
 import org.meshtastic.feature.map.component.MapFilterSheet
+import org.meshtastic.feature.map.component.MapLayersSheetContent
 import org.meshtastic.feature.map.component.MeshMapFitPadding
 import org.meshtastic.feature.map.component.NodeTrackFilterMenu
 import org.meshtastic.feature.map.component.OfflineStatusBanner
-import org.meshtastic.feature.map.component.RasterOverlayToggles
 import org.meshtastic.feature.map.component.SitePlannerHost
 import org.meshtastic.feature.map.component.SitePlannerLaunch
 import org.meshtastic.feature.map.component.WaypointInfoDialog
@@ -236,7 +228,6 @@ import org.meshtastic.feature.map.layers.LayerType
 import org.meshtastic.feature.map.layers.MapLayerItem
 import org.meshtastic.feature.map.layers.MapLayerRefusal
 import org.meshtastic.feature.map.layers.opacityOf
-import org.meshtastic.feature.map.layers.toPickedMapFile
 import org.meshtastic.feature.map.mergeStationaryRuns
 import org.meshtastic.feature.map.stackCoincident
 import org.meshtastic.feature.map.survey.SignalSurveyCellInfo
@@ -409,13 +400,6 @@ fun MapView(
     }
 
     // --- File picker for map layers (Main mode) ---
-    val filePickerLauncher =
-        rememberLauncherForActivityResult(contract = ActivityResultContracts.StartActivityForResult()) { result ->
-            if (result.resultCode == Activity.RESULT_OK) {
-                result.data?.data?.let { uri -> mapViewModel.addMapLayer(uri.toPickedMapFile(context)) }
-            }
-        }
-
     // --- UI state ---
     var mapFilterMenuExpanded by remember { mutableStateOf(false) }
     val mapFilterState by mapViewModel.mapFilterStateFlow.collectAsStateWithLifecycle()
@@ -713,18 +697,6 @@ fun MapView(
     var showLayersBottomSheet by remember { mutableStateOf(false) }
     // Non-null while the Site Planner estimate dialog/runner is open, retaining its node-location source.
     var sitePlannerLaunch by remember { mutableStateOf<SitePlannerLaunch?>(null) }
-
-    val onAddLayerClicked = {
-        val intent =
-            Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-                addCategory(Intent.CATEGORY_OPENABLE)
-                // Providers may assign generic MIME types to valid map files; validate the extension after selection.
-                type = "*/*"
-            }
-        filePickerLauncher.launch(intent)
-    }
-    val onRemoveLayer = { layerId: String -> mapViewModel.removeMapLayer(layerId) }
-    val onToggleVisibility = { layerId: String -> mapViewModel.toggleLayerVisibility(layerId) }
 
     val effectiveGoogleMapType = if (currentRasterBasemap != null) MapType.NONE else selectedGoogleMapType
 
@@ -1245,57 +1217,42 @@ fun MapView(
                 enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
             ),
         ) {
-            // One scroll container for the whole sheet: the offline region list grows with every saved region, and
-            // the layer toggles below it must stay reachable.
-            Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
-                val offlineRegions by mapViewModel.offlineRegions.collectAsStateWithLifecycle()
-                val offlineDownloadState by mapViewModel.offlineDownloadState.collectAsStateWithLifecycle()
-                val terrainDownloadState by mapViewModel.terrainDownloadState.collectAsStateWithLifecycle()
-                val terrainDownloadRegionId by mapViewModel.terrainDownloadRegionId.collectAsStateWithLifecycle()
-                OfflineRegionManagerSection(
-                    visibleBounds = cameraPositionState.projection?.visibleRegion?.latLngBounds,
-                    currentZoom = cameraPositionState.position.zoom.toInt(),
-                    regions = offlineRegions,
-                    downloadState = offlineDownloadState,
-                    offlineOverlayEnabled = offlineOverlayEnabled,
-                    estimateTileCount = mapViewModel::estimateOfflineTileCount,
-                    onDownload = mapViewModel::downloadOfflineRegion,
-                    onDeleteRegion = mapViewModel::deleteOfflineRegion,
-                    onToggleOfflineOverlay = mapViewModel::setOfflineOverlayEnabled,
-                    terrainDownloadState = terrainDownloadState,
-                    terrainDownloadRegionId = terrainDownloadRegionId,
-                    terrainHillshadeEnabled = terrainHillshadeEnabled,
-                    terrainContoursEnabled = terrainContoursEnabled,
-                    terrainShadeValleysEnabled = terrainShadeValleysEnabled,
-                    onDownloadTerrain = mapViewModel::downloadTerrainForRegion,
-                    onToggleHillshade = mapViewModel::setTerrainHillshadeEnabled,
-                    onToggleShadeValleys = mapViewModel::setTerrainShadeValleysEnabled,
-                    onToggleContours = mapViewModel::setTerrainContoursEnabled,
-                )
-                HorizontalDivider()
-
-                // The raster overlays sit above the imported-layer manager, matching where the MapLibre map puts them.
-                RasterOverlayToggles(
-                    available = mapViewModel.availableOverlays,
-                    enabledIds = enabledOverlayIds,
-                    onToggle = { mapViewModel.toggleOverlay(it) },
-                    opacity = layerOpacity,
-                    onOpacityChange = { key, value -> mapViewModel.setLayerOpacity(key, value) },
-                )
-                HorizontalDivider()
-                CustomMapLayersSheet(
-                    mapLayers = mapLayers,
-                    onToggleVisibility = onToggleVisibility,
-                    onRemoveLayer = onRemoveLayer,
-                    onAddLayerClicked = onAddLayerClicked,
-                    onRefreshLayer = { mapViewModel.refreshMapLayer(it) },
-                    onAddNetworkLayer = { name, url -> mapViewModel.addNetworkMapLayer(name, url) },
-                    opacity = layerOpacity,
-                    onOpacityChange = { key, value -> mapViewModel.setLayerOpacity(key, value) },
-                )
-                HorizontalDivider()
-                SignalSurveySection()
-            }
+            MapLayersSheetContent(
+                availableOverlays = mapViewModel.availableOverlays,
+                enabledOverlayIds = enabledOverlayIds,
+                onToggleOverlay = { mapViewModel.toggleOverlay(it) },
+                offline = {
+                    HorizontalDivider()
+                    val offlineRegions by mapViewModel.offlineRegions.collectAsStateWithLifecycle()
+                    val offlineDownloadState by mapViewModel.offlineDownloadState.collectAsStateWithLifecycle()
+                    val terrainDownloadState by mapViewModel.terrainDownloadState.collectAsStateWithLifecycle()
+                    val terrainDownloadRegionId by mapViewModel.terrainDownloadRegionId.collectAsStateWithLifecycle()
+                    OfflineRegionManagerSection(
+                        visibleBounds = cameraPositionState.projection?.visibleRegion?.latLngBounds,
+                        currentZoom = cameraPositionState.position.zoom.toInt(),
+                        regions = offlineRegions,
+                        downloadState = offlineDownloadState,
+                        offlineOverlayEnabled = offlineOverlayEnabled,
+                        estimateTileCount = mapViewModel::estimateOfflineTileCount,
+                        onDownload = mapViewModel::downloadOfflineRegion,
+                        onDeleteRegion = mapViewModel::deleteOfflineRegion,
+                        onToggleOfflineOverlay = mapViewModel::setOfflineOverlayEnabled,
+                        terrainDownloadState = terrainDownloadState,
+                        terrainDownloadRegionId = terrainDownloadRegionId,
+                        terrainHillshadeEnabled = terrainHillshadeEnabled,
+                        terrainContoursEnabled = terrainContoursEnabled,
+                        terrainShadeValleysEnabled = terrainShadeValleysEnabled,
+                        onDownloadTerrain = mapViewModel::downloadTerrainForRegion,
+                        onToggleHillshade = mapViewModel::setTerrainHillshadeEnabled,
+                        onToggleShadeValleys = mapViewModel::setTerrainShadeValleysEnabled,
+                        onToggleContours = mapViewModel::setTerrainContoursEnabled,
+                    )
+                },
+                trailing = {
+                    HorizontalDivider()
+                    SignalSurveySection()
+                },
+            )
         }
     }
     // Site Planner deep link from a node's detail screen — open the estimate dialog prefilled with that node.

@@ -28,7 +28,10 @@ import org.meshtastic.feature.map.component.toSitePlannerParams
 import org.meshtastic.feature.map.layers.MapLayersViewModel
 import org.meshtastic.feature.map.maplibre.SitePlannerSession
 
-/** Runs the Site Planner on the web map over online terrain; the estimate becomes a GeoJSON layer and the map moves to it. */
+/**
+ * Runs the Site Planner on the web map over online terrain; the estimate becomes a GeoJSON layer and the map moves to
+ * it.
+ */
 @Composable
 internal fun WebSitePlannerSlot(
     session: SitePlannerSession,

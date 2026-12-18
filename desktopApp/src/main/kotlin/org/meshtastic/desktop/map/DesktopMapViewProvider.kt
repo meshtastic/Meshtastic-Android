@@ -17,7 +17,6 @@
 package org.meshtastic.desktop.map
 
 import org.meshtastic.feature.map.maplibre.MapLibreMapViewProvider
-import org.meshtastic.feature.map.maplibre.component.ImportedLayersSlot
 import org.meshtastic.feature.map.maplibre.layers.rememberImportedRenderableLayers
 
 /**
@@ -28,5 +27,4 @@ import org.meshtastic.feature.map.maplibre.layers.rememberImportedRenderableLaye
 internal fun desktopMapViewProvider(): MapLibreMapViewProvider = MapLibreMapViewProvider(
     customLayers = { rememberImportedRenderableLayers() },
     sitePlanner = { session -> DesktopSitePlannerSlot(session) },
-    layersSheetExtra = { ImportedLayersSlot() },
 )

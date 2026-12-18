@@ -36,7 +36,6 @@ import org.meshtastic.feature.map.maplibre.MapLibreInlineMap
 import org.meshtastic.feature.map.maplibre.MapLibreMapViewProvider
 import org.meshtastic.feature.map.maplibre.MapLibreNodeTrackMap
 import org.meshtastic.feature.map.maplibre.MapLibreTracerouteMapSlot
-import org.meshtastic.feature.map.maplibre.component.ImportedLayersSlot
 import org.meshtastic.feature.map.maplibre.layers.rememberImportedRenderableLayers
 
 /** The MapLibre map surfaces web renders through MapLibre GL JS, mirroring the desktop host. */
@@ -46,7 +45,6 @@ fun webMapProviders(): Array<ProvidedValue<*>> = arrayOf(
         MapLibreMapViewProvider(
             customLayers = { rememberImportedRenderableLayers() },
             sitePlanner = { session -> WebSitePlannerSlot(session) },
-            layersSheetExtra = { ImportedLayersSlot() },
         ),
     LocalMapMainScreenProvider provides
         { onClickNodeChip, navigateToNodeDetails, waypointId, sitePlannerNodeNum, _ ->

@@ -94,7 +94,6 @@ import org.meshtastic.feature.map.layers.MapLayerItem
 import org.meshtastic.feature.map.layers.MapLayerProblem
 import org.meshtastic.feature.map.layers.MapLayerRefusal
 import org.meshtastic.feature.map.layers.MapLayersManager
-import org.meshtastic.feature.map.layers.PickedMapFile
 import org.meshtastic.feature.map.layers.maxSourceMegabytes
 import org.meshtastic.feature.map.shouldAutoUseOfflineBasemap
 import org.meshtastic.feature.map.terrain.GeoBounds
@@ -230,8 +229,6 @@ class MapViewModel(
 
     /** Per-layer opacity, shared with the MapLibre map through [LayerOpacityStore]. */
     val layerOpacity: StateFlow<Map<String, Float>> = layerOpacityStore.opacity
-
-    fun setLayerOpacity(key: String, opacity: Float) = layerOpacityStore.setOpacity(key, opacity)
 
     fun toggleOverlay(overlayId: String) {
         _enabledOverlayIds.update { enabled -> if (overlayId in enabled) enabled - overlayId else enabled + overlayId }
@@ -817,14 +814,6 @@ class MapViewModel(
         }
     }
 
-    fun addMapLayer(picked: PickedMapFile) = mapLayersManager.addMapLayer(picked)
-
-    fun addNetworkMapLayer(name: String, url: String) {
-        mapLayersManager.addNetworkMapLayer(name, url)?.let { error ->
-            viewModelScope.launch { _errorFlow.emit(error) }
-        }
-    }
-
     private suspend fun copyFileToInternalStorage(uri: Uri, fileName: String): Uri? = withContext(dispatchers.io) {
         try {
             val inputStream = fileStorage.openInput(uri)
@@ -844,12 +833,6 @@ class MapViewModel(
     }
 
     fun addGeoJsonLayer(name: String, geoJson: String) = mapLayersManager.addGeoJsonLayer(name, geoJson)
-
-    fun toggleLayerVisibility(layerId: String) = mapLayersManager.toggleLayerVisibility(layerId)
-
-    fun removeMapLayer(layerId: String) = mapLayersManager.removeMapLayer(layerId)
-
-    fun refreshMapLayer(layerId: String) = mapLayersManager.refreshMapLayer(layerId)
 
     fun refreshAllVisibleNetworkLayers() = mapLayersManager.refreshAllVisibleNetworkLayers()
 

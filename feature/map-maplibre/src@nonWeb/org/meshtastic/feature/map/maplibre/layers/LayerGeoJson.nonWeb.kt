@@ -21,5 +21,4 @@ import androidx.compose.runtime.remember
 import org.maplibre.compose.sources.GeoJsonData
 
 /** Native MapLibre reads `file://` and network URIs itself. */
-@Composable
-internal actual fun rememberLayerGeoJson(uri: String): GeoJsonData = remember(uri) { GeoJsonData.Uri(uri) }
+@Composable internal actual fun rememberLayerGeoJson(uri: String): GeoJsonData = remember(uri) { GeoJsonData.Uri(uri) }

@@ -22,7 +22,9 @@ import org.jetbrains.skia.ColorType
 import org.jetbrains.skia.Image
 import org.jetbrains.skia.ImageInfo
 
-/** Skia decode, shared by desktop, iOS and web; one bulk pixel read keeps web's per-call interop cost out of the loop. */
+/**
+ * Skia decode, shared by desktop, iOS and web; one bulk pixel read keeps web's per-call interop cost out of the loop.
+ */
 actual fun decodeTerrariumTile(webpBytes: ByteArray): ElevationTile {
     val image = Image.makeFromEncoded(webpBytes)
     val width = image.width
@@ -36,14 +38,15 @@ actual fun decodeTerrariumTile(webpBytes: ByteArray): ElevationTile {
     check(image.readPixels(bitmap)) { "Could not read pixels from a decoded Terrarium tile" }
     val rgba = checkNotNull(bitmap.readPixels(info, width * BYTES_PER_PIXEL)) { "Could not copy Terrarium tile pixels" }
 
-    val elevations = FloatArray(width * height) { i ->
-        val o = i * BYTES_PER_PIXEL
-        terrariumElevationMeters(
-            red = rgba[o].toInt() and COLOR_MASK,
-            green = rgba[o + 1].toInt() and COLOR_MASK,
-            blue = rgba[o + 2].toInt() and COLOR_MASK,
-        )
-    }
+    val elevations =
+        FloatArray(width * height) { i ->
+            val o = i * BYTES_PER_PIXEL
+            terrariumElevationMeters(
+                red = rgba[o].toInt() and COLOR_MASK,
+                green = rgba[o + 1].toInt() and COLOR_MASK,
+                blue = rgba[o + 2].toInt() and COLOR_MASK,
+            )
+        }
     return ElevationTile(width, height, elevations)
 }
 

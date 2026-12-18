@@ -22,7 +22,9 @@ import androidx.compose.runtime.rememberUpdatedState
 import org.meshtastic.core.ui.util.readWebFile
 import org.meshtastic.core.ui.util.rememberOpenFileLauncher
 
-/** The browser's file chooser. KMZ is not offered: unzipping it needs the browser's async inflate, and KML reads sync. */
+/**
+ * The browser's file chooser. KMZ is not offered: unzipping it needs the browser's async inflate, and KML reads sync.
+ */
 @Composable
 actual fun rememberMapLayerPicker(onPick: (PickedMapFile) -> Unit): MapLayerPickerLauncher {
     val currentOnPick by rememberUpdatedState(onPick)
