@@ -225,7 +225,8 @@ fun MeshtasticDialog(
             DialogProperties(dismissOnBackPress = dismissable, dismissOnClickOutside = dismissable),
         ) {
             AlertDialogSurface(
-                modifier = modifier.semantics { paneTitle = titleText },
+                modifier =
+                if (titleText.isEmpty()) modifier else modifier.semantics { paneTitle = titleText },
                 icon = iconSlot,
                 title = titleSlot,
                 text = textSlot,
