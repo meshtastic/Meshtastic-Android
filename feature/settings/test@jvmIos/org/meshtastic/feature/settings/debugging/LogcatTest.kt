@@ -31,10 +31,82 @@ class LogcatTest {
         """
             .trimIndent()
 
+    private val threadtimeSample =
+        """
+        12-13 10:00:00.123  4321  4321 D NodeDb: debug line
+        12-13 10:00:00.124  4321  4321 E Mesh: error line
+        12-13 10:00:00.125  4321  4321 W Radio: warn line
+            at continuation.frame(File.kt:1)
+        """
+            .trimIndent()
+
     @Test
     fun `logcatLineLevel reads the priority letter`() {
         assertEquals('D', logcatLineLevel("01-02 03:04:05.678 D/Tag(  123): hi"))
         assertNull(logcatLineLevel("    at continuation.frame(File.kt:1)"))
+    }
+
+    @Test
+    fun `logcatLineLevel reads the threadtime priority column`() {
+        assertEquals('D', logcatLineLevel("12-13 10:00:00.123  4321  4321 D NodeDb: hello"))
+        assertEquals('E', logcatLineLevel("12-13 10:00:00.124  4321  4321 E Mesh: boom"))
+        assertNull(logcatLineLevel("    at continuation.frame(File.kt:1)"))
+    }
+
+    @Test
+    fun `filterLogcat levels work on threadtime captures`() {
+        assertEquals(
+            listOf(
+                "12-13 10:00:00.123  4321  4321 D NodeDb: debug line",
+                "12-13 10:00:00.124  4321  4321 E Mesh: error line",
+                "12-13 10:00:00.125  4321  4321 W Radio: warn line",
+                "    at continuation.frame(File.kt:1)",
+            ),
+            filterLogcat(threadtimeSample, LogLevel.entries.toSet(), ""),
+            "every level selected keeps every line, in order",
+        )
+
+        val noDebug = filterLogcat(threadtimeSample, LogLevel.entries.toSet() - LogLevel.DEBUG, "")
+        assertEquals(
+            listOf(
+                "12-13 10:00:00.124  4321  4321 E Mesh: error line",
+                "12-13 10:00:00.125  4321  4321 W Radio: warn line",
+                "    at continuation.frame(File.kt:1)",
+            ),
+            noDebug,
+            "deselecting DEBUG hides exactly the debug line; the warn line and the continuation stay",
+        )
+
+        assertEquals(
+            listOf("12-13 10:00:00.124  4321  4321 E Mesh: error line"),
+            filterLogcat(threadtimeSample, LogLevel.entries.toSet(), "ERROR LINE"),
+        )
+    }
+
+    @Test
+    fun `logcatLineLevel reads a year-prefixed threadtime line`() {
+        assertEquals('W', logcatLineLevel("2025-12-13 10:00:00.123 4321 4321 W Tag: msg"))
+    }
+
+    @Test
+    fun `filterLogcat hides a deselected level on year-prefixed threadtime lines`() {
+        val yearSample =
+            """
+            2025-12-13 10:00:00.123 4321 4321 D NodeDb: debug line
+            2025-12-13 10:00:00.124 4321 4321 W Radio: warn line
+            """
+                .trimIndent()
+
+        assertEquals(
+            listOf("2025-12-13 10:00:00.124 4321 4321 W Radio: warn line"),
+            filterLogcat(yearSample, LogLevel.entries.toSet() - LogLevel.DEBUG, ""),
+            "the year prefix must not hide the threadtime priority column from the filter",
+        )
+    }
+
+    @Test
+    fun `threadtime columns tolerate the padding logcat inserts`() {
+        assertEquals('D', logcatLineLevel("12-13 10:00:00.123  4321  4321  D NodeDb: two spaces before the letter"))
     }
 
     @Test

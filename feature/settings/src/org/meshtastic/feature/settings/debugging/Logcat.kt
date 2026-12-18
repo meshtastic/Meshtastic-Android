@@ -75,11 +75,21 @@ enum class LogLevel(val code: Char) {
 
 private val KNOWN_LEVEL_CODES = LogLevel.entries.map { it.code }.toSet()
 
-// Matches the priority in both Android's `logcat -v time` (" D/Tag") and the desktop ring buffer ("D/Tag") shapes.
-private val LEVEL_REGEX = Regex("(?:^|\\s)([VDIWEFA])/")
+// `logcat -v time` (`MM-DD HH:MM:SS.mmm D/Tag(  123): msg`) and the desktop ring buffer (`D/tag: msg`) both carry
+// the priority before a `/`.
+private val TIME_FORMAT_LEVEL = Regex("(?:^|\\s)([VDIWEFA])/")
 
-/** The priority code of a `-v time` logcat line (the letter before `/`), or null for continuation lines. */
-fun logcatLineLevel(line: String): Char? = LEVEL_REGEX.find(line)?.groupValues?.getOrNull(1)?.firstOrNull()
+// `logcat -v threadtime` (`MM-DD HH:MM:SS.mmm  4321  4321 D Tag: msg`, optionally year-prefixed) has the priority as
+// a standalone letter after the pid and tid columns, no `/`.
+private val THREADTIME_FORMAT_LEVEL =
+    Regex("^\\s*(?:\\d{4}-)?\\d{2}-\\d{2}\\s+\\d{2}:\\d{2}:\\d{2}\\.\\d{3}\\s+\\d+\\s+\\d+\\s+([VDIWEFA])(?:\\s|$)")
+
+/**
+ * The priority code of a captured logcat line (threadtime or time format, or the desktop ring buffer), or null for
+ * continuation lines.
+ */
+fun logcatLineLevel(line: String): Char? =
+    (THREADTIME_FORMAT_LEVEL.find(line) ?: TIME_FORMAT_LEVEL.find(line))?.groupValues?.getOrNull(1)?.firstOrNull()
 
 /** Filters raw logcat text by selected [levels] and a case-insensitive [query] substring. */
 fun filterLogcat(raw: String, levels: Set<LogLevel>, query: String): List<String> = raw.lineSequence()
