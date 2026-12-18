@@ -159,7 +159,7 @@ internal constructor(
     private val meshPrefs: MeshPrefs,
     private val localeUnitsProvider: LocaleUnitsProvider,
     private val scope: ServiceScope,
-    newNodeClock: TimeSource.WithComparableMarks = TimeSource.Monotonic,
+    newNodeClock: TimeSource.WithComparableMarks,
 ) : MeshNotificationManager {
 
     @Inject
@@ -188,6 +188,7 @@ internal constructor(
         meshPrefs = meshPrefs,
         localeUnitsProvider = localeUnitsProvider,
         scope = scope,
+        newNodeClock = ElapsedRealtimeTimeSource,
     )
 
     companion object {
@@ -222,6 +223,9 @@ internal constructor(
         private const val TAG_NEW_NODE = "new_node"
         private const val NEW_NODES_ID = 1
         private const val MAX_NEW_NODE_LINES = 5
+
+        /** Without a group of its own, androidx moves each silent update into its "silent" group and back. */
+        private const val GROUP_KEY_NEW_NODES = "org.meshtastic.app.GROUP_NEW_NODES"
         private const val TAG_LOW_BATTERY = "low_battery"
         private const val TAG_CLIENT = "client"
         private const val TAG_MESH_BEACON = "mesh_beacon"
@@ -781,8 +785,8 @@ internal constructor(
     override suspend fun showNewNodeSeenNotification(node: Node, title: String) {
         ensureChannels()
         newNodeMutex.withLock {
-            val showing = system.isActive(TAG_NEW_NODE, NEW_NODES_ID)
-            val post = newNodeDigest.add(NewNodeDigest.Entry(node.num, title, node.effectiveLongName), showing)
+            val listed = system.isActive(TAG_NEW_NODE, NEW_NODES_ID)
+            val post = newNodeDigest.add(NewNodeDigest.Entry(node.num, title, node.effectiveLongName), listed)
             system.notify(TAG_NEW_NODE, NEW_NODES_ID, createNewNodesNotification(post.nodes, alert = post.alert))
         }
     }
@@ -791,11 +795,12 @@ internal constructor(
     override fun cancelNewNodeNotification(nodeNum: Int) {
         scope.launch {
             newNodeMutex.withLock {
-                val remaining = newNodeDigest.remove(nodeNum)
-                when {
-                    !system.isActive(TAG_NEW_NODE, NEW_NODES_ID) -> Unit
-                    remaining.isEmpty() -> system.cancel(TAG_NEW_NODE, NEW_NODES_ID)
-                    else -> system.notify(TAG_NEW_NODE, NEW_NODES_ID, createNewNodesNotification(remaining, false))
+                val remaining =
+                    newNodeDigest.remove(nodeNum, system.isActive(TAG_NEW_NODE, NEW_NODES_ID)) ?: return@withLock
+                if (remaining.isEmpty()) {
+                    system.cancel(TAG_NEW_NODE, NEW_NODES_ID)
+                } else {
+                    system.notify(TAG_NEW_NODE, NEW_NODES_ID, createNewNodesNotification(remaining, alert = false))
                 }
             }
         }
@@ -1262,6 +1267,7 @@ internal constructor(
             category = Notification.CATEGORY_STATUS,
             autoCancel = true,
             silent = !alert,
+            group = GROUP_KEY_NEW_NODES,
             title = title,
             whenMillis = nowMillis,
             showWhen = true,

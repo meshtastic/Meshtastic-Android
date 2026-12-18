@@ -74,6 +74,7 @@ class NewNodeNotificationTest {
             h.see(2)
 
             h.system.dismiss(TAG, h.system.activeByTag(TAG).keys.single())
+            h.newNodeClock += NewNodeDigest.SHOWING_GRACE
             h.see(3)
 
             val shown = h.shown()
@@ -100,6 +101,18 @@ class NewNodeNotificationTest {
         h.manager.cancelNewNodeNotification(1)
         runCurrent()
         assertTrue(h.system.activeByTag(TAG).isEmpty())
+    }
+
+    @Test
+    fun `retiring a node the notification does not list leaves it untouched`() = runWithRenderScope { scope ->
+        val h = NotificationHarness(scope)
+        h.see(1)
+
+        h.manager.cancelNewNodeNotification(99)
+        runCurrent()
+
+        assertEquals(1, h.newNodePosts().size, "a node it never listed must not repost it")
+        assertEquals("New node seen: S1", h.shown().title)
     }
 
     private suspend fun NotificationHarness.see(num: Int) =
