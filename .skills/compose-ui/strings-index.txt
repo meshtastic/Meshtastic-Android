@@ -564,12 +564,9 @@ display_config
 display_name
 display_name_hint
 dissolved_oxygen
-### DISTANCE ###
 distance
 distance_filters
-distance_filters_description
 distance_measurements
-distance_measurements_description
 ### DOC ###
 doc_auto_translated
 doc_clear_search
@@ -1011,6 +1008,13 @@ installed_firmware_version
 internal
 interval_always_on
 interval_unset
+### INTRO ###
+intro_distance_filters_description
+intro_distance_measurements_description
+intro_location
+intro_location_description
+intro_map_location_description
+intro_share_location_description
 intro_show
 intro_welcome
 ip
@@ -1413,7 +1417,6 @@ mesh_hud_turn_right
 mesh_hud_waiting_sensor
 mesh_hud_watch_step
 mesh_map_location
-mesh_map_location_description
 ### MESHTASTIC ###
 meshtastic
 meshtastic_alerts_notifications
@@ -1836,8 +1839,6 @@ permissions_hide
 permissions_need_attention
 permissions_nothing_needed
 permissions_show
-phone_location
-phone_location_description
 phosphorus
 pin_selected
 play
@@ -2205,7 +2206,6 @@ share_connected_node
 share_contact
 share_contact_subject
 share_location
-share_location_description
 share_qr_subtext
 share_to
 share_your_location_in_real_time

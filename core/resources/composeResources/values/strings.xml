@@ -615,12 +615,9 @@
     <string name="display_name">Display name</string>
     <string name="display_name_hint">Only shown on this device. Sharing and export use the node's real name.</string>
     <string name="dissolved_oxygen">Dissolved O₂</string>
-    <!-- DISTANCE -->
     <string name="distance">Distance</string>
     <string name="distance_filters">Distance Filters</string>
-    <string name="distance_filters_description">Filter the node list and mesh map based on proximity to your phone.</string>
     <string name="distance_measurements">Distance Measurements</string>
-    <string name="distance_measurements_description">Display the distance between your phone and other Meshtastic nodes with positions.</string>
     <!-- DOC -->
     <string name="doc_auto_translated">Auto-translated</string>
     <string name="doc_clear_search">Clear search</string>
@@ -1062,6 +1059,13 @@
     <string name="internal">Internal</string>
     <string name="interval_always_on">Always On</string>
     <string name="interval_unset">Unset</string>
+    <!-- INTRO -->
+    <string name="intro_distance_filters_description">Filter the node list and mesh map by distance from you.</string>
+    <string name="intro_distance_measurements_description">Show how far you are from other Meshtastic nodes that share their position.</string>
+    <string name="intro_location">Location</string>
+    <string name="intro_location_description">Meshtastic uses your location for the features below. You can change this at any time.</string>
+    <string name="intro_map_location_description">Shows where you are on the mesh map.</string>
+    <string name="intro_share_location_description">Use this device's location as your node's position, in place of a GPS on the node.</string>
     <string name="intro_show">Show Introduction</string>
     <string name="intro_welcome">Welcome to</string>
     <string name="ip">IP</string>
@@ -1476,7 +1480,6 @@
     <string name="mesh_hud_waiting_sensor">Waiting for the orientation sensor</string>
     <string name="mesh_hud_watch_step">Watch where you walk</string>
     <string name="mesh_map_location">Mesh Map Location</string>
-    <string name="mesh_map_location_description">Enables the blue location dot for your phone in the mesh map.</string>
     <!-- MESHTASTIC -->
     <string name="meshtastic">Meshtastic</string>
     <string name="meshtastic_alerts_notifications">Alert notifications</string>
@@ -1902,8 +1905,6 @@
     </plurals>
     <string name="permissions_nothing_needed">Nothing needs your attention</string>
     <string name="permissions_show">Show permissions</string>
-    <string name="phone_location">Phone Location</string>
-    <string name="phone_location_description">Meshtastic uses your phone's location to enable a number of features. You can update your location permissions at any time from settings.</string>
     <string name="phosphorus">Phosphorus</string>
     <string name="pin_selected">Pin</string>
     <string name="play">Play</string>
@@ -2289,7 +2290,6 @@
     <string name="share_contact">Share Contact</string>
     <string name="share_contact_subject">Meshtastic contact</string>
     <string name="share_location">Share Location</string>
-    <string name="share_location_description">Use your phone GPS to send locations to your node instead of using a hardware GPS on your node.</string>
     <string name="share_qr_subtext">Scan this code with another device's Meshtastic app to add it there.</string>
     <string name="share_to">Share to…</string>
     <string name="share_your_location_in_real_time">Share your location in real-time and keep your group coordinated with integrated GPS features.</string>
