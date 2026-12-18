@@ -54,5 +54,6 @@ fun Node.showsDirectMessageAction(hasConversation: Boolean, localIsLicensed: Boo
  */
 fun Node.directMessageContactKey(ourNode: Node?): ContactKey {
     val channel = if (ourNode?.hasPKC == true && hasPKC) NodeAddress.PKC_CHANNEL_INDEX else channel
-    return NodeAddress.fromString(user.id).toContactKey(channel)
+    // The id as the node sent it: inbound packets key their thread on that same spelling.
+    return ContactKey("$channel${user.id}")
 }

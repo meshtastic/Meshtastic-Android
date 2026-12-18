@@ -60,4 +60,13 @@ class DirectMessageContactKeyTest {
         val key = node(0x1234, channel = 2, keyed = true).directMessageContactKey(null)
         assertEquals("2!00001234", key.value)
     }
+
+    @Test
+    fun keepsTheNodeIdAsTheNodeSpelledIt() {
+        val legacy =
+            node(0xabcd, channel = 1).let {
+                it.copy(user = it.user.newBuilder().also { wb -> wb.id = "!ABCD" }.build())
+            }
+        assertEquals("1!ABCD", legacy.directMessageContactKey(null).value)
+    }
 }
