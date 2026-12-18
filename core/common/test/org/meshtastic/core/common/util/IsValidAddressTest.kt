@@ -58,12 +58,20 @@ class IsValidAddressTest {
     }
 
     @Test
-    fun `domain names are validated by label rules`() {
+    fun `domain labels may not start or end with a hyphen`() {
         assertTrue("mesh.example.com".isValidAddress())
         assertFalse("-bad.example.com".isValidAddress())
         assertFalse("bad-.example.com".isValidAddress())
         assertFalse("nodots".isValidAddress())
+    }
+
+    @Test
+    fun `domain labels are limited to 63 characters`() {
         assertFalse("${"a".repeat(64)}.com".isValidAddress())
+    }
+
+    @Test
+    fun `domain names are limited to 253 characters`() {
         assertFalse("${"a.".repeat(130)}com".isValidAddress())
     }
 }
