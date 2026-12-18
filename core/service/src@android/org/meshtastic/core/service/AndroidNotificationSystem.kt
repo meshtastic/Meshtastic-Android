@@ -169,7 +169,7 @@ internal class AndroidNotificationSystem(private val context: Context) : Notific
                             NotificationCompat.MessagingStyle.Message(
                                 message.text,
                                 message.timestamp,
-                                person(message.person),
+                                message.person?.let(::person),
                             )
                         if (message.historic) messaging.addHistoricMessage(compat) else messaging.addMessage(compat)
                     }

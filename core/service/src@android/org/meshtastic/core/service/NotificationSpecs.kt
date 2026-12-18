@@ -55,7 +55,8 @@ internal data class PersonSpec(
     val avatar: AvatarSpec? = null,
 )
 
-internal data class MessageSpec(val text: String, val timestamp: Long, val person: PersonSpec, val historic: Boolean)
+/** A null [person] is the device user, as MessagingStyle requires for the user's own messages. */
+internal data class MessageSpec(val text: String, val timestamp: Long, val person: PersonSpec?, val historic: Boolean)
 
 internal sealed interface StyleSpec {
     data class BigText(val text: String) : StyleSpec

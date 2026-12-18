@@ -1104,15 +1104,18 @@ internal constructor(
         val lastIndex = history.lastIndex
         val messages = buildList {
             history.forEachIndexed { index, msg ->
-                // Use the node attached to the message directly to ensure correct identification
+                // Our own messages carry no sender, so the platform attributes them to the style's user; a named sender
+                // reads as someone else and, after a reply, becomes the notification's title.
                 val person =
                     PersonSpec(
                         name = msg.node.effectiveLongName,
                         key = msg.node.user.id,
-                        // Favorite nodes feed the system's conversation-priority ranking (shade ordering, suggestions).
+                        // Favorite nodes feed the system's conversation-priority ranking (shade ordering,
+                        // suggestions).
                         important = msg.node.isFavorite,
                         avatar = avatarOf(msg.node),
                     )
+                        .takeUnless { msg.fromLocal }
 
                 val messageText =
                     msg.originalMessage?.let { original ->
@@ -1137,6 +1140,7 @@ internal constructor(
                                 AvatarKind.Label,
                             ),
                         )
+                            .takeUnless { reaction.user.id == me.key }
                     add(
                         MessageSpec(
                             strings.string(Res.string.notification_reaction_to, reaction.emoji, snippet(msg.text)),

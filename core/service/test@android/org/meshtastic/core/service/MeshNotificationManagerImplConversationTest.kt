@@ -20,6 +20,7 @@ import android.app.Notification
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import org.meshtastic.core.model.Node
+import org.meshtastic.core.model.Reaction
 import org.meshtastic.core.repository.SERVICE_NOTIFY_ID
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.channel
@@ -145,7 +146,7 @@ class MeshNotificationManagerImplConversationTest {
         assertEquals("Me Node", style.user.name, "the device user is named, and read aloud in the car")
         assertNull(style.conversationTitle, "a one-to-one chat has no title; a title marks a group")
         assertFalse(style.isGroup)
-        assertEquals("Hawk Ridge", style.messages.single().person.name)
+        assertEquals("Hawk Ridge", style.messages.single().person?.name)
 
         val reply = posted.actions.single { it.kind == ActionKind.Reply }
         val markAsRead = posted.actions.single { it.kind == ActionKind.MarkAsRead }
@@ -222,6 +223,33 @@ class MeshNotificationManagerImplConversationTest {
         val messages = h.posted().messaging().messages
         assertEquals(listOf("new unread"), messages.filter { !it.historic }.map { it.text }, "only unread is new")
         assertEquals(listOf("older read 1", "older read 2"), messages.filter { it.historic }.map { it.text })
+    }
+
+    /**
+     * MessagingStyle wants no sender on the device user's own messages: a named sender is someone else to Auto, Wear
+     * and glasses read-out, and the platform titles the notification after the latest named sender.
+     */
+    @Test
+    fun `our own reply and reaction are attributed to the device user`() = runWithRenderScope { scope ->
+        val ownReaction =
+            Reaction(
+                replyId = 1_000,
+                user = me.user,
+                emoji = "👍",
+                timestamp = 1_500,
+                snr = null,
+                rssi = null,
+                hopsAway = 0,
+            )
+        val incoming = message(sender, "where are you", read = true, receivedTime = 1_000)
+        val reply = message(me, "at the summit", read = true, receivedTime = 2_000).copy(fromLocal = true)
+        val h = harness(scope, reply, incoming.copy(emojis = listOf(ownReaction)))
+
+        h.manager.refreshConversationAfterReply("0!00000007")
+        advanceUntilIdle()
+
+        val senders = h.posted().messaging().messages.associate { it.timestamp to it.person?.name }
+        assertEquals(mapOf(1_000L to "Hawk Ridge", 1_500L to null, 2_000L to null), senders)
     }
 
     @Test
