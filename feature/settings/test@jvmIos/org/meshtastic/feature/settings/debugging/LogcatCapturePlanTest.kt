@@ -146,7 +146,12 @@ class LogcatCapturePlanTest {
 
         assertTrue(marker.startsWith("logcat capture failed:"), "markers follow the existing failure-marker style")
         assertTrue(marker.contains("pid=4321"))
-        assertTrue(marker.contains("within 5s"))
+        assertTrue(marker.contains("5s"))
+        assertTrue(
+            marker.contains("expired or was interrupted"),
+            "the wait can end either way and the result carries neither distinction; the marker must not claim which",
+        )
+        assertTrue(marker.contains("termination was requested"))
     }
 
     @Test
@@ -202,8 +207,38 @@ class LogcatCapturePlanTest {
             "the marker stays the loud first line; the entries produced before the stall follow it",
         )
         assertEquals(
-            "logcat capture failed: pid=4321: logcat did not finish within 5s and was terminated",
+            "logcat capture failed: pid=4321: logcat did not finish; its 5s wait expired or was interrupted, " +
+                "and termination was requested",
             LogcatCapturePlan.timedOutCaptureExport(pid = 4321, timeoutSeconds = 5, output = " \n"),
+            "a blank output exports the marker alone",
+        )
+    }
+
+    @Test
+    fun `incomplete marker names the pid and the truncation risk`() {
+        val marker = LogcatCapturePlan.incompleteCaptureMarker(pid = 4321)
+
+        assertTrue(marker.startsWith("logcat capture failed:"), "markers follow the existing failure-marker style")
+        assertTrue(marker.contains("pid=4321"))
+        assertTrue(marker.contains("truncated"), "the marker warns that the entries below it may be truncated")
+        assertFalse(marker.contains("\n"), "a marker is a single export-file line")
+    }
+
+    @Test
+    fun `incomplete export keeps the marker line and retains the collected output verbatim after it`() {
+        val output = "--------- beginning of main\n12-13 10:00:00.123  4321  4321 D NodeDb: collected entry\n"
+
+        val export = LogcatCapturePlan.incompleteCaptureExport(pid = 4321, output = output)
+        val marker = LogcatCapturePlan.incompleteCaptureMarker(pid = 4321)
+
+        assertEquals(
+            "$marker\n$output",
+            export,
+            "the marker stays the loud first line; the entries collected so far follow it",
+        )
+        assertEquals(
+            marker,
+            LogcatCapturePlan.incompleteCaptureExport(pid = 4321, output = " \n"),
             "a blank output exports the marker alone",
         )
     }

@@ -82,9 +82,28 @@ internal object LogcatCapturePlan {
         return "$MARKER_PREFIX pid=$pid exit=$exitCode: $detail"
     }
 
-    /** Loud single-line marker exported in place of a capture whose process outlived the wait bound. */
+    /**
+     * Loud single-line marker for a capture whose wait ended without logcat finishing. The wording stays neutral
+     * between an expired wait and an interrupted one because the capture result carries neither distinction — only that
+     * the child was alive at the stop and termination was requested.
+     */
     fun timedOutCaptureMarker(pid: Int, timeoutSeconds: Long): String =
-        "$MARKER_PREFIX pid=$pid: logcat did not finish within ${timeoutSeconds}s and was terminated"
+        "$MARKER_PREFIX pid=$pid: logcat did not finish; its ${timeoutSeconds}s wait expired or was interrupted, " +
+            "and termination was requested"
+
+    /** Loud single-line marker exported in place of a capture whose reader did not finish draining the stream. */
+    fun incompleteCaptureMarker(pid: Int): String =
+        "$MARKER_PREFIX pid=$pid: the capture's reader did not finish; the entries below may be truncated"
+
+    /**
+     * The incomplete capture's export text: the loud marker line first, then the merged stream verbatim — the entries
+     * collected before the grace ran out are the incident's evidence and keep their place in the export instead of
+     * vanishing behind the marker or exporting as a clean capture.
+     */
+    fun incompleteCaptureExport(pid: Int, output: String): String {
+        val marker = incompleteCaptureMarker(pid)
+        return if (output.isBlank()) marker else "$marker\n$output"
+    }
 
     /**
      * The failed capture's export text: the loud marker line first, then the merged stream verbatim — a capture that
@@ -97,8 +116,8 @@ internal object LogcatCapturePlan {
 
     /**
      * The timed-out capture's export text: the loud marker line first, then the merged stream verbatim — the entries
-     * logcat produced before the stall are the incident's evidence and keep their place in the export instead of
-     * vanishing behind the marker.
+     * logcat produced before the capture ended are the incident's evidence and keep their place in the export instead
+     * of vanishing behind the marker.
      */
     fun timedOutCaptureExport(pid: Int, timeoutSeconds: Long, output: String): String {
         val marker = timedOutCaptureMarker(pid, timeoutSeconds)
