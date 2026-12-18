@@ -17,6 +17,7 @@
 package org.meshtastic.feature.widget
 
 import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
 import androidx.glance.appwidget.SizeMode
 import org.jetbrains.compose.resources.StringResource
 import org.meshtastic.core.common.util.MeasurementSystem
@@ -335,6 +336,12 @@ class TelemetryPlanTest {
     fun `a two-row cell shortened by a launcher search bar still shows the four-tile grid`() {
         val size = WidgetSizes.telemetrySizeMode.launcherPick(TABLET_SEARCH_BAR_2X2)
         assertTrue(assertIs<TelemetryBody.Grid>(plan(size).body).shortTiles)
+    }
+
+    @Test
+    fun `a full two-row cell keeps the grid's roomier tile padding`() {
+        val size = WidgetSizes.telemetrySizeMode.launcherPick(DpSize(179.dp, 202.dp))
+        assertFalse(assertIs<TelemetryBody.Grid>(plan(size).body).shortTiles)
     }
 
     @Test

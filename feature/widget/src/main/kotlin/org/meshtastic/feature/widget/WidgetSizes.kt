@@ -138,6 +138,10 @@ internal object WidgetSizes {
      */
     val TELEMETRY_WIDE_GRID = DpSize(TWO_COLUMN_WIDTH, SHORT_TWO_ROWS_HEIGHT)
 
+    // A full two-row cell picks these over the short grids, so only a shortened one trims its tile padding.
+    private val TELEMETRY_FULL_GRID = DpSize(NARROW_WIDTH, TWO_ROWS_HEIGHT)
+    private val TELEMETRY_WIDE_FULL_GRID = DpSize(TWO_COLUMN_WIDTH, TWO_ROWS_HEIGHT)
+
     /**
      * The layout reads its size from the breakpoint, so the small sizes each have a one-row and a taller variant, and
      * the row a four-cell variant: four tiles in a two-cell row show nothing but icons, so a row narrower than four
@@ -154,6 +158,8 @@ internal object WidgetSizes {
                 TELEMETRY_WIDE_ROW_TALL,
                 TELEMETRY_GRID,
                 TELEMETRY_WIDE_GRID,
+                TELEMETRY_FULL_GRID,
+                TELEMETRY_WIDE_FULL_GRID,
             ),
         )
 
@@ -179,9 +185,9 @@ internal object WidgetSizes {
      * The real bounds this composition is shown at: the cell the launcher reports for the current orientation when the
      * current breakpoint fits in it (the launcher only shows a breakpoint where it fits), else the other orientation's
      * when it fits there, else the breakpoint itself, so a stale or missing option costs slack, never a layout meant
-     * for another cell. Capped at the next breakpoint in each direction, from which the launcher shows that one
-     * instead: between a resize and the recomposition it triggers, the launcher shows the old composition's layout for
-     * the new size, and the cap keeps that layout counted for a cell of its own tier.
+     * for another cell. Capped at the next breakpoint in each direction, past which the launcher may show another one:
+     * between a resize and the recomposition it triggers, the launcher shows the old composition's layout for the new
+     * size, and the cap keeps that layout counted for a cell of its own tier.
      */
     @Composable
     @ReadOnlyComposable

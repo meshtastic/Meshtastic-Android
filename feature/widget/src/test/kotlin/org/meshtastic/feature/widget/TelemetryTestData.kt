@@ -24,6 +24,7 @@ import org.meshtastic.proto.AirQualityMetrics
 import org.meshtastic.proto.EnvironmentMetrics
 import org.meshtastic.proto.PowerMetrics
 import org.meshtastic.proto.Telemetry
+import kotlin.math.ceil
 
 internal const val NOW = 1_800_000_000L
 
@@ -81,5 +82,5 @@ internal val TABLET_SEARCH_BAR_2X2 = DpSize(152.dp, 160.dp)
  */
 internal fun SizeMode.launcherPick(cell: DpSize): DpSize = (this as SizeMode.Responsive)
     .sizes
-    .filter { it.width <= cell.width && it.height <= cell.height }
+    .filter { ceil(cell.width.value) + 1 > it.width.value && ceil(cell.height.value) + 1 > it.height.value }
     .minBy { (cell.width - it.width).value.let { w -> w * w } + (cell.height - it.height).value.let { h -> h * h } }
