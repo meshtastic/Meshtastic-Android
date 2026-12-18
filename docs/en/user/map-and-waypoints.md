@@ -20,7 +20,7 @@ aliases:
 
 The Map screen shows the geographic positions of nodes on your mesh, along with shared waypoints.
 
-In the web app the map, node maps, tracks and the discovery map work on MapLibre. Offline maps and terrain downloads, the camera HUD and importing map layers are in the Android and desktop apps only.
+In the web app the map, node maps, tracks and the discovery map work on MapLibre. Offline maps and terrain downloads, the Site Planner and importing map layers are in the Android and desktop apps only, and the AR mesh view on Android only.
 
 ## Map View
 
@@ -87,7 +87,7 @@ The table's control panel holds the base map and **Elevation** chips, **Contours
 
 On a phone that supports Google Play Services for AR, the Google Play build adds **View on your desk** to the main map's toolbar. It opens the same terrain table over the camera: tap a surface to place it, pinch to resize, and drag to turn.
 
-- **Check a link.** Tap two node labels. The link between them is colored stretch by stretch as **Clear**, **Fresnel zone partly blocked** or **No line of sight**, with a side profile above it. Antenna heights are estimates, so treat the result as a guide.
+- **Check a link.** Tap two node labels. The link between them is colored stretch by stretch as **Clear**, **Fresnel zone partly blocked** or **No line of sight**, with a side profile above it. Antenna heights and the frequency are estimates, so treat the result as a guide. Waypoints are not link endpoints.
 - **Plan a relay.** Touch & hold the ground to try a relay on a 10 m mast there. A card says how many of the table's nodes it would see; touch & hold elsewhere to move it.
 
 The table needs camera access and a network connection for the terrain. If AR can't start, for example because the camera is in use, the app says AR is unavailable.
