@@ -17,11 +17,7 @@
 package org.meshtastic.core.datastore.di
 
 import android.content.Context
-import androidx.datastore.core.DataStore
-import androidx.datastore.core.DataStoreFactory
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
-import androidx.datastore.core.okio.OkioSerializer
-import androidx.datastore.core.okio.OkioStorage
 import androidx.datastore.dataStoreFile
 import androidx.datastore.preferences.SharedPreferencesMigration
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
@@ -29,19 +25,12 @@ import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.preferencesDataStoreFile
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.BindingContainer
+import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.ContributesTo
 import dev.zacsweers.metro.Provides
 import dev.zacsweers.metro.SingleIn
-import okio.FileSystem
 import okio.Path
 import okio.Path.Companion.toOkioPath
-import org.meshtastic.core.datastore.serializer.LocalConfigSerializer
-import org.meshtastic.core.datastore.serializer.LocalStatsSerializer
-import org.meshtastic.core.datastore.serializer.ModuleConfigSerializer
-import org.meshtastic.core.datastore.store.asStore
-import org.meshtastic.proto.LocalConfig
-import org.meshtastic.proto.LocalModuleConfig
-import org.meshtastic.proto.LocalStats
 
 private const val USER_PREFERENCES_NAME = "user_preferences"
 
@@ -61,49 +50,11 @@ object CoreDatastoreAndroidBindings {
             produceFile = { context.preferencesDataStoreFile(USER_PREFERENCES_NAME) },
         )
             .asCorePreferencesDataStore()
-
-    @Provides
-    @SingleIn(AppScope::class)
-    fun provideLocalConfigDataStore(context: Context, scope: DataStoreScope): CoreLocalConfigDataStore = protoStore(
-        serializer = LocalConfigSerializer,
-        producePath = { context.dataStoreFile("local_config.pb").toOkioPath() },
-        produceNewData = { LocalConfig.Builder().build() },
-        scope = scope,
-    )
-        .asStore()
-        .asCoreLocalConfigDataStore()
-
-    @Provides
-    @SingleIn(AppScope::class)
-    fun provideModuleConfigDataStore(context: Context, scope: DataStoreScope): CoreModuleConfigDataStore = protoStore(
-        serializer = ModuleConfigSerializer,
-        producePath = { context.dataStoreFile("module_config.pb").toOkioPath() },
-        produceNewData = { LocalModuleConfig.Builder().build() },
-        scope = scope,
-    )
-        .asStore()
-        .asCoreModuleConfigDataStore()
-
-    @Provides
-    @SingleIn(AppScope::class)
-    fun provideLocalStatsDataStore(context: Context, scope: DataStoreScope): CoreLocalStatsDataStore = protoStore(
-        serializer = LocalStatsSerializer,
-        producePath = { context.dataStoreFile("local_stats.pb").toOkioPath() },
-        produceNewData = { LocalStats.Builder().build() },
-        scope = scope,
-    )
-        .asStore()
-        .asCoreLocalStatsDataStore()
 }
 
-/** [producePath] is an on-disk identity — changing it orphans existing user data. */
-private fun <T> protoStore(
-    serializer: OkioSerializer<T>,
-    producePath: () -> Path,
-    produceNewData: () -> T,
-    scope: DataStoreScope,
-): DataStore<T> = DataStoreFactory.create(
-    storage = OkioStorage(fileSystem = FileSystem.SYSTEM, serializer = serializer, producePath = producePath),
-    corruptionHandler = ReplaceFileCorruptionHandler(produceNewData = { produceNewData() }),
-    scope = scope,
-)
+/** Android [ProtoStorePaths]: the app's `files/datastore` directory. */
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
+class AndroidProtoStorePaths(private val context: Context) : ProtoStorePaths {
+    override fun pathFor(fileName: String): Path = context.dataStoreFile(fileName).toOkioPath()
+}

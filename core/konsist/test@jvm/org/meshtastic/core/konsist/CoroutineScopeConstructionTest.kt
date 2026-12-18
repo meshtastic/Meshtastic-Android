@@ -42,6 +42,7 @@ class CoroutineScopeConstructionTest {
             "core/di/src/CoroutineDispatchers.kt",
             "core/network/src/MQTTRepositoryImpl.kt",
             "core/prefs/src@android/CorePrefsAndroidBindings.kt",
+            "core/prefs/src@jvm/JvmPrefsStoreFactory.kt",
             "core/prefs/src/AnalyticsPrefsImpl.kt",
             "core/prefs/src/AppFunctionsPrefsImpl.kt",
             "core/prefs/src/CustomEmojiPrefsImpl.kt",

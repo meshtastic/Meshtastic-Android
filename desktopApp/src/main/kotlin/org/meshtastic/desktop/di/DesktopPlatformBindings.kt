@@ -47,8 +47,8 @@ class DesktopProcessLifecycleOwner : LifecycleOwner {
 /**
  * Desktop platform infrastructure: [BuildConfigProvider] and the process [Lifecycle].
  *
- * The DataStore instances the `commonMain` implementations need live in [DesktopPreferencesDataStoreBindings] and
- * [DesktopProtoDataStoreBindings].
+ * The DataStore instances the `commonMain` implementations need come from `core:prefs` (`JvmPrefsStoreFactory`) and
+ * `core:datastore` (`JvmProtoStorePaths`, `CoreDatastoreJvmBindings`).
  */
 @ContributesTo(AppScope::class)
 @BindingContainer

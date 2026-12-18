@@ -26,9 +26,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.preferencesDataStoreFile
 import dev.zacsweers.metro.AppScope
-import dev.zacsweers.metro.BindingContainer
-import dev.zacsweers.metro.ContributesTo
-import dev.zacsweers.metro.Provides
+import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -38,107 +36,16 @@ import org.meshtastic.core.prefs.store.asPrefsStore
 import java.io.File
 
 /**
- * Metro binding container providing Android [PrefsStore] instances (each backed by a real [DataStore]) for each
- * preference domain.
- *
- * Each DataStore is a singleton backed by its own [CoroutineScope] using the injected [CoroutineDispatchers.io]
- * dispatcher, and includes a [SharedPreferencesMigration] to migrate legacy SharedPreferences data on first access.
+ * Android [PrefsStoreFactory]: each domain is a singleton [DataStore] on its own [CoroutineScope] using the injected
+ * [CoroutineDispatchers.io] dispatcher, with a [SharedPreferencesMigration] from the domain's legacy SharedPreferences
+ * file on first access.
  */
-@Suppress("TooManyFunctions")
-@ContributesTo(AppScope::class)
-@BindingContainer
-object CorePrefsAndroidBindings {
-
-    @Provides
-    @SingleIn(AppScope::class)
-    fun provideAnalyticsDataStore(context: Context, dispatchers: CoroutineDispatchers): AnalyticsDataStore =
-        createPreferencesDataStore(context, dispatchers, legacyName = "analytics-prefs", fileName = "analytics_ds")
-            .asAnalyticsDataStore()
-
-    @Provides
-    @SingleIn(AppScope::class)
-    fun provideHomoglyphEncodingDataStore(
-        context: Context,
-        dispatchers: CoroutineDispatchers,
-    ): HomoglyphEncodingDataStore = createPreferencesDataStore(
-        context,
-        dispatchers,
-        legacyName = "homoglyph-encoding-prefs",
-        fileName = "homoglyph_encoding_ds",
-    )
-        .asHomoglyphEncodingDataStore()
-
-    @Provides
-    @SingleIn(AppScope::class)
-    fun provideAppDataStore(context: Context, dispatchers: CoroutineDispatchers): AppDataStore =
-        createPreferencesDataStore(context, dispatchers, legacyName = "prefs", fileName = "app_ds").asAppDataStore()
-
-    @Provides
-    @SingleIn(AppScope::class)
-    fun provideCustomEmojiDataStore(context: Context, dispatchers: CoroutineDispatchers): CustomEmojiDataStore =
-        createPreferencesDataStore(
-            context,
-            dispatchers,
-            legacyName = "org.geeksville.emoji.prefs",
-            fileName = "custom_emoji_ds",
-        )
-            .asCustomEmojiDataStore()
-
-    @Provides
-    @SingleIn(AppScope::class)
-    fun provideMapDataStore(context: Context, dispatchers: CoroutineDispatchers): MapDataStore =
-        createPreferencesDataStore(context, dispatchers, legacyName = "map_prefs", fileName = "map_ds").asMapDataStore()
-
-    @Provides
-    @SingleIn(AppScope::class)
-    fun provideMapConsentDataStore(context: Context, dispatchers: CoroutineDispatchers): MapConsentDataStore =
-        createPreferencesDataStore(
-            context,
-            dispatchers,
-            legacyName = "map_consent_preferences",
-            fileName = "map_consent_ds",
-        )
-            .asMapConsentDataStore()
-
-    @Provides
-    @SingleIn(AppScope::class)
-    fun provideMapTileProviderDataStore(context: Context, dispatchers: CoroutineDispatchers): MapTileProviderDataStore =
-        createPreferencesDataStore(
-            context,
-            dispatchers,
-            legacyName = "map_tile_provider_prefs",
-            fileName = "map_tile_provider_ds",
-        )
-            .asMapTileProviderDataStore()
-
-    @Provides
-    @SingleIn(AppScope::class)
-    fun provideMeshDataStore(context: Context, dispatchers: CoroutineDispatchers): MeshDataStore =
-        createPreferencesDataStore(context, dispatchers, legacyName = "mesh-prefs", fileName = "mesh_ds")
-            .asMeshDataStore()
-
-    @Provides
-    @SingleIn(AppScope::class)
-    fun provideRadioDataStore(context: Context, dispatchers: CoroutineDispatchers): RadioDataStore =
-        createPreferencesDataStore(context, dispatchers, legacyName = "radio-prefs", fileName = "radio_ds")
-            .asRadioDataStore()
-
-    @Provides
-    @SingleIn(AppScope::class)
-    fun provideUiDataStore(context: Context, dispatchers: CoroutineDispatchers): UiDataStore =
-        createPreferencesDataStore(context, dispatchers, legacyName = "ui-prefs", fileName = "ui_ds").asUiDataStore()
-
-    @Provides
-    @SingleIn(AppScope::class)
-    fun provideMeshLogDataStore(context: Context, dispatchers: CoroutineDispatchers): MeshLogDataStore =
-        createPreferencesDataStore(context, dispatchers, legacyName = "meshlog-prefs", fileName = "meshlog_ds")
-            .asMeshLogDataStore()
-
-    @Provides
-    @SingleIn(AppScope::class)
-    fun provideFilterDataStore(context: Context, dispatchers: CoroutineDispatchers): FilterDataStore =
-        createPreferencesDataStore(context, dispatchers, legacyName = "filter-prefs", fileName = "filter_ds")
-            .asFilterDataStore()
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
+class AndroidPrefsStoreFactory(private val context: Context, private val dispatchers: CoroutineDispatchers) :
+    PrefsStoreFactory {
+    override fun create(names: PrefsNames): PrefsStore =
+        createPreferencesDataStore(context, dispatchers, legacyName = names.androidLegacy, fileName = names.androidFile)
 }
 
 /**
