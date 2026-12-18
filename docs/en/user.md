@@ -17,6 +17,12 @@ Documentation for using the Meshtastic Android, Desktop and web app.
 Keep the last 5–8 entries and archive older ones by removing them.
 -->
 
+**December 2026** — [Messages & Channels](user/messages-and-channels) — **Mute on radio** in the channel editor silences a channel on the radio and on every phone connected to it.
+
+**December 2026** — [Map & Waypoints](user/map-and-waypoints) — **View on your desk** puts the terrain table on a phone's camera, with line of sight between two nodes and a relay planner; the map also works in the web app.
+
+**December 2026** — [Getting Started](user/onboarding) — The app works on Google TV with only the remote.
+
 **December 2026** — [Nodes](user/nodes) — **Print label** also prints on a Niimbot B1, as a card on 50 mm wide labels 30 or 80 mm long, or on 50 mm round labels.
 
 **December 2026** — [Node Metrics](user/node-metrics) — VOC and NOx index readings from Sensirion sensors show as cards and chart series, and the AQI, VOC, NOx and IAQ tiles draw the value on a gradient bar.
