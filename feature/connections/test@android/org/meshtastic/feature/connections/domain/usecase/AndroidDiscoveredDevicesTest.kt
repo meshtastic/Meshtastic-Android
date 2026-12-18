@@ -133,4 +133,16 @@ class AndroidDiscoveredDevicesTest {
             cancelAndIgnoreRemainingEvents()
         }
     }
+
+    @Test
+    fun `bonded devices that are not Meshtastic radios are not offered`() = runTest {
+        bluetoothRepository.setBondedDevices(
+            listOf(FakeBleDevice(address = "AA:BB:CC:DD:00:09", name = "Car Stereo"), sd7tRadio),
+        )
+
+        useCase.invoke(showMock = false, showReplay = false, resolvedList = resolved).test {
+            assertEquals(listOf("SD7T_964e"), awaitItem().bleDevices.map { it.name })
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
 }

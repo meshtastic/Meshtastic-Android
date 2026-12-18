@@ -60,13 +60,16 @@ internal class EncryptedEntryStore(
      * fails to read.
      */
     fun <T> read(file: File, parse: (ByteArray) -> T?): T? {
-        val key = masterKey ?: return null
-        if (!file.exists()) return null
-        return try {
-            parse(cipher.decrypt(key, file.readBytes()))
-        } catch (e: Exception) {
-            Logger.e(e) { "$logTag: Failed to read entry" }
+        val key = masterKey
+        return if (key == null || !file.exists()) {
             null
+        } else {
+            try {
+                parse(cipher.decrypt(key, file.readBytes()))
+            } catch (e: Exception) {
+                Logger.e(e) { "$logTag: Failed to read entry" }
+                null
+            }
         }
     }
 
