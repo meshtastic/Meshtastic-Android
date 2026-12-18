@@ -84,8 +84,8 @@ The section reads *All allowed* when every permission is granted, *Nothing needs
 |---|---|
 | **Allowed** | Opens the system page, so you can review or revoke it |
 | **Not asked yet** | Requests it |
-| **Denied — tap to allow** | Explains what the permission is for, then asks again if you agree |
-| **Blocked — tap to open system settings** | Android will no longer show its dialog, so this opens the page where you can turn it back on |
+| **Denied — select to allow** | Explains what the permission is for, then asks again if you agree |
+| **Blocked — select to open system settings** | Android will no longer show its dialog, so this opens the page where you can turn it back on |
 | **Not required on this version of Android** | Nothing — the permission does not exist on your device |
 | **Approximate only** | Shown on the location row while position sharing is on and Android grants only approximate location. Sharing needs precise location |
 

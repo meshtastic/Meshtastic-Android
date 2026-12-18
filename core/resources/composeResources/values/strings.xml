@@ -1671,7 +1671,7 @@
     <string name="mute_always">Always</string>
     <string name="mute_notifications">Mute notifications</string>
     <string name="mute_on_radio">Mute on radio</string>
-    <string name="mute_on_radio_description">Silences this channel\'s buzzer, LED and screen alerts on the radio, and its notifications in every app connected to it</string>
+    <string name="mute_on_radio_description">Silences this channel's buzzer, LED and screen alerts on the radio, and its notifications in every app connected to it</string>
     <string name="mute_remove">Unmute notifications for '%1$s'?</string>
     <string name="mute_selected">Mute selected</string>
     <string name="mute_status_always">Always muted</string>
@@ -2331,7 +2331,7 @@
         <item quantity="one">Heard %1$d node</item>
         <item quantity="other">Heard %1$d nodes</item>
     </plurals>
-    <string name="signal_survey_summary">Listens only: logs the signal of each packet your radio hears, with this device\'s location, and draws it on the map. Nothing is sent, and the log stays on this device.</string>
+    <string name="signal_survey_summary">Listens only: logs the signal of each packet your radio hears, with this device's location, and draws it on the map. Nothing is sent, and the log stays on this device.</string>
     <string name="signal_survey_title">Signal survey</string>
     <plurals name="signal_survey_unplaced">
         <item quantity="one">%1$d more heard directly shares no position</item>
