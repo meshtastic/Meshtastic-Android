@@ -23,4 +23,4 @@ import dev.zacsweers.metro.binding
 
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class, binding = binding<DiscoveryExporter>())
-class WebDiscoveryExporter : TextDiscoveryExporter()
+class DesktopWebDiscoveryExporter : TextDiscoveryExporter()

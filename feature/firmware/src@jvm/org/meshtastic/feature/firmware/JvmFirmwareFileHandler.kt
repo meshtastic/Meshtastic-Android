@@ -96,8 +96,8 @@ class JvmFirmwareFileHandler(client: HttpClient) :
 
     /**
      * Always false on desktop: there is no Storage Access Framework to classify a volume with, and the multi-pass UF2
-     * maintenance flow is Android-only. Refusing is the fail-closed answer, consistent with [DesktopFirmwareUsbManager]
-     * reporting the CDC unblock unsupported.
+     * maintenance flow is Android-only. Refusing is the fail-closed answer, consistent with
+     * [DesktopWebFirmwareUsbManager] reporting the CDC unblock unsupported.
      */
     override suspend fun isRemovableDestination(destinationUri: CommonUri): Boolean = false
 

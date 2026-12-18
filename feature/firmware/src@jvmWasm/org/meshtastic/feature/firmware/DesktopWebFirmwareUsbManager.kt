@@ -21,7 +21,7 @@ import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.binding
 
-/** The browser's [FirmwareUsbManager]: Web Serial asks for its port in the picker, and no volume can be vetted. */
+/** Desktop and the browser: no USB volume can be vetted here, and Web Serial asks for its port in the picker. */
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class, binding = binding<FirmwareUsbManager>())
-class WebFirmwareUsbManager : NoMaintenanceFirmwareUsbManager()
+class DesktopWebFirmwareUsbManager : NoMaintenanceFirmwareUsbManager()
