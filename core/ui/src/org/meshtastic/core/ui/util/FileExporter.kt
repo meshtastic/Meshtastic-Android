@@ -41,12 +41,13 @@ fun rememberFileExporter(
     content: suspend () -> ByteArray?,
     onResult: suspend (exported: Boolean) -> Unit = {},
 ): (fileName: String, mimeType: String) -> Unit {
-    val fileService: FileService = remember { graphAccessor<CoreUiCommonAccessors>().fileService }
+    // Resolved on first export, so a screen that only offers an export composes without the app graph.
+    val fileService: Lazy<FileService> = remember { lazy { graphAccessor<CoreUiCommonAccessors>().fileService } }
     val scope = rememberCoroutineScope()
     val currentContent by rememberUpdatedState(content)
     val currentOnResult by rememberUpdatedState(onResult)
     return rememberSaveFileLauncher { uri ->
-        scope.launch { currentOnResult(writeExport(fileService, uri, currentContent)) }
+        scope.launch { currentOnResult(writeExport(fileService.value, uri, currentContent)) }
     }
 }
 
