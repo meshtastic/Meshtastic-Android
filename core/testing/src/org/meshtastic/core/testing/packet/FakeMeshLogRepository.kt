@@ -105,6 +105,10 @@ class FakeMeshLogRepository :
             .filter { log -> log.fromRadio.packet?.decoded?.want_response == false }
     }
 
+    override fun getLogsOnPort(portNum: PortNum): Flow<List<MeshLog>> = logsFlow.map {
+        it.filter { log -> log.portNum == portNum.value }.sortedByDescending { log -> log.received_date }
+    }
+
     override fun getMyNodeInfo(): Flow<MyNodeInfo?> = MutableStateFlow(null)
 
     override suspend fun insert(log: MeshLog) {

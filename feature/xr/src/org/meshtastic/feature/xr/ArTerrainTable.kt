@@ -151,6 +151,7 @@ fun ArTerrainTable(
     contourUnits: ContourUnits?,
     buildDispatcher: CoroutineDispatcher,
     terrainRegions: suspend () -> List<RegionTerrain>,
+    meshLinks: List<TerrainLink>,
     frequencyMHz: Double,
     demo: Boolean,
     onDismiss: () -> Unit,
@@ -179,7 +180,7 @@ fun ArTerrainTable(
     val labels = linkPanelText(contourUnits)
     val layer = imagery.firstOrNull()
     val layers = TerrainLayers(layer, buildings, contourUnits, buildings?.places)
-    val built by rememberTableBuild(nodes, waypoints, layers, route, buildDispatcher, terrainRegions)
+    val built by rememberTableBuild(nodes, waypoints, layers, route, meshLinks, buildDispatcher, terrainRegions)
     Box(
         modifier.fillMaxSize().background(Color.Black).pointerInput(Unit) {
             // Own the whole overlay, including when there is no AR view to handle the gesture.
@@ -195,6 +196,7 @@ fun ArTerrainTable(
                 nodes,
                 waypoints,
                 route,
+                meshLinks,
                 frequencyMHz,
                 demo,
                 labels,
@@ -237,6 +239,7 @@ private fun rememberTableBuild(
     waypoints: List<SpatialWaypointSnapshot>,
     layers: TerrainLayers,
     route: TerrainRoute?,
+    meshLinks: List<TerrainLink>,
     buildDispatcher: CoroutineDispatcher,
     terrainRegions: suspend () -> List<RegionTerrain>,
 ): State<TableBuild> {
@@ -266,11 +269,11 @@ private fun rememberTableBuild(
                         )
                     val key = nodeLayerKey(nodes, shown)
                     val pinned = waypointKey(waypoints, shown)
-                    val live = nodeLayers(terrain.geometry, key, shown, route)
+                    val live = nodeLayers(terrain.geometry, key, shown, route, meshLinks = meshLinks)
                     val pins = waypointLayer(terrain.geometry, pinned, shown)
                     TableBuild.Ready(
                         tableGround(terrain, shown),
-                        tableNodes(live, pins, key, pinned, route, emptySet()),
+                        tableNodes(live, pins, key, pinned, route, emptySet(), meshLinks),
                         listOfNotNull(
                             layers.imagery?.attribution,
                             raised?.attribution?.takeIf { terrain.buildings != null },
@@ -299,6 +302,7 @@ private fun TableScene(
     nodes: List<SpatialNodeSnapshot>,
     waypoints: List<SpatialWaypointSnapshot>,
     route: TerrainRoute?,
+    meshLinks: List<TerrainLink>,
     frequencyMHz: Double,
     demo: Boolean,
     labels: LinkPanelText,
@@ -326,7 +330,8 @@ private fun TableScene(
     var picked by
         remember(ground) { mutableStateOf(if (picksLinkAtLaunch(context)) defaultLink(built.nodes) else emptyList()) }
     val flightRef = remember { FlightRef() }
-    val parts by rememberLiveNodes(ground, built.nodes, nodes, waypoints, route, picked, flightRef, buildDispatcher)
+    val parts by
+        rememberLiveNodes(ground, built.nodes, nodes, waypoints, route, meshLinks, picked, flightRef, buildDispatcher)
     val livePicked = remember(picked, parts) { livePicks(picked, parts.markers.keys) }
     val chipNodes = remember(parts) { HashMap<Long, Node>() }
     val autoPlace = remember(context) { opensArTableAtLaunch(context) && Log.isLoggable("MeshArPlace", Log.DEBUG) }
@@ -656,6 +661,8 @@ internal class TableNodes(
     val waypoints: List<SpatialWaypointSnapshot>,
     val route: TerrainRoute?,
     val keep: Set<Long>,
+    /** The direct links between nodes the marker layer was drawn with. */
+    val meshLinks: List<TerrainLink>,
 )
 
 /** A waypoint's icon and name over its pin. */
@@ -682,6 +689,7 @@ internal fun tableNodes(
     waypoints: List<SpatialWaypointSnapshot>,
     route: TerrainRoute?,
     keep: Set<Long>,
+    meshLinks: List<TerrainLink> = emptyList(),
 ): TableNodes {
     val white = whitePng()
     val quad = chipMeshData()
@@ -723,6 +731,7 @@ internal fun tableNodes(
         waypoints = waypoints,
         route = route,
         keep = keep,
+        meshLinks = meshLinks,
     )
 }
 
@@ -736,9 +745,11 @@ private data class WantedNodes(
     val key: List<SpatialNodeSnapshot>,
     val waypoints: List<SpatialWaypointSnapshot>,
     val route: TerrainRoute?,
+    val meshLinks: List<TerrainLink>,
     val picked: List<Long>,
 ) {
     fun differsFrom(drawn: TableNodes, keep: Set<Long>, cellMeters: Double) = route != drawn.route ||
+        meshLinks != drawn.meshLinks ||
         keep != drawn.keep ||
         waypoints != drawn.waypoints ||
         layersStale(drawn.key, key, cellMeters)
@@ -757,6 +768,7 @@ private fun rememberLiveNodes(
     nodes: List<SpatialNodeSnapshot>,
     waypoints: List<SpatialWaypointSnapshot>,
     route: TerrainRoute?,
+    meshLinks: List<TerrainLink>,
     picked: List<Long>,
     flightRef: FlightRef,
     buildDispatcher: CoroutineDispatcher,
@@ -764,7 +776,7 @@ private fun rememberLiveNodes(
     val key = remember(nodes, ground) { nodeLayerKey(nodes, ground.circle) }
     val pinned = remember(waypoints, ground) { waypointKey(waypoints, ground.circle) }
     // The latest of what is wanted, read again after each wait.
-    val wanted by rememberUpdatedState(WantedNodes(key, pinned, route, picked))
+    val wanted by rememberUpdatedState(WantedNodes(key, pinned, route, meshLinks, picked))
     return produceState(first, ground, first) {
         snapshotFlow { wanted }
             .collect { latest ->
@@ -779,9 +791,10 @@ private fun rememberLiveNodes(
                 if (!target.differsFrom(value, keep, ground.cellMeters)) return@collect
                 val built =
                     withContext(buildDispatcher) {
-                        val layers = nodeLayers(ground.geometry, target.key, ground.circle, target.route, keep)
+                        val layers =
+                            nodeLayers(ground.geometry, target.key, ground.circle, target.route, keep, target.meshLinks)
                         val pins = waypointLayer(ground.geometry, target.waypoints, ground.circle)
-                        tableNodes(layers, pins, target.key, target.waypoints, target.route, keep)
+                        tableNodes(layers, pins, target.key, target.waypoints, target.route, keep, target.meshLinks)
                     }
                 // The last suspension before the swap, so a comet sent while the layer was built lands first.
                 val flight = flightRef.flight

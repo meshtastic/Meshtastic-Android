@@ -77,11 +77,12 @@ internal fun nodeLayers(
     circle: SpatialCircle,
     route: TerrainRoute?,
     keep: Set<Long> = emptySet(),
+    meshLinks: List<TerrainLink> = emptyList(),
 ): NodeLayers {
     val markers = nodeMarkers(geometry, nodes, circle)
     return NodeLayers(
         markers = markers,
-        mesh = markerMeshData(markers, route),
+        mesh = markerMeshData(markers, route, meshLinks),
         chips = terrainChips(markers, keep),
         links = linkPaths(markers),
         routes = routePaths(markers, route),
@@ -137,10 +138,14 @@ internal fun routePaths(markers: List<NodeMarker>, route: TerrainRoute?): List<C
 
 /**
  * A pin for each node in its own color, a tower for a router, repeater or client base, an arc from the connected radio
- * to each node it hears directly, colored by how well, and [route] over them, its way out drawn the heavier. Null with
- * no nodes in view.
+ * to each node it hears directly, colored by how well, a thin straight line for each of [meshLinks], and [route] over
+ * them, its way out drawn the heavier. Null with no nodes in view.
  */
-internal fun markerMeshData(markers: List<NodeMarker>, route: TerrainRoute? = null): TerrainMeshData? {
+internal fun markerMeshData(
+    markers: List<NodeMarker>,
+    route: TerrainRoute? = null,
+    meshLinks: List<TerrainLink> = emptyList(),
+): TerrainMeshData? {
     val acc = MeshAccumulator()
     for (marker in markers) {
         val foot = marker.foot
@@ -164,6 +169,7 @@ internal fun markerMeshData(markers: List<NodeMarker>, route: TerrainRoute? = nu
             if (marker.node.isDirect) acc.arc(radio.top, marker.top, ARC_HALF_WIDTH, signalColor(marker.node.signal))
         }
     }
+    linkLines(markers, meshLinks).forEach { acc.link(it) }
     for ((index, path) in routePaths(markers, route).withIndex()) {
         val half = if (index == 0) ROUTE_OUT_HALF_WIDTH else ROUTE_BACK_HALF_WIDTH
         path.legs.forEach { (from, to) -> acc.arc(from, to, half, path.color) }
@@ -188,6 +194,25 @@ private fun MeshAccumulator.arc(from: Vec3, to: Vec3, half: Float, color: Rgb) {
         rod(last, next, half, color)
         last = next
     }
+}
+
+/** A rod thinner than the radio's arcs and straight where they rise, so the two kinds of link tell apart. */
+private fun MeshAccumulator.link(line: LinkLine) {
+    val length = distance(line.from, line.to)
+    val drawn = if (line.isDashed) dashes(length, LINK_DASH, LINK_DASH_GAP) else listOf(0f..length)
+    fun at(along: Float) = Vec3(
+        line.from.x + (line.to.x - line.from.x) * along / length,
+        line.from.y + (line.to.y - line.from.y) * along / length,
+        line.from.z + (line.to.z - line.from.z) * along / length,
+    )
+    for (part in drawn) rod(at(part.start), at(part.endInclusive), LINK_HALF_WIDTH, line.color)
+}
+
+private fun distance(a: Vec3, b: Vec3): Float {
+    val dx = b.x - a.x
+    val dy = b.y - a.y
+    val dz = b.z - a.z
+    return sqrt(dx * dx + dy * dy + dz * dz)
 }
 
 /** A square rod between two points, each side drawn from both faces so it shows whichever way it is wound. */
@@ -353,6 +378,9 @@ private const val ARC_STEPS = 14
 private const val ARC_MAX_LIFT = 0.06f
 private const val ARC_LIFT_SHARE = 0.18f
 private const val ARC_HALF_WIDTH = 0.0009f
+private const val LINK_HALF_WIDTH = 0.0006f
+private const val LINK_DASH = 0.004f
+private const val LINK_DASH_GAP = 0.003f
 private const val ROUTE_OUT_HALF_WIDTH = 0.0016f
 private const val ROUTE_BACK_HALF_WIDTH = 0.0013f
 private const val ROUTE_SHIFT = 0.003f

@@ -172,6 +172,14 @@ open class MeshLogRepositoryImpl(
         .distinctUntilChanged()
         .flowOn(dispatchers.io)
 
+    override fun getLogsOnPort(portNum: PortNum): Flow<List<MeshLog>> = dbManager
+        .observeCurrentDb("MeshLogRepository.getLogsOnPort") {
+            it.meshLogDao().getLogsOnPort(portNum.value, NO_NODE, DEFAULT_MAX_LOGS)
+        }
+        .map { list -> list.map { it.asExternalModel() } }
+        .distinctUntilChanged()
+        .flowOn(dispatchers.io)
+
     private fun parseTelemetryLog(log: MeshLog): Telemetry? = runCatching {
         val decoded = log.fromRadio.packet?.decoded ?: return@runCatching null
         // Requests for telemetry (want_response = true) should not be logged as data points.
@@ -313,6 +321,9 @@ open class MeshLogRepositoryImpl(
 
         /** The `portNum` that asks for a node's logs on every port. */
         private const val ANY_PORT = -1
+
+        /** The broadcast address, which no log is from: excluding it excludes no node. */
+        private const val NO_NODE = -1
 
         /**
          * Rows per retention delete transaction. Each deleted row also dirties roughly one random page of the uuid

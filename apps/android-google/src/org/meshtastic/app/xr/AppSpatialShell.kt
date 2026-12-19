@@ -47,18 +47,20 @@ fun AppSpatialShell(viewModel: SpatialShellViewModel = metroViewModel(), content
     val contourUnits by viewModel.contourUnits.collectAsState()
     val frequencyMHz by viewModel.frequencyMHz.collectAsState()
     val unreadMessages by viewModel.unreadMessages.collectAsState(initial = null)
+    val meshLinks by viewModel.meshLinks.collectAsState()
     SpatialShell(
-        nodes = snapshots,
-        waypoints = waypoints,
-        imagery = terrainImagery,
-        buildings = viewModel.buildings,
-        route = route,
-        contourUnits = contourUnits,
-        buildDispatcher = viewModel.buildDispatcher,
-        ioDispatcher = viewModel.ioDispatcher,
-        terrainRegions = viewModel.terrainRegions,
-        frequencyMHz = frequencyMHz,
-        unreadMessages = unreadMessages,
+    nodes = snapshots,
+    waypoints = waypoints,
+    imagery = terrainImagery,
+    buildings = viewModel.buildings,
+    route = route,
+    contourUnits = contourUnits,
+    buildDispatcher = viewModel.buildDispatcher,
+    ioDispatcher = viewModel.ioDispatcher,
+    terrainRegions = viewModel.terrainRegions,
+    frequencyMHz = frequencyMHz,
+    unreadMessages = unreadMessages,
+    meshLinks = meshLinks,
         content = content,
-    )
+)
 }

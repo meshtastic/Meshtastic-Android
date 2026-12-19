@@ -80,6 +80,7 @@ fun SpatialShell(
     terrainRegions: suspend () -> List<RegionTerrain>,
     frequencyMHz: Double,
     unreadMessages: UnreadMessages?,
+    meshLinks: List<TerrainLink>,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
@@ -125,6 +126,8 @@ fun SpatialShell(
                     focusNodeId = focus.nodeId,
                     onFocus = focus::clear,
                     onTable = { table = it },
+                    // Made-up nodes have no reports.
+                    meshLinks = if (made == null) meshLinks else emptyList(),
                 )
             }
             MessageCue(unreadMessages, ioDispatcher) { table }
@@ -144,6 +147,7 @@ fun SpatialShell(
                     contourUnits,
                     buildDispatcher,
                     terrainRegions,
+                    if (made == null) meshLinks else emptyList(),
                     frequencyMHz = frequencyMHz,
                     demo = made != null,
                     onDismiss = { tableShown = false },

@@ -186,6 +186,27 @@ abstract class CommonMeshLogRepositoryTest {
     }
 
     @Test
+    fun `getLogsOnPort returns the port's logs from every node including the connected one`() =
+        runTest(testDispatcher) {
+            fun log(uuid: String, fromNum: Int, port: PortNum, receivedDate: Long) = MeshLog(
+                uuid = uuid,
+                message_type = "Packet",
+                received_date = receivedDate,
+                raw_message = "",
+                fromNum = fromNum,
+                portNum = port.value,
+            )
+            // The connected node's own packets are stored under NODE_NUM_LOCAL.
+            repository.insert(log("local", MeshLog.NODE_NUM_LOCAL, PortNum.NEIGHBORINFO_APP, nowMillis))
+            repository.insert(log("remote", 7, PortNum.NEIGHBORINFO_APP, nowMillis + 1))
+            repository.insert(log("other-port", 7, PortNum.TRACEROUTE_APP, nowMillis + 2))
+
+            val logs = repository.getLogsOnPort(PortNum.NEIGHBORINFO_APP).first()
+
+            assertEquals(listOf("remote", "local"), logs.map { it.uuid })
+        }
+
+    @Test
     fun `deleteTelemetryLog deletes only the local node log behind that telemetry`() = runTest(testDispatcher) {
         val localNodeNum = 999
         nodeInfoReadDataSource.myNodeInfo.value =
