@@ -16,25 +16,18 @@
  */
 package org.meshtastic.feature.xr
 
-import android.app.Activity
 import android.content.Context
-import android.content.ContextWrapper
-import android.content.pm.ActivityInfo
 import android.content.pm.ApplicationInfo
 import android.util.Log
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -48,19 +41,13 @@ import androidx.xr.compose.platform.LocalSpatialCapabilities
 import androidx.xr.compose.spatial.SpatialDialog
 import androidx.xr.compose.spatial.SpatialDialogProperties
 import androidx.xr.runtime.Session
-import androidx.xr.scenecore.Entity
 import androidx.xr.scenecore.scene
-import com.google.ar.core.ArCoreApk
-import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.delay
 import org.meshtastic.core.ui.util.DialogHost
 import org.meshtastic.core.ui.util.LocalDialogHost
 import org.meshtastic.core.ui.util.LocalShowNodeIn3d
-import org.meshtastic.feature.map.terrain.RegionTerrain
 import org.meshtastic.feature.map.terrain.spatial.LatLon
 import org.meshtastic.feature.map.terrain.spatial.SpatialNodeSnapshot
 import org.meshtastic.feature.map.terrain.spatial.SpatialSignal
-import org.meshtastic.feature.map.terrain.spatial.SpatialWaypointSnapshot
 
 /**
  * Hosts the app on Android XR. In Full Space the activity's window is the main panel, with an orbiter below it to go
@@ -68,34 +55,19 @@ import org.meshtastic.feature.map.terrain.spatial.SpatialWaypointSnapshot
  * XR it is just [content].
  */
 @Composable
-fun SpatialShell(
-    nodes: List<SpatialNodeSnapshot>,
-    waypoints: List<SpatialWaypointSnapshot>,
-    imagery: List<TerrainImagery>,
-    buildings: TerrainBuildingSource?,
-    route: TerrainRoute?,
-    contourUnits: ContourUnits,
-    buildDispatcher: CoroutineDispatcher,
-    ioDispatcher: CoroutineDispatcher,
-    terrainRegions: suspend () -> List<RegionTerrain>,
-    frequencyMHz: Double,
-    unreadMessages: UnreadMessages?,
-    meshLinks: List<TerrainLink>,
-    modifier: Modifier = Modifier,
-    content: @Composable () -> Unit,
-) {
+fun SpatialShell(inputs: SpatialShellInputs, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     val spatial = LocalSpatialCapabilities.current.isSpatialUiEnabled
     val context = LocalContext.current
     val session = LocalSession.current
     val openAtLaunch = remember(context) { opensMapAtLaunch(context) }
-    var mapShown by rememberSaveable { mutableStateOf(openAtLaunch) }
+    val mapShown = rememberSaveable { mutableStateOf(openAtLaunch) }
     if (openAtLaunch && session != null) RequestFullSpace(session)
     val tableAvailable by rememberArTableAvailable(context, spatial)
-    var table by remember { mutableStateOf<Entity?>(null) }
     var tableShown by rememberSaveable { mutableStateOf(opensArTableAtLaunch(context)) }
     val rooms = remember(context, session) { if (session == null) emptyList() else cinemaRooms(cinemaDir(context)) }
-    var roomIndex by rememberSaveable { mutableIntStateOf(NO_ROOM) }
-    val focus = rememberNodeFocus(session) { mapShown = true }
+    val roomIndex = rememberSaveable { mutableIntStateOf(NO_ROOM) }
+    val focus = rememberNodeFocus(session) { mapShown.value = true }
+    val fullSpace = remember(focus, rooms) { FullSpaceState(openAtLaunch, focus, rooms, mapShown, roomIndex) }
     val openDeskTable = if (tableAvailable) ({ tableShown = true }) else null
     Box(modifier.fillMaxSize()) {
         // Off XR, the map's toolbar opens the table on the camera through this.
@@ -107,59 +79,20 @@ fun SpatialShell(
             content()
         }
         // Outside the Full Space branch: its rooms stay loaded while the app is in Home Space.
-        if (session != null) CinemaEnvironment(session, rooms.getOrNull(roomIndex))
+        if (session != null) CinemaEnvironment(session, rooms.getOrNull(roomIndex.intValue))
         if (spatial) {
-            FullSpaceOrbiter(onToggleMap = { mapShown = !mapShown }) {
-                if (rooms.isNotEmpty()) CinemaButton(rooms.size, roomIndex) { roomIndex = it }
-            }
-            if (mapShown) {
-                val made = if (openAtLaunch) debugNodes() else null
-                SpatialTerrainMap(
-                    made ?: nodes,
-                    waypoints,
-                    imagery,
-                    buildings,
-                    if (made === CITY) CITY_ROUTE else route,
-                    contourUnits,
-                    buildDispatcher,
-                    terrainRegions,
-                    focusNodeId = focus.nodeId,
-                    onFocus = focus::clear,
-                    onTable = { table = it },
-                    // Made-up nodes have no reports.
-                    meshLinks = if (made == null) meshLinks else emptyList(),
-                )
-            }
-            MessageCue(unreadMessages, ioDispatcher) { table }
+            SpatialFullSpace(inputs, fullSpace)
         } else {
             HomeSpaceToggle()
             // On a phone the same table stands on a real surface, through the camera.
-            if (tableShown && tableAvailable) {
-                LockOrientationWhileShown()
-                val made =
-                    if (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) debugNodes() else null
-                ArTerrainTable(
-                    made ?: nodes,
-                    waypoints,
-                    imagery,
-                    buildings,
-                    if (made === CITY) CITY_ROUTE else route,
-                    contourUnits,
-                    buildDispatcher,
-                    terrainRegions,
-                    if (made == null) meshLinks else emptyList(),
-                    frequencyMHz = frequencyMHz,
-                    demo = made != null,
-                    onDismiss = { tableShown = false },
-                )
-            }
+            if (tableShown && tableAvailable) SpatialPhoneTable(inputs, onDismiss = { tableShown = false })
         }
     }
 }
 
 /** The node "Show in 3D" asked for, until the map has centered on it. [show] is null without an XR session. */
 @Stable
-private class NodeFocus(private val state: MutableState<Long?>, val show: ((Int) -> Unit)?) {
+internal class NodeFocus(private val state: MutableState<Long?>, val show: ((Int) -> Unit)?) {
     val nodeId: Long?
         get() = state.value
 
@@ -185,43 +118,7 @@ private fun rememberNodeFocus(session: Session?, onShow: () -> Unit): NodeFocus 
     }
 }
 
-/**
- * Whether the table can stand on the camera: off Android XR, on a device ARCore does not rule out. Stays false while
- * ARCore is still checking the device, and asks again until it knows.
- */
-@Composable
-private fun rememberArTableAvailable(context: Context, spatial: Boolean): State<Boolean> =
-    produceState(initialValue = false, context, spatial) {
-        if (spatial) return@produceState
-        val arCore = ArCoreApk.getInstance()
-        var availability = arCore.checkAvailability(context)
-        while (availability.isTransient) {
-            delay(ARCORE_RECHECK_MILLIS)
-            availability = arCore.checkAvailability(context)
-        }
-        value = !availability.isUnsupported
-    }
-
-private const val ARCORE_RECHECK_MILLIS = 200L
 internal const val NO_ROOM = -1
-
-/** Keeps the AR session on screen when the phone turns, and restores the host's orientation on exit. */
-@Composable
-private fun LockOrientationWhileShown() {
-    val context = LocalContext.current
-    DisposableEffect(context) {
-        val activity = context.findActivity()
-        val previous = activity?.requestedOrientation
-        activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LOCKED
-        onDispose { if (activity != null && previous != null) activity.requestedOrientation = previous }
-    }
-}
-
-private tailrec fun Context.findActivity(): Activity? = when (this) {
-    is Activity -> this
-    is ContextWrapper -> baseContext.findActivity()
-    else -> null
-}
 
 /**
  * Opens the terrain table on the camera, for a phone's map toolbar: null on Android XR, where the orbiter's map button

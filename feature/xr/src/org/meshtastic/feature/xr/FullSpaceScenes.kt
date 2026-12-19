@@ -1,0 +1,51 @@
+/*
+ * Copyright (c) 2026 Meshtastic LLC
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+package org.meshtastic.feature.xr
+
+import androidx.compose.runtime.Composable
+
+/**
+ * What stands around the panel in Full Space, one host call per scene. The cinema environment is hosted by
+ * [SpatialShell] instead, so its rooms stay loaded in Home Space.
+ */
+@Composable
+internal fun FullSpaceScenes(inputs: SpatialShellInputs, state: FullSpaceState) {
+    TerrainMapScene(inputs, state)
+    MessageCue(inputs.unreadMessages, inputs.ioDispatcher) { state.table }
+}
+
+/** The terrain table beside the panel while the map is shown, on made-up nodes when a debug switch asks. */
+@Composable
+private fun TerrainMapScene(inputs: SpatialShellInputs, state: FullSpaceState) {
+    if (!state.mapShown) return
+    val made = if (state.openAtLaunch) debugNodes() else null
+    SpatialTerrainMap(
+        made ?: inputs.nodes,
+        inputs.waypoints,
+        inputs.imagery,
+        inputs.buildings,
+        if (made === CITY) CITY_ROUTE else inputs.route,
+        inputs.contourUnits,
+        inputs.buildDispatcher,
+        inputs.terrainRegions,
+        focusNodeId = state.focus.nodeId,
+        onFocus = state.focus::clear,
+        onTable = { state.table = it },
+        // Made-up nodes have no reports.
+        meshLinks = if (made == null) inputs.meshLinks else emptyList(),
+    )
+}

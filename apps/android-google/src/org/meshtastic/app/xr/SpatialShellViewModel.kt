@@ -81,24 +81,21 @@ import org.meshtastic.feature.map.terrain.spatial.SpatialWaypointSnapshot
 import org.meshtastic.feature.map.terrain.spatial.spatialRouteEntries
 import org.meshtastic.feature.xr.ContourUnits
 import org.meshtastic.feature.xr.DEFAULT_TERRAIN_FREQUENCY_MHZ
-import org.meshtastic.feature.xr.SpatialNodeCard
-
 import org.meshtastic.feature.xr.LINK_REPORT_MAX_AGE
+import org.meshtastic.feature.xr.SpatialNodeCard
 import org.meshtastic.feature.xr.TerrainBuildingSource
-import org.meshtastic.feature.xr.TerrainPlaceSource
-
 import org.meshtastic.feature.xr.TerrainLink
+import org.meshtastic.feature.xr.TerrainPlaceSource
 import org.meshtastic.feature.xr.TerrainRoute
 import org.meshtastic.feature.xr.TerrainRoutePick
 import org.meshtastic.feature.xr.UnreadMessages
+import org.meshtastic.feature.xr.neighborReports
 import org.meshtastic.feature.xr.settledUnreadMessages
 import org.meshtastic.feature.xr.spatialNodeCard
 import org.meshtastic.feature.xr.spatialRouteRecords
-import org.meshtastic.feature.xr.neighborReports
 import org.meshtastic.feature.xr.terrainFrequencyMHz
-import org.meshtastic.feature.xr.terrainRouteFor
-
 import org.meshtastic.feature.xr.terrainLinks
+import org.meshtastic.feature.xr.terrainRouteFor
 import org.meshtastic.proto.Config
 import org.meshtastic.proto.PortNum
 import java.io.File
@@ -173,7 +170,6 @@ class SpatialShellViewModel(
     packetRepository: PacketRepository,
     meshLogRepository: MeshLogRepository,
     tracerouteSnapshotRepository: TracerouteSnapshotRepository,
-    meshLogRepository: MeshLogRepository,
     mapPrefs: MapPrefs,
     dispatchers: CoroutineDispatchers,
     terrainKeeper: TerrainKeeperHost,
