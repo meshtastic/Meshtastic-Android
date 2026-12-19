@@ -156,7 +156,7 @@ class TerrainContoursTest {
     }
 
     @Test
-    fun `each label is a quad over the cell of its own number`() {
+    fun `each label lies over the cell of its own number`() {
         val geometry = ramp(400f)
         fun label(text: String, x: Float) = ContourLabel(text, Vec2(x, 0f), Vec2(1f, 0f), 0.04f, 0.02f, 0f)
 
@@ -169,15 +169,29 @@ class TerrainContoursTest {
                 ),
             )
 
+        fun uvAt(x: Float, z: Float): List<Float> {
+            val p = sheet.mesh.positions
+            val v =
+                (0 until sheet.mesh.vertexCount).single { abs(p[it * 3] - x) < 1e-6f && abs(p[it * 3 + 2] - z) < 1e-6f }
+            return listOf(sheet.mesh.uvs[v * 2], sheet.mesh.uvs[v * 2 + 1])
+        }
+
         assertEquals(listOf("50", "100"), sheet.texts)
         // Four cells to a row and five characters to a cell: "50" has the middle 2/5 of the first cell, "100" the
-        // middle 3/5 of the second. Corners run bottom left, bottom right, top right, top left; v = 0 is the top.
-        val first = listOf(0.075f, 1f, 0.175f, 1f, 0.175f, 0f, 0.075f, 0f)
-        val second = listOf(0.3f, 1f, 0.45f, 1f, 0.45f, 0f, 0.3f, 0f)
-        (first + second + first).forEachIndexed { i, uv -> assertEquals(uv, sheet.mesh.uvs[i], 1e-6f, "uv $i") }
-        // Reading east, the bottom left corner is to the west and south of the middle: z is south.
-        assertEquals(-0.12f, sheet.mesh.positions[0], 1e-6f)
-        assertEquals(0.01f, sheet.mesh.positions[2], 1e-6f)
+        // middle 3/5 of the second. Reading east, bottom left is west and south of the middle (z is south); v = 0 is
+        // the top of the image.
+        for (
+        (x, left, right) in
+        listOf(Triple(-0.1f, 0.075f, 0.175f), Triple(0f, 0.3f, 0.45f), Triple(0.1f, 0.075f, 0.175f))
+        ) {
+            val corners =
+                listOf(uvAt(x - 0.02f, 0.01f), uvAt(x + 0.02f, 0.01f), uvAt(x + 0.02f, -0.01f), uvAt(x - 0.02f, -0.01f))
+            val expected = listOf(listOf(left, 1f), listOf(right, 1f), listOf(right, 0f), listOf(left, 0f))
+            expected.zip(corners).forEachIndexed { i, (want, got) ->
+                assertEquals(want[0], got[0], 1e-6f, "u at corner $i of $x")
+                assertEquals(want[1], got[1], 1e-6f, "v at corner $i of $x")
+            }
+        }
     }
 
     @Test

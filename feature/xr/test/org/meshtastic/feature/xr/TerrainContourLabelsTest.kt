@@ -16,11 +16,18 @@
  */
 package org.meshtastic.feature.xr
 
+import org.meshtastic.feature.map.terrain.GeoBounds
+import org.meshtastic.feature.map.terrain.spatial.SpatialFrame
+import org.meshtastic.feature.map.terrain.spatial.SpatialHeightGrid
+import org.meshtastic.feature.map.terrain.spatial.SpatialModelTransform
+import org.meshtastic.feature.map.terrain.spatial.SpatialTerrainGeometry
 import org.meshtastic.feature.map.terrain.spatial.Vec2
+import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class TerrainContourLabelsTest {
     // Powers of two, so every distance along a line is exact.
@@ -100,5 +107,61 @@ class TerrainContourLabelsTest {
     fun `lines spaced in feet are labeled in feet`() {
         assertEquals("500", ContourLabels.text(500 * 0.3048, ContourUnits.Imperial))
         assertEquals("1250", ContourLabels.text(1250.0, ContourUnits.Metric))
+    }
+
+    @Test
+    fun `a line running close to north and south reads north whichever way it leans`() {
+        // Both lines run south from the origin, one leaning 0.02 east and one 0.02 west: about 1 degree.
+        for (lean in listOf(0.02f, -0.02f)) {
+            val label = assertNotNull(place(line(50.0, 0f to 0f, lean to 1f)).firstOrNull())
+
+            assertEquals(-1f, label.along.y, 1e-3f, "reads north leaning $lean")
+            assertEquals(-1f, label.up.x, 1e-3f, "west is up leaning $lean")
+        }
+    }
+
+    @Test
+    fun `a label over a ridge lies at least its lift above the ground under it`() {
+        // A ridge 4 m a cell steep each side of the line i + j = 96, which the mesh's cell diagonals run along.
+        val size = 97
+        val frame = SpatialFrame(GeoBounds(south = 47.60, west = -122.34, north = 47.62, east = -122.31))
+        val heights = FloatArray(size * size) { 400f - 4f * abs(it % size + it / size - 96) }
+        val grid = SpatialHeightGrid(size, size, heights, BooleanArray(size * size) { true }, 0f, 400f)
+        val geometry = SpatialTerrainGeometry(grid, SpatialModelTransform(frame, 0.0, 400.0))
+        val cellX = geometry.transform.footprint.x / (size - 1)
+        val cellZ = geometry.transform.footprint.y / (size - 1)
+        // Centered on the crest at cell (48.5, 47.5), 4 cells by 2: corners at i + j of 93, 95, 97 and 99, so one flat
+        // quad would lie a cell's rise, about 2.7 mm, below the crest at its middle and the ground would show through
+        // its 1.6 mm lift; corners blended from their cells' four heights would sit half a cell's rise low on the
+        // crest.
+        val label = ContourLabel("400", Vec2(0.5f * cellX, -0.5f * cellZ), Vec2(1f, 0f), 4 * cellX, 2 * cellZ, 0f)
+
+        val mesh = assertNotNull(ContourLabelSheet.of(listOf(label), geometry, Rgb(1f, 1f, 1f))).mesh
+
+        val under = (47..48).flatMap { j -> (47..50).map { i -> j * size + i } }
+        for (vertex in under) {
+            val x = geometry.positions[vertex * 3]
+            val ground = geometry.positions[vertex * 3 + 1]
+            val z = geometry.positions[vertex * 3 + 2]
+            val top = assertNotNull(heightAt(mesh, x, z), "label covers vertex $vertex")
+            assertTrue(
+                top >= ground + ContourLabelSheet.LIFT - 1e-5f,
+                "at vertex $vertex the label is $top over $ground",
+            )
+        }
+    }
+
+    /** The height of [mesh] seen from above at [x], [z], null where none of its triangles lies. */
+    private fun heightAt(mesh: TerrainMeshData, x: Float, z: Float): Float? {
+        val p = mesh.positions
+        for (k in mesh.indices.indices step 3) {
+            val (a, b, c) = List(3) { mesh.indices[k + it] * 3 }
+            val d = (p[b + 2] - p[c + 2]) * (p[a] - p[c]) + (p[c] - p[b]) * (p[a + 2] - p[c + 2])
+            val wa = ((p[b + 2] - p[c + 2]) * (x - p[c]) + (p[c] - p[b]) * (z - p[c + 2])) / d
+            val wb = ((p[c + 2] - p[a + 2]) * (x - p[c]) + (p[a] - p[c]) * (z - p[c + 2])) / d
+            val wc = 1 - wa - wb
+            if (wa >= -1e-4f && wb >= -1e-4f && wc >= -1e-4f) return wa * p[a + 1] + wb * p[b + 1] + wc * p[c + 1]
+        }
+        return null
     }
 }

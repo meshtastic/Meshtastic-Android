@@ -31,6 +31,7 @@ import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 /** An index line seen from above, x east and y south: the elevation it follows and its points in order. */
 internal class ContourLine(val elevationMeters: Double, val points: List<Vec2>)
@@ -72,19 +73,32 @@ internal class ContourLabel(
     val up: Vec2
         get() = Vec2(along.y, -along.x)
 
+    // How far the box and its clear space reach from the center east and west, and north and south.
+    private val reachX = abs(along.x) * (width / 2 + margin) + abs(along.y) * (height / 2 + margin)
+    private val reachY = abs(along.y) * (width / 2 + margin) + abs(along.x) * (height / 2 + margin)
+
+    /** The point [s] half widths along the text from its center and [t] half heights up. */
+    fun point(s: Float, t: Float): Vec2 = Vec2(
+        center.x + s * along.x * width / 2 + t * up.x * height / 2,
+        center.y + s * along.y * width / 2 + t * up.y * height / 2,
+    )
+
     /** The corners of the text's box: bottom left, bottom right, top right, top left. */
-    fun corners(): List<Vec2> = listOf(-1 to -1, 1 to -1, 1 to 1, -1 to 1).map { (s, t) ->
-        Vec2(
-            center.x + s * along.x * width / 2 + t * up.x * height / 2,
-            center.y + s * along.y * width / 2 + t * up.y * height / 2,
-        )
-    }
+    fun corners(): List<Vec2> = listOf(-1f to -1f, 1f to -1f, 1f to 1f, -1f to 1f).map { (s, t) -> point(s, t) }
 
     /**
      * The part of the straight run from [a] to [b] inside the label's box and the clear space round it, as fractions of
      * the way from [a]; null when the run misses it.
      */
-    fun gap(a: Vec2, b: Vec2): ClosedFloatingPointRange<Float>? {
+    fun gap(a: Vec2, b: Vec2): ClosedFloatingPointRange<Float>? = if (wideOf(a, b)) null else clip(a, b)
+
+    /** Whether the run from [a] to [b] lies wholly east, west, north or south of the box and its clear space. */
+    private fun wideOf(a: Vec2, b: Vec2): Boolean = max(a.x, b.x) < center.x - reachX ||
+        min(a.x, b.x) > center.x + reachX ||
+        max(a.y, b.y) < center.y - reachY ||
+        min(a.y, b.y) > center.y + reachY
+
+    private fun clip(a: Vec2, b: Vec2): ClosedFloatingPointRange<Float>? {
         var enter = 0f
         var exit = 1f
         for ((axis, half) in listOf(along to width / 2 + margin, up to height / 2 + margin)) {
@@ -117,6 +131,9 @@ internal object ContourLabels {
 
     /** A candidate spot every this share of the spacing. */
     private const val CANDIDATE_SHARE = 0.25f
+
+    /** A label runs close to north and south when it goes east or west less than this share of its length. */
+    private const val NORTH_SOUTH_SHARE = 0.2f
     private const val FOOT_METERS = 0.3048
 
     /** The number set in an index line: round meters or feet, as the lines are spaced, with no unit and no grouping. */
@@ -174,9 +191,13 @@ internal object ContourLabels {
         val end = at(along + half)
         val chord = hypot(end.x - start.x, end.y - start.y)
         if (chord < STRAIGHT_SHARE * 2 * half || stray(along - half, along + half) > metrics.height / 3) return null
-        // Turned to read west to east, never upside down from the south.
-        val sign = if (end.x < start.x) -1 else 1
-        val direction = Vec2(sign * (end.x - start.x) / chord, sign * (end.y - start.y) / chord)
+        // Read from the table's south edge before it turns: west to east, or south to north on a line close to
+        // north and south, so neighboring lines there read the same way.
+        val dx = end.x - start.x
+        val dy = end.y - start.y
+        val backward = if (abs(dx) < NORTH_SOUTH_SHARE * chord) dy > 0 else dx < 0
+        val sign = if (backward) -1 else 1
+        val direction = Vec2(sign * dx / chord, sign * dy / chord)
         return ContourLabel(text, at(along), direction, width, metrics.height, metrics.gap)
     }
 
@@ -225,7 +246,7 @@ internal object ContourLabels {
 
 /**
  * The labels as one mesh with one image over it: each distinct number has a cell of the image, [columns] to a row, and
- * every label showing it is a quad over that cell.
+ * every label showing it is a patch of quads over that cell.
  */
 internal class ContourLabelSheet(
     val mesh: TerrainMeshData,
@@ -243,43 +264,80 @@ internal class ContourLabelSheet(
         const val CELL_CHARS = 5
 
         /** Twice the contour lines' own lift, so a number lies over the ends of its line. */
-        private const val LIFT = 2 * TerrainContours.LIFT
+        const val LIFT = 2 * TerrainContours.LIFT
 
-        /** [labels] lying on [geometry]'s ground, in [color]; null with none. */
+        /**
+         * [labels] lying on [geometry]'s ground, in [color]; null with none. Each label is cut into quads about a grid
+         * cell on a side, every corner on the drawn ground, so a label bends with the ground under it.
+         */
         fun of(labels: List<ContourLabel>, geometry: SpatialTerrainGeometry, color: Rgb): ContourLabelSheet? {
             if (labels.isEmpty()) return null
             val texts = labels.map { it.text }.distinct()
             val rows = (texts.size + COLUMNS - 1) / COLUMNS
+            val footprint = geometry.transform.footprint
+            val step = min(footprint.x / (geometry.columns - 1), footprint.y / (geometry.rows - 1))
             val positions = ArrayList<Float>()
             val uvs = ArrayList<Float>()
+            val indices = ArrayList<Int>()
             for (label in labels) {
                 val cell = texts.indexOf(label.text)
                 val share = min(label.text.length.toFloat() / CELL_CHARS, 1f)
                 val left = (cell % COLUMNS + 0.5f - share / 2) / COLUMNS
                 val right = (cell % COLUMNS + 0.5f + share / 2) / COLUMNS
+                // An image's first row is the top.
                 val top = (cell / COLUMNS).toFloat() / rows
                 val bottom = (cell / COLUMNS + 1).toFloat() / rows
-                for (corner in label.corners()) {
-                    val ground = geometry.surfacePosition(geometry.transform.coordinate(corner.x, corner.y), LIFT)
-                    positions += listOf(corner.x, ground.y, corner.y)
+                val across = max(1, (label.width / step).roundToInt())
+                val down = max(1, (label.height / step).roundToInt())
+                val first = positions.size / 3
+                for (t in 0..down) {
+                    for (s in 0..across) {
+                        val fs = s.toFloat() / across
+                        val ft = t.toFloat() / down
+                        val p = label.point(2 * fs - 1, 2 * ft - 1)
+                        positions += listOf(p.x, geometry.drawnHeight(p.x, p.y) + LIFT, p.y)
+                        uvs += listOf(left + (right - left) * fs, bottom + (top - bottom) * ft)
+                    }
                 }
-                // An image's first row is the top.
-                uvs += listOf(left, bottom, right, bottom, right, top, left, top)
+                for (t in 0 until down) {
+                    for (s in 0 until across) {
+                        val bottomLeft = first + t * (across + 1) + s
+                        val topLeft = bottomLeft + across + 1
+                        indices += listOf(bottomLeft, bottomLeft + 1, topLeft + 1, bottomLeft, topLeft + 1, topLeft)
+                    }
+                }
             }
-            val count = labels.size
             val mesh =
                 TerrainMeshData(
                     positions = positions.toFloatArray(),
-                    normals = FloatArray(count * 12) { if (it % 3 == 1) 1f else 0f },
-                    colors = FloatArray(count * 16) { 1f },
-                    indices = IntArray(count * 6) { it / 6 * 4 + QUAD[it % 6] },
+                    normals = FloatArray(positions.size) { if (it % 3 == 1) 1f else 0f },
+                    colors = FloatArray(positions.size / 3 * 4) { 1f },
+                    indices = indices.toIntArray(),
                     uvs = uvs.toFloatArray(),
                 )
             return ContourLabelSheet(mesh, texts, COLUMNS, color)
         }
-
-        private val QUAD = intArrayOf(0, 1, 2, 0, 2, 3)
     }
+}
+
+/**
+ * The height of the drawn ground at model [x], [z]: the grid triangle there, each cell split from its north-east corner
+ * to its south-west one as the terrain mesh splits it.
+ */
+private fun SpatialTerrainGeometry.drawnHeight(x: Float, z: Float): Float {
+    val bounds = transform.frame.bounds
+    val coordinate = transform.coordinate(x, z)
+    val gx = ((coordinate.longitude - bounds.west) / (bounds.east - bounds.west)).coerceIn(0.0, 1.0) * (columns - 1)
+    val gy = ((bounds.north - coordinate.latitude) / (bounds.north - bounds.south)).coerceIn(0.0, 1.0) * (rows - 1)
+    val i = min(gx.toInt(), columns - 2)
+    val j = min(gy.toInt(), rows - 2)
+    val tx = (gx - i).toFloat()
+    val ty = (gy - j).toFloat()
+    val nw = groundHeights[j * columns + i]
+    val ne = groundHeights[j * columns + i + 1]
+    val sw = groundHeights[(j + 1) * columns + i]
+    val se = groundHeights[(j + 1) * columns + i + 1]
+    return if (tx + ty <= 1) nw + tx * (ne - nw) + ty * (sw - nw) else se + (1 - tx) * (sw - se) + (1 - ty) * (ne - se)
 }
 
 /** [sheet] as a model: its mesh under its image, clear between the numbers. */
