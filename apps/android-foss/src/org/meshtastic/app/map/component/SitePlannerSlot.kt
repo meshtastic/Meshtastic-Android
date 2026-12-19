@@ -63,8 +63,8 @@ fun SitePlannerSlot(
         initialParams = subject.toSitePlannerParams(channelSet),
         estimate = rememberCoverageEstimate(offlineTerrain),
         onDismiss = session.onDismiss,
-        onImport = { name, geoJson, latitude, longitude ->
-            mapViewModel.addGeoJsonLayer(name, geoJson)
+        onImport = { name, geoJson, latitude, longitude, nodeNum ->
+            mapViewModel.addGeoJsonLayer(name, geoJson, nodeNum)
             session.moveTo(Position(longitude = longitude, latitude = latitude))
         },
         onUseNodeLocation =

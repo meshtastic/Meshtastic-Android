@@ -27,12 +27,15 @@ import io.ktor.utils.io.readBuffer
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -98,8 +101,10 @@ class MapLayersManager(
                             if (metadata?.isRegularFile != true) return@mapNotNull null
                             resolveLayerType(path.name.substringAfterLast('.', "").ifBlank { null })?.let { type ->
                                 val uri = path.toFileUri()
+                                val stored = storedLayerName(path.name.substringBeforeLast('.'), type)
                                 MapLayerItem(
-                                    name = displayNameFromFileName(path.name.substringBeforeLast('.')),
+                                    name = stored.name,
+                                    nodeNum = stored.nodeNum,
                                     uri = uri,
                                     isVisible = !hiddenLayerUrls.contains(uri),
                                     layerType = type,
@@ -178,12 +183,12 @@ class MapLayersManager(
 
     /**
      * Import a GeoJSON string (e.g. handed back by the Site Planner headless bridge) as a visible local overlay,
-     * reusing the same storage-backed layer plumbing as file imports.
+     * reusing the same storage-backed layer plumbing as file imports. [nodeNum] is the node the estimate was made for.
      */
-    fun addGeoJsonLayer(name: String, geoJson: String) {
+    fun addGeoJsonLayer(name: String, geoJson: String, nodeNum: Int? = null) {
         scope.launch {
             val displayName = name.ifBlank { "Coverage" }
-            val uri = write(geoJson.encodeToByteArray(), layerFileName(displayName, COVERAGE_EXTENSION))
+            val uri = write(geoJson.encodeToByteArray(), coverageFileName(displayName, nodeNum))
             if (uri != null) {
                 _mapLayers.update {
                     it +
@@ -192,11 +197,16 @@ class MapLayersManager(
                             uri = uri,
                             layerType = LayerType.COVERAGE,
                             createdAt = nowMillis,
+                            nodeNum = nodeNum,
                         )
                 }
             }
         }
     }
+
+    /** The most recently saved coverage estimate made for [nodeNum], updating as estimates are saved or removed. */
+    fun latestCoverageFor(nodeNum: Int): Flow<MapLayerItem?> =
+        mapLayers.map { it.latestCoverageFor(nodeNum) }.distinctUntilChanged()
 
     /** Returns an error message if [name]/[url] are invalid, or null on success. Adds a persisted network layer. */
     @Suppress("ReturnCount") // guard clauses read clearer than nesting for this validation

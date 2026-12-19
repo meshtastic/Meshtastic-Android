@@ -47,6 +47,7 @@ fun Node?.toSitePlannerParams(channelSet: ChannelSet?): SitePlannerParams {
         txFreqMhz = freqMhz ?: SitePlannerParams.DEFAULT_TX_FREQ_MHZ,
         txPowerWatts = dbmToWatts(lora?.tx_power ?: 0) ?: SitePlannerParams.DEFAULT_TX_POWER_WATTS,
         rxSensitivityDbm = sensitivityDbmFor(lora?.modem_preset),
+        nodeNum = this?.takeIf { it.validPosition != null }?.num,
     )
 }
 

@@ -39,7 +39,8 @@ class MapLayersViewModel(private val manager: MapLayersManager, private val opac
 
     fun addMapLayer(picked: PickedMapFile) = manager.addMapLayer(picked)
 
-    fun addGeoJsonLayer(name: String, geoJson: String) = manager.addGeoJsonLayer(name, geoJson)
+    fun addGeoJsonLayer(name: String, geoJson: String, nodeNum: Int? = null) =
+        manager.addGeoJsonLayer(name, geoJson, nodeNum)
 
     fun addNetworkMapLayer(name: String, url: String): String? = manager.addNetworkMapLayer(name, url)
 

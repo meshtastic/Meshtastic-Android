@@ -53,6 +53,8 @@ data class MapLayerItem(
      * transient values, so a bounced boolean flag can be missed — an ever-increasing token cannot.
      */
     val refreshToken: Int = 0,
+    /** The mesh node a [LayerType.COVERAGE] estimate was made for, or null for a hand-placed site. */
+    val nodeNum: Int? = null,
 )
 
 private val KML_EXTENSIONS = listOf("kml", "kmz", "vnd.google-earth.kml+xml", "vnd.google-earth.kmz")
@@ -128,10 +130,42 @@ private const val MAX_BASE_NAME_CHARS = 40
  * first. It also means a name of `..` can never itself be the file name. [displayNameFromFileName] strips it back off
  * for display.
  */
-fun layerFileName(displayName: String, extension: String): String {
+fun layerFileName(displayName: String, extension: String): String = storedFileName(displayName, "", extension)
+
+private fun storedFileName(displayName: String, tag: String, extension: String): String {
     val safeBase = displayName.replace(FILE_NAME_UNSAFE, "_").take(MAX_BASE_NAME_CHARS)
-    return "${safeBase}_${Uuid.random()}.$extension"
+    return "${safeBase}${tag}_${Uuid.random()}.$extension"
 }
+
+private const val COVERAGE_NODE_TAG = "_node-"
+
+// Every coverage file written now carries the tag, empty for a hand-placed site, so a site the user named
+// `x_node-5` keeps that name. Files from before the tag existed load with no node.
+private val COVERAGE_NODE_SEGMENT = Regex("${COVERAGE_NODE_TAG}([0-9]*)$")
+
+/** The on-disk file name for a coverage estimate made for [nodeNum], or for a hand-placed site when null. */
+fun coverageFileName(displayName: String, nodeNum: Int?): String =
+    storedFileName(displayName, COVERAGE_NODE_TAG + (nodeNum?.toUInt()?.toString() ?: ""), COVERAGE_EXTENSION)
+
+/** A stored layer's display name and, for coverage, the node it was made for. */
+data class StoredLayerName(val name: String, val nodeNum: Int?)
+
+/** Recover a [type] layer's display name and node from its on-disk file name (sans extension). */
+fun storedLayerName(fileNameWithoutExtension: String, type: LayerType): StoredLayerName {
+    val name = displayNameFromFileName(fileNameWithoutExtension)
+    val segment =
+        COVERAGE_NODE_SEGMENT.find(name)?.takeIf { type == LayerType.COVERAGE } ?: return StoredLayerName(name, null)
+    return StoredLayerName(
+        name = name.removeRange(segment.range),
+        nodeNum = segment.groupValues[1].toUIntOrNull()?.toInt(),
+    )
+}
+
+/** The most recently saved coverage estimate made for [nodeNum], or null when there is none. */
+fun List<MapLayerItem>.latestCoverageFor(nodeNum: Int): MapLayerItem? = filter {
+    it.layerType == LayerType.COVERAGE && it.nodeNum == nodeNum
+}
+    .maxByOrNull { it.createdAt ?: Long.MIN_VALUE }
 
 /**
  * Resolve a file extension or MIME subtype (e.g. `geojson`, `vnd.geo+json`) to a [LayerType], or null if unsupported.

@@ -841,7 +841,8 @@ class MapViewModel(
         }
     }
 
-    fun addGeoJsonLayer(name: String, geoJson: String) = mapLayersManager.addGeoJsonLayer(name, geoJson)
+    fun addGeoJsonLayer(name: String, geoJson: String, nodeNum: Int? = null) =
+        mapLayersManager.addGeoJsonLayer(name, geoJson, nodeNum)
 
     fun refreshAllVisibleNetworkLayers() = mapLayersManager.refreshAllVisibleNetworkLayers()
 

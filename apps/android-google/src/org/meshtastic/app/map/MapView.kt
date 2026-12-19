@@ -1303,8 +1303,8 @@ fun MapView(
             initialParams = launch.initialParams,
             estimate = rememberCoverageEstimate(offlineTerrain),
             onDismiss = { sitePlannerLaunch = null },
-            onImport = { name, geoJson, latitude, longitude ->
-                mapViewModel.addGeoJsonLayer(name, geoJson)
+            onImport = { name, geoJson, latitude, longitude, nodeNum ->
+                mapViewModel.addGeoJsonLayer(name, geoJson, nodeNum)
                 // Recenter on the estimate's transmitter so the freshly-imported coverage is on-screen.
                 coroutineScope.launch {
                     cameraPositionState.animateOrLog("centering on estimate") {
