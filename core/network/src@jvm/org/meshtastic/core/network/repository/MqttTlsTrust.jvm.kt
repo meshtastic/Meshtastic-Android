@@ -46,7 +46,7 @@ actual fun mqttTlsConfig(): (TLSConfigBuilder.() -> Unit)? {
 
 /**
  * `cacerts` plus [osRoots] in one trust manager. If [osRoots] throws, the result trusts `cacerts` only; it never widens
- * to accept-all. [base] defaults to the JVM `cacerts`.
+ * to accept-all. [base] defaults to the JVM `cacerts`. [mqttTlsConfig] computes this once per process.
  */
 internal fun mqttTrustManager(osRoots: () -> Collection<X509Certificate>, base: KeyStore? = null): X509TrustManager? =
     runCatching {
@@ -87,10 +87,17 @@ private fun osRootCertificates(osName: String): List<X509Certificate> = when {
 
 internal fun keystoreCerts(type: String): List<X509Certificate> = runCatching {
     val store = KeyStore.getInstance(type).apply { load(null, null) }
-    store.aliases().toList().mapNotNull { store.getCertificate(it) as? X509Certificate }
+    trustedCerts(store)
 }
     .onFailure { Logger.w(throwable = it) { "OS trust store $type unavailable" } }
     .getOrDefault(emptyList())
+
+/** Only trusted-cert entries: a key entry's certificate is the user's own identity, not a trust anchor. */
+internal fun trustedCerts(store: KeyStore): List<X509Certificate> = store
+    .aliases()
+    .toList()
+    .filter { store.isCertificateEntry(it) }
+    .mapNotNull { store.getCertificate(it) as? X509Certificate }
 
 internal fun pemBundleCerts(paths: List<String>): List<X509Certificate> {
     val file = paths.map(::File).firstOrNull { it.isFile } ?: return emptyList()

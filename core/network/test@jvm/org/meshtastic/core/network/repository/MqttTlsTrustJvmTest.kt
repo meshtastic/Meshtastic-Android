@@ -29,6 +29,7 @@ import java.security.KeyStore
 import java.security.cert.CertificateException
 import java.security.cert.X509Certificate
 import java.util.Date
+import javax.net.ssl.TrustManagerFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -112,6 +113,38 @@ class MqttTlsTrustJvmTest {
         val certs = pemBundleCerts(listOf("/nonexistent/ca.pem", bundle.path))
         assertEquals(listOf(systemCa.cert, osCa.cert), certs)
         assertEquals(emptyList(), pemBundleCerts(listOf("/nonexistent/ca.pem")))
+    }
+
+    @Test
+    fun `key entries in an OS store are not trust anchors`() {
+        val identity = issue("user-identity", null, ca = true)
+        val store =
+            KeyStore.getInstance("PKCS12").apply {
+                load(null)
+                setKeyEntry("identity", identity.keys.private, charArrayOf(), arrayOf(identity.cert))
+                setCertificateEntry("root", osCa.cert)
+            }
+        val collected = trustedCerts(store)
+        assertEquals(listOf(osCa.cert), collected)
+        val manager = mqttTrustManager({ collected }, base = storeOf(systemCa.cert))
+        assertNotNull(manager)
+        assertEquals(false, accepts(manager, leaf(identity)))
+        assertEquals(true, accepts(manager, leaf(osCa)))
+    }
+
+    @Test
+    fun `merged trust keeps every JVM default issuer`() {
+        val default =
+            TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm())
+                .apply { init(null as KeyStore?) }
+                .trustManagers
+                .filterIsInstance<javax.net.ssl.X509TrustManager>()
+                .first()
+        val manager = mqttTrustManager({ listOf(osCa.cert) })
+        assertNotNull(manager)
+        val merged = manager.acceptedIssuers.toSet()
+        assertEquals(true, merged.containsAll(default.acceptedIssuers.toList()))
+        assertEquals(true, osCa.cert in merged)
     }
 
     @Test
