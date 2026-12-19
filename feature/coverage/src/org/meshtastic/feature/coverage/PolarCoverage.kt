@@ -182,5 +182,3 @@ private const val MIN_RINGS = 4
 private const val MIN_PROFILE_POINTS = 3
 private const val MIN_GRID = 8
 private const val FULL_CIRCLE = 360.0
-private const val KM_PER_DEG_LAT = Geodesy.METERS_PER_DEGREE_LATITUDE / METERS_PER_KM
-private const val DEG_TO_RAD = 0.017453292519943295

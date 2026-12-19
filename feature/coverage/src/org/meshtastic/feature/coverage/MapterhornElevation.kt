@@ -25,7 +25,6 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import org.meshtastic.core.common.util.Geodesy
 import org.meshtastic.feature.map.terrain.ElevationTile
 import org.meshtastic.feature.map.terrain.GeoBounds
 import org.meshtastic.feature.map.terrain.MapterhornElevationTiles
@@ -202,8 +201,6 @@ internal fun Site.coverageBounds(): GeoBounds {
 }
 
 private const val TILE_KEY_SHIFT = 32
-private const val KM_PER_DEG_LAT = Geodesy.METERS_PER_DEGREE_LATITUDE / METERS_PER_KM
-private const val DEG_TO_RAD = 0.017453292519943295
 
 /**
  * The deepest zoom at or below [wanted] whose tiles for [bounds] still fit the shared cache.

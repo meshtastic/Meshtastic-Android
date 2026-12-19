@@ -229,4 +229,7 @@ data class Coverage(val site: Site, val points: List<CoveragePoint>) {
 /** Meters in a kilometer, for the [Geodesy] calls that take meters. */
 internal const val METERS_PER_KM = 1000.0
 
+internal const val KM_PER_DEG_LAT = Geodesy.METERS_PER_DEGREE_LATITUDE / METERS_PER_KM
+internal const val DEG_TO_RAD = 0.017453292519943295
+
 private const val FULL_CIRCLE_DEG = 360.0
