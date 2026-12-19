@@ -27,7 +27,9 @@ import kotlinx.serialization.json.Json
 import org.meshtastic.core.network.installApiDefaults
 import org.meshtastic.core.network.service.ApiService
 import org.meshtastic.core.network.service.ApiServiceImpl
+import org.meshtastic.core.repository.AppIconBadge
 import org.meshtastic.desktop.DesktopBuildConfig
+import org.meshtastic.desktop.badge.DesktopAppIconBadge
 import org.meshtastic.desktop.notification.DesktopOS
 import org.meshtastic.desktop.notification.LinuxNotificationSender
 import org.meshtastic.desktop.notification.MacOSNotificationSender
@@ -56,6 +58,11 @@ object DesktopRuntimeBindings {
         DesktopOS.MacOS -> MacOSNotificationSender()
         DesktopOS.Windows -> WindowsNotificationSender()
     }
+
+    /** The dock badge for the unread count; see [UnreadBadgeSync][org.meshtastic.core.service.UnreadBadgeSync]. */
+    @Provides
+    @SingleIn(AppScope::class)
+    fun provideAppIconBadge(): AppIconBadge = DesktopAppIconBadge()
 
     /** The real `ApiService` over its own disk-cached copy of the shared client below; see [withApiCache]. */
     @Provides

@@ -72,7 +72,6 @@ import coil3.svg.SvgDecoder
 import coil3.util.DebugLogger
 import dev.zacsweers.metro.createGraph
 import dev.zacsweers.metrox.viewmodel.metroViewModel
-import kotlinx.coroutines.withContext
 import okio.Path.Companion.toPath
 import org.jetbrains.compose.resources.decodeToSvgPainter
 import org.jetbrains.compose.resources.stringResource
@@ -86,7 +85,6 @@ import org.meshtastic.core.common.state.LaunchOptions
 import org.meshtastic.core.common.util.CommonUri
 import org.meshtastic.core.common.util.createOwnerOnlyDirectories
 import org.meshtastic.core.common.util.desktopDataDir
-import org.meshtastic.core.common.util.ioDispatcher
 import org.meshtastic.core.navigation.MultiBackstack
 import org.meshtastic.core.navigation.SettingsRoute
 import org.meshtastic.core.navigation.TopLevelDestination
@@ -103,9 +101,9 @@ import org.meshtastic.core.resources.getStringSuspend
 import org.meshtastic.core.ui.di.MeshtasticDiRoot
 import org.meshtastic.core.ui.navigation.startDestination
 import org.meshtastic.core.ui.theme.AppTheme
+import org.meshtastic.core.ui.theme.ProvideEventTheme
 import org.meshtastic.core.ui.theme.isDarkTheme
 import org.meshtastic.core.ui.util.LocalDiscoveryMapProvider
-import org.meshtastic.core.ui.util.LocalEventBranding
 import org.meshtastic.core.ui.util.LocalInlineMapProvider
 import org.meshtastic.core.ui.util.LocalMapMainScreenProvider
 import org.meshtastic.core.ui.util.LocalMapViewProvider
@@ -243,8 +241,7 @@ private fun ApplicationScope.DesktopShell(
     DeepLinkHandler(args, uiViewModel, accessors.launchOptions)
     MeshServiceLifecycle()
     DesktopMcpLifecycle()
-    // Desktop has no WorkManager, so the hourly mesh log cleanup lives as long as the application composition.
-    LaunchedEffect(Unit) { withContext(ioDispatcher) { accessors.meshLogCleanup.runHourly() } }
+    LaunchedEffect(accessors) { accessors.unreadBadgeSync.run() }
     ThemeAndLocaleProvider(uiViewModel, forcedWindowSize, accessors)
 }
 
@@ -504,6 +501,7 @@ private fun ApplicationScope.MeshtasticWindow(
         onPreviewKeyEvent = { event -> handleKeyboardShortcut(event, multiBackstack, ::exitApplication) },
     ) {
         val eventEdition by uiViewModel.eventEdition.collectAsStateWithLifecycle()
+        val eventThemeEnabled by uiViewModel.eventThemeEnabled.collectAsStateWithLifecycle()
         val screenWakeLock = remember { DesktopScreenWakeLock() }
 
         CoilImageLoaderSetup(accessors)
@@ -512,7 +510,6 @@ private fun ApplicationScope.MeshtasticWindow(
             // Each window hands MapLibre its own GPU context; the map composites into Compose from there.
             ProvideMapPresentationHost(host = rememberAwtComposeMapPresentationHost(window)) {
                 CompositionLocalProvider(
-                    LocalEventBranding provides eventEdition,
                     // Compose's keepScreenOn does nothing on desktop, so screens that keep awake hold the OS here.
                     LocalScreenWakeLock provides screenWakeLock,
                     LocalMapViewProvider provides desktopMapViewProvider(),
@@ -554,8 +551,10 @@ private fun ApplicationScope.MeshtasticWindow(
                     LocalTracerouteMapOverlayInsetsProvider provides
                         TracerouteMapOverlayInsets(overlayPadding = PaddingValues(bottom = 48.dp)),
                 ) {
-                    AppTheme(darkTheme = isDarkTheme) {
-                        AppIntroGate(uiViewModel) { DesktopMainScreen(uiViewModel, multiBackstack) }
+                    ProvideEventTheme(eventEdition, eventThemeEnabled, uiViewModel::setEventThemeEnabled) {
+                        AppTheme(darkTheme = isDarkTheme) {
+                            AppIntroGate(uiViewModel) { DesktopMainScreen(uiViewModel, multiBackstack) }
+                        }
                     }
                 }
             }

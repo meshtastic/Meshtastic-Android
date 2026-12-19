@@ -31,7 +31,8 @@ import kotlin.time.Duration.Companion.minutes
 
 /**
  * Prunes the mesh log to the persisted retention policy. Android runs [runOnce] from `MeshLogCleanupWorker` on
- * WorkManager's hourly schedule; desktop has no WorkManager and runs [runHourly] for as long as the app is open.
+ * WorkManager's hourly schedule; desktop and web have no WorkManager and run [runHourly] for as long as the app is
+ * open.
  */
 @SingleIn(AppScope::class)
 @Inject

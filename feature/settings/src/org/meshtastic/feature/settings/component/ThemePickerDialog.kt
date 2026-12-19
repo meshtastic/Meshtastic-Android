@@ -33,6 +33,7 @@ import org.meshtastic.core.ui.component.MeshtasticDialog
 import org.meshtastic.core.ui.theme.MODE_DARK
 import org.meshtastic.core.ui.theme.MODE_DYNAMIC
 import org.meshtastic.core.ui.theme.MODE_LIGHT
+import org.meshtastic.core.ui.theme.dynamicColorScheme
 
 /** Theme modes that match AppCompatDelegate constants for cross-platform use. */
 enum class ThemeOption(val label: StringResource, val mode: Int) {
@@ -42,20 +43,23 @@ enum class ThemeOption(val label: StringResource, val mode: Int) {
     SYSTEM(label = Res.string.theme_system, mode = -1), // AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
 }
 
-/** Shared dialog for picking a theme option. Used by both Android and Desktop settings screens. */
+/** Shared dialog for picking a theme option; Dynamic is offered only where the platform has a dynamic scheme. */
 @Composable
 fun ThemePickerDialog(onClickTheme: (Int) -> Unit, onDismiss: () -> Unit) {
+    val dynamicSupported = dynamicColorScheme(darkTheme = false) != null
     MeshtasticDialog(
         title = stringResource(Res.string.choose_theme),
         onDismiss = onDismiss,
         text = {
             Column {
-                ThemeOption.entries.forEach { option ->
-                    ListItem(text = stringResource(option.label), trailingIcon = null) {
-                        onClickTheme(option.mode)
-                        onDismiss()
+                ThemeOption.entries
+                    .filter { dynamicSupported || it != ThemeOption.DYNAMIC }
+                    .forEach { option ->
+                        ListItem(text = stringResource(option.label), trailingIcon = null) {
+                            onClickTheme(option.mode)
+                            onDismiss()
+                        }
                     }
-                }
             }
         },
     )

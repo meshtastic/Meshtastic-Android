@@ -16,12 +16,17 @@
  */
 package org.meshtastic.core.service
 
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import org.meshtastic.core.repository.AppIconBadge
 import org.meshtastic.core.repository.PacketRepository
 
 /** Keeps [badge] on the unread message count the navigation bar shows, for as long as [run] is collecting. */
+@SingleIn(AppScope::class)
+@Inject
 class UnreadBadgeSync(private val packetRepository: PacketRepository, private val badge: AppIconBadge) {
     suspend fun run() {
         packetRepository.getUnreadCountTotal().map { it.coerceAtLeast(0) }.distinctUntilChanged().collect(badge::show)
