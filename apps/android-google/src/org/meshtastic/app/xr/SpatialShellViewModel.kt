@@ -43,6 +43,7 @@ import kotlinx.coroutines.withContext
 import okio.FileSystem
 import okio.Path.Companion.toPath
 import org.meshtastic.app.map.offline.pmtiles.OfflineBuildings
+import org.meshtastic.app.map.offline.pmtiles.OfflinePlaces
 import org.meshtastic.app.map.offline.pmtiles.OfflineRegionExtractor
 import org.meshtastic.app.map.offline.pmtiles.OfflineRegionStore
 import org.meshtastic.core.common.util.LocaleUnitsProvider
@@ -80,6 +81,7 @@ import org.meshtastic.feature.xr.ContourUnits
 import org.meshtastic.feature.xr.DEFAULT_TERRAIN_FREQUENCY_MHZ
 import org.meshtastic.feature.xr.SpatialNodeCard
 import org.meshtastic.feature.xr.TerrainBuildingSource
+import org.meshtastic.feature.xr.TerrainPlaceSource
 import org.meshtastic.feature.xr.TerrainRoute
 import org.meshtastic.feature.xr.TerrainRoutePick
 import org.meshtastic.feature.xr.spatialNodeCard
@@ -315,6 +317,12 @@ class SpatialShellViewModel(
             attribution = OfflineRegionExtractor.ATTRIBUTION,
             available = { withContext(dispatchers.io) { OfflineBuildings.available(store) } },
             footprints = { bounds -> withContext(dispatchers.io) { OfflineBuildings.footprints(bounds, store) } },
+            places =
+            TerrainPlaceSource(
+                attribution = OfflineRegionExtractor.ATTRIBUTION,
+                available = { withContext(dispatchers.io) { OfflinePlaces.available(store) } },
+                labels = { bounds -> withContext(dispatchers.io) { OfflinePlaces.labels(bounds, store) } },
+            ),
         )
 
     /** The downloaded regions' terrain, read when a terrain build starts, which is the keeper's cue too. */

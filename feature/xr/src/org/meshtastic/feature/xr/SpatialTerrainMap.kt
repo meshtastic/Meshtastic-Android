@@ -41,6 +41,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -110,6 +111,7 @@ import org.meshtastic.core.resources.xr_terrain_flat
 import org.meshtastic.core.resources.xr_terrain_layer_elevation
 import org.meshtastic.core.resources.xr_terrain_loading
 import org.meshtastic.core.resources.xr_terrain_map
+import org.meshtastic.core.resources.xr_terrain_places
 import org.meshtastic.core.resources.xr_terrain_unavailable
 import org.meshtastic.core.resources.xr_terrain_zoom
 import org.meshtastic.core.ui.component.rememberHoistedSliderState
@@ -121,6 +123,7 @@ import org.meshtastic.feature.map.terrain.RegionTerrain
 import org.meshtastic.feature.map.terrain.mapterhornTileCache
 import org.meshtastic.feature.map.terrain.spatial.LatLon
 import org.meshtastic.feature.map.terrain.spatial.MapterhornTileSource
+import org.meshtastic.feature.map.terrain.spatial.PlaceLabel
 import org.meshtastic.feature.map.terrain.spatial.SpatialCircle
 import org.meshtastic.feature.map.terrain.spatial.SpatialFrame
 import org.meshtastic.feature.map.terrain.spatial.SpatialHeightGrid
@@ -162,6 +165,7 @@ internal class BuiltTerrain(
     /** JPEG to drape over [terrain], null to draw it in its elevation colors. */
     val image: ByteArray?,
     val flat: Boolean,
+    val places: PlacesLayer? = null,
 )
 
 /**
@@ -208,6 +212,7 @@ fun SpatialTerrainMap(
     val layer = imagery.firstOrNull { it.id == layerId }
     var buildingsShown by rememberSaveable { mutableStateOf(true) }
     val raised = buildings?.takeIf { buildingsShown }
+    val places = rememberPlaces(buildingSource)
     val context = LocalContext.current
     // `log.tag.MeshXrTip DEBUG` on top of the map hook: for a console screenshot, which sees the table edge on.
     val tipped = remember(context) { debugSwitch(context, "MeshXrTip") }
@@ -222,7 +227,7 @@ fun SpatialTerrainMap(
         stage,
         session,
         circle,
-        TerrainLayers(layer, raised, contourUnits.takeIf { contoursShown }),
+        TerrainLayers(layer, raised, contourUnits.takeIf { contoursShown }, places.shown),
         http,
         cache,
         terrainRegions,
@@ -234,7 +239,7 @@ fun SpatialTerrainMap(
     TableFrames(stage, ground, nodeLayer, motion, nodes, demo)
 
     TableControls(stage, session) {
-        MapControls(credits = listOfNotNull(layer?.attribution, raised?.attribution).distinct()) {
+        MapControls(credits(layer, raised, places)) {
             LayerChips(imagery, layer, onSelect = { layerId = it?.id }) {
                 ToggleChip(stringResource(Res.string.map_offline_terrain_contours), contoursShown) {
                     contoursShown = !contoursShown
@@ -244,6 +249,7 @@ fun SpatialTerrainMap(
                         buildingsShown = !buildingsShown
                     }
                 }
+                PlacesChip(places)
             }
             if (maxZoom > 1) {
                 Text(stringResource(Res.string.xr_terrain_zoom), style = MaterialTheme.typography.labelLarge)
@@ -665,7 +671,7 @@ private fun TerrainEntities(
     // recomposition.
     val current by rememberUpdatedState(layers)
     val regions by rememberUpdatedState(terrainRegions)
-    LaunchedEffect(stage, circle, layers.imagery, layers.buildings != null, layers.contours) {
+    LaunchedEffect(stage, circle, layers.imagery, layers.buildings != null, layers.contours, layers.places != null) {
         val table = stage ?: return@LaunchedEffect
         statusChanged(TerrainStatus.Loading)
         val built =
@@ -686,6 +692,11 @@ private fun TerrainEntities(
             built.image?.let { image ->
                 val glb = withContext(buildDispatcher) { terrainGlb(built.terrain, image, "image/jpeg") }
                 models += GltfModel.create(session, glb, "terrain")
+            }
+            built.places?.let { places ->
+                val glb =
+                    withContext(buildDispatcher) { terrainGlb(places.mesh, places.image, "image/png", cutout = true) }
+                models += GltfModel.create(session, glb, "places")
             }
             built.labels?.let { sheet ->
                 val glb = withContext(buildDispatcher) { contourLabelGlb(sheet) }
@@ -1094,11 +1105,12 @@ private fun createMesh(session: Session, data: TerrainMeshData): CustomMesh {
         .build()
 }
 
-/** What to draw on the ground: the image over it, the buildings and the contour lines. */
+/** What to draw on the ground: the image over it, the buildings, the contour lines and the place names. */
 internal class TerrainLayers(
     val imagery: TerrainImagery?,
     val buildings: TerrainBuildingSource?,
     val contours: ContourUnits?,
+    val places: TerrainPlaceSource? = null,
 )
 
 internal suspend fun buildTerrain(
@@ -1121,6 +1133,7 @@ internal suspend fun buildTerrain(
                 async { terrainImage(frame.bounds, layer, http)?.also { cache.keep(circle, layer.id, it) } }
             }
     val footprints = buildings?.let { async { footprintsOrNone(it, frame.bounds) } }
+    val names = layers.places?.let { async { placeLabelsOrNone(it, frame.bounds) } }
     val grid =
         cache.grid(circle)
             ?: run {
@@ -1160,6 +1173,7 @@ internal suspend fun buildTerrain(
         labels = labels?.let { ContourLabelSheet.of(it, geometry, TerrainContours.indexColor(image != null)) },
         image = image,
         flat = !grid.hasAnyTerrain,
+        places = names?.await()?.let { TerrainPlaces.layer(it, geometry) },
     )
 }
 
@@ -1207,6 +1221,44 @@ private suspend fun footprintsOrNone(source: TerrainBuildingSource, bounds: GeoB
 } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
     Logger.w { "Buildings could not be read: ${e::class.simpleName}" }
     emptyList()
+}
+
+/** The place names on offer, null until the source says it has some, and whether they are switched on. */
+private class PlacesChoice(val offered: TerrainPlaceSource?, val on: MutableState<Boolean>) {
+    val shown: TerrainPlaceSource?
+        get() = offered?.takeIf { on.value }
+}
+
+/** Who to credit for what is on the table, each once. */
+private fun credits(layer: TerrainImagery?, buildings: TerrainBuildingSource?, places: PlacesChoice): List<String> =
+    listOfNotNull(layer?.attribution, buildings?.attribution, places.shown?.attribution).distinct()
+
+@Composable
+private fun rememberPlaces(source: TerrainBuildingSource?): PlacesChoice {
+    val offered by
+        produceState<TerrainPlaceSource?>(null, source) {
+            value = source?.places?.takeIf { orWithout("Place names", false) { it.available() } }
+        }
+    return PlacesChoice(offered, rememberSaveable { mutableStateOf(true) })
+}
+
+@Composable
+private fun PlacesChip(places: PlacesChoice) {
+    if (places.offered == null) return
+    ToggleChip(stringResource(Res.string.xr_terrain_places), places.on.value) { places.on.value = !places.on.value }
+}
+
+/** The map is drawn without place names when they cannot be read. */
+private suspend fun placeLabelsOrNone(source: TerrainPlaceSource, bounds: GeoBounds): List<PlaceLabel> =
+    orWithout("Place names", emptyList()) { source.labels(bounds) }
+
+private suspend fun <T> orWithout(what: String, fallback: T, read: suspend () -> T): T = try {
+    read()
+} catch (e: CancellationException) {
+    throw e
+} catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+    Logger.w { "$what could not be read: ${e::class.simpleName}" }
+    fallback
 }
 
 /** A rotation about +y by [radians], the sense the wheel's yaw is in. */

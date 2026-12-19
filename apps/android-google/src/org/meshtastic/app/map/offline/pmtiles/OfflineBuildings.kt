@@ -53,28 +53,11 @@ internal object OfflineBuildings {
     fun available(store: OfflineRegionStore): Boolean =
         store.list().any { it.includesBasemap && it.maxZoom >= MIN_ZOOM }
 
-    /**
-     * The buildings in [bounds] from every downloaded region that touches it, deepest region first. A tile already
-     * inside a region that was read is not read again from one that overlaps it.
-     */
+    /** The buildings in [bounds] from every downloaded region that touches it. */
     fun footprints(bounds: GeoBounds, store: OfflineRegionStore): List<BuildingFootprint> {
-        val regions =
-            store
-                .list()
-                .filter { it.includesBasemap && it.geoBounds.intersects(bounds) }
-                .sortedByDescending { it.maxZoom }
-        val read = mutableListOf<GeoBounds>()
         val footprints = mutableListOf<BuildingFootprint>()
-        for (region in regions) {
-            val zoom = zoom(bounds, region.zoomRange) ?: continue
-            val tiles =
-                TerrainTileMath.tilesAt(zoom, bounds).filter { tile -> read.none { it.contains(boundsOf(tile)) } }
-            OfflineVectorArchive.open(store.archiveFile(region.id))?.use { archive ->
-                for (tile in tiles) {
-                    archive.readTile(tile.zoom, tile.x, tile.y)?.let { footprints += decode(tile, it) }
-                }
-            }
-            read += region.geoBounds
+        store.readTiles(bounds, zoom = { zoom(bounds, it.zoomRange) }) { tile, bytes ->
+            footprints += decode(tile, bytes)
         }
         return footprints
     }
@@ -149,14 +132,43 @@ internal object OfflineBuildings {
         }
     }
 
-    private fun boundsOf(tile: TileIndex): GeoBounds {
-        val northwest = TerrainTileMath.lonLatAt(tile.zoom, tile.x.toDouble(), tile.y.toDouble())
-        val southeast = TerrainTileMath.lonLatAt(tile.zoom, tile.x + 1.0, tile.y + 1.0)
-        return GeoBounds(southeast.latitude, northwest.longitude, northwest.latitude, southeast.longitude)
-    }
-
-    private val OfflineRegion.geoBounds: GeoBounds
-        get() = GeoBounds(south = southLat, west = westLon, north = northLat, east = eastLon)
-
     private const val MIN_CORNERS = 3
 }
+
+/**
+ * Hands [each] every tile over [bounds] from every downloaded region that touches it, deepest region first, at the zoom
+ * [zoom] picks for that region; a region it gives null is skipped. A tile already inside a region that was read is not
+ * read again from one that overlaps it.
+ */
+internal fun OfflineRegionStore.readTiles(
+    bounds: GeoBounds,
+    zoom: (OfflineRegion) -> Int?,
+    each: (TileIndex, ByteArray) -> Unit,
+) {
+    val regions =
+        list()
+            .filter { it.includesBasemap && it.geoBounds.intersects(bounds) }
+            .sortedByDescending { it.maxZoom }
+    val read = mutableListOf<GeoBounds>()
+    for (region in regions) {
+        val tiles =
+            zoom(region)
+                ?.let { TerrainTileMath.tilesAt(it, bounds) }
+                ?.filter { tile ->
+                    read.none { it.contains(boundsOf(tile)) }
+                } ?: continue
+        OfflineVectorArchive.open(archiveFile(region.id))?.use { archive ->
+            for (tile in tiles) archive.readTile(tile.zoom, tile.x, tile.y)?.let { each(tile, it) }
+        }
+        read += region.geoBounds
+    }
+}
+
+private fun boundsOf(tile: TileIndex): GeoBounds {
+    val northwest = TerrainTileMath.lonLatAt(tile.zoom, tile.x.toDouble(), tile.y.toDouble())
+    val southeast = TerrainTileMath.lonLatAt(tile.zoom, tile.x + 1.0, tile.y + 1.0)
+    return GeoBounds(southeast.latitude, northwest.longitude, northwest.latitude, southeast.longitude)
+}
+
+private val OfflineRegion.geoBounds: GeoBounds
+    get() = GeoBounds(south = southLat, west = westLon, north = northLat, east = eastLon)
