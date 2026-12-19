@@ -49,8 +49,8 @@ private const val TEAL = 0xFF008080.toInt()
 
 /**
  * ARGB `Int` math with the semantics of `android.graphics.Color`, so styling runs on the plain JVM. [parse] follows
- * AOSP's `Color.parseColor` for names, and CSS Color 4 for hex, as MapLibre reads it: `#RGB`, `#RGBA`, `#RRGGBB` (alpha forced to FF) or
- * `#RRGGBBAA`, so one GeoJSON file draws the same on both map flavors.
+ * AOSP's `Color.parseColor` for names, and CSS Color 4 for hex, as MapLibre reads it: `#RGB`, `#RGBA`, `#RRGGBB` (alpha
+ * forced to FF) or `#RRGGBBAA`, so one GeoJSON file draws the same on both map flavors.
  */
 internal object ArgbColor {
     const val BLACK: Int = OPAQUE_BLACK
@@ -76,7 +76,9 @@ internal object ArgbColor {
     fun scaleAlpha(color: Int, opacity: Float): Int =
         argb((alpha(color) * opacity.coerceIn(0f, 1f)).roundToInt(), red(color), green(color), blue(color))
 
-    /** Throws [IllegalArgumentException] for an empty string, an unknown name, or hex of any length but 3, 4, 6 or 8. */
+    /**
+     * Throws [IllegalArgumentException] for an empty string, an unknown name, or hex of any length but 3, 4, 6 or 8.
+     */
     fun parse(value: String): Int {
         require(value.isNotEmpty()) { "Unknown color" }
         if (value[0] != '#') return requireNotNull(NAMED[value.lowercase()]) { "Unknown color" }

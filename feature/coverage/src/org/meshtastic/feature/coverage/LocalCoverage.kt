@@ -221,7 +221,9 @@ data class Coverage(val site: Site, val points: List<CoveragePoint>) {
 
     /** Greatest distance at which any sampled point is reachable, km. */
     val maxRangeKm: Double
-        get() = reachable.maxOfOrNull { Geodesy.distanceKm(site.latitude, site.longitude, it.latitude, it.longitude) } ?: 0.0
+        get() =
+            reachable.maxOfOrNull { Geodesy.distanceKm(site.latitude, site.longitude, it.latitude, it.longitude) }
+                ?: 0.0
 }
 
 /** Meters in a kilometer, for the [Geodesy] calls that take meters. */
