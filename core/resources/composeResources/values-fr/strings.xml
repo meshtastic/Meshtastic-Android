@@ -243,7 +243,6 @@
     <string name="config_device_ledHeartbeatEnabled_summary">Contrôle la LED clignotante sur l'appareil. Pour la plupart des appareils cela contrôlera une des 4 LED, celles du chargeur et du GPS ne sont pas contrôlables.</string>
     <string name="config_device_tripleClickAsAdHocPing_summary">Envoyer une position sur le canal principal lorsque le bouton utilisateur est triple-cliqué.</string>
     <string name="config_device_tzdef_summary">Fuseau horaire pour les dates sur l'écran de l'appareil et les logs.</string>
-    <string name="config_device_use_phone_tz">Utiliser le fuseau horaire du téléphone</string>
     <string name="config_lora_modem_preset_licensed_summary">Les préréglages de cette région sont réservés aux opérateurs autorisés (radio amateur). Activez la radio amateur autorisée (Ham) dans la configuration utilisateur pour les sélectionner.</string>
     <string name="config_lora_modem_preset_summary">Préréglages de modem disponibles, la valeur par défaut est Long Fast.</string>
     <string name="config_lora_region_summary">La région où vous allez utiliser vos radios.</string>
@@ -353,7 +352,6 @@
     <string name="device">Appareil</string>
     <string name="device_configuration">Configuration de l'appareil</string>
     <string name="device_db_cache_limit">Limite du cache de la base de données de l'appareil</string>
-    <string name="device_db_cache_limit_summary">Nombre max de bases de données à conserver sur ce téléphone</string>
     <string name="device_gps">Appareil GPS</string>
     <string name="device_links">Liens de l'appareil</string>
     <string name="device_links_i_want_one">J'en veux un</string>
@@ -389,7 +387,6 @@
     <string name="discovery_history">Historique de découverte</string>
     <string name="discovery_interrupted_scan_restored">Restauration de la précédente configuration (%1$s) après une analyse de découverte interrompue</string>
     <string name="discovery_keep_screen_awake">Gardez l'écran éveillé</string>
-    <string name="discovery_keep_screen_awake_description">Empêche le mode Android Doze de baisser des paquets radio pendant les longs scans. Recommandé.</string>
     <string name="discovery_local_mesh">Découverte de maille locale</string>
     <string name="discovery_lora_presets">Préréglages LoRa</string>
     <string name="discovery_lora_presets_description">Sélectionnez un ou plusieurs préréglages à analyser</string>
@@ -438,12 +435,9 @@
     <string name="disk_free_indexed">Disque libre %1$d</string>
     <string name="display">Écran</string>
     <string name="display_config">Affichage de l'appareil</string>
-    <!-- DISTANCE -->
     <string name="distance">Distance</string>
     <string name="distance_filters">Filtres de distance</string>
-    <string name="distance_filters_description">Filtrer la liste de nœuds et la carte de maillage en fonction de la proximité de votre téléphone.</string>
     <string name="distance_measurements">Mesures de distance</string>
-    <string name="distance_measurements_description">Afficher la distance entre votre téléphone et les autres nœuds Meshtastic avec des positions.</string>
     <!-- DOC -->
     <string name="doc_clear_search">Effacer la recherche</string>
     <string name="doc_search_placeholder">Rechercher dans la documentation</string>
@@ -658,6 +652,8 @@
     <string name="internal">Interne</string>
     <string name="interval_always_on">En permanence</string>
     <string name="interval_unset">Désactivé</string>
+    <!-- INTRO -->
+    <string name="intro_location">Position</string>
     <string name="intro_show">Afficher l'introduction</string>
     <string name="intro_welcome">Bienvenue sur</string>
     <string name="ip">IP</string>
@@ -814,7 +810,6 @@
     <string name="mesh_beacon_target_default">Par défaut</string>
     <string name="mesh_beacon_target_frequency_slot">Emplacement de fréquence</string>
     <string name="mesh_map_location">Emplacement de la carte de maillage</string>
-    <string name="mesh_map_location_description">Active le point de localisation bleu de votre téléphone sur la carte de maillage.</string>
     <!-- MESHTASTIC -->
     <string name="meshtastic">Meshtastic</string>
     <string name="meshtastic_alerts_notifications">Notifications d'alerte</string>
@@ -871,7 +866,6 @@
     <string name="mqtt_topic_finder_connecting">Connexion…</string>
     <string name="mqtt_topic_finder_level_region">Région</string>
     <string name="must_set_region">Vous devez définir une région !</string>
-    <string name="must_update">Vous devez mettre à jour cette application sur l'app store (ou Github). Il est trop vieux pour dialoguer avec le micrologiciel de la radio. Veuillez lire nos  <a href="https://meshtastic.org/docs/software/android/installation"> docs</a> sur ce sujet.</string>
     <!-- MUTE -->
     <string name="mute_1_week">1 semaine</string>
     <string name="mute_8_hours">8 heures</string>
@@ -976,7 +970,6 @@
     <!-- OPEN -->
     <string name="open_compass">Boussole</string>
     <string name="open_settings">Ouvrir les paramètres</string>
-    <string name="open_source_description">Meshtastic est construit avec les bibliothèques open source suivantes. Appuyez sur n'importe quelle bibliothèque pour voir sa licence.</string>
     <string name="open_source_libraries">Bibliothèques Open Source</string>
     <string name="options">Options</string>
     <string name="orient_north">Orienter vers le nord</string>
@@ -997,8 +990,6 @@
     <!-- PERMISSION -->
     <string name="permission_missing_31">Meshtastic a besoin des autorisations "Périphériques à proximité" activées pour trouver et se connecter à des appareils via Bluetooth. Vous pouvez désactiver la lorsque la localisation n'est pas utilisée.</string>
     <!-- PERMISSIONS -->
-    <string name="phone_location">Localisation du téléphone</string>
-    <string name="phone_location_description">Meshtastic utilise la localisation de votre téléphone pour activer un certain nombre de fonctionnalités. Vous pouvez mettre à jour vos autorisations de localisation à tout moment à partir des paramètres.</string>
     <string name="pin_selected">Broche</string>
     <string name="play">Lancer</string>
     <plurals name="plurals_hours">
@@ -1016,7 +1007,6 @@
     <!-- PM -->
     <!-- POSITION -->
     <string name="position">Position</string>
-    <string name="position_config_set_fixed_from_phone">Définir à partir de l'emplacement actuel du téléphone</string>
     <string name="position_enabled">Position activée</string>
     <string name="position_log">Position</string>
     <string name="position_packet">Paquet de position</string>

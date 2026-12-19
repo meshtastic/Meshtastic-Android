@@ -270,7 +270,6 @@
     <string name="config_device_ledHeartbeatEnabled_summary">Nastavuje blikání LED diody na zařízení. U většiny zařízení lze ovládat jednu ze čtyř LED diod, avšak LED diody nabíječky a GPS nelze ovládat.</string>
     <string name="config_device_tripleClickAsAdHocPing_summary">Při trojím stisku tlačítka odeslat polohu na primární kanál.</string>
     <string name="config_device_tzdef_summary">Časové pásmo pro zobrazování dat na displeji a v záznamech (logu).</string>
-    <string name="config_device_use_phone_tz">Použít časové pásmo telefonu</string>
     <string name="config_lora_coding_rate_fraction">4/%1$d</string>
     <string name="config_lora_coding_rate_override_summary">Přidává korekci chyb nad rámec zvoleného profilu. Vyšší kódovací poměr prodlužuje dobu vysílání každého paketu a více zatěžuje povolený vysílací čas a kapacitu kanálu.</string>
     <string name="config_lora_coding_rate_preset_default">Výchozí profil (%1$s)</string>
@@ -380,7 +379,6 @@
     <string name="device">Zařízení</string>
     <string name="device_configuration">Nastavení zařízení</string>
     <string name="device_db_cache_limit">Limit mezipaměti databáze zařízení</string>
-    <string name="device_db_cache_limit_summary">Maximální počet databází zařízení uchovávaných v tomto telefonu</string>
     <string name="device_gps">GPS zařízení</string>
     <string name="device_links">Odkazy na zařízení</string>
     <string name="device_links_affiliate_disclosure">Odkazy na produkty mohou být partnerské odkazy – z nákupů může Meshtastic získat provizi.</string>
@@ -427,7 +425,6 @@
     <string name="discovery_empty_history">Zatím nebyla provedena žádná vyhledávání</string>
     <string name="discovery_history">Historie vyhledávání</string>
     <string name="discovery_keep_screen_awake">Udržovat obrazovku zapnutou</string>
-    <string name="discovery_keep_screen_awake_description">Zabraňuje režimu Doze v Androidu zahazovat rádiové pakety během dlouhého skenování. Doporučeno.</string>
     <string name="discovery_local_mesh">Vyhledávání zařízení v místní mesh síti</string>
     <string name="discovery_lora_presets">Předvolby LoRa</string>
     <string name="discovery_lora_presets_description">Vyberte jednu nebo více předvoleb ke skenování</string>
@@ -488,12 +485,9 @@
     <string name="display_config">Obrazovka zařízení</string>
     <string name="display_name">Zobrazované jméno</string>
     <string name="display_name_hint">Zobrazeno pouze na tomto zařízení. Sdílení a export používá skutečné jméno uzlu.</string>
-    <!-- DISTANCE -->
     <string name="distance">Vzdálenost</string>
     <string name="distance_filters">Filtry vzdálenosti</string>
-    <string name="distance_filters_description">Filtrovat seznam uzlů a mesh mapu podle vzdálenosti od vašeho telefonu.</string>
     <string name="distance_measurements">Měření vzdálenosti</string>
-    <string name="distance_measurements_description">Zobrazí vzdálenost mezi vaším telefonem a ostatními uzly Meshtastic s určenou polohou.</string>
     <!-- DOC -->
     <string name="doc_clear_search">Vymazat hledání</string>
     <string name="doc_loading">Načítání dokumentace…</string>
@@ -724,7 +718,6 @@
     <string name="geofence_alerts_opt_in">Upozorňovat na překročení geozóny</string>
     <string name="geofence_alerts_opt_in_desc">Upozornit při vstupu uzlů do této geozóny nebo při jejím opuštění</string>
     <string name="geofence_box_author_confirm">Potvrdit oblast</string>
-    <string name="geofence_box_author_hint">Pro definování oblasti klepněte na dva rohy</string>
     <string name="geofence_box_author_hint_viewport">Přetažením mapy zobrazíte oblast a klepněte na tlačítko Potvrdit oblast</string>
     <string name="geofence_box_use_view">Použít aktuální pohled</string>
     <string name="geofence_edit_area">Upravit oblast</string>
@@ -794,6 +787,8 @@
     <string name="installed_firmware_version">Aktuálně instalováno</string>
     <string name="interval_always_on">Vždy zapnuto</string>
     <string name="interval_unset">Žádné nastavení</string>
+    <!-- INTRO -->
+    <string name="intro_location">Poloha</string>
     <string name="intro_show">Zobrazit úvod</string>
     <string name="intro_welcome">Vítejte v</string>
     <string name="ip">IP adresa</string>
@@ -1038,7 +1033,6 @@
     <string name="mesh_hud_turn_right">Otočte se doprava o %1$d°</string>
     <string name="mesh_hud_waiting_sensor">Čekání na snímač orientace</string>
     <string name="mesh_map_location">Poloha v mesh mapě</string>
-    <string name="mesh_map_location_description">Zobrazí modrou tečku polohy vašeho telefonu v mesh mapě.</string>
     <!-- MESHTASTIC -->
     <string name="meshtastic">Meshtastic</string>
     <string name="meshtastic_alerts_notifications">Upozornění na varování</string>
@@ -1131,7 +1125,6 @@
     <string name="mqtt_topic_finder_level_region">Region</string>
     <string name="mqtt_topic_finder_only_above">Během sledování byly aktivní pouze výše uvedená témata.</string>
     <string name="must_set_region">Musíte nastavit region!</string>
-    <string name="must_update">Musíte aktualizovat aplikaci v obchodu Google Play (nebo z Githubu). Je příliš stará pro komunikaci s touto verzí firmware vysílače. Přečtěte si prosím naše <a href="https://meshtastic.org/docs/software/android/installation">dokumenty</a> na toto téma.</string>
     <!-- MUTE -->
     <string name="mute_1_week">1 týden</string>
     <string name="mute_8_hours">8 hodin</string>
@@ -1285,7 +1278,6 @@
     <string name="open_compass">Otevřít kompas</string>
     <string name="open_location_settings">Otevřít nastavení polohy</string>
     <string name="open_settings">Otevřít nastavení</string>
-    <string name="open_source_description">Meshtastic používá následující open-source knihovny. Klepnutím zobrazíte jejich licence.</string>
     <string name="open_source_libraries">Open source knihovny</string>
     <string name="open_wifi_settings">Otevřít nastavení Wi-Fi</string>
     <string name="options">Nastavení</string>
@@ -1323,8 +1315,6 @@
     <string name="permission_nearby_devices_summary">Najít a připojit se k vašemu rádiu přes Bluetooth</string>
     <string name="permission_notifications_summary">Upozorňovat na zprávy, nové uzly a vybitou baterii</string>
     <string name="permission_state_allowed">Povoleno</string>
-    <string name="permission_state_blocked">Blokováno — klepnutím otevřete nastavení systému</string>
-    <string name="permission_state_denied">Zamítnuto — klepnutím povolíte</string>
     <string name="permission_state_not_applicable">V této verzi Androidu není vyžadováno</string>
     <!-- PERMISSIONS -->
     <string name="permissions">Oprávnění</string>
@@ -1338,8 +1328,6 @@
     </plurals>
     <string name="permissions_nothing_needed">Nic nevyžaduje vaši pozornost</string>
     <string name="permissions_show">Zobrazit oprávnění</string>
-    <string name="phone_location">Poloha telefonu</string>
-    <string name="phone_location_description">Meshtastic využívá polohu telefonu pro některé funkce. Oprávnění k poloze si můžete kdykoli upravit v nastavení.</string>
     <plurals name="plurals_hours">
         <item quantity="one">%1$d hodina</item>
         <item quantity="few">%1$d hodin</item>
@@ -1369,7 +1357,6 @@
     <string name="pm2_5">PM2.5</string>
     <!-- POSITION -->
     <string name="position">Pozice</string>
-    <string name="position_config_set_fixed_from_phone">Použít aktuální polohu telefonu</string>
     <string name="position_enabled">Pozice povolena</string>
     <string name="position_log">Pozice</string>
     <string name="position_packet">Polohový paket</string>
@@ -1585,7 +1572,6 @@
     <string name="share_connected_node">Sdílet připojený uzel</string>
     <string name="share_contact">Sdílet kontakt</string>
     <string name="share_location">Sdílet polohu</string>
-    <string name="share_location_description">Použijte GPS telefonu k odesílání polohy do svého uzlu namísto použití hardwarového GPS přímo na uzlu.</string>
     <string name="share_qr_subtext">Naskenujte tento kód pomocí aplikace Meshtastic na jiném zařízení a přidejte jej tam.</string>
     <string name="share_to">Sdílet do…</string>
     <string name="share_your_location_in_real_time">Sdílejte svou polohu v reálném čase a udržujte svou skupinu koordinovanou díky integrovaným funkcím GPS.</string>

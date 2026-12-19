@@ -272,7 +272,6 @@
     <string name="chirpy_hop">Chirpy Hop</string>
     <string name="chirpy_hop_back_to_update">更新に戻る</string>
     <string name="chirpy_hop_best">HI %1$s</string>
-    <string name="chirpy_hop_controls">タップでジャンプ、下にスワイプでしゃがむ</string>
     <string name="chirpy_hop_game_over">ゲームオーバー</string>
     <string name="chirpy_hop_play">Chirpy Hop で遊ぶ</string>
     <string name="chirpy_hop_play_again">もう一度遊ぶ</string>
@@ -334,7 +333,6 @@
     <string name="config_device_ledHeartbeatEnabled_summary">デバイスの点滅するLEDを制御します。ほとんどのデバイスでは、最大4つあるLEDのうちの1つを制御します。充電用LEDとGPS用LEDは制御できません。</string>
     <string name="config_device_tripleClickAsAdHocPing_summary">ユーザーボタンをトリプルクリックすると、プライマリチャンネルに位置情報を送信します。</string>
     <string name="config_device_tzdef_summary">デバイスの画面とログ上の日付のタイムゾーン。</string>
-    <string name="config_device_use_phone_tz">スマートフォンのタイムゾーンを使用</string>
     <string name="config_lora_coding_rate_fraction">4/%1$d</string>
     <string name="config_lora_coding_rate_override">符号化レートの上書き</string>
     <string name="config_lora_coding_rate_override_max_summary">このプリセットは、すでに最も高いコーディングレートを使っています。</string>
@@ -381,7 +379,6 @@
     </plurals>
     <string name="connection_retry_now">今すぐ再試行しています（試行 %1$d）</string>
     <string name="connection_status">現在の接続：</string>
-    <string name="connection_stopped_retrying">再試行を停止しました。もう一度試すには「接続」をタップしてください。</string>
     <string name="connections">接続</string>
     <string name="contact_draft_prefix">下書き：%1$s</string>
     <string name="contact_muted_snackbar">%1$s をミュートしました</string>
@@ -474,7 +471,6 @@
     <string name="device">デバイス</string>
     <string name="device_configuration">デバイス設定</string>
     <string name="device_db_cache_limit">デバイス DB キャッシュの上限</string>
-    <string name="device_db_cache_limit_summary">このスマートフォンに保持するデバイスデータベースの最大数</string>
     <string name="device_gps">デバイスの GPS</string>
     <string name="device_links">デバイスのリンク</string>
     <string name="device_links_affiliate_disclosure">製品リンクはアフィリエイトリンクの場合があり、購入により Meshtastic に紹介料が入ることがあります。</string>
@@ -530,7 +526,6 @@
     <string name="discovery_history">探索履歴</string>
     <string name="discovery_interrupted_scan_restored">探索スキャンが中断されたため、無線機をホーム構成（%1$s）に戻しました</string>
     <string name="discovery_keep_screen_awake">画面をオンのままにする</string>
-    <string name="discovery_keep_screen_awake_description">長時間のスキャン中に Android の Doze モードで無線パケットが破棄されるのを防ぎます。推奨。</string>
     <string name="discovery_local_mesh">ローカルメッシュ探索</string>
     <string name="discovery_lora_presets">LoRaプリセット</string>
     <string name="discovery_lora_presets_description">スキャンするプリセットを1つ以上選択してください</string>
@@ -595,12 +590,9 @@
     <string name="display_name">表示名</string>
     <string name="display_name_hint">このデバイスにのみ表示されます。共有やエクスポートには、ノードの本来の名前が使われます。</string>
     <string name="dissolved_oxygen">溶存酸素</string>
-    <!-- DISTANCE -->
     <string name="distance">距離</string>
     <string name="distance_filters">距離フィルター</string>
-    <string name="distance_filters_description">スマートフォンからの距離に基づいて、ノードリストとメッシュマップをフィルタリングします。</string>
     <string name="distance_measurements">距離の計測</string>
-    <string name="distance_measurements_description">位置情報を持つ他の Meshtastic ノードとスマートフォンの間の距離を表示します。</string>
     <!-- DOC -->
     <string name="doc_auto_translated">自動翻訳</string>
     <string name="doc_clear_search">検索をクリア</string>
@@ -810,11 +802,9 @@
     <string name="firmware_update_bootloader_version_unread">ファームウェアは再インストールされましたが、ブートローダーがバージョンを報告しなかったため、アップグレードは確認できていません。</string>
     <string name="firmware_update_checking">更新を確認しています…</string>
     <string name="firmware_update_checklist_app_open">完了するまでアプリを開いたままにする</string>
-    <string name="firmware_update_checklist_ble">スマートフォンを無線機の近くに置いたままにする</string>
     <string name="firmware_update_checklist_power">無線機が充電済み、または電源に接続されている</string>
     <string name="firmware_update_checklist_title">更新の前に</string>
     <string name="firmware_update_checklist_usb">ケーブルを接続したままにする</string>
-    <string name="firmware_update_checklist_wifi">スマートフォンと無線機を同じネットワークに接続したままにする</string>
     <string name="firmware_update_confirm_file_button">書き込みを開始</string>
     <string name="firmware_update_confirm_file_message">書き込む前に、選択したファイル名を最後まで確認してください。確認後にのみ書き込みが開始されます。</string>
     <string name="firmware_update_confirm_file_title">ファームウェアファイルの確認</string>
@@ -928,7 +918,6 @@
     <string name="firmware_usb_step_done">完了</string>
     <string name="firmware_usb_step_install_bootloader">ブートローダーをインストールする</string>
     <string name="firmware_usb_step_install_bootloader_pending">何かが書き込まれる前に、インストール済みと最新のバージョンが表示されます。</string>
-    <string name="firmware_usb_step_install_bootloader_text">「ブートローダーをインストール」をタップするまで何も書き込まれません。「スキップ」を選ぶと、ブートローダーを入れずにファームウェアを再インストールします。</string>
     <string name="firmware_usb_step_save">ファームウェアを無線機に保存する</string>
     <string name="firmware_usb_step_save_text">ファイル選択画面で無線機のドライブを選び、そこにファイルを保存してください。無線機がインストールして再起動します。</string>
     <string name="firmware_usb_step_update_mode">無線機を更新モードにする</string>
@@ -961,7 +950,6 @@
     <string name="geofence_alerts_opt_in">通過を通知する</string>
     <string name="geofence_alerts_opt_in_desc">ノードがこのジオフェンスに進入または退出したときに通知を受け取ります</string>
     <string name="geofence_box_author_confirm">エリアを確定</string>
-    <string name="geofence_box_author_hint">2つの角をタップしてエリアを指定します</string>
     <string name="geofence_box_author_hint_viewport">マップを動かしてエリアを合わせ、「エリアを確定」をタップします</string>
     <string name="geofence_box_use_view">現在の表示範囲を使用</string>
     <string name="geofence_edit_area">エリアを編集</string>
@@ -1038,6 +1026,7 @@
     <string name="internal">内部</string>
     <string name="interval_always_on">常時オン</string>
     <string name="interval_unset">未設定</string>
+    <!-- INTRO -->
     <string name="intro_show">導入ガイドを表示</string>
     <string name="intro_welcome">ようこそ</string>
     <string name="ip">IP</string>
@@ -1442,7 +1431,6 @@
     <string name="mesh_hud_waiting_sensor">向きセンサーを待っています</string>
     <string name="mesh_hud_watch_step">足元に注意してください</string>
     <string name="mesh_map_location">メッシュマップの位置情報</string>
-    <string name="mesh_map_location_description">メッシュマップ上にスマートフォンの青い位置ドットを表示します。</string>
     <!-- MESHTASTIC -->
     <string name="meshtastic">Meshtastic</string>
     <string name="meshtastic_alerts_notifications">アラート通知</string>
@@ -1529,7 +1517,6 @@
     <string name="mirror_frame_info">%1$d×%2$d · フレーム #%3$d</string>
     <string name="mirror_hint_keyboard_active">矢印キー · Enter = OK · Esc = 戻る</string>
     <string name="mirror_hint_tap_keyboard">画面をクリックするとキーボードで操作でき、スワイプすると移動できます</string>
-    <string name="mirror_hint_tap_touch">画面をタップするとデバイスにタッチでき、スワイプすると移動できます</string>
     <string name="mirror_key_down">下</string>
     <string name="mirror_key_left">左</string>
     <string name="mirror_key_ok">OK</string>
@@ -1537,7 +1524,6 @@
     <string name="mirror_key_right">右</string>
     <string name="mirror_key_up">上</string>
     <string name="mirror_keyboard">キーボード</string>
-    <string name="mirror_no_frame">まだフレームを受信していません。ミラーリングを有効にするか、「更新」をタップしてください。</string>
     <string name="mirror_not_connected">デバイスに接続されていません。</string>
     <string name="mirror_off">ミラーリングオフ</string>
     <string name="mirror_unsupported">画面のミラーリングには新しいファームウェアが必要です</string>
@@ -1597,7 +1583,6 @@
     <string name="mqtt_topic_finder_failed_error">予期しないエラーでサンプリングが停止しました。</string>
     <string name="mqtt_topic_finder_failed_filters">サーバーがこれらのトピックフィルターを許可していません。</string>
     <string name="mqtt_topic_finder_finished">%2$d 個のトピックで %1$d 件のメッセージを受信しました</string>
-    <string name="mqtt_topic_finder_footer">%1$s を 1 分間受信するだけで、何も送信しません。サーバーに見えるのは、あなたの IP アドレスとランダムなクライアント ID で、ノードの情報は送られません。あなたの位置がサーバーに届くことはなく、スマートフォンのジオコーダーが、各行に表示される国・都道府県・市区町村の名前に変換します。トピックを選ぶと「ルートトピック」欄に入力されますが、保存するまで無線機には何も送られません。</string>
     <string name="mqtt_topic_finder_geocode_failed">現在地の地名を調べられませんでした。</string>
     <string name="mqtt_topic_finder_level_city">市区町村</string>
     <string name="mqtt_topic_finder_level_community">コミュニティメッシュ</string>
@@ -1619,7 +1604,6 @@
     <string name="mqtt_topic_finder_summary">1 分間サーバーを受信し、周辺で使われているルートトピックを一覧表示します。</string>
     <string name="mqtt_topic_finder_use">このトピックを使用</string>
     <string name="must_set_region">リージョンを指定する必要があります。</string>
-    <string name="must_update">アプリが古く、デバイスと通信ができません。アプリストアまたはGithubでアプリを更新してください。詳細は<a href="https://meshtastic.org/docs/software/android/installation">こちら</a> に記載されています。</string>
     <!-- MUTE -->
     <string name="mute_1_week">1週間</string>
     <string name="mute_8_hours">8時間</string>
@@ -1797,7 +1781,6 @@
     <string name="open_compass">コンパスを開く</string>
     <string name="open_location_settings">位置情報の設定を開く</string>
     <string name="open_settings">設定を開く</string>
-    <string name="open_source_description">Meshtastic は以下のオープンソースライブラリを使用して構築されています。ライブラリをタップするとライセンスを表示できます。</string>
     <string name="open_source_libraries">オープンソースライブラリ</string>
     <string name="open_wifi_settings">Wi-Fi 設定を開く</string>
     <string name="options">オプション</string>
@@ -1842,8 +1825,6 @@
     <string name="permission_notifications_summary">メッセージ、新しいノード、バッテリー低下を通知する</string>
     <string name="permission_state_allowed">許可済み</string>
     <string name="permission_state_approximate_only">おおよそのみ。メッシュと位置を共有するには、正確な位置情報が必要です。</string>
-    <string name="permission_state_blocked">ブロック中：タップしてシステム設定を開く</string>
-    <string name="permission_state_denied">拒否：タップして許可</string>
     <string name="permission_state_not_applicable">このバージョンの Android では不要です</string>
     <string name="permission_state_not_asked">まだ確認していません</string>
     <!-- PERMISSIONS -->
@@ -1855,8 +1836,6 @@
     </plurals>
     <string name="permissions_nothing_needed">確認が必要なものはありません</string>
     <string name="permissions_show">権限を表示</string>
-    <string name="phone_location">スマートフォンの位置情報</string>
-    <string name="phone_location_description">Meshtastic は、さまざまな機能を有効にするためにスマートフォンの位置情報を使用します。位置情報の権限は、設定からいつでも更新できます。</string>
     <string name="phosphorus">リン</string>
     <string name="pin_selected">ピン留め</string>
     <string name="play">再生</string>
@@ -1887,7 +1866,6 @@
     <string name="pm2_5">PM2.5</string>
     <!-- POSITION -->
     <string name="position">位置</string>
-    <string name="position_config_set_fixed_from_phone">現在のスマートフォンの位置から設定</string>
     <string name="position_enabled">位置情報共有の有効化</string>
     <string name="position_location_blocked">このサイトでは位置情報がブロックされています。ブラウザのサイト設定で許可してください。</string>
     <string name="position_location_unavailable">ブラウザが位置情報を取得できませんでした。</string>
@@ -1961,7 +1939,6 @@
     <string name="radio_setup_region_body">この無線機を使う地域を選んでください。無線機が使える周波数と出力が決まります。</string>
     <string name="radio_setup_region_none">一致するリージョンがありません。</string>
     <string name="radio_setup_region_search">リージョンを検索</string>
-    <string name="radio_setup_region_suggested">スマートフォンの地域設定からの候補です。確認するか、別のものを選んでください。</string>
     <string name="radio_setup_restart_notice">保存後に無線機が再起動します。再接続されるとセットアップが続きます。</string>
     <string name="radio_setup_title">無線機のセットアップ</string>
     <string name="rainfall_1h">降水量（1時間）</string>
@@ -2231,7 +2208,6 @@
     <string name="share_contact">連絡先を共有</string>
     <string name="share_contact_subject">Meshtastic の連絡先</string>
     <string name="share_location">位置情報を共有</string>
-    <string name="share_location_description">ノードのハードウェア GPS を使う代わりに、スマートフォンの GPS を使って位置をノードに送信します。</string>
     <string name="share_qr_subtext">別のデバイスの Meshtastic アプリでこのコードをスキャンすると、そちらに追加できます。</string>
     <string name="share_to">共有…</string>
     <string name="share_your_location_in_real_time">統合された GPS 機能で位置情報をリアルタイムに共有し、グループの連携を保ちます。</string>
@@ -2256,7 +2232,6 @@
     <string name="signal">信号</string>
     <string name="signal_quality">信号品質</string>
     <string name="signal_survey_delete_confirm">このセッションとその測定値を削除しますか？</string>
-    <string name="signal_survey_description">受信のみ：無線機が受信した各パケットの信号を、スマートフォンの位置とともに記録し、マップに描画します。何も送信せず、記録はこのデバイスに残ります。</string>
     <string name="signal_survey_export">CSV をエクスポート</string>
     <string name="signal_survey_heard_directly">ここで直接受信</string>
     <string name="signal_survey_heatmap">ヒートマップで表示</string>
@@ -2444,7 +2419,6 @@
     <string name="transmit_disabled">送信は無効です</string>
     <string name="transmit_disabled_summary">このデバイスは受信できますが、LoRa で何も送信しません。</string>
     <!-- TRANSPARENT -->
-    <string name="transparent_mode_banner_summary">メッセージとノードの更新は機能しません。タップすると詳細を表示します。</string>
     <string name="transparent_mode_banner_title">透過モードがオンです</string>
     <string name="transparent_mode_enable_confirm">オンにする</string>
     <string name="transparent_mode_enable_title">透過モードをオンにしますか？</string>

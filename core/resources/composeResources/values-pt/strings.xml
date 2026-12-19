@@ -201,7 +201,6 @@
     <string name="chirpy_error_unsupported_platform">Oh não! A minha antena parece não conseguir estabelecer ligação nesta plataforma. 📡 Verifique a compatibilidade do seu hardware!</string>
     <string name="chirpy_fallback_unavailable">O assistente de IA não está disponível nesta plataforma. Eis algumas páginas que podem ajudar:</string>
     <string name="chirpy_hop_back_to_update">Voltar à atualização</string>
-    <string name="chirpy_hop_controls">Toque para saltar, deslize para baixo para agachar</string>
     <string name="chirpy_hop_game_over">FIM DO JOGO</string>
     <string name="chirpy_hop_play_again">Jogar novamente</string>
     <string name="chirpy_hop_tap_to_start">TOQUE PARA INICIAR</string>
@@ -246,7 +245,6 @@
     <string name="config_device_ledHeartbeatEnabled_summary">Controla o piscar do LED no dispositivo. Para a maioria dos dispositivos, isto controla um dos até 4 LEDs, os do carregador e GPS não são controláveis.</string>
     <string name="config_device_tripleClickAsAdHocPing_summary">Enviar a posição no canal principal ao premir três vezes o botão do utilizador.</string>
     <string name="config_device_tzdef_summary">Fuso horário para as datas no ecrã e no registo do dispositivo.</string>
-    <string name="config_device_use_phone_tz">Utilizar o fuso horário do telemóvel</string>
     <string name="config_lora_modem_preset_licensed_summary">As predefinições desta região destinam-se apenas a operadores de radioamador licenciados. Ative a opção «Radioamador licenciado (Ham)» nas definições do utilizador para as selecionar.</string>
     <string name="config_lora_modem_preset_summary">Predefinições de modem disponíveis. A predefinição é Long Fast.</string>
     <string name="config_lora_region_summary">A região onde irá utilizar os seus rádios.</string>
@@ -354,7 +352,6 @@
     <string name="device">Dispositivo</string>
     <string name="device_configuration">Configuração do dispositivo</string>
     <string name="device_db_cache_limit">Limite da cache de bases de dados de dispositivos</string>
-    <string name="device_db_cache_limit_summary">Número máximo de bases de dados de dispositivos a manter neste telemóvel</string>
     <string name="device_gps">GPS do Dispositivo</string>
     <string name="device_links">Ligações do dispositivo</string>
     <string name="device_links_affiliate_disclosure">As ligações para produtos podem ser ligações de afiliado — as compras podem gerar uma comissão para o Meshtastic.</string>
@@ -428,12 +425,9 @@
     <string name="display_name">Nome de apresentação</string>
     <string name="display_name_hint">Apresentado apenas neste dispositivo. A partilha e a exportação utilizam o nome real do nó.</string>
     <string name="dissolved_oxygen">O₂ Dissolvido</string>
-    <!-- DISTANCE -->
     <string name="distance">Distância</string>
     <string name="distance_filters">Filtros de distância</string>
-    <string name="distance_filters_description">Filtrar a lista de nós e o mapa da rede mesh com base na proximidade ao seu telemóvel.</string>
     <string name="distance_measurements">Medições de distância</string>
-    <string name="distance_measurements_description">Mostrar a distância entre o seu telemóvel e outros nós Meshtastic com posição conhecida.</string>
     <!-- DOC -->
     <string name="doc_auto_translated">Traduzido automaticamente</string>
     <string name="doc_clear_search">Limpar pesquisa</string>
@@ -612,6 +606,7 @@
     <string name="indoor_air_quality_iaq">Qualidade do ar (IAQ)</string>
     <string name="info">Informações</string>
     <string name="interval_unset">Não Definido</string>
+    <!-- INTRO -->
     <string name="intro_show">Mostrar Introdução</string>
     <string name="ip">IP</string>
     <string name="ip_address">Endereço IP:</string>
@@ -698,7 +693,6 @@
     <string name="mqtt_status_disconnected">Desconectado</string>
     <string name="mqtt_topic_finder_level_region">Região</string>
     <string name="must_set_region">Você deve informar uma região!</string>
-    <string name="must_update">Tem de atualizar esta aplicação no Google Play (ou Github). A versão é muito antiga para ser possível falar com este rádio.</string>
     <!-- MUTE -->
     <string name="mute_1_week">1 semana</string>
     <string name="mute_8_hours">8 horas</string>

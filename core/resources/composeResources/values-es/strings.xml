@@ -115,7 +115,6 @@
     <string name="config_device_ledHeartbeatEnabled_summary">Controla el LED parpadeante del dispositivo. Para la mayoría de los dispositivos esto controlará uno de los hasta 4 LEDs, el cargador y el GPS tienen LEDs no controlables.</string>
     <string name="config_device_tripleClickAsAdHocPing_summary">Envía la posición al canal primario cuando el botón de usuario se presiona tres veces.</string>
     <string name="config_device_tzdef_summary">Zona horaria para fechas en la pantalla del dispositivo y registro.</string>
-    <string name="config_device_use_phone_tz">Utilizar zona horaria del teléfono</string>
     <string name="config_lora_modem_preset_summary">Configuraciones de modem disponibles, por defecto es Long Fast.</string>
     <string name="config_lora_region_summary">La región donde utilizará su radio.</string>
     <string name="config_network_udp_enabled_summary">Habilitar paquetes de difusión vía UDP en la red local.</string>
@@ -198,12 +197,9 @@
     <string name="discovery_stat_messages">Mensajes</string>
     <string name="disk_free_indexed">Disco libre %1$d</string>
     <string name="display">Pantalla</string>
-    <!-- DISTANCE -->
     <string name="distance">Distancia</string>
     <string name="distance_filters">Filtros de distancia</string>
-    <string name="distance_filters_description">Filtra la lista de nodos y el mapa de mallas basándose en la proximidad a tu teléfono.</string>
     <string name="distance_measurements">Mediciones de Distancia</string>
-    <string name="distance_measurements_description">Muestra la distancia entre tu teléfono y otros nodos Meshtastic posicionados.</string>
     <!-- DOC -->
     <string name="doc_clear_search">Borrar búsqueda</string>
     <string name="doc_title_connections">Conexiones</string>
@@ -308,6 +304,8 @@ Rango de Valores 0 - 500.</string>
     <string name="installed_firmware_version">Instalada actualmente</string>
     <string name="interval_always_on">Siempre encendido</string>
     <string name="interval_unset">Sin configurar</string>
+    <!-- INTRO -->
+    <string name="intro_location">Ubicación</string>
     <string name="intro_show">Mostrar Introducción</string>
     <string name="intro_welcome">Bienvenido a</string>
     <string name="ip">IP</string>
@@ -399,7 +397,6 @@ Estos datos de ubicación pueden ser utilizados para fines como aparecer en un m
     <string name="mesh_beacon_target_channel_index">Canal</string>
     <string name="mesh_beacon_target_default">Por defecto</string>
     <string name="mesh_beacon_target_frequency_slot">Canal de Frecuencia</string>
-    <string name="mesh_map_location_description">Habilita el punto de posición azul para tu teléfono en el mapa de la malla.</string>
     <!-- MESHTASTIC -->
     <string name="meshtastic">Meshtastic</string>
     <string name="meshtastic_alerts_notifications">Notificaciones de alerta</string>
@@ -431,7 +428,6 @@ Estos datos de ubicación pueden ser utilizados para fines como aparecer en un m
     <string name="mqtt_status_disconnected">Desconectado</string>
     <string name="mqtt_topic_finder_level_region">Región</string>
     <string name="must_set_region">¡Debe establecer una región!</string>
-    <string name="must_update">Debe actualizar esta aplicación en la tienda de aplicaciones (o en Github). Es demasiado vieja para comunicarse con este firmware de radio. Por favor, lea nuestra <a href="https://meshtastic.org/docs/software/android/installation">documentación</a> sobre este tema.</string>
     <!-- MUTE -->
     <string name="mute_1_week">1 semana</string>
     <string name="mute_8_hours">8 horas</string>
@@ -517,8 +513,6 @@ Estos datos de ubicación pueden ser utilizados para fines como aparecer en un m
     <!-- PERMISSION -->
     <string name="permission_missing_31">Meshtastic necesita activar los permisos "Dispositivos cercanos" para encontrar y conectarse a dispositivos mediante Bluetooth. Puede desactivar cuando no esté en uso.</string>
     <!-- PERMISSIONS -->
-    <string name="phone_location">Ubicación del teléfono</string>
-    <string name="phone_location_description">Meshtastic utiliza la ubicación de tu teléfono para habilitar varias características. Puedes actualizar los permisos de ubicación en cualquier momento desde la configuración.</string>
     <string name="pin_selected">Pin</string>
     <plurals name="plurals_hours">
         <item quantity="one">%1$d hora</item>
@@ -527,7 +521,6 @@ Estos datos de ubicación pueden ser utilizados para fines como aparecer en un m
     <!-- PM -->
     <!-- POSITION -->
     <string name="position">Posición</string>
-    <string name="position_config_set_fixed_from_phone">Definir desde la ubicación actual del teléfono</string>
     <string name="position_enabled">Posición activada</string>
     <string name="position_log">Posición</string>
     <string name="position_packet">Paquetes de posición</string>

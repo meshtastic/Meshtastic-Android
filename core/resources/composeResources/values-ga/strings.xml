@@ -83,7 +83,6 @@
     <string name="disconnected">Na ceangailte</string>
     <!-- DISCOVERY -->
     <string name="discovery_stat_direct">Direach</string>
-    <!-- DISTANCE -->
     <string name="distance">Sáth</string>
     <!-- DOC -->
     <!-- DURATION -->
@@ -119,6 +118,7 @@
     <!-- IMPORT -->
     <string name="info">Eolas</string>
     <string name="interval_unset">Díshocraigh</string>
+    <!-- INTRO -->
     <string name="intro_show">Taispeáin Úvod</string>
     <string name="ip_address">Seoladh IP:</string>
     <!-- KEY -->
@@ -170,7 +170,6 @@
     <string name="mqtt_status_disconnected">Na ceangailte</string>
     <string name="mqtt_topic_finder_level_region">Réigiún</string>
     <string name="must_set_region">Caithfidh tú réigiún a shocrú!</string>
-    <string name="must_update">Caithfidh tú an feidhmchlár seo a nuashonrú ón siopa feidhmchláir (nó Github). Tá sé ró-aois chun cumarsáid a dhéanamh leis an firmware raidió seo. Le do thoil, léigh ár <a href="https://meshtastic.org/docs/software/android/installation">doiciméid</a> ar an ábhar seo.</string>
     <!-- MUTE -->
     <string name="mute_1_week">1 seachtain</string>
     <string name="mute_8_hours">8 uair an chloig</string>

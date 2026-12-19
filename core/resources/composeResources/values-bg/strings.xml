@@ -210,7 +210,6 @@
     <!-- CONFIG -->
     <string name="config_device_tripleClickAsAdHocPing_summary">Изпраща позиция в основния канал, когато потребителският бутон бъде щракнат три пъти.</string>
     <string name="config_device_tzdef_summary">Часова зона за дати на екрана на устройството и в дневника.</string>
-    <string name="config_device_use_phone_tz">Използване на часовата зона на телефона</string>
     <string name="config_lora_coding_rate_fraction">4/%1$d</string>
     <string name="config_lora_modem_preset_summary">Налични предварително зададени настройки на модема, по подразбиране е Дълъг Бърз.</string>
     <string name="config_lora_region_summary">Регионът, където ще използвате радиостанциите си.</string>
@@ -301,7 +300,6 @@
     <string name="device">Устройство</string>
     <string name="device_configuration">Конфигурация на устройството</string>
     <string name="device_db_cache_limit">Лимит на кеша на DB на устройството</string>
-    <string name="device_db_cache_limit_summary">Максимален брой бази данни на устройства, които да се съхраняват на този телефон</string>
     <string name="device_links_i_want_one">Искам един</string>
     <string name="device_links_open_in_browser">Отваряне в браузър</string>
     <string name="device_metrics_label_value">%1$s: %2$s</string>
@@ -360,10 +358,8 @@
     <string name="discovery_view_map">Вижте картата</string>
     <string name="disk_free_indexed">Свободен диск %1$d</string>
     <string name="display">Дисплей</string>
-    <!-- DISTANCE -->
     <string name="distance">Разстояние</string>
     <string name="distance_measurements">Измервания на разстояния</string>
-    <string name="distance_measurements_description">Показване на разстоянието между вашия телефон и други възли на Meshtastic с позиции.</string>
     <!-- DOC -->
     <string name="doc_auto_translated">Автоматично преведено</string>
     <string name="doc_clear_search">Изчистване на търсенето</string>
@@ -602,6 +598,8 @@
     <string name="internal">Вътрешно</string>
     <string name="interval_always_on">Винаги включен</string>
     <string name="interval_unset">Не е зададен</string>
+    <!-- INTRO -->
+    <string name="intro_location">Местоположение</string>
     <string name="intro_show">Показване на въведение</string>
     <string name="intro_welcome">Добре дошли в</string>
     <string name="ip">IP</string>
@@ -783,7 +781,6 @@
         <item quantity="other">%1$d точки</item>
     </plurals>
     <string name="mesh_map_location">Местоположение на mesh карта</string>
-    <string name="mesh_map_location_description">Активира синята точка за местоположение на телефона ви в mesh карта.</string>
     <!-- MESHTASTIC -->
     <string name="meshtastic">Meshtastic</string>
     <string name="meshtastic_alerts_notifications">Известия за предупреждения</string>
@@ -853,7 +850,6 @@
     <string name="mqtt_topic_finder_level_subdivision">Щат или провинция</string>
     <string name="mqtt_topic_finder_nodes">възли</string>
     <string name="must_set_region">Трябва да зададете регион!</string>
-    <string name="must_update">Трябва да актуализирате това приложение в магазина за приложения (или GitHub). Приложението е твърде старо, за да говори с този фърмуер на радиото. Моля, прочетете нашите <a href="https://meshtastic.org/docs/software/android/installation">документи</a> по тази тема.</string>
     <!-- MUTE -->
     <string name="mute_1_week">1 седмица</string>
     <string name="mute_8_hours">8 часа</string>
@@ -979,7 +975,6 @@
     <string name="open_bluetooth_settings">Отваряне на настройките на Bluetooth</string>
     <string name="open_compass">Отваряне на компас</string>
     <string name="open_settings">Отваряне на настройките</string>
-    <string name="open_source_description">Meshtastic е изграден със следните библиотеки с отворен код. Докоснете която и да е библиотека, за да видите нейния лиценз.</string>
     <string name="open_source_libraries">Библиотеки с отворен код</string>
     <string name="open_wifi_settings">Отваряне на настройките на Wi-Fi</string>
     <string name="options">Опции</string>
@@ -1008,8 +1003,6 @@
     <string name="permissions_all_allowed">Всичко е позволено</string>
     <string name="permissions_hide">Скриване на разрешенията</string>
     <string name="permissions_show">Показване на разрешенията</string>
-    <string name="phone_location">Местоположение на телефона</string>
-    <string name="phone_location_description">Meshtastic използва местоположението на телефона ви, за да активира редица функции. Можете да актуализирате разрешенията си за местоположение по всяко време от настройките.</string>
     <string name="pin_selected">ПИН</string>
     <plurals name="plurals_hours">
         <item quantity="one">%1$d час</item>
@@ -1033,7 +1026,6 @@
     <string name="pm2_5">PM2.5</string>
     <!-- POSITION -->
     <string name="position">Позиция</string>
-    <string name="position_config_set_fixed_from_phone">Зададено от текущото местоположение на телефона</string>
     <string name="position_enabled">Позицията е активирана</string>
     <string name="position_log">Позиция</string>
     <string name="power">Захранване</string>

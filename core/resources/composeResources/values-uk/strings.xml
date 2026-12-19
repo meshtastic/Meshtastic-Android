@@ -169,7 +169,6 @@
     <string name="config_device_ledHeartbeatEnabled_summary">Керування миготливим світлодіодом пристрою. На більшості плат можна керувати одним із 4 доступних світлодіодів; індикатори зарядки та GPS не підтримують керування.</string>
     <string name="config_device_tripleClickAsAdHocPing_summary">Надсилати геопозицію в основний канал при потрійному натисканні кнопки.</string>
     <string name="config_device_tzdef_summary">Часовий пояс для дати на екрані та журналі пристрою.</string>
-    <string name="config_device_use_phone_tz">Використовувати часовий пояс телефону</string>
     <string name="config_lora_coding_rate_override">Перевизначення швидкості кодування</string>
     <string name="config_lora_coding_rate_override_max_summary">Цей пресет уже використовує найвищу швидкість кодування.</string>
     <string name="config_lora_coding_rate_override_summary">Додає корекцію помилок поверх пресета. Вища швидкість кодування робить кожен пакет довшим в ефірі та витрачає більше робочого циклу й пропускної здатності каналу.</string>
@@ -262,7 +261,6 @@
     <string name="device">Пристрій</string>
     <string name="device_configuration">Налаштування пристрою</string>
     <string name="device_db_cache_limit">Обмеження кешу списку вузлів</string>
-    <string name="device_db_cache_limit_summary">Макс. кількість баз даних, що зберігаються на цьому телефоні</string>
     <string name="device_gps">GPS пристрій</string>
     <string name="device_links_open_in_browser">Відкрити в браузері</string>
     <string name="device_metrics_label_value">%1$s: %2$s</string>
@@ -302,7 +300,6 @@
     <string name="disk_free_indexed">Вільне місце %1$d</string>
     <string name="display">Дисплей</string>
     <string name="display_config">Дисплей пристрою</string>
-    <!-- DISTANCE -->
     <string name="distance">Відстань</string>
     <string name="distance_filters">Фільтри відстані</string>
     <string name="distance_measurements">Вимірювання відстані</string>
@@ -490,6 +487,8 @@
     <string name="internal">Внутрішній</string>
     <string name="interval_always_on">Завжди увімк.</string>
     <string name="interval_unset">Скинути</string>
+    <!-- INTRO -->
+    <string name="intro_location">Розташування</string>
     <string name="intro_show">Показати підказки</string>
     <string name="intro_welcome">Ласкаво просимо до</string>
     <string name="ip">IP-адреса</string>
@@ -731,7 +730,6 @@
     <string name="mqtt_topic_finder_connecting">З'єднання…</string>
     <string name="mqtt_topic_finder_level_region">Регіон</string>
     <string name="must_set_region">Ви повинні встановити регіон!</string>
-    <string name="must_update">Ви повинні оновити цю програму в App Store (або Github). Він занадто старий, щоб спілкуватися з цією прошивкою радіо. Будь ласка, прочитайте нашу <a href="https://meshtastic.org/docs/software/android/installation">документацію</a> у вказаній темі.</string>
     <!-- MUTE -->
     <string name="mute_1_week">1 тиждень</string>
     <string name="mute_8_hours">8 годин</string>
@@ -842,7 +840,6 @@
     <!-- OPEN -->
     <string name="open_compass">Відкрити компас</string>
     <string name="open_settings">Відкрити налаштування</string>
-    <string name="open_source_description">Meshtastic побудований на бібліотеках з відкритим вихідним кодом. Натисніть на будь-яку бібліотеку, щоб побачити її ліцензію.</string>
     <string name="open_source_libraries">Бібліотеки з відкритим вихідним кодом</string>
     <string name="options">Налаштування</string>
     <string name="orient_north">Орієнтація північ</string>
@@ -875,8 +872,6 @@
     <!-- PERMISSION -->
     <string name="permission_missing_31">Для пошуку та підключення до пристроїв через Bluetooth програмі Meshtastic потрібен дозвіл «Пристрої поблизу». Ви можете вимкнути його, коли не користуєтеся програмою.</string>
     <!-- PERMISSIONS -->
-    <string name="phone_location">Геопозиція телефона</string>
-    <string name="phone_location_description">Meshtastic використовує геопозицію вашого телефона для роботи низки функцій. Ви можете змінити дозволи на доступ до місцезнаходження в будь-який час у налаштуваннях.</string>
     <string name="phosphorus">Фосфор</string>
     <string name="pin_selected">Контакт</string>
     <string name="play">Відтворити</string>
@@ -901,7 +896,6 @@
     <!-- PM -->
     <!-- POSITION -->
     <string name="position">Місцезнаходження</string>
-    <string name="position_config_set_fixed_from_phone">Встановити з поточного місцеположення телефону</string>
     <string name="position_enabled">Місцезнаходження увімкнено</string>
     <string name="position_log">Місцезнаходження</string>
     <string name="position_packet">Пакет позиції</string>

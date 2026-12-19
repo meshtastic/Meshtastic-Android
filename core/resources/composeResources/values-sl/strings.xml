@@ -85,7 +85,6 @@
     <string name="disconnected">Prekinjeno</string>
     <!-- DISCOVERY -->
     <string name="discovery_stat_direct">Neposreden</string>
-    <!-- DISTANCE -->
     <string name="distance">Razdalja</string>
     <!-- DOC -->
     <!-- DURATION -->
@@ -121,6 +120,7 @@
     <!-- IMPORT -->
     <string name="info">Informacije</string>
     <string name="interval_unset">Ni nastavljeno</string>
+    <!-- INTRO -->
     <string name="intro_show">Pokaži napoved</string>
     <string name="ip_address">IP naslov:</string>
     <!-- KEY -->
@@ -173,7 +173,6 @@
     <string name="mqtt_status_disconnected">Prekinjeno</string>
     <string name="mqtt_topic_finder_level_region">Regija</string>
     <string name="must_set_region">Nastavitev regije!</string>
-    <string name="must_update">To aplikacijo morate posodobiti v trgovini Google Play (ali Github). Žal se ne more povezati s tem radiem.</string>
     <!-- MUTE -->
     <string name="mute_1_week">1 teden</string>
     <string name="mute_8_hours">8 ur</string>

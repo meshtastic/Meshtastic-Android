@@ -83,14 +83,14 @@ The **Permissions** section of **Settings** summarizes where every runtime permi
 
 The section reads _All allowed_ when every permission is granted, _Nothing needs your attention_ when some have never been asked for, and names a count when one is denied — in which case it expands itself. Tap the row to expand or collapse it at any time:
 
-| Tila                                                  | Mitä rivin napauttaminen tekee                                                                                                                      |
-| ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Sallittu**                                          | Avaa järjestelmän sivun, jossa voit tarkistaa tai peruuttaa käyttöoikeuden                                                                          |
-| **Ei kysytty vielä**                                  | Pyytää sitä                                                                                                                                         |
-| **Estetty - napauta salliaksesi**                     | Selittää, mihin käyttöoikeutta tarvitaan, ja pyytää sitä uudelleen, jos hyväksyt                                                                    |
-| **Estetty - napauta avataksesi järjestelmäasetukset** | Android ei enää näytä käyttöoikeusikkunaa, joten tämä avaa sivun, jossa voit ottaa käyttöoikeuden uudelleen käyttöön                                |
-| **Ei tarvita tässä Android-versiossa**                | Ei mitään – tätä käyttöoikeutta ei ole laitteessasi                                                                                                 |
-| **Approximate only**                                  | Shown on the location row while position sharing is on and Android grants only approximate location. Sharing needs precise location |
+| Tila                                         | Mitä rivin napauttaminen tekee                                                                                                                      |
+| -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Sallittu**                                 | Avaa järjestelmän sivun, jossa voit tarkistaa tai peruuttaa käyttöoikeuden                                                                          |
+| **Ei kysytty vielä**                         | Pyytää sitä                                                                                                                                         |
+| **Denied — select to allow**                 | Selittää, mihin käyttöoikeutta tarvitaan, ja pyytää sitä uudelleen, jos hyväksyt                                                                    |
+| **Blocked — select to open system settings** | Android ei enää näytä käyttöoikeusikkunaa, joten tämä avaa sivun, jossa voit ottaa käyttöoikeuden uudelleen käyttöön                                |
+| **Ei tarvita tässä Android-versiossa**       | Ei mitään – tätä käyttöoikeutta ei ole laitteessasi                                                                                                 |
+| **Approximate only**                         | Shown on the location row while position sharing is on and Android grants only approximate location. Sharing needs precise location |
 
 Tämä koskee erityisesti ilmoituksia. Jos hylkäät ne käyttöönoton aikana, tämä rivi toimii paluutienä: Android lakkaa näyttämästä valintaikkunaa, kun olet hylännyt pyynnön lopullisesti (toinen hylkäys), jolloin tämän rivin tilaksi vaihtuu **Estetty** ja se avaa sen sijaan järjestelmäasetukset. Ilmoituskäyttöoikeutta pyydetään vain Android 13:ssa ja uudemmissa versioissa — vanhemmissa versioissa ilmoitukset ovat oletusarvoisesti käytössä ja niitä hallitaan Androidin omista asetuksista.
 

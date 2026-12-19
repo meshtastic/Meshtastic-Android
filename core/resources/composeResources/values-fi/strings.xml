@@ -265,7 +265,6 @@
     <string name="config_device_ledHeartbeatEnabled_summary">Hallitsee laitteen vilkkuvaa LED-valoa. Useimmissa laitteissa tällä voidaan ohjata yhtä neljästä LED-valosta, mutta latauksen tai GPS:n valoja ei voi hallita.</string>
     <string name="config_device_tripleClickAsAdHocPing_summary">Lähetä sijainti ensisijaisella kanavalla, kun käyttäjäpainiketta painetaan kolme kertaa.</string>
     <string name="config_device_tzdef_summary">Aikavyöhyke laitteen näytöllä ja lokissa käytettäville päivämäärille.</string>
-    <string name="config_device_use_phone_tz">Käytä puhelimen aikavyöhykettä</string>
     <string name="config_lora_coding_rate_override">Koodausnopeuden ohitus</string>
     <string name="config_lora_coding_rate_override_max_summary">Tämä esiasetus käyttää jo suurinta koodausnopeuden arvoa.</string>
     <string name="config_lora_coding_rate_override_summary">Lisää virheenkorjausta valitun esiasetuksen lisäksi. Suurempi koodausnopeuden arvo pidentää jokaisen paketin lähetysaikaa ja kuluttaa enemmän lähetysaika- ja kanavankäyttökiintiötä.</string>
@@ -382,7 +381,6 @@
     <string name="device">Laite</string>
     <string name="device_configuration">Laitteen asetukset</string>
     <string name="device_db_cache_limit">Laitetietokannan välimuistin enimmäismäärä</string>
-    <string name="device_db_cache_limit_summary">Tallennettavien laitetietokantojen enimmäismäärä tällä puhelimella.</string>
     <string name="device_gps">Laitteen GPS</string>
     <string name="device_links">Laitteen linkit</string>
     <string name="device_links_i_want_one">Haluan yhden</string>
@@ -419,7 +417,6 @@
     <string name="discovery_history">Skannaushistoria</string>
     <string name="discovery_interrupted_scan_restored">Radio palautettiin kotiasetukseen (%1$s) keskeytyneen etsinnän jälkeen</string>
     <string name="discovery_keep_screen_awake">Pidä näyttö päällä</string>
-    <string name="discovery_keep_screen_awake_description">Estää Androidin Doze-tilan aiheuttamaa radiopakettien katoamista pitkien skannausten aikana. Suositeltu asetus.</string>
     <string name="discovery_local_mesh">Paikallisen mesh-verkon skannaus</string>
     <string name="discovery_lora_presets">LoRa-esiasetukset</string>
     <string name="discovery_lora_presets_description">Valitse yksi tai useampi skannattava esiasetus</string>
@@ -477,12 +474,9 @@
     <string name="disk_free_indexed">Vapaa levytila %1$d</string>
     <string name="display">Näyttö</string>
     <string name="display_config">Laitteen Näyttö</string>
-    <!-- DISTANCE -->
     <string name="distance">Etäisyys</string>
     <string name="distance_filters">Etäisyyden suodattimet</string>
-    <string name="distance_filters_description">Suodata laitelista ja meshtastic kartta puhelimesi läheisyyden perusteella.</string>
     <string name="distance_measurements">Etäisyyden mittaukset</string>
-    <string name="distance_measurements_description">Näytä etäisyys puhelimen ja muiden sijainnin jakavien Meshtastic laitteiden välillä.</string>
     <!-- DOC -->
     <string name="doc_clear_search">Tyhjennä haku</string>
     <string name="doc_keywords_app_functions">järjestelmätekoäly, gemini, avustaja, toiminnot, automaatio, ääni</string>
@@ -719,7 +713,6 @@
     <string name="geofence_alerts_opt_in">Ilmoita aluerajan ylityksistä</string>
     <string name="geofence_alerts_opt_in_desc">Saat ilmoituksen, kun radiot saapuvat tälle aluerajaukselle tai poistuvat siltä</string>
     <string name="geofence_box_author_confirm">Vahvista alue</string>
-    <string name="geofence_box_author_hint">Määritä alue napauttamalla kahta kulmaa</string>
     <string name="geofence_box_author_hint_viewport">Rajaa haluamasi alue karttanäkymään ja napauta vahvista alue</string>
     <string name="geofence_box_use_view">Käytä nykyistä näkymää</string>
     <string name="geofence_edit_area">Muokkaa aluetta</string>
@@ -787,6 +780,8 @@
     <string name="internal">Sisäinen</string>
     <string name="interval_always_on">Aina päällä</string>
     <string name="interval_unset">Ei yhdistetty</string>
+    <!-- INTRO -->
+    <string name="intro_location">Sijainti</string>
     <string name="intro_show">Näytä esittely</string>
     <string name="intro_welcome">Tervetuloa</string>
     <string name="ip">IP</string>
@@ -1010,7 +1005,6 @@
     <string name="mesh_beacon_target_remove">Poista kohde</string>
     <string name="mesh_beacon_targets">Lähetyksen kohteet</string>
     <string name="mesh_map_location">Meshtastic kartan sijainti</string>
-    <string name="mesh_map_location_description">Ottaa käyttöön puhelimen sijainnin sinisenä pisteenä meshtastic kartalla.</string>
     <!-- MESHTASTIC -->
     <string name="meshtastic">Meshtastic</string>
     <string name="meshtastic_alerts_notifications">Hälytysilmoitukset</string>
@@ -1107,7 +1101,6 @@
     <string name="mqtt_topic_finder_connecting">Yhdistetään…</string>
     <string name="mqtt_topic_finder_level_region">Alue</string>
     <string name="must_set_region">Sinun täytyy määrittää alue!</string>
-    <string name="must_update">Sinun täytyy päivittää tämä sovellus sovelluskaupassa (tai Githubissa). Sovelluksen versio on liian vanha toimimaan tämän radion ohjelmiston kanssa. Ole hyvä ja lue lisää aiheesta <a href="https://meshtastic.org/docs/software/android/installation">dokumenteistamme</a>.</string>
     <!-- MUTE -->
     <string name="mute_1_week">1 viikko</string>
     <string name="mute_8_hours">8 tuntia</string>
@@ -1249,7 +1242,6 @@
     <string name="open_compass">Avaa kompassi</string>
     <string name="open_location_settings">Avaa sijaintiasetukset</string>
     <string name="open_settings">Avaa asetukset</string>
-    <string name="open_source_description">Meshtastic on rakennettu seuraavilla avoimen lähdekoodin kirjastoilla. Napauta mitä tahansa kirjastoa nähdäksesi sen lisenssin.</string>
     <string name="open_source_libraries">Avoimen lähteen kirjastot</string>
     <string name="open_wifi_settings">Avaa Wi-Fi-asetukset</string>
     <string name="options">Valinnat</string>
@@ -1291,8 +1283,6 @@
     <string name="permission_nearby_devices_summary">Etsi radio ja muodosta siihen Bluetooth-yhteys</string>
     <string name="permission_notifications_summary">Ilmoita viesteistä, uusista radioista ja akun alhaisesta varaustasosta</string>
     <string name="permission_state_allowed">Sallittu</string>
-    <string name="permission_state_blocked">Estetty - napauta avataksesi järjestelmän asetukset</string>
-    <string name="permission_state_denied">Estetty - napauta salliaksesi</string>
     <string name="permission_state_not_applicable">Ei vaadita tässä Android-versiossa</string>
     <string name="permission_state_not_asked">Ei vielä kysytty</string>
     <!-- PERMISSIONS -->
@@ -1305,8 +1295,6 @@
     </plurals>
     <string name="permissions_nothing_needed">Mikään ei vaadi huomiotasi</string>
     <string name="permissions_show">Näytä käyttöoikeudet</string>
-    <string name="phone_location">Puhelimen sijainti</string>
-    <string name="phone_location_description">Meshtastic hyödyntää puhelimen sijaintia tarjotakseen erilaisia toimintoja. Voit muuttaa sijaintioikeuksia koska tahansa asetuksista.</string>
     <string name="pin_selected">PIN</string>
     <string name="play">Aloita</string>
     <plurals name="plurals_hours">
@@ -1327,7 +1315,6 @@
     <string name="pm2_5">PM2.5</string>
     <!-- POSITION -->
     <string name="position">Sijainti</string>
-    <string name="position_config_set_fixed_from_phone">Aseta nykyisestä puhelimen sijainnista</string>
     <string name="position_enabled">Sijainti käytössä</string>
     <string name="position_log">Sijainti</string>
     <string name="position_packet">Sijainti Paketti</string>
@@ -1543,7 +1530,6 @@
     <string name="share_connected_node">Jaa yhdistetty radio</string>
     <string name="share_contact">Jaa yhteystieto</string>
     <string name="share_location">Jaa sijainti</string>
-    <string name="share_location_description">Lähetä sijainnit radiollesi puhelimesi GPS:n avulla radion oman GPS-vastaanottimen sijaan.</string>
     <string name="share_to">Jaa…</string>
     <string name="share_your_location_in_real_time">Jaa sijaintisi reaaliaikaisesti ja varmista ryhmäsi yhteistoiminta GPS-toimintojen avulla.</string>
     <string name="short_name">Lyhytnimi</string>

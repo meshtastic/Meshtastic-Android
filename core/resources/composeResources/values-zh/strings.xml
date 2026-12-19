@@ -228,7 +228,6 @@
     <string name="config_device_ledHeartbeatEnabled_summary">控制设备上的指示灯闪烁。对于大多数设备，这将控制最多 4 个指示灯，充电器和 GPS 指示灯无法控制。</string>
     <string name="config_device_tripleClickAsAdHocPing_summary">当用户按钮被点击三次时，在主通道上发送定位。</string>
     <string name="config_device_tzdef_summary">设备屏幕和日志上的日期时区。</string>
-    <string name="config_device_use_phone_tz">使用手机的地方时区</string>
     <string name="config_lora_modem_preset_licensed_summary">该地区的预设参数仅供持证 (业余无线电) 仅限操作员使用.请启用持证业余无线电模式 (Ham) 在用户配置中进行选择。</string>
     <string name="config_lora_modem_preset_summary">可用的调制解调器预置，默认为 “Long Fast”。</string>
     <string name="config_lora_region_summary">无线电配置许可区域</string>
@@ -337,7 +336,6 @@
     <string name="device">设备</string>
     <string name="device_configuration">设备配置</string>
     <string name="device_db_cache_limit">设备数据库缓存限制</string>
-    <string name="device_db_cache_limit_summary">节点在手机上数据缓存限制</string>
     <string name="device_gps">设备 GPS</string>
     <string name="device_links">设备连接</string>
     <string name="device_links_i_want_one">我想要一个</string>
@@ -372,7 +370,6 @@
     <string name="discovery_history">扫描历史记录</string>
     <string name="discovery_interrupted_scan_restored">已将无线电节点恢复为出厂默认配置 (%1$s)</string>
     <string name="discovery_keep_screen_awake">保持屏幕常亮</string>
-    <string name="discovery_keep_screen_awake_description">防止手机休眠模式在长时间扫描期间丢弃无线电数据包推荐开启。</string>
     <string name="discovery_local_mesh">本地网状网络发现</string>
     <string name="discovery_lora_presets">LoRa 预设配置</string>
     <string name="discovery_lora_presets_description">选择一个或多个预设频段/信道进行扫描</string>
@@ -433,12 +430,9 @@
     <string name="disk_free_indexed">存储空间剩余 %1$d</string>
     <string name="display">显示</string>
     <string name="display_config">设备显示</string>
-    <!-- DISTANCE -->
     <string name="distance">距离</string>
     <string name="distance_filters">距离筛选器</string>
-    <string name="distance_filters_description">根据靠近您的手机的位置筛选节点列表和网格地图。</string>
     <string name="distance_measurements">距离测量</string>
-    <string name="distance_measurements_description">显示您的手机和其他带有位置的 Meshtastic 节点之间的距离。</string>
     <!-- DOC -->
     <string name="doc_clear_search">清除搜索</string>
     <string name="doc_keywords_app_functions">我们既需要仰望星空,利用systemAI和Gemini 探索智能的上限;也需要脚踏实地用 Meshtastic 这样的技术守住安全的底线</string>
@@ -636,7 +630,6 @@
     <string name="geofence_alerts_opt_in">当有节点经过时通知我</string>
     <string name="geofence_alerts_opt_in_desc">当节点进入或离开此地图围栏时，获取警报通知</string>
     <string name="geofence_box_author_confirm">确认区域</string>
-    <string name="geofence_box_author_hint">点击两个角来定义该区域</string>
     <string name="geofence_box_author_hint_viewport">拖动地图以框选该区域然后点击‘确认区域</string>
     <string name="geofence_box_use_view">使用当前视图</string>
     <string name="geofence_edit_area">编辑区域</string>
@@ -699,6 +692,8 @@
     <string name="internal">内置</string>
     <string name="interval_always_on">常亮</string>
     <string name="interval_unset">未设置</string>
+    <!-- INTRO -->
+    <string name="intro_location">位置</string>
     <string name="intro_show">显示简介</string>
     <string name="intro_welcome">欢迎使用</string>
     <string name="ip">IP</string>
@@ -887,7 +882,6 @@
     <string name="mesh_beacon_target_remove">取消目标</string>
     <string name="mesh_beacon_targets">广播目标</string>
     <string name="mesh_map_location">网格地图位置</string>
-    <string name="mesh_map_location_description">在网格地图中为您的手机开启蓝色位置点。</string>
     <!-- MESHTASTIC -->
     <string name="meshtastic">Meshtastic</string>
     <string name="meshtastic_alerts_notifications">提醒通知</string>
@@ -961,7 +955,6 @@
     <string name="mqtt_topic_finder_connecting">正在连接…</string>
     <string name="mqtt_topic_finder_level_region">区域</string>
     <string name="must_set_region">您必须先选择一个地区</string>
-    <string name="must_update">您必须在应用商店或 Github上更新此应用程序。程序太旧了以至于无法与此装置进行通讯。 请阅读有关此主题的 <a href="https://meshtastic.org/docs/software/android/installation">文档</a>。</string>
     <!-- MUTE -->
     <string name="mute_1_week">1周</string>
     <string name="mute_8_hours">8 小时</string>
@@ -1088,7 +1081,6 @@
     <string name="open_bluetooth_settings">打开蓝牙设置</string>
     <string name="open_compass">打开指南针...</string>
     <string name="open_settings">打开设置</string>
-    <string name="open_source_description">Meshtastic 是用以下开源库构建的。点击任何库查看其许可证。</string>
     <string name="open_source_libraries">开源库</string>
     <string name="open_wifi_settings">打开 Wi-Fi 设置</string>
     <string name="options">选项</string>
@@ -1120,8 +1112,6 @@
     <!-- PERMISSION -->
     <string name="permission_missing_31">Meshtastic需要启用“附近的设备”权限，以便通过蓝牙查找并连接设备。不使用时，您可以将其禁用。</string>
     <!-- PERMISSIONS -->
-    <string name="phone_location">手机位置</string>
-    <string name="phone_location_description">Meshtastic 通过使用您的手机定位功能来实现多项功能。您可随时通过设置菜单调整定位权限。</string>
     <string name="pin_selected">PIN</string>
     <string name="play">开始</string>
     <plurals name="plurals_hours">
@@ -1139,7 +1129,6 @@
     <string name="pm2_5">PM2.5</string>
     <!-- POSITION -->
     <string name="position">定位</string>
-    <string name="position_config_set_fixed_from_phone">根据当前手机位置设置</string>
     <string name="position_enabled">启用位置</string>
     <string name="position_log">定位</string>
     <string name="position_packet">位置数据包</string>
@@ -1342,7 +1331,6 @@
     <string name="share_connected_node">分享已连接的节点</string>
     <string name="share_contact">分享联系人</string>
     <string name="share_location">分享位置</string>
-    <string name="share_location_description">使用手机的 GPS 将位置信息发送到你的节点，以代替使用节点上自带的硬件 GPS。</string>
     <string name="share_to">分享到…</string>
     <string name="share_your_location_in_real_time">实时分享您的位置，并通过集成的GPS功能保持团队的协调一致。</string>
     <string name="short_name">短名称</string>

@@ -115,7 +115,6 @@
     <string name="discovery_stat_direct">Direct</string>
     <string name="discovery_stat_messages">Berichten</string>
     <string name="display">Weergave</string>
-    <!-- DISTANCE -->
     <string name="distance">Afstand</string>
     <!-- DOC -->
     <string name="doc_title_mqtt">MQTT</string>
@@ -174,6 +173,7 @@
     <string name="indoor_air_quality_iaq">Binnenluchtkwaliteit (IAQ)</string>
     <string name="info">Informatie</string>
     <string name="interval_unset">Terugzetten</string>
+    <!-- INTRO -->
     <string name="intro_show">Toon introductie</string>
     <string name="ip">IP-adres</string>
     <string name="ip_address">IP-adres:</string>
@@ -246,7 +246,6 @@
     <string name="mqtt_status_disconnected">Niet verbonden</string>
     <string name="mqtt_topic_finder_level_region">Regio</string>
     <string name="must_set_region">Je moet een regio instellen!</string>
-    <string name="must_update">Applicatie update noodzakelijk in Google Play store (of Github). Deze versie is te oud om te praten met deze radio.</string>
     <!-- MUTE -->
     <string name="mute_1_week">1 week</string>
     <string name="mute_8_hours">8 uur</string>

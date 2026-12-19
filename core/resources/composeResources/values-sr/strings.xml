@@ -137,7 +137,6 @@
     <string name="discovery_stat_direct">Директно</string>
     <string name="discovery_stat_messages">Поруке</string>
     <string name="display">Приказ</string>
-    <!-- DISTANCE -->
     <string name="distance">Раздаљина</string>
     <!-- DOC -->
     <string name="doc_title_debug_logs">Дебаг логови</string>
@@ -200,6 +199,8 @@
     <string name="info">Информација</string>
     <string name="interval_always_on">Увек укључен</string>
     <string name="interval_unset">Уклони</string>
+    <!-- INTRO -->
+    <string name="intro_location">Локација:</string>
     <string name="intro_show">Прикажи упутства</string>
     <string name="ip_address">IP адреса:</string>
     <!-- KEY -->
@@ -282,7 +283,6 @@
     <string name="mqtt_status_disconnected">Раскачено</string>
     <string name="mqtt_topic_finder_level_region">Регион</string>
     <string name="must_set_region">Мораш одабрати регион!</string>
-    <string name="must_update">Морате ажурирати ову апликацију у продавници апликација (или на Гитхабу). Превише је стара да би могла комуницирати са овим радио фирмвером. Молимо вас да прочитате наша &lt;a href='https://meshtastic.org/docs/software/android/installation'&gt;документа&lt;/a&gt; на ову тему.</string>
     <!-- MUTE -->
     <string name="mute_1_week">1 седмица</string>
     <string name="mute_8_hours">8 сати</string>
