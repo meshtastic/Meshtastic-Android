@@ -254,21 +254,22 @@ object SpatialWeatherRadar {
         val bytes =
             withTimeoutOrNull(TIMEOUT) {
                 val response = client.get(plan.url)
-                if (!response.status.isSuccess()) throw RadarUnavailableException("Radar status ${response.status}")
+                if (!response.status.isSuccess()) unavailable("Radar status ${response.status}")
                 response.bodyAsBytes()
-            } ?: throw RadarUnavailableException("Radar timed out")
-        val image = decode(bytes) ?: throw RadarUnavailableException("Radar answer is not an image")
+            } ?: unavailable("Radar timed out")
+        val image = decode(bytes) ?: unavailable("Radar answer is not an image")
         if (image.width != plan.requestWidth || image.height != plan.requestHeight) {
-            throw RadarUnavailableException("Radar image is ${image.width} by ${image.height}")
+            unavailable("Radar image is ${image.width} by ${image.height}")
         }
         val cells = plan.cells ?: return image
-        return smooth(image, cells, plan.width, plan.height)
-            ?: throw RadarUnavailableException("Radar cells could not be drawn")
+        return smooth(image, cells, plan.width, plan.height) ?: unavailable("Radar cells could not be drawn")
     }
+}
 
-    private fun Double.toFixed2(): String {
-        val hundredths = (abs(this) * 100).roundToLong()
-        val sign = if (this < 0 && hundredths != 0L) "-" else ""
-        return "$sign${hundredths / 100}.${(hundredths % 100).toString().padStart(2, '0')}"
-    }
+private fun unavailable(message: String): Nothing = throw RadarUnavailableException(message)
+
+private fun Double.toFixed2(): String {
+    val hundredths = (abs(this) * 100).roundToLong()
+    val sign = if (this < 0 && hundredths != 0L) "-" else ""
+    return "$sign${hundredths / 100}.${(hundredths % 100).toString().padStart(2, '0')}"
 }

@@ -25,14 +25,14 @@ import kotlin.test.assertTrue
 class SpatialRainCloudsTest {
     private val green = 0xFF00CC00.toInt()
 
-    /** A square image, clear but for a solid block of [color] in the middle. */
-    private fun image(size: Int = 64, block: Int = 16, color: Int = green): RadarRaster {
+    /** A square image, [clear] but for a solid block of [color] in the middle. */
+    private fun image(size: Int = 64, block: Int = 16, color: Int = green, clear: Int = 0): RadarRaster {
         val start = (size - block) / 2
         val inBlock = start until start + block
         return RadarRaster(
             size,
             size,
-            IntArray(size * size) { if (it % size in inBlock && it / size in inBlock) color else 0 },
+            IntArray(size * size) { if (it % size in inBlock && it / size in inBlock) color else clear },
         )
     }
 
@@ -52,14 +52,15 @@ class SpatialRainCloudsTest {
 
     @Test
     fun `softened keeps the size and spreads the rain in its own color`() {
-        val source = image()
+        // Clear pixels that carry a color, as a PNG's may: see-through white.
+        val source = image(clear = 0x00FFFFFF)
         val soft = SpatialRainClouds.softened(source, blur = 0.05)
         assertEquals(source.width to source.height, soft.width to soft.height)
         // Just outside the block: clear in the source, some rain once softened.
         assertEquals(0, source.alpha(22, 32))
         assertTrue(soft.alpha(22, 32) > 0)
         assertTrue(soft.alpha(32, 32) < 255)
-        // The thin edge is still the rain's green, not darkened by the clear pixels it spread into.
+        // The thin edge is still the rain's green: the clear pixels it spread into lend it no color.
         assertEquals(0xCC, (soft.pixel(22, 32) shr 8) and 0xFF)
         assertEquals(0, soft.pixel(22, 32) and 0xFF00FF)
     }

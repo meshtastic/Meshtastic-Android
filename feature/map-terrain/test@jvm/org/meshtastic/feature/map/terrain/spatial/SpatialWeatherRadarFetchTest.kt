@@ -53,15 +53,14 @@ class SpatialWeatherRadarFetchTest {
         stall: Duration = Duration.ZERO,
     ): RadarRaster {
         var asked: String? = null
-        val engine =
-            MockEngine.create {
-                dispatcher = StandardTestDispatcher(testScheduler)
-                addHandler {
-                    asked = it.url.toString()
-                    delay(stall)
-                    respond(content = body, status = status)
-                }
+        val engine = MockEngine.create {
+            dispatcher = StandardTestDispatcher(testScheduler)
+            addHandler {
+                asked = it.url.toString()
+                delay(stall)
+                respond(content = body, status = status)
             }
+        }
         return HttpClient(engine)
             .use { client ->
                 SpatialWeatherRadar.fetch(plan, client, ::decode) { cells, grid, width, height ->
