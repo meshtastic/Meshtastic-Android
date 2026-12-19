@@ -24,6 +24,9 @@ interface TracerouteSnapshotRepository {
     /** Returns a reactive flow of positions associated with a specific traceroute log. */
     fun getSnapshotPositions(logUuid: String): Flow<Map<Int, Position>>
 
+    /** Returns a reactive flow of the positions recorded with each of [logUuids], by log; a log with none is absent. */
+    fun getSnapshotPositionsByLog(logUuids: List<String>): Flow<Map<String, Map<Int, Position>>>
+
     /** Persists a set of positions for a traceroute log. */
     suspend fun upsertSnapshotPositions(logUuid: String, requestId: Int, positions: Map<Int, Position>)
 }

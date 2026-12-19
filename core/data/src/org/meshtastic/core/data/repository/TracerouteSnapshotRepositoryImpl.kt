@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.withContext
+import org.meshtastic.core.database.DatabaseConstants.SQLITE_MAX_BIND_PARAMETERS
 import org.meshtastic.core.database.DatabaseProvider
 import org.meshtastic.core.database.entity.TracerouteNodePositionEntity
 import org.meshtastic.core.di.CoroutineDispatchers
@@ -46,6 +47,20 @@ class TracerouteSnapshotRepositoryImpl(
         .mapLatest { list -> list.associate { it.nodeNum to it.position } }
         .flowOn(dispatchers.io)
         .conflate()
+
+    override fun getSnapshotPositionsByLog(logUuids: List<String>): Flow<Map<String, Map<Int, Position>>> {
+        require(logUuids.size <= SQLITE_MAX_BIND_PARAMETERS) { "Too many traceroute logs for one query" }
+        return dbManager
+            .observeCurrentDb("TracerouteSnapshotRepository.getSnapshotPositionsByLog") {
+                it.tracerouteNodePositionDao().getByLogUuids(logUuids)
+            }
+            .distinctUntilChanged()
+            .mapLatest { list ->
+                list.groupBy { it.logUuid }.mapValues { (_, rows) -> rows.associate { it.nodeNum to it.position } }
+            }
+            .flowOn(dispatchers.io)
+            .conflate()
+    }
 
     override suspend fun upsertSnapshotPositions(logUuid: String, requestId: Int, positions: Map<Int, Position>) {
         withContext(dispatchers.io) {

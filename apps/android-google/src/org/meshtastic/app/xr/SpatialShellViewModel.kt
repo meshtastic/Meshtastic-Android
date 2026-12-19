@@ -18,20 +18,27 @@ package org.meshtastic.app.xr
 
 import android.app.Application
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.binding
 import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okio.FileSystem
 import okio.Path.Companion.toPath
@@ -43,6 +50,7 @@ import org.meshtastic.core.common.util.MeasurementSystem
 import org.meshtastic.core.common.util.nowSeconds
 import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.model.DataPacket
+import org.meshtastic.core.model.effectiveLongName
 import org.meshtastic.core.model.geofence.activeWaypointPackets
 import org.meshtastic.core.model.geofence.toGeofence
 import org.meshtastic.core.model.snrLimit
@@ -50,10 +58,12 @@ import org.meshtastic.core.model.util.GeoConstants.DEG_D
 import org.meshtastic.core.model.util.toCodePointString
 import org.meshtastic.core.model.util.waypointIconOrDefault
 import org.meshtastic.core.repository.MapPrefs
+import org.meshtastic.core.repository.MeshLogRepository
 import org.meshtastic.core.repository.NodeRepository
 import org.meshtastic.core.repository.PacketRepository
 import org.meshtastic.core.repository.RadioConfigRepository
 import org.meshtastic.core.repository.ServiceRepository
+import org.meshtastic.core.repository.TracerouteSnapshotRepository
 import org.meshtastic.core.ui.component.Quality
 import org.meshtastic.core.ui.component.determineSignalQuality
 import org.meshtastic.core.ui.viewmodel.stateInWhileSubscribed
@@ -62,14 +72,22 @@ import org.meshtastic.feature.map.terrain.RegionTerrain
 import org.meshtastic.feature.map.terrain.TerrainTileStore
 import org.meshtastic.feature.map.terrain.spatial.LatLon
 import org.meshtastic.feature.map.terrain.spatial.SpatialNodeSnapshot
+import org.meshtastic.feature.map.terrain.spatial.SpatialRouteEntry
 import org.meshtastic.feature.map.terrain.spatial.SpatialSignal
 import org.meshtastic.feature.map.terrain.spatial.SpatialWaypointSnapshot
+import org.meshtastic.feature.map.terrain.spatial.spatialRouteEntries
 import org.meshtastic.feature.xr.ContourUnits
 import org.meshtastic.feature.xr.DEFAULT_TERRAIN_FREQUENCY_MHZ
+import org.meshtastic.feature.xr.SpatialNodeCard
 import org.meshtastic.feature.xr.TerrainBuildingSource
 import org.meshtastic.feature.xr.TerrainRoute
+import org.meshtastic.feature.xr.TerrainRoutePick
+import org.meshtastic.feature.xr.spatialNodeCard
+import org.meshtastic.feature.xr.spatialRouteRecords
 import org.meshtastic.feature.xr.terrainFrequencyMHz
+import org.meshtastic.feature.xr.terrainRouteFor
 import org.meshtastic.proto.Config
+import org.meshtastic.proto.PortNum
 import java.io.File
 
 private val INFRASTRUCTURE_ROLES =
@@ -86,6 +104,9 @@ private fun signalOf(snr: Float, snrLimit: Float): SpatialSignal = when (determi
     Quality.BAD -> SpatialSignal.BAD
     Quality.NONE -> SpatialSignal.NONE
 }
+
+/** How many of the newest trace route logs are searched for routes the table can draw. */
+private const val ROUTE_SCAN_LIMIT = 200
 
 /** How often the waypoints are checked for having expired. */
 private const val WAYPOINT_EXPIRY_TICK_MILLIS = 60_000L
@@ -122,9 +143,10 @@ internal fun spatialWaypoints(
 }
 
 /**
- * Feeds the spatial shell: positioned nodes, the waypoints, the last trace route, contour units and the offline
- * building source.
+ * Feeds the spatial shell: positioned nodes, the waypoints, the trace route list and the one drawn, the picked node's
+ * card, contour units and the offline building source.
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 @ViewModelKey
 @ContributesIntoMap(AppScope::class, binding<ViewModel>())
 @Inject
@@ -136,6 +158,8 @@ class SpatialShellViewModel(
     localeUnitsProvider: LocaleUnitsProvider,
     serviceRepository: ServiceRepository,
     packetRepository: PacketRepository,
+    meshLogRepository: MeshLogRepository,
+    tracerouteSnapshotRepository: TracerouteSnapshotRepository,
     mapPrefs: MapPrefs,
     dispatchers: CoroutineDispatchers,
 ) : ViewModel() {
@@ -195,13 +219,78 @@ class SpatialShellViewModel(
             .stateInWhileSubscribed(emptyList())
 
     // The screen that shows a trace route clears it, so the table keeps the last one that had a route.
-    val route: StateFlow<TerrainRoute?> =
-        serviceRepository.tracerouteResponse
-            .filter { it?.hasOverlay == true }
-            .map { response ->
-                response?.let { TerrainRoute(it.forwardRoute.map(Int::toLong), it.returnRoute.map(Int::toLong)) }
+    private val answers = serviceRepository.tracerouteResponse.filter { it?.hasOverlay == true }
+
+    private val latestResponse = answers.onStart { emit(null) }
+
+    private val nodeNames: Flow<Map<Int, String>> =
+        nodeRepository.nodeDBbyNum
+            .map { nodes -> nodes.mapValues { it.value.effectiveLongName } }
+            .distinctUntilChanged()
+
+    /** The trace route picker's list: the newest stored answers the table can draw. */
+    val routes: StateFlow<List<SpatialRouteEntry>> =
+        meshLogRepository
+            .getResponseLogs(PortNum.TRACEROUTE_APP, ROUTE_SCAN_LIMIT)
+            .flatMapLatest { logs ->
+                combine(tracerouteSnapshotRepository.getSnapshotPositionsByLog(logs.map { it.uuid }), nodeNames) {
+                        positions,
+                        names,
+                    ->
+                    spatialRouteEntries(spatialRouteRecords(logs, positions, names))
+                }
             }
+            .distinctUntilChanged()
+            .flowOn(dispatchers.default)
+            .stateInWhileSubscribed(emptyList())
+
+    private val routePick = MutableStateFlow<TerrainRoutePick>(TerrainRoutePick.Latest)
+
+    /** The id of the listed route on the table, null when the one drawn is not in the list or there is none. */
+    val selectedRouteId: StateFlow<String?> =
+        combine(routePick, latestResponse) { pick, latest ->
+            when (pick) {
+                TerrainRoutePick.Latest -> latest?.logUuid
+                is TerrainRoutePick.Stored -> pick.id
+                TerrainRoutePick.None -> null
+            }
+        }
             .stateInWhileSubscribed(null)
+
+    val route: StateFlow<TerrainRoute?> =
+        combine(routePick, latestResponse, routes) { pick, latest, entries ->
+            val latestRoute = latest?.let {
+                TerrainRoute(it.forwardRoute.map(Int::toLong), it.returnRoute.map(Int::toLong))
+            }
+            terrainRouteFor(pick, latestRoute, entries)
+        }
+            .stateInWhileSubscribed(null)
+
+    /** Draws the listed route [id], or with null takes the route off the table. */
+    fun selectRoute(id: String?) {
+        routePick.value = id?.let(TerrainRoutePick::Stored) ?: TerrainRoutePick.None
+    }
+
+    private val selectedNode = MutableStateFlow<Int?>(null)
+
+    /** The card of the node picked on the table, null when none is or it has lost its position. */
+    val nodeCard: StateFlow<SpatialNodeCard?> =
+        combine(selectedNode, nodeRepository.nodeDBbyNum, nodeRepository.ourNodeInfo) { num, nodes, ours ->
+            num?.let(nodes::get)?.let { spatialNodeCard(it, ours?.num) }
+        }
+            .stateInWhileSubscribed(null)
+
+    /** Shows the card of node [id] as the table names it, or with null closes it. */
+    fun selectNode(id: Long?) {
+        selectedNode.value = id?.toInt()
+    }
+
+    val units: StateFlow<MeasurementSystem> = localeUnitsProvider.measurementSystem
+
+    init {
+        // A trace that has just come back takes the table over from whatever was picked.
+        viewModelScope.launch { answers.collect { routePick.value = TerrainRoutePick.Latest } }
+    }
 
     // The app's own Units setting, as the 2D map's contours follow, not the device locale alone.
     val contourUnits: StateFlow<ContourUnits> =

@@ -64,6 +64,9 @@ interface MeshLogRepository {
     /** Retrieves the request logs other nodes sent on [portNum], where `want_response` is true. */
     fun getInboundRequestLogs(portNum: PortNum): Flow<List<MeshLog>>
 
+    /** Retrieves the logs among the newest [maxItem] other nodes sent on [portNum] that are not requests. */
+    fun getResponseLogs(portNum: PortNum, maxItem: Int): Flow<List<MeshLog>>
+
     /** Returns the cached [MyNodeInfo] from the system logs. */
     fun getMyNodeInfo(): Flow<MyNodeInfo?>
 
