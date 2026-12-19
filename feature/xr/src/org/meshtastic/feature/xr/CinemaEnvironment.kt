@@ -28,6 +28,8 @@ import androidx.xr.scenecore.SpatialEnvironment.SpatialEnvironmentPreference
 import androidx.xr.scenecore.scene
 import co.touchlab.kermit.Logger
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.File
 
 /** A cinema room: its near-field glb and the cmgen IBL zip made from its seat. */
@@ -57,10 +59,10 @@ internal fun CinemaEnvironment(session: Session, room: CinemaRoom?) {
 }
 
 private suspend fun loadRoom(session: Session, room: CinemaRoom): SpatialEnvironmentPreference? {
-    val geometry = load(room.name) { GltfModel.create(session, room.geometry.toPath()) } ?: return null
+    val geometry = load(room.name) { GltfModel.create(session, room.geometry.bytes(), room.geometry.name) } ?: return null
     val lighting =
         try {
-            load(room.name) { ImageBasedLightingAsset.createFromZip(session, room.lighting.toPath()) }
+            load(room.name) { ImageBasedLightingAsset.createFromZip(session, room.lighting.bytes(), room.lighting.name) }
         } catch (e: CancellationException) {
             geometry.close()
             throw e
@@ -71,6 +73,9 @@ private suspend fun loadRoom(session: Session, room: CinemaRoom): SpatialEnviron
     }
     return SpatialEnvironmentPreference(lighting, geometry)
 }
+
+// The Path overloads only take paths inside the APK's assets, so files go in as bytes.
+private suspend fun File.bytes(): ByteArray = withContext(Dispatchers.IO) { readBytes() }
 
 private suspend fun <T> load(name: String, create: suspend () -> T): T? = try {
     create()
