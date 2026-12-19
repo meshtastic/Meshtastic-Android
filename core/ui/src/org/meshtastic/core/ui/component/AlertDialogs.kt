@@ -225,8 +225,7 @@ fun MeshtasticDialog(
             DialogProperties(dismissOnBackPress = dismissable, dismissOnClickOutside = dismissable),
         ) {
             AlertDialogSurface(
-                modifier =
-                if (titleText.isEmpty()) modifier else modifier.semantics { paneTitle = titleText },
+                modifier = if (titleText.isEmpty()) modifier else modifier.semantics { paneTitle = titleText },
                 icon = iconSlot,
                 title = titleSlot,
                 text = textSlot,
@@ -243,7 +242,7 @@ fun MeshtasticDialog(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AlertDialogSurface(
-    modifier: Modifier,
+    modifier: Modifier = Modifier,
     icon: @Composable () -> Unit,
     title: @Composable () -> Unit,
     text: @Composable () -> Unit,
