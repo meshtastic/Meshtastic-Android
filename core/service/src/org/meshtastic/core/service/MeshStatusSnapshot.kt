@@ -23,15 +23,15 @@ import org.meshtastic.core.resources.glasses_status_new_messages
 import org.meshtastic.core.resources.glasses_status_no_new_messages
 import org.meshtastic.core.resources.glasses_status_no_nodes_heard
 import org.meshtastic.core.resources.glasses_status_nodes_heard
+import org.meshtastic.core.resources.glasses_status_not_connected
 import org.meshtastic.core.resources.glasses_status_sentence
-import org.meshtastic.core.resources.not_connected
 
 /** What a spoken mesh status reports: counts only, never message text, names or positions. */
 data class MeshStatusSnapshot(val connected: Boolean, val unreadMessages: Int, val nodesHeard: Int)
 
 /** Builds the one-sentence mesh status read aloud for [snapshot], such as "3 new messages, 12 nodes heard". */
 suspend fun meshStatusSentence(snapshot: MeshStatusSnapshot): String {
-    if (!snapshot.connected) return getStringSuspend(Res.string.not_connected)
+    if (!snapshot.connected) return getStringSuspend(Res.string.glasses_status_not_connected)
     val messages =
         if (snapshot.unreadMessages > 0) {
             getPluralStringSuspend(

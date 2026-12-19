@@ -27,6 +27,7 @@ import android.speech.tts.UtteranceProgressListener
 import androidx.activity.ComponentActivity
 import androidx.annotation.RequiresApi
 import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -34,6 +35,7 @@ import org.meshtastic.app.di.AndroidAppGraph
 import org.meshtastic.core.service.MeshStatusSnapshot
 import org.meshtastic.core.service.meshStatusSentence
 import org.meshtastic.sdk.ConnectionState
+import java.util.Locale
 import kotlin.time.Duration.Companion.seconds
 
 /**
@@ -75,11 +77,20 @@ class GlassesStatusActivity : ComponentActivity() {
     }
 
     private fun speak(sentence: String) {
+        lifecycleScope.launch {
+            delay(SPEECH_TIMEOUT)
+            finish()
+        }
         tts = TextToSpeech(this) { status -> if (status == TextToSpeech.SUCCESS) onEngineReady(sentence) else finish() }
     }
 
     private fun onEngineReady(sentence: String) {
         val engine = tts ?: return
+        // The strings resolved in the default locale, so the voice must read that language or not speak.
+        if (engine.setLanguage(Locale.getDefault()) < TextToSpeech.LANG_AVAILABLE) {
+            finish()
+            return
+        }
         engine.setAudioAttributes(SPEECH_ATTRIBUTES)
         engine.setOnUtteranceProgressListener(FinishWhenSpoken())
         // Audio focus is the phone's, so it is asked of the host device rather than this activity's glasses context.
@@ -107,6 +118,8 @@ class GlassesStatusActivity : ComponentActivity() {
 
         override fun onDone(utteranceId: String?) = runOnUiThread { finish() }
 
+        override fun onStop(utteranceId: String?, interrupted: Boolean) = runOnUiThread { finish() }
+
         @Deprecated("Deprecated in Java")
         override fun onError(utteranceId: String?) = runOnUiThread { finish() }
     }
@@ -114,6 +127,7 @@ class GlassesStatusActivity : ComponentActivity() {
     private companion object {
         const val UTTERANCE_ID = "mesh_status"
         val STATUS_TIMEOUT = 5.seconds
+        val SPEECH_TIMEOUT = 20.seconds
         val SPEECH_ATTRIBUTES: AudioAttributes =
             AudioAttributes.Builder()
                 .setUsage(AudioAttributes.USAGE_MEDIA)

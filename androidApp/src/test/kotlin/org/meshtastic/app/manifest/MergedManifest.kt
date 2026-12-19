@@ -41,6 +41,7 @@ data class ManifestComponent(
     val targetActivity: String?,
     val exported: Boolean,
     val enabled: Boolean,
+    val enabledAttribute: String?,
     val requiredDisplayCategory: String?,
     val intentFilters: List<ManifestIntentFilter>,
 )
@@ -51,6 +52,7 @@ private constructor(
     val permissions: Set<String>,
     val features: List<UsesFeature>,
     val applicationMetaData: Map<String, String?>,
+    val queriedIntentActions: Set<String>,
     val components: List<ManifestComponent>,
 ) {
     fun activity(name: String) = component(ComponentKind.ACTIVITY, name)
@@ -94,6 +96,14 @@ private constructor(
                     )
                 }
 
+            val queriedIntentActions =
+                root
+                    .children("queries")
+                    .flatMap { it.children("intent") }
+                    .flatMap { it.children("action") }
+                    .mapNotNull { it.attr("name") }
+                    .toSet()
+
             val metaData =
                 application?.children("meta-data").orEmpty().associate {
                     (it.attr("name") ?: "") to (it.attr("value") ?: it.attr("resource"))
@@ -123,12 +133,13 @@ private constructor(
                         exported =
                         element.boolAttr("exported") ?: (kind != ComponentKind.PROVIDER && filters.isNotEmpty()),
                         enabled = element.boolAttr("enabled") ?: true,
+                        enabledAttribute = element.attr("enabled"),
                         requiredDisplayCategory = element.attr("requiredDisplayCategory"),
                         intentFilters = filters,
                     )
                 }
 
-            return MergedManifest(packageName, permissions, features, metaData, components)
+            return MergedManifest(packageName, permissions, features, metaData, queriedIntentActions, components)
         }
 
         private fun parseFilter(filter: Element) = ManifestIntentFilter(

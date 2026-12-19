@@ -138,6 +138,10 @@
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="geo" />
         </intent>
+        <!-- Without it TextToSpeech sees no engine from API 30. -->
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
     </queries>
 
     <application
@@ -276,9 +280,11 @@
         -->
         <activity
             android:name="org.meshtastic.app.GlassesStatusActivity"
+            android:configChanges="density|fontScale|keyboard|keyboardHidden|layoutDirection|locale|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
             android:enabled="@bool/glasses_status_enabled"
             android:excludeFromRecents="true"
             android:exported="true"
+            android:launchMode="singleTop"
             android:requiredDisplayCategory="android.hardware.display.category.XR_PROJECTED"
             android:theme="@android:style/Theme.Translucent.NoTitleBar"
             tools:targetApi="34">

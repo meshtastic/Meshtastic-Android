@@ -43,10 +43,13 @@ class MeshStatusSentenceTest {
     }
 
     @Test
-    fun `a disconnected radio reports only that`() = runTest {
+    fun `a disconnected radio reports only that and how to connect`() = runTest {
         val snapshot = MeshStatusSnapshot(connected = false, unreadMessages = 3, nodesHeard = 12)
 
-        assertEquals("Not connected", meshStatusSentence(snapshot))
+        assertEquals(
+            "Not connected to a radio. Open Meshtastic on your phone to connect.",
+            meshStatusSentence(snapshot),
+        )
     }
 
     private suspend fun sentence(unread: Int, heard: Int) =

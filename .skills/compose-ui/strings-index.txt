@@ -954,6 +954,7 @@ glasses_status_new_messages
 glasses_status_no_new_messages
 glasses_status_no_nodes_heard
 glasses_status_nodes_heard
+glasses_status_not_connected
 glasses_status_sentence
 good
 gpio
