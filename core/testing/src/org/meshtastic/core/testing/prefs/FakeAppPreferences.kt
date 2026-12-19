@@ -36,6 +36,8 @@ import org.meshtastic.core.repository.MeshBeaconPrefs
 import org.meshtastic.core.repository.MeshPrefs
 import org.meshtastic.core.repository.NodeFilterPrefs
 import org.meshtastic.core.repository.RadioPrefs
+import org.meshtastic.core.repository.SpatialAnchorPrefs
+import org.meshtastic.core.repository.SpatialAnchorRecord
 import org.meshtastic.core.repository.UiPrefs
 
 class FakeAnalyticsPrefs : AnalyticsPrefs {
@@ -274,6 +276,16 @@ class FakeMeshBeaconPrefs : MeshBeaconPrefs {
 
     override fun setStoredBeacons(records: List<String>) {
         storedBeacons.value = records
+    }
+}
+
+class FakeSpatialAnchorPrefs : SpatialAnchorPrefs {
+    var stored: SpatialAnchorRecord? = null
+
+    override suspend fun awaitTableAnchor(): SpatialAnchorRecord? = stored
+
+    override fun setTableAnchor(record: SpatialAnchorRecord?) {
+        stored = record
     }
 }
 
