@@ -328,6 +328,12 @@ class FakeMapPrefs : MapPrefs {
     override fun setMeshHudCoachSeen(seen: Boolean) {
         meshHudCoachSeen.value = seen
     }
+
+    override val terrainAutoDownload = MutableStateFlow(true)
+
+    override fun setTerrainAutoDownload(enabled: Boolean) {
+        terrainAutoDownload.value = enabled
+    }
 }
 
 class FakeMapConsentPrefs : MapConsentPrefs {

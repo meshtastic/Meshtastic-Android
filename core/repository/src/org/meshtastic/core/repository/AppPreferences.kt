@@ -358,6 +358,11 @@ interface MapPrefs {
     val meshHudCoachSeen: StateFlow<Boolean>
 
     fun setMeshHudCoachSeen(seen: Boolean)
+
+    /** Whether the app keeps terrain for the 3D map's area on the device without asking. On until turned off. */
+    val terrainAutoDownload: StateFlow<Boolean>
+
+    fun setTerrainAutoDownload(enabled: Boolean)
 }
 
 data class MapCameraPosition(val latitude: Double, val longitude: Double, val zoom: Double)

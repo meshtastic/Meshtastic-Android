@@ -591,7 +591,16 @@ class MapViewModel(
 
     /** The downloaded region, if any, whose bounds fully cover [bounds] — the current camera viewport. */
     fun offlineRegionCovering(bounds: LatLngBounds): OfflineRegion? = _offlineRegions.value.firstOrNull {
-        it.bounds.contains(bounds.northeast) && it.bounds.contains(bounds.southwest)
+        it.includesBasemap && it.bounds.contains(bounds.northeast) && it.bounds.contains(bounds.southwest)
+    }
+
+    val terrainAutoDownload: StateFlow<Boolean> = mapPrefs.terrainAutoDownload
+
+    fun setTerrainAutoDownload(enabled: Boolean) = mapPrefs.setTerrainAutoDownload(enabled)
+
+    /** Reads the manifest again: the app-managed region changes without going through this ViewModel. */
+    fun refreshOfflineRegions() {
+        viewModelScope.launch { _offlineRegions.value = withContext(dispatchers.io) { offlineRegionStore.list() } }
     }
 
     // --- Offline terrain (hillshade + contours), attached to an already-downloaded base region ---
@@ -694,11 +703,11 @@ class MapViewModel(
     /**
      * Whether [regionId] is eligible for a terrain download: doesn't have one yet, and the shared storage budget
      * ([OfflineRegionExtractor.MAX_TOTAL_BYTES], covering every region's base archive plus any terrain attached to it —
-     * [OfflineRegionStore.totalBytes]) isn't already exhausted.
+     * [OfflineRegionStore.userBytes]) isn't already exhausted.
      */
     private fun canDownloadTerrainForRegion(regionId: String): Boolean {
         val region = _offlineRegions.value.firstOrNull { it.id == regionId } ?: return false
-        return !region.hasTerrain && offlineRegionStore.totalBytes() < OfflineRegionExtractor.MAX_TOTAL_BYTES
+        return !region.hasTerrain && offlineRegionStore.userBytes() < OfflineRegionExtractor.MAX_TOTAL_BYTES
     }
 
     init {

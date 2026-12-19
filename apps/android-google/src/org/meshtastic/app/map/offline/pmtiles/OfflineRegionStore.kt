@@ -27,12 +27,11 @@ import java.nio.file.StandardCopyOption
 /**
  * Where downloaded offline regions live: one `.mbtiles` archive per region plus a JSON manifest of their metadata, all
  * under `filesDir/offline_regions/`. Every mutating call takes [mutex], since a download completing and the user
- * tapping delete can race.
+ * tapping delete can race. An app-managed region ([OfflineRegion.managedBy]) is not counted against the user's limits.
  */
 internal class OfflineRegionStore(private val baseDir: File) {
 
     private val manifestFile = File(baseDir, "manifest.json")
-    private val mutex = Mutex()
 
     init {
         baseDir.mkdirs()
@@ -57,8 +56,22 @@ internal class OfflineRegionStore(private val baseDir: File) {
         }
     }
 
-    /** Every byte a downloaded region occupies — its base vector archive plus any terrain attached to it. */
-    fun totalBytes(): Long = readManifest().sumOf { it.byteSize + it.terrainByteSize }
+    /** Replaces every region [region]'s manager keeps with [region], unless adding it passes [maxTotalBytes]. */
+    suspend fun replaceManaged(region: OfflineRegion, maxTotalBytes: Long): Boolean = mutex.withLock {
+        val (replaced, kept) = readManifest().partition { it.managedBy == region.managedBy }
+        val fits = kept.sumOf { it.storedBytes } + region.storedBytes <= maxTotalBytes
+        if (fits) {
+            writeManifest(kept + region)
+            replaced.forEach { terrainDir(it.id).deleteRecursively() }
+        }
+        fits
+    }
+
+    /** The regions the user downloaded, which are the ones their limits count. */
+    fun userRegions(): List<OfflineRegion> = readManifest().filter { it.managedBy == null }
+
+    /** Every byte the user's own regions occupy: base vector archives plus any terrain attached to them. */
+    fun userBytes(): Long = userRegions().sumOf { it.storedBytes }
 
     private fun readManifest(): List<OfflineRegion> {
         if (!manifestFile.exists()) return emptyList()
@@ -86,6 +99,9 @@ internal class OfflineRegionStore(private val baseDir: File) {
     companion object {
         /** Under the app's files directory. */
         const val DIRECTORY = "offline_regions"
+
+        // One for the process: each owner builds its own store over the same directory.
+        private val mutex = Mutex()
         private val LOG = Logger.withTag("OfflineRegionStore")
     }
 }

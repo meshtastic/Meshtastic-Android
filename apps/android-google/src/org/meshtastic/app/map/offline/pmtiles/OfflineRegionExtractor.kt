@@ -86,12 +86,12 @@ internal class OfflineRegionExtractor(private val store: OfflineRegionStore) {
                     return@withLock
                 }
 
-                store.list().size >= MAX_REGIONS -> {
+                store.userRegions().size >= MAX_REGIONS -> {
                     emit(OfflineDownloadState.Failed(OfflineDownloadFailure.REGION_LIMIT_EXCEEDED))
                     return@withLock
                 }
 
-                store.totalBytes() >= MAX_TOTAL_BYTES -> {
+                store.userBytes() >= MAX_TOTAL_BYTES -> {
                     emit(OfflineDownloadState.Failed(OfflineDownloadFailure.STORAGE_LIMIT_EXCEEDED))
                     return@withLock
                 }
