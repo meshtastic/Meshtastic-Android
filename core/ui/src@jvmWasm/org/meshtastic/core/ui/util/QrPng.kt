@@ -25,6 +25,10 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asSkiaBitmap
 import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Image
+import org.meshtastic.core.resources.Res
+import org.meshtastic.core.resources.getStringSuspend
+import org.meshtastic.core.resources.qr_code_save_failed
+import org.meshtastic.core.resources.qr_code_saved
 
 internal const val QR_PNG_FILE_NAME = "meshtastic-qr.png"
 private const val PNG_MIME_TYPE = "image/png"
@@ -50,7 +54,14 @@ actual fun rememberShareTextWithImage(): (text: String, subject: String, image: 
     val share = rememberShareText()
     val savesImage = shareSavesImage()
     var pending by remember { mutableStateOf<ImageBitmap?>(null) }
-    val save = rememberFileExporter(content = { pending?.encodePng() })
+    val showToast = rememberShowToast()
+    val save =
+        rememberFileExporter(
+            content = { pending?.encodePng() },
+            onResult = { saved ->
+                showToast(getStringSuspend(if (saved) Res.string.qr_code_saved else Res.string.qr_code_save_failed))
+            },
+        )
     return remember(share, save, savesImage) {
         { text, subject, image ->
             if (savesImage) {

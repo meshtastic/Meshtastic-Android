@@ -2009,6 +2009,8 @@
     <string name="public_key_on_file">Public Key on File</string>
     <string name="qr_code">QR code</string>
     <string name="qr_code_not_found">No QR code found in that image.</string>
+    <string name="qr_code_save_failed">Could not save the QR code</string>
+    <string name="qr_code_saved">QR code saved</string>
     <!-- QUICK -->
     <string name="quick_chat">Quick chat options</string>
     <string name="quick_chat_append">Append to message</string>

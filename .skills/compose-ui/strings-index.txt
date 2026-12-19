@@ -1922,6 +1922,8 @@ public_key_new
 public_key_on_file
 qr_code
 qr_code_not_found
+qr_code_save_failed
+qr_code_saved
 ### QUICK ###
 quick_chat
 quick_chat_append
