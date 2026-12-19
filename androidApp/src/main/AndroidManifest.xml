@@ -275,6 +275,7 @@
             android:launchMode="singleTop"
             android:windowSoftInputMode="adjustResize"
             android:banner="@drawable/tv_banner"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
