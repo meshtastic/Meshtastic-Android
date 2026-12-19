@@ -25,6 +25,15 @@ The orbiter's map button shows the mesh's ground as a turning table beside the a
 - Vertex color is `UBYTE4_NORM`, and the unlit material's base color is white; SceneCore rejects float colors, and without the white factor every mesh draws black.
 - Entities are disposed before the meshes and material they borrow, as with the device model.
 
+## Palm status card
+
+`PalmStatusCard` shows the connected radio's name, link, battery and the unread total on a small panel over an upturned palm, from the `PALM` joint of `androidx.xr.arcore`'s `Hand`. `SpatialShell` does not call it yet, and the app does not declare `android.permission.HAND_TRACKING`.
+
+- `PalmPose` decides when the card shows: a hidden card needs the palm within 35 degrees of up and within 70 degrees of the eyes, and a shown one stays to 50 and 85. The palm's normal is the joint's -Y.
+- The card floats 10 cm above the palm, turned and tipped to the eyes. The eyes come from `ArDevice` when the session tracks the device, and otherwise are taken to be 35 cm up and 35 cm back along the forearm.
+- It asks for hand tracking once per install and draws nothing while that is refused. It uses head tracking only when the app already holds `android.permission.HEAD_TRACKING`.
+- The secondary hand is tried first, then the primary.
+
 ## Key Rules
 
 - Never size the main panel. `SpatialMainPanel` with an explicit size resizes the window, which recreates `MainActivity` and leaks the old one through the platform's XR panel listener.
