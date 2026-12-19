@@ -45,6 +45,7 @@ import org.meshtastic.core.model.NetworkDeviceLink
 import org.meshtastic.core.model.NetworkDeviceLinksResponse
 import org.meshtastic.core.model.toDeviceLink
 import org.meshtastic.core.model.util.TimeConstants
+import org.meshtastic.core.model.visibleFor
 import org.meshtastic.core.network.DeviceLinksRemoteDataSource
 import org.meshtastic.core.repository.DeviceLinkRepository
 import kotlin.concurrent.Volatile
@@ -105,15 +106,7 @@ class DeviceLinkRepositoryImpl(
             ensureSeeded()
             // Deliberately non-blocking: the node-detail flow must stay snappy. Freshness arrives via reconcile(),
             // triggered by the device-hardware refresh that resolves this device's hardware in the first place.
-            localDataSource
-                .getAll()
-                .map { it.asExternalModel() }
-                .filter { link -> platformioTarget in link.targets.orEmpty() }
-                .filter { link ->
-                    val regions = link.regions
-                    regions.isNullOrEmpty() || regionCode in regions
-                }
-                .sortedByDescending { it.isVendor }
+            localDataSource.getAll().map { it.asExternalModel() }.visibleFor(listOf(platformioTarget), regionCode)
         }
 
     override fun observeAllLinks(): Flow<List<DeviceLink>> = flow {
