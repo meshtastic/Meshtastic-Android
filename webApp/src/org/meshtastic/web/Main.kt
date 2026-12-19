@@ -46,6 +46,7 @@ import org.meshtastic.core.resources.web_database_unavailable
 import org.meshtastic.core.ui.di.MeshtasticDiRoot
 import org.meshtastic.core.ui.navigation.startDestination
 import org.meshtastic.core.ui.theme.AppTheme
+import org.meshtastic.core.ui.theme.ProvideEventTheme
 import org.meshtastic.core.ui.theme.isDarkTheme
 import org.meshtastic.core.ui.viewmodel.UIViewModel
 import org.meshtastic.feature.intro.AppIntroGate
@@ -194,6 +195,8 @@ private fun AppShellServices(uiViewModel: UIViewModel) {
 private fun ThemeAndContent(uiViewModel: UIViewModel) {
     val themePref by uiViewModel.theme.collectAsState()
     val languagePref by uiViewModel.locale.collectAsState()
+    val eventEdition by uiViewModel.eventEdition.collectAsState()
+    val eventThemeEnabled by uiViewModel.eventThemeEnabled.collectAsState()
     chooseLanguage(languagePref)
 
     val multiBackstack = rememberMultiBackstack(startDestination(uiViewModel.currentDeviceAddressFlow.value))
@@ -204,8 +207,10 @@ private fun ThemeAndContent(uiViewModel: UIViewModel) {
     // The back stack is kept above it.
     key(languagePref) {
         CompositionLocalProvider(*webMapProviders()) {
-            AppTheme(darkTheme = isDarkTheme(themePref)) {
-                AppIntroGate(uiViewModel) { WebMainScreen(uiViewModel, multiBackstack) }
+            ProvideEventTheme(eventEdition, eventThemeEnabled, uiViewModel::setEventThemeEnabled) {
+                AppTheme(darkTheme = isDarkTheme(themePref)) {
+                    AppIntroGate(uiViewModel) { WebMainScreen(uiViewModel, multiBackstack) }
+                }
             }
         }
     }

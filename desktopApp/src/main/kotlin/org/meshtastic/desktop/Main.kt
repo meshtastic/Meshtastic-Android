@@ -101,9 +101,9 @@ import org.meshtastic.core.resources.getStringSuspend
 import org.meshtastic.core.ui.di.MeshtasticDiRoot
 import org.meshtastic.core.ui.navigation.startDestination
 import org.meshtastic.core.ui.theme.AppTheme
+import org.meshtastic.core.ui.theme.ProvideEventTheme
 import org.meshtastic.core.ui.theme.isDarkTheme
 import org.meshtastic.core.ui.util.LocalDiscoveryMapProvider
-import org.meshtastic.core.ui.util.LocalEventBranding
 import org.meshtastic.core.ui.util.LocalInlineMapProvider
 import org.meshtastic.core.ui.util.LocalMapMainScreenProvider
 import org.meshtastic.core.ui.util.LocalMapViewProvider
@@ -500,6 +500,7 @@ private fun ApplicationScope.MeshtasticWindow(
         onPreviewKeyEvent = { event -> handleKeyboardShortcut(event, multiBackstack, ::exitApplication) },
     ) {
         val eventEdition by uiViewModel.eventEdition.collectAsStateWithLifecycle()
+        val eventThemeEnabled by uiViewModel.eventThemeEnabled.collectAsStateWithLifecycle()
         val screenWakeLock = remember { DesktopScreenWakeLock() }
 
         CoilImageLoaderSetup(accessors)
@@ -508,7 +509,6 @@ private fun ApplicationScope.MeshtasticWindow(
             // Each window hands MapLibre its own GPU context; the map composites into Compose from there.
             ProvideMapPresentationHost(host = rememberAwtComposeMapPresentationHost(window)) {
                 CompositionLocalProvider(
-                    LocalEventBranding provides eventEdition,
                     // Compose's keepScreenOn does nothing on desktop, so screens that keep awake hold the OS here.
                     LocalScreenWakeLock provides screenWakeLock,
                     LocalMapViewProvider provides desktopMapViewProvider(),
@@ -550,8 +550,10 @@ private fun ApplicationScope.MeshtasticWindow(
                     LocalTracerouteMapOverlayInsetsProvider provides
                         TracerouteMapOverlayInsets(overlayPadding = PaddingValues(bottom = 48.dp)),
                 ) {
-                    AppTheme(darkTheme = isDarkTheme) {
-                        AppIntroGate(uiViewModel) { DesktopMainScreen(uiViewModel, multiBackstack) }
+                    ProvideEventTheme(eventEdition, eventThemeEnabled, uiViewModel::setEventThemeEnabled) {
+                        AppTheme(darkTheme = isDarkTheme) {
+                            AppIntroGate(uiViewModel) { DesktopMainScreen(uiViewModel, multiBackstack) }
+                        }
                     }
                 }
             }
