@@ -455,6 +455,7 @@
     <string name="geofence_remove_area">Ta bort område</string>
     <string name="geofence_set_area">Sätt område på karta</string>
     <string name="get_started">Kom igång</string>
+    <!-- GLASSES -->
     <string name="good">Bra</string>
     <string name="gpio">GPIO</string>
     <string name="gpio_pin">GPIO pin</string>
@@ -844,7 +845,6 @@
     <string name="preview_text">Text</string>
     <string name="primary">Primär</string>
     <string name="primary_channel_feature">Periodisk sändning av position och telemetri</string>
-    <string name="provide_location_to_mesh">Dela telefonens position till meshnätverket</string>
     <string name="provider_name_exists">Leverantörens namn finns redan.</string>
     <string name="psk">PSK</string>
     <string name="public_key">Publik nyckel</string>

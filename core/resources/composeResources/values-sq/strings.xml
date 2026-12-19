@@ -108,6 +108,7 @@
     <!-- FORMAT -->
     <!-- GAS -->
     <!-- GEOFENCE -->
+    <!-- GLASSES -->
     <string name="good">Mirë</string>
     <string name="hops_away">Hops larg</string>
     <!-- IAQ -->
@@ -214,7 +215,6 @@
     <string name="preferences_language">Gjuhë</string>
     <string name="preferences_system_default">Parazgjedhje sistemi</string>
     <!-- PREVIEW -->
-    <string name="provide_location_to_mesh">Ofroni vendndodhjen e telefonit për rrjetin mesh</string>
     <string name="qr_code">Kodi QR</string>
     <!-- QUICK -->
     <string name="quick_chat">Opsionet për biseda të shpejta</string>

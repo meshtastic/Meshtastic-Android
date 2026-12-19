@@ -151,6 +151,7 @@
     <string name="freq">Freq</string>
     <!-- GAS -->
     <!-- GEOFENCE -->
+    <!-- GLASSES -->
     <string name="good">Goed</string>
     <string name="gpio_pin">GPIO pin</string>
     <string name="hardware">Hardware</string>
@@ -305,7 +306,6 @@
     <string name="pressure">Druk</string>
     <!-- PREVIEW -->
     <string name="primary">Primair</string>
-    <string name="provide_location_to_mesh">Geef telefoon locatie door aan mesh</string>
     <string name="psk">PSK</string>
     <string name="public_key">Publieke sleutel</string>
     <string name="public_key_changed">Publieke sleutel gewijzigd</string>

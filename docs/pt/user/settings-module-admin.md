@@ -2,7 +2,7 @@
 title: Settings — Modules & Admin
 parent: User Guide
 nav_order: 8
-last_updated: 2026-11-25
+last_updated: 2026-12-18
 description: Configure optional feature modules (MQTT, telemetry, canned messages, TAK, and more) and perform device administration.
 aliases:
   - modules
@@ -356,7 +356,7 @@ The **App** section of the **Settings** screen configures the app rather than th
 appears only when your own node is selected. It holds, in order:
 
 - **Allow analytics and crash reporting.** — opt in or out of diagnostics. Google Play build only.
-- **Provide phone location to mesh** — share this phone's position when the node has no GPS fix.
+- **Provide this device's location to mesh** — share this device's position when the node has no GPS fix. Android and the web app.
   It needs precise location: with approximate location allowed, turning it on asks for precise.
   While the phone lies still its GPS rests: after three fixes in a row in the same area, at the precision your node shares its position at, the app stops asking for location until the phone moves, and the node keeps broadcasting the last position. The GPS stays on when no channel shares a position, at full precision, on the Lost and Found role, or on a phone with no motion sensor.
 - **Compact encoding for Cyrillic** — how look-alike characters in names are handled.
@@ -373,7 +373,7 @@ appears only when your own node is selected. It holds, in order:
   [App Functions](app-functions).
 
 A **Permissions** section sits above **App**, so a user who skipped a permission during
-onboarding can get back to it. **Information** sits below it, with **Show Introduction**,
+onboarding can get back to it. **Information** sits below it, with **Show Introduction** (also on desktop and web),
 **App Notifications**, **System Settings**, **About**, the app version, and **Chirpy Hop**,
 the runner game. **Help & Documentation** closes the screen.
 

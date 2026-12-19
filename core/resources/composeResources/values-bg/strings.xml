@@ -557,6 +557,8 @@
     <string name="geofence_set_area">Задаване на област на картата</string>
     <string name="get_started">Започнете</string>
     <string name="github_repository">GitHub хранилище</string>
+    <!-- GLASSES -->
+    <string name="glasses_status_sentence">%1$s, %2$s</string>
     <string name="good">Добър</string>
     <string name="gpio">GPIO</string>
     <string name="gpio_pin">GPIO пин</string>
@@ -997,7 +999,6 @@
     <!-- PERMISSION -->
     <string name="permission_location_summary">Покажете местоположението си на картата и го споделете с mesh</string>
     <string name="permission_missing_31">Meshtastic се нуждае от активирани разрешения за "Устройства наблизо", за да намира и да се свързва с устройства чрез Bluetooth. Можете да ги дезактивирате, когато не се използват.</string>
-    <string name="permission_state_not_applicable">Не се изисква в тази версия на Android</string>
     <!-- PERMISSIONS -->
     <string name="permissions">Разрешения</string>
     <string name="permissions_all_allowed">Всичко е позволено</string>
@@ -1048,7 +1049,6 @@
     <string name="preview_text">Текст</string>
     <string name="primary">Първичен</string>
     <string name="primary_channel_feature">Периодично излъчване на местоположение и телеметрия</string>
-    <string name="provide_location_to_mesh">Изпращане на местоположение в мрежата</string>
     <string name="provider_name_exists">Името на доставчика съществува.</string>
     <string name="psk">PSK</string>
     <string name="public_key">Публичен ключ</string>
@@ -1412,6 +1412,8 @@
     <!-- WRITE -->
     <!-- XR -->
     <string name="xr_link_clear">Изчисти</string>
+    <string name="xr_node_details">Детайли за възела</string>
+    <string name="xr_route_row">%1$s · %2$s</string>
     <string name="xr_terrain_layer_elevation">Височина</string>
     <string name="xr_terrain_map">3D карта</string>
     <string name="xr_terrain_unavailable">Теренът не можа да бъде зареден. Проверете връзката и опитайте отново.</string>

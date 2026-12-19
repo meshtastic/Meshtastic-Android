@@ -255,6 +255,7 @@
     <string name="gas_resistance">Resistência ao gás</string>
     <!-- GEOFENCE -->
     <string name="get_started">Vamos começar</string>
+    <!-- GLASSES -->
     <string name="good">Bom</string>
     <string name="gpio_pin">Pino GPIO</string>
     <string name="hardware">Hardware</string>
@@ -481,7 +482,6 @@
     <!-- PREVIEW -->
     <string name="primary">Primário</string>
     <string name="primary_channel_feature">Transmissão periódica da posição e telemetria</string>
-    <string name="provide_location_to_mesh">Fornecer localização para mesh</string>
     <string name="provider_name_exists">O nome do provedor existe.</string>
     <string name="psk">PSK</string>
     <string name="public_key">Chave Publica</string>

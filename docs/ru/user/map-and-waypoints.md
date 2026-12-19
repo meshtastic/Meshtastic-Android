@@ -72,7 +72,7 @@ On an Android XR headset, the Google Play build adds a **Full Space** button. Fu
 **3D map** stands a terrain table beside the app, built from the positions your nodes have shared and anchored on your connected node. Таблица показывает:
 
 - the terrain in relief, with any of the 2D map's raster base maps draped over it, satellite first, or in elevation colors when you pick **Elevation**
-- elevation contours when you turn on **Contours**, in meters or feet by your [units setting](units-and-locale)
+- elevation contours when you turn on **Contours**, in meters or feet by your [units setting](units-and-locale), with the elevation printed along the longer of every fifth line
 - buildings, where a downloaded offline region reaches zoom 13 or closer
 - nodes as chips like the 2D map's, with routers and other infrastructure nodes standing as towers
 - comets that fly along the links from each node your node hears, colored by signal quality, and along both directions of the last traceroute that had a route

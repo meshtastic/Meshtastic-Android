@@ -580,6 +580,7 @@
     <string name="gas_index_high">Alto</string>
     <string name="gas_index_moderate">Moderado</string>
     <!-- GEOFENCE -->
+    <!-- GLASSES -->
     <string name="good">Bom</string>
     <string name="gpio_pin">Pin GPIO</string>
     <string name="hardware">Hardware</string>
@@ -767,7 +768,6 @@
     <!-- PREVIEW -->
     <string name="primary">Principal</string>
     <string name="primary_channel_feature">Difusão periódica da posição e telemetria</string>
-    <string name="provide_location_to_mesh">Fornecer localização para mesh</string>
     <string name="psk">PSK</string>
     <string name="public_key">Chave pública</string>
     <string name="public_key_changed">Chave Pública Mudou</string>

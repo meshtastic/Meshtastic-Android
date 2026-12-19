@@ -110,6 +110,7 @@
     <!-- FORMAT -->
     <!-- GAS -->
     <!-- GEOFENCE -->
+    <!-- GLASSES -->
     <string name="i_know_what_i_m_doing">Ξέρω τι κάνω.</string>
     <!-- IAQ -->
     <string name="ignore">Παράβλεψη</string>
@@ -206,7 +207,6 @@
     <string name="preferences_language">Γλώσσα</string>
     <string name="preferences_system_default">Προκαθορισμένο του συστήματος</string>
     <!-- PREVIEW -->
-    <string name="provide_location_to_mesh">Παρέχετε τοποθεσία στο πλέγμα</string>
     <string name="psk">PSK</string>
     <string name="public_key">Δημόσιο Κλειδί</string>
     <string name="qr_code">Κώδικας QR</string>

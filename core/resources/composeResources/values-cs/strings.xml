@@ -734,6 +734,7 @@
     <string name="geofence_set_area">Nastavit oblast na mapě</string>
     <string name="get_started">Začněte hned</string>
     <string name="github_repository">GitHub repozitář</string>
+    <!-- GLASSES -->
     <string name="good">Silný</string>
     <string name="gpio">GPIO</string>
     <string name="gpio_pin">GPIO pin</string>
@@ -1315,7 +1316,6 @@
     <string name="permission_nearby_devices_summary">Najít a připojit se k vašemu rádiu přes Bluetooth</string>
     <string name="permission_notifications_summary">Upozorňovat na zprávy, nové uzly a vybitou baterii</string>
     <string name="permission_state_allowed">Povoleno</string>
-    <string name="permission_state_not_applicable">V této verzi Androidu není vyžadováno</string>
     <!-- PERMISSIONS -->
     <string name="permissions">Oprávnění</string>
     <string name="permissions_all_allowed">Vše povoleno</string>
@@ -1378,7 +1378,6 @@
     <string name="primary">Primární</string>
     <string name="primary_channel_feature">Pravidelné vysílání pozice a telemetrie</string>
     <string name="project_information">Informace o projektu</string>
-    <string name="provide_location_to_mesh">Poskytnout polohu síti</string>
     <string name="psk">PSK</string>
     <string name="public_key">Veřejný klíč</string>
     <string name="public_key_changed">Veřejný klíč změněn</string>
@@ -1858,6 +1857,7 @@
     <string name="write_nfc_text">Přidržte zapisovatelný NFC tag proti zadní straně telefonu.</string>
     <!-- XR -->
     <string name="xr_link_clear">Vymazat</string>
+    <string name="xr_node_details">Detaily uzlu</string>
     <string name="you">Vy</string>
     <string name="zoom_in">Přiblížit</string>
     <string name="zoom_out">Oddálit</string>

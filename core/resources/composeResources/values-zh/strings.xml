@@ -645,6 +645,7 @@
     <string name="geofence_remove_area">删除区域</string>
     <string name="geofence_set_area">在地图上划定范围</string>
     <string name="get_started">开始</string>
+    <!-- GLASSES -->
     <string name="good">良好</string>
     <string name="gpio">GPIO</string>
     <string name="gpio_pin">GPIO 引脚</string>
@@ -1158,7 +1159,6 @@
     <string name="primary">主要</string>
     <string name="primary_channel_feature">定期广播位置和遥测</string>
     <string name="project_information">项目信息</string>
-    <string name="provide_location_to_mesh">向网格提供手机位置</string>
     <string name="provider_name_exists">服务提供商名已存在。</string>
     <string name="psk">共享密钥/PSK</string>
     <string name="public_key">公钥</string>
@@ -1584,6 +1584,7 @@
     <string name="write_nfc_text">请将一张可写入的 NFC 标签贴在手机背面。</string>
     <!-- XR -->
     <string name="xr_link_clear">清除</string>
+    <string name="xr_node_details">节点详细信息</string>
     <string name="xr_terrain_layer_elevation">高度</string>
     <string name="you">你</string>
     <string name="zoom_in">放大</string>

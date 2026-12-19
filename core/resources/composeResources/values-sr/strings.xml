@@ -181,6 +181,7 @@
     <string name="generate_qr_code">Генерисање QR кода</string>
     <!-- GEOFENCE -->
     <string name="geofence_off">Искључен</string>
+    <!-- GLASSES -->
     <string name="good">Добро</string>
     <string name="hardware">Хардвер</string>
     <string name="heading">Смер</string>
@@ -344,7 +345,6 @@
     <!-- PREVIEW -->
     <string name="primary">Примарни</string>
     <string name="project_information">Информације о пројекту</string>
-    <string name="provide_location_to_mesh">Обезбедите локацију телефона меш мрежи</string>
     <string name="public_key">Јавни кључ</string>
     <string name="qr_code">QR код</string>
     <!-- QUICK -->

@@ -274,6 +274,7 @@
     <string name="generate_qr_code">Generuj Kod QR</string>
     <!-- GEOFENCE -->
     <string name="geofence_off">Wyłączony</string>
+    <!-- GLASSES -->
     <string name="good">dobry</string>
     <string name="gpio">GPIO</string>
     <string name="gpio_pin">Pin GPIO</string>
@@ -529,7 +530,6 @@
     <string name="pressure">Ciśnienie</string>
     <!-- PREVIEW -->
     <string name="primary">Podstawowy</string>
-    <string name="provide_location_to_mesh">Podaj lokalizację telefonu do sieci</string>
     <string name="psk">PSK</string>
     <string name="public_key">Klucz publiczny</string>
     <string name="qr_code">Kod QR</string>
