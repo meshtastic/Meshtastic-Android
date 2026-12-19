@@ -153,16 +153,32 @@ internal fun OfflineRegionStore.readTiles(
     for (region in regions) {
         val tiles =
             zoom(region)
-                ?.let { TerrainTileMath.tilesAt(it, bounds) }
+                ?.let { TerrainTileMath.tilesAt(it, bounds.overlap(region.geoBounds)) }
                 ?.filter { tile ->
                     read.none { it.contains(boundsOf(tile)) }
                 } ?: continue
         OfflineVectorArchive.open(archiveFile(region.id))?.use { archive ->
             for (tile in tiles) archive.readTile(tile.zoom, tile.x, tile.y)?.let { each(tile, it) }
+            read += region.geoBounds
         }
-        read += region.geoBounds
     }
 }
+
+/**
+ * The part of this box inside [region], so a region's deep zoom enumerates only the tiles it holds; a box crossing the
+ * antimeridian is kept whole.
+ */
+internal fun GeoBounds.overlap(region: GeoBounds): GeoBounds =
+    if (west > east || region.west > region.east) {
+        this
+    } else {
+        GeoBounds(
+            south = maxOf(south, region.south),
+            west = maxOf(west, region.west),
+            north = minOf(north, region.north),
+            east = minOf(east, region.east),
+        )
+    }
 
 private fun boundsOf(tile: TileIndex): GeoBounds {
     val northwest = TerrainTileMath.lonLatAt(tile.zoom, tile.x.toDouble(), tile.y.toDouble())
