@@ -24,6 +24,7 @@ import android.content.pm.ApplicationInfo
 import android.util.Log
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -57,6 +58,8 @@ import androidx.xr.compose.spatial.OrbiterPosition
 import androidx.xr.compose.spatial.SpatialDialog
 import androidx.xr.compose.spatial.SpatialDialogProperties
 import androidx.xr.runtime.Session
+
+import androidx.xr.scenecore.Entity
 import androidx.xr.scenecore.scene
 import com.google.ar.core.ArCoreApk
 import kotlinx.coroutines.CoroutineDispatcher
@@ -97,7 +100,8 @@ private fun FullSpaceOrbiter(onToggleMap: () -> Unit, extra: @Composable () -> U
 
 /**
  * Hosts the app on Android XR. In Full Space the activity's window is the main panel, with an orbiter below it to go
- * back; in Home Space it draws as usual with a button to enter Full Space. Off XR it is just [content].
+ * back, and a message that arrives sounds a cue; in Home Space it draws as usual with a button to enter Full Space. Off
+ * XR it is just [content].
  */
 @Composable
 fun SpatialShell(
@@ -110,6 +114,7 @@ fun SpatialShell(
     buildDispatcher: CoroutineDispatcher,
     terrainRegions: suspend () -> List<RegionTerrain>,
     frequencyMHz: Double,
+    unreadMessages: Int?,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
@@ -120,6 +125,7 @@ fun SpatialShell(
     var mapShown by rememberSaveable { mutableStateOf(openAtLaunch) }
     if (openAtLaunch && session != null) RequestFullSpace(session)
     val tableAvailable by rememberArTableAvailable(context, spatial)
+    var table by remember { mutableStateOf<Entity?>(null) }
     var tableShown by rememberSaveable { mutableStateOf(opensArTableAtLaunch(context)) }
     val rooms = remember(context, session) { if (session == null) emptyList() else cinemaRooms(cinemaDir(context)) }
     var roomIndex by rememberSaveable { mutableIntStateOf(NO_ROOM) }
@@ -153,13 +159,12 @@ fun SpatialShell(
                     terrainRegions,
                     focusNodeId = focus.nodeId,
                     onFocus = focus::clear,
+                    onTable = { table = it },
                 )
             }
+            MessageCue(unreadMessages, buildDispatcher) { table }
         } else {
-            SpaceToggle(
-                inFullSpace = false,
-                modifier = Modifier.align(Alignment.BottomStart).safeDrawingPadding().padding(16.dp),
-            )
+            HomeSpaceToggle()
             // On a phone the same table stands on a real surface, through the camera.
             if (tableShown && tableAvailable) {
                 LockOrientationWhileShown()
@@ -230,6 +235,12 @@ private fun rememberArTableAvailable(context: Context, spatial: Boolean): State<
 
 private const val ARCORE_RECHECK_MILLIS = 200L
 internal const val NO_ROOM = -1
+
+/** The button that enters Full Space, in the window's bottom start corner. */
+@Composable
+private fun BoxScope.HomeSpaceToggle() {
+    SpaceToggle(inFullSpace = false, modifier = Modifier.align(Alignment.BottomStart).safeDrawingPadding().padding(16.dp))
+}
 
 /** Enters Full Space once for [session]. */
 @Composable

@@ -295,6 +295,8 @@ class SpatialShellViewModel(
         viewModelScope.launch { answers.collect { routePick.value = TerrainRoutePick.Latest } }
     }
 
+    val unreadMessages: Flow<Int> = packetRepository.getUnreadCountTotal()
+
     // The app's own Units setting, as the 2D map's contours follow, not the device locale alone.
     val contourUnits: StateFlow<ContourUnits> =
         localeUnitsProvider.measurementSystem
