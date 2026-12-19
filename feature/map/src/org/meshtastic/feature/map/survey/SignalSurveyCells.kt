@@ -40,8 +40,10 @@ private const val CELL_CENTER = 0.5
 // Near a pole a degree of longitude shrinks toward nothing; the floor keeps a cell from spanning the whole map.
 private const val MIN_LONGITUDE_SCALE = 0.01
 
+private const val TILE_PIXELS = 256
+
 // Web Mercator ground resolution at the equator for zoom 0 with 256 px tiles.
-private const val METERS_PER_PIXEL_AT_ZOOM_0 = 156_543.03392
+private const val METERS_PER_PIXEL_AT_ZOOM_0 = Geodesy.WEB_MERCATOR_EQUATOR_M / TILE_PIXELS
 
 // A square narrower than this is too small to see or tap.
 private const val MIN_CELL_PIXELS = 14.0

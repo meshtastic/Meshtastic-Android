@@ -37,6 +37,12 @@ class ArgbColorTest {
     }
 
     @Test
+    fun `shorthand hex doubles each digit and puts alpha last`() {
+        assertEquals(0xFFFF0000.toInt(), ArgbColor.parse("#f00"))
+        assertEquals(0x88FF0000.toInt(), ArgbColor.parse("#f008"))
+    }
+
+    @Test
     fun `named colors resolve without regard to case`() {
         assertEquals(0xFFFF0000.toInt(), ArgbColor.parse("Red"))
         assertEquals(0xFF444444.toInt(), ArgbColor.parse("DARKGRAY"))
@@ -47,7 +53,7 @@ class ArgbColorTest {
 
     @Test
     fun `a hex of any other length is rejected`() {
-        listOf("#", "#fff", "#12345", "#1234567", "#123456789").forEach {
+        listOf("#", "#12", "#12345", "#1234567", "#123456789").forEach {
             assertFailsWith<IllegalArgumentException>(it) { ArgbColor.parse(it) }
         }
     }

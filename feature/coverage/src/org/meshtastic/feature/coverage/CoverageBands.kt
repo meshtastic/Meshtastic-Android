@@ -16,6 +16,7 @@
  */
 package org.meshtastic.feature.coverage
 
+import org.meshtastic.core.common.util.Geodesy
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.atan2
@@ -143,7 +144,7 @@ private class BandTracer(private val grid: CoverageGrid) {
         return fraction.takeIf { da != db && it in 0.0..1.0 }
     }
 
-    private fun distanceKm(node: Int): Double = haversineKm(
+    private fun distanceKm(node: Int): Double = Geodesy.distanceKm(
         grid.site.latitude,
         grid.site.longitude,
         grid.latAt((node / paddedWidth - 1).toDouble()),

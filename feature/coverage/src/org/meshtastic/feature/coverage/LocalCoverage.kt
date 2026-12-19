@@ -21,12 +21,6 @@ import org.meshtastic.kp1812.Atmosphere
 import org.meshtastic.kp1812.P1812
 import org.meshtastic.kp1812.Polarization
 import org.meshtastic.kp1812.TerrainPath
-import kotlin.math.PI
-import kotlin.math.asin
-import kotlin.math.atan2
-import kotlin.math.cos
-import kotlin.math.max
-import kotlin.math.sin
 
 /**
  * RF coverage computed on the device from `org.meshtastic:kp1812` (ITU-R P.1812) and an [ElevationSource]. It works
@@ -110,7 +104,7 @@ class LocalCoverage(private val elevation: ElevationSource, private val atmosphe
     ): Double {
         val n = maxOf((distanceKm / profileStepKm).toInt() + 1, MIN_PROFILE_POINTS)
         val step = distanceKm / (n - 1)
-        val bearing = bearingDeg(site.latitude, site.longitude, rxLat, rxLon)
+        val bearing = Geodesy.bearingDegrees(site.latitude, site.longitude, rxLat, rxLon)
         val d = DoubleArray(n) { step * it }
         val h =
             DoubleArray(n) { i ->
@@ -227,36 +221,10 @@ data class Coverage(val site: Site, val points: List<CoveragePoint>) {
 
     /** Greatest distance at which any sampled point is reachable, km. */
     val maxRangeKm: Double
-        get() = reachable.maxOfOrNull { haversineKm(site.latitude, site.longitude, it.latitude, it.longitude) } ?: 0.0
+        get() = reachable.maxOfOrNull { Geodesy.distanceKm(site.latitude, site.longitude, it.latitude, it.longitude) } ?: 0.0
 }
 
 /** Meters in a kilometer, for the [Geodesy] calls that take meters. */
 internal const val METERS_PER_KM = 1000.0
 
-/** Initial great-circle bearing from one point to another, degrees. */
-fun bearingDeg(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
-    val p1 = lat1.toRadians()
-    val p2 = lat2.toRadians()
-    val dl = (lon2 - lon1).toRadians()
-    val y = sin(dl) * cos(p2)
-    val x = cos(p1) * sin(p2) - sin(p1) * cos(p2) * cos(dl)
-    return (atan2(y, x).toDegrees() + FULL_CIRCLE_DEG) % FULL_CIRCLE_DEG
-}
-
-/** Great-circle distance between two points, km. Public: a consumer plotting a [Coverage] needs it. */
-fun haversineKm(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
-    val dLat = (lat2 - lat1).toRadians()
-    val dLon = (lon2 - lon1).toRadians()
-    val a =
-        sin(dLat / HALF) * sin(dLat / HALF) +
-            cos(lat1.toRadians()) * cos(lat2.toRadians()) * sin(dLon / HALF) * sin(dLon / HALF)
-    return HALF * Geodesy.EARTH_RADIUS_M / METERS_PER_KM * asin(max(-1.0, kotlin.math.min(1.0, kotlin.math.sqrt(a))))
-}
-
-private fun Double.toRadians(): Double = this * PI / STRAIGHT_ANGLE_DEG
-
-private fun Double.toDegrees(): Double = this * STRAIGHT_ANGLE_DEG / PI
-
 private const val FULL_CIRCLE_DEG = 360.0
-private const val STRAIGHT_ANGLE_DEG = 180.0
-private const val HALF = 2.0

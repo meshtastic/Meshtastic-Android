@@ -38,4 +38,18 @@ class GeodesyTest {
         assertTrue(abs(latitude) < 1e-9, "got $latitude")
         assertTrue(abs(longitude - 11.0) < 0.001, "got $longitude")
     }
+
+    @Test
+    fun `one degree of arc along a meridian is 111 kilometers`() {
+        assertTrue(abs(Geodesy.distanceMeters(10.0, 20.0, 11.0, 20.0) - 111_195.0) < 1.0)
+        assertTrue(abs(Geodesy.distanceKm(10.0, 20.0, 11.0, 20.0) - 111.195) < 0.001)
+    }
+
+    @Test
+    fun `bearings follow the compass quadrants`() {
+        assertTrue(abs(Geodesy.bearingDegrees(0.0, 0.0, 1.0, 0.0) - 0.0) < 1e-6)
+        assertTrue(abs(Geodesy.bearingDegrees(0.0, 0.0, 0.0, 1.0) - 90.0) < 1e-6)
+        assertTrue(abs(Geodesy.bearingDegrees(0.0, 0.0, -1.0, 0.0) - 180.0) < 1e-6)
+        assertTrue(abs(Geodesy.bearingDegrees(0.0, 0.0, 0.0, -1.0) - 270.0) < 1e-6)
+    }
 }

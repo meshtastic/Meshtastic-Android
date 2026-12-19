@@ -140,7 +140,7 @@ fun PolarCoverage.toGrid(resolution: Int = DEFAULT_GRID): CoverageGrid {
         val lat = north - (north - south) * y / (resolution - 1)
         for (x in 0 until resolution) {
             val lon = west + (east - west) * x / (resolution - 1)
-            val km = haversineKm(site.latitude, site.longitude, lat, lon)
+            val km = Geodesy.distanceKm(site.latitude, site.longitude, lat, lon)
             if (km > site.radiusKm) continue
 
             // Inside the innermost ring and outside the outermost one both clamp: the lattice covers
@@ -151,7 +151,7 @@ fun PolarCoverage.toGrid(resolution: Int = DEFAULT_GRID): CoverageGrid {
             val rf = rPos - r0
 
             // Bearings wrap, so no clamping here - PolarCoverage.at takes the index modulo.
-            val bPos = bearingDeg(site.latitude, site.longitude, lat, lon) / FULL_CIRCLE * radials
+            val bPos = Geodesy.bearingDegrees(site.latitude, site.longitude, lat, lon) / FULL_CIRCLE * radials
             val b0 = floor(bPos).toInt()
             val bf = bPos - b0
 

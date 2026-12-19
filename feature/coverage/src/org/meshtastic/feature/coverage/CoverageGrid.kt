@@ -16,6 +16,8 @@
  */
 package org.meshtastic.feature.coverage
 
+import org.meshtastic.core.common.util.Geodesy
+
 /**
  * Received signal strength on a regular lat/lon grid.
  *
@@ -70,7 +72,7 @@ class CoverageGrid(
                 for (x in 0 until width) {
                     val v = at(x, y)
                     if (v.isNaN() || v < site.rxSensitivityDbm) continue
-                    val km = haversineKm(site.latitude, site.longitude, latAt(y.toDouble()), lonAt(x.toDouble()))
+                    val km = Geodesy.distanceKm(site.latitude, site.longitude, latAt(y.toDouble()), lonAt(x.toDouble()))
                     if (km > best) best = km
                 }
             }

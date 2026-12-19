@@ -24,8 +24,10 @@ private const val GREEN_SHIFT = 8
 private const val CHANNEL_MASK = 0xFF
 private const val BITS_PER_CHANNEL = 8
 private const val HEX_RADIX = 16
-private const val HEX_LENGTH_RGB = 7
-private const val HEX_LENGTH_RGBA = 9
+private const val HEX_LENGTH_RGB_SHORT = 4
+private const val HEX_LENGTH_RGBA_SHORT = 5
+private const val HEX_DIGITS_RGB = 6
+private const val HEX_DIGITS_RGBA = 8
 
 private const val OPAQUE_BLACK = 0xFF000000.toInt()
 private const val DARK_GRAY = 0xFF444444.toInt()
@@ -47,7 +49,7 @@ private const val TEAL = 0xFF008080.toInt()
 
 /**
  * ARGB `Int` math with the semantics of `android.graphics.Color`, so styling runs on the plain JVM. [parse] follows
- * AOSP's `Color.parseColor` for names, and CSS Color 4 for hex, as MapLibre reads it: `#RRGGBB` (alpha forced to FF) or
+ * AOSP's `Color.parseColor` for names, and CSS Color 4 for hex, as MapLibre reads it: `#RGB`, `#RGBA`, `#RRGGBB` (alpha forced to FF) or
  * `#RRGGBBAA`, so one GeoJSON file draws the same on both map flavors.
  */
 internal object ArgbColor {
@@ -74,19 +76,21 @@ internal object ArgbColor {
     fun scaleAlpha(color: Int, opacity: Float): Int =
         argb((alpha(color) * opacity.coerceIn(0f, 1f)).roundToInt(), red(color), green(color), blue(color))
 
-    /** Throws [IllegalArgumentException] for an empty string, an unknown name, or hex of any length but 6 or 8. */
+    /** Throws [IllegalArgumentException] for an empty string, an unknown name, or hex of any length but 3, 4, 6 or 8. */
     fun parse(value: String): Int {
         require(value.isNotEmpty()) { "Unknown color" }
         if (value[0] != '#') return requireNotNull(NAMED[value.lowercase()]) { "Unknown color" }
+        val shorthand = value.length == HEX_LENGTH_RGB_SHORT || value.length == HEX_LENGTH_RGBA_SHORT
+        val hex = if (shorthand) value.drop(1).map { "$it$it" }.joinToString("") else value.drop(1)
         require(
-            (value.length == HEX_LENGTH_RGB || value.length == HEX_LENGTH_RGBA) &&
-                value.drop(1).all { it.digitToIntOrNull(HEX_RADIX) != null },
+            (hex.length == HEX_DIGITS_RGB || hex.length == HEX_DIGITS_RGBA) &&
+                hex.all { it.digitToIntOrNull(HEX_RADIX) != null },
         ) {
             "Unknown color"
         }
-        val digits = value.substring(1).toLong(HEX_RADIX).toInt()
+        val digits = hex.toLong(HEX_RADIX).toInt()
         // #RRGGBBAA: the alpha is the low byte, where Android's packed int keeps it in the high one.
-        return if (value.length == HEX_LENGTH_RGB) {
+        return if (hex.length == HEX_DIGITS_RGB) {
             digits or OPAQUE_BLACK
         } else {
             ((digits and CHANNEL_MASK) shl ALPHA_SHIFT) or (digits ushr BITS_PER_CHANNEL)
