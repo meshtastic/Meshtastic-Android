@@ -16,6 +16,7 @@
  */
 package org.meshtastic.feature.map
 
+import org.meshtastic.core.common.util.Geodesy
 import org.meshtastic.core.model.Node
 import kotlin.math.PI
 import kotlin.math.cos
@@ -71,15 +72,17 @@ fun stackBadgeLabel(count: Int): String = if (count > MAX_BADGE_COUNT) "$MAX_BAD
 
 private const val MAX_BADGE_COUNT = 999
 
-private fun Node.latitudeBand(spreadMeters: Double): Int = floor(latitude * METERS_PER_DEGREE / spreadMeters).toInt()
+private fun Node.latitudeBand(spreadMeters: Double): Int =
+    floor(latitude * Geodesy.METERS_PER_DEGREE_LATITUDE / spreadMeters).toInt()
 
 /** Equirectangular ground distance, which is exact enough at the few meters this compares. */
 private fun Node.metersFrom(other: Node): Double {
-    val north = (other.latitude - latitude) * METERS_PER_DEGREE
+    val north = (other.latitude - latitude) * Geodesy.METERS_PER_DEGREE_LATITUDE
     val east =
-        (other.longitude - longitude) * METERS_PER_DEGREE * cos((latitude + other.latitude) / 2 * RADIANS_PER_DEGREE)
+        (other.longitude - longitude) *
+            Geodesy.METERS_PER_DEGREE_LATITUDE *
+            cos((latitude + other.latitude) / 2 * RADIANS_PER_DEGREE)
     return hypot(north, east)
 }
 
-private const val METERS_PER_DEGREE = 111_320.0
 private const val RADIANS_PER_DEGREE = PI / 180

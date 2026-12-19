@@ -24,18 +24,12 @@ import org.maplibre.spatialk.geojson.Feature
 import org.maplibre.spatialk.geojson.FeatureCollection
 import org.maplibre.spatialk.geojson.Point
 import org.maplibre.spatialk.geojson.Position
+import org.meshtastic.core.common.util.toCssHex
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.effectiveLongName
 import org.meshtastic.core.model.util.precisionRadiusMetersOrNull
 import org.meshtastic.feature.map.NodeStack
 import org.meshtastic.feature.map.stackBadgeLabel
-
-/** Formats an `@ColorInt` ARGB value as the `#rrggbb` string MapLibre expressions parse. */
-@Suppress("MagicNumber")
-internal fun Int.toCssHex(): String {
-    val hex = (this and 0xFFFFFF).toString(16).padStart(6, '0')
-    return "#$hex"
-}
 
 /**
  * Projects nodes into a GeoJSON [FeatureCollection] for the clustered node source.

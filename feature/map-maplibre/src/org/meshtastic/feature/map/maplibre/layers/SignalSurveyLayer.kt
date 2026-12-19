@@ -33,6 +33,7 @@ import org.maplibre.spatialk.geojson.FeatureCollection
 import org.maplibre.spatialk.geojson.Geometry
 import org.maplibre.spatialk.geojson.Polygon
 import org.maplibre.spatialk.geojson.Position
+import org.meshtastic.core.common.util.toCssHex
 import org.meshtastic.core.ui.component.Quality
 import org.meshtastic.feature.map.maplibre.geojson.rememberFeatureSource
 import org.meshtastic.feature.map.survey.SurveyCellUi
@@ -40,9 +41,6 @@ import org.meshtastic.feature.map.survey.SurveyCellUi
 private const val KEY_ID = "id"
 private const val KEY_COLOR = "color"
 private const val SURVEY_FILL_OPACITY = 0.6f
-private const val RGB_MASK = 0xFFFFFF
-private const val HEX = 16
-private const val HEX_DIGITS = 6
 
 /**
  * The signal survey's squares, colored by signal quality and tappable. No outline: neighbors share edges, and a stroke
@@ -83,10 +81,8 @@ private fun List<SurveyCellUi>.toFeatureCollection(
             properties =
             buildJsonObject {
                 put(KEY_ID, item.id)
-                put(KEY_COLOR, (colors[item.quality] ?: Color.Gray).toCssHex())
+                put(KEY_COLOR, (colors[item.quality] ?: Color.Gray).toArgb().toCssHex())
             },
         )
     },
 )
-
-private fun Color.toCssHex(): String = "#" + (toArgb() and RGB_MASK).toString(HEX).padStart(HEX_DIGITS, '0')

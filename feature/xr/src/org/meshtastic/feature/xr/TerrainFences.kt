@@ -16,6 +16,7 @@
  */
 package org.meshtastic.feature.xr
 
+import org.meshtastic.core.common.util.Geodesy
 import org.meshtastic.feature.map.terrain.GeoBounds
 import org.meshtastic.feature.map.terrain.spatial.LatLon
 import org.meshtastic.feature.map.terrain.spatial.SpatialCircle
@@ -75,7 +76,7 @@ internal fun fenceMeshData(
  */
 internal fun clipToCircle(from: LatLon, to: LatLon, circle: SpatialCircle): Pair<LatLon, LatLon>? {
     val east = circle.metersPerDegreeLongitude
-    val north = SpatialFrame.METERS_PER_DEGREE_LATITUDE
+    val north = Geodesy.METERS_PER_DEGREE_LATITUDE
     val x = (from.longitude - circle.longitude) * east
     val z = (from.latitude - circle.latitude) * north
     val dx = (to.longitude - from.longitude) * east
@@ -103,7 +104,7 @@ private fun ringLoop(frame: SpatialFrame, center: LatLon, radius: Double, cell: 
         (0 until count).map {
             val angle = 2 * PI * it / count
             LatLon(
-                center.latitude + radius * cos(angle) / SpatialFrame.METERS_PER_DEGREE_LATITUDE,
+                center.latitude + radius * cos(angle) / Geodesy.METERS_PER_DEGREE_LATITUDE,
                 center.longitude + radius * sin(angle) / frame.metersPerDegreeLongitude,
             )
         }
@@ -118,7 +119,7 @@ private fun boxLoop(frame: SpatialFrame, box: GeoBounds, cell: Double): List<Lat
     val northWest = LatLon(box.north, box.west)
     fun edge(from: LatLon, to: LatLon): List<LatLon> {
         val east = (to.longitude - from.longitude) * frame.metersPerDegreeLongitude
-        val north = (to.latitude - from.latitude) * SpatialFrame.METERS_PER_DEGREE_LATITUDE
+        val north = (to.latitude - from.latitude) * Geodesy.METERS_PER_DEGREE_LATITUDE
         val steps = ceil(hypot(east, north) / cell).toInt().coerceIn(1, MAX_EDGE_STEPS)
         return (0 until steps).map {
             val t = it.toDouble() / steps

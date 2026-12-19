@@ -25,8 +25,14 @@ import org.meshtastic.feature.map.geojson.geoJsonIconUrls
  * [images] is keyed by each file's path inside the archive, which is what a placemark's or overlay's `<href>` names.
  * Empty for a bare `.kml`, whose icons are ordinary URLs. [geoJson] is null when the document has no vector features.
  */
-class ImportedKml(val geoJson: String?, val groundOverlays: List<KmlGroundOverlay>, val images: Map<String, ByteArray>) {
-    /** [geoJson], or an empty `FeatureCollection` for an overlay-only document, which every parser downstream accepts. */
+class ImportedKml(
+    val geoJson: String?,
+    val groundOverlays: List<KmlGroundOverlay>,
+    val images: Map<String, ByteArray>,
+) {
+    /**
+     * [geoJson], or an empty `FeatureCollection` for an overlay-only document, which every parser downstream accepts.
+     */
     val featureCollection: String
         get() = geoJson ?: EMPTY_FEATURE_COLLECTION
 }

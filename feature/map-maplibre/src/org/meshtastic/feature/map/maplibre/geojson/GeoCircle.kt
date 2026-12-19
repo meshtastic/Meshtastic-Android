@@ -23,48 +23,16 @@ import org.maplibre.spatialk.geojson.Feature
 import org.maplibre.spatialk.geojson.FeatureCollection
 import org.maplibre.spatialk.geojson.Polygon
 import org.maplibre.spatialk.geojson.Position
+import org.meshtastic.core.common.util.Geodesy
+import org.meshtastic.core.common.util.toCssHex
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.util.precisionRadiusMetersOrNull
-import kotlin.math.PI
-import kotlin.math.asin
-import kotlin.math.atan2
-import kotlin.math.cos
-import kotlin.math.sin
-
-/** Mean Earth radius, metres (IUGG). */
-private const val EARTH_RADIUS_M = 6371008.8
 
 /** Vertices used to approximate a ground circle. 64 keeps the edge smooth at city zoom levels. */
 private const val CIRCLE_STEPS = 64
 
 /** Degrees in a full turn, divided across [CIRCLE_STEPS] vertices. */
 private const val FULL_TURN_DEG = 360.0
-
-private const val DEG_TO_RAD = PI / 180.0
-private const val RAD_TO_DEG = 180.0 / PI
-
-/**
- * Walks [distanceMeters] from ([latitude], [longitude]) along [bearingDegrees] on a sphere.
- *
- * Great-circle rather than a flat offset: a 23 km precision circle at high latitude is visibly lopsided if you just add
- * degrees.
- */
-internal fun destination(
-    latitude: Double,
-    longitude: Double,
-    distanceMeters: Double,
-    bearingDegrees: Double,
-): Position {
-    val angular = distanceMeters / EARTH_RADIUS_M
-    val bearing = bearingDegrees * DEG_TO_RAD
-    val lat1 = latitude * DEG_TO_RAD
-    val lon1 = longitude * DEG_TO_RAD
-
-    val lat2 = asin(sin(lat1) * cos(angular) + cos(lat1) * sin(angular) * cos(bearing))
-    val lon2 = lon1 + atan2(sin(bearing) * sin(angular) * cos(lat1), cos(angular) - sin(lat1) * sin(lat2))
-
-    return Position(longitude = lon2 * RAD_TO_DEG, latitude = lat2 * RAD_TO_DEG)
-}
 
 /**
  * A closed polygon ring approximating a circle of [radiusMeters] on the ground.
@@ -78,7 +46,11 @@ internal fun circlePolygon(
     radiusMeters: Double,
     steps: Int = CIRCLE_STEPS,
 ): Polygon {
-    val ring = (0 until steps).map { i -> destination(latitude, longitude, radiusMeters, i * (FULL_TURN_DEG / steps)) }
+    val ring =
+        (0 until steps).map { i ->
+            val (lat, lon) = Geodesy.destination(latitude, longitude, i * (FULL_TURN_DEG / steps), radiusMeters)
+            Position(longitude = lon, latitude = lat)
+        }
     // Close the ring explicitly. `ring + ring.first()` would resolve to the Iterable overload of
     // plus, because a spatial-k Position is itself a collection of coordinates, and silently
     // flatten the appended point into loose doubles.

@@ -16,6 +16,7 @@
  */
 package org.meshtastic.feature.coverage
 
+import org.meshtastic.core.common.util.toCssHex
 import kotlin.math.roundToInt
 
 /**
@@ -42,12 +43,12 @@ enum class CoveragePalette(val key: String, private val anchors: List<Int>) {
     /** The ramp sampled at [t] in 0..1, as a `#rrggbb` string. */
     fun colorAt(t: Double): String {
         val clamped = t.coerceIn(0.0, 1.0)
-        if (anchors.size == 1) return hex(anchors[0])
+        if (anchors.size == 1) return anchors[0].toCssHex()
 
         val position = clamped * (anchors.size - 1)
         val lower = position.toInt().coerceAtMost(anchors.size - 2)
         val fraction = position - lower
-        return hex(mix(anchors[lower], anchors[lower + 1], fraction))
+        return mix(anchors[lower], anchors[lower + 1], fraction).toCssHex()
     }
 
     private fun mix(from: Int, to: Int, fraction: Double): Int {
@@ -59,15 +60,6 @@ enum class CoveragePalette(val key: String, private val anchors: List<Int>) {
 
     private fun channel(color: Int, shift: Int): Double = ((color shr shift) and CHANNEL_MASK).toDouble()
 
-    private fun hex(color: Int): String = buildString {
-        append('#')
-        for (shift in listOf(RED_SHIFT, GREEN_SHIFT, BLUE_SHIFT)) {
-            val value = (color shr shift) and CHANNEL_MASK
-            append(HEX_DIGITS[value shr NIBBLE_BITS])
-            append(HEX_DIGITS[value and NIBBLE_MASK])
-        }
-    }
-
     companion object {
         /** The palette the planner names, or [PLASMA] (its own default) when the name is unknown. */
         fun forKey(key: String?): CoveragePalette =
@@ -77,9 +69,6 @@ enum class CoveragePalette(val key: String, private val anchors: List<Int>) {
         private const val GREEN_SHIFT = 8
         private const val BLUE_SHIFT = 0
         private const val CHANNEL_MASK = 0xFF
-        private const val NIBBLE_BITS = 4
-        private const val NIBBLE_MASK = 0xF
-        private val HEX_DIGITS = "0123456789abcdef".toCharArray()
     }
 }
 

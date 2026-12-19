@@ -16,9 +16,11 @@
  */
 package org.meshtastic.feature.map.terrain
 
+import org.meshtastic.core.common.util.Geodesy
 import kotlin.math.PI
 import kotlin.math.asinh
 import kotlin.math.atan
+import kotlin.math.cos
 import kotlin.math.pow
 import kotlin.math.sinh
 import kotlin.math.tan
@@ -128,6 +130,12 @@ object TerrainTileMath {
         val latitudeRadians = atan(sinh(PI * (1.0 - 2.0 * y)))
         val latitude = latitudeRadians * HALF_TURN_DEGREES / PI
         return LonLat(longitude = longitude, latitude = latitude)
+    }
+
+    /** Ground meters between samples of a tile row's center latitude, at [zoom] with [tileSize] samples per tile. */
+    fun metersPerPixel(zoom: Int, tileY: Int, tileSize: Int): Double {
+        val latitudeRadians = lonLatAt(zoom, 0.0, tileY + 0.5).latitude * PI / HALF_TURN_DEGREES
+        return Geodesy.WEB_MERCATOR_EQUATOR_M * cos(latitudeRadians) / (tileSize * 2.0.pow(zoom))
     }
 
     private const val HALF_TURN_DEGREES = 180.0

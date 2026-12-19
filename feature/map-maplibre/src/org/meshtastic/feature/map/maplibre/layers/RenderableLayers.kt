@@ -187,7 +187,12 @@ private suspend fun convertKmlLayer(
         val imported = importKml(bytes) ?: return@safeCatching null
         val overlays = resolveGroundOverlays(layer, imported, dir)
         val geoJsonWithLocalIcons =
-            rewritePackedIconUrls(layer = layer, images = imported.images, geoJson = imported.featureCollection, dir = dir)
+            rewritePackedIconUrls(
+                layer = layer,
+                images = imported.images,
+                geoJson = imported.featureCollection,
+                dir = dir,
+            )
         if (imported.geoJson == null && overlays.isEmpty()) {
             Logger.withTag(TAG).w { "Nothing mappable in an imported KML layer" }
             return@safeCatching null
@@ -211,7 +216,12 @@ private suspend fun convertKmlLayer(
         .getOrNull()
 }
 
-private fun rewritePackedIconUrls(layer: MapLayerItem, images: Map<String, ByteArray>, geoJson: String, dir: Path): String {
+private fun rewritePackedIconUrls(
+    layer: MapLayerItem,
+    images: Map<String, ByteArray>,
+    geoJson: String,
+    dir: Path,
+): String {
     val iconPaths = geoJsonIconUrls(geoJson)
     val packed = images
     return if (iconPaths.isEmpty() || packed.isEmpty()) {

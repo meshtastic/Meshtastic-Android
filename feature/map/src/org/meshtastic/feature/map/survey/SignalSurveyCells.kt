@@ -16,6 +16,7 @@
  */
 package org.meshtastic.feature.map.survey
 
+import org.meshtastic.core.common.util.Geodesy
 import org.meshtastic.core.model.SignalSample
 import org.meshtastic.core.model.snrLimit
 import org.meshtastic.core.ui.component.Quality
@@ -33,7 +34,6 @@ import kotlin.math.pow
 
 internal const val SURVEY_CELL_METERS = 50.0
 private const val MAX_CELL_DOUBLINGS = 8
-private const val METERS_PER_DEGREE = 111_320.0
 private const val DEGREES_PER_HALF_TURN = 180.0
 private const val CELL_CENTER = 0.5
 
@@ -74,7 +74,7 @@ private val ClearestFirst = compareBy<SignalSample, Float?>(nullsFirst()) { it.s
  * the spot is reachable, and a weak one beside it is usually a different sender.
  */
 internal fun List<SignalSample>.toSurveyCells(cellMeters: Double = SURVEY_CELL_METERS): List<SurveyCell> {
-    val latStep = cellMeters / METERS_PER_DEGREE
+    val latStep = cellMeters / Geodesy.METERS_PER_DEGREE_LATITUDE
     return groupBy { sample ->
         val row = floor(sample.latitude / latStep).toLong()
         row to floor(sample.longitude / lonStep(row, latStep)).toLong()

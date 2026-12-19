@@ -19,6 +19,8 @@
 package org.meshtastic.feature.map.terrain.spatial
 
 import kotlin.math.ln
+
+import org.meshtastic.core.common.util.Geodesy
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
@@ -67,12 +69,12 @@ object SpatialZoom {
         if (center == null || clamped <= 1) return SpatialCircle(full.latitude, full.longitude, radius)
         // Offset of the center from the full circle's center in meters east and north.
         val east = (center.longitude - full.longitude) * full.metersPerDegreeLongitude
-        val north = (center.latitude - full.latitude) * SpatialFrame.METERS_PER_DEGREE_LATITUDE
+        val north = (center.latitude - full.latitude) * Geodesy.METERS_PER_DEGREE_LATITUDE
         val distance = sqrt(east * east + north * north)
         val room = full.radiusMeters - radius
         val factor = if (distance > room && distance > 0) room / distance else 1.0
         return SpatialCircle(
-            full.latitude + north * factor / SpatialFrame.METERS_PER_DEGREE_LATITUDE,
+            full.latitude + north * factor / Geodesy.METERS_PER_DEGREE_LATITUDE,
             full.longitude + east * factor / full.metersPerDegreeLongitude,
             radius,
         )

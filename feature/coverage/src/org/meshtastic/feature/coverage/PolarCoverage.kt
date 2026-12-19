@@ -20,6 +20,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import org.meshtastic.core.common.util.Geodesy
 import kotlin.math.cos
 import kotlin.math.floor
 
@@ -94,7 +95,8 @@ suspend fun LocalCoverage.sweepPolar(
                     val lats = DoubleArray(profilePoints)
                     val heights = DoubleArray(profilePoints)
                     for (s in 0 until profilePoints) {
-                        val (lat, lon) = destination(site.latitude, site.longitude, bearing, stepKm * s)
+                        val (lat, lon) =
+                            Geodesy.destination(site.latitude, site.longitude, bearing, stepKm * s * METERS_PER_KM)
                         lats[s] = lat
                         heights[s] = elevationAt(lat, lon)
                     }
@@ -180,5 +182,5 @@ private const val MIN_RINGS = 4
 private const val MIN_PROFILE_POINTS = 3
 private const val MIN_GRID = 8
 private const val FULL_CIRCLE = 360.0
-private const val KM_PER_DEG_LAT = 111.32
+private const val KM_PER_DEG_LAT = Geodesy.METERS_PER_DEGREE_LATITUDE / METERS_PER_KM
 private const val DEG_TO_RAD = 0.017453292519943295

@@ -31,14 +31,12 @@ import org.maplibre.spatialk.geojson.Feature
 import org.maplibre.spatialk.geojson.FeatureCollection
 import org.maplibre.spatialk.geojson.LineString
 import org.maplibre.spatialk.geojson.Position
+import org.meshtastic.core.common.util.toCssHex
 import org.meshtastic.core.ui.component.Quality
 import org.meshtastic.feature.map.maplibre.geojson.rememberFeatureSource
 import org.meshtastic.feature.map.survey.SurveyLink
 
 private const val KEY_COLOR = "color"
-private const val RGB_MASK = 0xFFFFFF
-private const val HEX = 16
-private const val HEX_DIGITS = 6
 
 /** Lines from the tapped survey square to each node heard directly there, in that reception's quality color. */
 @Composable
@@ -60,7 +58,7 @@ internal fun SignalSurveyLinkLayer(links: List<SurveyLink>, colors: Map<Quality,
                             val color = colors[link.quality] ?: Color.Gray
                             put(
                                 KEY_COLOR,
-                                "#" + (color.toArgb() and RGB_MASK).toString(HEX).padStart(HEX_DIGITS, '0'),
+                                color.toArgb().toCssHex(),
                             )
                         },
                     )

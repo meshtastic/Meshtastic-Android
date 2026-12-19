@@ -22,14 +22,12 @@ import org.meshtastic.core.model.util.precisionRadiusMetersOrNull
 import org.meshtastic.feature.map.BaseMapViewModel
 import org.meshtastic.feature.map.LastHeardFilter
 import org.meshtastic.feature.map.maplibre.geojson.circlePolygon
-import org.meshtastic.feature.map.maplibre.geojson.destination
 import org.meshtastic.feature.map.maplibre.geojson.nodesToFeatureCollection
 import org.meshtastic.feature.map.maplibre.layers.heardJustNow
 import org.meshtastic.feature.map.maplibre.style.Basemap
 import org.meshtastic.feature.map.maplibre.style.Basemaps
 import org.meshtastic.feature.map.maplibre.style.toBaseStyle
 import org.meshtastic.proto.Position
-import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -101,14 +99,6 @@ class PrecisionCircleTest {
     fun `an undegraded position has no uncertainty circle`() {
         assertNull(precisionRadiusMetersOrNull(0))
         assertNull(precisionRadiusMetersOrNull(32))
-    }
-
-    @Test
-    fun `walking a known distance north lands the expected distance away`() {
-        val start = 45.0
-        val moved = destination(start, 0.0, 111_195.0, 0.0)
-        // ~1 degree of latitude, within 100 m.
-        assertTrue(abs(moved.latitude - (start + 1.0)) < 0.001, "got ${moved.latitude}")
     }
 
     @Test

@@ -17,6 +17,7 @@
 package org.meshtastic.feature.coverage
 
 import kotlinx.coroutines.test.runTest
+import org.meshtastic.core.common.util.Geodesy
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -110,7 +111,7 @@ class LocalCoverageTest {
 
     @Test
     fun destinationAndHaversineAgree() {
-        val (lat, lon) = destination(47.6, -122.2, bearingDeg = 45.0, distanceKm = 25.0)
+        val (lat, lon) = Geodesy.destination(47.6, -122.2, bearingDegrees = 45.0, distanceMeters = 25.0 * METERS_PER_KM)
         val back = haversineKm(47.6, -122.2, lat, lon)
         assertTrue(abs(back - 25.0) < 0.01, "round trip was $back km, expected 25")
     }

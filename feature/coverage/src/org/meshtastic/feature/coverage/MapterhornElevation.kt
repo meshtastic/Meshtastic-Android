@@ -25,6 +25,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import org.meshtastic.core.common.util.Geodesy
 import org.meshtastic.feature.map.terrain.ElevationTile
 import org.meshtastic.feature.map.terrain.GeoBounds
 import org.meshtastic.feature.map.terrain.MapterhornElevationTiles
@@ -33,10 +34,7 @@ import org.meshtastic.feature.map.terrain.RegionTerrain
 import org.meshtastic.feature.map.terrain.TerrainTileMath
 import org.meshtastic.feature.map.terrain.TerrainTileStore
 import kotlin.concurrent.Volatile
-import kotlin.math.PI
 import kotlin.math.cos
-import kotlin.math.ln
-import kotlin.math.tan
 
 /**
  * Real elevation from the same Mapterhorn terrain the map already uses for hillshade and contours.
@@ -94,9 +92,9 @@ class MapterhornElevation(
 
         // Fractional position of this coordinate within its tile.
         val n = 1 shl zoom
-        val fx = (longitude + STRAIGHT_ANGLE_DEG) / FULL_CIRCLE_DEG * n - tile.x
-        val latRad = latitude * PI / STRAIGHT_ANGLE_DEG
-        val fy = (1.0 - ln(tan(latRad) + 1.0 / cos(latRad)) / PI) / HALF * n - tile.y
+        val (worldX, worldY) = TerrainTileMath.worldFraction(latitude, longitude)
+        val fx = worldX * n - tile.x
+        val fy = worldY * n - tile.y
         val px = (fx * decoded.width).toInt().coerceIn(0, decoded.width - 1)
         val py = (fy * decoded.height).toInt().coerceIn(0, decoded.height - 1)
         return decoded.elevationAt(px, py).toDouble()
@@ -204,10 +202,7 @@ internal fun Site.coverageBounds(): GeoBounds {
 }
 
 private const val TILE_KEY_SHIFT = 32
-private const val FULL_CIRCLE_DEG = 360.0
-private const val STRAIGHT_ANGLE_DEG = 180.0
-private const val HALF = 2.0
-private const val KM_PER_DEG_LAT = 111.32
+private const val KM_PER_DEG_LAT = Geodesy.METERS_PER_DEGREE_LATITUDE / METERS_PER_KM
 private const val DEG_TO_RAD = 0.017453292519943295
 
 /**

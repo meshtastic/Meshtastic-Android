@@ -16,6 +16,7 @@
  */
 package org.meshtastic.feature.map.hud
 
+import org.meshtastic.core.common.util.Geodesy
 import org.meshtastic.core.common.util.MeasurementSystem
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.Position
@@ -307,7 +308,6 @@ private fun PhoneLocation.nearby(
 
 private const val CIRCLE_SAMPLES = 64
 private const val BOX_EDGE_SAMPLES = 16
-private const val METERS_PER_DEGREE_LAT = 111_320.0
 
 /** The waypoint's geofence as edge points around the phone, or null when it has none. */
 private fun PhoneLocation.fenceFor(waypoint: Waypoint, declination: Float): HudFence? {
@@ -337,8 +337,8 @@ private fun PhoneLocation.fenceFor(waypoint: Waypoint, declination: Float): HudF
 private fun Geofence.outline(): List<Pair<Double, Double>>? = circle?.let { c ->
     (0 until CIRCLE_SAMPLES).map { i ->
         val theta = 2 * PI * i / CIRCLE_SAMPLES
-        val dLat = c.radiusMeters * cos(theta) / METERS_PER_DEGREE_LAT
-        val dLon = c.radiusMeters * sin(theta) / (METERS_PER_DEGREE_LAT * cos(c.centerLat.toRadians()))
+        val dLat = c.radiusMeters * cos(theta) / Geodesy.METERS_PER_DEGREE_LATITUDE
+        val dLon = c.radiusMeters * sin(theta) / (Geodesy.METERS_PER_DEGREE_LATITUDE * cos(c.centerLat.toRadians()))
         (c.centerLat + dLat) to (c.centerLon + dLon)
     }
 }

@@ -83,12 +83,15 @@ class KmlToGoogleLayerTest {
         return bytes.toByteArray()
     }
 
-    private fun layerFrom(archive: ByteArray) =
-        importKml(archive)?.let { imported ->
-            GeoJsonParser().parse(imported.featureCollection.byteInputStream())?.toLayer()?.applySimpleStyleSpec()?.let { layer ->
+    private fun layerFrom(archive: ByteArray) = importKml(archive)?.let { imported ->
+        GeoJsonParser()
+            .parse(imported.featureCollection.byteInputStream())
+            ?.toLayer()
+            ?.applySimpleStyleSpec()
+            ?.let { layer ->
                 layer.copy(properties = layer.properties + ("images" to imported.images))
             }
-        }
+    }
 
     @Test
     fun `a placemark's icon reaches the style maps-utils renders`() {

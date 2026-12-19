@@ -16,6 +16,7 @@
  */
 package org.meshtastic.feature.coverage
 
+import org.meshtastic.core.common.util.Geodesy
 import org.meshtastic.kp1812.Atmosphere
 import org.meshtastic.kp1812.P1812
 import org.meshtastic.kp1812.Polarization
@@ -78,7 +79,7 @@ class LocalCoverage(private val elevation: ElevationSource, private val atmosphe
             val lons = DoubleArray(profilePoints)
             val heights = DoubleArray(profilePoints)
             for (s in 0 until profilePoints) {
-                val (lat, lon) = destination(site.latitude, site.longitude, bearing, stepKm * s)
+                val (lat, lon) = Geodesy.destination(site.latitude, site.longitude, bearing, stepKm * s * METERS_PER_KM)
                 lats[s] = lat
                 lons[s] = lon
                 heights[s] = elevation.elevationMeters(lat, lon)
@@ -113,7 +114,7 @@ class LocalCoverage(private val elevation: ElevationSource, private val atmosphe
         val d = DoubleArray(n) { step * it }
         val h =
             DoubleArray(n) { i ->
-                val (lat, lon) = destination(site.latitude, site.longitude, bearing, step * i)
+                val (lat, lon) = Geodesy.destination(site.latitude, site.longitude, bearing, step * i * METERS_PER_KM)
                 elevation.elevationMeters(lat, lon)
             }
         val prediction =
@@ -229,18 +230,8 @@ data class Coverage(val site: Site, val points: List<CoveragePoint>) {
         get() = reachable.maxOfOrNull { haversineKm(site.latitude, site.longitude, it.latitude, it.longitude) } ?: 0.0
 }
 
-private const val EARTH_RADIUS_KM = 6371.0
-
-/** Great-circle destination from a start point along [bearingDeg] for [distanceKm]. */
-fun destination(latDeg: Double, lonDeg: Double, bearingDeg: Double, distanceKm: Double): Pair<Double, Double> {
-    val ang = distanceKm / EARTH_RADIUS_KM
-    val lat1 = latDeg.toRadians()
-    val lon1 = lonDeg.toRadians()
-    val brg = bearingDeg.toRadians()
-    val lat2 = asin(sin(lat1) * cos(ang) + cos(lat1) * sin(ang) * cos(brg))
-    val lon2 = lon1 + atan2(sin(brg) * sin(ang) * cos(lat1), cos(ang) - sin(lat1) * sin(lat2))
-    return lat2.toDegrees() to lon2.toDegrees()
-}
+/** Meters in a kilometer, for the [Geodesy] calls that take meters. */
+internal const val METERS_PER_KM = 1000.0
 
 /** Initial great-circle bearing from one point to another, degrees. */
 fun bearingDeg(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
@@ -259,7 +250,7 @@ fun haversineKm(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double 
     val a =
         sin(dLat / HALF) * sin(dLat / HALF) +
             cos(lat1.toRadians()) * cos(lat2.toRadians()) * sin(dLon / HALF) * sin(dLon / HALF)
-    return HALF * EARTH_RADIUS_KM * asin(max(-1.0, kotlin.math.min(1.0, kotlin.math.sqrt(a))))
+    return HALF * Geodesy.EARTH_RADIUS_M / METERS_PER_KM * asin(max(-1.0, kotlin.math.min(1.0, kotlin.math.sqrt(a))))
 }
 
 private fun Double.toRadians(): Double = this * PI / STRAIGHT_ANGLE_DEG

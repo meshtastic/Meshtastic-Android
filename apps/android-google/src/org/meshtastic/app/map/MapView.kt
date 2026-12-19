@@ -146,6 +146,7 @@ import org.meshtastic.app.map.offline.pmtiles.component.OfflineRegionManagerSect
 import org.meshtastic.app.map.offline.terrain.ContourOverlay
 import org.meshtastic.app.map.offline.terrain.HillshadeTileProvider
 import org.meshtastic.app.map.tiles.RasterBasemap
+import org.meshtastic.core.common.util.Geodesy
 import org.meshtastic.core.common.util.MeasurementSystem
 import org.meshtastic.core.common.util.NumberFormatter
 import org.meshtastic.core.common.util.ioDispatcher
@@ -342,11 +343,10 @@ private const val OVERLAY_Z_INDEX = -0.5f
 // A tapped cluster opens to at least this span, about street level, matching the Apple map's floor.
 private const val CLUSTER_FIT_MIN_SPAN_METERS = 140.0
 private val CLUSTER_FIT_PADDING = 64.dp
-private const val METERS_PER_DEGREE = 111_320.0
 
 /** These bounds grown, about their center, to at least [meters] across. */
 private fun LatLngBounds.atLeastSpan(meters: Double): LatLngBounds {
-    val halfLatitude = meters / 2 / METERS_PER_DEGREE
+    val halfLatitude = meters / 2 / Geodesy.METERS_PER_DEGREE_LATITUDE
     val halfLongitude = halfLatitude / cos(Math.toRadians(center.latitude)).coerceAtLeast(MIN_COS_LATITUDE)
     return including(LatLng(center.latitude + halfLatitude, center.longitude + halfLongitude))
         .including(LatLng(center.latitude - halfLatitude, center.longitude - halfLongitude))
@@ -1793,8 +1793,7 @@ private class MapLayerSlot {
         val rendered =
             try {
                 val bytes = mapViewModel.readLayerBytes(layerItem) ?: return
-                val dataLayer =
-                    withContext(ioDispatcher) { parseMapLayer(layerItem.layerType, bytes) }
+                val dataLayer = withContext(ioDispatcher) { parseMapLayer(layerItem.layerType, bytes) }
                 val count = dataLayer?.vertexCount() ?: 0
                 when {
                     dataLayer == null -> {
@@ -1887,8 +1886,10 @@ private fun parseMapLayer(layerType: LayerType, bytes: ByteArray): DataLayer? = 
 }
 
 /** The packed images that decode; anything else an archive carries is skipped without complaint. */
-private fun Map<String, ByteArray>.decodeBitmaps(): Map<String, Bitmap> =
-    mapNotNull { (path, bytes) -> BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.let { path to it } }.toMap()
+private fun Map<String, ByteArray>.decodeBitmaps(): Map<String, Bitmap> = mapNotNull { (path, bytes) ->
+    BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.let { path to it }
+}
+    .toMap()
 
 /**
  * A parsed custom overlay (KML/KMZ/GeoJSON) plus the machinery to draw it on the map.

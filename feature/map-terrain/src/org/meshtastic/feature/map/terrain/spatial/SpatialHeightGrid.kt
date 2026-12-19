@@ -20,19 +20,17 @@ package org.meshtastic.feature.map.terrain.spatial
 
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import org.meshtastic.core.common.util.Geodesy
 import org.meshtastic.feature.map.terrain.ElevationTile
 import org.meshtastic.feature.map.terrain.GeoBounds
+import org.meshtastic.feature.map.terrain.TerrainTileMath
 import kotlin.math.PI
-import kotlin.math.atan
 import kotlin.math.cos
 import kotlin.math.floor
-import kotlin.math.ln
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
-import kotlin.math.sinh
 import kotlin.math.sqrt
-import kotlin.math.tan
 
 /** Where the spatial map reads elevation from: the terrain store in the app, a synthetic source in tests. */
 interface ElevationTileSource {
@@ -48,18 +46,15 @@ interface ElevationTileSource {
 /** Tile-grid math the height grid samples through. */
 object TerrainSampling {
     const val TILE_SIZE = 256
-    private const val EQUATOR_METERS = 40_075_016.686
 
     /** A coordinate located within a tile grid: the tile indices plus the sample-centered pixel position inside it. */
     data class TilePixel(val x: Int, val y: Int, val px: Double, val py: Double)
 
     fun tilePixel(latitude: Double, longitude: Double, z: Int, size: Int): TilePixel {
         val n = (1 shl z).toDouble()
-        val lat = latitude.coerceIn(-85.05112878, 85.05112878)
-        val lon = longitude.coerceIn(-180.0, 180.0)
-        val xt = (lon + 180) / 360 * n
-        val latRad = lat * PI / 180
-        val yt = (1 - ln(tan(latRad) + 1 / cos(latRad)) / PI) / 2 * n
+        val (worldX, worldY) = TerrainTileMath.worldFraction(latitude, longitude.coerceIn(-180.0, 180.0))
+        val xt = worldX * n
+        val yt = worldY * n
         val maxIndex = (1 shl z) - 1
         val x = floor(xt).toInt().coerceIn(0, maxIndex)
         val y = floor(yt).toInt().coerceIn(0, maxIndex)
@@ -82,13 +77,9 @@ object TerrainSampling {
     }
 
     /** Ground meters between samples of a tile at the given zoom and row. */
-    fun metersPerSample(z: Int, y: Int, size: Int): Double {
-        val n = (1 shl z).toDouble()
-        val latitude = atan(sinh(PI * (1 - 2 * (y + 0.5) / n))) * 180 / PI
-        return EQUATOR_METERS * cos(latitude * PI / 180) / n / size
-    }
+    fun metersPerSample(z: Int, y: Int, size: Int): Double = TerrainTileMath.metersPerPixel(z, y, size)
 
-    fun equatorMeters(): Double = EQUATOR_METERS
+    fun equatorMeters(): Double = Geodesy.WEB_MERCATOR_EQUATOR_M
 }
 
 /** Elevations sampled on a regular lon/lat grid over a box: the ground the terrain mesh is built on. */
