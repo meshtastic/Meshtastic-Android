@@ -35,7 +35,7 @@ fun ProvideEventTheme(
     eventEdition: EventFirmwareEdition?,
     enabled: Boolean,
     onEnabledChange: (Boolean) -> Unit,
-    fontResolver: EventFontResolver = EventFontResolver { null },
+    fontResolver: EventFontResolver = NoEventFonts,
     content: @Composable () -> Unit,
 ) {
     val eventTheme =
@@ -58,3 +58,5 @@ fun ProvideEventTheme(
         content = content,
     )
 }
+
+private val NoEventFonts = EventFontResolver { null }

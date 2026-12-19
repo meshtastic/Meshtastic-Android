@@ -17,7 +17,7 @@
 package org.meshtastic.desktop.badge
 
 import co.touchlab.kermit.Logger
-import org.meshtastic.core.common.util.safeCatching
+import org.meshtastic.core.common.util.safeCatchingAll
 import org.meshtastic.core.repository.AppIconBadge
 import java.awt.Taskbar
 
@@ -26,16 +26,19 @@ import java.awt.Taskbar
  * most Linux desktops) show nothing.
  */
 class DesktopAppIconBadge : AppIconBadge {
-    private val taskbar: Taskbar? =
+    // A broken native taskbar peer reports through Error, not Exception.
+    private val taskbar: Taskbar? = safeCatchingAll {
         if (Taskbar.isTaskbarSupported()) {
             Taskbar.getTaskbar().takeIf { it.isSupported(Taskbar.Feature.ICON_BADGE_NUMBER) }
         } else {
             null
         }
+    }
+        .getOrNull()
 
     override fun show(count: Int) {
         val target = taskbar ?: return
-        safeCatching { target.setIconBadge(if (count > 0) count.toString() else null) }
+        safeCatchingAll { target.setIconBadge(if (count > 0) count.toString() else null) }
             .onFailure { Logger.w(it) { "Could not set the dock badge" } }
     }
 }
