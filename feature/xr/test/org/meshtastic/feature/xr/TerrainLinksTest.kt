@@ -34,6 +34,7 @@ import org.meshtastic.proto.NeighborInfo
 import org.meshtastic.proto.PortNum
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class TerrainLinksTest {
     private val circle = SpatialCircle(47.61, -122.33, 800.0)
@@ -47,12 +48,21 @@ class TerrainLinksTest {
     private val fourth = SpatialNodeSnapshot(4, eastOfCentre(300.0), hopsAway = 1)
     private val nodes = listOf(radio, direct, third, fourth)
     private val now = 1_000_000L
+    private val geometry =
+        SpatialTerrainGeometry(
+            SpatialHeightGrid(5, 5, FloatArray(25), BooleanArray(25) { true }, 0f, 0f),
+            SpatialModelTransform(SpatialFrame(circle.bounds), 0.0, 0.0),
+        )
 
     private fun report(reporter: Long, neighbor: Long, snr: Float, age: Long = 60, viaMqtt: Boolean = false) =
         NeighborReport(reporter, neighbor, snr, now - age, viaMqtt)
 
     private fun links(vararg reports: NeighborReport) =
         terrainLinks(reports.toList(), nodes, now) { if (it >= 0) SpatialSignal.GOOD else SpatialSignal.BAD }
+
+    // Node 0 given a position, so only the node 0 rule can leave its reports out.
+    private fun linksWithNodeZero(vararg reports: NeighborReport) =
+        terrainLinks(reports.toList(), nodes + SpatialNodeSnapshot(0, eastOfCentre(400.0)), now) { SpatialSignal.GOOD }
 
     @Test
     fun `two nodes that report each other are one link under the lower number`() {
@@ -106,7 +116,23 @@ class TerrainLinksTest {
     }
 
     @Test
-    fun `a report is read from its packet including the connected node's own`() {
+    fun `a node's report of itself gives no link`() {
+        assertEquals(emptyList(), links(report(3, 3, 5f)))
+    }
+
+    @Test
+    fun `a report from node 0 gives no link`() {
+        assertEquals(emptyList(), linksWithNodeZero(report(0, 4, 5f)))
+    }
+
+    @Test
+    fun `a report of node 0 gives no link`() {
+        // Firmware reads a lone neighbor numbered 0 as a dummy report.
+        assertEquals(emptyList(), linksWithNodeZero(report(3, 0, 5f)))
+    }
+
+    @Test
+    fun `a report is read from its packet's sender not the log's node and a request gives none`() {
         fun log(packet: MeshPacket) = MeshLog(
             uuid = "u",
             message_type = "Packet",
@@ -146,12 +172,17 @@ class TerrainLinksTest {
     }
 
     @Test
+    fun `a two-way link between two nodes in one place draws no broken vertices`() {
+        val sameSpot = SpatialNodeSnapshot(4, third.coordinate, hopsAway = 1)
+        val markers = nodeMarkers(geometry, listOf(third, sameSpot), circle)
+
+        val mesh = markerMeshData(markers, meshLinks = listOf(TerrainLink(3, 4, SpatialSignal.GOOD, isOneWay = false)))
+
+        assertTrue(mesh!!.positions.all { it.isFinite() })
+    }
+
+    @Test
     fun `a link is drawn only between two nodes that both stand on the table`() {
-        val geometry =
-            SpatialTerrainGeometry(
-                SpatialHeightGrid(5, 5, FloatArray(25), BooleanArray(25) { true }, 0f, 0f),
-                SpatialModelTransform(SpatialFrame(circle.bounds), 0.0, 0.0),
-            )
         val offTable = SpatialNodeSnapshot(5, eastOfCentre(2000.0))
         val markers = nodeMarkers(geometry, listOf(third, fourth, offTable), circle)
         val tops = markers.associate { it.node.id to it.top }

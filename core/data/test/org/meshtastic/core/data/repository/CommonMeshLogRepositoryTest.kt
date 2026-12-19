@@ -186,7 +186,7 @@ abstract class CommonMeshLogRepositoryTest {
     }
 
     @Test
-    fun `getLogsOnPort returns the port's logs from every node including the connected one`() =
+    fun `getLogsOnPort returns the port's logs since a time from every node including the connected one`() =
         runTest(testDispatcher) {
             fun log(uuid: String, fromNum: Int, port: PortNum, receivedDate: Long) = MeshLog(
                 uuid = uuid,
@@ -200,8 +200,9 @@ abstract class CommonMeshLogRepositoryTest {
             repository.insert(log("local", MeshLog.NODE_NUM_LOCAL, PortNum.NEIGHBORINFO_APP, nowMillis))
             repository.insert(log("remote", 7, PortNum.NEIGHBORINFO_APP, nowMillis + 1))
             repository.insert(log("other-port", 7, PortNum.TRACEROUTE_APP, nowMillis + 2))
+            repository.insert(log("too-old", 7, PortNum.NEIGHBORINFO_APP, nowMillis - 1))
 
-            val logs = repository.getLogsOnPort(PortNum.NEIGHBORINFO_APP).first()
+            val logs = repository.getLogsOnPort(PortNum.NEIGHBORINFO_APP, sinceMillis = nowMillis).first()
 
             assertEquals(listOf("remote", "local"), logs.map { it.uuid })
         }

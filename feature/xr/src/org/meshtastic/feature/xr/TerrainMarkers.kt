@@ -199,6 +199,7 @@ private fun MeshAccumulator.arc(from: Vec3, to: Vec3, half: Float, color: Rgb) {
 /** A rod thinner than the radio's arcs and straight where they rise, so the two kinds of link tell apart. */
 private fun MeshAccumulator.link(line: LinkLine) {
     val length = distance(line.from, line.to)
+    if (length < 1e-7f) return
     val drawn = if (line.isDashed) dashes(length, LINK_DASH, LINK_DASH_GAP) else listOf(0f..length)
     fun at(along: Float) = Vec3(
         line.from.x + (line.to.x - line.from.x) * along / length,

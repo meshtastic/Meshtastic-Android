@@ -23,6 +23,11 @@ import org.meshtastic.feature.map.terrain.spatial.SpatialSignal
 import org.meshtastic.feature.map.terrain.spatial.Vec3
 import kotlin.math.floor
 import kotlin.math.min
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.days
+
+/** How long a link is kept after its last report: reports come every four to six hours. */
+val LINK_REPORT_MAX_AGE: Duration = 1.days
 
 /** One entry of a Neighbor Info report: [reporter] heard [neighbor] at [snr] dB, as received at [receivedSeconds]. */
 data class NeighborReport(
@@ -74,7 +79,7 @@ fun terrainLinks(
                 report.reporter != 0L &&
                 report.neighbor != 0L &&
                 report.reporter != report.neighbor &&
-                nowSeconds - report.receivedSeconds <= MAX_REPORT_AGE_SECONDS &&
+                nowSeconds - report.receivedSeconds <= LINK_REPORT_MAX_AGE.inWholeSeconds &&
                 report.reporter in byId &&
                 report.neighbor in byId
         val key = report.reporter to report.neighbor
@@ -126,7 +131,5 @@ internal fun dashes(length: Float, dash: Float, gap: Float): List<ClosedFloating
     }
 }
 
-/** Reports come every four to six hours, so a link is kept for a day after its last one. */
-private const val MAX_REPORT_AGE_SECONDS = 24 * 60 * 60L
 private const val MILLIS_PER_SECOND = 1000L
 private const val DASH_SLACK = 1e-4f

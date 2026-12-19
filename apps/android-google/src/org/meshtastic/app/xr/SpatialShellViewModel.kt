@@ -32,6 +32,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
@@ -48,6 +49,7 @@ import org.meshtastic.app.map.offline.pmtiles.OfflineRegionExtractor
 import org.meshtastic.app.map.offline.pmtiles.OfflineRegionStore
 import org.meshtastic.core.common.util.LocaleUnitsProvider
 import org.meshtastic.core.common.util.MeasurementSystem
+import org.meshtastic.core.common.util.nowMillis
 import org.meshtastic.core.common.util.nowSeconds
 import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.model.DataPacket
@@ -80,6 +82,8 @@ import org.meshtastic.feature.map.terrain.spatial.spatialRouteEntries
 import org.meshtastic.feature.xr.ContourUnits
 import org.meshtastic.feature.xr.DEFAULT_TERRAIN_FREQUENCY_MHZ
 import org.meshtastic.feature.xr.SpatialNodeCard
+
+import org.meshtastic.feature.xr.LINK_REPORT_MAX_AGE
 import org.meshtastic.feature.xr.TerrainBuildingSource
 import org.meshtastic.feature.xr.TerrainPlaceSource
 
@@ -229,10 +233,20 @@ class SpatialShellViewModel(
             .distinctUntilChanged()
             .stateInWhileSubscribed(emptyList())
 
+    // Bounded when collected, so the re-read on each log write skips the reports too old to give a link.
+    private val neighborLogs = flow {
+        emitAll(
+            meshLogRepository.getLogsOnPort(
+                PortNum.NEIGHBORINFO_APP,
+                nowMillis - LINK_REPORT_MAX_AGE.inWholeMilliseconds,
+            ),
+        )
+    }
+
     // Neighbor Info reports arrive hours apart, and a link ages out on the waypoints' tick.
     val meshLinks: StateFlow<List<TerrainLink>> =
         combine(
-            meshLogRepository.getLogsOnPort(PortNum.NEIGHBORINFO_APP).map(::neighborReports).distinctUntilChanged(),
+            neighborLogs.map(::neighborReports).distinctUntilChanged(),
             snapshots,
             snrLimit,
             expiryTick,
