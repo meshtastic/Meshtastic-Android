@@ -34,6 +34,8 @@ interface DeviceModelArViewer {
      * model coordinates) and a [screenFrame], the live device screen is drawn on the model. [banana] is the banana's
      * GLB, standing beside the model at its real size while [bananaShown]; [onBananaShownChange] shows or hides it.
      * [onToggleChirpy] swaps the model for Chirpy or back, after which [glb], [title] and [notice] are the new model's.
+     * [onScreenInput] sends the device behind the live screen a firmware input event with its touch coordinates in
+     * display pixels; null while the device takes none.
      */
     @Composable
     @Suppress("LongParameterList")
@@ -49,5 +51,6 @@ interface DeviceModelArViewer {
         bananaShown: Boolean,
         onBananaShownChange: (Boolean) -> Unit,
         onToggleChirpy: () -> Unit,
+        onScreenInput: ((eventCode: Int, touchX: Int, touchY: Int) -> Unit)?,
     )
 }

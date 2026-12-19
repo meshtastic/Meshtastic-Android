@@ -89,11 +89,9 @@ fun DeviceModelDialog(
     viewModel: DeviceModelViewModel = metroViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val screenFrame =
-        rememberMirroredScreen(
-            viewModel,
-            mirrorScreen && deviceModelDrawsScreen && (state as? DeviceModelState.Ready)?.screen != null,
-        )
+    val mirrored = mirrorScreen && deviceModelDrawsScreen && (state as? DeviceModelState.Ready)?.screen != null
+    val screenFrame = rememberMirroredScreen(viewModel, mirrored)
+    val inputEnabled by viewModel.inputEnabled.collectAsStateWithLifecycle()
     val imageFile = deviceHardware.heroImageFile
     var chirpy by rememberSaveable { mutableStateOf(false) }
     // Once per open: a failed load clears the view model's key, so a later open retries.
@@ -152,6 +150,7 @@ fun DeviceModelDialog(
                     bananaShown = bananaShown,
                     onBananaShownChange = { shown -> bananaShown = shown },
                     onToggleChirpy = { chirpy = !chirpy },
+                    onScreenInput = if (mirrored && inputEnabled) viewModel::sendInput else null,
                 )
             }
         }

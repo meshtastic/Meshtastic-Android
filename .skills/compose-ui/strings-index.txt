@@ -471,6 +471,7 @@ device_model_rest_face_up
 device_model_rest_left_side
 device_model_rest_right_side
 device_model_rest_upright
+device_model_user_button
 device_model_view
 device_model_view_in_space
 device_sleeping

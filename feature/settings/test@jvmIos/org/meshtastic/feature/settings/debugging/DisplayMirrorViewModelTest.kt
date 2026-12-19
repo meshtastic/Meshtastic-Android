@@ -27,6 +27,7 @@ import org.meshtastic.core.testing.node.FakeNodeRepository
 import org.meshtastic.core.testing.radio.FakeDisplayMirrorManager
 import org.meshtastic.core.testing.radio.FakeRadioConfigRepository
 import org.meshtastic.core.testing.radio.FakeRadioController
+import org.meshtastic.core.ui.input.INPUT_DOWN
 import org.meshtastic.proto.DeviceMetadata
 import org.meshtastic.proto.DisplayInfo
 import org.meshtastic.sdk.ConnectionState

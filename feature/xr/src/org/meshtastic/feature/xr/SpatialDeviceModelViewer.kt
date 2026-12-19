@@ -16,7 +16,11 @@
  */
 package org.meshtastic.feature.xr
 
+import android.content.Context
 import android.graphics.drawable.BitmapDrawable
+import android.view.GestureDetector
+import android.view.MotionEvent
+import android.view.View
 import android.widget.ImageView
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
@@ -66,8 +70,21 @@ import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.close
 import org.meshtastic.core.resources.device_model_in_space_hint
 import org.meshtastic.core.resources.device_model_load_failed
+import org.meshtastic.core.resources.device_model_user_button
+import org.meshtastic.core.resources.mirror_back
+import org.meshtastic.core.resources.mirror_hint_select_touch
+import org.meshtastic.core.resources.select
+import org.meshtastic.core.ui.icon.ArrowBack
+import org.meshtastic.core.ui.icon.Check
 import org.meshtastic.core.ui.icon.Close
 import org.meshtastic.core.ui.icon.MeshtasticIcons
+import org.meshtastic.core.ui.icon.RadioButtonUnchecked
+import org.meshtastic.core.ui.input.INPUT_BACK
+import org.meshtastic.core.ui.input.INPUT_SELECT
+import org.meshtastic.core.ui.input.INPUT_USER_PRESS
+import org.meshtastic.core.ui.input.swipeInputEvent
+import org.meshtastic.core.ui.input.toDevicePixel
+import org.meshtastic.core.ui.input.userPressIsButton
 import org.meshtastic.core.ui.util.DeviceModelArViewer
 import org.meshtastic.feature.node.component.BananaToggle
 import org.meshtastic.feature.node.component.chirpyTaps
@@ -96,6 +113,7 @@ private class SpatialOrFallbackViewer(private val fallback: DeviceModelArViewer?
         bananaShown: Boolean,
         onBananaShownChange: (Boolean) -> Unit,
         onToggleChirpy: () -> Unit,
+        onScreenInput: ((eventCode: Int, touchX: Int, touchY: Int) -> Unit)?,
     ) {
         val session = LocalSession.current
         if (session == null) {
@@ -111,6 +129,7 @@ private class SpatialOrFallbackViewer(private val fallback: DeviceModelArViewer?
                 bananaShown,
                 onBananaShownChange,
                 onToggleChirpy,
+                onScreenInput,
             )
         } else {
             DeviceModelInSpace(
@@ -125,6 +144,7 @@ private class SpatialOrFallbackViewer(private val fallback: DeviceModelArViewer?
                 bananaShown = bananaShown,
                 onBananaShownChange = onBananaShownChange,
                 onToggleChirpy = onToggleChirpy,
+                onScreenInput = onScreenInput,
             )
         }
     }
@@ -148,6 +168,7 @@ private fun DeviceModelInSpace(
     bananaShown: Boolean,
     onBananaShownChange: (Boolean) -> Unit,
     onToggleChirpy: () -> Unit,
+    onScreenInput: ((eventCode: Int, touchX: Int, touchY: Int) -> Unit)?,
 ) {
     BackHandler(onBack = onDismiss)
     DisposableEffect(session) {
@@ -183,7 +204,7 @@ private fun DeviceModelInSpace(
                 release(entity, model)
             }
         }
-        DeviceScreenPanel(session, device, screen, screenFrame)
+        DeviceScreenPanel(session, device, screen, screenFrame, onScreenInput)
         DeviceBanana(session, device, glb, banana?.takeIf { bananaShown })
     }
     InSpaceChrome(
@@ -194,15 +215,34 @@ private fun DeviceModelInSpace(
         bananaShown = bananaShown,
         onBananaShownChange = onBananaShownChange,
         onToggleChirpy = onToggleChirpy,
+        userButton = userPressIsButton(screenFrame?.format),
+        onScreenInput = onScreenInput,
     )
 }
 
-/** The live screen on the display glass, a child of [device] so it moves and turns with it. */
+/**
+ * The live screen on the display glass, a child of [device] so it moves and turns with it. While [onInput] is set, a
+ * tap, long press or swipe on it reaches the device as it does from the debug mirror screen.
+ */
 @Composable
-private fun DeviceScreenPanel(session: Session, device: GltfModelEntity?, glass: GlbBounds?, frame: DisplayImage?) {
+private fun DeviceScreenPanel(
+    session: Session,
+    device: GltfModelEntity?,
+    glass: GlbBounds?,
+    frame: DisplayImage?,
+    onInput: ((eventCode: Int, touchX: Int, touchY: Int) -> Unit)?,
+) {
     val context = LocalContext.current
+    val shownFrame by rememberUpdatedState(frame)
+    val input by rememberUpdatedState(onInput)
     // A panel keeps its view parented, so each panel gets its own.
-    val view = remember(session, device, glass) { ImageView(context).apply { scaleType = ImageView.ScaleType.FIT_XY } }
+    val view =
+        remember(session, device, glass) {
+            ImageView(context).apply {
+                scaleType = ImageView.ScaleType.FIT_XY
+                setOnTouchListener(ScreenGestures(context, { shownFrame }, { input }))
+            }
+        }
     // Nearest neighbor keeps the display's pixels square instead of smearing them; decoded once per frame.
     val screen =
         remember(frame, view) {
@@ -226,6 +266,59 @@ private fun DeviceScreenPanel(session: Session, device: GltfModelEntity?, glass:
             // Disposing the device disposes its children, so the panel may already be gone.
             if (!panel.isDisposed) panel.parent = null
         }
+    }
+}
+
+/**
+ * Pointer input on the live screen as firmware input events: a tap is the touch drivers' USER_PRESS and a long press
+ * their SELECT, both at the display pixel under the pointer, and a swipe is one direction key.
+ */
+private class ScreenGestures(
+    context: Context,
+    private val frame: () -> DisplayImage?,
+    private val input: () -> ((eventCode: Int, touchX: Int, touchY: Int) -> Unit)?,
+) : GestureDetector.SimpleOnGestureListener(),
+    View.OnTouchListener {
+    // Not its own double-tap listener, or the second tap of a quick pair would skip onSingleTapUp.
+    private val detector = GestureDetector(context, this).apply { setOnDoubleTapListener(null) }
+    private var width = 0
+    private var height = 0
+    private var downX = 0f
+    private var downY = 0f
+    private var pressed = false
+
+    override fun onTouch(view: View, event: MotionEvent): Boolean {
+        val send = input() ?: return false
+        width = view.width
+        height = view.height
+        detector.onTouchEvent(event)
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                downX = event.x
+                downY = event.y
+                pressed = false
+            }
+
+            // A tap or long press has already been sent as one; anything else that travelled far enough is a swipe.
+            MotionEvent.ACTION_UP ->
+                if (!pressed) {
+                    swipeInputEvent(event.x - downX, event.y - downY, width * SWIPE_FRACTION)?.let { send(it, 0, 0) }
+                }
+        }
+        return true
+    }
+
+    override fun onSingleTapUp(e: MotionEvent): Boolean {
+        press(INPUT_USER_PRESS, e)
+        return true
+    }
+
+    override fun onLongPress(e: MotionEvent) = press(INPUT_SELECT, e)
+
+    private fun press(eventCode: Int, at: MotionEvent) {
+        pressed = true
+        val shown = frame() ?: return
+        input()?.invoke(eventCode, toDevicePixel(at.x, width, shown.width), toDevicePixel(at.y, height, shown.height))
     }
 }
 
@@ -258,6 +351,8 @@ private fun InSpaceChrome(
     bananaShown: Boolean,
     onBananaShownChange: (Boolean) -> Unit,
     onToggleChirpy: () -> Unit,
+    userButton: Boolean,
+    onScreenInput: ((eventCode: Int, touchX: Int, touchY: Int) -> Unit)?,
 ) {
     val toggleChirpy by rememberUpdatedState(onToggleChirpy)
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
@@ -287,6 +382,7 @@ private fun InSpaceChrome(
                         Icon(MeshtasticIcons.Close, contentDescription = stringResource(Res.string.close))
                     }
                 }
+                onScreenInput?.let { ScreenButtons(userButton, onEvent = { eventCode -> it(eventCode, 0, 0) }) }
                 notice?.let {
                     Text(
                         it,
@@ -297,6 +393,43 @@ private fun InSpaceChrome(
                 }
             }
         }
+    }
+}
+
+/**
+ * The device's own buttons, for what a tap on its screen cannot say where the firmware UI ignores where a tap lands.
+ * [DisplayInfo][org.meshtastic.proto.DisplayInfo] does not say which keys a device has, so every device gets Select and
+ * Back, and the user button wherever [userButton] says firmware takes a bare USER_PRESS as one.
+ */
+@Composable
+private fun ScreenButtons(userButton: Boolean, onEvent: (eventCode: Int) -> Unit) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            // XrTargetSize: Android XR's pointer target, above Material's 48dp.
+            if (userButton) {
+                FilledTonalIconButton(
+                    onClick = { onEvent(INPUT_USER_PRESS) },
+                    modifier = Modifier.size(XrTargetSize),
+                ) {
+                    Icon(
+                        MeshtasticIcons.RadioButtonUnchecked,
+                        contentDescription = stringResource(Res.string.device_model_user_button),
+                    )
+                }
+            }
+            FilledTonalIconButton(onClick = { onEvent(INPUT_SELECT) }, modifier = Modifier.size(XrTargetSize)) {
+                Icon(MeshtasticIcons.Check, contentDescription = stringResource(Res.string.select))
+            }
+            FilledTonalIconButton(onClick = { onEvent(INPUT_BACK) }, modifier = Modifier.size(XrTargetSize)) {
+                Icon(MeshtasticIcons.ArrowBack, contentDescription = stringResource(Res.string.mirror_back))
+            }
+        }
+        Text(
+            stringResource(Res.string.mirror_hint_select_touch),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
     }
 }
 
@@ -321,5 +454,8 @@ private const val BANANA_NAME = "banana"
 private const val SCREEN_NAME = "screen"
 private const val SCREEN_PIXELS_WIDE = 512
 private const val SCREEN_LIFT_METERS = 0.0005f
+
+// A swipe on the live screen counts once it crosses this much of the screen's width.
+private const val SWIPE_FRACTION = 0.2f
 private const val CLEARANCE_METERS = 0.25f
 private const val DROP_FRACTION = 0.25f

@@ -174,6 +174,7 @@ private object GoogleDeviceModelArViewer : DeviceModelArViewer {
         bananaShown: Boolean,
         onBananaShownChange: (Boolean) -> Unit,
         onToggleChirpy: () -> Unit,
+        onScreenInput: ((eventCode: Int, touchX: Int, touchY: Int) -> Unit)?,
     ) = DeviceModelAr(
         glb,
         title,

@@ -236,6 +236,7 @@ class FakeRadioController :
             displayMirrorCalls.clear()
             displayFrameRequests = 0
             inputEvents.clear()
+            inputTouches.clear()
             configWrites.clear()
             channelWrites.clear()
             settingsOperations.clear()
@@ -327,6 +328,9 @@ class FakeRadioController :
     var displayFrameRequests = 0
     val inputEvents = mutableListOf<Int>()
 
+    /** Every input event as (eventCode, touchX, touchY). */
+    val inputTouches = mutableListOf<Triple<Int, Int, Int>>()
+
     override fun setDisplayMirror(enabled: Boolean) {
         displayMirrorCalls += enabled
     }
@@ -337,6 +341,7 @@ class FakeRadioController :
 
     override fun sendInputEvent(eventCode: Int, kbChar: Int, touchX: Int, touchY: Int) {
         inputEvents += eventCode
+        inputTouches += Triple(eventCode, touchX, touchY)
     }
 
     override suspend fun setLocalConfig(config: Config) {

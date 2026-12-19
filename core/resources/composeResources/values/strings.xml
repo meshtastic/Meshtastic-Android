@@ -519,6 +519,7 @@
     <string name="device_model_rest_left_side">Left side</string>
     <string name="device_model_rest_right_side">Right side</string>
     <string name="device_model_rest_upright">Upright</string>
+    <string name="device_model_user_button">User button</string>
     <string name="device_model_view">View 3D model</string>
     <string name="device_model_view_in_space">View in your space</string>
     <string name="device_sleeping">Device sleeping</string>

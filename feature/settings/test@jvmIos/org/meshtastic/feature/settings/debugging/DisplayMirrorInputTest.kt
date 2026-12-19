@@ -16,6 +16,11 @@
  */
 package org.meshtastic.feature.settings.debugging
 
+import org.meshtastic.core.ui.input.INPUT_BACK
+import org.meshtastic.core.ui.input.INPUT_DOWN
+import org.meshtastic.core.ui.input.INPUT_LEFT
+import org.meshtastic.core.ui.input.INPUT_RIGHT
+import org.meshtastic.core.ui.input.INPUT_UP
 import org.meshtastic.core.ui.input.RemoteKey
 import kotlin.test.Test
 import kotlin.test.assertEquals
