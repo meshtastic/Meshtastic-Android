@@ -61,6 +61,7 @@ import androidx.compose.ui.window.DialogProperties
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.resources.Res
+import org.meshtastic.core.resources.a11y_dialog
 import org.meshtastic.core.resources.cancel
 import org.meshtastic.core.resources.okay
 import org.meshtastic.core.ui.theme.link
@@ -279,9 +280,10 @@ fun MeshtasticAlertDialog(
             properties = properties,
         )
     } else {
+        val dialogPaneTitle = stringResource(Res.string.a11y_dialog)
         host(onDismissRequest, properties) {
             AlertDialogSurface(
-                modifier = modifier,
+                modifier = modifier.semantics { paneTitle = dialogPaneTitle },
                 icon = icon,
                 title = title,
                 text = text,
@@ -336,7 +338,9 @@ private fun AlertDialogSurface(
                 horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                buttons()
+                CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.primary) {
+                    ProvideTextStyle(MaterialTheme.typography.labelLarge) { buttons() }
+                }
             }
         }
     }

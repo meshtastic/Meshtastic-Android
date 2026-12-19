@@ -16,9 +16,30 @@ console-reports:
   #  - 'LiteIssuesReport'
 
 Compose:
+  # The dialog wrappers open a window as Material's AlertDialog and Dialog do, so their content is not the caller's.
+  # compose-rules reads contentEmittersDenylist per rule: every rule that checks emitters repeats it.
+  ContentEmitterReturningValues:
+    contentEmittersDenylist:
+      - MeshtasticAlertDialog
+      - MeshtasticDialogWindow
+  LambdaParameterEventTrailing:
+    contentEmittersDenylist:
+      - MeshtasticAlertDialog
+      - MeshtasticDialogWindow
   ModifierMissing:
     active: true
-    # These open a dialog window as Material's AlertDialog and Dialog do, so their content is not the caller's.
+    contentEmittersDenylist:
+      - MeshtasticAlertDialog
+      - MeshtasticDialogWindow
+  ModifierNotUsedAtRoot:
+    contentEmittersDenylist:
+      - MeshtasticAlertDialog
+      - MeshtasticDialogWindow
+  ModifierReused:
+    contentEmittersDenylist:
+      - MeshtasticAlertDialog
+      - MeshtasticDialogWindow
+  MultipleEmitters:
     contentEmittersDenylist:
       - MeshtasticAlertDialog
       - MeshtasticDialogWindow

@@ -1,4 +1,5 @@
 ### A11Y ###
+a11y_dialog
 a11y_humidity
 a11y_label_value
 a11y_message_from

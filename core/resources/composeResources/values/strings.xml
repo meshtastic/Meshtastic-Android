@@ -17,6 +17,7 @@
 
 <resources>
     <!-- A11Y -->
+    <string name="a11y_dialog">Dialog</string>
     <string name="a11y_humidity">Humidity</string>
     <string name="a11y_label_value">%1$s: %2$s</string>
     <string name="a11y_message_from">Message from %1$s: %2$s</string>
