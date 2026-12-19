@@ -18,6 +18,7 @@ package org.meshtastic.feature.node.showcase
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -91,7 +92,7 @@ fun ShowcaseModelCard(state: ShowcaseModelCardState, onClose: () -> Unit, modifi
 }
 
 @Composable
-private fun ModelFacts(state: ShowcaseModelCardState) {
+private fun ColumnScope.ModelFacts(state: ShowcaseModelCardState) {
     if (state.otherDeviceNames.isNotEmpty()) {
         Text(
             text = stringResource(Res.string.showcase_model_also, state.otherDeviceNames.joinToString()),

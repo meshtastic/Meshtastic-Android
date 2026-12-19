@@ -74,15 +74,15 @@ class DeviceLinkSelectionTest {
     fun `maker links come first then shops and each group is in label order`() {
         val links =
             listOf(
-                shop("a-shop", "t", regions = null, description = "Zed Shop"),
-                vendor("z-maker", "t", description = "Beta Board"),
+                shop("c-shop", "t", regions = null, description = "Zed Shop"),
+                vendor("a-maker", "t", description = "Beta Board"),
                 shop("b-shop", "t", regions = null),
-                vendor("y-maker", "t", description = "Alpha Board"),
+                vendor("b-maker", "t", description = "Alpha Board"),
             )
 
         // "Zed Shop" sorts by its description, "b-shop" by its short code: 'Z' (0x5A) is before 'b' (0x62).
         assertEquals(
-            listOf("y-maker", "z-maker", "a-shop", "b-shop"),
+            listOf("b-maker", "a-maker", "c-shop", "b-shop"),
             links.visibleFor(listOf("t"), "US").map { it.shortCode },
         )
     }
