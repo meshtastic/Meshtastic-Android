@@ -20,7 +20,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
-/** Expected values come from AOSP `Color.parseColor` and `Color` (frameworks/base graphics/java/android/graphics). */
+/** Names and packed-int math follow AOSP `Color`; hex follows CSS Color 4 (`#RRGGBBAA`), as MapLibre parses it. */
 class ArgbColorTest {
 
     @Test
@@ -30,10 +30,10 @@ class ArgbColorTest {
     }
 
     @Test
-    fun `an eight digit hex keeps the alpha it names`() {
-        assertEquals(0x80FF0000.toInt(), ArgbColor.parse("#80ff0000"))
-        assertEquals(0x00123456, ArgbColor.parse("#00123456"))
-        assertEquals(0xFFABCDEF.toInt(), ArgbColor.parse("#FFABCDEF"))
+    fun `an eight digit hex carries its alpha last`() {
+        assertEquals(0x80FF0000.toInt(), ArgbColor.parse("#ff000080"))
+        assertEquals(0x00123456, ArgbColor.parse("#12345600"))
+        assertEquals(0xFFABCDEF.toInt(), ArgbColor.parse("#ABCDEFFF"))
     }
 
     @Test

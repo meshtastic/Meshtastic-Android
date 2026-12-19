@@ -126,7 +126,7 @@ private fun Feature.cssColor(key: String): Int? = stringProperty(key)?.let { par
 
 /**
  * Resolve a polygon fill's alpha: `fill-opacity` wins when present; otherwise keep any alpha the color already carries
- * (`rgba()`/`#AARRGGBB`), falling back to [DEFAULT_GEOJSON_FILL_OPACITY] for opaque fills.
+ * (`rgba()`/`#RRGGBBAA`), falling back to [DEFAULT_GEOJSON_FILL_OPACITY] for opaque fills.
  */
 private fun Int.resolveFillAlpha(fillOpacity: Float?): Int = when {
     fillOpacity != null -> ArgbColor.withAlpha(this, fillOpacity)
@@ -134,7 +134,7 @@ private fun Int.resolveFillAlpha(fillOpacity: Float?): Int = when {
     else -> ArgbColor.withAlpha(this, DEFAULT_GEOJSON_FILL_OPACITY)
 }
 
-/** Parse a hex (`#RRGGBB`/`#AARRGGBB`), `rgb()/rgba()`, or named color to an ARGB int; null if invalid. */
+/** Parse a hex (`#RRGGBB`/`#RRGGBBAA`), `rgb()/rgba()`, or named color to an ARGB int; null if invalid. */
 private fun parseCssColor(raw: String): Int? {
     val value = raw.trim()
     return try {
