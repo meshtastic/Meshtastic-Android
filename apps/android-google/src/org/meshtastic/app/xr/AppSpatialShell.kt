@@ -23,6 +23,7 @@ import dev.zacsweers.metrox.viewmodel.metroViewModel
 import org.meshtastic.feature.map.tiles.MapTileCatalogue
 import org.meshtastic.feature.map.tiles.attributionPlainText
 import org.meshtastic.feature.xr.SpatialShell
+import org.meshtastic.feature.xr.SpatialShellInputs
 import org.meshtastic.feature.xr.TerrainImagery
 
 /** The 2D map's raster basemaps, satellite first: it reads best on a relief model. */
@@ -48,19 +49,20 @@ fun AppSpatialShell(viewModel: SpatialShellViewModel = metroViewModel(), content
     val frequencyMHz by viewModel.frequencyMHz.collectAsState()
     val unreadMessages by viewModel.unreadMessages.collectAsState(initial = null)
     val meshLinks by viewModel.meshLinks.collectAsState()
-    SpatialShell(
-    nodes = snapshots,
-    waypoints = waypoints,
-    imagery = terrainImagery,
-    buildings = viewModel.buildings,
-    route = route,
-    contourUnits = contourUnits,
-    buildDispatcher = viewModel.buildDispatcher,
-    ioDispatcher = viewModel.ioDispatcher,
-    terrainRegions = viewModel.terrainRegions,
-    frequencyMHz = frequencyMHz,
-    unreadMessages = unreadMessages,
-    meshLinks = meshLinks,
-        content = content,
-)
+    val inputs =
+        SpatialShellInputs(
+            nodes = snapshots,
+            waypoints = waypoints,
+            imagery = terrainImagery,
+            buildings = viewModel.buildings,
+            route = route,
+            contourUnits = contourUnits,
+            buildDispatcher = viewModel.buildDispatcher,
+            ioDispatcher = viewModel.ioDispatcher,
+            terrainRegions = viewModel.terrainRegions,
+            frequencyMHz = frequencyMHz,
+            unreadMessages = unreadMessages,
+            meshLinks = meshLinks,
+        )
+    SpatialShell(inputs, content = content)
 }
