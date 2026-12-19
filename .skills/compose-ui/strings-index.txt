@@ -2239,6 +2239,12 @@ show_password
 show_precision_circle
 show_translation
 show_waypoints
+### SHOWCASE ###
+showcase_model_also
+showcase_model_made_by
+showcase_model_ownership
+showcase_model_pick_up
+showcase_model_where_to_buy
 shutdown
 shutdown_node_name
 shutdown_warning

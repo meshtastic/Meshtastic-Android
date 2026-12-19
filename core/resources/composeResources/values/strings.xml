@@ -2332,6 +2332,12 @@
     <string name="show_precision_circle">Show Precision Circles</string>
     <string name="show_translation">Show translation</string>
     <string name="show_waypoints">Show Waypoints</string>
+    <!-- SHOWCASE -->
+    <string name="showcase_model_also">Also: %1$s</string>
+    <string name="showcase_model_made_by">Made by %1$s</string>
+    <string name="showcase_model_ownership">3D model © Meshtastic LLC. The product and its name, logos and marks belong to %1$s.</string>
+    <string name="showcase_model_pick_up">Pinch and hold to pick it up. It's real size.</string>
+    <string name="showcase_model_where_to_buy">Where to buy</string>
     <string name="shutdown">Shutdown</string>
     <string name="shutdown_node_name">Node: %1$s</string>
     <string name="shutdown_warning">⚠️ This will SHUTDOWN the node. Physical interaction will be required to turn it back on.</string>
