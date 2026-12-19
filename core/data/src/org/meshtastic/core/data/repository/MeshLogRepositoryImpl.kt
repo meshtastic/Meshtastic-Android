@@ -172,6 +172,14 @@ open class MeshLogRepositoryImpl(
         .distinctUntilChanged()
         .flowOn(dispatchers.io)
 
+    override fun getLogsOnPort(portNum: PortNum, sinceMillis: Long): Flow<List<MeshLog>> = dbManager
+        .observeCurrentDb("MeshLogRepository.getLogsOnPort") {
+            it.meshLogDao().getLogsOnPortSince(portNum.value, sinceMillis, DEFAULT_MAX_LOGS)
+        }
+        .map { list -> list.map { it.asExternalModel() } }
+        .distinctUntilChanged()
+        .flowOn(dispatchers.io)
+
     private fun parseTelemetryLog(log: MeshLog): Telemetry? = runCatching {
         val decoded = log.fromRadio.packet?.decoded ?: return@runCatching null
         // Requests for telemetry (want_response = true) should not be logged as data points.

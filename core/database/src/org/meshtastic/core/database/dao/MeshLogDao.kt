@@ -93,6 +93,16 @@ interface MeshLogDao {
     )
     fun getLogsOnPort(portNum: Int, excludeFromNum: Int, maxItem: Int): Flow<List<MeshLog>>
 
+    /** Retrieves [MeshLog]s on 'port_num' (PortNum) from every node received at or after [sinceMillis]. */
+    @Query(
+        """
+        SELECT * FROM log
+        WHERE port_num = :portNum AND received_date >= :sinceMillis
+        ORDER BY received_date DESC LIMIT :maxItem
+        """,
+    )
+    fun getLogsOnPortSince(portNum: Int, sinceMillis: Long, maxItem: Int): Flow<List<MeshLog>>
+
     @Insert suspend fun insert(log: MeshLog)
 
     /**

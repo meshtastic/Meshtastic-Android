@@ -2784,6 +2784,7 @@
     <string name="xr_terrain_empty">No nodes with a position yet, so there is no area to show.</string>
     <string name="xr_terrain_flat">No terrain data for this area, so the ground is flat.</string>
     <string name="xr_terrain_layer_elevation">Elevation</string>
+    <string name="xr_terrain_links">Links</string>
     <string name="xr_terrain_loading">Building the terrain…</string>
     <string name="xr_terrain_map">3D map</string>
     <string name="xr_terrain_on_desk">View on your desk</string>

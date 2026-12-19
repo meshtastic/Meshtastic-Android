@@ -109,6 +109,7 @@ import org.meshtastic.core.resources.xr_terrain_buildings
 import org.meshtastic.core.resources.xr_terrain_empty
 import org.meshtastic.core.resources.xr_terrain_flat
 import org.meshtastic.core.resources.xr_terrain_layer_elevation
+import org.meshtastic.core.resources.xr_terrain_links
 import org.meshtastic.core.resources.xr_terrain_loading
 import org.meshtastic.core.resources.xr_terrain_map
 import org.meshtastic.core.resources.xr_terrain_places
@@ -183,6 +184,7 @@ fun SpatialTerrainMap(
     contourUnits: ContourUnits,
     buildDispatcher: CoroutineDispatcher,
     terrainRegions: suspend () -> List<RegionTerrain>,
+    meshLinks: List<TerrainLink>,
     onTable: (Entity?) -> Unit,
     modifier: Modifier = Modifier,
     focusNodeId: Long? = null,
@@ -213,6 +215,8 @@ fun SpatialTerrainMap(
     val layer = imagery.firstOrNull { it.id == layerId }
     var buildingsShown by rememberSaveable { mutableStateOf(true) }
     val raised = buildings?.takeIf { buildingsShown }
+    var linksShown by rememberSaveable { mutableStateOf(true) }
+    val lines = NodeLines(route, if (linksShown) meshLinks else emptyList())
     val places = rememberPlaces(buildingSource)
     val context = LocalContext.current
     // `log.tag.MeshXrTip DEBUG` on top of the map hook: for a console screenshot, which sees the table edge on.
@@ -236,7 +240,7 @@ fun SpatialTerrainMap(
         onGround = { ground = it },
         onStatus = { status = it },
     )
-    NodeEntities(stage, session, ground, nodes, waypoints, route, motion, buildDispatcher, onLayer = { nodeLayer = it })
+    NodeEntities(stage, session, ground, nodes, waypoints, lines, motion, buildDispatcher, onLayer = { nodeLayer = it })
     TableFrames(stage, ground, nodeLayer, motion, nodes, demo)
 
     TableControls(stage, session) {
@@ -250,18 +254,10 @@ fun SpatialTerrainMap(
                         buildingsShown = !buildingsShown
                     }
                 }
+                LinksChip(offered = meshLinks.isNotEmpty(), linksShown) { linksShown = !linksShown }
                 PlacesChip(places)
             }
-            if (maxZoom > 1) {
-                Text(stringResource(Res.string.xr_terrain_zoom), style = MaterialTheme.typography.labelLarge)
-                Slider(
-                    state = rememberHoistedSliderState(zoom.slider),
-                    onValueChange = { zoom.slider = it },
-                    onValueChangeFinished = zoom::commit,
-                    // XrTargetSize: Android XR's pointer target, above Material's 48dp.
-                    modifier = Modifier.heightIn(min = XrTargetSize),
-                )
-            }
+            if (maxZoom > 1) ZoomSlider(zoom.slider, onChange = { zoom.slider = it }, onDone = zoom::commit)
         }
     }
     StatusNotice(status, modifier)
@@ -347,6 +343,27 @@ internal fun withLocalAnchor(nodes: List<SpatialNodeSnapshot>): List<SpatialNode
         dLat * dLat + dLon * dLon
     }
     return nodes.map { if (it.id == anchor.id) it.copy(isConnectedRadio = true) else it }
+}
+
+/** The chip for the direct links between nodes, [offered] only when there are some to show. */
+@Composable
+private fun LinksChip(offered: Boolean, shown: Boolean, onToggle: () -> Unit) {
+    if (offered) ToggleChip(stringResource(Res.string.xr_terrain_links), shown, onToggle)
+}
+
+/** The zoom slider under its name: [onChange] as it is dragged, [onDone] when it is let go. */
+@Composable
+private fun ZoomSlider(value: Float, onChange: (Float) -> Unit, onDone: () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(TARGET_GAP)) {
+        Text(stringResource(Res.string.xr_terrain_zoom), style = MaterialTheme.typography.labelLarge)
+        Slider(
+            state = rememberHoistedSliderState(value),
+            onValueChange = onChange,
+            onValueChangeFinished = onDone,
+            // XrTargetSize: Android XR's pointer target, above Material's 48dp.
+            modifier = Modifier.heightIn(min = XrTargetSize),
+        )
+    }
 }
 
 /** The control panel's face: [content], then who to credit for what is on the table. */
@@ -746,7 +763,7 @@ private fun NodeEntities(
     ground: Ground?,
     nodes: List<SpatialNodeSnapshot>,
     waypoints: List<SpatialWaypointSnapshot>,
-    route: TerrainRoute?,
+    lines: NodeLines,
     motion: SpatialWheelMotion,
     buildDispatcher: CoroutineDispatcher,
     onLayer: (NodeLayer?) -> Unit,
@@ -755,7 +772,7 @@ private fun NodeEntities(
     val key = remember(nodes, ground?.circle) { ground?.let { nodeLayerKey(nodes, it.circle) }.orEmpty() }
     val pins = remember(waypoints, ground?.circle) { ground?.let { waypointKey(waypoints, it.circle) }.orEmpty() }
     // The latest of what is wanted, read again after each wait.
-    val wanted by rememberUpdatedState(Wanted(key, pins, route))
+    val wanted by rememberUpdatedState(Wanted(key, pins, lines))
     LaunchedEffect(stage, ground) {
         val table = stage ?: return@LaunchedEffect
         val base = ground ?: return@LaunchedEffect
@@ -776,7 +793,7 @@ private fun NodeEntities(
                     val wantedNow = target
                     val (layers, pins) =
                         withContext(buildDispatcher) {
-                            nodeLayers(base.geometry, wantedNow.key, base.circle, wantedNow.route) to
+                            wantedNow.nodeLayersOn(base) to
                                 waypointLayer(base.geometry, wantedNow.waypoints, base.circle)
                         }
                     val chipModels = ArrayList<Pair<ChipSpec, GltfModel>>()
@@ -830,12 +847,19 @@ private fun NodeEntities(
 private data class Wanted(
     val key: List<SpatialNodeSnapshot>,
     val waypoints: List<SpatialWaypointSnapshot>,
-    val route: TerrainRoute?,
+    val lines: NodeLines,
 ) {
-    fun differsFrom(drawn: DrawnNodes, cellMeters: Double) = route != drawn.wanted.route ||
+    /** The node layers for this, standing on [base]. */
+    fun nodeLayersOn(base: Ground) =
+        nodeLayers(base.geometry, key, base.circle, lines.route, meshLinks = lines.meshLinks)
+
+    fun differsFrom(drawn: DrawnNodes, cellMeters: Double) = lines != drawn.wanted.lines ||
         waypoints != drawn.wanted.waypoints ||
         layersStale(drawn.wanted.key, key, cellMeters)
 }
+
+/** The lines drawn between nodes: the trace route, and the direct links from Neighbor Info reports. */
+private data class NodeLines(val route: TerrainRoute?, val meshLinks: List<TerrainLink>)
 
 /** The node layer on the table, what it was drawn from, and the token that takes it off again. */
 private class DrawnNodes(val wanted: Wanted, val layer: NodeLayer, val shown: Any)
