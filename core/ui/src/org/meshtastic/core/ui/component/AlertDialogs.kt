@@ -242,10 +242,10 @@ fun MeshtasticDialog(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AlertDialogSurface(
-    modifier: Modifier = Modifier,
     icon: @Composable () -> Unit,
     title: @Composable () -> Unit,
     text: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
     buttons: @Composable () -> Unit,
 ) {
     Surface(
