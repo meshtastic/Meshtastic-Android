@@ -81,17 +81,13 @@ import org.meshtastic.core.service.ServiceStartTrigger
 import org.meshtastic.core.service.startService
 import org.meshtastic.core.ui.di.MeshtasticDiRoot
 import org.meshtastic.core.ui.theme.AppTheme
-import org.meshtastic.core.ui.theme.EventTheme
-import org.meshtastic.core.ui.theme.EventThemeToggle
-import org.meshtastic.core.ui.theme.LocalEventTheme
-import org.meshtastic.core.ui.theme.LocalEventThemeToggle
 import org.meshtastic.core.ui.theme.MODE_DYNAMIC
+import org.meshtastic.core.ui.theme.ProvideEventTheme
 import org.meshtastic.core.ui.util.LocalAnalyticsIntroProvider
 import org.meshtastic.core.ui.util.LocalBarcodeScannerProvider
 import org.meshtastic.core.ui.util.LocalBarcodeScannerSupported
 import org.meshtastic.core.ui.util.LocalDeviceModelArViewer
 import org.meshtastic.core.ui.util.LocalDiscoveryMapProvider
-import org.meshtastic.core.ui.util.LocalEventBranding
 import org.meshtastic.core.ui.util.LocalInlineMapProvider
 import org.meshtastic.core.ui.util.LocalMapMainScreenProvider
 import org.meshtastic.core.ui.util.LocalMapViewProvider
@@ -105,9 +101,6 @@ import org.meshtastic.core.ui.util.LocalSitePlannerAvailable
 import org.meshtastic.core.ui.util.LocalTracerouteMapOverlayInsetsProvider
 import org.meshtastic.core.ui.util.LocalTracerouteMapProvider
 import org.meshtastic.core.ui.util.LocalTvMode
-import org.meshtastic.core.ui.util.accentColorOrNull
-import org.meshtastic.core.ui.util.brandHighlightOrNull
-import org.meshtastic.core.ui.util.brandPalette
 import org.meshtastic.core.ui.util.rememberMeshHudSupported
 import org.meshtastic.core.ui.util.showToast
 import org.meshtastic.core.ui.viewmodel.UIViewModel
@@ -233,38 +226,29 @@ class MainActivity : AppCompatActivity() {
         usbRepository.refreshState()
     }
 
-    @Suppress("LongMethod")
     @Composable
     private fun AppCompositionLocals(content: @Composable () -> Unit) {
         val eventEdition by model.eventEdition.collectAsStateWithLifecycle()
         val eventThemeEnabled by model.eventThemeEnabled.collectAsStateWithLifecycle()
-        val eventFontResolver = remember { accessors.eventFontResolver }
-        // Resolve the ambient event theme once per edition: an accent wash and brand palette (any flavor) and/or
-        // downloadable fonts (Google flavor only). Applied app-wide only while on event firmware and not opted out.
-        val eventAccent = eventEdition?.accentColorOrNull()
-        val eventHighlight = eventEdition?.brandHighlightOrNull()
-        val eventPalette = remember(eventEdition) { eventEdition?.brandPalette().orEmpty() }
-        val resolvedEventFonts =
-            remember(eventEdition, eventFontResolver) { eventFontResolver.resolve(eventEdition?.theme?.fonts) }
+        // Fonts are downloadable on the Google flavor only; the accent wash and brand palette apply on any flavor.
+        ProvideEventTheme(
+            eventEdition = eventEdition,
+            enabled = eventThemeEnabled,
+            onEnabledChange = model::setEventThemeEnabled,
+            fontResolver = remember { accessors.eventFontResolver },
+        ) {
+            PlatformCompositionLocals(content)
+        }
+    }
+
+    @Suppress("LongMethod")
+    @Composable
+    private fun PlatformCompositionLocals(content: @Composable () -> Unit) {
         val tvMode = remember { packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK) }
         // A TV usually has no camera, and a Scan QR action there would open a scanner with nothing to see.
         val hasCamera = remember { !tvMode || packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY) }
         CompositionLocalProvider(
             LocalTvMode provides tvMode,
-            LocalEventBranding provides eventEdition,
-            LocalEventTheme provides
-                if (eventThemeEnabled && eventEdition != null) {
-                    EventTheme(
-                        accent = eventAccent,
-                        highlight = eventHighlight,
-                        palette = eventPalette,
-                        fonts = resolvedEventFonts,
-                    )
-                } else {
-                    null
-                },
-            LocalEventThemeToggle provides
-                EventThemeToggle(enabled = eventThemeEnabled, onChange = model::setEventThemeEnabled),
             LocalBarcodeScannerProvider provides
                 { onResult ->
                     rememberBarcodeScanner(::createBarcodeAnalyzer, onResult)
