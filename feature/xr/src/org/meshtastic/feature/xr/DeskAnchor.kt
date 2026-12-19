@@ -20,11 +20,7 @@ import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.xr.arcore.Anchor
@@ -49,6 +45,7 @@ import androidx.xr.scenecore.AnchorSpace
 import androidx.xr.scenecore.Entity
 import androidx.xr.scenecore.Space
 import androidx.xr.scenecore.scene
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import org.meshtastic.core.repository.SpatialAnchorPrefs
@@ -56,33 +53,50 @@ import org.meshtastic.core.repository.SpatialAnchorRecord
 import java.util.UUID
 import kotlin.time.Duration.Companion.seconds
 
-/** Whether the app may see the room's surfaces. Asks once, on first composition; null until answered. */
+/** Whether the app may see the room's surfaces, and the prompt that asks for it. */
+interface SceneUnderstandingGrant {
+    /** Whether the permission is held now; reading it never prompts. */
+    val granted: Boolean
+
+    /** Shows the system prompt and returns its answer. */
+    suspend fun request(): Boolean
+}
+
+/** A [SceneUnderstandingGrant] that prompts only when [SceneUnderstandingGrant.request] is called. */
 @Composable
-fun rememberSceneUnderstandingGrant(): Boolean? {
+fun rememberSceneUnderstandingGrant(): SceneUnderstandingGrant {
     val context = LocalContext.current
-    var granted by remember {
-        val held =
-            ContextCompat.checkSelfPermission(context, SCENE_UNDERSTANDING_COARSE) == PackageManager.PERMISSION_GRANTED
-        mutableStateOf(if (held) true else null)
+    val pending = remember { arrayOfNulls<CompletableDeferred<Boolean>>(1) }
+    val launcher =
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { pending[0]?.complete(it) }
+    return remember(context, launcher) {
+        object : SceneUnderstandingGrant {
+            override val granted: Boolean
+                get() =
+                    ContextCompat.checkSelfPermission(context, SCENE_UNDERSTANDING_COARSE) ==
+                        PackageManager.PERMISSION_GRANTED
+
+            override suspend fun request(): Boolean {
+                val answer = CompletableDeferred<Boolean>()
+                pending[0] = answer
+                launcher.launch(SCENE_UNDERSTANDING_COARSE)
+                return answer.await()
+            }
+        }
     }
-    val request = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted = it }
-    @Suppress("UnnecessaryLaunchedEffect") // Permission requests run once per screen entry, never per recomposition.
-    LaunchedEffect(Unit) {
-        if (granted == null) request.launch(SCENE_UNDERSTANDING_COARSE)
-    }
-    return granted
 }
 
 /**
  * Puts the terrain table on a real table and brings it back there each session.
  *
- * SpatialTerrainMap makes one in `rememberTableStage` for the table's root once the root is in the scene, and calls
- * [start] with [rememberSceneUnderstandingGrant]'s answer once it is not null: on [DeskAnchorAction.RESTORE] the root
- * is already on its anchor. The root's bar drag calls [lift] on DOWN, before it reads the root's pose, and [drop] on
- * UP; while the table is anchored the root's parent is an [AnchorSpace], so the controls must read the root's pose in
- * the main panel's frame (`root.transformPoseTo(Pose.Identity, panel)`) rather than its parent-relative pose. The stage
- * calls [dispose] after it has destroyed the root. With the grant denied, or scene understanding unavailable, every
- * call leaves the table floating where the stage put it.
+ * SpatialTerrainMap makes one in `rememberTableStage` for the table's root once the root is in the scene, with
+ * [rememberSceneUnderstandingGrant], and calls [start], which never prompts: on [DeskAnchorAction.RESTORE] the root is
+ * already on its anchor. Only the first [drop] of a session without the permission asks for it. The root's bar drag
+ * calls [lift] on DOWN, before it reads the root's pose, and [drop] on UP; while the table is anchored the root's
+ * parent is an [AnchorSpace], so the controls must read the root's pose in the main panel's frame
+ * (`root.transformPoseTo(Pose.Identity, panel)`) rather than its parent-relative pose. The stage calls [dispose] after
+ * it has destroyed the root. With the grant denied, or scene understanding unavailable, every call leaves the table
+ * floating where the stage put it; a denied or revoked grant also forgets the stored anchor.
  *
  * SceneCore's `MovableComponent.createAnchorable` is not used: its system drag snaps only a `PanelEntity`,
  * `GltfModelEntity` or `MeshEntity` and throws for the table's group root, which the bar moves itself. [drop] applies
@@ -92,6 +106,7 @@ class DeskAnchor(
     private val session: Session,
     private val table: Entity,
     private val prefs: SpatialAnchorPrefs,
+    private val grant: SceneUnderstandingGrant,
     private val nowMillis: () -> Long = System::currentTimeMillis,
 ) {
     /** Whether a [drop] can put the table on a real table this session. */
@@ -106,15 +121,16 @@ class DeskAnchor(
     private var space: AnchorSpace? = null
     private var home: Entity? = null
     private var liftedFrom: SpatialAnchorRecord? = null
+    private var asked = false
 
-    /** Brings the table back to its stored anchor, or readies it to be placed or left floating. */
-    suspend fun start(permissionGranted: Boolean): DeskAnchorAction {
+    /** Brings the table back to its stored anchor, or readies it to be placed or left floating; never prompts. */
+    suspend fun start(): DeskAnchorAction {
         val stored = prefs.awaitTableAnchor()
-        val first = DeskAnchorPolicy.start(stored, permissionGranted && configureForDesk(session), nowMillis())
+        val granted = grant.granted
+        val first = DeskAnchorPolicy.start(stored, granted, nowMillis(), granted && configureForDesk(session))
         val load = first.record?.takeIf { first.action == DeskAnchorAction.LOAD }
         val step = if (load != null) restore(load) else first
-        record = step.record
-        if (step.record != stored) prefs.setTableAnchor(step.record)
+        keep(stored, step.record)
         canSnap = step.action == DeskAnchorAction.RESTORE || step.action == DeskAnchorAction.PLACE
         return step.action
     }
@@ -135,6 +151,7 @@ class DeskAnchor(
 
     /** Puts the table on the real table it was dropped on and persists it there; true when it landed on one. */
     suspend fun drop(): Boolean {
+        if (!canSnap) askOnDrop()
         val anchor = if (canSnap && space == null) anchorUnderTable() else null
         if (anchor != null) attach(anchor)
         val uuid = anchor?.let { persistAnchor(it) }
@@ -155,12 +172,26 @@ class DeskAnchor(
         space = null
     }
 
+    private suspend fun askOnDrop() {
+        if (!DeskAnchorPolicy.shouldPrompt(DeskAnchorTrigger.DROP, grant.granted, asked)) return
+        asked = true
+        val granted = grant.request()
+        val step = DeskAnchorPolicy.start(record, granted, nowMillis(), granted && configureForDesk(session))
+        keep(record, step.record)
+        canSnap = step.action != DeskAnchorAction.FLOAT
+    }
+
+    private fun keep(stored: SpatialAnchorRecord?, next: SpatialAnchorRecord?) {
+        if (stored != null && next == null) unpersistAnchor(session, stored.uuid)
+        if (next != stored) prefs.setTableAnchor(next)
+        record = next
+    }
+
     private suspend fun restore(stored: SpatialAnchorRecord): DeskAnchorStep {
         val loaded = awaitTracking(loadAnchor(session, stored.uuid))
         val step = DeskAnchorPolicy.loaded(stored, loaded.result, nowMillis())
         val anchor = loaded.anchor
         if (anchor != null && step.action == DeskAnchorAction.RESTORE) attach(anchor) else anchor?.detach()
-        if (step.record == null) unpersistAnchor(session, stored.uuid)
         return step
     }
 

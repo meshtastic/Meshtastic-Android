@@ -19,18 +19,51 @@ package org.meshtastic.feature.xr
 import org.meshtastic.core.repository.SpatialAnchorRecord
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 
 class DeskAnchorPolicyTest {
     private val now = 1_766_000_000_000L
     private val sixtyDaysMillis = 60L * 24 * 60 * 60 * 1000
     private val record = SpatialAnchorRecord("a1", now - 1_000L, failedLoads = 0, northYawDegrees = 12.5f)
 
-    // Granting the permission later must still find the desk the table was on.
+    // Showing the room prompt the moment the table appears, with no gesture, is what this rule forbids.
     @Test
-    fun `without scene understanding the table floats and its anchor is kept`() {
+    fun `the table appearing never prompts for scene understanding`() {
+        assertFalse(DeskAnchorPolicy.shouldPrompt(DeskAnchorTrigger.START, granted = false, askedThisSession = false))
+    }
+
+    @Test
+    fun `the first drop without the permission prompts and a held permission never does`() {
+        assertEquals(
+            listOf(true, false),
+            listOf(
+                DeskAnchorPolicy.shouldPrompt(DeskAnchorTrigger.DROP, granted = false, askedThisSession = false),
+                DeskAnchorPolicy.shouldPrompt(DeskAnchorTrigger.DROP, granted = true, askedThisSession = false),
+            ),
+        )
+    }
+
+    // A denial, including one with don't ask again, must not bring the prompt back on every later drop.
+    @Test
+    fun `a drop after the session already asked does not prompt again`() {
+        assertFalse(DeskAnchorPolicy.shouldPrompt(DeskAnchorTrigger.DROP, granted = false, askedThisSession = true))
+    }
+
+    // No room anchor id may outlive the permission that made it.
+    @Test
+    fun `a denied or revoked permission floats the table and forgets its anchor`() {
+        assertEquals(
+            DeskAnchorStep(DeskAnchorAction.FLOAT, null),
+            DeskAnchorPolicy.start(record, permissionGranted = false, nowMillis = now),
+        )
+    }
+
+    // Scene understanding failing to start is not a refusal: the desk must still be found once it works.
+    @Test
+    fun `with the permission held but scene understanding unavailable the anchor is kept`() {
         assertEquals(
             DeskAnchorStep(DeskAnchorAction.FLOAT, record),
-            DeskAnchorPolicy.start(record, permissionGranted = false, nowMillis = now),
+            DeskAnchorPolicy.start(record, permissionGranted = true, nowMillis = now, sceneAvailable = false),
         )
     }
 
@@ -87,11 +120,11 @@ class DeskAnchorPolicyTest {
         )
     }
 
-    // A withdrawn permission is not the anchor failing: it must not count toward forgetting it.
+    // A permission withdrawn while the anchor loads forgets it like a revocation at start.
     @Test
-    fun `a load refused for want of permission floats the table and leaves the record untouched`() {
+    fun `a load refused for want of permission floats the table and forgets the anchor`() {
         assertEquals(
-            DeskAnchorStep(DeskAnchorAction.FLOAT, record),
+            DeskAnchorStep(DeskAnchorAction.FLOAT, null),
             DeskAnchorPolicy.loaded(record, DeskAnchorLoad.NOT_AUTHORIZED, now),
         )
     }

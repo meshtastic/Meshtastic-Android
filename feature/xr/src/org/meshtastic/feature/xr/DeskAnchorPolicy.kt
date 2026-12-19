@@ -52,6 +52,15 @@ enum class DeskAnchorAction {
     FLOAT,
 }
 
+/** What asks the policy whether to show the scene understanding prompt. */
+enum class DeskAnchorTrigger {
+    /** The table appears; no user gesture. */
+    START,
+
+    /** The user drops the table. */
+    DROP,
+}
+
 /** An [action] and the record to store after it; a null [record] forgets the stored one. */
 data class DeskAnchorStep(val action: DeskAnchorAction, val record: SpatialAnchorRecord?)
 
@@ -63,9 +72,23 @@ object DeskAnchorPolicy {
     /** How long an anchor that is neither placed nor restored is kept. */
     val MAX_IDLE_MILLIS = 60.days.inWholeMilliseconds
 
-    /** What to do at session start with the stored [record]. */
-    fun start(record: SpatialAnchorRecord?, permissionGranted: Boolean, nowMillis: Long): DeskAnchorStep = when {
-        !permissionGranted -> DeskAnchorStep(DeskAnchorAction.FLOAT, record)
+    /** Whether [trigger] shows the permission prompt; only a drop does, and once per session. */
+    fun shouldPrompt(trigger: DeskAnchorTrigger, granted: Boolean, askedThisSession: Boolean): Boolean =
+        trigger == DeskAnchorTrigger.DROP && !granted && !askedThisSession
+
+    /**
+     * What to do at session start with the stored [record]. Without the permission the record is forgotten; without
+     * scene understanding ([sceneAvailable] false) it is kept.
+     */
+    fun start(
+        record: SpatialAnchorRecord?,
+        permissionGranted: Boolean,
+        nowMillis: Long,
+        sceneAvailable: Boolean = true,
+    ): DeskAnchorStep = when {
+        !permissionGranted -> DeskAnchorStep(DeskAnchorAction.FLOAT, null)
+
+        !sceneAvailable -> DeskAnchorStep(DeskAnchorAction.FLOAT, record)
 
         record == null || nowMillis - record.savedAtMillis > MAX_IDLE_MILLIS ->
             DeskAnchorStep(DeskAnchorAction.PLACE, null)
@@ -80,7 +103,7 @@ object DeskAnchorPolicy {
 
         DeskAnchorLoad.NOT_FOUND -> DeskAnchorStep(DeskAnchorAction.PLACE, null)
 
-        DeskAnchorLoad.NOT_AUTHORIZED -> DeskAnchorStep(DeskAnchorAction.FLOAT, record)
+        DeskAnchorLoad.NOT_AUTHORIZED -> DeskAnchorStep(DeskAnchorAction.FLOAT, null)
 
         DeskAnchorLoad.NOT_TRACKING,
         DeskAnchorLoad.FAILED,
