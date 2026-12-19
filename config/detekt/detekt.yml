@@ -15,6 +15,14 @@ console-reports:
      - 'FileBasedIssuesReport'
   #  - 'LiteIssuesReport'
 
+Compose:
+  ModifierMissing:
+    active: true
+    # These open a dialog window as Material's AlertDialog and Dialog do, so their content is not the caller's.
+    contentEmittersDenylist:
+      - MeshtasticAlertDialog
+      - MeshtasticDialogWindow
+
 comments:
   active: true
   AbsentOrWrongFileLicense:
