@@ -2,7 +2,7 @@
 title: ノード
 parent: User Guide
 nav_order: 4
-last_updated: 2026-12-14
+last_updated: 2026-12-18
 description: メッシュノードの閲覧・絞り込み・並べ替え。詳細、信号品質、役割、クイック操作を確認できます。
 aliases:
   - node-list
@@ -241,6 +241,8 @@ Meshtastic のウェブフラッシャーにノードのハードウェアの 3D
 バナナのボタン（「**大きさ比較用のバナナ**」）を押すと、モデルビューアと AR 表示で、デバイスの横に実物大のバナナが置かれます。バナナの高さは 185 mm（7.3 インチ）なので、デバイスの大きさがわかります。モデルを開くたびにオフになります。
 
 Android XR のヘッドセットでは、Google Play 版の「**空間に表示**」で、モデルがアプリの横の空間に実物大で置かれます。オンにしている場合は、バナナも一緒に表示されます。モデルを動かすには、つまんでドラッグします。
+
+On Android, the model of the node you are connected to shows that node's live screen on its display, in the model viewer, in the AR view and on an Android XR headset. It is the same picture as the [Mirror](debug-logs#mirror) tab, so it needs the same firmware.
 
 ### デバイスのリンク（「これが欲しい」）
 
