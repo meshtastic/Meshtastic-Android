@@ -38,6 +38,9 @@
         android:name="android.software.xr.api.spatial"
         android:required="false" />
 
+    <!-- Lets the XR terrain table find a real table to sit on; asked for when the table opens. -->
+    <uses-permission android:name="android.permission.SCENE_UNDERSTANDING_COARSE" />
+
     <application
         android:name="org.meshtastic.app.GoogleMeshUtilApplication"
         tools:replace="android:name">

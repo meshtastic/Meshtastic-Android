@@ -90,6 +90,9 @@
     
     <uses-feature android:name="android.software.xr.api.spatial" android:required="false" />
 
+    
+    <uses-permission android:name="android.permission.SCENE_UNDERSTANDING_COARSE" />
+
     <application android:name="org.meshtastic.app.GoogleMeshUtilApplication" android:allowBackup="false" android:dataExtractionRules="@xml/data_extraction_rules" android:fullBackupContent="false" android:icon="@mipmap/ic_launcher" android:label="@string/app_name" android:supportsRtl="true" android:hardwareAccelerated="true" android:theme="@style/SplashTheme" android:localeConfig="@xml/locales_config" android:networkSecurityConfig="@xml/network_security_config" android:enableOnBackInvokedCallback="true" android:largeHeap="true" tools:replace="android:name">
         
 

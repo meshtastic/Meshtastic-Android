@@ -367,6 +367,30 @@ interface MapPrefs {
 
 data class MapCameraPosition(val latitude: Double, val longitude: Double, val zoom: Double)
 
+/**
+ * A spatial anchor the app persisted on an XR headset.
+ *
+ * @param uuid the id the system gave the anchor when it was persisted
+ * @param savedAtMillis when the anchor was placed or last restored, in epoch milliseconds
+ * @param failedLoads session starts in a row where the anchor did not come back
+ * @param northYawDegrees the turn from the anchor's forward to true north, null until calibrated
+ */
+data class SpatialAnchorRecord(
+    val uuid: String,
+    val savedAtMillis: Long,
+    val failedLoads: Int = 0,
+    val northYawDegrees: Float? = null,
+)
+
+/** Where the XR terrain table was anchored to a real table, kept between sessions. */
+interface SpatialAnchorPrefs {
+    /** The table's anchor, or null when it has none; suspends for the first disk load. */
+    suspend fun awaitTableAnchor(): SpatialAnchorRecord?
+
+    /** Stores [record] in place of the table's anchor as one update; null forgets it. */
+    fun setTableAnchor(record: SpatialAnchorRecord?)
+}
+
 /** Reactive interface for map consent. */
 interface MapConsentPrefs {
     fun shouldReportLocation(nodeNum: Int?): StateFlow<Boolean>
