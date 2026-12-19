@@ -17,10 +17,14 @@
 package org.meshtastic.feature.xr
 
 import android.content.Context
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
 import androidx.xr.runtime.Session
 import androidx.xr.scenecore.GltfModel
 import androidx.xr.scenecore.ImageBasedLightingAsset
@@ -30,6 +34,11 @@ import co.touchlab.kermit.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.stringResource
+import org.meshtastic.core.resources.Res
+import org.meshtastic.core.resources.xr_cinema_next
+import org.meshtastic.core.ui.icon.MeshtasticIcons
+import org.meshtastic.core.ui.icon.Weekend
 import java.io.File
 
 /** Where the app keeps its cinema rooms. */
@@ -41,6 +50,17 @@ internal fun cinemaRooms(dir: File): List<CinemaRoom> = dir.listFiles { file -> 
     .map { CinemaRoom(it.nameWithoutExtension, it, File(it.parentFile, "${it.nameWithoutExtension}$IBL_SUFFIX")) }
     .filter { it.lighting.isFile }
     .sortedBy { it.name }
+
+/** Steps to the next of [count] rooms on each tap; after the last, [NO_ROOM] returns to the system environment. */
+@Composable
+internal fun CinemaButton(count: Int, index: Int, onIndexChange: (Int) -> Unit) {
+    FilledTonalIconButton(
+        onClick = { onIndexChange(if (index + 1 < count) index + 1 else NO_ROOM) },
+        modifier = Modifier.size(XrTargetSize),
+    ) {
+        Icon(MeshtasticIcons.Weekend, contentDescription = stringResource(Res.string.xr_cinema_next))
+    }
+}
 
 /** Shows [room] as the Full Space environment, lit by its own IBL; null restores the system's. */
 @Composable
