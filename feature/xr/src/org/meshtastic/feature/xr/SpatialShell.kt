@@ -22,16 +22,9 @@ import android.content.ContextWrapper
 import android.content.pm.ActivityInfo
 import android.content.pm.ApplicationInfo
 import android.util.Log
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -47,32 +40,19 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.xr.compose.platform.LocalSession
 import androidx.xr.compose.platform.LocalSpatialCapabilities
-import androidx.xr.compose.spatial.Orbiter
-import androidx.xr.compose.spatial.OrbiterPosition
 import androidx.xr.compose.spatial.SpatialDialog
 import androidx.xr.compose.spatial.SpatialDialogProperties
 import androidx.xr.runtime.Session
-
 import androidx.xr.scenecore.Entity
 import androidx.xr.scenecore.scene
 import com.google.ar.core.ArCoreApk
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.delay
-import org.jetbrains.compose.resources.stringResource
-import org.meshtastic.core.resources.Res
-import org.meshtastic.core.resources.xr_full_space
-import org.meshtastic.core.resources.xr_home_space
-import org.meshtastic.core.resources.xr_terrain_map
-import org.meshtastic.core.ui.icon.CloseFullscreen
-import org.meshtastic.core.ui.icon.Map
-import org.meshtastic.core.ui.icon.MeshtasticIcons
-import org.meshtastic.core.ui.icon.OpenInFull
 import org.meshtastic.core.ui.util.DialogHost
 import org.meshtastic.core.ui.util.LocalDialogHost
 import org.meshtastic.core.ui.util.LocalShowNodeIn3d
@@ -81,22 +61,6 @@ import org.meshtastic.feature.map.terrain.spatial.LatLon
 import org.meshtastic.feature.map.terrain.spatial.SpatialNodeSnapshot
 import org.meshtastic.feature.map.terrain.spatial.SpatialSignal
 import org.meshtastic.feature.map.terrain.spatial.SpatialWaypointSnapshot
-
-/** The orbiter under the main panel in Full Space: back to Home Space, and the terrain map. */
-@Composable
-private fun FullSpaceOrbiter(onToggleMap: () -> Unit, extra: @Composable () -> Unit) {
-    // The main panel keeps its Home Space size; sizing it resizes the window and recreates the activity.
-    Orbiter(position = OrbiterPosition.BottomCenter()) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SpaceToggle(inFullSpace = true)
-            // XrTargetSize: Android XR's pointer target, above Material's 48dp.
-            FilledTonalIconButton(onClick = onToggleMap, modifier = Modifier.size(XrTargetSize)) {
-                Icon(MeshtasticIcons.Map, contentDescription = stringResource(Res.string.xr_terrain_map))
-            }
-            extra()
-        }
-    }
-}
 
 /**
  * Hosts the app on Android XR. In Full Space the activity's window is the main panel, with an orbiter below it to go
@@ -237,21 +201,6 @@ private fun rememberArTableAvailable(context: Context, spatial: Boolean): State<
 private const val ARCORE_RECHECK_MILLIS = 200L
 internal const val NO_ROOM = -1
 
-/** The button that enters Full Space, in the window's bottom start corner. */
-@Composable
-private fun BoxScope.HomeSpaceToggle() {
-    SpaceToggle(inFullSpace = false, modifier = Modifier.align(Alignment.BottomStart).safeDrawingPadding().padding(16.dp))
-}
-
-/** Enters Full Space once for [session]. */
-@Composable
-private fun RequestFullSpace(session: Session) {
-    DisposableEffect(session) {
-        session.scene.requestFullSpace()
-        onDispose {}
-    }
-}
-
 /** Keeps the AR session on screen when the phone turns, and restores the host's orientation on exit. */
 @Composable
 private fun LockOrientationWhileShown() {
@@ -291,23 +240,6 @@ private val SpatialDialogHost: DialogHost = { onDismissRequest, properties, cont
         ),
         content = { currentContent() },
     )
-}
-
-/** Draws nothing without an XR session, so phones and tablets never see it. */
-@Composable
-private fun SpaceToggle(inFullSpace: Boolean, modifier: Modifier = Modifier) {
-    val session = LocalSession.current ?: return
-    val label = stringResource(if (inFullSpace) Res.string.xr_home_space else Res.string.xr_full_space)
-    FilledTonalIconButton(
-        onClick = { if (inFullSpace) session.scene.requestHomeSpace() else session.scene.requestFullSpace() },
-        // XrTargetSize: Android XR's pointer target, above Material's 48dp.
-        modifier = modifier.size(XrTargetSize),
-    ) {
-        Icon(
-            imageVector = if (inFullSpace) MeshtasticIcons.CloseFullscreen else MeshtasticIcons.OpenInFull,
-            contentDescription = label,
-        )
-    }
 }
 
 /**
