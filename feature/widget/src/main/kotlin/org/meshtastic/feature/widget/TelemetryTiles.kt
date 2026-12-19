@@ -24,6 +24,10 @@ import org.meshtastic.core.common.util.MeasurementSystem
 import org.meshtastic.core.common.util.MetricFormatter
 import org.meshtastic.core.common.util.NumberFormatter
 import org.meshtastic.core.model.util.UnitConversions.toTempString
+import org.meshtastic.core.model.widget.TelemetryReading
+import org.meshtastic.core.model.widget.TelemetryWidgetState
+import org.meshtastic.core.model.widget.finite
+import org.meshtastic.core.model.widget.present
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.aqi
 import org.meshtastic.core.resources.cardinal_e

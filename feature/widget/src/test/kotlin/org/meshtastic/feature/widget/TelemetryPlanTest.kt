@@ -23,6 +23,9 @@ import org.jetbrains.compose.resources.StringResource
 import org.meshtastic.core.common.util.MeasurementSystem
 import org.meshtastic.core.common.util.TemperatureUnit
 import org.meshtastic.core.model.Node
+import org.meshtastic.core.model.widget.TelemetryWidgetInputs
+import org.meshtastic.core.model.widget.TelemetryWidgetState
+import org.meshtastic.core.model.widget.telemetryWidgetState
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.co2
 import org.meshtastic.core.resources.dew_point

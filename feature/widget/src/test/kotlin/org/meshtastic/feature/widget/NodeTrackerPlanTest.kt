@@ -18,6 +18,7 @@ package org.meshtastic.feature.widget
 
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import org.meshtastic.core.model.widget.NodeTrackerWidgetState
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.battery
 import org.meshtastic.core.resources.distance

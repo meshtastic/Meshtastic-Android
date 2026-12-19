@@ -14,7 +14,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-package org.meshtastic.feature.widget
+package org.meshtastic.core.model.widget
 
 import kotlinx.datetime.TimeZone
 import org.meshtastic.core.model.Node
@@ -30,7 +30,7 @@ import org.meshtastic.proto.Telemetry
  * time from the newest stored log row that carries the same readings. [history] is newest first, as the log repository
  * returns it; with logging off it is empty and the snapshot has no time.
  */
-internal fun telemetrySnapshot(node: Node, history: List<Telemetry>): TelemetrySnapshot {
+fun telemetrySnapshot(node: Node, history: List<Telemetry>): TelemetrySnapshot {
     val live =
         TelemetrySnapshot(
             environment = node.environmentMetrics.takeIf { node.hasEnvironmentMetrics },
@@ -56,11 +56,7 @@ internal fun telemetrySnapshot(node: Node, history: List<Telemetry>): TelemetryS
  * The EPA NowCast AQI as of [now] from [history]'s PM2.5 readings, or null without enough recent hours for one. It is
  * worked out from the log rather than sent, so it lapses on its own when the readings stop.
  */
-internal fun nowCastAqi(
-    history: List<Telemetry>,
-    now: Long,
-    timeZone: TimeZone = TimeZone.currentSystemDefault(),
-): Int? {
+fun nowCastAqi(history: List<Telemetry>, now: Long, timeZone: TimeZone = TimeZone.currentSystemDefault()): Int? {
     val readings = history.mapNotNull { row ->
         row.air_quality_metrics?.pm25_standard?.let { row.time.toLong() to it.toDouble() }
     }
@@ -72,11 +68,7 @@ internal fun nowCastAqi(
  * when there is no AQI to lapse. The rule counts readings by clock hour, so it can only flip as a clock hour starts,
  * and once [NOWCAST_RECENT_HOURS] have passed every recent hour is empty.
  */
-internal fun aqiLapse(
-    history: List<Telemetry>,
-    now: Long,
-    timeZone: TimeZone = TimeZone.currentSystemDefault(),
-): Long? {
+fun aqiLapse(history: List<Telemetry>, now: Long, timeZone: TimeZone = TimeZone.currentSystemDefault()): Long? {
     if (nowCastAqi(history, now, timeZone) == null) return null
     val hour = AirQualityIndex.clockHourStart(now, timeZone)
     return (1..NOWCAST_RECENT_HOURS)
@@ -88,7 +80,7 @@ private const val NOWCAST_RECENT_HOURS = 3
 private const val SECONDS_PER_HOUR = 3600L
 
 /** Every reading any of [history]'s rows carries, so a reading the node has stopped sending keeps its tile. */
-internal fun everReported(history: List<Telemetry>): Set<TelemetryReading> = history
+fun everReported(history: List<Telemetry>): Set<TelemetryReading> = history
     .flatMap { row ->
         TelemetrySnapshot(row.environment_metrics, row.air_quality_metrics, row.power_metrics).reported
     }
@@ -99,7 +91,7 @@ internal fun everReported(history: List<Telemetry>): Set<TelemetryReading> = his
  * ahead of the raw readings they stand for, as the Apple widget orders them. [id] is what an instance stores in its
  * hidden and seen sets, so it never changes once shipped.
  */
-internal sealed class TelemetryReading(val id: String) {
+sealed class TelemetryReading(val id: String) {
     data object Temperature : TelemetryReading("temperature")
 
     data object Humidity : TelemetryReading("humidity")
@@ -194,7 +186,7 @@ private enum class TelemetryGroup(val readings: List<TelemetryReading>, val carr
  * stays zero. [time] is when the newest of the three arrived, in epoch seconds, or null when no stored log dates it.
  * [aqi] is the current [nowCastAqi], or null when there is none.
  */
-internal data class TelemetrySnapshot(
+data class TelemetrySnapshot(
     val environment: EnvironmentMetrics? = null,
     val airQuality: AirQualityMetrics? = null,
     val power: PowerMetrics? = null,
@@ -303,6 +295,8 @@ internal data class TelemetrySnapshot(
         .finite()
 }
 
-internal fun Float?.finite(): Float? = this?.takeIf { it.isFinite() }
+/** The value, or null for the NaN the stored log marks an absent reading with. */
+fun Float?.finite(): Float? = this?.takeIf { it.isFinite() }
 
-internal fun Int?.present(): Int? = this?.takeIf { it != Int.MIN_VALUE }
+/** The value, or null for the [Int.MIN_VALUE] the stored log marks an absent reading with. */
+fun Int?.present(): Int? = this?.takeIf { it != Int.MIN_VALUE }

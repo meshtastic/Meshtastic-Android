@@ -52,6 +52,10 @@ import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.common.di.graphAccessor
 import org.meshtastic.core.common.util.MeasurementSystem
 import org.meshtastic.core.common.util.nowSeconds
+import org.meshtastic.core.model.widget.NodeTrackerWidgetState
+import org.meshtastic.core.model.widget.TrackedDistance
+import org.meshtastic.core.model.widget.asLastKnown
+import org.meshtastic.core.model.widget.nodeTrackerState
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.widget_node_tracker_not_found
 import org.meshtastic.core.resources.widget_node_tracker_title

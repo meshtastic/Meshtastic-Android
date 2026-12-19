@@ -17,6 +17,8 @@
 package org.meshtastic.feature.widget
 
 import androidx.compose.ui.unit.DpSize
+import org.meshtastic.core.model.widget.TelemetryReading
+import org.meshtastic.core.model.widget.TelemetryWidgetState
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.widget_telemetry_stale
 import org.meshtastic.core.resources.widget_telemetry_updated
@@ -134,14 +136,15 @@ internal fun telemetryPlan(state: TelemetryWidgetState.Showing, storedPage: Int,
         }
     val pageCount = if (layout == TelemetryLayout.GRID) telemetryPageCount(tiles.size) else 1
     val short = layout == TelemetryLayout.ONE
+    val updatedAt = state.updatedAt
     val age =
         when {
             state.isStale -> Res.string.widget_telemetry_stale.asText()
 
             // One tile wide leaves no room for the prefix.
-            state.updatedAt != null && short -> WidgetText.Ago(state.updatedAt)
+            updatedAt != null && short -> WidgetText.Ago(updatedAt)
 
-            state.updatedAt != null -> Res.string.widget_telemetry_updated.asText(WidgetText.Ago(state.updatedAt))
+            updatedAt != null -> Res.string.widget_telemetry_updated.asText(WidgetText.Ago(updatedAt))
 
             else -> null
         }

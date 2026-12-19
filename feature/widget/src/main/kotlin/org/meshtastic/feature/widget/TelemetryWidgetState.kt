@@ -36,101 +36,18 @@ import kotlinx.coroutines.withTimeoutOrNull
 import okio.ByteString.Companion.decodeBase64
 import org.meshtastic.core.common.di.ApplicationCoroutineScope
 import org.meshtastic.core.common.util.LocaleUnitsProvider
-import org.meshtastic.core.common.util.MeasurementSystem
-import org.meshtastic.core.common.util.TemperatureUnit
-import org.meshtastic.core.common.util.nowSeconds
 import org.meshtastic.core.model.Node
+import org.meshtastic.core.model.widget.TelemetryLastKnown
+import org.meshtastic.core.model.widget.TelemetryReading
+import org.meshtastic.core.model.widget.TelemetrySnapshot
+import org.meshtastic.core.model.widget.TelemetryWidgetInputs
 import org.meshtastic.core.repository.MeshLogRepository
 import org.meshtastic.core.repository.NodeRepository
 import org.meshtastic.proto.AirQualityMetrics
 import org.meshtastic.proto.EnvironmentMetrics
 import org.meshtastic.proto.PowerMetrics
 import org.meshtastic.proto.Telemetry
-import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.seconds
-
-/** What one Telemetry widget instance renders. */
-internal sealed interface TelemetryWidgetState {
-    /** No node chosen yet, or the chosen one is missing from a populated node DB. Tapping opens the picker. */
-    data object NodeNotFound : TelemetryWidgetState
-
-    /**
-     * [readings] are the tiles in order: every reading the node has reported, less the hidden ones and, unless the
-     * instance shows raw readings, those an index stands for. A reading with no value in [snapshot] is one the node has
-     * stopped sending and shows a dash; the AQI instead goes once it lapses. [updatedAt] is the newest reading's time
-     * in epoch seconds, null when no stored log dates it.
-     */
-    data class Showing(
-        val nodeNum: Int,
-        val shortName: String,
-        val colors: Pair<Int, Int>,
-        val channelLabels: List<String>,
-        val snapshot: TelemetrySnapshot,
-        val readings: List<TelemetryReading>,
-        val updatedAt: Int?,
-        val isStale: Boolean,
-        val units: MeasurementSystem,
-        val isFahrenheit: Boolean,
-    ) : TelemetryWidgetState
-}
-
-/** Everything an instance needs besides its own settings and its node's log, shared by every instance. */
-internal data class TelemetryWidgetInputs(
-    val nodes: Map<Int, Node> = emptyMap(),
-    val ourNodeNum: Int? = null,
-    val units: MeasurementSystem = MeasurementSystem.METRIC,
-    val temperatureUnit: TemperatureUnit = TemperatureUnit.CELSIUS,
-)
-
-/** A reading older than this is labeled as old (meshtastic/design#166). */
-internal val STALE_AFTER = 2.hours
-
-internal fun telemetryWidgetState(
-    nodeNum: Int?,
-    hidden: Set<TelemetryReading>,
-    seen: Set<TelemetryReading>,
-    inputs: TelemetryWidgetInputs,
-    history: List<Telemetry>,
-    lastKnown: TelemetryLastKnown? = null,
-    now: Long = nowSeconds,
-    showRaw: Boolean = false,
-): TelemetryWidgetState {
-    val node = nodeNum?.let { inputs.nodes[it] }
-    val known =
-        when {
-            node != null -> TelemetryLastKnown.of(node, telemetrySnapshot(node, history))
-
-            // An empty node DB means no radio's DB is open (disconnected, or no device selected), not that the node
-            // left.
-            nodeNum != null && inputs.nodes.isEmpty() -> lastKnown?.takeIf { it.nodeNum == nodeNum }
-
-            else -> null
-        } ?: return TelemetryWidgetState.NodeNotFound
-    val snapshot = known.snapshot.copy(aqi = nowCastAqi(history, now))
-    val reported = seen + everReported(history) + snapshot.reported
-    val updatedAt = known.snapshot.time
-    val threshold = now - STALE_AFTER.inWholeSeconds
-    // Without a logged time the node's last heard is an upper bound: when even that is old, so is every reading.
-    val isStale = if (updatedAt != null) updatedAt < threshold else known.lastHeard > 0 && known.lastHeard < threshold
-    return TelemetryWidgetState.Showing(
-        nodeNum = known.nodeNum,
-        shortName = known.shortName,
-        colors = known.colors,
-        channelLabels = known.channelLabels,
-        snapshot = snapshot,
-        readings =
-        TelemetryReading.all.filter { reading ->
-            reading in reported &&
-                reading !in hidden &&
-                (reading != TelemetryReading.Aqi || snapshot.aqi != null) &&
-                (showRaw || !snapshot.isBehindIndex(reading, hidden))
-        },
-        updatedAt = updatedAt,
-        isStale = isStale,
-        units = inputs.units,
-        isFahrenheit = inputs.temperatureUnit == TemperatureUnit.FAHRENHEIT,
-    )
-}
 
 /**
  * The nodes the picker offers: those that have reported any telemetry this widget shows, ours first, then newest,
@@ -194,29 +111,6 @@ internal fun Preferences.readingSet(key: Preferences.Key<Set<String>>): Set<Tele
 
 internal fun MutablePreferences.putReadingSet(key: Preferences.Key<Set<String>>, readings: Set<TelemetryReading>) {
     this[key] = readings.map { it.id }.toSet()
-}
-
-/** What an instance last rendered from a node DB, kept for when no DB is open. */
-internal data class TelemetryLastKnown(
-    val nodeNum: Int,
-    val shortName: String,
-    val colors: Pair<Int, Int>,
-    val channelLabels: List<String>,
-    val snapshot: TelemetrySnapshot,
-    val lastHeard: Int,
-) {
-    companion object {
-        fun of(node: Node, snapshot: TelemetrySnapshot) = TelemetryLastKnown(
-            nodeNum = node.num,
-            shortName = node.user.short_name.ifEmpty { "???" },
-            colors = node.colors,
-            // No label at all reads back from Glance state as no list, so it is stored that way too.
-            channelLabels = node.powerChannelLabels.takeIf { labels -> labels.any { it.isNotBlank() } }.orEmpty(),
-            // The AQI is worked out from the log on every render, so it is not stored with the readings.
-            snapshot = snapshot.copy(aqi = null),
-            lastHeard = node.lastHeard,
-        )
-    }
 }
 
 private val LAST_NUM_KEY = intPreferencesKey("telemetry_last_num")

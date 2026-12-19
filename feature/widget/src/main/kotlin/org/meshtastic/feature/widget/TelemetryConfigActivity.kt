@@ -69,6 +69,10 @@ import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.common.di.graphAccessor
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.effectiveLongName
+import org.meshtastic.core.model.widget.TelemetryReading
+import org.meshtastic.core.model.widget.TelemetryWidgetInputs
+import org.meshtastic.core.model.widget.TelemetryWidgetState
+import org.meshtastic.core.model.widget.telemetryWidgetState
 import org.meshtastic.core.repository.UiPrefs
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.doc_no_results

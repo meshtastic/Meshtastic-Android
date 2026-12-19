@@ -24,6 +24,7 @@ import org.meshtastic.core.common.util.MetricFormatter
 import org.meshtastic.core.common.util.formatByteSize
 import org.meshtastic.core.model.util.TimeConstants
 import org.meshtastic.core.model.util.toDistanceString
+import org.meshtastic.core.model.widget.NodeTrackerWidgetState
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.battery
 import org.meshtastic.core.resources.distance
