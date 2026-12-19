@@ -102,6 +102,7 @@ app_functions_write_section
 app_notifications
 app_settings
 app_too_old
+app_too_old_for_firmware
 app_version
 apply
 apps
@@ -1600,7 +1601,6 @@ mqtt_topic_finder_subscribing
 mqtt_topic_finder_summary
 mqtt_topic_finder_use
 must_set_region
-must_update
 ### MUTE ###
 mute_1_week
 mute_8_hours

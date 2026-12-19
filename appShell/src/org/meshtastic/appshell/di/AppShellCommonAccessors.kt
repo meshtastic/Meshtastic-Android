@@ -18,10 +18,12 @@ package org.meshtastic.appshell.di
 
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesTo
+import org.meshtastic.core.common.BuildConfigProvider
 import org.meshtastic.core.service.MeshServiceOrchestrator
 
 /** Graph entry points for composables in :appShell commonMain. */
 @ContributesTo(AppScope::class)
 interface AppShellCommonAccessors {
     val meshServiceOrchestrator: MeshServiceOrchestrator
+    val buildConfigProvider: BuildConfigProvider
 }
