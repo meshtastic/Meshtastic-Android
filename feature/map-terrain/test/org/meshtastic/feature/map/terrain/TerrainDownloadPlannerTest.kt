@@ -14,11 +14,8 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-package org.meshtastic.app.map.offline.terrain
+package org.meshtastic.feature.map.terrain
 
-import org.meshtastic.feature.map.terrain.GeoBounds
-import org.meshtastic.feature.map.terrain.MapterhornEndpoints
-import org.meshtastic.feature.map.terrain.TerrainTileMath
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -45,7 +42,7 @@ class TerrainDownloadPlannerTest {
     }
 
     @Test
-    fun `whenever regional depth is granted, its own tile count actually fits the budget`() {
+    fun `a granted regional depth has a tile count that fits the budget`() {
         val bounds = GeoBounds(south = 37.7, west = -122.5, north = 37.8, east = -122.4)
         val maxTiles = 200
 
@@ -70,5 +67,19 @@ class TerrainDownloadPlannerTest {
         val deep = TerrainDownloadPlanner.maxZoomFitting(bounds, maxTiles = 10_000)
 
         assertTrue(deep >= shallow)
+    }
+
+    @Test
+    fun `a ceiling below the global tier is returned as asked`() {
+        val bounds = GeoBounds(south = 37.7, west = -122.5, north = 37.8, east = -122.4)
+
+        assertEquals(6, TerrainDownloadPlanner.maxZoomFitting(bounds, maxTiles = 3_000, ceiling = 6))
+    }
+
+    @Test
+    fun `a ceiling caps the depth even when deeper would fit`() {
+        val bounds = GeoBounds(south = 37.774, west = -122.420, north = 37.776, east = -122.418)
+
+        assertEquals(14, TerrainDownloadPlanner.maxZoomFitting(bounds, maxTiles = 3_000, ceiling = 14))
     }
 }

@@ -65,6 +65,7 @@ import org.meshtastic.feature.map.maplibre.terrain.toBoundingBox
 import org.meshtastic.feature.map.maplibre.terrain.toGeoBounds
 import org.meshtastic.feature.map.terrain.GeoBounds
 import org.meshtastic.feature.map.terrain.MapterhornEndpoints
+import org.meshtastic.feature.map.terrain.TerrainDownloadPlanner
 import org.meshtastic.feature.map.terrain.TerrainDownloadState
 import org.meshtastic.feature.map.terrain.TerrainRegionExtractor
 import org.meshtastic.feature.map.terrain.terrainTileCount
@@ -91,7 +92,14 @@ internal fun OfflineTerrainSection(target: OfflineMapTarget, onShowRegion: (Boun
     LaunchedEffect(repository) { repository.refresh() }
 
     val bounds = target.bounds()
-    val maxZoom = target.terrainMaxZoom()
+    val maxZoom =
+        bounds?.let {
+            TerrainDownloadPlanner.maxZoomFitting(
+                it.toGeoBounds(),
+                TerrainRegionExtractor.MAX_TILES,
+                ceiling = target.terrainMaxZoom(),
+            )
+        } ?: target.terrainMaxZoom()
     val estimate = bounds?.let { terrainTileCount(it.toGeoBounds(), maxZoom) } ?: 0L
     val overLimit = estimate > TerrainRegionExtractor.MAX_TILES
     val isDownloading = downloadState is TerrainDownloadState.InProgress
@@ -226,8 +234,8 @@ private fun DownloadedTerrainRow(region: OfflineTerrainRegion, onShow: () -> Uni
 }
 
 /**
- * The zoom levels a terrain download covers: the current level plus a couple deeper, mirroring [OfflineMapTarget]'s own
- * private `zoomRange` convention for the base map's offline packs.
+ * The deepest zoom a terrain download asks for: the current level plus a couple deeper, mirroring [OfflineMapTarget]'s
+ * own private `zoomRange` convention for the base map's offline packs.
  *
  * Bounded by [MapterhornEndpoints.REGIONAL_MAX_ZOOM] rather than MapLibre's own 0..20, since [terrainTileCount] and
  * [TerrainRegionExtractor] never count or fetch anything deeper than that regardless of what is asked for.
