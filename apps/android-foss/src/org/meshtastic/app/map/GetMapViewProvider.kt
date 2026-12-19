@@ -21,7 +21,6 @@ import org.meshtastic.app.map.component.SitePlannerSlot
 import org.meshtastic.core.ui.util.MapViewProvider
 import org.meshtastic.feature.map.maplibre.MapLibreMapViewProvider
 import org.meshtastic.feature.map.maplibre.component.CustomTileSourcesMenuItem
-import org.meshtastic.feature.map.maplibre.component.ImportedLayersSlot
 import org.meshtastic.feature.map.maplibre.layers.rememberImportedRenderableLayers
 import org.meshtastic.feature.map.survey.SignalSurveySection
 
@@ -35,10 +34,8 @@ fun getMapViewProvider(): MapViewProvider = MapLibreMapViewProvider(
     // MapLibre's offline packs actually download here; on desktop they never do, so the default is off.
     offlineMapsSupported = true,
     sitePlanner = { session -> SitePlannerSlot(session) },
-    // The same imported-layer manager the Google flavour opens from its layers button.
-    // The survey follows it here and not in the shared slot: desktop has no location provider to log against.
+    // The survey is Android's alone: desktop and web have no location provider to log against.
     layersSheetExtra = {
-        ImportedLayersSlot()
         HorizontalDivider()
         SignalSurveySection()
     },

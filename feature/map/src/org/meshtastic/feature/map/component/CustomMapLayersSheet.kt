@@ -54,7 +54,6 @@ import org.meshtastic.core.resources.layer_type_coverage
 import org.meshtastic.core.resources.layer_type_geojson
 import org.meshtastic.core.resources.layer_type_kml
 import org.meshtastic.core.resources.layer_type_network
-import org.meshtastic.core.resources.manage_map_layers
 import org.meshtastic.core.resources.map_layer_formats
 import org.meshtastic.core.resources.name
 import org.meshtastic.core.resources.name_cannot_be_empty
@@ -99,12 +98,6 @@ fun CustomMapLayersSheet(
     // Not lazy: this sits inside the layers sheet's single scroll container, under sections whose height grows with
     // the saved offline regions, and a lazy list there gets squeezed to nothing.
     Column(modifier = modifier.padding(bottom = 16.dp)) {
-        Text(
-            modifier = Modifier.padding(16.dp),
-            text = stringResource(Res.string.manage_map_layers),
-            style = MaterialTheme.typography.headlineSmall,
-        )
-        HorizontalDivider()
         Text(
             modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 0.dp),
             text = stringResource(Res.string.map_layer_formats),

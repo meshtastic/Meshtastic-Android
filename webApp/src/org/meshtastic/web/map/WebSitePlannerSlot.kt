@@ -1,0 +1,59 @@
+/*
+ * Copyright (c) 2026 Meshtastic LLC
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+package org.meshtastic.web.map
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.zacsweers.metrox.viewmodel.metroViewModel
+import org.maplibre.spatialk.geojson.Position
+import org.meshtastic.feature.coverage.rememberCoverageEstimate
+import org.meshtastic.feature.map.SharedMapViewModel
+import org.meshtastic.feature.map.component.SitePlannerHost
+import org.meshtastic.feature.map.component.toSitePlannerParams
+import org.meshtastic.feature.map.layers.MapLayersViewModel
+import org.meshtastic.feature.map.maplibre.SitePlannerSession
+
+/**
+ * Runs the Site Planner on the web map over online terrain; the estimate becomes a GeoJSON layer and the map moves to
+ * it.
+ */
+@Composable
+internal fun WebSitePlannerSlot(
+    session: SitePlannerSession,
+    sharedViewModel: SharedMapViewModel = metroViewModel(),
+    layersViewModel: MapLayersViewModel = metroViewModel(),
+) {
+    val ourNode by sharedViewModel.ourNodeInfo.collectAsStateWithLifecycle()
+    val channelSet by sharedViewModel.channelSet.collectAsStateWithLifecycle()
+    val nodes by sharedViewModel.nodes.collectAsStateWithLifecycle()
+
+    val subject = session.nodeNum?.let { num -> nodes.firstOrNull { it.num == num } } ?: ourNode
+
+    SitePlannerHost(
+        initialParams = subject.toSitePlannerParams(channelSet),
+        estimate = rememberCoverageEstimate(),
+        onDismiss = session.onDismiss,
+        onImport = { name, geoJson, latitude, longitude ->
+            layersViewModel.addGeoJsonLayer(name, geoJson)
+            session.moveTo(Position(longitude = longitude, latitude = latitude))
+        },
+        onUseNodeLocation =
+        subject?.takeIf { it.validPosition != null }?.let { node -> { node.latitude to node.longitude } },
+        onUseMapCenter = { session.mapCenter().let { it.latitude to it.longitude } },
+    )
+}

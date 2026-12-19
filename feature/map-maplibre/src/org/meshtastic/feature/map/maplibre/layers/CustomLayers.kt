@@ -54,7 +54,6 @@ import org.maplibre.compose.layers.FillLayer
 import org.maplibre.compose.layers.LineLayer
 import org.maplibre.compose.layers.RasterLayer
 import org.maplibre.compose.layers.SymbolLayer
-import org.maplibre.compose.sources.GeoJsonData
 import org.maplibre.compose.sources.rememberGeoJsonSource
 import org.maplibre.compose.sources.rememberImageSource
 import org.maplibre.compose.util.PositionQuad
@@ -89,7 +88,7 @@ internal fun CustomLayers(layers: List<CustomLayer>, opacity: Map<String, Float>
 @Suppress("SpreadOperator") // switch() only takes its cases as varargs
 @Composable
 private fun ImportedLayer(layer: CustomLayer, opacity: Float) {
-    val source = rememberGeoJsonSource(data = GeoJsonData.Uri(layer.uri))
+    val source = rememberGeoJsonSource(data = rememberLayerGeoJson(layer.uri))
 
     // Draped first so a KML that carries both an image and vector features keeps its lines and points readable on
     // top — a ground overlay is a basemap-like backdrop, not a marker.

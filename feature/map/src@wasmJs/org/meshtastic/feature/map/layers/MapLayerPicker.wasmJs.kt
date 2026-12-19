@@ -17,7 +17,33 @@
 package org.meshtastic.feature.map.layers
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
+import org.meshtastic.core.common.util.safeCatchingAll
+import org.meshtastic.core.ui.util.readWebFile
+import org.meshtastic.core.ui.util.rememberOpenFileLauncher
 
-/** No file picker on web yet, so importing a layer does nothing. */
+/**
+ * The browser's file chooser. KMZ is not offered: unzipping it needs the browser's async inflate, and KML reads sync.
+ */
 @Composable
-actual fun rememberMapLayerPicker(onPick: (PickedMapFile) -> Unit): MapLayerPickerLauncher = MapLayerPickerLauncher {}
+actual fun rememberMapLayerPicker(onPick: (PickedMapFile) -> Unit): MapLayerPickerLauncher {
+    val currentOnPick by rememberUpdatedState(onPick)
+    val open = rememberOpenFileLauncher { uri ->
+        if (uri == null) return@rememberOpenFileLauncher
+        val name = uri.lastPathSegment.orEmpty()
+        currentOnPick(
+            PickedMapFile(
+                displayName = name,
+                extensionOrMime = name.substringAfterLast('.', "").ifBlank { null },
+                read = { maxBytes ->
+                    // A rejected read surfaces as a JsException, which is not an Exception.
+                    safeCatchingAll { readWebFile(uri, maxBytes) }.getOrNull()
+                },
+            ),
+        )
+    }
+    return MapLayerPickerLauncher { open(WEB_LAYER_ACCEPT) }
+}
+
+private const val WEB_LAYER_ACCEPT = ".geojson,.json,.kml"

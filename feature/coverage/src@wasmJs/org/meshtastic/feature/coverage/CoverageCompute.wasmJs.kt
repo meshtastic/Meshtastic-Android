@@ -14,8 +14,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-package org.meshtastic.feature.map.terrain
+package org.meshtastic.feature.coverage
 
-/** Unreachable on web: only offline terrain downloads decode tiles, and the web map offers none. */
-actual fun decodeTerrariumTile(webpBytes: ByteArray): ElevationTile =
-    throw NotImplementedError("Offline terrain is not available on web")
+/** The browser runs this module on one thread, whatever the CPU has. */
+internal actual fun processorCount(): Int = 1
