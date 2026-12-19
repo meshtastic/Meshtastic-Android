@@ -183,6 +183,7 @@ fun SpatialTerrainMap(
     contourUnits: ContourUnits,
     buildDispatcher: CoroutineDispatcher,
     terrainRegions: suspend () -> List<RegionTerrain>,
+    onTable: (Entity?) -> Unit,
     modifier: Modifier = Modifier,
     focusNodeId: Long? = null,
     onFocus: () -> Unit = {},
@@ -222,7 +223,7 @@ fun SpatialTerrainMap(
     val demo = remember(context) { debugSwitch(context, "MeshXrCity") || debugSwitch(context, "MeshXrPeaks") }
     DisposableEffect(http) { onDispose { http.close() } }
 
-    val stage = rememberTableStage(session, motion, tipped, stringResource(Res.string.xr_terrain_map))
+    val stage = rememberTableStage(session, motion, tipped, stringResource(Res.string.xr_terrain_map), onTable)
     TerrainEntities(
         stage,
         session,
@@ -511,15 +512,20 @@ private class TableStage(
     }
 }
 
-/** Null until the table is in the scene. It is made once, not with each ground, so a rebuild leaves it where it is. */
+/**
+ * Null until the table is in the scene, and [onTable] is told its root while it is. It is made once, not with each
+ * ground, so a rebuild leaves it where it is.
+ */
 @Composable
 private fun rememberTableStage(
     session: Session,
     motion: SpatialWheelMotion,
     tipped: Boolean,
     description: String,
+    onTable: (Entity?) -> Unit,
 ): TableStage? {
     var stage by remember { mutableStateOf<TableStage?>(null) }
+    val report by rememberUpdatedState(onTable)
     // The wheel's input callbacks and its per-frame steps share one state, so both run on the main thread.
     val mainExecutor = remember {
         val handler = Handler(Looper.getMainLooper())
@@ -537,10 +543,12 @@ private fun rememberTableStage(
         val made = TableStage(root.entity, wheel, material, root.scale, plate, handle)
         made.hang(root.bar)
         stage = made
+        report(made.root)
         try {
             awaitCancellation()
         } finally {
             stage = null
+            report(null)
             made.dispose()
         }
     }

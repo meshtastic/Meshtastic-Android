@@ -38,6 +38,9 @@ test-dependencies:
   - $libs.ktor.client.mock
 
 settings:
+  compose:
+    resources:
+      packageName: meshtasticandroid.feature.xr.generated.resources
   android:
     minSdk: 26
     compileSdk:

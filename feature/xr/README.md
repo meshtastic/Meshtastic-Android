@@ -41,6 +41,14 @@ Android XR has no home-screen widgets, so `boards/` holds their content as plain
 - `traceRouteBoardState` picks the newest traceroute response addressed to us and lays out both legs, each stop with the SNR it heard the packet at. A response that answers no request the app sent is marked observed and has no round trip.
 - `NodeTrackerBoard` draws `core:model`'s `NodeTrackerWidgetState`, the state the Node Tracker widget renders.
 
+## Spatial audio
+
+`SpatialAudioEngine` plays the cues in `SpatialCue` from one `SoundPool`: at an entity as a point source (`SpatialSoundPool` with `PointSourceParams`), or unplaced when given none. `CueGate` keeps every cue silent while `LocalSpatialCapabilities.isSpatialAudioEnabled` is off and lets each cue sound at most once per `CUE_MIN_GAP_MILLIS`, so a burst of packets is one sound; a play that returns no stream does not count. A cue file that fails to load stays silent.
+
+In Full Space, `MessageCue` sounds `MessageReceived` when the unread message count rises, at the terrain table when it is up. The count it starts with sounds nothing, and neither does a change of local node: the count follows the connected device's database, so `settledUnreadMessages` pairs it with `myNodeNum` and waits `UNREAD_SETTLE_MILLIS` for both to settle. Muted conversations still sound it, as `getUnreadCountTotal` does not exclude them.
+
+The cue files under `composeResources/files/cues` are synthesized by `scripts/xr-audio-cues.py`; rerun it after changing a cue. The pool loads from a path, so the engine copies them into the cache directory first.
+
 ## Key Rules
 
 - Never size the main panel. `SpatialMainPanel` with an explicit size resizes the window, which recreates `MainActivity` and leaks the old one through the platform's XR panel listener.

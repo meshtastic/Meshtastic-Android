@@ -146,9 +146,7 @@ internal fun OfflineRegionStore.readTiles(
     each: (TileIndex, ByteArray) -> Unit,
 ) {
     val regions =
-        list()
-            .filter { it.includesBasemap && it.geoBounds.intersects(bounds) }
-            .sortedByDescending { it.maxZoom }
+        list().filter { it.includesBasemap && it.geoBounds.intersects(bounds) }.sortedByDescending { it.maxZoom }
     val read = mutableListOf<GeoBounds>()
     for (region in regions) {
         val tiles =
@@ -168,17 +166,15 @@ internal fun OfflineRegionStore.readTiles(
  * The part of this box inside [region], so a region's deep zoom enumerates only the tiles it holds; a box crossing the
  * antimeridian is kept whole.
  */
-internal fun GeoBounds.overlap(region: GeoBounds): GeoBounds =
-    if (west > east || region.west > region.east) {
-        this
-    } else {
-        GeoBounds(
-            south = maxOf(south, region.south),
-            west = maxOf(west, region.west),
-            north = minOf(north, region.north),
-            east = minOf(east, region.east),
-        )
-    }
+internal fun GeoBounds.overlap(region: GeoBounds): GeoBounds {
+    if (west > east || region.west > region.east) return this
+    return GeoBounds(
+        south = maxOf(south, region.south),
+        west = maxOf(west, region.west),
+        north = minOf(north, region.north),
+        east = minOf(east, region.east),
+    )
+}
 
 private fun boundsOf(tile: TileIndex): GeoBounds {
     val northwest = TerrainTileMath.lonLatAt(tile.zoom, tile.x.toDouble(), tile.y.toDouble())
