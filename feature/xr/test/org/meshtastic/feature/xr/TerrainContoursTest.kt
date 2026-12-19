@@ -21,6 +21,7 @@ import org.meshtastic.feature.map.terrain.spatial.SpatialFrame
 import org.meshtastic.feature.map.terrain.spatial.SpatialHeightGrid
 import org.meshtastic.feature.map.terrain.spatial.SpatialModelTransform
 import org.meshtastic.feature.map.terrain.spatial.SpatialTerrainGeometry
+import org.meshtastic.feature.map.terrain.spatial.Vec2
 import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.roundToInt
@@ -102,6 +103,95 @@ class TerrainContoursTest {
         val levels = ribbons(fewer, geometry).map { it.altitude }
         assertTrue(levels.all { abs(it / 50 - (it / 50).roundToInt()) < 1e-3 }, "every line is on a 50 m level")
         assertTrue(fewer.colors[0] > 0.65f, "light over an image")
+    }
+
+    @Test
+    fun `each index level across the ramp is one whole line from rim to rim`() {
+        val geometry = ramp(400f)
+        val footprint = geometry.transform.footprint
+        val radius = geometry.transform.diskRadius
+
+        val lines = TerrainContours.indexLines(geometry, ContourUnits.Metric)
+
+        // Level 400 only touches the east edge.
+        assertEquals(listOf(50.0, 100.0, 150.0, 200.0, 250.0, 300.0, 350.0), lines.map { it.elevationMeters })
+        for (line in lines) {
+            // The ramp is level north to south, so a line is the chord of the disk at its height's share of the width.
+            val x = ((line.elevationMeters / 400 - 0.5) * footprint.x).toFloat()
+            val chord = 2 * sqrt(radius * radius - x * x)
+            val length = line.points.zipWithNext { a, b -> hypot(b.x - a.x, b.y - a.y) }.sum()
+            assertEquals(chord, length, 3 * footprint.y / 96, "the ${line.elevationMeters} m line")
+            assertTrue(
+                line.points.all { abs(it.x - x) < 1e-4f },
+                "the ${line.elevationMeters} m line runs north to south",
+            )
+        }
+    }
+
+    @Test
+    fun `no line is drawn through a label or the clear space round it`() {
+        val geometry = ramp(400f)
+        val metrics = ContourLabelMetrics.forTable(geometry.transform.diskRadius)
+        val lines = TerrainContours.indexLines(geometry, ContourUnits.Metric)
+        val labels = ContourLabels.place(lines, ContourUnits.Metric, metrics, geometry.transform.diskRadius)
+        assertTrue(labels.isNotEmpty())
+
+        /** How many ribbons have their middle inside a label's box grown by the gap, less a hair for rounding. */
+        fun covered(mesh: TerrainMeshData) = (0 until mesh.vertexCount / 4).count { quad ->
+            val x = (0 until 4).map { mesh.positions[(quad * 4 + it) * 3] }.average().toFloat()
+            val z = (0 until 4).map { mesh.positions[(quad * 4 + it) * 3 + 2] }.average().toFloat()
+            labels.any {
+                val along = (x - it.center.x) * it.along.x + (z - it.center.y) * it.along.y
+                val across = (x - it.center.x) * it.along.y - (z - it.center.y) * it.along.x
+                abs(along) < it.width / 2 + metrics.gap - 1e-5f && abs(across) < it.height / 2 + metrics.gap - 1e-5f
+            }
+        }
+
+        val whole = assertNotNull(TerrainContours.meshData(geometry, ContourUnits.Metric, onImage = false))
+        val cut =
+            assertNotNull(TerrainContours.meshData(geometry, ContourUnits.Metric, onImage = false, labels = labels))
+
+        assertTrue(covered(whole) > 0, "the lines do run under the labels")
+        assertEquals(0, covered(cut))
+    }
+
+    @Test
+    fun `each label lies over the cell of its own number`() {
+        val geometry = ramp(400f)
+        fun label(text: String, x: Float) = ContourLabel(text, Vec2(x, 0f), Vec2(1f, 0f), 0.04f, 0.02f, 0f)
+
+        val sheet =
+            assertNotNull(
+                ContourLabelSheet.of(
+                    listOf(label("50", -0.1f), label("100", 0f), label("50", 0.1f)),
+                    geometry,
+                    Rgb(1f, 1f, 1f),
+                ),
+            )
+
+        fun uvAt(x: Float, z: Float): List<Float> {
+            val p = sheet.mesh.positions
+            val v =
+                (0 until sheet.mesh.vertexCount).single { abs(p[it * 3] - x) < 1e-6f && abs(p[it * 3 + 2] - z) < 1e-6f }
+            return listOf(sheet.mesh.uvs[v * 2], sheet.mesh.uvs[v * 2 + 1])
+        }
+
+        assertEquals(listOf("50", "100"), sheet.texts)
+        // Four cells to a row and five characters to a cell: "50" has the middle 2/5 of the first cell, "100" the
+        // middle 3/5 of the second. Reading east, bottom left is west and south of the middle (z is south); v = 0 is
+        // the top of the image.
+        for (
+        (x, left, right) in
+        listOf(Triple(-0.1f, 0.075f, 0.175f), Triple(0f, 0.3f, 0.45f), Triple(0.1f, 0.075f, 0.175f))
+        ) {
+            val corners =
+                listOf(uvAt(x - 0.02f, 0.01f), uvAt(x + 0.02f, 0.01f), uvAt(x + 0.02f, -0.01f), uvAt(x - 0.02f, -0.01f))
+            val expected = listOf(listOf(left, 1f), listOf(right, 1f), listOf(right, 0f), listOf(left, 0f))
+            expected.zip(corners).forEachIndexed { i, (want, got) ->
+                assertEquals(want[0], got[0], 1e-6f, "u at corner $i of $x")
+                assertEquals(want[1], got[1], 1e-6f, "v at corner $i of $x")
+            }
+        }
     }
 
     @Test

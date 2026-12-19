@@ -156,6 +156,8 @@ internal class BuiltTerrain(
     val bezel: TerrainMeshData,
     val buildings: TerrainMeshData?,
     val contours: TerrainMeshData?,
+    /** The elevations set in the index lines, null with no contours or no line long enough to carry one. */
+    val labels: ContourLabelSheet?,
     /** JPEG to drape over [terrain], null to draw it in its elevation colors. */
     val image: ByteArray?,
     val flat: Boolean,
@@ -625,6 +627,10 @@ private fun TerrainEntities(
                 val glb = withContext(buildDispatcher) { terrainGlb(built.terrain, image, "image/jpeg") }
                 models += GltfModel.create(session, glb, "terrain")
             }
+            built.labels?.let { sheet ->
+                val glb = withContext(buildDispatcher) { contourLabelGlb(sheet) }
+                models += GltfModel.create(session, glb, "contour-labels")
+            }
             made = true
         } finally {
             // A cancel part way leaves models with nothing to close them.
@@ -1073,7 +1079,15 @@ internal suspend fun buildTerrain(
         )
     val geometry = SpatialTerrainGeometry(grid, transform)
     val image = kept ?: draped?.await()
-    val lines = contours?.let { TerrainContours.meshData(geometry, it, onImage = image != null) }
+    val labels = contours?.let { units ->
+        val metrics = ContourLabelMetrics.forTable(transform.diskRadius)
+        // Clear of the rim by the gap a label keeps from its own line.
+        val reach = transform.diskRadius - metrics.gap
+        ContourLabels.place(TerrainContours.indexLines(geometry, units), units, metrics, reach)
+    }
+    val lines = contours?.let {
+        TerrainContours.meshData(geometry, it, onImage = image != null, labels = labels.orEmpty())
+    }
     val raised = footprints?.await()?.let { TerrainBuildings.meshData(it, geometry) }
     Logger.d { "Terrain triangles: contours ${lines.triangleCount}, buildings ${raised.triangleCount}" }
     BuiltTerrain(
@@ -1083,6 +1097,7 @@ internal suspend fun buildTerrain(
         bezel = bezelMeshData(transform.diskRadius),
         buildings = raised,
         contours = lines,
+        labels = labels?.let { ContourLabelSheet.of(it, geometry, TerrainContours.indexColor(image != null)) },
         image = image,
         flat = !grid.hasAnyTerrain,
     )
