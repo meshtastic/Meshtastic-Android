@@ -18,6 +18,7 @@
 
 package org.meshtastic.feature.map.terrain.spatial
 
+import org.meshtastic.core.common.util.Geodesy
 import org.meshtastic.feature.map.terrain.GeoBounds
 import kotlin.math.ceil
 import kotlin.math.floor
@@ -239,7 +240,7 @@ data class SpatialTerrainBackoff(
 /** Width and height in meters, measured across the middle of the box. */
 fun GeoBounds.sizeInMeters(): Pair<Double, Double> {
     val frame = SpatialFrame(this)
-    return (east - west) * frame.metersPerDegreeLongitude to (north - south) * SpatialFrame.METERS_PER_DEGREE_LATITUDE
+    return (east - west) * frame.metersPerDegreeLongitude to (north - south) * Geodesy.METERS_PER_DEGREE_LATITUDE
 }
 
 fun GeoBounds.areaSquareKm(): Double {
@@ -262,7 +263,7 @@ fun GeoBounds.expandedForTerrain(ratio: Double = 0.15, minPadMeters: Double = 10
     val (width, height) = sizeInMeters()
     val frame = SpatialFrame(this)
     val padLon = max(minPadMeters, ratio * width) / frame.metersPerDegreeLongitude
-    val padLat = max(minPadMeters, ratio * height) / SpatialFrame.METERS_PER_DEGREE_LATITUDE
+    val padLat = max(minPadMeters, ratio * height) / Geodesy.METERS_PER_DEGREE_LATITUDE
     val n = 1024.0 // tiles per side at z10
     val epsilon = 1e-9
     val x0 = floor((max(west - padLon, -180.0) + 180) / 360 * n + epsilon)

@@ -20,6 +20,7 @@ package org.meshtastic.feature.map.terrain.spatial
 
 import org.meshtastic.core.common.util.Geodesy
 import org.meshtastic.feature.map.terrain.GeoBounds
+import org.meshtastic.feature.map.terrain.TerrainTileMath
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.max
