@@ -2792,6 +2792,7 @@
     <string name="xr_routes">Trace routes</string>
     <string name="xr_show_in_3d">Show in 3D</string>
     <string name="xr_table_gestures">Tap a surface to place. Pinch to resize, drag to turn. Tap two node labels to check a link; long-press the terrain to plan a relay.</string>
+    <string name="xr_table_traffic">Traffic</string>
     <string name="xr_terrain_buildings">Buildings</string>
     <string name="xr_terrain_empty">No nodes with a position yet, so there is no area to show.</string>
     <string name="xr_terrain_flat">No terrain data for this area, so the ground is flat.</string>

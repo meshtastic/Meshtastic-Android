@@ -2684,6 +2684,7 @@ xr_route_row
 xr_routes
 xr_show_in_3d
 xr_table_gestures
+xr_table_traffic
 xr_terrain_buildings
 xr_terrain_empty
 xr_terrain_flat
