@@ -2629,6 +2629,7 @@ write_nfc_success
 write_nfc_text
 ### XR ###
 xr_ar_unavailable
+xr_cinema_next
 xr_full_space
 xr_home_space
 xr_link_blocked

@@ -33,6 +33,7 @@ import org.meshtastic.core.resources.ic_place
 import org.meshtastic.core.resources.ic_route
 import org.meshtastic.core.resources.ic_trip_origin
 import org.meshtastic.core.resources.ic_tune
+import org.meshtastic.core.resources.ic_weekend
 
 // Map control icons
 val MeshtasticIcons.Layers: ImageVector
@@ -61,3 +62,5 @@ val MeshtasticIcons.LocationOn: ImageVector
     @Composable get() = vectorResource(Res.drawable.ic_location_on)
 val MeshtasticIcons.Route: ImageVector
     @Composable get() = vectorResource(Res.drawable.ic_route)
+val MeshtasticIcons.Weekend: ImageVector
+    @Composable get() = vectorResource(Res.drawable.ic_weekend)

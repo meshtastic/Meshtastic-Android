@@ -36,6 +36,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -56,6 +57,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.resources.Res
+import org.meshtastic.core.resources.xr_cinema_next
 import org.meshtastic.core.resources.xr_full_space
 import org.meshtastic.core.resources.xr_home_space
 import org.meshtastic.core.resources.xr_terrain_map
@@ -63,6 +65,7 @@ import org.meshtastic.core.ui.icon.CloseFullscreen
 import org.meshtastic.core.ui.icon.Map
 import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.core.ui.icon.OpenInFull
+import org.meshtastic.core.ui.icon.Weekend
 import org.meshtastic.feature.map.terrain.RegionTerrain
 import org.meshtastic.feature.map.terrain.spatial.LatLon
 import org.meshtastic.feature.map.terrain.spatial.SpatialNodeSnapshot
@@ -100,6 +103,8 @@ fun SpatialShell(
     }
     val tableAvailable by rememberArTableAvailable(context, spatial)
     var tableShown by rememberSaveable { mutableStateOf(opensArTableAtLaunch(context)) }
+    val rooms = remember(context) { cinemaRooms(cinemaDir(context)) }
+    var roomIndex by rememberSaveable { mutableIntStateOf(NO_ROOM) }
     Box(modifier.fillMaxSize()) {
         // Off XR, the map's toolbar opens the table on the camera through this.
         CompositionLocalProvider(LocalOpenDeskTable provides if (tableAvailable) ({ tableShown = true }) else null) {
@@ -114,8 +119,21 @@ fun SpatialShell(
                     FilledTonalIconButton(onClick = { mapShown = !mapShown }, modifier = Modifier.size(XrTargetSize)) {
                         Icon(MeshtasticIcons.Map, contentDescription = stringResource(Res.string.xr_terrain_map))
                     }
+                    if (rooms.isNotEmpty()) {
+                        // Each tap shows the next room, and the last one returns to the system environment.
+                        FilledTonalIconButton(
+                            onClick = { roomIndex = if (roomIndex + 1 < rooms.size) roomIndex + 1 else NO_ROOM },
+                            modifier = Modifier.size(XrTargetSize),
+                        ) {
+                            Icon(
+                                MeshtasticIcons.Weekend,
+                                contentDescription = stringResource(Res.string.xr_cinema_next),
+                            )
+                        }
+                    }
                 }
             }
+            if (session != null) CinemaEnvironment(session, rooms.getOrNull(roomIndex))
             if (mapShown) {
                 val made = if (openAtLaunch) debugNodes() else null
                 SpatialTerrainMap(
@@ -175,6 +193,7 @@ private fun rememberArTableAvailable(context: Context, spatial: Boolean): State<
     }
 
 private const val ARCORE_RECHECK_MILLIS = 200L
+private const val NO_ROOM = -1
 
 /** Keeps the AR session on screen when the phone turns, and restores the host's orientation on exit. */
 @Composable
