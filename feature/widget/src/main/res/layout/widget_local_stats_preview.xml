@@ -1,4 +1,3 @@
-<?xml version="1.0" encoding="utf-8"?>
 <!--
   ~ Copyright (c) 2026 Meshtastic LLC
   ~
@@ -15,36 +14,140 @@
   ~ You should have received a copy of the GNU General Public License
   ~ along with this program.  If not, see <https://www.gnu.org/licenses/>.
   -->
-
-<!--
-    Widget-picker preview (android:previewLayout in widget_local_stats_info.xml), used on API levels that predate the
-    generated previews LocalStatsWidget.providePreview supplies.
-
-    Lives in this module rather than androidApp because the provider info XML that references it does. Keeping it in
-    androidApp left this module's resources unresolvable on their own, which broke resource linking as soon as the
-    module gained unit tests.
--->
+<!-- Picker preview for API 31-34 (android:previewLayout); API 35+ shows the generated preview. A skeleton of the real
+     layout in the widget's theme colors. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#2E2E2E"
+    android:background="@drawable/widget_xml_background"
     android:orientation="vertical"
-    android:padding="16dp"
-    android:gravity="center">
-
-    <ImageView
-        android:layout_width="48dp"
-        android:layout_height="48dp"
-        android:src="@drawable/widget_app_icon"
-        android:contentDescription="@null" />
-
-    <TextView
-        android:layout_width="wrap_content"
+    android:padding="14dp">
+    <LinearLayout
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:text="@string/widget_local_stats_label"
-        android:textColor="#FFFFFF"
-        android:textStyle="bold"
-        android:textSize="14sp" />
-
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+        <ImageView
+            android:layout_width="16dp"
+            android:layout_height="16dp"
+            android:src="@drawable/widget_app_icon"
+            android:tint="@color/widget_xml_on_background"
+            android:contentDescription="@null" />
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="6dp"
+            android:text="@string/widget_local_stats_label"
+            android:textColor="@color/widget_xml_on_background"
+            android:textSize="13sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+        <FrameLayout
+            android:layout_width="44dp"
+            android:layout_height="22dp"
+            android:background="@drawable/widget_xml_tile" />
+        <FrameLayout
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:layout_weight="1" />
+        <FrameLayout
+            android:layout_width="48dp"
+            android:layout_height="14dp"
+            android:background="@drawable/widget_xml_line" />
+    </LinearLayout>
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+        <FrameLayout
+            android:layout_width="48dp"
+            android:layout_height="6dp"
+            android:layout_gravity="center_vertical"
+            android:alpha="0.5"
+            android:background="@drawable/widget_xml_line" />
+        <FrameLayout
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:layout_weight="1" />
+        <FrameLayout
+            android:layout_width="36dp"
+            android:layout_height="8dp"
+            android:layout_gravity="center_vertical"
+            android:background="@drawable/widget_xml_line" />
+    </LinearLayout>
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+        <FrameLayout
+            android:layout_width="52dp"
+            android:layout_height="6dp"
+            android:layout_gravity="center_vertical"
+            android:alpha="0.5"
+            android:background="@drawable/widget_xml_line" />
+        <FrameLayout
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:layout_weight="1" />
+        <FrameLayout
+            android:layout_width="30dp"
+            android:layout_height="8dp"
+            android:layout_gravity="center_vertical"
+            android:background="@drawable/widget_xml_line" />
+    </LinearLayout>
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+        <FrameLayout
+            android:layout_width="60dp"
+            android:layout_height="6dp"
+            android:layout_gravity="center_vertical"
+            android:alpha="0.5"
+            android:background="@drawable/widget_xml_line" />
+        <FrameLayout
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:layout_weight="1" />
+        <FrameLayout
+            android:layout_width="24dp"
+            android:layout_height="8dp"
+            android:layout_gravity="center_vertical"
+            android:background="@drawable/widget_xml_line" />
+    </LinearLayout>
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+        <FrameLayout
+            android:layout_width="44dp"
+            android:layout_height="6dp"
+            android:layout_gravity="center_vertical"
+            android:alpha="0.5"
+            android:background="@drawable/widget_xml_line" />
+        <FrameLayout
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:layout_weight="1" />
+        <FrameLayout
+            android:layout_width="40dp"
+            android:layout_height="8dp"
+            android:layout_gravity="center_vertical"
+            android:background="@drawable/widget_xml_line" />
+    </LinearLayout>
 </LinearLayout>

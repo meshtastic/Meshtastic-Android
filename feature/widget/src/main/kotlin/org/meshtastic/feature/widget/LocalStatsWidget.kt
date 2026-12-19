@@ -19,7 +19,6 @@ package org.meshtastic.feature.widget
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
-import android.widget.RemoteViews
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
@@ -50,10 +49,8 @@ import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.app.R
 import org.meshtastic.core.common.di.graphAccessor
 import org.meshtastic.core.resources.Res
-import org.meshtastic.core.resources.getString
 import org.meshtastic.core.resources.meshtastic_app_name
 import org.meshtastic.core.resources.refresh
-import org.meshtastic.core.resources.unknown_error
 import org.meshtastic.sdk.ConnectionState
 
 class LocalStatsWidget : GlanceAppWidget() {
@@ -97,11 +94,7 @@ class LocalStatsWidget : GlanceAppWidget() {
      */
     override fun onCompositionError(context: Context, glanceId: GlanceId, appWidgetId: Int, throwable: Throwable) {
         Logger.e(throwable) { "LocalStatsWidget composition failed; rendering error UI" }
-        val errorViews =
-            RemoteViews(context.packageName, R.layout.widget_composition_error).apply {
-                setTextViewText(R.id.widget_composition_error_text, getString(Res.string.unknown_error))
-            }
-        AppWidgetManager.getInstance(context).updateAppWidget(appWidgetId, errorViews)
+        AppWidgetManager.getInstance(context).updateAppWidget(appWidgetId, compositionErrorViews(context))
     }
 
     @Composable

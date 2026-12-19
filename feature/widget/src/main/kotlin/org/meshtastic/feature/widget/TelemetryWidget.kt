@@ -18,7 +18,6 @@ package org.meshtastic.feature.widget
 
 import android.appwidget.AppWidgetManager
 import android.content.Context
-import android.widget.RemoteViews
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -60,8 +59,6 @@ import org.meshtastic.core.common.di.graphAccessor
 import org.meshtastic.core.common.util.MeasurementSystem
 import org.meshtastic.core.common.util.nowSeconds
 import org.meshtastic.core.resources.Res
-import org.meshtastic.core.resources.getString
-import org.meshtastic.core.resources.unknown_error
 import org.meshtastic.core.resources.widget_telemetry_not_found
 import org.meshtastic.core.resources.widget_telemetry_title
 import org.meshtastic.proto.AirQualityMetrics
@@ -151,11 +148,7 @@ class TelemetryWidget : GlanceAppWidget() {
     /** Same last-resort error UI as [LocalStatsWidget.onCompositionError]. */
     override fun onCompositionError(context: Context, glanceId: GlanceId, appWidgetId: Int, throwable: Throwable) {
         Logger.e(throwable) { "TelemetryWidget composition failed; rendering error UI" }
-        val errorViews =
-            RemoteViews(context.packageName, R.layout.widget_composition_error).apply {
-                setTextViewText(R.id.widget_composition_error_text, getString(Res.string.unknown_error))
-            }
-        AppWidgetManager.getInstance(context).updateAppWidget(appWidgetId, errorViews)
+        AppWidgetManager.getInstance(context).updateAppWidget(appWidgetId, compositionErrorViews(context))
     }
 
     @Composable

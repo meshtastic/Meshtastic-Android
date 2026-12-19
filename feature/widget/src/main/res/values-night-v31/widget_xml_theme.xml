@@ -1,0 +1,22 @@
+<!--
+  ~ Copyright (c) 2026 Meshtastic LLC
+  ~
+  ~ This program is free software: you can redistribute it and/or modify
+  ~ it under the terms of the GNU General Public License as published by
+  ~ the Free Software Foundation, either version 3 of the License, or
+  ~ (at your option) any later version.
+  ~
+  ~ This program is distributed in the hope that it will be useful,
+  ~ but WITHOUT ANY WARRANTY; without even the implied warranty of
+  ~ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+  ~ GNU General Public License for more details.
+  ~
+  ~ You should have received a copy of the GNU General Public License
+  ~ along with this program.  If not, see <https://www.gnu.org/licenses/>.
+  -->
+<resources>
+    <color name="widget_xml_background">@android:color/system_accent2_800</color>
+    <color name="widget_xml_container">@android:color/system_accent2_700</color>
+    <color name="widget_xml_on_background">@android:color/system_neutral1_100</color>
+    <color name="widget_xml_on_background_variant">@android:color/system_neutral2_200</color>
+</resources>
