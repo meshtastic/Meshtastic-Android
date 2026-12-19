@@ -91,7 +91,11 @@ private const val WHY = "Keeping the screen awake"
 
 private fun processHold(vararg command: String): AutoCloseable {
     val process = ProcessBuilder(*command).redirectOutput(Redirect.DISCARD).redirectError(Redirect.DISCARD).start()
-    return AutoCloseable { process.destroy() }
+    return AutoCloseable {
+        // Some wrappers (kde-inhibit) do not pass termination on to the command they run.
+        process.descendants().forEach { it.destroy() }
+        process.destroy()
+    }
 }
 
 @Suppress("FunctionNaming", "ktlint:standard:function-naming")
