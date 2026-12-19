@@ -26,11 +26,13 @@ import androidx.compose.runtime.Composable
  *   permission comes back only through its site settings, which a page cannot open.
  * @property settingsNavigator opens the system settings pages, or null where there are none; the critical-alerts step
  *   is offered only with one.
+ * @property deviceLocation this device can supply a position for the mesh.
  */
 internal class IntroPlatform(
     val bluetoothRequiresLocation: Boolean = false,
     val inBrowser: Boolean = false,
     val settingsNavigator: IntroSettingsNavigator? = null,
+    val deviceLocation: Boolean = true,
 )
 
 @Composable internal expect fun rememberIntroPlatform(): IntroPlatform

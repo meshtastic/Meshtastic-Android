@@ -42,14 +42,14 @@ import org.meshtastic.feature.settings.radio.RadioConfigViewModel
 import org.meshtastic.feature.settings.settingsPlatform
 
 /**
- * Fills the fixed position from this device's location. With `settingsPlatform.locationFailureHint`, a click that
- * brings back no fix says why underneath, since a blocked browser permission refuses without a prompt.
+ * Fills the fixed position from this device's location. With `settingsPlatform.browserPermissions`, a click that brings
+ * back no fix says why underneath, since a blocked browser permission refuses without a prompt.
  */
 @Composable
 @Suppress("ModifierMissing") // fixed signature shared with the call site; no modifier to take
 fun DeviceLocationButton(viewModel: RadioConfigViewModel, enabled: Boolean, onLocationReceived: (Position) -> Unit) {
     val coroutineScope = rememberCoroutineScope()
-    val hint = settingsPlatform.locationFailureHint
+    val hint = settingsPlatform.browserPermissions
     var noFix by remember { mutableStateOf(false) }
 
     Column {

@@ -16,5 +16,7 @@
  */
 package org.meshtastic.feature.settings.debugging
 
-// No in-memory log writer is installed on web, the same as iOS.
-actual fun captureAppLogcat(): String = ""
+import org.meshtastic.core.common.log.InMemoryLogBuffer
+
+// The browser has no system log to read; surface the app's own Kermit output, which Main.kt sends to InMemoryLogBuffer.
+actual fun captureAppLogcat(): String = InMemoryLogBuffer.snapshot()

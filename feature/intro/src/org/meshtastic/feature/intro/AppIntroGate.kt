@@ -14,12 +14,22 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-package org.meshtastic.feature.settings.radio.component
+package org.meshtastic.feature.intro
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.zacsweers.metrox.viewmodel.metroViewModel
+import org.meshtastic.core.ui.viewmodel.UIViewModel
 
+/** Shows the onboarding flow until it has been completed once, then [content]; the Android activity gates its own. */
+@Suppress("ViewModelForwarding")
 @Composable
-actual fun RingtoneTrailingIcon(ringtoneInput: String, onRingtoneImported: (String) -> Unit, enabled: Boolean) {
-    // Currently, there is no file picker or media player natively wired up
-    // for ringtone import and playback on Desktop.
+fun AppIntroGate(uiViewModel: UIViewModel, content: @Composable () -> Unit) {
+    val appIntroCompleted by uiViewModel.appIntroCompleted.collectAsStateWithLifecycle()
+    if (appIntroCompleted) {
+        content()
+    } else {
+        AppIntroductionScreen(onDone = uiViewModel::onAppIntroCompleted, viewModel = metroViewModel<IntroViewModel>())
+    }
 }

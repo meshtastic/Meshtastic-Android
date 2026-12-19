@@ -24,6 +24,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.analytics_okay
@@ -31,7 +32,7 @@ import org.meshtastic.core.resources.location_disabled
 import org.meshtastic.core.resources.location_permission
 import org.meshtastic.core.resources.location_precise_blocked_toast
 import org.meshtastic.core.resources.location_precise_rationale
-import org.meshtastic.core.resources.provide_location_to_mesh
+import org.meshtastic.core.resources.provide_device_location_to_mesh
 import org.meshtastic.core.ui.component.PermissionRationaleDialog
 import org.meshtastic.core.ui.component.SwitchListItem
 import org.meshtastic.core.ui.icon.BugReport
@@ -49,12 +50,45 @@ internal fun ColumnScope.PrivacySettingsContent(
     analyticsAvailable: Boolean,
     analyticsEnabled: Boolean,
     onToggleAnalytics: () -> Unit,
+    locationAvailable: Boolean,
     provideLocation: Boolean,
     onToggleLocation: (Boolean) -> Unit,
     homoglyphEnabled: Boolean,
     onToggleHomoglyph: () -> Unit,
     startProvideLocation: () -> Unit,
     stopProvideLocation: () -> Unit,
+    locationBlockedToast: StringResource = Res.string.location_precise_blocked_toast,
+) {
+    if (analyticsAvailable) {
+        SwitchListItem(
+            text = stringResource(Res.string.analytics_okay),
+            checked = analyticsEnabled,
+            leadingIcon = MeshtasticIcons.BugReport,
+            onClick = onToggleAnalytics,
+        )
+    }
+
+    if (locationAvailable) {
+        ProvideLocationSetting(
+            provideLocation = provideLocation,
+            onToggleLocation = onToggleLocation,
+            startProvideLocation = startProvideLocation,
+            stopProvideLocation = stopProvideLocation,
+            locationBlockedToast = locationBlockedToast,
+        )
+    }
+
+    HomoglyphSetting(homoglyphEncodingEnabled = homoglyphEnabled, onToggle = onToggleHomoglyph)
+}
+
+/** The mesh location-sharing switch, with the permission flow that has to back it. */
+@Composable
+private fun ColumnScope.ProvideLocationSetting(
+    provideLocation: Boolean,
+    onToggleLocation: (Boolean) -> Unit,
+    startProvideLocation: () -> Unit,
+    stopProvideLocation: () -> Unit,
+    locationBlockedToast: StringResource,
 ) {
     val showToast = rememberShowToastResource()
     // Mesh sharing needs precise location: the service drops an approximate-only grant, so this toggle asks for fine.
@@ -107,28 +141,17 @@ internal fun ColumnScope.PrivacySettingsContent(
             // put it back until it can be.
             PermissionGateAction.OPEN_SETTINGS -> {
                 currentToggleLocation(false)
-                currentShowToast(Res.string.location_precise_blocked_toast)
+                currentShowToast(locationBlockedToast)
                 locationPermission.openAppSettings()
             }
         }
     }
 
-    if (analyticsAvailable) {
-        SwitchListItem(
-            text = stringResource(Res.string.analytics_okay),
-            checked = analyticsEnabled,
-            leadingIcon = MeshtasticIcons.BugReport,
-            onClick = onToggleAnalytics,
-        )
-    }
-
     SwitchListItem(
-        text = stringResource(Res.string.provide_location_to_mesh),
+        text = stringResource(Res.string.provide_device_location_to_mesh),
         leadingIcon = MeshtasticIcons.LocationOn,
         enabled = !isGpsOff,
         checked = provideLocation,
         onClick = { onToggleLocation(!provideLocation) },
     )
-
-    HomoglyphSetting(homoglyphEncodingEnabled = homoglyphEnabled, onToggle = onToggleHomoglyph)
 }

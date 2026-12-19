@@ -60,6 +60,10 @@ interface IntroPermissions {
      */
     val criticalAlertsConfigurable: Boolean
         get() = true
+
+    /** False where this device cannot supply a position for the mesh, so the location step has nothing to offer. */
+    val locationSupported: Boolean
+        get() = true
 }
 
 /** Provides platform-specific permission states to the intro nav graph. */

@@ -16,9 +16,21 @@
  */
 package org.meshtastic.feature.settings.radio.component
 
-import androidx.compose.runtime.Composable
+import okio.Buffer
+import org.meshtastic.core.common.util.CommonUri
+import org.meshtastic.core.repository.FileService
 
-@Composable
-actual fun RingtoneTrailingIcon(ringtoneInput: String, onRingtoneImported: (String) -> Unit, enabled: Boolean) {
-    // No-op for iOS for now
+/**
+ * The first [maxBytes] bytes of the ringtone file at [uri] as text, or null when it cannot be read. Bounded while
+ * reading, so picking a large file by mistake never loads it whole.
+ */
+internal suspend fun readRingtoneFile(fileService: FileService, uri: CommonUri, maxBytes: Int): String? {
+    var text: String? = null
+    val read =
+        fileService.readAtMost(uri, maxBytes.toLong()) { source ->
+            val buffer = Buffer()
+            while (buffer.size < maxBytes && source.read(buffer, maxBytes - buffer.size) != -1L) Unit
+            text = buffer.readUtf8()
+        }
+    return text.takeIf { read }
 }

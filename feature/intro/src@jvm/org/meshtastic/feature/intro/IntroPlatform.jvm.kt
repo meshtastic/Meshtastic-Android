@@ -18,6 +18,7 @@ package org.meshtastic.feature.intro
 
 import androidx.compose.runtime.Composable
 
-private val defaultIntroPlatform = IntroPlatform()
+/** Desktop grants Bluetooth and notifications without asking and has no position of its own to share. */
+private val desktopIntroPlatform = IntroPlatform(deviceLocation = false)
 
-@Composable internal actual fun rememberIntroPlatform(): IntroPlatform = defaultIntroPlatform
+@Composable internal actual fun rememberIntroPlatform(): IntroPlatform = desktopIntroPlatform

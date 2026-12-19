@@ -40,6 +40,7 @@ import org.meshtastic.core.domain.usecase.settings.SetMeshLogSettingsUseCase
 import org.meshtastic.core.model.MyNodeInfo
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.NodeListDensity
+import org.meshtastic.core.model.util.RANGE_TEST_PORT
 import org.meshtastic.core.repository.FileService
 import org.meshtastic.core.repository.MeshLogPrefs
 import org.meshtastic.core.repository.NodeRepository
@@ -203,6 +204,9 @@ class SettingsViewModel(
             fileService.write(uri) { writer -> performDataExport(writer, filterPortnum) }
         }
     }
+
+    /** Export only Range Test packets, from radios older than 2.8 that still run the module. */
+    fun saveRangeTestCsv(uri: CommonUri) = saveDataCsv(uri, filterPortnum = RANGE_TEST_PORT.value)
 
     private suspend fun performDataExport(writer: BufferedSink, filterPortnum: Int?) {
         val myNodeNum = myNodeNum ?: return

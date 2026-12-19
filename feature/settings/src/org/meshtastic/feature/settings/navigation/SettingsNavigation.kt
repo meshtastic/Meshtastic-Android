@@ -54,6 +54,7 @@ import org.meshtastic.feature.settings.DeviceLinkDirectoryViewModel
 import org.meshtastic.feature.settings.ModuleConfigurationScreen
 import org.meshtastic.feature.settings.NodeListScreen
 import org.meshtastic.feature.settings.RemoteContactsScreen
+import org.meshtastic.feature.settings.SettingsScreen
 import org.meshtastic.feature.settings.SettingsViewModel
 import org.meshtastic.feature.settings.appfunctions.AppFunctionsSettingsScreen
 import org.meshtastic.feature.settings.appfunctions.AppFunctionsSettingsViewModel
@@ -279,7 +280,7 @@ fun EntryProviderScope<NavKey>.settingsGraph(
 ) {
     entry<SettingsRoute.Settings> { args ->
         val isTabRoot = backStack.firstOrNull() == args
-        SettingsMainScreen(
+        SettingsScreen(
             settingsViewModel = metroViewModel<SettingsViewModel>(),
             radioConfigViewModel = radioConfigViewModelProvider(args),
             onClickNodeChip = { backStack.add(NodesRoute.NodeDetail(it)) },
@@ -488,16 +489,6 @@ fun EntryProviderScope<NavKey>.settingsGraph(
         AppFunctionsSettingsScreen(viewModel = viewModel, onBack = dropUnlessResumed { backStack.removeLastOrNull() })
     }
 }
-
-/** Expect declaration for the platform-specific settings main screen. */
-@Composable
-expect fun SettingsMainScreen(
-    settingsViewModel: SettingsViewModel,
-    radioConfigViewModel: RadioConfigViewModel,
-    onClickNodeChip: (Int) -> Unit,
-    onNavigate: (Route) -> Unit,
-    onBack: (() -> Unit)? = null,
-)
 
 /** The [ModuleRoute.TAK] screen; empty on web, which hides the entry but can still be deep linked here. */
 @Composable expect fun TakModuleConfigContent(viewModel: RadioConfigViewModel, onBack: () -> Unit)

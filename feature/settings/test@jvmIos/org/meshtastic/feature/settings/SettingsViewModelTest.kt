@@ -253,9 +253,9 @@ class SettingsViewModelTest {
         assertEquals(false, appPreferences.ui.shouldProvideNodeLocation(myNodeNum).value)
     }
 
-    @Suppress("DEPRECATION") // a Range Test packet is the filtered-out row
-    @Test
-    fun `saveDataCsv writes filtered export via file service`() = runTest {
+    /** A text message and a Range Test packet from the same sender. */
+    @Suppress("DEPRECATION") // Range Test packets still come from radios older than 2.8
+    private fun seedTextAndRangeTestLogs() {
         val myNodeNum = 456
         val senderNodeNum = 123
         nodeRepository.setMyNodeInfo(TestDataFactory.createMyNodeInfo(myNodeNum = myNodeNum))
@@ -320,6 +320,11 @@ class SettingsViewModelTest {
                 ),
             ),
         )
+    }
+
+    @Test
+    fun `saveDataCsv writes filtered export via file service`() = runTest {
+        seedTextAndRangeTestLogs()
 
         val uri = CommonUri.parse("content://test/export.csv")
         viewModel.saveDataCsv(uri, filterPortnum = PortNum.TEXT_MESSAGE_APP.value)
@@ -332,6 +337,19 @@ class SettingsViewModelTest {
         assertTrue(csvOutput.contains("\"123\",\"Sender Node\""))
         assertTrue(csvOutput.contains("Hello settings"))
         assertFalse(csvOutput.contains("Ignore me"))
+    }
+
+    @Test
+    fun `saveRangeTestCsv exports only Range Test packets`() = runTest {
+        seedTextAndRangeTestLogs()
+
+        val uri = CommonUri.parse("content://test/rangetest.csv")
+        viewModel.saveRangeTestCsv(uri)
+        runCurrent()
+
+        val csvOutput = fileService.readText(uri)
+        assertTrue(csvOutput.contains("Ignore me"))
+        assertFalse(csvOutput.contains("Hello settings"))
     }
 
     @Test

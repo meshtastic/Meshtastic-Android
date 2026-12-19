@@ -38,6 +38,7 @@ internal fun EntryProviderScope<NavKey>.introGraph(
                 bluetoothRequiresLocation = permissions.bluetoothRequiresLocation,
                 bluetoothSupported = permissions.bluetoothSupported,
                 criticalAlertsConfigurable = permissions.criticalAlertsConfigurable,
+                locationSupported = permissions.locationSupported,
                 tvMode = tvMode,
             )
         if (next != null) {
@@ -71,6 +72,7 @@ internal fun EntryProviderScope<NavKey>.introGraph(
             status = permissions.bluetooth.status,
             requiresLocation = permissions.bluetoothRequiresLocation,
             inBrowser = permissions.inBrowser,
+            runtimeGated = permissions.bluetooth.isRuntimeGated,
             onSkip = { navigateToNext(Bluetooth, permissions) },
             onPrimaryAction = { onPrimaryAction(permissions.bluetooth, Bluetooth, permissions) },
         )

@@ -36,4 +36,11 @@ interface FileService {
      * execution. Returns true if successful, false otherwise.
      */
     suspend fun read(uri: CommonUri, block: suspend (BufferedSource) -> Unit): Boolean
+
+    /**
+     * Like [read], for a caller that consumes at most [maxBytes]. A platform that must load a file whole before handing
+     * it over, such as a browser, loads only that much; streaming platforms read as usual.
+     */
+    suspend fun readAtMost(uri: CommonUri, maxBytes: Long, block: suspend (BufferedSource) -> Unit): Boolean =
+        read(uri, block)
 }

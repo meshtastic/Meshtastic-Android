@@ -18,16 +18,19 @@ package org.meshtastic.core.common.log
 
 import co.touchlab.kermit.LogWriter
 import co.touchlab.kermit.Severity
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
 
 /**
- * A bounded in-memory ring buffer of recent Kermit log lines. Desktop has no system logcat, so install this writer at
- * startup (`Logger.setLogWriters(platformLogWriter(), InMemoryLogBuffer)`) to let the Debug screen view and export the
- * app's own logs. Lines are formatted to loosely match Android's `logcat -v time` shape (`L/tag: message`) so the same
- * viewer/filters work on both platforms.
+ * A bounded in-memory ring buffer of recent Kermit log lines. Desktop and web have no system logcat, so their hosts
+ * install this writer at startup (`Logger.setLogWriters(platformLogWriter(), InMemoryLogBuffer)`) to let the Debug
+ * screen view and export the app's own logs. Lines are formatted to loosely match Android's `logcat -v time` shape
+ * (`L/tag: message`) so the same viewer/filters work on both platforms.
  */
 object InMemoryLogBuffer : LogWriter() {
     private const val MAX_LINES = 5000
     private val lines = ArrayDeque<String>()
+    private val lock = SynchronizedObject()
 
     override fun log(severity: Severity, message: String, tag: String, throwable: Throwable?) {
         val line = buildString {
@@ -41,11 +44,11 @@ object InMemoryLogBuffer : LogWriter() {
                 append(throwable.stackTraceToString())
             }
         }
-        synchronized(lines) {
+        synchronized(lock) {
             lines.addLast(line)
             while (lines.size > MAX_LINES) lines.removeFirst()
         }
     }
 
-    fun snapshot(): String = synchronized(lines) { lines.joinToString("\n") }
+    fun snapshot(): String = synchronized(lock) { lines.joinToString("\n") }
 }

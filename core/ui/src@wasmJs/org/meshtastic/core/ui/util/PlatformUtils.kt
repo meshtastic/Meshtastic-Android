@@ -173,7 +173,7 @@ actual fun rememberNotificationPermissionState(): PermissionUiState = if (notifi
         requestNotificationPermission(it)
     }
 } else {
-    PermissionUiState(status = PermissionStatus.PERMANENTLY_DENIED, request = {}, openAppSettings = {})
+    unavailablePermissionUiState()
 }
 
 @Composable actual fun rememberLocalNetworkPermissionState(): PermissionUiState = grantedPermissionUiState()
@@ -183,5 +183,12 @@ actual fun rememberNotificationPermissionState(): PermissionUiState = if (notifi
 actual fun rememberCameraPermissionState(): PermissionUiState = if (cameraSupported()) {
     rememberBrowserPermissionState("camera", "prompt") { requestCameraPermission(it) }
 } else {
-    PermissionUiState(status = PermissionStatus.PERMANENTLY_DENIED, request = {}, openAppSettings = {})
+    unavailablePermissionUiState()
 }
+
+private fun unavailablePermissionUiState() = PermissionUiState(
+    status = PermissionStatus.PERMANENTLY_DENIED,
+    request = {},
+    openAppSettings = {},
+    isAvailable = false,
+)

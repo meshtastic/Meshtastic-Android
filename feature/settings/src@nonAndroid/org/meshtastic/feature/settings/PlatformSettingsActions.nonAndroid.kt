@@ -14,25 +14,11 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-package org.meshtastic.feature.settings.navigation
+package org.meshtastic.feature.settings
 
 import androidx.compose.runtime.Composable
-import org.meshtastic.core.navigation.Route
-import org.meshtastic.feature.settings.DesktopSettingsScreen
-import org.meshtastic.feature.settings.SettingsViewModel
-import org.meshtastic.feature.settings.radio.RadioConfigViewModel
+import androidx.compose.runtime.remember
 
+/** Desktop and web read the stored locale themselves, and have no system screens to open from here. */
 @Composable
-actual fun SettingsMainScreen(
-    settingsViewModel: SettingsViewModel,
-    radioConfigViewModel: RadioConfigViewModel,
-    onClickNodeChip: (Int) -> Unit,
-    onNavigate: (Route) -> Unit,
-    onBack: (() -> Unit)?,
-) {
-    DesktopSettingsScreen(
-        settingsViewModel = settingsViewModel,
-        radioConfigViewModel = radioConfigViewModel,
-        onNavigate = onNavigate,
-    )
-}
+internal actual fun rememberPlatformSettingsActions(): PlatformSettingsActions = remember { PlatformSettingsActions() }
