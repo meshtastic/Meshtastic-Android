@@ -36,7 +36,6 @@ import org.meshtastic.core.common.state.HiddenFeaturesUnlock
 import org.meshtastic.core.model.DeviceType
 import org.meshtastic.core.network.repository.NetworkRepository
 import org.meshtastic.core.network.repository.UsbRepository
-import org.meshtastic.core.network.transport.parseTcpRadioAddress
 import org.meshtastic.core.repository.RadioLink
 import org.meshtastic.core.repository.RadioLinks
 import org.meshtastic.core.repository.TransportDisconnectReason
@@ -46,7 +45,6 @@ import org.meshtastic.sdk.TransportSpec
 import org.meshtastic.sdk.transport.ble.BleResilience
 import org.meshtastic.sdk.transport.ble.BleTransport
 import org.meshtastic.sdk.transport.serial.AndroidUsbSerialPorts
-import org.meshtastic.sdk.transport.tcp.TcpTransport
 
 /** Android's radio links: Bluetooth, TCP, WebSocket, USB serial and the demo radios. */
 @SingleIn(AppScope::class)
@@ -111,20 +109,8 @@ class AndroidRadioLinks(
         )
     }
 
-    override fun openTcp(rest: String, scope: CoroutineScope): RadioLink {
-        val (host, port) = parseTcpRadioAddress(rest)
-        val transport = TcpTransport(host, port)
-        return pipeline.link(
-            identity = transport.identity,
-            ble = false,
-            scope = scope,
-            provider = { attempt, _ ->
-                // A retry waits for a network, which the network observer then hurries along.
-                if (attempt > 0) networkRepository.networkAvailable.first { it }
-                transport
-            },
-        )
-    }
+    override fun openTcp(rest: String, scope: CoroutineScope): RadioLink =
+        pipeline.tcpLink(rest, scope, networkRepository)
 
     /** A USB radio re-enumerates when it reboots, so every attempt opens the port afresh. */
     override fun openSerial(rest: String, scope: CoroutineScope): RadioLink = pipeline.link(

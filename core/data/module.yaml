@@ -17,6 +17,7 @@ repositories:
 aliases:
   - nonWeb: [jvm, android, iosSimulatorArm64]
   - jvmWasm: [jvm, wasmJs]
+  - jvmAndroid: [jvm, android]
 
 dependencies:
   - $libs.kotlinx.serialization.core
