@@ -71,6 +71,10 @@ import org.meshtastic.core.ui.icon.KeyboardArrowLeft
 import org.meshtastic.core.ui.icon.KeyboardArrowRight
 import org.meshtastic.core.ui.icon.KeyboardArrowUp
 import org.meshtastic.core.ui.icon.MeshtasticIcons
+import org.meshtastic.core.ui.input.INPUT_DOWN
+import org.meshtastic.core.ui.input.INPUT_LEFT
+import org.meshtastic.core.ui.input.INPUT_RIGHT
+import org.meshtastic.core.ui.input.INPUT_UP
 import kotlin.math.PI
 import kotlin.math.atan2
 import kotlin.math.hypot

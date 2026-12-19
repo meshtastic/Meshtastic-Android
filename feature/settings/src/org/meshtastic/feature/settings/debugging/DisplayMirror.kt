@@ -84,9 +84,15 @@ import org.meshtastic.core.resources.refresh
 import org.meshtastic.core.ui.component.EmptyState
 import org.meshtastic.core.ui.icon.Device
 import org.meshtastic.core.ui.icon.MeshtasticIcons
+import org.meshtastic.core.ui.input.INPUT_BACK
+import org.meshtastic.core.ui.input.INPUT_SELECT
+import org.meshtastic.core.ui.input.INPUT_SELECT_LONG
+import org.meshtastic.core.ui.input.INPUT_USER_PRESS
 import org.meshtastic.core.ui.input.RemoteKey
 import org.meshtastic.core.ui.input.RemoteKeyHandler
 import org.meshtastic.core.ui.input.RemoteKeyboardSink
+import org.meshtastic.core.ui.input.swipeInputEvent
+import org.meshtastic.core.ui.input.toDevicePixel
 import org.meshtastic.proto.DisplayFrame
 import org.meshtastic.proto.DisplayInfo
 import org.meshtastic.sdk.DisplayImage
@@ -299,8 +305,8 @@ private fun MirrorSurface(
                             if (hasTouch) {
                                 onTouch(
                                     INPUT_USER_PRESS,
-                                    offset.toDeviceX(size.width, currentFrame),
-                                    offset.toDeviceY(size.height, currentFrame),
+                                    toDevicePixel(offset.x, size.width, currentFrame.width),
+                                    toDevicePixel(offset.y, size.height, currentFrame.height),
                                 )
                             } else {
                                 // Tap toggles keyboard control so there is always a way out of capture.
@@ -312,8 +318,8 @@ private fun MirrorSurface(
                             if (hasTouch) {
                                 onTouch(
                                     INPUT_SELECT,
-                                    offset.toDeviceX(size.width, currentFrame),
-                                    offset.toDeviceY(size.height, currentFrame),
+                                    toDevicePixel(offset.x, size.width, currentFrame.width),
+                                    toDevicePixel(offset.y, size.height, currentFrame.height),
                                 )
                             }
                         },
@@ -389,18 +395,7 @@ private fun Modifier.swipeToDirection(onEvent: (Int) -> Unit): Modifier = pointe
             change.consume()
             drag += amount
         },
-        onDragEnd = {
-            val horizontal = drag.x
-            val vertical = drag.y
-            when {
-                kotlin.math.abs(horizontal) < threshold && kotlin.math.abs(vertical) < threshold -> Unit
-
-                kotlin.math.abs(horizontal) >= kotlin.math.abs(vertical) ->
-                    onEvent(if (horizontal > 0) INPUT_RIGHT else INPUT_LEFT)
-
-                else -> onEvent(if (vertical > 0) INPUT_DOWN else INPUT_UP)
-            }
-        },
+        onDragEnd = { swipeInputEvent(drag.x, drag.y, threshold)?.let(onEvent) },
     )
 }
 

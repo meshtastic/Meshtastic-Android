@@ -70,6 +70,7 @@ class DeviceModelBananaTest {
         },
         displayMirrorManager = FakeDisplayMirrorManager(),
         adminController = FakeRadioController(),
+        connectionStateProvider = FakeRadioController(),
         nodeRepository = FakeNodeRepository(),
         radioConfigRepository = FakeRadioConfigRepository(),
         dispatchers = CoroutineDispatchers(io = testDispatcher, main = testDispatcher, default = testDispatcher),

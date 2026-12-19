@@ -29,12 +29,14 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.repository.AdminController
+import org.meshtastic.core.repository.ConnectionStateProvider
 import org.meshtastic.core.repository.DeviceModelRepository
 import org.meshtastic.core.repository.DisplayMirrorManager
 import org.meshtastic.core.repository.NodeRepository
@@ -42,6 +44,7 @@ import org.meshtastic.core.repository.RadioConfigRepository
 import org.meshtastic.core.resources.Res
 import org.meshtastic.feature.node.model.BananaForScale
 import org.meshtastic.feature.node.model.GlbBounds
+import org.meshtastic.sdk.ConnectionState
 import org.meshtastic.sdk.DisplayImage
 import kotlin.time.Duration.Companion.seconds
 
@@ -72,6 +75,7 @@ class DeviceModelViewModel(
     private val repository: DeviceModelRepository,
     private val displayMirrorManager: DisplayMirrorManager,
     private val adminController: AdminController,
+    connectionStateProvider: ConnectionStateProvider,
     nodeRepository: NodeRepository,
     radioConfigRepository: RadioConfigRepository,
     private val dispatchers: CoroutineDispatchers,
@@ -95,6 +99,16 @@ class DeviceModelViewModel(
     private val managed: StateFlow<Boolean> =
         radioConfigRepository.localConfigFlow
             .map { it.security?.is_managed == true }
+            .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    /**
+     * Whether input on the live screen can reach the device: firmware takes it only from a local connection and ignores
+     * it in managed mode, and there is a live screen to act on only where the mirror is [supported].
+     */
+    val inputEnabled: StateFlow<Boolean> =
+        combine(connectionStateProvider.connectionState, managed, supported) { connection, isManaged, hasDisplay ->
+            connection is ConnectionState.Connected && !isManaged && hasDisplay
+        }
             .stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
     private val _withBanana = MutableStateFlow<DeviceModelState.Ready?>(null)
@@ -162,14 +176,6 @@ class DeviceModelViewModel(
         }
     }
 
-    private suspend fun readBundled(path: String): ByteArray? = try {
-        Res.readBytes(path)
-    } catch (e: CancellationException) {
-        throw e
-    } catch (_: Exception) {
-        null
-    }
-
     private fun loadModel(key: String, fetch: suspend () -> ByteArray?) {
         if (loadedImageFile == key) return
         loadedImageFile = key
@@ -229,6 +235,12 @@ class DeviceModelViewModel(
         }
     }
 
+    /** Forwards a press on the live screen or one of its buttons, as a firmware input event, while the mirror is on. */
+    fun sendInput(eventCode: Int, touchX: Int = 0, touchY: Int = 0) {
+        if (!wanted || !inputEnabled.value) return
+        adminController.sendInputEvent(eventCode, touchX = touchX, touchY = touchY)
+    }
+
     private fun arm() {
         if (!wanted || mirroring || managed.value || !supported.value) return
         displayMirrorManager.reset()
@@ -255,3 +267,11 @@ class DeviceModelViewModel(
 }
 
 private val MIRROR_DISARM_GRACE = 3.seconds
+
+private suspend fun readBundled(path: String): ByteArray? = try {
+    Res.readBytes(path)
+} catch (e: CancellationException) {
+    throw e
+} catch (_: Exception) {
+    null
+}

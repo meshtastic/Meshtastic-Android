@@ -32,6 +32,7 @@ import org.meshtastic.proto.Config
 import org.meshtastic.proto.DeviceMetadata
 import org.meshtastic.proto.DisplayInfo
 import org.meshtastic.proto.LocalConfig
+import org.meshtastic.sdk.ConnectionState
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -71,6 +72,7 @@ class DeviceModelViewModelMirrorTest {
         repository = noModels,
         displayMirrorManager = mirrorManager,
         adminController = radioController,
+        connectionStateProvider = radioController,
         nodeRepository = nodeRepository,
         radioConfigRepository = radioConfigRepository,
         dispatchers = CoroutineDispatchers(io = testDispatcher, main = testDispatcher, default = testDispatcher),
@@ -128,18 +130,71 @@ class DeviceModelViewModelMirrorTest {
         assertTrue(radioController.displayMirrorCalls.isEmpty())
     }
 
+    private fun setManaged() = radioConfigRepository.setLocalConfigDirect(
+        LocalConfig.Builder()
+            .also { wb -> wb.security = Config.SecurityConfig.Builder().also { s -> s.is_managed = true }.build() }
+            .build(),
+    )
+
+    private fun mirroringViewModel(): DeviceModelViewModel {
+        nodeRepository.setOurNode(ourNode(display = DisplayInfo.Builder().build()))
+        return viewModel().also { it.setMirror(true) }
+    }
+
+    @Test
+    fun `a press on the live screen reaches the connected device`() {
+        radioController.setConnectionState(ConnectionState.Connected)
+        val viewModel = mirroringViewModel()
+
+        viewModel.sendInput(USER_PRESS, touchX = 10, touchY = 20)
+
+        assertEquals(listOf(USER_PRESS), radioController.inputEvents)
+    }
+
+    @Test
+    fun `managed mode drops a press on the live screen`() {
+        radioController.setConnectionState(ConnectionState.Connected)
+        setManaged()
+        val viewModel = mirroringViewModel()
+
+        viewModel.sendInput(USER_PRESS)
+
+        assertTrue(radioController.inputEvents.isEmpty())
+    }
+
+    @Test
+    fun `a press without a connection is dropped`() {
+        val viewModel = mirroringViewModel()
+
+        viewModel.sendInput(USER_PRESS)
+
+        assertTrue(radioController.inputEvents.isEmpty())
+    }
+
+    @Test
+    fun `a press is dropped while the model is not mirroring the device`() {
+        radioController.setConnectionState(ConnectionState.Connected)
+        nodeRepository.setOurNode(ourNode(display = DisplayInfo.Builder().build()))
+        val viewModel = viewModel()
+
+        viewModel.sendInput(USER_PRESS)
+
+        assertTrue(radioController.inputEvents.isEmpty())
+    }
+
     @Test
     fun `managed mode blocks arming even with display info`() {
         nodeRepository.setOurNode(ourNode(display = DisplayInfo.Builder().build()))
-        radioConfigRepository.setLocalConfigDirect(
-            LocalConfig.Builder()
-                .also { wb -> wb.security = Config.SecurityConfig.Builder().also { s -> s.is_managed = true }.build() }
-                .build(),
-        )
+        setManaged()
         val viewModel = viewModel()
 
         viewModel.setMirror(true)
 
         assertTrue(radioController.displayMirrorCalls.isEmpty())
+    }
+
+    private companion object {
+        // INPUT_BROKER_USER_PRESS in firmware's src/input/InputBroker.h.
+        const val USER_PRESS = 28
     }
 }
