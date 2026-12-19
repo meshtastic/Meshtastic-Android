@@ -1,0 +1,79 @@
+/*
+ * Copyright (c) 2026 Meshtastic LLC
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+package org.meshtastic.feature.xr.table
+
+import org.meshtastic.feature.map.terrain.spatial.LatLon
+import org.meshtastic.feature.map.terrain.spatial.SpatialBearingMarkers
+import org.meshtastic.feature.map.terrain.spatial.SpatialNodeSnapshot
+import org.meshtastic.feature.map.terrain.spatial.SpatialZoom
+import org.meshtastic.feature.xr.TablePointer
+import kotlin.math.hypot
+
+/** The node nearest a tap at [at], if one lies within [reachMeters] of it; a tap on open ground picks nothing. */
+internal fun nodeAtTap(nodes: List<SpatialNodeSnapshot>, at: LatLon, reachMeters: Double): SpatialNodeSnapshot? = nodes
+    .map { it to SpatialBearingMarkers.distanceMeters(at, it.coordinate) }
+    .filter { (_, meters) -> meters <= reachMeters }
+    .minByOrNull { (_, meters) -> meters }
+    ?.first
+
+/** The zoom a pinch reached: the zoom it started from times its [magnification], within what the full circle allows. */
+internal fun pinchedZoom(start: Double, magnification: Double, fullRadiusMeters: Double): Double =
+    SpatialZoom.clamp(start * magnification, fullRadiusMeters)
+
+/** A step of a two-hand pinch on the table. */
+internal sealed interface PinchStep {
+    /** Not a pinch: fewer than two hands hold the table. */
+    data object None : PinchStep
+
+    /** The hands' span over the span they started at. */
+    data class Scale(val magnification: Double) : PinchStep
+
+    /** A hand let go, so the pinch reached its end. */
+    data object End : PinchStep
+}
+
+/**
+ * Turns each hand's pointer on the plate into a pinch: two hands spreading apart zoom in, closing together zoom out.
+ */
+internal class TablePinch {
+    private val held = mutableMapOf<Int, Pair<Float, Float>>()
+    private var startSpan: Float? = null
+
+    /** Takes one hand's [pointer] and says what the pinch did. */
+    fun on(pointer: TablePointer): PinchStep {
+        if (pointer.action == TablePointer.Action.Up) {
+            held.remove(pointer.hand)
+            val ended = startSpan != null
+            startSpan = null
+            return if (ended) PinchStep.End else PinchStep.None
+        }
+        held[pointer.hand] = pointer.x to pointer.z
+        val span = span()
+        val start = span?.let { startSpan ?: it.also { startSpan = it } }
+        return if (span != null && start != null && start > 0f) {
+            PinchStep.Scale((span / start).toDouble())
+        } else {
+            PinchStep.None
+        }
+    }
+
+    private fun span(): Float? {
+        if (held.size != 2) return null
+        val (a, b) = held.values.toList()
+        return hypot(a.first - b.first, a.second - b.second)
+    }
+}

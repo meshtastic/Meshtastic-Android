@@ -17,11 +17,17 @@
 package org.meshtastic.feature.xr
 
 import androidx.compose.runtime.Composable
+import kotlinx.coroutines.flow.Flow
+import org.meshtastic.feature.map.terrain.spatial.LatLon
+import org.meshtastic.feature.map.terrain.spatial.SpatialNodeSnapshot
 
 /** A layer drawn over the table that brings its own control-panel chip and its own entities on the stage. */
 internal fun interface TableOverlay {
     /** Called on each composition of the table, so the overlay can remember the state its chip and entities share. */
     @Composable fun parts(): TableOverlayParts
+
+    /** As [parts], given what the table tells overlays that take [input]; null where the table has not wired it. */
+    @Composable fun parts(input: TableInput?): TableOverlayParts = parts()
 }
 
 /** An overlay's [chip] on the control panel, and its [entities] given the stage and the ground built on it. */
@@ -31,4 +37,38 @@ internal class TableOverlayParts(
 )
 
 /** The overlays the table draws, each a line here; the table's own layers predate this and are drawn directly. */
-internal val tableOverlays: List<TableOverlay> = emptyList()
+internal val tableOverlays: List<TableOverlay> = listOf(TableNodeCardOverlay)
+
+/**
+ * What the table tells overlays that take input: the [nodes] on it, its [zoom], [taps] resolved to the ground, each
+ * hand's [pointers], and the [cards] the shell hands the node card.
+ */
+internal class TableInput(
+    val nodes: List<SpatialNodeSnapshot>,
+    val zoom: TableZoomControl,
+    val taps: Flow<LatLon>,
+    val pointers: Flow<TablePointer>,
+    val cards: TableCardSource?,
+)
+
+/** The table's zoom as overlays may drive it: the [zoom] shown over the full circle of [fullRadiusMeters]. */
+internal interface TableZoomControl {
+    val zoom: Double
+    val fullRadiusMeters: Double
+
+    /** Rebuilds the table at [zoom] around the current center. */
+    fun setZoom(zoom: Double)
+
+    /** Closes in on [node], as the zoom slider's focus does. */
+    fun focus(node: SpatialNodeSnapshot)
+}
+
+/** One hand's ray on the table's plate, by [hand] id, at [x] and [z] in the plate's own frame, which does not turn. */
+internal data class TablePointer(val hand: Int, val action: Action, val x: Float, val z: Float) {
+    /** Where the hand is in its pinch. */
+    enum class Action {
+        Down,
+        Move,
+        Up,
+    }
+}
