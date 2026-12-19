@@ -32,9 +32,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 
-/** A cinema room: its near-field glb and the cmgen IBL zip made from its seat. */
-internal data class CinemaRoom(val name: String, val geometry: File, val lighting: File)
-
 /** Where the app keeps its cinema rooms. */
 internal fun cinemaDir(context: Context): File = File(context.filesDir, CINEMA_DIR)
 
@@ -59,19 +56,19 @@ internal fun CinemaEnvironment(session: Session, room: CinemaRoom?) {
 }
 
 private suspend fun loadRoom(session: Session, room: CinemaRoom): SpatialEnvironmentPreference? {
-    val geometry = load(room.name) { GltfModel.create(session, room.geometry.bytes(), room.geometry.name) } ?: return null
+    val geometry =
+        load(room.name) { GltfModel.create(session, room.geometry.bytes(), room.geometry.name) } ?: return null
     val lighting =
         try {
-            load(room.name) { ImageBasedLightingAsset.createFromZip(session, room.lighting.bytes(), room.lighting.name) }
+            load(room.name) {
+                ImageBasedLightingAsset.createFromZip(session, room.lighting.bytes(), room.lighting.name)
+            }
         } catch (e: CancellationException) {
             geometry.close()
             throw e
         }
-    if (lighting == null) {
-        geometry.close()
-        return null
-    }
-    return SpatialEnvironmentPreference(lighting, geometry)
+    if (lighting == null) geometry.close()
+    return lighting?.let { SpatialEnvironmentPreference(it, geometry) }
 }
 
 // The Path overloads only take paths inside the APK's assets, so files go in as bytes.
@@ -88,3 +85,6 @@ private suspend fun <T> load(name: String, create: suspend () -> T): T? = try {
 
 private const val CINEMA_DIR = "cinema"
 private const val IBL_SUFFIX = "_ibl.zip"
+
+/** A cinema room: its near-field glb and the cmgen IBL zip made from its seat. */
+internal data class CinemaRoom(val name: String, val geometry: File, val lighting: File)
