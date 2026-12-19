@@ -353,6 +353,7 @@
     <string name="generate_qr_code">Generați codul QR</string>
     <!-- GEOFENCE -->
     <string name="get_started">Să începem</string>
+    <!-- GLASSES -->
     <string name="good">Bun</string>
     <string name="gpio">GPIO</string>
     <string name="gpio_pin">Pin GPIO</string>
@@ -690,7 +691,6 @@
     <string name="preview_text">Text</string>
     <string name="primary">Primară</string>
     <string name="primary_channel_feature">Poziție periodică și transmisiune telemetrică</string>
-    <string name="provide_location_to_mesh">Furnizați locația telefonului la mesh</string>
     <string name="provider_name_exists">Nume furnizor exista.</string>
     <string name="psk">PSK</string>
     <string name="public_key">Chei publice</string>

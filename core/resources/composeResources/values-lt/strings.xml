@@ -107,6 +107,7 @@
     <!-- FORMAT -->
     <!-- GAS -->
     <!-- GEOFENCE -->
+    <!-- GLASSES -->
     <string name="good">Geras</string>
     <string name="hops_away">Persiuntimų kiekis</string>
     <!-- IAQ -->
@@ -214,7 +215,6 @@
     <string name="preferences_language">Kalba</string>
     <string name="preferences_system_default">Numatytoji sistema</string>
     <!-- PREVIEW -->
-    <string name="provide_location_to_mesh">Pateikti telefono vietą tinklui</string>
     <string name="public_key">Viešasis raktas</string>
     <string name="qr_code">QR kodas</string>
     <!-- QUICK -->

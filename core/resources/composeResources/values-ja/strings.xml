@@ -966,6 +966,8 @@
     <string name="geofence_set_area">マップ上でエリアを設定</string>
     <string name="get_started">開始する</string>
     <string name="github_repository">GitHub リポジトリ</string>
+    <!-- GLASSES -->
+    <string name="glasses_status_sentence">%1$s、%2$s</string>
     <string name="good">良</string>
     <string name="gpio">GPIO</string>
     <string name="gpio_pin">GPIO端子</string>
@@ -1825,7 +1827,6 @@
     <string name="permission_notifications_summary">メッセージ、新しいノード、バッテリー低下を通知する</string>
     <string name="permission_state_allowed">許可済み</string>
     <string name="permission_state_approximate_only">おおよそのみ。メッシュと位置を共有するには、正確な位置情報が必要です。</string>
-    <string name="permission_state_not_applicable">このバージョンの Android では不要です</string>
     <string name="permission_state_not_asked">まだ確認していません</string>
     <!-- PERMISSIONS -->
     <string name="permissions">権限</string>
@@ -1900,7 +1901,6 @@
     <string name="primary">プライマリ</string>
     <string name="primary_channel_feature">定期的な位置情報とテレメトリのブロードキャスト</string>
     <string name="project_information">プロジェクト情報</string>
-    <string name="provide_location_to_mesh">メッシュネットワークにスマホの位置情報を提供</string>
     <string name="provider_name_exists">プロバイダー名がすでに存在します。</string>
     <string name="psk">PSK</string>
     <string name="public_key">公開鍵</string>
@@ -2643,8 +2643,10 @@
     <string name="xr_link_marginal">フレネルゾーンが一部遮られています</string>
     <string name="xr_link_title">%1$s → %2$s</string>
     <string name="xr_link_unknown">標高を利用できません</string>
+    <string name="xr_node_details">ノードの詳細</string>
     <string name="xr_relay_details">%1$s のマスト · %2$s MHz と仮定 · 長押しで移動</string>
     <string name="xr_relay_title">ここの中継から %2$d 台中 %1$d 台が見えます</string>
+    <string name="xr_route_row">%1$s · %2$s</string>
     <string name="xr_table_gestures">面をタップして配置します。ピンチでサイズ変更、ドラッグで回転します。2 つのノードのラベルをタップするとリンクを確認でき、地形を長押しすると中継を計画できます。</string>
     <string name="xr_terrain_buildings">建物</string>
     <string name="xr_terrain_empty">位置情報のあるノードがまだないため、表示するエリアがありません。</string>
