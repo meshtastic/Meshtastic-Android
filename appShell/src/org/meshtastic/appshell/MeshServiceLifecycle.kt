@@ -18,12 +18,18 @@ package org.meshtastic.appshell
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import kotlinx.coroutines.withContext
 import org.meshtastic.appshell.di.AppShellCommonAccessors
 import org.meshtastic.core.common.di.graphAccessor
+import org.meshtastic.core.common.util.ioDispatcher
 import org.meshtastic.core.service.MeshServiceOrchestrator
 
-/** Starts [MeshServiceOrchestrator] on composition and stops it on disposal, for a host with no platform service. */
+/**
+ * Starts [MeshServiceOrchestrator] on composition and stops it on disposal, for a host with no platform service. Such a
+ * host has no WorkManager either, so the hourly mesh log cleanup runs for as long as this composition does.
+ */
 @Composable
 fun MeshServiceLifecycle() {
     val orchestrator = remember { graphAccessor<AppShellCommonAccessors>().meshServiceOrchestrator }
@@ -31,4 +37,6 @@ fun MeshServiceLifecycle() {
         orchestrator.start()
         onDispose { orchestrator.stop() }
     }
+    val meshLogCleanup = remember { graphAccessor<AppShellCommonAccessors>().meshLogCleanup }
+    LaunchedEffect(meshLogCleanup) { withContext(ioDispatcher) { meshLogCleanup.runHourly() } }
 }

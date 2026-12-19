@@ -29,7 +29,6 @@ import org.meshtastic.core.repository.RadioController
 import org.meshtastic.core.repository.RadioInterfaceService
 import org.meshtastic.core.repository.ServiceRepository
 import org.meshtastic.core.repository.usecase.SendMessageUseCase
-import org.meshtastic.core.service.MeshLogCleanup
 import org.meshtastic.desktop.DesktopNotificationManager
 import org.meshtastic.desktop.data.DesktopPreferencesDataSource
 import org.meshtastic.desktop.notification.NativeNotificationSender
@@ -40,7 +39,6 @@ import org.meshtastic.feature.messaging.translation.MessageTranslationService
 @ContributesTo(AppScope::class)
 interface DesktopAppAccessors {
     val launchOptions: LaunchOptions
-    val meshLogCleanup: MeshLogCleanup
     val nativeNotificationSender: NativeNotificationSender
     val desktopNotificationManager: DesktopNotificationManager
     val desktopPreferencesDataSource: DesktopPreferencesDataSource

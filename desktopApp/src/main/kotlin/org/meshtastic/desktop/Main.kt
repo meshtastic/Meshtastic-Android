@@ -72,7 +72,6 @@ import coil3.svg.SvgDecoder
 import coil3.util.DebugLogger
 import dev.zacsweers.metro.createGraph
 import dev.zacsweers.metrox.viewmodel.metroViewModel
-import kotlinx.coroutines.withContext
 import okio.Path.Companion.toPath
 import org.jetbrains.compose.resources.decodeToSvgPainter
 import org.jetbrains.compose.resources.stringResource
@@ -86,7 +85,6 @@ import org.meshtastic.core.common.state.LaunchOptions
 import org.meshtastic.core.common.util.CommonUri
 import org.meshtastic.core.common.util.createOwnerOnlyDirectories
 import org.meshtastic.core.common.util.desktopDataDir
-import org.meshtastic.core.common.util.ioDispatcher
 import org.meshtastic.core.navigation.MultiBackstack
 import org.meshtastic.core.navigation.SettingsRoute
 import org.meshtastic.core.navigation.TopLevelDestination
@@ -243,8 +241,6 @@ private fun ApplicationScope.DesktopShell(
     DeepLinkHandler(args, uiViewModel, accessors.launchOptions)
     MeshServiceLifecycle()
     DesktopMcpLifecycle()
-    // Desktop has no WorkManager, so the hourly mesh log cleanup lives as long as the application composition.
-    LaunchedEffect(Unit) { withContext(ioDispatcher) { accessors.meshLogCleanup.runHourly() } }
     ThemeAndLocaleProvider(uiViewModel, forcedWindowSize, accessors)
 }
 
