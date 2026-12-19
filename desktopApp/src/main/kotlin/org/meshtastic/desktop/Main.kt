@@ -241,6 +241,7 @@ private fun ApplicationScope.DesktopShell(
     DeepLinkHandler(args, uiViewModel, accessors.launchOptions)
     MeshServiceLifecycle()
     DesktopMcpLifecycle()
+    LaunchedEffect(accessors) { accessors.unreadBadgeSync.run() }
     ThemeAndLocaleProvider(uiViewModel, forcedWindowSize, accessors)
 }
 

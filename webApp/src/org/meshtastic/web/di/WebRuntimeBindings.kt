@@ -34,8 +34,6 @@ import org.meshtastic.core.network.service.ApiServiceImpl
 import org.meshtastic.core.repository.AppIconBadge
 import org.meshtastic.core.repository.NotificationManager
 import org.meshtastic.core.repository.NotificationPrefs
-import org.meshtastic.core.repository.PacketRepository
-import org.meshtastic.core.service.UnreadBadgeSync
 import org.meshtastic.web.WebBuildConfig
 import org.meshtastic.web.platform.WebAppIconBadge
 import org.meshtastic.web.platform.WebNotificationManager
@@ -58,11 +56,6 @@ object WebRuntimeBindings {
     @Provides
     @SingleIn(AppScope::class)
     fun provideAppIconBadge(): AppIconBadge = WebAppIconBadge()
-
-    @Provides
-    @SingleIn(AppScope::class)
-    fun provideUnreadBadgeSync(packetRepository: PacketRepository, badge: AppIconBadge): UnreadBadgeSync =
-        UnreadBadgeSync(packetRepository, badge)
 
     @Provides
     @SingleIn(AppScope::class)
