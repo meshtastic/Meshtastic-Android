@@ -36,8 +36,13 @@ class SpatialPlaceLabelsTest {
         rank: Int = 5,
     ) = PlaceLabel(name, LatLon(-south, east), kind, minZoom, rank)
 
-    private fun placed(labels: List<PlaceLabel>, zoom: Double = 10.0, radius: Float = 500f, maxLabels: Int = 48) =
-        SpatialPlaceLabels.place(labels, zoom, radius, point, measure, maxLabels).map { it.text }
+    private fun placed(
+        labels: List<PlaceLabel>,
+        zoom: Double = 10.0,
+        radius: Float = 500f,
+        maxLabels: Int = 48,
+        maxWidth: Float = Float.POSITIVE_INFINITY,
+    ) = SpatialPlaceLabels.place(labels, zoom, radius, point, measure, maxLabels, maxWidth).map { it.text }
 
     @Test
     fun `a city takes the spot over a town of higher population rank`() {
@@ -82,6 +87,19 @@ class SpatialPlaceLabelsTest {
         val labels = listOf("Aa", "Bb", "Cc", "Dd", "Ee").mapIndexed { i, name -> label(name, east = i * 0.5) }
 
         assertEquals(listOf("Aa", "Bb", "Cc"), placed(labels, maxLabels = 3))
+    }
+
+    @Test
+    fun `a name too wide to print takes no space from the names after it`() {
+        // The 100-wide city would crowd the town 30 away; at the 50 limit it is skipped. A 50-wide name still fits.
+        val labels =
+            listOf(
+                label("Aaaaaaaaaa", PlaceKind.City),
+                label("Bb", east = 0.3),
+                label("Ccccc", east = 2.0),
+            )
+
+        assertEquals(listOf("Bb", "Ccccc"), placed(labels, maxWidth = 50f))
     }
 
     @Test

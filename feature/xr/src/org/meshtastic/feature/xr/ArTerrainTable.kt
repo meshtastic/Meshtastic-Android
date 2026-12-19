@@ -209,17 +209,15 @@ fun ArTerrainTable(
         ) {
             Icon(MeshtasticIcons.Close, contentDescription = stringResource(Res.string.close))
         }
-        layer
-            ?.attribution
-            ?.takeIf { it.isNotBlank() }
-            ?.let { credit ->
-                Text(
-                    credit,
-                    color = Color.White.copy(alpha = 0.8f),
-                    style = MaterialTheme.typography.labelSmall,
-                    modifier = Modifier.align(Alignment.BottomEnd).safeDrawingPadding().padding(8.dp),
-                )
-            }
+        val credits = (ready?.credits ?: listOfNotNull(layer?.attribution)).filter { it.isNotBlank() }
+        if (credits.isNotEmpty()) {
+            Text(
+                credits.joinToString(" · "),
+                color = Color.White.copy(alpha = 0.8f),
+                style = MaterialTheme.typography.labelSmall,
+                modifier = Modifier.align(Alignment.BottomEnd).safeDrawingPadding().padding(8.dp),
+            )
+        }
     }
 }
 
@@ -273,6 +271,12 @@ private fun rememberTableBuild(
                     TableBuild.Ready(
                         tableGround(terrain, shown),
                         tableNodes(live, pins, key, pinned, route, emptySet()),
+                        listOfNotNull(
+                            layers.imagery?.attribution,
+                            raised?.attribution?.takeIf { terrain.buildings != null },
+                            layers.places?.attribution?.takeIf { terrain.places != null },
+                        )
+                            .distinct(),
                     )
                 }
             } catch (e: CancellationException) {
@@ -608,7 +612,8 @@ private sealed interface TableBuild {
 
     data object Failed : TableBuild
 
-    class Ready(val ground: TableGround, val nodes: TableNodes) : TableBuild
+    /** [credits] names who to credit for what was drawn, each once. */
+    class Ready(val ground: TableGround, val nodes: TableNodes, val credits: List<String>) : TableBuild
 }
 
 /** A node's name over its pin, drawn as the 2D map draws it. */

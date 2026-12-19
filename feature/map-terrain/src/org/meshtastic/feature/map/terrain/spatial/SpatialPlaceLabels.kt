@@ -81,7 +81,7 @@ object SpatialPlaceLabels {
     /** Most names on one table: they share one image. */
     const val MAX_LABELS = 48
 
-    /** Most vector tiles read for one table's names. */
+    /** Most vector tiles read for one table's names: a target only, when a region's min zoom is deeper than that. */
     const val MAX_TILES = 64
 
     private const val TILE_POINTS = 256
@@ -122,6 +122,7 @@ object SpatialPlaceLabels {
      *
      * @param point where a coordinate is on the canvas
      * @param measure a text's width and height in points when set in a style
+     * @param maxWidth the widest name that can be printed, in points: a wider one is skipped and takes no space
      */
     fun place(
         labels: List<PlaceLabel>,
@@ -130,6 +131,7 @@ object SpatialPlaceLabels {
         point: (LatLon) -> Vec2,
         measure: (String, PlaceStyle) -> Vec2,
         maxLabels: Int = MAX_LABELS,
+        maxWidth: Float = Float.POSITIVE_INFINITY,
     ): List<PlacedLabel> {
         val placed = ArrayList<PlacedLabel>()
         for (label in labels.filter { it.minZoom <= zoom }.sortedWith(ORDER)) {
@@ -139,7 +141,8 @@ object SpatialPlaceLabels {
             val size = measure(text, style)
             val center = point(label.position)
             val candidate = PlacedLabel(label, text, center.x, center.y, size.x, size.y)
-            if (candidate.isInside(radius * DISK_SHARE) && placed.none { it.crowds(candidate) }) placed += candidate
+            val fits = size.x <= maxWidth && candidate.isInside(radius * DISK_SHARE)
+            if (fits && placed.none { it.crowds(candidate) }) placed += candidate
         }
         return placed
     }

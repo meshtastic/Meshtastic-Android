@@ -93,8 +93,8 @@ internal object TerrainPlaces {
                         (paint.descent() - paint.ascent()) / PIXELS_PER_POINT,
                     )
                 },
+                maxWidth = widest,
             )
-                .filter { it.width <= widest }
         if (placed.isEmpty()) return null
         val margin = (MARGIN_POINTS * PIXELS_PER_POINT).toInt()
         val sizes = placed.map {
