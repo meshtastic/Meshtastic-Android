@@ -45,6 +45,15 @@ data class CinemaQuat(val x: Float, val y: Float, val z: Float, val w: Float) {
     fun inverse(): CinemaQuat = CinemaQuat(-x, -y, -z, w)
 
     companion object {
+        val IDENTITY = CinemaQuat(0f, 0f, 0f, 1f)
+
+        /** A turn of [radians] about +y, counterclockwise seen from above: +z swings toward +x. */
+        fun aroundY(radians: Float): CinemaQuat = axisAngle(Vec3(0f, 1f, 0f), radians)
+
+        /** The rotation taking +x, +y and +z to the orthonormal [right], [up] and [front]. */
+        fun fromBasis(right: Vec3, up: Vec3, front: Vec3): CinemaQuat =
+            between(listOf(Vec3(1f, 0f, 0f), Vec3(0f, 1f, 0f), Vec3(0f, 0f, 1f)), listOf(right, up, front))
+
         /** A turn of [radians] about the unit [axis], counterclockwise seen from the axis's tip. */
         fun axisAngle(axis: Vec3, radians: Float): CinemaQuat {
             val s = sin(radians / 2)
@@ -98,3 +107,5 @@ internal fun Vec3.cross(other: Vec3) =
     Vec3(y * other.z - z * other.y, z * other.x - x * other.z, x * other.y - y * other.x)
 
 internal fun Vec3.normalized(): Vec3 = this * (1f / sqrt(dot(this)))
+
+internal fun Vec3.length(): Float = sqrt(dot(this))

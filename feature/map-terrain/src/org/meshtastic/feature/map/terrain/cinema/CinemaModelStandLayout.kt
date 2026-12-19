@@ -69,5 +69,5 @@ object CinemaModelStandLayout {
     ): Vec3 = Vec3(PLACE_X, eyeHeight - BELOW_EYE + posture.rise, PLACE_Z)
 
     /** The stand's turn about +y that points its front (+z) at the seat from [place]. */
-    fun facing(place: Vec3): Quaternion = Quaternion.aroundY(atan2(-place.x, -place.z))
+    fun facing(place: Vec3): CinemaQuat = CinemaQuat.aroundY(atan2(-place.x, -place.z))
 }

@@ -51,23 +51,23 @@ class CinemaAnchorsTest {
         // The screen faces straight back at the seat: 1.15 m up, 1 cm proud of the wall.
         val screen = assertNotNull(anchors.pose(CinemaBoard.Screen))
         assertVec(Vec3(0f, 1.51f, -1.62f), screen.position)
-        assertQuat(Quaternion(0f, 0f, 0f, 1f), screen.orientation)
+        assertQuat(CinemaQuat(0f, 0f, 0f, 1f), screen.orientation)
         assertEquals(2.0f, screen.width)
         assertEquals(1.2533f, screen.height)
 
         // The roster's normal is 45 degrees left of +z: a yaw of +45, so (0, sin 22.5, 0, cos 22.5).
         val roster = assertNotNull(anchors.pose(CinemaBoard.TeamStatus))
         assertVec(Vec3(-1.6829f + 0.007071f, 1.535f, -1.2329f + 0.007071f), roster.position)
-        assertQuat(Quaternion(0f, 0.38268f, 0f, 0.92388f), roster.orientation)
+        assertQuat(CinemaQuat(0f, 0.38268f, 0f, 0.92388f), roster.orientation)
 
         // The two side boards turn 75 degrees each way: (0, +-sin 37.5, 0, cos 37.5).
         val status = assertNotNull(anchors.pose(CinemaBoard.NodeStatus))
-        assertQuat(Quaternion(0f, 0.60876f, 0f, 0.79335f), status.orientation)
+        assertQuat(CinemaQuat(0f, 0.60876f, 0f, 0.79335f), status.orientation)
         assertEquals(0.95f, status.width)
         assertEquals(0.633f, status.height)
         val trace = assertNotNull(anchors.pose(CinemaBoard.TraceRoute))
         assertVec(Vec3(2.2989f - 0.009659f, 1.535f, -0.166f + 0.002588f), trace.position)
-        assertQuat(Quaternion(0f, -0.60876f, 0f, 0.79335f), trace.orientation)
+        assertQuat(CinemaQuat(0f, -0.60876f, 0f, 0.79335f), trace.orientation)
         assertEquals(0.9f, trace.width)
         assertEquals(0.74f, trace.height)
     }
@@ -88,7 +88,7 @@ class CinemaAnchorsTest {
             """{"eyeHeight": 1.15, "boards": {"teamStatus": {"center": [0, 0, 2.5], "normal": [0, 0, -3],
                "right": [-2, 0, 0], "size": [1, 0.5]}}}"""
         val board = assertNotNull(CinemaAnchors.parse(json)?.pose(CinemaBoard.TeamStatus))
-        assertQuat(Quaternion(0f, 1f, 0f, 0f), board.orientation)
+        assertQuat(CinemaQuat(0f, 1f, 0f, 0f), board.orientation)
         assertVec(Vec3(0f, 1.15f, 2.49f), board.position)
     }
 
@@ -119,7 +119,7 @@ class CinemaAnchorsTest {
     }
 
     /** q and -q are the same turn. */
-    private fun assertQuat(expected: Quaternion, actual: Quaternion) {
+    private fun assertQuat(expected: CinemaQuat, actual: CinemaQuat) {
         val sign =
             if (expected.x * actual.x + expected.y * actual.y + expected.z * actual.z + expected.w * actual.w < 0) {
                 -1
