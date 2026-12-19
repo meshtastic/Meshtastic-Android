@@ -2,7 +2,7 @@
 title: Notifications
 parent: User Guide
 nav_order: 18
-last_updated: 2026-11-04
+last_updated: 2026-12-18
 description: What each Meshtastic notification is for, how to silence one kind without the others, and what you can do from a message notification or a watch.
 aliases:
   - notifications
@@ -50,7 +50,7 @@ One notification collects each conversation's recent messages. Whether a new mes
 - **In the app, on another screen:** the notification updates without a sound.
 - **Anywhere else:** the notification updates and alerts you as its category is set to.
 
-Muting a conversation or a channel stops its notifications, except for a message that mentions you. Muting a node stops its notifications even when it mentions you. How to mute is in [Messages & Channels](messages-and-channels). A critical alert still alerts you while you are reading its conversation, and only muting silences it.
+Muting a conversation or a channel stops its notifications, except for a message that mentions you. Muting a node stops its notifications even when it mentions you. How to mute is in [Messages & Channels](messages-and-channels). A critical alert still alerts you while you are reading its conversation, and only muting silences it. A channel muted on the radio is silenced on the phone too, except for a critical alert or a message that mentions you.
 
 ## Acting from a notification
 
