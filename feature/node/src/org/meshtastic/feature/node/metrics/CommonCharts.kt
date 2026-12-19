@@ -32,7 +32,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -64,6 +63,7 @@ import org.meshtastic.core.resources.info
 import org.meshtastic.core.resources.metric_channel_label
 import org.meshtastic.core.resources.rssi
 import org.meshtastic.core.resources.snr
+import org.meshtastic.core.ui.component.MeshtasticAlertDialog
 import org.meshtastic.core.ui.icon.Info
 import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.core.ui.theme.AppTheme
@@ -199,7 +199,7 @@ fun Legend(
 /** Displays a dialog with information about the legend items. */
 @Composable
 fun LegendInfoDialog(infoData: List<InfoDialogData>, onDismiss: () -> Unit) {
-    AlertDialog(
+    MeshtasticAlertDialog(
         icon = { Icon(imageVector = MeshtasticIcons.Info, contentDescription = null) },
         title = {
             Text(

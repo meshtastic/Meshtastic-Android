@@ -15,6 +15,13 @@ console-reports:
      - 'FileBasedIssuesReport'
   #  - 'LiteIssuesReport'
 
+Compose:
+  # The dialog wrappers open a window as Material's AlertDialog and Dialog do, so their content is not the caller's.
+  ModifierMissing:
+    contentEmittersDenylist:
+      - MeshtasticAlertDialog
+      - MeshtasticDialogWindow
+
 comments:
   active: true
   AbsentOrWrongFileLicense:

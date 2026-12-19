@@ -57,7 +57,6 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.zacsweers.metrox.viewmodel.metroViewModel
@@ -72,6 +71,7 @@ import org.meshtastic.core.resources.device_model_load_failed
 import org.meshtastic.core.resources.device_model_view_in_space
 import org.meshtastic.core.resources.info
 import org.meshtastic.core.ui.component.DeviceHardwareImage
+import org.meshtastic.core.ui.component.MeshtasticDialogWindow
 import org.meshtastic.core.ui.icon.Close
 import org.meshtastic.core.ui.icon.Info
 import org.meshtastic.core.ui.icon.MeshtasticIcons
@@ -119,7 +119,10 @@ fun DeviceModelDialog(
     var inAr by rememberSaveable { mutableStateOf(false) }
     val arModel = ready?.takeIf { inAr && arViewer != null }
 
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    MeshtasticDialogWindow(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
         // The orbit view stays composed under AR with its surface dropped, so coming back does not reload the model.
         Box(modifier = modifier.fillMaxSize()) {
             OrbitContent(

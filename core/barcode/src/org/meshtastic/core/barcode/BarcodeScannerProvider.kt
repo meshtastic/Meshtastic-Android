@@ -46,7 +46,6 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -59,6 +58,7 @@ import org.meshtastic.core.resources.camera_permission
 import org.meshtastic.core.resources.camera_permission_rationale
 import org.meshtastic.core.resources.camera_unavailable
 import org.meshtastic.core.ui.component.BarcodeScannerFrame
+import org.meshtastic.core.ui.component.MeshtasticDialogWindow
 import org.meshtastic.core.ui.component.PermissionRecoveryCard
 import org.meshtastic.core.ui.util.BarcodeScanner
 import org.meshtastic.core.ui.util.PermissionStatus
@@ -109,7 +109,7 @@ fun rememberBarcodeScanner(analyzerFactory: BarcodeAnalyzerFactory, onResult: (S
     }
 
     if (showPermissionRecovery) {
-        Dialog(onDismissRequest = { showPermissionRecovery = false }) {
+        MeshtasticDialogWindow(onDismissRequest = { showPermissionRecovery = false }) {
             Surface(shape = MaterialTheme.shapes.extraLarge) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     // Heading gives screen readers context for the standalone dialog (unlike the in-sheet Compass

@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -57,6 +56,7 @@ import org.meshtastic.core.resources.plurals_milliseconds
 import org.meshtastic.core.resources.plurals_seconds
 import org.meshtastic.core.ui.component.DropDownItem
 import org.meshtastic.core.ui.component.DropDownPreference
+import org.meshtastic.core.ui.component.MeshtasticAlertDialog
 import org.meshtastic.core.ui.icon.Edit
 import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.feature.settings.util.DurationBounds
@@ -238,7 +238,7 @@ private fun CustomDurationDialog(
         )
     val supportingMessage = formatSupportingMessage(parseResult, bounds, unit)
 
-    AlertDialog(
+    MeshtasticAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(text = title) },
         text = {

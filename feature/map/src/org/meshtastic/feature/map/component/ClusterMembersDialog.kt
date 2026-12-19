@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -31,6 +30,7 @@ import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.close
 import org.meshtastic.core.resources.nodes_at_this_location
+import org.meshtastic.core.ui.component.MeshtasticAlertDialog
 import org.meshtastic.core.ui.component.NodeChip
 
 /**
@@ -47,7 +47,7 @@ fun ClusterMembersDialog(
 ) {
     if (members.isEmpty()) return
 
-    AlertDialog(
+    MeshtasticAlertDialog(
         onDismissRequest = onDismissRequest,
         modifier = modifier,
         title = { Text(text = stringResource(Res.string.nodes_at_this_location)) },
