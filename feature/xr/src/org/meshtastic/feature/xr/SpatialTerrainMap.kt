@@ -42,6 +42,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -118,6 +119,7 @@ import org.meshtastic.feature.map.terrain.MapterhornElevationTiles
 import org.meshtastic.feature.map.terrain.MapterhornEndpoints
 import org.meshtastic.feature.map.terrain.RegionTerrain
 import org.meshtastic.feature.map.terrain.mapterhornTileCache
+import org.meshtastic.feature.map.terrain.spatial.LatLon
 import org.meshtastic.feature.map.terrain.spatial.MapterhornTileSource
 import org.meshtastic.feature.map.terrain.spatial.SpatialCircle
 import org.meshtastic.feature.map.terrain.spatial.SpatialFrame
@@ -136,7 +138,6 @@ import org.meshtastic.feature.map.terrain.spatial.Vec3
 import java.util.concurrent.Executor
 import kotlin.math.PI
 import kotlin.math.cos
-import kotlin.math.pow
 import kotlin.math.sin
 
 private enum class TerrainStatus {
@@ -165,7 +166,8 @@ internal class BuiltTerrain(
 
 /**
  * The mesh's ground as a round table beside the app panel: a [CustomMesh] heightfield on a turning wheel with compass
- * letters, and a zoom slider in an orbiter. Draws nothing without 3D content, so it only shows in Full Space.
+ * letters, and a zoom slider in an orbiter. Draws nothing without 3D content, so it only shows in Full Space. A
+ * [focusNodeId] zooms in on that node once it has a position, then calls [onFocus].
  */
 @Composable
 fun SpatialTerrainMap(
@@ -178,6 +180,8 @@ fun SpatialTerrainMap(
     buildDispatcher: CoroutineDispatcher,
     terrainRegions: suspend () -> List<RegionTerrain>,
     modifier: Modifier = Modifier,
+    focusNodeId: Long? = null,
+    onFocus: () -> Unit = {},
 ) {
     // Null until the source says it has some, so the chip is only offered when it does something.
     val buildings by
@@ -188,13 +192,13 @@ fun SpatialTerrainMap(
     if (session == null || !LocalSpatialCapabilities.current.isContent3dEnabled) return
     // Taken once the first position arrives: node updates after that must not move the circle, reset the zoom or
     // restart the build.
-    val full = remember(nodes.isNotEmpty()) { SpatialMapArea.meshCircle(withLocalAnchor(nodes)) }
-    if (full == null) return Notice(stringResource(Res.string.xr_terrain_empty), modifier)
-    var slider by remember(full) { mutableFloatStateOf(0f) }
-    var committed by remember(full) { mutableFloatStateOf(0f) }
+    val taken = remember(nodes.isNotEmpty()) { SpatialMapArea.meshCircle(withLocalAnchor(nodes)) }
+    if (taken == null) return Notice(stringResource(Res.string.xr_terrain_empty), modifier)
+    val zoom = rememberTableZoom(taken, nodes, focusNodeId, onFocus)
+    val full = zoom.full
     var status by remember(full) { mutableStateOf(TerrainStatus.Loading) }
     val maxZoom = SpatialZoom.maximumZoom(full.radiusMeters)
-    val circle = SpatialZoom.circle(full, maxZoom.pow(committed.toDouble()), null)
+    val circle = SpatialZoom.circle(full, SpatialZoom.zoomAt(zoom.committed.toDouble(), full.radiusMeters), zoom.center)
     val motion = remember { SpatialWheelMotion() }
     var ground by remember { mutableStateOf<Ground?>(null) }
     var nodeLayer by remember { mutableStateOf<NodeLayer?>(null) }
@@ -244,9 +248,9 @@ fun SpatialTerrainMap(
             if (maxZoom > 1) {
                 Text(stringResource(Res.string.xr_terrain_zoom), style = MaterialTheme.typography.labelLarge)
                 Slider(
-                    state = rememberHoistedSliderState(slider),
-                    onValueChange = { slider = it },
-                    onValueChangeFinished = { committed = slider },
+                    state = rememberHoistedSliderState(zoom.slider),
+                    onValueChange = { zoom.slider = it },
+                    onValueChangeFinished = zoom::commit,
                     // XrTargetSize: Android XR's pointer target, above Material's 48dp.
                     modifier = Modifier.heightIn(min = XrTargetSize),
                 )
@@ -254,6 +258,62 @@ fun SpatialTerrainMap(
         }
     }
     StatusNotice(status, modifier)
+}
+
+/**
+ * The full circle, the zoom slider, where it stood when last let go, and the place the zoom closes in on: null is the
+ * middle.
+ */
+@Stable
+private class TableZoom(full: SpatialCircle) {
+    var full by mutableStateOf(full)
+        private set
+
+    var slider by mutableFloatStateOf(0f)
+    var committed by mutableFloatStateOf(0f)
+        private set
+
+    var center by mutableStateOf<LatLon?>(null)
+        private set
+
+    /** Keeps where the slider was let go; back at the whole mesh, the next zoom closes in on the middle again. */
+    fun commit() {
+        committed = slider
+        if (committed <= 0f) center = null
+    }
+
+    /** Closes in on [node], one of [nodes], at least [SpatialZoom.FOCUS_ZOOM], growing [full] first to hold it. */
+    fun focus(node: SpatialNodeSnapshot, nodes: List<SpatialNodeSnapshot>) {
+        val circle = SpatialMapArea.focusCircle(full, withLocalAnchor(nodes), node)
+        if (circle != full) {
+            full = circle
+            committed = 0f
+        }
+        center = node.coordinate
+        committed = maxOf(committed, SpatialZoom.sliderFor(SpatialZoom.FOCUS_ZOOM, circle.radiusMeters).toFloat())
+        slider = committed
+    }
+}
+
+/** The zoom starting from the [taken] circle. A [focusNodeId] closes in on that node, then calls [onFocus]. */
+@Composable
+private fun rememberTableZoom(
+    taken: SpatialCircle,
+    nodes: List<SpatialNodeSnapshot>,
+    focusNodeId: Long?,
+    onFocus: () -> Unit,
+): TableZoom {
+    val focusNode = focusNodeId?.let { id -> nodes.firstOrNull { it.id == id } }
+    // Seeded with a focus already placed, so the first terrain built is the zoomed one.
+    val zoom = remember(taken) { TableZoom(taken).also { z -> focusNode?.let { z.focus(it, nodes) } } }
+    val focused by rememberUpdatedState(onFocus)
+    // Waits for the node's position, then centers once: the node moving later must not pull the map after it.
+    LaunchedEffect(zoom, focusNodeId, focusNode != null) {
+        val node = focusNode ?: return@LaunchedEffect
+        zoom.focus(node, nodes)
+        focused()
+    }
+    return zoom
 }
 
 @Composable

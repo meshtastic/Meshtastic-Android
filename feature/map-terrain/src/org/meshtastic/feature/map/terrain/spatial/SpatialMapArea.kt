@@ -170,6 +170,17 @@ object SpatialMapArea {
     }
 
     /** The circle around the whole mesh, before any zoom: what terrain downloads cover. */
-    fun meshCircle(nodes: List<SpatialNodeSnapshot>): SpatialCircle? =
-        SpatialCircle.around(fit(nodes).nodes.map { it.coordinate })
+    fun meshCircle(nodes: List<SpatialNodeSnapshot>, pinned: Set<Long> = emptySet()): SpatialCircle? =
+        SpatialCircle.around(fit(nodes, pinned).nodes.map { it.coordinate })
+
+    /**
+     * The full circle for zooming in on [focus], one of [nodes]: [current] when it already holds the node, else the
+     * mesh circle with the node pinned, so one too far from the connected radio or placed after [current] still shows.
+     */
+    fun focusCircle(
+        current: SpatialCircle,
+        nodes: List<SpatialNodeSnapshot>,
+        focus: SpatialNodeSnapshot,
+    ): SpatialCircle =
+        if (current.contains(focus.coordinate)) current else meshCircle(nodes, setOf(focus.id)) ?: current
 }

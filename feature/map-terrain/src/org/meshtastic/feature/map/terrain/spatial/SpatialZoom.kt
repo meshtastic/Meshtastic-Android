@@ -18,8 +18,10 @@
 
 package org.meshtastic.feature.map.terrain.spatial
 
+import kotlin.math.ln
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.pow
 import kotlin.math.sqrt
 
 /**
@@ -42,6 +44,16 @@ object SpatialZoom {
     fun clamp(zoom: Double, fullRadiusMeters: Double): Double {
         if (!zoom.isFinite()) return 1.0
         return min(max(zoom, 1.0), maximumZoom(fullRadiusMeters))
+    }
+
+    /** The zoom a slider from 0 to 1 stands for: each step along it zooms by the same ratio, up to [maximumZoom]. */
+    fun zoomAt(slider: Double, fullRadiusMeters: Double): Double = maximumZoom(fullRadiusMeters).pow(slider)
+
+    /** Where that slider stands for a zoom, the inverse of [zoomAt]: 0 when the full circle cannot zoom at all. */
+    fun sliderFor(zoom: Double, fullRadiusMeters: Double): Double {
+        val most = maximumZoom(fullRadiusMeters)
+        if (most <= 1) return 0.0
+        return ln(clamp(zoom, fullRadiusMeters)) / ln(most)
     }
 
     /**

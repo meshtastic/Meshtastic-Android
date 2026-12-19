@@ -45,12 +45,15 @@ import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.mesh_hud_open
 import org.meshtastic.core.resources.open_compass
 import org.meshtastic.core.resources.site_planner_estimate
+import org.meshtastic.core.resources.xr_show_in_3d
 import org.meshtastic.core.ui.icon.CellTower
 import org.meshtastic.core.ui.icon.CenterFocusStrong
 import org.meshtastic.core.ui.icon.Compass
 import org.meshtastic.core.ui.icon.Distance
+import org.meshtastic.core.ui.icon.Map
 import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.core.ui.util.LocalInlineMapProvider
+import org.meshtastic.core.ui.util.LocalShowNodeIn3d
 import org.meshtastic.core.ui.util.LocalSitePlannerAvailable
 import org.meshtastic.core.ui.util.rememberMeshHudSupported
 import org.meshtastic.feature.node.model.NodeDetailAction
@@ -111,6 +114,19 @@ internal fun PositionInlineContent(
             Spacer(Modifier.width(6.dp))
             Text(
                 text = stringResource(Res.string.site_planner_estimate),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+    val showIn3d = LocalShowNodeIn3d.current
+    if (showIn3d != null && node.validPosition != null) {
+        Spacer(Modifier.height(8.dp))
+        FilledTonalButton(onClick = { showIn3d(node.num) }, modifier = Modifier.fillMaxWidth()) {
+            Icon(MeshtasticIcons.Map, null, Modifier.size(ButtonDefaults.IconSize))
+            Spacer(Modifier.width(6.dp))
+            Text(
+                text = stringResource(Res.string.xr_show_in_3d),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )

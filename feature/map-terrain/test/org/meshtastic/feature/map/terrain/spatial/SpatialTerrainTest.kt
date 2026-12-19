@@ -70,6 +70,18 @@ class SpatialTerrainTest {
     }
 
     @Test
+    fun `the slider position for a zoom gives that zoom back`() {
+        // 20 km zooms up to 20x, so the 4x a focus asks for is in reach.
+        val at = SpatialZoom.sliderFor(SpatialZoom.FOCUS_ZOOM, 20_000.0)
+        assertTrue(at > 0.0 && at < 1.0)
+        assertEquals(4.0, SpatialZoom.zoomAt(at, 20_000.0), 1e-9)
+        // 2 km zooms only 2x: a focus stops at the end of the slider.
+        assertEquals(1.0, SpatialZoom.sliderFor(SpatialZoom.FOCUS_ZOOM, 2_000.0))
+        // Under 1 km there is no zoom, and no division by the log of 1.
+        assertEquals(0.0, SpatialZoom.sliderFor(SpatialZoom.FOCUS_ZOOM, 800.0))
+    }
+
+    @Test
     fun `volume fit leaves the rim margin and never shrinks below the minimum`() {
         val fit = SpatialVolumeFit(1.1f, 1.1f, 0.5f)
         assertEquals(0.48f, fit.diskRadius, 1e-6f)
@@ -259,5 +271,24 @@ class SpatialTerrainTest {
         val pinned = SpatialMapArea.fit(listOf(radio, far, near, farUnpinned), pinned = setOf(2L))
         assertEquals(1, pinned.outsideCount)
         assertEquals(listOf(1L, 2L, 3L), pinned.nodes.map { it.id })
+    }
+
+    @Test
+    fun `focusing a node outside the full circle grows the circle so the zoom shows it`() {
+        val radio = SpatialNodeSnapshot(1, LatLon(47.6, -122.3), isConnectedRadio = true)
+        val near = SpatialNodeSnapshot(2, LatLon(47.65, -122.3))
+        // Portland is about 230 km from Seattle, past the 125 km the fit keeps.
+        val portland = SpatialNodeSnapshot(3, LatLon(45.52, -122.68))
+        val nodes = listOf(radio, near, portland)
+        val current = assertNotNull(SpatialMapArea.meshCircle(nodes))
+        assertFalse(current.contains(portland.coordinate))
+
+        val full = SpatialMapArea.focusCircle(current, nodes, portland)
+        assertTrue(full.contains(portland.coordinate))
+        assertTrue(full.contains(radio.coordinate))
+        // A node inside the full circle stays within a quarter radius of the pulled-in center, so it is on the table.
+        assertTrue(SpatialZoom.circle(full, SpatialZoom.FOCUS_ZOOM, portland.coordinate).contains(portland.coordinate))
+        // A node already inside keeps the circle, so the terrain is not rebuilt.
+        assertTrue(SpatialMapArea.focusCircle(current, nodes, near) === current)
     }
 }

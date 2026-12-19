@@ -2664,6 +2664,7 @@ xr_route_hops_each_way
 xr_route_no_return
 xr_route_row
 xr_routes
+xr_show_in_3d
 xr_table_gestures
 xr_terrain_buildings
 xr_terrain_empty
