@@ -39,6 +39,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -50,6 +51,8 @@ import androidx.xr.compose.platform.LocalSession
 import androidx.xr.compose.platform.LocalSpatialCapabilities
 import androidx.xr.compose.spatial.Orbiter
 import androidx.xr.compose.spatial.OrbiterPosition
+import androidx.xr.compose.spatial.SpatialDialog
+import androidx.xr.compose.spatial.SpatialDialogProperties
 import androidx.xr.scenecore.scene
 import com.google.ar.core.ArCoreApk
 import kotlinx.coroutines.CoroutineDispatcher
@@ -63,6 +66,8 @@ import org.meshtastic.core.ui.icon.CloseFullscreen
 import org.meshtastic.core.ui.icon.Map
 import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.core.ui.icon.OpenInFull
+import org.meshtastic.core.ui.util.DialogHost
+import org.meshtastic.core.ui.util.LocalDialogHost
 import org.meshtastic.feature.map.terrain.RegionTerrain
 import org.meshtastic.feature.map.terrain.spatial.LatLon
 import org.meshtastic.feature.map.terrain.spatial.SpatialNodeSnapshot
@@ -102,7 +107,10 @@ fun SpatialShell(
     var tableShown by rememberSaveable { mutableStateOf(opensArTableAtLaunch(context)) }
     Box(modifier.fillMaxSize()) {
         // Off XR, the map's toolbar opens the table on the camera through this.
-        CompositionLocalProvider(LocalOpenDeskTable provides if (tableAvailable) ({ tableShown = true }) else null) {
+        CompositionLocalProvider(
+            LocalOpenDeskTable provides if (tableAvailable) ({ tableShown = true }) else null,
+            LocalDialogHost provides if (session != null) SpatialDialogHost else null,
+        ) {
             content()
         }
         if (spatial) {
@@ -200,6 +208,22 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
  */
 @Suppress("CompositionLocalAllowlist") // Platform capability, matching core:ui map providers.
 val LocalOpenDeskTable = staticCompositionLocalOf<(() -> Unit)?> { null }
+
+/** Elevates dialogs in Full Space; [SpatialDialog] opens a plain window in Home Space. */
+private val SpatialDialogHost: DialogHost = { onDismissRequest, properties, content ->
+    // SpatialDialog remembers its first content lambda with no key; read the latest through state.
+    val currentContent by rememberUpdatedState(content)
+    SpatialDialog(
+        onDismissRequest = onDismissRequest,
+        properties =
+        SpatialDialogProperties(
+            dismissOnBackPress = properties.dismissOnBackPress,
+            dismissOnClickOutside = properties.dismissOnClickOutside,
+            usePlatformDefaultWidth = properties.usePlatformDefaultWidth,
+        ),
+        content = { currentContent() },
+    )
+}
 
 /** Draws nothing without an XR session, so phones and tablets never see it. */
 @Composable
