@@ -36,6 +36,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -105,6 +106,8 @@ fun SpatialShell(
     }
     val tableAvailable by rememberArTableAvailable(context, spatial)
     var tableShown by rememberSaveable { mutableStateOf(opensArTableAtLaunch(context)) }
+    val rooms = remember(context, session) { if (session == null) emptyList() else cinemaRooms(cinemaDir(context)) }
+    var roomIndex by rememberSaveable { mutableIntStateOf(NO_ROOM) }
     Box(modifier.fillMaxSize()) {
         // Off XR, the map's toolbar opens the table on the camera through this.
         CompositionLocalProvider(
@@ -113,6 +116,8 @@ fun SpatialShell(
         ) {
             content()
         }
+        // Outside the Full Space branch: its rooms stay loaded while the app is in Home Space.
+        if (session != null) CinemaEnvironment(session, rooms.getOrNull(roomIndex))
         if (spatial) {
             // The main panel keeps its Home Space size; sizing it resizes the window and recreates the activity.
             Orbiter(position = OrbiterPosition.BottomCenter()) {
@@ -122,6 +127,7 @@ fun SpatialShell(
                     FilledTonalIconButton(onClick = { mapShown = !mapShown }, modifier = Modifier.size(XrTargetSize)) {
                         Icon(MeshtasticIcons.Map, contentDescription = stringResource(Res.string.xr_terrain_map))
                     }
+                    if (rooms.isNotEmpty()) CinemaButton(rooms.size, roomIndex) { roomIndex = it }
                 }
             }
             if (mapShown) {
@@ -183,6 +189,7 @@ private fun rememberArTableAvailable(context: Context, spatial: Boolean): State<
     }
 
 private const val ARCORE_RECHECK_MILLIS = 200L
+internal const val NO_ROOM = -1
 
 /** Keeps the AR session on screen when the phone turns, and restores the host's orientation on exit. */
 @Composable

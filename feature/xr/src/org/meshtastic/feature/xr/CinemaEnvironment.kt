@@ -1,0 +1,110 @@
+/*
+ * Copyright (c) 2026 Meshtastic LLC
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+package org.meshtastic.feature.xr
+
+import android.content.Context
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.xr.runtime.Session
+import androidx.xr.scenecore.GltfModel
+import androidx.xr.scenecore.ImageBasedLightingAsset
+import androidx.xr.scenecore.SpatialEnvironment.SpatialEnvironmentPreference
+import androidx.xr.scenecore.scene
+import co.touchlab.kermit.Logger
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.stringResource
+import org.meshtastic.core.resources.Res
+import org.meshtastic.core.resources.xr_cinema_next
+import org.meshtastic.core.ui.icon.MeshtasticIcons
+import org.meshtastic.core.ui.icon.Weekend
+import java.io.File
+
+/** Where the app keeps its cinema rooms. */
+internal fun cinemaDir(context: Context): File = File(context.filesDir, CINEMA_DIR)
+
+/** The rooms in [dir], each a `<name>.glb` beside its `<name>_ibl.zip`, by name. */
+internal fun cinemaRooms(dir: File): List<CinemaRoom> = dir.listFiles { file -> file.extension == "glb" }
+    .orEmpty()
+    .map { CinemaRoom(it.nameWithoutExtension, it, File(it.parentFile, "${it.nameWithoutExtension}$IBL_SUFFIX")) }
+    .filter { it.lighting.isFile }
+    .sortedBy { it.name }
+
+/** Steps to the next of [count] rooms on each tap; after the last, [NO_ROOM] returns to the system environment. */
+@Composable
+internal fun CinemaButton(count: Int, index: Int, onIndexChange: (Int) -> Unit) {
+    FilledTonalIconButton(
+        onClick = { onIndexChange(if (index + 1 < count) index + 1 else NO_ROOM) },
+        modifier = Modifier.size(XrTargetSize),
+    ) {
+        Icon(MeshtasticIcons.Weekend, contentDescription = stringResource(Res.string.xr_cinema_next))
+    }
+}
+
+/** Shows [room] as the Full Space environment, lit by its own IBL; null restores the system's. */
+@Composable
+internal fun CinemaEnvironment(session: Session, room: CinemaRoom?) {
+    // The environment holds its geometry natively and a model closed under it can abort the process, so a room
+    // stays loaded for the session once shown.
+    val loaded = remember(session) { mutableMapOf<CinemaRoom, SpatialEnvironmentPreference>() }
+    LaunchedEffect(session, room) {
+        val preference = room?.let { loaded[it] ?: loadRoom(session, it)?.also { made -> loaded[it] = made } }
+        session.scene.spatialEnvironment.preferredSpatialEnvironment = preference
+    }
+    DisposableEffect(session) { onDispose { session.scene.spatialEnvironment.preferredSpatialEnvironment = null } }
+}
+
+private suspend fun loadRoom(session: Session, room: CinemaRoom): SpatialEnvironmentPreference? {
+    val geometry =
+        load(room.name) { GltfModel.create(session, room.geometry.bytes(), room.geometry.name) } ?: return null
+    val lighting =
+        try {
+            load(room.name) {
+                ImageBasedLightingAsset.createFromZip(session, room.lighting.bytes(), room.lighting.name)
+            }
+        } catch (e: CancellationException) {
+            geometry.close()
+            throw e
+        }
+    if (lighting == null) geometry.close()
+    return lighting?.let { SpatialEnvironmentPreference(it, geometry) }
+}
+
+// The Path overloads only take paths inside the APK's assets, so files go in as bytes.
+private suspend fun File.bytes(): ByteArray = withContext(Dispatchers.IO) { readBytes() }
+
+private suspend fun <T> load(name: String, create: suspend () -> T): T? = try {
+    create()
+} catch (e: CancellationException) {
+    throw e
+} catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+    Logger.w(e) { "Cinema room $name failed to load" }
+    null
+}
+
+private const val CINEMA_DIR = "cinema"
+private const val IBL_SUFFIX = "_ibl.zip"
+
+/** A cinema room: its near-field glb and the cmgen IBL zip made from its seat. */
+internal data class CinemaRoom(val name: String, val geometry: File, val lighting: File)
