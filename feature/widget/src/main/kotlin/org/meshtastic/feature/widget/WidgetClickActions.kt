@@ -27,7 +27,7 @@ import androidx.glance.action.actionStartActivity
 import androidx.glance.appwidget.action.actionStartActivity
 import org.meshtastic.core.navigation.DEEP_LINK_BASE_URI
 
-private const val MAIN_ACTIVITY_CLASS = "org.meshtastic.app.MainActivity"
+internal const val MAIN_ACTIVITY_CLASS = "org.meshtastic.app.MainActivity"
 
 internal fun WidgetClick.toAction(context: Context): Action = when (this) {
     is WidgetClick.OpenDeepLink ->

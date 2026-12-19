@@ -240,7 +240,7 @@
         
         <receiver android:name="org.meshtastic.core.service.LiveUpdateStopReceiver" android:exported="false" />
 
-        <receiver android:name="org.meshtastic.feature.widget.LocalStatsWidgetReceiver" android:exported="false">
+        <receiver android:name="org.meshtastic.feature.widget.LocalStatsWidgetReceiver" android:exported="false" android:label="@string/widget_local_stats_label">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>

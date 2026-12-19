@@ -18,7 +18,6 @@ package org.meshtastic.feature.widget
 
 import android.appwidget.AppWidgetManager
 import android.content.Context
-import android.widget.RemoteViews
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -31,7 +30,6 @@ import androidx.compose.ui.unit.dp
 import androidx.datastore.preferences.core.Preferences
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
-import androidx.glance.GlanceTheme
 import androidx.glance.LocalContext
 import androidx.glance.LocalSize
 import androidx.glance.action.clickable
@@ -39,7 +37,6 @@ import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.PreviewSizeMode
 import androidx.glance.appwidget.SizeMode
-import androidx.glance.appwidget.components.Scaffold
 import androidx.glance.appwidget.provideContent
 import androidx.glance.appwidget.state.updateAppWidgetState
 import androidx.glance.currentState
@@ -52,13 +49,10 @@ import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import co.touchlab.kermit.Logger
 import org.jetbrains.compose.resources.stringResource
-import org.meshtastic.app.R
 import org.meshtastic.core.common.di.graphAccessor
 import org.meshtastic.core.common.util.MeasurementSystem
 import org.meshtastic.core.common.util.nowSeconds
 import org.meshtastic.core.resources.Res
-import org.meshtastic.core.resources.getString
-import org.meshtastic.core.resources.unknown_error
 import org.meshtastic.core.resources.widget_node_tracker_not_found
 import org.meshtastic.core.resources.widget_node_tracker_title
 
@@ -106,11 +100,7 @@ class NodeTrackerWidget : GlanceAppWidget() {
     /** Same last-resort error UI as [LocalStatsWidget.onCompositionError]. */
     override fun onCompositionError(context: Context, glanceId: GlanceId, appWidgetId: Int, throwable: Throwable) {
         Logger.e(throwable) { "NodeTrackerWidget composition failed; rendering error UI" }
-        val errorViews =
-            RemoteViews(context.packageName, R.layout.widget_composition_error).apply {
-                setTextViewText(R.id.widget_composition_error_text, getString(Res.string.unknown_error))
-            }
-        AppWidgetManager.getInstance(context).updateAppWidget(appWidgetId, errorViews)
+        AppWidgetManager.getInstance(context).updateAppWidget(appWidgetId, compositionErrorViews(context))
     }
 
     @Composable
@@ -119,8 +109,8 @@ class NodeTrackerWidget : GlanceAppWidget() {
         val plan = trackerPlan(state, appWidgetId, LocalSize.current, WidgetSizes.cell(), WidgetSizes.fontScale())
         // Mandatory: without this bridge every stringResource call below throws. See WidgetResourceEnvironment.
         WidgetResourceEnvironment {
-            GlanceTheme {
-                Scaffold(modifier = GlanceModifier.fillMaxSize().clickable(plan.click.toAction(context))) {
+            MeshtasticWidgetTheme {
+                WidgetScaffold(modifier = GlanceModifier.fillMaxSize().clickable(plan.click.toAction(context))) {
                     Column(modifier = GlanceModifier.fillMaxSize().padding(bottom = 4.dp)) {
                         plan.header?.let { header ->
                             WidgetHeader(

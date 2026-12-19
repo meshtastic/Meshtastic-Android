@@ -38,7 +38,8 @@ import co.touchlab.kermit.Logger
 import kotlinx.coroutines.CancellationException
 import org.meshtastic.core.ui.util.LocalTvMode
 
-private val lightScheme =
+/** The app's static light scheme, used where dynamic color isn't available. */
+val MeshtasticLightColorScheme =
     lightColorScheme(
         primary = primaryLight,
         onPrimary = onPrimaryLight,
@@ -77,7 +78,8 @@ private val lightScheme =
         surfaceContainerHighest = surfaceContainerHighestLight,
     )
 
-private val darkScheme =
+/** The app's static dark scheme, used where dynamic color isn't available. */
+val MeshtasticDarkColorScheme =
     darkColorScheme(
         primary = primaryDark,
         onPrimary = onPrimaryDark,
@@ -132,7 +134,7 @@ fun AppTheme(
             dynamicColorScheme(darkTheme)
         } else {
             null
-        } ?: if (darkTheme) darkScheme else lightScheme
+        } ?: if (darkTheme) MeshtasticDarkColorScheme else MeshtasticLightColorScheme
 
     // When a device is on event firmware (and the event theme isn't opted out), swap the whole typescale to the event
     // typeface. Null everywhere else (desktop, FOSS, non-event, opted out) → default typography.

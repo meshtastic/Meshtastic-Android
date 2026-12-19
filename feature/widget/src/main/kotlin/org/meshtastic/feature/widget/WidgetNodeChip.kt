@@ -22,8 +22,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceModifier
-import androidx.glance.appwidget.cornerRadius
-import androidx.glance.background
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Row
 import androidx.glance.layout.padding
@@ -41,7 +39,10 @@ import androidx.glance.unit.ColorProvider
 internal fun WidgetNodeChip(shortName: String, colors: Pair<Int, Int>, modifier: GlanceModifier = GlanceModifier) {
     val (fg, bg) = colors
     Row(
-        modifier = modifier.background(Color(bg)).cornerRadius(12.dp).padding(horizontal = 8.dp, vertical = 4.dp),
+        modifier =
+        modifier
+            .roundedBackground(ColorProvider(Color(bg)), WidgetCorner.Tile)
+            .padding(horizontal = 8.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {

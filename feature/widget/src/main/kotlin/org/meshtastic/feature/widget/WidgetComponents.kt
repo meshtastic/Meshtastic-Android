@@ -25,8 +25,6 @@ import androidx.glance.GlanceTheme
 import androidx.glance.Image
 import androidx.glance.ImageProvider
 import androidx.glance.appwidget.CircularProgressIndicator
-import androidx.glance.appwidget.LinearProgressIndicator
-import androidx.glance.appwidget.cornerRadius
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Column
 import androidx.glance.layout.Row
@@ -205,12 +203,7 @@ internal fun BarRow(label: String, value: String, progress: Float, modifier: Gla
     Column(modifier = modifier) {
         StatRow(label, value)
         Spacer(GlanceModifier.height(2.dp))
-        LinearProgressIndicator(
-            progress = progress,
-            modifier = GlanceModifier.fillMaxWidth().height(4.dp).cornerRadius(2.dp),
-            color = GlanceTheme.colors.primary,
-            backgroundColor = GlanceTheme.colors.surfaceVariant,
-        )
+        WidgetProgressBar(progress)
     }
 }
 
