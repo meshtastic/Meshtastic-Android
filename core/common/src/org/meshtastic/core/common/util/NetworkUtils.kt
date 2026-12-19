@@ -22,8 +22,8 @@ fun String?.isValidAddress(): Boolean {
     return when {
         value.isNullOrEmpty() -> false
         value == LOCALHOST -> true
-        IPV4_PATTERN.matches(value) -> value.split('.').all { segment -> segment.toIntOrNull() in 0..MAX_IPV4_SEGMENT }
-        value.contains(':') -> IPV6_PATTERN.matches(value)
+        IPV4_PATTERN.matches(value) -> isValidIpv4(value)
+        value.contains(':') -> isValidIpv6(value)
         else -> value.length <= MAX_DOMAIN_LENGTH && DOMAIN_PATTERN.matches(value)
     }
 }
@@ -31,27 +31,30 @@ fun String?.isValidAddress(): Boolean {
 private val IPV4_PATTERN = Regex("^(?:\\d{1,3}\\.){3}\\d{1,3}${'$'}")
 private val DOMAIN_PATTERN = Regex("^(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\\.)+[A-Za-z]{2,63}${'$'}")
 
-// There is no IP-parsing API common to every target, so IPv6 validation is a permissive, hand-rolled regex covering
-// the standard RFC 4291 textual forms (including "::" compression and a trailing IPv4-mapped tail). Not exhaustive of
-// every edge case a real
-// parser accepts, but this is validating a user-typed device address, not doing security-critical parsing.
-private val IPV6_PATTERN =
-    Regex(
-        "^(" +
-            "([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|" +
-            "([0-9a-fA-F]{1,4}:){1,7}:|" +
-            "([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|" +
-            "([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|" +
-            "([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|" +
-            "([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|" +
-            "([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|" +
-            "[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|" +
-            ":((:[0-9a-fA-F]{1,4}){1,7}|:)|" +
-            "::(ffff(:0{1,4})?:)?((25[0-5]|(2[0-4]|1?[0-9])?[0-9])\\.){3}(25[0-5]|(2[0-4]|1?[0-9])?[0-9])|" +
-            "([0-9a-fA-F]{1,4}:){1,4}:((25[0-5]|(2[0-4]|1?[0-9])?[0-9])\\.){3}(25[0-5]|(2[0-4]|1?[0-9])?[0-9])" +
-            ")${'$'}",
-    )
+// No IP-parsing API is common to every target, so this follows RFC 4291 section 2.2 directly: eight hex groups, or
+// fewer with one "::" standing for at least one zero group, where a dotted IPv4 tail takes the place of the last two.
+private fun isValidIpv6(value: String): Boolean {
+    val tail = value.substringAfterLast(':')
+    val hasIpv4Tail = '.' in tail
+    val groupCount = if (hasIpv4Tail) IPV6_GROUPS - 2 else IPV6_GROUPS
+    val head =
+        if (!hasIpv4Tail) value else value.dropLast(tail.length).let { if (it.endsWith("::")) it else it.dropLast(1) }
+    val halves = head.split("::")
+    val groups = halves.flatMap { half -> if (half.isEmpty()) emptyList() else half.split(':') }
+    val countFits = if (halves.size == 2) groups.size < groupCount else groups.size == groupCount
+    return (!hasIpv4Tail || isValidIpv4(tail)) &&
+        halves.size <= 2 &&
+        groups.all { group -> group.length in 1..MAX_IPV6_GROUP_LENGTH && group.all(::isHexDigit) } &&
+        countFits
+}
 
+private fun isValidIpv4(value: String): Boolean =
+    IPV4_PATTERN.matches(value) && value.split('.').all { segment -> segment.toIntOrNull() in 0..MAX_IPV4_SEGMENT }
+
+private fun isHexDigit(char: Char): Boolean = char in '0'..'9' || char.lowercaseChar() in 'a'..'f'
+
+private const val IPV6_GROUPS = 8
+private const val MAX_IPV6_GROUP_LENGTH = 4
 private const val MAX_IPV4_SEGMENT = 255
 private const val MAX_DOMAIN_LENGTH = 253
 private const val LOCALHOST = "localhost"

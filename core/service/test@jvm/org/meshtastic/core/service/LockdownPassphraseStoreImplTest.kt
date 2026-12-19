@@ -80,4 +80,14 @@ class LockdownPassphraseStoreImplTest {
             File(dataDir, "lockdown").list().orEmpty().toSet(),
         )
     }
+
+    @Test
+    fun `a device named by a maximum length hostname still saves`() {
+        val store = LockdownPassphraseStoreImpl(dataDir)
+        val hostname = List(4) { "a".repeat(60) }.joinToString(".") + ".com"
+
+        store.savePassphrase(hostname, "secret", boots = 1, hours = 1)
+
+        assertEquals("secret", store.getPassphrase(hostname)?.passphrase)
+    }
 }

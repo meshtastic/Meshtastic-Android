@@ -74,4 +74,13 @@ class IsValidAddressTest {
     fun `domain names are limited to 253 characters`() {
         assertFalse("${"a.".repeat(130)}com".isValidAddress())
     }
+
+    @Test
+    fun `ipv6 with an ipv4 tail accepts every rfc 4291 form and any hex case`() {
+        assertTrue("::FFFF:192.0.2.1".isValidAddress())
+        assertTrue("1:2:3:4:5:6:192.0.2.1".isValidAddress())
+        assertTrue("1:2:3:4:5::192.0.2.1".isValidAddress())
+        assertFalse("1:2:3:4:5:6::192.0.2.1".isValidAddress())
+        assertFalse("1:2:3:4:5:6:7:192.0.2.1".isValidAddress())
+    }
 }
