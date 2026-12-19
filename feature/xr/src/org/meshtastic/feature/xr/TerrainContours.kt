@@ -19,6 +19,7 @@
 package org.meshtastic.feature.xr
 
 import org.meshtastic.feature.map.terrain.spatial.SpatialTerrainGeometry
+import org.meshtastic.feature.map.terrain.spatial.Vec2
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
@@ -72,38 +73,114 @@ internal object TerrainContours {
         return ladder.firstOrNull { reliefMeters / it <= MAX_LINES } ?: ladder.last()
     }
 
+    /** The color of an index line and of the elevation set in it. */
+    fun indexColor(onImage: Boolean): Rgb = if (onImage) INDEX_ON_IMAGE else INDEX_ON_COLORS
+
     /**
      * The lines over [geometry]'s surface, null on ground too flat to have any. [onImage] picks colors that read over a
-     * draped image.
+     * draped image. Every line stops short of each of [labels], so the number sits in a gap.
      */
     fun meshData(
         geometry: SpatialTerrainGeometry,
         units: ContourUnits,
         onImage: Boolean,
         triangleBudget: Int = TRIANGLE_BUDGET,
+        labels: List<ContourLabel> = emptyList(),
     ): TerrainMeshData? {
         val surface = Surface(geometry)
         if (surface.triangles == 0) return null
-        val ladder = ladder(units)
-        var step = ladder.indexOf(spacing(surface.highest - surface.lowest, units))
-        while (step < ladder.lastIndex && 2 * surface.segments(ladder[step]) > triangleBudget) step++
-        val spacing = ladder[step]
-        val quads = Quads(surface.segments(spacing))
-        val index = if (onImage) INDEX_ON_IMAGE else INDEX_ON_COLORS
+        val spacing = surface.fittedSpacing(units, triangleBudget)
+        // A piece that runs right through a label is left in two.
+        val quads = Quads(surface.segments(spacing) * if (labels.isEmpty()) 1 else 2)
+        val index = indexColor(onImage)
         val minor = if (onImage) MINOR_ON_IMAGE else MINOR_ON_COLORS
         for (t in 0 until surface.triangles) {
             for (k in surface.levels(t, spacing)) {
                 val isIndex = k % INDEX_EVERY == 0L
-                surface.cut(t, k * spacing)?.let {
-                    quads.ribbon(it, if (isIndex) INDEX_HALF_WIDTH else MINOR_HALF_WIDTH, if (isIndex) index else minor)
+                val piece = surface.cut(t, k * spacing) ?: continue
+                for (part in piece.clearOf(labels)) {
+                    quads.ribbon(
+                        part,
+                        if (isIndex) INDEX_HALF_WIDTH else MINOR_HALF_WIDTH,
+                        if (isIndex) index else minor,
+                    )
                 }
             }
         }
         return quads.build()
     }
 
-    /** One piece of a line across a triangle: its two ends, and the triangle's upward normal. */
-    private class Piece(val from: FloatArray, val to: FloatArray, val normal: FloatArray)
+    /**
+     * The index lines over [geometry]'s surface as [meshData] draws them, each one's pieces joined end to end, as seen
+     * from above.
+     */
+    fun indexLines(
+        geometry: SpatialTerrainGeometry,
+        units: ContourUnits,
+        triangleBudget: Int = TRIANGLE_BUDGET,
+    ): List<ContourLine> {
+        val surface = Surface(geometry)
+        if (surface.triangles == 0) return emptyList()
+        val spacing = surface.fittedSpacing(units, triangleBudget)
+        val byLevel = HashMap<Long, MutableList<Piece>>()
+        for (t in 0 until surface.triangles) {
+            for (k in surface.levels(t, spacing)) {
+                if (k % INDEX_EVERY != 0L) continue
+                surface.cut(t, k * spacing)?.let { byLevel.getOrPut(k) { ArrayList() } += it }
+            }
+        }
+        return byLevel.entries
+            .sortedBy { it.key }
+            .flatMap { (k, pieces) -> joined(pieces).map { ContourLine(k * spacing, it) } }
+    }
+
+    /** [pieces] of one level as whole lines: a piece carries on into the one that leaves by the edge it came to. */
+    private fun joined(pieces: List<Piece>): List<List<Vec2>> {
+        val byEdge = HashMap<Long, MutableList<Int>>()
+        pieces.forEachIndexed { i, piece -> piece.edges.forEach { byEdge.getOrPut(it) { ArrayList(2) } += i } }
+        val used = BooleanArray(pieces.size)
+
+        fun run(first: Int, firstEnd: Int): List<Vec2> {
+            val points = ArrayList<Vec2>()
+            var piece = first
+            var end = firstEnd
+            while (true) {
+                val at = if (end == 0) pieces[piece].from else pieces[piece].to
+                points += Vec2(at[0], at[2])
+                val edge = pieces[piece].edges[end]
+                val next = byEdge.getValue(edge).firstOrNull { !used[it] } ?: return points
+                used[next] = true
+                end = if (pieces[next].edges[0] == edge) 1 else 0
+                piece = next
+            }
+        }
+        val lines = ArrayList<List<Vec2>>()
+        for (start in pieces.indices) {
+            if (used[start]) continue
+            used[start] = true
+            val ahead = run(start, 1)
+            lines += run(start, 0).reversed() + ahead
+        }
+        return lines
+    }
+
+    /**
+     * One piece of a line across a triangle: its two ends, the triangle's upward normal, and the triangle edge each end
+     * lies on, which the piece across that edge names the same.
+     */
+    private class Piece(val from: FloatArray, val to: FloatArray, val normal: FloatArray, val edges: LongArray) {
+        /** What is left of the piece outside the gaps of [labels]. */
+        fun clearOf(labels: List<ContourLabel>): List<Piece> {
+            val a = Vec2(from[0], from[2])
+            val b = Vec2(to[0], to[2])
+            val gap = labels.firstNotNullOfOrNull { it.gap(a, b) } ?: return listOf(this)
+            return listOf(0f..gap.start, gap.endInclusive..1f)
+                .filter { it.endInclusive - it.start > SHORTEST }
+                .map { Piece(at(it.start), at(it.endInclusive), normal, edges) }
+        }
+
+        private fun at(t: Float) = FloatArray(3) { from[it] + (to[it] - from[it]) * t }
+    }
 
     /** The drawn top of the terrain, without its skirt, with each vertex's height in meters. */
     private class Surface(geometry: SpatialTerrainGeometry) {
@@ -116,6 +193,14 @@ internal object TerrainContours {
         val highest = altitudes.maxOrNull() ?: 0.0
 
         private fun altitude(triangle: Int, corner: Int) = altitudes[indices[triangle * 3 + corner]]
+
+        /** The finest spacing that keeps the relief to [MAX_LINES] lines and the lines to [triangleBudget]. */
+        fun fittedSpacing(units: ContourUnits, triangleBudget: Int): Double {
+            val ladder = ladder(units)
+            var step = ladder.indexOf(spacing(highest - lowest, units))
+            while (step < ladder.lastIndex && 2 * segments(ladder[step]) > triangleBudget) step++
+            return ladder[step]
+        }
 
         /** The multiples of [spacing] above sea level that cross a triangle: above its lowest corner, up to its top. */
         fun levels(triangle: Int, spacing: Double): LongRange {
@@ -131,6 +216,7 @@ internal object TerrainContours {
         /** Where the triangle's two edges that straddle [level] meet it. */
         fun cut(triangle: Int, level: Double): Piece? {
             val ends = ArrayList<FloatArray>(2)
+            val edges = ArrayList<Long>(2)
             for (corner in 0 until 3) {
                 val p = indices[triangle * 3 + corner]
                 val q = indices[triangle * 3 + (corner + 1) % 3]
@@ -140,8 +226,9 @@ internal object TerrainContours {
                 val hi = max(p, q)
                 val t = ((level - altitudes[lo]) / (altitudes[hi] - altitudes[lo])).toFloat()
                 ends += FloatArray(3) { positions[lo * 3 + it] + (positions[hi * 3 + it] - positions[lo * 3 + it]) * t }
+                edges += lo.toLong() * altitudes.size + hi
             }
-            return if (ends.size == 2) Piece(ends[0], ends[1], normal(triangle)) else null
+            return if (ends.size == 2) Piece(ends[0], ends[1], normal(triangle), edges.toLongArray()) else null
         }
 
         private fun normal(triangle: Int): FloatArray {

@@ -665,7 +665,8 @@ internal fun tableGround(built: BuiltTerrain, circle: SpatialCircle): TableGroun
         listOfNotNull(built.skirt, built.bezel, built.buildings, built.contours).map {
             terrainGlb(it, white, "image/png")
         }
-    return TableGround(listOf(ground) + layers, built.flat, built.geometry, circle)
+    val labels = built.labels?.let { contourLabelGlb(it) }
+    return TableGround(listOf(ground) + layers + listOfNotNull(labels), built.flat, built.geometry, circle)
 }
 
 internal fun tableNodes(
