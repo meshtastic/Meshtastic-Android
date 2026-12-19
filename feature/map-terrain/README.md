@@ -45,6 +45,8 @@ All in the common `src` unless noted; the `spatial/` package holds the terrain t
 | `spatial/SpatialWeatherRadar.kt` | NOAA's NEXRAD radar for the terrain table: the lower 48 coverage box, the five-minute refresh period, the WMS request for a table's box (its 1 km cells with padding, or the drape's size on a wide table), the kept image and what a failed fetch does (keep for one period, retry once, clear), and `fetch()`, which takes the PNG decoder and the cell smoothing as parameters. |
 | `spatial/SpatialRainClouds.kt` | The radar as cloud: three sheets of the same rain (rise, blur, opacity), the upper ones blurred, and a blurred black shadow, as plain ARGB rasters for a renderer to drape on `overlaySurface()`. `faded()` scales rain by its place in the image. |
 | `TerrainTileMath.kt`, `TerrainTileCount.kt` | Web Mercator tile math (`GeoBounds`, `TileIndex`) and `terrainTileCount()` for download estimates. |
+| `cinema/CinemaAnchors.kt` | A cinema room's `<room>_anchors.json` (read by `CinemaJsonReader`) and each board's pose in the room's floor-origin frame: the anchor raised by the render camera's eye height, 1 cm in front of its print, with only the unbaked screen rising for a standing viewer. `Quaternion.kt` holds the turn. |
+| `cinema/CinemaModelStandLayout.kt`, `cinema/CinemaScrollLayout.kt` | The model stand's place, facing, 1 to 5 times zoom and card offset; the castle scroll's parchment and roller positions as it rolls up. |
 
 ## Things that will bite
 
@@ -59,7 +61,7 @@ All in the common `src` unless noted; the `spatial/` package holds the terrain t
 
 `./kotlin test -m map-terrain -p jvm -p android` runs the pure-logic suite on the JVM and as Android host tests: Terrarium
 decoding, hillshade, contour generation and intervals, endpoint selection, tile math and counts, region extraction,
-the tile store against Okio's `FakeFileSystem`, and the Mapterhorn tile client against a mock engine: disk write-back, 404 versus failure, no client-side retry beyond `terrainDefaults()`, corrupt-tile re-download, region stand-ins and the offline latch.
+the tile store against Okio's `FakeFileSystem`, and the Mapterhorn tile client against a mock engine: disk write-back, 404 versus failure, no client-side retry beyond `terrainDefaults()`, corrupt-tile re-download, region stand-ins and the offline latch. The `cinema/` tests check board poses against the lighthouse's real anchors, the stand rules ported from apple's `CinemaModelStandLayoutTests`, and scroll sizes against the castle's render script.
 
 ## Dependency Graph
 
