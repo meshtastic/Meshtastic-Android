@@ -34,6 +34,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -54,6 +56,7 @@ import androidx.xr.compose.spatial.Orbiter
 import androidx.xr.compose.spatial.OrbiterPosition
 import androidx.xr.compose.spatial.SpatialDialog
 import androidx.xr.compose.spatial.SpatialDialogProperties
+import androidx.xr.runtime.Session
 import androidx.xr.scenecore.scene
 import com.google.ar.core.ArCoreApk
 import kotlinx.coroutines.CoroutineDispatcher
@@ -69,11 +72,28 @@ import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.core.ui.icon.OpenInFull
 import org.meshtastic.core.ui.util.DialogHost
 import org.meshtastic.core.ui.util.LocalDialogHost
+import org.meshtastic.core.ui.util.LocalShowNodeIn3d
 import org.meshtastic.feature.map.terrain.RegionTerrain
 import org.meshtastic.feature.map.terrain.spatial.LatLon
 import org.meshtastic.feature.map.terrain.spatial.SpatialNodeSnapshot
 import org.meshtastic.feature.map.terrain.spatial.SpatialSignal
 import org.meshtastic.feature.map.terrain.spatial.SpatialWaypointSnapshot
+
+/** The orbiter under the main panel in Full Space: back to Home Space, and the terrain map. */
+@Composable
+private fun FullSpaceOrbiter(onToggleMap: () -> Unit, extra: @Composable () -> Unit) {
+    // The main panel keeps its Home Space size; sizing it resizes the window and recreates the activity.
+    Orbiter(position = OrbiterPosition.BottomCenter()) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            SpaceToggle(inFullSpace = true)
+            // XrTargetSize: Android XR's pointer target, above Material's 48dp.
+            FilledTonalIconButton(onClick = onToggleMap, modifier = Modifier.size(XrTargetSize)) {
+                Icon(MeshtasticIcons.Map, contentDescription = stringResource(Res.string.xr_terrain_map))
+            }
+            extra()
+        }
+    }
+}
 
 /**
  * Hosts the app on Android XR. In Full Space the activity's window is the main panel, with an orbiter below it to go
@@ -98,37 +118,27 @@ fun SpatialShell(
     val session = LocalSession.current
     val openAtLaunch = remember(context) { opensMapAtLaunch(context) }
     var mapShown by rememberSaveable { mutableStateOf(openAtLaunch) }
-    if (openAtLaunch && session != null) {
-        DisposableEffect(session) {
-            session.scene.requestFullSpace()
-            onDispose {}
-        }
-    }
+    if (openAtLaunch && session != null) RequestFullSpace(session)
     val tableAvailable by rememberArTableAvailable(context, spatial)
     var tableShown by rememberSaveable { mutableStateOf(opensArTableAtLaunch(context)) }
     val rooms = remember(context, session) { if (session == null) emptyList() else cinemaRooms(cinemaDir(context)) }
     var roomIndex by rememberSaveable { mutableIntStateOf(NO_ROOM) }
+    val focus = rememberNodeFocus(session) { mapShown = true }
+    val openDeskTable = if (tableAvailable) ({ tableShown = true }) else null
     Box(modifier.fillMaxSize()) {
         // Off XR, the map's toolbar opens the table on the camera through this.
         CompositionLocalProvider(
-            LocalOpenDeskTable provides if (tableAvailable) ({ tableShown = true }) else null,
+            LocalOpenDeskTable provides openDeskTable,
             LocalDialogHost provides if (session != null) SpatialDialogHost else null,
+            LocalShowNodeIn3d provides focus.show,
         ) {
             content()
         }
         // Outside the Full Space branch: its rooms stay loaded while the app is in Home Space.
         if (session != null) CinemaEnvironment(session, rooms.getOrNull(roomIndex))
         if (spatial) {
-            // The main panel keeps its Home Space size; sizing it resizes the window and recreates the activity.
-            Orbiter(position = OrbiterPosition.BottomCenter()) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SpaceToggle(inFullSpace = true)
-                    // XrTargetSize: Android XR's pointer target, above Material's 48dp.
-                    FilledTonalIconButton(onClick = { mapShown = !mapShown }, modifier = Modifier.size(XrTargetSize)) {
-                        Icon(MeshtasticIcons.Map, contentDescription = stringResource(Res.string.xr_terrain_map))
-                    }
-                    if (rooms.isNotEmpty()) CinemaButton(rooms.size, roomIndex) { roomIndex = it }
-                }
+            FullSpaceOrbiter(onToggleMap = { mapShown = !mapShown }) {
+                if (rooms.isNotEmpty()) CinemaButton(rooms.size, roomIndex) { roomIndex = it }
             }
             if (mapShown) {
                 val made = if (openAtLaunch) debugNodes() else null
@@ -141,6 +151,8 @@ fun SpatialShell(
                     contourUnits,
                     buildDispatcher,
                     terrainRegions,
+                    focusNodeId = focus.nodeId,
+                    onFocus = focus::clear,
                 )
             }
         } else {
@@ -171,6 +183,34 @@ fun SpatialShell(
     }
 }
 
+/** The node "Show in 3D" asked for, until the map has centered on it. [show] is null without an XR session. */
+@Stable
+private class NodeFocus(private val state: MutableState<Long?>, val show: ((Int) -> Unit)?) {
+    val nodeId: Long?
+        get() = state.value
+
+    fun clear() {
+        state.value = null
+    }
+}
+
+/** [NodeFocus.show] keeps the node asked for, calls [onShow] to open the map and enters Full Space. */
+@Composable
+private fun rememberNodeFocus(session: Session?, onShow: () -> Unit): NodeFocus {
+    val state = rememberSaveable { mutableStateOf<Long?>(null) }
+    val shown by rememberUpdatedState(onShow)
+    return remember(session) {
+        val show = session?.let { xr ->
+            { nodeNum: Int ->
+                state.value = nodeNum.toLong()
+                shown()
+                xr.scene.requestFullSpace()
+            }
+        }
+        NodeFocus(state, show)
+    }
+}
+
 /**
  * Whether the table can stand on the camera: off Android XR, on a device ARCore does not rule out. Stays false while
  * ARCore is still checking the device, and asks again until it knows.
@@ -190,6 +230,15 @@ private fun rememberArTableAvailable(context: Context, spatial: Boolean): State<
 
 private const val ARCORE_RECHECK_MILLIS = 200L
 internal const val NO_ROOM = -1
+
+/** Enters Full Space once for [session]. */
+@Composable
+private fun RequestFullSpace(session: Session) {
+    DisposableEffect(session) {
+        session.scene.requestFullSpace()
+        onDispose {}
+    }
+}
 
 /** Keeps the AR session on screen when the phone turns, and restores the host's orientation on exit. */
 @Composable
