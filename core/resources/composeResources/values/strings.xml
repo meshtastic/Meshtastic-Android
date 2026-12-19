@@ -2763,6 +2763,7 @@
     <string name="xr_board_no_routes_title">No trace routes yet</string>
     <string name="xr_board_seconds">%1$s s</string>
     <string name="xr_board_signal_unknown">Unknown signal</string>
+    <string name="xr_board_telemetry_empty">No node chosen for telemetry</string>
     <string name="xr_board_tracker_empty">No node chosen to track</string>
     <string name="xr_cinema_next">Next room</string>
     <string name="xr_full_space">Full Space</string>
