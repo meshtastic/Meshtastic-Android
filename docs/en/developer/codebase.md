@@ -33,6 +33,7 @@ Meshtastic-Android/
 │   ├── map-maplibre/
 │   ├── map-terrain/
 │   ├── coverage/
+│   ├── cinema-catalog/     # XR cinema room manifest and downloads (jvm, android)
 │   ├── node/
 │   ├── settings/
 │   ├── firmware/
