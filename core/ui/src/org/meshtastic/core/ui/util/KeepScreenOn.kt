@@ -18,8 +18,31 @@ package org.meshtastic.core.ui.util
 
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.keepScreenOn
+import androidx.compose.ui.node.CompositionLocalConsumerModifierNode
+import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.node.currentValueOf
 
-/**
- * Keeps the screen awake while [enabled] is true, through Compose's own [keepScreenOn] and with no extra layout node.
- */
-fun Modifier.keepScreenOnWhile(enabled: Boolean): Modifier = if (enabled) then(Modifier.keepScreenOn()) else this
+/** Keeps the screen awake while [enabled] is true, through Compose's [keepScreenOn] and any [LocalScreenWakeLock]. */
+fun Modifier.keepScreenOnWhile(enabled: Boolean): Modifier =
+    if (enabled) then(Modifier.keepScreenOn()).then(ScreenWakeLockElement) else this
+
+private data object ScreenWakeLockElement : ModifierNodeElement<ScreenWakeLockNode>() {
+    override fun create() = ScreenWakeLockNode()
+
+    override fun update(node: ScreenWakeLockNode) = Unit
+}
+
+private class ScreenWakeLockNode :
+    Modifier.Node(),
+    CompositionLocalConsumerModifierNode {
+    private var held: AutoCloseable? = null
+
+    override fun onAttach() {
+        held = currentValueOf(LocalScreenWakeLock)?.acquire()
+    }
+
+    override fun onDetach() {
+        held?.close()
+        held = null
+    }
+}
