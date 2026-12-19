@@ -2,7 +2,7 @@
 title: Noder
 parent: User Guide
 nav_order: 4
-last_updated: 2026-12-14
+last_updated: 2026-12-18
 description: Browse, filter, and sort mesh nodes — view details, signal quality, roles, and quick actions.
 aliases:
   - node-list
@@ -251,6 +251,8 @@ When the Meshtastic web flasher has a 3D model of the node's hardware, the devic
 The banana button (**Banana for scale**) stands a real-size banana beside the device, in the model viewer and in the AR view. The banana is 185 mm (7.3 in) tall, so it shows how big the device is. It is off each time you open the model.
 
 On an Android XR headset, the Google Play build's **View in your space** stands the model in the room beside the app, at real size. The banana comes with it when it is on. Pinch and drag the model to move it.
+
+On Android, the model of the node you are connected to shows that node's live screen on its display, in the model viewer, in the AR view and on an Android XR headset. It is the same picture as the [Mirror](debug-logs#mirror) tab, so it needs the same firmware.
 
 ### Device links ("I want one")
 
