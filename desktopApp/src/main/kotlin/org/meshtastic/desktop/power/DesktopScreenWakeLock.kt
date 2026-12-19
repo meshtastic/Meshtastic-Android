@@ -19,15 +19,15 @@ package org.meshtastic.desktop.power
 import co.touchlab.kermit.Logger
 import com.sun.jna.Library
 import com.sun.jna.Native
-import org.meshtastic.core.common.util.safeCatching
+import org.meshtastic.core.common.util.safeCatchingAll
 import org.meshtastic.core.ui.util.ScreenWakeLock
 import java.lang.ProcessBuilder.Redirect
 import java.util.concurrent.CountDownLatch
 import kotlin.concurrent.thread
 
 /**
- * Keeps the system and display awake while any screen holds a handle. Overlapping holders share one hold, which starts
- * with the first and ends with the last.
+ * Keeps the machine awake while any screen holds a handle: the system and display on Windows and macOS, idle detection
+ * through logind on Linux. Overlapping holders share one hold, which starts with the first and ends with the last.
  */
 internal class DesktopScreenWakeLock(private val startHold: () -> AutoCloseable? = ::platformHold) : ScreenWakeLock {
     private var holders = 0
@@ -54,7 +54,8 @@ internal class DesktopScreenWakeLock(private val startHold: () -> AutoCloseable?
 private fun platformHold(): AutoCloseable? {
     val os = System.getProperty("os.name").orEmpty()
     val pid = ProcessHandle.current().pid().toString()
-    return safeCatching {
+    // JNA reports a missing native library as an Error, not an Exception.
+    return safeCatchingAll {
         when {
             os.startsWith("Windows") -> windowsHold()
 
@@ -94,9 +95,12 @@ private fun windowsHold(): AutoCloseable {
     val kernel = Native.load("kernel32", Kernel32::class.java)
     val released = CountDownLatch(1)
     thread(isDaemon = true, name = "keep-awake") {
-        kernel.SetThreadExecutionState(ES_CONTINUOUS or ES_SYSTEM_REQUIRED or ES_DISPLAY_REQUIRED)
-        released.await()
-        kernel.SetThreadExecutionState(ES_CONTINUOUS)
+        safeCatchingAll {
+            kernel.SetThreadExecutionState(ES_CONTINUOUS or ES_SYSTEM_REQUIRED or ES_DISPLAY_REQUIRED)
+            released.await()
+            kernel.SetThreadExecutionState(ES_CONTINUOUS)
+        }
+            .onFailure { Logger.w(it) { "Could not keep the system awake" } }
     }
     return AutoCloseable { released.countDown() }
 }
