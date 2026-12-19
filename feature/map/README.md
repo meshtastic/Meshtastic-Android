@@ -61,7 +61,7 @@ Rules both renderers must agree on, so a behavior difference between the flavors
 - **Offline Maps**: The `foss` flavor downloads MapLibre offline packs, managed from the layers sheet in `:feature:map-maplibre` and gated on `offlineMapsSupported` — the API compiles everywhere but only downloads on Android. The `google` flavor downloads its own vector regions from Protomaps PMTiles (`apps/android-google/src/.../map/offline/pmtiles/`, with `offline/terrain/` beside it) and also imports pre-made MBTiles. Desktop downloads offline terrain only.
 - **Camera mesh view**: `MeshHudScreen` (`hud/`) points the camera at the mesh, with a node finder, radar, and traceroute and track paths drawn in the air. Android only. A pose, heading accuracy or declination that is not finite is dropped before the heading is rounded (`CameraPoseState.finiteOnly()`), since a sensor can report NaN.
 - **Signal survey**: `SignalSurveyViewModel` and `SignalSurveySection` (`survey/`) record the signal of each packet the connected node hears against the phone's position, in sessions kept by `SignalSurveyRepository`. Both map hosts draw the sessions, `MeshHudScreen` shows them as a ground view (`hud/HudSurvey.kt`), and a session exports as CSV (`SignalSurveyCsv`).
-- **Site Planner**: the coverage form and the shared `SitePlannerHost` flow; `:feature:coverage` computes the estimate.
+- **Site Planner**: the coverage form and the shared `SitePlannerHost` flow; `:feature:coverage` computes the estimate. A saved estimate records the node whose position seeded it (`MapLayerItem.nodeNum`, kept in the `.coverage` file name, null once the site is moved off the node), and `MapLayersManager.latestCoverageFor()` returns the newest one for a node.
 
 ## Testing
 

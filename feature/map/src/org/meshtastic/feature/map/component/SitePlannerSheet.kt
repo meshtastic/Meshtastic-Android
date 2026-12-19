@@ -494,10 +494,21 @@ private fun paletteStops(name: String): List<Color> {
 }
 
 /** Build params from the (string) form fields, falling back to the matching [initial] value when a field is invalid. */
-private fun buildSubmitParams(state: SiteFormState, initial: SitePlannerParams): SitePlannerParams = SitePlannerParams(
+private fun buildSubmitParams(state: SiteFormState, initial: SitePlannerParams): SitePlannerParams {
+    val latitude = NumberFormatter.parseDecimalOrNull(state.lat) ?: initial.latitude
+    val longitude = NumberFormatter.parseDecimalOrNull(state.lon) ?: initial.longitude
+    return buildSubmitParams(state, initial, latitude, longitude)
+}
+
+private fun buildSubmitParams(
+    state: SiteFormState,
+    initial: SitePlannerParams,
+    latitude: Double,
+    longitude: Double,
+): SitePlannerParams = SitePlannerParams(
     name = state.name.ifBlank { initial.name },
-    latitude = NumberFormatter.parseDecimalOrNull(state.lat) ?: initial.latitude,
-    longitude = NumberFormatter.parseDecimalOrNull(state.lon) ?: initial.longitude,
+    latitude = latitude,
+    longitude = longitude,
     txPowerWatts = NumberFormatter.parseDecimalOrNull(state.power) ?: initial.txPowerWatts,
     txFreqMhz = NumberFormatter.parseDecimalOrNull(state.freq) ?: initial.txFreqMhz,
     txHeightMeters = NumberFormatter.parseDecimalOrNull(state.height) ?: initial.txHeightMeters,
@@ -507,4 +518,5 @@ private fun buildSubmitParams(state: SiteFormState, initial: SitePlannerParams):
     rxHeightMeters = NumberFormatter.parseDecimalOrNull(state.rxHeight) ?: initial.rxHeightMeters,
     maxRangeKm = NumberFormatter.parseDecimalOrNull(state.maxRange) ?: initial.maxRangeKm,
     overlayTransparency = initial.overlayTransparency,
+    nodeNum = initial.nodeNumAt(latitude, longitude),
 )

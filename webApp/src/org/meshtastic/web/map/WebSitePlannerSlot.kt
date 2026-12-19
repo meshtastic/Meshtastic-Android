@@ -48,8 +48,8 @@ internal fun WebSitePlannerSlot(
         initialParams = subject.toSitePlannerParams(channelSet),
         estimate = rememberCoverageEstimate(),
         onDismiss = session.onDismiss,
-        onImport = { name, geoJson, latitude, longitude ->
-            layersViewModel.addGeoJsonLayer(name, geoJson)
+        onImport = { name, geoJson, latitude, longitude, nodeNum ->
+            layersViewModel.addGeoJsonLayer(name, geoJson, nodeNum)
             session.moveTo(Position(longitude = longitude, latitude = latitude))
         },
         onUseNodeLocation =

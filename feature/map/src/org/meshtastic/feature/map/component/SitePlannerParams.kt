@@ -16,6 +16,8 @@
  */
 package org.meshtastic.feature.map.component
 
+import kotlin.math.abs
+
 /** Transmitter, receiver, and display settings for a Site Planner coverage estimate. */
 data class SitePlannerParams(
     val name: String,
@@ -30,7 +32,14 @@ data class SitePlannerParams(
     val rxHeightMeters: Double = DEFAULT_RX_HEIGHT_METERS,
     val maxRangeKm: Double = DEFAULT_MAX_RANGE_KM,
     val overlayTransparency: Int = DEFAULT_OVERLAY_TRANSPARENCY,
+    /** The node whose position seeded the site; null once the site is moved anywhere else. */
+    val nodeNum: Int? = null,
 ) {
+    /** [nodeNum] if the site still sits at the seeded position, or null when it was moved to ([lat], [lon]). */
+    fun nodeNumAt(lat: Double, lon: Double): Int? = nodeNum?.takeIf {
+        abs(lat - latitude) <= SAME_SITE_DEGREES && abs(lon - longitude) <= SAME_SITE_DEGREES
+    }
+
     companion object {
         // Meshtastic-typical stock defaults; all editable in the form before submission.
         const val DEFAULT_TX_POWER_WATTS: Double = 0.1
@@ -52,6 +61,9 @@ data class SitePlannerParams(
         const val MAX_RANGE_KM: Double = 150.0
         const val MIN_TRANSPARENCY: Int = 0
         const val MAX_TRANSPARENCY: Int = 100
+
+        // Absorbs the form's text round trip of a coordinate; about 1 cm of latitude.
+        private const val SAME_SITE_DEGREES: Double = 1e-7
 
         /** Coverage palettes (value → label), matching the hosted Site Planner's picker. */
         val COLOR_SCALES: List<Pair<String, String>> =

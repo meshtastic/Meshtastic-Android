@@ -20,6 +20,7 @@ import org.meshtastic.core.model.Node
 import org.meshtastic.proto.Position
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 class SitePlannerLaunchTest {
 
@@ -41,6 +42,22 @@ class SitePlannerLaunchTest {
             updatedConnectedNode.latitude to updatedConnectedNode.longitude,
             manualLaunch.nodeLocation(updatedConnectedNode),
         )
+    }
+
+    @Test
+    fun `params seeded from a positioned node carry its node number`() {
+        val node = positionedNode(num = 0xDEADBEEF.toInt(), latitudeI = 30_000_000, longitudeI = 40_000_000)
+
+        assertEquals(node.num, node.toSitePlannerParams(channelSet = null).nodeNum)
+        assertNull(Node(num = 5).toSitePlannerParams(channelSet = null).nodeNum)
+    }
+
+    @Test
+    fun `a site moved off the seeded node forgets the node`() {
+        val params = SitePlannerParams(name = "n", latitude = 1.0, longitude = 2.0, nodeNum = 42)
+
+        assertEquals(42, params.nodeNumAt(1.0, 2.0))
+        assertNull(params.nodeNumAt(1.0, 2.001))
     }
 
     private fun positionedNode(num: Int, latitudeI: Int, longitudeI: Int): Node = Node(

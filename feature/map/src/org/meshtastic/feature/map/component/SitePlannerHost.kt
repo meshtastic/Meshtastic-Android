@@ -48,8 +48,8 @@ import org.meshtastic.core.ui.component.MeshtasticDialogWindow
 
 /**
  * The Site Planner flow every map host shares: the [SitePlannerSheet] form, then [estimate] behind a progress dialog,
- * then [onImport] with the estimate's GeoJSON and the transmitter position so the host can add a map layer and move the
- * camera to it.
+ * then [onImport] with the estimate's GeoJSON, the transmitter position and its node so the host can add a map layer
+ * and move the camera to it.
  *
  * Canceling the progress dialog stops the estimate and returns to the form with the same values. A failed estimate
  * returns there too, with an error note. The location shortcuts re-seed the coordinates from the device
@@ -60,7 +60,7 @@ fun SitePlannerHost(
     initialParams: SitePlannerParams,
     estimate: suspend (SitePlannerParams) -> String,
     onDismiss: () -> Unit,
-    onImport: (name: String, geoJson: String, latitude: Double, longitude: Double) -> Unit,
+    onImport: (name: String, geoJson: String, latitude: Double, longitude: Double, nodeNum: Int?) -> Unit,
     onRequestCurrentLocation: (suspend () -> Pair<Double, Double>?)? = null,
     onUseNodeLocation: (() -> Pair<Double, Double>)? = null,
     onUseMapCenter: (() -> Pair<Double, Double>)? = null,
@@ -89,7 +89,9 @@ fun SitePlannerHost(
             onRequestCurrentLocation?.let { fetch ->
                 {
                     scope.launch {
-                        fetch()?.let { (lat, lon) -> params = params.copy(latitude = lat, longitude = lon) }
+                        fetch()?.let { (lat, lon) ->
+                            params = params.copy(latitude = lat, longitude = lon, nodeNum = null)
+                        }
                     }
                 }
             },
@@ -97,14 +99,14 @@ fun SitePlannerHost(
             onUseNodeLocation?.let { node ->
                 {
                     val (lat, lon) = node()
-                    params = params.copy(latitude = lat, longitude = lon)
+                    params = params.copy(latitude = lat, longitude = lon, nodeNum = initialParams.nodeNum)
                 }
             },
             onUseMapCenter =
             onUseMapCenter?.let { center ->
                 {
                     val (lat, lon) = center()
-                    params = params.copy(latitude = lat, longitude = lon)
+                    params = params.copy(latitude = lat, longitude = lon, nodeNum = null)
                 }
             },
             note = if (failed) stringResource(Res.string.site_planner_failed) else null,
@@ -125,7 +127,7 @@ fun SitePlannerHost(
                 failed = true
                 running = null
             } else {
-                currentOnImport(current.name, geoJson, current.latitude, current.longitude)
+                currentOnImport(current.name, geoJson, current.latitude, current.longitude, current.nodeNum)
                 currentOnDismiss()
             }
         }
