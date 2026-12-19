@@ -18,9 +18,8 @@
 
 package org.meshtastic.feature.map.terrain.spatial
 
-import kotlin.math.ln
-
 import org.meshtastic.core.common.util.Geodesy
+import kotlin.math.ln
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow

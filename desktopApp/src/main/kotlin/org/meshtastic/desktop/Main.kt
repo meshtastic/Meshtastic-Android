@@ -102,7 +102,6 @@ import org.meshtastic.core.ui.navigation.startDestination
 import org.meshtastic.core.ui.theme.AppTheme
 import org.meshtastic.core.ui.theme.ProvideEventTheme
 import org.meshtastic.core.ui.theme.isDarkTheme
-import org.meshtastic.core.ui.util.LocalEventBranding
 import org.meshtastic.core.ui.util.LocalScreenWakeLock
 import org.meshtastic.core.ui.util.rememberOpenUrl
 import org.meshtastic.core.ui.viewmodel.UIViewModel

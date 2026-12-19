@@ -18,10 +18,10 @@
 
 package org.meshtastic.feature.map.terrain.cinema
 
+import org.meshtastic.core.common.util.Geodesy
 import org.meshtastic.feature.map.terrain.GeoBounds
 import org.meshtastic.feature.map.terrain.spatial.LatLon
 import org.meshtastic.feature.map.terrain.spatial.SpatialCircle
-import org.meshtastic.feature.map.terrain.spatial.SpatialFrame
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.max
@@ -110,7 +110,7 @@ object LookoutCoast {
      * grown by [REACH_METERS] on every side, as far as the terrain in [limit] goes.
      */
     fun searchBounds(box: GeoBounds, limit: GeoBounds): GeoBounds {
-        val dLat = REACH_METERS / SpatialFrame.METERS_PER_DEGREE_LATITUDE
+        val dLat = REACH_METERS / Geodesy.METERS_PER_DEGREE_LATITUDE
         val dLon = dLat / max(0.01, cos((box.south + box.north) / 2 * PI / 180))
         return GeoBounds(
             south = max(limit.south, box.south - dLat),

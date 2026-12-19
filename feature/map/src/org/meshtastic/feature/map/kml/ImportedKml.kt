@@ -17,6 +17,7 @@
 package org.meshtastic.feature.map.kml
 
 import org.meshtastic.feature.map.geojson.geoJsonIconUrls
+import org.meshtastic.feature.map.layers.MAX_KMZ_INFLATED_BYTES
 
 /**
  * A converted KML or KMZ: the GeoJSON both flavors' renderers draw, the ground overlays the document drapes, and the
@@ -42,11 +43,17 @@ private const val EMPTY_FEATURE_COLLECTION = """{"type":"FeatureCollection","fea
 /**
  * Reads a KML or KMZ and converts it; null when [bytes] is an unreadable archive or holds nothing drawable at all.
  *
- * Only the images the converted document names are extracted, in one pass over the archive.
+ * Only the images the converted document names are extracted. The document and the images share one
+ * [MAX_KMZ_INFLATED_BYTES] budget.
  */
 fun importKml(bytes: ByteArray): ImportedKml? {
-    val conversion = readKmlDocument(bytes)?.let(KmlToGeoJson::convertDocument)
+    val document = readKmlDocument(bytes)
+    val conversion = document?.let(KmlToGeoJson::convertDocument)
     if (conversion == null || (conversion.geoJson == null && conversion.groundOverlays.isEmpty())) return null
     val hrefs = conversion.geoJson?.let(::geoJsonIconUrls).orEmpty() + conversion.groundOverlays.map { it.href }
-    return ImportedKml(conversion.geoJson, conversion.groundOverlays, readKmlArchiveImages(bytes, hrefs))
+    return ImportedKml(
+        conversion.geoJson,
+        conversion.groundOverlays,
+        readKmlArchiveImages(bytes, hrefs, MAX_KMZ_INFLATED_BYTES - document.encodeToByteArray().size),
+    )
 }

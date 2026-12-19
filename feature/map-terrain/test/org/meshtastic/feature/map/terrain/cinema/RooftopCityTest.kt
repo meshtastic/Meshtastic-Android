@@ -16,7 +16,7 @@
  */
 package org.meshtastic.feature.map.terrain.cinema
 
-import org.meshtastic.feature.map.terrain.spatial.SpatialFrame
+import org.meshtastic.core.common.util.Geodesy
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -28,7 +28,7 @@ class RooftopCityTest {
     @Test
     fun `the city is decoded out to three and a half kilometers each way`() {
         val box = RooftopCity.bounds(roof)
-        assertEquals(7_000.0, (box.north - box.south) * SpatialFrame.METERS_PER_DEGREE_LATITUDE, 1.0)
+        assertEquals(7_000.0, (box.north - box.south) * Geodesy.METERS_PER_DEGREE_LATITUDE, 1.0)
         // A degree of longitude at 47.6062 north is 111320 m times cos 47.6062, 75055 m.
         assertEquals(7_000.0, (box.east - box.west) * 75_055.0, 5.0)
         assertEquals(SEATTLE.latitude, (box.north + box.south) / 2, 1e-9)

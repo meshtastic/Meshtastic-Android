@@ -18,9 +18,9 @@
 
 package org.meshtastic.feature.map.terrain.cinema
 
+import org.meshtastic.core.common.util.Geodesy
 import org.meshtastic.feature.map.terrain.GeoBounds
 import org.meshtastic.feature.map.terrain.spatial.LatLon
-import org.meshtastic.feature.map.terrain.spatial.SpatialFrame
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.acos
@@ -106,7 +106,7 @@ object RooftopCity {
 
     /** The box of buildings to decode round [site]. */
     fun bounds(site: RooftopSite): GeoBounds {
-        val dLat = RADIUS_METERS / SpatialFrame.METERS_PER_DEGREE_LATITUDE
+        val dLat = RADIUS_METERS / Geodesy.METERS_PER_DEGREE_LATITUDE
         val dLon = dLat / cos(site.coordinate.latitude * PI / 180)
         return GeoBounds(
             south = site.coordinate.latitude - dLat,

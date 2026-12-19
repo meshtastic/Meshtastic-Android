@@ -53,6 +53,7 @@ import org.meshtastic.core.resources.map_tile_download_estimate_detail
 import org.meshtastic.core.resources.map_tile_limit_reached
 import org.meshtastic.core.resources.map_zoom_levels
 import org.meshtastic.core.resources.offline_terrain_cache_detail
+import org.meshtastic.core.resources.offline_terrain_depth_reduced
 import org.meshtastic.core.resources.offline_terrain_empty
 import org.meshtastic.core.resources.offline_terrain_manager
 import org.meshtastic.core.resources.offline_terrain_regional_detail
@@ -100,6 +101,7 @@ internal fun OfflineTerrainSection(target: OfflineMapTarget, onShowRegion: (Boun
                 ceiling = target.terrainMaxZoom(),
             )
         } ?: target.terrainMaxZoom()
+    val depthReduced = maxZoom < target.terrainMaxZoom()
     val estimate = bounds?.let { terrainTileCount(it.toGeoBounds(), maxZoom) } ?: 0L
     val overLimit = estimate > TerrainRegionExtractor.MAX_TILES
     val isDownloading = downloadState is TerrainDownloadState.InProgress
@@ -127,6 +129,7 @@ internal fun OfflineTerrainSection(target: OfflineMapTarget, onShowRegion: (Boun
             maxZoom = maxZoom,
             estimate = estimate,
             overLimit = overLimit,
+            depthReduced = depthReduced,
             isDownloading = isDownloading,
             downloadState = downloadState,
             onStartDownload = { b -> repository.startDownload(b, maxZoom) },
@@ -143,6 +146,7 @@ private fun TerrainDownloadControls(
     maxZoom: Int,
     estimate: Long,
     overLimit: Boolean,
+    depthReduced: Boolean,
     isDownloading: Boolean,
     downloadState: TerrainDownloadState?,
     onStartDownload: (GeoBounds) -> Unit,
@@ -166,6 +170,13 @@ private fun TerrainDownloadControls(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            if (depthReduced) {
+                Text(
+                    text = stringResource(Res.string.offline_terrain_depth_reduced),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             if (overLimit) {
                 Text(
                     text = stringResource(Res.string.map_tile_limit_reached, TerrainRegionExtractor.MAX_TILES),

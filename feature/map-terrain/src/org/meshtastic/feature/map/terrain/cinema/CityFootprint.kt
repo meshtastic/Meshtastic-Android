@@ -18,8 +18,8 @@
 
 package org.meshtastic.feature.map.terrain.cinema
 
+import org.meshtastic.core.common.util.Geodesy
 import org.meshtastic.feature.map.terrain.spatial.LatLon
-import org.meshtastic.feature.map.terrain.spatial.SpatialFrame
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -49,7 +49,7 @@ data class Meters(val east: Double, val north: Double) {
 
 /** A flat-earth frame in meters round [origin], accurate to well under a meter over a city. */
 internal class LocalMeters(private val origin: LatLon) {
-    private val perDegreeLatitude = SpatialFrame.METERS_PER_DEGREE_LATITUDE
+    private val perDegreeLatitude = Geodesy.METERS_PER_DEGREE_LATITUDE
     private val perDegreeLongitude = perDegreeLatitude * cos(origin.latitude * PI / 180)
 
     fun of(coordinate: LatLon) = Meters(

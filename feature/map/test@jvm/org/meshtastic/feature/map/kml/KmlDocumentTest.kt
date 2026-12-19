@@ -51,7 +51,7 @@ class KmlDocumentTest {
                 "files/pin.png" to byteArrayOf(1, 2, 3),
                 "files/unreferenced.png" to byteArrayOf(9),
             )
-        val images = readKmlArchiveImages(kmz, setOf("files/pin.png"))
+        val images = readKmlArchiveImages(kmz, setOf("files/pin.png"), MAX_KMZ_INFLATED_BYTES)
         assertEquals(setOf("files/pin.png"), images.keys)
         assertEquals(listOf<Byte>(1, 2, 3), images.getValue("files/pin.png").toList())
     }
@@ -65,7 +65,7 @@ class KmlDocumentTest {
     }
 
     @Test
-    fun `images already read survive a later entry blowing the budget`() {
+    fun `an entry past the budget is skipped and later entries still read`() {
         val kmz =
             zip(
                 "doc.kml" to "<kml/>".encodeToByteArray(),
@@ -73,8 +73,15 @@ class KmlDocumentTest {
                 "bomb.png" to ByteArray(MAX_KMZ_INFLATED_BYTES.toInt()),
                 "z.png" to byteArrayOf(2),
             )
-        // The bomb exhausts the budget, so it and everything after it are dropped; what was read stays usable.
-        assertEquals(setOf("a.png"), readKmlArchiveImages(kmz, setOf("a.png", "bomb.png", "z.png")).keys)
+        val images = readKmlArchiveImages(kmz, setOf("a.png", "bomb.png", "z.png"), MAX_KMZ_INFLATED_BYTES)
+        assertEquals(setOf("a.png", "z.png"), images.keys)
+    }
+
+    @Test
+    fun `images share the budget the document left`() {
+        val kmz =
+            zip("doc.kml" to "<kml/>".encodeToByteArray(), "a.png" to byteArrayOf(1, 2, 3), "b.png" to byteArrayOf(4))
+        assertEquals(setOf("b.png"), readKmlArchiveImages(kmz, setOf("a.png", "b.png"), 1).keys)
     }
 
     private fun zip(vararg entries: Pair<String, ByteArray>): ByteArray {

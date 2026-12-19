@@ -1852,6 +1852,7 @@
     <string name="offline_maps">Offline maps</string>
     <string name="offline_maps_empty">No areas downloaded yet</string>
     <string name="offline_terrain_cache_detail">%1$s: %2$s · %3$s</string>
+    <string name="offline_terrain_depth_reduced">Zoom levels reduced to fit this area</string>
     <string name="offline_terrain_empty">No terrain downloaded yet</string>
     <string name="offline_terrain_manager">Offline Terrain</string>
     <string name="offline_terrain_regional_detail">Includes high-detail regional terrain</string>

@@ -33,19 +33,20 @@ actual fun readKmlDocument(bytes: ByteArray): String? = if (bytes.isKmzArchive()
     bytes.decodeToString()
 }
 
-actual fun readKmlArchiveImages(bytes: ByteArray, hrefs: Set<String>): Map<String, ByteArray> {
+actual fun readKmlArchiveImages(bytes: ByteArray, hrefs: Set<String>, budgetBytes: Long): Map<String, ByteArray> {
     if (hrefs.isEmpty() || !bytes.isKmzArchive()) return emptyMap()
     val images = mutableMapOf<String, ByteArray>()
-    var budget = MAX_KMZ_INFLATED_BYTES
+    var budget = budgetBytes
     ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
         var entry = zip.nextEntry
         while (entry != null) {
             if (!entry.isDirectory && entry.name in hrefs) {
-                // Budget blown mid-archive: stop reading but keep the images already extracted — each draws on its
-                // own — and let the overlays whose files went unread be skipped by the caller as "not packed".
-                val data = zip.readEntryWithin(budget) ?: break
-                budget -= data.size
-                images[entry.name] = data
+                // An entry past the remaining budget is skipped, so its overlay reads as "not packed"; the entries
+                // after it still get their turn.
+                zip.readEntryWithin(budget)?.let { data ->
+                    budget -= data.size
+                    images[entry.name] = data
+                }
             }
             entry = zip.nextEntry
         }
@@ -66,7 +67,7 @@ private fun ZipInputStream.readEntryWithin(remaining: Long): ByteArray? {
         val read = read(buffer)
         if (read == -1) return out.toByteArray()
         if (out.size() + read > remaining) {
-            Logger.withTag("KmlDocument").w { "Refusing a KMZ entry past the ${MAX_KMZ_INFLATED_BYTES}B inflate cap" }
+            Logger.withTag("KmlDocument").w { "Refusing a KMZ entry past the ${remaining}B left of the inflate cap" }
             return null
         }
         out.write(buffer, 0, read)

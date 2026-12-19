@@ -17,9 +17,9 @@
 package org.meshtastic.feature.map.terrain.cinema
 
 import kotlinx.coroutines.test.runTest
+import org.meshtastic.core.common.util.Geodesy
 import org.meshtastic.feature.map.terrain.GeoBounds
 import org.meshtastic.feature.map.terrain.spatial.LatLon
-import org.meshtastic.feature.map.terrain.spatial.SpatialFrame
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -32,7 +32,7 @@ import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 
 internal val SEATTLE = LatLon(47.6062, -122.3321)
-private const val METERS_PER_LAT = SpatialFrame.METERS_PER_DEGREE_LATITUDE
+private const val METERS_PER_LAT = Geodesy.METERS_PER_DEGREE_LATITUDE
 private val METERS_PER_LON = METERS_PER_LAT * cos(SEATTLE.latitude * PI / 180)
 
 /** The point [east] and [north] meters from [SEATTLE]. */
