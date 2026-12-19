@@ -92,6 +92,7 @@
     <!-- FORMAT -->
     <!-- GAS -->
     <!-- GEOFENCE -->
+    <!-- GLASSES -->
     <!-- IAQ -->
     <string name="ignore">Ignorar</string>
     <string name="ignore_add">Engadir '%1$s' á lista de ignorar?</string>
@@ -184,7 +185,6 @@
     <string name="preferences_language">Linguaxe</string>
     <string name="preferences_system_default">Predeterminado do sistema</string>
     <!-- PREVIEW -->
-    <string name="provide_location_to_mesh">Proporcionar a ubicación do teléfono á malla</string>
     <string name="qr_code">Código QR</string>
     <!-- QUICK -->
     <string name="quick_chat">Opcións de conversa rápida</string>

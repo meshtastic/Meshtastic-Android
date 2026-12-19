@@ -642,6 +642,7 @@
     <string name="geofence_remove_area">Rimuovi area</string>
     <string name="geofence_set_area">Imposta l'area sulla mappa</string>
     <string name="get_started">Inizia ora</string>
+    <!-- GLASSES -->
     <string name="good">Buono</string>
     <string name="gpio">GPIO</string>
     <string name="gpio_pin">Pin GPIO</string>
@@ -1150,7 +1151,6 @@
     <string name="preview_text">Testo</string>
     <string name="primary">Principale</string>
     <string name="primary_channel_feature">Diffusione periodica di posizione e telemetria</string>
-    <string name="provide_location_to_mesh">Fornire la posizione alla mesh</string>
     <string name="provider_name_exists">Il nome del provider esiste.</string>
     <string name="psk">PSK</string>
     <string name="public_key">Chiave Pubblica</string>
@@ -1574,6 +1574,7 @@
     <string name="write_nfc_text">Tieni un tag NFC scrivibile contro il retro del telefono.</string>
     <!-- XR -->
     <string name="xr_link_clear">Svuota</string>
+    <string name="xr_node_details">Dettagli del nodo</string>
     <string name="xr_terrain_layer_elevation">Altezza</string>
     <string name="you">Tu</string>
     <string name="zoom_in">Aumenta zoom</string>

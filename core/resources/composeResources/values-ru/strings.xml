@@ -963,6 +963,8 @@
     <string name="geofence_set_area">Задать область на карте</string>
     <string name="get_started">Начать работу</string>
     <string name="github_repository">Репозиторий GitHub</string>
+    <!-- GLASSES -->
+    <string name="glasses_status_sentence">%1$s, %2$s</string>
     <string name="good">Хороший</string>
     <string name="gpio">GPIO</string>
     <string name="gpio_pin">Контакт GPIO</string>
@@ -1761,7 +1763,6 @@
     <string name="permission_notifications_summary">Оповещать о сообщениях, новых нодах и низком заряде батареи</string>
     <string name="permission_state_allowed">Разрешено</string>
     <string name="permission_state_approximate_only">Только приблизительно. Для отображения твоего местоположения в сети требуется точное местоположение.</string>
-    <string name="permission_state_not_applicable">Не требуется для этой версии Android</string>
     <string name="permission_state_not_asked">Ещё не спрашивали</string>
     <!-- PERMISSIONS -->
     <string name="permissions">Разрешения</string>
@@ -1849,7 +1850,6 @@
     <string name="primary">Первичный</string>
     <string name="primary_channel_feature">Периодическая трансляция местоположения и телеметрии</string>
     <string name="project_information">Информация о проекте</string>
-    <string name="provide_location_to_mesh">Предоставление местоположения для сети</string>
     <string name="provider_name_exists">Имя провайдера уже существует.</string>
     <string name="psk">Пароль</string>
     <string name="public_key">Публичный ключ</string>
@@ -2531,6 +2531,8 @@
     <string name="xr_home_space">Домашнее пространство</string>
     <string name="xr_link_clear">Очистить</string>
     <string name="xr_link_title">%1$s → %2$s</string>
+    <string name="xr_node_details">Детали ноды</string>
+    <string name="xr_route_row">%1$s · %2$s</string>
     <string name="xr_terrain_buildings">Здания</string>
     <string name="xr_terrain_empty">Нет нод с позицией, поэтому области для отображения нет.</string>
     <string name="xr_terrain_flat">Нет данных о местности для этой области, поэтому земля гладкая.</string>

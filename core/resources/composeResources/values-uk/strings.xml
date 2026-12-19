@@ -448,6 +448,7 @@
     <string name="geofence_left_title">Залишилось %1$s</string>
     <string name="geofence_off">Вимкнено</string>
     <string name="get_started">З чого почати</string>
+    <!-- GLASSES -->
     <string name="good">Хороший</string>
     <string name="gpio">GPIO</string>
     <string name="gpio_pin">GPIO контакт</string>
@@ -924,7 +925,6 @@
     <string name="preview_text">Текст</string>
     <string name="primary">Основний</string>
     <string name="primary_channel_feature">Періодична трансляція координат та телеметрії</string>
-    <string name="provide_location_to_mesh">Укажіть розташування для мережі</string>
     <string name="psk">PSK</string>
     <string name="public_key">Відкритий ключ</string>
     <string name="public_key_changed">Відкритий ключ змінено</string>
@@ -1291,6 +1291,7 @@
     <!-- WRITE -->
     <!-- XR -->
     <string name="xr_link_clear">Очистити</string>
+    <string name="xr_node_details">Деталі вузла</string>
     <string name="xr_terrain_layer_elevation">Висота</string>
     <string name="you">Ви</string>
     <string name="zoom_in">Приблизити</string>

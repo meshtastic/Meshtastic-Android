@@ -106,6 +106,7 @@
     <!-- FORMAT -->
     <!-- GAS -->
     <!-- GEOFENCE -->
+    <!-- GLASSES -->
     <string name="good">Maith</string>
     <string name="hops_away">Céimeanna uaidh</string>
     <!-- IAQ -->
@@ -211,7 +212,6 @@
     <string name="preferences_language">Teanga</string>
     <string name="preferences_system_default">Réamhshocrú córas</string>
     <!-- PREVIEW -->
-    <string name="provide_location_to_mesh">Soláthra suíomh na fón do do líonra</string>
     <string name="qr_code">Cód QR</string>
     <!-- QUICK -->
     <string name="quick_chat">Roghanna comhrá tapa</string>

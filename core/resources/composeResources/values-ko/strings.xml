@@ -177,6 +177,7 @@
     <!-- GAS -->
     <string name="gas_resistance">가스 저항</string>
     <!-- GEOFENCE -->
+    <!-- GLASSES -->
     <string name="good">좋음</string>
     <string name="gpio_pin">GPIO 핀</string>
     <string name="hardware">하드웨어</string>
@@ -369,7 +370,6 @@
     <!-- PREVIEW -->
     <string name="primary">주 채널</string>
     <string name="primary_channel_feature">위치 및 텔레메트리 주기적 전송</string>
-    <string name="provide_location_to_mesh">메쉬에 현재 위치 공유</string>
     <string name="psk">PSK</string>
     <string name="public_key">공개 키</string>
     <string name="public_key_changed">공개 키 변경됨</string>
