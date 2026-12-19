@@ -19,12 +19,10 @@ package org.meshtastic.core.prefs.map
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import org.meshtastic.core.di.CoroutineDispatchers
+import org.meshtastic.core.common.di.ApplicationCoroutineScope
 import org.meshtastic.core.prefs.di.MapDataStore
 import org.meshtastic.core.prefs.store.doublePrefsKey
 import org.meshtastic.core.prefs.store.intPrefsKey
@@ -35,10 +33,8 @@ import org.meshtastic.core.repository.SpatialAnchorRecord
 
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
-class SpatialAnchorPrefsImpl(private val dataStore: MapDataStore, dispatchers: CoroutineDispatchers) :
+class SpatialAnchorPrefsImpl(private val dataStore: MapDataStore, private val scope: ApplicationCoroutineScope) :
     SpatialAnchorPrefs {
-    private val scope = CoroutineScope(SupervisorJob() + dispatchers.default)
-
     override suspend fun awaitTableAnchor(): SpatialAnchorRecord? = dataStore.data
         .map { preferences ->
             preferences[KEY_TABLE_UUID]?.let { uuid ->

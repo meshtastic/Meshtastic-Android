@@ -17,13 +17,15 @@
 package org.meshtastic.core.prefs.map
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import okio.FileSystem
 import okio.Path
-import org.meshtastic.core.di.CoroutineDispatchers
+import org.meshtastic.core.common.di.ApplicationCoroutineScope
 import org.meshtastic.core.prefs.di.MapDataStore
 import org.meshtastic.core.prefs.di.asMapDataStore
 import org.meshtastic.core.prefs.store.asPrefsStore
@@ -61,7 +63,10 @@ class SpatialAnchorPrefsImplTest {
         FileSystem.SYSTEM.deleteRecursively(tmpDir)
     }
 
-    private fun prefs() = SpatialAnchorPrefsImpl(store, CoroutineDispatchers(dispatcher, dispatcher, dispatcher))
+    private val appScope =
+        object : ApplicationCoroutineScope, CoroutineScope by CoroutineScope(SupervisorJob() + dispatcher) {}
+
+    private fun prefs() = SpatialAnchorPrefsImpl(store, appScope)
 
     // Every field the restore policy and item 20's calibration read must survive a restart.
     @Test
