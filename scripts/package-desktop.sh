@@ -66,7 +66,9 @@ if [ "${KEEP_JAR:-}" = true ]; then cp "$work/in/app.jar" "$out/Meshtastic_Deskt
 # What the app loads that jdeps may miss (reflection, JNI): the list the Gradle build pinned, plus what jdeps finds.
 pinned=java.base,java.desktop,java.instrument,java.logging,java.management,java.naming,java.net.http,java.prefs,java.sql,jdk.accessibility,jdk.crypto.ec,jdk.httpserver,jdk.security.auth,jdk.unsupported
 found=$("$jdk/bin/jdeps" --print-module-deps --ignore-missing-deps --multi-release 25 "$work/in/app.jar" 2>/dev/null | tail -1 || true)
-modules=$(printf '%s,%s' "$pinned" "$found" | tr ',' '\n' | grep -E '^[a-z][a-z0-9.]*$' | sort -u | paste -sd, -)
+# Windows-ROOT (the OS root store MQTT TLS trusts) lives in a module only the Windows JDK ships.
+mscapi=$("$jdk/bin/java" --list-modules | grep -o '^jdk.crypto.mscapi' || true)
+modules=$(printf '%s,%s,%s' "$pinned" "$found" "$mscapi" | tr ',' '\n' | grep -E '^[a-z][a-z0-9.]*$' | sort -u | paste -sd, -)
 "$jdk/bin/jlink" --add-modules "$modules" --strip-debug --no-header-files --no-man-pages --output "$work/runtime"
 
 # The JVM arguments the Gradle build set; the bundle id keeps the macOS menu and notifications under one identity.

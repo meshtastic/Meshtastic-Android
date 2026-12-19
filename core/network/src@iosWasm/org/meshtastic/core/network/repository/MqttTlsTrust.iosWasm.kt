@@ -19,7 +19,7 @@ package org.meshtastic.core.network.repository
 import io.ktor.network.tls.TLSConfigBuilder
 
 /**
- * Desktop trusts the JDK `cacerts`, Apple's `TLSConfigBuilder` has no `trustManager`, and a browser page cannot
- * influence TLS trust, so each defers to the platform trust decision.
+ * Apple's `TLSConfigBuilder` has no `trustManager`, and a browser page cannot influence TLS trust, so both defer to the
+ * platform trust decision.
  */
 actual fun mqttTlsConfig(): (TLSConfigBuilder.() -> Unit)? = null
