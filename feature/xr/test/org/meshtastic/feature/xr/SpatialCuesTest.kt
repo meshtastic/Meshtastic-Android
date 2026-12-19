@@ -16,45 +16,68 @@
  */
 package org.meshtastic.feature.xr
 
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertNull
-import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
 
 class SpatialCuesTest {
+    private val gate = CueGate(minGapMillis = 1_000)
+    private var started = 0
+
+    private fun sound(cue: SpatialCue, nowMillis: Long, audioEnabled: Boolean = true, stream: Int = 1) =
+        gate.sound(cue, nowMillis, audioEnabled) {
+            started++
+            stream
+        }
+
     @Test
     fun `a burst of one cue sounds once until the gap has passed`() {
-        val gate = CueGate(minGapMillis = 1_000)
+        sound(SpatialCue.MessageReceived, nowMillis = 5_000)
+        sound(SpatialCue.MessageReceived, nowMillis = 5_001)
+        sound(SpatialCue.MessageReceived, nowMillis = 5_999)
+        assertEquals(1, started)
 
-        assertTrue(gate.admit(SpatialCue.MessageReceived, nowMillis = 5_000, audioEnabled = true))
-        assertFalse(gate.admit(SpatialCue.MessageReceived, nowMillis = 5_001, audioEnabled = true))
-        assertFalse(gate.admit(SpatialCue.MessageReceived, nowMillis = 5_999, audioEnabled = true))
-        assertTrue(gate.admit(SpatialCue.MessageReceived, nowMillis = 6_000, audioEnabled = true))
+        sound(SpatialCue.MessageReceived, nowMillis = 6_000)
+        assertEquals(2, started)
     }
 
     @Test
     fun `a cue is silent while spatial audio is off and does not hold back the next one`() {
-        val gate = CueGate(minGapMillis = 1_000)
+        sound(SpatialCue.MessageReceived, nowMillis = 5_000, audioEnabled = false)
+        assertEquals(0, started)
 
-        assertFalse(gate.admit(SpatialCue.MessageReceived, nowMillis = 5_000, audioEnabled = false))
-        assertTrue(gate.admit(SpatialCue.MessageReceived, nowMillis = 5_001, audioEnabled = true))
+        sound(SpatialCue.MessageReceived, nowMillis = 5_001)
+        assertEquals(1, started)
     }
 
     @Test
     fun `one cue does not hold back a different cue`() {
-        val gate = CueGate(minGapMillis = 1_000)
+        sound(SpatialCue.MessageReceived, nowMillis = 5_000)
+        sound(SpatialCue.RouteReturned, nowMillis = 5_001)
 
-        assertTrue(gate.admit(SpatialCue.MessageReceived, nowMillis = 5_000, audioEnabled = true))
-        assertTrue(gate.admit(SpatialCue.RouteReturned, nowMillis = 5_001, audioEnabled = true))
+        assertEquals(2, started)
+    }
+
+    @Test
+    fun `a cue that fails to start does not hold back the next one`() {
+        sound(SpatialCue.MessageReceived, nowMillis = 5_000, stream = 0)
+        sound(SpatialCue.MessageReceived, nowMillis = 5_001)
+
+        assertEquals(2, started)
     }
 
     @Test
     fun `an unread count that rises sounds the message cue`() {
         val tracker = UnreadCueTracker()
-        tracker.cue(2)
+        tracker.cue(UnreadMessages(myNodeNum = 1, count = 2))
 
-        assertEquals(SpatialCue.MessageReceived, tracker.cue(3))
+        assertEquals(SpatialCue.MessageReceived, tracker.cue(UnreadMessages(myNodeNum = 1, count = 3)))
     }
 
     @Test
@@ -62,11 +85,42 @@ class SpatialCuesTest {
         val tracker = UnreadCueTracker()
 
         assertNull(tracker.cue(null))
-        assertNull(tracker.cue(4))
-        assertNull(tracker.cue(4))
-        assertNull(tracker.cue(1))
-        // A count that drops out while loading is not a fall to zero: the next rise is measured from 1.
+        assertNull(tracker.cue(UnreadMessages(myNodeNum = 1, count = 4)))
+        assertNull(tracker.cue(UnreadMessages(myNodeNum = 1, count = 4)))
+        assertNull(tracker.cue(UnreadMessages(myNodeNum = 1, count = 1)))
+    }
+
+    @Test
+    fun `a count that drops out while loading keeps the count before it`() {
+        val tracker = UnreadCueTracker()
+        tracker.cue(UnreadMessages(myNodeNum = 1, count = 1))
+
         assertNull(tracker.cue(null))
-        assertNull(tracker.cue(1))
+        assertEquals(SpatialCue.MessageReceived, tracker.cue(UnreadMessages(myNodeNum = 1, count = 2)))
+    }
+
+    @Test
+    fun `a count that rises with a new local node sounds nothing`() {
+        val tracker = UnreadCueTracker()
+        tracker.cue(UnreadMessages(myNodeNum = 1, count = 2))
+
+        assertNull(tracker.cue(UnreadMessages(myNodeNum = 2, count = 5)))
+        assertEquals(SpatialCue.MessageReceived, tracker.cue(UnreadMessages(myNodeNum = 2, count = 6)))
+    }
+
+    @Test
+    fun `a new count that arrives before its node number is paired with that node`() = runTest(timeout = 10.seconds) {
+        val myNodeNum = MutableStateFlow<Int?>(1)
+        val counts = MutableStateFlow(0)
+        val seen = mutableListOf<UnreadMessages>()
+        backgroundScope.launch { settledUnreadMessages(myNodeNum, counts, settleMillis = 500).toList(seen) }
+        advanceTimeBy(1_000)
+
+        counts.value = 7
+        advanceTimeBy(50)
+        myNodeNum.value = 2
+        advanceTimeBy(1_000)
+
+        assertEquals(listOf(UnreadMessages(1, 0), UnreadMessages(2, 7)), seen)
     }
 }

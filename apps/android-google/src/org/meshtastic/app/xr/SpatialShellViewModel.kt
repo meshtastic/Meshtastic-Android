@@ -86,6 +86,8 @@ import org.meshtastic.feature.xr.TerrainRoute
 import org.meshtastic.feature.xr.TerrainRoutePick
 import org.meshtastic.feature.xr.spatialNodeCard
 import org.meshtastic.feature.xr.spatialRouteRecords
+import org.meshtastic.feature.xr.UnreadMessages
+import org.meshtastic.feature.xr.settledUnreadMessages
 import org.meshtastic.feature.xr.terrainFrequencyMHz
 import org.meshtastic.feature.xr.terrainRouteFor
 import org.meshtastic.proto.Config
@@ -295,7 +297,9 @@ class SpatialShellViewModel(
         viewModelScope.launch { answers.collect { routePick.value = TerrainRoutePick.Latest } }
     }
 
-    val unreadMessages: Flow<Int> = packetRepository.getUnreadCountTotal()
+    // Keyed by the local node, as the count follows the connected device's database.
+    val unreadMessages: Flow<UnreadMessages> =
+        settledUnreadMessages(nodeRepository.myNodeInfo.map { it?.myNodeNum }, packetRepository.getUnreadCountTotal())
 
     // The app's own Units setting, as the 2D map's contours follow, not the device locale alone.
     val contourUnits: StateFlow<ContourUnits> =
@@ -310,6 +314,8 @@ class SpatialShellViewModel(
             )
 
     val buildDispatcher: CoroutineDispatcher = dispatchers.default
+
+    val ioDispatcher: CoroutineDispatcher = dispatchers.io
 
     // Made on first use: the store touches the disk, and this composes on phones too.
     private val store by lazy { OfflineRegionStore(File(application.filesDir, OfflineRegionStore.DIRECTORY)) }

@@ -43,9 +43,9 @@ Android XR has no home-screen widgets, so `boards/` holds their content as plain
 
 ## Spatial audio
 
-`SpatialAudioEngine` plays the cues in `SpatialCue` from one `SoundPool`: at an entity as a point source (`SpatialSoundPool` with `PointSourceParams`), or unplaced when given none. `startBed` loops an AmbiX file as a sound field (`SpatialMediaPlayer` with `SoundFieldAttributes`). `CueGate` keeps every cue silent while `LocalSpatialCapabilities.isSpatialAudioEnabled` is off and lets each cue sound at most once per `CUE_MIN_GAP_MILLIS`, so a burst of packets is one sound.
+`SpatialAudioEngine` plays the cues in `SpatialCue` from one `SoundPool`: at an entity as a point source (`SpatialSoundPool` with `PointSourceParams`), or unplaced when given none. `CueGate` keeps every cue silent while `LocalSpatialCapabilities.isSpatialAudioEnabled` is off and lets each cue sound at most once per `CUE_MIN_GAP_MILLIS`, so a burst of packets is one sound; a play that returns no stream does not count. A cue file that fails to load stays silent.
 
-In Full Space, `MessageCue` sounds `MessageReceived` when the unread message count rises, at the terrain table when it is up. The count it starts with sounds nothing.
+In Full Space, `MessageCue` sounds `MessageReceived` when the unread message count rises, at the terrain table when it is up. The count it starts with sounds nothing, and neither does a change of local node: the count follows the connected device's database, so `settledUnreadMessages` pairs it with `myNodeNum` and waits `UNREAD_SETTLE_MILLIS` for both to settle. Muted conversations still sound it, as `getUnreadCountTotal` does not exclude them.
 
 The cue files under `composeResources/files/cues` are synthesized by `scripts/xr-audio-cues.py`; rerun it after changing a cue. The pool loads from a path, so the engine copies them into the cache directory first.
 

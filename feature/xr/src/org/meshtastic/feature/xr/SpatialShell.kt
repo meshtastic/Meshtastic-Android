@@ -112,9 +112,10 @@ fun SpatialShell(
     route: TerrainRoute?,
     contourUnits: ContourUnits,
     buildDispatcher: CoroutineDispatcher,
+    ioDispatcher: CoroutineDispatcher,
     terrainRegions: suspend () -> List<RegionTerrain>,
     frequencyMHz: Double,
-    unreadMessages: Int?,
+    unreadMessages: UnreadMessages?,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
@@ -162,7 +163,7 @@ fun SpatialShell(
                     onTable = { table = it },
                 )
             }
-            MessageCue(unreadMessages, buildDispatcher) { table }
+            MessageCue(unreadMessages, ioDispatcher) { table }
         } else {
             HomeSpaceToggle()
             // On a phone the same table stands on a real surface, through the camera.

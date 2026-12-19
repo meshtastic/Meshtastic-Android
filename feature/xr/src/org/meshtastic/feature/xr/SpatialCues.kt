@@ -16,6 +16,12 @@
  */
 package org.meshtastic.feature.xr
 
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+
 /** The sounds the spatial shell plays for mesh events, each a file under `composeResources/files/cues`. */
 enum class SpatialCue(internal val file: String) {
     MessageReceived("message_received.ogg"),
@@ -24,15 +30,31 @@ enum class SpatialCue(internal val file: String) {
     RouteReturned("route_returned.ogg"),
 }
 
-/** Turns unread message counts into cues: one when the count rises, none for the first count or a fall. */
-internal class UnreadCueTracker {
-    private var previous: Int? = null
+/** The unread message total and the local node it counts for. */
+data class UnreadMessages(val myNodeNum: Int?, val count: Int)
 
-    fun cue(unread: Int?): SpatialCue? {
+/**
+ * Pairs [counts] with [myNodeNum], held until both have been still for [settleMillis]: a database switch moves both
+ * through separate queries, and settling keeps a new count from arriving under the old node.
+ */
+@OptIn(FlowPreview::class)
+fun settledUnreadMessages(
+    myNodeNum: Flow<Int?>,
+    counts: Flow<Int>,
+    settleMillis: Long = UNREAD_SETTLE_MILLIS,
+): Flow<UnreadMessages> =
+    combine(myNodeNum.distinctUntilChanged(), counts.distinctUntilChanged(), ::UnreadMessages).debounce(settleMillis)
+
+/** Turns unread totals into cues: one when the count rises, none for the first count, a fall or a new local node. */
+internal class UnreadCueTracker {
+    private var previous: UnreadMessages? = null
+
+    fun cue(unread: UnreadMessages?): SpatialCue? {
         if (unread == null) return null
         val before = previous
         previous = unread
-        return if (before != null && unread > before) SpatialCue.MessageReceived else null
+        val rose = before != null && before.myNodeNum == unread.myNodeNum && unread.count > before.count
+        return if (rose) SpatialCue.MessageReceived else null
     }
 }
 
@@ -40,13 +62,16 @@ internal class UnreadCueTracker {
 internal class CueGate(private val minGapMillis: Long = CUE_MIN_GAP_MILLIS) {
     private val lastPlayed = mutableMapOf<SpatialCue, Long>()
 
-    fun admit(cue: SpatialCue, nowMillis: Long, audioEnabled: Boolean): Boolean {
+    /** Calls [start] if [cue] may sound now; only a nonzero stream id from it holds the cue back for the gap. */
+    fun sound(cue: SpatialCue, nowMillis: Long, audioEnabled: Boolean, start: () -> Int) {
         val last = lastPlayed[cue]
-        val admitted = audioEnabled && (last == null || nowMillis - last >= minGapMillis)
-        if (admitted) lastPlayed[cue] = nowMillis
-        return admitted
+        if (!audioEnabled || (last != null && nowMillis - last < minGapMillis)) return
+        if (start() != 0) lastPlayed[cue] = nowMillis
     }
 }
 
 /** Longer than any cue, so a cue never overlaps itself. */
 internal const val CUE_MIN_GAP_MILLIS = 1_000L
+
+/** How long the node number and the count must hold still before a change in them is believed. */
+internal const val UNREAD_SETTLE_MILLIS = 500L
