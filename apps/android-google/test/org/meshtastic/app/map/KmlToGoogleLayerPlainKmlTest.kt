@@ -19,6 +19,7 @@ package org.meshtastic.app.map
 import com.google.maps.android.data.parser.geojson.GeoJsonParser
 import com.google.maps.android.data.renderer.mapper.toLayer
 import com.google.maps.android.data.renderer.model.PointStyle
+import org.meshtastic.feature.map.kml.importKml
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -55,8 +56,8 @@ class KmlToGoogleLayerPlainKmlTest {
         """
             .trimIndent()
 
-    private fun layerFrom(kml: String) = convertKmlSource(kml.toByteArray().inputStream().buffered())?.let { imported ->
-        GeoJsonParser().parse(imported.geoJson.byteInputStream())?.toLayer()?.applySimpleStyleSpec()
+    private fun layerFrom(kml: String) = importKml(kml.toByteArray())?.let { imported ->
+        GeoJsonParser().parse(imported.featureCollection.byteInputStream())?.toLayer()?.applySimpleStyleSpec()
     }
 
     @Test
