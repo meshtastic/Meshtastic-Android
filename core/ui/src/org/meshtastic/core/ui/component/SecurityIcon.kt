@@ -29,7 +29,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.HorizontalDivider
@@ -399,7 +398,7 @@ fun SecurityIcon(
 private fun SecurityHelpDialog(securityState: SecurityState, onDismiss: () -> Unit) {
     var showAll by rememberSaveable { mutableStateOf(false) }
 
-    AlertDialog(
+    MeshtasticAlertDialog(
         modifier =
         if (showAll) {
             Modifier.fillMaxSize()

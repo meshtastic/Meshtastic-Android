@@ -28,7 +28,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -104,6 +103,7 @@ import org.meshtastic.core.resources.lora_value_not_used
 import org.meshtastic.core.resources.replace
 import org.meshtastic.core.resources.slot_auto
 import org.meshtastic.core.ui.component.ChannelSelection
+import org.meshtastic.core.ui.component.MeshtasticAlertDialog
 import org.meshtastic.core.ui.icon.CloudDownload
 import org.meshtastic.core.ui.icon.CloudUpload
 import org.meshtastic.core.ui.icon.LocationOn
@@ -222,7 +222,7 @@ fun ScannedQrCodeDialog(
     val writtenSelection = channelSet.settings.indices.map { isLocked(it) || channelSelections.getOrNull(it) == true }
     val sharing = importedChannelSharing(channelSet.settings, writtenSelection)
 
-    AlertDialog(
+    MeshtasticAlertDialog(
         onDismissRequest = onDismiss,
         // The platform's default dialog width is too narrow for a row of change text; keep Material's 24 dp margin.
         properties = DialogProperties(usePlatformDefaultWidth = false),

@@ -43,7 +43,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.common.util.isValidAddress
 import org.meshtastic.core.model.util.FIRMWARE_PLAIN_PORT
@@ -62,6 +61,7 @@ import org.meshtastic.core.resources.websocket_needs_tls_native
 import org.meshtastic.core.resources.websocket_port_in_url
 import org.meshtastic.core.resources.websocket_raw_tcp_port_browser
 import org.meshtastic.core.resources.websocket_raw_tcp_port_native
+import org.meshtastic.core.ui.component.MeshtasticDialogWindow
 import org.meshtastic.core.ui.util.LocalTvMode
 import org.meshtastic.feature.connections.TCP_DEVICE_PREFIX
 import org.meshtastic.feature.connections.WEBSOCKET_DEVICE_PREFIX
@@ -79,7 +79,7 @@ internal fun AddDeviceDialog(
 ) {
     if (LocalTvMode.current) {
         // A TV keyboard pushes a bottom sheet off a 540dp-tall screen; a centered dialog stays in view above it.
-        Dialog(onDismissRequest = onHideDialog) {
+        MeshtasticDialogWindow(onDismissRequest = onHideDialog) {
             Surface(shape = MaterialTheme.shapes.extraLarge, modifier = Modifier.widthIn(max = TV_DIALOG_MAX_WIDTH)) {
                 AddDeviceForm(onCancel = onHideDialog, onClickAdd = onClickAdd)
             }

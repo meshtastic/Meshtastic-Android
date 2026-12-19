@@ -16,7 +16,6 @@
  */
 package org.meshtastic.core.ui.component
 
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -128,7 +127,7 @@ private fun FirmwareUpdateGate(
     onUpdateFirmware: () -> Unit,
     onDisconnect: () -> Unit,
 ) {
-    AlertDialog(
+    MeshtasticAlertDialog(
         onDismissRequest = {},
         properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false),
         title = { Text(stringResource(Res.string.firmware_gate_title)) },

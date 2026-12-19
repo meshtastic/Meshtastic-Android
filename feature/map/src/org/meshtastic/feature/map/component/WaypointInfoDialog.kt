@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -52,6 +51,7 @@ import org.meshtastic.core.resources.geofence_alerts_opt_in_desc
 import org.meshtastic.core.resources.geofence_radius
 import org.meshtastic.core.resources.geofence_set_area
 import org.meshtastic.core.ui.component.BasicListItem
+import org.meshtastic.core.ui.component.MeshtasticAlertDialog
 import org.meshtastic.proto.Waypoint
 
 /**
@@ -78,7 +78,7 @@ fun WaypointInfoDialog(
     val emoji = if (waypoint.icon == 0) PUSHPIN_CODE_POINT.toCodePointString() else waypoint.icon.toCodePointString()
     val title = waypoint.name.takeIf { it.isNotBlank() } ?: stringResource(Res.string.geofence)
 
-    AlertDialog(
+    MeshtasticAlertDialog(
         onDismissRequest = onDismissRequest,
         title = { Text(text = "$emoji  $title", style = MaterialTheme.typography.headlineSmallEmphasized) },
         text = {

@@ -19,7 +19,6 @@ package org.meshtastic.feature.messaging.component
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
@@ -47,6 +46,7 @@ import org.meshtastic.core.resources.insert_link_message
 import org.meshtastic.core.resources.insert_link_title
 import org.meshtastic.core.resources.insert_link_url_hint
 import org.meshtastic.core.ui.component.InlineStyle
+import org.meshtastic.core.ui.component.MeshtasticAlertDialog
 import org.meshtastic.core.ui.icon.Bold
 import org.meshtastic.core.ui.icon.Code
 import org.meshtastic.core.ui.icon.Italic
@@ -129,7 +129,7 @@ private fun FormatButton(icon: ImageVector, label: String, onClick: () -> Unit) 
 @Composable
 private fun LinkDialog(onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
     var url by remember { mutableStateOf("") }
-    AlertDialog(
+    MeshtasticAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(Res.string.insert_link_title)) },
         text = {

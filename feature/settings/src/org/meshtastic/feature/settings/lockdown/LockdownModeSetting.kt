@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -59,6 +58,7 @@ import org.meshtastic.core.resources.lockdown_mode_summary_off
 import org.meshtastic.core.resources.lockdown_mode_summary_unlocked
 import org.meshtastic.core.resources.lockdown_passphrase
 import org.meshtastic.core.resources.lockdown_set_passphrase
+import org.meshtastic.core.ui.component.MeshtasticAlertDialog
 import org.meshtastic.core.ui.component.SwitchPreference
 import org.meshtastic.feature.settings.radio.component.NodeActionButton
 
@@ -167,7 +167,7 @@ internal fun EnableLockdownDialog(
     val matches = passphrase == confirmPassphrase
     val isValid = isValidLockdownPassphrase(passphrase) && matches && acknowledged
 
-    AlertDialog(
+    MeshtasticAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(Res.string.lockdown_set_passphrase)) },
         text = {
@@ -231,7 +231,7 @@ private fun DisableLockdownDialog(onConfirm: (passphrase: String) -> Unit, onDis
     var passwordVisible by rememberSaveable { mutableStateOf(false) }
     val isValid = isValidLockdownPassphrase(passphrase)
 
-    AlertDialog(
+    MeshtasticAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(Res.string.lockdown_disable)) },
         text = {

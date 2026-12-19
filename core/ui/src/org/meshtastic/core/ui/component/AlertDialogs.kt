@@ -56,6 +56,7 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
@@ -238,13 +239,68 @@ fun MeshtasticDialog(
     }
 }
 
+/** A [Dialog] whose window [LocalDialogHost] opens when the shell provides one. */
+@Composable
+fun MeshtasticDialogWindow(
+    onDismissRequest: () -> Unit,
+    properties: DialogProperties = DialogProperties(),
+    content: @Composable () -> Unit,
+) {
+    val host = LocalDialogHost.current
+    if (host == null) {
+        Dialog(onDismissRequest = onDismissRequest, properties = properties, content = content)
+    } else {
+        host(onDismissRequest, properties, content)
+    }
+}
+
+/** Material's [AlertDialog] with its own slots, in a window [LocalDialogHost] opens when the shell provides one. */
+@Composable
+fun MeshtasticAlertDialog(
+    onDismissRequest: () -> Unit,
+    confirmButton: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+    dismissButton: (@Composable () -> Unit)? = null,
+    icon: (@Composable () -> Unit)? = null,
+    title: (@Composable () -> Unit)? = null,
+    text: (@Composable () -> Unit)? = null,
+    properties: DialogProperties = DialogProperties(),
+) {
+    val host = LocalDialogHost.current
+    if (host == null) {
+        AlertDialog(
+            onDismissRequest = onDismissRequest,
+            confirmButton = confirmButton,
+            modifier = modifier,
+            dismissButton = dismissButton,
+            icon = icon,
+            title = title,
+            text = text,
+            properties = properties,
+        )
+    } else {
+        host(onDismissRequest, properties) {
+            AlertDialogSurface(
+                modifier = modifier,
+                icon = icon,
+                title = title,
+                text = text,
+                buttons = {
+                    dismissButton?.invoke()
+                    confirmButton()
+                },
+            )
+        }
+    }
+}
+
 /** Material's alert dialog layout, for a window [LocalDialogHost] opens in place of [AlertDialog]'s own. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AlertDialogSurface(
-    icon: @Composable () -> Unit,
-    title: @Composable () -> Unit,
-    text: @Composable () -> Unit,
+    icon: (@Composable () -> Unit)?,
+    title: (@Composable () -> Unit)?,
+    text: (@Composable () -> Unit)?,
     modifier: Modifier = Modifier,
     buttons: @Composable () -> Unit,
 ) {
@@ -255,15 +311,24 @@ private fun AlertDialogSurface(
         tonalElevation = AlertDialogDefaults.TonalElevation,
     ) {
         Column(modifier = Modifier.padding(24.dp)) {
-            CompositionLocalProvider(LocalContentColor provides AlertDialogDefaults.iconContentColor) {
-                Box(Modifier.padding(bottom = 16.dp).align(Alignment.CenterHorizontally)) { icon() }
+            icon?.let {
+                CompositionLocalProvider(LocalContentColor provides AlertDialogDefaults.iconContentColor) {
+                    Box(Modifier.padding(bottom = 16.dp).align(Alignment.CenterHorizontally)) { it() }
+                }
             }
-            CompositionLocalProvider(LocalContentColor provides AlertDialogDefaults.titleContentColor) {
-                Box(Modifier.padding(bottom = 16.dp)) { title() }
+            title?.let {
+                val alignment = if (icon == null) Alignment.Start else Alignment.CenterHorizontally
+                CompositionLocalProvider(LocalContentColor provides AlertDialogDefaults.titleContentColor) {
+                    ProvideTextStyle(MaterialTheme.typography.headlineSmall) {
+                        Box(Modifier.padding(bottom = 16.dp).align(alignment)) { it() }
+                    }
+                }
             }
-            CompositionLocalProvider(LocalContentColor provides AlertDialogDefaults.textContentColor) {
-                ProvideTextStyle(MaterialTheme.typography.bodyMedium) {
-                    Box(Modifier.weight(1f, fill = false).padding(bottom = 24.dp)) { text() }
+            text?.let {
+                CompositionLocalProvider(LocalContentColor provides AlertDialogDefaults.textContentColor) {
+                    ProvideTextStyle(MaterialTheme.typography.bodyMedium) {
+                        Box(Modifier.weight(1f, fill = false).padding(bottom = 24.dp)) { it() }
+                    }
                 }
             }
             FlowRow(

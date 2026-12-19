@@ -36,7 +36,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import co.touchlab.kermit.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -45,6 +44,7 @@ import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.cancel
 import org.meshtastic.core.resources.site_planner_estimating
 import org.meshtastic.core.resources.site_planner_failed
+import org.meshtastic.core.ui.component.MeshtasticDialogWindow
 
 /**
  * The Site Planner flow every map host shares: the [SitePlannerSheet] form, then [estimate] behind a progress dialog,
@@ -134,7 +134,7 @@ fun SitePlannerHost(
 
 @Composable
 private fun EstimatingDialog(onCancel: () -> Unit) {
-    Dialog(onDismissRequest = onCancel) {
+    MeshtasticDialogWindow(onDismissRequest = onCancel) {
         Surface(shape = MaterialTheme.shapes.extraLarge) {
             Column(
                 modifier = Modifier.size(280.dp).padding(24.dp),

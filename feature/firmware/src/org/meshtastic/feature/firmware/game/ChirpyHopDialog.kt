@@ -48,7 +48,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.resources.Res
@@ -57,6 +56,7 @@ import org.meshtastic.core.resources.chirpy_hop_controls_any_input
 import org.meshtastic.core.resources.chirpy_hop_play
 import org.meshtastic.core.resources.chirpy_hop_update_complete
 import org.meshtastic.core.resources.chirpy_hop_update_interrupted
+import org.meshtastic.core.ui.component.MeshtasticDialogWindow
 import org.meshtastic.core.ui.icon.ArrowBack
 import org.meshtastic.core.ui.icon.CheckCircle
 import org.meshtastic.core.ui.icon.MeshtasticIcons
@@ -83,7 +83,7 @@ fun ChirpyHopPlayButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
  */
 @Composable
 fun ChirpyHopDialog(status: ChirpyHopUpdateStatus, bestScore: Int, onScore: (Int) -> Unit, onClose: () -> Unit) {
-    Dialog(
+    MeshtasticDialogWindow(
         onDismissRequest = onClose,
         properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false),
     ) {
