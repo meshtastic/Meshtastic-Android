@@ -2129,9 +2129,11 @@ rssi_definition
 salinity
 sample_message
 sats
+### SAVE ###
 save
 save_and_restart
 save_changes
+save_qr_image
 save_rangetest
 ### SCAN ###
 scan

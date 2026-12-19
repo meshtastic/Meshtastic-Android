@@ -2222,9 +2222,11 @@
     <string name="salinity">Salinity</string>
     <string name="sample_message" translatable="false">hey I found the cache, it is over here next to the big tiger. I'm kinda scared.</string>
     <string name="sats">Sats</string>
+    <!-- SAVE -->
     <string name="save">Save</string>
     <string name="save_and_restart">Save &amp; restart</string>
     <string name="save_changes">Save</string>
+    <string name="save_qr_image">Save QR code</string>
     <string name="save_rangetest">Export rangetest packets</string>
     <!-- SCAN -->
     <string name="scan">Scan</string>

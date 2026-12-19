@@ -86,6 +86,8 @@ actual fun rememberShareText(): (text: String, subject: String) -> Unit {
     }
 }
 
+actual fun shareSavesImage(): Boolean = false
+
 @Composable
 actual fun rememberShareTextWithImage(): (text: String, subject: String, image: ImageBitmap) -> Unit {
     val context = LocalContext.current

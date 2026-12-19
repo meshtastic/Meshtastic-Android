@@ -41,7 +41,7 @@ fun rememberFileExporter(
     content: suspend () -> ByteArray?,
     onResult: suspend (exported: Boolean) -> Unit = {},
 ): (fileName: String, mimeType: String) -> Unit {
-    val fileService: FileService = remember { graphAccessor<CoreUiCommonAccessors>().fileService }
+    val fileService: FileService by remember { lazy { graphAccessor<CoreUiCommonAccessors>().fileService } }
     val scope = rememberCoroutineScope()
     val currentContent by rememberUpdatedState(content)
     val currentOnResult by rememberUpdatedState(onResult)

@@ -22,7 +22,7 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.getString
 import org.meshtastic.core.resources.label_print_action
-import org.meshtastic.core.resources.share_action
+import org.meshtastic.core.resources.save_qr_image
 import org.meshtastic.core.ui.label.ChannelLabelContent
 import org.meshtastic.core.ui.label.LabelSpec
 import org.meshtastic.core.ui.theme.AppTheme
@@ -47,7 +47,7 @@ class QrDialogPrintTest {
             AppTheme { QrDialog(title = "Hiking", uriString = label.url, onDismiss = {}, label = label) }
         }
 
-        onNodeWithText(getString(Res.string.share_action)).assertExists()
+        onNodeWithText(getString(Res.string.save_qr_image)).assertExists()
         onNodeWithText(getString(Res.string.label_print_action)).assertDoesNotExist()
     }
 
@@ -68,7 +68,7 @@ class QrDialogPrintTest {
             AppTheme { QrDialog(title = "Hiking", uriString = label.url, onDismiss = {}, printSupported = true) }
         }
 
-        onNodeWithText(getString(Res.string.share_action)).assertExists()
+        onNodeWithText(getString(Res.string.save_qr_image)).assertExists()
         onNodeWithText(getString(Res.string.label_print_action)).assertDoesNotExist()
     }
 }

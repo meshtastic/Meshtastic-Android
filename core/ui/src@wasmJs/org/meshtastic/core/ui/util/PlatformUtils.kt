@@ -24,7 +24,6 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.ui.graphics.ImageBitmap
 import co.touchlab.kermit.Logger
 import kotlinx.browser.window
 import kotlinx.coroutines.CancellationException
@@ -44,11 +43,9 @@ actual fun rememberShareText(): (text: String, subject: String) -> Unit {
     return remember(copy) { { text, subject -> shareOrElse(text, subject) { copy(text) } } }
 }
 
-@Composable
-actual fun rememberShareTextWithImage(): (text: String, subject: String, image: ImageBitmap) -> Unit {
-    val share = rememberShareText()
-    return remember(share) { { text, subject, _ -> share(text, subject) } }
-}
+actual fun shareSavesImage(): Boolean = !webShareAvailable()
+
+private fun webShareAvailable(): Boolean = js("typeof navigator.share === 'function'")
 
 // navigator.share must run inside the click's user activation, so nothing suspends before it. Closing the share sheet
 // rejects with AbortError and ends there; any other refusal, or no Web Share for text, falls back to the clipboard.
