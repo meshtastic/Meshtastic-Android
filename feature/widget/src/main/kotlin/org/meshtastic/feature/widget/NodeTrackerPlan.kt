@@ -84,9 +84,10 @@ private fun trackingBody(
             WidgetSizes.isOneRow(size) ->
                 TrackerLayout.Row(hopsValue(state).takeIf { wide }, lastHeardValue(state), lastHeardLabel = wide)
 
-            WidgetSizes.isCompact(size) -> TrackerLayout.Square(hopsValue(state).takeIf { wide }, lastHeardValue(state))
+            WidgetSizes.isUnderShortTwoRows(size) -> square(state, wide)
 
-            else -> tall(state, cell, fontScale)
+            // A font too large for any reading line keeps the square, which still shows last heard.
+            else -> tall(state, cell, fontScale).takeIf { it.lines > 0 } ?: square(state, wide)
         }
     return TrackerBody.Tracking(
         chip = ChipSpec(state.shortName, state.colors),
@@ -98,6 +99,9 @@ private fun trackingBody(
         layout = layout,
     )
 }
+
+private fun square(state: NodeTrackerWidgetState.Tracking, wide: Boolean) =
+    TrackerLayout.Square(hopsValue(state).takeIf { wide }, lastHeardValue(state))
 
 private fun tall(state: NodeTrackerWidgetState.Tracking, cell: DpSize, fontScale: Float): TrackerLayout.Tall {
     val heights = WidgetSizes.Heights

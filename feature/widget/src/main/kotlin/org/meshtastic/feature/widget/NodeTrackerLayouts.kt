@@ -79,10 +79,7 @@ private fun TrackerSquare(body: TrackerBody.Tracking, layout: TrackerLayout.Squa
     }
 }
 
-/**
- * Identity, the name, then the readings that fit in the columns. Height left over spreads the lines when the node has
- * fewer readings than lines, and sits under them otherwise.
- */
+/** Identity, the name, then the readings that fit in the columns, with any height left over under them. */
 @Composable
 private fun TrackerTall(body: TrackerBody.Tracking, layout: TrackerLayout.Tall) {
     Column(modifier = GlanceModifier.fillMaxSize()) {

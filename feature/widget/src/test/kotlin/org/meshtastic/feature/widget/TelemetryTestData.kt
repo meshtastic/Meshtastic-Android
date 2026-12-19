@@ -16,11 +16,15 @@
  */
 package org.meshtastic.feature.widget
 
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
+import androidx.glance.appwidget.SizeMode
 import org.meshtastic.core.model.Node
 import org.meshtastic.proto.AirQualityMetrics
 import org.meshtastic.proto.EnvironmentMetrics
 import org.meshtastic.proto.PowerMetrics
 import org.meshtastic.proto.Telemetry
+import kotlin.math.ceil
 
 internal const val NOW = 1_800_000_000L
 
@@ -65,3 +69,18 @@ internal fun row(
 
 internal fun inputsOf(vararg nodes: Node, ourNodeNum: Int? = null) =
     TelemetryWidgetInputs(nodes = nodes.associateBy { it.num }, ourNodeNum = ourNodeNum)
+
+/**
+ * A portrait 2x2 cell on a tablet launcher with a search bar above the dock: 267 by 288px in a user's screenshot, at an
+ * assumed density of 1.75.
+ */
+internal val TABLET_SEARCH_BAR_2X2 = DpSize(152.dp, 160.dp)
+
+/**
+ * The breakpoint a launcher shows for [cell], as `RemoteViews.findBestFitLayout` picks it: of the sizes that fit, the
+ * nearest to the cell by squared distance.
+ */
+internal fun SizeMode.launcherPick(cell: DpSize): DpSize = (this as SizeMode.Responsive)
+    .sizes
+    .filter { ceil(cell.width.value) + 1 > it.width.value && ceil(cell.height.value) + 1 > it.height.value }
+    .minBy { (cell.width - it.width).value.let { w -> w * w } + (cell.height - it.height).value.let { h -> h * h } }

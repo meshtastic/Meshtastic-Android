@@ -169,6 +169,20 @@ class LocalStatsPlanTest {
     }
 
     @Test
+    fun `an exact reported size counts the lines when the min and max bounds fit no orientation`() {
+        val bounds = reportedCells(DpSize(200.dp, 100.dp), DpSize(400.dp, 60.dp))
+        val body = tall(WidgetSizes.TWO_COLUMNS, reported = bounds.copy(sizes = listOf(EMULATOR_4X2)))
+        assertTrue(Res.string.widget_relays_canceled in body.labels())
+    }
+
+    @Test
+    fun `several exact sizes count for the smallest width and height the breakpoint fits`() {
+        val sizes = listOf(DpSize(205.dp, 265.dp), DpSize(310.dp, 250.dp))
+        val cell = WidgetSizes.Fit.cellFor(WidgetSizes.BIG, landscape = false, ReportedCells(null, null, sizes))
+        assertEquals(DpSize(205.dp, 250.dp), cell)
+    }
+
+    @Test
     fun `a larger font scale counts fewer lines and columns instead of clipping`() {
         val body = tall(PIXEL_6A_4X2, fontScale = 1.5f)
         assertEquals(listOf(Res.string.uptime), body.labels())
@@ -282,6 +296,14 @@ class LocalStatsPlanTest {
         val plan = plan(WidgetSizes.ROW, disconnected)
         assertNull(plan.header)
         assertEquals(StatsBody.Status(Res.string.disconnected, connecting = false, oneRow = true), plan.body)
+    }
+
+    @Test
+    fun `a wide cell under two full rows keeps the wide square with both bars`() {
+        val size = WidgetSizes.sizeMode.launcherPick(DpSize(230.dp, 160.dp))
+        val square = assertIs<StatsBody.Square>(plan(size).body)
+        assertTrue(square.wide)
+        assertEquals(2, square.bars.size)
     }
 
     private companion object {

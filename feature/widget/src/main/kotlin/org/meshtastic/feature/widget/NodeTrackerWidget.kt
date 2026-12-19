@@ -65,7 +65,7 @@ import org.meshtastic.core.resources.widget_node_tracker_title
 /** Tracks one node the user picked: battery, signal, last heard, hops away and distance from our radio. */
 class NodeTrackerWidget : GlanceAppWidget() {
 
-    override val sizeMode: SizeMode = WidgetSizes.sizeMode
+    override val sizeMode: SizeMode = WidgetSizes.trackerSizeMode
     override val previewSizeMode: PreviewSizeMode = WidgetSizes.previewSizeMode
 
     private val dataSource: NodeTrackerWidgetDataSource by lazy {
