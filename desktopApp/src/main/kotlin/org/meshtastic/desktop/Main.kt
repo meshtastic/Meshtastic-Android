@@ -17,7 +17,6 @@
 package org.meshtastic.desktop
 
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -103,22 +102,15 @@ import org.meshtastic.core.ui.navigation.startDestination
 import org.meshtastic.core.ui.theme.AppTheme
 import org.meshtastic.core.ui.theme.ProvideEventTheme
 import org.meshtastic.core.ui.theme.isDarkTheme
-import org.meshtastic.core.ui.util.LocalDiscoveryMapProvider
-import org.meshtastic.core.ui.util.LocalInlineMapProvider
-import org.meshtastic.core.ui.util.LocalMapMainScreenProvider
-import org.meshtastic.core.ui.util.LocalMapViewProvider
-import org.meshtastic.core.ui.util.LocalNodeTrackMapProvider
+import org.meshtastic.core.ui.util.LocalEventBranding
 import org.meshtastic.core.ui.util.LocalScreenWakeLock
-import org.meshtastic.core.ui.util.LocalSitePlannerAvailable
-import org.meshtastic.core.ui.util.LocalTracerouteMapOverlayInsetsProvider
-import org.meshtastic.core.ui.util.LocalTracerouteMapProvider
-import org.meshtastic.core.ui.util.TracerouteMapOverlayInsets
 import org.meshtastic.core.ui.util.rememberOpenUrl
 import org.meshtastic.core.ui.viewmodel.UIViewModel
 import org.meshtastic.desktop.data.DesktopPreferencesDataSource
 import org.meshtastic.desktop.di.DesktopAppAccessors
 import org.meshtastic.desktop.di.DesktopAppGraph
 import org.meshtastic.desktop.map.desktopMapViewProvider
+import org.meshtastic.feature.map.maplibre.mapLibreProviders
 import org.meshtastic.desktop.mcp.DesktopMcpLifecycle
 import org.meshtastic.desktop.notification.DesktopOS
 import org.meshtastic.desktop.power.DesktopScreenWakeLock
@@ -129,12 +121,6 @@ import org.meshtastic.desktop.tray.TrayMenuItem
 import org.meshtastic.desktop.tray.canHideToTray
 import org.meshtastic.desktop.ui.DesktopMainScreen
 import org.meshtastic.feature.intro.AppIntroGate
-import org.meshtastic.feature.map.MapScreen
-import org.meshtastic.feature.map.SharedMapViewModel
-import org.meshtastic.feature.map.maplibre.MapLibreDiscoveryMap
-import org.meshtastic.feature.map.maplibre.MapLibreInlineMap
-import org.meshtastic.feature.map.maplibre.MapLibreNodeTrackMap
-import org.meshtastic.feature.map.maplibre.MapLibreTracerouteMapSlot
 import org.meshtastic.feature.map.maplibre.ProvideMapRendererCheck
 import java.awt.Desktop
 import java.io.File
@@ -512,44 +498,7 @@ private fun ApplicationScope.MeshtasticWindow(
                 CompositionLocalProvider(
                     // Compose's keepScreenOn does nothing on desktop, so screens that keep awake hold the OS here.
                     LocalScreenWakeLock provides screenWakeLock,
-                    LocalMapViewProvider provides desktopMapViewProvider(),
-                    // The planner computes coverage on device and imports it as a map layer.
-                    LocalSitePlannerAvailable provides true,
-                    // mapGraph renders the Map tab through this seam, not through LocalMapViewProvider
-                    // directly; without it the tab falls back to the "Map" placeholder.
-                    LocalMapMainScreenProvider provides
-                        { onClickNodeChip, navigateToNodeDetails, waypointId, sitePlannerNodeNum, _ ->
-                            MapScreen(
-                                viewModel = metroViewModel<SharedMapViewModel>(),
-                                onClickNodeChip = onClickNodeChip,
-                                navigateToNodeDetails = navigateToNodeDetails,
-                                waypointId = waypointId,
-                                sitePlannerNodeNum = sitePlannerNodeNum,
-                            )
-                        },
-                    LocalInlineMapProvider provides { node, modifier -> MapLibreInlineMap(node, modifier) },
-                    LocalNodeTrackMapProvider provides
-                        { destNum, positions, modifier, selectedPositionTime, onPositionSelect, showAttribution ->
-                            MapLibreNodeTrackMap(
-                                destNum = destNum,
-                                positions = positions,
-                                modifier = modifier,
-                                selectedPositionTime = selectedPositionTime,
-                                onPositionSelect = onPositionSelect,
-                                showAttribution = showAttribution,
-                            )
-                        },
-                    LocalDiscoveryMapProvider provides
-                        { userLatitude, userLongitude, nodes, modifier ->
-                            MapLibreDiscoveryMap(userLatitude, userLongitude, nodes, modifier)
-                        },
-                    LocalTracerouteMapProvider provides
-                        { overlay, nodePositions, onMappableCountChanged, modifier ->
-                            MapLibreTracerouteMapSlot(overlay, nodePositions, onMappableCountChanged, modifier)
-                        },
-                    // Clear of the MapLibre logo and attribution row along the bottom edge.
-                    LocalTracerouteMapOverlayInsetsProvider provides
-                        TracerouteMapOverlayInsets(overlayPadding = PaddingValues(bottom = 48.dp)),
+                    *mapLibreProviders(desktopMapViewProvider()),
                 ) {
                     ProvideEventTheme(eventEdition, eventThemeEnabled, uiViewModel::setEventThemeEnabled) {
                         AppTheme(darkTheme = isDarkTheme) {
