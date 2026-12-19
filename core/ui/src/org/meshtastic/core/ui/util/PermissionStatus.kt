@@ -117,6 +117,12 @@ class PermissionUiState(
      * offers a control that would do nothing. A permissions list reads this to say "not required here" instead.
      */
     val isRuntimeGated: Boolean = true,
+    /**
+     * False where the platform lacks the API behind the permission, such as a browser without the Notifications API.
+     * The state then reports [PermissionStatus.PERMANENTLY_DENIED] so features stay off, and a permissions list says
+     * the capability is missing rather than blocked.
+     */
+    val isAvailable: Boolean = true,
 ) {
     val isGranted: Boolean
         get() = status == PermissionStatus.GRANTED

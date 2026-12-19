@@ -44,19 +44,26 @@ class WebFileService : FileService {
         false
     }
 
+    override suspend fun read(uri: CommonUri, block: suspend (BufferedSource) -> Unit): Boolean =
+        readBounded(uri, maxBytes = null, block)
+
+    override suspend fun readAtMost(uri: CommonUri, maxBytes: Long, block: suspend (BufferedSource) -> Unit): Boolean =
+        readBounded(uri, maxBytes, block)
+
     @Suppress("TooGenericExceptionCaught")
-    override suspend fun read(uri: CommonUri, block: suspend (BufferedSource) -> Unit): Boolean = try {
-        val bytes = readWebFile(uri)
-        if (bytes == null) {
+    private suspend fun readBounded(uri: CommonUri, maxBytes: Long?, block: suspend (BufferedSource) -> Unit): Boolean =
+        try {
+            val bytes = readWebFile(uri, maxBytes)
+            if (bytes == null) {
+                false
+            } else {
+                block(Buffer().write(bytes))
+                true
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            Logger.e(e) { "Failed to read from URI: $uri" }
             false
-        } else {
-            block(Buffer().write(bytes))
-            true
         }
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: Throwable) {
-        Logger.e(e) { "Failed to read from URI: $uri" }
-        false
-    }
 }

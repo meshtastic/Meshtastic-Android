@@ -27,7 +27,7 @@ import org.meshtastic.core.repository.FileService
 internal suspend fun readRingtoneFile(fileService: FileService, uri: CommonUri, maxBytes: Int): String? {
     var text: String? = null
     val read =
-        fileService.read(uri) { source ->
+        fileService.readAtMost(uri, maxBytes.toLong()) { source ->
             val buffer = Buffer()
             while (buffer.size < maxBytes && source.read(buffer, maxBytes - buffer.size) != -1L) Unit
             text = buffer.readUtf8()

@@ -35,18 +35,22 @@ internal actual fun RingtonePreviewButton(ringtoneInput: String, enabled: Boolea
     val context = LocalContext.current
     IconButton(
         onClick = {
+            var tempFile: File? = null
+            var mediaPlayer: MediaPlayer? = null
             try {
-                val tempFile = File.createTempFile("ringtone", ".rtttl", context.cacheDir)
-                tempFile.writeText(ringtoneInput)
-                val mediaPlayer = MediaPlayer()
-                mediaPlayer.setDataSource(tempFile.absolutePath)
-                mediaPlayer.prepare()
-                mediaPlayer.start()
-                mediaPlayer.setOnCompletionListener {
+                val file = File.createTempFile("ringtone", ".rtttl", context.cacheDir).also { tempFile = it }
+                file.writeText(ringtoneInput)
+                val player = MediaPlayer().also { mediaPlayer = it }
+                player.setDataSource(file.absolutePath)
+                player.prepare()
+                player.setOnCompletionListener {
                     it.release()
-                    tempFile.delete()
+                    file.delete()
                 }
+                player.start()
             } catch (e: Exception) {
+                mediaPlayer?.release()
+                tempFile?.delete()
                 Logger.e(e) { "Failed to play ringtone" }
             }
         },
