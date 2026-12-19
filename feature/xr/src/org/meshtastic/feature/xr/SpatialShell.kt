@@ -101,13 +101,15 @@ fun SpatialShell(
     }
     val tableAvailable by rememberArTableAvailable(context, spatial)
     var tableShown by rememberSaveable { mutableStateOf(opensArTableAtLaunch(context)) }
-    val rooms = remember(context) { cinemaRooms(cinemaDir(context)) }
+    val rooms = remember(context, session) { if (session == null) emptyList() else cinemaRooms(cinemaDir(context)) }
     var roomIndex by rememberSaveable { mutableIntStateOf(NO_ROOM) }
     Box(modifier.fillMaxSize()) {
         // Off XR, the map's toolbar opens the table on the camera through this.
         CompositionLocalProvider(LocalOpenDeskTable provides if (tableAvailable) ({ tableShown = true }) else null) {
             content()
         }
+        // Outside the Full Space branch: its rooms stay loaded while the app is in Home Space.
+        if (session != null) CinemaEnvironment(session, rooms.getOrNull(roomIndex))
         if (spatial) {
             // The main panel keeps its Home Space size; sizing it resizes the window and recreates the activity.
             Orbiter(position = OrbiterPosition.BottomCenter()) {
@@ -120,7 +122,6 @@ fun SpatialShell(
                     if (rooms.isNotEmpty()) CinemaButton(rooms.size, roomIndex) { roomIndex = it }
                 }
             }
-            if (session != null) CinemaEnvironment(session, rooms.getOrNull(roomIndex))
             if (mapShown) {
                 val made = if (openAtLaunch) debugNodes() else null
                 SpatialTerrainMap(
