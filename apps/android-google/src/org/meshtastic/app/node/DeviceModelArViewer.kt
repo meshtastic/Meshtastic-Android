@@ -173,6 +173,7 @@ private object GoogleDeviceModelArViewer : DeviceModelArViewer {
         banana: ByteArray?,
         bananaShown: Boolean,
         onBananaShownChange: (Boolean) -> Unit,
+        onToggleChirpy: () -> Unit,
     ) = DeviceModelAr(
         glb,
         title,

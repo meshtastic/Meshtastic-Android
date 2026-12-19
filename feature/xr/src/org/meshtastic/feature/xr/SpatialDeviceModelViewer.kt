@@ -39,6 +39,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -69,6 +70,7 @@ import org.meshtastic.core.ui.icon.Close
 import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.core.ui.util.DeviceModelArViewer
 import org.meshtastic.feature.node.component.BananaToggle
+import org.meshtastic.feature.node.component.chirpyTaps
 import org.meshtastic.feature.node.component.toBitmap
 import org.meshtastic.feature.node.model.BananaForScale
 import org.meshtastic.feature.node.model.GlbBounds
@@ -93,6 +95,7 @@ private class SpatialOrFallbackViewer(private val fallback: DeviceModelArViewer?
         banana: ByteArray?,
         bananaShown: Boolean,
         onBananaShownChange: (Boolean) -> Unit,
+        onToggleChirpy: () -> Unit,
     ) {
         val session = LocalSession.current
         if (session == null) {
@@ -107,6 +110,7 @@ private class SpatialOrFallbackViewer(private val fallback: DeviceModelArViewer?
                 banana,
                 bananaShown,
                 onBananaShownChange,
+                onToggleChirpy,
             )
         } else {
             DeviceModelInSpace(
@@ -120,6 +124,7 @@ private class SpatialOrFallbackViewer(private val fallback: DeviceModelArViewer?
                 banana = banana,
                 bananaShown = bananaShown,
                 onBananaShownChange = onBananaShownChange,
+                onToggleChirpy = onToggleChirpy,
             )
         }
     }
@@ -142,6 +147,7 @@ private fun DeviceModelInSpace(
     banana: ByteArray?,
     bananaShown: Boolean,
     onBananaShownChange: (Boolean) -> Unit,
+    onToggleChirpy: () -> Unit,
 ) {
     BackHandler(onBack = onDismiss)
     DisposableEffect(session) {
@@ -187,6 +193,7 @@ private fun DeviceModelInSpace(
         onDismiss = onDismiss,
         bananaShown = bananaShown,
         onBananaShownChange = onBananaShownChange,
+        onToggleChirpy = onToggleChirpy,
     )
 }
 
@@ -250,7 +257,9 @@ private fun InSpaceChrome(
     onDismiss: () -> Unit,
     bananaShown: Boolean,
     onBananaShownChange: (Boolean) -> Unit,
+    onToggleChirpy: () -> Unit,
 ) {
+    val toggleChirpy by rememberUpdatedState(onToggleChirpy)
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
         Box(modifier = Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
             Column(
@@ -258,7 +267,12 @@ private fun InSpaceChrome(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                Text(title, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
+                Text(
+                    title,
+                    style = MaterialTheme.typography.headlineSmall,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.chirpyTaps { toggleChirpy() },
+                )
                 Text(
                     stringResource(
                         if (failed) Res.string.device_model_load_failed else Res.string.device_model_in_space_hint,

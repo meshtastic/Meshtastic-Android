@@ -43,9 +43,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -153,6 +151,7 @@ fun DeviceModelDialog(
                     banana = banana,
                     bananaShown = bananaShown,
                     onBananaShownChange = { shown -> bananaShown = shown },
+                    onToggleChirpy = { chirpy = !chirpy },
                 )
             }
         }
@@ -176,7 +175,6 @@ private fun OrbitContent(
 ) {
     val ready = state as? DeviceModelState.Ready
     val toggleChirpy by rememberUpdatedState(onToggleChirpy)
-    var titleTaps by remember { mutableIntStateOf(0) }
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
             Row(
@@ -189,11 +187,7 @@ private fun OrbitContent(
                 Text(
                     text = title,
                     style = MaterialTheme.typography.titleLarge,
-                    // The easter egg: no ripple and no semantics, so it stays hidden.
-                    modifier =
-                    Modifier.padding(start = 8.dp).weight(1f).pointerInput(Unit) {
-                        detectTapGestures { if (++titleTaps % CHIRPY_TAPS == 0) toggleChirpy() }
-                    },
+                    modifier = Modifier.padding(start = 8.dp).weight(1f).chirpyTaps { toggleChirpy() },
                 )
                 if (ready != null) BananaToggle(bananaShown, onBananaShownChange)
                 if (onOpenAr != null && ready != null) {
@@ -296,7 +290,15 @@ fun BananaToggle(
 
 private const val BANANA_EMOJI = "🍌"
 
-/** Taps on the title that swap Chirpy in or out. */
+/**
+ * The easter egg on a viewer's title: every seventh tap calls [onToggle]. No ripple and no semantics, so it stays
+ * hidden.
+ */
+fun Modifier.chirpyTaps(onToggle: () -> Unit): Modifier = pointerInput(onToggle) {
+    var taps = 0
+    detectTapGestures { if (++taps % CHIRPY_TAPS == 0) onToggle() }
+}
+
 private const val CHIRPY_TAPS = 7
 
 @Composable
