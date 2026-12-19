@@ -226,7 +226,6 @@
     <string name="config_device_ledHeartbeatEnabled_summary">Controlla il LED lampeggiante del dispositivo. Per la maggior parte dei dispositivi questo controllerà uno dei LED (fino a 4), il LED dell'alimentazione e il LED del GPS non sono controllabili.</string>
     <string name="config_device_tripleClickAsAdHocPing_summary">Invia la posizione sul canale principale quando il pulsante utente viene cliccato tre volte.</string>
     <string name="config_device_tzdef_summary">Fuso orario per le date sullo schermo del dispositivo e nei log.</string>
-    <string name="config_device_use_phone_tz">Usa fuso orario del telefono</string>
     <string name="config_lora_modem_preset_licensed_summary">I preset di questa regione sono solo per gli operatori con licenza (radioamatori). Abilita Radioamatore con licenza (Ham) nella configurazione utente per selezionarli.</string>
     <string name="config_lora_modem_preset_summary">Le preimpostazioni del modem disponibili, la predefinita è Long Fast.</string>
     <string name="config_lora_region_summary">La regione in cui utilizzerai le radio.</string>
@@ -335,7 +334,6 @@
     <string name="device">Dispositivo</string>
     <string name="device_configuration">Configurazione dispositivo</string>
     <string name="device_db_cache_limit">Limite cache DB del dispositivo</string>
-    <string name="device_db_cache_limit_summary">Numero massimo di database di nodi da mantenere in questo telefono</string>
     <string name="device_gps">GPS Del Dispositivo</string>
     <string name="device_links">Link dispositivi</string>
     <string name="device_links_i_want_one">Ne voglio uno</string>
@@ -371,7 +369,6 @@
     <string name="discovery_history">Cronologia discovery</string>
     <string name="discovery_interrupted_scan_restored">Radio ripristinata alla configurazione home (%1$s) dopo una scansione di discovery interrotta</string>
     <string name="discovery_keep_screen_awake">Mantieni lo schermo acceso</string>
-    <string name="discovery_keep_screen_awake_description">Impedisce alla modalità Doze di Android di far perdere pacchetti radio durante le scansioni lunghe. Consigliato.</string>
     <string name="discovery_local_mesh">Discovery della mesh locale</string>
     <string name="discovery_lora_presets">Preset LoRa</string>
     <string name="discovery_lora_presets_description">Seleziona uno o più preset da scansionare</string>
@@ -429,12 +426,9 @@
     <string name="disk_free_indexed">Disco libero %1$d</string>
     <string name="display">Schermo</string>
     <string name="display_config">Schermo Dispositivo</string>
-    <!-- DISTANCE -->
     <string name="distance">Distanza</string>
     <string name="distance_filters">Filtri distanza</string>
-    <string name="distance_filters_description">Filtra l'elenco dei nodi e la mappa mesh in base alla prossimità al tuo telefono.</string>
     <string name="distance_measurements">Misure di distanza</string>
-    <string name="distance_measurements_description">Visualizza la distanza tra il telefono e gli altri nodi Meshtastic con posizione attiva.</string>
     <!-- DOC -->
     <string name="doc_clear_search">Azzera ricerca</string>
     <string name="doc_keywords_app_functions">system ai,gemini,assistente,funzioni,automazione,voce</string>
@@ -633,7 +627,6 @@
     <string name="geofence_alerts_opt_in">Avvisami degli attraversamenti</string>
     <string name="geofence_alerts_opt_in_desc">Ricevi un avviso quando i nodi entrano o escono da questo geofence</string>
     <string name="geofence_box_author_confirm">Conferma area</string>
-    <string name="geofence_box_author_hint">Tocca due angoli per definire l'area</string>
     <string name="geofence_box_author_hint_viewport">Sposta la mappa per inquadrare l'area, poi tocca Conferma area</string>
     <string name="geofence_box_use_view">Usa la vista corrente</string>
     <string name="geofence_edit_area">Modifica area</string>
@@ -696,6 +689,8 @@
     <string name="internal">Interno</string>
     <string name="interval_always_on">Sempre Attivo</string>
     <string name="interval_unset">Non impostato</string>
+    <!-- INTRO -->
+    <string name="intro_location">Posizione</string>
     <string name="intro_show">Mostra Guida introduttiva</string>
     <string name="intro_welcome">Benvenuto a</string>
     <string name="ip">IP</string>
@@ -885,7 +880,6 @@
     <string name="mesh_hud_cardinal_north">N</string>
     <string name="mesh_hud_cardinal_south">S</string>
     <string name="mesh_map_location">Posizione sulla mappa della Mesh</string>
-    <string name="mesh_map_location_description">Abilita l'indicatore blu per il tuo telefono sulla mappa della mesh.</string>
     <!-- MESHTASTIC -->
     <string name="meshtastic">Meshtastic</string>
     <string name="meshtastic_alerts_notifications">Notifiche di allarme</string>
@@ -952,7 +946,6 @@
     <string name="mqtt_topic_finder_level_country">Paese</string>
     <string name="mqtt_topic_finder_level_region">Regione</string>
     <string name="must_set_region">Devi impostare una regione!</string>
-    <string name="must_update">È necessario aggiornare questa applicazione nell'app store (o Github). È troppo vecchio per parlare con questo firmware radio. Per favore leggi i nostri <a href="https://meshtastic.org/docs/software/android/installation">documenti</a> su questo argomento.</string>
     <!-- MUTE -->
     <string name="mute_1_week">1 settimana</string>
     <string name="mute_8_hours">8 ore</string>
@@ -1078,7 +1071,6 @@
     <string name="open_bluetooth_settings">Apri le impostazioni Bluetooth</string>
     <string name="open_compass">Apri bussola</string>
     <string name="open_settings">Apri impostazioni</string>
-    <string name="open_source_description">Meshtastic è costruito con le seguenti librerie open source. Tocca una libreria per visualizzare la sua licenza.</string>
     <string name="open_source_libraries">Librerie Open Source</string>
     <string name="open_wifi_settings">Apri le impostazioni Wi-Fi</string>
     <string name="options">Opzioni</string>
@@ -1110,8 +1102,6 @@
     <!-- PERMISSION -->
     <string name="permission_missing_31">Meshtastic ha bisogno dei permessi "Dispositivi nelle vicinanze" abilitati per trovare e connettersi ai dispositivi tramite Bluetooth. È possibile disabilitare quando non è in uso.</string>
     <!-- PERMISSIONS -->
-    <string name="phone_location">Posizione del telefono</string>
-    <string name="phone_location_description">Meshtastic utilizza la posizione del telefono per abilitare molte funzionalità. È possibile aggiornare i permessi riguardo la posizione in qualsiasi momento dalle impostazioni.</string>
     <string name="pin_selected">Pin</string>
     <string name="play">Riproduci</string>
     <plurals name="plurals_hours">
@@ -1132,7 +1122,6 @@
     <string name="pm2_5">PM2.5</string>
     <!-- POSITION -->
     <string name="position">Posizione</string>
-    <string name="position_config_set_fixed_from_phone">Imposta dalla posizione attuale del telefono</string>
     <string name="position_enabled">Posizione attiva</string>
     <string name="position_log">Posizione</string>
     <string name="position_packet">Pacchetto Posizione</string>

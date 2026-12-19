@@ -80,7 +80,6 @@
     <string name="disconnected">Dekonekte</string>
     <!-- DISCOVERY -->
     <string name="discovery_stat_direct">Direk</string>
-    <!-- DISTANCE -->
     <string name="distance">Distans</string>
     <!-- DOC -->
     <!-- DURATION -->
@@ -115,6 +114,7 @@
     <!-- IMPORT -->
     <string name="info">Enfòmasyon</string>
     <string name="interval_unset">Pa konfigire</string>
+    <!-- INTRO -->
     <string name="intro_show">Montre entwodiksyon</string>
     <string name="ip_address">Adrès IP:</string>
     <!-- KEY -->
@@ -166,7 +166,6 @@
     <string name="mqtt_status_disconnected">Dekonekte</string>
     <string name="mqtt_topic_finder_level_region">Rejyon</string>
     <string name="must_set_region">Ou dwe mete yon rejyon!</string>
-    <string name="must_update">Ou dwe mete aplikasyon sa ajou nan magazen Google Jwèt. Li twò ansyen pou li kominike ak radyo sa a.</string>
     <!-- MUTE -->
     <string name="mute_1_week">1 semèn</string>
     <string name="mute_8_hours">8 èdtan</string>

@@ -111,7 +111,6 @@
     <string name="config_device_ledHeartbeatEnabled_summary">Kontroluje miganie LED na urządzeniu. Dla większości urządzeń będzie to sterować jednym z maksymalnie 4 diod LED, ładowarka i diody GPS nie są sterowane.</string>
     <string name="config_device_tripleClickAsAdHocPing_summary">Wyślij lokalizację na kanale głównym, gdy przycisk użytkownika jest trzykrotnie kliknięty.</string>
     <string name="config_device_tzdef_summary">Strefa czasowa dla dat na ekranie urządzenia i dzienniku.</string>
-    <string name="config_device_use_phone_tz">Użyj strefy czasowej telefonu</string>
     <string name="config_lora_modem_preset_summary">Dostępne presety modemu, domyślnie Long Fast.</string>
     <string name="config_lora_region_summary">Region, w którym będziesz używać urządzenia.</string>
     <string name="config_network_udp_enabled_summary">Włącz nadawanie pakietów poprzez UDP w lokalnej sieci.</string>
@@ -182,7 +181,6 @@
     <!-- DEVICE -->
     <string name="device">Urządzenie</string>
     <string name="device_db_cache_limit">Limit pamięci podręcznej urządzenia</string>
-    <string name="device_db_cache_limit_summary">Maksymalna ilość danych urządzenia do utrzymania na tym telefonie</string>
     <string name="device_gps">Ustawienia GPS</string>
     <string name="device_metrics_log">Metryka urządzenia</string>
     <string name="device_sleeping">Urządzenie uśpione</string>
@@ -200,7 +198,6 @@
     <string name="discovery_stat_messages">Wiadomości</string>
     <string name="display">Wyświetlacz</string>
     <string name="display_config">Ustawienia wyświetlacza</string>
-    <!-- DISTANCE -->
     <string name="distance">Odległość</string>
     <!-- DOC -->
     <string name="doc_clear_search">Wyczyść wyszukiwanie</string>
@@ -306,6 +303,8 @@
     <string name="installed_firmware_version">Obecnie zainstalowana wersja</string>
     <string name="interval_always_on">Zawsze włączone</string>
     <string name="interval_unset">Nieustawiony</string>
+    <!-- INTRO -->
+    <string name="intro_location">Lokalizacja</string>
     <string name="intro_show">Wprowadzenie</string>
     <string name="ip">IP</string>
     <string name="ip_address">Adres IP:</string>
@@ -428,7 +427,6 @@
     <string name="mqtt_test_connection">Testuj połączenie</string>
     <string name="mqtt_topic_finder_level_region">Region</string>
     <string name="must_set_region">Musisz ustawić region!</string>
-    <string name="must_update">Należy zaktualizować aplikację za pomocą Sklepu Play lub z GitHub, ponieważ aplikacja jest zbyt stara, by skomunikować się z oprogramowaniem zainstalowanym na tym urządzeniu. <a href="https://meshtastic.org/docs/software/android/installation">Więcej informacji (ang.)</a>.</string>
     <!-- MUTE -->
     <string name="mute_1_week">1 tydzień</string>
     <string name="mute_8_hours">8 godzin</string>
@@ -508,7 +506,6 @@
     <!-- PERMISSION -->
     <string name="permission_missing_31">Meshtastic potrzebuje uprawnienia "Urządzenia w pobliżu" w celu znalezienia i połączenia się z urządzeniem poprzez Bluetooth. Możesz wyłączyć, gdy nie jest używane.</string>
     <!-- PERMISSIONS -->
-    <string name="phone_location">Lokalizacja telefonu</string>
     <string name="pin_selected">Pin</string>
     <string name="play">Odtwórz</string>
     <plurals name="plurals_hours">

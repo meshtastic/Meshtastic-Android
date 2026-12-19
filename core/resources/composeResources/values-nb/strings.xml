@@ -83,7 +83,6 @@
     <string name="disconnected">Frakoblet</string>
     <!-- DISCOVERY -->
     <string name="discovery_stat_direct">Direkte</string>
-    <!-- DISTANCE -->
     <string name="distance">Distanse</string>
     <!-- DOC -->
     <!-- DURATION -->
@@ -119,6 +118,7 @@
     <!-- IMPORT -->
     <string name="info">Informasjon</string>
     <string name="interval_unset">Lås opp</string>
+    <!-- INTRO -->
     <string name="intro_show">Vis introduksjon</string>
     <string name="ip_address">IP-adresse:</string>
     <!-- KEY -->
@@ -171,7 +171,6 @@
     <string name="mqtt_status_disconnected">Frakoblet</string>
     <string name="mqtt_topic_finder_level_region">Region</string>
     <string name="must_set_region">Du må angi en region!</string>
-    <string name="must_update">Du må oppdatere denne applikasjonen på Google Play store (eller Github). Den er for gammel til å snakke med denne radioen.</string>
     <!-- MUTE -->
     <string name="mute_1_week">1 uke</string>
     <string name="mute_8_hours">8 timer</string>

@@ -2,7 +2,7 @@
 title: ファームウェア更新
 parent: User Guide
 nav_order: 13
-last_updated: 2026-12-07
+last_updated: 2026-12-18
 description: ノードのファームウェアを Bluetooth、Wi-Fi、USB で更新します。OTA の手順、バージョンチャンネル、事前チェック、復旧について説明します。
 aliases:
   - firmware
@@ -46,7 +46,7 @@ Android ユーザーにとって最も一般的な更新方法です：
 1. ノードが Bluetooth で接続されていることを確認します。
 2. ファームウェア更新画面に移動します。
 3. 「**安定版**」「**アルファ版**」「**ナイトリー版**」「**ローカルファイル**」のいずれかを選び、目的のファームウェアのバージョンを選びます。
-4. ボタンの上の「**更新の前に**」のリストを確認してください：無線機が充電済みか電源につながっていること、スマートフォンを無線機の近くに置いておくこと、完了するまでアプリを開いたままにすること。 Wi-Fi では 2 行目が「スマートフォンと無線機を同じネットワークにつないだままにする」、USB では「ケーブルを接続したままにする」になります。
+4. Check the **Before you update** list above the button: the radio is charged or plugged in, this device stays close to it, and the app stays open until it finishes. Over Wi-Fi the second line reads "This device and the radio stay on the same network", over USB "The cable stays plugged in".
 5. 「**更新**」をタップします。更新がすぐに始まります。「**更新時にデバイスを消去**」がオンの場合は、先に「**消去して更新しますか？**」と確認されます。「**ローカルファイル**」では、ボタンは「**ローカルファイルを選択**」となり、ファイルの選択画面が開きます。
 6. 更新が完了するまで待ちます。画面には、進行中の段階が「**無線機を準備しています**」「**ファームウェアを送信しています**」「**無線機を再起動しています**」の順に表示されます。アプリが無線機と通信している間は、「**詳細**」でその時点の処理内容を確認できます。
 

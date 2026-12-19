@@ -71,7 +71,6 @@
     <string name="disconnected">מנותק</string>
     <!-- DISCOVERY -->
     <string name="discovery_stat_messages">הודעות</string>
-    <!-- DISTANCE -->
     <string name="distance">מרחק</string>
     <!-- DOC -->
     <!-- DURATION -->
@@ -96,6 +95,7 @@
     <string name="ignore_remove">הורד '%1$s' מרשימת ההתעלמות? המכשיר יתחיל מחדש.</string>
     <!-- IMPORT -->
     <string name="interval_unset">לא מוגדר</string>
+    <!-- INTRO -->
     <string name="intro_show">הראה מקדמה</string>
     <string name="ip_address">‏כתובת IP:</string>
     <string name="ip_port">פורט:</string>
@@ -144,7 +144,6 @@
     <string name="mqtt_status_disconnected">מנותק</string>
     <string name="mqtt_topic_finder_level_region">אזור</string>
     <string name="must_set_region">חובה לבחור אזור!</string>
-    <string name="must_update">נדרש להתקין עדכון לאפליקציה זו דרך חנות האפליקציות (או Github). גרסת האפליקציה ישנה מדי בכדי לתקשר עם מכשיר זה. בבקשה קרא <a href="https://meshtastic.org/docs/software/android/installation">מסמכי עזרה</a> בנושא זה.</string>
     <!-- MUTE -->
     <string name="name">שם</string>
     <!-- NEIGHBOR -->

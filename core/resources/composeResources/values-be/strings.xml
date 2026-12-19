@@ -56,7 +56,6 @@
     <!-- COMPASS -->
     <!-- CONFIG -->
     <string name="config_device_tripleClickAsAdHocPing_summary">Адсылае месцазнаходжанне на асноўным канале калі націснуць кнопку тройчы.</string>
-    <string name="config_device_use_phone_tz">Зрабіць як на тэлефоне</string>
     <string name="configuration">Конфигурация</string>
     <string name="connected">Злучаны</string>
     <string name="connected_sleeping">Злучаныя з радыё, але яно спіць</string>
@@ -90,7 +89,6 @@
     <!-- DISCOVERY -->
     <string name="discovery_stat_messages">Паведамленні</string>
     <string name="display">Экран</string>
-    <!-- DISTANCE -->
     <string name="distance">Адлегласць</string>
     <!-- DOC -->
     <string name="doc_title_mqtt">MQTT</string>
@@ -124,6 +122,7 @@
     <!-- IMPORT -->
     <string name="info">Звесткі</string>
     <string name="installed_firmware_version">Зараз усталявана</string>
+    <!-- INTRO -->
     <string name="intro_welcome">Вітаем у</string>
     <string name="ip">IP</string>
     <string name="ip_address">IP-адрас:</string>
@@ -217,7 +216,6 @@
     <!-- PAX -->
     <!-- PERMISSION -->
     <!-- PERMISSIONS -->
-    <string name="phone_location">Месцазнаходжанне тэлефона</string>
     <string name="play">Граць</string>
     <!-- PM -->
     <!-- POSITION -->

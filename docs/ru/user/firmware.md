@@ -2,7 +2,7 @@
 title: Обновления прошивки
 parent: Руководство пользователя
 nav_order: 13
-last_updated: 2026-12-07
+last_updated: 2026-12-18
 description: Обновление встроенного ПО вашей ноды через Bluetooth, Wi-Fi или USB — процесс OTA, каналы обновления версий, предполетную проверку и восстановление.
 aliases:
   - firmware
@@ -46,7 +46,7 @@ Where the table has no method, the screen says firmware updates are not supporte
 1. Ensure your node is connected via Bluetooth.
 2. Перейдите на экран "Обновление прошивки".
 3. Pick **Stable**, **Alpha**, **Nightly** or **Local File**, then select the desired firmware version.
-4. Check the **Before you update** list above the button: the radio is charged or plugged in, your phone stays close to it, and the app stays open until it finishes. Over Wi-Fi the second line reads "Your phone and radio stay on the same network", over USB "The cable stays plugged in".
+4. Check the **Before you update** list above the button: the radio is charged or plugged in, this device stays close to it, and the app stays open until it finishes. Over Wi-Fi the second line reads "This device and the radio stay on the same network", over USB "The cable stays plugged in".
 5. Нажмите **Обновить**. The update starts right away. With **Erase device during update** on, **Erase and update?** asks first. For **Local File** the button reads **Select Local File** and opens the file picker.
 6. Wait for the update to complete. The screen names the step it is on: **Getting your radio ready**, **Sending firmware**, then **Restarting your radio**. While the app is talking to the radio, **Details** shows what it is doing at that moment.
 

@@ -297,7 +297,6 @@
     <string name="chirpy_hop">Chirpy Hop</string>
     <string name="chirpy_hop_back_to_update">Вернуться к обновлению</string>
     <string name="chirpy_hop_best">HI %1$s</string>
-    <string name="chirpy_hop_controls">Коснитесь, чтобы прыгнуть, проведите вниз для прокрутки</string>
     <string name="chirpy_hop_game_over">ИГРА ОКОНЧЕНА</string>
     <string name="chirpy_hop_play">Воспроизвести Chirpy Hop</string>
     <string name="chirpy_hop_play_again">Играть снова</string>
@@ -359,7 +358,6 @@
     <string name="config_device_ledHeartbeatEnabled_summary">Управляет мигающим светодиодом на устройстве. Для большинства устройств это будет управлять одним из до 4 светодиодов, зарядное устройство и GPS светодиоды не управляются.</string>
     <string name="config_device_tripleClickAsAdHocPing_summary">Отправлять позицию на основной канал по тройному нажатию кнопки.</string>
     <string name="config_device_tzdef_summary">Часовой пояс дат на экране и журнале устройства.</string>
-    <string name="config_device_use_phone_tz">Использовать часовой пояс телефона</string>
     <string name="config_lora_coding_rate_fraction">4/%1$d</string>
     <string name="config_lora_coding_rate_override">Переопределение скорости кодирования</string>
     <string name="config_lora_coding_rate_override_max_summary">В этом пресете уже используется максимальная скорость кодирования.</string>
@@ -409,7 +407,6 @@
     </plurals>
     <string name="connection_retry_now">Повторная попытка (%1$d)</string>
     <string name="connection_status">Текущие подключения:</string>
-    <string name="connection_stopped_retrying">Прекратил попытки. Нажми «Подключиться», чтобы попробовать снова.</string>
     <string name="connections">Соединения</string>
     <string name="contact_draft_prefix">Черновик: %1$s</string>
     <string name="contact_muted_snackbar">Заглушен %1$s</string>
@@ -508,7 +505,6 @@
     <string name="device">Устройство</string>
     <string name="device_configuration">Настройки устройства</string>
     <string name="device_db_cache_limit">Ограничение кэша БД устройства</string>
-    <string name="device_db_cache_limit_summary">Максимальное количество баз данных для этого устройства</string>
     <string name="device_gps">GPS устройства</string>
     <string name="device_links">Ссылки на устройства</string>
     <string name="device_links_affiliate_disclosure">Ссылки на продукты могут быть партнерскими — покупки могут приносить Meshtastic комиссию.</string>
@@ -564,7 +560,6 @@
     <string name="discovery_history">История обнаружения</string>
     <string name="discovery_interrupted_scan_restored">Восстановлено радиоустройство до домашней конфигурации (%1$s) после прерванного обнаружения</string>
     <string name="discovery_keep_screen_awake">Не гасить экран</string>
-    <string name="discovery_keep_screen_awake_description">Предотвращает потерю радиопакетов в режиме Doze на Android во время долгих сканирований. Рекомендуется.</string>
     <string name="discovery_local_mesh">Локальное обнаружение сети</string>
     <string name="discovery_lora_presets">Пресеты LoRa</string>
     <string name="discovery_lora_presets_description">Выбери один или несколько пресетов для сканирования</string>
@@ -632,12 +627,9 @@
     <string name="display_name">Отображаемое имя</string>
     <string name="display_name_hint">Доступно только на этом устройстве. При публикации и экспорте используется настоящее имя ноды.</string>
     <string name="dissolved_oxygen">Растворённый O₂</string>
-    <!-- DISTANCE -->
     <string name="distance">Расстояние</string>
     <string name="distance_filters">Фильтр Расстояния</string>
-    <string name="distance_filters_description">Фильтровать список нод и сеть на основе близости к вашему телефону.</string>
     <string name="distance_measurements">Измерения расстояния</string>
-    <string name="distance_measurements_description">Показать расстояния между вашим телефоном и другими нодами Meshstatic с позициями.</string>
     <!-- DOC -->
     <string name="doc_auto_translated">Автоперевод</string>
     <string name="doc_clear_search">Очистить условия поиска</string>
@@ -846,7 +838,6 @@
     <string name="firmware_update_bootloader_uploading">Загрузка загрузчика, шаг 1 из 2...</string>
     <string name="firmware_update_checking">Проверка обновлений...</string>
     <string name="firmware_update_checklist_app_open">Приложение остается открытым до завершения</string>
-    <string name="firmware_update_checklist_ble">Твой телефон остается рядом с радио</string>
     <string name="firmware_update_checklist_power">Радио заряжено или подключено</string>
     <string name="firmware_update_checklist_title">Перед обновлением</string>
     <string name="firmware_update_checklist_usb">Кабель остается подключенным к сети</string>
@@ -956,7 +947,6 @@
     <string name="geofence_alerts_opt_in">Уведомлять меня о перекрёстках</string>
     <string name="geofence_alerts_opt_in_desc">Получать оповещение при входе или выходе из этой геозоны</string>
     <string name="geofence_box_author_confirm">Подтвердить область</string>
-    <string name="geofence_box_author_hint">Нажмите два угла, для определения области</string>
     <string name="geofence_box_author_hint_viewport">Перемести карту для рамки области, затем нажмите Подтвердить область</string>
     <string name="geofence_box_use_view">Использовать текущий вид</string>
     <string name="geofence_edit_area">Редактировать область</string>
@@ -1033,6 +1023,8 @@
     <string name="internal">Внутренний</string>
     <string name="interval_always_on">Всегда включено</string>
     <string name="interval_unset">Не установлена</string>
+    <!-- INTRO -->
+    <string name="intro_location">Местоположение</string>
     <string name="intro_show">Показать введение</string>
     <string name="intro_welcome">Добро пожаловать в</string>
     <string name="ip">IP-адрес</string>
@@ -1389,7 +1381,6 @@
     <string name="mesh_hud_waiting_sensor">Ожидание датчика ориентации</string>
     <string name="mesh_hud_watch_step">Смотри куда идёшь</string>
     <string name="mesh_map_location">Карта расположения нод</string>
-    <string name="mesh_map_location_description">Включает синюю точку местоположения для вашего телефона на карте нод.</string>
     <!-- MESHTASTIC -->
     <string name="meshtastic">Meshtastic</string>
     <string name="meshtastic_alerts_notifications">Служебные уведомления</string>
@@ -1476,14 +1467,12 @@
     <string name="mirror_frame_info">%1$d×%2$d · кадр #%3$d</string>
     <string name="mirror_hint_keyboard_active">Стрелки · Enter = OK · Esc = обратно</string>
     <string name="mirror_hint_tap_keyboard">Нажмите на экран для управления клавиатурой или проведи по нему для навигации</string>
-    <string name="mirror_hint_tap_touch">Нажми на экран, чтобы прикоснуться к устройству или проведи пальцем для навигации</string>
     <string name="mirror_key_down">Вниз</string>
     <string name="mirror_key_left">Влево</string>
     <string name="mirror_key_ok">Лады</string>
     <string name="mirror_key_right">Вправо</string>
     <string name="mirror_key_up">Вверх</string>
     <string name="mirror_keyboard">Клавиатура</string>
-    <string name="mirror_no_frame">Рамка пока не получена. Включи зеркалирование или нажми Обновить</string>
     <string name="mirror_not_connected">Не подключено к устройству</string>
     <string name="mirror_off">Зеркало выкл</string>
     <string name="mirror_unsupported">Зеркалирование экрана требует более новой прошивки</string>
@@ -1538,7 +1527,6 @@
     <string name="mqtt_topic_finder_failed_error">Проба остановилась из-за непредвиденной ошибки.</string>
     <string name="mqtt_topic_finder_failed_filters">Брокер не поддерживает эти фильтры тем.</string>
     <string name="mqtt_topic_finder_finished">Прослушано %1$d сообщений по %2$d темам</string>
-    <string name="mqtt_topic_finder_footer">Слушает %1$s в течение одной минуты и ничего не публикует. Брокер видит твой IP-адрес и случайный идентификатор клиента, а не вашу ноду. Информация о твоем местоположении никогда не попадает к брокеру: геокодер телефона преобразует ее в названия страны, области и города. При выборе темы заполняется поле «Основная тема», и радио ничего не получает, пока ты не сохранишь данные.</string>
     <string name="mqtt_topic_finder_geocode_failed">Не удалось найти название места для твоего местоположения.</string>
     <string name="mqtt_topic_finder_level_city">Город</string>
     <string name="mqtt_topic_finder_level_community">Сообщества</string>
@@ -1560,7 +1548,6 @@
     <string name="mqtt_topic_finder_summary">Прослушивание брокера в течение минуты и перечисление основных тем, которые используются поблизости.</string>
     <string name="mqtt_topic_finder_use">Использовать эту тему</string>
     <string name="must_set_region">Вы должны задать регион!</string>
-    <string name="must_update">Вам необходимо обновить данное приложение в магазине приложений (или с Github). Оно слишком старо для взаимодействия с прошивкой радиостанции. Пожалуйста, прочитайте нашу <a href="https://meshtastic.org/docs/software/android/installation">документацию</a> по этой теме.</string>
     <!-- MUTE -->
     <string name="mute_1_week">1 неделя</string>
     <string name="mute_8_hours">8 часов</string>
@@ -1731,7 +1718,6 @@
     <string name="open_compass">Открыть компас</string>
     <string name="open_location_settings">Открыть настройки геолокации</string>
     <string name="open_settings">Открыть настройки</string>
-    <string name="open_source_description">Meshtastic создан с использованием следующих библиотек с открытым исходным кодом. Нажмите на любую библиотеку, чтобы просмотреть ее лицензию.</string>
     <string name="open_source_libraries">Библиотеки с открытым исходным кодом</string>
     <string name="open_wifi_settings">Открыть настройки Wi-Fi</string>
     <string name="options">Опции</string>
@@ -1775,8 +1761,6 @@
     <string name="permission_notifications_summary">Оповещать о сообщениях, новых нодах и низком заряде батареи</string>
     <string name="permission_state_allowed">Разрешено</string>
     <string name="permission_state_approximate_only">Только приблизительно. Для отображения твоего местоположения в сети требуется точное местоположение.</string>
-    <string name="permission_state_blocked">Заблокировано — нажми, чтобы открыть системные настройки</string>
-    <string name="permission_state_denied">Отклонено — нажмите для разрешения</string>
     <string name="permission_state_not_applicable">Не требуется для этой версии Android</string>
     <string name="permission_state_not_asked">Ещё не спрашивали</string>
     <!-- PERMISSIONS -->
@@ -1791,8 +1775,6 @@
     </plurals>
     <string name="permissions_nothing_needed">Ничто не требует вашего внимания</string>
     <string name="permissions_show">Показать разрешения</string>
-    <string name="phone_location">Местоположение телефона</string>
-    <string name="phone_location_description">Meshtastic использует местоположение вашего телефона, чтобы включить ряд функций. Вы можете обновить права доступа к вашему местоположению в любое время из настроек.</string>
     <string name="phosphorus">Фосфор</string>
     <string name="pin_selected">PIN-код</string>
     <string name="play">Воспроизвести</string>
@@ -1835,7 +1817,6 @@
     <string name="pm2_5">PM2.5</string>
     <!-- POSITION -->
     <string name="position">Местоположение</string>
-    <string name="position_config_set_fixed_from_phone">Установить местоположение с телефона</string>
     <string name="position_enabled">Местоположение включено</string>
     <string name="position_log">Местоположение</string>
     <string name="position_packet">Пакет позиции</string>
@@ -1903,7 +1884,6 @@
     <string name="radio_setup_region_body">Выбери регион, в котором используется этот радиоприемник. Здесь задаются частоты и мощность, которые может использовать радиоприемник.</string>
     <string name="radio_setup_region_none">Регион не совпадает.</string>
     <string name="radio_setup_region_search">Поиск по регионам</string>
-    <string name="radio_setup_region_suggested">Предлагается регион твоего телефона. Подтверди его или выбери другой.</string>
     <string name="radio_setup_restart_notice">Радио перезагрузится после сохранения. Установка продолжится после переподключения.</string>
     <string name="radio_setup_title">Настроить радио</string>
     <string name="rainfall_1h">Дождь (1ч)</string>
@@ -2155,7 +2135,6 @@
     <string name="share_contact">Отправить контакт</string>
     <string name="share_contact_subject">Контакт Meshtastic</string>
     <string name="share_location">Поделиться геопозицией</string>
-    <string name="share_location_description">Используй GPS твоего телефона для отправки координат на твою ноду вместо аппаратного GPS на самой ноде.</string>
     <string name="share_qr_subtext">Отсканируй этот код с помощью приложения Meshtastic на другом устройстве, чтобы добавить его туда.</string>
     <string name="share_to">Поделиться…</string>
     <string name="share_your_location_in_real_time">Делитесь своим местоположением в режиме реального времени и поддерживайте работу группы с функциями GPS.</string>
@@ -2180,7 +2159,6 @@
     <string name="signal">Сигнал</string>
     <string name="signal_quality">Качество сигнала</string>
     <string name="signal_survey_delete_confirm">Удалить этот сеанс и его показания?</string>
-    <string name="signal_survey_description">Только для прослушивания: записывает данные каждого пакета, который прослушивает твоё радио, с указанием местоположения твоего телефона и наносит их на карту. Ничего не отправляется, и журнал остается на этом устройстве.</string>
     <string name="signal_survey_export">Экспорт в CSV</string>
     <string name="signal_survey_heard_directly">Слушать прямо здесь</string>
     <string name="signal_survey_heatmap">Показать в виде тепловой карты</string>

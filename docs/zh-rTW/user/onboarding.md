@@ -221,14 +221,14 @@ The **Permissions** section of **Settings** summarizes where every runtime permi
 
 The section reads _All allowed_ when every permission is granted, _Nothing needs your attention_ when some have never been asked for, and names a count when one is denied — in which case it expands itself. Tap the row to expand or collapse it at any time:
 
-| 狀態                                          | What tapping the row does                                                                                                                           |
-| ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Allowed**                                 | Opens the system page, so you can review or revoke it                                                                                               |
-| **Not asked yet**                           | Requests it                                                                                                                                         |
-| **Denied — tap to allow**                   | Explains what the permission is for, then asks again if you agree                                                                                   |
-| **Blocked — tap to open system settings**   | Android will no longer show its dialog, so this opens the page where you can turn it back on                                                        |
-| **Not required on this version of Android** | Nothing — the permission does not exist on your device                                                                                              |
-| **Approximate only**                        | Shown on the location row while position sharing is on and Android grants only approximate location. Sharing needs precise location |
+| 狀態                                           | What tapping the row does                                                                                                                           |
+| -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Allowed**                                  | Opens the system page, so you can review or revoke it                                                                                               |
+| **Not asked yet**                            | Requests it                                                                                                                                         |
+| **Denied — select to allow**                 | Explains what the permission is for, then asks again if you agree                                                                                   |
+| **Blocked — select to open system settings** | Android will no longer show its dialog, so this opens the page where you can turn it back on                                                        |
+| **Not required on this version of Android**  | Nothing — the permission does not exist on your device                                                                                              |
+| **Approximate only**                         | Shown on the location row while position sharing is on and Android grants only approximate location. Sharing needs precise location |
 
 This matters most for notifications. If you decline them during setup, this row is the way back: Android stops showing the dialog once you have declined firmly (a second denial), at which point this row switches to **Blocked** and sends you to the system settings page instead. The notification prompt exists only on Android 13 and newer — on older versions notifications are on by default and managed from Android's own settings.
 

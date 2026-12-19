@@ -76,7 +76,6 @@
     <string name="direct_message">Izravna poruka</string>
     <string name="disconnected">Odspojeno</string>
     <!-- DISCOVERY -->
-    <!-- DISTANCE -->
     <string name="distance">Udaljenost</string>
     <!-- DOC -->
     <!-- DURATION -->
@@ -104,6 +103,7 @@
     <string name="ignore_remove">Ukloniti '%1$s' s popisa ignoriranih? Vaš radio će se ponovno pokrenuti nakon ove promjene.</string>
     <!-- IMPORT -->
     <string name="interval_unset">Nepostavljeno</string>
+    <!-- INTRO -->
     <string name="intro_show">Prikaži uvod</string>
     <string name="ip_address">IP Adresa:</string>
     <!-- KEY -->
@@ -152,7 +152,6 @@
     <string name="mqtt_status_disconnected">Odspojeno</string>
     <string name="mqtt_topic_finder_level_region">Regija</string>
     <string name="must_set_region">Potrebno je postaviti regiju!</string>
-    <string name="must_update">Potrebno je ažurirati ovu aplikaciju putem Play Storea (ili Githuba). Aplikacija je prestara za komunikaciju s ovim firmwerom radija. Pročitajte našu <a href="https://meshtastic.org/docs/software/android/installation">dokumentaciju</a> o ovoj temi.</string>
     <!-- MUTE -->
     <string name="mute_1_week">1 tjedan</string>
     <string name="mute_8_hours">8 sati</string>

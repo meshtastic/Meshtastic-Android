@@ -145,7 +145,6 @@
     <string name="config_device_ledHeartbeatEnabled_summary">Controlează LED-ul intermitent de pe dispozitiv. Pentru majoritatea dispozitivelor, acesta va controla unul dintre cele 4 LED-uri, LED-urile GPS și ale încrăcătorului nu pot fi controlate.</string>
     <string name="config_device_tripleClickAsAdHocPing_summary">Trimite o poziție pe canalul principal când butonul utilizatorului este apăsat de trei ori.</string>
     <string name="config_device_tzdef_summary">Fus orar pentru datele de pe ecranul dispozitivului și jurnal.</string>
-    <string name="config_device_use_phone_tz">Utilizați fusul orar al telefonului</string>
     <string name="config_lora_modem_preset_summary">Presetările modemului disponibile, implicit este Long Fast (Rază lungă - rapid).</string>
     <string name="config_lora_region_summary">Regiunea în care veți folosi radioul.</string>
     <string name="config_network_udp_enabled_summary">Activați transmisiunea pachetelor prin UDP în rețeaua locală.</string>
@@ -226,7 +225,6 @@
     <string name="device">Dispozitiv</string>
     <string name="device_configuration">Configurare dispozitiv</string>
     <string name="device_db_cache_limit">Limita de cache DB dispozitiv</string>
-    <string name="device_db_cache_limit_summary">Numărul maxim de baze de date ale dispozitivelor păstrate pe acest telefon</string>
     <string name="device_gps">GPS dispozitiv</string>
     <string name="device_metrics_label_value">%1$s:%2$s</string>
     <string name="device_metrics_log">Valori dispozitiv</string>
@@ -248,12 +246,9 @@
     <string name="disk_free_indexed">Disc liber %1$d</string>
     <string name="display">Ecran</string>
     <string name="display_config">Ecran dispozitiv</string>
-    <!-- DISTANCE -->
     <string name="distance">Distanță</string>
     <string name="distance_filters">Filtre distanță</string>
-    <string name="distance_filters_description">Filtrează lista de noduri și harta plasei în funcție de proximitatea telefonului tău.</string>
     <string name="distance_measurements">Măsurătorile distanței</string>
-    <string name="distance_measurements_description">Afișează distanța dintre telefonul dvs. și alte noduri Meshtastice cu poziții.</string>
     <!-- DOC -->
     <string name="doc_clear_search">Ștergeți căutarea</string>
     <string name="doc_title_debug_logs">Debug log API activat</string>
@@ -394,6 +389,7 @@
     <string name="internal">Intern</string>
     <string name="interval_always_on">Mereu pornit</string>
     <string name="interval_unset">Nesetat</string>
+    <!-- INTRO -->
     <string name="intro_show">Arată Introducere</string>
     <string name="intro_welcome">Bine ai venit la</string>
     <string name="ip">IP</string>
@@ -513,7 +509,6 @@
     <string name="mesh_beacon_target_channel_index">Canal</string>
     <string name="mesh_beacon_target_default">Prestabilit</string>
     <string name="mesh_map_location">Locație hartă plasa</string>
-    <string name="mesh_map_location_description">Activează punctul albastru pentru telefon în harta plasei.</string>
     <!-- MESHTASTIC -->
     <string name="meshtastic">Meshtastic</string>
     <string name="meshtastic_alerts_notifications">Notificări alerte</string>
@@ -551,7 +546,6 @@
     <string name="mqtt_status_disconnected">Deconectat</string>
     <string name="mqtt_topic_finder_level_region">Regiune</string>
     <string name="must_set_region">Trebuie să alegeți o regiune!</string>
-    <string name="must_update">Trebuie să updatezi această aplicație de pe Google Play  (sau Github). Aplicația este prea veche pentru a comunica cu dispozitivul.</string>
     <!-- MUTE -->
     <string name="mute_1_week">O săptămână</string>
     <string name="mute_8_hours">8 ore</string>
@@ -641,7 +635,6 @@
     <!-- OPEN -->
     <string name="open_compass">Deschide busola</string>
     <string name="open_settings">Deschideți setările</string>
-    <string name="open_source_description">Meshtastic este construit cu următoarele biblioteci open source. Atingeți orice bibliotecă pentru a vedea licența.</string>
     <string name="open_source_libraries">Biblioteci open source</string>
     <string name="options">Opțiuni</string>
     <string name="orient_north">Orientare spre nord</string>
@@ -662,8 +655,6 @@
     <!-- PERMISSION -->
     <string name="permission_missing_31">Meshtastic necesită permisiunea „Dispozitive din apropiere” pentru a găsi și conecta dispozitive prin Bluetooth. Puteți dezactiva această funcție când nu o utilizați.</string>
     <!-- PERMISSIONS -->
-    <string name="phone_location">Locaţia telefonului</string>
-    <string name="phone_location_description">Meshtastic folosește locația telefonului tău pentru a activa o serie de caracteristici. Poți actualiza permisiunile de locație în orice moment din setări.</string>
     <string name="play">Redare</string>
     <plurals name="plurals_hours">
         <item quantity="one">%1$d oră</item>
@@ -673,7 +664,6 @@
     <!-- PM -->
     <!-- POSITION -->
     <string name="position">Poziție</string>
-    <string name="position_config_set_fixed_from_phone">Setează din locația curentă a telefonului</string>
     <string name="position_enabled">Poziție activată</string>
     <string name="position_log">Poziție</string>
     <string name="position_packet">Pachet de poziție</string>

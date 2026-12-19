@@ -231,7 +231,6 @@
     <string name="config_device_ledHeartbeatEnabled_summary">Steuert die blinkende LED auf dem Gerät. Bei den meisten Geräten wird damit eine von bis zu 4 LEDs gesteuert, nicht jedoch die LEDS zum Laden und für das GPS.</string>
     <string name="config_device_tripleClickAsAdHocPing_summary">Senden Sie den Standort auf dem primären Kanal, wenn dreimal auf die Benutzertaste gedrückt wird.</string>
     <string name="config_device_tzdef_summary">Zeitzone für Daten auf dem Gerätebildschirm und Log.</string>
-    <string name="config_device_use_phone_tz">Zeitzone des Telefons verwenden</string>
     <string name="config_lora_modem_preset_summary">Verfügbare Modemvoreinstellungen, Standard ist LongFast.</string>
     <string name="config_lora_region_summary">Die Region, in der Sie das Funkgerät benutzen.</string>
     <string name="config_network_udp_enabled_summary">Aktivieren Sie die Übertragung von Paketen per UDP über das lokale Netzwerk.</string>
@@ -335,7 +334,6 @@
     <string name="device">Gerät</string>
     <string name="device_configuration">Geräteeinstellungen</string>
     <string name="device_db_cache_limit">Limit der Gerätedatenbanken</string>
-    <string name="device_db_cache_limit_summary">Maximale Anzahl der Gerätedatenbanken auf diesem Telefon</string>
     <string name="device_gps">Geräte-GPS</string>
     <string name="device_links_i_want_one">Ich will eins</string>
     <string name="device_links_open_in_browser">Im Browser öffnen</string>
@@ -410,12 +408,9 @@
     <string name="disk_free_indexed">Laufwerkspeicher frei %1$d</string>
     <string name="display">Display</string>
     <string name="display_config">Anzeige des Geräts</string>
-    <!-- DISTANCE -->
     <string name="distance">Distanz</string>
     <string name="distance_filters">Entfernungsfilter</string>
-    <string name="distance_filters_description">Filtern Sie die Knotenliste und die Mesh-Karte nach der Nähe zu Ihrem Telefon.</string>
     <string name="distance_measurements">Entfernungsmessungen</string>
-    <string name="distance_measurements_description">Zeigt den Abstand zwischen Ihrem Telefon und anderen Meshtastic Knoten mit einem Standort an.</string>
     <!-- DOC -->
     <string name="doc_clear_search">Neue Suche</string>
     <string name="doc_keywords_connections">Bluetooth, USB, TCP, Kopplung, seriell, WLAN</string>
@@ -637,6 +632,8 @@
     <string name="internal">Intern</string>
     <string name="interval_always_on">Immer an</string>
     <string name="interval_unset">Nicht konfiguriert</string>
+    <!-- INTRO -->
+    <string name="intro_location">Standort</string>
     <string name="intro_show">Einführung zeigen</string>
     <string name="intro_welcome">Willkommen bei</string>
     <string name="ip">IP</string>
@@ -807,7 +804,6 @@
     <string name="mesh_hud_cardinal_north">N</string>
     <string name="mesh_hud_cardinal_south">S</string>
     <string name="mesh_map_location">Netzwerk Kartenstandort</string>
-    <string name="mesh_map_location_description">Aktiviert den blauen Punkt für Ihr Telefon in der Netzwerkkarte.</string>
     <!-- MESHTASTIC -->
     <string name="meshtastic">Meshtastic</string>
     <string name="meshtastic_alerts_notifications">Warnmeldungen</string>
@@ -879,7 +875,6 @@
     <string name="mqtt_topic_finder_level_country">Land</string>
     <string name="mqtt_topic_finder_level_region">Region</string>
     <string name="must_set_region">Sie müssen eine Region festlegen!</string>
-    <string name="must_update">Sie müssen diese App über den App Store (oder Github) aktualisieren. Sie ist zu alt, um mit dieser Funkgeräte Firmware zu kommunizieren. Bitte lesen Sie unsere  <a href="https://meshtastic.org/docs/software/android/installation">Dokumentation</a> zu diesem Thema.</string>
     <!-- MUTE -->
     <string name="mute_1_week">Eine Woche</string>
     <string name="mute_8_hours">8 Stunden</string>
@@ -1008,7 +1003,6 @@
     <string name="open_bluetooth_settings">Öffne Bluetootheinstellungen</string>
     <string name="open_compass">Kompass öffnen</string>
     <string name="open_settings">Einstellungen öffnen</string>
-    <string name="open_source_description">Meshtastic wurde mit den folgenden Quellen offenen Bibliotheken gebaut. Tippen Sie auf eine beliebige Bibliothek, um ihre Lizenz anzuzeigen.</string>
     <string name="open_source_libraries">Quellen offene Bibliotheken</string>
     <string name="open_wifi_settings">Öffne Wlan-Einstellungen</string>
     <string name="options">Optionen</string>
@@ -1034,8 +1028,6 @@
     <!-- PERMISSION -->
     <string name="permission_missing_31">Meshtastic benötigt die Berechtigung „Geräte in der Nähe“, um Geräte über Bluetooth zu finden und eine Verbindung zu ihnen herzustellen. Sie können die Funktion deaktivieren, wenn sie nicht verwendet wird.</string>
     <!-- PERMISSIONS -->
-    <string name="phone_location">Telefonstandort</string>
-    <string name="phone_location_description">Meshtastic nutzt den Standort Ihres Telefons, um einige Funktionen zu aktivieren. Sie können Ihre Standortberechtigungen jederzeit in den Einstellungen aktualisieren.</string>
     <string name="pin_selected">PIN Nummer</string>
     <string name="play">Wiedergabe</string>
     <plurals name="plurals_hours">
@@ -1056,7 +1048,6 @@
     <string name="pm2_5">PM2.5</string>
     <!-- POSITION -->
     <string name="position">Standort</string>
-    <string name="position_config_set_fixed_from_phone">Vom aktuellen Telefonstandort festlegen</string>
     <string name="position_enabled">Standort aktiviert</string>
     <string name="position_log">Standort</string>
     <string name="position_packet">Standortnachricht</string>
@@ -1250,7 +1241,6 @@
     <string name="share">Teilen</string>
     <string name="share_contact">Kontakt teilen</string>
     <string name="share_location">Standort teilen</string>
-    <string name="share_location_description">Nutze das GPS deines Handys, um Positionen an deinen Knoten zu senden, anstatt eines GPS-Empfängers an deinem Knoten.</string>
     <string name="share_to">Teile mit…</string>
     <string name="share_your_location_in_real_time">Teilen Sie Ihren Standort in Echtzeit und koordinieren Sie Ihre Gruppe mit integrierten GPS Funktionen.</string>
     <string name="short_name">Kurzname</string>

@@ -202,12 +202,9 @@
     <string name="discovery_stat_messages">Mensagens</string>
     <string name="disk_free_indexed">Disco Livre %1$d</string>
     <string name="display">Tela</string>
-    <!-- DISTANCE -->
     <string name="distance">Distância</string>
     <string name="distance_filters">Filtros de Distância</string>
-    <string name="distance_filters_description">Filtre a lista de nós e o mapa da malha baseado na proximidade do seu telefone.</string>
     <string name="distance_measurements">Medição de Distâncias</string>
-    <string name="distance_measurements_description">Exiba a distância entre o telefone e outros nós do Meshtastic com posições.</string>
     <!-- DOC -->
     <string name="doc_clear_search">Limpar busca</string>
     <string name="doc_title_connections">Conexões</string>
@@ -289,6 +286,7 @@
     <string name="info">Informação</string>
     <string name="installed_firmware_version">Instalado Atualmente</string>
     <string name="interval_unset">Não definido</string>
+    <!-- INTRO -->
     <string name="intro_show">Mostrar Introdução</string>
     <string name="intro_welcome">Bem-vindo à</string>
     <string name="ip">IP</string>
@@ -367,7 +365,6 @@
     <string name="mesh_beacon_target_default">Padrão</string>
     <string name="mesh_beacon_target_frequency_slot">Intervalo de frequência</string>
     <string name="mesh_map_location">Mapa de Localização da Malha</string>
-    <string name="mesh_map_location_description">Permite o ponto de localização azul para o seu telefone no mapa da malha.</string>
     <!-- MESHTASTIC -->
     <string name="meshtastic">Meshtastic</string>
     <string name="meshtastic_alerts_notifications">Notificações de Alerta</string>
@@ -398,7 +395,6 @@
     <string name="mqtt_status_disconnected">Desconectado</string>
     <string name="mqtt_topic_finder_level_region">Região</string>
     <string name="must_set_region">Você deve informar uma região!</string>
-    <string name="must_update">Será necessário atualizar este aplicativo no Google Play (ou Github). Versão muito antiga para comunicar com o firmware do rádio.  Favor consultar <a href="https://meshtastic.org/docs/software/android/installation">docs</a>.</string>
     <!-- MUTE -->
     <string name="mute_1_week">1 semana</string>
     <string name="mute_8_hours">8 horas</string>
@@ -470,12 +466,9 @@
     <!-- PERMISSION -->
     <string name="permission_missing_31">Meshtastic precisa das permissões de "Dispositivos próximos" habilitadas para localizar e conectar a dispositivos via Bluetooth. Você pode desativar quando não estiver em uso.</string>
     <!-- PERMISSIONS -->
-    <string name="phone_location">Localização do Telefone</string>
-    <string name="phone_location_description">Meshtastic usa a localização do seu telefone para habilitar vários recursos. Você pode atualizar as permissões de localização a qualquer momento a partir das configurações.</string>
     <!-- PM -->
     <!-- POSITION -->
     <string name="position">Posição</string>
-    <string name="position_config_set_fixed_from_phone">Definir a partir da localização atual do telefone</string>
     <string name="position_enabled">Posição ativada</string>
     <string name="position_log">Posição</string>
     <string name="power">Energia</string>

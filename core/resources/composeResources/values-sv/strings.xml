@@ -166,7 +166,6 @@
     <string name="config_device_ledHeartbeatEnabled_summary">Kontrollerar den blinkande LED lampan på enheten. På dom flesta enheter kontrollerar det här en av de fyra LED lampor monterade. Laddning och GPS lamporna går inte att kontrollera.</string>
     <string name="config_device_tripleClickAsAdHocPing_summary">Skicka en position på den primära kanalen när användarknappen är trippelklickad.</string>
     <string name="config_device_tzdef_summary">Tidszon för datum på enhetens skärm och logg.</string>
-    <string name="config_device_use_phone_tz">Använd telefonens tidszon</string>
     <string name="config_lora_modem_preset_summary">Tillgängliga modemförinställningar, standard är Long Fast.</string>
     <string name="config_lora_region_summary">Regionen där du kommer att använda din radio.</string>
     <string name="config_network_udp_enabled_summary">Aktivera UDP-sändning över det lokala nätverket.</string>
@@ -315,12 +314,9 @@
     <string name="disk_free_indexed">Ledigt lagringutrymme %1$d</string>
     <string name="display">Display</string>
     <string name="display_config">Enhetsskärm</string>
-    <!-- DISTANCE -->
     <string name="distance">Avstånd</string>
     <string name="distance_filters">Filtrera på avstånd</string>
-    <string name="distance_filters_description">Filtrera nodlistan och mesh-kartan baserat på närheten till din telefon.</string>
     <string name="distance_measurements">Avståndsmätning</string>
-    <string name="distance_measurements_description">Visa avståndet mellan din telefon och andra Meshtastic noder med kända positioner.</string>
     <!-- DOC -->
     <string name="doc_clear_search">Rensa sökning</string>
     <string name="doc_search_placeholder">Sök dokumentation…</string>
@@ -501,6 +497,8 @@
     <string name="internal">Internt</string>
     <string name="interval_always_on">Alltid på</string>
     <string name="interval_unset">Ej inställd</string>
+    <!-- INTRO -->
+    <string name="intro_location">Plats</string>
     <string name="intro_show">Visa introduktion</string>
     <string name="intro_welcome">Välkommen till</string>
     <string name="ip">Ip-adress</string>
@@ -623,7 +621,6 @@
     <string name="mesh_beacon_target_channel_index">Kanal</string>
     <string name="mesh_beacon_target_default">Förvald</string>
     <string name="mesh_map_location">Mesh Map plats</string>
-    <string name="mesh_map_location_description">Aktiverar den blå platspunkten för telefonen i mesh-kartan.</string>
     <!-- MESHTASTIC -->
     <string name="meshtastic">Meshtastic</string>
     <string name="meshtastic_alerts_notifications">Larmmeddelanden</string>
@@ -673,7 +670,6 @@
     <string name="mqtt_topic_finder_connecting">Ansluter…</string>
     <string name="mqtt_topic_finder_level_region">Region</string>
     <string name="must_set_region">Du måste ställa in en region!</string>
-    <string name="must_update">Du måste uppdatera detta program i app-butiken (eller Github). Det är för gammalt för att prata med denna radioenhet. Läs vår <a href="https://meshtastic.org/docs/software/android/installation">dokumentation</a> i detta ämne.</string>
     <!-- MUTE -->
     <string name="mute_1_week">1 vecka</string>
     <string name="mute_8_hours">8 timmar</string>
@@ -806,8 +802,6 @@
     <!-- PERMISSION -->
     <string name="permission_missing_31">Meshtastic behöver "Närliggande enheter"-behörigheter aktiverade för att hitta och ansluta till enheter via Bluetooth. Du kan inaktivera när den inte används.</string>
     <!-- PERMISSIONS -->
-    <string name="phone_location">Telefonens plats</string>
-    <string name="phone_location_description">Meshtastic använder telefonens plats för att aktivera ett antal funktioner. Du kan uppdatera dina platsbehörigheter när som helst från inställningar.</string>
     <string name="pin_selected">Pinkod</string>
     <string name="play">Spela upp</string>
     <plurals name="plurals_hours">
@@ -825,7 +819,6 @@
     <!-- PM -->
     <!-- POSITION -->
     <string name="position">Plats</string>
-    <string name="position_config_set_fixed_from_phone">Ställ in från aktuell telefonplats</string>
     <string name="position_enabled">Position aktiverad</string>
     <string name="position_log">Plats</string>
     <string name="position_packet">Positionspaket</string>

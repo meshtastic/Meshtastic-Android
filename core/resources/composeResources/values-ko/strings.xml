@@ -134,7 +134,6 @@
     <string name="discovery_stat_direct">직접 연결</string>
     <string name="discovery_stat_messages">메시지기기</string>
     <string name="display">화면</string>
-    <!-- DISTANCE -->
     <string name="distance">거리</string>
     <!-- DOC -->
     <string name="doc_title_mqtt">MQTT</string>
@@ -204,6 +203,8 @@
     <string name="indoor_air_quality_iaq">실내공기질 (IAQ)</string>
     <string name="info">정보</string>
     <string name="interval_unset">해제</string>
+    <!-- INTRO -->
+    <string name="intro_location">위치</string>
     <string name="intro_show">기능 소개</string>
     <string name="ip">IP</string>
     <string name="ip_address">IP 주소:</string>
@@ -296,7 +297,6 @@
     <string name="mqtt_status_disconnected">연결 끊김</string>
     <string name="mqtt_topic_finder_level_region">지역</string>
     <string name="must_set_region">지역을 설정해 주세요!</string>
-    <string name="must_update">구글 플레이 스토어 또는 깃허브를 통해서 앱을 업데이트 해야합니다. 앱이 너무 구버전입니다. 이 주제의  <a href="https://meshtastic.org/docs/software/android/installation">docs</a> 를 읽어주세요</string>
     <!-- MUTE -->
     <string name="mute_1_week">1 주</string>
     <string name="mute_8_hours">8 시간</string>

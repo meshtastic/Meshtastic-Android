@@ -2,7 +2,7 @@
 title: MQTT
 parent: User Guide
 nav_order: 11
-last_updated: 2026-11-20
+last_updated: 2026-12-18
 description: メッシュをインターネットに橋渡しします。MQTT サーバーの設定、暗号化の各レイヤー、マップ報告について説明します。
 aliases:
   - mqtt
@@ -67,7 +67,10 @@ MQTT の設定画面の上部には、このアプリが実行する中継の状
 
 リージョンのトピック（`msh/US`）には、そのリージョンのすべてのゲートウェイが集まります。ルートトピック欄の下にある「**近くのトピックを探す**」は、サーバーを 1 分間受信し、周辺で使われているより狭いルートを、それぞれで受信したノードの数とともに一覧表示します。
 
-- 「**現在地付近**」には、リージョン、サーバーで使われている場合は国（`msh/EU_868/DE`）、続いて都道府県や州と市が表示されます。名前はノードの位置から、それがなければスマートフォンの位置から決まります。スマートフォンのジオコーダーが位置を地名に変換するため、位置そのものがサーバーに届くことはありません。名前から場所がわからないコミュニティのルート（`msh/US/DMV`）は、自分の地域を対象にしている場合に、アプリが Meshtastic API から更新するディレクトリをもとにその後に表示されます。
+- **Near you** lists the region, then the country when the broker shows it in use (`msh/EU_868/DE`),
+  then your state or province and city, named from the node's position or, failing that, the
+  location of the phone or computer you use. Place names come from that device's geocoder where it has
+  one (Android), which may look them up online; the location itself never reaches the broker. 名前から場所がわからないコミュニティのルート（`msh/US/DMV`）は、自分の地域を対象にしている場合に、アプリが Meshtastic API から更新するディレクトリをもとにその後に表示されます。
 - 「**使用中のトピック**」には、受信したその他のすべてのルートが表示されます。自分の州や市の下のルートが最初に、続いて隣接する州のルート、その後に残りが表示されます。
 - 「**カスタムトピック**」には、ノードが受け付ける任意のルートを入力できます：最大 31 バイト（æ、ø、å などの文字は 2 バイト）、末尾のスラッシュなし、`+` や `#` なし。候補はその場所の文字をそのまま使うため、`msh/EU_868/NO/Østlandet` のようなルートも、書かれたとおりに提示・保存されます。
 

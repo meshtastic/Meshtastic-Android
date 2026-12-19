@@ -84,7 +84,6 @@
     <string name="disconnected">Atsijungta</string>
     <!-- DISCOVERY -->
     <string name="discovery_stat_direct">Tiesiogiai</string>
-    <!-- DISTANCE -->
     <string name="distance">Atstumas</string>
     <!-- DOC -->
     <!-- DURATION -->
@@ -118,6 +117,7 @@
     <!-- IMPORT -->
     <string name="info">Informacija</string>
     <string name="interval_unset">Nenustatyta</string>
+    <!-- INTRO -->
     <string name="intro_show">Rodyti įvadą</string>
     <string name="ip_address">IP adresas:</string>
     <!-- KEY -->
@@ -170,7 +170,6 @@
     <string name="mqtt_status_disconnected">Atsijungta</string>
     <string name="mqtt_topic_finder_level_region">Regionas</string>
     <string name="must_set_region">Turite nustatyti regioną!</string>
-    <string name="must_update">Urite atnaujinti šią programą programėlių parduotuvėje (arba Github). Ji per sena, kad galėtų bendrauti su šiuo radijo įrangos programinės įrangos versija. Prašome perskaityti mūsų <a href="https://meshtastic.org/docs/software/android/installation">dokumentaciją</a> šia tema.</string>
     <!-- MUTE -->
     <string name="mute_1_week">1 savaitė</string>
     <string name="mute_8_hours">8 valandos</string>

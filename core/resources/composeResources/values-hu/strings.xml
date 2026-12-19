@@ -115,7 +115,6 @@
     <string name="config_device_ledHeartbeatEnabled_summary">Szabályozza az eszköz villogó LED-jét. A legtöbb eszköznél legfeljebb 4 LED egyikét vezérli; a töltő és GPS LED nem állítható.</string>
     <string name="config_device_tripleClickAsAdHocPing_summary">Elsődleges csatornán pozíció küldése a gomb háromszori megnyomásakor.</string>
     <string name="config_device_tzdef_summary">Időzóna a kijelzőn és a naplóban megjelenő dátumokhoz.</string>
-    <string name="config_device_use_phone_tz">A telefon időzónájának használata</string>
     <string name="config_lora_modem_preset_summary">Elérhető modem-előbeállítások, alapértelmezés: Nagy hatótáv – Gyors.</string>
     <string name="config_lora_region_summary">A régió, ahol a rádiókat használni fogja.</string>
     <string name="config_network_udp_enabled_summary">Csomagok sugárzásának engedélyezése UDP-n a helyi hálózaton.</string>
@@ -184,7 +183,6 @@
     <string name="device">Eszköz</string>
     <string name="device_configuration">Eszközkonfiguráció</string>
     <string name="device_db_cache_limit">Eszköz-adatbázis gyorsítótárának korlátja</string>
-    <string name="device_db_cache_limit_summary">Az ezen a telefonon megtartandó eszköz-adatbázisok maximális száma</string>
     <string name="device_gps">Eszköz GPS-e</string>
     <string name="device_metrics_log">Eszközmetrikák</string>
     <string name="device_sleeping">Az eszköz alszik</string>
@@ -201,12 +199,9 @@
     <string name="discovery_stat_messages">Üzenetek</string>
     <string name="disk_free_indexed">Szabad lemezterület %1$d</string>
     <string name="display">Kijelző</string>
-    <!-- DISTANCE -->
     <string name="distance">Távolság</string>
     <string name="distance_filters">Távolságszűrők</string>
-    <string name="distance_filters_description">Szűrd a csomópont-listát és a mesh térképet a telefon közelsége alapján.</string>
     <string name="distance_measurements">Távolságmérés</string>
-    <string name="distance_measurements_description">Megjeleníti a távolságot a telefonod és más, pozícióval rendelkező Meshtastic csomópontok között.</string>
     <!-- DOC -->
     <string name="doc_clear_search">Keresés törlése</string>
     <string name="doc_title_debug_logs">Hibakeresési napló API engedélyezve</string>
@@ -296,6 +291,8 @@
     <string name="info">Információ</string>
     <string name="installed_firmware_version">Jelenleg telepítve</string>
     <string name="interval_unset">Nincs beállítva</string>
+    <!-- INTRO -->
+    <string name="intro_location">Helyzet</string>
     <string name="intro_show">Bemutatkozás megjelenítése</string>
     <string name="intro_welcome">Üdvözlünk a(z)</string>
     <string name="ip">IP</string>
@@ -387,7 +384,6 @@
     <string name="mesh_beacon_target_default">Alapértelmezett</string>
     <string name="mesh_beacon_target_frequency_slot">Frekvenciasáv</string>
     <string name="mesh_map_location">Mesh-térkép helyzet</string>
-    <string name="mesh_map_location_description">Engedélyezi a telefon kék helyjelölőjét a mesh térképen.</string>
     <!-- MESHTASTIC -->
     <string name="meshtastic">Meshtastic</string>
     <string name="meshtastic_alerts_notifications">Riasztási értesítések</string>
@@ -420,7 +416,6 @@
     <string name="mqtt_status_disconnected">Szétkapcsolva</string>
     <string name="mqtt_topic_finder_level_region">Régió</string>
     <string name="must_set_region">Be kell állítania egy régiót</string>
-    <string name="must_update">Frissítenie kell ezt az alkalmazást a Google Play áruházban (vagy a GitHub-ról), mert túl régi, hogy kommunikálni tudjob ezzel a rádió firmware-rel. Kérem olvassa el a tudnivalókat ebből a <a href="https://meshtastic.org/docs/software/android/installation">docs</a>-ből.</string>
     <!-- MUTE -->
     <string name="mute_1_week">1 hét</string>
     <string name="mute_8_hours">8 óra</string>
@@ -507,8 +502,6 @@
     <!-- PERMISSION -->
     <string name="permission_missing_31">A Meshtastic-nek engedélyezni kell a „Közeli eszközök” hozzáférést, hogy Bluetooth-on keresztül eszközöket találjon és csatlakozzon. Használaton kívül kikapcsolható.</string>
     <!-- PERMISSIONS -->
-    <string name="phone_location">Telefon helyzete</string>
-    <string name="phone_location_description">A Meshtastic a telefonod helyzetét használja több funkció engedélyezéséhez. A helyhozzáférést bármikor módosíthatod a beállításokban.</string>
     <string name="play">Lejátszás</string>
     <plurals name="plurals_hours">
         <item quantity="one">%1$d óra</item>
@@ -517,7 +510,6 @@
     <!-- PM -->
     <!-- POSITION -->
     <string name="position">Pozíció</string>
-    <string name="position_config_set_fixed_from_phone">Beállítás a telefon jelenlegi helyzete alapján</string>
     <string name="position_enabled">Pozíció engedélyezve</string>
     <string name="position_log">Pozíció</string>
     <string name="position_packet">Pozíciócsomag</string>

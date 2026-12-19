@@ -72,7 +72,6 @@
     <string name="direct_message">Mensaxe directa</string>
     <string name="disconnected">Desconectado</string>
     <!-- DISCOVERY -->
-    <!-- DISTANCE -->
     <string name="distance">Distancia</string>
     <!-- DOC -->
     <!-- DURATION -->
@@ -99,6 +98,7 @@
     <string name="ignore_remove">Quitar '%1$s' da lista de ignorar?</string>
     <!-- IMPORT -->
     <string name="interval_unset">Sen configurar</string>
+    <!-- INTRO -->
     <string name="intro_show">Amosar introdución</string>
     <string name="ip_address">Enderezo IP:</string>
     <string name="ip_port">Porto:</string>
@@ -145,7 +145,6 @@
     <string name="mqtt_status_disconnected">Desconectado</string>
     <string name="mqtt_topic_finder_level_region">Rexión</string>
     <string name="must_set_region">Tes que seleccionar rexión!</string>
-    <string name="must_update">Debe actualizar esta aplicación na tenda (ou Github).  É moi vella para falar con este firmware de radio. Por favor lea a nosa <a href="https://meshtastic.org/docs/software/android/installation">documentación</a> neste tema.</string>
     <!-- MUTE -->
     <string name="mute_1_week">1 semana</string>
     <string name="mute_8_hours">8 horas</string>

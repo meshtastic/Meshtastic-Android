@@ -86,7 +86,6 @@
     <!-- DISCOVERY -->
     <string name="discovery_stat_messages">Μηνύματα</string>
     <string name="display">Οθόνη</string>
-    <!-- DISTANCE -->
     <string name="distance">Απόσταση</string>
     <!-- DOC -->
     <string name="doc_title_mqtt">MQTT</string>
@@ -117,6 +116,7 @@
     <!-- IMPORT -->
     <string name="info">Πληροφορίες</string>
     <string name="interval_unset">Αναίρεση</string>
+    <!-- INTRO -->
     <string name="intro_show">Προβολή Εισαγωγής</string>
     <string name="ip">IP</string>
     <string name="ip_address">IP διεύθυνση:</string>
@@ -167,7 +167,6 @@
     <string name="mqtt_status_disconnected">Αποσυνδεδεμένο</string>
     <string name="mqtt_topic_finder_level_region">Περιφέρεια</string>
     <string name="must_set_region">Πρέπει να ορίσετε μια περιοχή!</string>
-    <string name="must_update">Πρέπει να ενημερώσετε την εφαρμογή μέσω Google Play store (ή Github). Είναι πολύ παλαιά ώστε να συνδεθεί με το radio.</string>
     <!-- MUTE -->
     <string name="mute_1_week">1 εβδομάδα</string>
     <string name="mute_8_hours">8 ώρες</string>

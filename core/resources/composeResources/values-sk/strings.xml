@@ -77,7 +77,6 @@
     <!-- COMPASS -->
     <!-- CONFIG -->
     <string name="config_device_ledHeartbeatEnabled_summary">Ovláda blikajúcu LED na zariadení. Pre väčšinu zariadení toto ovláda jednu zo štyroch LED, neovláda LED pre GPS a nabíjanie.</string>
-    <string name="config_device_use_phone_tz">Použiť časovú zónu telefónu</string>
     <string name="connected">Pripojený</string>
     <string name="connected_sleeping">Pripojené k uspanému vysielaču</string>
     <string name="connecting">Prebieha pripájanie</string>
@@ -128,7 +127,6 @@
     <string name="discovery_stat_direct">Priamo</string>
     <string name="discovery_stat_messages">Správy</string>
     <string name="display">Obrazovka</string>
-    <!-- DISTANCE -->
     <string name="distance">Vzdialenosť</string>
     <!-- DOC -->
     <string name="doc_clear_search">Vymazať vyhľadávanie</string>
@@ -183,6 +181,7 @@
     <string name="import_configuration">Importovať konfiguráciu</string>
     <string name="info">Informácia</string>
     <string name="interval_unset">Nenastavené</string>
+    <!-- INTRO -->
     <string name="intro_show">Zobraziť úvod</string>
     <string name="ip_address">IP adresa:</string>
     <string name="ip_port">Port:</string>
@@ -264,7 +263,6 @@
     <string name="mqtt_status_disconnected">Odpojené</string>
     <string name="mqtt_topic_finder_level_region">Región</string>
     <string name="must_set_region">Musíte nastaviť región!</string>
-    <string name="must_update">Musíte aktualizovať aplikáciu na Google Play store (alebo z Github). Je príliš stará pre komunikáciu s touto verziou firmvéru vysielača. Viac informácií k tejto téme nájdete na <a href="https://meshtastic.org/docs/software/android/installation">Meshtastic docs</a>.</string>
     <!-- MUTE -->
     <string name="mute_1_week">1 týždeň</string>
     <string name="mute_8_hours">8 hodín</string>

@@ -252,7 +252,6 @@
     <string name="config_device_ledHeartbeatEnabled_summary">Juhib seadme vilkuvaid LED. Enamiku seadmete puhul juhib see ühe kuni 4 LED, laadija ja GPS LED ei ole juhitavad.</string>
     <string name="config_device_tripleClickAsAdHocPing_summary">Saada asukoht põhikanalil, kui klõpsatakse kasutaja nuppu kolm korda.</string>
     <string name="config_device_tzdef_summary">Seadme ekraanil ja logis kuvatavate kuupäevade ajavöönd.</string>
-    <string name="config_device_use_phone_tz">Kasuta telefoni ajavööndit</string>
     <string name="config_lora_modem_preset_licensed_summary">Selle piirkonna eelseadistused on ainult litsentseeritud (amatöörraadio) operaatoritele. Nende valimiseks luba kasutaja konfis litsentseeritud amatöörraadio (amatöör).</string>
     <string name="config_lora_modem_preset_summary">Saadaval olevad modemi eelseadistused, vaikesäte on Long Fast.</string>
     <string name="config_lora_region_summary">Raadio kasutama hakkamise piirkond.</string>
@@ -366,7 +365,6 @@
     <string name="device">Seade</string>
     <string name="device_configuration">Seadme sätted</string>
     <string name="device_db_cache_limit">Seadme DB vahemälu piirang</string>
-    <string name="device_db_cache_limit_summary">Maksimaalne telefonis hoitav seadmete andmebaaside arv</string>
     <string name="device_gps">Seadme GPS</string>
     <string name="device_links">Seadme lingid</string>
     <string name="device_links_i_want_one">Soovin ühte</string>
@@ -403,7 +401,6 @@
     <string name="discovery_history">Avastuste ajalugu</string>
     <string name="discovery_interrupted_scan_restored">Pärast katkenud otsingut taastati raadio algsele konfiguratsioonile (%1$s)</string>
     <string name="discovery_keep_screen_awake">Hoia ekraan ärkvel</string>
-    <string name="discovery_keep_screen_awake_description">Hoiab ära Androidi tukastamisrežiimi raadiopakettide kaotamise pikkade skaneerimiste ajal. Soovitatav.</string>
     <string name="discovery_local_mesh">Kohalik kärgvõrgu avastaja</string>
     <string name="discovery_lora_presets">LoRa eelseadistused</string>
     <string name="discovery_lora_presets_description">Vali skaneerimiseks üks või mitu eelseadistust</string>
@@ -461,12 +458,9 @@
     <string name="disk_free_indexed">Vaba kettamaht %1$d</string>
     <string name="display">Ekraan</string>
     <string name="display_config">Seadme ekraan</string>
-    <!-- DISTANCE -->
     <string name="distance">Kaugus</string>
     <string name="distance_filters">Kauguse filter</string>
-    <string name="distance_filters_description">Filtreeri sõlmede loendit ja kärgvõrgustiku kaarti kauguse põhjal sinu telefonist.</string>
     <string name="distance_measurements">Kauguse mõõtmised</string>
-    <string name="distance_measurements_description">Kuva telefoni ja teiste Meshtastic sõlmede asukoha vaheline kaugus.</string>
     <!-- DOC -->
     <string name="doc_clear_search">Puhasta otsing</string>
     <string name="doc_keywords_app_functions">süsteemi ti, gemini, assistent, funktsioonid, automatiseerimine, hääl</string>
@@ -699,7 +693,6 @@
     <string name="geofence_alerts_opt_in">Teavita mind ületamisest</string>
     <string name="geofence_alerts_opt_in_desc">Saate märguande, kui sõlmed sellesse geopiirdesse sisenevad või sealt lahkuvad</string>
     <string name="geofence_box_author_confirm">Kinnita ala</string>
-    <string name="geofence_box_author_hint">Ala määratlemiseks puuduta kahte nurka</string>
     <string name="geofence_box_author_hint_viewport">Liiguta kaarti, et ala raamida, seejärel puuduta valikut „Kinnita ala”</string>
     <string name="geofence_box_use_view">Kasuta praegust vaadet</string>
     <string name="geofence_edit_area">Muuda ala</string>
@@ -766,6 +759,8 @@
     <string name="internal">Sisemine</string>
     <string name="interval_always_on">Alati sees</string>
     <string name="interval_unset">Määramatta</string>
+    <!-- INTRO -->
+    <string name="intro_location">Aukoht</string>
     <string name="intro_show">Näita tutvustust</string>
     <string name="intro_welcome">Teretulemast</string>
     <string name="ip">IP</string>
@@ -967,7 +962,6 @@
     <string name="mesh_beacon_target_remove">Eemalda sihtmärk</string>
     <string name="mesh_beacon_targets">Levita sihtmärke</string>
     <string name="mesh_map_location">Meshtastic kaardi asukoht</string>
-    <string name="mesh_map_location_description">Lubab telefoni asukoha kuvamine sinisena kärgvõrgu kaardil.</string>
     <!-- MESHTASTIC -->
     <string name="meshtastic">Kärgvõrgustik</string>
     <string name="meshtastic_alerts_notifications">Märguteated</string>
@@ -1064,7 +1058,6 @@
     <string name="mqtt_topic_finder_connecting">Ühendan…</string>
     <string name="mqtt_topic_finder_level_region">Regioon</string>
     <string name="must_set_region">Pead valima regiooni!</string>
-    <string name="must_update">Pead seda rakendust rakenduste poes (või Github) värskendama. See on liiga vana selle raadio püsivara jaoks. Loe selle kohta lisateavet meie <a href="https://meshtastic.org/docs/software/android/installation"> dokumentatsioonist </a>.</string>
     <!-- MUTE -->
     <string name="mute_1_week">1 nädal</string>
     <string name="mute_8_hours">8 tundi</string>
@@ -1201,7 +1194,6 @@
     <string name="open_bluetooth_settings">Ava sinihamba ​​seaded</string>
     <string name="open_compass">Ava kompass</string>
     <string name="open_settings">Ava seaded</string>
-    <string name="open_source_description">Meshtastic on loodud avatud lähtekoodiga teekidest. Litsentsi vaatamiseks vali teek.</string>
     <string name="open_source_libraries">Avatud lähtekoodiga teegid</string>
     <string name="open_wifi_settings">Ava WiFi ​​seaded</string>
     <string name="options">Valikud</string>
@@ -1235,8 +1227,6 @@
     <string name="permission_local_network_summary">Leia raadiod sinu WiFi võrgust</string>
     <string name="permission_missing_31">Meshtastic vajab seadmete leidmiseks ja nendega sinihamba ​​kaudu ühenduse loomiseks „Lähi-seadmed” luba. Saate selle keelata, kui seda ei kasutata.</string>
     <string name="permission_state_allowed">Lubatud</string>
-    <string name="permission_state_blocked">Blokeeritud - klõpsi süsteemi sätete avamiseks</string>
-    <string name="permission_state_denied">Keelatud - klõpsi lubamiseks</string>
     <string name="permission_state_not_asked">Pole veel küsitud</string>
     <!-- PERMISSIONS -->
     <string name="permissions">Load</string>
@@ -1248,8 +1238,6 @@
     </plurals>
     <string name="permissions_nothing_needed">Midagi ei vaja su tähelepanu</string>
     <string name="permissions_show">Näita lubasid</string>
-    <string name="phone_location">Telefoni asukoht</string>
-    <string name="phone_location_description">Meshtastic kasutab teie telefoni asukohta mitmete funktsioonide lubamiseks. Saate oma asukohalubasid igal ajal seadetes muuta.</string>
     <string name="pin_selected">Klemm</string>
     <string name="play">Mängi ette</string>
     <plurals name="plurals_hours">
@@ -1270,7 +1258,6 @@
     <string name="pm2_5">PM2,5</string>
     <!-- POSITION -->
     <string name="position">Asukoht</string>
-    <string name="position_config_set_fixed_from_phone">Kasuta telefoni hetkelist asukohta</string>
     <string name="position_enabled">Asukoht lubatud</string>
     <string name="position_log">Asukoht</string>
     <string name="position_packet">Asukoha pakett</string>
@@ -1483,7 +1470,6 @@
     <string name="share_connected_node">Jaga ühendatud sõlme</string>
     <string name="share_contact">Jaga kontakti</string>
     <string name="share_location">Jaga asukohta</string>
-    <string name="share_location_description">Kasuta oma telefoni GPS asukoha saatmiseks oma sõlmele, selle asemel, et kasutada sõlme riistvaralist GPS.</string>
     <string name="share_to">Jaga…</string>
     <string name="share_your_location_in_real_time">Jaga reaalajas oma asukohta ja hoia oma grupp ühtsena integreeritud GPS funktsioonide abil.</string>
     <string name="short_name">Lühi nimi</string>

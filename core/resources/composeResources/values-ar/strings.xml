@@ -78,7 +78,6 @@
     <string name="discovery_stat_direct">مباشره</string>
     <string name="discovery_stat_messages">الرسائل</string>
     <string name="display">إعدادات الشاشة</string>
-    <!-- DISTANCE -->
     <string name="distance">المسافة</string>
     <!-- DOC -->
     <string name="doc_title_mqtt">MQTT</string>
@@ -113,6 +112,7 @@
     <!-- IMPORT -->
     <string name="info">معلومات</string>
     <string name="interval_unset">إلغاء تعيين</string>
+    <!-- INTRO -->
     <string name="ip_address">عنوان الـ IP:</string>
     <!-- KEY -->
     <!-- LABEL -->
