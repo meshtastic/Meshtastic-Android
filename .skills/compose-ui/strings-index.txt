@@ -2643,6 +2643,12 @@ write_nfc_success
 write_nfc_text
 ### XR ###
 xr_ar_unavailable
+xr_board_no_return_route
+xr_board_no_routes_hint
+xr_board_no_routes_title
+xr_board_seconds
+xr_board_signal_unknown
+xr_board_tracker_empty
 xr_cinema_next
 xr_full_space
 xr_home_space
