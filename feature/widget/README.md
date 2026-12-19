@@ -30,14 +30,13 @@ src/main/kotlin/org/meshtastic/feature/widget/
 ├── NodeTrackerWidget.kt             ← GlanceAppWidget, readings, not-found state
 ├── NodeTrackerLayouts.kt            ← one layout per breakpoint
 ├── NodeTrackerWidgetReceiver.kt     ← GlanceAppWidgetReceiver
-├── NodeTrackerWidgetState.kt        ← NodeTrackerWidgetState, nodeTrackerState(), DataSource
+├── NodeTrackerWidgetState.kt        ← DataSource, last-known keys (the state is in core:model's widget/)
 ├── NodeTrackerConfigActivity.kt     ← APPWIDGET_CONFIGURE node picker (Compose, Material 3)
 ├── NodeTrackerCandidates.kt         ← picker filter and order
 ├── TelemetryWidget.kt               ← GlanceAppWidget, per-instance state, tap target
 ├── TelemetryLayouts.kt              ← one tile, four in a row, paged 2x2 grid, footer
 ├── TelemetryTiles.kt                ← each reading's icon, label, value, band line
-├── TelemetryReadings.kt             ← the readings in design order, the newest snapshot and its time
-├── TelemetryWidgetState.kt          ← TelemetryWidgetState, telemetryWidgetState(), DataSource, last-known keys
+├── TelemetryWidgetState.kt          ← picker candidates, DataSource, settings and last-known keys (the state is in core:model's widget/)
 ├── TelemetryWidgetReceiver.kt       ← GlanceAppWidgetReceiver
 ├── TelemetryConfigActivity.kt       ← APPWIDGET_CONFIGURE node and hidden-readings setup
 ├── TelemetryPageAction.kt           ← ActionCallback (page button)

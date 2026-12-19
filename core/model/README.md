@@ -15,6 +15,7 @@ across every target.
 - **`NodeAddress` / `ContactKey`**: Type-safe node addressing (`Broadcast`/`Local`/`ByNum`/`ById`) and contact-key parsing, replacing stringly-typed `"^all"`/`"!hex"` handling.
 - **`DeviceHardware`**: Represents supported Meshtastic hardware devices and their capabilities.
 - **`Channel`**: Represents a mesh channel configuration.
+- **`widget/`**: What the Node Tracker and Telemetry widgets render (`nodeTrackerState()`, `telemetryWidgetState()`, `TelemetryReading`, `TelemetrySnapshot`), pure so `feature:widget`'s Glance widgets and `feature:xr`'s wall boards share it.
 - **`util/`**: Meshtastic URL handling (`ChannelSet`, `SharedContact`, `dispatchMeshtasticUri`), `UnitConversions`, and proto extension helpers.
 
 The module exports (`exported` in `module.yaml`) the `org.meshtastic:protobufs` artifact, the Meshtastic SDK core (`org.meshtastic:sdk-core`) and the TAKPacket-SDK, so consumers get all three without declaring them. The Toolchain has no dependency excludes (KTC-923), so the TAKPacket-SDK's own transitive `org.meshtastic:protobufs` takes part in version resolution with the catalog pin.

@@ -57,6 +57,13 @@ import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.common.di.graphAccessor
 import org.meshtastic.core.common.util.MeasurementSystem
 import org.meshtastic.core.common.util.nowSeconds
+import org.meshtastic.core.model.widget.TelemetryLastKnown
+import org.meshtastic.core.model.widget.TelemetryReading
+import org.meshtastic.core.model.widget.TelemetrySnapshot
+import org.meshtastic.core.model.widget.TelemetryWidgetState
+import org.meshtastic.core.model.widget.aqiLapse
+import org.meshtastic.core.model.widget.everReported
+import org.meshtastic.core.model.widget.telemetryWidgetState
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.widget_telemetry_not_found
 import org.meshtastic.core.resources.widget_telemetry_title
