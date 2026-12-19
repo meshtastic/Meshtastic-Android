@@ -42,6 +42,8 @@ All in the common `src` unless noted; the `spatial/` package holds the terrain t
 | `RegionTerrain.kt` | A downloaded region's `TerrainTileStore` and the ground it was downloaded for. |
 | `MapterhornTileCache.kt` | `mapterhornTileCache()`: the app-private `terrain/coverage` store (`~/.meshtastic/terrain/coverage` on Desktop), kept apart from downloaded regions so fetching terrain never changes a region's size. Null on the web, which has no file system. |
 | `spatial/MapterhornTileSource.kt` | `ElevationTileSource` for the terrain table over `MapterhornElevationTiles`: zoom 13 data, tile bounds as coverage, and `servedStandIn` for whether any tile it returned was a region stand-in. |
+| `spatial/SpatialWeatherRadar.kt` | NOAA's NEXRAD radar for the terrain table: the lower 48 coverage box, the five-minute refresh period, the WMS request for a table's box (its 1 km cells with padding, or the drape's size on a wide table), the kept image and what a failed fetch does (keep for one period, retry once, clear), and `fetch()`, which takes the PNG decoder and the cell smoothing as parameters. |
+| `spatial/SpatialRainClouds.kt` | The radar as cloud: three sheets of the same rain (rise, blur, opacity), the upper ones blurred, and a blurred black shadow, as plain ARGB rasters for a renderer to drape on `overlaySurface()`. `faded()` scales rain by its place in the image. |
 | `TerrainTileMath.kt`, `TerrainTileCount.kt` | Web Mercator tile math (`GeoBounds`, `TileIndex`) and `terrainTileCount()` for download estimates. |
 
 ## Things that will bite

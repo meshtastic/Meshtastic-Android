@@ -350,6 +350,9 @@ class SpatialTerrainGeometry(
         /** How far an overlay floats over the ground, in model units: a couple of millimeters on the table. */
         const val OVERLAY_LIFT = 0.003f
 
+        /** How far the rain clouds' lowest sheet floats over the ground: clear of the shadow and the coverage. */
+        const val CLOUD_LIFT = 0.01f
+
         private fun normalizeInto(buffer: FloatArray, index: Int, x: Float, y: Float, z: Float) {
             val length = sqrt(x * x + y * y + z * z).takeIf { it > 0f } ?: 1f
             buffer[index * 3] = x / length
