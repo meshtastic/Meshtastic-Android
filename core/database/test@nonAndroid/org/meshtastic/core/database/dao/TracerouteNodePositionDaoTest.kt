@@ -149,4 +149,23 @@ class TracerouteNodePositionDaoTest {
         assertEquals(setOf(10, 20), after.map { it.nodeNum }.toSet())
         assertTrue(tracerouteDao.getByLogUuid("nonexistent-log").first().isEmpty())
     }
+
+    @Test
+    fun testGetByLogUuidsReturnsOnlyTheNamedLogsRows() = runTest {
+        for (uuid in listOf("log-a", "log-b", "log-c")) {
+            meshLogDao.insert(MeshLog(uuid = uuid, message_type = "Packet", received_date = 1000L, raw_message = ""))
+        }
+        tracerouteDao.insertAll(
+            listOf(
+                position(10).copy(logUuid = "log-a"),
+                position(20).copy(logUuid = "log-b"),
+                position(30).copy(logUuid = "log-c"),
+                position(40).copy(logUuid = "log-c"),
+            ),
+        )
+
+        val rows = tracerouteDao.getByLogUuids(listOf("log-a", "log-c")).first()
+
+        assertEquals(setOf("log-a" to 10, "log-c" to 30, "log-c" to 40), rows.map { it.logUuid to it.nodeNum }.toSet())
+    }
 }

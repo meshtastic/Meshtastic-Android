@@ -42,6 +42,11 @@ class FakeTracerouteSnapshotRepository :
         it[logUuid].orEmpty()
     }
 
+    override fun getSnapshotPositionsByLog(logUuids: List<String>): Flow<Map<String, Map<Int, Position>>> =
+        snapshots.map { all ->
+            all.filter { (uuid, positions) -> uuid in logUuids && positions.isNotEmpty() }
+        }
+
     override suspend fun upsertSnapshotPositions(logUuid: String, requestId: Int, positions: Map<Int, Position>) {
         requestIds[logUuid] = requestId
         snapshots.value = snapshots.value.toMutableMap().also { it[logUuid] = positions }

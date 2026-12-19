@@ -384,6 +384,24 @@ abstract class CommonMeshLogRepositoryTest {
         }
 
     /** Retention is measured against the real clock, so these rows are stamped relative to it. */
+    @Test
+    fun `getResponseLogs returns other nodes answers newest first without requests or our own logs`() =
+        runTest(testDispatcher) {
+            val telemetry = Telemetry.Builder().build()
+            val logs =
+                listOf(
+                    telemetryLog("ours", MeshLog.NODE_NUM_LOCAL, telemetry, receivedDate = 400),
+                    telemetryLog("request", 7, telemetry, receivedDate = 300, wantResponse = true),
+                    telemetryLog("old answer", 7, telemetry, receivedDate = 100),
+                    telemetryLog("new answer", 8, telemetry, receivedDate = 200),
+                )
+            dbProvider.currentDb.value.meshLogDao().insertIgnore(logs.map { it.asEntity() })
+
+            val read = repository.getResponseLogs(PortNum.TELEMETRY_APP, maxItem = 10).first()
+
+            assertEquals(listOf("new answer", "old answer"), read.map { it.uuid })
+        }
+
     private fun retentionLog(uuid: String, receivedDate: Long) =
         MeshLog(uuid = uuid, message_type = "TEXT", received_date = receivedDate, raw_message = "")
 

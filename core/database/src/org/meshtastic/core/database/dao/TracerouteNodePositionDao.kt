@@ -29,6 +29,9 @@ interface TracerouteNodePositionDao {
     @Query("SELECT * FROM traceroute_node_position WHERE log_uuid = :logUuid")
     fun getByLogUuid(logUuid: String): Flow<List<TracerouteNodePositionEntity>>
 
+    @Query("SELECT * FROM traceroute_node_position WHERE log_uuid IN (:logUuids)")
+    fun getByLogUuids(logUuids: List<String>): Flow<List<TracerouteNodePositionEntity>>
+
     @Query("DELETE FROM traceroute_node_position WHERE log_uuid = :logUuid")
     suspend fun deleteByLogUuid(logUuid: String)
 
