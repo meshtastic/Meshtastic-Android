@@ -48,12 +48,6 @@ actual fun getDatabaseBuilder(dbName: String): RoomDatabase.Builder<MeshtasticDa
         .setDriver(BusyTimeoutSQLiteDriver(BundledSQLiteDriver()))
 }
 
-/** Returns a [RoomDatabase.Builder] configured for an in-memory iOS database. */
-actual fun getInMemoryDatabaseBuilder(): RoomDatabase.Builder<MeshtasticDatabase> =
-    Room.inMemoryDatabaseBuilder<MeshtasticDatabase>(factory = { MeshtasticDatabaseConstructor.initialize() })
-        .configureCommon()
-        .setDriver(BusyTimeoutSQLiteDriver(BundledSQLiteDriver()))
-
 /** Returns the iOS directory where database files are stored. */
 actual fun getDatabaseDirectory(): Path = documentDirectory().toPath()
 
@@ -68,9 +62,6 @@ actual fun deleteDatabase(dbName: String) {
     NSFileManager.defaultManager.removeItemAtPath(dir + "/$dbName.db-wal", null)
     NSFileManager.defaultManager.removeItemAtPath(dir + "/$dbName.db-shm", null)
 }
-
-/** Returns the system FileSystem for iOS. */
-actual fun getFileSystem(): FileSystem = FileSystem.SYSTEM
 
 private object PreferencesSerializer : OkioSerializer<Preferences> {
     override val defaultValue: Preferences

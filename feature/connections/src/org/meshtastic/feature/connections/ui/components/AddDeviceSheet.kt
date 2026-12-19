@@ -252,11 +252,14 @@ private fun bareHostWebSocketUrl(host: String, portText: String, scheme: String)
  * 1..65535. The default port is left off, and a non-numeric port falls back to the default.
  */
 internal fun manualTcpAddress(address: String, portText: String): String? {
+    val host = address.trim().removeSurrounding("[", "]")
+    // IPv6 goes in brackets so parseTcpRadioAddress can tell its colons from the port's.
+    val hostPart = if (':' in host) "[$host]" else host
     val port = portText.toIntOrNull()
     return when {
-        !address.isValidAddress() -> null
+        !host.isValidAddress() -> null
         port != null && port !in VALID_PORTS -> null
-        port != null && port != NetworkConstants.SERVICE_PORT -> "$address:$portText"
-        else -> address
+        port != null && port != NetworkConstants.SERVICE_PORT -> "$hostPart:$port"
+        else -> hostPart
     }
 }

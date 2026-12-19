@@ -62,7 +62,7 @@ import org.meshtastic.core.ui.icon.CheckCircle
 import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.core.ui.icon.PlayArrow
 import org.meshtastic.core.ui.icon.Warning
-import org.meshtastic.core.ui.util.KeepScreenOn
+import org.meshtastic.core.ui.util.keepScreenOnWhile
 import kotlin.math.roundToInt
 
 private const val PERCENT = 100
@@ -88,8 +88,13 @@ fun ChirpyHopDialog(status: ChirpyHopUpdateStatus, bestScore: Int, onScore: (Int
         properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false),
     ) {
         // The dialog is its own window, so the update screen's keep-screen-on flag does not reach it.
-        KeepScreenOn(status.phase == ChirpyHopUpdatePhase.Active)
-        ChirpyHopContent(status = status, bestScore = bestScore, onScore = onScore, onClose = onClose)
+        ChirpyHopContent(
+            status = status,
+            bestScore = bestScore,
+            onScore = onScore,
+            onClose = onClose,
+            modifier = Modifier.keepScreenOnWhile(status.phase == ChirpyHopUpdatePhase.Active),
+        )
     }
 }
 

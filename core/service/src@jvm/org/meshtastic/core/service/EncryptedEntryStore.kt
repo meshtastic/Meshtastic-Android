@@ -17,8 +17,8 @@
 package org.meshtastic.core.service
 
 import co.touchlab.kermit.Logger
-import org.meshtastic.core.database.createOwnerOnlyDirectories
-import org.meshtastic.core.database.restrictToOwner
+import org.meshtastic.core.common.util.createOwnerOnlyDirectories
+import org.meshtastic.core.common.util.restrictToOwner
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
@@ -80,7 +80,8 @@ internal class EncryptedEntryStore(
     fun write(file: File, plaintext: ByteArray) {
         val key = masterKey ?: error("$logTag: Cannot save - keystore unavailable")
         val encrypted = cipher.encrypt(key, plaintext)
-        val temp = Files.createTempFile(dir.toPath(), "${file.name}.", ".tmp")
+        // A fixed prefix keeps the temp name short: an entry named for a long hostname is already near the name limit.
+        val temp = Files.createTempFile(dir.toPath(), "entry", ".tmp")
         try {
             restrictToOwner(temp.toFile())
             Files.write(temp, encrypted)

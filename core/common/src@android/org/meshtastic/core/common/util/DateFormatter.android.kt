@@ -57,4 +57,11 @@ actual object DateFormatter {
 
     actual fun formatDateTimeShort(timestampMillis: Long): String =
         DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.MEDIUM).format(timestampMillis)
+
+    actual fun formatShortTimeOrDateTime(timestampMillis: Long): String =
+        if (nowMillis - timestampMillis <= DateUtils.DAY_IN_MILLIS) {
+            DateFormat.getTimeInstance(DateFormat.SHORT).format(timestampMillis)
+        } else {
+            DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(timestampMillis)
+        }
 }

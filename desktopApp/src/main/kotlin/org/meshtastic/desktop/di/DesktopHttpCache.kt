@@ -20,8 +20,8 @@ import io.ktor.client.HttpClient
 import io.ktor.client.plugins.cache.HttpCache
 import io.ktor.client.plugins.cache.storage.FileStorage
 import kotlinx.io.files.Path
-import org.meshtastic.core.database.createOwnerOnlyDirectories
-import org.meshtastic.core.database.desktopDataDir
+import org.meshtastic.core.common.util.createOwnerOnlyDirectories
+import org.meshtastic.core.common.util.desktopDataDir
 import java.io.File
 
 /**

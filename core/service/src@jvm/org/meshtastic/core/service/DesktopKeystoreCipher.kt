@@ -16,7 +16,7 @@
  */
 package org.meshtastic.core.service
 
-import org.meshtastic.core.database.ensureOwnerOnlyFile
+import org.meshtastic.core.common.util.ensureOwnerOnlyFile
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream

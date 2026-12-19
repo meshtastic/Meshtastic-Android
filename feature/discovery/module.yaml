@@ -5,6 +5,9 @@ product:
 apply:
   - //kmp-feature.module-template.yaml
 
+aliases:
+  - jvmWasm: [jvm, wasmJs]
+
 # Maven Central, after CI's mirror of it (kotlin-toolchain-setup), for artifacts newer than the mirror's daily sync.
 repositories:
   - id: central-direct

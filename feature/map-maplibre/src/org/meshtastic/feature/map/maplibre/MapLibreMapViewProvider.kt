@@ -47,8 +47,8 @@ import org.maplibre.compose.location.rememberLocationState
 import org.maplibre.compose.location.rememberSystemSettingsLauncher
 import org.maplibre.compose.map.MapState
 import org.meshtastic.core.ui.component.Quality
-import org.meshtastic.core.ui.util.KeepScreenOn
 import org.meshtastic.core.ui.util.MapViewProvider
+import org.meshtastic.core.ui.util.keepScreenOnWhile
 import org.meshtastic.feature.map.SharedMapViewModel
 import org.meshtastic.feature.map.component.ClusterMemberEntry
 import org.meshtastic.feature.map.component.ClusterMembersDialog
@@ -172,9 +172,7 @@ class MapLibreMapViewProvider(
 
         // Following the user means the screen is the thing being watched — the Google flavor holds it awake for the
         // same reason, and a map that sleeps mid-walk is the one complaint a location-follow feature always draws.
-        KeepScreenOn(location.following)
-
-        Box(modifier = modifier.fillMaxSize()) {
+        Box(modifier = modifier.fillMaxSize().keepScreenOnWhile(location.following)) {
             MeshMap(
                 mapState = mapState,
                 modifier = Modifier.fillMaxSize(),

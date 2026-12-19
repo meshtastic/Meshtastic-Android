@@ -63,18 +63,17 @@ actual object DateFormatter {
 
     actual fun formatDateTimeShort(timestampMillis: Long): String =
         dateTimeFormatter(browserLanguage(), "short", "medium").format(timestampMillis.toDouble())
-}
 
-/** A short time within the last day, otherwise a short date and time; `core:model`'s `getShortDateTime` on web. */
-fun formatShortTimeOrDateTime(timestampMillis: Long): String {
-    val locale = browserLanguage()
-    val formatter =
-        if (nowMillis - timestampMillis <= DAY_MILLIS) {
-            timeOnlyFormatter(locale, "short")
-        } else {
-            dateTimeFormatter(locale, "short", "short")
-        }
-    return formatter.format(timestampMillis.toDouble())
+    actual fun formatShortTimeOrDateTime(timestampMillis: Long): String {
+        val locale = browserLanguage()
+        val formatter =
+            if (nowMillis - timestampMillis <= DAY_MILLIS) {
+                timeOnlyFormatter(locale, "short")
+            } else {
+                dateTimeFormatter(locale, "short", "short")
+            }
+        return formatter.format(timestampMillis.toDouble())
+    }
 }
 
 private const val MINUTE_MILLIS = 60_000L

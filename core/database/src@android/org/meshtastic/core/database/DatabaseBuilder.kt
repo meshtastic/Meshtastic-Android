@@ -25,7 +25,6 @@ import androidx.datastore.preferences.preferencesDataStoreFile
 import androidx.room3.Room
 import androidx.room3.RoomDatabase
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
-import okio.FileSystem
 import okio.Path
 import okio.Path.Companion.toPath
 import org.meshtastic.core.common.ContextServices
@@ -45,12 +44,6 @@ actual fun getDatabaseBuilder(dbName: String): RoomDatabase.Builder<MeshtasticDa
         .setDriver(BusyTimeoutSQLiteDriver(BundledSQLiteDriver()))
 }
 
-/** Returns a [RoomDatabase.Builder] configured for an in-memory Android database. */
-actual fun getInMemoryDatabaseBuilder(): RoomDatabase.Builder<MeshtasticDatabase> =
-    Room.inMemoryDatabaseBuilder<MeshtasticDatabase>(factory = { MeshtasticDatabaseConstructor.initialize() })
-        .configureCommon()
-        .setDriver(BusyTimeoutSQLiteDriver(BundledSQLiteDriver()))
-
 /** Returns the Android directory where database files are stored. */
 actual fun getDatabaseDirectory(): Path {
     val app = ContextServices.app
@@ -64,9 +57,6 @@ actual fun getDatabaseFile(dbName: String): Path = ContextServices.app.getDataba
 actual fun deleteDatabase(dbName: String) {
     ContextServices.app.deleteDatabase(dbName)
 }
-
-/** Returns the system FileSystem for Android. */
-actual fun getFileSystem(): FileSystem = FileSystem.SYSTEM
 
 /** Creates an Android DataStore for database preferences. */
 actual fun createDatabaseDataStore(name: String): DataStore<Preferences> = PreferenceDataStoreFactory.create(

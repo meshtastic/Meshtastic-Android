@@ -25,9 +25,9 @@ import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import okio.Path.Companion.toPath
+import org.meshtastic.core.common.util.createOwnerOnlyDirectories
+import org.meshtastic.core.common.util.desktopDataDir
 import org.meshtastic.core.common.util.ioDispatcher
-import org.meshtastic.core.database.createOwnerOnlyDirectories
-import org.meshtastic.core.database.desktopDataDir
 import org.meshtastic.core.prefs.store.PrefsStore
 import org.meshtastic.core.prefs.store.asPrefsStore
 import java.io.File

@@ -18,16 +18,13 @@
 
 package org.meshtastic.core.ui.util
 
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.keepScreenOn
 import co.touchlab.kermit.Logger
 import kotlinx.browser.window
 import kotlinx.coroutines.CancellationException
@@ -101,16 +98,6 @@ actual fun rememberOpenFileLauncher(onUriReceived: (CommonUri?) -> Unit): (mimeT
 
 /** Only Chromium can pick a directory, and the UF2 volume flow it serves needs USB mass storage a page cannot reach. */
 @Composable actual fun rememberOpenDocumentTreeLauncher(onTreeUriSelect: (CommonUri?) -> Unit): () -> Unit = {}
-
-/**
- * Compose's own [keepScreenOn] holds the Screen Wake Lock for the window and takes it back when the tab is shown again.
- * It is a modifier, so this places a zero-size node in the caller's layout while [enabled].
- */
-@Composable
-@Suppress("ModifierMissing") // the expect signature has no modifier to take
-actual fun KeepScreenOn(enabled: Boolean) {
-    if (enabled) Spacer(Modifier.keepScreenOn())
-}
 
 @Composable actual fun rememberOpenLocationSettings(): () -> Unit = {}
 

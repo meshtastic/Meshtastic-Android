@@ -201,7 +201,7 @@ import org.meshtastic.core.ui.icon.Usb
 import org.meshtastic.core.ui.icon.Warning
 import org.meshtastic.core.ui.icon.Wifi
 import org.meshtastic.core.ui.theme.LocalMonospaceFontFamily
-import org.meshtastic.core.ui.util.KeepScreenOn
+import org.meshtastic.core.ui.util.keepScreenOnWhile
 import org.meshtastic.core.ui.util.rememberOpenDocumentTreeLauncher
 import org.meshtastic.core.ui.util.rememberOpenFileLauncher
 import org.meshtastic.core.ui.util.rememberOpenUrl
@@ -287,8 +287,6 @@ fun FirmwareUpdateScreen(
             )
         }
 
-    KeepScreenOn(shouldKeepFirmwareScreenOn(state))
-
     val backHandlerState = rememberNavigationEventState(NavigationEventInfo.None)
     NavigationBackHandler(
         state = backHandlerState,
@@ -334,7 +332,7 @@ fun FirmwareUpdateScreen(
     }
 
     FirmwareUpdateScaffold(
-        modifier = modifier,
+        modifier = modifier.keepScreenOnWhile(shouldKeepFirmwareScreenOn(state)),
         onNavigateUp = onNavigateUp,
         state = state,
         selectedReleaseType = selectedReleaseType,
