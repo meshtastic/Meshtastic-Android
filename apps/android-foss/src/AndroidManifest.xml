@@ -77,6 +77,10 @@
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="geo" />
         </intent>
+        
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
     </queries>
 
     <application android:name="org.meshtastic.app.MeshUtilApplication" android:allowBackup="false" android:dataExtractionRules="@xml/data_extraction_rules" android:fullBackupContent="false" android:icon="@mipmap/ic_launcher" android:label="@string/app_name" android:supportsRtl="true" android:hardwareAccelerated="true" android:theme="@style/SplashTheme" android:localeConfig="@xml/locales_config" android:networkSecurityConfig="@xml/network_security_config" android:enableOnBackInvokedCallback="true" android:largeHeap="true">
@@ -125,6 +129,14 @@
         </service>
 
         <activity android:name="org.meshtastic.app.BubbleActivity" android:allowEmbedded="true" android:documentLaunchMode="always" android:resizeableActivity="true" android:windowSoftInputMode="adjustResize" android:theme="@style/Theme.AppCompat.DayNight.NoActionBar" android:exported="false" />
+
+        
+        <activity android:name="org.meshtastic.app.GlassesStatusActivity" android:configChanges="density|fontScale|keyboard|keyboardHidden|layoutDirection|locale|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode" android:enabled="@bool/glasses_status_enabled" android:excludeFromRecents="true" android:exported="true" android:launchMode="singleTop" android:requiredDisplayCategory="android.hardware.display.category.XR_PROJECTED" android:theme="@android:style/Theme.Translucent.NoTitleBar" tools:targetApi="34">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.XR_PROJECTED_LAUNCHER" />
+            </intent-filter>
+        </activity>
 
         <activity android:name="org.meshtastic.app.MainActivity" android:launchMode="singleTop" android:windowSoftInputMode="adjustResize" android:banner="@drawable/tv_banner" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize" android:exported="true">
             <intent-filter>

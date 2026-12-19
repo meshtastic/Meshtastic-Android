@@ -1000,6 +1000,19 @@
     <string name="geofence_set_area">Set area on map</string>
     <string name="get_started">Get started</string>
     <string name="github_repository">GitHub Repository</string>
+    <!-- GLASSES -->
+    <plurals name="glasses_status_new_messages">
+        <item quantity="one">%1$d new message</item>
+        <item quantity="other">%1$d new messages</item>
+    </plurals>
+    <string name="glasses_status_no_new_messages">No new messages</string>
+    <string name="glasses_status_no_nodes_heard">no nodes heard</string>
+    <plurals name="glasses_status_nodes_heard">
+        <item quantity="one">%1$d node heard</item>
+        <item quantity="other">%1$d nodes heard</item>
+    </plurals>
+    <string name="glasses_status_not_connected">Not connected to a radio. Open Meshtastic on your phone to connect.</string>
+    <string name="glasses_status_sentence">%1$s, %2$s</string>
     <string name="good">Good</string>
     <string name="gpio">GPIO</string>
     <string name="gpio_pin">GPIO pin</string>
