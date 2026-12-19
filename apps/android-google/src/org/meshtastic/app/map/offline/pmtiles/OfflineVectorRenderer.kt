@@ -22,6 +22,9 @@ import com.google.android.gms.maps.model.LatLngBounds
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.protobuf.ProtoBuf
+import org.meshtastic.feature.map.terrain.vector.MvtDecoder
+import org.meshtastic.feature.map.terrain.vector.TileCoord
+import org.meshtastic.feature.map.terrain.vector.VectorTile
 
 /** A polygon in real-world coordinates: an exterior ring and the holes cut out of it. */
 internal data class OfflinePolygon(val outer: List<LatLng>, val holes: List<List<LatLng>>)

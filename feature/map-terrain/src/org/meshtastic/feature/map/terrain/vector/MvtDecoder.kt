@@ -14,19 +14,19 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-package org.meshtastic.app.map.offline.pmtiles
+package org.meshtastic.feature.map.terrain.vector
 
 /** A point in a feature's own tile-local coordinate space, `0 until layer.extent` on each axis. */
-internal data class TileCoord(val x: Int, val y: Int)
+data class TileCoord(val x: Int, val y: Int)
 
 /**
  * Decodes an MVT feature's `geometry` command stream (spec section 4.3) into tile-local point rings.
  *
- * For [org.meshtastic.app.map.offline.pmtiles.VectorTile.GEOM_POINT] the single returned ring is every point of a
- * Point/MultiPoint feature. For `GEOM_LINESTRING` each ring is one polyline. For `GEOM_POLYGON` each ring is one closed
- * ring (exterior or a hole; MVT gives no explicit hole flag, [groupPolygons] separates them by winding).
+ * For [VectorTile.GEOM_POINT] the single returned ring is every point of a Point/MultiPoint feature. For
+ * `GEOM_LINESTRING` each ring is one polyline. For `GEOM_POLYGON` each ring is one closed ring (exterior or a hole; MVT
+ * gives no explicit hole flag, [groupPolygons] separates them by winding).
  */
-internal object MvtDecoder {
+object MvtDecoder {
 
     /** One polygon: an exterior ring and the holes cut out of it. */
     data class PolygonRings(val outer: List<TileCoord>, val holes: List<List<TileCoord>>)

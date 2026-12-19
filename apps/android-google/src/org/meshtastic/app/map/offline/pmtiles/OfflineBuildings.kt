@@ -24,6 +24,9 @@ import org.meshtastic.feature.map.terrain.TerrainTileMath
 import org.meshtastic.feature.map.terrain.spatial.LatLon
 import org.meshtastic.feature.map.terrain.spatial.contains
 import org.meshtastic.feature.map.terrain.spatial.intersects
+import org.meshtastic.feature.map.terrain.vector.MvtDecoder
+import org.meshtastic.feature.map.terrain.vector.TileCoord
+import org.meshtastic.feature.map.terrain.vector.VectorTile
 import org.meshtastic.feature.xr.BuildingFootprint
 
 /** The downloaded basemaps' building outlines and heights, for the 3D terrain map to raise. */

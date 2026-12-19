@@ -21,6 +21,7 @@ dependencies:
   - //core/common
   - //core/network
   - $libs.okio
+  - $libs.kotlinx.serialization.protobuf: exported
 
 dependencies@jvm:
   - $compose.desktop.currentOs
@@ -35,6 +36,8 @@ test-dependencies:
 settings:
   publishing:
     artifactId: feature-map-terrain
+  kotlin:
+    serialization: enabled
   android:
     namespace: org.meshtastic.feature.mapterrain
     minSdk: 26

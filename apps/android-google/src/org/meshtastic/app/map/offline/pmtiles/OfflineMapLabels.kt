@@ -18,6 +18,7 @@ package org.meshtastic.app.map.offline.pmtiles
 
 import com.google.android.gms.maps.model.LatLng
 import com.google.android.gms.maps.model.LatLngBounds
+import org.meshtastic.feature.map.terrain.vector.VectorTile
 import java.util.Locale
 import kotlin.math.floor
 

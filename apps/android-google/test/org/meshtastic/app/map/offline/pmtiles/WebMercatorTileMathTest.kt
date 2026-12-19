@@ -16,6 +16,7 @@
  */
 package org.meshtastic.app.map.offline.pmtiles
 
+import org.meshtastic.feature.map.terrain.vector.TileCoord
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals

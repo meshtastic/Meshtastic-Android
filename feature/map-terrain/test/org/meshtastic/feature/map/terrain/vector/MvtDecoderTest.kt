@@ -14,7 +14,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-package org.meshtastic.app.map.offline.pmtiles
+package org.meshtastic.feature.map.terrain.vector
 
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.protobuf.ProtoBuf
@@ -68,7 +68,7 @@ class MvtDecoderTest {
 
     @OptIn(ExperimentalSerializationApi::class)
     @Test
-    fun `decodes a hand-built tile's layer, feature and geometry fields`() {
+    fun `decodes a hand-built tile's layer and feature and geometry fields`() {
         val tile = ProtoBuf.decodeFromByteArray(VectorTile.serializer(), MVT_TILE_BYTES)
 
         val layer = tile.layers.single()
@@ -145,7 +145,7 @@ class MvtDecoderTest {
     }
 
     @Test
-    fun `an outer ring, its hole and a second outer ring group into two polygons`() {
+    fun `an outer ring with its hole and a second outer ring group into two polygons`() {
         // Tile coordinates are y-down, so the spec's clockwise exterior has a positive shoelace area:
         // (0,0)->(100,0)->(100,100)->(0,100) is +20000, and the counterclockwise hole is -6400.
         val outerOne = listOf(0 to 0, 100 to 0, 100 to 100, 0 to 100)
@@ -200,7 +200,7 @@ class MvtDecoderTest {
 
     @OptIn(ExperimentalSerializationApi::class)
     @Test
-    fun `feature id presence and attributes decode, including zigzag sint values`() {
+    fun `feature id presence and attributes decode including zigzag sint values`() {
         // Layer{ keys=["min_zoom","kind"], values=[sint 12 (zigzag 24), string "rail"] },
         // Feature{ tags=[0,0,1,1] } with no id, then Feature{ id=0 }.
         val bytes =

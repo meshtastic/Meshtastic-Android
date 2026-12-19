@@ -20,6 +20,8 @@ import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.protobuf.ProtoBuf
 import org.meshtastic.feature.map.terrain.GeoBounds
 import org.meshtastic.feature.map.terrain.TerrainTileMath
+import org.meshtastic.feature.map.terrain.vector.TileCoord
+import org.meshtastic.feature.map.terrain.vector.VectorTile
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
