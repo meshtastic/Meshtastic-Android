@@ -110,6 +110,7 @@ import org.meshtastic.core.ui.util.LocalInlineMapProvider
 import org.meshtastic.core.ui.util.LocalMapMainScreenProvider
 import org.meshtastic.core.ui.util.LocalMapViewProvider
 import org.meshtastic.core.ui.util.LocalNodeTrackMapProvider
+import org.meshtastic.core.ui.util.LocalScreenWakeLock
 import org.meshtastic.core.ui.util.LocalSitePlannerAvailable
 import org.meshtastic.core.ui.util.LocalTracerouteMapOverlayInsetsProvider
 import org.meshtastic.core.ui.util.LocalTracerouteMapProvider
@@ -122,6 +123,7 @@ import org.meshtastic.desktop.di.DesktopAppGraph
 import org.meshtastic.desktop.map.desktopMapViewProvider
 import org.meshtastic.desktop.mcp.DesktopMcpLifecycle
 import org.meshtastic.desktop.notification.DesktopOS
+import org.meshtastic.desktop.power.DesktopScreenWakeLock
 import org.meshtastic.desktop.tray.SniTrayEffect
 import org.meshtastic.desktop.tray.TRAY_ICON_DARK
 import org.meshtastic.desktop.tray.TRAY_ICON_LIGHT
@@ -502,6 +504,7 @@ private fun ApplicationScope.MeshtasticWindow(
         onPreviewKeyEvent = { event -> handleKeyboardShortcut(event, multiBackstack, ::exitApplication) },
     ) {
         val eventEdition by uiViewModel.eventEdition.collectAsStateWithLifecycle()
+        val screenWakeLock = remember { DesktopScreenWakeLock() }
 
         CoilImageLoaderSetup(accessors)
         // Provided ahead of any map, so no map attaches to a renderer its host can't use.
@@ -510,6 +513,8 @@ private fun ApplicationScope.MeshtasticWindow(
             ProvideMapPresentationHost(host = rememberAwtComposeMapPresentationHost(window)) {
                 CompositionLocalProvider(
                     LocalEventBranding provides eventEdition,
+                    // Compose's keepScreenOn does nothing on desktop, so screens that keep awake hold the OS here.
+                    LocalScreenWakeLock provides screenWakeLock,
                     LocalMapViewProvider provides desktopMapViewProvider(),
                     // The planner computes coverage on device and imports it as a map layer.
                     LocalSitePlannerAvailable provides true,
