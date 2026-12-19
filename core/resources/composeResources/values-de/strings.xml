@@ -342,6 +342,7 @@
     <string name="device_metrics_numeric_value">%1$s</string>
     <string name="device_metrics_percent_value">%1$s: %2$s%%</string>
     <string name="device_metrics_voltage_value">%1$s: %2$s V</string>
+    <string name="device_model_user_button">Benutzer Taste</string>
     <string name="device_sleeping">Gerät schläft</string>
     <string name="device_storage_ui_title">Gerätespeicher &amp; UI (schreibgeschützt)</string>
     <string name="device_theme_language">Design %1$s, Sprache %2$s</string>
@@ -592,6 +593,7 @@
     <string name="geofence_left_title">%1$s verlassen</string>
     <string name="geofence_off">Aus</string>
     <string name="get_started">Erste Schritte</string>
+    <!-- GLASSES -->
     <string name="good">Gut</string>
     <string name="gpio">GPIO</string>
     <string name="gpio_pin">GPIO Pin</string>
@@ -1076,7 +1078,6 @@
     <string name="preview_text">Text</string>
     <string name="primary">Primär</string>
     <string name="primary_channel_feature">Regelmäßiges senden von Standort und Telemetrie</string>
-    <string name="provide_location_to_mesh">Standort zum Mesh angeben</string>
     <string name="provider_name_exists">Der Name des Anbieters existiert bereits.</string>
     <string name="psk">PSK</string>
     <string name="public_key">Öffentlicher Schlüssel</string>
@@ -1486,6 +1487,7 @@
     <string name="write_nfc_text">Halte einen schreibbaren NFC-Tag gegen die Hinterseite deines Handys.</string>
     <!-- XR -->
     <string name="xr_link_clear">Leeren</string>
+    <string name="xr_node_details">Knotendetails</string>
     <string name="xr_terrain_layer_elevation">Höhe</string>
     <string name="you">Du</string>
     <string name="zoom_in">Vergrößern</string>

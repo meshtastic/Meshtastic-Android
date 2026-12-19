@@ -89,6 +89,7 @@
     <!-- FORMAT -->
     <!-- GAS -->
     <!-- GEOFENCE -->
+    <!-- GLASSES -->
     <!-- IAQ -->
     <string name="ignore">התעלם</string>
     <string name="ignore_add">הוסף '%1$s' לרשימת ההתעלמות? המכשיר יתחיל מחדש.</string>
@@ -175,7 +176,6 @@
     <string name="preferences_language">שפה</string>
     <string name="preferences_system_default">ברירות מחדל</string>
     <!-- PREVIEW -->
-    <string name="provide_location_to_mesh">ספק מיקום טלפון לרשת המש</string>
     <string name="qr_code">קוד QR</string>
     <!-- QUICK -->
     <string name="quick_chat">הגדרות צ'ט מהיר</string>

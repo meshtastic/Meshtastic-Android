@@ -162,6 +162,7 @@
     <!-- FORMAT -->
     <!-- GAS -->
     <!-- GEOFENCE -->
+    <!-- GLASSES -->
     <string name="good">Dobrý</string>
     <string name="gpio">GPIO</string>
     <string name="gpio_pin">GPIO konektor</string>
@@ -334,7 +335,6 @@
     <string name="pressure">Tlak</string>
     <!-- PREVIEW -->
     <string name="primary">Primárna</string>
-    <string name="provide_location_to_mesh">Poskytnúť polohu telefónu do siete</string>
     <string name="psk">PSK</string>
     <string name="public_key">Verejný kľúč</string>
     <string name="qr_code">QR kód</string>

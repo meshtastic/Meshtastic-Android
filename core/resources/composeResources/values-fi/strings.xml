@@ -729,6 +729,7 @@
     <string name="geofence_set_area">Aseta alue kartalla</string>
     <string name="get_started">Näin pääset alkuun</string>
     <string name="github_repository">GitHub-repositorio</string>
+    <!-- GLASSES -->
     <string name="good">Hyvä</string>
     <string name="gpio">GPIO</string>
     <string name="gpio_pin">GPIO pinni</string>
@@ -1283,7 +1284,6 @@
     <string name="permission_nearby_devices_summary">Etsi radio ja muodosta siihen Bluetooth-yhteys</string>
     <string name="permission_notifications_summary">Ilmoita viesteistä, uusista radioista ja akun alhaisesta varaustasosta</string>
     <string name="permission_state_allowed">Sallittu</string>
-    <string name="permission_state_not_applicable">Ei vaadita tässä Android-versiossa</string>
     <string name="permission_state_not_asked">Ei vielä kysytty</string>
     <!-- PERMISSIONS -->
     <string name="permissions">Käyttöoikeudet</string>
@@ -1344,7 +1344,6 @@
     <string name="primary">Ensisijainen</string>
     <string name="primary_channel_feature">Säännöllinen sijainti- ja telemetrialähetys</string>
     <string name="project_information">Projektin tiedot</string>
-    <string name="provide_location_to_mesh">Jaa puhelimen sijaintitietoa mesh-verkkoon</string>
     <string name="provider_name_exists">Palveluntarjoajan nimi on olemassa.</string>
     <string name="psk">PSK</string>
     <string name="public_key">Julkinen avain</string>
@@ -1827,6 +1826,7 @@
     <string name="write_nfc_text">Pidä kirjoitettavaa NFC-tunnistetta puhelimesi takapuolta vasten.</string>
     <!-- XR -->
     <string name="xr_link_clear">Tyhjennä</string>
+    <string name="xr_node_details">Radion tiedot</string>
     <string name="xr_terrain_layer_elevation">Korkeus</string>
     <string name="you">Sinä</string>
     <string name="zoom_in">Suurenna</string>

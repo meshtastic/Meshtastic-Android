@@ -106,6 +106,7 @@
     <!-- FORMAT -->
     <!-- GAS -->
     <!-- GEOFENCE -->
+    <!-- GLASSES -->
     <string name="good">Godt</string>
     <string name="hops_away">Hopp Unna</string>
     <!-- IAQ -->
@@ -214,7 +215,6 @@
     <string name="preferences_language">Språk</string>
     <string name="preferences_system_default">System standard</string>
     <!-- PREVIEW -->
-    <string name="provide_location_to_mesh">Oppgi plassering til nett</string>
     <string name="public_key">Offentlig nøkkel</string>
     <string name="qr_code">QR kode</string>
     <!-- QUICK -->

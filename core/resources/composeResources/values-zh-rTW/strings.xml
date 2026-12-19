@@ -351,6 +351,7 @@ You can find detailed instructions and documentation on the official Meshtastic 
     <string name="device_metrics_numeric_value">%1$s</string>
     <string name="device_metrics_percent_value">%1$s：%2$s%%</string>
     <string name="device_metrics_voltage_value">%1$s：%2$s%V</string>
+    <string name="device_model_user_button">使用者按鈕</string>
     <string name="device_sleeping">設備休眠中</string>
     <string name="device_storage_ui_title">裝置儲存空間與使用者介面（唯讀）</string>
     <string name="device_theme_language">主題 %1$s，語言 %2$s</string>
@@ -529,6 +530,7 @@ You can find detailed instructions and documentation on the official Meshtastic 
     <string name="generate_qr_code">產生 QR Code</string>
     <!-- GEOFENCE -->
     <string name="get_started">開始使用</string>
+    <!-- GLASSES -->
     <string name="good">良好</string>
     <string name="gpio">腳位</string>
     <string name="gpio_pin">GPIO 引脚</string>
@@ -1002,7 +1004,6 @@ You can find detailed instructions and documentation on the official Meshtastic 
     <string name="preview_text">文字</string>
     <string name="primary">主要</string>
     <string name="primary_channel_feature">定期廣播位置與遙測資料</string>
-    <string name="provide_location_to_mesh">將手機位置提供給Mesh網路</string>
     <string name="provider_name_exists">服務供應商名稱已存在。</string>
     <string name="psk">PSK</string>
     <string name="public_key">公鑰</string>
@@ -1366,6 +1367,7 @@ You can find detailed instructions and documentation on the official Meshtastic 
     <!-- WRITE -->
     <!-- XR -->
     <string name="xr_link_clear">清除</string>
+    <string name="xr_node_details">節點詳細資訊</string>
     <string name="xr_terrain_layer_elevation">高度</string>
     <string name="you">你</string>
     <string name="zoom_in">放大</string>

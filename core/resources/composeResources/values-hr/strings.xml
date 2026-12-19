@@ -97,6 +97,7 @@
     <!-- FORMAT -->
     <!-- GAS -->
     <!-- GEOFENCE -->
+    <!-- GLASSES -->
     <!-- IAQ -->
     <string name="ignore">Ignoriraj</string>
     <string name="ignore_add">Dodati '%1$s' na popis ignoriranih? Vaš radio će se ponovno pokrenuti nakon ove promjene.</string>
@@ -191,7 +192,6 @@
     <string name="preferences_language">Jezik</string>
     <string name="preferences_system_default">Zadana vrijednost sustava</string>
     <!-- PREVIEW -->
-    <string name="provide_location_to_mesh">Navedi lokaciju telefona na mesh mreži</string>
     <string name="qr_code">QR kod</string>
     <!-- QUICK -->
     <string name="quick_chat">Opcije brzog razgovora</string>

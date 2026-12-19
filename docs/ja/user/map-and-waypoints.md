@@ -72,12 +72,13 @@ Android XR のヘッドセットでは、Google Play 版に「**フルスペー�
 「**3D マップ**」は、ノードが共有した位置から作られ、接続中のノードを基準に配置された地形のテーブルを、アプリの横に置きます。テーブルには次のものが表示されます：
 
 - 起伏のある地形。2D マップのラスターのベースマップ（衛星が先頭）を重ねるか、「**標高**」を選ぶと標高の色で表示します
-- 「**等高線**」をオンにしたときの等高線。[単位の設定](units-and-locale)に従ってメートルまたはフィートで表示します
+- elevation contours when you turn on **Contours**, in meters or feet by your [units setting](units-and-locale), with the elevation printed along the longer of every fifth line
 - 建物（ダウンロードしたオフラインのリージョンがズーム 13 以上に達している場所）
+- the names of cities, towns, neighborhoods and lakes from a downloaded offline region, the bigger places first, printed flat on the ground
 - 2D マップと同じようなチップで表示されるノード。ルーターなどのインフラのノードは塔として表示されます
 - 自分のノードが受信する各ノードからのリンクに沿って飛ぶ彗星（信号品質で色分け）、および、ルートが得られた最後のルート追跡の両方向に沿って飛ぶ彗星
 
-テーブルのコントロールパネルには、ベースマップと「**標高**」のチップ、「**等高線**」「**建物**」と「**ズーム**」のスライダー、テーブル上のもののクレジットがあります。「**建物**」は、ダウンロードしたリージョンに建物がある場合にのみ表示されます。地形はテーブルを作るときにダウンロードされるため、ネットワーク接続が必要です。失敗した場合は、地形を読み込めなかったと表示されます。位置のあるノードがない場合は、表示するエリアがありません。地形のデータがない場所では、地面は平らに描かれます。
+The table's control panel holds the base map and **Elevation** chips, **Contours**, **Buildings**, **Places** and a **Zoom** slider, plus the credits for what is on the table. **Buildings** appears only when a downloaded region has them, and **Places** only when a region is downloaded. 地形はテーブルを作るときにダウンロードされるため、ネットワーク接続が必要です。失敗した場合は、地形を読み込めなかったと表示されます。位置のあるノードがない場合は、表示するエリアがありません。地形のデータがない場所では、地面は平らに描かれます。
 
 ## ウェイポイント
 

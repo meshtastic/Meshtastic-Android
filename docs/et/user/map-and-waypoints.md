@@ -72,12 +72,13 @@ On an Android XR headset, the Google Play build adds a **Full Space** button. Fu
 **3D map** stands a terrain table beside the app, built from the positions your nodes have shared and anchored on your connected node. The table shows:
 
 - the terrain in relief, with any of the 2D map's raster base maps draped over it, satellite first, or in elevation colors when you pick **Elevation**
-- elevation contours when you turn on **Contours**, in meters or feet by your [units setting](units-and-locale)
+- elevation contours when you turn on **Contours**, in meters or feet by your [units setting](units-and-locale), with the elevation printed along the longer of every fifth line
 - buildings, where a downloaded offline region reaches zoom 13 or closer
+- the names of cities, towns, neighborhoods and lakes from a downloaded offline region, the bigger places first, printed flat on the ground
 - nodes as chips like the 2D map's, with routers and other infrastructure nodes standing as towers
 - comets that fly along the links from each node your node hears, colored by signal quality, and along both directions of the last traceroute that had a route
 
-The table's control panel holds the base map and **Elevation** chips, **Contours**, **Buildings** and a **Zoom** slider, plus the credits for what is on the table. **Buildings** appears only when a downloaded region has them. The terrain downloads as the table builds, so it needs a network connection; if that fails the app says the terrain could not be loaded. With no positioned nodes there is no area to show. Where no terrain data exists, the ground is drawn flat.
+The table's control panel holds the base map and **Elevation** chips, **Contours**, **Buildings**, **Places** and a **Zoom** slider, plus the credits for what is on the table. **Buildings** appears only when a downloaded region has them, and **Places** only when a region is downloaded. The terrain downloads as the table builds, so it needs a network connection; if that fails the app says the terrain could not be loaded. With no positioned nodes there is no area to show. Where no terrain data exists, the ground is drawn flat.
 
 ## Teekonnapunkt
 

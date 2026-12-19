@@ -709,6 +709,7 @@
     <string name="geofence_set_area">Määra piirkond kaardil</string>
     <string name="get_started">Algusesse</string>
     <string name="github_repository">GitHubi hoidla</string>
+    <!-- GLASSES -->
     <string name="good">Hea</string>
     <string name="gpio">GPIO</string>
     <string name="gpio_pin">GPIO klemm</string>
@@ -1287,7 +1288,6 @@
     <string name="primary">Peamine</string>
     <string name="primary_channel_feature">Pidev asukoha ja telemeetria edastamine</string>
     <string name="project_information">Projekti teave</string>
-    <string name="provide_location_to_mesh">Jaga telefoni asukohta mesh-võrku</string>
     <string name="provider_name_exists">Teenusepakkuja nimi on olemas.</string>
     <string name="psk">PSK</string>
     <string name="public_key">Avalik võti</string>
@@ -1752,6 +1752,7 @@
     <string name="write_nfc_text">Hoia kirjutatavat NFC silti telefoni tagakülje vastas.</string>
     <!-- XR -->
     <string name="xr_link_clear">Kustuta</string>
+    <string name="xr_node_details">Sõlme üksikasjad</string>
     <string name="you">Sina</string>
     <string name="zoom_in">Zoomi sisse</string>
     <string name="zoom_out">Zoomi välja</string>
