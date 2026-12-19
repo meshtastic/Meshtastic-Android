@@ -26,8 +26,8 @@ import java.util.concurrent.CountDownLatch
 import kotlin.concurrent.thread
 
 /**
- * Keeps the machine awake while any screen holds a handle: the system and display on Windows and macOS, idle detection
- * through logind on Linux. Overlapping holders share one hold, which starts with the first and ends with the last.
+ * Keeps the machine awake while any screen holds a handle: the system and display on Windows and macOS, the session's
+ * idle and suspend on Linux. Overlapping holders share one hold, which starts with the first and ends with the last.
  */
 internal class DesktopScreenWakeLock(private val startHold: () -> AutoCloseable? = ::platformHold) : ScreenWakeLock {
     private var holders = 0
@@ -62,23 +62,32 @@ private fun platformHold(): AutoCloseable? {
             // -w ties the hold to this process, so a crash cannot leave the machine held awake.
             os.startsWith("Mac") -> processHold("caffeinate", "-d", "-i", "-w", pid)
 
-            else ->
-                processHold(
-                    "systemd-inhibit",
-                    "--what=idle",
-                    "--who=Meshtastic",
-                    "--why=Keeping the screen awake",
-                    "--mode=block",
-                    "tail",
-                    "--pid=$pid",
-                    "-f",
-                    "/dev/null",
-                )
+            else -> processHold(*linuxInhibitCommand(System.getenv("XDG_CURRENT_DESKTOP").orEmpty(), pid))
         }
     }
         .onFailure { Logger.w(it) { "Could not keep the system awake" } }
         .getOrNull()
 }
+
+/**
+ * GNOME and KDE blank and suspend on their own idle timers, which only their session inhibitors hold off; logind's idle
+ * inhibitor covers any other desktop. The held command exits with this process, so a crash cannot leave a hold behind.
+ */
+internal fun linuxInhibitCommand(desktop: String, pid: String): Array<String> {
+    val waitForApp = arrayOf("tail", "--pid=$pid", "-f", "/dev/null")
+    val desktops = desktop.split(':').map { it.trim().uppercase() }
+    return when {
+        "GNOME" in desktops ->
+            arrayOf("gnome-session-inhibit", "--inhibit", "idle:suspend", "--reason", WHY, "--app-id", WHO) + waitForApp
+
+        "KDE" in desktops -> arrayOf("kde-inhibit", "--power", "--screenSaver") + waitForApp
+
+        else -> arrayOf("systemd-inhibit", "--what=idle", "--who=$WHO", "--why=$WHY", "--mode=block") + waitForApp
+    }
+}
+
+private const val WHO = "Meshtastic"
+private const val WHY = "Keeping the screen awake"
 
 private fun processHold(vararg command: String): AutoCloseable {
     val process = ProcessBuilder(*command).redirectOutput(Redirect.DISCARD).redirectError(Redirect.DISCARD).start()

@@ -54,4 +54,10 @@ class DesktopScreenWakeLockTest {
 
         assertEquals(2 to 1, started to released)
     }
+
+    @Test
+    fun `a GNOME session listed among others gets the GNOME session inhibitor`() {
+        assertEquals("gnome-session-inhibit", linuxInhibitCommand("ubuntu:GNOME", "42").first())
+        assertEquals("systemd-inhibit", linuxInhibitCommand("sway", "42").first())
+    }
 }
