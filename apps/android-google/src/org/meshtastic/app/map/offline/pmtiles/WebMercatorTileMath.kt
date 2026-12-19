@@ -18,6 +18,7 @@ package org.meshtastic.app.map.offline.pmtiles
 
 import com.google.android.gms.maps.model.LatLng
 import org.meshtastic.feature.map.terrain.TerrainTileMath
+import org.meshtastic.feature.map.terrain.vector.TileCoord
 
 /** [TerrainTileMath] in Google Maps [LatLng] terms, for MVT-local-coordinate placement. */
 internal object WebMercatorTileMath {

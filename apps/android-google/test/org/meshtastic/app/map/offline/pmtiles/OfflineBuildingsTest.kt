@@ -20,6 +20,8 @@ import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.protobuf.ProtoBuf
 import org.meshtastic.feature.map.terrain.GeoBounds
 import org.meshtastic.feature.map.terrain.TerrainTileMath
+import org.meshtastic.feature.map.terrain.vector.TileCoord
+import org.meshtastic.feature.map.terrain.vector.VectorTile
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -104,5 +106,14 @@ class OfflineBuildingsTest {
         assertNull(plain.heightMeters)
         assertEquals(0.0, plain.minHeightMeters)
         assertTrue(!plain.isPart)
+    }
+
+    @Test
+    fun `a small region under a wide table enumerates only its own tiles at its deep zoom`() {
+        // A 28 km table over a 1 km region at zoom 18: table-wide that is about 33,000 tiles.
+        val table = GeoBounds(south = -0.125, west = -0.125, north = 0.125, east = 0.125)
+        val region = GeoBounds(south = 0.0, west = 0.0, north = 0.009, east = 0.009)
+        val tiles = TerrainTileMath.tilesAt(18, table.overlap(region))
+        assertTrue(tiles.size < 100, "${tiles.size} tiles")
     }
 }

@@ -37,6 +37,7 @@ import com.google.maps.android.compose.Polygon
 import com.google.maps.android.compose.Polyline
 import kotlinx.coroutines.withContext
 import org.meshtastic.core.common.util.ioDispatcher
+import org.meshtastic.feature.map.terrain.vector.VectorTile
 import java.io.File
 import kotlin.math.floor
 

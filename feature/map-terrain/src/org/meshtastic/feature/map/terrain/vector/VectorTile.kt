@@ -16,7 +16,7 @@
  */
 @file:OptIn(ExperimentalSerializationApi::class)
 
-package org.meshtastic.app.map.offline.pmtiles
+package org.meshtastic.feature.map.terrain.vector
 
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
@@ -35,10 +35,10 @@ import kotlinx.serialization.protobuf.ProtoType
  */
 @Suppress("detekt:MagicNumber") // ProtoBuffer field numbers from mapbox/vector-tile-spec/2.1/vector_tile.proto
 @Serializable
-internal data class VectorTile(@ProtoNumber(3) val layers: List<Layer> = emptyList()) {
+data class VectorTile(@ProtoNumber(3) val layers: List<Layer> = emptyList()) {
 
     @Serializable
-    internal data class Layer(
+    data class Layer(
         @ProtoNumber(1) val name: String = "",
         @ProtoNumber(2) val features: List<Feature> = emptyList(),
         @ProtoNumber(3) val keys: List<String> = emptyList(),
@@ -48,7 +48,7 @@ internal data class VectorTile(@ProtoNumber(3) val layers: List<Layer> = emptyLi
     )
 
     @Serializable
-    internal data class Feature(
+    data class Feature(
         @ProtoNumber(1) val id: Long? = null,
         @ProtoNumber(2) val tags: List<Int> = emptyList(),
         @ProtoNumber(3) val type: Int = GEOM_UNKNOWN,
@@ -69,7 +69,7 @@ internal data class VectorTile(@ProtoNumber(3) val layers: List<Layer> = emptyLi
 
     /** Exactly one field is set in a valid tile. */
     @Serializable
-    internal data class Value(
+    data class Value(
         @ProtoNumber(1) val stringValue: String? = null,
         @ProtoNumber(2) val floatValue: Float? = null,
         @ProtoNumber(3) val doubleValue: Double? = null,
@@ -82,7 +82,7 @@ internal data class VectorTile(@ProtoNumber(3) val layers: List<Layer> = emptyLi
         fun toAny(): Any? = stringValue ?: doubleValue ?: floatValue ?: intValue ?: uintValue ?: sintValue ?: boolValue
     }
 
-    internal companion object {
+    companion object {
         const val DEFAULT_EXTENT = 4096
         const val GEOM_UNKNOWN = 0
         const val GEOM_POINT = 1

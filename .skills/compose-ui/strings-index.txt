@@ -2679,6 +2679,7 @@ xr_terrain_layer_elevation
 xr_terrain_loading
 xr_terrain_map
 xr_terrain_on_desk
+xr_terrain_places
 xr_terrain_unavailable
 xr_terrain_zoom
 you

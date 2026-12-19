@@ -47,6 +47,8 @@ All in the common `src` unless noted; the `spatial/` package holds the terrain t
 | `TerrainTileMath.kt`, `TerrainTileCount.kt` | Web Mercator tile math (`GeoBounds`, `TileIndex`) and `terrainTileCount()` for download estimates. |
 | `cinema/CinemaAnchors.kt` | A cinema room's `<room>_anchors.json` (read by `CinemaJsonReader`) and each board's pose in the room's floor-origin frame: the anchor raised by the render camera's eye height, 1 cm in front of its print, with only the unbaked screen rising for a standing viewer. `Quaternion.kt` holds the turn. |
 | `cinema/CinemaModelStandLayout.kt`, `cinema/CinemaScrollLayout.kt` | The model stand's place, facing, 1 to 5 times zoom and card offset; the castle scroll's parchment and roller positions as it rolls up. |
+| `vector/VectorTile.kt`, `vector/MvtDecoder.kt` | Mapbox Vector Tile decoding for the Protomaps basemap: the protobuf model, and geometry commands to tile-local rings grouped into polygons by winding. |
+| `spatial/SpatialPlaceLabels.kt` | Which place and water names go on the terrain table: by kind, then population rank, each inside the disk and clear of the ones before it, up to a cap; and the zoom to read their tiles at. |
 
 ## Things that will bite
 

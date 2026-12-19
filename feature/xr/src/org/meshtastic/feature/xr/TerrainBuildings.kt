@@ -48,11 +48,13 @@ data class BuildingFootprint(
  * @param attribution plain text, shown while buildings are up
  * @param available whether there are any to offer, asked each time the map opens
  * @param footprints the buildings in a box, empty when the box is too wide for any to show
+ * @param places the names from the same basemap, null when it has none
  */
 class TerrainBuildingSource(
     val attribution: String,
     val available: suspend () -> Boolean,
     val footprints: suspend (GeoBounds) -> List<BuildingFootprint>,
+    val places: TerrainPlaceSource? = null,
 )
 
 /** Building outlines raised to their heights and stood on the terrain, as one mesh. */

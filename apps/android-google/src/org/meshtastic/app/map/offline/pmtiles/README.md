@@ -19,7 +19,7 @@ markers with no compositing seam.
    `format=pbf`) — the same container `MBTilesProvider` already reads for raster imports, just vector this time.
    Stored uncompressed, not gzip: simpler, at the cost of more disk per tile (see "Deferred" below).
 4. **`OfflineVectorRenderer`** decodes a rendered tile's `water`/`roads`/`boundaries`/`places` layers (`VectorTile.kt` +
-   `MvtDecoder.kt`) into `LatLng` geometry with each feature's id and attributes, cached per tile so panning within
+   `MvtDecoder.kt` in `:feature:map-terrain`'s `vector/` package) into `LatLng` geometry with each feature's id and attributes, cached per tile so panning within
    the same tiles doesn't redecode. Polygon rings are grouped into exterior-plus-holes by winding in tile space
    (spec 4.3.4.4). A feature lying wholly inside a neighboring tile that has the same layer and id is that tile's
    buffer copy and is dropped; a feature cut by a tile edge keeps each tile's piece, and one with no id is kept.
@@ -78,9 +78,8 @@ math in `:feature:map-terrain`.
 
 ## Testing
 
-`androidApp/src/testGoogle`, run by `:androidApp:testGoogleDebugUnitTest` — `MvtDecoderTest` (hand-encoded protobuf
-bytes, not a vendored fixture or a round-trip through the same encoder under test — see its own doc comment;
-ring grouping by winding), `OfflineMapStyleTest`, `OfflineVectorRendererTest` (cross-tile dedup), `OfflineMapLabelsTest` (ranking, zoom filter, grid cap),
-`WebMercatorTileMathTest`, `OfflineRegionTileSetTest`, `OfflineRegionStoreTest`, `OfflineBuildingsTest`.
+`androidApp/src/testGoogle`, run by `:androidApp:testGoogleDebugUnitTest` — `OfflineMapStyleTest`, `OfflineVectorRendererTest` (cross-tile dedup), `OfflineMapLabelsTest` (ranking, zoom filter, grid cap),
+`WebMercatorTileMathTest`, `OfflineRegionTileSetTest`, `OfflineRegionStoreTest`, `OfflineBuildingsTest`. `MvtDecoderTest` (hand-encoded protobuf bytes, ring grouping by
+winding) is with the decoder in `:feature:map-terrain`.
 No test drives the network extractor itself; it's a thin loop over already-tested pieces (`Reader`, `MvtDecoder`,
 `OfflineVectorArchive`).
