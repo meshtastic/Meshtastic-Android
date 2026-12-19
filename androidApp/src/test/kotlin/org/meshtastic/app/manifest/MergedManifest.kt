@@ -41,6 +41,7 @@ data class ManifestComponent(
     val targetActivity: String?,
     val exported: Boolean,
     val enabled: Boolean,
+    val requiredDisplayCategory: String?,
     val intentFilters: List<ManifestIntentFilter>,
 )
 
@@ -122,6 +123,7 @@ private constructor(
                         exported =
                         element.boolAttr("exported") ?: (kind != ComponentKind.PROVIDER && filters.isNotEmpty()),
                         enabled = element.boolAttr("enabled") ?: true,
+                        requiredDisplayCategory = element.attr("requiredDisplayCategory"),
                         intentFilters = filters,
                     )
                 }
