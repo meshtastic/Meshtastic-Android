@@ -16,6 +16,7 @@ The `:feature:xr` module holds the Android XR support on Jetpack XR (`androidx.x
 - The banana is a separate entity under the device, on its left, so it moves with the device and toggling it does not reload the device.
 - The device's live screen is a panel on its display glass, fed by the mirror frames the phone views use. It is made at 512 px and scaled to the glass, and draws without bitmap smoothing.
 - Entities are disposed before the models they borrow: the native side aborts if a model is released while an entity holds it.
+- Seven taps on the panel's title swap the device for Chirpy or back, the phone viewer's easter egg (`chirpyTaps`). The swap reloads the model, so it returns to its place beside the panel. Chirpy's GLB has no animations, so he stands still.
 
 ## Terrain map
 

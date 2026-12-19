@@ -33,6 +33,7 @@ interface DeviceModelArViewer {
      * [notice] is the model's own copyright line, shown with it. With [screenMin]/[screenMax] (the display glass, in
      * model coordinates) and a [screenFrame], the live device screen is drawn on the model. [banana] is the banana's
      * GLB, standing beside the model at its real size while [bananaShown]; [onBananaShownChange] shows or hides it.
+     * [onToggleChirpy] swaps the model for Chirpy or back, after which [glb], [title] and [notice] are the new model's.
      */
     @Composable
     @Suppress("LongParameterList")
@@ -47,5 +48,6 @@ interface DeviceModelArViewer {
         banana: ByteArray?,
         bananaShown: Boolean,
         onBananaShownChange: (Boolean) -> Unit,
+        onToggleChirpy: () -> Unit,
     )
 }
