@@ -28,6 +28,7 @@ dependencies:
   - $libs.compose.multiplatform.ui
   - $libs.compose.multiplatform.foundation
   - $libs.compose.multiplatform.material3
+  - $libs.androidx.xr.arcore
   - $libs.androidx.xr.compose
   - $libs.androidx.xr.runtime
   - $libs.androidx.xr.scenecore
