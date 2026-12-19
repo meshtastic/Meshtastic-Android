@@ -102,8 +102,8 @@ class DeviceModelViewModel(
             .stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
     /**
-     * Whether input on the live screen can reach the device: firmware takes it only from a local connection and ignores
-     * it in managed mode, and there is a live screen to act on only where the mirror is [supported].
+     * Whether input on the live screen can reach the device: it goes to the connected device, which ignores local admin
+     * in managed mode, and there is a live screen to act on only where the mirror is [supported].
      */
     val inputEnabled: StateFlow<Boolean> =
         combine(connectionStateProvider.connectionState, managed, supported) { connection, isManaged, hasDisplay ->

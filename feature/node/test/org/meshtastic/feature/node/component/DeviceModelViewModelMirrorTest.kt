@@ -148,7 +148,7 @@ class DeviceModelViewModelMirrorTest {
 
         viewModel.sendInput(USER_PRESS, touchX = 10, touchY = 20)
 
-        assertEquals(listOf(USER_PRESS), radioController.inputEvents)
+        assertEquals(listOf(Triple(USER_PRESS, 10, 20)), radioController.inputTouches)
     }
 
     @Test

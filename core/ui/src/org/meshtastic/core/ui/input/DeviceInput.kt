@@ -16,6 +16,7 @@
  */
 package org.meshtastic.core.ui.input
 
+import org.meshtastic.proto.DisplayFrame
 import kotlin.math.abs
 
 // Firmware input_broker_event codes (src/input/InputBroker.h). USER_PRESS is
@@ -42,3 +43,9 @@ fun swipeInputEvent(dx: Float, dy: Float, threshold: Float): Int? = when {
     abs(dx) >= abs(dy) -> if (dx > 0) INPUT_RIGHT else INPUT_LEFT
     else -> if (dy > 0) INPUT_DOWN else INPUT_UP
 }
+
+/**
+ * Whether a USER_PRESS without coordinates acts as the user button on a screen sending [format] frames: MUI, the only
+ * RGB565 source, takes every USER_PRESS as a touch at its coordinates instead.
+ */
+fun userPressIsButton(format: DisplayFrame.Format?): Boolean = format != null && format != DisplayFrame.Format.RGB565

@@ -16,9 +16,12 @@
  */
 package org.meshtastic.core.ui.input
 
+import org.meshtastic.proto.DisplayFrame
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /** Expected codes are firmware's input_broker_event values (src/input/InputBroker.h), written out as numbers. */
 class DeviceInputTest {
@@ -52,5 +55,13 @@ class DeviceInputTest {
     @Test
     fun aDragShorterThanTheThresholdSendsNothing() {
         assertNull(swipeInputEvent(dx = 99f, dy = -99f, threshold = 100f))
+    }
+
+    // firmware tftSetup.cpp muiInjectInputEvent: USER_PRESS on MUI (RGB565 frames) is injectTouch(touchX, touchY).
+    @Test
+    fun aUserPressIsAButtonOnlyOnAScreenKnownNotToBeMui() {
+        assertTrue(userPressIsButton(DisplayFrame.Format.MONO_VLSB))
+        assertFalse(userPressIsButton(DisplayFrame.Format.RGB565))
+        assertFalse(userPressIsButton(null))
     }
 }

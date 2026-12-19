@@ -84,6 +84,7 @@ import org.meshtastic.core.ui.input.INPUT_SELECT
 import org.meshtastic.core.ui.input.INPUT_USER_PRESS
 import org.meshtastic.core.ui.input.swipeInputEvent
 import org.meshtastic.core.ui.input.toDevicePixel
+import org.meshtastic.core.ui.input.userPressIsButton
 import org.meshtastic.core.ui.util.DeviceModelArViewer
 import org.meshtastic.feature.node.component.BananaToggle
 import org.meshtastic.feature.node.component.chirpyTaps
@@ -214,6 +215,7 @@ private fun DeviceModelInSpace(
         bananaShown = bananaShown,
         onBananaShownChange = onBananaShownChange,
         onToggleChirpy = onToggleChirpy,
+        userButton = userPressIsButton(screenFrame?.format),
         onScreenInput = onScreenInput,
     )
 }
@@ -277,7 +279,8 @@ private class ScreenGestures(
     private val input: () -> ((eventCode: Int, touchX: Int, touchY: Int) -> Unit)?,
 ) : GestureDetector.SimpleOnGestureListener(),
     View.OnTouchListener {
-    private val detector = GestureDetector(context, this)
+    // Not its own double-tap listener, or the second tap of a quick pair would skip onSingleTapUp.
+    private val detector = GestureDetector(context, this).apply { setOnDoubleTapListener(null) }
     private var width = 0
     private var height = 0
     private var downX = 0f
@@ -348,6 +351,7 @@ private fun InSpaceChrome(
     bananaShown: Boolean,
     onBananaShownChange: (Boolean) -> Unit,
     onToggleChirpy: () -> Unit,
+    userButton: Boolean,
     onScreenInput: ((eventCode: Int, touchX: Int, touchY: Int) -> Unit)?,
 ) {
     val toggleChirpy by rememberUpdatedState(onToggleChirpy)
@@ -378,7 +382,7 @@ private fun InSpaceChrome(
                         Icon(MeshtasticIcons.Close, contentDescription = stringResource(Res.string.close))
                     }
                 }
-                onScreenInput?.let { ScreenButtons(onEvent = { eventCode -> it(eventCode, 0, 0) }) }
+                onScreenInput?.let { ScreenButtons(userButton, onEvent = { eventCode -> it(eventCode, 0, 0) }) }
                 notice?.let {
                     Text(
                         it,
@@ -394,18 +398,24 @@ private fun InSpaceChrome(
 
 /**
  * The device's own buttons, for what a tap on its screen cannot say where the firmware UI ignores where a tap lands.
- * [DisplayInfo][org.meshtastic.proto.DisplayInfo] does not say which keys a device has, so every device gets these.
+ * [DisplayInfo][org.meshtastic.proto.DisplayInfo] does not say which keys a device has, so every device gets Select and
+ * Back, and the user button wherever [userButton] says firmware takes a bare USER_PRESS as one.
  */
 @Composable
-private fun ScreenButtons(onEvent: (eventCode: Int) -> Unit) {
+private fun ScreenButtons(userButton: Boolean, onEvent: (eventCode: Int) -> Unit) {
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             // XrTargetSize: Android XR's pointer target, above Material's 48dp.
-            FilledTonalIconButton(onClick = { onEvent(INPUT_USER_PRESS) }, modifier = Modifier.size(XrTargetSize)) {
-                Icon(
-                    MeshtasticIcons.RadioButtonUnchecked,
-                    contentDescription = stringResource(Res.string.device_model_user_button),
-                )
+            if (userButton) {
+                FilledTonalIconButton(
+                    onClick = { onEvent(INPUT_USER_PRESS) },
+                    modifier = Modifier.size(XrTargetSize),
+                ) {
+                    Icon(
+                        MeshtasticIcons.RadioButtonUnchecked,
+                        contentDescription = stringResource(Res.string.device_model_user_button),
+                    )
+                }
             }
             FilledTonalIconButton(onClick = { onEvent(INPUT_SELECT) }, modifier = Modifier.size(XrTargetSize)) {
                 Icon(MeshtasticIcons.Check, contentDescription = stringResource(Res.string.select))
