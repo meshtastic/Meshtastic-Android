@@ -86,7 +86,9 @@ fun CoverageGrid.toGeoJson(style: CoverageStyle = CoverageStyle(), bandCount: In
     return """{
   "type": "FeatureCollection",
   "properties": {"generator": "meshtastic-kp1812", "name": ${site.name.jsonString()}, "model": "ITU-R P.1812",
-    "palette": "${style.palette.key}", "min_dbm": ${style.minDbm.toFixed1()}, "max_dbm": ${style.maxDbm.toFixed1()}},
+    "palette": "${style.palette.key}", "min_dbm": ${style.minDbm.toFixed1()}, "max_dbm": ${style.maxDbm.toFixed1()},
+    "$SITE_LATITUDE_KEY": ${site.latitude.toCoordinate()}, "$SITE_LONGITUDE_KEY": ${site.longitude.toCoordinate()},
+    "$SITE_RADIUS_KM_KEY": ${site.radiusKm.toFixed1()}},
   "features": [
 $features
   ]
@@ -95,6 +97,11 @@ $features
 }
 
 private const val DEFAULT_BANDS = 6
+
+/** Root properties naming the transmitter and how far coverage was computed, for readers that shade the rest. */
+internal const val SITE_LATITUDE_KEY = "latitude"
+internal const val SITE_LONGITUDE_KEY = "longitude"
+internal const val SITE_RADIUS_KM_KEY = "radius_km"
 private const val EMPTY_FEATURE_COLLECTION =
     """{"type":"FeatureCollection","properties":{"generator":"meshtastic-kp1812"},"features":[]}"""
 

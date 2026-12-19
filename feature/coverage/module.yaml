@@ -16,6 +16,7 @@ repositories:
 dependencies:
   - $libs.kp1812
   - $libs.kotlinx.coroutines.core
+  - $libs.kotlinx.serialization.json
   - //feature/map
   - //feature/map-terrain: exported
   - //core/common
