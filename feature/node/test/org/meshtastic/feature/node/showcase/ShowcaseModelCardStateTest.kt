@@ -54,6 +54,11 @@ class ShowcaseModelCardStateTest {
     }
 
     @Test
+    fun `a device with no hardware entry leaves the architecture unknown`() {
+        assertNull(card(targets = listOf("board", "missing")).architecture)
+    }
+
+    @Test
     fun `the card offers the model's links for the user's region and no more than its cap`() {
         val makers = (1..7).map { DeviceLink(shortCode = "maker-$it", isVendor = true, targets = listOf("board")) }
         val links =

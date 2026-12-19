@@ -54,9 +54,12 @@ data class ShowcaseModelCardState(
             architecture =
             hardware
                 .filter { it.platformioTarget in platformioTargets }
-                .map { it.architecture }
-                .distinct()
-                .singleOrNull()
+                .takeIf { known ->
+                    platformioTargets.all { target -> known.any { it.platformioTarget == target } }
+                }
+                ?.map { it.architecture }
+                ?.distinct()
+                ?.singleOrNull()
                 ?.takeIf { it.isNotBlank() },
             links = links.visibleFor(platformioTargets, regionCode, MAX_LINKS),
         )
