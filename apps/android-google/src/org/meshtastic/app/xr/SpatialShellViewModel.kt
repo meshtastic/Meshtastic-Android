@@ -162,6 +162,7 @@ class SpatialShellViewModel(
     tracerouteSnapshotRepository: TracerouteSnapshotRepository,
     mapPrefs: MapPrefs,
     dispatchers: CoroutineDispatchers,
+    terrainKeeper: TerrainKeeperHost,
 ) : ViewModel() {
 
     // The node list rates signal against the connected radio's demodulation floor, so the table does too.
@@ -316,8 +317,9 @@ class SpatialShellViewModel(
             footprints = { bounds -> withContext(dispatchers.io) { OfflineBuildings.footprints(bounds, store) } },
         )
 
-    /** The downloaded regions' terrain, read when a terrain build starts. */
+    /** The downloaded regions' terrain, read when a terrain build starts, which is the keeper's cue too. */
     val terrainRegions: suspend () -> List<RegionTerrain> = {
+        terrainKeeper.tableOpened()
         withContext(dispatchers.io) {
             store
                 .list()

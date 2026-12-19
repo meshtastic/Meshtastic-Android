@@ -54,9 +54,13 @@ import org.meshtastic.core.resources.map_offline_download_failed_storage
 import org.meshtastic.core.resources.map_offline_download_failed_tile_limit
 import org.meshtastic.core.resources.map_offline_download_terrain
 import org.meshtastic.core.resources.map_offline_downloading_progress
+import org.meshtastic.core.resources.map_offline_managed_region
+import org.meshtastic.core.resources.map_offline_managed_region_summary
 import org.meshtastic.core.resources.map_offline_manager
 import org.meshtastic.core.resources.map_offline_region_label
 import org.meshtastic.core.resources.map_offline_show_on_map
+import org.meshtastic.core.resources.map_offline_terrain_auto
+import org.meshtastic.core.resources.map_offline_terrain_auto_summary
 import org.meshtastic.core.resources.map_offline_terrain_contours
 import org.meshtastic.core.resources.map_offline_terrain_download_complete
 import org.meshtastic.core.resources.map_offline_terrain_download_failed_io
@@ -109,6 +113,8 @@ internal fun OfflineRegionManagerSection(
     onToggleHillshade: (Boolean) -> Unit,
     onToggleShadeValleys: (Boolean) -> Unit,
     onToggleContours: (Boolean) -> Unit,
+    terrainAutoDownload: Boolean,
+    onToggleTerrainAutoDownload: (Boolean) -> Unit,
 ) {
     val zoomRange = currentZoom.coerceIn(MIN_ZOOM, MAX_ZOOM).let { it..(it + EXTRA_ZOOM_LEVELS).coerceAtMost(MAX_ZOOM) }
     val estimate = visibleBounds?.let { estimateTileCount(it, zoomRange) } ?: 0L
@@ -174,6 +180,39 @@ internal fun OfflineRegionManagerSection(
             onToggleShadeValleys = onToggleShadeValleys,
             onToggleContours = onToggleContours,
         )
+
+        TerrainToggleRow(
+            label = stringResource(Res.string.map_offline_terrain_auto),
+            checked = terrainAutoDownload,
+            onCheckedChange = onToggleTerrainAutoDownload,
+        )
+        SummaryText(stringResource(Res.string.map_offline_terrain_auto_summary))
+    }
+}
+
+@Composable
+private fun SummaryText(text: String) {
+    Text(text = text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+/** The region the app keeps for the 3D map: named and explained, with none of a user region's terrain controls. */
+@Composable
+private fun ManagedRegionRow(onDelete: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Column(modifier = Modifier.fillMaxWidth(REGION_ROW_TEXT_FRACTION)) {
+            Text(
+                text = stringResource(Res.string.map_offline_managed_region),
+                style = MaterialTheme.typography.bodyLarge,
+            )
+            SummaryText(stringResource(Res.string.map_offline_managed_region_summary))
+        }
+        IconButton(onClick = onDelete) {
+            Icon(imageVector = MeshtasticIcons.Delete, contentDescription = stringResource(Res.string.delete))
+        }
     }
 }
 
@@ -201,17 +240,18 @@ private fun DownloadedRegionsList(
         return
     }
 
-    // The shared budget covers every region's base archive plus any terrain already attached to it — see
-    // OfflineRegionStore.totalBytes, which this mirrors without a store call from composition.
-    val terrainStorageAvailable =
-        regions.sumOf { it.byteSize + it.terrainByteSize } < OfflineRegionExtractor.MAX_TOTAL_BYTES
+    // The shared budget covers every user region's base archive plus any terrain already attached to it — see
+    // OfflineRegionStore.userBytes, which this mirrors without a store call from composition.
+    val (managedRegions, userRegions) = regions.partition { it.managedBy != null }
+    val terrainStorageAvailable = userRegions.sumOf { it.storedBytes } < OfflineRegionExtractor.MAX_TOTAL_BYTES
     // terrainDownloadRegionId outlives its job (it keeps the result line on that row until the sheet closes), so
     // "running" is that plus a non-terminal state. One terrain job at a time — every other row's button waits.
     val terrainDownloadRunning =
         terrainDownloadRegionId != null &&
             terrainDownloadState !is TerrainDownloadState.Complete &&
             terrainDownloadState !is TerrainDownloadState.Failed
-    regions.forEach { region ->
+    managedRegions.forEach { region -> ManagedRegionRow(onDelete = { onDeleteRegion(region.id) }) }
+    userRegions.forEach { region ->
         OfflineRegionRow(
             region = region,
             onDelete = { onDeleteRegion(region.id) },

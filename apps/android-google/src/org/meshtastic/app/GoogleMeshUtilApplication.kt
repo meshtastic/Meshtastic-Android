@@ -20,7 +20,7 @@ import kotlinx.coroutines.launch
 import org.meshtastic.app.di.AndroidAppGoogleAccessors
 import org.meshtastic.core.common.di.graphAccessor
 
-/** Google flavor Application subclass that starts the App Functions enabled-state sync. */
+/** Google flavor Application subclass that starts the App Functions enabled-state sync and the terrain keeper. */
 class GoogleMeshUtilApplication : MeshUtilApplication() {
 
     override fun onCreate() {
@@ -30,5 +30,6 @@ class GoogleMeshUtilApplication : MeshUtilApplication() {
         // so graphs built outside a running app stay lazily constructible.
         // Off-main: construction forces the AppFunctionsPrefs subgraph and fires AppSearch binder calls.
         applicationScope.launch { graphAccessor<AndroidAppGoogleAccessors>().appFunctionStateSync }
+        applicationScope.launch { graphAccessor<AndroidAppGoogleAccessors>().terrainKeeperHost.start() }
     }
 }

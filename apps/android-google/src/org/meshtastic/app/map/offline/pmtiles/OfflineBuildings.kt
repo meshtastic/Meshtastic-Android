@@ -47,14 +47,19 @@ internal object OfflineBuildings {
         }
 
     /** Whether any downloaded region is deep enough to hold buildings. */
-    fun available(store: OfflineRegionStore): Boolean = store.list().any { it.maxZoom >= MIN_ZOOM }
+    fun available(store: OfflineRegionStore): Boolean =
+        store.list().any { it.includesBasemap && it.maxZoom >= MIN_ZOOM }
 
     /**
      * The buildings in [bounds] from every downloaded region that touches it, deepest region first. A tile already
      * inside a region that was read is not read again from one that overlaps it.
      */
     fun footprints(bounds: GeoBounds, store: OfflineRegionStore): List<BuildingFootprint> {
-        val regions = store.list().filter { it.geoBounds.intersects(bounds) }.sortedByDescending { it.maxZoom }
+        val regions =
+            store
+                .list()
+                .filter { it.includesBasemap && it.geoBounds.intersects(bounds) }
+                .sortedByDescending { it.maxZoom }
         val read = mutableListOf<GeoBounds>()
         val footprints = mutableListOf<BuildingFootprint>()
         for (region in regions) {

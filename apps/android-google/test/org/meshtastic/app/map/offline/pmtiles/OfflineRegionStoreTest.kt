@@ -24,6 +24,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
 
 class OfflineRegionStoreTest {
 
@@ -69,11 +70,54 @@ class OfflineRegionStoreTest {
     }
 
     @Test
-    fun `totalBytes sums both the base archive and any terrain attached to it`() = runTest {
+    fun `userBytes sums both the base archive and any terrain attached to it`() = runTest {
         store.add(baseRegion(id = "a", byteSize = 100L, terrainByteSize = 0L))
         store.add(baseRegion(id = "b", byteSize = 200L, terrainByteSize = 50L))
 
-        assertEquals(350L, store.totalBytes())
+        assertEquals(350L, store.userBytes())
+    }
+
+    @Test
+    fun `an app-managed region is not counted against the user's limits`() = runTest(timeout = 10.seconds) {
+        store.add(baseRegion(id = "a", byteSize = 100L))
+        store.add(baseRegion(id = "m", terrainByteSize = 900L).copy(managedBy = "spatial-map"))
+
+        assertEquals(100L, store.userBytes())
+        assertEquals(listOf("a"), store.userRegions().map { it.id })
+    }
+
+    @Test
+    fun `replacing the managed region drops the older one and leaves the user's alone`() =
+        runTest(timeout = 10.seconds) {
+            store.add(baseRegion(id = "a", byteSize = 100L))
+            store.add(baseRegion(id = "old", terrainByteSize = 300L).copy(managedBy = "spatial-map"))
+            store.terrainDir("old").mkdirs()
+
+            // 100 the user holds plus 400 is the whole 500: the replaced 300 no longer counts.
+            val replaced =
+                store.replaceManaged(
+                    baseRegion(id = "new", terrainByteSize = 400L).copy(managedBy = "spatial-map"),
+                    500L,
+                )
+
+            assertTrue(replaced)
+            assertEquals(setOf("a", "new"), store.list().map { it.id }.toSet())
+            assertFalse(store.terrainDir("old").exists())
+        }
+
+    @Test
+    fun `a managed region that would pass the quota is refused and the old one kept`() = runTest(timeout = 10.seconds) {
+        store.add(baseRegion(id = "a", byteSize = 100L))
+        store.add(baseRegion(id = "old", terrainByteSize = 300L).copy(managedBy = "spatial-map"))
+
+        val replaced =
+            store.replaceManaged(
+                baseRegion(id = "new", terrainByteSize = 401L).copy(managedBy = "spatial-map"),
+                500L,
+            )
+
+        assertFalse(replaced)
+        assertEquals(setOf("a", "old"), store.list().map { it.id }.toSet())
     }
 
     @Test

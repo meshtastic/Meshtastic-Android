@@ -1346,9 +1346,13 @@
     <string name="map_offline_download_failed_tile_limit">Selected area is too large — zoom in or pick a smaller region</string>
     <string name="map_offline_download_terrain">Download Terrain</string>
     <string name="map_offline_downloading_progress">Downloading… %1$d / %2$d tiles</string>
+    <string name="map_offline_managed_region">3D map area</string>
+    <string name="map_offline_managed_region_summary">Terrain the app keeps for the 3D map. If you delete it, the 3D map downloads it again while Download Terrain Automatically is on.</string>
     <string name="map_offline_manager">Offline Manager</string>
     <string name="map_offline_region_label">%1$s, %2$s  %3$s</string>
     <string name="map_offline_show_on_map">Show on map</string>
+    <string name="map_offline_terrain_auto">Download Terrain Automatically</string>
+    <string name="map_offline_terrain_auto_summary">Keeps the 3D map's terrain covering your mesh, growing it while the app is open.</string>
     <string name="map_offline_terrain_contours">Contours</string>
     <string name="map_offline_terrain_download_complete">Terrain download complete</string>
     <string name="map_offline_terrain_download_failed_io">Terrain download failed — check your connection and try again</string>

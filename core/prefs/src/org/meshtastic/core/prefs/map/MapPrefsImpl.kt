@@ -168,8 +168,17 @@ class MapPrefsImpl(private val dataStore: MapDataStore, dispatchers: CoroutineDi
         scope.launch { dataStore.edit { it[KEY_MESH_HUD_COACH_SEEN_PREF] = seen } }
     }
 
+    // Starts off, so nothing downloads for a user who turned it off before the stored value loads.
+    override val terrainAutoDownload: StateFlow<Boolean> =
+        dataStore.data.map { it[KEY_TERRAIN_AUTO_DOWNLOAD_PREF] ?: true }.stateIn(scope, SharingStarted.Eagerly, false)
+
+    override fun setTerrainAutoDownload(enabled: Boolean) {
+        scope.launch { dataStore.edit { it[KEY_TERRAIN_AUTO_DOWNLOAD_PREF] = enabled } }
+    }
+
     companion object {
         val KEY_MESH_HUD_COACH_SEEN_PREF = booleanPrefsKey("mesh_hud_coach_seen")
+        val KEY_TERRAIN_AUTO_DOWNLOAD_PREF = booleanPrefsKey("terrain_auto_download")
         val KEY_MAP_STYLE_PREF = intPrefsKey("map_style_id")
         val KEY_SHOW_ONLY_FAVORITES_PREF = booleanPrefsKey("show_only_favorites")
         val KEY_SHOW_WAYPOINTS_PREF = booleanPrefsKey("show_waypoints")

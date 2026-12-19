@@ -1230,6 +1230,8 @@ fun MapView(
                     val offlineDownloadState by mapViewModel.offlineDownloadState.collectAsStateWithLifecycle()
                     val terrainDownloadState by mapViewModel.terrainDownloadState.collectAsStateWithLifecycle()
                     val terrainDownloadRegionId by mapViewModel.terrainDownloadRegionId.collectAsStateWithLifecycle()
+                    val terrainAutoDownload by mapViewModel.terrainAutoDownload.collectAsStateWithLifecycle()
+                    LaunchedEffect(Unit) { mapViewModel.refreshOfflineRegions() }
                     OfflineRegionManagerSection(
                         visibleBounds = cameraPositionState.projection?.visibleRegion?.latLngBounds,
                         currentZoom = cameraPositionState.position.zoom.toInt(),
@@ -1249,6 +1251,8 @@ fun MapView(
                         onToggleHillshade = mapViewModel::setTerrainHillshadeEnabled,
                         onToggleShadeValleys = mapViewModel::setTerrainShadeValleysEnabled,
                         onToggleContours = mapViewModel::setTerrainContoursEnabled,
+                        terrainAutoDownload = terrainAutoDownload,
+                        onToggleTerrainAutoDownload = mapViewModel::setTerrainAutoDownload,
                     )
                 },
                 trailing = {

@@ -43,8 +43,8 @@ data class OfflineRegion(
     /**
      * Whether an offline terrain layer (hillshade + contours) has been downloaded for this region — a separate
      * downloadable unit attached to an already-downloaded base region, sharing its storage budget
-     * ([OfflineRegionStore.totalBytes]) and independently deletable without touching the base vector layer, matching
-     * the sibling iOS app's own terrain-as-attachment model. Defaults to `false` so [OfflineRegionStore]'s
+     * ([OfflineRegionStore.userBytes]) and independently deletable without touching the base vector layer, matching the
+     * sibling iOS app's own terrain-as-attachment model. Defaults to `false` so [OfflineRegionStore]'s
      * `Json.decodeFromString` keeps reading manifests written before this field existed instead of failing to parse.
      */
     val hasTerrain: Boolean = false,
@@ -61,10 +61,18 @@ data class OfflineRegion(
     val terrainSourceArchives: Map<String, String?> = emptyMap(),
     /** When the terrain download finished, or `null` when there is none or it predates this field. */
     val terrainDownloadedAtEpochSeconds: Long? = null,
+    /** Which feature keeps this region and replaces it on its own, `null` for the user's own downloads. */
+    val managedBy: String? = null,
+    /** False for a terrain-only region, which has no vector archive behind it. */
+    val includesBasemap: Boolean = true,
 ) {
     val bounds: LatLngBounds
         get() = LatLngBounds(LatLng(southLat, westLon), LatLng(northLat, eastLon))
 
     val zoomRange: IntRange
         get() = minZoom..maxZoom
+
+    /** Bytes on disk: the vector archive plus any terrain. */
+    val storedBytes: Long
+        get() = byteSize + terrainByteSize
 }
