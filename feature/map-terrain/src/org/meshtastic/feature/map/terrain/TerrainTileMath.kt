@@ -59,7 +59,9 @@ object TerrainTileMath {
     }
 
     /** The largest valid tile-column/row index at [zoom] — `2^zoom - 1`, the same bound [tileAt] clamps into. */
-    private fun maxTileIndex(zoom: Int): Int = (2.0.pow(zoom).toInt() - 1)
+    private fun tileCountAlongAxis(zoom: Int): Double = 2.0.pow(zoom)
+
+    private fun maxTileIndex(zoom: Int): Int = (tileCountAlongAxis(zoom).toInt() - 1)
 
     /**
      * The x-index ranges [tilesAt] must enumerate for [bounds] at [zoom] — normally a single `[west.x, east.x]` range,
@@ -134,10 +136,11 @@ object TerrainTileMath {
 
     /** Ground meters between samples of a tile row's center latitude, at [zoom] with [tileSize] samples per tile. */
     fun metersPerPixel(zoom: Int, tileY: Int, tileSize: Int): Double {
-        val latitudeRadians = lonLatAt(zoom, 0.0, tileY + 0.5).latitude * PI / HALF_TURN_DEGREES
-        return Geodesy.WEB_MERCATOR_EQUATOR_M * cos(latitudeRadians) / (tileSize * 2.0.pow(zoom))
+        val latitudeRadians = lonLatAt(zoom, 0.0, tileY + ROW_CENTER).latitude * PI / HALF_TURN_DEGREES
+        return Geodesy.WEB_MERCATOR_EQUATOR_M * cos(latitudeRadians) / (tileSize * tileCountAlongAxis(zoom))
     }
 
+    private const val ROW_CENTER = 0.5
     private const val HALF_TURN_DEGREES = 180.0
     private const val FULL_TURN_DEGREES = 360.0
 }

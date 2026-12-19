@@ -110,7 +110,6 @@ import org.meshtastic.desktop.data.DesktopPreferencesDataSource
 import org.meshtastic.desktop.di.DesktopAppAccessors
 import org.meshtastic.desktop.di.DesktopAppGraph
 import org.meshtastic.desktop.map.desktopMapViewProvider
-import org.meshtastic.feature.map.maplibre.mapLibreProviders
 import org.meshtastic.desktop.mcp.DesktopMcpLifecycle
 import org.meshtastic.desktop.notification.DesktopOS
 import org.meshtastic.desktop.power.DesktopScreenWakeLock
@@ -122,6 +121,7 @@ import org.meshtastic.desktop.tray.canHideToTray
 import org.meshtastic.desktop.ui.DesktopMainScreen
 import org.meshtastic.feature.intro.AppIntroGate
 import org.meshtastic.feature.map.maplibre.ProvideMapRendererCheck
+import org.meshtastic.feature.map.maplibre.mapLibreProviders
 import java.awt.Desktop
 import java.io.File
 import java.util.Locale

@@ -40,7 +40,8 @@ fun mapLibreProviders(mapViewProvider: MapLibreMapViewProvider): Array<ProvidedV
     LocalMapViewProvider provides mapViewProvider,
     // The planner computes coverage on device and imports it as a map layer.
     LocalSitePlannerAvailable provides true,
-    // The Map tab renders through this seam, not through LocalMapViewProvider directly; without it the tab falls back
+    // The Map tab renders through this seam, not through LocalMapViewProvider directly; without it the tab falls
+    // back
     // to the "Map" placeholder.
     LocalMapMainScreenProvider provides
         { onClickNodeChip, navigateToNodeDetails, waypointId, sitePlannerNodeNum, _ ->

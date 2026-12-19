@@ -45,9 +45,8 @@ private const val EMPTY_FEATURE_COLLECTION = """{"type":"FeatureCollection","fea
  * Only the images the converted document names are extracted, in one pass over the archive.
  */
 fun importKml(bytes: ByteArray): ImportedKml? {
-    val document = readKmlDocument(bytes) ?: return null
-    val conversion = KmlToGeoJson.convertDocument(document)
-    if (conversion.geoJson == null && conversion.groundOverlays.isEmpty()) return null
+    val conversion = readKmlDocument(bytes)?.let(KmlToGeoJson::convertDocument)
+    if (conversion == null || (conversion.geoJson == null && conversion.groundOverlays.isEmpty())) return null
     val hrefs = conversion.geoJson?.let(::geoJsonIconUrls).orEmpty() + conversion.groundOverlays.map { it.href }
     return ImportedKml(conversion.geoJson, conversion.groundOverlays, readKmlArchiveImages(bytes, hrefs))
 }
