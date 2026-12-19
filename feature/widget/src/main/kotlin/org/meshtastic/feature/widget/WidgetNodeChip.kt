@@ -39,7 +39,10 @@ import androidx.glance.unit.ColorProvider
 internal fun WidgetNodeChip(shortName: String, colors: Pair<Int, Int>, modifier: GlanceModifier = GlanceModifier) {
     val (fg, bg) = colors
     Row(
-        modifier = modifier.roundedBackground(ColorProvider(Color(bg)), WidgetCorner.Tile).padding(horizontal = 8.dp, vertical = 4.dp),
+        modifier =
+        modifier
+            .roundedBackground(ColorProvider(Color(bg)), WidgetCorner.Tile)
+            .padding(horizontal = 8.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {

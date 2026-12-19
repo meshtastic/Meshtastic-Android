@@ -247,6 +247,7 @@ private fun TileValue(value: String, fontSize: TextUnit) {
 @Composable
 private fun Footer(footer: FooterSpec, chip: ChipSpec) {
     // With pages, the whole row flips them, so the pill needn't grow to a full touch target.
+    // No label of its own: TalkBack reads the age line, and the pill carries the next-page label.
     val flip = footer.pageButton?.let { GlanceModifier.clickable(nextPageAction(it.pageCount)) } ?: GlanceModifier
     Row(modifier = GlanceModifier.fillMaxWidth().then(flip), verticalAlignment = Alignment.CenterVertically) {
         if (footer.showChip) {

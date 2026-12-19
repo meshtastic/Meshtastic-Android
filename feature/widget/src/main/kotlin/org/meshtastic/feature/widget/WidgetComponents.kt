@@ -16,12 +16,6 @@
  */
 package org.meshtastic.feature.widget
 
-import android.app.PendingIntent
-import android.content.Context
-import android.content.Intent
-import android.os.Build
-import android.widget.RemoteViews
-import androidx.annotation.DrawableRes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -29,17 +23,9 @@ import androidx.glance.ColorFilter
 import androidx.glance.GlanceModifier
 import androidx.glance.GlanceTheme
 import androidx.glance.Image
-import androidx.glance.background
 import androidx.glance.ImageProvider
-import androidx.glance.LocalContext
-import androidx.glance.appwidget.AndroidRemoteViews
 import androidx.glance.appwidget.CircularProgressIndicator
-import androidx.glance.appwidget.LinearProgressIndicator
-import androidx.glance.appwidget.components.Scaffold
-import androidx.glance.appwidget.cornerRadius
-import androidx.glance.color.DynamicThemeColorProviders
 import androidx.glance.layout.Alignment
-import androidx.glance.layout.Box
 import androidx.glance.layout.Column
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
@@ -56,73 +42,8 @@ import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextAlign
 import androidx.glance.text.TextStyle
-import androidx.glance.unit.ColorProvider
-import androidx.glance.material3.ColorProviders
 import org.jetbrains.compose.resources.stringResource
-import org.meshtastic.core.resources.Res
-import org.meshtastic.core.resources.getString
-import org.meshtastic.core.resources.unknown_error
-import kotlin.math.roundToInt
 import org.meshtastic.app.R
-import org.meshtastic.core.ui.theme.MeshtasticDarkColorScheme
-import org.meshtastic.core.ui.theme.MeshtasticLightColorScheme
-
-private val brandColors = ColorProviders(light = MeshtasticLightColorScheme, dark = MeshtasticDarkColorScheme)
-
-/** Wallpaper colors where the system has them (API 31+), the app's own palette below that. */
-@Composable
-internal fun MeshtasticWidgetTheme(content: @Composable () -> Unit) {
-    val colors = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) DynamicThemeColorProviders else brandColors
-    GlanceTheme(colors = colors, content = content)
-}
-
-/** Corner radii for fills inside a widget, each with the drawable that draws it below API 31. */
-internal enum class WidgetCorner(val radius: Dp, @DrawableRes val drawable: Int) {
-    Tile(12.dp, R.drawable.widget_bg_rounded_12),
-    Pill(16.dp, R.drawable.widget_bg_rounded_16),
-    Root(16.dp, R.drawable.widget_bg_rounded_16),
-}
-
-/** A rounded fill: Glance's cornerRadius from API 31, where it starts to apply, a tinted drawable below it. */
-internal fun GlanceModifier.roundedBackground(color: ColorProvider, corner: WidgetCorner): GlanceModifier =
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-        background(color).cornerRadius(corner.radius)
-    } else {
-        background(ImageProvider(corner.drawable), colorFilter = ColorFilter.tint(color))
-    }
-
-/** Glance's Scaffold, with its rounded background drawn by hand below API 31, where Scaffold's cornerRadius is dropped. */
-@Composable
-internal fun WidgetScaffold(modifier: GlanceModifier, content: @Composable () -> Unit) {
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-        Scaffold(modifier = modifier, content = content)
-    } else {
-        Box(GlanceModifier.fillMaxSize().roundedBackground(GlanceTheme.colors.widgetBackground, WidgetCorner.Root)) {
-            Scaffold(
-                modifier = modifier,
-                backgroundColor = ColorProvider(android.R.color.transparent),
-                content = content,
-            )
-        }
-    }
-}
-
-/**
- * The last-resort layout the widgets show when their composition throws: the message, and a tap that opens the app. The
- * message comes from the Compose-resources catalog through the blocking [getString], so it stays translated.
- */
-internal fun compositionErrorViews(context: Context): RemoteViews {
-    val launch =
-        context.packageManager.getLaunchIntentForPackage(context.packageName)
-            ?: Intent().setClassName(context.packageName, "org.meshtastic.app.MainActivity")
-    return RemoteViews(context.packageName, R.layout.widget_composition_error).apply {
-        setTextViewText(R.id.widget_composition_error_text, getString(Res.string.unknown_error))
-        setOnClickPendingIntent(
-            android.R.id.background,
-            PendingIntent.getActivity(context, 0, launch, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT),
-        )
-    }
-}
 
 /** The Meshtastic mark, tinted to the theme so it reads on any wallpaper-derived background. */
 @Composable
@@ -285,31 +206,6 @@ internal fun BarRow(label: String, value: String, progress: Float, modifier: Gla
         WidgetProgressBar(progress)
     }
 }
-
-/** A 4dp bar in the theme's primary over surfaceVariant. Glance tints its bar only from API 31, so below it an XML one. */
-@Composable
-private fun WidgetProgressBar(progress: Float) {
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-        LinearProgressIndicator(
-            progress = progress,
-            modifier = GlanceModifier.fillMaxWidth().height(4.dp).cornerRadius(2.dp),
-            color = GlanceTheme.colors.primary,
-            backgroundColor = GlanceTheme.colors.surfaceVariant,
-        )
-    } else {
-        val packageName = LocalContext.current.packageName
-        val percent = (progress.coerceIn(0f, 1f) * PERCENT).roundToInt()
-        AndroidRemoteViews(
-            remoteViews =
-            RemoteViews(packageName, R.layout.widget_progress).apply {
-                setProgressBar(R.id.widget_progress, PERCENT, percent, false)
-            },
-            modifier = GlanceModifier.fillMaxWidth().height(4.dp),
-        )
-    }
-}
-
-private const val PERCENT = 100
 
 /**
  * An inline label and value that size to their text, for rows that hold two readings; [label] null shows the value
