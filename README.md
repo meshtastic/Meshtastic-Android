@@ -135,6 +135,7 @@ Most modules have their own README with details on their responsibilities, API s
 | [feature/discovery](feature/discovery/README.md) | Mesh network discovery (scanner, AI summaries, Mesh Beacon) |
 | [feature/docs](feature/docs/README.md) | In-app documentation browser with Chirpy AI assistant |
 | [feature/widget](feature/widget/README.md) | Android home-screen Glance widget (live mesh stats) |
+| [feature/cinema-catalog](feature/cinema-catalog/README.md) | The XR cinema rooms release builds download: the published manifest, what each room needs, and verified downloads |
 | [feature/xr](feature/xr/README.md) | Android XR spatial shell (Full Space, orbiter), the real-size device model with its live screen, and the 3D terrain table, which also stands on a phone's desk through ARCore |
 
 ## Translations

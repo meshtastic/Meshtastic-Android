@@ -25,6 +25,7 @@ modules:
   - core/testing
   - core/ui
   - desktopApp
+  - feature/cinema-catalog
   - feature/connections
   - feature/coverage
   - feature/discovery
