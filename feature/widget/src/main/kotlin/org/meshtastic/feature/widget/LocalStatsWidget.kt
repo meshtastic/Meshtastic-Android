@@ -27,7 +27,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.unit.dp
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
-import androidx.glance.GlanceTheme
 import androidx.glance.ImageProvider
 import androidx.glance.LocalContext
 import androidx.glance.LocalSize
@@ -38,7 +37,6 @@ import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.components.CircleIconButton
-import androidx.glance.appwidget.components.Scaffold
 import androidx.glance.appwidget.provideContent
 import androidx.glance.layout.Box
 import androidx.glance.layout.Column
@@ -112,8 +110,8 @@ class LocalStatsWidget : GlanceAppWidget() {
         val plan = localStatsPlan(state, LocalSize.current, WidgetSizes.cell(), WidgetSizes.fontScale())
         // Mandatory: without this bridge every stringResource call below throws. See WidgetResourceEnvironment.
         WidgetResourceEnvironment {
-            GlanceTheme {
-                Scaffold(
+            MeshtasticWidgetTheme {
+                WidgetScaffold(
                     modifier =
                     GlanceModifier.fillMaxSize()
                         .clickable(

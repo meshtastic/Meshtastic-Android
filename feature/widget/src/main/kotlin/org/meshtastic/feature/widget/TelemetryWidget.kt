@@ -31,7 +31,6 @@ import androidx.compose.ui.unit.dp
 import androidx.datastore.preferences.core.Preferences
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
-import androidx.glance.GlanceTheme
 import androidx.glance.LocalContext
 import androidx.glance.LocalSize
 import androidx.glance.action.clickable
@@ -39,7 +38,6 @@ import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.PreviewSizeMode
 import androidx.glance.appwidget.SizeMode
-import androidx.glance.appwidget.components.Scaffold
 import androidx.glance.appwidget.provideContent
 import androidx.glance.appwidget.state.getAppWidgetState
 import androidx.glance.appwidget.state.updateAppWidgetState
@@ -166,8 +164,8 @@ class TelemetryWidget : GlanceAppWidget() {
         val screen = telemetryScreen(state, storedPage, appWidgetId, LocalSize.current)
         // Mandatory: without this bridge every stringResource call below throws. See WidgetResourceEnvironment.
         WidgetResourceEnvironment {
-            GlanceTheme {
-                Scaffold(modifier = GlanceModifier.fillMaxSize().clickable(screen.click.toAction(context))) {
+            MeshtasticWidgetTheme {
+                WidgetScaffold(modifier = GlanceModifier.fillMaxSize().clickable(screen.click.toAction(context))) {
                     val showing = screen.showing
                     if (showing == null) {
                         Column(modifier = GlanceModifier.fillMaxSize().padding(vertical = 6.dp)) {

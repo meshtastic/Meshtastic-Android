@@ -30,8 +30,6 @@ import androidx.glance.ImageProvider
 import androidx.glance.action.actionParametersOf
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.action.actionRunCallback
-import androidx.glance.appwidget.cornerRadius
-import androidx.glance.background
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.Column
@@ -144,8 +142,7 @@ private fun TileView(
     Column(
         modifier =
         modifier
-            .background(GlanceTheme.colors.secondaryContainer)
-            .cornerRadius(12.dp)
+            .roundedBackground(GlanceTheme.colors.secondaryContainer, WidgetCorner.Tile)
             .padding(horizontal = 6.dp, vertical = if (tightPadding) 2.dp else 6.dp)
             .semantics {
                 contentDescription = description
@@ -249,7 +246,9 @@ private fun TileValue(value: String, fontSize: TextUnit) {
  */
 @Composable
 private fun Footer(footer: FooterSpec, chip: ChipSpec) {
-    Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    // With pages, the whole row flips them, so the pill needn't grow to a full touch target.
+    val flip = footer.pageButton?.let { GlanceModifier.clickable(nextPageAction(it.pageCount)) } ?: GlanceModifier
+    Row(modifier = GlanceModifier.fillMaxWidth().then(flip), verticalAlignment = Alignment.CenterVertically) {
         if (footer.showChip) {
             WidgetNodeChip(shortName = chip.shortName, colors = chip.colors)
             Spacer(GlanceModifier.width(8.dp))
@@ -276,7 +275,10 @@ private fun Footer(footer: FooterSpec, chip: ChipSpec) {
     }
 }
 
-/** Flips to the next four readings without opening the app; 48dp wide so it meets the minimum touch target. */
+private fun nextPageAction(pageCount: Int) =
+    actionRunCallback<TelemetryPageAction>(actionParametersOf(TelemetryPageAction.PAGE_COUNT_KEY to pageCount))
+
+/** Flips to the next four readings without opening the app; the footer row around it widens the touch target. */
 @Composable
 private fun PageButton(page: Int, pageCount: Int) {
     val description = stringResource(Res.string.widget_telemetry_next_page, page + 1, pageCount)
@@ -284,13 +286,8 @@ private fun PageButton(page: Int, pageCount: Int) {
         modifier =
         GlanceModifier.width(48.dp)
             .height(32.dp)
-            .cornerRadius(16.dp)
-            .background(GlanceTheme.colors.primaryContainer)
-            .clickable(
-                actionRunCallback<TelemetryPageAction>(
-                    actionParametersOf(TelemetryPageAction.PAGE_COUNT_KEY to pageCount),
-                ),
-            )
+            .roundedBackground(GlanceTheme.colors.primaryContainer, WidgetCorner.Pill)
+            .clickable(nextPageAction(pageCount))
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) {

@@ -16,6 +16,8 @@
  */
 package org.meshtastic.feature.widget
 
+import android.os.Build
+import androidx.annotation.DrawableRes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -23,11 +25,15 @@ import androidx.glance.ColorFilter
 import androidx.glance.GlanceModifier
 import androidx.glance.GlanceTheme
 import androidx.glance.Image
+import androidx.glance.background
 import androidx.glance.ImageProvider
 import androidx.glance.appwidget.CircularProgressIndicator
 import androidx.glance.appwidget.LinearProgressIndicator
+import androidx.glance.appwidget.components.Scaffold
 import androidx.glance.appwidget.cornerRadius
+import androidx.glance.color.DynamicThemeColorProviders
 import androidx.glance.layout.Alignment
+import androidx.glance.layout.Box
 import androidx.glance.layout.Column
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
@@ -44,8 +50,52 @@ import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextAlign
 import androidx.glance.text.TextStyle
+import androidx.glance.unit.ColorProvider
+import androidx.glance.material3.ColorProviders
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.app.R
+import org.meshtastic.core.ui.theme.MeshtasticDarkColorScheme
+import org.meshtastic.core.ui.theme.MeshtasticLightColorScheme
+
+private val brandColors = ColorProviders(light = MeshtasticLightColorScheme, dark = MeshtasticDarkColorScheme)
+
+/** Wallpaper colors where the system has them (API 31+), the app's own palette below that. */
+@Composable
+internal fun MeshtasticWidgetTheme(content: @Composable () -> Unit) {
+    val colors = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) DynamicThemeColorProviders else brandColors
+    GlanceTheme(colors = colors, content = content)
+}
+
+/** Corner radii for fills inside a widget, each with the drawable that draws it below API 31. */
+internal enum class WidgetCorner(val radius: Dp, @DrawableRes val drawable: Int) {
+    Tile(12.dp, R.drawable.widget_bg_rounded_12),
+    Pill(16.dp, R.drawable.widget_bg_rounded_16),
+    Root(16.dp, R.drawable.widget_bg_rounded_16),
+}
+
+/** A rounded fill: Glance's cornerRadius from API 31, where it starts to apply, a tinted drawable below it. */
+internal fun GlanceModifier.roundedBackground(color: ColorProvider, corner: WidgetCorner): GlanceModifier =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        background(color).cornerRadius(corner.radius)
+    } else {
+        background(ImageProvider(corner.drawable), colorFilter = ColorFilter.tint(color))
+    }
+
+/** Glance's Scaffold, with its rounded background drawn by hand below API 31, where Scaffold's cornerRadius is dropped. */
+@Composable
+internal fun WidgetScaffold(modifier: GlanceModifier, content: @Composable () -> Unit) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        Scaffold(modifier = modifier, content = content)
+    } else {
+        Box(GlanceModifier.fillMaxSize().roundedBackground(GlanceTheme.colors.widgetBackground, WidgetCorner.Root)) {
+            Scaffold(
+                modifier = modifier,
+                backgroundColor = ColorProvider(android.R.color.transparent),
+                content = content,
+            )
+        }
+    }
+}
 
 /** The Meshtastic mark, tinted to the theme so it reads on any wallpaper-derived background. */
 @Composable

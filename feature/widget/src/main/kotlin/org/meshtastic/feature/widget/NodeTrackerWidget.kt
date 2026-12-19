@@ -31,7 +31,6 @@ import androidx.compose.ui.unit.dp
 import androidx.datastore.preferences.core.Preferences
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
-import androidx.glance.GlanceTheme
 import androidx.glance.LocalContext
 import androidx.glance.LocalSize
 import androidx.glance.action.clickable
@@ -39,7 +38,6 @@ import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.PreviewSizeMode
 import androidx.glance.appwidget.SizeMode
-import androidx.glance.appwidget.components.Scaffold
 import androidx.glance.appwidget.provideContent
 import androidx.glance.appwidget.state.updateAppWidgetState
 import androidx.glance.currentState
@@ -119,8 +117,8 @@ class NodeTrackerWidget : GlanceAppWidget() {
         val plan = trackerPlan(state, appWidgetId, LocalSize.current, WidgetSizes.cell(), WidgetSizes.fontScale())
         // Mandatory: without this bridge every stringResource call below throws. See WidgetResourceEnvironment.
         WidgetResourceEnvironment {
-            GlanceTheme {
-                Scaffold(modifier = GlanceModifier.fillMaxSize().clickable(plan.click.toAction(context))) {
+            MeshtasticWidgetTheme {
+                WidgetScaffold(modifier = GlanceModifier.fillMaxSize().clickable(plan.click.toAction(context))) {
                     Column(modifier = GlanceModifier.fillMaxSize().padding(bottom = 4.dp)) {
                         plan.header?.let { header ->
                             WidgetHeader(
