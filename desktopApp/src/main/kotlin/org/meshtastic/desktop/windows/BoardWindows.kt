@@ -32,7 +32,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.runtime.snapshots.SnapshotStateMap
@@ -44,7 +46,10 @@ import androidx.compose.ui.window.FrameWindowScope
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.rememberWindowState
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.close
@@ -104,6 +109,14 @@ internal fun BoardWindows(
             LaunchedEffect(placement) {
                 delay(PLACEMENT_SAVE_DEBOUNCE)
                 store.setBoardPlacement(kind, placement)
+            }
+            val latestPlacement by rememberUpdatedState(placement)
+            LaunchedEffect(kind) {
+                try {
+                    awaitCancellation()
+                } finally {
+                    withContext(NonCancellable) { store.setBoardPlacement(kind, latestPlacement) }
+                }
             }
             Window(
                 onCloseRequest = { open.remove(kind) },

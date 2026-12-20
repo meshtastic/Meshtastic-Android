@@ -128,6 +128,12 @@ private constructor(
     private val reregisterExecutor: ExecutorService,
 ) : AutoCloseable {
 
+    /** Asks hosts to re-read the tooltip after the status line changed. */
+    fun refreshToolTip() {
+        runCatching { connection.sendMessage(StatusNotifierItem.NewToolTip(ITEM_PATH)) }
+            .onFailure { Logger.w(it) { "Failed to signal a tray tooltip change" } }
+    }
+
     override fun close() {
         // Each step gets its own guard. Sharing one runCatching meant a failing releaseBusName — a lost
         // connection, say — skipped close(), leaking the connection and its reader threads, and the leak

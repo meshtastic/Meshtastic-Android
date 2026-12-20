@@ -36,7 +36,7 @@ The orbiter's map button shows the mesh's ground as a turning table in front of 
 
 ## Wall boards
 
-Android XR has no home-screen widgets, so their content is plain Compose in `core:ui`'s `board` package: `TraceRouteBoard`, `NodeTrackerBoard` and `TelemetryBoard`, each inside `BoardFrame`. The desktop app pins them as windows; `SpatialShell` does not place a board yet.
+Android XR has no home-screen widgets, so their content is plain Compose in `core:ui`'s `board` package: `TraceRouteBoard`, `NodeTrackerBoard` and `TelemetryBoard`, each inside `BoardFrame`. The desktop app pins them as windows. In XR, `FullSpaceScenes` hangs them on the cinema room's walls through `CinemaBoards`.
 
 - `traceRouteBoardState` picks the newest traceroute response addressed to us and lays out both legs, each stop with the SNR it heard the packet at. A response that answers no request the app sent is marked observed and has no round trip.
 - `NodeTrackerBoard` draws `core:model`'s `NodeTrackerWidgetState`, the state the Node Tracker widget renders.

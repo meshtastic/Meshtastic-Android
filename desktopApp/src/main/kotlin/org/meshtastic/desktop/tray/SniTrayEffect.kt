@@ -18,6 +18,7 @@ package org.meshtastic.desktop.tray
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -27,6 +28,7 @@ import kotlinx.coroutines.launch
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 
 /** Light-on-dark tray glyph, used when the system theme is dark. */
 internal const val TRAY_ICON_LIGHT = "tray_icon_white.svg"
@@ -91,6 +93,10 @@ internal fun SniTrayEffect(
     val iconRasters =
         remember(isDarkTheme) { loadTrayIconRasters(if (isDarkTheme) TRAY_ICON_LIGHT else TRAY_ICON_DARK) }
 
+    // The live tray, touched only on trayExecutor so a tooltip refresh queues behind any install or close.
+    val liveTray = remember { AtomicReference<SniTray?>() }
+    LaunchedEffect(tooltip) { trayExecutor.execute { liveTray.get()?.refreshToolTip() } }
+
     DisposableEffect(isDarkTheme, title, iconRasters) {
         // Gates this effect's registration reports. uiScope outlives a keyed re-run, so without it an
         // install still in flight could land `registered = true` after onDispose had reported false,
@@ -117,6 +123,7 @@ internal fun SniTrayEffect(
                         }
                     },
                 )
+            liveTray.set(tray)
             if (tray == null) Logger.i { "Linux tray unavailable; the close button will quit instead" }
         }
         onDispose {
@@ -126,6 +133,7 @@ internal fun SniTrayEffect(
             reporting.set(false)
             currentRegistrationChange(false)
             trayExecutor.execute {
+                liveTray.compareAndSet(tray, null)
                 tray?.close()
                 tray = null
             }
