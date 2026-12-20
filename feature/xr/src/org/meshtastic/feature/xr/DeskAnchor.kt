@@ -48,6 +48,7 @@ import androidx.xr.scenecore.AnchorSpace
 import androidx.xr.scenecore.Entity
 import androidx.xr.scenecore.Space
 import androidx.xr.scenecore.scene
+import co.touchlab.kermit.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.first
@@ -240,6 +241,8 @@ class DeskAnchor(
         val anchor = loaded.anchor
         // A restore landing mid-drag would pull the table out of the hand.
         if (anchor != null && step.action == DeskAnchorAction.RESTORE && !held) attach(anchor) else anchor?.detach()
+        // Held through the restore, the table is in the hand as if lifted, so a drop off a desk forgets the anchor.
+        if (held && step.action == DeskAnchorAction.RESTORE) liftedFrom = stored
         return step
     }
 
@@ -279,11 +282,14 @@ private fun configureForDesk(session: Session): Boolean = try {
             .setAnchorPersistence(AnchorPersistenceMode.LOCAL)
             .build()
     session.configure(config) is SessionConfigureSuccess
-} catch (_: SecurityException) {
+} catch (e: SecurityException) {
+    Logger.w(e) { "Desk anchoring could not be configured" }
     false
-} catch (_: IllegalStateException) {
+} catch (e: IllegalStateException) {
+    Logger.w(e) { "Desk anchoring could not be configured" }
     false
-} catch (_: UnsupportedOperationException) {
+} catch (e: UnsupportedOperationException) {
+    Logger.w(e) { "Desk anchoring could not be configured" }
     false
 }
 
@@ -292,13 +298,17 @@ private fun loadAnchor(session: Session, uuid: String): Loaded = try {
         is AnchorCreateSuccess -> Loaded(DeskAnchorLoad.LOADED, result.anchor)
         else -> Loaded(DeskAnchorLoad.FAILED)
     }
-} catch (_: IllegalArgumentException) {
+} catch (e: IllegalArgumentException) {
+    Logger.w(e) { "Stored desk anchor failed to load" }
     Loaded(DeskAnchorLoad.NOT_FOUND)
-} catch (_: AnchorInvalidUuidException) {
+} catch (e: AnchorInvalidUuidException) {
+    Logger.w(e) { "Stored desk anchor failed to load" }
     Loaded(DeskAnchorLoad.NOT_FOUND)
-} catch (_: AnchorNotAuthorizedException) {
+} catch (e: AnchorNotAuthorizedException) {
+    Logger.w(e) { "Stored desk anchor failed to load" }
     Loaded(DeskAnchorLoad.NOT_AUTHORIZED)
-} catch (_: AnchorRuntimeFailureException) {
+} catch (e: AnchorRuntimeFailureException) {
+    Logger.w(e) { "Stored desk anchor failed to load" }
     Loaded(DeskAnchorLoad.FAILED)
 }
 
@@ -350,13 +360,16 @@ private fun anchorAt(plane: Plane, tablePose: Pose, spot: DeskSpot): Anchor? {
 
 private suspend fun persistAnchor(anchor: Anchor): UUID? = try {
     withTimeoutOrNull(PERSIST_TIMEOUT) { anchor.persist() }
-} catch (_: IllegalStateException) {
+} catch (e: IllegalStateException) {
+    Logger.w(e) { "Desk anchor failed to persist" }
     null
-} catch (_: AnchorRuntimeFailureException) {
+} catch (e: AnchorRuntimeFailureException) {
+    Logger.w(e) { "Desk anchor failed to persist" }
     null
 }
 
 private fun unpersistAnchor(session: Session, uuid: String) {
     // Teardown: an anchor the system no longer has is already gone.
     runCatching { Anchor.unpersist(session, UUID.fromString(uuid)) }
+        .onFailure { Logger.w(it) { "Desk anchor was already gone" } }
 }
